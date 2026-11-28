@@ -1,0 +1,553 @@
+import { useTranslation } from '@nocobase/i18n/client';
+import type { KeyboardEvent, ReactNode } from 'react';
+import { cn } from 'cn';
+
+import { DatePicker } from '#components/date-picker';
+import type {
+  CatalogRefs,
+  DescribedField,
+  DocumentTypeDescription,
+} from '#components/document-list';
+import {
+  DocField,
+  DocSwitchField,
+  DOC_INVALID_CLASS,
+} from '#components/document-form';
+import { Input } from '#components/ui/input';
+import { Textarea } from '#components/ui/textarea';
+
+import { holds, type Rule } from '../../catalogs/conditions.js';
+import {
+  CATALOG_ICONS,
+  CATALOG_SUBSYSTEM,
+  type CatalogKey,
+} from '../../catalogs/config.js';
+import { ChoiceField, CountInput } from '../../catalogs/inputs.js';
+import {
+  formatAmount,
+  type CatalogDraft,
+  type LineDraft,
+} from '../../catalogs/form-model.js';
+import { LinkPicker } from '../../catalogs/link-picker.js';
+import { catalogModule } from '../../catalogs/modules.js';
+import { MoneyInput } from '../../catalogs/money-input.js';
+import { useCatalogNoun } from '../../catalogs/noun.js';
+import { PercentInput } from '../../catalogs/inputs.js';
+import type { InvoiceKind } from './kinds.js';
+import {
+  checkConfigOf,
+  DISCOUNT_BLOCK,
+  PURCHASE_HEAD,
+  SALES_HEAD,
+} from './kinds.js';
+import { NumberCell } from './number-cell.js';
+import { cellUnit, type CellUnit, type LineTable } from './row-rules.js';
+
+/**
+ * The cells of the invoice form: one place that turns a field of the type's description into the control that edits it, in the
+ * frame's own cell (`DocField`: a star for a required field, never "không bắt buộc", an error under the cell). The head's cells
+ * and a line's cells go through the same switch, so a catalog link, a choice, a date, a number in its unit, a note are drawn one
+ * way. The rules (`kinds.ts`: `depends`, `mandatory`, `expected`, `readOnlyWhen`) are the ones the check before saving reads.
+ */
+
+const idOf = (prefix: string, name: string): string =>
+  `${prefix}-${name.replace(/\./gu, '-')}`;
+
+/** A read-only value as text, in its unit. */
+export function readText(
+  field: DescribedField | undefined,
+  value: string,
+  unit: CellUnit | undefined,
+  language: string,
+  t: (key: string) => string,
+  refs?: CatalogRefs,
+): string {
+  if (!value) return '';
+  if (field?.type === 'catalog' && field.catalog) {
+    const known = refs?.[field.catalog]?.[value];
+    return known ? known.name : value;
+  }
+  if (field?.type === 'choice') {
+    const option = field.options?.find((item) => item.value === value);
+    return option ? t(option.title) : value;
+  }
+  if (field?.type === 'boolean')
+    return value === 'true' ? t('dataTable.filter.yes') : '';
+  if (field?.type === 'date' && /^\d{4}-\d{2}-\d{2}/u.test(value))
+    return new Intl.DateTimeFormat(language, {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      timeZone: 'UTC',
+    }).format(new Date(`${value.slice(0, 10)}T00:00:00Z`));
+  if (unit === 'percent') return `${formatAmount(value, language)}%`;
+  if (unit) return formatAmount(value, language);
+  return value;
+}
+
+export interface FieldKitOptions {
+  readonly kind: InvoiceKind;
+  readonly description: DocumentTypeDescription;
+  readonly draft: CatalogDraft;
+  /** Left out, nothing can be typed (the invoice reads). */
+  readonly onChange?: (draft: CatalogDraft) => void;
+  readonly problems: Readonly<Record<string, string>>;
+  readonly refs?: CatalogRefs;
+  readonly idPrefix: string;
+  /** What the accounting settings say that a rule reads (`discountAccounting`). */
+  readonly parent?: Readonly<Record<string, string>>;
+  readonly autoFocus?: string;
+}
+
+export interface FieldKit {
+  readonly values: Readonly<Record<string, string>>;
+  readonly field: (name: string) => DescribedField | undefined;
+  readonly lineField: (
+    table: LineTable,
+    name: string,
+  ) => DescribedField | undefined;
+  /** Whether a head field's rules let it show now. */
+  readonly shown: (name: string) => boolean;
+  readonly required: (name: string) => boolean;
+  readonly set: (name: string, value: string) => void;
+  /** A head cell of the grid, or `null` when its rules hide it. */
+  readonly head: (
+    name: string,
+    options?: {
+      readonly span?: 1 | 2 | 4;
+      readonly sub?: ReactNode;
+      readonly hint?: ReactNode;
+      readonly note?: ReactNode;
+      readonly info?: ReactNode;
+      readonly trailing?: ReactNode;
+    },
+  ) => ReactNode;
+  /** A yes/no head field as a switch in a cell. */
+  readonly headSwitch: (
+    name: string,
+    options?: { readonly span?: 1 | 2 | 4; readonly label?: string },
+  ) => ReactNode;
+  /** The bare control of a head field (no `DocField` around it). */
+  readonly headControl: (name: string, id?: string) => ReactNode;
+  /** The bare control of one cell of a line row; `null` for a field the table does not have. */
+  readonly cell: (
+    table: LineTable,
+    row: LineDraft,
+    name: string,
+    index: number,
+    options?: {
+      readonly last?: boolean;
+      readonly bare?: boolean;
+      readonly readOnly?: boolean;
+    },
+  ) => ReactNode;
+  /** A line cell inside a labelled `DocField`, for the strip under a row. */
+  readonly stripCell: (
+    table: LineTable,
+    row: LineDraft,
+    name: string,
+    index: number,
+    options?: { readonly span?: 1 | 2 | 4 },
+  ) => ReactNode;
+  readonly setCell: (
+    table: LineTable,
+    rowKey: string,
+    name: string,
+    value: string,
+  ) => void;
+}
+
+/**
+ * The kit of one form: bound to the draft, it answers "the cell of this head field", "the control of this line cell". The
+ * values are read and written through `onChange`, which the invoice engine owns (the figures follow every change).
+ */
+export function useFieldKit(options: FieldKitOptions): FieldKit {
+  const {
+    kind,
+    description,
+    draft,
+    onChange,
+    problems,
+    refs,
+    idPrefix,
+    parent,
+    autoFocus,
+  } = options;
+  const { t, i18n } = useTranslation();
+  const noun = useCatalogNoun();
+  const values = draft.values;
+  const config = checkConfigOf(kind);
+  const head = kind.key === 'sales' ? SALES_HEAD : PURCHASE_HEAD;
+  const byName = new Map(
+    description.fields.map((field) => [field.name, field]),
+  );
+  const scope = { values, parent };
+  const lineOf = (key: string) =>
+    description.lines.find((line) => line.key === key);
+
+  const shown = (name: string): boolean => {
+    const rule: Rule | undefined =
+      name === 'additionalDiscountAccount'
+        ? DISCOUNT_BLOCK.depends?.[name]
+        : config.depends?.[name];
+    return holds(rule, scope, true);
+  };
+  const required = (name: string): boolean =>
+    Boolean(byName.get(name)?.required) ||
+    holds(config.mandatory?.[name], scope) ||
+    holds(head.expected?.[name], scope) ||
+    (name === 'additionalDiscountAccount' &&
+      holds(DISCOUNT_BLOCK.mandatory?.[name], scope));
+  const locked = (name: string): boolean =>
+    holds(config.readOnlyWhen?.[name], scope);
+
+  const set = (name: string, value: string): void => {
+    if (!onChange) return;
+    const next = { ...values, [name]: value };
+    for (const dependent of byName.values())
+      if (dependent.dynamicLink?.typeField === name) next[dependent.name] = '';
+    onChange({ ...draft, values: next });
+  };
+
+  const setCell = (
+    table: LineTable,
+    rowKey: string,
+    name: string,
+    value: string,
+  ): void => {
+    if (!onChange) return;
+    onChange({
+      ...draft,
+      lines: {
+        ...draft.lines,
+        [table]: (draft.lines[table] ?? []).map((row) =>
+          row.key === rowKey
+            ? { ...row, values: { ...row.values, [name]: value } }
+            : row,
+        ),
+      },
+    });
+  };
+
+  const choices = (field: DescribedField) =>
+    (field.options ?? []).map((option) => ({
+      value: option.value,
+      label: t(option.title),
+    }));
+
+  /** The control for one field, whichever the table, with the value and the way to write it. */
+  const control = (
+    field: DescribedField,
+    options2: {
+      readonly id: string;
+      readonly value: string;
+      readonly write: (value: string) => void;
+      readonly unit?: CellUnit;
+      readonly source: string;
+      readonly readOnly: boolean;
+      readonly invalid: boolean;
+      readonly clearable: boolean;
+      readonly noCreate: boolean;
+      readonly bare: boolean;
+      readonly label: string;
+      readonly last?: boolean;
+      readonly autoFocus?: boolean;
+      readonly describedBy?: string;
+      /** A cell of a table: the column heading says the unit, so the box does not repeat "VND". */
+      readonly compact?: boolean;
+    },
+  ): ReactNode => {
+    const {
+      id,
+      value,
+      write,
+      unit,
+      source,
+      readOnly,
+      invalid,
+      clearable,
+      noCreate,
+      bare,
+      label,
+      last,
+    } = options2;
+    if (field.type === 'catalog' && field.catalog) {
+      const target = field.catalog as CatalogKey;
+      return (
+        <LinkPicker
+          target={target}
+          id={id}
+          label={label}
+          noun={noun(target)}
+          source={source}
+          noCreate={noCreate}
+          value={value || null}
+          selected={value ? refs?.[target]?.[value] : undefined}
+          onChange={(next) => write(next ?? '')}
+          icon={CATALOG_ICONS[target]}
+          tone={catalogModule(CATALOG_SUBSYSTEM[target]).tone}
+          disabled={readOnly}
+          clearable={clearable}
+          invalid={invalid}
+          describedBy={options2.describedBy}
+          bare={bare}
+          defaultOpen={options2.autoFocus}
+        />
+      );
+    }
+    if (field.type === 'choice')
+      return (
+        <ChoiceField
+          id={id}
+          label={label}
+          value={value}
+          options={choices(field)}
+          invalid={invalid}
+          describedBy={options2.describedBy}
+          disabled={readOnly}
+          clearable={clearable}
+          onChange={write}
+        />
+      );
+    if (field.type === 'date')
+      return (
+        <DatePicker
+          id={id}
+          label={label}
+          placeholder={t('accountingInvoice.doc.datePlaceholder')}
+          value={value}
+          disabled={readOnly}
+          clearable={clearable}
+          onChange={write}
+          className={cn(invalid && 'rounded-lg border border-destructive')}
+        />
+      );
+    if (field.type === 'text')
+      return (
+        <Textarea
+          id={id}
+          rows={2}
+          className={cn('min-h-14', invalid && DOC_INVALID_CLASS)}
+          maxLength={field.maxLength}
+          readOnly={readOnly}
+          aria-invalid={invalid || undefined}
+          aria-describedby={options2.describedBy}
+          value={value}
+          onChange={(event) => write(event.target.value)}
+        />
+      );
+    if (unit === 'money' && !bare)
+      return (
+        <MoneyInput
+          id={id}
+          value={value}
+          onChange={write}
+          invalid={invalid}
+          describedBy={options2.describedBy}
+          label={label}
+          readOnly={readOnly}
+          suffixClassName={options2.compact ? 'hidden' : undefined}
+        />
+      );
+    if (unit === 'percent' && !bare)
+      return (
+        <PercentInput
+          id={id}
+          value={value}
+          onChange={write}
+          invalid={invalid}
+          describedBy={options2.describedBy}
+          label={label}
+          readOnly={readOnly}
+        />
+      );
+    if (unit === 'count')
+      return (
+        <CountInput
+          id={id}
+          value={value}
+          onChange={write}
+          invalid={invalid}
+          describedBy={options2.describedBy}
+          label={label}
+          readOnly={readOnly}
+        />
+      );
+    if (unit)
+      return (
+        <NumberCell
+          id={id}
+          value={value}
+          onChange={write}
+          unit={unit}
+          label={label}
+          invalid={invalid}
+          readOnly={readOnly}
+          last={last}
+        />
+      );
+    return (
+      <Input
+        id={id}
+        aria-label={label}
+        autoComplete='off'
+        maxLength={field.maxLength}
+        readOnly={readOnly}
+        aria-invalid={invalid || undefined}
+        aria-describedby={options2.describedBy}
+        className={cn(invalid && DOC_INVALID_CLASS)}
+        value={value}
+        onChange={(event) => write(event.target.value)}
+      />
+    );
+  };
+
+  const headControl = (name: string, id = idOf(idPrefix, name)): ReactNode => {
+    const field = byName.get(name);
+    if (!field) return null;
+    const label = t(field.title);
+    const unit: CellUnit | undefined = name.endsWith('Percentage')
+      ? 'percent'
+      : ['discountAmount', 'paidAmount', 'writeOffAmount'].includes(name)
+        ? 'money'
+        : undefined;
+    return control(field, {
+      id,
+      value: values[name] ?? '',
+      write: (value) => set(name, value),
+      unit,
+      source: `documents/${kind.type}/options/${name}`,
+      readOnly: !onChange || locked(name),
+      invalid: Boolean(problems[name]),
+      clearable: !required(name),
+      noCreate: false,
+      bare: false,
+      label,
+      autoFocus: autoFocus === name,
+      describedBy: problems[name] ? `${id}-error` : undefined,
+    });
+  };
+
+  return {
+    values,
+    field: (name) => byName.get(name),
+    lineField: (table, name) =>
+      lineOf(table)?.fields.find((field) => field.name === name),
+    shown,
+    required,
+    set,
+    setCell,
+    headControl,
+    head: (name, extra = {}) => {
+      const field = byName.get(name);
+      if (!field || !shown(name)) return null;
+      const id = idOf(idPrefix, name);
+      return (
+        <DocField
+          key={name}
+          name={name}
+          label={t(field.title)}
+          required={required(name)}
+          htmlFor={id}
+          span={extra.span}
+          sub={extra.sub}
+          hint={extra.hint ?? extra.note}
+          info={extra.info}
+          trailing={extra.trailing}
+          error={problems[name]}
+        >
+          {headControl(name, id)}
+        </DocField>
+      );
+    },
+    headSwitch: (name, extra = {}) => {
+      const field = byName.get(name);
+      if (!field || !shown(name)) return null;
+      return (
+        <DocSwitchField
+          key={name}
+          name={name}
+          span={extra.span}
+          label={extra.label ?? t(field.title)}
+          checked={values[name] === 'true'}
+          disabled={!onChange || locked(name)}
+          onCheckedChange={(next) => set(name, next ? 'true' : 'false')}
+        />
+      );
+    },
+    cell: (table, row, name, index, extra = {}) => {
+      const field = lineOf(table)?.fields.find((item) => item.name === name);
+      if (!field) return null;
+      const label = `${t(field.title)} ${index + 1}`;
+      const id = idOf(idPrefix, `${table}-${row.key}-${name}`);
+      const problem = problems[`lines.${table}.${index}.${name}`];
+      const unit = cellUnit(table, name, row.values);
+      const readOnly = !onChange || extra.readOnly === true;
+      return control(field, {
+        id,
+        value: row.values[name] ?? '',
+        write: (value) => setCell(table, row.key, name, value),
+        unit,
+        source: `documents/${kind.type}/options/${table}.${name}`,
+        readOnly,
+        invalid: Boolean(problem),
+        clearable: name !== 'itemCode' && name !== 'uom',
+        noCreate: true,
+        compact: true,
+        bare: extra.bare ?? false,
+        label,
+        last: extra.last,
+        describedBy: problem ? `${id}-error` : undefined,
+      });
+    },
+    stripCell: (table, row, name, index, extra = {}) => {
+      const field = lineOf(table)?.fields.find((item) => item.name === name);
+      if (!field) return null;
+      const id = idOf(idPrefix, `${table}-${row.key}-${name}`);
+      const problem = problems[`lines.${table}.${index}.${name}`];
+      const unit = cellUnit(table, name, row.values);
+      const readOnly = !onChange;
+      const needed =
+        holds(config.lineRules?.[table]?.mandatory?.[name], {
+          values: row.values,
+          parent: { ...values, ...parent },
+        }) ||
+        holds(config.lineRules?.[table]?.expected?.[name], {
+          values: row.values,
+          parent: { ...values, ...parent },
+        });
+      void i18n;
+      return (
+        <DocField
+          key={name}
+          name={`${table}.${index}.${name}`}
+          label={t(field.title)}
+          required={needed}
+          htmlFor={id}
+          span={extra.span}
+          error={problem}
+        >
+          {control(field, {
+            id,
+            value: row.values[name] ?? '',
+            write: (value) => setCell(table, row.key, name, value),
+            unit,
+            source: `documents/${kind.type}/options/${table}.${name}`,
+            readOnly,
+            invalid: Boolean(problem),
+            clearable: !needed,
+            noCreate: true,
+            bare: false,
+            label: t(field.title),
+            describedBy: problem ? `${id}-error` : undefined,
+          })}
+        </DocField>
+      );
+    },
+  };
+}
+
+/** A key handler for a text box in a cell that wants Enter to leave it (a note box keeps Enter for a new line). */
+export const enterLeaves = (event: KeyboardEvent<HTMLInputElement>): void => {
+  if (event.key === 'Enter') event.currentTarget.blur();
+};

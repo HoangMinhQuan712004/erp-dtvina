@@ -1,6 +1,9 @@
 /** English words of the sales and purchase invoice screens (docs/design/accounting-ui.md section 5). */
+import { doc, payDialog } from './doc-en-US.js';
 
 export const messages = {
+  doc,
+  payDialog,
   sales: {
     title: 'Sales invoices',
     description: 'Make, approve (post) and follow what customers still owe.',

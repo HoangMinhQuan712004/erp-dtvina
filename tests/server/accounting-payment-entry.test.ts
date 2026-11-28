@@ -1003,3 +1003,49 @@ test('a payment reference keeps the outstanding of the day the entry was made, a
   // The invoice holds the figure that is true now.
   expect(amount((await row(app, 'salesInvoices', inv)).outstandingAmount)).toBe(30_000);
 }, 120_000);
+
+test('a refund of a sales return, as the "Hoàn tiền" dialog sends it: money paid out to the customer, one negative row against the return, and the return is settled', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const original = await invoice(w, 'salesInvoice', 1_000_000);
+  const returned = await invoice(
+    w,
+    'salesInvoice',
+    300_000,
+    { isReturn: true, returnAgainst: original },
+    { items: [{ values: { itemCode: w.item, qty: -1, rate: 300_000 } }] },
+  );
+  const before = await row(app, 'salesInvoices', returned);
+  expect(amount(before.outstandingAmount)).toBe(-300_000);
+  // What the dialog builds: the party and the account the return posted its debt to, the company's money account, one row for
+  // what the return still owes (negative), the paid amount the same figure without its sign.
+  const made = await savePayment(w, {
+    paymentType: 'pay',
+    amount: 300_000,
+    values: {
+      partyType: 'customer',
+      party: w.customer,
+      paidTo: w.acc['113'],
+    },
+    refs: [ref('salesInvoice', returned, -300_000)],
+  });
+  expect({ status: made.status, error: made.body.error }).toEqual({
+    status: 201,
+    error: undefined,
+  });
+  const id = made.body.data!.id;
+  expect((await step(w, 'paymentEntry', id, 'submit')).body.data).toMatchObject(
+    { status: 'approved' },
+  );
+  const after = await row(app, 'salesInvoices', returned);
+  expect(amount(after.outstandingAmount)).toBe(0);
+  // A payment that makes one allocation more than the invoice owes is refused with the cell named.
+  const over = await savePayment(w, {
+    paymentType: 'receive',
+    amount: 2_000_000,
+    refs: [ref('salesInvoice', original, 2_000_000)],
+  });
+  expect(over.status).toBe(400);
+});

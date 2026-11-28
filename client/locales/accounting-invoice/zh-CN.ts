@@ -1,6 +1,9 @@
 /** 销售发票与采购发票界面的中文文案（docs/design/accounting-ui.md 第 5 节）。 */
+import { doc, payDialog } from './doc-zh-CN.js';
 
 export const messages = {
+  doc,
+  payDialog,
   sales: {
     title: '销售发票',
     description: '开具、审核（记账）并跟踪客户未付款项。',

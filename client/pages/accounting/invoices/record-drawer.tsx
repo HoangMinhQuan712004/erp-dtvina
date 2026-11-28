@@ -16,13 +16,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import {
-  Link,
-  useLocation,
-  useNavigate,
-  useParams,
-  useSearchParams,
-} from 'react-router';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
 
 import { AccountingDocumentBadges } from '#components/accounting-document/document-badges';
 import { AfterApprovalEditor } from '#components/accounting-document/after-approval-editor';
@@ -70,6 +64,7 @@ import {
   problemsOf,
   textOf,
   type CatalogDraft,
+  type LineDraft,
 } from '../../catalogs/form-model.js';
 import {
   useDocumentCan,
@@ -77,7 +72,7 @@ import {
 } from '../../../routing/document-view-access.js';
 import { useCatalogLinks } from '../../catalogs/links.js';
 import { useRoutePaths } from '../home/use-route-paths.js';
-import { PAYMENT_PATH, PAYMENT_TYPE } from '../payments/kinds.js';
+import { PAYMENT_TYPE } from '../payments/kinds.js';
 import { withPseudo } from './draft.js';
 import { useInvoiceSettings } from './engine.js';
 import { CreditApprovalDialog } from '#components/accounting-document/credit-dialog';
@@ -85,14 +80,17 @@ import {
   creditCrossed,
   type CreditCheck,
 } from '#components/accounting-document/credit-check';
-import { CreditStrip } from './notices.js';
-import { useCreditText, type CreditWarning } from './notice-text.js';
-import { InvoiceFields } from './form.js';
+import { CreditStrip, DueDateStrip } from './notices.js';
 import {
-  INVOICE_KINDS,
-  checkConfigOf,
-  type InvoiceKind,
-} from './kinds.js';
+  isDueBeyond,
+  useCreditText,
+  type CreditWarning,
+} from './notice-text.js';
+import { editedCells } from './edited.js';
+import { InvoiceForm as InvoiceFormView } from './form.js';
+import { InvoiceView } from './view.js';
+import { PayDialog } from './pay-dialog.js';
+import { INVOICE_KINDS, checkConfigOf, type InvoiceKind } from './kinds.js';
 
 /** A form being edited, and the version of the record it started from. */
 interface Edits {
@@ -114,6 +112,7 @@ function dayText(value: string, language: string): string {
 
 function InfoTab({
   kind,
+  settings,
   page,
   description,
   edits,
@@ -121,10 +120,11 @@ function InfoTab({
   strip,
 }: {
   readonly kind: InvoiceKind;
+  readonly settings: ReturnType<typeof useInvoiceSettings>['settings'];
   readonly page: RecordPageContextValue;
   readonly description: DocumentTypeDescription | undefined;
   readonly edits: Edits | undefined;
-  readonly onEdit: (edits: Edits) => void;
+  readonly onEdit: (edits: Edits | undefined) => void;
   readonly strip: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
@@ -184,32 +184,127 @@ function InfoTab({
       page.replaceErrors(still);
     }
   };
-  return (
-    <div ref={rootRef} className='flex flex-col gap-5'>
-      {record.status === 'approved' && description ? (
-        <AfterApprovalEditor
-          type={kind.type}
-          id={String(record.id)}
-          record={record}
-          label={(key) => {
-            const field = description.fields.find((item) => item.name === key);
-            return field ? t(field.title) : key;
-          }}
-          onSaved={page.reload}
-        />
-      ) : null}
-      {strip}
-      <InvoiceFields
-        kind={kind}
-        description={description}
-        draft={draft}
-        onChange={page.editable ? edit : undefined}
-        problems={page.errors}
-        refs={page.bundle.refs?.catalogs}
-        idPrefix={kind.key}
-        recordId={String(record.id)}
-        saved={record}
+  const status = textOf(record.status);
+  const editing =
+    page.editable && (status === 'draft' || status === 'returned');
+  const label = (key: string) => {
+    const field = description.fields.find((item) => item.name === key);
+    return field ? t(field.title) : key;
+  };
+  const rowName = (row: LineDraft, index: number) =>
+    `${index + 1}. ${row.values.itemName || row.values.itemCode || ''}`.trim();
+  const afterApproval =
+    status === 'approved' ? (
+      <AfterApprovalEditor
+        type={kind.type}
+        id={String(record.id)}
+        record={record}
+        label={label}
+        rows={[
+          {
+            table: 'items',
+            title: t('accountingInvoice.doc.items.title'),
+            columns: [
+              {
+                key: kind.itemAccount,
+                label: t(
+                  description.lines
+                    .find((line) => line.key === 'items')
+                    ?.fields.find((item) => item.name === kind.itemAccount)
+                    ?.title ?? kind.itemAccount,
+                ),
+                kind: 'account',
+              },
+              {
+                key: 'costCenter',
+                label: t('accountingInvoice.doc.afterApproval.costCenter'),
+                kind: 'costCenter',
+              },
+              ...(kind.key === 'sales' && settings.enableDiscountAccounting
+                ? [
+                    {
+                      key: 'discountAccount',
+                      label: t(
+                        'accountingInvoice.doc.afterApproval.discountAccount',
+                      ),
+                      kind: 'account' as const,
+                    },
+                  ]
+                : []),
+            ],
+            rows: (draft.lines.items ?? []).map((row, index) => ({
+              id: row.key,
+              name: rowName(row, index),
+              values: row.values,
+            })),
+          },
+          {
+            table: 'taxes',
+            title: t('accountingInvoice.taxesTitle'),
+            columns: [
+              {
+                key: 'accountHead',
+                label: t('accountingInvoice.doc.columns.account'),
+                kind: 'account',
+              },
+              {
+                key: 'costCenter',
+                label: t('accountingInvoice.doc.afterApproval.costCenter'),
+                kind: 'costCenter',
+              },
+            ],
+            rows: (draft.lines.taxes ?? []).map((row, index) => ({
+              id: row.key,
+              name: `${index + 1}. ${row.values.description || ''}`.trim(),
+              values: row.values,
+            })),
+          },
+        ]}
+        onSaved={page.reload}
       />
+    ) : undefined;
+  const edited = editedCells(kept?.base ?? stored, draft);
+  return (
+    <div ref={rootRef} data-slot='invoice-info-tab'>
+      {editing ? (
+        <InvoiceFormView
+          kind={kind}
+          description={description}
+          draft={draft}
+          onChange={edit}
+          problems={page.errors}
+          refs={page.bundle.refs?.catalogs}
+          idPrefix={kind.key}
+          recordId={String(record.id)}
+          saved={record}
+          strip={strip}
+          save={{
+            primary: {
+              label: t('accountingInvoice.doc.save'),
+              onSelect: () => void page.save(),
+              shortcut: 'Ctrl S',
+            },
+            busy: page.saving,
+            edited,
+            pageSaves: true,
+            onDiscard: () => {
+              onEdit(undefined);
+              page.replaceErrors({});
+            },
+          }}
+        />
+      ) : (
+        <InvoiceView
+          kind={kind}
+          description={description}
+          draft={draft}
+          record={record}
+          refs={page.bundle.refs?.catalogs}
+          status={status}
+          afterApproval={afterApproval}
+          strip={strip}
+        />
+      )}
     </div>
   );
 }
@@ -294,7 +389,10 @@ function HoldDialog({
         {holding ? null : (
           <>
             <div className='flex flex-col gap-1.5'>
-              <label htmlFor='hold-release-date' className='text-sm font-medium'>
+              <label
+                htmlFor='hold-release-date'
+                className='text-sm font-medium'
+              >
                 {t('accountingInvoice.hold.releaseDate')}
               </label>
               <DatePicker
@@ -373,8 +471,8 @@ function InvoiceRecord({
     resource: { type: 'settings', id: 'accounting.reconciliation' },
     action: 'unreconcile',
   }).can;
-  const location = useLocation();
   const [unreconciling, setUnreconciling] = useState(false);
+  const [paying, setPaying] = useState<{ readonly refund: boolean }>();
   const [edits, setEdits] = useState<Edits>();
   const [bundle, setBundle] = useState<RecordPageBundle>();
   const pageRef = useRef<RecordPageContextValue>(undefined);
@@ -387,10 +485,9 @@ function InvoiceRecord({
   const number = bundle ? textOf(bundle.record.number) : '';
 
   // The credit limit, said while the invoice is still a draft (previewMode of the accounting settings).
-  const watched =
-    kind.key === 'sales' && isDraft && Boolean(bundle) && !dirty;
+  const watched = kind.key === 'sales' && isDraft && Boolean(bundle) && !dirty;
   const warned = useListData<{ data: { warnings: CreditWarning[] } }>(
-    `accounting/invoices/salesInvoice/${encodeURIComponent(id)}/warnings`,
+    `accounting/invoices/${kind.type}/${encodeURIComponent(id)}/warnings`,
     { active: watched, scopes: [`documents/${kind.type}`] },
   );
   const [refused, setRefused] = useState<CreditWarning>();
@@ -549,10 +646,16 @@ function InvoiceRecord({
       </Alert>
     ) : null;
 
-  const strip: ReactNode = creditWarnings.length ? (
-    <CreditStrip warnings={creditWarnings} refused={Boolean(refused)} />
-  ) : (
-    holdNote
+  const creditOnly = creditWarnings.filter((item) => !isDueBeyond(item.reason));
+  const strip: ReactNode = (
+    <div className='mb-4 grid gap-3 empty:hidden'>
+      {creditOnly.length ? (
+        <CreditStrip warnings={creditOnly} refused={Boolean(refused)} />
+      ) : (
+        holdNote
+      )}
+      <DueDateStrip warnings={creditWarnings} />
+    </div>
   );
 
   // ---- "Giữ thanh toán" (purchase invoices).
@@ -670,6 +773,7 @@ function InvoiceRecord({
               return (
                 <InfoTab
                   kind={kind}
+                  settings={settings}
                   page={page}
                   description={description}
                   edits={edits}
@@ -750,28 +854,23 @@ function InvoiceRecord({
         stateActions={({ bundle: current }) => {
           const record = current.record;
           const owed = Number(record.outstandingAmount ?? 0);
-          if (record.status !== 'approved' || !canPay || owed === 0) return null;
+          if (record.status !== 'approved' || !canPay || owed === 0)
+            return null;
           // A return is paid back: "Hoàn tiền". The payment form starts from this invoice and comes back here once approved.
           const refund = record.isReturn === true || owed < 0;
           return (
             <Button
               variant='outline'
-              nativeButton={false}
               data-action='record-payment'
               className='pointer-coarse:min-h-11'
-              render={
-                <Link
-                  to={{
-                    pathname: `/accounting${PAYMENT_PATH}/new`,
-                    search: `?fromInvoice=${kind.type}:${encodeURIComponent(id)}&back=${encodeURIComponent(
-                      `${location.pathname}${location.search}`,
-                    )}`,
-                  }}
-                />
-              }
+              onClick={() => setPaying({ refund })}
             >
               <Banknote aria-hidden />
-              {t(refund ? 'accountingInvoice.refund' : 'accountingInvoice.recordPayment')}
+              {t(
+                refund
+                  ? 'accountingInvoice.refund'
+                  : 'accountingInvoice.recordPayment',
+              )}
             </Button>
           );
         }}
@@ -793,6 +892,11 @@ function InvoiceRecord({
             </span>
           ) : null
         }
+        frame='document'
+        singleStatus={({ record }) => record.status === 'approved'}
+        dirtyCount={
+          description && edits ? editedCells(edits.base, edits.draft) : 0
+        }
         dirty={dirty}
         onSave={save}
         onDiscard={() => setEdits(undefined)}
@@ -801,9 +905,7 @@ function InvoiceRecord({
       <PostingConfirmDialog
         open={confirm !== undefined}
         number={number}
-        warnings={
-          creditWarnings.length ? creditWarnings.map(creditText) : []
-        }
+        warnings={creditOnly.length ? creditOnly.map(creditText) : []}
         onConfirm={async () => {
           const pending = confirm;
           setConfirm(undefined);
@@ -840,6 +942,14 @@ function InvoiceRecord({
         holding={bundle?.record.onHold === true}
         onClose={() => setHolding(false)}
         onDone={hold}
+      />
+      <PayDialog
+        open={paying !== undefined && approved}
+        kind={kind}
+        invoiceId={id}
+        number={number}
+        refund={paying?.refund ?? false}
+        onClose={() => setPaying(undefined)}
       />
       <UnreconcileDialog
         open={unreconciling && approved}

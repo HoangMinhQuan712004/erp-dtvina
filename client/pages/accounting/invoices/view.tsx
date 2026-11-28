@@ -1,0 +1,605 @@
+import { moneyInWords } from '@erp2/accounting-calc';
+import { useTranslation } from '@nocobase/i18n/client';
+import type { ReactElement, ReactNode } from 'react';
+import { Link } from 'react-router';
+
+import type {
+  CatalogRefs,
+  DocumentTypeDescription,
+} from '#components/document-list';
+import {
+  DocFold,
+  DocLines,
+  DocMeta,
+  DocSection,
+  DocTotals,
+  DocView,
+  DocumentFrame,
+  type DocLineColumn,
+  type DocMetaItem,
+} from '#components/document-form';
+
+import type { CatalogDraft, LineDraft } from '../../catalogs/form-model.js';
+import { useCatalogLinks } from '../../catalogs/links.js';
+import { amountOf } from './calc.js';
+import { useListData } from '#hooks/use-list-data';
+import { today } from './draft.js';
+import { readText } from './doc-fields.js';
+import { checkConfigOf, type InvoiceKind } from './kinds.js';
+import {
+  PURCHASE_PLACES,
+  SALES_PLACES,
+  ROW_PLACES,
+  type Cell,
+} from './places.js';
+import { cellUnit, itemDiffShown, plainDiffShown } from './row-rules.js';
+import { invoiceTotals } from './totals.js';
+
+/**
+ * An approved or cancelled invoice read on the document frame (docs/design/accounting-ui.md "Làm lại 2"): the meta of a paper
+ * invoice, the item table with a click on a row for the rest of its cells, the totals card with what is still owed, and the
+ * groups of what is used less, each drawn only when it holds something. Every field `places.ts` puts in a group is drawn
+ * here once, when it has a value; nothing is written twice ("mỗi thông tin một lần").
+ */
+
+const FLAGS = new Set([
+  'isReturn',
+  'isDebitNote',
+  'setPostingTime',
+  'updateOutstandingForSelf',
+]);
+
+export function InvoiceView({
+  kind,
+  description,
+  draft,
+  record,
+  refs,
+  status,
+  afterApproval,
+  strip,
+  bar,
+}: {
+  readonly kind: InvoiceKind;
+  readonly description: DocumentTypeDescription;
+  readonly draft: CatalogDraft;
+  readonly record: Readonly<Record<string, unknown>>;
+  readonly refs?: CatalogRefs;
+  readonly status: string;
+  /** "Sửa sau khi duyệt", closed until asked. */
+  readonly afterApproval?: ReactNode;
+  readonly strip?: ReactNode;
+  readonly bar?: ReactNode;
+}): ReactElement {
+  const { t, i18n } = useTranslation();
+  const language = i18n.language;
+  const values = draft.values;
+  const places = kind.key === 'sales' ? SALES_PLACES : PURCHASE_PLACES;
+  const itemPlaces =
+    kind.key === 'sales' ? ROW_PLACES.salesItems : ROW_PLACES.purchaseItems;
+  const taxPlaces =
+    kind.key === 'sales' ? ROW_PLACES.salesTaxes : ROW_PLACES.purchaseTaxes;
+  const cancelled = status === 'cancelled';
+  const approved = status === 'approved';
+  const money = (value: number): string =>
+    new Intl.NumberFormat(language, { maximumFractionDigits: 6 }).format(value);
+  const field = (name: string) =>
+    description.fields.find((item) => item.name === name);
+  const lineField = (table: string, name: string) =>
+    description.lines
+      .find((item) => item.key === table)
+      ?.fields.find((item) => item.name === name);
+  const text = (name: string): string => {
+    const found = field(name);
+    return readText(found, values[name] ?? '', undefined, language, t, refs);
+  };
+  const rules = checkConfigOf(kind);
+  void rules;
+
+  const links = useCatalogLinks(kind.module);
+  const against = values.returnAgainst ?? '';
+  const original = useListData<{ data: { number?: string } }>(
+    `documents/${kind.type}/records/${encodeURIComponent(against)}`,
+    { active: Boolean(against) },
+  );
+  const againstPath = against
+    ? links.recordPath(kind.type, against)
+    : undefined;
+
+  const itemRows = draft.lines.items ?? [];
+  const taxRows = draft.lines.taxes ?? [];
+  const wise = draft.lines.itemWiseTaxDetails ?? [];
+  const scheduleRows = draft.lines.paymentSchedule ?? [];
+  const advanceRows = draft.lines.advances ?? [];
+
+  const overdue =
+    approved &&
+    Number(record.outstandingAmount ?? 0) > 0 &&
+    Boolean(values.dueDate) &&
+    values.dueDate < today();
+
+  // The metas of every group: the fields the places name, each when it has a value, none that another cell already says.
+  const metaOf = (
+    names: readonly Cell[],
+    skip: ReadonlySet<string> = new Set(),
+  ): DocMetaItem[] =>
+    names.flatMap(([name, surface]) => {
+      if (surface === 's' || skip.has(name) || FLAGS.has(name)) return [];
+      const found = field(name);
+      if (!found) return [];
+      const value =
+        found.type === 'boolean'
+          ? values[name] === 'true'
+            ? t('accountingInvoice.doc.yes')
+            : ''
+          : text(name);
+      return value ? [{ key: name, label: t(found.title), value }] : [];
+    });
+  const taken = new Set([
+    kind.party,
+    kind.partyName,
+    'taxId',
+    'addressDisplay',
+    'postingDate',
+    'postingTime',
+    'dueDate',
+    'returnAgainst',
+    'status',
+    'billNo',
+    'billDate',
+  ]);
+  const partyName = text(kind.partyName) || text(kind.party) || '';
+  const headMeta: DocMetaItem[] = [
+    {
+      key: 'party',
+      label: t(field(kind.party)?.title ?? 'accountingInvoice.columns.party'),
+      value: partyName,
+      strong: true,
+      span: 2,
+      sub:
+        [
+          values.taxId
+            ? t('accountingInvoice.partyTaxId', { taxId: values.taxId })
+            : '',
+          values.addressDisplay ?? '',
+        ]
+          .filter(Boolean)
+          .join('. ') || undefined,
+    },
+    ...(kind.key === 'purchase'
+      ? ([
+          {
+            key: 'billNo',
+            label: t(field('billNo')?.title ?? ''),
+            value: text('billNo'),
+          },
+          {
+            key: 'billDate',
+            label: t(field('billDate')?.title ?? ''),
+            value: text('billDate'),
+          },
+        ] satisfies DocMetaItem[])
+      : []),
+    {
+      key: 'postingDate',
+      label: t(field('postingDate')?.title ?? ''),
+      value: [
+        text('postingDate'),
+        values.setPostingTime === 'true' ? values.postingTime : '',
+      ]
+        .filter(Boolean)
+        .join(' '),
+    },
+    {
+      key: 'dueDate',
+      label: t(field('dueDate')?.title ?? ''),
+      value: text('dueDate'),
+      tone: overdue ? 'danger' : undefined,
+    },
+    {
+      key: 'returnAgainst',
+      label: t(field('returnAgainst')?.title ?? ''),
+      value: against ? (
+        againstPath && original.data?.data.number ? (
+          <Link to={againstPath} className='underline underline-offset-4'>
+            {original.data.data.number}
+          </Link>
+        ) : (
+          (original.data?.data.number ?? '')
+        )
+      ) : (
+        ''
+      ),
+    },
+    ...metaOf(places.head ?? [], taken),
+    ...metaOf(places.paid ?? [], taken),
+  ];
+
+  // ---- The item table: seven things a person compares; the rest opens under the row.
+  const columns: DocLineColumn[] = [
+    {
+      key: 'item',
+      header: t('accountingInvoice.doc.columns.item'),
+      role: 'name',
+    },
+    {
+      key: 'qty',
+      header: t('accountingInvoice.doc.columns.qty'),
+      role: 'quantity',
+      width: '6rem',
+    },
+    {
+      key: 'rate',
+      header: t('accountingInvoice.doc.columns.rate'),
+      role: 'rate',
+      width: '8rem',
+    },
+    {
+      key: 'percent',
+      header: t('accountingInvoice.doc.columns.percent'),
+      role: 'percent',
+      width: '5rem',
+    },
+    {
+      key: 'amount',
+      header: t('accountingInvoice.doc.columns.amount'),
+      role: 'amount',
+    },
+  ];
+  const cellText = (
+    table: 'items' | 'taxes' | 'paymentSchedule' | 'advances',
+    row: LineDraft,
+    name: string,
+  ): string =>
+    readText(
+      lineField(table, name),
+      row.values[name] ?? '',
+      cellUnit(table, name, row.values),
+      language,
+      t,
+      refs,
+    );
+  const stripNames = [
+    ...(itemPlaces.strip ?? []),
+    ...(itemPlaces.stripDiff ?? []),
+  ];
+  const readCells = (
+    table: 'items' | 'taxes' | 'paymentSchedule',
+    row: LineDraft,
+    cells: readonly Cell[],
+    diff: (name: string, values: Readonly<Record<string, string>>) => boolean,
+  ): ReactNode => {
+    const items = cells.flatMap(([name, surface]) => {
+      if (surface === 's') return [];
+      const found = lineField(table, name);
+      const value = cellText(table, row, name);
+      if (!found || !value || value === 'false') return [];
+      if ((surface === 'd' || surface === 'r') && !diff(name, row.values))
+        return [];
+      return [{ key: name, label: t(found.title), value }];
+    });
+    return items.length ? (
+      <DocMeta items={items} className='col-span-full' />
+    ) : null;
+  };
+
+  const linesSection = (
+    <DocSection
+      title={t('accountingInvoice.doc.items.title')}
+      count={itemRows.length}
+    >
+      <DocLines<LineDraft & { readonly id: string }>
+        mode='view'
+        rows={itemRows.map((row) => ({ ...row, id: row.key }))}
+        columns={columns}
+        rowLabel={(_row, index) =>
+          t('accountingInvoice.doc.items.row', { row: index + 1 })
+        }
+        renderCell={(row, column) => {
+          if (column.key === 'item')
+            return (
+              <span className='min-w-0 break-words'>
+                {cellText('items', row, 'itemName') ||
+                  cellText('items', row, 'itemCode')}
+              </span>
+            );
+          if (column.key === 'qty')
+            return [
+              cellText('items', row, 'qty'),
+              cellText('items', row, 'uom'),
+            ]
+              .filter(Boolean)
+              .join(' ');
+          if (column.key === 'rate') return cellText('items', row, 'rate');
+          if (column.key === 'percent')
+            return cellText('items', row, 'discountPercentage');
+          return cellText('items', row, 'amount');
+        }}
+        renderExpansion={(row) =>
+          readCells(
+            'items',
+            row,
+            stripNames.filter(
+              ([name]) =>
+                ![
+                  'itemCode',
+                  'itemName',
+                  'qty',
+                  'uom',
+                  'rate',
+                  'discountPercentage',
+                  'amount',
+                ].includes(name),
+            ),
+            (name, rowValues) => itemDiffShown(name, rowValues),
+          )
+        }
+      />
+    </DocSection>
+  );
+
+  const view = invoiceTotals(kind, values, taxRows, { approved, view: true });
+  const printed = view.total;
+  const totalsCard = (
+    <DocTotals
+      label={t(`accountingInvoice.doc.totalHead.${view.head}`)}
+      total={money(printed)}
+      lines={view.lines.map((line) => ({
+        key: line.key,
+        label: line.text
+          ? line.label
+          : t(`accountingInvoice.totals.${line.label}`),
+        value: money(line.value),
+        tone: line.tone,
+      }))}
+      progress={view.progress}
+      outstanding={
+        view.outstanding === undefined
+          ? undefined
+          : {
+              label: t('accountingInvoice.totals.outstanding'),
+              value: money(view.outstanding),
+            }
+      }
+      words={moneyInWords(Math.abs(printed), values.currency || 'VND')}
+    />
+  );
+
+  // ---- The groups after the lines: each drawn only when it holds something.
+  const taxColumns: DocLineColumn[] = [
+    {
+      key: 'description',
+      header: t('accountingInvoice.doc.columns.account'),
+      role: 'name',
+    },
+    {
+      key: 'rate',
+      header: t('accountingInvoice.columns.taxRate'),
+      role: 'percent',
+      width: '6.5rem',
+    },
+    {
+      key: 'taxAmount',
+      header: t('accountingInvoice.doc.columns.taxAmount'),
+      role: 'amount',
+    },
+    {
+      key: 'netAmount',
+      header: t('accountingInvoice.doc.columns.netAmount'),
+      role: 'amount',
+    },
+  ];
+  const taxFold = taxRows.length ? (
+    <DocFold key='taxes' view title={t('accountingInvoice.taxesTitle')}>
+      <div className='grid gap-3'>
+        <DocMeta items={metaOf(places.taxes ?? [])} />
+        <DocLines<LineDraft & { readonly id: string }>
+          mode='view'
+          rows={taxRows.map((row) => ({ ...row, id: row.key }))}
+          columns={taxColumns}
+          renderCell={(row, column) =>
+            column.key === 'description'
+              ? row.values.description || cellText('taxes', row, 'accountHead')
+              : cellText('taxes', row, column.key)
+          }
+          renderExpansion={(row) =>
+            readCells(
+              'taxes',
+              row,
+              [
+                ...(taxPlaces.strip ?? []),
+                ...(taxPlaces.stripDiff ?? []),
+              ].filter(
+                ([name]) =>
+                  ![
+                    'description',
+                    'rate',
+                    'taxAmount',
+                    'netAmount',
+                    'accountHead',
+                  ].includes(name),
+              ),
+              (name, rowValues) => plainDiffShown(name, rowValues),
+            )
+          }
+        />
+        {wise.length ? (
+          <DocLines<LineDraft & { readonly id: string }>
+            mode='view'
+            rows={wise.map((row) => ({ ...row, id: row.key }))}
+            columns={[
+              {
+                key: 'itemRow',
+                header: t('accountingInvoice.doc.columns.itemRow'),
+                role: 'text',
+                width: '6rem',
+              },
+              {
+                key: 'taxRow',
+                header: t('accountingInvoice.doc.columns.taxRow'),
+                role: 'text',
+                width: '6rem',
+              },
+              {
+                key: 'rate',
+                header: t('accountingInvoice.columns.taxRate'),
+                role: 'percent',
+                width: '6rem',
+              },
+              {
+                key: 'taxableAmount',
+                header: t('accountingInvoice.doc.columns.taxable'),
+                role: 'amount',
+              },
+              {
+                key: 'amount',
+                header: t('accountingInvoice.columns.taxAmount'),
+                role: 'amount',
+              },
+            ]}
+            renderCell={(row, column) =>
+              ['taxableAmount', 'amount'].includes(column.key)
+                ? money(amountOf(row.values[column.key]))
+                : column.key === 'rate'
+                  ? `${row.values.rate ?? ''}%`
+                  : (row.values[column.key] ?? '')
+            }
+          />
+        ) : null}
+      </div>
+    </DocFold>
+  ) : null;
+
+  const termsMeta = metaOf(places.terms ?? []);
+  const termsFold =
+    scheduleRows.length || advanceRows.length || termsMeta.length ? (
+      <DocFold key='terms' view title={t('accountingInvoice.doc.terms.title')}>
+        <div className='grid gap-3'>
+          <DocMeta items={termsMeta} />
+          {scheduleRows.length ? (
+            <DocLines<LineDraft & { readonly id: string }>
+              mode='view'
+              rows={scheduleRows.map((row) => ({ ...row, id: row.key }))}
+              columns={[
+                {
+                  key: 'paymentTerm',
+                  header: t('accountingInvoice.doc.columns.term'),
+                  role: 'name',
+                },
+                {
+                  key: 'dueDate',
+                  header: t('accountingInvoice.columns.dueDate'),
+                  role: 'text',
+                  width: '8rem',
+                },
+                {
+                  key: 'invoicePortion',
+                  header: t('accountingInvoice.columns.portion'),
+                  role: 'percent',
+                  width: '6rem',
+                },
+                {
+                  key: 'paymentAmount',
+                  header: t('accountingInvoice.doc.columns.scheduleAmount'),
+                  role: 'amount',
+                },
+                {
+                  key: 'outstanding',
+                  header: t('accountingInvoice.doc.columns.left'),
+                  role: 'amount',
+                },
+              ]}
+              renderCell={(row, column) =>
+                cellText('paymentSchedule', row, column.key)
+              }
+              renderExpansion={(row) =>
+                readCells(
+                  'paymentSchedule',
+                  row,
+                  ROW_PLACES.schedule.strip ?? [],
+                  (name, rowValues) => plainDiffShown(name, rowValues),
+                )
+              }
+            />
+          ) : null}
+          {advanceRows.length ? (
+            <DocLines<LineDraft & { readonly id: string }>
+              mode='view'
+              rows={advanceRows.map((row) => ({ ...row, id: row.key }))}
+              columns={[
+                {
+                  key: 'remarks',
+                  header: t('accountingInvoice.columns.advanceVoucher'),
+                  role: 'name',
+                },
+                {
+                  key: 'advanceAmount',
+                  header: t('accountingInvoice.doc.columns.advanceAmount'),
+                  role: 'amount',
+                },
+                {
+                  key: 'allocatedAmount',
+                  header: t('accountingInvoice.doc.columns.allocated'),
+                  role: 'amount',
+                },
+              ]}
+              renderCell={(row, column) =>
+                column.key === 'remarks'
+                  ? (row.values.remarks ?? '')
+                  : cellText('advances', row, column.key)
+              }
+            />
+          ) : null}
+        </div>
+      </DocFold>
+    ) : null;
+
+  const groupFold = (
+    key: string,
+    title: string,
+    group: readonly Cell[] | undefined,
+  ): ReactNode => {
+    const items = metaOf(group ?? [], taken);
+    return items.length ? (
+      <DocFold key={key} view title={title}>
+        <DocMeta items={items} />
+      </DocFold>
+    ) : null;
+  };
+
+  return (
+    <DocumentFrame
+      strip={strip}
+      top={
+        <DocView
+          cancelled={
+            cancelled ? t('accountingInvoice.doc.cancelled') : undefined
+          }
+          meta={headMeta}
+          afterApproval={afterApproval}
+        />
+      }
+      lines={linesSection}
+      totals={totalsCard}
+      after={
+        <>
+          {taxFold}
+          {termsFold}
+          {groupFold(
+            'writeOff',
+            t('accountingInvoice.writeOffTitle'),
+            places.writeOff,
+          )}
+          {groupFold(
+            'accounting',
+            t('accountingInvoice.accountingTitle'),
+            places.accounting,
+          )}
+          {groupFold('hold', t('accountingInvoice.hold.eyebrow'), places.hold)}
+          {groupFold('more', t('accountingInvoice.moreTitle'), places.more)}
+        </>
+      }
+      bar={bar}
+    />
+  );
+}

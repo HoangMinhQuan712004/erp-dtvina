@@ -56,6 +56,8 @@ export interface RecordPageContextValue {
   readonly save: () => Promise<void>;
   /** A save is running. */
   readonly saving: boolean;
+  /** The status path is left out of the header: the type's own badge is the one status label (an approved invoice says its payment status). */
+  readonly singleStatus?: boolean;
   /** Reads the record and its blocks again, such as after a step. */
   readonly reload: () => void;
   /** Changes after every reload, for blocks that read on their own (Tiến trình duyệt). */

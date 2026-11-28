@@ -1306,6 +1306,9 @@ Rules this frame carries out (the coordinator confirmed them, "Làm lại 2", "L
 5. **Required is a star; "không bắt buộc" is never written; a switch lives in a grid cell; a locked field is not grey**: dashed frame, normal text, a padlock.
 6. **The total is always in sight**: the right column from 64rem, the bar under it.
 7. **A state that is wrong or failed colours the whole block** (`DocTotals tone`, `DocErrorStrip`), not one word; the journal's balance strip (`DocBalance`) is job D's, built on the same tone.
+8. **One status label on a page** (job B, 2026-11-29). When the type's own badge already says the status (an approved invoice says "Chưa trả", "Đã trả"), `RecordPage singleStatus` leaves the step path out; two labels for one fact were the owner's complaint.
+9. **A line table beside a right column measures its own column, not the pane.** `DocLines` measures the whole pane, so a form with the 20rem totals column passes `layout` from a measure of the left column (`useColumnWidth` in `invoices/form.tsx`; item rows need about 740px). A quantity cell that carries a unit uses `role: 'rate'`: the `quantity` role has a 5.5rem card basis that squeezes number and unit.
+10. **A value a catalog has not named is not printed.** In a view, a catalog reference whose name has not been read is left out, never shown as its raw id.
 
 ## The list toolbar (`client/components/list-toolbar/`, job A of "Làm lại 3", 2026-11-29; `docs/design/accounting-ui.md` "Làm lại 3")
 

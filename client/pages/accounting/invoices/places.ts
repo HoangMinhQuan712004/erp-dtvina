@@ -1,0 +1,387 @@
+/**
+ * Where every stage-1 field of the two invoices stands on the screen, as `docs/design/accounting-ui.md` ("Làm lại 2", "Ô của từng
+ * loại chứng từ", tables 1.1 to 1.9) lists them, group by group. A cell is `[name, surface]`: `f` a field the person types or
+ * picks, `r` read-only and always shown, `d` read-only and shown only when it has a value or differs from its source, `s` written
+ * by the system (a column of the table, no cell on the screen). The counts of every group are the design's own and
+ * `tests/client/accounting-invoice-places.test.ts` holds them, and holds the union to the server's field list, so a field
+ * added on the server cannot be left without a place. The form and the view draw from these lists; they are the single
+ * source of "what is where", `kinds.ts` the one of "what shows when".
+ */
+export type Surface = 'f' | 'r' | 'd' | 's';
+export type Cell = readonly [name: string, surface: Surface];
+
+export type HeadGroup =
+  | 'head'
+  | 'paid'
+  | 'more'
+  | 'accounting'
+  | 'hold'
+  | 'lines'
+  | 'totals'
+  | 'taxes'
+  | 'writeOff'
+  | 'terms'
+  | 'status';
+
+export const SALES_PLACES: Readonly<
+  Partial<Record<HeadGroup, readonly Cell[]>>
+> = {
+  head: [
+    ['customer', 'f'],
+    ['customerName', 'r'],
+    ['taxId', 'r'],
+    ['isReturn', 'f'],
+    ['postingDate', 'f'],
+    ['postingTime', 'f'],
+    ['setPostingTime', 'f'],
+    ['dueDate', 'f'],
+    ['returnAgainst', 'f'],
+    ['addressDisplay', 'r'],
+    ['isDebitNote', 'f'],
+    ['updateOutstandingForSelf', 'f'],
+  ],
+  more: [
+    ['company', 'd'],
+    ['poNo', 'f'],
+    ['poDate', 'f'],
+    ['contactDisplay', 'd'],
+    ['contactMobile', 'd'],
+    ['contactEmail', 'd'],
+    ['territory', 'd'],
+    ['companyAddressDisplay', 'd'],
+    ['sellingPriceList', 'f'],
+    ['customerGroup', 'd'],
+    ['companyTaxId', 'd'],
+  ],
+  accounting: [
+    ['costCenter', 'f'],
+    ['debitTo', 'f'],
+    ['isOpening', 'f'],
+    ['remarks', 'f'],
+    ['againstIncomeAccount', 'd'],
+    ['useCompanyRoundoffCostCenter', 'f'],
+  ],
+  lines: [
+    ['items', 'f'],
+    ['totalQty', 'r'],
+  ],
+  totals: [
+    ['total', 'r'],
+    ['netTotal', 'd'],
+    ['totalTaxesAndCharges', 'd'],
+    ['applyDiscountOn', 'f'],
+    ['additionalDiscountPercentage', 'f'],
+    ['discountAmount', 'f'],
+    ['grandTotal', 'r'],
+    ['roundingAdjustment', 'd'],
+    ['roundedTotal', 'd'],
+    ['inWords', 'r'],
+    ['totalAdvance', 'd'],
+    ['outstandingAmount', 'r'],
+    ['disableRoundedTotal', 'f'],
+    ['additionalDiscountAccount', 'f'],
+    ['isCashOrNonTradeDiscount', 'f'],
+  ],
+  taxes: [
+    ['taxesAndCharges', 'f'],
+    ['taxes', 'f'],
+    ['otherChargesCalculation', 'd'],
+    ['itemWiseTaxDetails', 'd'],
+  ],
+  terms: [
+    ['allocateAdvancesAutomatically', 'f'],
+    ['advances', 'f'],
+    ['paymentTermsTemplate', 'f'],
+    ['paymentSchedule', 'f'],
+    ['ignoreDefaultPaymentTermsTemplate', 'f'],
+    ['onlyIncludeAllocatedPayments', 'f'],
+  ],
+  status: [['status', 'r']],
+};
+
+export const PURCHASE_PLACES: Readonly<
+  Partial<Record<HeadGroup, readonly Cell[]>>
+> = {
+  head: [
+    ['supplier', 'f'],
+    ['supplierName', 'r'],
+    ['taxId', 'r'],
+    ['dueDate', 'f'],
+    ['isReturn', 'f'],
+    ['postingDate', 'f'],
+    ['postingTime', 'f'],
+    ['setPostingTime', 'f'],
+    ['billNo', 'f'],
+    ['billDate', 'f'],
+    ['returnAgainst', 'f'],
+    ['billingAddressDisplay', 'r'],
+    ['updateOutstandingForSelf', 'f'],
+  ],
+  paid: [
+    ['isPaid', 'f'],
+    ['modeOfPayment', 'f'],
+    ['cashBankAccount', 'f'],
+    ['clearanceDate', 'f'],
+    ['paidAmount', 'f'],
+  ],
+  more: [
+    ['company', 'd'],
+    ['addressDisplay', 'd'],
+    ['contactDisplay', 'd'],
+    ['contactMobile', 'd'],
+    ['contactEmail', 'd'],
+    ['buyingPriceList', 'f'],
+    ['supplierGroup', 'd'],
+  ],
+  accounting: [
+    ['costCenter', 'f'],
+    ['creditTo', 'f'],
+    ['isOpening', 'f'],
+    ['againstExpenseAccount', 'd'],
+    ['remarks', 'f'],
+    ['useCompanyRoundoffCostCenter', 'f'],
+  ],
+  hold: [
+    ['onHold', 'f'],
+    ['releaseDate', 'f'],
+    ['holdComment', 'f'],
+  ],
+  lines: [
+    ['items', 'f'],
+    ['totalQty', 'r'],
+  ],
+  totals: [
+    ['total', 'r'],
+    ['netTotal', 'd'],
+    ['taxesAndChargesAdded', 'd'],
+    ['taxesAndChargesDeducted', 'd'],
+    ['totalTaxesAndCharges', 'd'],
+    ['applyDiscountOn', 'f'],
+    ['additionalDiscountPercentage', 'f'],
+    ['discountAmount', 'f'],
+    ['grandTotal', 'r'],
+    ['roundingAdjustment', 'd'],
+    ['roundedTotal', 'd'],
+    ['inWords', 'r'],
+    ['totalAdvance', 'd'],
+    ['outstandingAmount', 'r'],
+    ['disableRoundedTotal', 'f'],
+  ],
+  taxes: [
+    ['taxesAndCharges', 'f'],
+    ['taxes', 'f'],
+    ['otherChargesCalculation', 'd'],
+    ['itemWiseTaxDetails', 'd'],
+  ],
+  writeOff: [
+    ['writeOffAmount', 'f'],
+    ['writeOffAccount', 'f'],
+    ['writeOffCostCenter', 'f'],
+  ],
+  terms: [
+    ['allocateAdvancesAutomatically', 'f'],
+    ['advances', 'f'],
+    ['paymentTermsTemplate', 'f'],
+    ['paymentSchedule', 'f'],
+    ['ignoreDefaultPaymentTermsTemplate', 'f'],
+    ['onlyIncludeAllocatedPayments', 'f'],
+  ],
+  status: [['status', 'r']],
+};
+
+export type RowGroup = 'table' | 'strip' | 'stripDiff' | 'system';
+export type RowPlaces = Readonly<Partial<Record<RowGroup, readonly Cell[]>>>;
+
+/** The rows of every line table: the table's own columns, the strip under a row (typed, then read when different), the system's. */
+export const ROW_PLACES: Readonly<{
+  salesItems: RowPlaces;
+  purchaseItems: RowPlaces;
+  salesTaxes: RowPlaces;
+  purchaseTaxes: RowPlaces;
+  advances: RowPlaces;
+  schedule: RowPlaces;
+  itemWise: RowPlaces;
+}> = {
+  salesItems: {
+    table: [
+      ['itemCode', 'f'],
+      ['itemName', 'r'],
+      ['qty', 'f'],
+      ['uom', 'f'],
+      ['discountPercentage', 'f'],
+      ['rate', 'f'],
+      ['amount', 'r'],
+    ],
+    strip: [
+      ['description', 'f'],
+      ['conversionFactor', 'f'],
+      ['marginType', 'f'],
+      ['marginRateOrAmount', 'f'],
+      ['discountAmount', 'f'],
+      ['incomeAccount', 'f'],
+      ['itemTaxTemplate', 'f'],
+      ['costCenter', 'f'],
+      ['discountAccount', 'f'],
+    ],
+    stripDiff: [
+      ['stockUom', 'd'],
+      ['stockQty', 'd'],
+      ['priceListRate', 'd'],
+      ['rateWithMargin', 'd'],
+      ['netRate', 'd'],
+      ['netAmount', 'd'],
+      ['itemGroup', 'd'],
+      ['stockUomRate', 'd'],
+      ['distributedDiscountAmount', 'd'],
+    ],
+    system: [
+      ['itemTaxRate', 's'],
+      ['salesInvoiceItem', 's'],
+    ],
+  },
+  purchaseItems: {
+    table: [
+      ['itemCode', 'f'],
+      ['itemName', 'r'],
+      ['qty', 'f'],
+      ['uom', 'f'],
+      ['discountPercentage', 'f'],
+      ['rate', 'f'],
+      ['amount', 'r'],
+    ],
+    strip: [
+      ['description', 'f'],
+      ['conversionFactor', 'f'],
+      ['discountAmount', 'f'],
+      ['expenseAccount', 'f'],
+      ['itemTaxTemplate', 'f'],
+      ['costCenter', 'f'],
+      ['marginType', 'f'],
+      ['marginRateOrAmount', 'f'],
+    ],
+    stripDiff: [
+      ['stockUom', 'd'],
+      ['stockQty', 'd'],
+      ['priceListRate', 'd'],
+      ['netRate', 'd'],
+      ['netAmount', 'd'],
+      ['itemGroup', 'd'],
+      ['stockUomRate', 'd'],
+      ['rateWithMargin', 'd'],
+      ['distributedDiscountAmount', 'd'],
+    ],
+    system: [
+      ['itemTaxRate', 's'],
+      ['purchaseInvoiceItem', 's'],
+    ],
+  },
+  salesTaxes: {
+    table: [
+      ['chargeType', 'f'],
+      ['accountHead', 'f'],
+      ['rate', 'f'],
+      ['taxAmount', 'r'],
+      ['netAmount', 'r'],
+    ],
+    strip: [
+      ['rowId', 'f'],
+      ['costCenter', 'f'],
+      ['description', 'f'],
+      ['includedInPrintRate', 'f'],
+      ['dontRecomputeTax', 'f'],
+    ],
+    stripDiff: [
+      ['total', 'd'],
+      ['taxAmountAfterDiscountAmount', 'd'],
+      ['setByItemTaxTemplate', 'd'],
+    ],
+  },
+  purchaseTaxes: {
+    strip: [
+      ['category', 'f'],
+      ['rowId', 'f'],
+      ['includedInPrintRate', 'f'],
+      ['costCenter', 'f'],
+      ['description', 'f'],
+      ['dontRecomputeTax', 'f'],
+    ],
+    table: [
+      ['addDeductTax', 'f'],
+      ['chargeType', 'f'],
+      ['accountHead', 'f'],
+      ['rate', 'f'],
+      ['taxAmount', 'r'],
+      ['netAmount', 'r'],
+    ],
+    stripDiff: [
+      ['taxAmountAfterDiscountAmount', 'd'],
+      ['total', 'd'],
+      ['setByItemTaxTemplate', 'd'],
+    ],
+  },
+  advances: {
+    table: [
+      ['referenceType', 'r'],
+      ['referenceName', 'r'],
+      ['advanceAmount', 'r'],
+      ['allocatedAmount', 'f'],
+    ],
+    strip: [
+      ['remarks', 'd'],
+      ['referenceRow', 'd'],
+    ],
+  },
+  schedule: {
+    table: [
+      ['paymentTerm', 'f'],
+      ['dueDate', 'f'],
+      ['invoicePortion', 'f'],
+      ['paymentAmount', 'f'],
+    ],
+    strip: [
+      ['modeOfPayment', 'f'],
+      ['description', 'f'],
+      ['discountDate', 'f'],
+      ['discountType', 'f'],
+      ['discount', 'f'],
+      ['dueDateBasedOn', 'f'],
+      ['creditDays', 'f'],
+      ['creditMonths', 'f'],
+      ['discountValidityBasedOn', 'f'],
+      ['discountValidity', 'f'],
+    ],
+    stripDiff: [
+      ['paidAmount', 'd'],
+      ['outstanding', 'd'],
+      ['discountedAmount', 'd'],
+    ],
+  },
+  itemWise: {
+    table: [
+      ['itemRow', 'd'],
+      ['taxRow', 'd'],
+      ['rate', 'd'],
+      ['amount', 'd'],
+      ['taxableAmount', 'd'],
+    ],
+  },
+};
+
+/**
+ * Fields the server keeps but no screen draws, because stage 1 is one currency (VND): the currency itself and its rates, and the
+ * `base…` copy of every amount in the company's currency (equal to the amount, so showing both would say each figure twice). The
+ * payment status is the status label, set by the server. `tests/client/accounting-invoice-places.test.ts` holds that nothing
+ * else is missing.
+ */
+export const CARRIED: readonly string[] = [
+  'currency',
+  'conversionRate',
+  'priceListCurrency',
+  'plcConversionRate',
+  'partyAccountCurrency',
+  'accountCurrency',
+  'paymentStatus',
+];
+
+/** A `base…` copy of an amount (`baseTotal`, `baseRate`). */
+export const isBaseCopy = (name: string): boolean => /^base[A-Z]/u.test(name);

@@ -208,6 +208,8 @@ export interface RecordPageProps {
   readonly icon?: LucideIcon;
   /** Labels beside the name, in the header and in "Tóm tắt". */
   readonly badges?: (bundle: RecordPageBundle) => ReactNode;
+  /** True when the type's `badges` already say the status (an approved invoice: its payment status): the status path is then not drawn, so a page has one status label. */
+  readonly singleStatus?: (bundle: RecordPageBundle) => boolean;
   /** The side column's blocks after "Tóm tắt"; all of them by default. */
   readonly blocks?: readonly RecordBlock[];
   /** `false` for a type without Bình luận: they are neither read nor shown. */
@@ -557,6 +559,7 @@ function LoadedRecordPage({
   activity,
   icon,
   badges: badgesOf,
+  singleStatus: singleStatusOf,
   blocks,
   comments = true,
   sideFromPx = WIDE_PX,
@@ -739,6 +742,7 @@ function LoadedRecordPage({
     title,
     summary: summaryOf?.(data) ?? [],
     badges: badgesOf?.(data),
+    singleStatus: singleStatusOf?.(data) ?? false,
     blocks,
     quickActions: quickActionsOf?.(data) ?? [],
     editable,
@@ -1097,7 +1101,9 @@ function LoadedRecordPage({
           >
             {title}
           </h1>
-          <StatusPath status={status} process={process} />
+          {context.singleStatus ? null : (
+            <StatusPath status={status} process={process} />
+          )}
           {context.badges}
           {dirty && editable ? (
             <StatusBadge tone='warning' size='sm' data-slot='record-unsaved'>

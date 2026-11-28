@@ -22,7 +22,7 @@ import {
   checkConfigOf,
 } from '../../client/pages/accounting/invoices/kinds.js';
 import { draftFromOriginal } from '../../client/pages/accounting/invoices/draft.js';
-import { isFrozen } from '../../client/pages/accounting/invoices/notice-text.js';
+import { isFrozenDay } from '../../client/components/accounting-document/frozen-controls.js';
 
 const sales: CalcContext = { ...NO_CONTEXT, kind: 'sales' };
 
@@ -154,10 +154,10 @@ describe('a refusal of the server', () => {
 
 describe('the frozen books', () => {
   it('refuse a posting date on or before the closing day, never a later one', () => {
-    expect(isFrozen('2026-11-30', '2026-11-30')).toBe(true);
-    expect(isFrozen('2026-11-01', '2026-11-30')).toBe(true);
-    expect(isFrozen('2026-12-01', '2026-11-30')).toBe(false);
-    expect(isFrozen('2026-11-01', '')).toBe(false);
+    expect(isFrozenDay('2026-11-30', '2026-11-30')).toBe(true);
+    expect(isFrozenDay('2026-11-01', '2026-11-30')).toBe(true);
+    expect(isFrozenDay('2026-12-01', '2026-11-30')).toBe(false);
+    expect(isFrozenDay('2026-11-01', '')).toBe(false);
   });
 });
 

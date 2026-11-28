@@ -1,6 +1,6 @@
 // A1 (docs/design/accounting-audit-b.md, 3 and 4): the filters the reconciliation tool and the reports gained, and the card an
 // approved voucher is edited in (the `allow_on_submit` fields).
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   answerApi,
@@ -156,5 +156,54 @@ describe('the card of an approved voucher', () => {
     expect(patch?.json).toEqual({ values: { title: 'Mới' } });
     // Saved: the card closes again.
     expect(screen.queryByRole('textbox', { name: 'title' })).toBeNull();
+  });
+});
+
+describe('the rows of an approved invoice', () => {
+  it('sends the cell of a row that changed, under the row’s id, with the save of the card', async () => {
+    const calls: ApiCall[] = [];
+    const api = vi.fn((call: ApiCall) => {
+      calls.push(call);
+      return { data: [{ id: 'cc1', name: 'Chính', number: '' }] };
+    });
+    await renderWithApp(
+      <AfterApprovalEditor
+        type='salesInvoice'
+        id='si1'
+        record={{ id: 'si1', costCenter: '' }}
+        label={(key) => key}
+        rows={[
+          {
+            table: 'items',
+            title: 'Dòng hàng',
+            columns: [{ key: 'costCenter', label: 'Cost centre', kind: 'costCenter' }],
+            rows: [{ id: 'it1', name: '1. Laptop', values: { costCenter: 'cc1' } }],
+          },
+        ]}
+      />,
+      {
+        namespace: packageMetadata.name,
+        namespaces: { [packageMetadata.name]: enUS },
+        fetch: answerApi(api),
+      },
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Edit after approval' }));
+    const save = screen.getByRole('button', { name: 'Save changes' });
+    expect((save as HTMLButtonElement).disabled).toBe(true);
+    const row = document.querySelector('[data-slot="after-approval-rows"] li')!;
+    expect(row.textContent).toContain('1. Laptop');
+    const clear = within(row as HTMLElement).getAllByRole('button').find((b) => /clear|remove|×|xoá/iu.test(b.getAttribute('aria-label') ?? b.textContent ?? ''));
+    expect(clear).toBeDefined();
+    await user.click(clear!);
+    expect((save as HTMLButtonElement).disabled).toBe(false);
+    await user.click(save);
+    await waitFor(() => expect(calls.some((call) => call.method === 'PATCH')).toBe(true));
+    const patch = calls.find((call) => call.method === 'PATCH');
+    expect(patch?.path).toBe('documents/salesInvoice/records/si1');
+    expect(patch?.json).toEqual({
+      values: {},
+      lines: { items: [{ values: { id: 'it1', costCenter: null } }] },
+    });
   });
 });

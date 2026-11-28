@@ -26,3 +26,6 @@ export function useCreditText(): (warning: CreditWarning) => string {
   };
 }
 
+/** The reason of the server's note that a due date goes past what the payment terms allow (sales `SI`, purchase `PI`). */
+export const isDueBeyond = (reason: string): boolean =>
+  /^ACCOUNTING_(SI|PI)_DUE_DATE_BEYOND_TERMS$/u.test(reason);

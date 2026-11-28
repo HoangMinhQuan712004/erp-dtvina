@@ -1,7 +1,7 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { CircleAlert } from 'lucide-react';
 import {
+  useEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -9,13 +9,13 @@ import {
 } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
+import { usePageLeave } from '../../../routing/route-leave-boundary.js';
+
 import type { DocumentTypeDescription } from '#components/document-list';
 import { useDrawerHeadControls } from '#components/drawer-head';
 import { DRAWER_WIDTH } from '#components/drawer-widths';
 import { IconTile } from '#components/icon-tile';
-import { OverlayFooter } from '#components/overlay';
 import { RouteDrawer } from '#components/route-drawer';
-import { Alert, AlertTitle } from '#components/ui/alert';
 import { Skeleton } from '#components/ui/skeleton';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { useListData } from '#hooks/use-list-data';
@@ -35,14 +35,16 @@ import {
 } from '../../catalogs/form-model.js';
 import { useCatalogLinks } from '../../catalogs/links.js';
 import { catalogModule } from '../../catalogs/modules.js';
-import { draftFromOriginal, today, withPseudo, type InvoiceForm } from './draft.js';
-import { useInvoiceSettings } from './engine.js';
-import { InvoiceFields } from './form.js';
 import {
-  INVOICE_KINDS,
-  checkConfigOf,
-  type InvoiceKind,
-} from './kinds.js';
+  draftFromOriginal,
+  today,
+  withPseudo,
+  type InvoiceForm,
+} from './draft.js';
+import { useInvoiceSettings } from './engine.js';
+import { editedCells } from './edited.js';
+import { InvoiceForm as InvoiceFormView } from './form.js';
+import { INVOICE_KINDS, checkConfigOf, type InvoiceKind } from './kinds.js';
 
 interface Created {
   readonly id: string;
@@ -103,7 +105,7 @@ function CreateForm({
   const [problems, setProblems] = useState<Record<string, string>>({});
   const [failure, setFailure] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const dirtyRef = useRef(false);
+  const savedRef = useRef(false);
 
   // A return or a debit note starts from the invoice it is against.
   const against = params.get('returnAgainst') ?? '';
@@ -143,8 +145,18 @@ function CreateForm({
   const initial = against ? fromOriginal : fresh;
   const draft = typed ?? initial;
 
+  const edited = draft && initial ? editedCells(initial, draft) : 0;
+  const dirty = typed !== undefined && edited > 0;
+  const submitRef = useRef<() => Promise<void>>(async () => undefined);
+  const leave = usePageLeave(dirty && !busy, busy, () => setTyped(undefined), {
+    save: async () => {
+      await submitRef.current();
+      return savedRef.current;
+    },
+    summary: t('doc.leave.title', { count: edited }),
+  });
+
   function edit(next: CatalogDraft): void {
-    dirtyRef.current = true;
     setTyped(next);
     setProblems((held) =>
       draft ? untouchedProblems(held, draft, next) : held,
@@ -154,8 +166,14 @@ function CreateForm({
   async function submit(): Promise<void> {
     if (!description || !draft || busy) return;
     setFailure(undefined);
+    savedRef.current = false;
     const found = problemsText.local(
-      problemsOf(description, draft, (field) => t(field.title), checkConfigOf(kind)),
+      problemsOf(
+        description,
+        draft,
+        (field) => t(field.title),
+        checkConfigOf(kind),
+      ),
     );
     setProblems(found);
     if (Object.keys(found).length) {
@@ -198,7 +216,8 @@ function CreateForm({
     setBusy(false);
     if (!created) return;
     announceDataChange({ scopes: [`documents/${kind.type}`] });
-    dirtyRef.current = false;
+    savedRef.current = true;
+    leave.allow();
     toaster.show({
       type: 'success',
       title: t(`${kind.copy}.created`, { number: created.number ?? '' }),
@@ -208,6 +227,10 @@ function CreateForm({
       { replace: true },
     );
   }
+
+  useEffect(() => {
+    submitRef.current = submit;
+  });
 
   // No `<form>` (the overlay would count it as unsaved after saving); Ctrl+Enter saves, Enter in a cell moves down.
   function onKeyDown(event: KeyboardEvent): void {
@@ -225,7 +248,6 @@ function CreateForm({
   return (
     <RouteDrawer
       title={title}
-      dirty={() => dirtyRef.current && typed !== undefined}
       bare
       expandable
       resizeKey={`documents.${kind.type}`}
@@ -235,62 +257,58 @@ function CreateForm({
         className='flex min-h-full flex-col'
         data-slot='invoice-create-drawer'
       >
-        <CreateHead
-          kind={kind}
-          eyebrow={t(`${kind.copy}.new`)}
-          title={title}
-        />
-        <div className='flex-1 px-4 py-5 sm:px-6'>
-          <fieldset
-            ref={rootRef}
-            disabled={busy}
-            onKeyDown={onKeyDown}
-            className='@container/overlay flex min-w-0 flex-col gap-4'
-          >
-            {failure ? (
-              <Alert variant='destructive'>
-                <CircleAlert />
-                <AlertTitle>{failure}</AlertTitle>
-              </Alert>
-            ) : null}
-            {form !== 'regular' ? (
-              <p
-                data-slot='against-note'
-                className='rounded-lg border bg-muted/40 px-3 py-2 text-sm'
-              >
-                {t(`accountingInvoice.against.${form}`, {
-                  number:
-                    typeof original.data?.data.number === 'string'
-                      ? original.data.data.number
-                      : '',
-                })}
-              </p>
-            ) : null}
-            {description && draft && ready ? (
-              <InvoiceFields
-                kind={kind}
-                description={description}
-                draft={draft}
-                onChange={edit}
-                problems={problems}
-                idPrefix={`${kind.key}-new`}
-              />
-            ) : (
+        {leave.dialog}
+        <CreateHead kind={kind} eyebrow={t(`${kind.copy}.new`)} title={title} />
+        <fieldset
+          ref={rootRef}
+          disabled={busy}
+          onKeyDown={onKeyDown}
+          className='@container/overlay flex min-h-0 min-w-0 flex-1 flex-col'
+        >
+          {description && draft && ready ? (
+            <InvoiceFormView
+              kind={kind}
+              description={description}
+              draft={draft}
+              onChange={edit}
+              problems={problems}
+              idPrefix={`${kind.key}-new`}
+              failure={failure}
+              strip={
+                form !== 'regular' ? (
+                  <p
+                    data-slot='against-note'
+                    className='mb-4 rounded-lg border bg-muted/40 px-3 py-2 text-sm'
+                  >
+                    {t(`accountingInvoice.against.${form}`, {
+                      number:
+                        typeof original.data?.data.number === 'string'
+                          ? original.data.data.number
+                          : '',
+                    })}
+                  </p>
+                ) : undefined
+              }
+              save={{
+                primary: {
+                  label: t(`${kind.copy}.save`),
+                  onSelect: () => void submit(),
+                },
+                busy,
+                edited,
+                onDiscard: () => {
+                  setTyped(undefined);
+                  setProblems({});
+                  setFailure(undefined);
+                },
+              }}
+            />
+          ) : (
+            <div className='px-3 py-4 @min-[40rem]/overlay:px-6'>
               <Skeleton className='h-24 w-full' />
-            )}
-          </fieldset>
-        </div>
-        <OverlayFooter
-          className='sticky bottom-0 z-10'
-          primary={{
-            label: t(`${kind.copy}.save`),
-            busy,
-            pendingLabel: t('catalogs.common.adding'),
-            disabled: !description || !draft,
-            onClick: () => void submit(),
-          }}
-          errorCount={Object.keys(problems).length}
-        />
+            </div>
+          )}
+        </fieldset>
       </div>
     </RouteDrawer>
   );

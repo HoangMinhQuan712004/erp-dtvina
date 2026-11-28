@@ -1,6 +1,9 @@
 /** Lời Việt của màn hoá đơn bán và hoá đơn mua (docs/design/accounting-ui.md mục 5). */
+import { doc, payDialog } from './doc-vi-VN.js';
 
 export const messages = {
+  doc,
+  payDialog,
   sales: {
     title: 'Hoá đơn bán',
     description: 'Lập, duyệt (ghi sổ) và theo dõi tiền khách còn nợ.',
