@@ -164,7 +164,7 @@ function Failure({
             })}
           </span>
           {onExport ? (
-            <Button type='button' variant='outline' onClick={onExport}>
+            <Button type='button' variant='secondary' onClick={onExport}>
               <FileSpreadsheetIcon aria-hidden />
               {t('accountingReports.export')}
             </Button>
@@ -196,7 +196,7 @@ function Failure({
                   failure.message || t('accountingReports.states.failed'),
               })}
         </span>
-        <Button type='button' variant='outline' onClick={onRetry}>
+        <Button type='button' variant='secondary' onClick={onRetry}>
           <RefreshCwIcon aria-hidden />
           {t('accountingReports.states.retry')}
         </Button>
@@ -265,7 +265,7 @@ export function ReportState({
               className='flex flex-wrap items-center gap-3 text-sm text-muted-foreground'
             >
               <span>{t('accountingReports.states.working')}</span>
-              <Button type='button' variant='outline' size='sm' onClick={report.stop}>
+              <Button type='button' variant='secondary' size='sm' onClick={report.stop}>
                 {t('accountingReports.states.stop')}
               </Button>
             </div>
@@ -280,7 +280,7 @@ export function ReportState({
           <AlertTitle>{t('accountingReports.states.stoppedTitle')}</AlertTitle>
           <AlertDescription className='flex flex-col items-start gap-3'>
             <span>{t('accountingReports.states.stopped')}</span>
-            <Button type='button' variant='outline' onClick={report.retry}>
+            <Button type='button' variant='secondary' onClick={report.retry}>
               <RefreshCwIcon aria-hidden />
               {t('accountingReports.states.again')}
             </Button>

@@ -42,6 +42,42 @@ export interface DataTablePaginationProps<
   readonly countPending?: boolean;
   /** A list paged by cursor: which moves are possible, from the server rather than the row count. */
   readonly pageBounds?: DataTablePageBounds;
+  /**
+   * Page numbers instead of "Page N of M" (the owner's rule: lists page by number): `‹‹ ‹ 1 2 3 … 9 › ››`, and with one
+   * page only there is no pager at all. Off for the tables that have not been reviewed with it.
+   */
+  readonly numbered?: boolean;
+}
+
+/** A slot of the number row: a page, or a gap standing for the pages left out. */
+export type PageSlot = number | 'gap-before' | 'gap-after';
+
+/**
+ * The page numbers to draw: the first, the last (unless the last is not known), the current one and its neighbours, with a
+ * gap where pages are left out. Seven slots at most, so the row fits a phone. `known` is false when the count stopped at
+ * a cap: then the last page is not drawn, a gap says there are more, and the next page is shown while one exists.
+ */
+// eslint-disable-next-line react-refresh/only-export-components -- a pure helper, exported so its rules can be tested
+export function pageSlots(
+  current: number,
+  count: number,
+  known: boolean,
+  hasNext: boolean,
+): PageSlot[] {
+  if (known && count <= 7)
+    return Array.from({ length: count }, (_, index) => index + 1);
+  const slots: PageSlot[] = [];
+  const last = known ? count : current + (hasNext ? 1 : 0);
+  const from = Math.max(2, current - 1);
+  const to = Math.min(known ? count - 1 : last, current + 1);
+  slots.push(1);
+  if (from > 2) slots.push('gap-before');
+  for (let page = from; page <= to; page += 1) slots.push(page);
+  if (known) {
+    if (to < count - 1) slots.push('gap-after');
+    if (count > 1) slots.push(count);
+  } else if (hasNext) slots.push('gap-after');
+  return slots;
 }
 
 const DEFAULT_PAGE_SIZE_OPTIONS: readonly number[] = [10, 20, 30, 40, 50];
@@ -60,6 +96,7 @@ export function DataTablePagination<TData>({
   disabled = false,
   countPending = false,
   pageBounds,
+  numbered = false,
   className,
   ...props
 }: DataTablePaginationProps<TData>): ReactElement {
@@ -76,6 +113,9 @@ export function DataTablePagination<TData>({
   const options = pageSizeOptions.includes(pageSize)
     ? pageSizeOptions
     : [...pageSizeOptions, pageSize].sort((a, b) => a - b);
+  // One page and nothing before or after it: there is nothing to turn, so no pager at all (it comes back with the next page).
+  if (numbered && !countPending && !canPrevious && !canNext && pageIndex === 0)
+    return <div data-slot='data-table-pager-none' hidden />;
 
   return (
     <div
@@ -134,6 +174,83 @@ export function DataTablePagination<TData>({
             </SelectContent>
           </Select>
         </div>
+        {numbered ? (
+          <nav
+            aria-label={t('listToolbar.pager.label')}
+            data-slot='data-table-pager'
+            className={cn(
+              'flex shrink-0 items-center gap-1 tabular-nums',
+              countPending && 'invisible',
+            )}
+          >
+            <Button
+              variant='outline'
+              size='icon-sm'
+              className='hidden pointer-coarse:size-11 lg:flex'
+              aria-label={t('dataTable.firstPage', { defaultValue: 'Go to first page' })}
+              onClick={() => table.setPageIndex(0)}
+              disabled={disabled || !canPrevious}
+            >
+              <ChevronsLeftIcon />
+            </Button>
+            <Button
+              variant='outline'
+              size='icon-sm'
+              className='pointer-coarse:size-11'
+              aria-label={t('dataTable.previousPage', { defaultValue: 'Go to previous page' })}
+              onClick={() => table.previousPage()}
+              disabled={disabled || !canPrevious}
+            >
+              <ChevronLeftIcon />
+            </Button>
+            {pageSlots(pageIndex + 1, pageCount, !capped, canNext).map((slot) =>
+              typeof slot === 'string' ? (
+                <span
+                  key={slot}
+                  aria-hidden
+                  className='px-1 text-sm text-muted-foreground'
+                >
+                  …
+                </span>
+              ) : (
+                <Button
+                  key={slot}
+                  variant={slot === pageIndex + 1 ? 'default' : 'ghost'}
+                  size='icon-sm'
+                  className='pointer-coarse:size-11'
+                  aria-label={t('listToolbar.pager.page', { page: slot })}
+                  aria-current={slot === pageIndex + 1 ? 'page' : undefined}
+                  data-slot='data-table-page-number'
+                  disabled={disabled}
+                  onClick={() => table.setPageIndex(slot - 1)}
+                >
+                  {slot}
+                </Button>
+              ),
+            )}
+            <Button
+              variant='outline'
+              size='icon-sm'
+              className='pointer-coarse:size-11'
+              aria-label={t('dataTable.nextPage', { defaultValue: 'Go to next page' })}
+              onClick={() => table.nextPage()}
+              disabled={disabled || !canNext}
+            >
+              <ChevronRightIcon />
+            </Button>
+            <Button
+              variant='outline'
+              size='icon-sm'
+              className='hidden pointer-coarse:size-11 lg:flex'
+              aria-label={t('dataTable.lastPage', { defaultValue: 'Go to last page' })}
+              onClick={() => table.setPageIndex(pageCount - 1)}
+              disabled={disabled || !canNext || capped}
+            >
+              <ChevronsRightIcon />
+            </Button>
+          </nav>
+        ) : (
+          <>
         <div
           className={cn(
             'shrink-0 text-sm whitespace-nowrap tabular-nums',
@@ -202,6 +319,8 @@ export function DataTablePagination<TData>({
             <ChevronsRightIcon />
           </Button>
         </div>
+          </>
+        )}
       </div>
     </div>
   );

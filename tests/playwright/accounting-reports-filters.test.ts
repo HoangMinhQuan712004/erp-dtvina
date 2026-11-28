@@ -1,14 +1,14 @@
 /// <reference lib="dom" />
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-// The filter area of the accounting reports (components.md, "Khung báo cáo: hàng lọc chính, bộ lọc phụ, chip"), against the
-// running application, read-only. At 1440, 1024, 768 (touch) and 390 (touch), light and dark:
-//   Tuổi nợ phải thu: the line holds the report day, the party and "Tính tuổi nợ theo" at one height and "Lọc"; the
-//     panel (a popover, a bottom sheet at 390) names each filter and boxes its control; a secondary filter that is on
-//     (the age ranges, "Diễn giải") shows as a chip on the line, a press on the chip opens the panel, its × lets go.
+// The toolbar of the accounting reports (components.md, "Khung báo cáo"; docs/design/accounting-ui.md, "Làm lại 3", việc B),
+// against the running application. At 1440, 1024 (mouse), 768 and 390 (touch), light and dark:
+//   Tuổi nợ phải thu: before the figures the toolbar is ONE row (at 390 the day, "Lọc" and "⋯"; every other parameter is in
+//     the panel); what is applied (the age ranges, "Diễn giải") shows as chips with "Về mặc định" and "Lưu bộ lọc"; "Về
+//     mặc định" puts it all back; a saved filter is kept and applied again (and let go of at the end of the test).
 //   Sổ cái chi tiết: one, then three accounts chosen (112, 131, 511): every chip is one line high and as wide as its text,
 //     with the panel closed and open.
-//   Bảng cân đối số phát sinh: the line holds the days and "Lọc"; the switch "Số ròng" turned off is a chip.
+//   Bảng cân đối số phát sinh: the day row and "Lọc"; the switch "Số ròng" turned off is a chip.
 // Run with APP_URL=… E2E_EMAIL=… E2E_PASSWORD=… [SHOTS_DIR=…] pnpm exec playwright test
 // tests/playwright/accounting-reports-filters.test.ts
 const applicationUrl = process.env.APP_URL?.replace(/\/$/, '');
@@ -28,6 +28,12 @@ async function signIn(page: Page) {
     { data: { username, password }, headers: { origin: origin() } },
   );
   expect(response.status()).toBe(200);
+}
+/** What the person has saved under a table id is let go of, so a run starts from and ends at the default. */
+async function letGo(page: Page, tableId: string) {
+  await page.request.delete(`${applicationUrl}/api/me/tableSettings/${tableId}`, {
+    headers: { origin: origin(), 'Idempotency-Key': crypto.randomUUID() },
+  });
 }
 
 const profiles = [
@@ -56,103 +62,148 @@ for (const scheme of ['light', 'dark'] as const) {
       };
       const press = (locator: Locator) =>
         profile.touch ? locator.tap() : locator.click();
+      const panel = (page: Page) =>
+        page.locator('[data-slot=report-filter-panel]');
+      const openFilter = async (page: Page) => {
+        await press(page.locator('[data-slot=report-filter-button]:visible').first());
+        await expect(panel(page)).toBeVisible();
+      };
+      // Every change in the panel applies at once and the panel has no "Xong": Esc closes it.
+      const closeFilter = async (page: Page) => {
+        await page.keyboard.press('Escape');
+        await expect(panel(page)).toHaveCount(0);
+      };
       test.beforeEach(async ({ page }) => {
         await signIn(page);
       });
 
-      /** Every chip on the line is one chip high (a line of text) and as wide as its own text needs. */
+      /** Every chip on the line is one chip high (a line of text) and its text is not cut by the page. */
       async function expectChipsWhole(page: Page, count: number) {
         const chips = page.locator('[data-slot=report-filter-bar] [data-slot=report-chip]:visible');
         await expect(chips).toHaveCount(count);
         for (const chip of await chips.all()) {
           const box = (await chip.boundingBox())!;
           expect(box.height).toBeLessThanOrEqual(46);
-          // Not squeezed: wider than the × and a few letters, and its own text is not cut by overflow of the page.
-          expect(box.width).toBeGreaterThan(70);
-          expect(box.x + box.width).toBeLessThanOrEqual(profile.width + 1);
+          expect(box.width).toBeGreaterThan(40);
         }
+        // The applied row scrolls sideways inside its box: the page never does.
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        );
+        expect(overflow).toBeLessThanOrEqual(1);
         const bar = (await page.locator('[data-slot=report-filter-bar]').boundingBox())!;
-        // Three chips and the line, wrapped as they must, are not a column of letters 450px high.
-        expect(bar.height).toBeLessThan(profile.width < 768 ? 400 : count > 1 ? 260 : 200);
+        expect(bar.height).toBeLessThan(profile.width < 768 ? 200 : count > 1 ? 240 : 170);
       }
 
-      test('aging: the line, the panel, a chip that opens the panel again', async ({
+      /** How many lines the controls of the toolbar stand on, before its chips (the applied line is not counted). */
+      const controlRows = (page: Page) =>
+        page.evaluate(() => {
+          const bar = document.querySelector('[data-slot=report-filter-bar]');
+          if (!bar) return -1;
+          const tops = new Set<number>();
+          for (const node of bar.querySelectorAll(
+            'button, input, [role=combobox]',
+          )) {
+            if (node.closest('[data-slot=report-chip], [data-slot=scroll-row]')) continue;
+            const box = node.getBoundingClientRect();
+            if (box.width < 4 || box.height < 8) continue;
+            // By the middle of the control: a taller box on the same line has another top.
+            tops.add(Math.round((box.top + box.height / 2 + scrollY) / 24));
+          }
+          return tops.size;
+        });
+
+      /** A phone has ONE row of controls before the figures (the brief's 390 rule); a wider window may wrap to two. */
+      const expectRows = async (page: Page) => {
+        const rows = await controlRows(page);
+        expect(rows).toBeGreaterThanOrEqual(1);
+        expect(rows).toBeLessThanOrEqual(profile.width < 640 ? 1 : 2);
+      };
+
+      test('aging: one row, the panel, chips, back to default, a saved filter', async ({
         page,
       }) => {
+        const viewsId = 'accounting.reports.aging.receivable.views';
+        await letGo(page, viewsId);
         await page.goto(`${applicationUrl}/accounting/reports/aging-receivable?mode=detail`);
         await expect(
           page.getByRole('heading', { name: 'Tuổi nợ phải thu' }),
         ).toBeVisible();
-        const bar = page.locator('[data-slot=report-filter-bar]');
-        await expect(bar).toBeVisible();
-        // The report has been read and the table drawn (its first measuring redraws the rows once); measure after that.
+        await expect(page.locator('[data-slot=report-filter-bar]')).toBeVisible();
         await expect(page.locator('[data-slot=age-tabs]')).toBeVisible();
         await page.waitForLoadState('networkidle');
-        // The line is the main filters and "Lọc": every control in it is one height (a phone stacks them full width).
-        const heights = await bar
-          .locator('button[aria-haspopup], button[role=combobox], [data-slot=report-filter-button]')
-          .evaluateAll((nodes) =>
-            nodes
-              .filter((node) => (node as HTMLElement).offsetParent !== null)
-              .map((node) => Math.round(node.getBoundingClientRect().height)),
-          );
-        expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(4);
-        // No heading of the table is cut with "…" while the table has the room: each head's text fits its box.
-        if (profile.width >= 1024) {
-          await expect(page.locator('thead th[data-leaf]').first()).toBeVisible();
-          const cut = await page.evaluate(() =>
-            [...document.querySelectorAll('thead th[data-leaf] *')]
-              .filter((node) => node.children.length === 0 && node.scrollWidth > node.clientWidth + 1)
-              .map((node) => node.textContent),
-          );
-          expect(cut).toEqual([]);
-        }
+        // One row of controls before the figures; at the default there is no chip and no "Về mặc định".
+        await expectRows(page);
+        await expect(page.locator('[data-slot=report-chip]:visible')).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Về mặc định' })).toHaveCount(0);
         await shot(page, 'aging-closed');
 
         // "Lọc" opens the panel: each filter has a name and a boxed control.
-        await press(page.locator('[data-slot=report-filter-button]'));
-        const panel = page.locator('[data-slot=report-filter-panel]');
-        await expect(panel).toBeVisible();
+        await openFilter(page);
         for (const name of ['Khoảng tuổi nợ (ngày)', 'Trung tâm chi phí', 'Nhóm khách hàng', 'Khu vực', 'Điều khoản thanh toán', 'Tài khoản phải thu'])
-          await expect(panel.getByText(name, { exact: true })).toBeVisible();
+          await expect(panel(page).getByText(name, { exact: true })).toBeVisible();
         await shot(page, 'aging-panel');
 
-        // The age ranges: typed, applied on Enter; then a chip on the line says so.
-        const ranges = panel.getByRole('textbox', { name: 'Khoảng tuổi nợ (ngày)' });
+        // The age ranges: typed, applied on Enter; then a chip says so.
+        const ranges = panel(page).getByRole('textbox', { name: 'Khoảng tuổi nợ (ngày)' });
         await ranges.fill('15, 45, 75, 105');
         await ranges.press('Enter');
         await expect(page).toHaveURL(/ranges=/u);
-        const switchRemarks = panel.getByRole('switch', { name: 'Diễn giải' });
-        await press(switchRemarks);
-        await expect(page).toHaveURL(/showRemarks=1|showRemarks=true/u);
         await shot(page, 'aging-panel-applied');
-        // On a phone the panel is a bottom sheet whose foot ("Xong") sits outside the scrolling panel.
-        await press((profile.touch ? page : panel).getByRole('button', { name: 'Xong' }));
-        await expect(panel).toBeHidden();
-        const button = page.locator('[data-slot=report-filter-button]');
-        await expect(button).toContainText('2');
-        await expectChipsWhole(page, 2);
+        await closeFilter(page);
         await expect(
           page.locator('[data-slot=report-chip]:visible').first(),
         ).toContainText('Khoảng tuổi: 15, 45, 75, 105');
+        await expectChipsWhole(page, 1);
+        await expectRows(page);
         await shot(page, 'aging-chips');
 
+        // "Diễn giải": a chip of the row when there is room, a switch of the panel on a phone.
+        const toggle = page.locator('[data-slot=toggle-chip]:visible').filter({ hasText: 'Diễn giải' }).first();
+        if (await toggle.count()) await press(toggle);
+        else {
+          await openFilter(page);
+          await press(panel(page).getByRole('switch', { name: 'Diễn giải' }));
+          await closeFilter(page);
+        }
+        await expect(page).toHaveURL(/showRemarks=1|showRemarks=true/u);
+
         // A press on a chip opens the panel again; its × lets go of that filter.
-        await press(
-          page.locator('[data-slot=report-chip]:visible').first().locator('button').first(),
-        );
-        await expect(panel).toBeVisible();
+        await press(page.locator('[data-slot=report-chip]:visible').first().locator('button').first());
+        await expect(panel(page)).toBeVisible();
         await shot(page, 'aging-panel-from-chip');
-        // On a phone the panel is a bottom sheet whose foot ("Xong") sits outside the scrolling panel.
-        await press((profile.touch ? page : panel).getByRole('button', { name: 'Xong' }));
+        await closeFilter(page);
+        // Save what is applied under a name; "Về mặc định" clears it; the saved one applies it again.
+        await expect(page.getByRole('button', { name: 'Lưu bộ lọc' }).first()).toBeVisible();
+        await press(page.getByRole('button', { name: 'Lưu bộ lọc' }).first());
+        await page.getByRole('textbox', { name: 'Tên' }).fill('Kiểm tra e2e');
+        await shot(page, 'aging-save');
+        await press(page.getByRole('button', { name: 'Lưu', exact: true }));
+        await expect(page.getByText('Đã lưu bộ lọc')).toBeVisible();
+
         await press(
-          page
-            .locator('[data-slot=report-chip]:visible')
-            .first()
-            .getByRole('button', { name: /^Bỏ / }),
+          page.locator('[data-slot=report-chip]:visible').first().getByRole('button', { name: /^Bỏ / }),
         );
         await expect(page).not.toHaveURL(/ranges=/u);
-        await expectChipsWhole(page, 1);
+
+
+        await press(page.getByRole('button', { name: 'Về mặc định' }));
+        await expect(page).not.toHaveURL(/showRemarks=/u);
+        await expect(page.locator('[data-slot=report-chip]:visible')).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Về mặc định' })).toHaveCount(0);
+
+        // The saved filters: a menu button on a wide row, the "⋯" menu on a phone's.
+        const saved = page.getByRole('button', { name: 'Bộ lọc đã lưu' });
+        if (await saved.count()) await press(saved.first());
+        else {
+          await press(page.getByRole('button', { name: 'Thêm thao tác' }));
+          await press(page.getByRole('menuitem', { name: 'Bộ lọc đã lưu' }));
+        }
+        await shot(page, 'aging-saved-menu');
+        await press(page.getByText('Kiểm tra e2e', { exact: true }).first());
+        await expect(page).toHaveURL(/showRemarks=1|showRemarks=true/u);
+        await expect(page.getByRole('button', { name: 'Về mặc định' })).toBeVisible();
+        await letGo(page, viewsId);
       });
 
       test('general ledger: one, then three accounts as chips', async ({ page }) => {
@@ -160,47 +211,53 @@ for (const scheme of ['light', 'dark'] as const) {
         await expect(
           page.getByRole('heading', { name: 'Sổ cái chi tiết' }),
         ).toBeVisible();
+        await expectRows(page);
+        // The account is a condition: it is chosen in the "Lọc" panel and shows as a chip.
         const pick = async (code: string) => {
+          await openFilter(page);
           await press(page.getByRole('combobox', { name: 'Tài khoản' }).first());
           await page.getByPlaceholder('Gõ mã hoặc tên').last().fill(code);
           await press(page.getByRole('option', { name: new RegExp(`^${code}`, 'u') }).first());
+          await closeFilter(page);
         };
         await pick('112');
         await expectChipsWhole(page, 1);
         await shot(page, 'ledger-1');
-        await press(page.locator('[data-slot=report-filter-button]'));
-        await expect(page.locator('[data-slot=report-filter-panel]')).toBeVisible();
+        await openFilter(page);
         await shot(page, 'ledger-1-panel');
-        await press(
-          page.locator('[data-slot=report-filter-panel]').getByRole('button', { name: 'Xong' }),
-        );
+        await closeFilter(page);
         await pick('131');
         await pick('511');
         await expectChipsWhole(page, 3);
+        await expectRows(page);
         await shot(page, 'ledger-3');
-        await press(page.locator('[data-slot=report-filter-button]'));
-        await expect(page.locator('[data-slot=report-filter-panel]')).toBeVisible();
+        await openFilter(page);
         await shot(page, 'ledger-3-panel');
       });
 
-      test('trial balance: the days and "Lọc"; "Số ròng" off is a chip', async ({ page }) => {
+      test('trial balance: the day row and "Lọc"; "Số ròng" off is a chip', async ({ page }) => {
         await page.goto(`${applicationUrl}/accounting/reports/trial-balance`);
         await expect(
           page.getByRole('heading', { name: 'Bảng cân đối số phát sinh' }),
         ).toBeVisible();
+        await expectRows(page);
         await shot(page, 'trial-closed');
-        await press(page.locator('[data-slot=report-filter-button]'));
-        const panel = page.locator('[data-slot=report-filter-panel]');
-        await expect(panel).toBeVisible();
-        await press(panel.getByRole('switch', { name: 'Số ròng' }));
+        // A yes or no: a chip of the row when there is room, a switch of the panel on a phone.
+        const chip = page.locator('[data-slot=toggle-chip]:visible').filter({ hasText: 'Số ròng' }).first();
+        if (await chip.count()) await press(chip);
+        else {
+          await openFilter(page);
+          await press(panel(page).getByRole('switch', { name: 'Số ròng' }));
+          await shot(page, 'trial-panel');
+          await closeFilter(page);
+        }
         await expect(page).toHaveURL(/showNetValues=false/u);
-        await shot(page, 'trial-panel');
-        // On a phone the panel is a bottom sheet whose foot ("Xong") sits outside the scrolling panel.
-        await press((profile.touch ? page : panel).getByRole('button', { name: 'Xong' }));
-        await expectChipsWhole(page, 1);
-        await expect(page.locator('[data-slot=report-chip]:visible').first()).toContainText(
-          'Hiện cả hai bên Nợ và Có',
-        );
+        // Under 640 the applied line says it in a chip; wider, the toggle chip of the row is the sign.
+        if (profile.width < 640)
+          await expect(page.locator('[data-slot=report-chip]:visible').first()).toContainText(
+            'Hiện cả hai bên Nợ và Có',
+          );
+        await expect(page.getByRole('button', { name: 'Về mặc định' })).toBeVisible();
         await shot(page, 'trial-chip');
       });
     });

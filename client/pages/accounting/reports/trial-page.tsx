@@ -37,9 +37,9 @@ import {
 } from '#components/accounting-report/report-frame';
 import {
   FilterChip,
-  ReportFilterBar,
   type ReportFilter,
 } from '#components/accounting-report/filter-bar';
+import { ReportToolbar } from '#components/accounting-report/report-toolbar';
 import { useReportExport } from '#components/accounting-report/report-hooks';
 import {
   DataTable,
@@ -595,9 +595,11 @@ export function TrialBalancePage(): ReactElement {
     on: boolean,
     apply: (next: boolean) => void,
     off: boolean,
+    chipLabel: string,
   ): ReportFilter => ({
     key,
     kind: 'switch',
+    toggle: { label: chipLabel, set: apply, value: checked },
     label: title,
     hint,
     control: <SwitchFilter label={title} checked={checked} onChange={apply} />,
@@ -640,6 +642,7 @@ export function TrialBalancePage(): ReactElement {
       filters.showZeroValues,
       (showZeroValues) => screen.update({ showZeroValues }),
       false,
+      t('accountingReports.filters.showZeroTitle'),
     ),
     // Net is the first value: its chip shows while it is off, and the chip's × turns it back on.
     {
@@ -651,6 +654,7 @@ export function TrialBalancePage(): ReactElement {
         !filters.showNetValues,
         (showNetValues) => screen.update({ showNetValues }),
         true,
+        t('accountingReports.filters.showNetTitle'),
       ),
       chips: (
         <FilterChip
@@ -670,6 +674,7 @@ export function TrialBalancePage(): ReactElement {
         !filters.showGroupAccounts,
         (showGroupAccounts) => screen.update({ showGroupAccounts }),
         true,
+        t('accountingReports.filters.showGroupsTitle'),
       ),
       chips: (
         <FilterChip
@@ -687,6 +692,7 @@ export function TrialBalancePage(): ReactElement {
       filters.showOpeningEntries,
       (showOpeningEntries) => screen.update({ showOpeningEntries }),
       false,
+      t('accountingReports.filters.chipOpening'),
     ),
   ];
   return (
@@ -718,10 +724,11 @@ export function TrialBalancePage(): ReactElement {
       ]}
       exporting={exporter.button}
       filterBar={
-        <ReportFilterBar
+        <ReportToolbar
+          viewsId='accounting.reports.trialBalance.views'
           main={
             <DateRangeField
-              className='w-full sm:w-72'
+              className='w-full sm:w-72 max-sm:[&_button>svg:first-child]:hidden'
               label={t('accountingReports.filters.range')}
               from={filters.from}
               to={filters.to}
@@ -731,15 +738,6 @@ export function TrialBalancePage(): ReactElement {
           }
           filters={secondary}
           filtered={active > 0 || filters.showUnclosedProfitLoss}
-          onClearSecondary={() =>
-            screen.update({
-              costCenters: [],
-              showZeroValues: false,
-              showNetValues: true,
-              showGroupAccounts: true,
-              showOpeningEntries: false,
-            })
-          }
           onClear={screen.clear}
         />
       }

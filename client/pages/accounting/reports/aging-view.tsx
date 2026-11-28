@@ -66,6 +66,7 @@ function pagingProps(paging: AgingViewProps['paging']) {
   };
   return {
     manualPagination: true as const,
+    numberedPages: true as const,
     rowCount: paging.total,
     paginationState,
     onPaginationChange: ((updater) => {

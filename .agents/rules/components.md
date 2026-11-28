@@ -1187,7 +1187,7 @@ Every accounting report stands in `ReportPage` (`#components/accounting-report/r
 - Table or cards is `DataTable`'s own choice (`renderCard`, from the width of its place, never the window, because the same screen sits beside a drawer); the report supplies a card per row and the table's fixed lines supply their card too. Heads are sticky through `DataTable` ("A long list keeps its toolbar and column heads in view").
 - A line opens its voucher as a child route of the report (a drawer), keeping the search; closing returns to the report with the same filters. Without view permission on the voucher type the click shows a toast instead.
 - Export posts to `accounting/reports/export` through `useReportExport` (operation key, progress dialog, auto-download); the Excel history names the report from the file name prefix (`typeTitle` in `client/pages/excel/hooks.ts`).
-- The filter area is still `ReportFilterBar` (its "Lọc" is a secondary button now; replacing it by `ListToolbar` is NOT done yet, see docs/design/accounting-ui.md job B) ("The report filter frame" below): what is chosen in the panel always shows on the line as chips.
+- The filter area is `ReportToolbar` (`#components/accounting-report/report-toolbar`, "The report toolbar" below); `ReportFilterBar` stays only for the reconciliation page (job C of "Làm lại 3"), and goes with it.
 - Test it from `tests/client/accounting-reports.test.tsx`; flows in `tests/playwright/accounting-reports-flows.test.ts`.
 
 ### Ageing, tax statement and the module home (U10, 2026-11-28, `docs/design/accounting-ui.md` 8.3, 8.5 and 9)
@@ -1220,6 +1220,20 @@ The six accounting reports (general ledger, party ledger, trial balance, receiva
 **Ageing columns (accounting-ui.md 8.3).** Chi tiết: Ngày, Đối tượng, Loại chứng từ, Số chứng từ, Hạn, Số tiền hoá đơn, Đã trả, Giảm trừ, Còn nợ, Chưa đến hạn, the ranges, Tuổi (ngày), Trung tâm chi phí. Tổng hợp: Đối tượng, Trả trước, Số tiền hoá đơn, Đã trả, Giảm trừ, Còn nợ, Chưa đến hạn, the ranges, then (receivable only) Hạn mức, Nhóm, Khu vực as real columns. "Chưa đến hạn" comes before the first range in both modes, so a row's slices add up to its "Còn nợ".
 
 **Route names on the Kế toán home.** The "Công nợ đầu kỳ" card points at the route `accountingOpeningInvoices` (also in `.agents/rules/accounting.md`).
+
+## The report toolbar (R2-B, 2026-11-29)
+
+`ReportToolbar` replaces the parameter row of every report except reconciliation. Before the figures there is ONE row of controls: the day or period, "Lọc" (a popover; a bottom sheet under 768), "Bộ lọc đã lưu", and at the right the presentation options and the yes/no toggle chips ("Đã huỷ", "Đầu kỳ", "Diễn giải"…). Under 640 the row is the day, "Lọc" and "⋯" (reset and saved filters) and nothing else: conditions, options and toggles live in the panel, so a phone reaches the figures with one row of controls above them.
+
+- What is applied shows as chips in a second line that exists only then (a `ScrollRow`: sideways scroll, no scrollbar, a fade at the edge that has more), ending with "Về mặc định" and "Lưu bộ lọc". With nothing applied there is no second line and no reset; a lone condition-less change (a toggle) shows "Về mặc định" at the end of row one.
+- The panel has no "Xong" and no count on "Lọc": every change applies at once, Esc closes it. A press on a chip opens the panel; its × lets go of that filter.
+- A filter with `toggle: { label, set, value }` is a chip of the row when wide, a switch in the panel when narrow (and a chip of the applied line while on). Saved filters are the URL's filter keys without `page`, `pageSize`, `sortBy`, `sortDir`, kept per person under the table id `accounting.reports.<report>.views`.
+- Buttons follow four tiers across the reports: primary (one per screen), secondary (Lọc, Xuất Excel, Mở hết, the state alerts' retry), ghost or link, icon. Nothing is blue-outlined; filter chips are not buttons.
+- Long text in a ledger cell is `CutText` (`#components/cut-text`): one line, "…", and the whole text in a tooltip only while it is really cut: on hover with a mouse, on a 450 ms press with a finger (moving more than 8px is a scroll and cancels it; the phone's own menu is suppressed). A `title` is not enough: it never shows under a finger.
+- A column the person sized is never auto-hidden (`autoHide` is left off while `widths[id]` is set) and a drag really widens it. The ledger draws eight one-line columns only when its place is 1200px or more; a 1440 window with the side bar open gives 1094px, so it gets the two-line layout (the description is the second line of the Chứng từ column and widens with it). Measured on Sổ cái at 1440, 50 rows: cut cells 84 of 337 (25 %) in the eight-column layout, 44 of 300 (15 %) now.
+- A report page is numbered: `1 2 … N` with `‹‹ ‹ › ››`, 44px targets under touch, `aria-current` on the page; one page draws no pager. When the count stopped at its cap the last page is not drawn and a "…" says there are more (`pageSlots`, `DataTable numberedPages`).
+- Sổ cái and Sổ chi tiết hide "Số dư đầu kỳ" and "Số dư cuối kỳ" when no account is chosen (they mean nothing then): the strip is two cells.
+- Tests: `tests/client/accounting-report-toolbar.test.tsx`, `tests/playwright/accounting-reports-filters.test.ts` (control rows, chips, back to default, a saved filter that is let go at the end) and `-flows.test.ts`.
 
 ## The report filter frame: one main line, a panel, chips (owner, 2026-11-28)
 

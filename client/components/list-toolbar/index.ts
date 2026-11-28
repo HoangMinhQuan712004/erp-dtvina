@@ -15,6 +15,7 @@ export {
   type ToggleDeclaration,
 } from './model.js';
 export { ToolbarOverlay } from './overlay.js';
+export { ScrollRow } from './scroll-row.js';
 export { QuickTabs, ToggleChip, ToggleChips } from './quick-tabs.js';
 export {
   SaveViewButton,

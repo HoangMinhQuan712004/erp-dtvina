@@ -179,6 +179,7 @@ const TaxQuery = z
     to: day,
     parties: list.optional(),
     costCenters: list.optional(),
+    showCancelled: flag.optional(),
     page: pageNumber.optional(),
     limit: limit.optional(),
   })
@@ -289,6 +290,7 @@ const ExportBody = z.discriminatedUnion('report', [
           to: day,
           parties: arr.optional(),
           costCenters: arr.optional(),
+          showCancelled: z.boolean().optional(),
         })
         .strict(),
       locale,
@@ -540,7 +542,7 @@ export const accountingReportRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'Invoice list by VAT rate',
         description:
-          'The approved sales or purchase invoices of a period split by the rate of each line: not taxed, not declared, 0, 5, 8, 10 % and other. A return is negative. `rows` are the `page` (from 1) of `limit` rows, never cutting a rate group across (a group larger than 1.5 times `limit` is cut into pages, `pageGroups` says which part stands on the page); `groups` and `total` cover everything, `pageCount` is the pages there are. Needs `accounting.reports` view.',
+          'The approved sales or purchase invoices of a period split by the rate of each line: not taxed, not declared, 0, 5, 8, 10 % and other. A return is negative. With `showCancelled` the cancelled invoices are listed too (marked `cancelled`, left out of every figure). `rows` are the `page` (from 1) of `limit` rows, never cutting a rate group across (a group larger than 1.5 times `limit` is cut into pages, `pageGroups` says which part stands on the page); `groups` and `total` cover everything, `pageCount` is the pages there are. Needs `accounting.reports` view.',
         operationId: 'getAccountingTaxStatement',
         responses: { '200': dataResponse(anyData), ...errors },
       }),

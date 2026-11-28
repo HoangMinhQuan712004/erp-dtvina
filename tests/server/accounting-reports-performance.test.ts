@@ -333,7 +333,7 @@ test('the reports on a ledger of a hundred thousand lines: time, statements, pla
         page: 40,
         sort: { by: 'debit', dir: 'desc' },
       }),
-    'generalLedger: grouped by account, page 3 of 100': () =>
+    'generalLedger deep: grouped by account, page 3 of 100': () =>
       service.generalLedger({
         filters: { from, to, groupBy: 'account' },
         limit: 100,

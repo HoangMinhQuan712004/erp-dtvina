@@ -239,6 +239,7 @@ The process that writes clears its own entry at once. Permissions are never cach
 | Notification settings            | 5 s, cleared by the writer                | `server/notification-settings/service.ts:71,335` |
 | API key names in the audit trail | 5 min                                     | `server/audit/service.ts:290`                    |
 | Audit filter modules             | 60 s                                      | `server/routes/audit.ts:175`                     |
+| Ageing result rows               | 60 s per process, up to 60 s stale on a ledger write made by another process; the writer clears its own at once; the Excel export never reads it | `server/accounting/reports/result-cache.ts` |
 | Approval flow versions           | none needed: rows never change            | `server/approval/service.ts:309`                 |
 | Process parameter versions       | none needed: rows never change            | `server/process/parameters.ts:76`                |
 | Per-request memo                 | one request (`AsyncLocalStorage`)         | `server/telemetry/request-store.ts:23`           |

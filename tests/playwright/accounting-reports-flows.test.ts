@@ -77,6 +77,26 @@ for (const profile of profiles) {
       await signIn(page);
     });
 
+    /** "Lọc" opens the panel of conditions (a popover at tablet widths and up, a sheet on a phone). */
+    const openFilter = (page: Page) =>
+      press(page.locator('[data-slot=report-filter-button]:visible').first());
+    // Every change in the panel applies at once and the panel has no "Xong": Esc closes it.
+    const closeFilter = async (page: Page) => {
+      await page.keyboard.press('Escape');
+      await expect(page.locator('[data-slot=report-filter-panel]')).toHaveCount(0);
+    };
+    /** A yes or no: a chip on the row when there is room, a switch in the panel when the row is a phone's. */
+    async function flip(page: Page, name: RegExp) {
+      const chip = page
+        .locator('[data-slot=toggle-chip]:visible')
+        .filter({ hasText: name })
+        .first();
+      if (await chip.count()) return press(chip);
+      await openFilter(page);
+      await press(page.getByRole('switch', { name }));
+      await closeFilter(page);
+    }
+
     /** The days of the range field, as the field reads them ("01/11/2026 – 30/11/2026"). */
     const rangeText = (page: Page) =>
       page.locator('[data-slot=date-range-field] button').first().innerText();
@@ -109,9 +129,11 @@ for (const profile of profiles) {
       expect(days).toMatch(/^01\/\d{2}\/\d{4} – \d{2}\/\d{2}\/\d{4}$/u);
 
       // Account 131 from the picker.
+      await openFilter(page);
       await press(page.getByRole('combobox', { name: 'Tài khoản' }).first());
       await page.getByPlaceholder('Gõ mã hoặc tên').last().fill('131');
       await press(page.getByRole('option', { name: /131/u }).first());
+      await closeFilter(page);
       await expect(page.locator('[data-slot=report-chip]:visible').first()).toContainText('131');
       await expect(page).toHaveURL(/accounts=/u);
 
@@ -217,16 +239,13 @@ for (const profile of profiles) {
         page.getByRole('heading', { name: 'Sổ chi tiết công nợ' }),
       ).toBeVisible();
       await pickThisMonth(page);
-      // Folded behind "Lọc" below 1056px of bar, on the line above it: the party is in the panel or on the line.
-      const picker = page.getByRole('combobox', { name: 'Đối tượng đã chọn' }).first();
-      const filter = page.getByRole('button', { name: /^Lọc/u }).first();
-      if (!(await picker.isVisible()) && (await filter.isVisible())) await press(filter);
-      await press(picker);
+      // The party is a condition: it is chosen in the "Lọc" panel and shows as a chip.
+      await openFilter(page);
+      await press(page.getByRole('combobox', { name: 'Đối tượng đã chọn' }).first());
       await page.getByPlaceholder('Gõ mã hoặc tên').last().fill('Minh Phát');
       await press(page.getByRole('option', { name: /Minh Phát/u }).first());
+      await closeFilter(page);
       await expect(page.locator('[data-slot=report-chip]:visible').first()).toContainText('Minh Phát');
-      if (await page.getByRole('button', { name: 'Xong' }).isVisible())
-        await press(page.getByRole('button', { name: 'Xong' }));
       await expect(page.locator('[data-line=group]').first()).toContainText(
         'Minh Phát',
       );
@@ -403,12 +422,8 @@ for (const profile of profiles) {
       await shot(page, 'flow6-net');
 
       // Off: both sides show for 111, and the totals still agree.
-      const filter = page.getByRole('button', { name: /^Lọc/u }).first();
-      if (await filter.isVisible()) await press(filter);
-      await press(page.getByRole('switch', { name: /Số ròng|Mỗi cột chỉ một bên/u }));
+      await flip(page, /Số ròng|Mỗi cột chỉ một bên/u);
       await expect(page).toHaveURL(/showNetValues=false/u);
-      if (await page.getByRole('button', { name: 'Xong' }).isVisible())
-        await press(page.getByRole('button', { name: 'Xong' }));
       await expect.poll(sides).toEqual([true, true]);
       const total = page
         .locator('[data-line=total], [data-slot=trial-total]')
@@ -462,8 +477,10 @@ for (const profile of profiles) {
       await expect(page).not.toHaveURL(/sortBy=/u);
       await expect(head('balance')).toBeVisible();
 
-      // Widen Diễn giải by dragging the handle at its right edge.
-      const remarks = head('remarks');
+      // Widen the column that carries Diễn giải by dragging the handle at its right edge: its own column when the table has
+      // room for eight (1200px and more), the Chứng từ column (the description is its second line) in the two-line layout
+      // a 1440 window with the side bar open gets.
+      const remarks = (await head('remarks').count()) ? head('remarks') : head('voucher');
       const widthBefore = (await remarks.boundingBox())!.width;
       const handle = remarks.locator('[data-slot=data-table-resize]');
       const box = (await handle.boundingBox())!;
@@ -504,7 +521,7 @@ for (const profile of profiles) {
       await expect(head('debit')).toBeVisible();
       await expect(head('balance')).toHaveCount(0);
       expect(
-        Math.abs((await head('remarks').boundingBox())!.width - widened),
+        Math.abs((await remarks.boundingBox())!.width - widened),
       ).toBeLessThan(24);
       await shot(page, 'flow7-reloaded');
 

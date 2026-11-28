@@ -6,7 +6,8 @@ import type {
   DataTableSavedViews,
   DataTableToggle,
 } from './model.js';
-import { QuickTabs, ToggleChips } from './quick-tabs.js';
+import { QuickTabs, ToggleChip, ToggleChips } from './quick-tabs.js';
+import { ScrollRow } from './scroll-row.js';
 import type { SavedViewsStore } from './saved-views.js';
 
 /**
@@ -47,12 +48,15 @@ export function ListToolbarReset({
 export function ListToolbarApplied({
   chips,
   hasChips,
+  toggleChips = [],
   modified,
   savedViews,
   store,
 }: {
   readonly chips: ReactNode;
   readonly hasChips: boolean;
+  /** Toggle chips that are on while the toolbar is folded (under 640px): they show first in the row, a press turns one off. */
+  readonly toggleChips?: readonly DataTableToggle[];
   /** The tab, a toggle or a condition departs from the default. */
   readonly modified: boolean;
   readonly savedViews?: DataTableSavedViews;
@@ -61,11 +65,15 @@ export function ListToolbarApplied({
   // Without a condition chip there is no row: "Về mặc định" then stands at the end of the toolbar row
   // (`ListToolbarReset`), so a changed tab or the "Đã huỷ" chip never adds a line.
   if (!hasChips) return null;
+  // Under 640px the row is one line that scrolls sideways, with a fade at the edge that has more behind it.
   return (
-    <div
+    <ScrollRow
       data-slot='applied-row'
-      className='flex min-w-0 flex-wrap items-center gap-1.5 pointer-coarse:gap-y-3'
+      className='items-center gap-1.5 sm:flex-wrap sm:overflow-visible pointer-coarse:gap-y-3 max-sm:flex-nowrap max-sm:*:shrink-0 max-sm:[&_[data-slot=data-table-filter-chip-item]]:shrink-0 max-sm:[&_[data-slot=data-table-filter-chip-item]]:max-w-none max-sm:[&_[data-slot=data-table-filter-chip]]:max-w-none max-sm:[&_[data-slot=data-table-filter-chip]_*]:whitespace-nowrap'
     >
+      {toggleChips.map((toggle) => (
+        <ToggleChip key={toggle.key} toggle={toggle} />
+      ))}
       {chips}
       <AppliedActions
         modified={modified}
@@ -73,6 +81,6 @@ export function ListToolbarApplied({
         store={store}
         query={savedViews?.query ?? ''}
       />
-    </div>
+    </ScrollRow>
   );
 }

@@ -138,6 +138,7 @@ export const messages = {
     },
   },
   tax: {
+    showCancelled: 'Hiện cả hoá đơn đã huỷ trong kỳ, có nhãn và không cộng vào số nào',
     kind: 'Loại hoá đơn',
     sales: 'Bán ra',
     purchase: 'Mua vào',
@@ -343,6 +344,8 @@ export const messages = {
     groupAccount: 'Gộp theo tài khoản',
     groupParty: 'Gộp theo đối tượng',
     groupVoucher: 'Gộp theo chứng từ',
+    chipCancelled: 'Đã huỷ',
+    chipOpening: 'Đầu kỳ',
     showCancelledTitle: 'Chứng từ đã huỷ',
     showCancelled: 'Hiện cả chứng từ đã huỷ',
     showOpeningTitle: 'Bút toán đầu kỳ',

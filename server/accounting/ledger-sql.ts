@@ -4,6 +4,7 @@ import type { DatabaseConnection } from '@nocobase/db';
 import type { Knex } from 'knex';
 
 import { numberOf } from './posting-math.js';
+import { clearResultCache } from './reports/result-cache.js';
 import { DIMENSION_COLUMNS } from './posting-types.js';
 
 /**
@@ -43,12 +44,19 @@ const insertAll = async (
 export const insertGl = async (
   tx: DatabaseConnection,
   rows: readonly GlRow[],
-): Promise<void> => insertAll(await tx.client<Knex>(), GL_TABLE, rows);
+): Promise<void> => {
+  // The ageing and ledger results held in memory are older than this write (reports/result-cache.ts).
+  clearResultCache();
+  await insertAll(await tx.client<Knex>(), GL_TABLE, rows);
+};
 
 export const insertPle = async (
   tx: DatabaseConnection,
   rows: readonly PleRow[],
-): Promise<void> => insertAll(await tx.client<Knex>(), PLE_TABLE, rows);
+): Promise<void> => {
+  clearResultCache();
+  await insertAll(await tx.client<Knex>(), PLE_TABLE, rows);
+};
 
 /** A row of `advance_payment_ledger_entries` (accounting.md 2.3). */
 export type AdvanceRow = Record<string, unknown>;
@@ -183,6 +191,7 @@ export async function markGlCancelled(
   voucherType: string,
   voucherNo: string,
 ): Promise<void> {
+  clearResultCache();
   const knex = await tx.client<Knex>();
   await knex(GL_TABLE)
     .where({ voucher_type: voucherType, voucher_no: voucherNo })
@@ -196,6 +205,7 @@ export async function delinkPleOf(
   voucherType: string,
   voucherNo: string,
 ): Promise<void> {
+  clearResultCache();
   const knex = await tx.client<Knex>();
   await knex(PLE_TABLE)
     .where({ voucher_type: voucherType, voucher_no: voucherNo })

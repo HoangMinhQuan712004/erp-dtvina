@@ -3,6 +3,7 @@ import { useRef, type KeyboardEvent, type ReactElement } from 'react';
 import { cn } from 'cn';
 
 import type { DataTableQuickTabs, DataTableToggle } from './model.js';
+import { ScrollRow } from './scroll-row.js';
 
 /**
  * The quick tabs of a list (docs/design/accounting-ui.md, "Mô hình lọc chung"): words with a 2px line under the chosen
@@ -43,12 +44,12 @@ export function QuickTabs({
       // Under 640px the toggle chips drop under the tabs, so they never cover a tab that scrolls past them.
       className='flex items-end justify-between gap-3 sm:border-b sm:border-border max-sm:flex-col max-sm:items-stretch max-sm:gap-1'
     >
-      <div
+      <ScrollRow
         ref={listRef}
         role='tablist'
         aria-label={tabs.label}
         data-slot='quick-tabs'
-        className='flex min-w-0 gap-0.5 overflow-x-auto sm:-mb-px pointer-coarse:gap-1 max-sm:border-b max-sm:border-border'
+        className='gap-0.5 sm:-mb-px pointer-coarse:gap-1 max-sm:border-b max-sm:border-border'
       >
         {tabs.tabs.map((tab, index) => {
           const selected = tab.value === tabs.value;
@@ -75,7 +76,7 @@ export function QuickTabs({
             </button>
           );
         })}
-      </div>
+      </ScrollRow>
       {trailing}
     </div>
   );
@@ -87,8 +88,10 @@ export function QuickTabs({
  */
 export function ToggleChip({
   toggle,
+  className,
 }: {
   readonly toggle: DataTableToggle;
+  readonly className?: string;
 }): ReactElement {
   const Icon = toggle.on ? EyeIcon : EyeOffIcon;
   return (
@@ -100,10 +103,11 @@ export function ToggleChip({
       data-toggle={toggle.key}
       data-state={toggle.on ? 'on' : 'off'}
       className={cn(
-        'relative mb-1 inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-[13px] whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-2',
+        'relative inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-[13px] whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-2',
         toggle.on
           ? 'bg-accent font-medium text-accent-foreground'
           : 'bg-muted text-muted-foreground hover:text-foreground',
+        className,
       )}
       onClick={() => toggle.onChange(!toggle.on)}
     >
@@ -123,7 +127,7 @@ export function ToggleChips({
   return (
     <div
       data-slot='toggle-chips'
-      className='flex shrink-0 items-center gap-1.5 max-sm:self-end'
+      className='flex shrink-0 items-center gap-1.5 sm:mb-1 max-sm:self-end'
     >
       {toggles.map((toggle) => (
         <ToggleChip key={toggle.key} toggle={toggle} />

@@ -139,7 +139,7 @@ export function DataTableSearch({
         type='search'
         aria-keyshortcuts={shortcut ? '/' : undefined}
         // The browser's own clear button would sit beside ours.
-        className='[&::-webkit-search-cancel-button]:appearance-none'
+        className='text-ellipsis [&::-webkit-search-cancel-button]:appearance-none'
         enterKeyHint='search'
         aria-label={label}
         {...(combobox

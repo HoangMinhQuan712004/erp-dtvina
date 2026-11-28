@@ -1,9 +1,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { ListFilter } from 'lucide-react';
 import {
-  createContext,
   useCallback,
-  useContext,
   useMemo,
   useState,
   type ReactElement,
@@ -24,6 +22,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '#components/ui/sheet';
+import { PanelContext, type PanelControl } from './filter-chip.js';
 import { PHONE_QUERY, useMediaQuery } from '#components/list-detail/layout';
 
 /**
@@ -35,12 +34,6 @@ import { PHONE_QUERY, useMediaQuery } from '#components/list-detail/layout';
  * popover on a tablet and a desktop, a bottom sheet on a phone. The panel mounts only while open, so the controls are
  * never twice in the page for a screen reader.
  */
-
-interface PanelControl {
-  /** Opens the panel: a chip's body asks for it. */
-  readonly open: () => void;
-}
-const PanelContext = createContext<PanelControl | null>(null);
 
 /** A secondary filter of a report: its row in the panel and what it shows on the line while it is on. */
 export interface ReportFilter {
@@ -57,65 +50,13 @@ export interface ReportFilter {
   readonly on: boolean;
   /** The chips of this filter on the line while it is on (`FilterChip`, `PickChip` or `ChipList`). */
   readonly chips?: ReactNode;
-}
-
-/** A chip on the line: the filter's name and value, a press opens the panel, the × lets go. */
-export function FilterChip({
-  label,
-  text,
-  onRemove,
-}: {
-  readonly label: string;
-  readonly text: string;
-  readonly onRemove: () => void;
-}): ReactElement {
-  const { t } = useTranslation();
-  const panel = useContext(PanelContext);
-  const full = label ? `${label}: ${text}` : text;
-  return (
-    <span
-      data-slot='report-chip'
-      data-filter-chip
-      className='inline-flex h-8 max-w-80 shrink-0 items-center rounded-md bg-accent pr-1 text-[13px] pointer-coarse:h-11'
-    >
-      <button
-        type='button'
-        title={full}
-        aria-label={full}
-        className='min-w-0 truncate rounded-sm pr-1 pl-2 text-left focus-visible:outline-2 focus-visible:outline-ring'
-        onClick={() => panel?.open()}
-      >
-        {label ? (
-          <span className='text-muted-foreground'>{label}: </span>
-        ) : null}
-        {text}
-      </button>
-      <button
-        type='button'
-        aria-label={t('accountingReports.filters.remove', { name: full })}
-        className='relative inline-flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:size-8 pointer-coarse:after:absolute pointer-coarse:after:-inset-2 pointer-coarse:after:content-[""]'
-        onClick={onRemove}
-      >
-        <XMark />
-      </button>
-    </span>
-  );
-}
-
-function XMark(): ReactElement {
-  return (
-    <svg
-      viewBox='0 0 24 24'
-      className='size-3.5'
-      fill='none'
-      stroke='currentColor'
-      strokeWidth='2'
-      strokeLinecap='round'
-      aria-hidden
-    >
-      <path d='M18 6 6 18M6 6l12 12' />
-    </svg>
-  );
+  /** `ReportToolbar` only: a yes or no shown as a toggle chip ("Đã huỷ") on a wide row, with its short text and its setter. */
+  readonly toggle?: {
+    readonly label: string;
+    readonly set: (on: boolean) => void;
+    /** Whether the switch is on (`on` above is whether it departs from its first value). Without it, `on`. */
+    readonly value?: boolean;
+  };
 }
 
 export function ReportFilterBar({
@@ -282,3 +223,6 @@ export function ReportFilterBar({
     </PanelContext.Provider>
   );
 }
+
+
+export { FilterChip } from './filter-chip.js';

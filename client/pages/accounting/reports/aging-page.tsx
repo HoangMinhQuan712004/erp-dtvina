@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { ArrowLeftIcon, HourglassIcon } from 'lucide-react';
+import { HourglassIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { Outlet } from 'react-router';
 
@@ -10,9 +10,8 @@ import {
   ReportState,
 } from '#components/accounting-report/report-frame';
 import { useReportExport } from '#components/accounting-report/report-hooks';
-import { Button } from '#components/ui/button';
 
-import { AgingFilterBar, ModeSwitch } from './aging-filters.js';
+import { AgingFilterBar } from './aging-filters.js';
 import { rangeLabels, type AgingKind } from './aging-model.js';
 import {
   AgingDetail,
@@ -81,28 +80,13 @@ function AgingScreen({ kind }: { readonly kind: AgingKind }): ReactElement {
       }))}
       exporting={exporter.button}
       filterBar={
-        <div className='flex min-w-0 flex-col gap-3'>
-          <div className='flex flex-wrap items-center gap-3'>
-            <ModeSwitch mode={filters.mode} onChange={screen.setMode} />
-            {filters.mode === 'detail' && filters.via === 'summary' ? (
-              <Button
-                type='button'
-                variant='ghost'
-                data-slot='aging-back'
-                className='pointer-coarse:min-h-11'
-                onClick={screen.backToSummary}
-              >
-                <ArrowLeftIcon aria-hidden />
-                {t('accountingReports.aging.backToSummary')}
-              </Button>
-            ) : null}
-          </div>
-          <AgingFilterBar
-            filters={filters}
-            onChange={screen.update}
-            onClear={screen.clear}
-          />
-        </div>
+        <AgingFilterBar
+          filters={filters}
+          onChange={screen.update}
+          onClear={screen.clear}
+          onModeChange={screen.setMode}
+          {...(filters.via === 'summary' ? { onBack: screen.backToSummary } : {})}
+        />
       }
     >
       <div data-slot='aging-body' className='flex min-w-0 flex-col gap-4'>

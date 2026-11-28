@@ -986,6 +986,7 @@ export function DocumentListPage({
             data={current || rows.length ? rows : []}
             getRowId={(record) => record.id}
             manualPagination
+            numberedPages
             manualSorting
             rowCount={current ? (shownCount?.total ?? 0) : undefined}
             pageBounds={

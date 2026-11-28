@@ -7,6 +7,10 @@ export const messages = {
     approved: 'Approved',
     opening: 'Opening',
   },
+  pager: {
+    label: 'Pages',
+    page: 'Page {{page}}',
+  },
   more: 'More actions',
   filterChanged: 'Differs from the default',
   tabsLabel: 'Quick views',

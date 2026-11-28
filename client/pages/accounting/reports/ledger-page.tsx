@@ -2,12 +2,12 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { BookOpenTextIcon, UsersRoundIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { Outlet } from 'react-router';
+import { cn } from 'cn';
 
 import {
   useReportFormat,
   type ReportFormat,
 } from '#components/accounting-report/format';
-import { SelectField } from '#components/accounting-report/filters';
 import {
   ReportPage,
   ReportState,
@@ -17,7 +17,7 @@ import { useReportExport } from '#components/accounting-report/report-hooks';
 import { LedgerFilterBar } from './ledger-filters.js';
 import { LedgerResult, type LedgerKind } from './ledger-view.js';
 import type { LedgerView } from './ledger-items.js';
-import { netOf, type GroupBy } from './model.js';
+import { netOf } from './model.js';
 import { useLedgerScreen } from './use-ledger-screen.js';
 import { useReportPaging } from './use-report-paging.js';
 
@@ -35,13 +35,19 @@ function Summary({
   const { t } = useTranslation();
   const { summary } = view;
   if (!summary) return null;
-  // Always four figures in one row (a ledger without an opening line shows the opening as nothing, "–").
+  // Four figures in one row; a ledger that names no account has no opening or closing balance that means anything,
+  // so those two are not drawn (no empty cell), and the two sums stand alone.
+  const withBalance = view.openingCounted;
   const figures = [
-    {
-      key: 'opening',
-      label: t('accountingReports.rows.opening'),
-      text: view.openingCounted ? format.balanceText(netOf(summary.opening)) : '–',
-    },
+    ...(withBalance
+      ? [
+          {
+            key: 'opening',
+            label: t('accountingReports.rows.opening'),
+            text: format.balanceText(netOf(summary.opening)),
+          },
+        ]
+      : []),
     {
       key: 'debit',
       label: t('accountingReports.summary.debit'),
@@ -52,16 +58,23 @@ function Summary({
       label: t('accountingReports.summary.credit'),
       text: format.money(summary.total.credit),
     },
-    {
-      key: 'closing',
-      label: t('accountingReports.rows.closing'),
-      text: view.openingCounted ? format.balanceText(netOf(summary.closing)) : '–',
-    },
+    ...(withBalance
+      ? [
+          {
+            key: 'closing',
+            label: t('accountingReports.rows.closing'),
+            text: format.balanceText(netOf(summary.closing)),
+          },
+        ]
+      : []),
   ];
   return (
     <dl
       data-slot='ledger-summary'
-      className='grid grid-cols-2 gap-x-3 gap-y-2 rounded-lg border bg-card px-3 py-2 sm:grid-cols-4 sm:gap-x-6'
+      className={cn(
+        'grid grid-cols-2 gap-x-3 gap-y-2 rounded-lg border bg-card px-3 py-2 sm:gap-x-6',
+        withBalance ? 'sm:grid-cols-4' : 'sm:grid-cols-2',
+      )}
     >
       {figures.map((figure) => (
         <div key={figure.key} data-figure={figure.key} className='flex min-w-0 flex-col'>
@@ -111,24 +124,6 @@ function LedgerScreen({ kind }: { readonly kind: LedgerKind }): ReactElement {
       <div data-slot='ledger-body' className='flex min-w-0 flex-col gap-4'>
         {screen.read.status === 'ready' && !empty ? (
           <Summary view={screen.view} format={format} />
-        ) : null}
-        {kind === 'generalLedger' ? (
-          <div data-slot='ledger-grouping' className='flex flex-wrap items-center gap-2'>
-            <span className='text-sm text-muted-foreground'>
-              {t('accountingReports.filters.groupBy')}
-            </span>
-            <SelectField
-              label={t('accountingReports.filters.groupBy')}
-              value={filters.groupBy}
-              options={[
-                { value: 'none', label: t('accountingReports.filters.groupNone') },
-                { value: 'account', label: t('accountingReports.filters.groupAccount') },
-                { value: 'party', label: t('accountingReports.filters.groupParty') },
-                { value: 'voucher', label: t('accountingReports.filters.groupVoucher') },
-              ]}
-              onChange={(value) => screen.update({ groupBy: value as GroupBy })}
-            />
-          </div>
         ) : null}
         <ReportState
           report={screen.read}

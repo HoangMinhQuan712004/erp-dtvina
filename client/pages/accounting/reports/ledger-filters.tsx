@@ -4,9 +4,12 @@ import type { ReactElement } from 'react';
 
 import {
   FilterChip,
-  ReportFilterBar,
   type ReportFilter,
 } from '#components/accounting-report/filter-bar';
+import {
+  ReportToolbar,
+  type ReportOption,
+} from '#components/accounting-report/report-toolbar';
 import {
   ChipList,
   ChipPicker,
@@ -21,6 +24,7 @@ import { DateRangeField } from '#components/date-range-panel';
 import type { LedgerPatch, LedgerScreenKind } from './use-ledger-screen.js';
 import {
   PARTY_SOURCE,
+  type GroupBy,
   type LedgerFilters,
   type PartyType,
 } from './model.js';
@@ -69,6 +73,52 @@ export function LedgerFilterBar({
     ) : null;
 
   const secondary: ReportFilter[] = [];
+  // The accounts (the party ledger: the parties) are the first condition of the panel, as chips on the applied line.
+  if (kind === 'generalLedger')
+    secondary.push({
+      key: 'accounts',
+      label: t('accountingReports.filters.accounts'),
+      control: (
+        <ChipPicker
+          label={t('accountingReports.filters.accounts')}
+          noun={t('accountingReports.filters.accountNoun')}
+          source='accounting/options/account'
+          ids={filters.accounts}
+          onChange={(accounts) => onChange({ accounts })}
+          icon={BookOpenTextIcon}
+          fill
+          addText={t('accountingReports.filters.addAccount')}
+        />
+      ),
+      on: filters.accounts.length > 0,
+      chips: (
+        <ChipList
+          label={t('accountingReports.filters.accounts')}
+          named
+          source='accounting/options/account'
+          ids={filters.accounts}
+          onChange={(accounts) => onChange({ accounts })}
+          className='contents'
+        />
+      ),
+    });
+  else
+    secondary.push({
+      key: 'parties',
+      label: t('accountingReports.filters.parties'),
+      control: partyPicker(true, false),
+      on: filters.parties.length > 0,
+      chips: (
+        <ChipList
+          label={t('accountingReports.filters.parties')}
+          named
+          source={PARTY_SOURCE[party || 'customer']}
+          ids={filters.parties}
+          onChange={(parties) => onChange({ parties })}
+          className='contents'
+        />
+      ),
+    });
   if (kind === 'generalLedger')
     secondary.push({
       key: 'party',
@@ -191,6 +241,10 @@ export function LedgerFilterBar({
     {
       key: 'showCancelled',
       kind: 'switch',
+      toggle: {
+        label: t('accountingReports.filters.chipCancelled'),
+        set: (showCancelled) => onChange({ showCancelled }),
+      },
       label: t('accountingReports.filters.showCancelledTitle'),
       hint: t('accountingReports.filters.showCancelled'),
       control: (
@@ -212,6 +266,10 @@ export function LedgerFilterBar({
     {
       key: 'showOpening',
       kind: 'switch',
+      toggle: {
+        label: t('accountingReports.filters.chipOpening'),
+        set: (showOpeningEntries) => onChange({ showOpeningEntries }),
+      },
       label: t('accountingReports.filters.showOpeningTitle'),
       hint: t('accountingReports.filters.showOpening'),
       control: (
@@ -231,65 +289,83 @@ export function LedgerFilterBar({
       ),
     },
   );
-  const active = secondary.filter((item) => item.on).length;
-  const filtered =
-    active > 0 ||
-    filters.accounts.length > 0 ||
-    (kind === 'partyLedger' && filters.parties.length > 0) ||
-    filters.groupBy !== 'none';
-  return (
-    <ReportFilterBar
-      main={
-        <>
-          {kind === 'partyLedger' ? (
-            <Segmented
-              label={t('accountingReports.filters.partyType')}
-              value={party}
-              options={[
-                { value: 'customer', label: t('accountingReports.filters.receivable') },
-                { value: 'supplier', label: t('accountingReports.filters.payable') },
-              ]}
-              onChange={(value) =>
-                onChange({ partyType: value as PartyType, parties: [] })
-              }
-            />
-          ) : null}
-          <DateRangeField
-            className='w-full sm:w-72'
-            label={t('accountingReports.filters.range')}
-            from={filters.from}
-            to={filters.to}
-            presets={presets}
-            onChange={(from, to) => onChange({ from, to })}
-          />
-          {kind === 'generalLedger' ? (
-            <ChipPicker
-              label={t('accountingReports.filters.accounts')}
-              noun={t('accountingReports.filters.accountNoun')}
-              source='accounting/options/account'
-              ids={filters.accounts}
-              onChange={(accounts) => onChange({ accounts })}
-              icon={BookOpenTextIcon}
-              addText={t('accountingReports.filters.addAccount')}
-            />
-          ) : (
-            partyPicker(false, false)
+  const options: ReportOption[] = [];
+  if (kind === 'partyLedger')
+    options.push({
+      key: 'partyType',
+      label: t('accountingReports.filters.partyType'),
+      control: (
+        <Segmented
+          label={t('accountingReports.filters.partyType')}
+          value={party}
+          options={[
+            { value: 'customer', label: t('accountingReports.filters.receivable') },
+            { value: 'supplier', label: t('accountingReports.filters.payable') },
+          ]}
+          onChange={(value) =>
+            onChange({ partyType: value as PartyType, parties: [] })
+          }
+        />
+      ),
+      on: party === 'supplier',
+      chips: (
+        <FilterChip
+          label={t('accountingReports.filters.partyType')}
+          text={t('accountingReports.filters.payable')}
+          onRemove={() => onChange({ partyType: 'customer', parties: [] })}
+        />
+      ),
+    });
+  else
+    options.push({
+      key: 'groupBy',
+      label: t('accountingReports.filters.groupBy'),
+      control: (
+        <SelectField
+          label={t('accountingReports.filters.groupBy')}
+          value={filters.groupBy}
+          className='sm:w-auto sm:min-w-36'
+          options={[
+            { value: 'none', label: t('accountingReports.filters.groupNone') },
+            { value: 'account', label: t('accountingReports.filters.groupAccount') },
+            { value: 'party', label: t('accountingReports.filters.groupParty') },
+            { value: 'voucher', label: t('accountingReports.filters.groupVoucher') },
+          ]}
+          onChange={(value) => onChange({ groupBy: value as GroupBy })}
+        />
+      ),
+      on: filters.groupBy !== 'none',
+      chips: (
+        <FilterChip
+          label=''
+          text={t(
+            `accountingReports.filters.group${
+              { account: 'Account', party: 'Party', voucher: 'Voucher', none: 'None' }[filters.groupBy]
+            }`,
           )}
-        </>
+          onRemove={() => onChange({ groupBy: 'none' })}
+        />
+      ),
+    });
+  const filtered =
+    secondary.some((item) => item.on) ||
+    options.some((option) => option.on);
+  return (
+    <ReportToolbar
+      viewsId={`accounting.reports.${kind}.views`}
+      main={
+        <DateRangeField
+          className='w-full sm:w-72 max-sm:[&_button>svg:first-child]:hidden'
+          label={t('accountingReports.filters.range')}
+          from={filters.from}
+          to={filters.to}
+          presets={presets}
+          onChange={(from, to) => onChange({ from, to })}
+        />
       }
       filters={secondary}
+      options={options}
       filtered={filtered}
-      onClearSecondary={() =>
-        onChange({
-          parties: kind === 'generalLedger' ? [] : filters.parties,
-          voucher: '',
-          againstVoucher: '',
-          costCenters: [],
-          showCancelled: false,
-          showOpeningEntries: false,
-          ...(kind === 'generalLedger' ? { partyType: '' as const } : {}),
-        })
-      }
       onClear={onClear}
     />
   );

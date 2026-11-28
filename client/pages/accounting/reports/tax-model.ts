@@ -28,6 +28,8 @@ export interface TaxStatementRow {
   readonly billNo: string | null;
   readonly billDate: string | null;
   readonly isReturn: boolean;
+  /** A cancelled invoice (listed with the "Đã huỷ" chip on): it is in no figure. */
+  readonly cancelled?: boolean;
   readonly rate: number | null;
   readonly taxable: number;
   readonly tax: number;
@@ -64,6 +66,8 @@ export interface TaxFilters {
   readonly to: string;
   readonly parties: readonly string[];
   readonly costCenters: readonly string[];
+  /** List the cancelled invoices too (they are marked and counted in no figure). */
+  readonly showCancelled: boolean;
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/u;
@@ -119,6 +123,7 @@ export function readTaxFilters(
     to: to && DAY.test(to) ? to : month.to,
     parties: list(params.get('parties')),
     costCenters: list(params.get('costCenters')),
+    showCancelled: params.get('showCancelled') === '1',
   };
 }
 
@@ -131,6 +136,7 @@ export function taxQuery(filters: TaxFilters): Record<string, string> {
     ...(filters.costCenters.length
       ? { costCenters: filters.costCenters.join(',') }
       : {}),
+    ...(filters.showCancelled ? { showCancelled: 'true' } : {}),
   };
 }
 
@@ -142,6 +148,7 @@ export function taxExportFilters(
     if (['limit', 'offset', 'page'].includes(name)) continue;
     if (name === 'parties' || name === 'costCenters')
       out[name] = value.split(',').filter(Boolean);
+    else if (name === 'showCancelled') out[name] = value === 'true';
     else out[name] = value;
   }
   return out;

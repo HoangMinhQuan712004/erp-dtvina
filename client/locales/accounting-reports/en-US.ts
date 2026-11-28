@@ -138,6 +138,7 @@ export const messages = {
     },
   },
   tax: {
+    showCancelled: 'Also list the cancelled invoices of the period, marked and counted in no figure',
     kind: 'Which invoices',
     sales: 'Sales (output)',
     purchase: 'Purchases (input)',
@@ -342,6 +343,8 @@ export const messages = {
     groupAccount: 'Group by account',
     groupParty: 'Group by party',
     groupVoucher: 'Group by voucher',
+    chipCancelled: 'Cancelled',
+    chipOpening: 'Opening',
     showCancelledTitle: 'Cancelled vouchers',
     showCancelled: 'Show cancelled vouchers too',
     showOpeningTitle: 'Opening entries',

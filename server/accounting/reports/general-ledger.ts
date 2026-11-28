@@ -717,14 +717,58 @@ interface GroupInfo {
   readonly total: Side;
   readonly closing: Side;
   readonly label: string;
+  /** Lines the group has in the period (an opening line counts only when openings are shown). */
+  readonly lines: number;
   readonly order: number;
 }
 
+/**
+ * What one request asks of the same plan more than once (the groups, their line counts, the figures of the whole report) is
+ * computed once: a grouped page 3 asked for two cursors and then the page itself, each of which re-ran the same grouped sums.
+ * Keyed by the plan object, which lives for one request, so nothing outlives it.
+ */
+const memo = new WeakMap<Plan, Map<string, Promise<unknown>>>();
+function once<T>(plan: Plan, key: string, build: () => Promise<T>): Promise<T> {
+  let mine = memo.get(plan);
+  if (!mine) {
+    mine = new Map();
+    memo.set(plan, mine);
+  }
+  const held = mine.get(key);
+  if (held) return held as Promise<T>;
+  const made = build();
+  mine.set(key, made);
+  // A failure is not kept: the next ask runs it again.
+  made.catch(() => mine.delete(key));
+  return made;
+}
+
+/** The sums of every group of a grouped report: one set of statements a request, shared by the groups and the whole report. */
+function groupSums(plan: Plan): Promise<Map<string, Sums>> {
+  return once(plan, 'sums', () =>
+    sumsOf(plan, {
+      group: plan.groupBy === 'account' ? ['account'] : ['party_type', 'party'],
+    }),
+  );
+}
+
+/** The figures of the whole grouped report, added up from its groups (the groups cover every line), so no second pass over the period. */
+async function wholeOfGroups(plan: Plan): Promise<Sums> {
+  const whole = emptySums();
+  for (const sums of (await groupSums(plan)).values())
+    for (const key of Object.keys(whole) as (keyof Sums)[])
+      whole[key] += sums[key];
+  return whole;
+}
+
 /** The groups that have a line in the period, in the order they are shown (accounts as the chart, parties by name). */
-async function groupsOf(plan: Plan): Promise<GroupInfo[]> {
+function groupsOf(plan: Plan): Promise<GroupInfo[]> {
+  return once(plan, 'groups', () => buildGroups(plan));
+}
+
+async function buildGroups(plan: Plan): Promise<GroupInfo[]> {
   const byAccount = plan.groupBy === 'account';
-  const columns = byAccount ? ['account'] : ['party_type', 'party'];
-  const sums = await sumsOf(plan, { group: columns });
+  const sums = await groupSums(plan);
   const order = new Map(plan.chart.map((node, index) => [node.id, index]));
   const labels = new Map<string, string>();
   const shown: GroupInfo[] = [];
@@ -757,6 +801,7 @@ async function groupsOf(plan: Plan): Promise<GroupInfo[]> {
       total: made.total,
       closing: made.closing,
       label,
+      lines: made.periodLines,
       order: byAccount ? (order.get(parts[0]) ?? 0) : 0,
     });
   }
@@ -950,7 +995,6 @@ async function locate(
       'page',
       { max: LEDGER_SKIP_MAX },
     );
-  const { knex } = plan.ctx;
   if (plan.groupBy === 'voucher') {
     if (sort && !CONSOLIDATED_SORTS.includes(sort.by)) return null;
     const { query } = voucherQuery(plan, sort, true);
@@ -979,24 +1023,9 @@ async function locate(
       : null;
   }
   // Grouped: the lines of each group in the order of the groups, so the count of each group says which one holds the row.
-  const byAccount = plan.groupBy === 'account';
-  const columns = byAccount ? ['account'] : ['party_type', 'party'];
-  const counting = inPeriod(applyBase(knex(GL), plan), plan)
-    .select(columns)
-    .count({ n: '*' })
-    .groupBy(columns);
-  if (!plan.showOpening) counting.where('is_opening', false);
-  const counts = new Map<string, number>();
-  for (const row of await rowsOf(counting))
-    counts.set(
-      byAccount
-        ? accountKeyOf(str(row.account))
-        : partyKeyOf(str(row.party_type), str(row.party)),
-      numberOf(row.n),
-    );
   let before = 0;
   for (const group of await groupsOf(plan)) {
-    const lines = counts.get(group.key) ?? 0;
+    const lines = group.lines;
     if (skip <= before + lines) {
       const { query } = lineQuery(plan, sort, true);
       groupOnly(group)(query);
@@ -1158,7 +1187,7 @@ async function grouped(
 ): Promise<LedgerCore> {
   const cursor = decodeCursor<LineCursor>(input.cursor);
   const groups = await groupsOf(plan);
-  const whole = (await sumsOf(plan, { group: [] })).get('') ?? emptySums();
+  const whole = await wholeOfGroups(plan);
   const all = split(whole, plan);
   let at = 0;
   if (cursor?.g) {

@@ -16,6 +16,7 @@ import {
   type ReportFormat,
 } from '#components/accounting-report/format';
 import { useElementWidth } from '#components/accounting-report/report-hooks';
+import { CutText } from '#components/cut-text';
 import { DataTable, type DataTableLine } from '#components/data-table';
 
 import {
@@ -157,7 +158,7 @@ function RowText({ row }: { readonly row: LedgerRow }): ReactElement | null {
     .filter(Boolean)
     .join(' ');
   return (
-    <span className='block min-w-0 truncate' title={note}>
+    <CutText text={note}>
       {row.remarks}
       {row.billNo ? (
         <span className='ml-2 text-xs text-muted-foreground'>
@@ -169,23 +170,23 @@ function RowText({ row }: { readonly row: LedgerRow }): ReactElement | null {
           {t('accountingReports.columns.cancelled')}
         </span>
       ) : null}
-    </span>
+    </CutText>
   );
 }
 
 /** The account: its number in bold, then its name; one line, cut with `…`, whole in `title`. */
 function AccountText({ row }: { readonly row: LedgerRow }): ReactElement {
   return (
-    <span
-      className='flex min-w-0 gap-2'
-      title={[row.accountNumber, row.accountName].filter(Boolean).join(' ')}
-    >
+    <span className='flex min-w-0 gap-2'>
       <span className='shrink-0 font-medium tabular-nums'>
         {row.accountNumber}
       </span>
-      <span className='min-w-0 truncate text-muted-foreground'>
+      <CutText
+        className='text-muted-foreground'
+        text={[row.accountNumber, row.accountName].filter(Boolean).join(' ')}
+      >
         {row.accountName}
-      </span>
+      </CutText>
     </span>
   );
 }
@@ -297,8 +298,11 @@ function BalanceNote({
  * under it and the party under the account. Under 768px `DataTable` draws cards instead.
  */
 type Layout = 'wide' | 'mid' | 'narrow';
+// Eight one-line columns need about 1200px of room to keep the text columns from being cut; a 1440 window with the side
+// bar open gives the table about 1094px, which is the two-line layout (measured 2026-11-29: 25 % of the cells were cut
+// at 1094px in the eight-column layout, docs/design/accounting-ui.md "Làm lại 3").
 const layoutOf = (width: number): Layout =>
-  width === 0 || width >= 1000 ? 'wide' : width >= 880 ? 'mid' : 'narrow';
+  width === 0 || width >= 1200 ? 'wide' : width >= 880 ? 'mid' : 'narrow';
 
 export function LedgerResult(props: LedgerViewProps): ReactElement {
   const { view, kind, sort, onSort, onToggle, paging } = props;
@@ -391,12 +395,10 @@ export function LedgerResult(props: LedgerViewProps): ReactElement {
             {layout !== 'wide' &&
             row.original.partyName &&
             view.groupBy !== 'party' ? (
-              <span
-                className='truncate text-xs text-muted-foreground'
-                title={row.original.partyName}
-              >
-                {row.original.partyName}
-              </span>
+              <CutText
+                className='text-xs text-muted-foreground'
+                text={row.original.partyName}
+              />
             ) : null}
           </span>
         ),
@@ -416,12 +418,7 @@ export function LedgerResult(props: LedgerViewProps): ReactElement {
         },
         cell: ({ row }) =>
           row.original.partyName ? (
-            <span
-              className='block min-w-0 truncate'
-              title={row.original.partyName}
-            >
-              {row.original.partyName}
-            </span>
+            <CutText text={row.original.partyName} />
           ) : null,
       });
     if (kind === 'generalLedger' && layout === 'wide')
@@ -438,12 +435,10 @@ export function LedgerResult(props: LedgerViewProps): ReactElement {
           plain: true,
         },
         cell: ({ row }) => (
-          <span
-            className='block truncate tabular-nums'
-            title={againstOf(row.original.against)}
-          >
-            {againstOf(row.original.against)}
-          </span>
+          <CutText
+            className='tabular-nums'
+            text={againstOf(row.original.against)}
+          />
         ),
       });
     if (kind === 'partyLedger' && layout !== 'narrow')
@@ -637,9 +632,7 @@ export function LedgerResult(props: LedgerViewProps): ReactElement {
             </span>
           ) : null}
           {view.groupBy !== 'party' && row.partyName ? (
-            <span className='truncate text-xs text-muted-foreground'>
-              {row.partyName}
-            </span>
+            <CutText className='text-xs text-muted-foreground' text={row.partyName} />
           ) : null}
           {/* Each amount has a third of the row under its own small name, so none is ever cut. */}
           <span className='grid grid-cols-3 gap-2 pt-1'>
@@ -703,6 +696,7 @@ export function LedgerResult(props: LedgerViewProps): ReactElement {
         columns={columns}
         data={view.allRows}
         manualPagination
+        numberedPages
         rowCount={view.total}
         paginationState={paginationState}
         onPaginationChange={onPaginationChange}

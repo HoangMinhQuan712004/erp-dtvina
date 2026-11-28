@@ -43,10 +43,13 @@ export function ToolbarOverlay({
   readonly contentProps?: Record<string, unknown>;
 }): ReactElement {
   const phone = usePhone();
+  // A trigger that is not a button (the hidden span of a toolbar opened from its "⋯" menu) makes Base UI warn that it
+  // "expected a native button"; saying so silences it. A component trigger (our Button) renders a real button.
+  const nativeButton = typeof trigger.type !== 'string' || trigger.type === 'button';
   if (phone)
     return (
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetTrigger render={trigger} />
+        <SheetTrigger render={trigger} nativeButton={nativeButton} />
         <SheetContent
           side='bottom'
           aria-label={title}
@@ -63,7 +66,7 @@ export function ToolbarOverlay({
     );
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
-      <PopoverTrigger render={trigger} />
+      <PopoverTrigger render={trigger} nativeButton={nativeButton} />
       <PopoverContent
         align={align}
         aria-label={title}

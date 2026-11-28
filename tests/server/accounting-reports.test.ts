@@ -11,8 +11,11 @@ import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import type { Application } from '@nocobase/app-server/application';
 import { databaseManagerToken, type DatabaseConnection } from '@nocobase/db';
 import ExcelJS from 'exceljs';
+import type { Knex } from 'knex';
 import { expect } from 'vitest';
 
+import { clearResultCache } from '../../server/accounting/reports/result-cache.js';
+import { accountingReportServiceToken } from '../../server/accounting/reports/service.js';
 import { accountingServiceToken } from '../../server/accounting/service.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 
@@ -1159,6 +1162,82 @@ test('page numbers hold in a grouping and under a sort: the page by number is th
         `${JSON.stringify(extra)} page ${index + 1}`,
       ).toEqual(walked[index].map((row) => `${row.id}:${row.balance}`));
     }
+  }
+});
+
+test('the invoice list by VAT rate lists the cancelled invoices only on request, marked, and counts them in no figure', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const range = { from: at('01', '01'), to: at('12', '31') };
+  const plain = await get(w.viewer, `${BASE}/taxStatement`, {
+    kind: 'sales',
+    ...range,
+  });
+  expect(plain.rows.some((row: Row) => row.cancelled)).toBe(false);
+  const all = await get(w.viewer, `${BASE}/taxStatement`, {
+    kind: 'sales',
+    ...range,
+    showCancelled: 'true',
+  });
+  // The cancelled S3 is a row now, marked; the amounts of the groups and of the whole are the same as without it.
+  const cancelled = all.rows.filter((row: Row) => row.cancelled);
+  expect(cancelled).toHaveLength(1);
+  expect(all.rows).toHaveLength(plain.rows.length + 1);
+  expect(all.total.taxable).toBe(plain.total.taxable);
+  expect(all.total.tax).toBe(plain.total.tax);
+  for (const group of all.groups as Row[]) {
+    const before = (plain.groups as Row[]).find(
+      (other) => other.group === group.group,
+    );
+    expect(group.taxable).toBe(before?.taxable ?? 0);
+  }
+});
+
+test('the ageing builds its rows once for the same filters: the next page or age tab reads memory, a ledger write or the export builds again', async ({
+  app,
+  testApp,
+}) => {
+  await world(app, testApp);
+  const service = app.container.resolve(accountingReportServiceToken);
+  const connection: DatabaseConnection = app.container
+    .resolve(databaseManagerToken)
+    .connection();
+  const knex = await connection.client<Knex>();
+  let builds = 0;
+  const listener = (data: { sql: string }) => {
+    if (/from\s+["`]?payment_ledger_entries["`]?/iu.test(data.sql)) builds += 1;
+  };
+  knex.on('query', listener);
+  const read = (page: object = {}, unlimited = false) =>
+    service.agingDetail(
+      { accountType: 'receivable', reportDate: REPORT },
+      { ...page, unlimited },
+    );
+  try {
+    clearResultCache();
+    const first = await read({});
+    const afterFirst = builds;
+    expect(afterFirst).toBeGreaterThan(0);
+    // The age tab and the page do not make a new build, and the answer is the same cut of the same rows.
+    const tab = await read({ slice: 'notDue' });
+    expect(builds).toBe(afterFirst);
+    expect(tab.totals).toEqual(first.totals);
+    await read({ page: 1, limit: 1 });
+    expect(builds).toBe(afterFirst);
+    // The export is the figures of the moment: it builds, and it does not fill the memory.
+    await read({}, true);
+    expect(builds).toBeGreaterThan(afterFirst);
+    const afterExport = builds;
+    await read({});
+    expect(builds).toBe(afterExport);
+    // A ledger write in this process empties the memory at once.
+    clearResultCache();
+    await read({});
+    expect(builds).toBeGreaterThan(afterExport);
+  } finally {
+    knex.off('query', listener);
   }
 });
 

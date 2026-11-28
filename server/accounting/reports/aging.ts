@@ -2,6 +2,7 @@ import type { Knex } from 'knex';
 
 import { numberOf, precisionOf } from '../posting-math.js';
 import { parseAgeingRange } from '../settings.js';
+import { cachedResult } from './result-cache.js';
 import {
   AGING_ROWS_MAX,
   GL,
@@ -523,7 +524,7 @@ export async function agingDetail(
   page: AgingPage = {},
 ): Promise<AgingDetail> {
   const plan = await settle(ctx, filters);
-  const rows = await detailRows(plan);
+  const rows = await detailRows(plan, true, page.unlimited === true);
   if (!page.unlimited && rows.length > AGING_ROWS_MAX)
     throw new ReportError(
       'ACCOUNTING_REPORT_TOO_LARGE',
@@ -703,7 +704,32 @@ function totalsOf(
 
 /** The open vouchers, named, dated and aged, in the order of the report: by posting date then party. */
 /** `withNumbers` false leaves the voucher numbers out (the summary shows none), saving a statement for each 500 vouchers. */
+/**
+ * The built rows of the filters, from the 60 second memory when it has them (`result-cache.ts`). The page, the age tab
+ * and the grouping are not part of the key: they only cut what is built. The export (`fresh`) always builds.
+ */
 async function detailRows(
+  plan: Settled,
+  withNumbers = true,
+  fresh = false,
+): Promise<AgingRow[]> {
+  if (fresh) return buildDetailRows(plan, withNumbers);
+  const { slice: _slice, ...filters } = plan.filters;
+  const key = JSON.stringify([
+    filters,
+    plan.ageAt,
+    plan.ranges,
+    plan.basis,
+    plan.cutoff,
+    plan.accounts,
+    withNumbers,
+  ]);
+  return cachedResult(plan.ctx.knex, key, () =>
+    buildDetailRows(plan, withNumbers),
+  );
+}
+
+async function buildDetailRows(
   plan: Settled,
   withNumbers = true,
 ): Promise<AgingRow[]> {
@@ -814,7 +840,7 @@ export async function agingSummary(
   page: AgingPage = {},
 ): Promise<AgingSummary> {
   const plan = await settle(ctx, filters);
-  const detail = await detailRows(plan, false);
+  const detail = await detailRows(plan, false, page.unlimited === true);
   if (!page.unlimited && detail.length > AGING_ROWS_MAX)
     throw new ReportError(
       'ACCOUNTING_REPORT_TOO_LARGE',

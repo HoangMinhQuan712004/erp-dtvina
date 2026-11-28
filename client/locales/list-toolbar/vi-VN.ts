@@ -7,6 +7,10 @@ export const messages = {
     approved: 'Đã duyệt',
     opening: 'Đầu kỳ',
   },
+  pager: {
+    label: 'Chuyển trang',
+    page: 'Trang {{page}}',
+  },
   more: 'Thêm thao tác',
   filterChanged: 'Có thay đổi so với mặc định',
   tabsLabel: 'Cách xem nhanh',

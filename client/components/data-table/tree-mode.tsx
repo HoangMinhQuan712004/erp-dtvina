@@ -180,7 +180,7 @@ export function TreeToolbarButtons<TData>({
           <TooltipTrigger
             render={
               <Button
-                variant='outline'
+                variant='secondary'
                 size='icon'
                 aria-label={open}
                 disabled={tree.busy || tree.disabled}
@@ -199,7 +199,7 @@ export function TreeToolbarButtons<TData>({
           <TooltipTrigger
             render={
               <Button
-                variant='outline'
+                variant='secondary'
                 size='icon'
                 aria-label={close}
                 disabled={tree.disabled}

@@ -14,6 +14,7 @@ import {
   ChipList,
   ChipPicker,
   Segmented,
+  SwitchFilter,
 } from '#components/accounting-report/filters';
 import {
   useReportFormat,
@@ -24,9 +25,10 @@ import {
   ReportState,
 } from '#components/accounting-report/report-frame';
 import {
-  ReportFilterBar,
+  FilterChip,
   type ReportFilter,
 } from '#components/accounting-report/filter-bar';
+import { ReportToolbar } from '#components/accounting-report/report-toolbar';
 import { useReportExport } from '#components/accounting-report/report-hooks';
 import { DataTable, type DataTableLine } from '#components/data-table';
 import { DateRangeField, type DateRangePresetGroup } from '#components/date-range-panel';
@@ -91,6 +93,9 @@ function useTaxScreen() {
             next.delete('parties');
           } else if (name === 'from' || name === 'to') {
             if (typeof value === 'string' && value) next.set(name, value);
+            else next.delete(name);
+          } else if (name === 'showCancelled') {
+            if (value) next.set(name, '1');
             else next.delete(name);
           } else {
             const items = value as readonly string[];
@@ -183,6 +188,33 @@ function FilterBar({
   const sales = filters.kind === 'sales';
   const secondary: ReportFilter[] = [
     {
+      key: 'parties',
+      label: t('accountingReports.filters.parties'),
+      control: (
+        <ChipPicker
+          label={t('accountingReports.filters.parties')}
+          noun={t(sales ? 'accountingReports.filters.customerNoun' : 'accountingReports.filters.supplierNoun')}
+          source={PARTY_SOURCE[sales ? 'customer' : 'supplier']}
+          ids={filters.parties}
+          onChange={(parties) => onChange({ parties })}
+          icon={UsersIcon}
+          fill
+          addText={t(sales ? 'accountingReports.filters.addCustomer' : 'accountingReports.filters.addSupplier')}
+        />
+      ),
+      on: filters.parties.length > 0,
+      chips: (
+        <ChipList
+          label={t('accountingReports.filters.parties')}
+          named
+          source={PARTY_SOURCE[sales ? 'customer' : 'supplier']}
+          ids={filters.parties}
+          onChange={(parties) => onChange({ parties })}
+          className='contents'
+        />
+      ),
+    },
+    {
       key: 'costCenters',
       label: t('accountingReports.filters.costCenters'),
       control: (
@@ -209,41 +241,56 @@ function FilterBar({
         />
       ),
     },
+    {
+      key: 'showCancelled',
+      kind: 'switch',
+      toggle: {
+        label: t('accountingReports.filters.chipCancelled'),
+        set: (showCancelled) => onChange({ showCancelled }),
+      },
+      label: t('accountingReports.filters.showCancelledTitle'),
+      hint: t('accountingReports.tax.showCancelled'),
+      control: (
+        <SwitchFilter
+          label={t('accountingReports.filters.showCancelledTitle')}
+          checked={filters.showCancelled}
+          onChange={(showCancelled) => onChange({ showCancelled })}
+        />
+      ),
+      on: filters.showCancelled,
+      chips: (
+        <FilterChip
+          label=''
+          text={t('accountingReports.filters.showCancelledTitle')}
+          onRemove={() => onChange({ showCancelled: false })}
+        />
+      ),
+    },
   ];
   const monthStart = monthPeriod(new Date(), 0);
   const filtered =
     filters.parties.length > 0 ||
     filters.costCenters.length > 0 ||
+    filters.showCancelled ||
     filters.from !== monthStart.from ||
     filters.to !== monthStart.to;
   return (
-    <ReportFilterBar
+    <ReportToolbar
+      viewsId={`accounting.reports.taxStatement.${filters.kind}.views`}
       main={
-        <>
-          <DateRangeField
-            className='w-full sm:w-72'
-            label={t('accountingReports.tax.period')}
-            from={filters.from}
-            to={filters.to}
-            presets={periods}
-            onChange={(from, to) => {
-              if (from && to) onChange({ from, to });
-            }}
-          />
-          <ChipPicker
-            label={t('accountingReports.filters.parties')}
-            noun={t(sales ? 'accountingReports.filters.customerNoun' : 'accountingReports.filters.supplierNoun')}
-            source={PARTY_SOURCE[sales ? 'customer' : 'supplier']}
-            ids={filters.parties}
-            onChange={(parties) => onChange({ parties })}
-            icon={UsersIcon}
-            addText={t(sales ? 'accountingReports.filters.addCustomer' : 'accountingReports.filters.addSupplier')}
-          />
-        </>
+        <DateRangeField
+          className='w-full sm:w-72 max-sm:[&_button>svg:first-child]:hidden'
+          label={t('accountingReports.tax.period')}
+          from={filters.from}
+          to={filters.to}
+          presets={periods}
+          onChange={(from, to) => {
+            if (from && to) onChange({ from, to });
+          }}
+        />
       }
       filters={secondary}
       filtered={filtered}
-      onClearSecondary={() => onChange({ costCenters: [] })}
       onClear={onClear}
     />
   );
@@ -387,22 +434,36 @@ function TaxResult({
         accessorFn: (row) => row.taxable,
         header: head('taxable'),
         meta: { label: head('taxable'), align: 'end', fitWidth: 150, minWidth: 110 },
-        cell: ({ row }) => format.money(row.original.taxable),
+        cell: ({ row }) => (
+          <span className={cn(row.original.cancelled && 'text-muted-foreground line-through')}>
+            {format.money(row.original.taxable)}
+          </span>
+        ),
       },
       {
         id: 'tax',
         accessorFn: (row) => row.tax,
         header: head('tax'),
         meta: { label: head('tax'), align: 'end', fitWidth: 130, minWidth: 100 },
-        cell: ({ row }) => format.money(row.original.tax),
+        cell: ({ row }) => (
+          <span className={cn(row.original.cancelled && 'text-muted-foreground line-through')}>
+            {format.money(row.original.tax)}
+          </span>
+        ),
       },
       {
         id: 'note',
-        accessorFn: (row) => `${row.isReturn ? t('accountingReports.tax.return') : ''} ${row.note ?? ''}`.trim(),
+        accessorFn: (row) =>
+          `${row.cancelled ? t('accountingReports.filters.chipCancelled') : ''} ${row.isReturn ? t('accountingReports.tax.return') : ''} ${row.note ?? ''}`.trim(),
         header: head('note'),
         meta: { label: head('note'), wrap: true, autoHide: 1, fitWidth: 180, minWidth: 120, plain: true },
         cell: ({ row }) => (
           <span className='min-w-0 break-words whitespace-normal'>
+            {row.original.cancelled ? (
+              <span data-slot='tax-cancelled' className='mr-1 rounded-sm bg-muted px-1.5 text-xs font-medium text-muted-foreground'>
+                {t('accountingReports.filters.chipCancelled')}
+              </span>
+            ) : null}
             {row.original.isReturn ? (
               <span className='font-medium'>{t('accountingReports.tax.return')}</span>
             ) : null}
@@ -503,6 +564,11 @@ function TaxResult({
                 {t('accountingReports.columns.billNo', { number: row.billNo })}
               </span>
             ) : null}
+            {row.cancelled ? (
+              <span data-slot='tax-cancelled' className='w-fit rounded-sm bg-muted px-1.5 text-xs font-medium text-muted-foreground'>
+                {t('accountingReports.filters.chipCancelled')}
+              </span>
+            ) : null}
             {row.isReturn || row.note ? (
               <span className='text-xs text-muted-foreground'>
                 {row.isReturn ? <strong className='font-medium'>{t('accountingReports.tax.return')} </strong> : null}
@@ -511,7 +577,9 @@ function TaxResult({
             ) : null}
           </span>
           <span className='flex min-w-28 flex-col items-end gap-0.5 tabular-nums'>
-            <span className='font-medium'>{format.money(row.taxable)}</span>
+            <span className={cn('font-medium', row.cancelled && 'text-muted-foreground line-through')}>
+              {format.money(row.taxable)}
+            </span>
             <span className='text-xs text-muted-foreground'>
               {t('accountingReports.tax.cols.tax')} {format.money(row.tax)}
             </span>
@@ -538,6 +606,7 @@ function TaxResult({
       columns={columns}
       data={rows}
       manualPagination
+      numberedPages
       rowCount={paging.count}
       paginationState={paginationState}
       onPaginationChange={onPaginationChange}

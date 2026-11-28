@@ -1,13 +1,16 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { Landmark, MapPinIcon, UsersIcon, UsersRoundIcon } from 'lucide-react';
+import { ArrowLeftIcon, Landmark, MapPinIcon, UsersIcon, UsersRoundIcon } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { cn } from 'cn';
 
 import {
   FilterChip,
-  ReportFilterBar,
   type ReportFilter,
 } from '#components/accounting-report/filter-bar';
+import {
+  ReportToolbar,
+  type ReportOption,
+} from '#components/accounting-report/report-toolbar';
 import {
   ChipList,
   ChipPicker,
@@ -18,6 +21,7 @@ import {
   SwitchFilter,
 } from '#components/accounting-report/filters';
 import { DatePicker } from '#components/date-picker';
+import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
 
 import { foldedCount, parseRanges, type AgingFilters } from './aging-model.js';
@@ -97,10 +101,15 @@ export function AgingFilterBar({
   filters,
   onChange,
   onClear,
+  onBack,
+  onModeChange,
 }: {
   readonly filters: AgingFilters;
   readonly onChange: (patch: AgingPatch) => void;
   readonly onClear: () => void;
+  /** Back to the summary the detail was opened from; the button shows only when this is given. */
+  readonly onBack?: () => void;
+  readonly onModeChange: (mode: AgingFilters['mode']) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const receivable = filters.kind === 'receivable';
@@ -203,6 +212,7 @@ export function AgingFilterBar({
   ): ReportFilter => ({
     key,
     kind: 'switch',
+    toggle: { label: title, set: apply },
     label: title,
     hint,
     control: <SwitchFilter label={title} checked={checked} onChange={apply} />,
@@ -226,6 +236,41 @@ export function AgingFilterBar({
     ),
   });
   const secondary: ReportFilter[] = [
+    {
+      key: 'parties',
+      label: t('accountingReports.filters.parties'),
+      control: (
+        <ChipPicker
+          label={t('accountingReports.filters.parties')}
+          noun={t(
+            receivable
+              ? 'accountingReports.filters.customerNoun'
+              : 'accountingReports.filters.supplierNoun',
+          )}
+          source={PARTY_SOURCE[partyType]}
+          ids={filters.parties}
+          onChange={(parties) => onChange({ parties })}
+          icon={UsersIcon}
+          fill
+          addText={t(
+            receivable
+              ? 'accountingReports.filters.addCustomer'
+              : 'accountingReports.filters.addSupplier',
+          )}
+        />
+      ),
+      on: filters.parties.length > 0,
+      chips: (
+        <ChipList
+          label={t('accountingReports.filters.parties')}
+          named
+          source={PARTY_SOURCE[partyType]}
+          ids={filters.parties}
+          onChange={(parties) => onChange({ parties })}
+          className='contents'
+        />
+      ),
+    },
     {
       key: 'ageAsOn',
       label: t('accountingReports.aging.filters.ageAsOn'),
@@ -345,14 +390,46 @@ export function AgingFilterBar({
           ),
         ]),
   ];
-  // What is on the line counts as a filter only when it is not its first value.
+  const options: ReportOption[] = [
+    {
+      key: 'mode',
+      label: t('accountingReports.aging.mode'),
+      control: <ModeSwitch mode={filters.mode} onChange={onModeChange} />,
+    },
+    {
+      key: 'basis',
+      label: t('accountingReports.aging.filters.basis'),
+      control: (
+        <SelectField
+          label={t('accountingReports.aging.filters.basis')}
+          value={filters.ageingBasedOn}
+          options={bases}
+          onChange={(ageingBasedOn) =>
+            onChange({
+              ageingBasedOn: ageingBasedOn as AgingFilters['ageingBasedOn'],
+            })
+          }
+        />
+      ),
+      on: filters.ageingBasedOn !== 'dueDate',
+      chips: (
+        <FilterChip
+          label={t('accountingReports.aging.filters.basis')}
+          text={bases.find((base) => base.value === filters.ageingBasedOn)?.label ?? ''}
+          onRemove={() => onChange({ ageingBasedOn: 'dueDate' })}
+        />
+      ),
+    },
+  ];
+  // What is applied counts as a filter only when it is not its first value.
   const filtered =
     foldedCount(filters) > 0 ||
     filters.parties.length > 0 ||
     filters.ageingBasedOn !== 'dueDate' ||
     filters.slice !== null;
   return (
-    <ReportFilterBar
+    <ReportToolbar
+      viewsId={`accounting.reports.aging.${filters.kind}.views`}
       main={
         <>
           <DatePicker
@@ -364,51 +441,23 @@ export function AgingFilterBar({
               if (reportDate) onChange({ reportDate });
             }}
           />
-          <ChipPicker
-            label={t('accountingReports.filters.parties')}
-            noun={t(
-              receivable
-                ? 'accountingReports.filters.customerNoun'
-                : 'accountingReports.filters.supplierNoun',
-            )}
-            source={PARTY_SOURCE[partyType]}
-            ids={filters.parties}
-            onChange={(parties) => onChange({ parties })}
-            icon={UsersIcon}
-            addText={t(
-              receivable
-                ? 'accountingReports.filters.addCustomer'
-                : 'accountingReports.filters.addSupplier',
-            )}
-          />
-          <SelectField
-            label={t('accountingReports.aging.filters.basis')}
-            value={filters.ageingBasedOn}
-            options={bases}
-            onChange={(ageingBasedOn) =>
-              onChange({
-                ageingBasedOn: ageingBasedOn as AgingFilters['ageingBasedOn'],
-              })
-            }
-          />
+          {onBack && filters.mode === 'detail' ? (
+            <Button
+              type='button'
+              variant='ghost'
+              data-slot='aging-back'
+              className='pointer-coarse:min-h-11'
+              onClick={onBack}
+            >
+              <ArrowLeftIcon aria-hidden />
+              {t('accountingReports.aging.backToSummary')}
+            </Button>
+          ) : null}
         </>
       }
       filters={secondary}
+      options={options}
       filtered={filtered}
-      onClearSecondary={() =>
-        onChange({
-          ageAsOn: 'reportDate',
-          ranges: [],
-          costCenters: [],
-          group: '',
-          territory: '',
-          paymentTermsTemplate: '',
-          partyAccount: '',
-          groupByParty: false,
-          showRemarks: false,
-          showGlBalance: false,
-        })
-      }
       onClear={onClear}
     />
   );

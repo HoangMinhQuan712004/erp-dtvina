@@ -133,6 +133,7 @@ export const messages = {
     },
   },
   tax: {
+    showCancelled: '同时列出本期已作废的发票，有标记且不计入任何数字',
     kind: '发票类型',
     sales: '销项',
     purchase: '进项',
@@ -334,6 +335,8 @@ export const messages = {
     groupAccount: '按科目分组',
     groupParty: '按往来单位分组',
     groupVoucher: '按凭证分组',
+    chipCancelled: '已作废',
+    chipOpening: '期初',
     showCancelledTitle: '已作废的凭证',
     showCancelled: '同时显示已作废的凭证',
     showOpeningTitle: '期初分录',

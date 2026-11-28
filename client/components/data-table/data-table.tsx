@@ -203,6 +203,8 @@ export interface DataTableProps<TData, TValue = unknown> {
    * foot says when the count is capped (`DataTablePageBounds`). Use with `manualPagination`.
    */
   readonly pageBounds?: DataTablePageBounds;
+  /** The foot shows page numbers (`‹‹ ‹ 1 2 3 … 9 › ››`), and nothing at all while there is one page. Off by default. */
+  readonly numberedPages?: boolean;
   /**
    * The advanced filter (docs/design/table.md, "Lọc nâng cao"): the fields a person may filter on and the applied
    * conditions. A "Filter" button on the toolbar adds one, and each applied condition is a chip under the toolbar that
@@ -523,6 +525,7 @@ export function DataTable<TData, TValue = unknown>({
   emptyAction,
   search,
   pageBounds,
+  numberedPages,
   conditions,
   quickTabs,
   toggles,
@@ -772,7 +775,10 @@ export function DataTable<TData, TValue = unknown>({
           unknown = true;
         return {
           id,
-          autoHide: info?.autoHide,
+          // A column whose width a person set by dragging stays: it is theirs, so the place never leaves it out (the table
+          // scrolls sideways if it must, docs/design/table.md "Bề rộng").
+          autoHide:
+            baseResolved.widths[id] === undefined ? info?.autoHide : undefined,
           width:
             baseResolved.widths[id] ??
             (fitted ? (measuredWidth ?? declaredWidth) : DEFAULT_FIT_WIDTH),
@@ -1081,8 +1087,14 @@ export function DataTable<TData, TValue = unknown>({
     ? savedViews.query !== ''
     : conditionController.count > 0;
   // The row of condition chips exists only while there is a chip; otherwise "Về mặc định" ends the toolbar row.
+  // Folded under 640px the toggle chips live inside "Lọc"; one that is away from its default shows as a chip in that row, so
+  // "Về mặc định" never stands alone with nothing to say what is applied.
+  const foldedToggleChips = foldedBar
+    ? (toggles ?? []).filter((toggle) => toggle.on)
+    : [];
   const chipsShownInRow =
-    conditions !== undefined && conditionController.rows.length > 0;
+    (conditions !== undefined && conditionController.rows.length > 0) ||
+    foldedToggleChips.length > 0;
   const emptyBlock = !showRows && state !== 'loading';
   // Nothing matches the applied filter: the message and its "Clear filters" stand on the page, with no frame or line
   // around them (owner, 2026-11-22).
@@ -1752,7 +1764,8 @@ export function DataTable<TData, TValue = unknown>({
                     showClear={false}
                   />
                 }
-                hasChips={conditionController.rows.length > 0}
+                hasChips={chipsShownInRow}
+                toggleChips={foldedToggleChips}
                 modified={barModified}
                 savedViews={savedViews}
                 store={viewsStore}
@@ -2166,6 +2179,7 @@ export function DataTable<TData, TValue = unknown>({
             disabled={loading || !showPagination}
             countPending={!showPagination}
             pageBounds={pageBounds}
+            numbered={numberedPages === true}
           />
         </div>
       ) : null}
