@@ -36,6 +36,7 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   type ReactElement,
   type ReactNode,
@@ -150,6 +151,8 @@ export interface RecordPageProps {
    * itself; the files and the comments close the page. Default `record`: the page as every other record has it.
    */
   readonly frame?: 'record' | 'document';
+  /** With `frame='document'`: how many cells are edited and unsaved, for the leave question ("Còn 9 ô chưa lưu"). */
+  readonly dirtyCount?: number;
   /**
    * The page width (px) from which the side column stands beside the fields; narrower, it folds under them (the summary
    * first, then files and comments). A page whose fields hold a wide table asks for more (the invoices: 1100), so the table
@@ -561,6 +564,7 @@ function LoadedRecordPage({
   stateActions,
   onDelete,
   watch,
+  dirtyCount,
   submitGate,
   cancelNote,
 }: RecordPageProps & {
@@ -608,7 +612,19 @@ function LoadedRecordPage({
   const removeSubmission = useSubmission();
 
   const editable = isEditable(data);
-  const leave = usePageLeave(dirty && editable, saving, onDiscard);
+  // A document frame asks the three-way question of docs/design/accounting-ui.md, luồng 8 ("Còn N ô chưa lưu": save and leave,
+  // discard, stay); every other record keeps the two-way one. `save` is declared below, so the question reaches it by a ref.
+  const saveForLeaveRef = useRef<() => Promise<boolean>>(async () => false);
+  const leave = usePageLeave(dirty && editable, saving, onDiscard, {
+    save:
+      frame === 'document' && onSave
+        ? () => saveForLeaveRef.current()
+        : undefined,
+    summary:
+      frame === 'document' && onSave
+        ? t('doc.leave.title', { count: dirtyCount ?? 1 })
+        : undefined,
+  });
   const reload = useCallback(() => {
     reloadBundle();
     setRefreshKey((key) => key + 1);
@@ -679,6 +695,21 @@ function LoadedRecordPage({
   // Ctrl+S (⌘S) saves while there is something to save.
   useEffect(() => {
     if (!onSave || !editable) return;
+  // "Lưu rồi đi": true when the save went through, so the page can be left.
+  useLayoutEffect(() => {
+    saveForLeaveRef.current = async () => {
+      if (!onSave) return false;
+      try {
+        await onSave();
+        setErrors({});
+        reload();
+        return true;
+      } catch (error) {
+        setErrors(fieldErrorsOf(error));
+        return false;
+      }
+    };
+  }, [onSave, reload]);
     const handler = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
         event.preventDefault();
@@ -717,6 +748,8 @@ function LoadedRecordPage({
     refreshKey,
     linkTo,
     fieldLabel,
+    save,
+    saving,
   };
 
   const status = record.status;

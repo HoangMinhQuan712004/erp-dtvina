@@ -134,12 +134,12 @@ const drawer = (page: Page): Locator =>
     .locator('[role=dialog]')
     .filter({
       has: page.locator(
-        'h1, [data-slot=invoice-fields], [data-slot=payment-fields]',
+        'h1, [data-slot=document-frame], [data-slot=invoice-fields], [data-slot=payment-fields]',
       ),
     })
     .first();
 const field = (page: Page, name: string): Locator =>
-  drawer(page).locator(`[data-field=${name}]`).first();
+  drawer(page).locator(`[data-doc-field=${name}]`).first();
 const total = (page: Page, name: string): Locator =>
   drawer(page).locator(`[data-total=${name}]`);
 const numberOf = async (page: Page, pattern: RegExp): Promise<string> => {
@@ -167,6 +167,9 @@ async function approve(page: Page): Promise<void> {
   await drawer(page).getByRole('button', { name: 'Xác nhận' }).click();
   await page.getByRole('button', { name: 'Ghi sổ', exact: true }).click();
 }
+// An approved invoice offers "Ghi nhận thanh toán" (the invoice view no longer carries a status chip).
+const invoiceApproved = (page: Page): Locator =>
+  page.locator('[data-action=record-payment]').first();
 const approvedChip = (page: Page): Locator =>
   page.getByRole('button', { name: /Trạng thái Đã duyệt/u });
 
@@ -197,6 +200,11 @@ async function pickToday(page: Page, trigger: Locator): Promise<void> {
     .click();
 }
 async function markRemarks(page: Page, flow: string): Promise<void> {
+  // The note stands in a fold, closed until opened.
+  const fold = drawer(page).getByRole('button', {
+    name: /(Mở|Thu gọn) Ghi chú/u,
+  });
+  if ((await fold.getAttribute('aria-expanded')) !== 'true') await fold.click();
   await field(page, 'customRemarks').getByRole('switch').click();
   await field(page, 'remarks').locator('textarea').fill(`${E2E_MARK} ${flow}`);
 }
@@ -211,18 +219,24 @@ async function newSalesInvoice(page: Page): Promise<Made> {
     .getByRole('button', { name: 'Thêm dòng hàng' })
     .first()
     .click();
+  // The item picker stands in the new row itself (the document frame's line table).
+  await drawer(page)
+    .locator('[data-doc-row]')
+    .first()
+    .locator('[id$="-itemCode"]')
+    .first()
+    .click();
   await page
     .getByRole('option', { name: /Chuột không dây/u })
     .first()
     .click();
   await page.waitForTimeout(1800);
   const fold = drawer(page).getByRole('button', {
-    name: 'Kế toán',
-    exact: true,
+    name: /(Mở|Thu gọn) Kế toán/u,
   });
   if ((await fold.getAttribute('aria-expanded')) !== 'true') await fold.click();
   await drawer(page)
-    .locator('[data-field=remarks] textarea')
+    .locator('[data-doc-field=remarks] textarea')
     .fill(`${E2E_MARK} payments flow`);
   await drawer(page).getByRole('button', { name: 'Lưu hoá đơn' }).click();
   await expect(page).toHaveURL(/\/sales\/sales-invoices\/[0-9a-f-]{36}/u, {
@@ -234,7 +248,7 @@ async function newSalesInvoice(page: Page): Promise<Made> {
   );
   const made = { type: 'salesInvoice', id: idOfUrl(page) };
   await approve(page);
-  await expect(approvedChip(page)).toBeVisible({ timeout: 15_000 });
+  await expect(invoiceApproved(page)).toBeVisible({ timeout: 15_000 });
   return made;
 }
 
@@ -243,15 +257,17 @@ async function newPurchaseInvoice(page: Page): Promise<Made> {
   const dlg = drawer(page);
   await pickParty(page, 'Chọn nhà cung cấp', SUPPLIER);
   await dlg.getByRole('button', { name: 'Thêm dòng hàng' }).first().click();
+  // The item picker stands in the new row itself (the document frame's line table), not in a pop-up.
+  const row = dlg.locator('[data-doc-row]').first();
+  await row.locator('[id$="-itemCode"]').first().click();
   await page.getByRole('option').first().click();
   await page.waitForTimeout(1800);
-  const row = dlg.locator('[data-slot=invoice-item]').first();
-  await typeInto(page, row.locator('[data-part=qty] input'), '4');
-  await typeInto(page, row.locator('[data-part=rate] input'), '1000000');
-  const fold = dlg.getByRole('button', { name: 'Kế toán', exact: true });
+  await typeInto(page, row.locator('[id$="-qty"]').first(), '4');
+  await typeInto(page, row.locator('[id$="-rate"]').first(), '1000000');
+  const fold = dlg.getByRole('button', { name: /(Mở|Thu gọn) Kế toán/u });
   if ((await fold.getAttribute('aria-expanded')) !== 'true') await fold.click();
   await dlg
-    .locator('[data-field=remarks] textarea')
+    .locator('[data-doc-field=remarks] textarea')
     .fill(`${E2E_MARK} payments flow 4`);
   await dlg.getByRole('button', { name: 'Lưu hoá đơn' }).click();
   await expect(page).toHaveURL(
@@ -266,7 +282,7 @@ async function newPurchaseInvoice(page: Page): Promise<Made> {
   );
   const made = { type: 'purchaseInvoice', id: idOfUrl(page) };
   await approve(page);
-  await expect(approvedChip(page)).toBeVisible({ timeout: 15_000 });
+  await expect(invoiceApproved(page)).toBeVisible({ timeout: 15_000 });
   return made;
 }
 
@@ -321,7 +337,10 @@ for (const profile of profiles) {
 
       await expect(drawer(page).getByText('Chưa trả').first()).toBeVisible();
       await shot(page, 'flow1-invoice-approved');
-      await page.locator('[data-action=record-payment]').first().click();
+      // The invoice's own "Ghi nhận thanh toán" is a quick dialog now; the full form is reached by the link it starts from.
+      await page.goto(
+        `${applicationUrl}/accounting/payment-entries/new?fromInvoice=${invoice.type}:${invoice.id}&back=/sales/sales-invoices/${invoice.id}`,
+      );
       await expect(page.locator('[data-slot=from-note]')).toBeVisible({
         timeout: 15_000,
       });
@@ -334,9 +353,9 @@ for (const profile of profiles) {
         .scrollIntoViewIfNeeded();
       await shot(page, 'flow1-allocation');
       // The party, the receivable account and one allocation row for what is owed came from the invoice.
-      await expect(page.locator('[data-slot=payment-reference]')).toHaveCount(
-        1,
-      );
+      await expect(
+        page.locator('[data-slot=payment-allocation] [data-doc-row]'),
+      ).toHaveCount(1);
 
       // Pay only part: the amount and the allocation row go down together; the difference stays 0.
       await typeInto(
@@ -348,7 +367,7 @@ for (const profile of profiles) {
         page,
         page
           .locator(
-            '[data-slot=payment-reference] [data-part=allocatedAmount] input',
+            '[data-slot=payment-allocation] [data-doc-row] [data-part=allocatedAmount] input',
           )
           .first(),
         String(part),
@@ -544,7 +563,9 @@ for (const profile of profiles) {
       made.push(bill);
       const owed = Number((await recordOf(page, bill)).outstandingAmount);
       expect(owed).toBeGreaterThan(0);
-      await page.locator('[data-action=record-payment]').first().click();
+      await page.goto(
+        `${applicationUrl}/accounting/payment-entries/new?fromInvoice=${bill.type}:${bill.id}&back=/purchasing/purchase-invoices/${bill.id}`,
+      );
       await expect(page.locator('[data-slot=from-note]')).toBeVisible({
         timeout: 15_000,
       });
@@ -555,7 +576,7 @@ for (const profile of profiles) {
       // A deduction row for the bank fee: out of the bank goes what is owed plus the fee (the paid amount covers the allocation and the
       // deductions, as in ERPNext).
       await drawer(page)
-        .getByRole('button', { name: 'Khấu trừ', exact: true })
+        .getByRole('button', { name: /Mở Khấu trừ/u })
         .click();
       await drawer(page)
         .getByRole('button', { name: 'Thêm dòng khấu trừ' })
@@ -571,7 +592,9 @@ for (const profile of profiles) {
         await search.press('Enter');
         await page.waitForTimeout(700);
       }
-      const row = page.locator('[data-slot=payment-deduction]').first();
+      const row = page
+        .locator('[data-slot=payment-deductions] [data-doc-row]')
+        .first();
       // The row starts with the company's bank charges account and cost centre.
       await expect(row.locator('[data-part=account]')).toContainText(
         'Chi phí dịch vụ mua ngoài',

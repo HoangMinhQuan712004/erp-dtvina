@@ -80,6 +80,7 @@ export function DocTotals({
             >
               <dt className='min-w-0'>{line.label}</dt>
               <dd
+                data-total={line.key}
                 className={cn(
                   'text-right whitespace-nowrap tabular-nums',
                   line.tone === 'danger' && 'font-semibold text-destructive',

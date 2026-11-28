@@ -1,5 +1,5 @@
 import { useApiClient } from '@nocobase/app-client';
-import { useCallback } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import type { Outstanding } from './calc.js';
 
@@ -96,4 +96,83 @@ export function useOutstandingLoader(): (input: {
     },
     [api],
   );
+}
+
+// ---- The documents a payment already allocates to ------------------------------------------------------------------------
+
+/** What the allocation rows of a payment need to say about their documents: the number each goes by and what each owes now. */
+export interface ReferenceFacts {
+  /** The number of each document, by id. */
+  readonly numbers: Readonly<Record<string, string>>;
+  /** What each document owes now, by id; a document the read did not return is left out (not known to differ). */
+  readonly current: ReadonlyMap<string, number>;
+}
+
+const NONE: ReferenceFacts = { numbers: {}, current: new Map() };
+
+/**
+ * One read for the whole payment: the approved documents of its party (one list call, whatever the number of rows), from which
+ * every row takes its document's number and its outstanding amount *now*. A row's own `outstandingAmount` is what the document
+ * owed when the entry was made; the two differ when the payment itself was approved since (its allocation took the debt down) or
+ * when another entry paid the document in between, and the table shows the current figure beside the old one only then. A
+ * document the read does not return (more than 200 open ones, or a cancelled one) is not shown as differing.
+ */
+export function useReferenceFacts({
+  partyType,
+  party,
+  ids,
+}: {
+  readonly partyType: string;
+  readonly party: string;
+  /** The ids of the documents the rows pay, in any order. */
+  readonly ids: readonly string[];
+}): ReferenceFacts {
+  const api = useApiClient();
+  const [facts, setFacts] = useState<{
+    readonly key: string;
+    readonly value: ReferenceFacts;
+  }>();
+  const wanted = [...new Set(ids.filter(Boolean))].sort().join(',');
+  const key = `${partyType}|${party}|${wanted}`;
+  useEffect(() => {
+    if (!partyType || !party || !wanted) return;
+    let live = true;
+    const type = invoiceTypeOf(partyType);
+    void api
+      .request<{ data: { items: readonly Record<string, unknown>[] } }>({
+        path: `documents/${type}/records`,
+        query: {
+          filter: JSON.stringify([
+            {
+              field: partyType === 'supplier' ? 'supplier' : 'customer',
+              op: 'eq',
+              value: party,
+            },
+            { field: 'status', op: 'eq', value: 'approved' },
+          ]),
+          sort: 'dueDate',
+          limit: '200',
+        },
+      })
+      .then((answer) => {
+        if (!live) return;
+        const numbers: Record<string, string> = {};
+        const current = new Map<string, number>();
+        const asked = new Set(wanted.split(','));
+        for (const record of answer.data.items) {
+          const id = text(record.id);
+          if (!asked.has(id)) continue;
+          numbers[id] = text(record.number);
+          current.set(id, Number(text(record.outstandingAmount) || '0'));
+        }
+        setFacts({ key, value: { numbers, current } });
+      })
+      .catch(() => {
+        if (live) setFacts({ key, value: NONE });
+      });
+    return () => {
+      live = false;
+    };
+  }, [api, partyType, party, wanted, key]);
+  return facts?.key === key ? facts.value : NONE;
 }

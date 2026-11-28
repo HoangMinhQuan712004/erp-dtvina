@@ -39,6 +39,7 @@ import {
   checkConfig,
   PAYMENT_KINDS,
 } from '../../client/pages/accounting/payments/kinds.js';
+import { OutstandingDialog } from '../../client/pages/accounting/payments/outstanding-dialog.js';
 import { parseFromInvoice } from '../../client/pages/accounting/payments/prefill.js';
 import { ReconciliationPage } from '../../client/pages/accounting/reconciliation/page.js';
 import {
@@ -314,6 +315,29 @@ const api = vi.fn((call: ApiCall) => {
     return {
       data: [{ id: 'acc131', code: '131', name: 'Receivable', active: true }],
     };
+  if (method === 'GET' && path === 'documents/salesInvoice/records')
+    return {
+      data: {
+        items: [
+          {
+            id: 'i1',
+            number: 'HDB-1',
+            dueDate: '2026-12-20',
+            postingDate: '2026-11-01',
+            grandTotal: 400,
+            outstandingAmount: 400,
+          },
+          {
+            id: 'i2',
+            number: 'HDB-2',
+            dueDate: '2026-12-01',
+            postingDate: '2026-11-01',
+            grandTotal: 300,
+            outstandingAmount: 300,
+          },
+        ],
+      },
+    };
   if (path === 'documents') return { data: [] };
   return { data: [] };
 });
@@ -414,6 +438,58 @@ describe('a new kind', () => {
       expect(values.paidTo).toBe('acc331');
       expect(values.paidFrom).toBe('acc112');
     });
+  });
+});
+
+// ---- Lấy chứng từ còn nợ ----
+
+describe('"Lấy chứng từ còn nợ"', () => {
+  const dialog = (amount: number, onTake = vi.fn()) =>
+    options(
+      <OutstandingDialog
+        open
+        partyType='customer'
+        party='c1'
+        partyName='An Phat'
+        paymentType='receive'
+        amount={amount}
+        onClose={() => undefined}
+        onTake={onTake}
+      />,
+    );
+
+  it('reads by itself, with no filter button, and ticks the oldest due first for the amount typed', async () => {
+    const onTake = vi.fn();
+    const user = userEvent.setup();
+    await dialog(350, onTake);
+    await waitFor(() => expect(screen.getByText('HDB-2')).toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: 'Filter' })).toBeNull();
+    // 350 needs the one due first (300) and the next (400): both ticked.
+    await waitFor(() =>
+      expect(
+        screen.getByText('2 selected, 700 outstanding'),
+      ).toBeInTheDocument(),
+    );
+    await user.click(screen.getByRole('button', { name: /Take 2 documents/ }));
+    expect(onTake).toHaveBeenCalledTimes(1);
+    expect(onTake.mock.calls[0]?.[0].spread).toBe(true);
+    const read = calls.filter(
+      (call) => call.path === 'documents/salesInvoice/records',
+    );
+    expect(read).toHaveLength(1);
+    const filter = JSON.parse(String(read[0]?.query?.filter)) as {
+      field: string;
+      op: string;
+    }[];
+    expect(
+      filter.some((item) => item.field === 'customer' && item.op === 'eq'),
+    ).toBe(true);
+  });
+
+  it('ticks nothing when no amount is typed', async () => {
+    await dialog(0);
+    await waitFor(() => expect(screen.getByText('HDB-1')).toBeInTheDocument());
+    expect(screen.getByText('Nothing selected')).toBeInTheDocument();
   });
 });
 
@@ -535,9 +611,9 @@ describe('the reconciliation tool', () => {
         '[data-slot="invoice-table"] [data-slot="data-table"], [data-slot="payment-table"] [data-slot="data-table"]',
       ),
     ).toHaveLength(2);
-    expect(document.querySelector('[data-total="difference"]')!.textContent).toBe(
-      '0',
-    );
+    expect(
+      document.querySelector('[data-total="difference"]')!.textContent,
+    ).toBe('0');
     await user.click(within(invoice).getByRole('checkbox'));
     await waitFor(() =>
       expect(

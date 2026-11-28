@@ -1,17 +1,10 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { CircleAlert, ListChecks, Search } from 'lucide-react';
+import { CircleAlert } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { cn } from 'cn';
 
 import { DatePicker } from '#components/date-picker';
-import {
-  FormDialog,
-  FormSection,
-  OverlayFooter,
-  OverlayHeader,
-  TileLead,
-} from '#components/overlay';
-import { Button } from '#components/ui/button';
+import { DocDialog, numberInputProps } from '#components/document-form';
 import { Checkbox } from '#components/ui/checkbox';
 import { Input } from '#components/ui/input';
 import { Skeleton } from '#components/ui/skeleton';
@@ -19,9 +12,10 @@ import { TouchSwitch } from '#components/touch-switch';
 
 import { formatAmount } from '../../catalogs/form-model.js';
 import { plain, type Outstanding } from './calc.js';
+import { FILTER_DELAY_MS, preselected } from './allocation.js';
 import { useOutstandingLoader, type OutstandingFilter } from './outstanding.js';
 
-/** Today minus some days, as the day the person's own calendar shows. */
+/** Today plus some days, as the day the person's own calendar shows. */
 function dayText(offset: number): string {
   const day = new Date();
   day.setDate(day.getDate() + offset);
@@ -46,8 +40,9 @@ export interface TakenDocuments {
 }
 
 /**
- * "Lấy chứng từ còn nợ" (docs/design/accounting-ui.md 6): the invoices a party still owes or is owed, filtered by the day
- * they were posted, the day they fall due and the amount, ticked one by one, and put into the payment's allocation table.
+ * "Lấy chứng từ còn nợ" (docs/design/accounting-ui.md, "Làm lại 2", luồng 4): a `lg` document dialog that filters itself. The
+ * list opens with the last 30 days already applied and reads again 300 ms after a filter is typed, with no "Lọc" button; the
+ * documents are ticked in the table, "Tự chia" spreads the amount typed over them, oldest due first; Enter takes them.
  */
 export function OutstandingDialog({
   open,
@@ -55,7 +50,7 @@ export function OutstandingDialog({
   party,
   partyName,
   paymentType,
-  hasAmount,
+  amount,
   onClose,
   onTake,
 }: {
@@ -64,8 +59,8 @@ export function OutstandingDialog({
   readonly party: string;
   readonly partyName: string;
   readonly paymentType: string;
-  /** The payment already has an amount: the spread keeps to it. */
-  readonly hasAmount: boolean;
+  /** What the payment already says it moves (0 when nothing is typed): the spread keeps to it. */
+  readonly amount: number;
   readonly onClose: () => void;
   readonly onTake: (taken: TakenDocuments) => void;
 }): ReactElement {
@@ -80,30 +75,36 @@ export function OutstandingDialog({
   const [chosen, setChosen] = useState<ReadonlySet<string>>(() => new Set());
   const [spread, setSpread] = useState(true);
   const askedRef = useRef(0);
+  const spreadRef = useRef(spread);
+  useEffect(() => {
+    spreadRef.current = spread;
+  });
 
-  async function search(next: OutstandingFilter): Promise<void> {
-    const turn = (askedRef.current += 1);
-    setFound(undefined);
-    setFailed(false);
-    try {
-      const documents = await load({ partyType, party, filter: next });
-      if (turn !== askedRef.current) return;
-      setFound(documents);
-      setChosen(new Set());
-    } catch {
-      if (turn !== askedRef.current) return;
-      setFailed(true);
-      setFound([]);
-    }
-  }
-
-  // The dialog is mounted when it opens, so it starts from the default range and reads at once.
+  // Every change of the filter (and the first opening) reads once, a moment after the last change.
   useEffect(() => {
     if (!open || !party) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reading on open is the job of this effect; `search` only starts the read
-    void search({ from: dayText(-30), to: dayText(0) });
-    // eslint-disable-next-line react-hooks/exhaustive-deps, @eslint-react/exhaustive-deps -- reads once per party; `search` is remade each render
-  }, [open, party]);
+    const turn = (askedRef.current += 1);
+    const timer = setTimeout(
+      () => {
+        void load({ partyType, party, filter }).then(
+          (documents) => {
+            if (turn !== askedRef.current) return;
+            setFound(documents);
+            setFailed(false);
+            setChosen(preselected(documents, amount, spreadRef.current));
+          },
+          () => {
+            if (turn !== askedRef.current) return;
+            setFailed(true);
+            setFound([]);
+          },
+        );
+      },
+      found === undefined ? 0 : FILTER_DELAY_MS,
+    );
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps, @eslint-react/exhaustive-deps -- reads when the filter or the party changes; the amount only picks what is ticked on arrival
+  }, [open, party, partyType, filter]);
 
   const picked = (found ?? []).filter((item) => chosen.has(item.id));
   const owed = picked.reduce((sum, item) => sum + item.outstanding, 0);
@@ -117,62 +118,49 @@ export function OutstandingDialog({
   const set = (name: keyof OutstandingFilter) => (value: string) =>
     setFilter((held) => ({ ...held, [name]: value }));
   const money = (value: number) => formatAmount(plain(value), i18n.language);
+  const take = (): void => {
+    if (picked.length) onTake({ documents: picked, spread });
+  };
 
   return (
-    <FormDialog
+    <DocDialog
       open={open}
       onClose={onClose}
       size='lg'
-      header={
-        <OverlayHeader
-          lead={<TileLead icon={ListChecks} tone='green' />}
-          eyebrow={t('accountingPayment.outstanding.eyebrow')}
-          title={t('accountingPayment.outstanding.title', { party: partyName })}
-          description={t(
-            `accountingPayment.outstanding.text.${partyType === 'supplier' ? 'supplier' : 'customer'}`,
-          )}
-        />
-      }
-      footer={
-        <OverlayFooter
-          cleanText={t('accountingPayment.outstanding.pickedNone')}
-          changed={
-            picked.length
-              ? [
-                  t('accountingPayment.outstanding.picked', {
-                    count: picked.length,
-                    amount: money(owed),
-                  }),
-                ]
-              : undefined
-          }
-          primary={{
-            label: t('accountingPayment.outstanding.take', {
+      kind={t('accountingPayment.outstanding.eyebrow')}
+      title={t('accountingPayment.outstanding.title', { party: partyName })}
+      note={
+        picked.length
+          ? t('accountingPayment.outstanding.picked', {
               count: picked.length,
-            }),
-            disabled: picked.length === 0,
-            onClick: () => onTake({ documents: picked, spread }),
-          }}
-        />
+              amount: money(owed),
+            })
+          : t('accountingPayment.outstanding.pickedNone')
       }
+      primary={{
+        label: t('accountingPayment.outstanding.take', {
+          count: picked.length,
+        }),
+        disabled: picked.length === 0,
+        onSelect: take,
+      }}
     >
-      <FormSection>
+      <div className='grid gap-4'>
         <div
           data-slot='outstanding-filter'
-          className='grid gap-3 sm:grid-cols-2 lg:grid-cols-3'
+          className='grid grid-cols-2 gap-x-4 gap-y-3'
         >
           {(
             [
               ['from', 'postingFrom'],
               ['to', 'postingTo'],
-              ['dueFrom', 'dueFrom'],
-              ['dueTo', 'dueTo'],
+              ['dueTo', 'dueBefore'],
             ] as const
           ).map(([name, label]) => (
-            <div key={name} className='flex min-w-0 flex-col gap-1.5'>
+            <div key={name} className='grid min-w-0 content-start gap-1.5'>
               <label
                 htmlFor={`outstanding-${name}`}
-                className='text-[13px] font-medium'
+                className='text-[13px] font-medium text-secondary-foreground'
               >
                 {t(`accountingPayment.outstanding.${label}`)}
               </label>
@@ -184,51 +172,27 @@ export function OutstandingDialog({
               />
             </div>
           ))}
-          {(
-            [
-              ['above', 'above'],
-              ['below', 'below'],
-            ] as const
-          ).map(([name, label]) => (
-            <div key={name} className='flex min-w-0 flex-col gap-1.5'>
-              <label
-                htmlFor={`outstanding-${name}`}
-                className='text-[13px] font-medium'
-              >
-                {t(`accountingPayment.outstanding.${label}`)}
-              </label>
-              <Input
-                id={`outstanding-${name}`}
-                inputMode='decimal'
-                autoComplete='off'
-                className='text-right tabular-nums pointer-coarse:h-11'
-                value={filter[name] ?? ''}
-                onChange={(event) => set(name)(event.target.value)}
-              />
-            </div>
-          ))}
-        </div>
-        <div className='flex flex-wrap items-center gap-2'>
-          <Button
-            type='button'
-            variant='outline'
-            className='pointer-coarse:min-h-11'
-            onClick={() => void search(filter)}
-          >
-            <Search aria-hidden />
-            {t('accountingPayment.outstanding.search')}
-          </Button>
-          <p className='text-[13px] text-muted-foreground'>
-            {t('accountingPayment.outstanding.rangeHint')}
-          </p>
+          <div className='grid min-w-0 content-start gap-1.5'>
+            <label
+              htmlFor='outstanding-above'
+              className='text-[13px] font-medium text-secondary-foreground'
+            >
+              {t('accountingPayment.outstanding.above')}
+            </label>
+            <Input
+              id='outstanding-above'
+              {...numberInputProps('numeric')}
+              autoComplete='off'
+              className='text-right tabular-nums pointer-coarse:h-11'
+              value={filter.above ?? ''}
+              onChange={(event) => set('above')(event.target.value)}
+            />
+          </div>
         </div>
 
-        <div
-          data-slot='outstanding-list'
-          className='flex min-w-0 flex-col gap-1'
-        >
+        <div data-slot='outstanding-list' className='min-w-0'>
           {found === undefined ? (
-            <div className='flex flex-col gap-2'>
+            <div className='grid gap-2'>
               <Skeleton className='h-11 w-full' />
               <Skeleton className='h-11 w-full' />
             </div>
@@ -248,8 +212,8 @@ export function OutstandingDialog({
               {t('accountingPayment.outstanding.empty', { party: partyName })}
             </p>
           ) : (
-            <>
-              <label className='flex min-h-11 cursor-pointer items-center gap-3 border-b px-2 text-[13px] font-medium'>
+            <div className='@container overflow-hidden rounded-xl border'>
+              <div className='flex min-h-9 items-center gap-3 bg-muted px-3 text-xs font-medium text-muted-foreground'>
                 <Checkbox
                   checked={all}
                   onCheckedChange={(next) =>
@@ -260,62 +224,70 @@ export function OutstandingDialog({
                   aria-label={t('accountingPayment.outstanding.all')}
                 />
                 <span className='min-w-0 flex-1'>
-                  {t('accountingPayment.outstanding.all')}
+                  {t('accountingPayment.columns.document')}
                 </span>
-                <span className='hidden w-28 text-right sm:block'>
+                <span className='hidden w-24 text-left @min-[34rem]:block'>
                   {t('accountingPayment.columns.due')}
                 </span>
-                <span className='w-32 text-right'>
+                <span className='hidden w-28 text-right @min-[34rem]:block'>
+                  {t('accountingPayment.columns.total')}
+                </span>
+                <span className='min-w-28 text-right'>
                   {t('accountingPayment.columns.outstanding')}
                 </span>
-              </label>
-              {found.map((item) => (
-                <label
-                  key={item.id}
-                  data-slot='outstanding-row'
-                  className={cn(
-                    'flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 text-sm hover:bg-hover',
-                    chosen.has(item.id) && 'bg-accent/50',
-                  )}
-                >
-                  <Checkbox
-                    checked={chosen.has(item.id)}
-                    onCheckedChange={() => toggle(item.id)}
-                    aria-label={item.number}
-                  />
-                  <span className='flex min-w-0 flex-1 flex-col'>
-                    <span className='font-medium tabular-nums'>
-                      {item.number}
-                    </span>
-                    <span className='text-xs text-muted-foreground sm:hidden'>
-                      {t('accountingPayment.outstanding.dueOn', {
-                        date: dateOf(item.dueDate, i18n.language),
-                      })}
-                    </span>
-                    {item.outstanding < 0 ? (
-                      <span className='text-xs text-muted-foreground'>
-                        {t('accountingPayment.outstanding.returnNote')}
-                      </span>
-                    ) : null}
-                  </span>
-                  <span className='hidden w-28 text-right tabular-nums sm:block'>
-                    {dateOf(item.dueDate, i18n.language)}
-                  </span>
-                  <span
+              </div>
+              <div className='max-h-72 overflow-y-auto'>
+                {found.map((item) => (
+                  <label
+                    key={item.id}
+                    data-slot='outstanding-row'
                     className={cn(
-                      'w-32 text-right tabular-nums',
-                      item.outstanding < 0 && 'text-destructive',
+                      'flex min-h-11 cursor-pointer items-center gap-3 border-t px-3 py-1.5 text-sm hover:bg-hover',
+                      chosen.has(item.id) && 'bg-accent/50',
                     )}
                   >
-                    {money(item.outstanding)}
-                  </span>
-                </label>
-              ))}
-            </>
+                    <Checkbox
+                      checked={chosen.has(item.id)}
+                      onCheckedChange={() => toggle(item.id)}
+                      aria-label={item.number}
+                    />
+                    <span className='grid min-w-0 flex-1'>
+                      <span className='font-semibold tabular-nums'>
+                        {item.number}
+                      </span>
+                      <span className='text-xs text-muted-foreground @min-[34rem]:hidden'>
+                        {t('accountingPayment.outstanding.dueOn', {
+                          date: dateOf(item.dueDate, i18n.language),
+                        })}
+                      </span>
+                      {item.outstanding < 0 ? (
+                        <span className='text-xs text-muted-foreground'>
+                          {t('accountingPayment.outstanding.returnNote')}
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className='hidden w-24 tabular-nums @min-[34rem]:block'>
+                      {dateOf(item.dueDate, i18n.language)}
+                    </span>
+                    <span className='hidden w-28 text-right tabular-nums @min-[34rem]:block'>
+                      {money(item.total)}
+                    </span>
+                    <span
+                      className={cn(
+                        'min-w-28 text-right font-semibold whitespace-nowrap tabular-nums',
+                        item.outstanding < 0 && 'text-destructive',
+                      )}
+                    >
+                      {money(item.outstanding)}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </div>
           )}
         </div>
 
-        <div className='flex flex-col gap-1'>
+        <div className='grid gap-1'>
           <div className='flex min-h-11 items-center gap-3'>
             <TouchSwitch
               id='outstanding-spread'
@@ -325,16 +297,19 @@ export function OutstandingDialog({
               label={t('accountingPayment.outstanding.spread')}
             />
           </div>
-          <p className='text-[13px] text-muted-foreground'>
+          <p className='text-[12.5px] text-muted-foreground'>
             {t(
-              hasAmount
+              amount > 0
                 ? 'accountingPayment.outstanding.spreadHint'
                 : 'accountingPayment.outstanding.spreadNoAmount',
-              { kind: t(`accountingPayment.kinds.${paymentType}`) },
+              {
+                kind: t(`accountingPayment.kinds.${paymentType}`),
+                amount: money(amount),
+              },
             )}
           </p>
         </div>
-      </FormSection>
-    </FormDialog>
+      </div>
+    </DocDialog>
   );
 }

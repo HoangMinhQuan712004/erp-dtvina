@@ -42,6 +42,8 @@ export interface DocLineColumn {
   readonly role: DocLineRole;
   /** The CSS track of the column; a sensible default by role (spec: qty 128, rate 112, percent 64, amount 132). */
   readonly width?: string;
+  /** The card of a narrow pane leaves this column out (the name's cell says it in words instead, given `layout`). */
+  readonly cardHidden?: boolean;
 }
 
 export interface DocLineRow {
@@ -58,22 +60,28 @@ export const VIEW_CARD_BELOW_PX = 640;
  * track is the widest row's. Input columns have fixed widths so the controls stay a size.
  */
 const TRACK: Record<DocLineRole, string> = {
-  name: 'minmax(9rem,1fr)',
-  quantity: '7rem',
-  rate: '8rem',
-  percent: '3.5rem',
-  amount: 'minmax(8.5rem,max-content)',
+  // The text column gives first only what the figures cannot spare, then takes every pixel left: a chosen item or
+  // account wraps inside it (a link box grows) rather than being cut, so it must not start narrow.
+  name: 'minmax(13rem,1fr)',
+  quantity: '6rem',
+  rate: '7.5rem',
+  percent: '3.25rem',
+  amount: 'minmax(7.5rem,max-content)',
   text: '8rem',
 };
 
-/** The tracks of the figure row of a card: the figures keep their room, the rest shares what is left. */
-const CARD_TRACK: Record<DocLineRole, string> = {
-  name: 'minmax(0,1fr)',
-  quantity: '6.75rem',
-  rate: 'minmax(0,1fr)',
-  percent: '4.5rem',
-  amount: 'minmax(0,1fr)',
-  text: 'minmax(0,1fr)',
+/**
+ * The cells of a card's figure rows (flex, wrapping). A money cell asks for 11.5rem (room for 15 digits and their dots)
+ * and grows into what is left, so it wraps to its own line before it would ever cut a digit; the quantity and the
+ * percent are small and fixed. The item name is not here: it takes the whole width of the card.
+ */
+const CARD_CELL: Record<DocLineRole, string> = {
+  name: 'grow basis-[8rem]',
+  quantity: 'grow-0 shrink-0 basis-[5.5rem]',
+  rate: 'grow basis-[11.5rem]',
+  percent: 'grow basis-[4rem]',
+  amount: 'grow basis-[11.5rem]',
+  text: 'grow basis-[8rem]',
 };
 
 const ALIGN: Record<DocLineRole, string> = {
@@ -125,6 +133,7 @@ export interface DocLinesProps<Row extends DocLineRow> {
     row: Row,
     column: DocLineColumn,
     index: number,
+    layout: 'table' | 'card',
   ) => ReactNode;
   /** The ⌄ strip's fields; `null` when this row has nothing more. */
   readonly renderExpansion?: (row: Row, index: number) => ReactNode;
@@ -211,7 +220,7 @@ export function DocLines<Row extends DocLineRow>({
 
   const dataColumns = columns;
   const template = [
-    '2.5rem',
+    '2.25rem',
     ...dataColumns.map((column) => column.width ?? TRACK[column.role]),
     ...(editing ? ['4.5rem'] : renderExpansion ? ['2.75rem'] : []),
   ].join(' ');
@@ -411,7 +420,8 @@ export function DocLines<Row extends DocLineRow>({
           const name = columns.find((column) => column.role === 'name');
           const amount = columns.find((column) => column.role === 'amount');
           const others = columns.filter(
-            (column) => column !== name && column !== amount,
+            (column) =>
+              column !== name && column !== amount && !column.cardHidden,
           );
           return (
             <div
@@ -425,53 +435,56 @@ export function DocLines<Row extends DocLineRow>({
             >
               <div className='grid gap-2 p-3'>
                 <div className='flex items-start gap-2'>
-                  <span className='mt-2 w-6 shrink-0 text-xs text-muted-foreground tabular-nums'>
+                  <span className='mt-2 w-5 shrink-0 text-xs text-muted-foreground tabular-nums'>
                     {index + 1}
                   </span>
                   <div
                     data-doc-cell
                     data-doc-first
+                    data-doc-name
                     className='min-w-0 flex-1 text-sm'
                   >
-                    {name ? renderCell(row, name, index) : null}
+                    {name ? renderCell(row, name, index, 'card') : null}
                   </div>
-                  {expander(row, index)}
-                  {remover(row, index)}
                 </div>
                 {others.length ? (
-                  <div
-                    className='grid gap-2'
-                    style={{
-                      gridTemplateColumns: others
-                        .map((column) => CARD_TRACK[column.role])
-                        .join(' '),
-                    }}
-                  >
+                  <div className='flex flex-wrap gap-x-2 gap-y-2'>
                     {others.map((column) => (
-                      <div key={column.key} data-doc-cell className='min-w-0'>
+                      <div
+                        key={column.key}
+                        data-doc-cell
+                        data-card-role={column.role}
+                        className={cn('min-w-0', CARD_CELL[column.role])}
+                      >
                         <div className='mb-1 text-xs text-muted-foreground'>
                           {column.header}
                         </div>
                         <div className='text-sm tabular-nums'>
-                          {renderCell(row, column, index)}
+                          {renderCell(row, column, index, 'card')}
                         </div>
                       </div>
                     ))}
                   </div>
                 ) : null}
-                {amount ? (
-                  <div
-                    data-doc-cell
-                    className='flex items-baseline justify-between gap-3 border-t pt-2'
-                  >
-                    <span className='text-xs text-muted-foreground'>
-                      {amount.header}
-                    </span>
-                    <span className='text-sm font-semibold whitespace-nowrap tabular-nums'>
-                      {renderCell(row, amount, index)}
-                    </span>
+                <div className='flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t pt-2'>
+                  {amount ? (
+                    <div
+                      data-doc-cell
+                      className='flex min-w-[11.5rem] flex-1 items-baseline justify-between gap-3'
+                    >
+                      <span className='text-xs text-muted-foreground'>
+                        {amount.header}
+                      </span>
+                      <span className='text-sm font-semibold whitespace-nowrap tabular-nums'>
+                        {renderCell(row, amount, index, 'card')}
+                      </span>
+                    </div>
+                  ) : null}
+                  <div className='ml-auto flex items-center gap-0.5'>
+                    {expander(row, index)}
+                    {remover(row, index)}
                   </div>
-                ) : null}
+                </div>
               </div>
               {errorLine(row)}
               {strip(row, index)}
@@ -540,7 +553,7 @@ export function DocLines<Row extends DocLineRow>({
                 error={!!rowErrors?.[row.id]}
                 column
               >
-                {renderCell(row, column, index)}
+                {renderCell(row, column, index, 'table')}
               </Cell>
             ))}
             {actionsColumn ? (
@@ -576,7 +589,7 @@ function HeaderCell({
     <div
       role='columnheader'
       className={cn(
-        'flex h-8 items-center bg-muted px-3 text-xs font-medium whitespace-nowrap text-muted-foreground first:justify-center first:rounded-tl-xl last:rounded-tr-xl',
+        'flex min-h-8 min-w-0 items-center bg-muted px-3 py-1 text-xs leading-tight font-medium text-muted-foreground first:justify-center first:rounded-tl-xl last:rounded-tr-xl',
         column && 'border-l border-(--column-line)',
         className?.includes('text-right') && 'justify-end',
         className,

@@ -1,0 +1,355 @@
+import { useTranslation } from '@nocobase/i18n/client';
+import { useMemo, type ReactElement } from 'react';
+
+import {
+  DocField,
+  DocLines,
+  DocSwitchField,
+  type DocLineColumn,
+} from '#components/document-form';
+import type { CatalogRefs, DescribedField } from '#components/document-list';
+
+import { holds, type LineRules } from '../../catalogs/conditions.js';
+import { formatAmount, type LineDraft } from '../../catalogs/form-model.js';
+import { fieldId } from '../../catalogs/noun.js';
+import { DocControl } from './doc-control.js';
+import { DEDUCTION_RULES, TAX_RULES } from './kinds.js';
+
+/**
+ * The deductions and the taxes of a payment, each a `DocLines` table edited in place (docs/design/accounting-ui.md, "Làm
+ * lại 2", 3.3 and 3.4). The cells are drawn by `DocControl`, the rules (what is required, what the other cells lock) are
+ * the screen's `DEDUCTION_RULES` and `TAX_RULES`, unchanged.
+ */
+
+interface TableProps {
+  readonly rows: readonly LineDraft[];
+  readonly onChange?: (rows: readonly LineDraft[]) => void;
+  readonly fields: readonly DescribedField[];
+  readonly head: Readonly<Record<string, string>>;
+  readonly refs?: CatalogRefs;
+  readonly problems: Readonly<Record<string, string>>;
+  readonly language: string;
+  readonly idPrefix: string;
+  /** A new row's values. */
+  readonly newRow?: () => LineDraft;
+  /** The row the error strip asks to open. */
+  readonly openRowId?: string | null;
+  readonly onOpenRowChange?: (id: string | null) => void;
+}
+
+interface Row extends LineDraft {
+  readonly id: string;
+}
+
+const withId = (rows: readonly LineDraft[]): Row[] =>
+  rows.map((row) => ({ ...row, id: row.key }));
+
+function useLineTable(
+  line: 'deductions' | 'taxes',
+  rules: LineRules,
+  {
+    rows,
+    onChange,
+    fields,
+    head,
+    refs,
+    problems,
+    language,
+    idPrefix,
+  }: TableProps,
+) {
+  const { t } = useTranslation();
+  const editing = Boolean(onChange);
+  const fieldOf = (name: string): DescribedField | undefined =>
+    fields.find((item) => item.name === name);
+  const update = (row: LineDraft, name: string, value: string): void =>
+    onChange?.(
+      rows.map((item) =>
+        item.key === row.key
+          ? { ...item, values: { ...item.values, [name]: value } }
+          : item,
+      ),
+    );
+  const errorOf = (index: number, name?: string): string | undefined => {
+    const prefix = `lines.${line}.${index}.`;
+    const found = Object.entries(problems).filter(([path]) =>
+      name ? path === `${prefix}${name}` : path.startsWith(prefix),
+    );
+    return found.length ? found.map(([, text]) => text).join(' ') : undefined;
+  };
+  const cell = (
+    row: LineDraft,
+    index: number,
+    name: string,
+    options: { readonly money?: boolean; readonly percent?: boolean } = {},
+  ): ReactElement | null => {
+    const field = fieldOf(name);
+    if (!field) return null;
+    const values = row.values;
+    const label = t(field.title);
+    const locked = holds(rules.readOnly?.[name], { values, parent: head });
+    const needed =
+      holds(rules.mandatory?.[name], { values, parent: head }) ||
+      holds(rules.expected?.[name], { values, parent: head });
+    if (!editing)
+      return (
+        <span className='tabular-nums'>
+          {options.money
+            ? formatAmount(values[name] || '0', language)
+            : options.percent
+              ? `${formatAmount(values[name] || '0', language)}%`
+              : field.type === 'catalog' && field.catalog
+                ? (refs?.[field.catalog]?.[values[name] ?? '']?.name ?? '')
+                : field.type === 'choice'
+                  ? t(
+                      field.options?.find((item) => item.value === values[name])
+                        ?.title ?? '',
+                      { defaultValue: values[name] ?? '' },
+                    )
+                  : (values[name] ?? '')}
+        </span>
+      );
+    return (
+      <div data-part={name} className='w-full min-w-0'>
+        <DocControl
+          field={field}
+          line={line}
+          id={fieldId(idPrefix, `${line}-${index}-${name}`)}
+          label={label}
+          value={values[name] ?? ''}
+          onChange={(next) => update(row, name, next)}
+          head={head}
+          refs={refs}
+          money={options.money}
+          percent={options.percent}
+          disabled={locked}
+          clearable={!needed}
+          invalid={Boolean(errorOf(index, name))}
+          bare
+        />
+      </div>
+    );
+  };
+  const rowErrors = Object.fromEntries(
+    rows.flatMap((row, index) => {
+      const text = errorOf(index);
+      return text ? [[row.key, text] as const] : [];
+    }),
+  );
+  return { t, editing, fieldOf, update, cell, rowErrors, language };
+}
+
+export function DeductionsTable(props: TableProps): ReactElement {
+  const { rows, onChange, newRow, openRowId, onOpenRowChange } = props;
+  const { t, editing, cell, rowErrors } = useLineTable(
+    'deductions',
+    DEDUCTION_RULES,
+    props,
+  );
+  const columns = useMemo<readonly DocLineColumn[]>(
+    () => [
+      {
+        key: 'account',
+        header: t('accountingPayment.columns.account'),
+        role: 'name',
+        width: 'minmax(11rem,1.2fr)',
+      },
+      {
+        key: 'costCenter',
+        header: t('accountingPayment.columns.costCenter'),
+        role: 'text',
+        width: 'minmax(8rem,1fr)',
+      },
+      {
+        key: 'amount',
+        header: t('accountingPayment.columns.deductionAmount'),
+        role: 'rate',
+        width: editing ? '9.5rem' : 'minmax(7rem,max-content)',
+      },
+      {
+        key: 'description',
+        header: t('accountingPayment.columns.description'),
+        role: 'text',
+        width: 'minmax(8rem,1fr)',
+      },
+    ],
+    [t, editing],
+  );
+  return (
+    <DocLines<Row>
+      mode={editing ? 'edit' : 'view'}
+      rows={withId(rows)}
+      columns={columns}
+      addLabel={t('accountingPayment.deductionsEditor.add')}
+      onAdd={
+        editing && newRow ? () => onChange?.([...rows, newRow()]) : undefined
+      }
+      onRemove={
+        editing
+          ? (row) => onChange?.(rows.filter((item) => item.key !== row.id))
+          : undefined
+      }
+      rowErrors={rowErrors}
+      openRowId={openRowId}
+      onOpenRowChange={onOpenRowChange}
+      rowLabel={(_row, index) =>
+        t('accountingPayment.deductionRow', { index: index + 1 })
+      }
+      renderCell={(row, column, index) =>
+        cell(row, index, column.key, { money: column.key === 'amount' })
+      }
+    />
+  );
+}
+
+export function TaxesTable(props: TableProps): ReactElement {
+  const {
+    rows,
+    onChange,
+    newRow,
+    openRowId,
+    onOpenRowChange,
+    head,
+    refs,
+    idPrefix,
+    language,
+  } = props;
+  const { t, editing, cell, fieldOf, update, rowErrors } = useLineTable(
+    'taxes',
+    TAX_RULES,
+    props,
+  );
+  const columns = useMemo<readonly DocLineColumn[]>(
+    () => [
+      {
+        key: 'chargeType',
+        header: t('accountingPayment.columns.chargeType'),
+        role: 'name',
+        width: 'minmax(11rem,1fr)',
+      },
+      {
+        key: 'accountHead',
+        header: t('accountingPayment.columns.accountHead'),
+        role: 'text',
+        width: 'minmax(11rem,1fr)',
+      },
+      {
+        key: 'rate',
+        header: t('accountingPayment.columns.rate'),
+        role: 'rate',
+        width: editing ? '6.5rem' : '5rem',
+      },
+      {
+        key: 'taxAmount',
+        header: t('accountingPayment.columns.taxAmount'),
+        role: 'rate',
+        width: editing ? '9rem' : 'minmax(7rem,max-content)',
+      },
+      {
+        key: 'addDeductTax',
+        header: t('accountingPayment.columns.addDeduct'),
+        role: 'text',
+        width: '8rem',
+      },
+    ],
+    [t, editing],
+  );
+  const expansion = (row: LineDraft, index: number): ReactElement => {
+    const values = row.values;
+    const idOf = (name: string) => fieldId(idPrefix, `taxes-${index}-${name}`);
+    const typed = (name: string): ReactElement | null => {
+      const field = fieldOf(name);
+      if (!field) return null;
+      if (!holds(TAX_RULES.depends?.[name], { values, parent: head }, true))
+        return null;
+      const label = t(field.title);
+      const needed = holds(TAX_RULES.mandatory?.[name], {
+        values,
+        parent: head,
+      });
+      return (
+        <DocField
+          key={name}
+          label={label}
+          required={needed}
+          htmlFor={idOf(name)}
+          span={name === 'description' ? 2 : 1}
+        >
+          <DocControl
+            field={field}
+            line='taxes'
+            id={idOf(name)}
+            label={label}
+            value={values[name] ?? ''}
+            onChange={(next) => update(row, name, next)}
+            head={head}
+            refs={refs}
+            clearable={!needed}
+            disabled={!editing}
+          />
+        </DocField>
+      );
+    };
+    const shown = (name: string): ReactElement | null => {
+      const field = fieldOf(name);
+      const value = values[name];
+      if (!field || !value || Number(value) === 0) return null;
+      return (
+        <DocField key={name} label={t(field.title)}>
+          <p className='min-h-8 text-sm leading-8 tabular-nums'>
+            {formatAmount(value, language)}
+          </p>
+        </DocField>
+      );
+    };
+    const included = fieldOf('includedInPaidAmount');
+    return (
+      <>
+        {typed('rowId')}
+        {typed('description')}
+        {typed('costCenter')}
+        {included ? (
+          <DocSwitchField
+            label={t(included.title)}
+            checked={values.includedInPaidAmount === 'true'}
+            disabled={!editing}
+            onCheckedChange={(next) =>
+              update(row, 'includedInPaidAmount', next ? 'true' : '')
+            }
+          />
+        ) : null}
+        {shown('total')}
+        {shown('netAmount')}
+      </>
+    );
+  };
+  return (
+    <DocLines<Row>
+      mode={editing ? 'edit' : 'view'}
+      rows={withId(rows)}
+      columns={columns}
+      addLabel={t('accountingPayment.taxesEditor.add')}
+      onAdd={
+        editing && newRow ? () => onChange?.([...rows, newRow()]) : undefined
+      }
+      onRemove={
+        editing
+          ? (row) => onChange?.(rows.filter((item) => item.key !== row.id))
+          : undefined
+      }
+      rowErrors={rowErrors}
+      openRowId={openRowId}
+      onOpenRowChange={onOpenRowChange}
+      rowLabel={(_row, index) =>
+        t('accountingPayment.taxRow', { index: index + 1 })
+      }
+      renderCell={(row, column, index) =>
+        cell(row, index, column.key, {
+          money: column.key === 'taxAmount',
+          percent: column.key === 'rate',
+        })
+      }
+      renderExpansion={(row, index) => expansion(row, index)}
+    />
+  );
+}

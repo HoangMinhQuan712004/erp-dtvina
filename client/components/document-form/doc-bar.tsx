@@ -41,6 +41,7 @@ export function DocBar({
   menu = [],
   busy = false,
   total,
+  shortcuts = true,
   className,
 }: {
   /** Untouched: the figure the person needs (the total, the unallocated amount, Nợ and Có). */
@@ -66,6 +67,8 @@ export function DocBar({
     readonly value: ReactNode;
     readonly onClick?: () => void;
   };
+  /** `false` where the page already binds Ctrl S (a record page does): the keys are then only written, not bound. */
+  readonly shortcuts?: boolean;
   readonly className?: string;
 }): ReactElement {
   const { t } = useTranslation();
@@ -73,6 +76,7 @@ export function DocBar({
   // it always holds the latest handlers; nothing else on the page listens to these two keys.
   const firstOf = menu[0];
   useEffect(() => {
+    if (!shortcuts) return;
     const onKey = (event: KeyboardEvent): void => {
       if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's')
         return;
@@ -83,7 +87,7 @@ export function DocBar({
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [busy, firstOf, primary]);
+  }, [busy, firstOf, primary, shortcuts]);
 
   const left = errors ? (
     <button

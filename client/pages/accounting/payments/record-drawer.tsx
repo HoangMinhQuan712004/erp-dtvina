@@ -47,7 +47,11 @@ import {
   textOf,
   type CatalogDraft,
 } from '../../catalogs/form-model.js';
+import { formatAmount } from '../../catalogs/form-model.js';
+import { plain } from './calc.js';
+import { editedCells } from './allocation.js';
 import { PaymentFields } from './form.js';
+import { overAllocated } from './allocation.js';
 import {
   checkConfig,
   PAYMENT_ICON,
@@ -73,7 +77,7 @@ function InfoTab({
   readonly page: RecordPageContextValue;
   readonly description: DocumentTypeDescription | undefined;
   readonly edits: Edits | undefined;
-  readonly onEdit: (edits: Edits) => void;
+  readonly onEdit: (edits: Edits | undefined) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -131,20 +135,9 @@ function InfoTab({
       page.replaceErrors(still);
     }
   };
+  const approved = record.status === 'approved';
   return (
-    <div ref={rootRef} className='flex flex-col gap-5'>
-      {record.status === 'approved' && description ? (
-        <AfterApprovalEditor
-          type={PAYMENT_TYPE}
-          id={String(record.id)}
-          record={record}
-          label={(key) => {
-            const field = description.fields.find((item) => item.name === key);
-            return field ? t(field.title) : key;
-          }}
-          onSaved={page.reload}
-        />
-      ) : null}
+    <div ref={rootRef} data-slot='payment-info-tab'>
       <PaymentFields
         description={description}
         draft={draft}
@@ -152,7 +145,37 @@ function InfoTab({
         problems={page.errors}
         refs={page.bundle.refs?.catalogs}
         idPrefix='payment'
-        saved={record}
+        status={textOf(record.status)}
+        afterApproval={
+          approved ? (
+            <AfterApprovalEditor
+              type={PAYMENT_TYPE}
+              id={String(record.id)}
+              record={record}
+              label={(key) => {
+                const field = description.fields.find(
+                  (item) => item.name === key,
+                );
+                return field ? t(field.title) : key;
+              }}
+              onSaved={page.reload}
+            />
+          ) : undefined
+        }
+        bar={
+          page.editable
+            ? {
+                onSave: () => void page.save(),
+                busy: page.saving,
+                edited: editedCells(kept?.base ?? stored, draft),
+                pageSaves: true,
+                onDiscard: () => {
+                  onEdit(undefined);
+                  page.replaceErrors({});
+                },
+              }
+            : undefined
+        }
       />
     </div>
   );
@@ -171,7 +194,7 @@ function BundleReport({
 }
 
 function PaymentRecord({ id }: { readonly id: string }): ReactElement {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
   const navigate = useNavigate();
@@ -224,6 +247,15 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
         checkConfig(),
       ),
     );
+    // A row never takes more than its document owes (the server reads the amount again when it saves).
+    (edits.draft.lines.references ?? []).forEach((row, index) => {
+      const limit = overAllocated(row);
+      if (limit !== undefined)
+        found[`lines.references.${index}.allocatedAmount`] = t(
+          'accountingPayment.references.over',
+          { amount: formatAmount(plain(limit), i18n.language) },
+        );
+    });
     if (Object.keys(found).length) throw invalidForm(found);
     const path = recordPath(PAYMENT_TYPE, id);
     try {
@@ -246,7 +278,7 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
     }
     setEdits({ ...edits, base: edits.draft });
     announceDataChange({ scopes: [`documents/${PAYMENT_TYPE}`] });
-  }, [api, description, edits, id, problems, submission, t]);
+  }, [api, description, edits, i18n.language, id, problems, submission, t]);
 
   const [confirm, setConfirm] = useState<{
     readonly go: () => Promise<void>;
@@ -413,6 +445,10 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
               ) : null}
             </span>
           ) : null
+        }
+        frame='document'
+        dirtyCount={
+          description && edits ? editedCells(edits.base, edits.draft) : 0
         }
         dirty={dirty}
         onSave={save}

@@ -157,6 +157,55 @@ describe('DocLines', () => {
     expect(table.style.gridTemplateColumns).toContain('max-content');
   });
 
+  it('gives the text column room before the figures: it starts wide and takes what is left, so a chosen item wraps instead of being cut', async () => {
+    await render(<Lines initial={ROWS} />);
+    const template = screen.getByRole('table').style.gridTemplateColumns;
+    // The name track is the one `1fr` and starts at 13rem or more, not the 9rem a narrow pane used to leave it.
+    const name = /minmax\((\d+(?:\.\d+)?)rem,1fr\)/u.exec(template);
+    expect(name).not.toBeNull();
+    expect(Number(name![1])).toBeGreaterThanOrEqual(13);
+  });
+
+  it('in a card the name takes the whole width and a money cell asks for room for 15 digits, wrapping rather than cutting', async () => {
+    await render(
+      <DocLines<Row>
+        mode='edit'
+        layout='card'
+        rows={ROWS}
+        columns={[
+          { key: 'name', header: 'Item', role: 'name' },
+          { key: 'qty', header: 'Qty', role: 'quantity' },
+          { key: 'rate', header: 'Rate', role: 'rate' },
+          { key: 'pct', header: 'Disc', role: 'percent' },
+          { key: 'amount', header: 'Amount', role: 'amount' },
+        ]}
+        onRemove={() => undefined}
+        renderCell={(row, column) =>
+          column.key === 'name' ? (
+            <input aria-label={`name ${row.id}`} />
+          ) : (
+            row.amount
+          )
+        }
+      />,
+    );
+    const card = document.querySelector('[data-doc-row="a"]') as HTMLElement;
+    const name = card.querySelector('[data-doc-name]') as HTMLElement;
+    // Nothing shares the name's line but the index: the buttons live in the foot.
+    expect(name.className).toContain('flex-1');
+    expect(name.parentElement!.querySelectorAll('button')).toHaveLength(0);
+    const rate = card.querySelector('[data-card-role="rate"]') as HTMLElement;
+    // The figure row wraps, and a money cell asks for 11.5rem (8.5rem cut a 15-digit figure).
+    expect(rate.parentElement!.className).toContain('flex-wrap');
+    expect(rate.className).toContain('basis-[11.5rem]');
+    expect(
+      card.querySelector('[data-card-role="quantity"]')!.className,
+    ).toContain('basis-[5.5rem]');
+    expect(
+      within(card).getByRole('button', { name: /Remove row/ }),
+    ).toBeInTheDocument();
+  });
+
   it('has an empty state that is the header and one add row, not a tall empty box', async () => {
     await render(<Lines initial={[]} />);
     expect(

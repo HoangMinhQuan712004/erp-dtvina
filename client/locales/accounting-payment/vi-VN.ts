@@ -60,6 +60,12 @@ export const messages = {
     allocated: 'Phân bổ',
     total: 'Tổng tiền',
     deductionAmount: 'Số tiền',
+    account: 'Tài khoản',
+    costCenter: 'Bộ phận',
+    description: 'Diễn giải',
+    chargeType: 'Cách tính',
+    accountHead: 'Tài khoản thuế',
+    addDeduct: 'Cộng hay trừ',
     rate: 'Thuế suất',
     taxAmount: 'Tiền thuế',
   },
@@ -112,7 +118,7 @@ export const messages = {
   bankNote:
     'Tài khoản ngân hàng cần số tham chiếu và ngày tham chiếu của ngân hàng.',
   shown: { bank: 'Ngân hàng', bankAccountNo: 'Số tài khoản ngân hàng' },
-  allocationTitle: 'Phân bổ vào hoá đơn',
+  allocationTitle: 'Phân bổ vào chứng từ',
   allocationHint: {
     receive:
       'Số tiền thu trả cho những hoá đơn nào. Phần chưa phân bổ là trả trước của khách.',
@@ -122,15 +128,15 @@ export const messages = {
   take: 'Lấy chứng từ còn nợ',
   takeNeedsParty: 'Chọn đối tượng trước để lấy các chứng từ còn nợ.',
   noAllocation:
-    'Chưa phân bổ vào hoá đơn nào. Có thể để trống: cả số tiền là trả trước, đối trừ sau ở “Đối trừ công nợ”.',
+    'Không phân bổ thì toàn bộ số tiền là tiền trả trước, đối trừ sau ở “Đối trừ công nợ”.',
   summary: {
     paid: 'Số tiền',
     allocated: 'Tổng đã phân bổ',
     unallocated: 'Chưa phân bổ',
     difference: 'Chênh lệch',
-    advanceCustomer: '{{amount}} còn lại ghi là tiền khách trả trước.',
-    advanceSupplier:
-      '{{amount}} còn lại ghi là tiền trả trước cho nhà cung cấp.',
+    advanceCustomer: 'thành tiền trả trước của khách khi ghi sổ',
+    advanceSupplier: 'thành tiền trả trước cho nhà cung cấp khi ghi sổ',
+    differenceShort: 'Về 0 mới duyệt được',
     differenceNote:
       'Còn lệch {{amount}}. Chênh lệch phải về 0 mới duyệt được: xoá sổ phần lệch vào khấu trừ, hoặc sửa số tiền.',
     writeOff: 'Xoá sổ phần chênh',
@@ -175,6 +181,32 @@ export const messages = {
     emptyText: 'Chọn mẫu thuế ở trên, hoặc thêm từng dòng.',
   },
   viewTotal: 'Cộng',
+  partyKinds: { customer: 'KH', supplier: 'NCC' },
+  accountingTitle: 'Kế toán',
+  deductionRow: 'Dòng khấu trừ {{index}}',
+  taxRow: 'Dòng thuế {{index}}',
+  fold: {
+    none: 'Không có',
+    rows: '{{count}} dòng, {{amount}}',
+    receivable: 'Phải thu',
+    payable: 'Phải trả',
+    moneyAccount: 'tiền vào {{number}}',
+    auto: 'Tự sinh',
+    custom: 'Tự nhập',
+  },
+  view: {
+    cancelled:
+      'Các bút toán đã đảo và các hoá đơn đã trả nợ lại phần này. Nhân bản để lập lại.',
+    bankRef: '{{no}}, ngày {{date}}',
+    yes: 'Có',
+  },
+  references: {
+    over: 'Vượt còn nợ {{amount}}',
+    dueLine: 'Hạn {{date}}',
+    owedLine: 'còn nợ {{amount}}',
+    nowLine: '(hiện còn {{amount}})',
+    now: 'Hiện còn {{amount}}',
+  },
   menu: { unreconcile: 'Gỡ đối trừ' },
   cancel: {
     ledger: 'Huỷ sẽ đảo các bút toán đã ghi.',
@@ -189,10 +221,11 @@ export const messages = {
         'Hoá đơn mua đã duyệt mà còn nợ nhà cung cấp, cũ nhất lên trước.',
     },
     postingFrom: 'Ngày hạch toán từ',
-    postingTo: 'Ngày hạch toán đến',
+    postingTo: 'đến',
+    dueBefore: 'Hạn trước ngày',
     dueFrom: 'Đến hạn từ',
     dueTo: 'Đến hạn đến',
-    above: 'Còn nợ lớn hơn',
+    above: 'Còn nợ từ',
     below: 'Còn nợ nhỏ hơn',
     search: 'Lọc',
     rangeHint: 'Mặc định lấy 30 ngày gần nhất. Mở rộng khoảng ngày nếu thiếu.',

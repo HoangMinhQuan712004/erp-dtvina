@@ -1,14 +1,19 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { CircleAlert } from 'lucide-react';
-import { useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactElement,
+} from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
 import type { DocumentTypeDescription } from '#components/document-list';
 import { useDrawerHeadControls } from '#components/drawer-head';
 import { DRAWER_WIDTH } from '#components/drawer-widths';
 import { IconTile } from '#components/icon-tile';
-import { OverlayFooter } from '#components/overlay';
 import { RouteDrawer } from '#components/route-drawer';
 import { Alert, AlertTitle } from '#components/ui/alert';
 import { Skeleton } from '#components/ui/skeleton';
@@ -20,6 +25,7 @@ import {
   settleSubmission,
 } from '#hooks/use-submissions';
 
+import { usePageLeave } from '../../../routing/route-leave-boundary.js';
 import { focusFirstInvalid, useFormProblems } from '../../catalogs/errors.js';
 import {
   createBody,
@@ -30,7 +36,11 @@ import {
 } from '../../catalogs/form-model.js';
 import { today } from '../invoices/draft.js';
 import { usePaymentSettings } from './engine.js';
+import { editedCells } from './allocation.js';
 import { PaymentFields } from './form.js';
+import { overAllocated } from './allocation.js';
+import { formatAmount } from '../../catalogs/form-model.js';
+import { plain } from './calc.js';
 import {
   checkConfig,
   PAYMENT_ICON,
@@ -75,7 +85,7 @@ function CreateForm({
 }: {
   readonly description: DocumentTypeDescription | undefined;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
   const navigate = useNavigate();
@@ -95,7 +105,7 @@ function CreateForm({
   const [problems, setProblems] = useState<Record<string, string>>({});
   const [failure, setFailure] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const dirtyRef = useRef(false);
+  const savedRef = useRef(false);
 
   const fresh = description
     ? draftOf(description, undefined, {
@@ -110,22 +120,44 @@ function CreateForm({
   const draft = typed ?? initial;
 
   function edit(next: CatalogDraft): void {
-    dirtyRef.current = true;
     setTyped(next);
     setProblems((held) =>
       draft ? untouchedProblems(held, draft, next) : held,
     );
   }
 
+  const edited = draft && initial ? editedCells(initial, draft) : 0;
+  const dirty = typed !== undefined && edited > 0;
+  const submitRef = useRef<() => Promise<void>>(async () => undefined);
+  // The question of luồng 8: "Còn N ô chưa lưu" with save and leave, discard and stay. A refused save keeps the person here,
+  // where the strip says what was refused.
+  const leave = usePageLeave(dirty && !busy, busy, () => setTyped(undefined), {
+    save: async () => {
+      await submitRef.current();
+      return savedRef.current;
+    },
+    summary: t('doc.leave.title', { count: edited }),
+  });
+
   async function submit(): Promise<void> {
     if (!description || !draft || busy) return;
     setFailure(undefined);
+    savedRef.current = false;
     const found = problemsText.local(
       problemsOf(description, draft, (field) => t(field.title), checkConfig()),
     );
+    // A row never takes more than its document owes (the server reads the amount again when it saves).
+    (draft.lines.references ?? []).forEach((row, index) => {
+      const limit = overAllocated(row);
+      if (limit !== undefined)
+        found[`lines.references.${index}.allocatedAmount`] = t(
+          'accountingPayment.references.over',
+          { amount: formatAmount(plain(limit), i18n.language) },
+        );
+    });
     setProblems(found);
     if (Object.keys(found).length) {
-      focusFirstInvalid(rootRef.current);
+      setTimeout(() => focusFirstInvalid(rootRef.current));
       return;
     }
     const path = `documents/${PAYMENT_TYPE}/records`;
@@ -164,7 +196,8 @@ function CreateForm({
     setBusy(false);
     if (!created) return;
     announceDataChange({ scopes: [`documents/${PAYMENT_TYPE}`] });
-    dirtyRef.current = false;
+    savedRef.current = true;
+    leave.allow();
     toaster.show({
       type: 'success',
       title: t('accountingPayment.created', { number: created.number ?? '' }),
@@ -174,6 +207,10 @@ function CreateForm({
       { replace: true },
     );
   }
+
+  useEffect(() => {
+    submitRef.current = submit;
+  });
 
   // No `<form>` (the overlay would count it as unsaved after saving); Ctrl+Enter saves.
   function onKeyDown(event: KeyboardEvent): void {
@@ -197,7 +234,6 @@ function CreateForm({
   return (
     <RouteDrawer
       title={title}
-      dirty={() => dirtyRef.current && typed !== undefined}
       bare
       expandable
       resizeKey={`documents.${PAYMENT_TYPE}`}
@@ -207,54 +243,56 @@ function CreateForm({
         className='flex min-h-full flex-col'
         data-slot='payment-create-drawer'
       >
+        {leave.dialog}
         <CreateHead eyebrow={t('accountingPayment.new')} title={title} />
-        <div className='flex-1 px-4 py-5 sm:px-6'>
-          <fieldset
-            ref={rootRef}
-            disabled={busy}
-            onKeyDown={onKeyDown}
-            className='@container/overlay flex min-w-0 flex-col gap-4'
-          >
-            {failure || prefill.failed ? (
+        <fieldset
+          ref={rootRef}
+          disabled={busy}
+          onKeyDown={onKeyDown}
+          className='@container/overlay flex min-h-0 min-w-0 flex-1 flex-col'
+        >
+          {failure || prefill.failed ? (
+            <div className='px-3 pt-3 @min-[40rem]/overlay:px-6'>
               <Alert variant='destructive'>
                 <CircleAlert />
                 <AlertTitle>
                   {failure ?? t('accountingPayment.prefillFailed')}
                 </AlertTitle>
               </Alert>
-            ) : null}
-            {from && prefill.number ? (
-              <p
-                data-slot='from-note'
-                className='rounded-lg border bg-muted/40 px-3 py-2 text-sm'
-              >
-                {t('accountingPayment.fromNote', { number: prefill.number })}
-              </p>
-            ) : null}
-            {description && draft && ready ? (
-              <PaymentFields
-                description={description}
-                draft={draft}
-                onChange={edit}
-                problems={problems}
-                idPrefix='payment-new'
-              />
-            ) : (
+            </div>
+          ) : null}
+          {from && prefill.number ? (
+            <p
+              data-slot='from-note'
+              className='mx-3 mt-3 rounded-lg border bg-muted/40 px-3 py-2 text-sm @min-[40rem]/overlay:mx-6'
+            >
+              {t('accountingPayment.fromNote', { number: prefill.number })}
+            </p>
+          ) : null}
+          {description && draft && ready ? (
+            <PaymentFields
+              description={description}
+              draft={draft}
+              onChange={edit}
+              problems={problems}
+              idPrefix='payment-new'
+              bar={{
+                onSave: () => void submit(),
+                busy,
+                edited,
+                onDiscard: () => {
+                  setTyped(undefined);
+                  setProblems({});
+                  setFailure(undefined);
+                },
+              }}
+            />
+          ) : (
+            <div className='px-3 py-4 @min-[40rem]/overlay:px-6'>
               <Skeleton className='h-24 w-full' />
-            )}
-          </fieldset>
-        </div>
-        <OverlayFooter
-          className='sticky bottom-0 z-10'
-          primary={{
-            label: t('accountingPayment.save'),
-            busy,
-            pendingLabel: t('catalogs.common.adding'),
-            disabled: !description || !draft,
-            onClick: () => void submit(),
-          }}
-          errorCount={Object.keys(problems).length}
-        />
+            </div>
+          )}
+        </fieldset>
       </div>
     </RouteDrawer>
   );

@@ -52,6 +52,10 @@ export interface RecordPageContextValue {
    * moved lines follow them.
    */
   readonly replaceErrors: (errors: Readonly<Record<string, string>>) => void;
+  /** Saves the type's form as the page's own Lưu does (errors marked, the toast, the record read again); a no-op without `onSave`. */
+  readonly save: () => Promise<void>;
+  /** A save is running. */
+  readonly saving: boolean;
   /** Reads the record and its blocks again, such as after a step. */
   readonly reload: () => void;
   /** Changes after every reload, for blocks that read on their own (Tiến trình duyệt). */

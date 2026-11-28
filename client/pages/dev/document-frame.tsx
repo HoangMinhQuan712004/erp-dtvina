@@ -92,6 +92,32 @@ const VIEW_COLUMNS: readonly DocLineColumn[] = COLUMNS.filter(
   (column) => column.key !== 'pct',
 );
 
+/**
+ * A chosen link (item, account, cost centre) drawn as the real picker draws it: the value wraps inside the box, which
+ * grows, instead of being cut with an ellipsis (`CatalogPicker` does the same). Made-up data only.
+ */
+function LinkBox({
+  value,
+  label,
+  id,
+}: {
+  readonly value: string;
+  readonly label: string;
+  readonly id?: string;
+}): ReactElement {
+  return (
+    <button
+      type='button'
+      id={id}
+      aria-label={label}
+      title={value}
+      className='min-h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1.5 text-left text-sm leading-5 break-words whitespace-normal pointer-coarse:min-h-11'
+    >
+      {value}
+    </button>
+  );
+}
+
 function Head({
   title,
   status,
@@ -435,15 +461,7 @@ export default function DocumentFrameDev(): ReactElement {
                 renderCell={(row, column, index) => {
                   const label = `${column.header} ${index + 1}`;
                   if (column.key === 'name')
-                    return (
-                      <Input
-                        aria-label={label}
-                        value={row.name}
-                        onChange={(event) =>
-                          edit(row.id, { name: event.target.value })
-                        }
-                      />
-                    );
+                    return <LinkBox label={label} value={row.name} />;
                   if (column.key === 'qty')
                     return (
                       <span className='flex w-full items-center justify-end gap-1.5'>
@@ -520,9 +538,10 @@ export default function DocumentFrameDev(): ReactElement {
                           : undefined
                       }
                     >
-                      <Input
+                      <LinkBox
                         id={`acc-${row.id}`}
-                        defaultValue={
+                        label='Tài khoản doanh thu'
+                        value={
                           invalid && row.id === 'r2'
                             ? ''
                             : '511 Doanh thu bán hàng'
@@ -534,13 +553,21 @@ export default function DocumentFrameDev(): ReactElement {
                       required
                       htmlFor={`cc-${row.id}`}
                     >
-                      <Input id={`cc-${row.id}`} defaultValue='Chính' />
+                      <LinkBox
+                        id={`cc-${row.id}`}
+                        label='Trung tâm chi phí'
+                        value='Chính'
+                      />
                     </DocField>
                     <DocField
                       label='Mẫu thuế mặt hàng'
                       htmlFor={`tx-${row.id}`}
                     >
-                      <Input id={`tx-${row.id}`} defaultValue='Thuế GTGT 10%' />
+                      <LinkBox
+                        id={`tx-${row.id}`}
+                        label='Mẫu thuế mặt hàng'
+                        value='Thuế GTGT 10%'
+                      />
                     </DocField>
                     <DocField
                       label='Chiết khấu (tiền)'
