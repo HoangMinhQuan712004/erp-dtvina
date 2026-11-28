@@ -1,0 +1,351 @@
+/// <reference lib="dom" />
+import { expect, test, type Locator, type Page } from '@playwright/test';
+
+// Flows A to D of the sales and purchase invoice screens (docs/design/accounting-ui.md section 5, "Kiểm từng luồng trên
+// trình duyệt"), against the running application:
+//   A  a sales draft of two lines: the quantity changes the total, saved, the ledger preview, approved ("Chưa trả"),
+//      then cancelled with the dialog that explains what happens to the entries.
+//   B  a purchase invoice with a two-term schedule: saved, approved, put on hold and released.
+//   C  a return made from the approved sales invoice of flow A: negative total, saved, approved, cancelled.
+//   D  an advance the customer paid ahead is taken by a new invoice ("Lấy tiền trả trước"); the allocation is seen.
+// Everything the flows make is undone at the end (approved → cancelled, draft → deleted, the advance's payment entry
+// cancelled); the sample invoices of the dev data are never opened for writing. Run with
+// APP_URL=http://127.0.0.1:13100/main E2E_EMAIL=… E2E_PASSWORD=… [SHOTS_DIR=…] pnpm exec playwright test
+// tests/playwright/accounting-invoices-flows.test.ts
+const applicationUrl = process.env.APP_URL?.replace(/\/$/, '');
+const username = process.env.E2E_EMAIL;
+const password = process.env.E2E_PASSWORD;
+const shots = process.env.SHOTS_DIR;
+test.skip(
+  !applicationUrl || !username || !password,
+  'Set APP_URL, E2E_EMAIL and E2E_PASSWORD.',
+);
+test.describe.configure({ mode: 'serial' });
+test.use({ viewport: { width: 1440, height: 1100 } });
+
+const origin = () => new URL(applicationUrl!).origin;
+async function signIn(page: Page) {
+  const response = await page.request.post(
+    `${applicationUrl}/api/auth/sign-in/username`,
+    { data: { username, password }, headers: { origin: origin() } },
+  );
+  expect(response.status()).toBe(200);
+}
+const shot = async (page: Page, name: string) => {
+  if (shots) await page.screenshot({ path: `${shots}/${name}.png` });
+};
+const writeHeaders = () => ({
+  origin: origin(),
+  'content-type': 'application/json',
+  'Idempotency-Key': `${Date.now()}.${crypto.randomUUID()}`,
+});
+
+interface Made {
+  readonly type: string;
+  readonly id: string;
+}
+/** What the flows made, undone in reverse order at the end. */
+const made: Made[] = [];
+const idOfUrl = (page: Page): string =>
+  new URL(page.url()).pathname.split('/').filter(Boolean).pop()!;
+
+async function statusOf(page: Page, { type, id }: Made): Promise<string> {
+  const response = await page.request.get(
+    `${applicationUrl}/api/documents/${type}/records/${id}/process`,
+  );
+  if (response.status() !== 200) return 'gone';
+  return ((await response.json()) as { data: { status: string } }).data.status;
+}
+async function undo(page: Page, item: Made): Promise<void> {
+  const status = await statusOf(page, item);
+  const base = `${applicationUrl}/api/documents/${item.type}/records/${item.id}`;
+  if (status === 'approved')
+    await page.request.post(`${base}/cancel`, {
+      data: { reason: 'test cleanup' },
+      headers: writeHeaders(),
+    });
+  else if (status === 'draft')
+    await page.request.delete(base, { headers: writeHeaders() });
+}
+
+// The drawer of the form or of the record: the dialog with the number as its heading or the form's fields (a toast is a dialog too).
+const drawer = (page: Page): Locator =>
+  page
+    .locator('[role=dialog]')
+    .filter({ has: page.locator('h1, [data-slot=invoice-fields]') })
+    .first();
+const totals = async (page: Page): Promise<string> =>
+  (await drawer(page).locator('[data-slot=invoice-totals]').innerText()).replace(
+    /\s+/gu,
+    ' ',
+  );
+/** The figure beside a label in the totals block ("Tổng thanh toán 33.297.000"). */
+const figure = async (page: Page, label: string): Promise<number> => {
+  const text = await totals(page);
+  const match = new RegExp(`${label}\\s*(-?[\\d.]+)`, 'u').exec(text);
+  if (!match) throw new Error(`No "${label}" in: ${text}`);
+  return Number(match[1]!.replaceAll('.', ''));
+};
+const fillCell = async (cell: Locator, value: string, page: Page) => {
+  await cell.fill(value);
+  await cell.blur();
+  await page.waitForTimeout(900);
+};
+
+const CUSTOMER = 'Công ty TNHH Thương mại An Phát';
+async function pickCustomer(page: Page): Promise<void> {
+  const dlg = drawer(page);
+  await dlg.getByText('Chọn khách hàng').first().click();
+  await page.getByRole('option', { name: CUSTOMER }).first().click();
+  await page.waitForTimeout(1800);
+}
+async function addItem(page: Page, name: RegExp): Promise<void> {
+  await drawer(page).getByRole('button', { name: 'Thêm dòng hàng' }).first().click();
+  await page.getByRole('option', { name }).first().click();
+  await page.waitForTimeout(1800);
+}
+async function save(page: Page): Promise<void> {
+  await drawer(page).getByRole('button', { name: 'Lưu hoá đơn' }).click();
+  await expect(page).toHaveURL(/\/(sales|purchasing)\/(sales|purchase)-invoices\/[0-9a-f-]{36}/u, {
+    timeout: 15_000,
+  });
+  // The form's drawer has gone and the record's drawer is the only one.
+  await expect(
+    page.getByRole('button', { name: 'Lưu hoá đơn' }),
+  ).toHaveCount(0, { timeout: 10_000 });
+}
+/** The U5 confirm dialog: "Xác nhận" in the drawer, then "Ghi sổ". */
+async function approve(page: Page): Promise<void> {
+  await drawer(page).getByRole('button', { name: 'Xác nhận' }).click();
+  await page.getByRole('button', { name: 'Ghi sổ', exact: true }).click();
+  await expect(
+    page.getByRole('button', { name: /Trạng thái Đã duyệt/u }),
+  ).toBeVisible({
+    timeout: 15_000,
+  });
+}
+async function menu(page: Page, item: string | RegExp): Promise<void> {
+  await drawer(page).getByRole('button', { name: 'Thao tác khác' }).click();
+  await page.getByRole('menuitem', { name: item }).click();
+}
+
+test.beforeEach(async ({ page }) => {
+  await signIn(page);
+});
+
+test.afterAll(async ({ browser }) => {
+  // Whatever a failed flow left behind goes back to what it was.
+  const page = await browser.newPage();
+  await signIn(page);
+  for (const item of [...made].reverse()) await undo(page, item);
+  await page.close();
+});
+
+let salesId = '';
+
+test('flow A: a sales draft of two lines, saved, previewed, approved, cancelled', async ({
+  page,
+}) => {
+  await page.goto(`${applicationUrl}/sales/sales-invoices`);
+  await expect(page.getByRole('heading', { name: 'Hoá đơn bán', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Lập hoá đơn bán' }).first().click();
+  await expect(drawer(page)).toBeVisible();
+
+  await pickCustomer(page);
+  await addItem(page, /Laptop Dell/u);
+  await addItem(page, /Chuột không dây/u);
+  const first = drawer(page).locator('[data-slot=invoice-item]').first();
+  const before = await figure(page, 'Tổng tiền hàng');
+  await fillCell(first.locator('input').nth(1), '2', page);
+  const after = await figure(page, 'Tổng tiền hàng');
+  expect(after).not.toBe(before);
+  await shot(page, 'flow-a-form');
+
+  await save(page);
+  salesId = idOfUrl(page);
+  made.push({ type: 'salesInvoice', id: salesId });
+  await expect(drawer(page).getByText(/HDB-\d{4}-\d{5}/u).first()).toBeVisible();
+
+  // The preview of the entries a draft would post.
+  await page.getByRole('tab', { name: 'Bút toán' }).click();
+  await expect(drawer(page).getByText(/131|Phải thu/u).first()).toBeVisible({
+    timeout: 10_000,
+  });
+  await shot(page, 'flow-a-ledger-preview');
+  await page.getByRole('tab', { name: 'Chi tiết' }).click();
+
+  await approve(page);
+  await expect(drawer(page).getByText('Chưa trả').first()).toBeVisible();
+  await shot(page, 'flow-a-approved');
+});
+
+test('flow C: a return from the approved sales invoice has a negative total and is cancelled with it', async ({
+  page,
+}) => {
+  test.skip(!salesId, 'Flow A made no invoice.');
+  await page.goto(`${applicationUrl}/sales/sales-invoices/${salesId}`);
+  await expect(drawer(page).getByText('Chưa trả').first()).toBeVisible();
+  const original = await figure(page, 'Tổng thanh toán');
+  await menu(page, 'Trả hàng');
+  await expect(page).toHaveURL(/returnAgainst=/u);
+  await expect(drawer(page).locator('[data-slot=against-note]')).toBeVisible();
+  expect(await figure(page, 'Tổng thanh toán')).toBe(-original);
+  await shot(page, 'flow-c-return-form');
+  await save(page);
+  made.push({ type: 'salesInvoice', id: idOfUrl(page) });
+  await expect(drawer(page).getByText('Trả hàng').first()).toBeVisible();
+  await approve(page);
+  await shot(page, 'flow-c-return-approved');
+});
+
+test('flow A (end): the cancel dialog explains the entries, then the invoice is cancelled', async ({
+  page,
+}) => {
+  test.skip(!salesId, 'Flow A made no invoice.');
+  // The return of flow C goes first: it is the newest of what was made.
+  const returned = made.find((item) => item.id !== salesId && item.type === 'salesInvoice');
+  if (returned) await undo(page, returned);
+  await page.goto(`${applicationUrl}/sales/sales-invoices/${salesId}`);
+  await menu(page, 'Huỷ');
+  const dialog = page.getByRole('dialog').last();
+  await expect(dialog.getByText(/bút toán.*đảo|đảo/u).first()).toBeVisible();
+  await shot(page, 'flow-a-cancel-dialog');
+  await dialog.getByRole('textbox').fill('Kiểm luồng A');
+  await dialog.getByRole('button', { name: /Huỷ phiếu|Xác nhận huỷ|Huỷ hoá đơn|^Huỷ$/u }).last().click();
+  await expect(
+    page.getByRole('button', { name: /Trạng thái Đã huỷ/u }),
+  ).toBeVisible({
+    timeout: 15_000,
+  });
+});
+
+test('flow B: a purchase invoice with a two-term schedule is approved, held and released', async ({
+  page,
+}) => {
+  await page.goto(`${applicationUrl}/purchasing/purchase-invoices/new`);
+  const dlg = drawer(page);
+  await dlg.getByText('Chọn nhà cung cấp').first().click();
+  await page.getByRole('option', { name: /Màu Sắc Việt/u }).first().click();
+  await page.waitForTimeout(1800);
+  await dlg.getByRole('button', { name: 'Thêm dòng hàng' }).first().click();
+  await page.getByRole('option').first().click();
+  await page.waitForTimeout(1800);
+  const cells = dlg.locator('[data-slot=invoice-item]').first().locator('input');
+  await fillCell(cells.nth(1), '4', page);
+  await fillCell(cells.nth(2), '1000000', page);
+  const rows = dlg.locator('[data-slot=invoice-schedule]');
+  await expect(rows).toHaveCount(2);
+  const amounts = await rows.evaluateAll((els) =>
+    els.map((row) =>
+      Array.from(row.querySelectorAll('input')).map((input) => input.value),
+    ),
+  );
+  expect(amounts).toHaveLength(2);
+  await shot(page, 'flow-b-form');
+  await save(page);
+  made.push({ type: 'purchaseInvoice', id: idOfUrl(page) });
+  await approve(page);
+
+  await menu(page, 'Giữ thanh toán');
+  await page.locator('#hold-comment').fill('Chờ đối chiếu hàng');
+  await page.getByRole('button', { name: 'Giữ lại' }).click();
+  await expect(dlg.getByText(/Đang giữ thanh toán/u)).toBeVisible({
+    timeout: 15_000,
+  });
+  await shot(page, 'flow-b-held');
+
+  await menu(page, 'Bỏ giữ thanh toán');
+  await page.getByRole('button', { name: 'Bỏ giữ', exact: true }).click();
+  await expect(dlg.getByText(/Đang giữ thanh toán/u)).toHaveCount(0, {
+    timeout: 15_000,
+  });
+});
+
+test('flow D: an advance the customer paid ahead is taken by a new invoice', async ({
+  page,
+}) => {
+  // The advance: a receipt with nothing to pay, approved, so the customer has money ahead.
+  const list = await page.request.get(
+    `${applicationUrl}/api/documents/customer/records?limit=100`,
+  );
+  const customers = (
+    (await list.json()) as { data: { items: { id: string; name: string }[] } }
+  ).data.items;
+  const customer = customers.find((item) => item.name === CUSTOMER);
+  test.skip(!customer, 'The sample customer is missing.');
+  const company = (
+    (await (
+      await page.request.get(`${applicationUrl}/api/accounting/company`)
+    ).json()) as { data: { defaultCashAccount: string } }
+  ).data;
+  const today = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+  }).format(new Date());
+  const receipt = await page.request.post(
+    `${applicationUrl}/api/documents/paymentEntry/records`,
+    {
+      headers: writeHeaders(),
+      data: {
+        values: {
+          paymentType: 'receive',
+          postingDate: today,
+          paidAmount: 500_000,
+          partyType: 'customer',
+          party: customer!.id,
+          paidTo: company.defaultCashAccount,
+        },
+        lines: { references: [], deductions: [] },
+      },
+    },
+  );
+  expect(receipt.status()).toBe(201);
+  const receiptId = ((await receipt.json()) as { data: { id: string } }).data.id;
+  made.push({ type: 'paymentEntry', id: receiptId });
+  const submitted = await page.request.post(
+    `${applicationUrl}/api/documents/paymentEntry/records/${receiptId}/transitions/submit`,
+    { headers: writeHeaders(), data: {} },
+  );
+  expect(submitted.status()).toBe(200);
+
+  await page.goto(`${applicationUrl}/sales/sales-invoices/new`);
+  await pickCustomer(page);
+  await addItem(page, /Laptop Dell/u);
+  await save(page);
+  made.push({ type: 'salesInvoice', id: idOfUrl(page) });
+
+  await drawer(page).getByRole('button', { name: 'Lấy tiền trả trước' }).click();
+  const advances = drawer(page).locator('[data-slot=invoice-advance]');
+  await expect(advances.first()).toBeVisible({ timeout: 10_000 });
+  await expect(drawer(page).getByText('Đã cấn trả trước').first()).toBeVisible();
+  // The totals show what was taken off, as a negative figure.
+  expect(await figure(page, 'Đã cấn trả trước')).toBe(-500_000);
+  await shot(page, 'flow-d-advance');
+});
+
+for (const [name, path] of [
+  ['the sales list', '/sales/sales-invoices'],
+  ['the new sales form', '/sales/sales-invoices/new'],
+] as const) {
+  test(`${name} fits a phone and uses no horizontal scroll`, async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+    });
+    const page = await context.newPage();
+    await signIn(page);
+    await page.goto(`${applicationUrl}${path}`);
+    await page.waitForTimeout(2500);
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth <=
+          document.documentElement.clientWidth,
+      ),
+    ).toBe(true);
+    await shot(page, `phone-${path.replaceAll('/', '-')}`);
+    await context.close();
+  });
+}
