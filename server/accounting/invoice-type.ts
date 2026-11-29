@@ -24,6 +24,7 @@ import {
 import { AFTER_APPROVAL, afterApprovalOf } from './after-approval.js';
 import { afterOutstandingOf, afterStepOf } from './invoices.js';
 import { dimensionFields } from './dimension-types.js';
+import { taxCategoryField } from './tax-types.js';
 import { ACCOUNTING_SUBSYSTEM } from './types.js';
 import { flag, text } from './records.js';
 
@@ -68,7 +69,8 @@ function invoiceType(
       dateField: 'postingDate',
     },
     // B11: the dimensions and the project, on the head and on each line table of the invoice.
-    fields: { ...parts.header, ...dimensionFields() },
+    // B12: the tax category the tax rules read (hoa-don.md 1.1 and 1.7, stage 2).
+    fields: { ...parts.header, ...taxCategoryField(), ...dimensionFields() },
     lines: [
       {
         key: 'items',

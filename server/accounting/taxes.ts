@@ -10,6 +10,7 @@ import {
   readCompanyRow,
   text,
 } from './records.js';
+import { assertTemplateCategoryFree } from './tax-rules.js';
 import { ITEM_TAX_ACCOUNT_TYPES } from './types.js';
 
 /**
@@ -211,7 +212,7 @@ async function takeDefault(
 /**
  * sales_taxes_and_charges_template.py 39 to 105 and purchase_taxes_and_charges_template.py 35 to 37: the name is the key, a
  * default template is the only one (57 to 66) and is not disabled (80 to 82), and the rows are checked. A template with a tax
- * category being the only one of its category is stage 2 (`tax_category`).
+ * category is the only one of its category (`validate_for_tax_category`, B12, tax-rules.ts).
  */
 export function taxTemplateRules(kind: TaxKind): DocumentRules {
   const reason = 'ACCOUNTING_TAX_TEMPLATE_NAME_TAKEN';
@@ -224,11 +225,13 @@ export function taxTemplateRules(kind: TaxKind): DocumentRules {
         undefined,
         reason,
       );
+      await assertTemplateCategoryFree(tx, kind, values, undefined);
       if (flag(values.isDefault)) await takeDefault(tx, kind, undefined);
     },
     beforeUpdate: async ({ tx }, { id, before, values }) => {
       if ('name' in values)
         await assertNameFree(tx, TABLES[kind], text(values.name), id, reason);
+      await assertTemplateCategoryFree(tx, kind, merged(before, values), id);
       if (flag(merged(before, values).isDefault) && 'isDefault' in values)
         await takeDefault(tx, kind, id);
     },
@@ -236,7 +239,15 @@ export function taxTemplateRules(kind: TaxKind): DocumentRules {
       if (lines?.taxes) await checkRows(tx, kind, lines.taxes);
     },
     // A disabled template must not be the default (validate_disabled, 80 to 82).
-    beforeActive: async (_context, { before, active }) => {
+    beforeActive: async ({ tx }, { id, before, active }) => {
+      // Turning a template back on is a save that must keep one template of each tax category (`validate_for_tax_category`).
+      if (active)
+        await assertTemplateCategoryFree(
+          tx,
+          kind,
+          { ...before, active: true },
+          id,
+        );
       if (!active && flag(before.isDefault))
         throw new AccountingError(
           'ACCOUNTING_TAX_TEMPLATE_DEFAULT_DISABLED',

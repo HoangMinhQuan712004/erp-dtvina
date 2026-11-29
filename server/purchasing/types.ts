@@ -51,6 +51,8 @@ const supplier = catalog(
     ),
     supplierGroup: link('supplierGroup'),
     taxId: field('taxId', { type: 'string', maxLength: 32, searchable: true }),
+    // B12 (khai-bao.md, Supplier `tax_category`): the tax rules pick the taxes template by it.
+    taxCategory: link('taxCategory'),
     defaultPriceList: link('priceList', {
       key: 'defaultPriceList',
       pickWhere: { buying: true },

@@ -420,7 +420,7 @@ const taxLineFields = (purchase: boolean, accountTypes: readonly string[]) => ({
 
 /**
  * sales_taxes_and_charges_template.json: `title` is the name (unique: the record's name is `title - company abbreviation`, and
- * there is one company), `disabled` is `active` the other way round, `company` is fixed. `tax_category` is stage 2.
+ * there is one company), `disabled` is `active` the other way round, `company` is fixed. `tax_category` is B12 (`late`: the tax category registers after the templates).
  */
 const salesTaxesTemplate = catalog(
   'salesTaxesAndChargesTemplate',
@@ -433,6 +433,8 @@ const salesTaxesTemplate = catalog(
       default: false,
       filterable: true,
     }),
+    // B12: one template of each tax category (the tax category is registered after the templates).
+    taxCategory: link('taxCategory', { late: true }),
   },
   [
     {
@@ -455,6 +457,8 @@ const purchaseTaxesTemplate = catalog(
       default: false,
       filterable: true,
     }),
+    // B12: one template of each tax category (the tax category is registered after the templates).
+    taxCategory: link('taxCategory', { late: true }),
   },
   [
     {

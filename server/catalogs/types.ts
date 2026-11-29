@@ -431,6 +431,8 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
         maxLength: 32,
         searchable: true,
       }),
+      // B12 (khai-bao.md, Customer `tax_category`): the tax rules pick the taxes template by it.
+      taxCategory: link('taxCategory'),
       address: field('address', {
         type: 'text',
         maxLength: 1000,
