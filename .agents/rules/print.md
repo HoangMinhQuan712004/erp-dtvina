@@ -35,8 +35,12 @@ The PDF is the default; the filled Word or Excel file is the second choice. Noth
   canvas, not the browser's PDF viewer in a frame: Chrome on Android does not draw a frame's PDF, Safari on iOS shows only
   its first page and headless Chromium has none. "In" opens the PDF in a new tab for the browser to print (a frame's
   PDF cannot be printed on a phone); if the tab is refused the file is saved. Tests look for
-  `[data-slot="print-pdf-page"][data-drawn="true"]`. Pages fit the width of the box, so on a phone the text is small and a
-  person zooms the page or opens the PDF.
+  `[data-slot="print-pdf-page"][data-drawn="true"]`. Pages fit the width of the box (100%). The row under the pages has "−", "+", the percent and
+  "Vừa bề rộng" (steps 100, 125, 150, 200, 250, 300%); two fingers pinch too (the pinch scales the drawn pages while the
+  fingers are down and, when they lift, the pages are drawn again at the new size so the text stays sharp; the box scrolls
+  both ways when zoomed; `data-zoom` on `[data-slot="print-pdf"]` holds the percent). Under 640px the print screen takes the
+  whole screen like the command palette, so a page of A4 has every pixel. The canvas side is still capped at 4096 device
+  pixels, so at 300% on a long page the drawing is a little coarser than the screen. A person can still open the PDF in a tab.
 
 ## Writing a template
 

@@ -1,3 +1,4 @@
+import '@testing-library/jest-dom/vitest';
 import { renderWithApp } from '@nocobase/app-testing/client';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -88,4 +89,48 @@ it('says why a page could not be drawn and draws again on "Try again"', async ()
     expect(document.querySelector('[data-slot="print-pdf"]')!.getAttribute('data-drawn')).toBe('2');
   });
   expect(screen.queryByRole('alert')).toBeNull();
+});
+
+it('zooms with "+" and "−", draws the pages again at the new size and goes back with "Fit width"', async () => {
+  const widths: number[] = [];
+  engine.openPdf.mockResolvedValue({
+    pages: 1,
+    page: async () => ({
+      ratio: 1.414,
+      draw: (_canvas: HTMLCanvasElement, cssWidth: number) => {
+        widths.push(cssWidth);
+        return { done: Promise.resolve(), cancel: vi.fn() };
+      },
+    }),
+    destroy: vi.fn(),
+  });
+  await view();
+  const host = () => document.querySelector('[data-slot="print-pdf"]')!;
+  await waitFor(() => expect(host().getAttribute('data-drawn')).toBe('1'));
+  expect(host().getAttribute('data-zoom')).toBe('100');
+  expect(widths.at(-1)).toBe(638);
+  expect(screen.getByRole('button', { name: 'Zoom out' })).toBeDisabled();
+
+  await userEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+  await waitFor(() => expect(host().getAttribute('data-zoom')).toBe('125'));
+  // Drawn again at 125% of the box, not scaled up from the 100% drawing.
+  await waitFor(() => expect(widths.at(-1)).toBe(798));
+  await waitFor(() => expect(host().getAttribute('data-drawn')).toBe('1'));
+  expect(screen.getByLabelText('Page 1 of 1').getAttribute('style')).toContain('width');
+
+  await userEvent.click(screen.getByRole('button', { name: 'Fit width' }));
+  await waitFor(() => expect(host().getAttribute('data-zoom')).toBe('100'));
+  await waitFor(() => expect(widths.at(-1)).toBe(638));
+  expect(screen.getByRole('button', { name: 'Fit width' })).toBeDisabled();
+});
+
+it('stops zooming at 300%', async () => {
+  engine.openPdf.mockResolvedValue(file(1));
+  await view();
+  const host = () => document.querySelector('[data-slot="print-pdf"]')!;
+  await waitFor(() => expect(host().getAttribute('data-drawn')).toBe('1'));
+  const more = screen.getByRole('button', { name: 'Zoom in' });
+  for (let step = 0; step < 8 && !(more as HTMLButtonElement).disabled; step += 1) await userEvent.click(more);
+  await waitFor(() => expect(host().getAttribute('data-zoom')).toBe('300'));
+  expect(more).toBeDisabled();
 });

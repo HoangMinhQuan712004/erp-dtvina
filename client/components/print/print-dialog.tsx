@@ -283,7 +283,8 @@ export function PrintDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         data-slot='print-dialog'
-        className='flex h-[92dvh] max-h-[92dvh] w-[calc(100vw-1rem)] max-w-5xl flex-col gap-3 sm:max-w-5xl'
+        // On a phone the preview takes the whole screen (as the command palette does): a page of A4 needs every pixel to be read.
+        className='flex h-[92dvh] max-h-[92dvh] w-[calc(100vw-1rem)] max-w-5xl flex-col gap-3 sm:max-w-5xl max-sm:inset-0 max-sm:h-dvh max-sm:max-h-none max-sm:w-screen max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:ring-0'
       >
         <DialogHeader>
           <DialogTitle>{t('print.dialog.titleFor', { name: title })}</DialogTitle>
