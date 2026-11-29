@@ -6,6 +6,7 @@ import orgChart from './org-chart/vi-VN.js';
 import * as accountingSettings from './accounting-settings/vi-VN.js';
 import * as accountingControls from './accounting-controls/vi-VN.js';
 import * as accountingDimension from './accounting-dimension/vi-VN.js';
+import * as accountingB12 from './accounting-b12/vi-VN.js';
 import * as accountingPeriod from './accounting-period/vi-VN.js';
 import * as accountingDoc from './accounting-doc/vi-VN.js';
 import * as accountingInvoice from './accounting-invoice/vi-VN.js';
@@ -1401,6 +1402,8 @@ const viVN: AppResource = {
       accountingPeriod: accountingPeriod.catalogType,
       uom: 'Đơn vị tính',
       itemGroup: 'Nhóm hàng',
+      ...accountingDimension.catalogTypes,
+      ...accountingB12.catalogTypes,
       warehouse: 'Kho',
       customerGroup: 'Nhóm khách hàng',
       territory: 'Khu vực',
@@ -1425,6 +1428,8 @@ const viVN: AppResource = {
     fields: {
       ...accountingPeriod.catalogFields,
       name: 'Tên',
+      ...accountingDimension.catalogFields,
+      ...accountingB12.catalogFields,
       address: 'Địa chỉ',
       itemGroup: 'Nhóm hàng',
       uom: 'Đơn vị tính',
@@ -1541,6 +1546,8 @@ const viVN: AppResource = {
     },
     lines: {
       ...accountingPeriod.catalogLines,
+      ...accountingDimension.catalogLines,
+      ...accountingB12.catalogLines,
       items: 'Giá mặt hàng',
       accounts: 'Tài khoản mặc định',
       creditLimits: 'Công nợ',
@@ -1554,6 +1561,8 @@ const viVN: AppResource = {
       itemGroupTaxes: 'Thuế theo nhóm hàng',
       ...accountingDimension.catalogLines,
     },
+      ...accountingDimension.catalogOptions,
+      ...accountingB12.catalogOptions,
     options: {
       modeType: {
         cash: 'Tiền mặt',
@@ -1957,6 +1966,8 @@ const viVN: AppResource = {
       ACCOUNTING_RECON_INVOICE_NOT_APPROVED: 'Hoá đơn chưa được duyệt.',
       ACCOUNTING_RECON_INVOICE_PARTY_MISMATCH: 'Hoá đơn thuộc đối tượng khác.',
       ACCOUNTING_RECON_INVOICE_IS_RETURN: 'Không đối chiếu vào hoá đơn trả hàng.',
+      ...accountingB12.errors,
+      ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED:
       ACCOUNTING_RECON_INVOICE_EXCEEDS: 'Số tiền phân bổ vượt số còn phải thu hoặc phải trả của hoá đơn.',
       ACCOUNTING_RECON_NOTE_OUTSTANDING: 'Hoá đơn đã được đối chiếu cùng lúc bởi người khác nên giấy báo vượt số còn nợ.',
       ACCOUNTING_RECON_UNRECONCILE_VOUCHER_TYPE: 'Chỉ bỏ đối chiếu được chứng từ thanh toán hoặc bút toán.',
@@ -3390,6 +3401,9 @@ const viVN: AppResource = {
         },
         chargeType: {
           actual: 'Số tiền cố định',
+    repostAccountingLedger: accountingB12.repostAccountingLedger,
+    repostPaymentLedger: accountingB12.repostPaymentLedger,
+    journalEntry: {
           onPaidAmount: 'Trên số tiền chi ra',
           onPreviousRowAmount: 'Trên tiền thuế dòng trước',
           onPreviousRowTotal: 'Trên cộng dồn dòng trước',

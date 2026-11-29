@@ -5,6 +5,8 @@ import { INVOICE_ERRORS } from './invoice-errors.js';
 import { PAYMENT_ERRORS } from './payment-errors.js';
 import { PERIOD_ERRORS } from './period-errors.js';
 import { RECONCILIATION_ERRORS } from './reconciliation-errors.js';
+import { REPOST_ERRORS } from './repost-errors.js';
+import { TAX_ERRORS } from './tax-errors.js';
 
 /**
  * The refusals of the accounting rules, each with a reason of its own (`ACCOUNTING_<NAME>`), which the client translates
@@ -177,6 +179,10 @@ export const ACCOUNTING_ERRORS = {
   ...PERIOD_ERRORS,
   // The accounting dimension, its filters, the cost centre allocation and the project (B11): `ACCOUNTING_DIMENSION_*`, `ACCOUNTING_CCA_*`.
   ...DIMENSION_ERRORS,
+  // The tax category and the tax rule (B12): `ACCOUNTING_TAX_*`.
+  ...TAX_ERRORS,
+  // The repost tools and the account merge (B12): `ACCOUNTING_REPOST_*`, `ACCOUNTING_MERGE_*`.
+  ...REPOST_ERRORS,
 } as const;
 
 export type AccountingErrorReason = keyof typeof ACCOUNTING_ERRORS;

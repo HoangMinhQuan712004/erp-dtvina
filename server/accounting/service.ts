@@ -1,5 +1,4 @@
 import type { AppAuthorization } from '@nocobase/app-plugin-authorization/server';
-import type { Knex } from 'knex';
 import type { DatabaseManager } from '@nocobase/db';
 import {
   createServiceToken,
@@ -8,13 +7,7 @@ import {
 
 import type { AuditService } from '../audit/service.js';
 import type { DocumentRegistry, DocumentType } from '../documents/registry.js';
-import {
-  closeGap,
-  lockTree,
-  moveNode,
-  readNode,
-  treeSql,
-} from '../documents/tree.js';
+import { lockTree, treeSql } from '../documents/tree.js';
 import { searchWords } from '../documents/search.js';
 import type { NumberingService } from '../numbering/service.js';
 import { NUMBERING_TIME_ZONE } from '../numbering/service.js';
@@ -49,17 +42,17 @@ import {
   type CompanyInput,
   type CompanyView,
 } from './company.js';
-import { COMPANY_ACCOUNT_FIELDS } from './constants.js';
 import {
   readInherited,
   type InheritedType,
   type InheritedValues,
 } from './inherited.js';
 import { readDimensions, type DimensionInfo } from './dimensions.js';
+import { mergeAccountIn } from './account-merge.js';
 import { AccountingError } from './errors.js';
 import { autoCreateFiscalYears, type AutoCreated } from './fiscal-year.js';
 import type { AccountingLedger } from './ledger.js';
-import { asString, readAccount } from './records.js';
+import { asString } from './records.js';
 import {
   readSettings,
   updateSettings,
@@ -530,9 +523,8 @@ export class AccountingService {
   }
 
   /**
-   * `merge_account` (account.py 669 to 720): `fromId` goes and `intoId` takes its place: its children, and the company
-   * columns that held it. Both must be the same kind of account (group or ledger, root type, currency; a ledger account also
-   * the same account type). The general ledger's entries move with it when B4 builds them.
+   * `merge_account` (account.py 669 to 799): `fromId` goes and `intoId` takes its place: its children and every column that
+   * named it (the ledgers, the closing balances, the company's defaults, every catalog link). The rules are `account-merge.ts`'s.
    */
   async mergeAccounts(
     fromId: string,
@@ -546,87 +538,14 @@ export class AccountingService {
     });
     const prior = await replayReceipt<{ id: string }>(connection, call);
     if (prior) return prior.data;
-    const type = this.type('account');
     return transactionUnder(connection, call, async (tx) => {
-      const sql = await treeSql(tx, type);
-      await lockTree(sql);
-      const merge = (message: string) =>
-        new AccountingError('ACCOUNTING_ACCOUNT_MERGE', message, 'into');
-      if (fromId === intoId)
-        throw merge('An account cannot be merged into itself.');
-      const old = await readAccount(tx, fromId);
-      const next = await readAccount(tx, intoId);
-      if (!old || !next) throw merge('The account does not exist.');
-      if (!old.parentAccount)
-        throw new AccountingError(
-          'ACCOUNTING_ACCOUNT_ROOT_NOT_EDITABLE',
-          'A root account cannot be merged.',
-          'from',
-        );
-      if (
-        old.isGroup !== next.isGroup ||
-        old.rootType !== next.rootType ||
-        (old.accountCurrency ?? '') !== (next.accountCurrency ?? '') ||
-        (!old.isGroup && (old.accountType ?? '') !== (next.accountType ?? ''))
-      )
-        throw merge(
-          'Merging is only possible if both accounts have the same group flag, root type, currency and, for ledger accounts, account type.',
-        );
-      // account.py 669 to 720 renames the link: the ledger lines and the payment ledger rows follow the merged account.
-      const rawKnex = await tx.client<Knex>();
-      for (const table of ['gl_entries', 'payment_ledger_entries'])
-        await rawKnex(table)
-          .where('account', fromId)
-          .update({ account: intoId });
-      const oldNode = (await readNode(sql, fromId))!;
-      const nextNode = (await readNode(sql, intoId))!;
-      // The new account sits inside the old one (or directly below it): it goes up first, so the branch can move under it.
-      if (nextNode.lft > oldNode.lft && nextNode.rgt < oldNode.rgt) {
-        await moveNode(sql, nextNode, old.parentAccount);
-        await tx.query
-          .updateTable('accounts')
-          .set({
-            parentAccount: old.parentAccount,
-            oldParent: old.parentAccount,
-          })
-          .where('id', '=', intoId)
-          .execute();
-      }
-      const children = (
-        await tx.query
-          .selectFrom('accounts')
-          .select(['id'])
-          .where('parentAccount', '=', fromId)
-          .execute<{ id: string }>()
-      ).map((row) => row.id);
-      for (const child of children) {
-        await moveNode(sql, (await readNode(sql, child))!, intoId);
-        await tx.query
-          .updateTable('accounts')
-          .set({ parentAccount: intoId, oldParent: intoId })
-          .where('id', '=', child)
-          .execute();
-      }
-      for (const field of COMPANY_ACCOUNT_FIELDS)
-        await tx.query
-          .updateTable('companies')
-          .set({ [field]: intoId })
-          .where(field, '=', fromId)
-          .execute();
-      const gone = (await readNode(sql, fromId))!;
-      await tx.query.deleteFrom('accounts').where('id', '=', fromId).execute();
-      await closeGap(sql, gone);
-      await this.deps.audit()?.record(tx, {
-        category: 'admin',
-        action: 'accounting.accountMerge',
-        objectType: 'account',
-        objectId: intoId,
-        objectLabel: next.name,
-        changes: {
-          fields: { merged: { from: old.name, to: next.name } },
-        },
-      });
-      return { id: intoId };
+      const { id } = await mergeAccountIn(
+        tx,
+        { registry: this.deps.registry, audit: this.deps.audit() },
+        fromId,
+        intoId,
+      );
+      return { id };
     });
   }
 

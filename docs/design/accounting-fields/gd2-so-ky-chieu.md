@@ -1143,6 +1143,8 @@ Thứ tự theo kế hoạch ([accounting-completion-plan.md](../accounting-comp
 
 **B12: nhóm thuế và luật thuế, ghi lại sổ, gộp tài khoản** (mục 4, 5, 6). Ba phần độc lập nhau, có thể giao ba việc con.
 
+**Tình trạng (2026-11-29): phần máy chủ của B12 đã xong** (cả ba phần; còn giao diện, việc U11-B12). Chỗ khác với văn bản trên (so khớp nhóm thuế chính xác, mặc định mẫu thuế của khách, kiểm đích bị đóng băng khi gộp, chạy ghi lại sổ công nợ không dừng lô) ghi ở `.agents/rules/accounting.md`, mục B12.
+
 - thuế: `taxCategories`, `taxRules`; cột `taxCategory` trên khách, nhà cung cấp, địa chỉ, hai hoá đơn; hàm `getTaxTemplate`; **không** phụ thuộc kỳ, chiều;
 - ghi lại sổ: `repostAccountingLedgers` (+ dòng), `repostPaymentLedgers` (+ dòng), cài đặt `repostAllowedTypes`; việc nền; **phụ thuộc B10** (chặn theo kỳ đóng và phiếu kết chuyển) và **B11** (để sửa chiều rồi ghi lại);
 - gộp tài khoản: `ledgerMerges` (+ tài khoản); cần **sổ đăng ký cột khoá ngoại tới tài khoản** bao gồm mọi bảng B10 và B11 vừa tạo; làm **cuối** của B12 để đủ bảng.

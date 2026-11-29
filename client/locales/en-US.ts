@@ -4,6 +4,7 @@ import orgChart from './org-chart/en-US.js';
 import * as accountingSettings from './accounting-settings/en-US.js';
 import * as accountingControls from './accounting-controls/en-US.js';
 import * as accountingDimension from './accounting-dimension/en-US.js';
+import * as accountingB12 from './accounting-b12/en-US.js';
 import * as accountingPeriod from './accounting-period/en-US.js';
 import * as accountingDoc from './accounting-doc/en-US.js';
 import * as accountingInvoice from './accounting-invoice/en-US.js';
@@ -1410,6 +1411,8 @@ const enUS = {
       accountingPeriod: accountingPeriod.catalogType,
       uom: 'Unit of measure',
       itemGroup: 'Item group',
+      ...accountingDimension.catalogTypes,
+      ...accountingB12.catalogTypes,
       warehouse: 'Warehouse',
       customerGroup: 'Customer group',
       territory: 'Territory',
@@ -1434,6 +1437,8 @@ const enUS = {
     fields: {
       ...accountingPeriod.catalogFields,
       name: 'Name',
+      ...accountingDimension.catalogFields,
+      ...accountingB12.catalogFields,
       address: 'Address',
       itemGroup: 'Item group',
       uom: 'Unit of measure',
@@ -1549,6 +1554,8 @@ const enUS = {
     },
     lines: {
       ...accountingPeriod.catalogLines,
+      ...accountingDimension.catalogLines,
+      ...accountingB12.catalogLines,
       items: 'Item prices',
       accounts: 'Default accounts',
       creditLimits: 'Receivables',
@@ -1562,6 +1569,8 @@ const enUS = {
       itemGroupTaxes: 'Item group taxes',
       ...accountingDimension.catalogLines,
     },
+      ...accountingDimension.catalogOptions,
+      ...accountingB12.catalogOptions,
     options: {
       modeType: {
         cash: 'Cash',
@@ -1963,6 +1972,8 @@ const enUS = {
       ACCOUNTING_RECON_ENTRY_MODIFIED: 'Someone changed the voucher: reload the list and try again.',
       ACCOUNTING_RECON_PAYMENT_EXCEEDS: 'The allocated amount is more than the payment voucher has left unallocated.',
       ACCOUNTING_RECON_INVOICE_NOT_FOUND: 'The invoice was not found.',
+      ...accountingDimension.errors,
+      ...accountingB12.errors,
       ACCOUNTING_RECON_INVOICE_NOT_APPROVED: 'The invoice is not approved.',
       ACCOUNTING_RECON_INVOICE_PARTY_MISMATCH: 'The invoice belongs to another party.',
       ACCOUNTING_RECON_INVOICE_IS_RETURN: 'A return invoice cannot be paid.',
@@ -3405,6 +3416,8 @@ const enUS = {
         },
         chargeType: {
           actual: 'Actual',
+    repostAccountingLedger: accountingB12.repostAccountingLedger,
+    repostPaymentLedger: accountingB12.repostPaymentLedger,
           onPaidAmount: 'On paid amount',
           onPreviousRowAmount: 'On previous row amount',
           onPreviousRowTotal: 'On previous row total',

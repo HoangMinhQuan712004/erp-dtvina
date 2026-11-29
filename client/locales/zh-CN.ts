@@ -4,6 +4,7 @@ import orgChart from './org-chart/zh-CN.js';
 import * as accountingSettings from './accounting-settings/zh-CN.js';
 import * as accountingControls from './accounting-controls/zh-CN.js';
 import * as accountingDimension from './accounting-dimension/zh-CN.js';
+import * as accountingB12 from './accounting-b12/zh-CN.js';
 import * as accountingPeriod from './accounting-period/zh-CN.js';
 import * as accountingDoc from './accounting-doc/zh-CN.js';
 import * as accountingInvoice from './accounting-invoice/zh-CN.js';
@@ -1351,6 +1352,8 @@ const zhCN: AppResource = {
       accountingPeriod: accountingPeriod.catalogType,
       uom: '计量单位',
       itemGroup: '物料组',
+      ...accountingDimension.catalogTypes,
+      ...accountingB12.catalogTypes,
       warehouse: '仓库',
       customerGroup: '客户组',
       territory: '区域',
@@ -1375,6 +1378,8 @@ const zhCN: AppResource = {
     fields: {
       ...accountingPeriod.catalogFields,
       name: '名称',
+      ...accountingDimension.catalogFields,
+      ...accountingB12.catalogFields,
       address: '地址',
       itemGroup: '物料组',
       uom: '计量单位',
@@ -1490,6 +1495,8 @@ const zhCN: AppResource = {
     },
     lines: {
       ...accountingPeriod.catalogLines,
+      ...accountingDimension.catalogLines,
+      ...accountingB12.catalogLines,
       items: '价格明细',
       accounts: '默认科目',
       creditLimits: '应收款',
@@ -1503,6 +1510,8 @@ const zhCN: AppResource = {
       ...accountingDimension.catalogLines,
       itemGroupTaxes: '商品组税',
     },
+      ...accountingDimension.catalogOptions,
+      ...accountingB12.catalogOptions,
     options: {
       modeType: {
         cash: '现金',
@@ -1837,6 +1846,8 @@ const zhCN: AppResource = {
         '请选择扣减科目。',
       ACCOUNTING_PE_DEDUCTION_ACCOUNT_INVALID:
         '扣减科目必须是启用的明细科目。',
+      ...accountingDimension.errors,
+      ...accountingB12.errors,
       ACCOUNTING_PE_TAX_ACCOUNT_REQUIRED:
         '请选择税费科目。',
       ACCOUNTING_PE_TAX_ACCOUNT_INVALID:
@@ -3125,6 +3136,10 @@ const zhCN: AppResource = {
         accountType: '科目类型',
         paymentTermOutstanding: '期限未结金额',
         reconcileEffectOn: '核销生效日',
+    costCenterAllocation: accountingDimension.costCenterAllocation,
+    dimension: accountingDimension.dimension,
+    repostAccountingLedger: accountingB12.repostAccountingLedger,
+    repostPaymentLedger: accountingB12.repostPaymentLedger,
         advanceVoucherType: '预付订单类型',
         advanceVoucherNo: '预付订单',
         paymentTermDiscount: '提前付款折扣',

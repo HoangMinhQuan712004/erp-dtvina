@@ -41,6 +41,33 @@ import {
   PROJECT_TYPE,
   createCostCenterAllocationType,
 } from '../accounting/dimension-types.js';
+import {
+  taxCategoryRules,
+  taxRuleRules,
+} from '../accounting/tax-rules.js';
+import {
+  TAX_CATEGORY_DECLARED,
+  TAX_CATEGORY_TYPE,
+  TAX_RULE_DECLARED,
+  TAX_RULE_TYPE,
+} from '../accounting/tax-types.js';
+import {
+  LEDGER_MERGE_DECLARED,
+  LEDGER_MERGE_TYPE,
+  LedgerMergeService,
+  ledgerMergeRules,
+  ledgerMergeServiceToken,
+} from '../accounting/ledger-merge.js';
+import {
+  REPOST_PAYMENT_TYPE,
+  REPOST_TYPE,
+  RepostService,
+  createRepostAccountingLedgerType,
+  createRepostPaymentLedgerType,
+  repostAccountingLedgerRules,
+  repostPaymentLedgerRules,
+  repostServiceToken,
+} from '../accounting/repost.js';
 import { PostingService, postingServiceToken } from '../accounting/posting.js';
 import {
   accountingPeriodRules,
@@ -104,6 +131,7 @@ export default class AccountingProvider extends ServiceProvider<Application> {
   private readonly releases: (() => void)[] = [];
   private fiscalYearJob?: ScheduleExecutor;
   private closingJob?: ScheduleExecutor;
+  private repostJob?: ScheduleExecutor;
 
   override register(): void {
     const container = this.app.container;
@@ -145,6 +173,28 @@ export default class AccountingProvider extends ServiceProvider<Application> {
           registry: container.resolve(documentRegistryToken),
         }),
     );
+    // The repost tools' job (B12): a voucher at a time, claimed atomically, so any process may run it.
+    container.singleton(
+      repostServiceToken,
+      () =>
+        new RepostService({
+          database: container.resolve(databaseManagerToken),
+          registry: container.resolve(documentRegistryToken),
+          posting: () => container.resolve(postingServiceToken),
+        }),
+    );
+    container.singleton(
+      ledgerMergeServiceToken,
+      () =>
+        new LedgerMergeService({
+          database: container.resolve(databaseManagerToken),
+          registry: container.resolve(documentRegistryToken),
+          audit: () =>
+            container.has(auditServiceToken)
+              ? container.resolve(auditServiceToken)
+              : undefined,
+        }),
+    );
     // Where B6 and later steps plug in the vouchers a journal entry line may refer to (journal_entry/services/reference_validator.py).
     container.singleton(journalReferencesToken, () => new JournalReferences());
     container.singleton(postingGateToken, () =>
@@ -162,10 +212,31 @@ export default class AccountingProvider extends ServiceProvider<Application> {
     // B11: the project, the accounting dimension and its filter, and the cost centre allocation (after the cost centres they name).
     for (const type of DIMENSION_TYPES) this.releases.push(registry.add(type));
     this.releases.push(registry.add(createCostCenterAllocationType()));
+    // B12: the tax category (named by the templates, by `late`) and the tax rule (which names the templates).
+    this.releases.push(registry.add(TAX_CATEGORY_DECLARED));
+    this.releases.push(registry.add(TAX_RULE_DECLARED));
+    // B12: the ledger merge, a catalog (after the accounts it names).
+    this.releases.push(registry.add(LEDGER_MERGE_DECLARED));
     // The journal entry names catalogs registered above (accounts, cost centres, modes of payment, bank accounts).
     const references = () => container.resolve(journalReferencesToken);
     this.releases.push(registry.add(createJournalEntryType(references)));
     this.releases.push(registry.add(createPeriodClosingVoucherType()));
+    // B12: the repost tools (gd2-so-ky-chieu.md 5): what approving and cancelling do is `RepostService.onStep`.
+    const repost = container.resolve(repostServiceToken);
+    this.releases.push(
+      registry.add(
+        createRepostAccountingLedgerType((tx, step) =>
+          repost.onStep(tx, REPOST_TYPE, step),
+        ),
+      ),
+    );
+    this.releases.push(
+      registry.add(
+        createRepostPaymentLedgerType((tx, step) =>
+          repost.onStep(tx, REPOST_PAYMENT_TYPE, step),
+        ),
+      ),
+    );
     const documents = container.resolve(documentServiceToken);
     const ledger = container.resolve(accountingLedgerToken);
     // The rules of accounts and cost centres read the real general ledger from here on.
@@ -221,6 +292,14 @@ export default class AccountingProvider extends ServiceProvider<Application> {
       ),
       documents.useRules(FILTER_TYPE, accountingDimensionFilterRules()),
       documents.useRules(ALLOCATION_TYPE, costCenterAllocationRules()),
+      documents.useRules(TAX_CATEGORY_TYPE, taxCategoryRules()),
+      documents.useRules(TAX_RULE_TYPE, taxRuleRules()),
+      documents.useRules(LEDGER_MERGE_TYPE, ledgerMergeRules()),
+      documents.useRules(REPOST_TYPE, repostAccountingLedgerRules({ registry })),
+      documents.useRules(
+        REPOST_PAYMENT_TYPE,
+        repostPaymentLedgerRules({ registry }),
+      ),
       documents.useSaveCheck(createDimensionSaveCheck({ registry })),
       documents.useRules(
         PCV_TYPE,
@@ -325,11 +404,28 @@ export default class AccountingProvider extends ServiceProvider<Application> {
       },
     });
     await this.closingJob.setup();
+    // The same for the repost tools: a document approved and not finished (its process died) is carried on by whichever process
+    // sweeps next; each voucher is claimed by an atomic update, and one running past the timeout is taken again.
+    const repost = this.app.container.resolve(repostServiceToken);
+    this.repostJob = this.app.container
+      .resolve(jobExecutorServiceToken)
+      .getScheduleExecutor('erp2.accounting-repost');
+    await this.repostJob.addJob({
+      name: 'sweep',
+      options: { every: 60_000 },
+      payload: {},
+      execute: async () => {
+        await repost.sweep();
+        await this.app.container.resolve(ledgerMergeServiceToken).sweep();
+      },
+    });
+    await this.repostJob.setup();
   }
 
   override async shutdown(): Promise<void> {
     await this.fiscalYearJob?.shutdown();
     await this.closingJob?.shutdown();
+    await this.repostJob?.shutdown();
     // Newest first: a type goes before the ones it names.
     for (const release of this.releases.splice(0).reverse()) release();
   }
