@@ -43,6 +43,8 @@ export const STATIC_ACCOUNT_COLUMNS: readonly AccountColumn[] = [
   { table: PLE_TABLE, column: 'account' },
   { table: 'account_closing_balances', column: 'account' },
   { table: 'unreconcile_payment_entries', column: 'account' },
+  // The account an auto-reconciliation allocation booked its exchange difference to (Link Account of ERPNext's log allocation).
+  { table: 'process_payment_reconciliation_log_allocations', column: 'difference_account' },
   ...COMPANY_ACCOUNT_FIELDS.map((name) => ({
     table: 'companies',
     column: snake(name),

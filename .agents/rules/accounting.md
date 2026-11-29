@@ -828,10 +828,33 @@ Migration `202611300010_accounting_foreign_currency.ts`. Mã: `server/accounting
 - Một dòng sổ cái lấy tiền tệ tài khoản từ chính tài khoản, nên `ACCOUNTING_GL_CURRENCY` chỉ còn là chốt chặn cho bộ dựng dòng sai.
 - Cài đặt công ty B17 (`exchangeGainAccount`, `exchangeLossAccount`, `unrealizedExchangeGainLossAccount`, `autoExchangeRateRevaluation`, `autoErrFrequency`, `submitErrJv`, `defaultFinanceBook`) và Accounts Settings (`allowStale`, `staleDays`, `exchangeGainLossPostingDate`, `allowMultiCurrencyInvoicesAgainstSinglePartyAccount`) qua `PUT /api/accounting/company` và `PUT /api/accounting/settings`; hai schema đó `.strict()`, thêm cột mới phải thêm vào cả schema của route.
 - Chỉ mục: mọi cột lọc được của loại chứng từ phải có chỉ mục (`documents-indexes.test.ts`), kể cả `financeBook` của ba bảng và các cột của `bankGuarantees`; `journalEntries.financeBook` có thêm quan hệ `financeBookRecord`, `down` phải bỏ quan hệ trước cột. Truy vấn gom nhóm trên PostgreSQL phải gom theo cột mà biểu thức đọc (nguồn `tt99.fxRevaluation` gom theo `g.voucher_no`).
-- Migration `202611300010` đã chạy trên dev trước khi sửa lần cuối (thêm chỉ mục và quan hệ): dev báo cảnh báo checksum và thiếu các chỉ mục mới cho đến khi chạy `pnpm nocobase db repair` hoặc `db redo` (việc của người điều phối, không phải phiên build).
+- Migration `202611300010` đã chạy trên dev trước khi sửa lần cuối (thêm chỉ mục và quan hệ): dev vẫn báo cảnh báo checksum (migration đã chạy không sửa lại). Các chỉ mục thiếu được bù bằng migration mới `202611300300_accounting_b17_indexes_and_project_trigram` (xem "Bù B17" dưới đây); không cần `db repair` hay `db redo`.
 
 **Việc U-B17 (giao diện) phải làm:** màn Tiền tệ và Tỷ giá (danh mục), cài đặt nguồn tỷ giá (`GET/PUT exchangeRateSource`, nút lấy ngay `POST .../fetch`), ô tỷ giá trên hoá đơn, phiếu thanh toán, phiếu kế toán (gọi `GET exchangeRate`, người dùng sửa được),
 tiền tệ tài khoản, màn Đánh giá lại (nút Lấy dòng, Tạo phiếu kế toán, Đảo), màn Sổ tài chính và ô chọn sổ trên báo cáo, màn Bảo lãnh ngân hàng, cài đặt công ty (tài khoản lãi lỗ, đánh giá lại tự động), hiện lỗi `ACCOUNTING_FX_*` và `ACCOUNTING_ERR_*`.
 
 **Test:** `tests/server/accounting-foreign-currency.test.ts` (hoá đơn USD, thanh toán lệch tỷ giá, lãi, lỗ, huỷ), `accounting-fx-rates.test.ts` (tỷ giá theo ngày và bên, luật tiền tệ, việc lấy với bộ giả, phiếu kế toán ngoại tệ, bảo lãnh, quyền 401/403, đối trừ và gỡ đối trừ),
 `accounting-fx-revaluation.test.ts` (đánh giá lại, đảo, huỷ, nguồn B03), `accounting-fx-finance-book.test.ts`.
+
+### Bù B17 (bước 0 của B18, 2026-11-30)
+
+- **Migration `202611300300_accounting_b17_indexes_and_project_trigram`**: tạo các chỉ mục lọc mà `202611300010` thêm sau khi đã chạy trên dev, theo tên `<tên gốc>_fx`, và **chỉ khi chưa có chỉ mục tên gốc hay tên `_fx`**: cài mới không tạo gì (bản gốc đã đủ), dev tạo 17 chỉ mục. Thêm trên PostgreSQL các chỉ mục trigram (`ix_<bảng>_<cột>_trgm`) mà
+  `tests/server/documents-indexes.test.ts` đòi cho `projects` và 25 loại của các bước kế toán (kiểm trên PostgreSQL thật: không chỉ `project` mà 50 cột của 26 loại thiếu). `down` chỉ bỏ cái `up` đã tạo. Test: `tests/database/accounting-b17-indexes-migration.test.ts` (SQLite và PostgreSQL; giả lập dev bằng cách bỏ chỉ mục rồi chạy lại `up`, chạy hai lần để chứng minh idempotent).
+- **`accounting-ledger-merge.test.ts`** đỏ vì năm cột mới của B14 đến B17: `process_payment_reconciliation_log_allocations.difference_account` là liên kết tài khoản thật (thêm vào `STATIC_ACCOUNT_COLUMNS` của `account-merge.ts`, nên gộp tài khoản đổi cột này); `accounts.account_category`, `bank_accounts.account_subtype`, `dunnings.letter_head`, `payment_requests.account` không phải liên kết tài khoản (tên nhóm, loại phụ, mẫu đầu thư, số tài khoản ngân hàng) nên vào danh sách cột chữ của test. Test không bị nới.
+- **Số trường thật so với đặc tả `gd3-ngoai-te.md`** (đếm từ cơ sở dữ liệu dev, trừ trường "Không làm"):
+
+| Loại | Đặc tả | Đã làm | Ghi chú |
+| --- | --- | --- | --- |
+| currency_exchange | 6 | 6 | |
+| currency_exchange_settings | 8 | 7 | 5 cột; `reqParams` và `resultKey` là hai bảng con; 1 trường "Không làm" |
+| currency_exchange_settings_details / result | 2 / 1 | 2 / 1 | |
+| exchange_rate_revaluation | 8 | 7 | 5 cột, `company` cố định, `accounts` là bảng con; 1 trường "Không làm" |
+| exchange_rate_revaluation_account | 12 | 12 | |
+| finance_book | 1 | 1 | |
+| bank_guarantee | 23 | 21 | thiếu `referenceDoctype`, `referenceDocname` (quyết định 7 của điều phối) |
+| **Cộng** | **59** | **57** | |
+
+- **11 chỗ chặn một tiền tệ đã gỡ** (một dòng mỗi chỗ): `rules.ts` tiền tệ tài khoản không còn phải bằng tiền tệ công ty; `company.ts` thêm cài đặt ngoại tệ; `journal-rules.ts` bỏ `ACCOUNTING_JE_MULTI_CURRENCY`; `invoice-rules.ts` tiền tệ hoá đơn không còn bị ép về tiền tệ công ty;
+  `payment-fields.ts` hai tỷ giá không còn bị ép bằng 1; `payment-rules.ts` tiền tệ tài khoản thanh toán không còn phải bằng tiền tệ công ty; `payments.ts` tiền tính theo tiền tệ tài khoản của đối tác; `posting.ts` tiền tệ dòng sổ cái lấy từ tài khoản;
+  `dunning.ts` tỷ giá không còn bằng 1; `subscription.ts` các gói cùng một tiền tệ (không còn ép tiền tệ công ty); `bank-transaction.ts` tiền tệ giao dịch phải bằng tiền tệ tài khoản ngân hàng.
+

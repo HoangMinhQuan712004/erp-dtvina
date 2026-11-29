@@ -373,6 +373,12 @@ test('every column of the schema that names an account is moved by a merge', asy
     'purchase_invoices.against_expense_account',
     // The merge's own list keeps the id of each account it merged, which no longer exists.
     'ledger_merge_accounts.account',
+    // Not accounts: the name of an account category, the subtype of a bank account, a letter head, and the bank account NUMBER a
+    // payment request copies from its bank account (`account` of ERPNext's Payment Request is a Data field).
+    'accounts.account_category',
+    'bank_accounts.account_subtype',
+    'dunnings.letter_head',
+    'payment_requests.account',
   ]);
   const candidates = columns.filter(
     ({ table, column }) =>
