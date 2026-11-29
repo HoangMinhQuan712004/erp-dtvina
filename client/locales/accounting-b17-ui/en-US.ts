@@ -76,3 +76,11 @@ export const fx = {
 export const invoiceFx = {
   rateSub: '1 {{from}} = ? {{to}}',
 };
+
+/** Foreign currency payments: the exchange gain or loss journals and the retry button. */
+export const payFx = {
+  journals: 'Exchange gain or loss',
+  notBooked: 'The exchange gain or loss journal of this voucher has not been made.',
+  retry: 'Run again',
+  retryFailed: 'The exchange gain or loss journal could not be made. Check the gain and loss accounts in the company settings and run again.',
+};

@@ -50,7 +50,11 @@ import {
 import { fieldId } from '../../catalogs/noun.js';
 import { today } from '../invoices/draft.js';
 import { allocateOldestFirst, amountOf, plain, referenceRow } from './calc.js';
+import { DocCurrencyProvider } from '#hooks/doc-currency';
+import { COMPANY_CURRENCY } from '#hooks/use-currencies';
+import { NumberCell } from '../invoices/number-cell.js';
 import { DocControl } from './doc-control.js';
+import { GainLossBlock } from './gain-loss-block.js';
 import { readValue } from './read-value.js';
 import { describeFor } from './describe.js';
 import { usePaymentEngine, usePaymentSettings, sidesOf } from './engine.js';
@@ -114,6 +118,13 @@ export interface PaymentFieldsProps {
   readonly status?: string;
   /** "Sửa sau khi duyệt", under the meta of an approved view. */
   readonly afterApproval?: ReactNode;
+  /** B17: the saved payment, so its view can name the journals of its exchange gain or loss. */
+  readonly saved?: {
+    readonly id: string;
+    readonly number: string;
+    readonly canRetry: boolean;
+    readonly reload?: () => void;
+  };
 }
 
 const ACCOUNTING_SWITCHES = [
@@ -133,6 +144,7 @@ export function PaymentFields({
   bar,
   status,
   afterApproval,
+  saved,
 }: PaymentFieldsProps): ReactElement {
   const { t, i18n } = useTranslation();
   const { active: dimensions } = useDimensions();
@@ -343,6 +355,8 @@ export function PaymentFields({
       readonly clearable?: boolean;
       /** The cell's name when it is not the field's title: a dimension is called by its own name. */
       readonly label?: string;
+      /** A problem the form knows that the server's list does not (the rate of a day that has none). */
+      readonly error?: string;
     } = {},
   ): ReactElement | null => {
     const field = byName.get(name);
@@ -352,7 +366,7 @@ export function PaymentFields({
     const id = fieldId(idPrefix, name);
     const locked = holds(config.readOnlyWhen?.[name], { values });
     const required = needed(name);
-    const error = problems[name];
+    const error = problems[name] ?? options.error;
     const isMoney = Boolean(PAYMENT_MONEY.money?.includes(name));
     if (field.type === 'boolean')
       return (
@@ -366,54 +380,71 @@ export function PaymentFields({
           onCheckedChange={(next) => set(name, next ? 'true' : '')}
         />
       );
-    const control =
-      name === 'postingDate' ? (
-        <DatePicker
+    const isRate =
+      name === 'sourceExchangeRate' || name === 'targetExchangeRate';
+    // B17: an amount is in the currency of its own account (`options: paid_from_account_currency`), the company's when it has none.
+    const amountCurrency =
+      name === 'paidAmount'
+        ? values.paidFromAccountCurrency
+        : name === 'receivedAmount'
+          ? values.paidToAccountCurrency
+          : undefined;
+    const control = isRate ? (
+      <NumberCell
+        id={id}
+        value={values[name] ?? ''}
+        onChange={(next) => set(name, next)}
+        unit='number'
+        label={label}
+        invalid={Boolean(error)}
+        readOnly={locked || settings.allowStale === false}
+        className='pointer-coarse:h-11'
+      />
+    ) : name === 'postingDate' ? (
+      <DatePicker
+        id={id}
+        label={label}
+        value={values.postingDate ?? ''}
+        onChange={(next) => set('postingDate', next)}
+        clearable={false}
+        lockable
+        locked={!unlocked}
+        onLockedChange={(isLocked) => {
+          setUnlocked(!isLocked);
+          // Locked again: the date is today.
+          if (isLocked) set('postingDate', today());
+        }}
+        unlockLabel={t('doc.lock.edit')}
+        relockLabel={t('doc.lock.relock')}
+        className={cn(error && 'border-destructive ring-3 ring-destructive/20')}
+      />
+    ) : (
+      <div
+        className={cn(
+          'min-w-0 [&>*]:max-w-full',
+          options.big &&
+            '[&_input]:text-[18px] [&_input]:leading-7 [&_input]:font-bold [&_[data-slot=input-group]]:h-11',
+        )}
+      >
+        <DocControl
+          field={field}
           id={id}
           label={label}
-          value={values.postingDate ?? ''}
-          onChange={(next) => set('postingDate', next)}
-          clearable={false}
-          lockable
-          locked={!unlocked}
-          onLockedChange={(isLocked) => {
-            setUnlocked(!isLocked);
-            // Locked again: the date is today.
-            if (isLocked) set('postingDate', today());
-          }}
-          unlockLabel={t('doc.lock.edit')}
-          relockLabel={t('doc.lock.relock')}
-          className={cn(
-            error && 'border-destructive ring-3 ring-destructive/20',
-          )}
+          value={values[name] ?? ''}
+          onChange={(next) => set(name, next)}
+          head={values}
+          refs={refs}
+          invalid={Boolean(error)}
+          describedBy={error ? `${id}-error` : undefined}
+          disabled={locked}
+          clearable={options.clearable ?? !required}
+          money={isMoney}
+          pickQuery={pickQuery[name]}
+          autoFocus={autoFocus === name}
+          className='w-full min-w-0'
         />
-      ) : (
-        <div
-          className={cn(
-            'min-w-0 [&>*]:max-w-full',
-            options.big &&
-              '[&_input]:text-[18px] [&_input]:leading-7 [&_input]:font-bold [&_[data-slot=input-group]]:h-11',
-          )}
-        >
-          <DocControl
-            field={field}
-            id={id}
-            label={label}
-            value={values[name] ?? ''}
-            onChange={(next) => set(name, next)}
-            head={values}
-            refs={refs}
-            invalid={Boolean(error)}
-            describedBy={error ? `${id}-error` : undefined}
-            disabled={locked}
-            clearable={options.clearable ?? !required}
-            money={isMoney}
-            pickQuery={pickQuery[name]}
-            autoFocus={autoFocus === name}
-            className='w-full min-w-0'
-          />
-        </div>
-      );
+      </div>
+    );
     return (
       <DocField
         key={name}
@@ -427,10 +458,29 @@ export function PaymentFields({
         trailing={options.trailing}
         htmlFor={id}
       >
-        {control}
+        <DocCurrencyProvider currency={amountCurrency}>
+          {control}
+        </DocCurrencyProvider>
       </DocField>
     );
   };
+
+  /** B17: the rate of one account's currency to the company's, labelled "1 USD = ? VND" (`transaction.js` `set_dynamic_labels`). */
+  const rateCell = (
+    name: 'sourceExchangeRate' | 'targetExchangeRate',
+    currency: string | undefined,
+    side: 'source' | 'target',
+  ): ReactElement | null =>
+    cell(name, {
+      span: 2,
+      sub: t('accounting.invoiceFx.rateSub', {
+        from: currency,
+        to: COMPANY_CURRENCY,
+      }),
+      error: engine.rateMissing.includes(side)
+        ? t('docs.errors.ACCOUNTING_FX_RATE_MISSING')
+        : undefined,
+    });
 
   // ---- Reading: the same facts as text --------------------------------------------------------------------------------
   const text = (name: string): ReactNode =>
@@ -449,7 +499,23 @@ export function PaymentFields({
     return field ? t(field.title) : name;
   };
 
-  const meta: DocMetaItem[] = transfer
+  // B17, reading: a foreign currency voucher says the rate it was booked at ("1 USD = 26.000 VND"); the company's currency says nothing.
+  const rateMeta: DocMetaItem[] = (
+    [
+      ['sourceExchangeRate', values.paidFromAccountCurrency],
+      ['targetExchangeRate', values.paidToAccountCurrency],
+    ] as const
+  )
+    .filter(
+      ([name, code]) =>
+        Boolean(code) && code !== COMPANY_CURRENCY && Boolean(values[name]),
+    )
+    .map(([name, code]) => ({
+      key: name,
+      label: label(name),
+      value: `1 ${code} = ${formatAmount(values[name] ?? '', language)} ${COMPANY_CURRENCY}`,
+    }));
+  const baseMeta: DocMetaItem[] = transfer
     ? [
         {
           key: 'paidFrom',
@@ -526,6 +592,7 @@ export function PaymentFields({
         },
         { key: 'cc', label: label('costCenter'), value: text('costCenter') },
       ];
+  const meta: DocMetaItem[] = [...baseMeta, ...rateMeta];
 
   // ---- The folds -------------------------------------------------------------------------------------------------------
   const failedIn = (names: readonly string[]): boolean =>
@@ -964,11 +1031,20 @@ export function PaymentFields({
         ]
       : []),
   ];
+  // B17: an amount of a foreign currency carries its code, and the company's amount stands under it (`base_paid_amount`).
+  const fromCurrency = values.paidFromAccountCurrency || COMPANY_CURRENCY;
+  const foreignPaid = fromCurrency !== COMPANY_CURRENCY;
+  if (foreignPaid && paid !== 0)
+    totalLines.unshift({
+      key: 'basePaid',
+      label: label('basePaidAmount'),
+      value: `${money(values.basePaidAmount ?? '')} ${COMPANY_CURRENCY}`,
+    });
   const totalLabel = t(`accountingPayment.labels.paidAmount.${kind}`);
   const totals = (
     <DocTotals
       label={totalLabel}
-      total={money(paid)}
+      total={foreignPaid ? `${money(paid)} ${fromCurrency}` : money(paid)}
       tone={editing && difference !== 0 ? 'danger' : undefined}
       lines={totalLines}
       words={inWords || undefined}
@@ -1061,6 +1137,16 @@ export function PaymentFields({
             {cell('paidFrom', { span: 2 })}
             {cell('paidTo', { span: 2 })}
             {cell('paidAmount', { span: 2, big: true })}
+            {rateCell(
+              'sourceExchangeRate',
+              values.paidFromAccountCurrency,
+              'source',
+            )}
+            {rateCell(
+              'targetExchangeRate',
+              values.paidToAccountCurrency,
+              'target',
+            )}
             {cell('receivedAmount', { span: 2, big: true })}
             {cell('postingDate', { span: 2 })}
             {cell('modeOfPayment', { span: 2 })}
@@ -1074,6 +1160,16 @@ export function PaymentFields({
             {cell('postingDate', { span: 2 })}
             {moneySide ? cell(moneySide, { span: 2, always: true }) : null}
             {cell('paidAmount', { span: 2, big: true })}
+            {rateCell(
+              'sourceExchangeRate',
+              values.paidFromAccountCurrency,
+              'source',
+            )}
+            {rateCell(
+              'targetExchangeRate',
+              values.paidToAccountCurrency,
+              'target',
+            )}
             {cell('modeOfPayment', { span: 2 })}
             {cell('costCenter', { span: 2 })}
             {cell('chequeNo', { always: true, span: 2 })}
@@ -1091,7 +1187,24 @@ export function PaymentFields({
             : undefined
         }
         meta={meta}
-        afterApproval={afterApproval}
+        afterApproval={
+          <>
+            {status === 'approved' && saved ? (
+              <GainLossBlock
+                paymentId={saved.id}
+                number={saved.number}
+                pending={
+                  references.filter(
+                    (row) => amountOf(row.values.exchangeGainLoss) !== 0,
+                  ).length
+                }
+                canRetry={saved.canRetry}
+                onBooked={saved.reload}
+              />
+            ) : null}
+            {afterApproval}
+          </>
+        }
       />
     </div>
   );

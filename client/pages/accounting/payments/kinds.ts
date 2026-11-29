@@ -1,5 +1,7 @@
 import { Banknote } from 'lucide-react';
 
+import { COMPANY_CURRENCY } from '../../../hooks/use-currencies.js';
+
 import type { LineRules, Rule } from '../../catalogs/conditions.js';
 import type { CatalogConfig, CatalogKey } from '../../catalogs/config.js';
 import type { LinesSpec } from '../../catalogs/lines-editor.js';
@@ -77,6 +79,7 @@ export const PAYMENT_MONEY: CatalogConfig = {
         ['paidFrom', 'paidTo'],
         ['paidFromBankAccount', 'paidToBankAccount'],
         ['paidAmount', 'receivedAmount'],
+        ['sourceExchangeRate', 'targetExchangeRate'],
         ['chequeNo', 'chequeDate'],
         'costCenter',
       ],
@@ -96,6 +99,20 @@ export const PAYMENT_MONEY: CatalogConfig = {
     paidFromBankAccount: { field: 'paymentType', oneOf: ['internalTransfer'] },
     paidToBankAccount: { field: 'paymentType', oneOf: ['internalTransfer'] },
     receivedAmount: { field: 'paymentType', oneOf: ['internalTransfer'] },
+    // `payment_entry.js`: a rate is for an account whose currency is not the company's (ERPNext shows both always; the company's own
+    // currency is rate 1, which a person never types).
+    sourceExchangeRate: [
+      { field: 'paidFromAccountCurrency', filled: true },
+      {
+        field: 'paidFromAccountCurrency',
+        oneOf: [COMPANY_CURRENCY],
+        not: true,
+      },
+    ],
+    targetExchangeRate: [
+      { field: 'paidToAccountCurrency', filled: true },
+      { field: 'paidToAccountCurrency', oneOf: [COMPANY_CURRENCY], not: true },
+    ],
     chequeNo: { field: 'paidTo', filled: true },
     chequeDate: { field: 'paidTo', filled: true },
   },
@@ -103,6 +120,16 @@ export const PAYMENT_MONEY: CatalogConfig = {
     paidFrom: {},
     paidTo: {},
     paidAmount: {},
+    sourceExchangeRate: {
+      field: 'paidFromAccountCurrency',
+      oneOf: [COMPANY_CURRENCY],
+      not: true,
+    },
+    targetExchangeRate: {
+      field: 'paidToAccountCurrency',
+      oneOf: [COMPANY_CURRENCY],
+      not: true,
+    },
     chequeNo: BANK_TYPED,
     chequeDate: BANK_TYPED,
   },

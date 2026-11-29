@@ -599,7 +599,7 @@ export function useInvoiceEngine({
       const answer = await api
         .request<{ data: { rate: number | string } }>({
           path: 'accounting/exchangeRate',
-          params: {
+          query: {
             from: currency,
             to: COMPANY_CURRENCY,
             date,

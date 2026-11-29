@@ -2,6 +2,7 @@ import { useApiClient } from '@nocobase/app-client';
 import type { RoundingMethod } from '@erp2/accounting-calc';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
+import { COMPANY_CURRENCY, useCurrencies } from '#hooks/use-currencies';
 import { useListData } from '#hooks/use-list-data';
 
 import type { CatalogDraft, LineDraft } from '../../catalogs/form-model.js';
@@ -31,6 +32,8 @@ const firstLine = (record: Record_, key: string): Record_ | undefined => {
 
 export interface SettingsData {
   readonly roundingMethod?: RoundingMethod;
+  /** B17 (Accounts Settings): a stored rate of any age may be typed over; off, the rate cells are locked (`erpnext.stale_rate_allowed`). */
+  readonly allowStale?: boolean;
 }
 
 export interface CompanyData {
@@ -71,6 +74,8 @@ export interface PaymentEngine {
   /** Puts a draft the screen built (the rows of "Lấy chứng từ còn nợ") into the form and works the figures again. */
   readonly commit: (next: CatalogDraft) => void;
   readonly refusal: Refusal | undefined;
+  /** B17: the side whose rate the day has none of (`ACCOUNTING_FX_RATE_MISSING`), so the rate cell names it. */
+  readonly rateMissing: readonly ('source' | 'target')[];
   /** The record of a catalog, read once. */
   readonly record: (
     catalog: string,
@@ -91,24 +96,27 @@ export function usePaymentEngine({
   readonly company: CompanyData;
 }): PaymentEngine {
   const api = useApiClient();
+  const currencies = useCurrencies();
   const draftRef = useRef(draft);
   const changeRef = useRef(onChange);
-  const contextRef = useRef({
+  const contextOf = () => ({
     roundingMethod: settings.roundingMethod ?? 'bankers',
     bankChargesAccount: text(company.bankChargesAccount),
     costCenter: text(company.costCenter),
+    companyCurrency: currencies.base,
+    precisions: Object.fromEntries(
+      currencies.list.map((item) => [item.code, item.precision]),
+    ),
   });
+  const contextRef = useRef(contextOf());
   useLayoutEffect(() => {
     draftRef.current = draft;
     changeRef.current = onChange;
-    contextRef.current = {
-      roundingMethod: settings.roundingMethod ?? 'bankers',
-      bankChargesAccount: text(company.bankChargesAccount),
-      costCenter: text(company.costCenter),
-    };
+    contextRef.current = contextOf();
   });
   const cacheRef = useRef(new Map<string, Promise<Record_ | undefined>>());
   const [refusal, setRefusal] = useState<Refusal>();
+  const [rateMissing, setRateMissing] = useState<('source' | 'target')[]>([]);
 
   const record = useCallback(
     (catalog: string, id: string): Promise<Record_ | undefined> => {
@@ -143,19 +151,63 @@ export function usePaymentEngine({
     [],
   );
 
-  /** What the account is: its use (a bank account asks for the bank's reference). */
+  /**
+   * The rate of a currency on the voucher's date (`payment_entry.js` `set_exchange_rate`, `get_exchange_rate`): the company's currency
+   * is 1; a day with no rate leaves the cell empty and says so. Two accounts of one currency share a rate.
+   */
+  const fillRates = useCallback(async () => {
+    const values = draftRef.current.values;
+    const base = COMPANY_CURRENCY;
+    const from = values.paidFromAccountCurrency || base;
+    const to = values.paidToAccountCurrency || base;
+    const date = values.postingDate ?? '';
+    const missing: ('source' | 'target')[] = [];
+    const rateOf = async (code: string): Promise<string> => {
+      if (code === base) return '1';
+      const got = await api
+        .request<{ data: { rate: number | string } }>({
+          path: 'accounting/exchangeRate',
+          query: { from: code, to: base, date, forType: 'paymentEntry' },
+        })
+        .then((answer) => Number(answer.data.rate) || 0)
+        .catch(() => 0);
+      return got ? String(got) : '';
+    };
+    const source = await rateOf(from);
+    const target = from === to ? source : await rateOf(to);
+    const now = draftRef.current.values;
+    if (
+      (now.paidFromAccountCurrency || base) !== from ||
+      (now.paidToAccountCurrency || base) !== to ||
+      now.postingDate !== date
+    )
+      return;
+    if (!source) missing.push('source');
+    if (!target && to !== from) missing.push('target');
+    setRateMissing(missing);
+    finish(
+      withValues({ sourceExchangeRate: source, targetExchangeRate: target }),
+    );
+  }, [api, finish, withValues]);
+
+  /** What the account is: its use (a bank account asks for the bank's reference) and its currency. */
   const fillAccountTypes = useCallback(
     async (fields: readonly ('paidFrom' | 'paidTo')[]) => {
       const values: Record<string, string> = {};
+      let currencyChanged = false;
       for (const field of fields) {
         const id = draftRef.current.values[field];
-        values[`${field}AccountType`] = id
-          ? text((await record('account', id))?.accountType)
-          : '';
+        const found = id ? await record('account', id) : undefined;
+        values[`${field}AccountType`] = text(found?.accountType);
+        const code = id ? text(found?.accountCurrency) || COMPANY_CURRENCY : '';
+        if (code !== (draftRef.current.values[`${field}AccountCurrency`] ?? ''))
+          currencyChanged = true;
+        values[`${field}AccountCurrency`] = code;
       }
       finish(withValues(values));
+      if (currencyChanged) void fillRates();
     },
-    [record, finish, withValues],
+    [record, finish, withValues, fillRates],
   );
 
   const fillMode = useCallback(
@@ -291,6 +343,10 @@ export function usePaymentEngine({
             paidTo: '',
             paidFromAccountType: '',
             paidToAccountType: '',
+            paidFromAccountCurrency: '',
+            paidToAccountCurrency: '',
+            sourceExchangeRate: '1',
+            targetExchangeRate: '1',
             bankAccount: '',
             salesTaxesAndChargesTemplate: '',
             purchaseTaxesAndChargesTemplate: '',
@@ -317,6 +373,10 @@ export function usePaymentEngine({
           values.paidTo = '';
           values.paidFromAccountType = '';
           values.paidToAccountType = '';
+          values.paidFromAccountCurrency = '';
+          values.paidToAccountCurrency = '';
+          values.sourceExchangeRate = '1';
+          values.targetExchangeRate = '1';
           if (sides.party)
             values[sides.party] = text(
               company[
@@ -333,6 +393,7 @@ export function usePaymentEngine({
         const touched = (['paidFrom', 'paidTo'] as const).filter(
           (field) => values[field],
         );
+        setRateMissing([]);
         void fillAccountTypes(touched);
         if (values.modeOfPayment) void fillMode(values.modeOfPayment);
         return;
@@ -359,7 +420,22 @@ export function usePaymentEngine({
             ],
           );
       }
+      // `payment_entry.js`: two accounts of one currency have one rate, whichever of the two the person types.
+      const sameCurrency =
+        (values.paidFromAccountCurrency || COMPANY_CURRENCY) ===
+        (values.paidToAccountCurrency || COMPANY_CURRENCY);
+      if (sameCurrency && changed('sourceExchangeRate'))
+        values.targetExchangeRate = values.sourceExchangeRate;
+      else if (sameCurrency && changed('targetExchangeRate'))
+        values.sourceExchangeRate = values.targetExchangeRate;
+      if (changed('sourceExchangeRate') || changed('targetExchangeRate'))
+        setRateMissing([]);
       finish({ values, lines });
+      if (
+        changed('postingDate') &&
+        (values.paidFromAccountCurrency || values.paidToAccountCurrency)
+      )
+        void fillRates();
       if (changed('party')) void fillParty(values.party);
       if (changed('modeOfPayment')) void fillMode(values.modeOfPayment);
       if (changed('bankAccount')) void fillBank(values.bankAccount);
@@ -383,9 +459,10 @@ export function usePaymentEngine({
       fillMode,
       fillBank,
       fillAccountTypes,
+      fillRates,
       fillTaxes,
     ],
   );
 
-  return { change, commit: finish, refusal, record };
+  return { change, commit: finish, refusal, rateMissing, record };
 }

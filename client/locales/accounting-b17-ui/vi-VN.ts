@@ -76,3 +76,11 @@ export const fx = {
 export const invoiceFx = {
   rateSub: '1 {{from}} = ? {{to}}',
 };
+
+/** Chứng từ thanh toán ngoại tệ: phiếu lãi lỗ tỷ giá và nút chạy lại. */
+export const payFx = {
+  journals: 'Lãi lỗ tỷ giá',
+  notBooked: 'Chưa lập được phiếu lãi lỗ tỷ giá cho chứng từ này.',
+  retry: 'Chạy lại',
+  retryFailed: 'Chưa lập được phiếu lãi lỗ tỷ giá. Kiểm tra tài khoản lãi lỗ tỷ giá ở cài đặt công ty rồi chạy lại.',
+};

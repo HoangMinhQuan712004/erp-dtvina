@@ -1,5 +1,6 @@
 import { BookOpenText } from 'lucide-react';
 
+import { COMPANY_CURRENCY } from '../../../hooks/use-currencies.js';
 import type { CatalogDraft, LineDraft } from '../../catalogs/form-model.js';
 import type { LinesSpec, Values } from '../../catalogs/lines-editor.js';
 
@@ -23,6 +24,17 @@ export function amountOf(value: string | undefined): number {
 /** Sums rounded to six places, so 0.1 + 0.2 is 0.3 (the server compares the same way). */
 const round = (value: number): number => Math.round(value * 1e6) / 1e6;
 
+/**
+ * B17: what one unit of a line's amount is worth in the company's currency. A line on an account in another currency carries that
+ * currency and the rate of the day; the amount the entry balances in is the amount in the account's currency times the rate
+ * (`set_amounts_in_company_currency`). A line in the company's currency is worth itself.
+ */
+export function weightOf(row: LineDraft): number {
+  const code = row.values.accountCurrency;
+  if (!code || code === COMPANY_CURRENCY) return 1;
+  return amountOf(row.values.exchangeRate);
+}
+
 export interface JournalTotals {
   readonly debit: number;
   readonly credit: number;
@@ -32,13 +44,15 @@ export interface JournalTotals {
 export function totalsOf(rows: readonly LineDraft[]): JournalTotals {
   const debit = round(
     rows.reduce(
-      (sum, row) => sum + amountOf(row.values.debitInAccountCurrency),
+      (sum, row) =>
+        sum + amountOf(row.values.debitInAccountCurrency) * weightOf(row),
       0,
     ),
   );
   const credit = round(
     rows.reduce(
-      (sum, row) => sum + amountOf(row.values.creditInAccountCurrency),
+      (sum, row) =>
+        sum + amountOf(row.values.creditInAccountCurrency) * weightOf(row),
       0,
     ),
   );
@@ -151,6 +165,13 @@ const BASE_LINES_SPEC: LinesSpec = {
           ...values,
           accountType,
           reportType: text(record.reportType),
+          // B17: the account's own currency (`account_currency`); a line in the company's currency has rate 1.
+          accountCurrency: text(record.accountCurrency) || COMPANY_CURRENCY,
+          exchangeRate:
+            (text(record.accountCurrency) || COMPANY_CURRENCY) ===
+            COMPANY_CURRENCY
+              ? '1'
+              : '',
         };
         const party = PARTY_OF[accountType];
         if (party) {

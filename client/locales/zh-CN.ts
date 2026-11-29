@@ -3219,6 +3219,7 @@ const zhCN: AppResource = {
     processPaymentReconciliation: accountingB13.processPaymentReconciliation,
     dunningScreen: accountingB13Ui.dunningScreen,
     paymentRequestScreen: accountingB13Ui.paymentRequestScreen,
+    payFx: accountingB17Ui.payFx,
     letterDialog: accountingB13Ui.letterDialog,
     currency: accountingB17.currency,
     currencyField: accountingB17.currencyField,

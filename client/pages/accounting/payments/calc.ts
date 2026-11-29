@@ -52,6 +52,9 @@ export interface PaymentContext {
   /** The account and the cost centre a transfer's loss goes to (the company's bank charges account). */
   readonly bankChargesAccount: string;
   readonly costCenter: string;
+  /** B17: the company's currency ("VND") and the digits of each currency of the books; left out, one currency (everything rounds as VND). */
+  readonly companyCurrency?: string;
+  readonly precisions?: Readonly<Record<string, number>>;
 }
 
 export interface Refusal {
@@ -83,10 +86,35 @@ export function recalculate(
   const round = (value: number) =>
     rounded(value, VND_PRECISION.currency, context.roundingMethod);
   const values: Record<string, string> = { ...draft.values };
-  const paid = round(amountOf(values.paidAmount));
-  // One currency: whoever pays and whoever receives take the same amount, but a transfer may receive less.
-  if (!transfer) set(values, 'receivedAmount', paid);
-  else if (!values.receivedAmount && paid) set(values, 'receivedAmount', paid);
+  // B17 (`payment_entry.js`, `set_received_amount`): each account has a currency (the company's when the form has not read one) and a
+  // rate to the company's. A receipt or a payment inside one currency receives what it pays; across two it receives the base amount over
+  // the target rate. A form of the company's currency has both rates at 1 and works exactly as before.
+  const company = context.companyCurrency ?? 'VND';
+  const fromCurrency = values.paidFromAccountCurrency || company;
+  const toCurrency = values.paidToAccountCurrency || company;
+  const sourceRate =
+    fromCurrency === company ? 1 : amountOf(values.sourceExchangeRate) || 1;
+  const targetRate =
+    toCurrency === company ? 1 : amountOf(values.targetExchangeRate) || 1;
+  const roundIn = (code: string) => (value: number) =>
+    code === company
+      ? round(value)
+      : rounded(value, context.precisions?.[code] ?? 2, context.roundingMethod);
+  const paid = roundIn(fromCurrency)(amountOf(values.paidAmount));
+  if (!transfer) {
+    const receives =
+      fromCurrency === toCurrency
+        ? paid
+        : roundIn(toCurrency)(round(paid * sourceRate) / targetRate);
+    set(values, 'receivedAmount', receives);
+  } else if (!values.receivedAmount && paid)
+    set(
+      values,
+      'receivedAmount',
+      fromCurrency === toCurrency
+        ? paid
+        : roundIn(toCurrency)(round(paid * sourceRate) / targetRate),
+    );
 
   const references = filled(draft.lines.references);
   const taxes = filled(draft.lines.taxes);
@@ -142,6 +170,17 @@ export function recalculate(
       })),
       taxes: calcTaxes,
       round,
+      sourceRate,
+      targetRate,
+      roundPaid: roundIn(fromCurrency),
+      roundReceived: roundIn(toCurrency),
+      roundParty: roundIn(
+        kind === 'receive'
+          ? fromCurrency
+          : kind === 'pay'
+            ? toCurrency
+            : company,
+      ),
     });
   } catch (error) {
     if (error instanceof PaymentCalcError) {
@@ -163,7 +202,7 @@ export function recalculate(
   set(values, 'basePaidAmountAfterTax', result.basePaidAmountAfterTax);
   set(values, 'receivedAmountAfterTax', result.receivedAmountAfterTax);
   set(values, 'baseReceivedAmountAfterTax', result.baseReceivedAmountAfterTax);
-  // One currency: the rates are 1 (a payment in another currency is stage 3).
+  // A rate that is not typed is 1 (the company's currency).
   for (const rate of ['sourceExchangeRate', 'targetExchangeRate'])
     if (!values[rate]) values[rate] = '1';
 

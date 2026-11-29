@@ -41,7 +41,11 @@ import type {
   DocumentTypeDescription,
 } from '#components/document-list';
 import { Button } from '#components/ui/button';
+import { DocCurrencyProvider } from '#hooks/doc-currency';
+import { COMPANY_CURRENCY } from '#hooks/use-currencies';
+import { useRateLocked } from '#hooks/use-rate-lock';
 import { useListData } from '#hooks/use-list-data';
+import { NumberCell } from '../invoices/number-cell.js';
 
 import { holds } from '../../catalogs/conditions.js';
 import {
@@ -158,6 +162,7 @@ export function JournalFields({
   const { t, i18n } = useTranslation();
   const { active: dimensions, enabled: dimensionsOn } = useDimensions();
   const api = useApiClient();
+  const rateLocked = useRateLocked();
   const language = i18n.language;
   const accounts = useCompanyAccounts();
   const controls = useAccountingControls();
@@ -301,6 +306,43 @@ export function JournalFields({
       .catch(() => undefined);
   };
 
+  /** The rows whose rate the day has none of (`ACCOUNTING_FX_RATE_MISSING`), by key. */
+  const [rateMissing, setRateMissing] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const fillRate = (key: string, code: string, account: string): void => {
+    void api
+      .request<{ data: { rate: number | string } }>({
+        path: 'accounting/exchangeRate',
+        query: {
+          from: code,
+          to: COMPANY_CURRENCY,
+          date: latestRef.current.values.postingDate ?? today(),
+          forType: JOURNAL_KEY,
+        },
+      })
+      .then((got) => Number(got.data.rate) || 0)
+      .catch(() => 0)
+      .then((rate) => {
+        const newest = latestRef.current;
+        const found = (newest.lines.accounts ?? []).find(
+          (item) => item.key === key,
+        );
+        if (found?.values.account !== account) return;
+        setRateMissing((held) => {
+          const next = new Set(held);
+          if (rate) next.delete(key);
+          else next.add(key);
+          return next;
+        });
+        patchRow(
+          key,
+          (held) => ({ ...held, exchangeRate: rate ? String(rate) : '' }),
+          newest,
+        );
+      });
+  };
+
   /** What the account is for decides who the line is about, and whether it needs a cost centre. */
   const pickAccount = (row: LineDraft, id: string): void => {
     if (!id) {
@@ -328,6 +370,13 @@ export function JournalFields({
         const apply = JOURNAL_LINES_SPEC.fetchOnPick?.account?.apply;
         if (!apply) return;
         patchRow(row.key, (held) => apply(answer.data, { ...held }), newest);
+        // B17 (`journal_entry.js` `set_exchange_rate`): an account in another currency takes the rate of the entry's day; the person may
+        // type over it. A day with no rate leaves the cell empty and the cell says so.
+        const code =
+          typeof answer.data.accountCurrency === 'string'
+            ? answer.data.accountCurrency
+            : '';
+        if (code && code !== COMPANY_CURRENCY) void fillRate(row.key, code, id);
         const type =
           typeof answer.data.accountType === 'string'
             ? answer.data.accountType
@@ -680,21 +729,30 @@ export function JournalFields({
     if (!field) return null;
     return (
       <div data-part={name} className='w-full min-w-0'>
-        <DocControl
-          docType={JOURNAL_KEY}
-          field={field}
-          line='accounts'
-          id={fieldId(idPrefix, `accounts-${index}-${name}`)}
-          label={`${header} ${index + 1}`}
-          value={v[name] ?? ''}
-          onChange={(next) => setCell(row, name, next)}
-          head={v}
-          invalid={invalid(name)}
-          money
-        />
+        <DocCurrencyProvider currency={foreignCode(row)}>
+          <DocControl
+            docType={JOURNAL_KEY}
+            field={field}
+            line='accounts'
+            id={fieldId(idPrefix, `accounts-${index}-${name}`)}
+            label={`${header} ${index + 1}`}
+            value={v[name] ?? ''}
+            onChange={(next) => setCell(row, name, next)}
+            head={v}
+            invalid={invalid(name)}
+            money
+          />
+        </DocCurrencyProvider>
       </div>
     );
   };
+
+  /** The code of a line's currency when it is not the company's: the amount boxes name it, the rate cell shows. */
+  const foreignCode = (row: LineDraft): string | undefined =>
+    row.values.accountCurrency &&
+    row.values.accountCurrency !== COMPANY_CURRENCY
+      ? row.values.accountCurrency
+      : undefined;
 
   const expansion = (row: LineDraft, index: number): ReactNode => {
     const v = row.values;
@@ -781,8 +839,40 @@ export function JournalFields({
     };
     const read = (name: string): ReactNode =>
       readValue(lineField(name), v[name] ?? '', refs, t);
+    const code = foreignCode(row);
     if (editing) {
+      const rateId = fieldId(idPrefix, `accounts-${index}-exchangeRate`);
       const out: (ReactElement | null)[] = [
+        code ? (
+          <DocField
+            key='exchangeRate'
+            label={lineLabel('exchangeRate')}
+            sub={t('accounting.invoiceFx.rateSub', {
+              from: code,
+              to: COMPANY_CURRENCY,
+            })}
+            error={
+              problems[`lines.accounts.${index}.exchangeRate`] ??
+              (rateMissing.has(row.key)
+                ? t('docs.errors.ACCOUNTING_FX_RATE_MISSING')
+                : undefined)
+            }
+            htmlFor={rateId}
+          >
+            <NumberCell
+              id={rateId}
+              value={v.exchangeRate ?? ''}
+              onChange={(next) => setCell(row, 'exchangeRate', next)}
+              unit='number'
+              label={lineLabel('exchangeRate')}
+              invalid={Boolean(
+                problems[`lines.accounts.${index}.exchangeRate`],
+              )}
+              readOnly={rateLocked}
+              className='pointer-coarse:h-11'
+            />
+          </DocField>
+        ) : null,
         typed('partyType'),
         typed('costCenter'),
         ...dimensions.map((item) => typed(`dimension${item.slot}`)),
@@ -825,6 +915,11 @@ export function JournalFields({
       ['userRemark', v.userRemark ?? ''],
       ['againstAccount', v.againstAccount ?? ''],
     ];
+    if (code && amountOf(v.exchangeRate))
+      pairs.unshift([
+        'exchangeRate',
+        `1 ${code} = ${money(v.exchangeRate ?? '')} ${COMPANY_CURRENCY}`,
+      ]);
     for (const [name, text] of pairs) readOnly(name, text);
     return shown.length ? <>{shown}</> : null;
   };
