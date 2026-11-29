@@ -5,7 +5,6 @@ import {
   FileDiff,
   Hand,
   HandCoins,
-  PencilIcon,
   Undo2,
   Unlink,
 } from 'lucide-react';
@@ -21,6 +20,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router';
 
 import { AccountingDocumentBadges } from '#components/accounting-document/document-badges';
 import { AfterApprovalEditor } from '#components/accounting-document/after-approval-editor';
+import { AfterApprovalTrigger } from '#components/accounting-document/after-approval-trigger';
 import { LedgerTab } from '#components/accounting-document/ledger-tab';
 import { PostingConfirmDialog } from '#components/accounting-document/posting-confirm';
 import { UnreconcileDialog } from '#components/accounting-document/unreconcile-dialog';
@@ -1013,35 +1013,6 @@ function InvoiceRecord({
         }}
       />
     </>
-  );
-}
-
-/** "Sửa sau khi duyệt" in the header bar: it brings the details tab (where the card is) forward and opens the card. */
-function AfterApprovalTrigger({
-  onOpen,
-}: {
-  readonly onOpen: () => void;
-}): ReactElement {
-  const { t } = useTranslation();
-  const [params, setParams] = useSearchParams();
-  return (
-    <Button
-      type='button'
-      variant='ghost'
-      data-action='after-approval-open'
-      className='pointer-coarse:min-h-11'
-      onClick={() => {
-        if (params.has('detailTab')) {
-          const next = new URLSearchParams(params);
-          next.delete('detailTab');
-          setParams(next, { replace: true });
-        }
-        onOpen();
-      }}
-    >
-      <PencilIcon aria-hidden />
-      {t('accountingPayment.afterApproval.title')}
-    </Button>
   );
 }
 

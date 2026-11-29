@@ -1,6 +1,8 @@
 /** The invoice form, view and payment dialog on the document frame (docs/design/accounting-ui.md, "Làm lại 2"). */
 
 export const doc = {
+  chargesLine:
+    'Item {{item}}, tax row {{tax}}: {{taxable}} × {{rate}}% = {{amount}}',
   datePlaceholder: 'Pick a date',
   dueBeyond:
     'The due date is {{days}} day(s) past the payment terms, which allow up to {{date}}. Saving a draft works; only the credit controller may keep this date.',

@@ -33,11 +33,17 @@ export function DocumentFrame({
   after,
   bar,
   className,
+  totalsWide = false,
 }: {
   readonly strip?: ReactNode;
   readonly top?: ReactNode;
   readonly lines?: ReactNode;
   readonly totals?: ReactNode;
+  /**
+   * Under 64rem the totals sit under the lines across the whole width (default: right-aligned, at most 24rem). A card of
+   * 24rem beside an empty half row reads as lopsided in a 48rem pane; the balance strip of a journal entry needs the row.
+   */
+  readonly totalsWide?: boolean;
   readonly after?: ReactNode;
   readonly bar?: ReactNode;
   readonly className?: string;
@@ -66,7 +72,10 @@ export function DocumentFrame({
           {totals ? (
             <div
               data-slot='document-totals-slot'
-              className='min-w-0 w-full max-w-[24rem] justify-self-end @min-[64rem]/doc:sticky @min-[64rem]/doc:top-4 @min-[64rem]/doc:col-start-2 @min-[64rem]/doc:row-span-3 @min-[64rem]/doc:row-start-1 @min-[64rem]/doc:max-w-none @min-[64rem]/doc:self-start'
+              className={cn(
+                'min-w-0 w-full justify-self-end @min-[64rem]/doc:sticky @min-[64rem]/doc:top-4 @min-[64rem]/doc:col-start-2 @min-[64rem]/doc:row-span-3 @min-[64rem]/doc:row-start-1 @min-[64rem]/doc:max-w-none @min-[64rem]/doc:self-start',
+                !totalsWide && 'max-w-[24rem]',
+              )}
             >
               {totals}
             </div>

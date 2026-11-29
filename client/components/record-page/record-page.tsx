@@ -1060,8 +1060,9 @@ function LoadedRecordPage({
         drawerStart
           ? // On a phone the title keeps 10rem (a number such as HDB-2026-00003 is never broken into three lines) and the
             // actions wrap inside what is left (owner's review 2026-11-28, invoice drawer at 390).
-            'grid-cols-[auto_minmax(10rem,1fr)_minmax(0,auto)] @xl/record:grid-cols-[auto_auto_minmax(0,1fr)_auto]'
-          : 'grid-cols-[minmax(10rem,1fr)_minmax(0,auto)] @xl/record:grid-cols-[auto_minmax(0,1fr)_auto]',
+            // From 36rem the number keeps 13rem too, so it never runs under the buttons (HDB-2026-00004 at 24px is about 12rem).
+            'grid-cols-[auto_minmax(11rem,1fr)_minmax(0,auto)] @xl/record:grid-cols-[auto_auto_minmax(13rem,1fr)_auto]'
+          : 'grid-cols-[minmax(11rem,1fr)_minmax(0,auto)] @xl/record:grid-cols-[auto_minmax(13rem,1fr)_auto]',
       )}
     >
       {drawerStart ? <div className='self-start'>{drawerStart}</div> : null}
@@ -1081,7 +1082,7 @@ function LoadedRecordPage({
           {list ? (
             <Link
               to={list.to}
-              className='hover:text-foreground hover:underline underline-offset-4 pointer-coarse:relative pointer-coarse:after:absolute pointer-coarse:after:-inset-x-1 pointer-coarse:after:-inset-y-3.5'
+              className='hover:text-foreground hover:underline underline-offset-4 pointer-coarse:relative pointer-coarse:after:absolute pointer-coarse:after:-inset-x-1 pointer-coarse:after:-inset-y-4'
             >
               {t(data.type.title, { defaultValue: list.label })}
             </Link>

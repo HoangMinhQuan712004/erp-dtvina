@@ -1,6 +1,7 @@
 /** The invoice form, view and payment dialog on the document frame (docs/design/accounting-ui.md, "Làm lại 2"). */
 
 export const doc = {
+  chargesLine: '商品 {{item}}，税行 {{tax}}：{{taxable}} × {{rate}}% = {{amount}}',
   datePlaceholder: '选择日期',
   dueBeyond:
     '到期日比付款条款多出 {{days}} 天，条款允许到 {{date}}。可以保存草稿，但只有信用管控人员可保留此日期。',

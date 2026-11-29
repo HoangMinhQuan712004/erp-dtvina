@@ -33,7 +33,8 @@ import {
   type Cell,
 } from './places.js';
 import { cellUnit, itemDiffShown, plainDiffShown } from './row-rules.js';
-import { invoiceTotals } from './totals.js';
+import { chargeLines } from './charges-text.js';
+import { invoiceTotals, shownValue } from './totals.js';
 
 /**
  * An approved or cancelled invoice read on the document frame (docs/design/accounting-ui.md "Làm lại 2"): the meta of a paper
@@ -89,6 +90,21 @@ export function InvoiceView({
     description.lines
       .find((item) => item.key === table)
       ?.fields.find((item) => item.name === name);
+  /** "Cách tính thuế và phí": one sentence per line of the server's list, never the raw string. */
+  const chargesSentences = (raw: string): ReactNode => {
+    const lines = chargeLines(raw, language);
+    return lines.length ? (
+      <span className='grid gap-0.5'>
+        {lines.map((line) => (
+          <span key={`${line.item}/${line.tax}`}>
+            {t('accountingInvoice.doc.chargesLine', { ...line })}
+          </span>
+        ))}
+      </span>
+    ) : (
+      ''
+    );
+  };
   const text = (name: string): string => {
     const found = field(name);
     return readText(found, values[name] ?? '', undefined, language, t, refs);
@@ -132,8 +148,10 @@ export function InvoiceView({
           ? values[name] === 'true'
             ? t('accountingInvoice.doc.yes')
             : ''
-          : text(name);
-      return value ? [{ key: name, label: t(found.title), value }] : [];
+          : name === 'otherChargesCalculation'
+            ? chargesSentences(values[name] ?? '')
+            : text(name);
+      return value ? [{ key: name, label: t(found.title), value, span: name === 'otherChargesCalculation' ? 4 : undefined }] : [];
     });
   const taken = new Set([
     kind.party,
@@ -201,7 +219,11 @@ export function InvoiceView({
       label: t(field('returnAgainst')?.title ?? ''),
       value: against ? (
         againstPath && original.data?.data.number ? (
-          <Link to={againstPath} className='underline underline-offset-4'>
+          <Link
+            to={againstPath}
+            // Under a finger the hit area grows to 44px without moving the text.
+            className='relative underline underline-offset-4 pointer-coarse:after:absolute pointer-coarse:after:-inset-x-1 pointer-coarse:after:-inset-y-4'
+          >
             {original.data.data.number}
           </Link>
         ) : (
@@ -349,7 +371,7 @@ export function InvoiceView({
         label: line.text
           ? line.label
           : t(`accountingInvoice.totals.${line.label}`),
-        value: money(line.value),
+        value: money(shownValue(line)),
         tone: line.tone,
       }))}
       progress={view.progress}
@@ -383,17 +405,19 @@ export function InvoiceView({
       key: 'rate',
       header: t('accountingInvoice.columns.taxRate'),
       role: 'percent',
-      width: '6.5rem',
+      width: '5.5rem',
     },
     {
       key: 'taxAmount',
       header: t('accountingInvoice.doc.columns.taxAmount'),
       role: 'amount',
+      width: 'minmax(8rem,10rem)',
     },
     {
       key: 'netAmount',
       header: t('accountingInvoice.doc.columns.netAmount'),
       role: 'amount',
+      width: 'minmax(8rem,10rem)',
     },
   ];
   const taxFold = taxRows.length ? (
@@ -439,29 +463,32 @@ export function InvoiceView({
                 key: 'itemRow',
                 header: t('accountingInvoice.doc.columns.itemRow'),
                 role: 'text',
-                width: '6rem',
+                width: '5.5rem',
               },
               {
                 key: 'taxRow',
                 header: t('accountingInvoice.doc.columns.taxRow'),
                 role: 'text',
-                width: '6rem',
+                width: '5.5rem',
               },
               {
                 key: 'rate',
                 header: t('accountingInvoice.columns.taxRate'),
                 role: 'percent',
-                width: '6rem',
+                width: '5.5rem',
               },
+              // The two figures share what is left, so the header strip runs to the table's edge like every other table.
               {
                 key: 'taxableAmount',
                 header: t('accountingInvoice.doc.columns.taxable'),
                 role: 'amount',
+                width: 'minmax(8rem,1fr)',
               },
               {
                 key: 'amount',
                 header: t('accountingInvoice.columns.taxAmount'),
                 role: 'amount',
+                width: 'minmax(8rem,1fr)',
               },
             ]}
             renderCell={(row, column) =>
@@ -588,6 +615,7 @@ export function InvoiceView({
 
   return (
     <DocumentFrame
+      totalsWide
       strip={strip}
       top={
         <DocView

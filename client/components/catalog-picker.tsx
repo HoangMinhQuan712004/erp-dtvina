@@ -120,7 +120,7 @@ export interface CatalogPickerProps {
    * The chosen record on at most this many lines, cut with an ellipsis and the whole text in the tooltip: a cell of a compact
    * table ("511 Doanh thu bán hàng…"). Everywhere else a name wraps and is never cut.
    */
-  readonly clamp?: 1 | 2;
+  readonly clamp?: 1 | 2 | 3;
   readonly className?: string;
   /**
    * What the empty field says instead of "Chọn …": the value it will take when left empty ("Thừa hưởng từ nhóm hàng Cà phê:
@@ -346,6 +346,7 @@ export function CatalogPicker({
           'min-w-0',
           clamp === 1 && 'truncate',
           clamp === 2 && 'line-clamp-2 break-words',
+          clamp === 3 && 'line-clamp-3 break-words',
           !clamp && 'break-words',
         )}
       >

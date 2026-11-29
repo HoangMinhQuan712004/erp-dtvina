@@ -10,6 +10,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
+import { cn } from 'cn';
 import { Link } from 'react-router';
 
 import { useAccountingControls } from '#components/accounting-document/frozen-controls';
@@ -51,7 +52,7 @@ import {
   taxesSpec,
   type InvoiceKind,
 } from './kinds.js';
-import { invoiceTotals } from './totals.js';
+import { invoiceTotals, shownValue } from './totals.js';
 
 /**
  * The invoice's form on the shared document frame (docs/design/accounting-ui.md "Làm lại 2", "Hoá đơn bán", "Hoá đơn mua"): the
@@ -434,20 +435,21 @@ export function InvoiceForm({
       header: t('accountingInvoice.doc.columns.qty'),
       // `rate`, not `quantity`: a card gives the quantity 5.5rem, too little for the number and its unit side by side.
       role: 'rate',
-      // The quantity and its unit share the cell: 4rem of unit and a number of five digits; the rest goes to the item.
-      width: '10rem',
+      // The quantity and its unit share the cell: a unit box of 4.25rem and a number of five digits; the rest goes to the item.
+      width: '9rem',
     },
     {
       key: 'rate',
       header: t('accountingInvoice.doc.columns.rate'),
       role: 'rate',
-      width: '7.5rem',
+      // Room for a ten-figure price (13.791.000) in its box; the item's name takes what the other columns leave.
+      width: '8rem',
     },
     {
       key: 'percent',
       header: t('accountingInvoice.doc.columns.percent'),
       role: 'percent',
-      width: '4.5rem',
+      width: '4.25rem',
     },
     {
       key: 'amount',
@@ -710,7 +712,15 @@ export function InvoiceForm({
                 <span className='min-w-0 flex-1'>
                   {kit.cell('items', row, 'qty', index)}
                 </span>
-                <span className='w-[4.75rem] shrink-0'>
+                {/* A card has room for a whole unit ("Thùng", "Hộp"); a table cell keeps the box small for the item's name. */}
+                <span
+                  className={cn(
+                    'shrink-0',
+                    columnWidth.layoutFor(740) === 'table'
+                      ? 'w-[4.25rem]'
+                      : 'w-[6.5rem]',
+                  )}
+                >
                   {kit.cell('items', row, 'uom', index, {
                     bare: columnWidth.layoutFor(740) === 'table',
                   })}
@@ -743,7 +753,7 @@ export function InvoiceForm({
         label: line.text
           ? line.label
           : t(`accountingInvoice.totals.${line.label}`),
-        value: money(line.value),
+        value: money(shownValue(line)),
         tone: line.tone,
       }))}
       outstanding={
@@ -1302,6 +1312,7 @@ export function InvoiceForm({
 
   return (
     <DocumentFrame
+      totalsWide
       strip={
         <>
           {strip}

@@ -15,7 +15,16 @@ export interface TotalsLine {
   readonly text?: boolean;
   readonly value: number;
   readonly tone?: 'danger' | 'warning' | 'ok';
+  /**
+   * Drawn without its sign: the label already says which way it goes ("Đã thanh toán 2.000.000", not "-2.000.000"). `value`
+   * keeps the sign, since the card adds up with it.
+   */
+  readonly unsigned?: boolean;
 }
+
+/** What a line of the card shows: its figure, unsigned when the label carries the direction. */
+export const shownValue = (line: TotalsLine): number =>
+  line.unsigned ? Math.abs(line.value) : line.value;
 
 export interface InvoiceTotalsView {
   /** What the card's head calls the figure: a key under `accountingInvoice.totals`. */
@@ -89,11 +98,21 @@ export function invoiceTotals(
   if (writeOff !== 0)
     lines.push({ key: 'writeOff', label: 'writeOff', value: -writeOff });
   if (paidNow !== 0)
-    lines.push({ key: 'paid', label: 'paid', value: -paidNow });
+    lines.push({
+      key: 'paid',
+      label: 'paid',
+      value: -paidNow,
+      unsigned: true,
+    });
   const owes =
     options.approved || advance !== 0 || writeOff !== 0 || paidNow !== 0;
   if (options.approved && settled > 0.0001)
-    lines.push({ key: 'settled', label: 'settled', value: -settled });
+    lines.push({
+      key: 'settled',
+      label: 'settled',
+      value: -settled,
+      unsigned: true,
+    });
   // What is owed is drawn only when it is not the total (a part was paid, an advance or write-off took some off); an
   // unpaid invoice says it in the status label and a settled one says "Đã trả", so a repeat adds nothing.
   const owed = n('outstandingAmount');

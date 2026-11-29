@@ -1,6 +1,8 @@
 /** The invoice form, view and payment dialog on the document frame (docs/design/accounting-ui.md, "Làm lại 2"). */
 
 export const doc = {
+  chargesLine:
+    'Mặt hàng {{item}}, dòng thuế {{tax}}: {{taxable}} × {{rate}}% = {{amount}}',
   datePlaceholder: 'Chọn ngày',
   dueBeyond:
     'Hạn trả vượt mẫu điều khoản {{days}} ngày; mẫu cho phép đến {{date}}. Lưu nháp vẫn được, người kiểm soát công nợ mới được giữ ngày này.',

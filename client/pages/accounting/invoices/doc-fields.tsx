@@ -254,7 +254,7 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
       readonly autoFocus?: boolean;
       readonly describedBy?: string;
       /** A link cell of a table: its closed box shows at most this many lines (the rest is the tooltip). */
-      readonly clamp?: 1 | 2;
+      readonly clamp?: 1 | 2 | 3;
       /** A narrow box (a unit): little padding, the arrow close to the edge. */
       readonly narrow?: boolean;
       /** A cell of a table: the column heading says the unit, so the box does not repeat "VND". */
@@ -505,8 +505,10 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
         noCreate: true,
         compact: true,
         bare: extra.bare ?? false,
-        clamp: name === 'uom' ? 1 : 2,
-        narrow: name === 'uom' && extra.bare === true,
+        // An item's name gets three lines (a long name such as "Laptop Dell Inspiron 15 3520" is read whole, else by the tooltip); a
+        // unit is one short word, in a box with little padding at every width (a card too).
+        clamp: name === 'uom' ? 1 : name === 'itemCode' ? 3 : 2,
+        narrow: name === 'uom',
         label,
         last: extra.last,
         describedBy: problem ? `${id}-error` : undefined,

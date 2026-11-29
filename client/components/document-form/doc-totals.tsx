@@ -59,7 +59,10 @@ export function DocTotals({
       data-slot='doc-totals'
       data-tone={tone}
       id='doc-totals'
-      className={cn('overflow-hidden rounded-xl border bg-card', className)}
+      className={cn(
+        '@container/totals overflow-hidden rounded-xl border bg-card',
+        className,
+      )}
     >
       <div
         data-slot='doc-totals-head'
@@ -75,7 +78,9 @@ export function DocTotals({
         </span>
       </div>
       {lines.length || outstanding || share !== undefined ? (
-        <dl className='grid gap-2 px-4 py-3 text-sm'>
+        // Across a wide card (the whole row of a narrow pane) the lines make two columns, so a label is never a hand's width away
+        // from its figure.
+        <dl className='grid gap-2 px-4 py-3 text-sm @min-[36rem]/totals:grid-cols-2 @min-[36rem]/totals:gap-x-10'>
           {lines.map((line) => (
             <div
               key={line.key}
@@ -98,7 +103,7 @@ export function DocTotals({
             </div>
           ))}
           {share !== undefined && progressLabel ? (
-            <div className='text-xs text-muted-foreground'>
+            <div className='text-xs text-muted-foreground @min-[36rem]/totals:col-span-2'>
               {progressLabel}
             </div>
           ) : null}
@@ -113,7 +118,7 @@ export function DocTotals({
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={Math.round(share * 100)}
-              className='h-1.5 overflow-hidden rounded-full bg-muted'
+              className='h-1.5 overflow-hidden rounded-full bg-muted @min-[36rem]/totals:col-span-2'
             >
               <div
                 className='h-full rounded-full bg-primary'
@@ -122,7 +127,7 @@ export function DocTotals({
             </div>
           ) : null}
           {outstanding ? (
-            <div className='flex items-baseline justify-between gap-3 border-t pt-2'>
+            <div className='flex items-baseline justify-between gap-3 border-t pt-2 @min-[36rem]/totals:col-span-2'>
               <dt className='text-[15px] font-semibold'>{outstanding.label}</dt>
               <dd className='text-[15px] font-semibold whitespace-nowrap tabular-nums'>
                 {outstanding.value}
