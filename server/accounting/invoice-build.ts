@@ -21,6 +21,7 @@ import type {
   PostingLine,
   PostingPlan,
 } from './posting-types.js';
+import { dimensionCarrier } from './dimension-values.js';
 import { dateText, flag, text } from './records.js';
 import { readSettings } from './settings.js';
 
@@ -295,6 +296,8 @@ export async function buildInvoiceLines(
   const partyId = text(header[spec.party]);
   const partyAccount = text(header[spec.accountField]) as string;
   const centre = text(header.costCenter);
+  // B11: the project and the dimensions each ledger line takes from the head, or from its row (`get_gl_dict`).
+  const carry = await dimensionCarrier(context.connection, header);
   const remarks = text(header.remarks);
   const isReturn = flag(header.isReturn);
   const against = text(header.returnAgainst);
@@ -324,6 +327,7 @@ export async function buildInvoiceLines(
       ...owed(total),
       ...settle,
       costCenter: centre,
+      ...carry(),
       remarks,
     });
 
@@ -351,6 +355,7 @@ export async function buildInvoiceLines(
       account: String(row.accountHead),
       ...(deduct ? { credit: amount } : earned(amount)),
       costCenter: text(row.costCenter) ?? centre,
+      ...carry(row, 'head'),
       remarks,
     });
   }
@@ -380,6 +385,7 @@ export async function buildInvoiceLines(
       ...earned(amount),
       costCenter: text(row.costCenter) ?? centre,
       voucherDetailNo: text(row.id),
+      ...carry(row, 'rowOrHead'),
       remarks,
     });
   }
@@ -398,6 +404,7 @@ export async function buildInvoiceLines(
       account,
       ...(sales ? { debit: loss } : { credit: loss }),
       costCenter: roundOffCenter(company, header),
+      ...carry(),
       remarks,
     });
   }
@@ -422,6 +429,7 @@ export async function buildInvoiceLines(
             debit: amount,
             costCenter: rowCentre,
             voucherDetailNo: text(row.id),
+            ...carry(row, 'row'),
             remarks,
           },
           {
@@ -429,6 +437,7 @@ export async function buildInvoiceLines(
             credit: amount,
             costCenter: rowCentre,
             voucherDetailNo: text(row.id),
+            ...carry(row, 'rowOrHead'),
             remarks,
           },
         );
@@ -444,6 +453,7 @@ export async function buildInvoiceLines(
           account: additionalAccount,
           debit: amount,
           costCenter: centre,
+          ...carry(),
           remarks,
         });
     }
@@ -466,12 +476,14 @@ export async function buildInvoiceLines(
         againstVoucherType: spec.type,
         againstVoucher: voucherId,
         costCenter: centre,
+        ...carry(),
         remarks,
       },
       {
         account: String(header.cashBankAccount),
         credit: paid,
         costCenter: centre,
+        ...carry(),
         remarks,
       },
     );
@@ -492,12 +504,14 @@ export async function buildInvoiceLines(
         againstVoucherType: spec.type,
         againstVoucher: voucherId,
         costCenter: centre,
+        ...carry(),
         remarks,
       },
       {
         account: String(header.writeOffAccount),
         credit: written,
         costCenter: text(header.writeOffCostCenter) ?? centre,
+        ...carry(),
         remarks,
       },
     );
@@ -509,6 +523,7 @@ export async function buildInvoiceLines(
       account: roundOffAccount(spec, company, flag(header.isOpening)),
       ...(sales ? { credit: rounding } : { debit: rounding }),
       costCenter: roundOffCenter(company, header),
+      ...carry(),
       remarks,
     });
   }

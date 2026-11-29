@@ -5,6 +5,7 @@ import type { DocumentRules } from '../documents/rules.js';
 import { NUMBERING_TIME_ZONE } from '../numbering/service.js';
 import { lockEntries } from '../process/progress.js';
 import { readCompany } from './company.js';
+import { dimensionCarrier } from './dimension-values.js';
 import { AccountingError } from './errors.js';
 import {
   checkJournal,
@@ -64,6 +65,8 @@ export async function buildJournalLines(
     header.voucherType === 'exchangeGainOrLoss' && header.multiCurrency;
   const id = String(context.record.id);
   const lines: PostingLine[] = [];
+  // B11: a journal line carries its own project and dimensions; the head has none.
+  const carry = await dimensionCarrier(context.connection, {});
   for (const row of rows) {
     const debit = numberOf(row.debit);
     const credit = numberOf(row.credit);
@@ -81,6 +84,7 @@ export async function buildJournalLines(
         (text(row.partyType) as 'customer' | 'supplier' | null) ?? null,
       party: text(row.party),
       costCenter: text(row.costCenter),
+      ...carry(row, 'row'),
       // A line that names an order is an advance: booked against this entry, with the order kept for the advance ledger.
       againstVoucherType: advance ? JOURNAL_TYPE : referenceType,
       againstVoucher: advance ? id : referenceName,
@@ -192,6 +196,12 @@ export function reversalInput(
     values: {
       account: row.account,
       costCenter: text(row.costCenter),
+      project: text(row.project),
+      dimension1: text(row.dimension1),
+      dimension2: text(row.dimension2),
+      dimension3: text(row.dimension3),
+      dimension4: text(row.dimension4),
+      dimension5: text(row.dimension5),
       partyType: text(row.partyType),
       party: text(row.party),
       // Nợ and Có swapped, in both currencies (the two pairs; the others are derived again).
