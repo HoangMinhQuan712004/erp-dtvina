@@ -8,7 +8,7 @@ import {
   InputGroupInput,
 } from '#components/ui/input-group';
 
-import { useMoneyUnit } from '../../hooks/doc-currency.js';
+import { useMoneyUnit } from '../../hooks/use-money-unit.js';
 
 import { formatAmount, parseAmount } from './form-model.js';
 

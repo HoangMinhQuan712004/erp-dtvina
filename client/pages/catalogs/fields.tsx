@@ -54,7 +54,7 @@ import {
 import { yesNoOf } from './choice-rules.js';
 import { isSwitch, readingOrder, spanOf } from './field-layout.js';
 import { ACCOUNT_TYPE_HEADINGS, ACCOUNT_TYPE_ROOTS } from './account-types.js';
-import { useMoneyUnit } from '../../hooks/doc-currency.js';
+import { useMoneyUnit } from '../../hooks/use-money-unit.js';
 import { CurrencyField } from './currency-field.js';
 import { ChoiceCombobox, type ChoiceGroup } from './choice-combobox.js';
 import { DynamicLinkPicker, DynamicLinkText } from './dynamic-link.js';

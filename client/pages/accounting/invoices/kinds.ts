@@ -1012,6 +1012,7 @@ export const HEAD_SURFACE = {
     'onHold',
     'releaseDate',
     'holdComment',
+    'isImport',
   ],
   shown: [
     'customerName',
@@ -1064,6 +1065,10 @@ export const HEAD_SURFACE = {
     'baseInWords',
     'basePaidAmount',
     'baseWriteOffAmount',
+    // Set by the subscription that makes the invoice (U11-B14); no cell of the form edits them.
+    'subscription',
+    'fromDate',
+    'toDate',
   ],
 } as const;
 

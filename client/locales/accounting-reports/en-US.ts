@@ -426,7 +426,7 @@ export const messages = {
       "Usually last year's profit or loss has not been closed (revenue and expenses of last year moved into \"retained earnings\"), and the system has no closing voucher yet. Turn the switch below on to add that profit or loss to the opening balance; the table then balances.",
     profitLossOnTitle: "Last year's profit or loss is added to the opening balance",
     profitLossOnText:
-      "Revenue and expenses of earlier years are moved into the opening balance so the table balances. Turn it off to see the figures exactly as posted.",
+      'Revenue and expenses of earlier years are moved into the opening balance so the table balances. Turn it off to see the figures exactly as posted.',
     openingMeaning:
       'The balance just before the start date, split into a debit and a credit side.',
     periodMeaning: 'The total debited and credited to the account in the range of days.',

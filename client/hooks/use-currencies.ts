@@ -30,6 +30,10 @@ let cached: { at: number; promise: Promise<Currencies> } | undefined;
 
 type Raw = Record<string, unknown>;
 
+/** A cell read as text: the string it is, else the fallback (never an object's default text). */
+const text = (value: unknown, fallback = ''): string =>
+  typeof value === 'string' ? value : fallback;
+
 /** Forget what was read (a currency was switched on or off, the company's currency changed). */
 export function forgetCurrencies(): void {
   cached = undefined;
@@ -49,15 +53,15 @@ function read(api: ReturnType<typeof useApiClient>): Promise<Currencies> {
       list: records.data.items
         .map(
           (row): CurrencyInfo => ({
-            code: String(row.name),
-            title: String(row.currencyName ?? row.name),
-            symbol: String(row.symbol ?? ''),
+            code: text(row.name),
+            title: text(row.currencyName, text(row.name)),
+            symbol: text(row.symbol),
             precision: Number(row.precision ?? 2),
             enabled: row.active !== false,
           }),
         )
         .sort((a, b) => a.code.localeCompare(b.code)),
-      base: String(company?.data?.defaultCurrency ?? COMPANY_CURRENCY),
+      base: text(company?.data?.defaultCurrency, COMPANY_CURRENCY),
     }))
     .catch(() => {
       cached = undefined;

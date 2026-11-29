@@ -10,6 +10,7 @@ import {
   SALES_HEADER_FIELDS,
   SALES_ITEM_FIELDS,
 } from '../../server/accounting/invoice-fields.js';
+import { taxCategoryField } from '../../server/accounting/tax-types.js';
 
 /** Every stage-1 field of the invoices (hoa-don.md, tables 1.1 to 1.10) has a place on the screen: typed, shown or carried. */
 
@@ -37,7 +38,8 @@ describe('invoice screen covers every stage-1 field', () => {
 
   it('a field sits in one list only, and the screen names no field the server lacks', () => {
     for (const [surface, fields] of [
-      [HEAD_SURFACE, [SALES_HEADER_FIELDS, PURCHASE_HEADER_FIELDS]],
+      // The tax category is the one head field the invoice types add beside these lists (`invoice-type.ts`, B12).
+      [HEAD_SURFACE, [SALES_HEADER_FIELDS, PURCHASE_HEADER_FIELDS, taxCategoryField()]],
       [ITEM_SURFACE, [SALES_ITEM_FIELDS, PURCHASE_ITEM_FIELDS]],
     ] as const) {
       const all = Object.values(surface).flat();

@@ -1,6 +1,6 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useMoneyUnit } from '../../hooks/doc-currency.js';
+import { useMoneyUnit } from '../../hooks/use-money-unit.js';
 import {
   ChevronDown,
   ChevronLeft,
@@ -426,6 +426,15 @@ export function LinesEditor({
   const [opening, setOpening] = useState<string>();
   // The line whose cells the reading table's click opens, all of them, in a dialog.
   const [lineOpen, setLineOpen] = useState<string>();
+  // The in-place line panel of the reading table shuts on Escape, like every other overlay (no dialog traps the focus here).
+  useEffect(() => {
+    if (!lineOpen) return undefined;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setLineOpen(undefined);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [lineOpen]);
   const [details, setDetails] = useState<ReadonlySet<string>>(() => new Set());
   // The cards of saved lines that were opened (`LinesSpec.collapse`).
   const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set());
