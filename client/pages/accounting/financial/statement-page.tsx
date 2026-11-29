@@ -1,3 +1,4 @@
+import { PrintButton } from '#components/print/print-button';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   ArrowRightLeftIcon,
@@ -213,7 +214,26 @@ function StatementScreen({ kind }: { readonly kind: StatementKind }): ReactEleme
             ]
           : []),
       ]}
-      exporting={null}
+      // "In" (.agents/rules/print.md): the figures on screen, from a template; it replaced "no Excel and no print" (B16).
+      exporting={
+        <PrintButton
+          target={{
+            kind: 'report',
+            report: kind,
+            filters: body,
+            fileName: kind,
+            title: t(`financial.${kind}.title`),
+            labels: {
+              rowLabel: Object.fromEntries(
+                (result?.rows ?? [])
+                  .filter((row) => row.kind !== 'account')
+                  .map((row) => [row.label, rowTitle(row, kind, t)]),
+              ),
+            },
+          }}
+          title={t(`financial.${kind}.title`)}
+        />
+      }
       filterBar={
         <FinancialToolbar
           kind={kind}

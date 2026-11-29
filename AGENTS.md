@@ -162,6 +162,7 @@ Standard Repository writes require an operation key through the registered submi
 | [.agents/rules/assignment.md](.agents/rules/assignment.md)                       | Work assignment: work steps, unit intake, work items, the queue, "Lập B", the work sweep and its notices                           |
 | [.agents/rules/redis-plugins.md](.agents/rules/redis-plugins.md)                 | Application-owned Redis backends (locks, jobs, queues, realtime): registration, config, limits, tests                              |
 | [.agents/rules/database.md](.agents/rules/database.md)                           | The patched `@nocobase/db` (shared Collection resolutions), raw DDL, or upgrading `@nocobase/db`                                   |
+| [.agents/rules/print.md](.agents/rules/print.md)                                 | Printing on Word/Excel templates: the template store, tags, PDF conversion, the Print button, its permissions and the admin module |
 | [.agents/rules/accounting.md](.agents/rules/accounting.md)                       | Accounting setup: accounts, cost centres, fiscal years, the company, Accounts Settings, the chart loader and its build requirement |
 
 ## Visible and manageable role assignments

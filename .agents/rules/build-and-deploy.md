@@ -67,6 +67,16 @@ selects it with `notification.jobs: notifications` (`config.example.yml` shows b
 services (`fcm.googleapis.com`, `updates.push.services.mozilla.com`, `*.push.apple.com`, `*.notify.windows.com`) over
 HTTPS. See [notifications.md](notifications.md).
 
+## LibreOffice and fonts for printing
+
+"In theo mẫu" ([print.md](print.md)) needs three things on every server that prints, in the image and on a bare host:
+LibreOffice Writer (`.docx` to PDF; the dev machine has 7.3.7), LibreOffice Calc (`.xlsx` to PDF; the dev machine does
+not have it, so an Excel template prints only as Excel there), `poppler-utils` (`pdfunite` joins several PDFs) and fonts
+with Vietnamese diacritics (`fonts-liberation` stands in for Times New Roman and Arial). The `Dockerfile` installs them in
+the runtime stage with `--no-install-recommends`, about 300 MB. Without them a PDF print fails with `CONVERTER_MISSING`
+and the person can still download Word or Excel. Check with `soffice --version`, `pdfunite -v` and
+`fc-list | grep -i liberation`. The convert timeout is `PRINT_CONVERT_TIMEOUT_MS` (default 60000).
+
 ## Server start log
 
 `pnpm dev` owns the ready banner and public URL; `APP_SERVER_START_LOG=false` suppresses the underlying listener announcement through the `env` of `server/config/server.ts`. Keep that mapping when editing deployment environment settings. Request starts, request headers and config diagnostics use DEBUG; the normal INFO output contains completion summaries. See the shared application development Skill for hosted logging and upgrade limits.

@@ -26,6 +26,7 @@ import {
   Lock,
   MoreHorizontal,
   Plus,
+  Printer,
   Save,
   Trash2,
   XCircle,
@@ -55,6 +56,8 @@ import { documentTypeTone } from '#components/command-palette-model';
 import { useDrawerHeadControls } from '#components/drawer-head';
 import { IconTile } from '#components/icon-tile';
 import { ScrollTabs } from '#components/scroll-tabs';
+import { documentNumber } from '#components/print/model';
+import { usePrint } from '#components/print/use-print';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import {
@@ -601,6 +604,8 @@ function stepWord(label: string, language: string): string {
   const toaster = useToaster();
   const navigate = useNavigate();
   const phone = useIsMobile();
+  // "In" (.agents/rules/print.md): the print screen of this record, for someone who holds `erp.print` `print`.
+  const print = usePrint();
   // In its drawer the page's head holds the drawer's expand button first and its × last (owner, 2026-11-24).
   const drawerHead = useDrawerHeadControls();
   const drawerStart = drawerHead?.start ?? null;
@@ -1002,6 +1007,26 @@ function stepWord(label: string, language: string): string {
               </DropdownMenuItem>
             ))
           : null}
+        {isDocument && print.can ? (
+          <DropdownMenuItem
+            data-slot='record-print'
+            onClick={() => {
+              const number = documentNumber(data.record.number, recordId);
+              print.start(
+                {
+                  kind: 'document',
+                  type,
+                  ids: [recordId],
+                  fileName: number,
+                },
+                number,
+              );
+            }}
+          >
+            <Printer />
+            {t('print.button')}
+          </DropdownMenuItem>
+        ) : null}
         {data.permissions.duplicate ? (
           <DropdownMenuItem onClick={() => void duplicate()}>
             <Copy />
@@ -1212,6 +1237,7 @@ function stepWord(label: string, language: string): string {
         ) : null}
         {stateActions?.(context)}
         {menu}
+        {print.dialog}
         {primary}
       </div>
       {drawerHead?.end ? (

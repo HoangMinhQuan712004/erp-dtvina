@@ -1,4 +1,4 @@
-import { PrintButton } from '#components/print/use-print';
+import { PrintButton } from '#components/print/print-button';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   FileSpreadsheetIcon,

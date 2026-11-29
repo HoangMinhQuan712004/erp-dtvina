@@ -10,7 +10,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { FileSpreadsheetIcon, FunnelXIcon } from 'lucide-react';
+import { FileSpreadsheetIcon, FunnelXIcon, PrinterIcon } from 'lucide-react';
 import { Outlet } from 'react-router';
 
 import {
@@ -29,6 +29,8 @@ import {
 import { useRegisterListSearch } from '#components/command-palette';
 import { ExcelExportMenu } from '#components/excel/export-menu';
 import { useExcelExport } from '#components/excel/use-excel-export';
+import { documentNumber } from '#components/print/model';
+import { usePrint } from '#components/print/use-print';
 import { useExcelTypes } from '#components/excel/model';
 import {
   DOCUMENT_STATUSES,
@@ -904,6 +906,8 @@ export function DocumentListPage({
 
   // Phase 12 (.agents/rules/import-export.md): "Xuất Excel" on the toolbar, and the picked rows through the bulk bar.
   const excel = useExcelExport();
+  // "In" on the picked rows (.agents/rules/print.md): one PDF of up to 100 records, made in the background.
+  const printing = usePrint();
   const excelType = useExcelTypes().data?.find((item) => item.key === type);
   const titles = useMemo(() => {
     const result: Record<string, string> = {};
@@ -1138,7 +1142,9 @@ export function DocumentListPage({
                 : undefined
             }
             bulkActions={
-              view?.bulkActions?.length || excelType?.export
+              view?.bulkActions?.length ||
+              excelType?.export ||
+              (printing.can && description?.kind === 'document')
                 ? () => [
                     ...(view?.bulkActions ?? []),
                     ...(excelType?.export
@@ -1166,6 +1172,33 @@ export function DocumentListPage({
                                   title,
                                   count: picked.length,
                                 }),
+                              ),
+                          },
+                        ]
+                      : []),
+                    ...(printing.can && description?.kind === 'document'
+                      ? [
+                          {
+                            key: 'print',
+                            label: t('print.button'),
+                            icon: PrinterIcon,
+                            onSelect: (
+                              picked: readonly { original: DocumentRecord }[],
+                            ) =>
+                              printing.start(
+                                {
+                                  kind: 'document',
+                                  type,
+                                  ids: picked
+                                    .slice(0, 100)
+                                    .map((row) => row.original.id),
+                                  fileName: type,
+                                },
+                                picked.length === 1
+                                  ? documentNumber(picked[0].original.number, type)
+                                  : t('print.dialog.records', {
+                                      count: Math.min(picked.length, 100),
+                                    }),
                               ),
                           },
                         ]
@@ -1219,6 +1252,7 @@ export function DocumentListPage({
         </div>
       ) : null}
       {excel.dialog}
+      {printing.dialog}
       <Outlet />
     </PageContainer>
   );
