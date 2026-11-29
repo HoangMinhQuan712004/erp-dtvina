@@ -81,6 +81,18 @@ export const catalogOptions = {
 };
 
 export const dimension = {
+  source: {
+    placeholder: '选择目录',
+    none: '没有可选的目录',
+    loading: '加载中',
+    valuePlaceholder: '选择取值',
+    needDimension: '请先选择维度',
+  },
+  fold: {
+    title: '会计维度',
+    none: '未选择',
+    fromHead: '同表头',
+  },
   fields: {
     dimension1: '维度 1',
     dimension2: '维度 2',
@@ -99,5 +111,51 @@ export const costCenterAllocation = {
     costCenter: '成本中心',
     percentage: '比例',
   },
+  screen: {
+    createFailed: '分配没有保存。',
+    created: '分配 {{number}} 已保存。',
+    save: '保存',
+    saveApprove: '保存并审核',
+    infoTab: '信息',
+    cancelNote: '取消后，之后做的凭证不再按此分配拆分；已记账的分录不变。',
+    later: '分配 {{allocation}} 从 {{from}} 起适用于同一个主成本中心，所以这一条只适用到前一天。',
+    totalOk: '合计 {{total}}%',
+    totalOff: '合计 {{total}}%，相差 {{rest}}%。合计必须为 100%。',
+    new: '添加分配',
+    newTitle: '新成本中心分配',
+  },
   lines: { allocationPercentages: '分摊' },
 };
+
+/** `catalogs.<key>`: the texts of the three catalog screens. */
+export const catalogScreens = {
+  project: {
+    title: '项目',
+    description:
+      '可记在凭证上的项目，用来按项目查看损益。',
+    new: '添加项目',
+    newTitle: '新项目',
+    emptyTitle: '还没有项目',
+    emptyText: '添加项目，记在发票、付款凭证和会计分录上。',
+  },
+  accountingDimension: {
+    title: '会计维度',
+    description:
+      '除科目和成本中心之外的维度（部门、地区、销售渠道……），记在凭证上，也可用来筛选报表。最多 5 个。',
+    new: '添加维度',
+    newTitle: '新会计维度',
+    emptyTitle: '还没有会计维度',
+    emptyText: '添加第一个维度，然后在会计设置中启用会计维度。',
+  },
+  accountingDimensionFilter: {
+    title: '会计维度筛选',
+    description:
+      '按科目限制某个维度的取值：只允许或禁止部分值，或要求必须选择该维度。',
+    new: '添加筛选',
+    newTitle: '新维度筛选',
+    emptyTitle: '还没有维度筛选',
+    emptyText: '添加筛选，在某些科目上限制维度的取值。',
+  },
+};
+
+export const catalogGroups = { accountingDimensions: '会计维度' };

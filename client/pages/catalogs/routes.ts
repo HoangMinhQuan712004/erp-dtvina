@@ -13,6 +13,7 @@ import {
 } from '../accounting/invoices/routes.js';
 import { JOURNAL_ROUTE } from '../accounting/journal/routes.js';
 import { PAYMENT_ROUTE } from '../accounting/payments/routes.js';
+import { ALLOCATION_ROUTE } from '../accounting/allocation/routes.js';
 import { CLOSING_ROUTE } from '../accounting/closing/routes.js';
 import { OPENING_ROUTE } from '../accounting/opening/routes.js';
 import { RECONCILIATION_ROUTE } from '../accounting/reconciliation/routes.js';
@@ -111,7 +112,9 @@ function catalogMenu(module: CatalogModule): AppClientRouteDefinition[] {
     {
       name: `${module.key}Catalogs`,
       navigation: { title: 'catalogList.groups.catalogs' },
-      children: pages,
+      // The cost centre allocation is a document, not a catalog, but it is set up once like one: it sits with them.
+      children:
+        module.key === 'accounting' ? [...pages, ALLOCATION_ROUTE] : pages,
     },
   ];
 }

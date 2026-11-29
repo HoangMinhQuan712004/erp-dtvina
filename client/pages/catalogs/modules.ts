@@ -163,6 +163,25 @@ export const CATALOG_MODULES: readonly CatalogModule[] = [
         ],
       },
       {
+        name: 'accountingDimensions',
+        title: 'catalogs.groups.accountingDimensions',
+        places: [
+          place(
+            'accounting',
+            'accountingDimension',
+            'AccountingDimensions',
+            'accounting-dimensions',
+          ),
+          place(
+            'accounting',
+            'accountingDimensionFilter',
+            'AccountingDimensionFilters',
+            'accounting-dimension-filters',
+          ),
+          place('accounting', 'project', 'Projects', 'projects'),
+        ],
+      },
+      {
         name: 'accountingTerms',
         title: 'catalogs.groups.accountingTerms',
         places: [

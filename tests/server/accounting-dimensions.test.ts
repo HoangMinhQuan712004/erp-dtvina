@@ -887,6 +887,15 @@ test('the values of a dimension for a voucher form: the records of its catalog, 
   expect((await bySource('account')).status).toBe(404);
   expect((await call(w.stranger, `/accounting/dimensions/sources/warehouse/options?forType=accountingDimension`)).status).toBe(403);
   expect((await anonymous(testApp, `/accounting/dimensions/sources/warehouse/options?forType=accountingDimension`)).status).toBe(401);
+  // The Filter panel of the reports: the same values by cell name, for people who may view the reports.
+  const forReport = (name: string, extra = '') =>
+    call(w.admin, `/accounting/reports/dimensionOptions/${name}${extra}`);
+  expect((await forReport(`dimension${slot}`, '?search=kho')).body.data).toHaveLength(1);
+  expect((await forReport('project')).status).toBe(200);
+  expect((await forReport('dimension9')).status).toBe(400);
+  expect((await forReport('costCenter')).status).toBe(400);
+  expect((await call(w.stranger, `/accounting/reports/dimensionOptions/project`)).status).toBe(403);
+  expect((await anonymous(testApp, `/accounting/reports/dimensionOptions/project`)).status).toBe(401);
   // Off, the dimension has no cell on a form: its values are not offered, but the ones a form holds still read by id.
   expect(
     (
@@ -901,4 +910,9 @@ test('the values of a dimension for a voucher form: the records of its catalog, 
   const byId = await call(w.admin, url(`&ids=${warehouse.body.data.id}`));
   expect(byId.status).toBe(200);
   expect(byId.body.data).toHaveLength(1);
+  // A report still reads the filter's own values by id, and offers none to search while the dimension is off.
+  expect((await forReport(`dimension${slot}`, '?search=kho')).status).toBe(404);
+  expect(
+    (await forReport(`dimension${slot}`, `?ids=${warehouse.body.data.id}`)).body.data,
+  ).toHaveLength(1);
 });

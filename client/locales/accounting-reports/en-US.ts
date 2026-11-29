@@ -295,6 +295,7 @@ export const messages = {
     cancelled: 'Cancelled voucher',
   },
   rows: {
+    dimensionsNeedLines: 'The project and dimension of each line show only for lines that are not grouped; they are hidden while the report is grouped by voucher.',
     opening: 'Opening balance',
     total: 'Total for the period',
     closing: 'Closing balance',
@@ -337,6 +338,10 @@ export const messages = {
     showGroupsOff: 'Group accounts hidden',
     costCenters: 'Cost centres',
     costCenterNoun: 'cost centre',
+    includeDimensionsTitle: 'Show the dimension and project columns',
+    includeDimensionsHelp: 'The columns are shown only for lines that are not grouped by voucher.',
+    includeDimensionsOff: 'Dimension columns hidden',
+    addValue: 'Add {{name}}',
     addCostCenter: 'Add a cost centre',
     groupBy: 'Group by',
     groupNone: 'No grouping',

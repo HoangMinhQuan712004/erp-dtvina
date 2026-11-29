@@ -1,3 +1,7 @@
+import {
+  dimensionFilterCount,
+  useDimensionFilters,
+} from './dimension-filters.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   AlertTriangleIcon,
@@ -601,7 +605,9 @@ export function TrialBalancePage(): ReactElement {
       filters.showOpeningEntries,
       !filters.withPeriodClosingEntryForOpening,
       !filters.withPeriodClosingEntryForCurrentPeriod,
-    ].filter(Boolean).length + (filters.costCenters.length ? 1 : 0);
+    ].filter(Boolean).length +
+    (filters.costCenters.length ? 1 : 0) +
+    dimensionFilterCount(filters);
   const switchFilter = (
     key: string,
     title: string,
@@ -621,6 +627,7 @@ export function TrialBalancePage(): ReactElement {
     on,
     chips: <FilterChip label='' text={title} onRemove={() => apply(off)} />,
   });
+  const dimensionFilters = useDimensionFilters(filters, screen.update);
   const secondary: ReportFilter[] = [
     {
       key: 'costCenters',
@@ -755,6 +762,8 @@ export function TrialBalancePage(): ReactElement {
       ),
     },
   ];
+  const costAt = secondary.findIndex((item) => item.key === 'costCenters');
+  secondary.splice(costAt + 1, 0, ...dimensionFilters);
   return (
     <ReportPage
       title={t('accountingReports.trialBalance.title')}

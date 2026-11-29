@@ -134,6 +134,8 @@ const SETTINGS = {
   ignoreIsOpeningCheckForReporting: false,
   enableImmutableLedger: false,
   ignoreAccountClosingBalance: false,
+  enableAccountingDimensions: false,
+  disableIncludeDimensions: false,
   pcvJobTimeout: 3600,
   roundingMethod: 'bankers',
   defaultAgeingRange: '30, 60, 90, 120',
@@ -290,11 +292,11 @@ describe('the rows and the search catalogue', () => {
     expect(drawn).toContain('defaultAdvancePaidAccount');
   });
 
-  it('Thiết lập draws the 22 rows in four groups, the role that bypasses the block under its switch, and each is in the catalogue', async () => {
+  it('Thiết lập draws the 24 rows in four groups, the role that bypasses the block under its switch, and each is in the catalogue', async () => {
     await render('settings');
     await loaded();
     const declared = SETTINGS_GROUPS.flatMap((group) => group.rows);
-    expect(declared).toHaveLength(22);
+    expect(declared).toHaveLength(24);
     // The overdue block is on in the fixture, so its role row is drawn under it.
     expect(new Set(rowIds())).toEqual(new Set(declared));
     expect(new Set(tabRows('accountingAccountsSettings'))).toEqual(

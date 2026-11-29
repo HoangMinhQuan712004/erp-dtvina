@@ -33,6 +33,11 @@ import { catalogModule } from '../../catalogs/modules.js';
 import { MoneyInput } from '../../catalogs/money-input.js';
 import { useCatalogNoun } from '../../catalogs/noun.js';
 import { PercentInput } from '../../catalogs/inputs.js';
+import { DimensionPicker } from '../dimensions/dimension-picker.js';
+import {
+  useDimensions,
+  type DimensionDefinition,
+} from '../dimensions/use-dimensions.js';
 import type { InvoiceKind } from './kinds.js';
 import {
   checkConfigOf,
@@ -100,6 +105,8 @@ export interface FieldKitOptions {
 }
 
 export interface FieldKit {
+  /** The accounting dimensions in use (empty when the company has the feature off): the cells of the "Chiều kế toán" fold. */
+  readonly dimensions: readonly DimensionDefinition[];
   readonly values: Readonly<Record<string, string>>;
   readonly field: (name: string) => DescribedField | undefined;
   readonly lineField: (
@@ -120,6 +127,8 @@ export interface FieldKit {
       readonly note?: ReactNode;
       readonly info?: ReactNode;
       readonly trailing?: ReactNode;
+      /** The cell's name when it is not the field's title: a dimension is called by its own name. */
+      readonly label?: string;
     },
   ) => ReactNode;
   /** A yes/no head field as a switch in a cell. */
@@ -128,7 +137,11 @@ export interface FieldKit {
     options?: { readonly span?: 1 | 2 | 4; readonly label?: string },
   ) => ReactNode;
   /** The bare control of a head field (no `DocField` around it). */
-  readonly headControl: (name: string, id?: string) => ReactNode;
+  readonly headControl: (
+    name: string,
+    id?: string,
+    label?: string,
+  ) => ReactNode;
   /** The bare control of one cell of a line row; `null` for a field the table does not have. */
   readonly cell: (
     table: LineTable,
@@ -147,7 +160,12 @@ export interface FieldKit {
     row: LineDraft,
     name: string,
     index: number,
-    options?: { readonly span?: 1 | 2 | 4 },
+    options?: {
+      readonly span?: 1 | 2 | 4;
+      readonly label?: string;
+      /** What an empty cell says: the value the head gives it. */
+      readonly emptyText?: string;
+    },
   ) => ReactNode;
   readonly setCell: (
     table: LineTable,
@@ -175,6 +193,7 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
   } = options;
   const { t, i18n } = useTranslation();
   const noun = useCatalogNoun();
+  const { active: dimensions } = useDimensions();
   const values = draft.values;
   const config = checkConfigOf(kind);
   const head = kind.key === 'sales' ? SALES_HEAD : PURCHASE_HEAD;
@@ -259,6 +278,7 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
       readonly narrow?: boolean;
       /** A cell of a table: the column heading says the unit, so the box does not repeat "VND". */
       readonly compact?: boolean;
+      readonly emptyText?: string;
     },
   ): ReactNode => {
     const {
@@ -275,6 +295,25 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
       label,
       last,
     } = options2;
+    const dimension = /^dimension([1-5])$/u.exec(field.name);
+    if (dimension) {
+      return (
+        <DimensionPicker
+          slot={Number(dimension[1])}
+          label={label}
+          voucherType={kind.type}
+          id={id}
+          value={value}
+          onChange={write}
+          disabled={readOnly}
+          invalid={invalid}
+          clearable={clearable}
+          describedBy={options2.describedBy}
+          bare={bare}
+          emptyText={options2.emptyText}
+        />
+      );
+    }
     if (field.type === 'catalog' && field.catalog) {
       const target = field.catalog as CatalogKey;
       return (
@@ -412,10 +451,14 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
     );
   };
 
-  const headControl = (name: string, id = idOf(idPrefix, name)): ReactNode => {
+  const headControl = (
+    name: string,
+    id = idOf(idPrefix, name),
+    named?: string,
+  ): ReactNode => {
     const field = byName.get(name);
     if (!field) return null;
-    const label = t(field.title);
+    const label = named ?? t(field.title);
     const unit: CellUnit | undefined = name.endsWith('Percentage')
       ? 'percent'
       : ['discountAmount', 'paidAmount', 'writeOffAmount'].includes(name)
@@ -448,6 +491,7 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
     set,
     setCell,
     headControl,
+    dimensions,
     head: (name, extra = {}) => {
       const field = byName.get(name);
       if (!field || !shown(name)) return null;
@@ -456,7 +500,7 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
         <DocField
           key={name}
           name={name}
-          label={t(field.title)}
+          label={extra.label ?? t(field.title)}
           required={required(name)}
           htmlFor={id}
           span={extra.span}
@@ -466,7 +510,7 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
           trailing={extra.trailing}
           error={problems[name]}
         >
-          {headControl(name, id)}
+          {headControl(name, id, extra.label)}
         </DocField>
       );
     },
@@ -535,7 +579,7 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
         <DocField
           key={name}
           name={`${table}.${index}.${name}`}
-          label={t(field.title)}
+          label={extra.label ?? t(field.title)}
           required={needed}
           htmlFor={id}
           span={extra.span}
@@ -552,7 +596,8 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
             clearable: !needed,
             noCreate: true,
             bare: false,
-            label: t(field.title),
+            label: extra.label ?? t(field.title),
+            emptyText: extra.emptyText,
             describedBy: problem ? `${id}-error` : undefined,
           })}
         </DocField>

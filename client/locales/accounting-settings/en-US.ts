@@ -216,6 +216,8 @@ export const settings = {
     receivablePayableRemarksLength: '0 means no limit.',
     ignoreAccountClosingBalance:
       'Reports read the whole ledger instead of the closing balances of the period closing voucher.',
+    enableAccountingDimensions: 'Vouchers show the dimension and project cells only while this is on; the ledger always keeps the dimensions already posted.',
+    disableIncludeDimensions: 'The general ledger opens without dimension columns; each person can turn them back on.',
     pcvJobTimeout:
       'A day that has not finished after this many seconds is taken again by another process.',
     checkSupplierInvoiceUniqueness:
@@ -271,6 +273,8 @@ export const search = {
     roleAllowedToBypassOverdueBilling: 'debt, overdue, block sales',
     enableImmutableLedger: 'immutable ledger, reversal, cancel',
     ignoreAccountClosingBalance: 'closing, closing balance, report, trial balance',
+    enableAccountingDimensions: 'accounting dimensions, department, project, voucher',
+    disableIncludeDimensions: 'accounting dimensions, ledger, columns',
     pcvJobTimeout: 'closing, background job, timeout, seconds',
     defaultAgeingRange: 'ageing, debt, overdue, report',
     accountsFrozenTillDate: 'lock period, close books, freeze',
@@ -547,6 +551,16 @@ export const explain = {
     use: 'Balance reports normally read the closing balances of the latest period closing voucher and add what came after. When on, they read the whole general ledger.',
     change: 'Only changes how reports read the data: slower on a large ledger, no entry or balance is edited.',
     example: 'Closed to 31/12: when on, the trial balance works the opening out again from every entry before 01/01.',
+  },
+  enableAccountingDimensions: {
+    use: 'Accounting dimensions (department, region...) are extra columns on vouchers. When on, voucher forms show the dimension and project cells.',
+    change: 'Only shows or hides the input cells; dimensions already on vouchers and in the ledger stay.',
+    example: 'On: a sales invoice gets an "Accounting dimensions" group to pick a department and a project.',
+  },
+  disableIncludeDimensions: {
+    use: 'The general ledger starts without dimension and project columns.',
+    change: 'Only changes the report\'s default, not any figure.',
+    example: 'On: the ledger opens compact; the "Show dimension columns" switch in the filter turns them on.',
   },
   pcvJobTimeout: {
     use: 'Each day of the closing period is a background job. A job still running after this many seconds is taken to be dead and is taken again.',

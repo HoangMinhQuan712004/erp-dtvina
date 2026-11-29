@@ -1,3 +1,5 @@
+import { DimensionColumnText } from './dimension-cell.js';
+import { useDimensions } from '../dimensions/use-dimensions.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import type {
   ColumnDef,
@@ -313,6 +315,7 @@ export function LedgerResult(props: LedgerViewProps): ReactElement {
   const hideBalance = breaksBalance(sort);
   const [placeRef, width] = useElementWidth<HTMLDivElement>();
   const layout = layoutOf(width);
+  const { active: dimensions } = useDimensions();
 
   const columns = useMemo<ColumnDef<LedgerRow>[]>(() => {
     const rows = view.allRows;
@@ -456,6 +459,54 @@ export function LedgerResult(props: LedgerViewProps): ReactElement {
           </span>
         ),
       });
+    // `include_dimensions`: the project and each dimension in use, from the room of two lines up, when the server sent them.
+    if (
+      layout !== 'narrow' &&
+      kind === 'generalLedger' &&
+      rows.some((row) => row.dimensions !== undefined)
+    ) {
+      const named = (
+        id: string,
+        label: string,
+        source: string,
+        read: (row: LedgerRow) => string | null | undefined,
+      ): ColumnDef<LedgerRow> => ({
+        id,
+        accessorFn: (row) => read(row) ?? '',
+        header: label,
+        enableSorting: false,
+        meta: {
+          label,
+          wrap: true,
+          autoHide: 5,
+          fitWidth: 130,
+          minWidth: 100,
+          plain: true,
+        },
+        cell: ({ row }) => (
+          <DimensionColumnText source={source} id={read(row.original)} />
+        ),
+      });
+      if (rows.some((row) => row.project))
+        list.push(
+          named(
+            'project',
+            t('accounting.dimension.fields.project'),
+            'accounting/reports/dimensionOptions/project',
+            (row) => row.project,
+          ),
+        );
+      for (const item of dimensions)
+        if (rows.some((row) => row.dimensions?.[item.slot - 1]))
+          list.push(
+            named(
+              `dimension${item.slot}`,
+              item.label,
+              `accounting/reports/dimensionOptions/dimension${item.slot}`,
+              (row) => row.dimensions?.[item.slot - 1],
+            ),
+          );
+    }
     list.push(amount('debit'), amount('credit'));
     if (!hideBalance)
       list.push({
@@ -480,6 +531,7 @@ export function LedgerResult(props: LedgerViewProps): ReactElement {
     kind,
     hideBalance,
     layout,
+    dimensions,
     t,
     format,
     opener,
@@ -694,6 +746,16 @@ export function LedgerResult(props: LedgerViewProps): ReactElement {
       className='flex min-w-0 flex-col gap-3'
     >
       {hideBalance && sort ? <BalanceNote sort={sort} onSort={onSort} /> : null}
+      {kind === 'generalLedger' &&
+      view.groupBy === 'voucher' &&
+      dimensions.length ? (
+        <p
+          data-slot='ledger-dimension-note'
+          className='text-[13px] leading-5 text-muted-foreground'
+        >
+          {t('accountingReports.rows.dimensionsNeedLines')}
+        </p>
+      ) : null}
       <DataTable
         tableId={`accounting.reports.${kind}`}
         columns={columns}

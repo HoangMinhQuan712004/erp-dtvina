@@ -1,3 +1,4 @@
+import { DIMENSION_FILTER_NAMES } from './dimension-filters.js';
 import { useCallback, useMemo, useState } from 'react';
 
 import { usePageSearchParams } from '#hooks/use-page-search';
@@ -21,7 +22,12 @@ export type LedgerScreenKind = 'generalLedger' | 'partyLedger';
 export type LedgerPatch = Partial<LedgerFilters>;
 
 const FLAGS = ['showCancelled', 'showOpeningEntries'] as const;
-const LISTS = ['accounts', 'parties', 'costCenters'] as const;
+const LISTS = [
+  'accounts',
+  'parties',
+  'costCenters',
+  ...DIMENSION_FILTER_NAMES,
+] as const;
 
 /**
  * One ledger screen's state (general ledger and party ledger share it): the filters live on the URL so a reload and a
@@ -70,6 +76,10 @@ export function useLedgerScreen(kind: LedgerScreenKind) {
           if (name === 'from' || name === 'to') {
             if (typeof value === 'string' && value) next.set(name, value);
             else next.delete(name);
+          } else if (name === 'includeDimensions') {
+            // On unless the URL says otherwise, so only "off" is written.
+            if (value) next.delete(name);
+            else next.set(name, '0');
           } else if (name === 'showReversals') {
             // On unless the URL says otherwise (the server's default), so only "off" is written.
             if (value) next.delete(name);

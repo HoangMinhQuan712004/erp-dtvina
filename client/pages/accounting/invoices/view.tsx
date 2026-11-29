@@ -34,6 +34,7 @@ import {
 } from './places.js';
 import { cellUnit, itemDiffShown, plainDiffShown } from './row-rules.js';
 import { chargeLines } from './charges-text.js';
+import { DimensionsRead } from '../dimensions/dimensions-read.js';
 import { invoiceTotals, shownValue } from './totals.js';
 
 /**
@@ -642,6 +643,11 @@ export function InvoiceView({
             t('accountingInvoice.accountingTitle'),
             places.accounting,
           )}
+          <DimensionsRead
+            values={draft.values}
+            voucherType={kind.type}
+            projectName={refs?.project?.[draft.values.project ?? '']?.name}
+          />
           {groupFold('hold', t('accountingInvoice.hold.eyebrow'), places.hold)}
           {groupFold('more', t('accountingInvoice.moreTitle'), places.more)}
         </>

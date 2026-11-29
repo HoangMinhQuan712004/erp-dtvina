@@ -54,7 +54,13 @@ import { DocControl } from './doc-control.js';
 import { readValue } from './read-value.js';
 import { describeFor } from './describe.js';
 import { usePaymentEngine, usePaymentSettings, sidesOf } from './engine.js';
-import { checkConfig, PAYMENT_MONEY } from './kinds.js';
+import { checkConfig, PAYMENT_MONEY, PAYMENT_TYPE } from './kinds.js';
+import { DimensionsFold } from '../dimensions/dimensions-fold.js';
+import { DimensionsRead } from '../dimensions/dimensions-read.js';
+import {
+  useDimensionDefaults,
+  useDimensions,
+} from '../dimensions/use-dimensions.js';
 import { DeductionsTable, TaxesTable } from './line-tables.js';
 import {
   OutstandingDialog,
@@ -129,6 +135,7 @@ export function PaymentFields({
   afterApproval,
 }: PaymentFieldsProps): ReactElement {
   const { t, i18n } = useTranslation();
+  const { active: dimensions } = useDimensions();
   const language = i18n.language;
   const { settings, company } = usePaymentSettings();
   const engine = usePaymentEngine({ draft, onChange, settings, company });
@@ -308,6 +315,12 @@ export function PaymentFields({
       if (dependent.dynamicLink?.typeField === name) next[dependent.name] = '';
     edit({ ...draft, values: next });
   };
+  useDimensionDefaults({
+    isNew: !status,
+    values,
+    hasCell: (name) => byName.has(name),
+    set,
+  });
 
   const needed = (name: string): boolean => {
     const field = byName.get(name);
@@ -328,12 +341,14 @@ export function PaymentFields({
       readonly big?: boolean;
       readonly always?: boolean;
       readonly clearable?: boolean;
+      /** The cell's name when it is not the field's title: a dimension is called by its own name. */
+      readonly label?: string;
     } = {},
   ): ReactElement | null => {
     const field = byName.get(name);
     if (!field) return null;
     if (!options.always && !fieldShown(config, name, values)) return null;
-    const label = t(field.title);
+    const label = options.label ?? t(field.title);
     const id = fieldId(idPrefix, name);
     const locked = holds(config.readOnlyWhen?.[name], { values });
     const required = needed(name);
@@ -1086,6 +1101,21 @@ export function PaymentFields({
       {deductionsFold}
       {taxesFold}
       {accountingFold}
+      {editing ? (
+        <DimensionsFold
+          dimensions={dimensions}
+          hasProject={Boolean(byName.get('project'))}
+          values={values}
+          cell={(name, extra) => cell(name, { ...extra, always: true })}
+          failed={(names) => names.some((name) => problems[name])}
+        />
+      ) : (
+        <DimensionsRead
+          values={values}
+          voucherType={PAYMENT_TYPE}
+          projectName={refs?.project?.[values.project ?? '']?.name}
+        />
+      )}
       {remarksFold}
     </>
   );

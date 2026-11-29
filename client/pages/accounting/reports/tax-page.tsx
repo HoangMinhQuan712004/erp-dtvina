@@ -1,3 +1,7 @@
+import {
+  dimensionFilterCount,
+  useDimensionFilters,
+} from './dimension-filters.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Landmark, ReceiptTextIcon, UsersIcon } from 'lucide-react';
 import type {
@@ -186,6 +190,7 @@ function FilterBar({
   const { t } = useTranslation();
   const periods = usePeriods();
   const sales = filters.kind === 'sales';
+  const dimensionFilters = useDimensionFilters(filters, onChange);
   const secondary: ReportFilter[] = [
     {
       key: 'parties',
@@ -267,8 +272,11 @@ function FilterBar({
       ),
     },
   ];
+  const costAt = secondary.findIndex((item) => item.key === 'costCenters');
+  secondary.splice(costAt + 1, 0, ...dimensionFilters);
   const monthStart = monthPeriod(new Date(), 0);
   const filtered =
+    dimensionFilterCount(filters) > 0 ||
     filters.parties.length > 0 ||
     filters.costCenters.length > 0 ||
     filters.showCancelled ||

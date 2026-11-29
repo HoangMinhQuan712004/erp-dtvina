@@ -94,6 +94,18 @@ export const catalogOptions = {
 };
 
 export const dimension = {
+  source: {
+    placeholder: 'Chọn danh mục',
+    none: 'Chưa có danh mục để chọn',
+    loading: 'Đang tải',
+    valuePlaceholder: 'Chọn giá trị',
+    needDimension: 'Chọn chiều trước',
+  },
+  fold: {
+    title: 'Chiều kế toán',
+    none: 'Chưa chọn',
+    fromHead: 'Theo phần đầu',
+  },
   fields: {
     dimension1: 'Chiều 1',
     dimension2: 'Chiều 2',
@@ -112,5 +124,51 @@ export const costCenterAllocation = {
     costCenter: 'Trung tâm chi phí',
     percentage: 'Tỷ lệ',
   },
+  screen: {
+    createFailed: 'Chưa lưu được phân bổ.',
+    created: 'Đã lưu phân bổ {{number}}.',
+    save: 'Lưu',
+    saveApprove: 'Lưu và duyệt',
+    infoTab: 'Thông tin',
+    cancelNote: 'Huỷ phân bổ này thì các chứng từ ghi sau không còn được chia theo nó; sổ đã ghi không đổi.',
+    later: 'Phân bổ {{allocation}} bắt đầu từ {{from}} cho cùng trung tâm chi phí chính, nên phân bổ này chỉ áp dụng đến ngày trước đó.',
+    totalOk: 'Tổng {{total}}%',
+    totalOff: 'Tổng {{total}}%, còn lệch {{rest}}%. Tổng phải bằng 100%.',
+    new: 'Thêm phân bổ',
+    newTitle: 'Phân bổ trung tâm chi phí mới',
+  },
   lines: { allocationPercentages: 'Phân bổ' },
 };
+
+/** `catalogs.<key>`: the texts of the three catalog screens. */
+export const catalogScreens = {
+  project: {
+    title: 'Dự án',
+    description:
+      'Dự án để gắn vào chứng từ và xem lãi lỗ theo từng dự án.',
+    new: 'Thêm dự án',
+    newTitle: 'Dự án mới',
+    emptyTitle: 'Chưa có dự án',
+    emptyText: 'Thêm dự án để gắn vào hoá đơn, chứng từ thanh toán và phiếu kế toán.',
+  },
+  accountingDimension: {
+    title: 'Chiều kế toán',
+    description:
+      'Một chiều ngoài tài khoản và trung tâm chi phí (phòng ban, khu vực, kênh bán…) ghi trên chứng từ và lọc được báo cáo. Có tối đa 5 chiều.',
+    new: 'Thêm chiều',
+    newTitle: 'Chiều kế toán mới',
+    emptyTitle: 'Chưa có chiều kế toán',
+    emptyText: 'Thêm chiều đầu tiên, rồi bật chiều kế toán trong Cài đặt kế toán.',
+  },
+  accountingDimensionFilter: {
+    title: 'Bộ lọc chiều kế toán',
+    description:
+      'Giới hạn giá trị của một chiều theo tài khoản: chỉ cho phép hoặc cấm một số giá trị, hoặc bắt buộc phải chọn chiều.',
+    new: 'Thêm bộ lọc',
+    newTitle: 'Bộ lọc chiều mới',
+    emptyTitle: 'Chưa có bộ lọc chiều',
+    emptyText: 'Thêm bộ lọc để giới hạn giá trị của một chiều ở những tài khoản nhất định.',
+  },
+};
+
+export const catalogGroups = { accountingDimensions: 'Chiều kế toán' };

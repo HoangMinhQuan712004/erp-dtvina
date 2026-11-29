@@ -61,6 +61,8 @@ import { capitalized, fieldId, useCatalogNoun } from './noun.js';
 import { CATALOG_PARTS } from './parts.js';
 import { useInheritedHints } from './inherited.js';
 import { RoleField } from '../settings/accounting/form.js';
+import { afterSet } from './form-derive.js';
+import { SourceField, SourceText } from './source-field.js';
 
 export { ChoiceField, DaysInput, PercentInput, YesNoField };
 
@@ -133,7 +135,7 @@ export function CatalogFields({
   const [focused, setFocused] = useState<string>();
   // A record that exists shows its code above its name, not as a box that cannot be changed; only a new one has the box.
   const codeShown = byName.has('code') && shown('code') && mode === 'create';
-  const set = (name: string, value: string) => {
+  const set = (name: string, value: string, extra?: { title?: string }) => {
     const next = { ...draft.values, [name]: value };
     // The party names a record of the type chosen beside it: another type starts it over.
     for (const dependent of byName.values())
@@ -141,7 +143,12 @@ export function CatalogFields({
     if (value !== 'true')
       for (const [dependent, master] of Object.entries(config.showWhen ?? {}))
         if (master === name) next[dependent] = '';
-    onChange?.({ ...draft, values: next });
+    onChange?.(
+      afterSet(config, { ...draft, values: next }, name, {
+        creating: mode === 'create',
+        title: extra?.title ? t(extra.title) : undefined,
+      }),
+    );
   };
 
   const read = (field: DescribedField): ReactNode => {
@@ -158,6 +165,8 @@ export function CatalogFields({
           {inherited.texts[field.name] ?? t('catalogs.common.unset')}
         </span>
       );
+    const sourceMode = config.sourceFields?.[field.name];
+    if (sourceMode) return <SourceText mode={sourceMode} value={value} />;
     if (field.dynamicLink)
       return (
         <DynamicLinkText
@@ -304,7 +313,22 @@ export function CatalogFields({
       onChange: (next: string) => set(name, next),
     };
     let input: ReactNode;
-    if (field.dynamicLink) {
+    const sourceMode = config.sourceFields?.[name];
+    if (sourceMode) {
+      input = (
+        <SourceField
+          mode={sourceMode}
+          id={id}
+          label={label}
+          value={value}
+          invalid={Boolean(error)}
+          describedBy={describedBy}
+          disabled={lockedByRule}
+          clearable={!needed}
+          onChange={(next, title) => set(name, next, { title })}
+        />
+      );
+    } else if (field.dynamicLink) {
       const target = draft.values[field.dynamicLink.typeField] ?? '';
       input = (
         <DynamicLinkPicker

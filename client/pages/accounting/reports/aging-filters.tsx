@@ -1,3 +1,4 @@
+import { useDimensionFilters } from './dimension-filters.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ArrowLeftIcon, Landmark, MapPinIcon, UsersIcon, UsersRoundIcon } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
@@ -131,6 +132,7 @@ export function AgingFilterBar({
       ? 'accountingReports.aging.filters.receivableAccount'
       : 'accountingReports.aging.filters.payableAccount',
   );
+  const dimensionFilters = useDimensionFilters(filters, onChange);
   const costCenters = (
     <ChipPicker
       label={t('accountingReports.filters.costCenters')}
@@ -421,6 +423,8 @@ export function AgingFilterBar({
       ),
     },
   ];
+  const costAt = secondary.findIndex((item) => item.key === 'costCenters');
+  secondary.splice(costAt + 1, 0, ...dimensionFilters);
   // What is applied counts as a filter only when it is not its first value.
   const filtered =
     foldedCount(filters) > 0 ||

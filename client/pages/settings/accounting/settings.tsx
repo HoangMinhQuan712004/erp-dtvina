@@ -64,6 +64,8 @@ const SWITCHES = new Set([
   'ignoreIsOpeningCheckForReporting',
   'enableImmutableLedger',
   'ignoreAccountClosingBalance',
+  'enableAccountingDimensions',
+  'disableIncludeDimensions',
 ]);
 const ROLES = new Set([
   'creditController',

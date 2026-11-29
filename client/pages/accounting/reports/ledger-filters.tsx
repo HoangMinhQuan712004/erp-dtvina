@@ -1,3 +1,5 @@
+import { useDimensions } from '../dimensions/use-dimensions.js';
+import { useDimensionFilters } from './dimension-filters.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import { BookOpenTextIcon, Landmark, UsersIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
@@ -48,6 +50,8 @@ export function LedgerFilterBar({
 }): ReactElement {
   const { t } = useTranslation();
   const presets = usePeriodPresets({ periodGroups: ['past', 'current'] });
+  const dimensionFilters = useDimensionFilters(filters, onChange);
+  const { active: dimensionsInUse } = useDimensions();
   const party = filters.partyType || (kind === 'partyLedger' ? 'customer' : '');
   const partyNoun =
     party === 'supplier'
@@ -316,6 +320,31 @@ export function LedgerFilterBar({
       ),
     },
   );
+  const costAt = secondary.findIndex((item) => item.key === 'costCenters');
+  secondary.splice(costAt + 1, 0, ...dimensionFilters);
+  // `include_dimensions` of the general ledger: the project and dimension columns, on while the company has dimensions in use.
+  if (kind === 'generalLedger' && dimensionsInUse.length)
+    secondary.push({
+      key: 'includeDimensions',
+      kind: 'switch',
+      label: t('accountingReports.filters.includeDimensionsTitle'),
+      hint: t('accountingReports.filters.includeDimensionsHelp'),
+      control: (
+        <SwitchFilter
+          label={t('accountingReports.filters.includeDimensionsTitle')}
+          checked={filters.includeDimensions}
+          onChange={(includeDimensions) => onChange({ includeDimensions })}
+        />
+      ),
+      on: !filters.includeDimensions,
+      chips: (
+        <FilterChip
+          label=''
+          text={t('accountingReports.filters.includeDimensionsOff')}
+          onRemove={() => onChange({ includeDimensions: true })}
+        />
+      ),
+    });
   const options: ReportOption[] = [];
   if (kind === 'partyLedger')
     options.push({

@@ -53,6 +53,8 @@ import {
 import { fieldId } from '../../catalogs/noun.js';
 import { DocControl } from '../payments/doc-control.js';
 import { readValue } from '../payments/read-value.js';
+import { DimensionValueName } from '../dimensions/dimension-value-name.js';
+import { useDimensions } from '../dimensions/use-dimensions.js';
 import { today } from '../invoices/draft.js';
 import {
   DEFAULT_ACCOUNT_BY_TYPE,
@@ -153,6 +155,7 @@ export function JournalFields({
   related,
 }: JournalFieldsProps): ReactElement {
   const { t, i18n } = useTranslation();
+  const { active: dimensions } = useDimensions();
   const api = useApiClient();
   const language = i18n.language;
   const accounts = useCompanyAccounts();
@@ -779,6 +782,8 @@ export function JournalFields({
       const out: (ReactElement | null)[] = [
         typed('partyType'),
         typed('costCenter'),
+        ...dimensions.map((item) => typed(`dimension${item.slot}`)),
+        typed('project'),
         typed('bankAccount'),
         typed('referenceType'),
         typed('referenceName'),
@@ -798,6 +803,16 @@ export function JournalFields({
     const pairs: [string, ReactNode][] = [
       ['partyType', takesParty(row) ? read('partyType') : ''],
       ['costCenter', read('costCenter')],
+      ...dimensions.map((item): [string, ReactNode] => [
+        `dimension${item.slot}`,
+        <DimensionValueName
+          key={item.slot}
+          slot={item.slot}
+          voucherType={JOURNAL_KEY}
+          value={v[`dimension${item.slot}`] ?? ''}
+        />,
+      ]),
+      ['project', read('project')],
       ['bankAccount', read('bankAccount')],
       ['referenceType', read('referenceType')],
       ['referenceName', v.referenceName ?? ''],

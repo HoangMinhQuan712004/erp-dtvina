@@ -14,6 +14,7 @@ import { formatAmount, type LineDraft } from '../../catalogs/form-model.js';
 import { fieldId } from '../../catalogs/noun.js';
 import { DocControl } from './doc-control.js';
 import { DEDUCTION_RULES, TAX_RULES } from './kinds.js';
+import { useDimensions } from '../dimensions/use-dimensions.js';
 
 /**
  * The deductions and the taxes of a payment, each a `DocLines` table edited in place (docs/design/accounting-ui.md, "Làm
@@ -141,11 +142,38 @@ function useLineTable(
 
 export function DeductionsTable(props: TableProps): ReactElement {
   const { rows, onChange, newRow, openRowId, onOpenRowChange } = props;
-  const { t, editing, cell, rowErrors } = useLineTable(
+  const { t, editing, cell, fieldOf, update, rowErrors } = useLineTable(
     'deductions',
     DEDUCTION_RULES,
     props,
   );
+  const { active: dimensions } = useDimensions();
+  /** A dimension or project cell of a row's details, in the frame's field (a dimension is called by its own name). */
+  const detail = (
+    row: LineDraft,
+    index: number,
+    name: string,
+    label: string,
+  ): ReactElement | null => {
+    const field = fieldOf(name);
+    if (!field) return null;
+    const id = fieldId(props.idPrefix, `deductions-${index}-${name}`);
+    return (
+      <DocField key={name} label={label} htmlFor={id}>
+        <DocControl
+          field={field}
+          line='deductions'
+          id={id}
+          label={label}
+          value={row.values[name] ?? ''}
+          onChange={(next) => update(row, name, next)}
+          head={props.head}
+          refs={props.refs}
+          disabled={!editing}
+        />
+      </DocField>
+    );
+  };
   const columns = useMemo<readonly DocLineColumn[]>(
     () => [
       {
@@ -198,6 +226,24 @@ export function DeductionsTable(props: TableProps): ReactElement {
       renderCell={(row, column, index) =>
         cell(row, index, column.key, { money: column.key === 'amount' })
       }
+      renderExpansion={
+        // The dimensions and the project of the row, in its details, not columns (ERPNext shows them in the row's form).
+        dimensions.length || fieldOf('project')
+          ? (row, index) => (
+              <>
+                {dimensions.map((item) =>
+                  detail(row, index, `dimension${item.slot}`, item.label),
+                )}
+                {detail(
+                  row,
+                  index,
+                  'project',
+                  t('accounting.dimension.fields.project'),
+                )}
+              </>
+            )
+          : undefined
+      }
     />
   );
 }
@@ -219,6 +265,7 @@ export function TaxesTable(props: TableProps): ReactElement {
     TAX_RULES,
     props,
   );
+  const { active: dimensions } = useDimensions();
   const columns = useMemo<readonly DocLineColumn[]>(
     () => [
       {
@@ -308,6 +355,8 @@ export function TaxesTable(props: TableProps): ReactElement {
         {typed('rowId')}
         {typed('description')}
         {typed('costCenter')}
+        {dimensions.map((item) => typed(`dimension${item.slot}`))}
+        {typed('project')}
         {included ? (
           <DocSwitchField
             label={t(included.title)}

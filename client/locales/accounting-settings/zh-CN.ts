@@ -192,6 +192,8 @@ export const settings = {
     receivablePayableRemarksLength: '0 表示不限。',
     ignoreAccountClosingBalance:
       '报表读取整个总账，而不是结转凭证的关账余额。',
+    enableAccountingDimensions: '仅在启用后单据才显示维度和项目字段；总账始终保留已记账的维度。',
+    disableIncludeDimensions: '总账打开时不带维度列；每个人仍可重新打开。',
     pcvJobTimeout:
       '某一天超过这么多秒仍未完成，就由其他进程接手。',
     checkSupplierInvoiceUniqueness: '拒绝同一供应商已有的采购发票号。',
@@ -241,6 +243,8 @@ export const search = {
     roleAllowedToBypassOverdueBilling: '往来, 逾期, 拦截销售',
     enableImmutableLedger: '不可变账簿, 冲销, 作废',
     ignoreAccountClosingBalance: '结转, 关账余额, 报表, 试算平衡表',
+    enableAccountingDimensions: '会计维度, 部门, 项目, 单据',
+    disableIncludeDimensions: '会计维度, 总账, 列',
     pcvJobTimeout: '结转, 后台任务, 超时, 秒',
     defaultAgeingRange: '账龄, 往来, 逾期, 报表',
     accountsFrozenTillDate: '锁账, 关账, 冻结',
@@ -489,6 +493,16 @@ export const explain = {
     use: '余额报表通常读取最近结转凭证的关账余额，再加上之后的部分。开启后读取整个总账。',
     change: '只改变报表读取数据的方式：大账簿上更慢，不修改任何分录或余额。',
     example: '已结转到 31/12：开启后试算平衡表会从 01/01 之前的所有分录重新算期初。',
+  },
+  enableAccountingDimensions: {
+    use: '会计维度（部门、地区等）是单据上的附加列。启用后单据表单显示维度和项目字段。',
+    change: '只显示或隐藏输入项；单据和总账中已有的维度不变。',
+    example: '启用：销售发票出现“会计维度”分组，可选择部门和项目。',
+  },
+  disableIncludeDimensions: {
+    use: '总账默认不显示维度和项目列。',
+    change: '只改变报表默认值，不改变任何数字。',
+    example: '启用：总账打开时更简洁；筛选中的“显示维度列”开关可重新打开。',
   },
   pcvJobTimeout: {
     use: '结转期间的每一天是一个后台任务。超过这么多秒仍在运行的任务视为进程已死并被重新接手。',

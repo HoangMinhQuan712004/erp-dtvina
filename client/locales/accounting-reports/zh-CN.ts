@@ -287,6 +287,7 @@ export const messages = {
     cancelled: '已作废的凭证',
   },
   rows: {
+    dimensionsNeedLines: '按凭证分组时不显示每行的项目和维度；取消分组后才会显示。',
     opening: '期初余额',
     total: '本期发生额',
     closing: '期末余额',
@@ -329,6 +330,10 @@ export const messages = {
     showGroupsOff: '已隐藏汇总科目',
     costCenters: '成本中心',
     costCenterNoun: '成本中心',
+    includeDimensionsTitle: '显示维度和项目列',
+    includeDimensionsHelp: '仅在不按凭证合并时显示这些列。',
+    includeDimensionsOff: '已隐藏维度列',
+    addValue: '添加{{name}}',
     addCostCenter: '添加成本中心',
     groupBy: '分组方式',
     groupNone: '不分组',

@@ -858,6 +858,7 @@ const viVN: AppResource = {
         description: 'Nhà cung cấp và nhóm nhà cung cấp.',
       },
     },
+    ...accountingDimension.catalogScreens,
     groups: {
       salesGoods: 'Hàng hoá và giá',
       salesCustomers: 'Khách hàng',
@@ -872,6 +873,7 @@ const viVN: AppResource = {
       accountingDocuments: 'Chứng từ',
       salesDocuments: 'Chứng từ',
       purchasingDocuments: 'Chứng từ',
+      ...accountingDimension.catalogGroups,
     },
     uom: {
       title: 'Đơn vị tính',
@@ -3603,6 +3605,8 @@ const viVN: AppResource = {
         enableOverdueBillingThreshold:
           'Chặn lập hoá đơn bán khi khách nợ quá hạn',
         ignoreAccountClosingBalance: 'Bỏ số dư đóng sổ khi lập báo cáo',
+        enableAccountingDimensions: 'Bật các chiều kế toán trên chứng từ',
+        disableIncludeDimensions: 'Ẩn cột chiều ở sổ cái chi tiết mặc định',
         pcvJobTimeout: 'Thời gian chờ việc kết chuyển',
         roleAllowedToBypassOverdueBilling:
           'Vai trò được bỏ qua chặn nợ quá hạn',

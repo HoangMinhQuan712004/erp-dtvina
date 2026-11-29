@@ -3,6 +3,13 @@
  * `GET /api/accounting/reports/taxStatement` answers with, the filters on the URL, and the period shortcuts (a month, a quarter).
  */
 
+import {
+  dimensionQuery,
+  isDimensionFilterName,
+  readDimensionFilters,
+  type DimensionFilters,
+} from './dimension-filters.js';
+
 import { dayKey } from './model.js';
 
 export type StatementKind = 'sales' | 'purchase';
@@ -60,7 +67,7 @@ export interface TaxStatementPage {
   readonly pageCount: number;
 }
 
-export interface TaxFilters {
+export interface TaxFilters extends DimensionFilters {
   readonly kind: StatementKind;
   readonly from: string;
   readonly to: string;
@@ -124,6 +131,7 @@ export function readTaxFilters(
     parties: list(params.get('parties')),
     costCenters: list(params.get('costCenters')),
     showCancelled: params.get('showCancelled') === '1',
+    ...readDimensionFilters(params),
   };
 }
 
@@ -137,6 +145,7 @@ export function taxQuery(filters: TaxFilters): Record<string, string> {
       ? { costCenters: filters.costCenters.join(',') }
       : {}),
     ...(filters.showCancelled ? { showCancelled: 'true' } : {}),
+    ...dimensionQuery(filters),
   };
 }
 
@@ -146,7 +155,11 @@ export function taxExportFilters(
   const out: Record<string, unknown> = {};
   for (const [name, value] of Object.entries(query)) {
     if (['limit', 'offset', 'page'].includes(name)) continue;
-    if (name === 'parties' || name === 'costCenters')
+    if (
+      name === 'parties' ||
+      name === 'costCenters' ||
+      isDimensionFilterName(name)
+    )
       out[name] = value.split(',').filter(Boolean);
     else if (name === 'showCancelled') out[name] = value === 'true';
     else out[name] = value;

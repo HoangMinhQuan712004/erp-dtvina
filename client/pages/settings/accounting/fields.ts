@@ -123,6 +123,8 @@ export const SETTINGS_GROUPS: readonly FieldGroup[] = [
       'ignoreIsOpeningCheckForReporting',
       'enableImmutableLedger',
       'ignoreAccountClosingBalance',
+      'enableAccountingDimensions',
+      'disableIncludeDimensions',
       'pcvJobTimeout',
       'roundingMethod',
       'defaultAgeingRange',

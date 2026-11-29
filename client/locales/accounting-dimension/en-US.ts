@@ -98,6 +98,18 @@ export const catalogOptions = {
 };
 
 export const dimension = {
+  source: {
+    placeholder: 'Choose a catalog',
+    none: 'No catalog to choose',
+    loading: 'Loading',
+    valuePlaceholder: 'Choose a value',
+    needDimension: 'Choose the dimension first',
+  },
+  fold: {
+    title: 'Accounting dimensions',
+    none: 'None chosen',
+    fromHead: 'As in head',
+  },
   fields: {
     dimension1: 'Dimension 1',
     dimension2: 'Dimension 2',
@@ -116,5 +128,51 @@ export const costCenterAllocation = {
     costCenter: 'Cost center',
     percentage: 'Percentage',
   },
+  screen: {
+    createFailed: 'The allocation was not saved.',
+    created: 'Allocation {{number}} saved.',
+    save: 'Save',
+    saveApprove: 'Save and approve',
+    infoTab: 'Details',
+    cancelNote: 'Once cancelled, vouchers made later are no longer split by this allocation; entries already posted do not change.',
+    later: 'Allocation {{allocation}} starts on {{from}} for the same main cost centre, so this one applies only up to the day before.',
+    totalOk: 'Total {{total}}%',
+    totalOff: 'Total {{total}}%, off by {{rest}}%. The total must be 100%.',
+    new: 'Add allocation',
+    newTitle: 'New cost centre allocation',
+  },
   lines: { allocationPercentages: 'Allocation' },
 };
+
+/** `catalogs.<key>`: the texts of the three catalog screens. */
+export const catalogScreens = {
+  project: {
+    title: 'Projects',
+    description:
+      'Projects to put on vouchers and to read profit and loss by project.',
+    new: 'Add project',
+    newTitle: 'New project',
+    emptyTitle: 'No projects yet',
+    emptyText: 'Add a project to put on invoices, payment entries and journal entries.',
+  },
+  accountingDimension: {
+    title: 'Accounting dimensions',
+    description:
+      'A dimension beyond the account and the cost centre (department, region, sales channel…) written on vouchers and used to filter reports. At most 5.',
+    new: 'Add dimension',
+    newTitle: 'New accounting dimension',
+    emptyTitle: 'No accounting dimensions yet',
+    emptyText: 'Add the first dimension, then turn accounting dimensions on in Accounts Settings.',
+  },
+  accountingDimensionFilter: {
+    title: 'Accounting dimension filters',
+    description:
+      'Limit the values of a dimension by account: allow or restrict some values, or make the dimension mandatory.',
+    new: 'Add filter',
+    newTitle: 'New dimension filter',
+    emptyTitle: 'No dimension filters yet',
+    emptyText: 'Add a filter to limit the values of a dimension on certain accounts.',
+  },
+};
+
+export const catalogGroups = { accountingDimensions: 'Accounting dimensions' };

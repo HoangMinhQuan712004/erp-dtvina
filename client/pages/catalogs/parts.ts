@@ -29,6 +29,10 @@ import {
   linesFor,
 } from './line-specs.js';
 import { PeriodClosedLines } from './period-lines.js';
+import {
+  DimensionDefaultsLines,
+  DimensionFilterLines,
+} from './dimension-lines.js';
 import { PriceLinesEditor } from './price-lines.js';
 
 export interface CatalogLinesProps {
@@ -107,6 +111,8 @@ export const CATALOG_PARTS: Partial<Record<CatalogKey, CatalogParts>> = {
     Lines: linesFor('paymentTermsTemplate', TERMS_SPEC),
   },
   accountingPeriod: { Lines: PeriodClosedLines },
+  accountingDimension: { Lines: DimensionDefaultsLines },
+  accountingDimensionFilter: { Lines: DimensionFilterLines },
   modeOfPayment: { Lines: linesFor('modeOfPayment', MODE_ACCOUNT_SPEC) },
   salesTaxesAndChargesTemplate: {
     Lines: linesFor('salesTaxesAndChargesTemplate', SALES_TAXES_SPEC),

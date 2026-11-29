@@ -52,6 +52,7 @@ import { useCatalogLinks } from './links.js';
 import { CommentCount, OwnerChangeDialog, StateChip } from './list-controls.js';
 import { ACTIVE, activeConditions, stateOf } from './list-model.js';
 import { commonFieldsOf, quickTabsOf } from './list-options.js';
+import { SourceText } from './source-field.js';
 import { catalogModule, type CatalogPlace } from './modules.js';
 import { CatalogTreeView } from './tree/catalog-tree.js';
 
@@ -358,6 +359,9 @@ function CatalogList({
             </span>
           );
         }
+        // The catalog a dimension is made of is a key (`warehouse`): its list shows the catalog's name, as the form does.
+        const sourceMode = config.sourceFields?.[name];
+        if (sourceMode) return <SourceText mode={sourceMode} value={value} />;
         if (field.type === 'boolean')
           return t(
             value === 'true' ? 'dataTable.filter.yes' : 'dataTable.filter.no',
@@ -587,9 +591,16 @@ function CatalogList({
             ];
           }
           const option = field.options?.find((item) => item.value === value);
+          const sourceMode = config.sourceFields?.[name];
           return [
             <span key={name} className='max-w-full truncate'>
-              {option ? t(option.title) : value}
+              {sourceMode ? (
+                <SourceText mode={sourceMode} value={value} />
+              ) : option ? (
+                t(option.title)
+              ) : (
+                value
+              )}
             </span>,
           ];
         });

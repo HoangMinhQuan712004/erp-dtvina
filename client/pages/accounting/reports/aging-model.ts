@@ -4,6 +4,14 @@
  * rows already read, and how a row of the summary becomes the detail of its party.
  */
 
+import {
+  dimensionFilterCount,
+  dimensionQuery,
+  isDimensionFilterName,
+  readDimensionFilters,
+  type DimensionFilters,
+} from './dimension-filters.js';
+
 import { todayKey } from './model.js';
 
 export type AgingKind = 'receivable' | 'payable';
@@ -181,7 +189,7 @@ export function totalsOf(
 
 // ---- Filters on the URL ----
 
-export interface AgingFilters {
+export interface AgingFilters extends DimensionFilters {
   readonly kind: AgingKind;
   readonly mode: AgingMode;
   readonly reportDate: string;
@@ -273,6 +281,7 @@ export function readAgingFilters(
     showGlBalance: params.get('showGlBalance') === '1',
     via: params.get('via') === 'summary' ? 'summary' : '',
     was: list(params.get('was')),
+    ...readDimensionFilters(params),
   };
 }
 
@@ -304,6 +313,7 @@ export function agingQuery(filters: AgingFilters): Record<string, string> {
     ...(filters.groupByParty && filters.mode === 'detail'
       ? { groupBy: 'party' }
       : {}),
+    ...dimensionQuery(filters),
   };
 }
 
@@ -315,7 +325,11 @@ export function agingExportFilters(
   for (const [name, value] of Object.entries(query)) {
     if (['mode', 'limit', 'offset', 'page', 'groupBy'].includes(name)) continue;
     if (name === 'ranges') out[name] = value.split(',').map(Number);
-    else if (name === 'parties' || name === 'costCenters')
+    else if (
+      name === 'parties' ||
+      name === 'costCenters' ||
+      isDimensionFilterName(name)
+    )
       out[name] = value.split(',').filter(Boolean);
     else out[name] = value;
   }
@@ -328,6 +342,7 @@ export function foldedCount(filters: AgingFilters): number {
     filters.ageAsOn === 'today',
     filters.ranges.length > 0,
     filters.costCenters.length > 0,
+    dimensionFilterCount(filters) > 0,
     filters.group !== '',
     filters.territory !== '',
     filters.paymentTermsTemplate !== '',

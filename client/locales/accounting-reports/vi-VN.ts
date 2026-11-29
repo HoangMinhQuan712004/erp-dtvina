@@ -296,6 +296,7 @@ export const messages = {
     cancelled: 'Chứng từ đã huỷ',
   },
   rows: {
+    dimensionsNeedLines: 'Chiều và dự án của từng dòng sổ chỉ có khi xem dòng chưa gộp; đang nhóm theo chứng từ nên chưa hiện.',
     opening: 'Số dư đầu kỳ',
     total: 'Cộng phát sinh',
     closing: 'Số dư cuối kỳ',
@@ -338,6 +339,10 @@ export const messages = {
     showGroupsOff: 'Ẩn tài khoản nhóm',
     costCenters: 'Trung tâm chi phí',
     costCenterNoun: 'trung tâm chi phí',
+    includeDimensionsTitle: 'Hiện cột chiều và dự án',
+    includeDimensionsHelp: 'Cột chiều chỉ có khi xem dòng chưa gộp (không nhóm theo chứng từ).',
+    includeDimensionsOff: 'Ẩn cột chiều',
+    addValue: 'Thêm {{name}}',
     addCostCenter: 'Thêm trung tâm chi phí',
     groupBy: 'Gộp theo',
     groupNone: 'Không gộp',

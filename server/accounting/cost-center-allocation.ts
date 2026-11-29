@@ -225,8 +225,11 @@ async function checkAfterLastEntry(
     );
 }
 
-/** `validate_backdated_allocation`: a later approved allocation of the same centre ends this one the day before it starts. */
-async function warningsOf(
+/**
+ * `validate_backdated_allocation`: a later approved allocation of the same centre ends this one the day before it starts. Read for
+ * the page (`GET /accounting/costCenterAllocations/warnings`), which says it beside the save as ERPNext does with `msgprint`.
+ */
+export async function warningsOf(
   connection: DatabaseConnection,
   input: AllocationInput,
 ): Promise<AllocationWarning[]> {

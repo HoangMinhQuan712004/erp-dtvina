@@ -215,6 +215,8 @@ export const settings = {
     receivablePayableRemarksLength: '0 là không giới hạn.',
     ignoreAccountClosingBalance:
       'Báo cáo đọc lại toàn bộ sổ thay vì số dư đã đóng của phiếu kết chuyển.',
+    enableAccountingDimensions: 'Chứng từ chỉ hiện ô chiều và dự án khi bật mục này; sổ cái luôn ghi chiều đã có.',
+    disableIncludeDimensions: 'Sổ cái chi tiết mở ra không kèm cột chiều; từng người vẫn bật lại được.',
     pcvJobTimeout:
       'Quá số giây này mà một ngày chưa xong thì việc kết chuyển được nhận lại.',
     checkSupplierInvoiceUniqueness:
@@ -273,6 +275,8 @@ export const search = {
     roleAllowedToBypassOverdueBilling: 'công nợ, quá hạn, chặn bán',
     enableImmutableLedger: 'sổ bất biến, đảo bút toán, huỷ chứng từ',
     ignoreAccountClosingBalance: 'kết chuyển, số dư đóng sổ, báo cáo, bảng cân đối thử',
+    enableAccountingDimensions: 'chiều kế toán, phòng ban, dự án, chứng từ',
+    disableIncludeDimensions: 'chiều kế toán, sổ cái, cột',
     pcvJobTimeout: 'kết chuyển, việc nền, thời gian chờ, giây',
     defaultAgeingRange: 'tuổi nợ, công nợ, quá hạn, báo cáo',
     accountsFrozenTillDate: 'khoá kỳ, đóng sổ, đóng kỳ, khoá sổ',
@@ -549,6 +553,16 @@ export const explain = {
     use: 'Báo cáo số dư thường đọc số dư đóng sổ của phiếu kết chuyển gần nhất rồi cộng phần sau đó. Bật thì báo cáo đọc lại toàn bộ sổ cái.',
     change: 'Chỉ đổi cách báo cáo đọc dữ liệu: chậm hơn trên sổ lớn, không sửa bút toán hay số dư nào.',
     example: 'Đã kết chuyển đến 31/12: bật thì bảng cân đối thử tính lại số đầu kỳ từ mọi bút toán trước 01/01.',
+  },
+  enableAccountingDimensions: {
+    use: 'Các chiều kế toán (phòng ban, khu vực...) là cột thêm trên chứng từ. Bật thì form chứng từ hiện ô chiều và dự án.',
+    change: 'Chỉ bật tắt ô nhập trên form; chiều đã ghi trên chứng từ và sổ cái không mất.',
+    example: 'Bật: hoá đơn bán có nhóm "Chiều kế toán" để chọn phòng ban và dự án.',
+  },
+  disableIncludeDimensions: {
+    use: 'Sổ cái chi tiết mặc định không hiện cột chiều và dự án.',
+    change: 'Chỉ đổi mặc định của màn hình báo cáo, không đổi số liệu.',
+    example: 'Bật: sổ cái mở ra gọn; công tắc "Hiện cột chiều" trong bộ lọc bật lại.',
   },
   pcvJobTimeout: {
     use: 'Mỗi ngày của kỳ kết chuyển là một việc nền. Việc nào chạy quá số giây này mà chưa xong thì coi như tiến trình đã chết và được nhận lại.',

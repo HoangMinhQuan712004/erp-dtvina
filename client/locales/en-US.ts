@@ -858,6 +858,7 @@ const enUS = {
         description: 'Suppliers and supplier groups.',
       },
     },
+    ...accountingDimension.catalogScreens,
     groups: {
       salesGoods: 'Goods and prices',
       salesCustomers: 'Customers',
@@ -872,6 +873,7 @@ const enUS = {
       accountingDocuments: 'Documents',
       salesDocuments: 'Documents',
       purchasingDocuments: 'Documents',
+      ...accountingDimension.catalogGroups,
     },
     uom: {
       title: 'Units of measure',
@@ -3617,6 +3619,8 @@ const enUS = {
         roleAllowedToBypassOverdueBilling:
           'Role allowed to bypass the overdue block',
         ignoreAccountClosingBalance: 'Ignore closing balances in reports',
+        enableAccountingDimensions: 'Show accounting dimensions on vouchers',
+        disableIncludeDimensions: 'Hide dimension columns in the general ledger by default',
         pcvJobTimeout: 'Closing job timeout',
         showBalanceInCoa: 'Show balances in the chart of accounts',
         mergeSimilarAccountHeads: 'Merge lines of the same account when posting',

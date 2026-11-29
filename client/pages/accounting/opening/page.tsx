@@ -1,3 +1,9 @@
+import { DimensionsFold } from '../dimensions/dimensions-fold.js';
+import { ExtraCell } from '../dimensions/extra-cell.js';
+import {
+  useDimensionDefaults,
+  useDimensions,
+} from '../dimensions/use-dimensions.js';
 import { useApiClient, useSubmission } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
@@ -151,6 +157,7 @@ export function OpeningInvoicesPage(): ReactElement {
     costCenter: '',
     supplierGroup: '',
   });
+  const { active: dimensions } = useDimensions();
   const [rows, setRows] = useState<readonly LineDraft[]>(() => [
     fresh(startOf(todayText())),
   ]);
@@ -200,6 +207,17 @@ export function OpeningInvoicesPage(): ReactElement {
   const purchase = head.invoiceType === 'purchase';
   const locked = busy || run !== undefined;
   const kindKey = purchase ? 'purchaseInvoice' : 'salesInvoice';
+  const setExtra = (name: string, value: string): void =>
+    setHead((current) => ({
+      ...current,
+      extra: { ...current.extra, [name]: value },
+    }));
+  useDimensionDefaults({
+    isNew: true,
+    values: head.extra ?? {},
+    hasCell: () => true,
+    set: setExtra,
+  });
 
   // The rows that hold something and lack the party or the figure, by the position they have on the table.
   const incomplete = useMemo(
@@ -756,6 +774,38 @@ export function OpeningInvoicesPage(): ReactElement {
             />
           </div>
         </DocField>
+        {[
+          ...dimensions.map((item) => ({
+            name: `dimension${item.slot}`,
+            label: item.label,
+          })),
+          { name: 'project', label: t('accounting.dimension.fields.project') },
+        ].map(({ name, label }) => (
+          <DocField
+            key={name}
+            label={label}
+            htmlFor={cellId(row, name)}
+            span={2}
+            hint={
+              v[name] || !head.extra?.[name]
+                ? undefined
+                : t('accounting.dimension.fold.fromHead')
+            }
+          >
+            <div data-opening-cell={name}>
+              <ExtraCell
+                id={cellId(row, name)}
+                name={name}
+                label={`${label} ${index + 1}`}
+                voucherType={kindKey}
+                value={v[name] ?? ''}
+                onChange={(next) => setCell(row, name, next)}
+                disabled={locked}
+                invalid={refusedCell === name}
+              />
+            </div>
+          </DocField>
+        ))}
       </>
     );
   };
@@ -1158,6 +1208,35 @@ export function OpeningInvoicesPage(): ReactElement {
         >
           <div className='grid min-w-0 gap-y-[22px] pb-4'>
             {top}
+            {dimensions.length ? (
+              <DimensionsFold
+                dimensions={dimensions}
+                hasProject
+                values={head.extra ?? {}}
+                failed={() => false}
+                cell={(name, extra) => (
+                  <DocField
+                    key={name}
+                    label={
+                      extra.label ?? t('accounting.dimension.fields.project')
+                    }
+                    htmlFor={`opening-${name}`}
+                  >
+                    <ExtraCell
+                      id={`opening-${name}`}
+                      name={name}
+                      label={
+                        extra.label ?? t('accounting.dimension.fields.project')
+                      }
+                      voucherType={kindKey}
+                      value={head.extra?.[name] ?? ''}
+                      onChange={(next) => setExtra(name, next)}
+                      disabled={locked}
+                    />
+                  </DocField>
+                )}
+              />
+            ) : null}
             {lines}
             {after}
           </div>

@@ -19,6 +19,7 @@ import { LinkPicker } from '../../catalogs/link-picker.js';
 import { MoneyInput } from '../../catalogs/money-input.js';
 import { catalogModule } from '../../catalogs/modules.js';
 import { useCatalogNoun } from '../../catalogs/noun.js';
+import { DimensionPicker } from '../dimensions/dimension-picker.js';
 import { PAYMENT_TYPE } from './kinds.js';
 
 /**
@@ -80,6 +81,25 @@ export function DocControl({
   const { t } = useTranslation();
   const noun = useCatalogNoun();
   const name = line ? `${line}.${field.name}` : field.name;
+  // A dimension cell: the values come from the catalog the dimension in that slot names (`accounting/dimensions/:slot/options`).
+  const dimension = /^dimension([1-5])$/u.exec(field.name);
+  if (dimension)
+    return (
+      <DimensionPicker
+        slot={Number(dimension[1])}
+        label={label}
+        voucherType={docType}
+        id={id}
+        value={value}
+        onChange={onChange}
+        disabled={disabled}
+        invalid={invalid}
+        clearable={clearable}
+        describedBy={describedBy}
+        bare={bare}
+        emptyText={placeholder}
+      />
+    );
   if (field.dynamicLink)
     return (
       <DynamicLinkPicker

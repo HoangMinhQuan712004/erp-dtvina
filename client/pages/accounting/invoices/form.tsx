@@ -41,6 +41,8 @@ import { Button } from '#components/ui/button';
 import { useListData } from '#hooks/use-list-data';
 
 import type { CatalogDraft, LineDraft } from '../../catalogs/form-model.js';
+import { DimensionsFold } from '../dimensions/dimensions-fold.js';
+import { useDimensionDefaults } from '../dimensions/use-dimensions.js';
 import { useCatalogLinks } from '../../catalogs/links.js';
 import { amountOf, plain } from './calc.js';
 import { readText, useFieldKit, type FieldKit } from './doc-fields.js';
@@ -319,6 +321,12 @@ export function InvoiceForm({
     parent,
     autoFocus,
   });
+  useDimensionDefaults({
+    isNew: !recordId,
+    values: kit.values,
+    hasCell: (name) => Boolean(kit.field(name)),
+    set: kit.set,
+  });
   const columnWidth = useColumnWidth();
   const rules = checkConfigOf(kind).lineRules ?? {};
   const [open, setOpen] = useState<string | null>(null);
@@ -463,6 +471,32 @@ export function InvoiceForm({
     return !rule || kitHolds(rule, row.values, parent);
   };
 
+  /**
+   * The dimension and project cells of a line, in the strip under it (not columns of the table): a cell left empty says what it
+   * takes from the head, as `get_gl_dict` does when the ledger line is made.
+   */
+  const dimensionStrip = (
+    table: LineTable,
+    row: LineDraft,
+    index: number,
+  ): ReactNode => (
+    <>
+      {kit.dimensions.map((item) => {
+        const name = `dimension${item.slot}`;
+        if (!kit.lineField(table, name)) return null;
+        return kit.stripCell(table, row, name, index, {
+          label: item.label,
+          emptyText: values[name]
+            ? t('accounting.dimension.fold.fromHead')
+            : undefined,
+        });
+      })}
+      {kit.lineField(table, 'project')
+        ? kit.stripCell(table, row, 'project', index)
+        : null}
+    </>
+  );
+
   /** The cells of the strip under an item row, typed ones first, as the rules let them show. */
   const itemStrip = (row: LineDraft, index: number): ReactNode => {
     const typed = [
@@ -498,6 +532,7 @@ export function InvoiceForm({
             span: name === kind.itemAccount ? 2 : 1,
           }),
         )}
+        {dimensionStrip('items', row, index)}
         <ItemDiffs kit={kit} row={row} names={diff} refs={refs} />
       </>
     );
@@ -1342,6 +1377,13 @@ export function InvoiceForm({
           {termsFold}
           {writeOffFold}
           {accountingFold}
+          <DimensionsFold
+            dimensions={kit.dimensions}
+            hasProject={Boolean(kit.field('project'))}
+            values={values}
+            cell={(name, extra) => kit.head(name, extra)}
+            failed={failed}
+          />
           {moreFold}
         </>
       }

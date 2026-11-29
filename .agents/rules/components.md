@@ -1454,3 +1454,7 @@ Each rule is an owner-rejected defect. **States to open** after a change to it: 
     a place whose list the viewer may not open is words. ERPNext lists the documents of `LinkExistsError` the same way.
 11. **A table of people or invitations wraps its text columns before it cuts them.** Invitations: the address and the deadline
     are `wrap` columns with a floor (`minWidth`), "Người mời" and "Ngày mời" leave first (`autoHide`).
+
+## Một kiểu ngày ở mọi bề rộng (U11-B11 bước 0)
+
+Ngày hiển thị luôn qua `dayText()` (`client/lib/day-text.ts`): `dd/MM/yyyy` ở mọi bề rộng, không có bản ngắn riêng cho điện thoại và không in chuỗi ISO thô (`2026-11-29`) ra màn hình. Cột ngày hẹp thì cho cột rộng hơn, không đổi kiểu ngày.

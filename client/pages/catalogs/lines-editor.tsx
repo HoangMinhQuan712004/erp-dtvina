@@ -148,7 +148,29 @@ export interface AddManyProps {
 /** The lines of a compact table a page of its reading view holds (the editing table pages by the same 12). */
 const READING_PAGE = 12;
 
+/**
+ * A cell that no field type draws: its choices depend on something the table does not hold (the values of a dimension depend on
+ * the dimension of the record, a field of the parent). The editor gives it the cell's place and state, and reads it back as `text`.
+ */
+export interface CustomCell {
+  readonly control: (context: {
+    readonly id: string;
+    readonly label: string;
+    readonly value: string;
+    readonly values: Values;
+    readonly invalid: boolean;
+    readonly describedBy?: string;
+    readonly disabled: boolean;
+    /** A cell of the wide table: no frame until hovered. */
+    readonly bare: boolean;
+    readonly onChange: (next: string) => void;
+  }) => ReactNode;
+  readonly text: (value: string, values: Values) => ReactNode;
+}
+
 export interface LinesSpec {
+  /** Cells drawn by the caller, by field name (see `CustomCell`). */
+  readonly custom?: Readonly<Record<string, CustomCell>>;
   readonly cells: readonly LineCell[];
   /** The table is drawn from this width of its own (px); narrower, each line is a card. */
   readonly tableFrom: number;
@@ -757,6 +779,8 @@ export function LinesEditor({
           {inheritedText(field.name) ?? '–'}
         </span>
       );
+    const custom = spec.custom?.[field.name];
+    if (custom) return custom.text(value, values);
     if (field.dynamicLink)
       return (
         <DynamicLinkText
@@ -876,6 +900,19 @@ export function LinesEditor({
       spec.enterField === name
         ? (event: KeyboardEvent<HTMLInputElement>) => onEnter(index, event)
         : undefined;
+    const custom = spec.custom?.[name];
+    if (custom)
+      return custom.control({
+        id,
+        label,
+        value,
+        values,
+        invalid,
+        describedBy,
+        disabled: locked,
+        bare: inTable,
+        onChange: (next) => setValue(row.key, name, next),
+      });
     if (field.dynamicLink)
       return (
         <DynamicLinkPicker

@@ -3,6 +3,13 @@
  * with, how a screen's filters live on the URL, how an amount and a balance are written, and where a voucher opens.
  */
 
+import {
+  dimensionQuery,
+  isDimensionFilterName,
+  readDimensionFilters,
+  type DimensionFilters,
+} from './dimension-filters.js';
+
 export interface DrCr {
   readonly debit: number;
   readonly credit: number;
@@ -39,6 +46,9 @@ export interface LedgerRow {
   readonly balance: number;
   /** The key of the group the row belongs to (`LedgerGroup.key`); empty when ungrouped. */
   readonly group: string | null;
+  /** The project and the five dimensions of the line (record ids): only when the report includes them, and never on a row that is several lines. */
+  readonly project?: string | null;
+  readonly dimensions?: readonly (string | null)[];
 }
 
 export interface LedgerGroup {
@@ -190,7 +200,7 @@ export const yearStart = (now: Date = new Date()): string =>
 
 export type ReportKind = 'generalLedger' | 'partyLedger' | 'trialBalance';
 
-export interface LedgerFilters {
+export interface LedgerFilters extends DimensionFilters {
   readonly from: string;
   readonly to: string;
   readonly accounts: readonly string[];
@@ -205,9 +215,11 @@ export interface LedgerFilters {
   readonly showOpeningEntries: boolean;
   /** The reversal lines of cancelled vouchers under the immutable ledger; on unless the URL says `showReversals=0`. */
   readonly showReversals: boolean;
+  /** The columns of the project and the dimensions (`include_dimensions`); on unless the URL says `includeDimensions=0`. */
+  readonly includeDimensions: boolean;
 }
 
-export interface TrialFilters {
+export interface TrialFilters extends DimensionFilters {
   readonly from: string;
   readonly to: string;
   readonly costCenters: readonly string[];
@@ -265,6 +277,8 @@ export function readLedgerFilters(
     showCancelled: flag(params.get('showCancelled')),
     showOpeningEntries: flag(params.get('showOpeningEntries')),
     showReversals: params.get('showReversals') !== '0',
+    includeDimensions: params.get('includeDimensions') !== '0',
+    ...readDimensionFilters(params),
   };
 }
 
@@ -286,6 +300,7 @@ export function readTrialFilters(
       params.get('withPeriodClosingEntryForOpening') !== 'false',
     withPeriodClosingEntryForCurrentPeriod:
       params.get('withPeriodClosingEntryForCurrentPeriod') !== 'false',
+    ...readDimensionFilters(params),
   };
 }
 
@@ -315,6 +330,10 @@ export function ledgerQuery(
     ...(filters.showCancelled ? { showCancelled: 'true' } : {}),
     ...(filters.showOpeningEntries ? { showOpeningEntries: 'true' } : {}),
     ...(filters.showReversals ? {} : { showReversals: 'false' }),
+    ...(kind === 'generalLedger' && !filters.includeDimensions
+      ? { includeDimensions: 'false' }
+      : {}),
+    ...dimensionQuery(filters),
   };
 }
 
@@ -338,6 +357,7 @@ export function trialQuery(filters: TrialFilters): Record<string, string> {
     ...(filters.withPeriodClosingEntryForCurrentPeriod
       ? {}
       : { withPeriodClosingEntryForCurrentPeriod: 'false' }),
+    ...dimensionQuery(filters),
   };
 }
 
@@ -349,7 +369,10 @@ export function exportFilters(
   for (const [name, value] of Object.entries(query)) {
     if (value === 'true') out[name] = true;
     else if (value === 'false') out[name] = false;
-    else if (['accounts', 'parties', 'costCenters'].includes(name))
+    else if (
+      ['accounts', 'parties', 'costCenters'].includes(name) ||
+      isDimensionFilterName(name)
+    )
       out[name] = value.split(',').filter(Boolean);
     else out[name] = value;
   }

@@ -834,6 +834,7 @@ const zhCN: AppResource = {
         description: '供应商和供应商分组。',
       },
     },
+    ...accountingDimension.catalogScreens,
     groups: {
       salesGoods: '商品与价格',
       salesCustomers: '客户',
@@ -848,6 +849,7 @@ const zhCN: AppResource = {
       accountingDocuments: '单据',
       salesDocuments: '单据',
       purchasingDocuments: '单据',
+      ...accountingDimension.catalogGroups,
     },
     uom: {
       title: '计量单位',
@@ -3329,6 +3331,8 @@ const zhCN: AppResource = {
         defaultIncomeAccount: '默认收入科目',
         defaultExpenseAccount: '默认销货成本科目',
         ignoreAccountClosingBalance: '报表忽略关账余额',
+        enableAccountingDimensions: '在单据上启用会计维度',
+        disableIncludeDimensions: '总账默认隐藏维度列',
         pcvJobTimeout: '结转任务超时',
         defaultDiscountAccount: '默认付款折扣科目',
         writeOffAccount: '核销科目',

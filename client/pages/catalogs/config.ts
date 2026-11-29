@@ -5,6 +5,9 @@ import {
   CalendarX2,
   ClipboardList,
   Contact,
+  FolderKanban,
+  Layers,
+  ListFilter,
   CreditCard,
   Landmark,
   Percent,
@@ -52,7 +55,10 @@ export type CatalogKey =
   | 'modeOfPayment'
   | 'salesTaxesAndChargesTemplate'
   | 'purchaseTaxesAndChargesTemplate'
-  | 'itemTaxTemplate';
+  | 'itemTaxTemplate'
+  | 'project'
+  | 'accountingDimension'
+  | 'accountingDimensionFilter';
 
 export type CatalogModuleKey = 'sales' | 'stock' | 'accounting' | 'purchasing';
 
@@ -127,6 +133,13 @@ export interface CatalogConfig {
   readonly searchChoices?: readonly string[];
   /** String fields that hold a role key, drawn as a choice among the roles (the exempted role of an accounting period). */
   readonly roleFields?: readonly string[];
+  /**
+   * String fields that name a catalog the books can hang a dimension on, drawn as a choice among them: `dimension` lists the
+   * catalogs a dimension can be made of (the "Document Type" of an accounting dimension), `filter` lists those and the cost
+   * centres and projects (the "Accounting Dimension" of a dimension filter). Choosing one in a new record also names the record
+   * after it (`accounting_dimension.js` `document_type`). See `source-field.tsx`.
+   */
+  readonly sourceFields?: Readonly<Record<string, 'dimension' | 'filter'>>;
   /** A translation key for the search box's placeholder where it names more than code and name. */
   readonly searchHint?: string;
   /** Catalog-link fields with their own box on the toolbar, beside the Filter button; the box and its chip agree. */
@@ -512,6 +525,86 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     createAs: 'drawer',
     drawer: 'record',
   },
+  project: {
+    key: 'project',
+    noOwner: true,
+    icon: FolderKanban,
+    // project.json: the name, the status, the dates, the customer and the cost centre; the long notes are a fold-free text.
+    columns: [
+      { field: 'name' },
+      { field: 'status', keep: true },
+      { field: 'customer' },
+      { field: 'expectedEndDate' },
+    ],
+    hidden: ['expectedStartDate', 'costCenter', 'notes'],
+    filters: ['status', 'customer', 'expectedStartDate', 'expectedEndDate'],
+    card: ['status', 'customer'],
+    form: [
+      {
+        rows: [
+          'code',
+          'name',
+          'status',
+          'customer',
+          'costCenter',
+          'expectedStartDate',
+          'expectedEndDate',
+          'notes',
+        ],
+      },
+    ],
+    createAs: 'drawer',
+    drawer: 'record',
+  },
+  accountingDimension: {
+    key: 'accountingDimension',
+    noOwner: true,
+    icon: Layers,
+    hideCode: true,
+    // accounting_dimension.json: the catalog its values come from, set once, and the name (the "label"); `fieldname` of ERPNext is
+    // the ledger column the server gives (`slot`), shown as a column that starts hidden.
+    columns: [{ field: 'name' }, { field: 'documentType', keep: true }],
+    hidden: ['slot'],
+    filters: ['documentType'],
+    card: ['documentType'],
+    sourceFields: { documentType: 'dimension' },
+    lockedOnEdit: ['documentType'],
+    form: [{ rows: ['documentType', 'name'] }],
+    createAs: 'drawer',
+    drawer: 'record',
+  },
+  accountingDimensionFilter: {
+    key: 'accountingDimensionFilter',
+    noOwner: true,
+    icon: ListFilter,
+    hideCode: true,
+    // accounting_dimension_filter.json: "Allow or restrict" shows only while the restriction on values is on
+    // (`depends_on: eval:doc.apply_restriction_on_values == 1`); the two tables are below.
+    columns: [
+      { field: 'name' },
+      { field: 'accountingDimension', keep: true },
+      { field: 'allowOrRestrict' },
+    ],
+    filters: ['accountingDimension', 'allowOrRestrict'],
+    card: ['accountingDimension', 'allowOrRestrict'],
+    sourceFields: { accountingDimension: 'filter' },
+    lockedOnEdit: ['accountingDimension'],
+    depends: {
+      allowOrRestrict: { field: 'applyRestrictionOnValues', filled: true },
+    },
+    form: [
+      {
+        rows: [
+          'name',
+          'accountingDimension',
+          'applyRestrictionOnValues',
+          'allowOrRestrict',
+        ],
+      },
+    ],
+    createAs: 'drawer',
+    drawer: 'record',
+  },
   account: {
     key: 'account',
     icon: BookOpenText,
@@ -819,6 +912,9 @@ export const CATALOG_ICONS: Readonly<Record<CatalogKey, LucideIcon>> = {
   salesTaxesAndChargesTemplate: Receipt,
   purchaseTaxesAndChargesTemplate: ReceiptText,
   itemTaxTemplate: Percent,
+  project: FolderKanban,
+  accountingDimension: Layers,
+  accountingDimensionFilter: ListFilter,
 };
 
 /** The subsystem a catalog's data belongs to (server/catalogs/types.ts). */
@@ -846,4 +942,7 @@ export const CATALOG_SUBSYSTEM: Readonly<Record<CatalogKey, CatalogModuleKey>> =
     salesTaxesAndChargesTemplate: 'accounting',
     purchaseTaxesAndChargesTemplate: 'accounting',
     itemTaxTemplate: 'accounting',
+    project: 'accounting',
+    accountingDimension: 'accounting',
+    accountingDimensionFilter: 'accounting',
   };

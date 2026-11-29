@@ -1,3 +1,4 @@
+import { DIMENSION_FILTER_NAMES } from './dimension-filters.js';
 import { useCallback, useMemo } from 'react';
 
 import { usePageSearchParams } from '#hooks/use-page-search';
@@ -22,7 +23,13 @@ import { backToFirstPage, readPaging } from './use-report-paging.js';
 export type AgingPatch = Partial<AgingFilters>;
 
 const FLAGS = ['groupByParty', 'showRemarks', 'showGlBalance'] as const;
-const LISTS = ['parties', 'costCenters', 'ranges', 'was'] as const;
+const LISTS = [
+  'parties',
+  'costCenters',
+  'ranges',
+  'was',
+  ...DIMENSION_FILTER_NAMES,
+] as const;
 const TEXTS = [
   'reportDate',
   'ageingBasedOn',
