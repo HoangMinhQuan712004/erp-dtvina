@@ -13,7 +13,7 @@ The PDF is the default; the filled Word or Excel file is the second choice. Noth
 | Data                  | `server/print/dto.ts` (documents), `server/print/report-data.ts` (B01 to B03 and the statements), `server/print/tags.ts`      |
 | Service               | `server/print/service.ts` (`PrintService`, `printServiceToken`), provider `server/providers/print.ts`, routes `server/routes/print.ts` |
 | Shipped templates     | `server/print/templates/*.docx` and `server/print/shipped-templates.ts` (the same files as base64, because `tsc` carries no `.docx`), both written by `scripts/print/build-templates.ts`, seeded by `server/print/seeds.ts`; change a template by changing the script and running it |
-| Client                | `client/components/print/` (`PrintDialog`, `usePrint`, `PrintButton`), admin `client/pages/print/`, strings `client/locales/print/` |
+| Client                | `client/components/print/` (`PrintDialog`, `PdfPages` with its reader `pdf-engine.ts`, `usePrint`, `PrintButton`), admin `client/pages/print/`, strings `client/locales/print/` |
 
 ## Choices that are fixed
 
@@ -31,6 +31,12 @@ The PDF is the default; the filled Word or Excel file is the second choice. Noth
 - One record prints at once; more than one (at most 100) and large reports run as a background job (`printRuns`,
   `GET /api/print/runs/:id`, file kept 7 days). Several records become one PDF in the order given.
 - The letterhead comes from the company settings; the dialog has a switch for "no header".
+- The preview is `pdfjs-dist` (a `devDependency`, pinned `5.6.205`, the "legacy" build for older phones) drawing every page on a
+  canvas, not the browser's PDF viewer in a frame: Chrome on Android does not draw a frame's PDF, Safari on iOS shows only
+  its first page and headless Chromium has none. "In" opens the PDF in a new tab for the browser to print (a frame's
+  PDF cannot be printed on a phone); if the tab is refused the file is saved. Tests look for
+  `[data-slot="print-pdf-page"][data-drawn="true"]`. Pages fit the width of the box, so on a phone the text is small and a
+  person zooms the page or opens the PDF.
 
 ## Writing a template
 
@@ -39,7 +45,11 @@ Tags are Carbone's: `{d.number}`, `{d.postingDate}`, loops with `{d.items[i].nam
 rules the data keeps:
 
 - Dates are `dd/MM/yyyy` text with `Raw`, `Day`, `Month`, `Year` beside them (`{d.postingDateDay}`); no ISO date or UUID
-  reaches a template. Amounts come as a number and as `...Text` (grouped with dots) and `...Words` (in Vietnamese).
+  reaches a place a person reads (`...Raw` is for formulas and no shipped template prints it). A statement's column titles
+  are never the engine's own (they are dates): B01 prints "Số cuối năm" and "Số đầu năm" (or "Cùng kỳ năm trước", "Kỳ
+  trước" when the screen compares so), B02 and B03 "Năm nay" and "Năm trước"; the tree reports show their column titles
+  through `readableLabel` (`2026-01-01~2026-12-31` as `01/01/2026 - 31/12/2026`). `tests/server/print-report-dates.test.ts`
+  walks the data and prints the shipped statements to check it. Amounts come as a number and as `...Text` (grouped with dots) and `...Words` (in Vietnamese).
 - A catalog field is `{ id, code, name, label }`; a choice is `{ value, label }`. Lines are arrays and an empty array
   prints no rows.
 - Common: `company.*`, `letterhead`, `printedAt*`, `printedBy`, `typeTitle`.
@@ -60,8 +70,10 @@ group on timeout (`PRINT_CONVERT_TIMEOUT_MS`, default 60000); the directory is r
 conversion runs at once in a process; `CarboneRenderer.leftovers()` lists directories a job left behind and must be
 empty after any job. Run LibreOffice one at a time on the 8 GB dev machine. Fonts: the shipped templates use Times New
 Roman, which Liberation Serif replaces; a PDF shows broken diacritics only when no such font is installed
-([build-and-deploy.md](build-and-deploy.md)). LibreOffice Calc is not installed on the dev machine, so an Excel template
-prints PDF only where Calc exists; the error says so.
+([build-and-deploy.md](build-and-deploy.md)). An Excel template needs LibreOffice Calc (`libreoffice-calc`, installed on the
+dev machine and checked 2026-11-30: an uploaded `.xlsx` fills and prints to PDF); where Calc is missing the error says so.
+A sheet wider than one A4 page prints its extra columns on the next page: the template's author sets the page to fit one
+page wide in Excel, the print does not rescale it.
 
 ## Rules for writes
 
@@ -75,5 +87,6 @@ DTO or report data and its test, never by editing a shipped template alone.
 
 `tests/server/print-renderer.test.ts` (checks, render of 0/1/many lines, special characters, missing converter, timeout,
 cleanup), `tests/server/print-routes.test.ts` (401, 403 for each right, refused uploads, revisions, default and delete
-rules, shipped templates' tags), `tests/database/print-templates-migration.test.ts`. A change to a shipped template needs
+rules, shipped templates' tags), `tests/database/print-templates-migration.test.ts`, `tests/server/print-report-dates.test.ts` (no ISO date on a statement's print),
+`tests/client/print-pdf-pages.test.tsx` (pages drawn, read error, draw error, retry) and `tests/playwright/print-flows.test.ts`. A change to a shipped template needs
 a PDF opened and looked at (`pdftoppm -r 50`), at least one record with several lines.

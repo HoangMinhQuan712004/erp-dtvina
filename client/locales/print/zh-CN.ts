@@ -11,6 +11,8 @@ export const print = {
     frameTitle: '打印预览',
     preparing: '正在生成打印件',
     progress: '已打印 {{done}} / {{total}}',
+    drawing: '正在绘制页面',
+    pageOf: '第 {{page}} 页，共 {{total}} 页',
     retry: '重试',
     print: '打印',
     downloadPdf: '下载 PDF',
@@ -27,6 +29,7 @@ export const print = {
     cashFlow: '现金流量表',
   },
   errors: {
+    PDF_VIEW_FAILED: '无法显示打印预览：{{reason}}',
     GENERIC: '无法打印。请重试，若仍失败请联系管理员。',
     NO_TEMPLATE: '此类型没有启用的打印模板。请管理员在系统设置的“打印模板”中添加。',
     PRINT_DENIED: '你没有打印权限。',

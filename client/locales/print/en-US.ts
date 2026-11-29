@@ -11,6 +11,8 @@ export const print = {
     frameTitle: 'Print',
     preparing: 'Preparing the print',
     progress: 'Printed {{done}} of {{total}}',
+    drawing: 'Drawing the pages',
+    pageOf: 'Page {{page}} of {{total}}',
     retry: 'Try again',
     print: 'Print',
     downloadPdf: 'Download PDF',
@@ -27,6 +29,7 @@ export const print = {
     cashFlow: 'Cash Flow',
   },
   errors: {
+    PDF_VIEW_FAILED: 'The print could not be shown: {{reason}}',
     GENERIC: 'It could not be printed. Try again, and tell an administrator if it keeps failing.',
     NO_TEMPLATE: 'No print template is turned on for this. An administrator adds one in System settings, Print templates.',
     PRINT_DENIED: 'You may not print.',

@@ -108,11 +108,11 @@ export default function PrintTagsPage(): ReactElement {
             <TableBody>
               {tags.data.tags.map((row) => (
                 <TableRow key={row.tag}>
-                  <TableCell className='font-mono text-xs'>
+                  <TableCell className='min-w-56 font-mono text-xs'>
                     <Button
                       variant='ghost'
                       size='sm'
-                      className='h-auto max-w-56 px-1 text-left font-mono text-xs break-all whitespace-normal pointer-coarse:min-h-11'
+                      className='h-auto max-w-72 px-1 text-left font-mono text-xs break-words whitespace-normal pointer-coarse:min-h-11'
                       onClick={() => void copy(row.tag)}
                       aria-label={t('print.admin.tags.copy', { tag: row.tag })}
                     >

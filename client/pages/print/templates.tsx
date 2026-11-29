@@ -45,6 +45,7 @@ export default function PrintTemplatesPage(): ReactElement {
         enableHiding: false,
         cell: ({ row }) => (
           <CellStack
+            wrap='full'
             primary={row.original.name}
             secondary={row.original.description ?? undefined}
           />

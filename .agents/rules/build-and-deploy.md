@@ -70,8 +70,7 @@ HTTPS. See [notifications.md](notifications.md).
 ## LibreOffice and fonts for printing
 
 "In theo mẫu" ([print.md](print.md)) needs three things on every server that prints, in the image and on a bare host:
-LibreOffice Writer (`.docx` to PDF; the dev machine has 7.3.7), LibreOffice Calc (`.xlsx` to PDF; the dev machine does
-not have it, so an Excel template prints only as Excel there), `poppler-utils` (`pdfunite` joins several PDFs) and fonts
+LibreOffice Writer (`.docx` to PDF; the dev machine has 7.3.7), LibreOffice Calc (`.xlsx` to PDF; the dev machine has it since 2026-11-30), `poppler-utils` (`pdfunite` joins several PDFs) and fonts
 with Vietnamese diacritics (`fonts-liberation` stands in for Times New Roman and Arial). The `Dockerfile` installs them in
 the runtime stage with `--no-install-recommends`, about 300 MB. Without them a PDF print fails with `CONVERTER_MISSING`
 and the person can still download Word or Excel. Check with `soffice --version`, `pdfunite -v` and

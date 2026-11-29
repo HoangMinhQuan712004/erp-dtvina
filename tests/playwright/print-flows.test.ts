@@ -8,7 +8,7 @@ import JSZip from 'jszip';
 
 // "In theo mẫu" against the running application. Marked data: the template is named "[e2e] ..." and deleted at the end;
 // the shipped default is set back.
-//   1  A receipt's "⋯" menu has "In"; the screen opens with the default template and a PDF in the frame.
+//   1  A receipt's "⋯" menu has "In"; the screen opens with the default template and the PDF's pages drawn on canvases.
 //   2  "Tải Word" downloads a .docx with the receipt number inside.
 //   3  Settings > Mẫu in: upload a revised receipt template, make it the default.
 //   4  The receipt's print screen now preselects it (the PDF carries the "[E2E]" mark in its title).
@@ -53,7 +53,15 @@ test('upload a revised receipt template, make it default, print a receipt on it,
   await page.getByRole('button', { name: 'Thao tác khác' }).first().click();
   await page.getByRole('menuitem', { name: 'In', exact: true }).click();
   const dialog = page.getByRole('dialog').filter({ hasText: receipt!.number });
-  await expect(dialog.locator('iframe')).toBeVisible({ timeout: 90_000 });
+  // The preview is pdf.js canvases (a headless browser has no PDF viewer): the first page is drawn, not blank.
+  const firstPage = dialog.locator('[data-slot="print-pdf-page"][data-drawn="true"]').first();
+  await expect(firstPage).toBeVisible({ timeout: 90_000 });
+  const inked = await firstPage.evaluate((canvas: HTMLCanvasElement) => {
+    const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+    for (let i = 0; i < data.length; i += 4) if (data[i]! < 128) return true;
+    return false;
+  });
+  expect(inked, 'the page has dark ink on it').toBe(true);
   await expect(dialog.getByRole('button', { name: 'Tải PDF' })).toBeEnabled({ timeout: 90_000 });
   await shot(page, 'print-dialog-1440-light');
 

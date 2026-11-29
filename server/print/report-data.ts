@@ -61,8 +61,8 @@ export function reportTags(key: string): TagInfo[] {
   const target = reportTarget(key);
   if (!target) return [];
   const common: TagInfo[] = [
-    tag('period.curLabel', 'Số cuối kỳ'),
-    tag('period.prevLabel', 'Số đầu kỳ'),
+    tag('period.curLabel', 'Số cuối năm'),
+    tag('period.prevLabel', 'Số đầu năm'),
     tag('period.startText', '01/01/2026', 'date'),
     tag('period.endText', '31/12/2026', 'date'),
     tag('period.text', 'Từ ngày 01/01/2026 đến ngày 31/12/2026'),
@@ -102,14 +102,49 @@ interface ColumnLike {
   readonly to: string;
 }
 
-function periodOf(columns: readonly ColumnLike[], asAt: boolean) {
+const ISO_DATE = /\d{4}-\d{2}-\d{2}/gu;
+
+/** A column's title from the engine as people read it: every `2026-12-31` in it as `31/12/2026`, `~` as a dash. */
+export function readableLabel(label: string): string {
+  return label
+    .replace(ISO_DATE, (iso) => dateParts(iso)?.text ?? iso)
+    .replace(/\s*~\s*/gu, ' - ');
+}
+
+/**
+ * The two column titles of a statement of Thông tư 99 (`docs/design/accounting-fields/gd2-bao-cao.md`, section 6): "Số
+ * cuối năm" and "Số đầu năm" for B01, "Năm nay" and "Năm trước" for B02 and B03. The engine's own titles are the dates
+ * of the columns, which are for the screen's header and not for a form the tax office reads.
+ */
+export function tt99ColumnTitles(
+  report: 'b01' | 'b02' | 'b03',
+  compareWith?: string,
+): { readonly cur: string; readonly prev: string } {
+  if (report === 'b01') {
+    const prev =
+      compareWith === 'priorYear'
+        ? 'Cùng kỳ năm trước'
+        : compareWith === 'previousPeriod'
+          ? 'Kỳ trước'
+          : 'Số đầu năm';
+    return { cur: 'Số cuối năm', prev };
+  }
+  const prev = compareWith === 'previousPeriod' ? 'Kỳ trước' : 'Năm trước';
+  return { cur: 'Năm nay', prev };
+}
+
+function periodOf(
+  columns: readonly ColumnLike[],
+  asAt: boolean,
+  titles?: { readonly cur: string; readonly prev: string },
+) {
   const first = columns[0];
   const second = columns[1];
   const start = dateParts(first?.from)?.text ?? '';
   const end = dateParts(first?.to)?.text ?? '';
   return {
-    curLabel: first?.label ?? '',
-    prevLabel: second?.label ?? '',
+    curLabel: titles?.cur ?? readableLabel(first?.label ?? ''),
+    prevLabel: second ? (titles?.prev ?? readableLabel(second.label)) : '',
     startText: asAt ? end : start,
     endText: end,
     // "Tại ngày" for a statement of a day (the balance sheet), "Từ ngày … đến ngày …" for one of a period.
@@ -121,11 +156,12 @@ function periodOf(columns: readonly ColumnLike[], asAt: boolean) {
 export function tt99Data(
   result: TemplateResult,
   method: 'indirect' | 'direct',
-  asAt: boolean,
+  report: 'b01' | 'b02' | 'b03',
+  compareWith?: string,
 ): Record<string, unknown> {
   const columns = result.columns;
   const data: Record<string, unknown> = {
-    period: periodOf(columns, asAt),
+    period: periodOf(columns, report === 'b01', tt99ColumnTitles(report, compareWith)),
     currency: result.currency,
     currencyName: result.currency === 'VND' ? 'Đồng' : result.currency,
     method: { value: method, label: method === 'direct' ? 'Trực tiếp' : 'Gián tiếp' },
@@ -157,7 +193,7 @@ export function treeData(
     currencyName: result.currency === 'VND' ? 'Đồng' : result.currency,
   };
   data.cols = Object.fromEntries(
-    columns.map((column, at) => [`c${at + 1}`, column.label]),
+    columns.map((column, at) => [`c${at + 1}`, readableLabel(column.label)]),
   );
   data.rows = result.rows.map((row) => {
     const label = labelOf(row);

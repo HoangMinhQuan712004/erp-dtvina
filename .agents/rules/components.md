@@ -1506,3 +1506,12 @@ Mỗi luật nằm ở một component gốc; màn báo cáo mới không phải
 6. **Nút bật tắt trong thanh công cụ cao 44px trên màn cảm ứng** (`ToggleChip`: `pointer-coarse:h-11`), không dùng vùng bấm ẩn bằng `::after`, vì ô cao 28px hiện ra vẫn là ô nhỏ. Ô "Dự án" ở dòng chứng từ chỉ hiện khi công ty bật chiều kế toán (hoặc dòng đã có dự án), ở mọi màn nhập: tắt cài đặt thì ô biến mất cùng các chiều khác.
 
 **Trạng thái cần mở trước khi báo xong một báo cáo:** Sổ nhật ký trang 1, trang 2, đổi cỡ trang, đổi bộ lọc (về trang 1) ở 1440/1024/768/390; một trang mà Đối tượng và Diễn giải đều trống; Lãi gộp và lãi ròng, Tổng hợp công nợ, Số dư theo chiều ở bốn bề rộng, sáng và tối (không cuộn ngang ở 768); tờ khai GTGT: bấm "Chỉnh" ở một dòng hai số và ở một dòng một số, lưu với lý do rỗng (bị chặn) rồi có lý do; thanh bên ở 1440 và ngăn kéo 768 (nhóm báo cáo gập đúng, tối đa hai tầng); thanh công cụ báo cáo trên màn cảm ứng đo cao nút bật tắt bằng script.
+
+## In theo mẫu, lượt 2: xem PDF, tên mẫu, bảng thẻ (2026-11-30)
+
+1. **Không nhúng trình xem PDF của trình duyệt vào `iframe` để xem trước.** Chromium headless không có trình xem PDF, Chrome Android không vẽ, Safari iOS chỉ hiện trang đầu. Xem trước PDF là `PdfPages` (`#components/print/pdf-pages`): `pdfjs-dist` vẽ từng trang lên một `canvas`, cuộn dọc, vừa bề rộng khung và vẽ lại khi khung đổi rộng. Có ba trạng thái: đang vẽ, lỗi kèm lý do, nút "Thử lại". Test và Playwright tìm `[data-slot="print-pdf-page"][data-drawn="true"]`, không tìm `iframe`.
+2. **Nút "In" mở PDF ở tab mới** (`window.open` ngay trong lượt bấm); trình duyệt chặn tab thì tải tệp về. Không in qua iframe ẩn: điện thoại không in được PDF nằm trong khung.
+3. **Tên một thứ người dùng phải đọc đủ (tên mẫu in) không bị cắt "...".** Ô tên dùng `CellStack wrap='full'` (xuống dòng hết cỡ, cả dòng mô tả); `wrap` thường chỉ chặn ở hai dòng, `truncate` chỉ cho ô phụ.
+4. **Cột mã/thẻ chữ đơn cách (`font-mono`) có chiều rộng tối thiểu (`min-w-56`) và ngắt ở dấu chấm, không ngắt từng ký tự** (`break-words`, không `break-all`): ở 390 bảng cuộn ngang thay vì bẻ `{d.company.name}` thành cột chữ đứng.
+
+**Trạng thái cần mở:** màn In của một chứng từ và của một lô (6 chứng từ) ở 1440/1024/768/390 sáng và tối, thấy chữ trên trang PDF; quản trị Mẫu in: danh sách (tên dài xuống dòng), ngăn chi tiết, hộp tải lên, ba tab Thẻ dữ liệu, Tiêu đề, Nhật ký.

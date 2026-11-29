@@ -11,6 +11,8 @@ export const print = {
     frameTitle: 'Bản in',
     preparing: 'Đang tạo bản in',
     progress: 'Đã in {{done}} trên {{total}} bản',
+    drawing: 'Đang vẽ các trang',
+    pageOf: 'Trang {{page}} trên {{total}}',
     retry: 'Thử lại',
     print: 'In',
     downloadPdf: 'Tải PDF',
@@ -27,6 +29,7 @@ export const print = {
     cashFlow: 'Báo cáo lưu chuyển tiền tệ',
   },
   errors: {
+    PDF_VIEW_FAILED: 'Không hiển thị được bản in: {{reason}}',
     GENERIC: 'Không in được. Hãy thử lại, nếu vẫn lỗi hãy báo quản trị.',
     NO_TEMPLATE: 'Chưa có mẫu in nào đang bật cho loại này. Quản trị viên thêm mẫu ở Cài đặt hệ thống, mục Mẫu in.',
     PRINT_DENIED: 'Bạn chưa có quyền in.',

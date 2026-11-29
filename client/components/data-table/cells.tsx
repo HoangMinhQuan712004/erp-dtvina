@@ -19,20 +19,32 @@ export function CellStack({
   readonly primary: ReactNode;
   readonly secondary?: ReactNode;
   readonly className?: string;
-  /** The first line may take two lines before it is cut. */
-  readonly wrap?: boolean;
+  /**
+   * `true`: the first line may take two lines before it is cut. `'full'`: both lines wrap as far as they need and are
+   * never cut (a name an accountant chose and must read whole, such as a print template's).
+   */
+  readonly wrap?: boolean | 'full';
 }): ReactElement {
   return (
     <span className={cn('flex min-w-0 flex-col', className)}>
       <span
         className={
-          wrap ? 'line-clamp-2 break-words whitespace-normal' : 'truncate'
+          wrap === 'full'
+            ? 'break-words whitespace-normal'
+            : wrap
+              ? 'line-clamp-2 break-words whitespace-normal'
+              : 'truncate'
         }
       >
         {primary}
       </span>
       {secondary ? (
-        <span className='truncate text-xs text-muted-foreground'>
+        <span
+          className={cn(
+            'text-xs text-muted-foreground',
+            wrap === 'full' ? 'break-words whitespace-normal' : 'truncate',
+          )}
+        >
           {secondary}
         </span>
       ) : null}

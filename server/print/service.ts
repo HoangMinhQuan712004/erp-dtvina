@@ -1363,7 +1363,12 @@ export class PrintService {
         request.filters,
       )) as Parameters<typeof tt99Data>[0];
       return {
-        data: { ...tt99Data(result, method, which === 'b01'), typeTitle: title },
+        data: { ...tt99Data(
+          result,
+          method,
+          which,
+          typeof request.filters.compareWith === 'string' ? request.filters.compareWith : undefined,
+        ), typeTitle: title },
         title,
       };
     }

@@ -6,7 +6,7 @@ import {
   PrinterIcon,
   RefreshCwIcon,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
 
 import { Loading } from '#components/loading';
 import { TouchSwitch } from '#components/touch-switch';
@@ -37,6 +37,7 @@ import {
   type PrintLabels,
   type PrintTarget,
 } from './model.js';
+import { PdfPages } from './pdf-pages.js';
 
 const AUTO = 'auto';
 const POLL_MS = 1000;
@@ -90,7 +91,6 @@ export function PrintDialog({
   // effect having to set state before it starts.
   const [stored, setStored] = useState<{ readonly forKey: string; readonly view: View }>();
   const [attempt, setAttempt] = useState(0);
-  const frameRef = useRef<HTMLIFrameElement>(null);
   const [busy, setBusy] = useState(false);
 
   const labelsNow: PrintLabels | undefined =
@@ -216,17 +216,14 @@ export function PrintDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, templates.data, labels, templateId, letterhead, ids, filters, method, key, attempt, preview, runKey]);
 
+  // "In" opens the PDF in a tab of its own and the browser's own viewer prints it from there. Printing a PDF held in a
+  // hidden frame was tried first and left out: Chrome on Android and Safari on iOS do not print a frame's PDF, and a
+  // tab opened by a tap works on every machine. When the browser refuses the tab, the file is saved instead.
   const printNow = useCallback(() => {
-    const win = frameRef.current?.contentWindow;
     if (view.state !== 'ready') return;
-    try {
-      win?.focus();
-      win?.print();
-    } catch {
-      // Some browsers do not let a page print a PDF in a frame: the PDF opens in a tab and prints from there.
-      window.open(view.url, '_blank', 'noopener');
-    }
-  }, [view]);
+    const tab = window.open(view.url, '_blank');
+    if (!tab) void saveBlob(view.blob, `${target.fileName}.pdf`);
+  }, [view, target.fileName]);
 
   const fileBase = target.fileName;
   const downloadPdf = () => {
@@ -331,12 +328,7 @@ export function PrintDialog({
           className='bg-muted/40 relative min-h-0 flex-1 overflow-hidden rounded-md border'
         >
           {view.state === 'ready' ? (
-            <iframe
-              ref={frameRef}
-              src={view.url}
-              title={t('print.dialog.frameTitle')}
-              className='size-full border-0 bg-white'
-            />
+            <PdfPages blob={view.blob} />
           ) : null}
           {view.state === 'loading' ? (
             <div className='flex h-full flex-col items-center justify-center gap-2'>
