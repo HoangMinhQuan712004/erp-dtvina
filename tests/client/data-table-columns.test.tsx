@@ -246,6 +246,19 @@ describe('DataTable selection', () => {
     );
   }
 
+  it('makes the checkbox element itself a 44px square under a finger, and its drawn box 20px (R4 step 0)', async () => {
+    await renderWithApp(<Selectable onArchive={vi.fn()} />, {
+      namespace,
+      namespaces,
+    });
+    for (const box of screen.getAllByRole('checkbox')) {
+      // jsdom has no pointer media: the classes are what styles.css and Tailwind turn into the sizes.
+      expect(box.className).toContain('pointer-coarse:size-11');
+      expect(box.className).toContain('pointer-coarse:before:size-5');
+      expect(box.className).toContain('pointer-coarse:-m-3.5');
+    }
+  });
+
   it('selects a range with Shift, names the count and runs a bulk action', async () => {
     const user = userEvent.setup();
     const archive = vi.fn();

@@ -174,6 +174,22 @@ function LocationProbe(): ReactElement {
   );
 }
 
+/** The numbered pager (R2-B): the current page is the button marked `aria-current`, the last one is the highest number. */
+async function expectPage(page: number, of?: number): Promise<void> {
+  await waitFor(() => {
+    const current = document.querySelector(
+      '[data-slot="data-table-page-number"][aria-current="page"]',
+    );
+    expect(current?.textContent).toBe(String(page));
+    if (of !== undefined) {
+      const numbers = [
+        ...document.querySelectorAll('[data-slot="data-table-page-number"]'),
+      ].map((node) => Number(node.textContent));
+      expect(Math.max(...numbers)).toBe(of);
+    }
+  });
+}
+
 async function renderAt(route = '/orders') {
   const view = await renderWithApp(
     <>
@@ -529,15 +545,15 @@ describe('document list page', () => {
     };
     await renderAt();
     expect(await screen.findByText('SO-1')).toBeInTheDocument();
-    expect(screen.getByText('Page 1 of 3')).toBeInTheDocument();
+    await expectPage(1, 3);
     await user.click(screen.getByRole('button', { name: 'Go to next page' }));
     expect(await screen.findByText('SO-21')).toBeInTheDocument();
     expect(lastQuery()).toMatchObject({ offset: '20' });
     expect(lastQuery()?.count).toBeUndefined();
-    expect(screen.getByText('Page 2 of 3')).toBeInTheDocument();
+    await expectPage(2, 3);
     await user.click(screen.getByRole('button', { name: 'Go to next page' }));
     expect(await screen.findByText('SO-41')).toBeInTheDocument();
-    expect(screen.getByText('Page 3 of 3')).toBeInTheDocument();
+    await expectPage(3, 3);
     // Nothing follows the last page: "next" is off from the server's answer.
     expect(
       screen.getByRole('button', { name: 'Go to next page' }),
@@ -566,13 +582,13 @@ describe('document list page', () => {
     expect(reads).toHaveLength(1);
     expect(reads[0]?.query).toMatchObject({ offset: '980', count: 'true' });
     // A capped count: "Page N" alone, no last page, and "next" still goes on.
-    expect(screen.getByText('Page 50')).toBeInTheDocument();
+    await expectPage(50);
     expect(
       screen.getByRole('button', { name: 'Go to last page' }),
     ).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Go to next page' }));
     expect(await screen.findByText('SO-1001')).toBeInTheDocument();
-    expect(screen.getByText('Page 51')).toBeInTheDocument();
+    await expectPage(51);
     expect(lastQuery()?.count).toBeUndefined();
   });
 
@@ -597,14 +613,14 @@ describe('document list page', () => {
       };
     };
     await renderAt();
-    expect(await screen.findByText('Page 1 of 3')).toBeInTheDocument();
+    await expectPage(1, 3);
     size = 65;
     await user.click(screen.getByRole('button', { name: 'Go to next page' }));
     expect(await screen.findByText('SO-21')).toBeInTheDocument();
-    expect(screen.getByText('Page 2 of 3')).toBeInTheDocument();
+    await expectPage(2, 3);
     await user.click(screen.getByRole('button', { name: 'Go to next page' }));
     // A full page with more after it, although the kept total ended on it: the same page is read again, counting.
-    expect(await screen.findByText('Page 3 of 4')).toBeInTheDocument();
+    await expectPage(3, 4);
     const third = api.mock.calls
       .map(([call]) => call)
       .filter(
@@ -614,13 +630,15 @@ describe('document list page', () => {
       )
       .map((call) => call.query?.count);
     expect(third).toEqual([undefined, 'true']);
-    await user.click(screen.getByRole('button', { name: 'Go to next page' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Go to next page' }),
+    );
     expect(await screen.findByText('SO-61')).toBeInTheDocument();
     // The new last page stays: nothing moves it back to the old one.
-    expect(screen.getByText('Page 4 of 4')).toBeInTheDocument();
+    await expectPage(4, 4);
     expect(search().get('page')).toBe('4');
     expect(
-      screen.getByRole('button', { name: 'Go to next page' }),
+      await screen.findByRole('button', { name: 'Go to next page' }),
     ).toBeDisabled();
   });
 
@@ -644,12 +662,12 @@ describe('document list page', () => {
       };
     };
     await renderAt();
-    expect(await screen.findByText('Page 1 of 3')).toBeInTheDocument();
+    await expectPage(1, 3);
     size = 30;
     await user.click(screen.getByRole('button', { name: 'Go to last page' }));
     // Page 3 came back empty: counted again, the list goes to page 2, which is the last one now.
     expect(await screen.findByText('SO-30')).toBeInTheDocument();
-    expect(screen.getByText('Page 2 of 2')).toBeInTheDocument();
+    await expectPage(2, 2);
     expect(search().get('page')).toBe('2');
     expect(
       api.mock.calls

@@ -133,6 +133,26 @@ import {
 import { cn } from 'cn';
 
 /**
+ * The row and header checkboxes of a table with bulk actions. With a mouse they are the primitive's 16px box. Under a
+ * finger the element itself is a 44px square (a touch target an audit can measure, not an invisible `::after`), its
+ * drawn box stays 20px (a `::before`), and a negative margin leaves the layout box at 16px so no row or card grows.
+ * The unlayered `inset: -0.875rem` of the touch block in styles.css would make the `::after` 100px wide here: `!`
+ * resets it. Application change (2026-11-29, R4 step 0).
+ */
+const SELECT_BOX_CLASS = [
+  'pointer-coarse:-m-3.5 pointer-coarse:size-11 pointer-coarse:border-transparent pointer-coarse:bg-transparent',
+  'pointer-coarse:after:inset-0!',
+  'pointer-coarse:before:absolute pointer-coarse:before:top-1/2 pointer-coarse:before:left-1/2 pointer-coarse:before:size-5',
+  'pointer-coarse:before:-translate-x-1/2 pointer-coarse:before:-translate-y-1/2 pointer-coarse:before:rounded-[4px]',
+  'pointer-coarse:before:border pointer-coarse:before:border-input dark:pointer-coarse:before:bg-input/30',
+  'pointer-coarse:data-checked:border-transparent pointer-coarse:data-checked:bg-transparent',
+  'pointer-coarse:data-checked:before:border-primary pointer-coarse:data-checked:before:bg-primary',
+  'pointer-coarse:data-indeterminate:border-transparent pointer-coarse:data-indeterminate:bg-transparent',
+  'pointer-coarse:data-indeterminate:before:border-primary pointer-coarse:data-indeterminate:before:bg-primary',
+  'pointer-coarse:[&>[data-slot=checkbox-indicator]]:relative',
+].join(' ');
+
+/**
  * One action on the selected rows, in the bar that replaces the header row while rows are selected. The first three
  * not marked `menu` are buttons in the bar, in the order given; the others go under its ⋯.
  */
@@ -606,6 +626,7 @@ export function DataTable<TData, TValue = unknown>({
               enableHiding: false,
               header: ({ table: instance }) => (
                 <Checkbox
+                  className={SELECT_BOX_CLASS}
                   aria-label={t('dataTable.selectPage')}
                   checked={instance.getIsAllPageRowsSelected()}
                   indeterminate={
@@ -620,6 +641,7 @@ export function DataTable<TData, TValue = unknown>({
               ),
               cell: ({ row, table: instance }) => (
                 <Checkbox
+                  className={SELECT_BOX_CLASS}
                   aria-label={t('dataTable.selectRow')}
                   checked={row.getIsSelected()}
                   // The row's own click opens the record; the checkbox only selects.
@@ -2839,7 +2861,8 @@ function HeaderCell<TData>({
           aria-hidden
           title={t('dataTable.columns.resize')}
           data-slot='data-table-resize'
-          className='absolute inset-y-1 -right-1 z-10 w-2 cursor-col-resize touch-none rounded-full'
+          // The last column's handle stays inside the row: sticking out 4px made a table that fits scroll sideways (R4 step 0).
+          className='absolute inset-y-1 -right-1 z-10 w-2 cursor-col-resize touch-none rounded-full in-[th:last-child]:right-0'
           onPointerDown={startResize}
           onClick={(event) => event.stopPropagation()}
         />
