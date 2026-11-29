@@ -3410,6 +3410,7 @@ const viVN: AppResource = {
     dunningType: accountingB13.dunningType,
     dunning: accountingB13.dunning,
     paymentRequest: accountingB13.paymentRequest,
+    processPaymentReconciliation: accountingB13.processPaymentReconciliation,
     journalEntry: {
           onPaidAmount: 'Trên số tiền chi ra',
           onPreviousRowAmount: 'Trên tiền thuế dòng trước',

@@ -104,3 +104,53 @@ describeMigration('202611291700_accounting_payment_request', {
     );
   },
 });
+
+// B13 automatic reconciliation: the process document, its log and the log's allocations, and the three settings.
+describeMigration('202611291800_accounting_auto_reconciliation', {
+  sources,
+  up: async ({ expectCollection }) => {
+    for (const table of [
+      'processPaymentReconciliations',
+      'processPaymentReconciliationLogs',
+      'processPaymentReconciliationLogAllocations',
+    ])
+      await expectCollection(table).toExist();
+    for (const field of [
+      'partyType',
+      'party',
+      'receivablePayableAccount',
+      'fromInvoiceDate',
+      'toInvoiceDate',
+      'fromPaymentDate',
+      'toPaymentDate',
+      'costCenter',
+      'bankCashAccount',
+      'errorLog',
+      'defaultAdvanceAccount',
+      'reconciliationStatus',
+      'runToken',
+      'runClaimedAt',
+    ])
+      await expectCollection('processPaymentReconciliations').toHaveField(field);
+    for (const field of ['processPr', 'status', 'allocated', 'totalAllocations', 'reconciledEntries', 'errorLog'])
+      await expectCollection('processPaymentReconciliationLogs').toHaveField(field);
+    for (const field of ['referenceType', 'referenceName', 'invoiceType', 'invoiceNumber', 'allocatedAmount', 'reconciled', 'attempts', 'lastError', 'costCenter'])
+      await expectCollection('processPaymentReconciliationLogAllocations').toHaveField(field);
+    for (const field of [
+      'autoReconcilePayments',
+      'autoReconciliationJobTrigger',
+      'reconciliationQueueSize',
+    ])
+      await expectCollection('accountSettings').toHaveField(field);
+  },
+  down: async ({ expectCollection }) => {
+    for (const table of [
+      'processPaymentReconciliations',
+      'processPaymentReconciliationLogs',
+      'processPaymentReconciliationLogAllocations',
+    ])
+      await expectCollection(table).not.toExist();
+    await expectCollection('accountSettings').toExist();
+    await expectCollection('accountSettings').not.toHaveField('autoReconcilePayments');
+  },
+});

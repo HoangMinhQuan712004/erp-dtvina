@@ -38,6 +38,8 @@ export const SETTINGS_CHECKS = [
   ['disableIncludeDimensions', false],
   // B13 (gd2-nhac-no-lap-lai-bao-cao.md 2.2): the invoice's screen offers its payment schedule when a payment request is made.
   ['fetchPaymentScheduleInPaymentRequest', true],
+  // B13 (gd2-so-ky-chieu.md 7.1): the schedule that runs the process payment reconciliations is on only when this is.
+  ['autoReconcilePayments', false],
 ] as const;
 
 export type SettingsCheck = (typeof SETTINGS_CHECKS)[number][0];
@@ -64,6 +66,10 @@ export interface SettingsView extends Record<SettingsCheck, boolean> {
    * may take, one type key per line. ERPNext keeps it in a child table of a single doctype; erp2 keeps the keys in one column.
    */
   repostAllowedTypes: string;
+  /** B13, `auto_reconciliation_job_trigger`: minutes between runs of the automatic reconciliation (1 to 59). */
+  autoReconciliationJobTrigger: number;
+  /** B13, `reconciliation_queue_size`: how many different filters one run takes (5 to 100). */
+  reconciliationQueueSize: number;
 }
 
 export const DEFAULT_REPOST_TYPES = [
@@ -94,6 +100,8 @@ export const SETTINGS_FIELDS: readonly string[] = [
   'roundingMethod',
   'pcvJobTimeout',
   'repostAllowedTypes',
+  'autoReconciliationJobTrigger',
+  'reconciliationQueueSize',
 ];
 
 export function settingsView(row: Record<string, unknown>): SettingsView {
@@ -109,6 +117,8 @@ export function settingsView(row: Record<string, unknown>): SettingsView {
     defaultAgeingRange: asString(row.defaultAgeingRange, '30, 60, 90, 120'),
     roundingMethod: row.roundingMethod === 'commercial' ? 'commercial' : 'bankers',
     pcvJobTimeout: Number(row.pcvJobTimeout ?? 0) || 3600,
+    autoReconciliationJobTrigger: Number(row.autoReconciliationJobTrigger ?? 0) || 15,
+    reconciliationQueueSize: Number(row.reconciliationQueueSize ?? 0) || 5,
     repostAllowedTypes: row.repostAllowedTypes
       ? repostTypesOf(row.repostAllowedTypes).join('\n')
       : DEFAULT_REPOST_TYPES.join('\n'),
@@ -193,6 +203,27 @@ export async function updateSettings(
       'ACCOUNTING_SETTINGS_AGEING_RANGE',
       'The ageing range is whole numbers of days that grow, such as 30, 60, 90, 120.',
       'defaultAgeingRange',
+    );
+  // accounts_settings.py:189-200: the trigger is a minute of the hour, the queue holds 5 to 100 filters.
+  if (
+    !Number.isInteger(after.autoReconciliationJobTrigger) ||
+    after.autoReconciliationJobTrigger < 1 ||
+    after.autoReconciliationJobTrigger > 59
+  )
+    throw new AccountingError(
+      'ACCOUNTING_SETTINGS_RECON_TRIGGER',
+      'The minutes between automatic reconciliation runs are a whole number from 1 to 59.',
+      'autoReconciliationJobTrigger',
+    );
+  if (
+    !Number.isInteger(after.reconciliationQueueSize) ||
+    after.reconciliationQueueSize < 5 ||
+    after.reconciliationQueueSize > 100
+  )
+    throw new AccountingError(
+      'ACCOUNTING_SETTINGS_RECON_QUEUE',
+      'The reconciliation queue size is a whole number from 5 to 100.',
+      'reconciliationQueueSize',
     );
   after.defaultAgeingRange = range.join(', ');
   after.repostAllowedTypes = repostTypesOf(after.repostAllowedTypes).join('\n');

@@ -3425,6 +3425,7 @@ const enUS = {
     dunningType: accountingB13.dunningType,
     dunning: accountingB13.dunning,
     paymentRequest: accountingB13.paymentRequest,
+    processPaymentReconciliation: accountingB13.processPaymentReconciliation,
           onPaidAmount: 'On paid amount',
           onPreviousRowAmount: 'On previous row amount',
           onPreviousRowTotal: 'On previous row total',

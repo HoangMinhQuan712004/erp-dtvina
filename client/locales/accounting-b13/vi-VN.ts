@@ -1,4 +1,4 @@
-/** B13 words (server part): the dunning, the dunning type and the payment request; see `vi-VN.ts`. */
+/** B13 words (server part): the dunning, the dunning type, the payment request and the automatic reconciliation; see `vi-VN.ts`. */
 
 export const errors = {
   ACCOUNTING_DUNNING_INCOME_ACCOUNT: 'Tài khoản thu nhập phải là tài khoản chi tiết thuộc loại thu nhập.',
@@ -42,6 +42,18 @@ export const errors = {
   ACCOUNTING_PAYREQ_UNKNOWN: 'Yêu cầu thanh toán không tồn tại.',
   ACCOUNTING_PAYREQ_ALLOCATION_TOO_HIGH: 'Số phân bổ lớn hơn số yêu cầu thanh toán còn phải trả.',
   ACCOUNTING_PAYREQ_OUTSTANDING_NEGATIVE: 'Số phân bổ lớn hơn số còn lại của yêu cầu thanh toán.',
+  ACCOUNTING_SETTINGS_RECON_TRIGGER: 'Số phút giữa hai lần chạy đối trừ tự động là số nguyên từ 1 đến 59.',
+  ACCOUNTING_SETTINGS_RECON_QUEUE: 'Cỡ hàng chờ đối trừ là số nguyên từ 5 đến 100.',
+  ACCOUNTING_AUTORECON_PARTY: 'Đối tượng không tồn tại.',
+  ACCOUNTING_AUTORECON_ACCOUNT: 'Tài khoản phải là tài khoản phải thu đang dùng cho khách hàng, hoặc phải trả cho nhà cung cấp.',
+  ACCOUNTING_AUTORECON_BANK_ACCOUNT: 'Tài khoản tiền phải là tài khoản chi tiết ngân hàng hoặc tiền mặt đang dùng.',
+  ACCOUNTING_AUTORECON_DATES: 'Ngày kết thúc không được trước ngày bắt đầu.',
+  ACCOUNTING_AUTORECON_DISABLED: 'Đối trừ tự động đang tắt. Hãy bật trong Cài đặt kế toán.',
+  ACCOUNTING_AUTORECON_NOT_APPROVED: 'Hãy duyệt tiến trình trước khi chạy.',
+  ACCOUNTING_AUTORECON_NOT_STARTABLE: 'Chỉ tiến trình đang chờ hoặc đã tạm dừng mới chạy được.',
+  ACCOUNTING_AUTORECON_NOT_PAUSABLE: 'Chỉ tiến trình đang chờ hoặc đang chạy mới tạm dừng được.',
+  ACCOUNTING_AUTORECON_RUNNING: 'Tiến trình đang chạy: hãy tạm dừng trước khi huỷ.',
+  ACCOUNTING_AUTORECON_FILTER_RUNNING: 'Đang có tiến trình đối trừ tự động cho cùng đối tượng và tài khoản. Chưa đối trừ tay được.',
 };
 
 export const catalogTypes = {
@@ -140,7 +152,7 @@ export const paymentRequest = {
     referenceDoctype: 'Loại chứng từ gốc',
     referenceName: 'Chứng từ gốc',
     grandTotal: 'Tổng cộng',
-    isSubscription: 'Là thuê bao',
+    isASubscription: 'Là thuê bao',
     currency: 'Tiền tệ',
     bankAccount: 'Tài khoản ngân hàng',
     bank: 'Ngân hàng',
@@ -191,6 +203,40 @@ export const paymentRequest = {
       paid: 'Đã thanh toán',
       failed: 'Thất bại',
       cancelled: 'Đã huỷ',
+    },
+  },
+};
+
+export const processPaymentReconciliation = {
+  title: 'Tiến trình đối trừ tự động',
+  fields: {
+    reconciliationStatus: 'Tình trạng',
+    partyType: 'Loại đối tượng',
+    party: 'Đối tượng',
+    receivablePayableAccount: 'Tài khoản phải thu / phải trả',
+    fromInvoiceDate: 'Hoá đơn từ ngày',
+    toInvoiceDate: 'Hoá đơn đến ngày',
+    fromPaymentDate: 'Thanh toán từ ngày',
+    toPaymentDate: 'Thanh toán đến ngày',
+    costCenter: 'Trung tâm chi phí',
+    bankCashAccount: 'Tài khoản tiền',
+    errorLog: 'Nhật ký lỗi',
+    defaultAdvanceAccount: 'Tài khoản ứng trước mặc định',
+  },
+  options: {
+    reconciliationStatus: {
+      draft: 'Nháp',
+      queued: 'Đang chờ',
+      running: 'Đang chạy',
+      paused: 'Tạm dừng',
+      completed: 'Hoàn tất',
+      partiallyReconciled: 'Đối trừ một phần',
+      failed: 'Thất bại',
+      cancelled: 'Đã huỷ',
+    },
+    partyType: {
+      customer: 'Khách hàng',
+      supplier: 'Nhà cung cấp',
     },
   },
 };

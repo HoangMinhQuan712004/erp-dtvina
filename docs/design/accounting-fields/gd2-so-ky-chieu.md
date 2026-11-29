@@ -1149,6 +1149,8 @@ Thứ tự theo kế hoạch ([accounting-completion-plan.md](../accounting-comp
 - ghi lại sổ: `repostAccountingLedgers` (+ dòng), `repostPaymentLedgers` (+ dòng), cài đặt `repostAllowedTypes`; việc nền; **phụ thuộc B10** (chặn theo kỳ đóng và phiếu kết chuyển) và **B11** (để sửa chiều rồi ghi lại);
 - gộp tài khoản: `ledgerMerges` (+ tài khoản); cần **sổ đăng ký cột khoá ngoại tới tài khoản** bao gồm mọi bảng B10 và B11 vừa tạo; làm **cuối** của B12 để đủ bảng.
 
+**B13 (2026-11-29): phần máy chủ đã build**, xem `.agents/rules/accounting.md` mục B13.
+
 **B13: đối trừ tự động** (mục 7), cùng nhắc nợ và yêu cầu thanh toán (phần 2). Phụ thuộc đối trừ thủ công ở GĐ1; không phụ thuộc B10 đến B12 ngoài việc việc nền chung đã có.
 
 - bảng: `processPaymentReconciliations`, `processPaymentReconciliationLogs` (+ phân bổ); cài đặt `autoReconcilePayments`, `autoReconciliationJobTrigger`, `reconciliationQueueSize`; lịch định kỳ.

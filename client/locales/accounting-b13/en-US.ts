@@ -1,4 +1,4 @@
-/** B13 words (server part): the dunning, the dunning type and the payment request; see `vi-VN.ts`. */
+/** B13 words (server part): the dunning, the dunning type, the payment request and the automatic reconciliation; see `vi-VN.ts`. */
 
 export const errors = {
   ACCOUNTING_DUNNING_INCOME_ACCOUNT: 'The income account must be a ledger account of the income type.',
@@ -42,6 +42,18 @@ export const errors = {
   ACCOUNTING_PAYREQ_UNKNOWN: 'The payment request does not exist.',
   ACCOUNTING_PAYREQ_ALLOCATION_TOO_HIGH: 'The allocated amount is more than the payment request still has to be paid.',
   ACCOUNTING_PAYREQ_OUTSTANDING_NEGATIVE: 'The allocated amount is more than the outstanding amount of the payment request.',
+  ACCOUNTING_SETTINGS_RECON_TRIGGER: 'The minutes between automatic reconciliation runs are a whole number from 1 to 59.',
+  ACCOUNTING_SETTINGS_RECON_QUEUE: 'The reconciliation queue size is a whole number from 5 to 100.',
+  ACCOUNTING_AUTORECON_PARTY: 'The party does not exist.',
+  ACCOUNTING_AUTORECON_ACCOUNT: 'The account must be an active receivable account for a customer, a payable one for a supplier.',
+  ACCOUNTING_AUTORECON_BANK_ACCOUNT: 'The bank or cash account must be an active bank or cash ledger account.',
+  ACCOUNTING_AUTORECON_DATES: 'The end date cannot be before the start date.',
+  ACCOUNTING_AUTORECON_DISABLED: 'Auto Reconciliation of Payments is disabled. Enable it in the Accounts Settings.',
+  ACCOUNTING_AUTORECON_NOT_APPROVED: 'Approve the process before starting it.',
+  ACCOUNTING_AUTORECON_NOT_STARTABLE: 'Only a queued or paused process can be started.',
+  ACCOUNTING_AUTORECON_NOT_PAUSABLE: 'Only a queued or running process can be paused.',
+  ACCOUNTING_AUTORECON_RUNNING: 'The reconciliation is running: pause it before cancelling.',
+  ACCOUNTING_AUTORECON_FILTER_RUNNING: 'A reconciliation job is running for the same party and account. Cannot reconcile by hand now.',
 };
 
 export const catalogTypes = {
@@ -140,7 +152,7 @@ export const paymentRequest = {
     referenceDoctype: 'Reference type',
     referenceName: 'Reference',
     grandTotal: 'Grand total',
-    isSubscription: 'Is a subscription',
+    isASubscription: 'Is a subscription',
     currency: 'Currency',
     bankAccount: 'Bank account',
     bank: 'Bank',
@@ -191,6 +203,40 @@ export const paymentRequest = {
       paid: 'Paid',
       failed: 'Failed',
       cancelled: 'Cancelled',
+    },
+  },
+};
+
+export const processPaymentReconciliation = {
+  title: 'Process payment reconciliation',
+  fields: {
+    reconciliationStatus: 'Status',
+    partyType: 'Party type',
+    party: 'Party',
+    receivablePayableAccount: 'Receivable / payable account',
+    fromInvoiceDate: 'From invoice date',
+    toInvoiceDate: 'To invoice date',
+    fromPaymentDate: 'From payment date',
+    toPaymentDate: 'To payment date',
+    costCenter: 'Cost centre',
+    bankCashAccount: 'Bank / cash account',
+    errorLog: 'Error log',
+    defaultAdvanceAccount: 'Default advance account',
+  },
+  options: {
+    reconciliationStatus: {
+      draft: 'Draft',
+      queued: 'Queued',
+      running: 'Running',
+      paused: 'Paused',
+      completed: 'Completed',
+      partiallyReconciled: 'Partially reconciled',
+      failed: 'Failed',
+      cancelled: 'Cancelled',
+    },
+    partyType: {
+      customer: 'Customer',
+      supplier: 'Supplier',
     },
   },
 };

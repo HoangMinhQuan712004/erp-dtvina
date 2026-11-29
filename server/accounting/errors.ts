@@ -5,6 +5,7 @@ import { INVOICE_ERRORS } from './invoice-errors.js';
 import { PAYMENT_ERRORS } from './payment-errors.js';
 import { PERIOD_ERRORS } from './period-errors.js';
 import { RECONCILIATION_ERRORS } from './reconciliation-errors.js';
+import { AUTO_RECONCILE_ERRORS } from './auto-reconcile-errors.js';
 import { PAYMENT_REQUEST_ERRORS } from './payment-request-errors.js';
 import { DUNNING_ERRORS } from './dunning-errors.js';
 import { REPOST_ERRORS } from './repost-errors.js';
@@ -55,6 +56,8 @@ export const ACCOUNTING_ERRORS = {
   ACCOUNTING_SETTINGS_ROLE_NOT_FOUND: 'INVALID_ARGUMENT',
   ACCOUNTING_SETTINGS_AGEING_RANGE: 'INVALID_ARGUMENT',
   ACCOUNTING_SETTINGS_ROUNDING_METHOD: 'INVALID_ARGUMENT',
+  ACCOUNTING_SETTINGS_RECON_TRIGGER: 'INVALID_ARGUMENT',
+  ACCOUNTING_SETTINGS_RECON_QUEUE: 'INVALID_ARGUMENT',
   // Customers, suppliers and their groups (customer.py, supplier.py, customer_group.py, supplier_group.py, accounts/party.py).
   ACCOUNTING_PARTY_GROUP_IS_GROUP: 'INVALID_ARGUMENT',
   ACCOUNTING_PARTY_NAME_IS_GROUP: 'INVALID_ARGUMENT',
@@ -188,6 +191,7 @@ export const ACCOUNTING_ERRORS = {
   // The dunning (B13): `ACCOUNTING_DUNNING_*`.
   ...DUNNING_ERRORS,
   ...PAYMENT_REQUEST_ERRORS,
+  ...AUTO_RECONCILE_ERRORS,
 } as const;
 
 export type AccountingErrorReason = keyof typeof ACCOUNTING_ERRORS;

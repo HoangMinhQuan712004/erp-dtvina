@@ -78,6 +78,14 @@ import {
   dunningTypeRules,
 } from '../accounting/dunning.js';
 import {
+  AutoReconcileService,
+  PROCESS_RECONCILIATION,
+  autoReconcileServiceToken,
+  createProcessPaymentReconciliationType,
+  processReconciliationRules,
+} from '../accounting/auto-reconcile.js';
+import { reconciliationServiceToken } from '../accounting/reconciliation.js';
+import {
   PAYMENT_REQUEST,
   createPaymentRequestType,
   paymentRequestOnStep,
@@ -198,6 +206,25 @@ export default class AccountingProvider extends ServiceProvider<Application> {
           posting: () => container.resolve(postingServiceToken),
         }),
     );
+    // B13: the automatic reconciliation's job (gd2-so-ky-chieu.md 7): a document at a time under a lease, a batch (one payment's pairs)
+    // at a time through the manual tool's own service, so any process may carry it on.
+    container.singleton(
+      autoReconcileServiceToken,
+      () =>
+        new AutoReconcileService({
+          database: container.resolve(databaseManagerToken),
+          reconciliation: () => container.resolve(reconciliationServiceToken),
+          callerFor: (userId) =>
+            userId && container.has(authorizationToken)
+              ? {
+                  authz: container
+                    .resolve(authorizationToken)
+                    .for({ principal: { type: 'user', id: userId } }),
+                  userId,
+                }
+              : undefined,
+        }),
+    );
     container.singleton(
       ledgerMergeServiceToken,
       () =>
@@ -235,6 +262,15 @@ export default class AccountingProvider extends ServiceProvider<Application> {
     // B13: the dunning type (a catalog) and the dunning (a document; it posts nothing, a receipt's deduction collects its fee).
     this.releases.push(registry.add(DUNNING_TYPE_DECLARED));
     this.releases.push(registry.add(createDunningType(dunningOnStep)));
+    // B13: the process payment reconciliation: approving and cancelling are `AutoReconcileService.onStep`.
+    const autoReconcile = container.resolve(autoReconcileServiceToken);
+    this.releases.push(
+      registry.add(
+        createProcessPaymentReconciliationType((tx, step) =>
+          autoReconcile.onStep(tx, step),
+        ),
+      ),
+    );
     // B13: the payment request (a document; it posts nothing, the payment entry made from it does).
     this.releases.push(registry.add(createPaymentRequestType(paymentRequestOnStep)));
     // The journal entry names catalogs registered above (accounts, cost centres, modes of payment, bank accounts).
@@ -318,6 +354,7 @@ export default class AccountingProvider extends ServiceProvider<Application> {
       documents.useRules(DUNNING_TYPE_TYPE, dunningTypeRules()),
       documents.useRules(DUNNING_TYPE, dunningRules()),
       documents.useRules(PAYMENT_REQUEST, paymentRequestRules()),
+      documents.useRules(PROCESS_RECONCILIATION, processReconciliationRules()),
       documents.useRules(REPOST_TYPE, repostAccountingLedgerRules({ registry })),
       documents.useRules(
         REPOST_PAYMENT_TYPE,
@@ -440,6 +477,16 @@ export default class AccountingProvider extends ServiceProvider<Application> {
       execute: async () => {
         await repost.sweep();
         await this.app.container.resolve(ledgerMergeServiceToken).sweep();
+      },
+    });
+    // The automatic reconciliation (B13): carries on a document whose process died, and at the minutes `0/N * * * *` names starts the
+    // queued ones. Any process may run it: a document is held by a lease taken with an atomic update.
+    await this.repostJob.addJob({
+      name: 'autoReconcile',
+      options: { every: 60_000 },
+      payload: {},
+      execute: async () => {
+        await this.app.container.resolve(autoReconcileServiceToken).sweep();
       },
     });
     await this.repostJob.setup();

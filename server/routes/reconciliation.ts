@@ -17,6 +17,7 @@ import {
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
+import { autoReconcileServiceToken } from '../accounting/auto-reconcile.js';
 import {
   allocateEntries,
   INVOICE_TARGET_TYPES,
@@ -318,6 +319,10 @@ export const reconciliationRoutes: AppApiRouteContribution<Application> =
       async (context) => {
         await may(context, 'reconcile');
         const body = context.req.valid('json');
+        // B13 (payment_reconciliation.py:603): a job of the automatic reconciliation for the same party blocks the manual button.
+        await translate(() =>
+          app.container.resolve(autoReconcileServiceToken).assertNoJobFor(body),
+        );
         const caller = callerOf(context);
         const receipt = operationReceipt(context, app.appName, caller.userId);
         const data = await translate(() =>

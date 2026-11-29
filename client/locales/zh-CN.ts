@@ -3147,6 +3147,7 @@ const zhCN: AppResource = {
     dunningType: accountingB13.dunningType,
     dunning: accountingB13.dunning,
     paymentRequest: accountingB13.paymentRequest,
+    processPaymentReconciliation: accountingB13.processPaymentReconciliation,
         advanceVoucherType: '预付订单类型',
         advanceVoucherNo: '预付订单',
         paymentTermDiscount: '提前付款折扣',

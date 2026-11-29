@@ -1,4 +1,4 @@
-/** B13 words (server part): the dunning, the dunning type and the payment request; see `vi-VN.ts`. */
+/** B13 words (server part): the dunning, the dunning type, the payment request and the automatic reconciliation; see `vi-VN.ts`. */
 
 export const errors = {
   ACCOUNTING_DUNNING_INCOME_ACCOUNT: '收入科目必须是收入类的明细科目。',
@@ -42,6 +42,18 @@ export const errors = {
   ACCOUNTING_PAYREQ_UNKNOWN: '付款申请不存在。',
   ACCOUNTING_PAYREQ_ALLOCATION_TOO_HIGH: '分配金额超过付款申请的待付金额。',
   ACCOUNTING_PAYREQ_OUTSTANDING_NEGATIVE: '分配金额超过付款申请的未结金额。',
+  ACCOUNTING_SETTINGS_RECON_TRIGGER: '自动核销的运行间隔必须是 1 到 59 的整数分钟。',
+  ACCOUNTING_SETTINGS_RECON_QUEUE: '核销队列大小必须是 5 到 100 的整数。',
+  ACCOUNTING_AUTORECON_PARTY: '往来方不存在。',
+  ACCOUNTING_AUTORECON_ACCOUNT: '客户须选用应收科目，供应商须选用应付科目，且科目必须启用。',
+  ACCOUNTING_AUTORECON_BANK_ACCOUNT: '银行或现金科目必须是启用的银行或现金明细科目。',
+  ACCOUNTING_AUTORECON_DATES: '结束日期不能早于开始日期。',
+  ACCOUNTING_AUTORECON_DISABLED: '自动核销付款已关闭，请在会计设置中开启。',
+  ACCOUNTING_AUTORECON_NOT_APPROVED: '请先批准该流程再启动。',
+  ACCOUNTING_AUTORECON_NOT_STARTABLE: '只有排队中或已暂停的流程可以启动。',
+  ACCOUNTING_AUTORECON_NOT_PAUSABLE: '只有排队中或运行中的流程可以暂停。',
+  ACCOUNTING_AUTORECON_RUNNING: '核销正在运行：请先暂停再取消。',
+  ACCOUNTING_AUTORECON_FILTER_RUNNING: '同一往来方和科目正在运行自动核销任务，暂时不能手工核销。',
 };
 
 export const catalogTypes = {
@@ -140,7 +152,7 @@ export const paymentRequest = {
     referenceDoctype: '参考类型',
     referenceName: '参考单据',
     grandTotal: '合计',
-    isSubscription: '是否订阅',
+    isASubscription: '是否订阅',
     currency: '币种',
     bankAccount: '银行账户',
     bank: '银行',
@@ -191,6 +203,40 @@ export const paymentRequest = {
       paid: '已付',
       failed: '失败',
       cancelled: '已取消',
+    },
+  },
+};
+
+export const processPaymentReconciliation = {
+  title: '自动核销流程',
+  fields: {
+    reconciliationStatus: '状态',
+    partyType: '往来方类型',
+    party: '往来方',
+    receivablePayableAccount: '应收/应付科目',
+    fromInvoiceDate: '发票起始日期',
+    toInvoiceDate: '发票截止日期',
+    fromPaymentDate: '付款起始日期',
+    toPaymentDate: '付款截止日期',
+    costCenter: '成本中心',
+    bankCashAccount: '银行/现金科目',
+    errorLog: '错误日志',
+    defaultAdvanceAccount: '默认预付科目',
+  },
+  options: {
+    reconciliationStatus: {
+      draft: '草稿',
+      queued: '排队中',
+      running: '运行中',
+      paused: '已暂停',
+      completed: '已完成',
+      partiallyReconciled: '部分核销',
+      failed: '失败',
+      cancelled: '已取消',
+    },
+    partyType: {
+      customer: '客户',
+      supplier: '供应商',
     },
   },
 };
