@@ -14,6 +14,7 @@ import {
   DOC_INVALID_CLASS,
 } from '#components/document-form';
 import { Input } from '#components/ui/input';
+import { dayText } from '#lib/day-text';
 import { Textarea } from '#components/ui/textarea';
 
 import {
@@ -43,6 +44,8 @@ export interface CellOptions {
   readonly after?: (value: string, option?: { readonly name: string }) => void;
   readonly clearable?: boolean;
   readonly rows?: number;
+  /** Reading: draw the cell although it has no value (a cell that is the answer itself, such as a total). */
+  readonly keepEmpty?: boolean;
 }
 
 export interface ScreenCells {
@@ -124,12 +127,7 @@ export function useScreenCells({
                 return option ? t(option.title) : value;
               })()
             : found.type === 'date' && value
-              ? new Intl.DateTimeFormat(i18n.language, {
-                  day: '2-digit',
-                  month: '2-digit',
-                  year: 'numeric',
-                  timeZone: 'UTC',
-                }).format(new Date(`${value.slice(0, 10)}T00:00:00Z`))
+              ? dayText(value)
               : options.unit === 'money' && value
                 ? formatAmount(value, i18n.language)
                 : options.unit === 'percent' && value
@@ -268,6 +266,9 @@ export function useScreenCells({
       const found = byName.get(name);
       if (!found) return null;
       const id = idOf(name);
+      // Reading hides what has no value (owner rule): no "—" cell, no label over nothing.
+      if (!onChange && !(values[name] ?? '').trim() && !options.keepEmpty)
+        return null;
       return (
         <DocField
           key={name}
@@ -275,6 +276,7 @@ export function useScreenCells({
           label={options.label ?? t(found.title)}
           // The asterisk is for a cell being filled: a record that is only read has nothing left to ask.
           required={onChange ? (options.required ?? found.required) : false}
+          view={!onChange}
           htmlFor={id}
           span={options.span}
           sub={options.sub}
@@ -289,6 +291,8 @@ export function useScreenCells({
     headSwitch: (name, options = {}) => {
       const found = byName.get(name);
       if (!found) return null;
+      // A switch that is off says nothing when the record is only read.
+      if (!onChange && values[name] !== 'true') return null;
       return (
         <DocSwitchField
           key={name}

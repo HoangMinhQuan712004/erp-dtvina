@@ -5,7 +5,7 @@ import { textOf } from '../doc-screen/text.js';
 
 /**
  * The numbers of the invoices a screen's rows name by id (a dunning's overdue payments hold the invoice's id, a person reads its
- * number). Read once for each id the screen has not seen; a row whose invoice cannot be read shows its id.
+ * number). Read once for each id the screen has not seen; an id still being read has no entry, one that could not be read is `''`. Never fall back to the id: a person reads numbers (`RecordRefLink` says the kind of document for `''`).
  */
 export function useInvoiceNumbers(
   type: 'salesInvoice' | 'purchaseInvoice',
@@ -28,8 +28,8 @@ export function useInvoiceNumbers(
           .request<{ data: Record<string, unknown> }>({
             path: `documents/${type}/records/${encodeURIComponent(id)}`,
           })
-          .then(({ data }) => [id, textOf(data.number) || id] as const)
-          .catch(() => [id, id] as const),
+          .then(({ data }) => [id, textOf(data.number)] as const)
+          .catch(() => [id, ''] as const),
       ),
     ).then((pairs) => {
       if (live) setFound((held) => ({ ...held, ...Object.fromEntries(pairs) }));

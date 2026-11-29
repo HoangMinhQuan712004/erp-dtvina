@@ -60,6 +60,9 @@ export const notices = {
     rule: 'Chỉ gửi email. Tiêu đề và nội dung của yêu cầu thanh toán; không gửi gì cho tới khi có người bấm gửi.',
     title: '{{subject}}',
     body: '{{message}}',
+    defaultSubject: 'Yêu cầu thanh toán {{invoiceNumber}}',
+    defaultMessage:
+      'Kính gửi {{partyName}}, đề nghị quý khách thanh toán {{amount}} {{currency}} cho {{invoiceNumber}}.',
   },
   autoRepeatCreated: {
     name: 'Lặp lại tự động đã tạo chứng từ',

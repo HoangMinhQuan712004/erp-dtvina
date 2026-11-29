@@ -60,6 +60,9 @@ export const notices = {
     rule: 'Email only. The subject and message of the payment request; nothing is sent until a person asks.',
     title: '{{subject}}',
     body: '{{message}}',
+    defaultSubject: 'Payment request for {{invoiceNumber}}',
+    defaultMessage:
+      'Dear {{partyName}}, please pay {{amount}} {{currency}} for {{invoiceNumber}}.',
   },
   autoRepeatCreated: {
     name: 'Auto repeat created a document',

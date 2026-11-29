@@ -16,6 +16,7 @@ import {
   type DocError,
   type DocLineColumn,
 } from '#components/document-form';
+import { RecordRefLink } from '#components/record-ref-link';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import { dayText } from '#lib/day-text';
@@ -81,7 +82,7 @@ export function PaymentRequestFields(props: ScreenFieldsProps): ReactElement {
   const sales = values.referenceDoctype !== 'purchaseInvoice';
   const invoiceType = sales ? 'salesInvoice' : 'purchaseInvoice';
   const invoices = useInvoiceNumbers(invoiceType, [values.referenceName ?? '']);
-  const invoiceNumber = invoices[values.referenceName ?? ''] ?? '';
+  const invoiceNumber = invoices[values.referenceName ?? ''];
   const invoicePath = `${sales ? '/sales/sales-invoices' : '/purchasing/purchase-invoices'}/${encodeURIComponent(values.referenceName ?? '')}`;
   const money = (value: string | undefined): string =>
     formatAmount(value ?? '0', i18n.language);
@@ -108,13 +109,6 @@ export function PaymentRequestFields(props: ScreenFieldsProps): ReactElement {
             defaultValue: requestStatus,
           })}
         </StatusBadge>
-        {documentStatus === 'approved' ? (
-          <span className='text-sm text-muted-foreground tabular-nums'>
-            {t('accounting.paymentRequestScreen.toPay', {
-              amount: money(String(outstanding)),
-            })}
-          </span>
-        ) : null}
         <span className='flex-1' />
         {canMakePayment(documentStatus, requestStatus, outstanding) && canPay ? (
           <Button
@@ -145,7 +139,11 @@ export function PaymentRequestFields(props: ScreenFieldsProps): ReactElement {
             data-action='request-mail'
           >
             <Mail aria-hidden data-icon='inline-start' />
-            {t('accounting.paymentRequestScreen.resend')}
+            {t(
+              values.emailTo
+                ? 'accounting.paymentRequestScreen.send'
+                : 'accounting.paymentRequestScreen.sendNeedsAddress',
+            )}
           </Button>
         ) : null}
         {recordId ? (
@@ -248,23 +246,27 @@ export function PaymentRequestFields(props: ScreenFieldsProps): ReactElement {
               </span>
               <p className='min-h-8 text-sm leading-8 break-words'>
                 {values.referenceName ? (
-                  <Link
+                  <RecordRefLink
                     to={invoicePath}
-                    className='font-medium text-primary hover:underline'
-                  >
-                    {invoiceNumber || values.referenceName}
-                  </Link>
-                ) : (
-                  '—'
-                )}
+                    number={invoiceNumber}
+                    fallback={t(
+                      sales
+                        ? 'accounting.paymentRequest.options.referenceDoctype.salesInvoice'
+                        : 'accounting.paymentRequest.options.referenceDoctype.purchaseInvoice',
+                    )}
+                  />
+                ) : null}
               </p>
             </div>
-            {cells.head('grandTotal', {
-              span: 2,
-              unit: 'money',
-              required: true,
-              readOnly: saved && documentStatus !== 'draft',
-            })}
+            {/* The totals card below names the amount once (owner rule: each fact once); the field is for typing. */}
+            {editing || documentStatus !== 'approved'
+              ? cells.head('grandTotal', {
+                  span: 2,
+                  unit: 'money',
+                  required: true,
+                  readOnly: saved && documentStatus !== 'draft',
+                })
+              : null}
             {cells.head('bankAccount', { span: 2 })}
             {cells.head('costCenter', { span: 2 })}
             {cells.head('project', { span: 2 })}
@@ -309,8 +311,10 @@ export function PaymentRequestFields(props: ScreenFieldsProps): ReactElement {
               label: t('accounting.paymentRequestScreen.totals.left'),
               value: `${money(String(outstanding))} ₫`,
             }}
+            // A bar with nothing paid is an empty strip with no meaning: it shows once something has been paid.
             progress={
-              Number(values.grandTotal) > 0
+              Number(values.grandTotal) > 0 &&
+              outstanding < Number(values.grandTotal)
                 ? 1 - outstanding / Number(values.grandTotal)
                 : undefined
             }

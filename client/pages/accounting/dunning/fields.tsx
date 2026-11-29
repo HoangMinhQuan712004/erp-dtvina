@@ -39,6 +39,7 @@ import {
 } from './model.js';
 import { completeRows } from './rows.js';
 import { OverdueDialog, type OverdueInvoice } from './overdue-dialog.js';
+import { RecordRefLink } from '#components/record-ref-link';
 import { useInvoiceNumbers } from './use-invoice-numbers.js';
 
 /**
@@ -260,12 +261,14 @@ export function DunningFields(props: ScreenFieldsProps): ReactElement {
           case 'salesInvoice': {
             const id = value.salesInvoice ?? '';
             return (
-              <Link
+              <RecordRefLink
                 to={`/sales/sales-invoices/${encodeURIComponent(id)}`}
-                className='min-w-0 font-medium break-words text-primary hover:underline'
-              >
-                {numbers[id] ?? id}
-              </Link>
+                number={numbers[id]}
+                fallback={t(
+                  'accounting.paymentRequest.options.referenceDoctype.salesInvoice',
+                )}
+                className='min-w-0'
+              />
             );
           }
           case 'dueDate':

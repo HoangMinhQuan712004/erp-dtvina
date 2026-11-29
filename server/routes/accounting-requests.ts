@@ -25,6 +25,7 @@ import {
   makePaymentRequest,
   paymentEntryOfRequest,
 } from '../accounting/payment-request.js';
+import { accountingMailerToken } from '../accounting/accounting-mail.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
 import { callerOf, translate } from './documents.js';
@@ -192,8 +193,28 @@ export const accountingRequestRoutes: AppApiRouteContribution<Application> =
       async (context) => {
         await may(context, PAYMENT_REQUEST, 'create');
         const query = context.req.valid('query');
+        // The default subject and message are the notice template's words in the application's language, not English.
+        const mailer = app.container.resolve(accountingMailerToken);
+        const say = await mailer.translator();
+        const money = new Intl.NumberFormat(mailer.locale);
         const data = await translate(() =>
           makePaymentRequest(connection(), {
+            words: (facts) => {
+              const vars = {
+                ...facts,
+                amount: money.format(facts.amount),
+              };
+              return {
+                subject: say(
+                  'accounting.notices.paymentRequest.defaultSubject',
+                  vars,
+                ),
+                message: say(
+                  'accounting.notices.paymentRequest.defaultMessage',
+                  vars,
+                ),
+              };
+            },
             referenceDoctype: query.referenceDoctype,
             referenceName: query.referenceName,
             schedules: (query.schedules ?? '')

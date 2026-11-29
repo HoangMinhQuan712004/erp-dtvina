@@ -69,6 +69,8 @@ export const paymentRequestScreen = {
   createPayment: 'Create receipt',
   createPaymentOut: 'Create payment',
   resend: 'Resend email',
+  send: 'Send email',
+  sendNeedsAddress: 'Enter an email to send',
   recipient: 'Recipient and message',
   noTerm: 'No term',
   row: 'Row {{row}}',

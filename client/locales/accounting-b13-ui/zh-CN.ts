@@ -69,6 +69,8 @@ export const paymentRequestScreen = {
   createPayment: '创建收款单',
   createPaymentOut: '创建付款单',
   resend: '重新发送邮件',
+  send: '发送邮件',
+  sendNeedsAddress: '输入邮箱后发送',
   recipient: '收件人和内容',
   noTerm: '无付款期',
   row: '第 {{row}} 行',

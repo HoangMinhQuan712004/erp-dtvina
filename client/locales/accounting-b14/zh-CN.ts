@@ -60,6 +60,9 @@ export const notices = {
     rule: '仅邮件。付款请求的主题和内容;有人操作前不会发送。',
     title: '{{subject}}',
     body: '{{message}}',
+    defaultSubject: '付款请求 {{invoiceNumber}}',
+    defaultMessage:
+      '尊敬的 {{partyName}}，请就 {{invoiceNumber}} 支付 {{amount}} {{currency}}。',
   },
   autoRepeatCreated: {
     name: '自动重复已创建单据',

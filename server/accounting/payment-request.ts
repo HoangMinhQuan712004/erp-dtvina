@@ -776,6 +776,16 @@ export interface MakePaymentRequestInput {
   readonly recipient?: string | null;
   readonly muteEmail?: boolean;
   readonly phoneNumber?: string | null;
+  /**
+   * The default subject and message, already in the viewer's language (the route renders `accounting.notices.paymentRequest.
+   * defaultSubject` / `defaultMessage` through the notification templates). Without it the words are the plain English ones.
+   */
+  readonly words?: (facts: {
+    readonly invoiceNumber: string;
+    readonly partyName: string;
+    readonly amount: number;
+    readonly currency: string;
+  }) => { readonly subject: string; readonly message: string };
 }
 
 /**
@@ -916,8 +926,7 @@ export async function makePaymentRequest(
     currency: bill.currency ?? company.defaultCurrency,
     partyAccountCurrency: company.defaultCurrency,
     emailTo: input.recipient ?? bill.contactEmail ?? null,
-    subject: `Payment Request for ${bill.number ?? bill.id}`,
-    message: dummyMessage(bill, grandTotal),
+    ...defaultWords(bill, grandTotal, input.words),
     costCenter: bill.costCenter,
     project: bill.project,
     muteEmail: Boolean(input.muteEmail),
@@ -928,6 +937,24 @@ export async function makePaymentRequest(
     values,
     lines: { [PAYMENT_REFERENCE_LINES]: rows, [PAYMENT_SUBSCRIPTION_LINES]: plans },
     draft: drafts.length ? String(drafts[0].id) : null,
+  };
+}
+
+function defaultWords(
+  bill: ReferenceFacts,
+  amount: number,
+  words: MakePaymentRequestInput['words'],
+): { subject: string; message: string } {
+  if (words)
+    return words({
+      invoiceNumber: String(bill.number ?? bill.id),
+      partyName: String(bill.partyName ?? ''),
+      amount,
+      currency: String(bill.currency ?? ''),
+    });
+  return {
+    subject: `Payment Request for ${bill.number ?? bill.id}`,
+    message: dummyMessage(bill, amount),
   };
 }
 

@@ -141,12 +141,18 @@ export function DocField({
   span = 1,
   htmlFor,
   trailing,
+  view = false,
   children,
   className,
 }: {
   readonly name?: string;
   readonly label: ReactNode;
   readonly required?: boolean;
+  /**
+   * The field is being read, not filled (owner rule, 2026-11-29): no `*` (a record that is only read has nothing left to ask)
+   * and no typing hint, whatever the caller passed. The one place the rule lives, so a screen cannot forget it.
+   */
+  readonly view?: boolean;
   readonly info?: ReactNode;
   readonly hint?: ReactNode;
   readonly sub?: ReactNode;
@@ -175,7 +181,7 @@ export function DocField({
     >
       <div className='flex min-h-5 items-center gap-1 text-[13px] leading-5 font-medium text-secondary-foreground'>
         <label htmlFor={id}>{label}</label>
-        {required ? (
+        {required && !view ? (
           <Tooltip>
             <TooltipTrigger
               render={
@@ -212,7 +218,7 @@ export function DocField({
       {children}
       {error ? (
         <FieldError id={`${id}-error`}>{error}</FieldError>
-      ) : hint ? (
+      ) : hint && !view ? (
         <FieldHint id={`${id}-hint`}>{hint}</FieldHint>
       ) : null}
       {sub ? (
