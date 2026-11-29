@@ -121,6 +121,44 @@ export interface InvoiceEngine {
   readonly notice: string | undefined;
   /** Puts rows of the advances table (a pick from the list of advances) into the invoice and works the figures again. */
   readonly commit: (next: CatalogDraft) => void;
+  /**
+   * A tax template a tax rule picked that the form did not put in because the person edited the tax table by hand
+   * (U11-B12). ERPNext sets it and replaces the table; here the table stays and this is offered ("Dùng mẫu …").
+   */
+  readonly taxOffer: TaxOffer | undefined;
+  /** Takes the offered template: its rows replace the tax table. */
+  readonly applyTaxOffer: () => void;
+  readonly dismissTaxOffer: () => void;
+}
+
+export interface TaxOffer {
+  readonly id: string;
+  readonly name: string;
+}
+
+/**
+ * The columns of a tax row that a template decides, as one text: two tax tables with the same text are the same table. The
+ * figures the form works out (amount, total) are left out, so a table the person has not touched is told apart from one they
+ * have, whatever the calculation did to its numbers.
+ */
+export function taxSignature(rows: readonly LineDraft[]): string {
+  return JSON.stringify(
+    rows.map((row) => {
+      const v = row.values;
+      return [
+        v.chargeType ?? '',
+        v.accountHead ?? '',
+        v.description ?? '',
+        v.rowId ?? '',
+        v.category ?? '',
+        v.addDeductTax ?? '',
+        v.includedInPrintRate ?? '',
+        v.costCenter ?? '',
+        v.rate ?? '',
+        v.chargeType === 'actual' ? (v.taxAmount ?? '') : '',
+      ];
+    }),
+  );
 }
 
 /** The invoice's working: the context the calculation needs, and the autofill on a pick. */
@@ -151,6 +189,9 @@ export function useInvoiceEngine({
       rowsOf(draft, 'paymentSchedule').length > 1,
   );
   const [notice, setNotice] = useState<string>();
+  const [taxOffer, setTaxOffer] = useState<TaxOffer>();
+  // What the tax table looked like when a template last filled it (undefined: not known yet, read at the first need).
+  const filledTaxes = useRef<string | undefined>(undefined);
   const cacheRef = useRef(new Map<string, Promise<Record_ | undefined>>());
   const template = draft.values.paymentTermsTemplate ?? '';
   const terms = useMemo<readonly PaymentTermInput[]>(
@@ -215,30 +256,27 @@ export function useInvoiceEngine({
     let live = true;
     void record('paymentTermsTemplate', template).then((found) => {
       if (!live || !found) return;
-      const rows = ((found.lines ?? {}) as Record<string, Record_[]>).terms ?? [];
-      const read = rows.map(
-        (row): PaymentTermInput => ({
-          paymentTerm: text(row.paymentTerm) || null,
-          description: text(row.description) || null,
-          invoicePortion: num(row.invoicePortion),
-          discountType: (text(row.discountType) || null) as
-            | 'percentage'
-            | 'amount'
-            | null,
-          discount: num(row.discount),
-          modeOfPayment: text(row.modeOfPayment) || null,
-          dueDateBasedOn: (text(row.dueDateBasedOn) || null) as
-            | 'daysAfterInvoiceDate'
-            | 'daysAfterEndOfInvoiceMonth'
-            | 'monthsAfterEndOfInvoiceMonth'
-            | null,
-          creditDays: num(row.creditDays),
-          creditMonths: num(row.creditMonths),
-          discountValidityBasedOn: (text(row.discountValidityBasedOn) ||
-            null) as 'daysAfterInvoiceDate' | null,
-          discountValidity: num(row.discountValidity),
-        }),
-      );
+      const rows =
+        ((found.lines ?? {}) as Record<string, Record_[]>).terms ?? [];
+      const read = rows.map((row): PaymentTermInput => ({
+        paymentTerm: text(row.paymentTerm) || null,
+        description: text(row.description) || null,
+        invoicePortion: num(row.invoicePortion),
+        discountType: (text(row.discountType) || null) as
+          'percentage' | 'amount' | null,
+        discount: num(row.discount),
+        modeOfPayment: text(row.modeOfPayment) || null,
+        dueDateBasedOn: (text(row.dueDateBasedOn) || null) as
+          | 'daysAfterInvoiceDate'
+          | 'daysAfterEndOfInvoiceMonth'
+          | 'monthsAfterEndOfInvoiceMonth'
+          | null,
+        creditDays: num(row.creditDays),
+        creditMonths: num(row.creditMonths),
+        discountValidityBasedOn: (text(row.discountValidityBasedOn) || null) as
+          'daysAfterInvoiceDate' | null,
+        discountValidity: num(row.discountValidity),
+      }));
       setLoadedTerms({ id: template, terms: read });
     });
     return () => {
@@ -257,7 +295,8 @@ export function useInvoiceEngine({
     for (const id of new Set(wanted.split(','))) {
       void record('itemTaxTemplate', id).then((found) => {
         if (!live || !found) return;
-        const rows = ((found.lines ?? {}) as Record<string, Record_[]>).taxes ?? [];
+        const rows =
+          ((found.lines ?? {}) as Record<string, Record_[]>).taxes ?? [];
         setItemTax((held) => ({
           ...held,
           [id]: rows.map((row) => ({
@@ -307,6 +346,8 @@ export function useInvoiceEngine({
       if (kind.key === 'sales') values.territory = text(found.territory);
       values[kind.priceListField] = text(found.defaultPriceList);
       values.paymentTermsTemplate = text(found.paymentTerms);
+      // `get_party_details`: the voucher takes the party's tax category.
+      values.taxCategory = text(found.taxCategory);
       values[kind.accountField] =
         text(row?.account) ||
         text(
@@ -340,7 +381,8 @@ export function useInvoiceEngine({
       const account =
         kind.key === 'sales'
           ? text(defaults?.incomeAccount) || text(company.defaultIncomeAccount)
-          : text(defaults?.expenseAccount) || text(company.defaultExpenseAccount);
+          : text(defaults?.expenseAccount) ||
+            text(company.defaultExpenseAccount);
       const centre =
         kind.key === 'sales'
           ? text(defaults?.sellingCostCenter)
@@ -374,7 +416,10 @@ export function useInvoiceEngine({
         values.rate = rate;
         values[kind.itemAccount] = values[kind.itemAccount] || account;
         values.costCenter =
-          values.costCenter || centre || draftRef.current.values.costCenter || '';
+          values.costCenter ||
+          centre ||
+          draftRef.current.values.costCenter ||
+          '';
         values.itemTaxTemplate = text(taxRow?.itemTaxTemplate);
         return { ...row, values };
       });
@@ -418,6 +463,8 @@ export function useInvoiceEngine({
             ]),
         ),
       }));
+      filledTaxes.current = taxSignature(taxes);
+      setTaxOffer(undefined);
       finish(
         {
           ...draftRef.current,
@@ -429,6 +476,98 @@ export function useInvoiceEngine({
     },
     [kind, record, finish],
   );
+
+  /** Whether the person has edited the tax table: it holds rows other than the ones a template last filled. */
+  const taxesEdited = useCallback((): boolean => {
+    const rows = rowsOf(draftRef.current, 'taxes');
+    if (filledTaxes.current === undefined)
+      filledTaxes.current = draftRef.current.values.taxesAndCharges
+        ? taxSignature(rows)
+        : '';
+    return rows.length > 0 && taxSignature(rows) !== filledTaxes.current;
+  }, []);
+
+  /**
+   * Asks which template the tax rules pick for the party, the tax category and the day (`erpnext.accounts.party.set_taxes`),
+   * when the party, the tax category or the date changed. A template found is put in only while the tax table is the one a
+   * template made (or empty); an edited table is kept and the template is offered. Nothing found changes nothing, as ERPNext.
+   * `fromParty` is a change of party: the category is then the new party's own.
+   */
+  const askTaxTemplate = useCallback(
+    async (fromParty: boolean) => {
+      const values = draftRef.current.values;
+      const party = values[kind.party];
+      if (!party || !values.postingDate) return;
+      const query: Record<string, string> = {
+        partyType: kind.key === 'sales' ? 'customer' : 'supplier',
+        party,
+        postingDate: values.postingDate,
+      };
+      // Sent, even empty, when the voucher has a category of its own; a new party brings its own.
+      if (!fromParty) query.taxCategory = values.taxCategory ?? '';
+      let answer:
+        | { taxesAndCharges: string | null; taxCategory: string | null }
+        | undefined;
+      try {
+        answer = (
+          await api.request<{
+            data: { taxesAndCharges: string | null; taxCategory: string | null };
+          }>({ path: 'accounting/taxTemplate', query })
+        ).data;
+      } catch {
+        return;
+      }
+      const now = draftRef.current.values;
+      // The person moved on while the answer was on its way.
+      if (now[kind.party] !== party || now.postingDate !== values.postingDate)
+        return;
+      if (!answer?.taxesAndCharges) {
+        setTaxOffer(undefined);
+        return;
+      }
+      if (answer.taxesAndCharges === now.taxesAndCharges && !taxesEdited()) {
+        setTaxOffer(undefined);
+        return;
+      }
+      if (taxesEdited()) {
+        const found = await record(kind.taxCatalog, answer.taxesAndCharges);
+        setTaxOffer({
+          id: answer.taxesAndCharges,
+          name: text(found?.name) || answer.taxesAndCharges,
+        });
+        return;
+      }
+      setTaxOffer(undefined);
+      finish(
+        {
+          ...draftRef.current,
+          values: {
+            ...draftRef.current.values,
+            taxesAndCharges: answer.taxesAndCharges,
+          },
+        },
+        undefined,
+        true,
+      );
+      void fillTaxes(answer.taxesAndCharges);
+    },
+    [api, kind, record, finish, fillTaxes, taxesEdited],
+  );
+
+  const applyTaxOffer = useCallback(() => {
+    const offer = taxOffer;
+    if (!offer) return;
+    setTaxOffer(undefined);
+    finish(
+      {
+        ...draftRef.current,
+        values: { ...draftRef.current.values, taxesAndCharges: offer.id },
+      },
+      undefined,
+      true,
+    );
+    void fillTaxes(offer.id);
+  }, [taxOffer, finish, fillTaxes]);
 
   const change = useCallback(
     (next: CatalogDraft) => {
@@ -476,8 +615,16 @@ export function useInvoiceEngine({
       finish(draftNext, context);
 
       // What the change brings in, once the record is read.
-      if (values[kind.party] !== before.values[kind.party] && values[kind.party])
-        void fillParty(values[kind.party]);
+      if (
+        values[kind.party] !== before.values[kind.party] &&
+        values[kind.party]
+      )
+        void fillParty(values[kind.party]).then(() => askTaxTemplate(true));
+      else if (
+        values.taxCategory !== before.values.taxCategory ||
+        values.postingDate !== before.values.postingDate
+      )
+        void askTaxTemplate(false);
       if (values.taxesAndCharges !== before.values.taxesAndCharges)
         void fillTaxes(values.taxesAndCharges ?? '');
       const had = new Map(
@@ -487,7 +634,7 @@ export function useInvoiceEngine({
         if (row.values.itemCode && row.values.itemCode !== had.get(row.key))
           void fillItem(row.key, row.values.itemCode);
     },
-    [kind, terms.length, finish, fillParty, fillTaxes, fillItem],
+    [kind, terms.length, finish, fillParty, fillTaxes, fillItem, askTaxTemplate],
   );
 
   const commit = useCallback((next: CatalogDraft) => finish(next), [finish]);
@@ -499,6 +646,8 @@ export function useInvoiceEngine({
     terms,
     notice,
     commit,
+    taxOffer,
+    applyTaxOffer,
+    dismissTaxOffer: () => setTaxOffer(undefined),
   };
 }
-

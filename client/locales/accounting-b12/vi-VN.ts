@@ -147,3 +147,127 @@ export const repostPaymentLedger = {
   },
   followUps: { runRepost: 'Ghi lại sổ công nợ' },
 };
+
+/** Hai màn danh mục mới (Nhóm thuế, Luật thuế): chữ của danh sách, ngăn thêm và trang trống (U11-B12). */
+export const catalogScreens = {
+  taxCategory: {
+    title: 'Nhóm thuế',
+    description:
+      'Nhóm để phân loại khách hàng và nhà cung cấp theo cách tính thuế (trong nước, xuất khẩu, miễn thuế…). Luật thuế dựa vào nhóm này để chọn mẫu thuế.',
+    new: 'Thêm nhóm thuế',
+    newTitle: 'Nhóm thuế mới',
+    emptyTitle: 'Chưa có nhóm thuế',
+    emptyText: 'Thêm nhóm thuế, rồi gán cho khách hàng, nhà cung cấp hoặc hoá đơn.',
+  },
+  taxRule: {
+    title: 'Luật thuế',
+    description:
+      'Điều kiện để hoá đơn tự chọn mẫu thuế và phí: theo khách hoặc nhóm khách, nhà cung cấp hoặc nhóm nhà cung cấp, nhóm thuế, mặt hàng và khoảng ngày. Luật khớp nhiều điều kiện nhất, rồi độ ưu tiên cao hơn thì thắng.',
+    new: 'Thêm luật thuế',
+    newTitle: 'Luật thuế mới',
+    emptyTitle: 'Chưa có luật thuế',
+    emptyText:
+      'Hoá đơn chưa tự chọn mẫu thuế. Thêm luật để mẫu thuế tự vào bảng thuế khi chọn khách hoặc nhà cung cấp.',
+  },
+};
+
+/** Phiếu ghi lại sổ cái và ghi lại sổ công nợ (U11-B12). */
+export const repostScreen = {
+  types: {
+    salesInvoice: 'Hoá đơn bán',
+    purchaseInvoice: 'Hoá đơn mua',
+    journalEntry: 'Phiếu kế toán',
+    paymentEntry: 'Phiếu thu chi',
+  },
+  new: 'Thêm phiếu ghi lại sổ',
+  newTitle: 'Phiếu ghi lại sổ mới',
+  created: 'Đã lưu phiếu {{number}}.',
+  createFailed: 'Chưa lưu được phiếu ghi lại sổ.',
+  infoTab: 'Thông tin',
+  cancelNote:
+    'Huỷ phiếu chỉ dừng việc ghi lại. Các chứng từ đã được ghi lại vẫn giữ nguyên.',
+  save: 'Lưu',
+  saveApprove: 'Lưu và duyệt',
+  vouchers: 'Chứng từ',
+  add: 'Thêm chứng từ',
+  row: 'Chứng từ {{row}}',
+  max: 'Mỗi lần ghi lại tối đa {{max}} chứng từ.',
+  type: 'Loại chứng từ',
+  voucher: 'Chứng từ',
+  voucherNoun: 'chứng từ',
+  state: 'Trạng thái',
+  pickTypeFirst: 'Chọn loại chứng từ trước',
+  noTypes:
+    'Chưa có loại chứng từ nào được phép ghi lại sổ. Thêm loại ở Cài đặt kế toán, mục "Loại chứng từ được ghi lại sổ".',
+  autoNote:
+    'Khi lưu, chứng từ được lấy tự động: mọi chứng từ đã duyệt của loại này từ ngày hạch toán trở đi. Bật "Tự thêm chứng từ" để tự chọn.',
+  autoCount: 'Đã lấy {{count}} chứng từ.',
+  progress: {
+    title: 'Tiến độ ghi lại sổ',
+    run: 'Chạy',
+    retry: 'Thử lại',
+    queued: 'Đang chờ',
+    running: 'Đang chạy',
+    completed: 'Hoàn tất',
+    failed: 'Lỗi',
+    partial: 'Ghi lại một phần',
+    cancelled: 'Đã huỷ',
+    rowsFailed: '{{count}} chứng từ bị lỗi',
+    startFailed: 'Chưa chạy được. Thử lại sau.',
+  },
+  setting: {
+    none: 'Chưa chọn loại nào',
+    add: 'Thêm loại chứng từ',
+    remove: 'Bỏ {{name}}',
+  },
+};
+
+/** Gộp tài khoản (U11-B12). */
+export const ledgerMergeScreen = {
+  new: 'Thêm phiếu gộp tài khoản',
+  newTitle: 'Gộp tài khoản mới',
+  created: 'Đã lưu phiếu gộp tài khoản.',
+  createFailed: 'Chưa lưu được phiếu gộp tài khoản.',
+  infoTab: 'Thông tin',
+  save: 'Lưu',
+  rootType: 'Loại gốc',
+  accountNoun: 'tài khoản',
+  targetNote: 'Chỉ tài khoản thuộc loại {{root}}',
+  rowNote: 'Cùng loại, cùng nhóm hoặc chi tiết với tài khoản đích',
+  kind: 'Loại tài khoản',
+  kindGroup: 'Tài khoản nhóm',
+  kindLedger: 'Tài khoản chi tiết',
+  accounts: 'Tài khoản gộp vào',
+  mergeAccount: 'Tài khoản gộp vào',
+  state: 'Trạng thái',
+  add: 'Thêm tài khoản',
+  row: 'Tài khoản {{row}}',
+  pickTargetFirst: 'Chọn tài khoản đích trước',
+  rowState: { pending: 'Chờ gộp', merged: 'Đã gộp', failed: 'Lỗi' },
+  progress: {
+    title: 'Tiến độ gộp',
+    start: 'Bắt đầu gộp',
+    retry: 'Thử lại',
+    waiting: 'Chờ chạy',
+    running: 'Đang gộp',
+    success: 'Thành công',
+    partialSuccess: 'Thành công một phần',
+    error: 'Lỗi',
+    summary: 'Đã gộp {{merged}} trên {{total}} tài khoản. Các tài khoản lỗi giữ lý do ở dòng của nó; sửa rồi thử lại.',
+    startFailed: 'Chưa chạy được. Thử lại sau.',
+  },
+  confirm: {
+    eyebrow: 'Gộp tài khoản',
+    title: 'Gộp {{count}} tài khoản vào {{account}}?',
+    description:
+      'Mọi bút toán, số dư và cài đặt đang dùng các tài khoản này được chuyển sang tài khoản đích, rồi tài khoản gộp bị xoá.',
+    note: 'Không đảo ngược được',
+    confirm: 'Gộp tài khoản',
+  },
+};
+
+/** Dòng báo trên hoá đơn khi luật thuế chọn một mẫu mà bảng thuế đã được sửa tay (U11-B12). */
+export const taxOffer = {
+  text: 'Luật thuế chọn mẫu "{{name}}", nhưng bảng thuế đã sửa tay nên được giữ nguyên.',
+  use: 'Dùng mẫu {{name}}',
+};

@@ -64,12 +64,19 @@ export function ToolbarMoreMenu<TData>({
         {onReset || onSaved ? (
           <DropdownMenuGroup>
             {onReset ? (
-              <DropdownMenuItem data-slot='reset-filters' onClick={onReset}>
+              <DropdownMenuItem
+                data-slot='reset-filters'
+                className='pointer-coarse:min-h-11'
+                onClick={onReset}
+              >
                 {t('listToolbar.applied.reset')}
               </DropdownMenuItem>
             ) : null}
             {onSaved ? (
-              <DropdownMenuItem onClick={onSaved}>
+              <DropdownMenuItem
+                className='pointer-coarse:min-h-11'
+                onClick={onSaved}
+              >
                 <BookmarkIcon aria-hidden />
                 {t('listToolbar.saved.button')}
               </DropdownMenuItem>
@@ -81,7 +88,11 @@ export function ToolbarMoreMenu<TData>({
         ) : null}
         {items}
         {onSelectMode ? (
-          <DropdownMenuItem data-slot='select-mode' onClick={onSelectMode}>
+          <DropdownMenuItem
+            data-slot='select-mode'
+            className='pointer-coarse:min-h-11'
+            onClick={onSelectMode}
+          >
             <ListChecksIcon aria-hidden />
             {t('listToolbar.selectMany')}
           </DropdownMenuItem>

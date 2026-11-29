@@ -460,9 +460,9 @@ export function LedgerResult(props: LedgerViewProps): ReactElement {
         ),
       });
     // `include_dimensions`: the project and each dimension in use, from the room of two lines up, when the server sent them.
+    // The party ledger carries them too (the same report, a party filter on).
     if (
       layout !== 'narrow' &&
-      kind === 'generalLedger' &&
       rows.some((row) => row.dimensions !== undefined)
     ) {
       const named = (
@@ -662,6 +662,41 @@ export function LedgerResult(props: LedgerViewProps): ReactElement {
     [parts, props.collapsed, hideBalance, onToggle, format, t],
   );
 
+  /** The project and the dimensions of a line on its phone card, one small "name: value" line each (a card has no columns). */
+  const cardDimensions = useCallback(
+    (row: LedgerRow): ReactNode => {
+      const entries: { key: string; label: string; source: string; id: string }[] = [];
+      if (row.project)
+        entries.push({
+          key: 'project',
+          label: t('accounting.dimension.fields.project'),
+          source: 'accounting/reports/dimensionOptions/project',
+          id: row.project,
+        });
+      for (const item of dimensions) {
+        const id = row.dimensions?.[item.slot - 1];
+        if (id)
+          entries.push({
+            key: `dimension${item.slot}`,
+            label: item.label,
+            source: `accounting/reports/dimensionOptions/dimension${item.slot}`,
+            id,
+          });
+      }
+      return entries.length ? (
+        <span data-slot='ledger-card-dimensions' className='flex flex-col gap-0.5 text-xs text-muted-foreground'>
+          {entries.map((entry) => (
+            <span key={entry.key} className='flex min-w-0 gap-1'>
+              <span className='shrink-0'>{entry.label}:</span>
+              <DimensionColumnText source={entry.source} id={entry.id} />
+            </span>
+          ))}
+        </span>
+      ) : null;
+    },
+    [dimensions, t],
+  );
+
   const renderCard = useCallback(
     (tableRow: Row<LedgerRow>): ReactNode => {
       const row = tableRow.original;
@@ -689,6 +724,7 @@ export function LedgerResult(props: LedgerViewProps): ReactElement {
           {view.groupBy !== 'party' && row.partyName ? (
             <CutText className='text-xs text-muted-foreground' text={row.partyName} />
           ) : null}
+          {cardDimensions(row)}
           {/* Each amount has a third of the row under its own small name, so none is ever cut. */}
           <span className='grid grid-cols-3 gap-2 pt-1'>
             <span className='flex min-w-0 flex-col'>
@@ -719,7 +755,7 @@ export function LedgerResult(props: LedgerViewProps): ReactElement {
         </div>
       );
     },
-    [opener, format, t, view.groupBy, hideBalance],
+    [opener, format, t, view.groupBy, hideBalance, cardDimensions],
   );
 
   const paginationState: PaginationState = {

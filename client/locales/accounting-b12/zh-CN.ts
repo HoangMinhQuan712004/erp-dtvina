@@ -138,3 +138,122 @@ export const repostPaymentLedger = {
   },
   followUps: { runRepost: '重做往来账' },
 };
+
+/** 两个新目录页面（税务类别、税务规则）的文字（U11-B12）。 */
+export const catalogScreens = {
+  taxCategory: {
+    title: '税务类别',
+    description:
+      '按计税方式给客户和供应商分类（境内、出口、免税…）。税务规则依据它选择税费模板。',
+    new: '添加税务类别',
+    newTitle: '新税务类别',
+    emptyTitle: '暂无税务类别',
+    emptyText: '添加税务类别，再指定给客户、供应商或发票。',
+  },
+  taxRule: {
+    title: '税务规则',
+    description:
+      '发票自动选择税费模板的条件：按客户或客户组、供应商或供应商组、税务类别、商品和日期区间。匹配条件最多的规则优先，其次是优先级更高的。',
+    new: '添加税务规则',
+    newTitle: '新税务规则',
+    emptyTitle: '暂无税务规则',
+    emptyText: '发票目前不会自动选择税费模板。添加规则后，选择客户或供应商时模板会自动填入税表。',
+  },
+};
+
+/** 总账重新过账与付款账重新过账（U11-B12）。 */
+export const repostScreen = {
+  types: {
+    salesInvoice: '销售发票',
+    purchaseInvoice: '采购发票',
+    journalEntry: '记账凭证',
+    paymentEntry: '收付款单',
+  },
+  new: '添加重新过账单',
+  newTitle: '新重新过账单',
+  created: '已保存重新过账单 {{number}}。',
+  createFailed: '无法保存重新过账单。',
+  infoTab: '信息',
+  cancelNote: '取消只会停止重新过账，已重新过账的单据保持不变。',
+  save: '保存',
+  saveApprove: '保存并审批',
+  vouchers: '单据',
+  add: '添加单据',
+  row: '单据 {{row}}',
+  max: '每次重新过账最多 {{max}} 张单据。',
+  type: '单据类型',
+  voucher: '单据',
+  voucherNoun: '单据',
+  state: '状态',
+  pickTypeFirst: '请先选择单据类型',
+  noTypes: '尚无允许重新过账的单据类型。请在会计设置的“允许重新过账的单据类型”中添加。',
+  autoNote: '保存时会自动取单据：该类型从过账日期起所有已审批的单据。打开“手动添加”可自行选择。',
+  autoCount: '已取 {{count}} 张单据。',
+  progress: {
+    title: '重新过账进度',
+    run: '运行',
+    retry: '重试',
+    queued: '排队中',
+    running: '运行中',
+    completed: '已完成',
+    failed: '出错',
+    partial: '部分已重新过账',
+    cancelled: '已取消',
+    rowsFailed: '{{count}} 张单据出错',
+    startFailed: '无法运行，请稍后再试。',
+  },
+  setting: {
+    none: '尚未选择类型',
+    add: '添加单据类型',
+    remove: '移除 {{name}}',
+  },
+};
+
+/** 科目合并（U11-B12）。 */
+export const ledgerMergeScreen = {
+  new: '添加科目合并',
+  newTitle: '新科目合并',
+  created: '已保存科目合并。',
+  createFailed: '无法保存科目合并。',
+  infoTab: '信息',
+  save: '保存',
+  rootType: '根类型',
+  accountNoun: '科目',
+  targetNote: '仅限 {{root}} 类科目',
+  rowNote: '与目标科目根类型相同，且同为组或明细',
+  kind: '科目种类',
+  kindGroup: '组科目',
+  kindLedger: '明细科目',
+  accounts: '要合并的科目',
+  mergeAccount: '合并的科目',
+  state: '状态',
+  add: '添加科目',
+  row: '科目 {{row}}',
+  pickTargetFirst: '请先选择目标科目',
+  rowState: { pending: '待合并', merged: '已合并', failed: '出错' },
+  progress: {
+    title: '合并进度',
+    start: '开始合并',
+    retry: '重试',
+    waiting: '待运行',
+    running: '合并中',
+    success: '成功',
+    partialSuccess: '部分成功',
+    error: '出错',
+    summary: '已合并 {{merged}} / {{total}} 个科目。出错的科目在其行中保留原因，修正后重试。',
+    startFailed: '无法运行，请稍后再试。',
+  },
+  confirm: {
+    eyebrow: '科目合并',
+    title: '将 {{count}} 个科目合并到 {{account}}？',
+    description: '使用这些科目的所有分录、余额和设置都会转到目标科目，被合并的科目随后删除。',
+    note: '无法撤销',
+    confirm: '合并科目',
+  },
+};
+
+/** 税务规则选了模板但税表已手工修改时发票上的提示（U11-B12）。 */
+export const taxOffer = {
+  text: '税务规则选了模板“{{name}}”，但税表已手工修改，因此保持不变。',
+  use: '使用模板 {{name}}',
+};

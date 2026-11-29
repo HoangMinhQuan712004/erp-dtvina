@@ -36,6 +36,7 @@ import { ageingRangeIsValid } from './ageing.js';
 import { useExplain } from './explain.js';
 import { SETTINGS_GROUPS, type FieldGroup } from './fields.js';
 import { RoleField } from './form.js';
+import { RepostTypesRow } from './repost-types-row.js';
 import { FormFrame } from './form-frame.js';
 import { AccountingSettingsPage } from './frame.js';
 import { keyExists, settingsHint, settingsLabel } from './row-text.js';
@@ -429,6 +430,20 @@ export default function AccountingAccountsSettingsPage(): ReactElement {
               </ReadOnlyValue>
             )
           }
+        />
+      );
+    if (name === 'repostAllowedTypes')
+      return (
+        <RepostTypesRow
+          key={name}
+          label={label(name)}
+          value={asText(value(name))}
+          saved={asText(current?.[name])}
+          canUpdate={canUpdate}
+          changed={form.changed(name)}
+          error={error(name)}
+          explain={explainOf(name)}
+          onChange={(next) => set(name, next)}
         />
       );
     if (name === 'defaultAgeingRange')

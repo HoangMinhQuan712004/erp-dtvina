@@ -34,7 +34,10 @@ import {
 } from './places.js';
 import { cellUnit, itemDiffShown, plainDiffShown } from './row-rules.js';
 import { chargeLines } from './charges-text.js';
-import { DimensionsRead } from '../dimensions/dimensions-read.js';
+import {
+  DimensionsRead,
+  LineDimensionsRead,
+} from '../dimensions/dimensions-read.js';
 import { invoiceTotals, shownValue } from './totals.js';
 
 /**
@@ -338,8 +341,9 @@ export function InvoiceView({
             return cellText('items', row, 'discountPercentage');
           return cellText('items', row, 'amount');
         }}
-        renderExpansion={(row) =>
-          readCells(
+        renderExpansion={(row) => (
+          <>
+            {readCells(
             'items',
             row,
             stripNames.filter(
@@ -355,8 +359,14 @@ export function InvoiceView({
                 ].includes(name),
             ),
             (name, rowValues) => itemDiffShown(name, rowValues),
-          )
-        }
+          )}
+            <LineDimensionsRead
+              values={row.values}
+              voucherType={kind.type}
+              projectName={refs?.project?.[row.values.project ?? '']?.name}
+            />
+          </>
+        )}
       />
     </DocSection>
   );

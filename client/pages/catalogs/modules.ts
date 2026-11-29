@@ -230,6 +230,8 @@ export const CATALOG_MODULES: readonly CatalogModule[] = [
             'ItemTaxTemplates',
             'item-tax-templates',
           ),
+          place('accounting', 'taxCategory', 'TaxCategories', 'tax-categories'),
+          place('accounting', 'taxRule', 'TaxRules', 'tax-rules'),
         ],
       },
     ],

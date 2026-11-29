@@ -147,3 +147,127 @@ export const repostPaymentLedger = {
   },
   followUps: { runRepost: 'Repost the payment ledger' },
 };
+
+/** The two new catalog screens (Tax Category, Tax Rule): list, add drawer and empty page text (U11-B12). */
+export const catalogScreens = {
+  taxCategory: {
+    title: 'Tax categories',
+    description:
+      'A class of customers and suppliers by how they are taxed (domestic, export, exempt…). Tax rules use it to choose the tax template.',
+    new: 'Add tax category',
+    newTitle: 'New tax category',
+    emptyTitle: 'No tax categories yet',
+    emptyText: 'Add a tax category, then give it to customers, suppliers or invoices.',
+  },
+  taxRule: {
+    title: 'Tax rules',
+    description:
+      'The conditions under which an invoice picks its taxes and charges template: by customer or customer group, supplier or supplier group, tax category, item and dates. The rule that matches the most conditions wins, then the higher priority.',
+    new: 'Add tax rule',
+    newTitle: 'New tax rule',
+    emptyTitle: 'No tax rules yet',
+    emptyText:
+      'Invoices do not pick a tax template by themselves yet. Add a rule so the template fills the tax table when a customer or supplier is chosen.',
+  },
+};
+
+/** Repost Accounting Ledger and Repost Payment Ledger (U11-B12). */
+export const repostScreen = {
+  types: {
+    salesInvoice: 'Sales invoice',
+    purchaseInvoice: 'Purchase invoice',
+    journalEntry: 'Journal entry',
+    paymentEntry: 'Payment entry',
+  },
+  new: 'Add repost',
+  newTitle: 'New repost',
+  created: 'Repost {{number}} saved.',
+  createFailed: 'The repost could not be saved.',
+  infoTab: 'Details',
+  cancelNote:
+    'Cancelling only stops the repost. Vouchers already reposted stay as they are.',
+  save: 'Save',
+  saveApprove: 'Save and approve',
+  vouchers: 'Vouchers',
+  add: 'Add voucher',
+  row: 'Voucher {{row}}',
+  max: 'At most {{max}} vouchers in one repost.',
+  type: 'Document type',
+  voucher: 'Voucher',
+  voucherNoun: 'voucher',
+  state: 'Status',
+  pickTypeFirst: 'Choose the document type first',
+  noTypes:
+    'No document type is allowed for reposting yet. Add some in Accounts Settings, "Document types that can be reposted".',
+  autoNote:
+    'On save the vouchers are taken for you: every approved voucher of this type from the posting date on. Turn on "Add manually" to choose them yourself.',
+  autoCount: '{{count}} vouchers taken.',
+  progress: {
+    title: 'Repost progress',
+    run: 'Run',
+    retry: 'Retry',
+    queued: 'Queued',
+    running: 'Running',
+    completed: 'Completed',
+    failed: 'Failed',
+    partial: 'Partially reposted',
+    cancelled: 'Cancelled',
+    rowsFailed: '{{count}} vouchers failed',
+    startFailed: 'Could not run. Try again later.',
+  },
+  setting: {
+    none: 'No type chosen',
+    add: 'Add a document type',
+    remove: 'Remove {{name}}',
+  },
+};
+
+/** Ledger Merge (U11-B12). */
+export const ledgerMergeScreen = {
+  new: 'Add ledger merge',
+  newTitle: 'New ledger merge',
+  created: 'Ledger merge saved.',
+  createFailed: 'The ledger merge could not be saved.',
+  infoTab: 'Details',
+  save: 'Save',
+  rootType: 'Root type',
+  accountNoun: 'account',
+  targetNote: 'Only accounts of type {{root}}',
+  rowNote: 'Same root type and the same group or ledger kind as the target',
+  kind: 'Account kind',
+  kindGroup: 'Group account',
+  kindLedger: 'Ledger account',
+  accounts: 'Accounts to merge',
+  mergeAccount: 'Account to merge',
+  state: 'Status',
+  add: 'Add account',
+  row: 'Account {{row}}',
+  pickTargetFirst: 'Choose the target account first',
+  rowState: { pending: 'Waiting', merged: 'Merged', failed: 'Failed' },
+  progress: {
+    title: 'Merge progress',
+    start: 'Start merge',
+    retry: 'Retry',
+    waiting: 'Waiting',
+    running: 'Merging',
+    success: 'Success',
+    partialSuccess: 'Partial success',
+    error: 'Error',
+    summary: 'Merged {{merged}} of {{total}} accounts. A failed account keeps its reason on its row; fix it and retry.',
+    startFailed: 'Could not run. Try again later.',
+  },
+  confirm: {
+    eyebrow: 'Ledger merge',
+    title: 'Merge {{count}} accounts into {{account}}?',
+    description:
+      'Every entry, balance and setting that uses these accounts is moved to the target account, and the merged accounts are deleted.',
+    note: 'This cannot be undone',
+    confirm: 'Merge accounts',
+  },
+};
+
+/** The line on an invoice when a tax rule picks a template but the tax table was edited by hand (U11-B12). */
+export const taxOffer = {
+  text: 'A tax rule picks the template "{{name}}", but the tax table was edited by hand, so it is kept.',
+  use: 'Use template {{name}}',
+};

@@ -860,6 +860,7 @@ const enUS = {
       },
     },
     ...accountingDimension.catalogScreens,
+    ...accountingB12.catalogScreens,
     groups: {
       salesGoods: 'Goods and prices',
       salesCustomers: 'Customers',
@@ -3427,6 +3428,8 @@ const enUS = {
           actual: 'Actual',
     repostAccountingLedger: accountingB12.repostAccountingLedger,
     repostPaymentLedger: accountingB12.repostPaymentLedger,
+    repostScreen: accountingB12.repostScreen,
+    ledgerMergeScreen: accountingB12.ledgerMergeScreen,
     dunningType: accountingB13.dunningType,
     dunning: accountingB13.dunning,
     paymentRequest: accountingB13.paymentRequest,

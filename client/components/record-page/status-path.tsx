@@ -34,7 +34,10 @@ export function StatusPath({
         {label}
       </StatusBadge>
     );
-  const steps = statusSteps(status, process.history);
+  const steps = statusSteps(status, process.history, {
+    review: process.submitLabel !== 'confirm',
+    execution: process.hasExecution,
+  });
   return (
     <Popover>
       <PopoverTrigger

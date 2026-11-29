@@ -109,6 +109,8 @@ export interface RecordProcess {
   readonly status: string;
   readonly version: number;
   readonly submitLabel?: 'submit' | 'confirm';
+  /** The type has an execution part (active, paused, completed, closed); left out by an older server, it is assumed. */
+  readonly hasExecution?: boolean;
   readonly transitions: readonly ProcessTransition[];
   readonly history?: readonly {
     readonly id: string;
@@ -742,12 +744,23 @@ const MAIN_PATH: readonly DocumentStatus[] = [
 export function statusSteps(
   current: DocumentStatus,
   history: RecordProcess['history'] = [],
+  /**
+   * What the type has: `review` is false for a type confirmed in one step (no "Chờ duyệt"), `execution` false for a type with no
+   * execution part (no "Đang thực hiện", "Hoàn thành"). Both default to true; a step the document went through is kept.
+   */
+  road: { readonly review?: boolean; readonly execution?: boolean } = {},
 ): { status: DocumentStatus; state: 'done' | 'current' | 'next' }[] {
   const visited = new Set<string>(
     history.flatMap((entry) => [entry.from ?? '', entry.to]),
   );
   visited.add(current);
-  const steps: DocumentStatus[] = [...MAIN_PATH];
+  const steps: DocumentStatus[] = MAIN_PATH.filter((status) => {
+    if (visited.has(status)) return true;
+    if (status === 'review') return road.review !== false;
+    if (status === 'active' || status === 'completed')
+      return road.execution !== false;
+    return true;
+  });
   for (const side of ['returned', 'paused', 'closed', 'cancelled'] as const) {
     if (!visited.has(side)) continue;
     const from = [...history]

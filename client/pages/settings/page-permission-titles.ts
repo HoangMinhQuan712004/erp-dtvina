@@ -13,6 +13,15 @@ export const pagePermissionTitles: PagePermissionTitles = {
   accountingJournalEntriesRecord: 'accountingDocument.journal.title',
   accountingPeriodClosingsNew: 'accountingClosing.title',
   accountingPeriodClosingsRecord: 'accountingClosing.title',
+  // The add form and the drawer of the allocation, the two reposts and the ledger merge share their list's grant.
+  accountingCostCenterAllocationsNew: 'accounting.costCenterAllocation.title',
+  accountingCostCenterAllocationsRecord: 'accounting.costCenterAllocation.title',
+  accountingRepostAccountingLedgersNew: 'accounting.repostAccountingLedger.title',
+  accountingRepostAccountingLedgersRecord: 'accounting.repostAccountingLedger.title',
+  accountingRepostPaymentLedgersNew: 'accounting.repostPaymentLedger.title',
+  accountingRepostPaymentLedgersRecord: 'accounting.repostPaymentLedger.title',
+  accountingLedgerMergesNew: 'catalogs.types.ledgerMerge',
+  accountingLedgerMergesRecord: 'catalogs.types.ledgerMerge',
   // A payment entry's add form and drawer share their list's grant.
   accountingPaymentEntriesNew: 'accountingPayment.title',
   accountingPaymentEntriesRecord: 'accountingPayment.title',

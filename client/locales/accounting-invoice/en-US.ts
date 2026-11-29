@@ -1,7 +1,10 @@
 /** English words of the sales and purchase invoice screens (docs/design/accounting-ui.md section 5). */
 import { doc, payDialog } from './doc-en-US.js';
 
+import { taxOffer } from '../accounting-b12/en-US.js';
+
 export const messages = {
+  taxOffer,
   doc,
   payDialog,
   sales: {

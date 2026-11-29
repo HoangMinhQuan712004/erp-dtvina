@@ -836,6 +836,7 @@ const zhCN: AppResource = {
       },
     },
     ...accountingDimension.catalogScreens,
+    ...accountingB12.catalogScreens,
     groups: {
       salesGoods: '商品与价格',
       salesCustomers: '客户',
@@ -3149,6 +3150,8 @@ const zhCN: AppResource = {
     dimension: accountingDimension.dimension,
     repostAccountingLedger: accountingB12.repostAccountingLedger,
     repostPaymentLedger: accountingB12.repostPaymentLedger,
+    repostScreen: accountingB12.repostScreen,
+    ledgerMergeScreen: accountingB12.ledgerMergeScreen,
     dunningType: accountingB13.dunningType,
     dunning: accountingB13.dunning,
     paymentRequest: accountingB13.paymentRequest,

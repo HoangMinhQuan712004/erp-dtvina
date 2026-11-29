@@ -888,12 +888,40 @@ export function InvoiceForm({
     <DocFold
       key='taxes'
       title={t('accountingInvoice.taxesTitle')}
-      summary={summaryOf(kit, ['taxesAndCharges'], refs, language, tr)}
+      summary={summaryOf(kit, ['taxCategory', 'taxesAndCharges'], refs, language, tr)}
       defaultOpen={taxRows.length > 0 || Boolean(values.taxesAndCharges)}
-      forceOpen={failed(['taxesAndCharges']) || lineFailed('taxes')}
+      forceOpen={
+        failed(['taxCategory', 'taxesAndCharges']) || lineFailed('taxes')
+      }
     >
       <div className='grid gap-4'>
-        <DocGrid>{kit.head('taxesAndCharges', { span: 2 })}</DocGrid>
+        <DocGrid>
+          {kit.head('taxCategory', { span: 2 })}
+          {kit.head('taxesAndCharges', { span: 2 })}
+        </DocGrid>
+        {engine.taxOffer ? (
+          <div
+            data-slot='tax-offer'
+            className='flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-dashed px-3 py-2 text-[13px] text-muted-foreground'
+          >
+            <span className='min-w-0 flex-1 basis-60'>
+              {t('accountingInvoice.taxOffer.text', {
+                name: engine.taxOffer.name,
+              })}
+            </span>
+            <Button
+              type='button'
+              size='sm'
+              variant='outline'
+              className='pointer-coarse:min-h-11'
+              onClick={engine.applyTaxOffer}
+            >
+              {t('accountingInvoice.taxOffer.use', {
+                name: engine.taxOffer.name,
+              })}
+            </Button>
+          </div>
+        ) : null}
         <DocLines<LineDraft & { readonly id: string }>
           layout={columnWidth.layoutFor(purchase ? 830 : 720)}
           mode='edit'

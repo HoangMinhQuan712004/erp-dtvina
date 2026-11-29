@@ -1,0 +1,83 @@
+import { useTranslation } from '@nocobase/i18n/client';
+import { Plus } from 'lucide-react';
+import { useCallback, type ReactElement } from 'react';
+import { Link } from 'react-router';
+
+import {
+  DocumentListPage,
+  type DocumentRecord,
+} from '#components/document-list';
+import { Button } from '#components/ui/button';
+import { usePageSearch } from '#hooks/use-page-search';
+
+import { useDocumentCan } from '../../../routing/document-view-access.js';
+import type { ScreenConfig } from './types.js';
+
+/**
+ * The list of a B12 screen, on the shared document list; a row opens the record's drawer over it. `approvable` types get the
+ * Nháp / Đã duyệt tabs, a catalog type (no approval) only "Tất cả".
+ */
+export function ScreenListPage({
+  config,
+  columns,
+  common,
+}: {
+  readonly config: ScreenConfig;
+  readonly columns: readonly string[];
+  readonly common: readonly string[];
+}): ReactElement {
+  const { t } = useTranslation();
+  const search = usePageSearch();
+  const listPath = `/accounting${config.path}`;
+  const create = useDocumentCan(config.key, 'create').can;
+  const recordHref = useCallback(
+    (record: DocumentRecord) => `${listPath}/${encodeURIComponent(record.id)}`,
+    [listPath],
+  );
+  return (
+    <DocumentListPage
+      type={config.key}
+      columns={columns}
+      recordHref={recordHref}
+      listToolbar={{
+        ...(config.approvable
+          ? {
+              quickTabs: {
+                label: t('listToolbar.tabsLabel'),
+                tabs: [
+                  { value: 'all', label: t('listToolbar.tabs.all') },
+                  {
+                    value: 'draft',
+                    label: t('listToolbar.tabs.draft'),
+                    conditions: [{ field: 'status', op: 'in', value: ['draft'] }],
+                  },
+                  {
+                    value: 'approved',
+                    label: t('listToolbar.tabs.approved'),
+                    conditions: [
+                      { field: 'status', op: 'in', value: ['approved'] },
+                    ],
+                  },
+                ],
+              },
+              hideByDefault: 'cancelled' as const,
+            }
+          : {}),
+        savedViews: true,
+        common,
+      }}
+      actions={
+        create ? (
+          <Button
+            className='pointer-coarse:min-h-11'
+            render={<Link to={{ pathname: `${listPath}/new`, search }} />}
+            nativeButton={false}
+          >
+            <Plus aria-hidden />
+            {t(config.text.new)}
+          </Button>
+        ) : undefined
+      }
+    />
+  );
+}

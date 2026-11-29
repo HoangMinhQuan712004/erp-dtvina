@@ -4080,6 +4080,9 @@ export class DocumentService {
       version: Number(view.version ?? 0),
       transitions,
       submitLabel: await engine.approvalGate().submitLabel(type.key),
+      // Whether the type has an execution part: without one a document never reaches "Đang thực hiện" or "Hoàn thành", so
+      // the status road does not list them (U11-B12, step 0.4).
+      hasExecution: Boolean(version.execution),
       history: view.history.transitions.map((entry) => ({
         id: entry.id,
         transition: entry.transition,
@@ -4434,6 +4437,7 @@ export interface DocumentProcessView {
     }[];
   }[];
   readonly submitLabel: 'submit' | 'confirm';
+  readonly hasExecution: boolean;
   readonly history: readonly {
     readonly id: string;
     readonly transition: string;

@@ -1458,3 +1458,10 @@ Each rule is an owner-rejected defect. **States to open** after a change to it: 
 ## Một kiểu ngày ở mọi bề rộng (U11-B11 bước 0)
 
 Ngày hiển thị luôn qua `dayText()` (`client/lib/day-text.ts`): `dd/MM/yyyy` ở mọi bề rộng, không có bản ngắn riêng cho điện thoại và không in chuỗi ISO thô (`2026-11-29`) ra màn hình. Cột ngày hẹp thì cho cột rộng hơn, không đổi kiểu ngày.
+
+## Đầu ngăn bản ghi, khung chứng từ và các bước (U11-B12 bước 0)
+
+- Đầu ngăn bản ghi (`record-page.tsx`) là lưới 3 cột ở điện thoại: nút mở rộng, tiêu đề, nút đóng ở hàng một; các nút hành động xuống hàng hai, không bao giờ lẻ hàng. Từ `@xl/record` thành một hàng.
+- Khung chứng từ (`DocumentFrame`) có `flex-1` để thanh đáy dính đáy khi form ngắn.
+- Các bước vòng đời lấy từ loại: `process.submitLabel === 'confirm'` bỏ "Chờ duyệt", `process.hasExecution === false` bỏ "Đang thực hiện" và "Hoàn thành" (`statusSteps(..., road)`); bước chứng từ đã đi qua vẫn hiện.
+- Mục menu "Chọn nhiều" và các mục trong menu "⋯" của bảng cao tối thiểu 44px khi chạm (`pointer-coarse:min-h-11`).

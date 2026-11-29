@@ -1075,14 +1075,17 @@ function LoadedRecordPage({
       className={cn(
         'grid gap-x-3 gap-y-2 px-4 pt-3 pb-2 @xl/record:px-6',
         drawerStart
-          ? // On a phone the title keeps 10rem (a number such as HDB-2026-00003 is never broken into three lines) and the
-            // actions wrap inside what is left (owner's review 2026-11-28, invoice drawer at 390).
-            // From 36rem the number keeps 13rem too, so it never runs under the buttons (HDB-2026-00004 at 24px is about 12rem).
-            'grid-cols-[auto_minmax(11rem,1fr)_minmax(0,auto)] @xl/record:grid-cols-[auto_auto_minmax(13rem,1fr)_auto]'
+          ? // In a drawer at a phone's width the first row holds the expand button, the title and the close button, and the
+            // actions (edit, the main action, "…") take the row below (owner's review 2026-11-29: the old layout let the main
+            // action push "…" and × to a third row at 390). From 36rem it is one row again: the number keeps 13rem so it never
+            // runs under the buttons (HDB-2026-00004 at 24px is about 12rem), and the close button is the last column.
+            'grid-cols-[auto_minmax(0,1fr)_auto] @xl/record:grid-cols-[auto_auto_minmax(13rem,1fr)_auto_auto]'
           : 'grid-cols-[minmax(11rem,1fr)_minmax(0,auto)] @xl/record:grid-cols-[auto_minmax(13rem,1fr)_auto]',
       )}
     >
-      {drawerStart ? <div className='self-start'>{drawerStart}</div> : null}
+      {drawerStart ? (
+        <div className='col-start-1 row-start-1 self-start'>{drawerStart}</div>
+      ) : null}
       <IconTile
         icon={icon ?? FileText}
         tone={tone}
@@ -1092,7 +1095,9 @@ function LoadedRecordPage({
       <div
         className={cn(
           'min-w-0',
-          drawerStart ? '@xl/record:col-start-3' : '@xl/record:col-start-2',
+          drawerStart
+            ? 'col-start-2 row-start-1 @xl/record:col-start-3'
+            : '@xl/record:col-start-2',
         )}
       >
         <p className='text-xs text-muted-foreground'>
@@ -1138,8 +1143,12 @@ function LoadedRecordPage({
       </div>
       <div
         data-slot='record-header-actions'
-        // On a phone the actions stay beside the title (a row of their own wasted a screen line).
-        className='flex flex-wrap items-center justify-end gap-2 self-start'
+        className={cn(
+          'flex flex-wrap items-center justify-end gap-2 self-start',
+          // In a drawer on a phone: the row under the title, the whole width. From 36rem: the column before the close button.
+          drawerStart &&
+            'col-span-full row-start-2 @xl/record:col-span-1 @xl/record:col-start-4 @xl/record:row-start-1',
+        )}
       >
         <span className='contents @max-xl/record:hidden'>
           {secondaryActions?.(context)}
@@ -1196,8 +1205,15 @@ function LoadedRecordPage({
         {stateActions?.(context)}
         {menu}
         {primary}
-        {drawerHead?.end}
       </div>
+      {drawerHead?.end ? (
+        <div
+          data-slot='record-header-close'
+          className='col-start-3 row-start-1 self-start @xl/record:col-start-5'
+        >
+          {drawerHead.end}
+        </div>
+      ) : null}
     </header>
   );
 

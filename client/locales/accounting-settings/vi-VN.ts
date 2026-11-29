@@ -219,6 +219,8 @@ export const settings = {
     disableIncludeDimensions: 'Sổ cái chi tiết mở ra không kèm cột chiều; từng người vẫn bật lại được.',
     pcvJobTimeout:
       'Quá số giây này mà một ngày chưa xong thì việc kết chuyển được nhận lại.',
+    repostAllowedTypes:
+      'Chỉ những loại này mới chọn được ở phiếu ghi lại sổ và mới sửa được chiều sau khi đã duyệt.',
     checkSupplierInvoiceUniqueness:
       'Từ chối hoá đơn mua trùng số của cùng một nhà cung cấp.',
     unlinkPaymentOnCancellationOfInvoice:
@@ -278,6 +280,7 @@ export const search = {
     enableAccountingDimensions: 'chiều kế toán, phòng ban, dự án, chứng từ',
     disableIncludeDimensions: 'chiều kế toán, sổ cái, cột',
     pcvJobTimeout: 'kết chuyển, việc nền, thời gian chờ, giây',
+    repostAllowedTypes: 'ghi lại sổ, repost, loại chứng từ, chiều, sửa sau duyệt',
     defaultAgeingRange: 'tuổi nợ, công nợ, quá hạn, báo cáo',
     accountsFrozenTillDate: 'khoá kỳ, đóng sổ, đóng kỳ, khoá sổ',
     roleAllowedForFrozenEntries: 'khoá kỳ, đóng sổ, kế toán trưởng',
@@ -568,5 +571,10 @@ export const explain = {
     use: 'Mỗi ngày của kỳ kết chuyển là một việc nền. Việc nào chạy quá số giây này mà chưa xong thì coi như tiến trình đã chết và được nhận lại.',
     change: 'Chỉ áp cho các lần chạy sau. Đặt quá nhỏ thì ngày chạy lâu bị chạy lại hai lần.',
     example: 'Đặt 3600: một ngày đang chạy quá 1 giờ được tiến trình khác nhận lại.',
+  },
+  repostAllowedTypes: {
+    use: 'Danh sách loại chứng từ mà phiếu ghi lại sổ được phép chọn. Loại không có trong danh sách thì không ghi lại sổ được, và chiều của nó cũng không sửa được sau khi đã duyệt.',
+    change: 'Chỉ áp cho lần lưu hoặc duyệt sau. Phiếu ghi lại sổ đã duyệt không bị đổi.',
+    example: 'Chọn Hoá đơn bán, Phiếu kế toán: phiếu ghi lại sổ chỉ chọn được hai loại này.',
   },
 };

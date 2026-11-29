@@ -1,4 +1,5 @@
 import {
+  BadgePercent,
   BookOpenText,
   CalendarClock,
   CalendarRange,
@@ -19,6 +20,7 @@ import {
   MapPinned,
   Package,
   Ruler,
+  Scale,
   Shapes,
   Tags,
   UsersRound,
@@ -58,7 +60,9 @@ export type CatalogKey =
   | 'itemTaxTemplate'
   | 'project'
   | 'accountingDimension'
-  | 'accountingDimensionFilter';
+  | 'accountingDimensionFilter'
+  | 'taxCategory'
+  | 'taxRule';
 
 export type CatalogModuleKey = 'sales' | 'stock' | 'accounting' | 'purchasing';
 
@@ -326,6 +330,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
           'customerGroup',
           'territory',
           'taxId',
+          'taxCategory',
           'paymentTerms',
           'defaultPriceList',
         ],
@@ -390,6 +395,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
           'paymentTerms',
           'defaultPriceList',
           'taxId',
+          'taxCategory',
         ],
       },
       {
@@ -589,6 +595,8 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     card: ['accountingDimension', 'allowOrRestrict'],
     sourceFields: { accountingDimension: 'filter' },
     lockedOnEdit: ['accountingDimension'],
+    // The switch's sentence is long: its cell takes the whole row at a phone's width (it wrapped to three lines in a half cell).
+    span: { applyRestrictionOnValues: 2 },
     depends: {
       allowOrRestrict: { field: 'applyRestrictionOnValues', filled: true },
     },
@@ -602,6 +610,69 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
         ],
       },
     ],
+    createAs: 'drawer',
+    drawer: 'record',
+  },
+  // tax_category.json: a title and the "disabled" flag (the record's active flag here). Nothing else.
+  taxCategory: simple('taxCategory', BadgePercent, {
+    hideCode: true,
+    noOwner: true,
+    form: [{ rows: ['name'] }],
+  }),
+  // tax_rule.json in its own order (tax_type, the template, then the filters, the dates and the priority). The ten address
+  // fields, `use_for_shopping_cart` and `company` are not made (no cart, no address book, one company). `name` is a label the
+  // server makes, so it is not on the form; the rule's number is the code.
+  taxRule: {
+    key: 'taxRule',
+    icon: Scale,
+    noOwner: true,
+    columns: [
+      { field: 'taxType', keep: true },
+      { field: 'salesTaxTemplate' },
+      { field: 'purchaseTaxTemplate' },
+      { field: 'customer' },
+      { field: 'supplier' },
+      { field: 'taxCategory' },
+      { field: 'priority' },
+    ],
+    hidden: ['item', 'customerGroup', 'supplierGroup', 'itemGroup', 'fromDate', 'toDate'],
+    filters: ['taxType', 'taxCategory', 'customerGroup', 'supplierGroup', 'item', 'fromDate', 'toDate'],
+    card: ['salesTaxTemplate', 'purchaseTaxTemplate', 'taxCategory'],
+    form: [
+      {
+        rows: [
+          'taxType',
+          'salesTaxTemplate',
+          'purchaseTaxTemplate',
+          'customer',
+          'supplier',
+          'item',
+          'taxCategory',
+          'customerGroup',
+          'supplierGroup',
+          'itemGroup',
+          'fromDate',
+          'toDate',
+          'priority',
+        ],
+      },
+    ],
+    defaults: { taxType: 'sales', priority: '1' },
+    // tax_rule.json `depends_on`: the sales side and the purchase side each show their own template, party and group.
+    depends: {
+      salesTaxTemplate: { field: 'taxType', oneOf: ['sales'] },
+      customer: { field: 'taxType', oneOf: ['sales'] },
+      customerGroup: { field: 'taxType', oneOf: ['sales'] },
+      purchaseTaxTemplate: { field: 'taxType', oneOf: ['purchase'] },
+      supplier: { field: 'taxType', oneOf: ['purchase'] },
+      supplierGroup: { field: 'taxType', oneOf: ['purchase'] },
+    },
+    // `validate_tax_template`: a rule must name the template it chooses (the one of its side).
+    mandatory: {
+      salesTaxTemplate: { field: 'taxType', oneOf: ['sales'] },
+      purchaseTaxTemplate: { field: 'taxType', oneOf: ['purchase'] },
+    },
+    span: { priority: 1, fromDate: 1, toDate: 1 },
     createAs: 'drawer',
     drawer: 'record',
   },
@@ -804,7 +875,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     icon: Receipt,
     columns: [{ field: 'name' }],
     filters: ['isDefault'],
-    form: [{ rows: ['code', 'name', 'isDefault'] }],
+    form: [{ rows: ['code', 'name', 'isDefault', 'taxCategory'] }],
     lineRules: {
       taxes: {
         // accounts.js `setup_tax_filters` and taxes.py: no account before the type; the type decides which of rate and
@@ -838,7 +909,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     icon: ReceiptText,
     columns: [{ field: 'name' }],
     filters: ['isDefault'],
-    form: [{ rows: ['code', 'name', 'isDefault'] }],
+    form: [{ rows: ['code', 'name', 'isDefault', 'taxCategory'] }],
     lineRules: {
       taxes: {
         // accounts.js `setup_tax_filters` and taxes.py: no account before the type; the type decides which of rate and
@@ -915,6 +986,8 @@ export const CATALOG_ICONS: Readonly<Record<CatalogKey, LucideIcon>> = {
   project: FolderKanban,
   accountingDimension: Layers,
   accountingDimensionFilter: ListFilter,
+  taxCategory: BadgePercent,
+  taxRule: Scale,
 };
 
 /** The subsystem a catalog's data belongs to (server/catalogs/types.ts). */
@@ -945,4 +1018,6 @@ export const CATALOG_SUBSYSTEM: Readonly<Record<CatalogKey, CatalogModuleKey>> =
     project: 'accounting',
     accountingDimension: 'accounting',
     accountingDimensionFilter: 'accounting',
+    taxCategory: 'accounting',
+    taxRule: 'accounting',
   };

@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactElement } from 'react';
 
 import { DocFold, DocMeta, type DocMetaItem } from '#components/document-form';
 
+import { DimensionValueName } from './dimension-value-name.js';
 import { useDimensions } from './use-dimensions.js';
 
 /**
@@ -83,4 +84,46 @@ export function DimensionsRead({
       <DocMeta items={items} />
     </DocFold>
   );
+}
+
+/**
+ * The dimensions and the project of one line of a read voucher, for the line's expansion: one entry for each that holds a value
+ * (a cell left empty means "same as the head" and says nothing here). Reuses the saved value's name lookup of the form.
+ */
+export function LineDimensionsRead({
+  values,
+  voucherType,
+  projectName,
+}: {
+  readonly values: Readonly<Record<string, string>>;
+  readonly voucherType: string;
+  readonly projectName?: string;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  const { active } = useDimensions();
+  const items: DocMetaItem[] = [
+    ...active
+      .filter((item) => values[`dimension${item.slot}`])
+      .map((item) => ({
+        key: `dimension${item.slot}`,
+        label: item.label,
+        value: (
+          <DimensionValueName
+            slot={item.slot}
+            voucherType={voucherType}
+            value={values[`dimension${item.slot}`] ?? ''}
+          />
+        ),
+      })),
+    ...(values.project
+      ? [
+          {
+            key: 'project',
+            label: t('accounting.dimension.fields.project'),
+            value: projectName ?? values.project,
+          },
+        ]
+      : []),
+  ];
+  return items.length ? <DocMeta items={items} className='col-span-full' /> : null;
 }

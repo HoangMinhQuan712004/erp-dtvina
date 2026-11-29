@@ -44,11 +44,11 @@ const unique = (list: readonly string[]): boolean =>
   new Set(list).size === list.length;
 
 describe('the invoice head places every field once', () => {
-  it('counts the design’s 57 cells of the sales invoice and 65 of the purchase invoice', () => {
+  it('counts the design’s 58 cells of the sales invoice and 66 of the purchase invoice', () => {
     const sales = all(SALES_PLACES);
     const purchase = all(PURCHASE_PLACES);
-    expect(sales).toHaveLength(57);
-    expect(purchase).toHaveLength(65);
+    expect(sales).toHaveLength(58);
+    expect(purchase).toHaveLength(66);
     expect(unique(sales)).toBe(true);
     expect(unique(purchase)).toBe(true);
   });

@@ -220,6 +220,8 @@ export const settings = {
     disableIncludeDimensions: 'The general ledger opens without dimension columns; each person can turn them back on.',
     pcvJobTimeout:
       'A day that has not finished after this many seconds is taken again by another process.',
+    repostAllowedTypes:
+      'Only these types can be chosen in a repost and have their dimensions changed after approval.',
     checkSupplierInvoiceUniqueness:
       'Refuse a purchase invoice whose number the same supplier already has.',
     unlinkPaymentOnCancellationOfInvoice:
@@ -276,6 +278,7 @@ export const search = {
     enableAccountingDimensions: 'accounting dimensions, department, project, voucher',
     disableIncludeDimensions: 'accounting dimensions, ledger, columns',
     pcvJobTimeout: 'closing, background job, timeout, seconds',
+    repostAllowedTypes: 'repost, repost allowed types, document type, dimension, edit after approval',
     defaultAgeingRange: 'ageing, debt, overdue, report',
     accountsFrozenTillDate: 'lock period, close books, freeze',
     roleAllowedForFrozenEntries: 'lock period, close books, chief accountant',
@@ -566,5 +569,10 @@ export const explain = {
     use: 'Each day of the closing period is a background job. A job still running after this many seconds is taken to be dead and is taken again.',
     change: 'Applies to later runs only. Too small and a slow day is run twice.',
     example: 'Set 3600: a day running for over 1 hour is taken again by another process.',
+  },
+  repostAllowedTypes: {
+    use: 'The document types a repost may name. A type that is not listed cannot be reposted, and its dimensions cannot be changed after approval.',
+    change: 'Applies from the next save or approval. A repost already approved is not changed.',
+    example: 'Choose Sales Invoice and Journal Entry: a repost can name only those two types.',
   },
 };

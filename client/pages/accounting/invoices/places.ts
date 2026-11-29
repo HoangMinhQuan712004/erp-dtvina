@@ -83,6 +83,7 @@ export const SALES_PLACES: Readonly<
     ['isCashOrNonTradeDiscount', 'f'],
   ],
   taxes: [
+    ['taxCategory', 'f'],
     ['taxesAndCharges', 'f'],
     ['taxes', 'f'],
     ['otherChargesCalculation', 'd'],
@@ -168,6 +169,7 @@ export const PURCHASE_PLACES: Readonly<
     ['disableRoundedTotal', 'f'],
   ],
   taxes: [
+    ['taxCategory', 'f'],
     ['taxesAndCharges', 'f'],
     ['taxes', 'f'],
     ['otherChargesCalculation', 'd'],

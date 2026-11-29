@@ -196,6 +196,8 @@ export const settings = {
     disableIncludeDimensions: '总账打开时不带维度列；每个人仍可重新打开。',
     pcvJobTimeout:
       '某一天超过这么多秒仍未完成，就由其他进程接手。',
+    repostAllowedTypes:
+      '只有这些类型可以在重新过账单中选择，审批后也只能修改这些类型的维度。',
     checkSupplierInvoiceUniqueness: '拒绝同一供应商已有的采购发票号。',
     unlinkPaymentOnCancellationOfInvoice:
       '作废发票时，与它关联的付款解除关联。',
@@ -246,6 +248,7 @@ export const search = {
     enableAccountingDimensions: '会计维度, 部门, 项目, 单据',
     disableIncludeDimensions: '会计维度, 总账, 列',
     pcvJobTimeout: '结转, 后台任务, 超时, 秒',
+    repostAllowedTypes: '重新过账, 允许的类型, 单据类型, 维度, 审批后修改',
     defaultAgeingRange: '账龄, 往来, 逾期, 报表',
     accountsFrozenTillDate: '锁账, 关账, 冻结',
     roleAllowedForFrozenEntries: '锁账, 关账, 财务主管',
@@ -508,5 +511,10 @@ export const explain = {
     use: '结转期间的每一天是一个后台任务。超过这么多秒仍在运行的任务视为进程已死并被重新接手。',
     change: '只对之后的运行生效。设得太小，较慢的一天会被运行两次。',
     example: '设为 3600：运行超过 1 小时的一天会被其他进程接手。',
+  },
+  repostAllowedTypes: {
+    use: '重新过账单可以选择的单据类型。未列出的类型不能重新过账，其维度在审批后也不能修改。',
+    change: '从下次保存或审批起生效。已审批的重新过账单不受影响。',
+    example: '选择销售发票和日记账凭证：重新过账单只能选择这两种类型。',
   },
 };

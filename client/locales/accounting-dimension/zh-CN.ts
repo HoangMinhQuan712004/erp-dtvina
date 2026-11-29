@@ -121,6 +121,7 @@ export const costCenterAllocation = {
     later: '分配 {{allocation}} 从 {{from}} 起适用于同一个主成本中心，所以这一条只适用到前一天。',
     totalOk: '合计 {{total}}%',
     totalOff: '合计 {{total}}%，相差 {{rest}}%。合计必须为 100%。',
+    totalHint: '各行占比合计必须为 100%。',
     new: '添加分配',
     newTitle: '新成本中心分配',
   },

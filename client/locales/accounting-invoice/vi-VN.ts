@@ -1,7 +1,10 @@
 /** Lời Việt của màn hoá đơn bán và hoá đơn mua (docs/design/accounting-ui.md mục 5). */
 import { doc, payDialog } from './doc-vi-VN.js';
 
+import { taxOffer } from '../accounting-b12/vi-VN.js';
+
 export const messages = {
+  taxOffer,
   doc,
   payDialog,
   sales: {

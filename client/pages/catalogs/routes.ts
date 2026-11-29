@@ -15,6 +15,11 @@ import { JOURNAL_ROUTE } from '../accounting/journal/routes.js';
 import { PAYMENT_ROUTE } from '../accounting/payments/routes.js';
 import { ALLOCATION_ROUTE } from '../accounting/allocation/routes.js';
 import { CLOSING_ROUTE } from '../accounting/closing/routes.js';
+import { LEDGER_MERGE_ROUTE } from '../accounting/ledger-merge/routes.js';
+import {
+  REPOST_ACCOUNTING_ROUTE,
+  REPOST_PAYMENT_ROUTE,
+} from '../accounting/repost/routes.js';
 import { OPENING_ROUTE } from '../accounting/opening/routes.js';
 import { RECONCILIATION_ROUTE } from '../accounting/reconciliation/routes.js';
 import { ACCOUNTING_REPORTS_GROUP } from '../accounting/reports/routes.js';
@@ -114,7 +119,9 @@ function catalogMenu(module: CatalogModule): AppClientRouteDefinition[] {
       navigation: { title: 'catalogList.groups.catalogs' },
       // The cost centre allocation is a document, not a catalog, but it is set up once like one: it sits with them.
       children:
-        module.key === 'accounting' ? [...pages, ALLOCATION_ROUTE] : pages,
+        module.key === 'accounting'
+          ? [...pages, ALLOCATION_ROUTE, LEDGER_MERGE_ROUTE]
+          : pages,
     },
   ];
 }
@@ -146,6 +153,8 @@ function moduleRoute(module: CatalogModule): AppClientRouteDefinition {
                 RECONCILIATION_ROUTE,
                 OPENING_ROUTE,
                 CLOSING_ROUTE,
+                REPOST_ACCOUNTING_ROUTE,
+                REPOST_PAYMENT_ROUTE,
               ],
             },
             // The reports of the module (docs/design/accounting-ui.md 8, 9): a heading of their own under the documents.

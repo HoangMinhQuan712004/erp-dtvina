@@ -974,6 +974,7 @@ export const HEAD_SURFACE = {
     'territory',
     'sellingPriceList',
     'buyingPriceList',
+    'taxCategory',
     'taxesAndCharges',
     'applyDiscountOn',
     'additionalDiscountPercentage',

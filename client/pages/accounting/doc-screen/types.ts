@@ -1,0 +1,78 @@
+import type { LucideIcon } from 'lucide-react';
+import type { ComponentType, ReactNode } from 'react';
+
+import type {
+  CatalogRefs,
+  DocumentTypeDescription,
+} from '#components/document-list';
+
+import type { CatalogDraft } from '../../catalogs/form-model.js';
+
+/** The bottom bar a form screen draws (save, save and approve, discard). */
+export interface ScreenBar {
+  readonly onSave: () => void;
+  /** Left out, the type has no approval ("Lưu và duyệt" is not offered). */
+  readonly onSaveApprove?: () => void;
+  readonly busy?: boolean;
+  readonly edited: number;
+  readonly onDiscard?: () => void;
+  /** The page already binds Ctrl S (a record page does). */
+  readonly pageSaves?: boolean;
+}
+
+/** What a screen's fields component receives from the create and the record screens. */
+export interface ScreenFieldsProps {
+  readonly description: DocumentTypeDescription;
+  readonly draft: CatalogDraft;
+  /** Left out, the fields read only. */
+  readonly onChange?: (draft: CatalogDraft) => void;
+  readonly problems: Readonly<Record<string, string>>;
+  readonly refs?: CatalogRefs;
+  readonly idPrefix: string;
+  readonly bar?: ScreenBar;
+  /** The saved record's id (a record screen); left out in the add screen. */
+  readonly recordId?: string;
+  /** The saved record as the server holds it, for what the draft does not carry (status, progress). */
+  readonly record?: Readonly<Record<string, unknown>>;
+  /** Asks the record screen to read the record again (after a run, a retry). */
+  readonly onReload?: () => void;
+  /** Whether the viewer may change the record (the run and retry buttons need `update`). */
+  readonly canChange?: boolean;
+  readonly after?: ReactNode;
+}
+
+/** One form-type screen of B12: where it lives, how it is worded and which fields it draws. */
+export interface ScreenConfig {
+  readonly key: string;
+  readonly icon: LucideIcon;
+  readonly path: string;
+  readonly routeName: string;
+  /** The translation key of the type's title (the list's heading, the breadcrumb). */
+  readonly titleKey: string;
+  readonly text: {
+    readonly new: string;
+    readonly newTitle: string;
+    readonly created: string;
+    readonly createFailed: string;
+    readonly infoTab: string;
+    readonly cancelNote?: string;
+  };
+  /** A document is approved before it works; a catalog type is not (no "Lưu và duyệt"). */
+  readonly approvable: boolean;
+  readonly Fields: ComponentType<ScreenFieldsProps>;
+  /** The values a new record starts with, beside the type's own defaults. */
+  readonly initial?: () => Record<string, string>;
+  /** The body of the create request when the generic one (every field of the form) is not right. */
+  readonly body?: (
+    description: DocumentTypeDescription,
+    draft: CatalogDraft,
+  ) => Record<string, unknown>;
+  /** The body of the save of a record, from what changed; left out, the generic diff. */
+  readonly changes?: (
+    description: DocumentTypeDescription,
+    base: CatalogDraft,
+    draft: CatalogDraft,
+  ) => Record<string, unknown> | undefined;
+  /** Whether the saved record may still be edited by the person (a draft document; a merge that did not succeed). */
+  readonly editable?: (record: Readonly<Record<string, unknown>>) => boolean;
+}

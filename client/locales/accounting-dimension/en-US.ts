@@ -138,6 +138,7 @@ export const costCenterAllocation = {
     later: 'Allocation {{allocation}} starts on {{from}} for the same main cost centre, so this one applies only up to the day before.',
     totalOk: 'Total {{total}}%',
     totalOff: 'Total {{total}}%, off by {{rest}}%. The total must be 100%.',
+    totalHint: 'The lines must add up to 100%.',
     new: 'Add allocation',
     newTitle: 'New cost centre allocation',
   },

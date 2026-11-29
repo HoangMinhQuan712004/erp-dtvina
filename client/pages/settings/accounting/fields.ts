@@ -126,6 +126,7 @@ export const SETTINGS_GROUPS: readonly FieldGroup[] = [
       'enableAccountingDimensions',
       'disableIncludeDimensions',
       'pcvJobTimeout',
+      'repostAllowedTypes',
       'roundingMethod',
       'defaultAgeingRange',
       'generalLedgerRemarksLength',

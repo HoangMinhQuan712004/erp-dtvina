@@ -134,6 +134,7 @@ export const costCenterAllocation = {
     later: 'Phân bổ {{allocation}} bắt đầu từ {{from}} cho cùng trung tâm chi phí chính, nên phân bổ này chỉ áp dụng đến ngày trước đó.',
     totalOk: 'Tổng {{total}}%',
     totalOff: 'Tổng {{total}}%, còn lệch {{rest}}%. Tổng phải bằng 100%.',
+    totalHint: 'Tổng các dòng phải bằng 100%.',
     new: 'Thêm phân bổ',
     newTitle: 'Phân bổ trung tâm chi phí mới',
   },

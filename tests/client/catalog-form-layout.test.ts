@@ -30,9 +30,9 @@ const BEFORE: Record<string, string[]> = {
   territory: ["code", "isGroup", "name", "parentTerritory"],
   item: ["code", "defaultWarehouse", "description", "isPurchaseItem", "isSalesItem", "itemGroup", "itemType", "maxDiscount", "name", "note", "standardPrice", "uom"],
   priceList: ["code", "name"],
-  customer: ["address", "code", "contactName", "customerGroup", "customerType", "defaultPriceList", "email", "holdReason", "isFrozen", "name", "onHold", "paymentTerms", "phone", "releaseDate", "taxId", "territory"],
+  customer: ["address", "code", "contactName", "customerGroup", "customerType", "defaultPriceList", "email", "holdReason", "isFrozen", "name", "onHold", "paymentTerms", "phone", "releaseDate", "taxCategory", "taxId", "territory"],
   supplierGroup: ["code", "isGroup", "name", "parentSupplierGroup", "paymentTerms"],
-  supplier: ["code", "defaultPriceList", "holdType", "isFrozen", "name", "onHold", "paymentTerms", "releaseDate", "supplierGroup", "supplierType", "taxId"],
+  supplier: ["code", "defaultPriceList", "holdType", "isFrozen", "name", "onHold", "paymentTerms", "releaseDate", "supplierGroup", "supplierType", "taxCategory", "taxId"],
   paymentTerm: ["code", "creditDays", "creditMonths", "description", "discount", "discountType", "discountValidity", "discountValidityBasedOn", "dueDateBasedOn", "invoicePortion", "modeOfPayment", "name"],
   paymentTermsTemplate: ["allocatePaymentBasedOnPaymentTerms", "code", "name"],
   account: ["accountNumber", "accountType", "balanceMustBe", "freezeAccount", "isGroup", "name", "parentAccount", "reportType", "rootType", "taxRate"],
@@ -43,14 +43,15 @@ const BEFORE: Record<string, string[]> = {
   bank: ["code", "name", "swiftNumber", "website"],
   modeOfPayment: ["code", "modeType", "name"],
   bankAccount: ["bank", "bankAccountNo", "branchCode", "code", "companyAccount", "iban", "isCompanyAccount", "isCreditCard", "isDefaultAccount", "name", "party", "partyType"],
-  salesTaxesAndChargesTemplate: ["code", "isDefault", "name"],
-  purchaseTaxesAndChargesTemplate: ["code", "isDefault", "name"],
+  salesTaxesAndChargesTemplate: ["code", "isDefault", "name", "taxCategory"],
+  purchaseTaxesAndChargesTemplate: ["code", "isDefault", "name", "taxCategory"],
   itemTaxTemplate: ["code", "name", "vatKind"],
 };
 
 describe('Làm lại 4 leaves no box out of a catalog form', () => {
   it('has every catalog it had', () => {
-    expect(Object.keys(CATALOG_CONFIGS).sort()).toEqual(Object.keys(BEFORE).sort());
+    // Catalogs added later (dimensions, tax categories and rules) have their own tests; none of the old ones may go missing.
+    expect(Object.keys(CATALOG_CONFIGS).sort()).toEqual(expect.arrayContaining(Object.keys(BEFORE).sort()));
   });
 
   for (const [key, before] of Object.entries(BEFORE)) {

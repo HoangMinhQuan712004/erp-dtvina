@@ -1,7 +1,10 @@
 /** 销售发票与采购发票界面的中文文案（docs/design/accounting-ui.md 第 5 节）。 */
 import { doc, payDialog } from './doc-zh-CN.js';
 
+import { taxOffer } from '../accounting-b12/zh-CN.js';
+
 export const messages = {
+  taxOffer,
   doc,
   payDialog,
   sales: {

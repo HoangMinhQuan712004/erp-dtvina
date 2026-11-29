@@ -51,7 +51,7 @@ export function DocumentFrame({
   return (
     <div
       data-slot='document-frame'
-      className={cn('@container/doc flex min-h-full flex-col', className)}
+      className={cn('@container/doc flex min-h-full flex-1 flex-col', className)}
     >
       <div className='flex-1 px-3 py-3 @min-[40rem]/doc:px-6 @min-[40rem]/doc:py-5'>
         {strip}

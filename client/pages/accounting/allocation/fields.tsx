@@ -1,6 +1,6 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { CircleCheck, Split, TriangleAlert } from 'lucide-react';
+import { CircleCheck, Info, Split, TriangleAlert } from 'lucide-react';
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 
 import {
@@ -224,11 +224,15 @@ export function AllocationFields({
       >
         {sumRight ? (
           <CircleCheck aria-hidden className='size-4 shrink-0' />
+        ) : rows.length === 0 ? (
+          <Info aria-hidden className='size-4 shrink-0' />
         ) : (
           <TriangleAlert aria-hidden className='size-4 shrink-0' />
         )}
         <span className='tabular-nums'>
-          {sumRight
+          {rows.length === 0
+            ? t('accounting.costCenterAllocation.screen.totalHint')
+            : sumRight
             ? t('accounting.costCenterAllocation.screen.totalOk', {
                 total: formatAmount(String(total), 'vi'),
               })
