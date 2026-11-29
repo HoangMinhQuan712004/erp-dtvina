@@ -15,6 +15,7 @@ import * as accountingB16 from './accounting-b16/zh-CN.js';
 import * as accountingB17 from './accounting-b17/zh-CN.js';
 import * as accountingB17Ui from './accounting-b17-ui/zh-CN.js';
 import * as accountingB16Ui from './accounting-b16-ui/zh-CN.js';
+import * as accountingB18 from './accounting-b18/zh-CN.js';
 import * as accountingPeriod from './accounting-period/zh-CN.js';
 import * as accountingB16P2 from './accounting-b16-p2/zh-CN.js';
 import * as accountingDoc from './accounting-doc/zh-CN.js';
@@ -1899,6 +1900,7 @@ const zhCN: AppResource = {
       ACCOUNTING_SI_PARTY_DISABLED: '该客户已停用。',
       ACCOUNTING_SI_PARTY_BLOCKED: '该客户已被禁止开具销售发票。',
       ...accountingB17.errors,
+      ...accountingB18.errors,
       ACCOUNTING_SI_NO_FISCAL_YEAR: '记账日期不在任何会计年度内。',
       ACCOUNTING_SI_DEBIT_NOTE_AND_RETURN:
         '一张销售发票不能同时是退货和借项通知单。',
@@ -3213,6 +3215,7 @@ const zhCN: AppResource = {
     autoRepeat: accountingB14.autoRepeat,
     subscriptionPlan: accountingB14.subscriptionPlan,
     subscription: accountingB14.subscription,
+    budget: accountingB18.budget,
     processPaymentReconciliation: accountingB13.processPaymentReconciliation,
     dunningScreen: accountingB13Ui.dunningScreen,
     paymentRequestScreen: accountingB13Ui.paymentRequestScreen,

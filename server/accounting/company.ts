@@ -65,6 +65,8 @@ export interface CompanyView {
   reconciliationTakesEffectOn: string;
   accountsFrozenTillDate: string | null;
   roleAllowedForFrozenEntries: string | null;
+  /** A person with this role is only warned by a budget set to `Stop` (company.json `exception_budget_approver_role`, B18). */
+  exceptionBudgetApproverRole: string | null;
 }
 
 export type CompanyInput = Partial<CompanyView>;
@@ -90,6 +92,7 @@ export const COMPANY_FIELDS = [
   'reconciliationTakesEffectOn',
   'accountsFrozenTillDate',
   'roleAllowedForFrozenEntries',
+  'exceptionBudgetApproverRole',
 ] as readonly string[];
 
 export function companyView(row: Record<string, unknown>): CompanyView {
@@ -120,6 +123,7 @@ export function companyView(row: Record<string, unknown>): CompanyView {
     createChartOfAccountsBasedOn: text(row.createChartOfAccountsBasedOn),
     paymentTerms: text(row.paymentTerms),
     roleAllowedForFrozenEntries: text(row.roleAllowedForFrozenEntries),
+    exceptionBudgetApproverRole: text(row.exceptionBudgetApproverRole),
   };
 }
 
@@ -178,7 +182,10 @@ async function check(
       `${next.chartOfAccounts} is not a chart of accounts of this application.`,
       'chartOfAccounts',
     );
-  for (const field of ['roleAllowedForFrozenEntries'] as const)
+  for (const field of [
+    'roleAllowedForFrozenEntries',
+    'exceptionBudgetApproverRole',
+  ] as const)
     if (next[field] && !context.roles.has(next[field]))
       throw new AccountingError(
         'ACCOUNTING_COMPANY_ROLE_NOT_FOUND',

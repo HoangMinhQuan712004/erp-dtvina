@@ -17,6 +17,7 @@ import * as accountingB16 from './accounting-b16/vi-VN.js';
 import * as accountingB17 from './accounting-b17/vi-VN.js';
 import * as accountingB17Ui from './accounting-b17-ui/vi-VN.js';
 import * as accountingB16Ui from './accounting-b16-ui/vi-VN.js';
+import * as accountingB18 from './accounting-b18/vi-VN.js';
 import * as accountingPeriod from './accounting-period/vi-VN.js';
 import * as accountingB16P2 from './accounting-b16-p2/vi-VN.js';
 import * as accountingDoc from './accounting-doc/vi-VN.js';
@@ -2018,6 +2019,7 @@ const viVN: AppResource = {
       ACCOUNTING_SI_PARTY_REQUIRED: 'Hãy chọn khách hàng.',
       ACCOUNTING_SI_PARTY_DISABLED: 'Khách hàng này đã bị tắt.',
       ...accountingB17.errors,
+      ...accountingB18.errors,
       ACCOUNTING_SI_PARTY_BLOCKED:
         'Khách hàng này đang bị chặn lập hoá đơn bán.',
       ACCOUNTING_SI_NO_FISCAL_YEAR:
@@ -3476,6 +3478,7 @@ const viVN: AppResource = {
     autoRepeat: accountingB14.autoRepeat,
     subscriptionPlan: accountingB14.subscriptionPlan,
     subscription: accountingB14.subscription,
+    budget: accountingB18.budget,
     processPaymentReconciliation: accountingB13.processPaymentReconciliation,
     dunningScreen: accountingB13Ui.dunningScreen,
     paymentRequestScreen: accountingB13Ui.paymentRequestScreen,

@@ -1,6 +1,6 @@
 # Giai đoạn 3, phần 3b: ngân sách, phân bổ theo kỳ, phân bổ doanh thu và chi phí nhiều kỳ
 
-Trạng thái: **tài liệu đặc tả trường, chưa có mã.** Việc S6 của [accounting-completion-plan.md](../accounting-completion-plan.md); đầu vào cho **B18** (ngân sách) và **B19** (phân bổ nhiều kỳ). Đọc cùng
+Trạng thái: **đặc tả trường; phần máy chủ của B18 (ngân sách, mục 1, 2, 6.2) đã làm xong (2026-11-30), giao diện U-B18 chưa làm; phân bổ nhiều kỳ (mục 3, B19) chưa có mã.** Chỗ erp2 lệch ERPNext ghi ở mục B18 của [accounting.md của quy tắc](../../../.agents/rules/accounting.md). Việc S6 của [accounting-completion-plan.md](../accounting-completion-plan.md); đầu vào cho **B18** (ngân sách) và **B19** (phân bổ nhiều kỳ). Đọc cùng
 [accounting.md](../accounting.md) (mục 4 chứng từ, mục 6 phần nâng cao, mục 10 quyền, mục 13 giai đoạn), [accounting.md của quy tắc](../../../.agents/rules/accounting.md) (đường ghi sổ ở "Sổ cái và đường ghi sổ (B4)")
 và [báo cáo tìm hiểu](../../research/erpnext-ke-toan.md). Nguồn: mã ERPNext tại `erpnext/accounts/doctype/<tên>/<tên>.json` (mảng `fields`, đã bỏ trường bố cục Section Break, Column Break, Tab Break,
 HTML, Button, Heading, Fold), tệp `.py` và `.js` cạnh nó, `erpnext/controllers/budget_controller.py`, `erpnext/accounts/deferred_revenue.py` và `erpnext/accounts/services/deferred_accounting.py`. Đường dẫn

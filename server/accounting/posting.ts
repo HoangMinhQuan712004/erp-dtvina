@@ -62,6 +62,7 @@ import {
   type PostingLine,
   type PostingPlan,
   type PostingSettings,
+  type PostingWarning,
 } from './posting-types.js';
 import { assertCanDeleteCancelledEntries } from './immutable.js';
 import { exemptedRolesHeld } from './period.js';
@@ -119,6 +120,8 @@ export interface PreviewLine extends LedgerLine {
 export interface PostingPreview {
   readonly lines: readonly PreviewLine[];
   readonly issues: readonly PostingIssue[];
+  /** What a posting would say and let through (a budget set to `Warn`). */
+  readonly warnings: readonly PostingWarning[];
   readonly totalDebit: number;
   readonly totalCredit: number;
   readonly postingDate: string | null;
@@ -130,6 +133,8 @@ export interface PostingRequest {
   readonly actorId: string | null;
   readonly plan?: PostingPlan | undefined;
 }
+
+const WARNINGS_TABLE = 'posting_warnings';
 
 export interface PostingOutcome {
   readonly status: 'posted' | 'pending' | 'empty' | 'reversed' | 'unposted';
@@ -264,6 +269,7 @@ export class PostingService implements PostingGate {
         costCenter: company.costCenter,
         defaultExpenseAccount: company.defaultExpenseAccount,
         roleAllowedForFrozenEntries: company.roleAllowedForFrozenEntries,
+        exceptionBudgetApproverRole: company.exceptionBudgetApproverRole,
         accountsFrozenTillDate: company.accountsFrozenTillDate,
       },
       settings: {
@@ -301,6 +307,7 @@ export class PostingService implements PostingGate {
       bypassFrozen: await holds(company.roleAllowedForFrozenEntries),
       bypassCredit: await holds(settings.creditController),
       bypassOverdue: await holds(settings.roleAllowedToBypassOverdueBilling),
+      bypassBudget: await holds(company.exceptionBudgetApproverRole),
       exemptedRoles: await exemptedRolesHeld(this.connection, (role) =>
         holds(role),
       ),
@@ -433,11 +440,41 @@ export class PostingService implements PostingGate {
     );
     await this.recomputeOutstanding(tx, touched);
     await this.setStatus(tx, type, request.id, 'posted');
+    await this.keepWarnings(tx, type.key, request.id, prepared.warnings, createdAt);
     return {
       status: 'posted',
       entries: prepared.lines.length,
       paymentLedger: prepared.ple.length,
     };
+  }
+
+  /**
+   * What the posting said and let through (a budget set to `Warn`, or a budget a person with the exception role went over), kept with
+   * the voucher: the rows of an earlier posting of the same voucher go, then these are written. Nothing here is a ledger fact.
+   */
+  private async keepWarnings(
+    tx: DatabaseConnection,
+    voucherType: string,
+    voucherId: string,
+    warnings: readonly PostingWarning[],
+    createdAt: unknown,
+  ): Promise<void> {
+    const knex = await tx.client<Knex>();
+    await knex(WARNINGS_TABLE)
+      .where({ voucher_type: voucherType, voucher_id: voucherId })
+      .del();
+    if (!warnings.length) return;
+    await knex(WARNINGS_TABLE).insert(
+      warnings.map((warning) => ({
+        id: newId(),
+        voucher_type: voucherType,
+        voucher_id: voucherId,
+        kind: warning.kind,
+        message: warning.message,
+        data: JSON.stringify(warning.data),
+        created_at: createdAt,
+      })),
+    );
   }
 
   /** The background job of a deferred voucher: posts it now, as one transaction (accounting.md 3.4). */
@@ -962,6 +999,7 @@ export class PostingService implements PostingGate {
         };
       }),
       issues: prepared.issues,
+      warnings: prepared.warnings,
       totalDebit: prepared.round(
         prepared.lines.reduce((sum, line) => sum + line.debit, 0),
         precisionOf(prepared.currency),
@@ -991,6 +1029,8 @@ export class PostingService implements PostingGate {
     }
     if (status !== 'posted')
       return { status: 'unposted', entries: 0, paymentLedger: 0 };
+    // What the posting said goes with it.
+    await this.keepWarnings(tx, type.key, request.id, [], this.now());
     const { company, settings } = request.plan ?? (await this.declarations(tx));
     const bypassFrozen = request.plan?.bypassFrozen ?? false;
     const immutable = settings.enableImmutableLedger;
@@ -1147,6 +1187,7 @@ export class PostingService implements PostingGate {
     ple: PleRow[];
     advance: AdvanceRow[];
     issues: PostingIssue[];
+    warnings: PostingWarning[];
     postingDate: string;
     fiscalYear: string | null;
     subtype: string | null;
@@ -1156,6 +1197,7 @@ export class PostingService implements PostingGate {
   }> {
     const { type, def, record, voucherId } = input;
     const issues: PostingIssue[] = [];
+    const warnings: PostingWarning[] = [];
     const run = collector(issues, input.collect);
     const { company, settings } =
       input.plan ?? (await this.declarations(connection));
@@ -1166,6 +1208,7 @@ export class PostingService implements PostingGate {
       ple: [] as PleRow[],
       advance: [] as AdvanceRow[],
       issues,
+      warnings,
       postingDate,
       fiscalYear: null,
       subtype: null,
@@ -1195,6 +1238,8 @@ export class PostingService implements PostingGate {
       exemptedRoles: input.plan?.exemptedRoles ?? [],
       postingDate,
       fromRepost: input.fromRepost === true,
+      bypassBudget: input.plan?.bypassBudget ?? false,
+      warn: (warning) => warnings.push(warning),
       company,
       settings,
     };
@@ -1347,6 +1392,7 @@ export class PostingService implements PostingGate {
       ple,
       advance,
       issues,
+      warnings,
       postingDate,
       fiscalYear,
       subtype,

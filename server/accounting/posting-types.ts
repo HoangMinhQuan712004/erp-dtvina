@@ -13,6 +13,7 @@ export type PostingCompany = Pick<
   | 'costCenter'
   | 'defaultExpenseAccount'
   | 'roleAllowedForFrozenEntries'
+  | 'exceptionBudgetApproverRole'
   | 'accountsFrozenTillDate'
 >;
 /** The part of Accounts Settings the posting path reads. */
@@ -43,6 +44,8 @@ export interface PostingPlan {
   readonly bypassCredit?: boolean;
   /** The person holds `role_allowed_to_bypass_overdue_billing`: the overdue limit of a customer does not stop them. */
   readonly bypassOverdue?: boolean;
+  /** The person holds the company's `exception_budget_approver_role`: a budget set to `Stop` only warns them (B18). */
+  readonly bypassBudget?: boolean;
   /**
    * The roles the person holds among the `exemptedRole` of the accounting periods (B10): in a period closed to the type, a person
    * who holds that period's role still posts (`validate_accounting_period`).
@@ -260,6 +263,13 @@ export interface PostingIssue {
   readonly metadata?: Readonly<Record<string, unknown>>;
 }
 
+/** What a posting says and lets through (see `postingWarnings`). */
+export interface PostingWarning {
+  readonly kind: 'budget';
+  readonly message: string;
+  readonly data: Readonly<Record<string, unknown>>;
+}
+
 /** What the guards of B8 and the later phases are told about the voucher. */
 export interface GuardContext {
   readonly connection: DatabaseConnection;
@@ -277,6 +287,10 @@ export interface GuardContext {
   readonly postingDate?: string;
   /** The entries are made again for a voucher already posted (`from_repost`): `validate_dimensions_for_pl_and_bs` is not made. */
   readonly fromRepost?: boolean;
+  /** See {@link PostingPlan.bypassBudget}. */
+  readonly bypassBudget?: boolean;
+  /** Says something the posting lets through (a budget set to `Warn`): kept with the voucher and shown by the screens (B18). */
+  readonly warn?: (warning: PostingWarning) => void;
   readonly company: PostingCompany;
   readonly settings: PostingSettings;
 }

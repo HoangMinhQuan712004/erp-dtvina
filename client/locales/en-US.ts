@@ -15,6 +15,7 @@ import * as accountingB16 from './accounting-b16/en-US.js';
 import * as accountingB17 from './accounting-b17/en-US.js';
 import * as accountingB17Ui from './accounting-b17-ui/en-US.js';
 import * as accountingB16Ui from './accounting-b16-ui/en-US.js';
+import * as accountingB18 from './accounting-b18/en-US.js';
 import * as accountingPeriod from './accounting-period/en-US.js';
 import * as accountingB16P2 from './accounting-b16-p2/en-US.js';
 import * as accountingDoc from './accounting-doc/en-US.js';
@@ -2025,6 +2026,7 @@ const enUS = {
       ACCOUNTING_SI_PARTY_REQUIRED: 'Choose the customer.',
       ACCOUNTING_SI_PARTY_DISABLED: 'This customer is disabled.',
       ...accountingB17.errors,
+      ...accountingB18.errors,
       ACCOUNTING_SI_PARTY_BLOCKED:
         'This customer is blocked from sales invoices.',
       ACCOUNTING_SI_NO_FISCAL_YEAR: 'The posting date is in no fiscal year.',
@@ -3491,6 +3493,7 @@ const enUS = {
     autoRepeat: accountingB14.autoRepeat,
     subscriptionPlan: accountingB14.subscriptionPlan,
     subscription: accountingB14.subscription,
+    budget: accountingB18.budget,
     processPaymentReconciliation: accountingB13.processPaymentReconciliation,
     dunningScreen: accountingB13Ui.dunningScreen,
     paymentRequestScreen: accountingB13Ui.paymentRequestScreen,

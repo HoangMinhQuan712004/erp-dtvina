@@ -16,6 +16,7 @@ import {
   overdueCrossing,
   overdueLimitError,
 } from '../accounting/credit-limit.js';
+import { createBudgetGuards } from '../accounting/budget-check.js';
 import { createAllocationGuards } from '../accounting/cost-center-allocation.js';
 import { createDimensionGuards } from '../accounting/dimensions.js';
 import { createFrozenGuards } from '../accounting/frozen.js';
@@ -111,7 +112,11 @@ export default class AccountingControlsProvider extends ServiceProvider<Applicat
               (type) =>
                 registry.get(type)?.accounting?.postingDate ?? 'postingDate',
               // B11: the offsetting entries and the required dimensions (steps 2 and 9), the split by allocation (step 5a).
-              createDimensionGuards(createAllocationGuards()),
+              // B18: the budget (step 1).
+              createBudgetGuards(
+                { registry: () => registry },
+                createDimensionGuards(createAllocationGuards()),
+              ),
             ),
           ),
         ),

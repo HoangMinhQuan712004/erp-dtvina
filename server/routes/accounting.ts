@@ -103,6 +103,7 @@ const CompanyInput = z
     reconciliationTakesEffectOn: z.enum(COMPANY_RECONCILIATION_OPTIONS),
     accountsFrozenTillDate: date.nullable(),
     roleAllowedForFrozenEntries: text(64),
+    exceptionBudgetApproverRole: text(64),
   })
   .partial()
   .strict();
