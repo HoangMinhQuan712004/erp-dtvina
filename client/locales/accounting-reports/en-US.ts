@@ -165,6 +165,7 @@ export const messages = {
     groups: {
       exempt: 'Not subject to VAT',
       notDeclared: 'Not declared, not paid',
+      outOfScope: 'Out of the scope of VAT',
       rate0: 'VAT rate 0 %',
       rate5: 'VAT rate 5 %',
       rate8: 'VAT rate 8 %',

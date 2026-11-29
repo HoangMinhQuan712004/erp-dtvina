@@ -11,6 +11,11 @@ import {
   sumOf,
   type AccountNode,
 } from '../reports/shared.js';
+import {
+  movementOf,
+  variantKey,
+  type MovementVariant,
+} from './movement-batch.js';
 import { addMonthsText } from './periods.js';
 import type {
   CustomSource,
@@ -204,6 +209,9 @@ export const balanceBySide: CustomSource<z.infer<typeof balanceBySideSchema>> =
   {
     name: 'tt99.balanceBySide',
     schema: balanceBySideSchema,
+    start(env) {
+      env.balances('closing', 'dropExceptHeads').catch(() => undefined);
+    },
     async compute(env, params) {
       const read = await env.balances('closing', 'dropExceptHeads');
       const leaves = env.leavesOf(params.categories);
@@ -309,9 +317,6 @@ function hasCounter(
   else query.whereExists(existence);
 }
 
-/** Cache key of the statements that differ by their exclusions only. */
-const keyOf = (value: unknown): string => JSON.stringify(value);
-
 /** 6.5.3 `tt99.plMovement`. */
 const plMovementSchema = z.object({
   categories: categoryList.optional(),
@@ -320,36 +325,26 @@ const plMovementSchema = z.object({
   excludeCounter: numberList.default(['911']),
   excludeRevaluation: z.boolean().default(false),
 });
-const REVALUATION_VOUCHER_TYPES = ['exchangeRateRevaluation'];
+const plVariant = (
+  env: RunEnv,
+  params: z.infer<typeof plMovementSchema>,
+): MovementVariant => ({
+  family: 'pl',
+  counter: byNumber(env, params.excludeCounter).map((a) => a.id),
+  excludeRevaluation: params.excludeRevaluation,
+});
 export const plMovement: CustomSource<z.infer<typeof plMovementSchema>> = {
   name: 'tt99.plMovement',
   schema: plMovementSchema,
+  plan(env, params) {
+    const variant = plVariant(env, params);
+    env.planned<MovementVariant>('movement').set(variantKey(variant), variant);
+  },
+  start(env, params) {
+    movementOf(env, plVariant(env, params)).catch(() => undefined);
+  },
   async compute(env, params) {
-    const counter = byNumber(env, params.excludeCounter).map((a) => a.id);
-    const key = `pl:${keyOf([params.excludeCounter, params.excludeRevaluation])}`;
-    const read = await env.once(key, () =>
-      glByColumns(
-        env,
-        (query) => {
-          query
-            .whereNot('g.voucher_type', 'periodClosingVoucher')
-            .whereIn(
-              'g.account',
-              env.ctx
-                .knex('accounts')
-                .select('id')
-                .where('is_group', false)
-                .whereIn('root_type', ['income', 'expense']),
-            );
-          if (params.excludeRevaluation)
-            query.whereNotIn('g.voucher_type', REVALUATION_VOUCHER_TYPES);
-          hasCounter(query, env, counter, true);
-        },
-        env.columns,
-        true,
-        { debitCredit: true },
-      ),
-    );
+    const read = await movementOf(env, plVariant(env, params));
     const accounts = params.categories
       ? env.leavesOf(params.categories)
       : env.accounts.filter(
@@ -394,47 +389,52 @@ export const plMovement: CustomSource<z.infer<typeof plMovementSchema>> = {
 const unclosedSchema = z.object({
   scope: z.enum(['priorYears', 'currentYear']),
 });
+const readUnclosed = (env: RunEnv): Promise<Record<string, unknown>> =>
+  env.once('unclosed', async () => {
+    env.statements += 1;
+    const query = env.ctx
+      .knex(GL)
+      .where('is_cancelled', false)
+      .whereIn(
+        'account',
+        env.ctx
+          .knex('accounts')
+          .select('id')
+          .where('is_group', false)
+          .where(function () {
+            this.whereIn('root_type', ['income', 'expense']).orWhere(
+              'account_number',
+              '911',
+            );
+          }),
+      );
+    for (const column of env.columns) {
+      query.select(
+        env.ctx.knex.raw(
+          `COALESCE(SUM(CASE WHEN posting_date < ? THEN credit - debit ELSE 0 END), 0) AS "p_${column.key}"`,
+          [column.toYearStart],
+        ),
+        env.ctx.knex.raw(
+          `COALESCE(SUM(CASE WHEN posting_date >= ? AND posting_date <= ? THEN credit - debit ELSE 0 END), 0) AS "y_${column.key}"`,
+          [column.toYearStart, column.to],
+        ),
+      );
+    }
+    const upper = env.columns.reduce(
+      (m, c) => (c.to > m ? c.to : m),
+      env.columns[0].to,
+    );
+    query.where('posting_date', '<=', upper);
+    return (await rowsOf(query))[0] ?? {};
+  });
 export const unclosedProfit: CustomSource<z.infer<typeof unclosedSchema>> = {
   name: 'tt99.unclosedProfit',
   schema: unclosedSchema,
+  start(env) {
+    readUnclosed(env).catch(() => undefined);
+  },
   async compute(env, params) {
-    const read = await env.once('unclosed', async () => {
-      env.statements += 1;
-      const query = env.ctx
-        .knex(GL)
-        .where('is_cancelled', false)
-        .whereIn(
-          'account',
-          env.ctx
-            .knex('accounts')
-            .select('id')
-            .where('is_group', false)
-            .where(function () {
-              this.whereIn('root_type', ['income', 'expense']).orWhere(
-                'account_number',
-                '911',
-              );
-            }),
-        );
-      for (const column of env.columns) {
-        query.select(
-          env.ctx.knex.raw(
-            `COALESCE(SUM(CASE WHEN posting_date < ? THEN credit - debit ELSE 0 END), 0) AS "p_${column.key}"`,
-            [column.toYearStart],
-          ),
-          env.ctx.knex.raw(
-            `COALESCE(SUM(CASE WHEN posting_date >= ? AND posting_date <= ? THEN credit - debit ELSE 0 END), 0) AS "y_${column.key}"`,
-            [column.toYearStart, column.to],
-          ),
-        );
-      }
-      const upper = env.columns.reduce(
-        (m, c) => (c.to > m ? c.to : m),
-        env.columns[0].to,
-      );
-      query.where('posting_date', '<=', upper);
-      return (await rowsOf(query))[0] ?? {};
-    });
+    const read = await readUnclosed(env);
     const out: Record<string, SourceValue> = {};
     for (const column of env.columns) {
       const prefix = params.scope === 'priorYears' ? 'p_' : 'y_';
@@ -456,49 +456,29 @@ const accountMovementSchema = z.object({
   side: z.enum(['debit_minus_credit', 'credit_minus_debit', 'debit', 'credit']),
   counterRoot: z.enum(['expense', 'income']).optional(),
 });
+const moveVariant = (
+  env: RunEnv,
+  params: z.infer<typeof accountMovementSchema>,
+): MovementVariant => ({
+  family: 'mv',
+  counter: byNumber(env, params.excludeCounterAccounts).map((a) => a.id),
+  ...(params.counterRoot ? { counterRoot: params.counterRoot } : {}),
+  excludeRevaluation: false,
+});
 export const accountMovement: CustomSource<
   z.infer<typeof accountMovementSchema>
 > = {
   name: 'tt99.accountMovement',
   schema: accountMovementSchema,
+  plan(env, params) {
+    const variant = moveVariant(env, params);
+    env.planned<MovementVariant>('movement').set(variantKey(variant), variant);
+  },
+  start(env, params) {
+    movementOf(env, moveVariant(env, params)).catch(() => undefined);
+  },
   async compute(env, params) {
-    const counter = byNumber(env, params.excludeCounterAccounts).map(
-      (a) => a.id,
-    );
-    const key = `move:${keyOf([params.excludeCounterAccounts, params.counterRoot ?? null])}`;
-    const read = await env.once(key, () =>
-      glByColumns(
-        env,
-        (query) => {
-          query
-            .whereNot('g.voucher_type', 'periodClosingVoucher')
-            .where('g.is_opening', false)
-            .whereIn(
-              'g.account',
-              env.ctx
-                .knex('accounts')
-                .select('id')
-                .where('is_group', false)
-                .whereIn('root_type', ['asset', 'liability', 'equity']),
-            );
-          hasCounter(query, env, counter, true);
-          if (params.counterRoot)
-            query.whereExists(function () {
-              this.select(env.ctx.knex.raw('1'))
-                .from(`${GL} as k`)
-                .join('accounts as ka', 'ka.id', 'k.account')
-                .whereRaw(
-                  'k.voucher_type = g.voucher_type AND k.voucher_no = g.voucher_no',
-                )
-                .where('k.is_cancelled', false)
-                .where('ka.root_type', params.counterRoot!);
-            });
-        },
-        env.columns,
-        true,
-        { debitCredit: true },
-      ),
-    );
+    const read = await movementOf(env, moveVariant(env, params));
     const excluded = new Set(params.excludeCategories);
     const accounts = env
       .leavesOf(params.categories)

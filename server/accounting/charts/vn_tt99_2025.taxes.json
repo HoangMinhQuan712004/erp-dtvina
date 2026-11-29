@@ -120,6 +120,22 @@
           "not_applicable": true
         }
       ]
+    },
+    {
+      "title": "Không thuộc phạm vi chịu thuế GTGT",
+      "vat_kind": "outOfScope",
+      "taxes": [
+        {
+          "tax_type": "33311",
+          "tax_rate": 0,
+          "not_applicable": true
+        },
+        {
+          "tax_type": "1331",
+          "tax_rate": 0,
+          "not_applicable": true
+        }
+      ]
     }
   ]
 }

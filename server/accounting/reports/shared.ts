@@ -11,14 +11,9 @@ import { numberOf } from '../posting-math.js';
  */
 export const REPORT_ACCESS = {
   id: 'accounting.reports',
-  // `view` opens the stage-1 reports. B16 adds what the later ones need (gd2-bao-cao.md 1.6 and 10 step 10); no role is given them.
-  actions: [
-    'view',
-    'viewFinancial',
-    'viewStatutory',
-    'viewAudit',
-    'finalizeTaxReturn',
-  ],
+  // `view` opens every report, stage 1 and stage 2 (decision 3 of the coordinator, gd2-bao-cao.md, 2026-11-29). The one new action is a
+  // write: finalizing a VAT return. No role is given it.
+  actions: ['view', 'finalizeTaxReturn'],
 } as const;
 
 export const GL = 'gl_entries';

@@ -60,6 +60,11 @@ export interface LedgerFilters extends DimensionFilters {
   readonly showOpeningEntries?: boolean;
   /** An immutable ledger only: false hides the reversal lines of cancelled vouchers. */
   readonly showReversals?: boolean;
+  /**
+   * Leave out the lines of period closing vouchers, in the period and before it: what the Profit and Loss drill sends so the lines
+   * add up to the statement (ERPNext's report reads the result before the closing; B16 part 2, step 0.4).
+   */
+  readonly excludeClosing?: boolean;
   /** Show the project and the dimensions of each line (the screen's `include_dimensions`); default: unless Accounts Settings disable it. */
   readonly includeDimensions?: boolean;
 }
@@ -391,8 +396,12 @@ export async function planLedger(
     showCancelled: filters.showCancelled === true,
     showOpening: filters.showOpeningEntries === true,
     immutable,
-    excludeClosingInPeriod: overrides.excludeClosingInPeriod === true,
-    excludeClosingInOpening: overrides.excludeClosingInOpening === true,
+    excludeClosingInPeriod:
+      overrides.excludeClosingInPeriod === true ||
+      filters.excludeClosing === true,
+    excludeClosingInOpening:
+      overrides.excludeClosingInOpening === true ||
+      filters.excludeClosing === true,
     showReversals: filters.showReversals !== false,
     scope:
       overrides.scope ??

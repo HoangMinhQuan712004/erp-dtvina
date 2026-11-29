@@ -49,9 +49,6 @@ export const permissions = {
   reports: '会计报表',
   reportActions: {
     view: '查看',
-    viewFinancial: '查看财务报表',
-    viewStatutory: '查看法定报表',
-    viewAudit: '查看审计报表',
     finalizeTaxReturn: '定稿纳税申报表',
   },
 };

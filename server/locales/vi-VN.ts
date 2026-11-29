@@ -257,6 +257,7 @@ const viVN: AppServerResource = {
     rateGroups: {
       exempt: 'Không chịu thuế',
       notDeclared: 'Không kê khai, tính nộp',
+      outOfScope: 'Không thuộc phạm vi chịu thuế GTGT',
       rate0: '0 %',
       rate5: '5 %',
       rate8: '8 %',

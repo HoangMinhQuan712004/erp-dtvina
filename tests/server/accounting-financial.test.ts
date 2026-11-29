@@ -84,8 +84,7 @@ const connectionOf = (app: Application): DatabaseConnection =>
 interface World {
   admin: Session;
   plain: Session;
-  financial: Session;
-  statutory: Session;
+  none: Session;
   acc: Record<string, string>;
   customer: string;
   supplier: string;
@@ -221,8 +220,6 @@ function world(
         ] as never,
       });
     await grant('reportViewerB16', ['view']);
-    await grant('financialViewerB16', ['view', 'viewFinancial']);
-    await grant('statutoryViewerB16', ['view', 'viewStatutory']);
     const person = async (name: string, roles: string[]) => {
       const username = `${name}${randomUUID().replaceAll('-', '').slice(0, 6)}`;
       const response = await admin.fetch(
@@ -245,9 +242,9 @@ function world(
     };
     const w: World = {
       admin,
+      // Decision 3 of the coordinator: `view` opens every report; there is no other viewing right.
+      none: await person('none', []),
       plain: await person('plain', ['reportViewerB16']),
-      financial: await person('financial', ['financialViewerB16']),
-      statutory: await person('statutory', ['statutoryViewerB16']),
       acc,
       customer,
       supplier,
@@ -297,7 +294,7 @@ function world(
     ]);
     await voucher(w, d('01', '15'), 'journalEntry', [
       ['211', 8_000_000, 0],
-      ['1331', 800_000, 0],
+      ['1332', 800_000, 0],
       ['112', 0, 8_800_000],
     ]);
     await voucher(w, d('01', '16'), 'journalEntry', [
@@ -414,26 +411,27 @@ test('every route is closed to a stranger and to a person without the action', a
   ).catch(() => null);
   if (response) expect([401, 404]).toContain(response.status);
   for (const url of ['balanceSheet', 'profitAndLoss', 'cashFlow']) {
-    const reply = await post(w.plain, url, FISCAL);
+    const reply = await post(w.none, url, FISCAL);
     expect(reply.status).toBe(403);
     expect(reply.body.error?.reason).toBe('ACCOUNTING_REPORTS_FORBIDDEN');
-    expect((await post(w.statutory, url, FISCAL)).status).toBe(403);
-    expect((await post(w.financial, url, FISCAL)).status).toBe(200);
+    expect((await post(w.plain, url, FISCAL)).status).toBe(200);
   }
   for (const report of ['b01', 'b02', 'b03']) {
-    const reply = await post(w.financial, `tt99/${report}`, {
+    const reply = await post(w.none, `tt99/${report}`, {
       filters: { ...FISCAL, ...AS_AT },
     });
     expect(reply.status).toBe(403);
     expect(reply.body.error?.reason).toBe('ACCOUNTING_REPORTS_FORBIDDEN');
-    expect((await post(w.plain, `tt99/${report}`, {})).status).toBe(403);
+    expect(
+      (
+        await post(w.plain, `tt99/${report}`, {
+          filters: { ...FISCAL, ...AS_AT },
+        })
+      ).status,
+    ).toBe(200);
   }
-  expect(
-    (await post(w.statutory, 'tt99/b01', { filters: { ...FISCAL, ...AS_AT } }))
-      .status,
-  ).toBe(200);
   // A person who may update no accounting setting cannot assign the TT99 categories.
-  expect((await post(w.financial, 'tt99Assign')).status).toBe(403);
+  expect((await post(w.plain, 'tt99Assign')).status).toBe(403);
 });
 
 test('B03 direct on the small ledger of 6.4.3: ms_70 = 1.300.000, and the check row is zero', async ({
@@ -441,7 +439,7 @@ test('B03 direct on the small ledger of 6.4.3: ms_70 = 1.300.000, and the check 
   testApp,
 }) => {
   const w = await world(app, testApp);
-  const result = await ok(w.statutory, 'tt99/b03', {
+  const result = await ok(w.plain, 'tt99/b03', {
     method: 'direct',
     filters: FISCAL,
   });
@@ -462,15 +460,18 @@ test('B03 direct on the small ledger of 6.4.3: ms_70 = 1.300.000, and the check 
   for (const [code, value] of Object.entries(expected))
     expect({ code, value: valueOf(result, code) }).toEqual({ code, value });
   expect(valueOf(result, 'check_cash') ?? 0).toBe(0);
-  // The indirect method reads the same ledger through the balance sheet: its end cash is its own 50 + 60 + 61 (the check row says how far
-  // it is from the books; on this ledger the VAT of the machine is in the movement of 162 and in code 21, a known limit in the report).
-  const indirect = await ok(w.statutory, 'tt99/b03', {
+  // The indirect method reads the same ledger: the machine was bought for cash with 800.000 of input VAT (account 1332). The VAT is in
+  // code 21 (the cash paid), so code 09 leaves the movement of 1332 out and the check row `check_cash` is zero (step 0.3 of part 2).
+  const indirect = await ok(w.plain, 'tt99/b03', {
     method: 'indirect',
     filters: FISCAL,
   });
   expect(valueOf(indirect, 'ms_70')).toBe(
     (valueOf(indirect, 'ms_50') ?? 0) + (valueOf(indirect, 'ms_60') ?? 0),
   );
+  expect(valueOf(indirect, 'ms_21')).toBe(-8_800_000);
+  expect(valueOf(indirect, 'check_cash') ?? 0).toBe(0);
+  expect(valueOf(indirect, 'ms_70')).toBe(1_300_000);
 });
 
 test('a voucher that cannot be classified shows in "Chưa phân loại" and the check row is not zero', async ({
@@ -483,7 +484,7 @@ test('a voucher that cannot be classified shows in "Chưa phân loại" and the 
     ['111', 123_000, 0],
     ['811', 0, 123_000],
   ]);
-  const result = await ok(w.statutory, 'tt99/b03', {
+  const result = await ok(w.plain, 'tt99/b03', {
     method: 'direct',
     filters: FISCAL,
   });
@@ -498,22 +499,22 @@ test('B01: total assets equal total equity and liabilities, with and without a c
   testApp,
 }) => {
   const w = await world(app, testApp);
-  const before = await ok(w.statutory, 'tt99/b01', {
+  const before = await ok(w.plain, 'tt99/b01', {
     filters: { ...FISCAL, ...AS_AT },
   });
   expect(valueOf(before, 'ms_280')).toBe(valueOf(before, 'ms_440'));
-  const b02Before = await ok(w.statutory, 'tt99/b02', { filters: FISCAL });
+  const b02Before = await ok(w.plain, 'tt99/b02', { filters: FISCAL });
   // A manual closing of the revenue to 911 changes neither the balance sheet nor the results.
   await voucher(w, `${YEAR}-03-31`, 'journalEntry', [
     ['511', 1_000_000, 0],
     ['911', 0, 1_000_000],
   ]);
-  const after = await ok(w.statutory, 'tt99/b01', {
+  const after = await ok(w.plain, 'tt99/b01', {
     filters: { ...FISCAL, ...AS_AT },
   });
   expect(valueOf(after, 'ms_280')).toBe(valueOf(after, 'ms_440'));
   expect(valueOf(after, 'ms_280')).toBe(valueOf(before, 'ms_280'));
-  const b02After = await ok(w.statutory, 'tt99/b02', { filters: FISCAL });
+  const b02After = await ok(w.plain, 'tt99/b02', { filters: FISCAL });
   for (const row of b02Before.rows)
     expect({
       code: row.referenceCode,
@@ -531,7 +532,7 @@ test('B01 moves a receivable with a credit balance to the liabilities (131) and 
   testApp,
 }) => {
   const w = await world(app, testApp);
-  const base = await ok(w.statutory, 'tt99/b01', {
+  const base = await ok(w.plain, 'tt99/b01', {
     filters: { ...FISCAL, ...AS_AT },
   });
   const receivable = valueOf(base, 'ms_130') ?? 0;
@@ -540,7 +541,7 @@ test('B01 moves a receivable with a credit balance to the liabilities (131) and 
     ['112', 700_000, 0],
     ['131', 0, 700_000, 'customer'],
   ]);
-  const moved = await ok(w.statutory, 'tt99/b01', {
+  const moved = await ok(w.plain, 'tt99/b01', {
     filters: { ...FISCAL, ...AS_AT },
   });
   expect(valueOf(moved, 'ms_280')).toBe(valueOf(moved, 'ms_440'));
@@ -553,23 +554,23 @@ test('R1 to R3 by the account tree: balance sheet totals, provisional profit, an
   testApp,
 }) => {
   const w = await world(app, testApp);
-  const sheet = await ok(w.financial, 'balanceSheet', FISCAL);
+  const sheet = await ok(w.plain, 'balanceSheet', FISCAL);
   expect(sheet.report).toBe('balanceSheet');
   expect(sheet.rows.length).toBeGreaterThan(5);
-  const pnl = await ok(w.financial, 'profitAndLoss', FISCAL);
+  const pnl = await ok(w.plain, 'profitAndLoss', FISCAL);
   expect(pnl.report).toBe('profitAndLoss');
   expect(pnl.drillFilters.excludeClosing).toBe(true);
-  const flow = await ok(w.financial, 'cashFlow', FISCAL);
+  const flow = await ok(w.plain, 'cashFlow', FISCAL);
   expect(flow.report).toBe('cashFlow');
   // Two columns of a monthly range: the periods are the months.
-  const monthly = await ok(w.financial, 'profitAndLoss', {
+  const monthly = await ok(w.plain, 'profitAndLoss', {
     filterBasedOn: 'dateRange',
     periodStartDate: `${YEAR}-01-01`,
     periodEndDate: `${YEAR}-03-31`,
     periodicity: 'monthly',
   });
   expect(monthly.columns).toHaveLength(3);
-  const tooMany = await post(w.financial, 'profitAndLoss', {
+  const tooMany = await post(w.plain, 'profitAndLoss', {
     filterBasedOn: 'dateRange',
     periodStartDate: `${YEAR - 1}-01-01`,
     periodEndDate: `${YEAR}-12-31`,
@@ -580,8 +581,8 @@ test('R1 to R3 by the account tree: balance sheet totals, provisional profit, an
 
 test('a cost centre filter narrows the statement', async ({ app, testApp }) => {
   const w = await world(app, testApp);
-  const all = await ok(w.financial, 'profitAndLoss', FISCAL);
-  const none = await ok(w.financial, 'profitAndLoss', {
+  const all = await ok(w.plain, 'profitAndLoss', FISCAL);
+  const none = await ok(w.plain, 'profitAndLoss', {
     ...FISCAL,
     costCenters: ['no-such-centre'],
   });
@@ -599,7 +600,7 @@ test('a run is stored, locked, run again and compared; a locked run is not delet
   testApp,
 }) => {
   const w = await world(app, testApp);
-  const created = await ok(w.statutory, 'runs', {
+  const created = await ok(w.plain, 'runs', {
     report: 'financialStatement',
     template: TT99_TEMPLATES.find((template) => template.key === 'B02')!
       .templateName,
@@ -608,17 +609,17 @@ test('a run is stored, locked, run again and compared; a locked run is not delet
   expect(created.status).toBe('queued');
   const service = app.container.resolve(reportRunServiceToken);
   await service.sweep();
-  const reply = await call(w.statutory, `${BASE}/runs/${created.id}`);
+  const reply = await call(w.plain, `${BASE}/runs/${created.id}`);
   expect(reply.status).toBe(200);
   expect([reply.body.data.run.status, reply.body.data.run.error]).toEqual([
     'done',
     null,
   ]);
   expect(reply.body.data.verified).toBe(true);
-  const locked = await post(w.statutory, `runs/${created.id}/lock`);
+  const locked = await post(w.plain, `runs/${created.id}/lock`);
   expect(locked.status).toBe(200);
   const refused = await call(
-    w.statutory,
+    w.plain,
     `${BASE}/runs/${created.id}`,
     send(undefined, 'DELETE'),
   );
@@ -629,20 +630,20 @@ test('a run is stored, locked, run again and compared; a locked run is not delet
     ['112', 50_000, 0],
     ['511', 0, 50_000],
   ]);
-  const stored = await call(w.statutory, `${BASE}/runs/${created.id}`);
+  const stored = await call(w.plain, `${BASE}/runs/${created.id}`);
   const row = (data: any) => ({
     total: data.result.rows.find((item: any) => item.referenceCode === 'ms_01')
       .values[data.result.columns[0].key],
   });
-  const again = await post(w.statutory, `runs/${created.id}/rerun`);
+  const again = await post(w.plain, `runs/${created.id}/rerun`);
   expect(again.status).toBe(200);
   await service.sweep();
-  const fresh = await call(w.statutory, `${BASE}/runs/${again.body.data.id}`);
+  const fresh = await call(w.plain, `${BASE}/runs/${again.body.data.id}`);
   expect(row(fresh.body.data).total).toBe(
     row(stored.body.data).total! + 50_000,
   );
   const compared = await call(
-    w.statutory,
+    w.plain,
     `${BASE}/runs/${created.id}/compare/${again.body.data.id}`,
   );
   expect(compared.status).toBe(200);
@@ -650,9 +651,7 @@ test('a run is stored, locked, run again and compared; a locked run is not delet
     compared.body.data.differences.some((item: any) => item.code === 'ms_01'),
   ).toBe(true);
   // Only a person who may update the accounting settings unlocks.
-  expect((await post(w.statutory, `runs/${created.id}/unlock`)).status).toBe(
-    403,
-  );
+  expect((await post(w.plain, `runs/${created.id}/unlock`)).status).toBe(403);
   expect((await post(w.admin, `runs/${created.id}/unlock`)).status).toBe(200);
 });
 
@@ -661,7 +660,7 @@ test('two workers sweep the same queued run and only one takes it', async ({
   testApp,
 }) => {
   const w = await world(app, testApp);
-  const created = await ok(w.statutory, 'runs', {
+  const created = await ok(w.plain, 'runs', {
     report: 'financialStatement',
     template: TT99_TEMPLATES.find((template) => template.key === 'B01')!
       .templateName,
@@ -714,23 +713,212 @@ test('over the cap on ledger lines a read is 413 and the same statement runs in 
   process.env.FINANCIAL_STATEMENT_GL_ROWS_MAX = '5';
   try {
     for (const url of ['balanceSheet', 'profitAndLoss', 'cashFlow']) {
-      const reply = await post(w.financial, url, FISCAL);
+      const reply = await post(w.plain, url, FISCAL);
       expect(reply.status).toBe(413);
       expect(reply.body.error?.reason).toBe('ACCOUNTING_REPORT_TOO_LARGE');
       expect(reply.body.error?.metadata?.background).toBe(true);
     }
-    const tooBig = await post(w.statutory, 'tt99/b02', { filters: FISCAL });
+    const tooBig = await post(w.plain, 'tt99/b02', { filters: FISCAL });
     expect(tooBig.status).toBe(413);
     // The same statement as a run is taken by a sweep and finishes.
-    const created = await ok(w.financial, 'runs', {
+    const created = await ok(w.plain, 'runs', {
       report: 'balanceSheet',
       filters: FISCAL,
     });
     await app.container.resolve(reportRunServiceToken).sweep();
-    const reply = await call(w.financial, `${BASE}/runs/${created.id}`);
+    const reply = await call(w.plain, `${BASE}/runs/${created.id}`);
     expect(reply.body.data.run.status).toBe('done');
     expect(reply.body.data.run.rowCount).toBeGreaterThan(0);
   } finally {
     delete process.env.FINANCIAL_STATEMENT_GL_ROWS_MAX;
   }
+});
+
+/**
+ * The statements a run makes do not grow with the size of the ledger (step 0.2): B01 and B02 make the same number of SQL statements
+ * on this small ledger and after a hundred more vouchers. `accounting-financial-performance.test.ts` asserts the same on a ledger of
+ * sixty-six thousand lines.
+ */
+test('B01 and B02 make a fixed number of SQL statements', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const seen: string[] = [];
+  const listener = (data: { sql: string }) => seen.push(data.sql);
+  w.knex.on('query', listener);
+  try {
+    const service = app.container.resolve(reportRunServiceToken);
+    const count = async (name: string, filters: object): Promise<number> => {
+      seen.length = 0;
+      await service.compute('financialStatement', name, filters as never);
+      return seen.length;
+    };
+    const b01 = 'TT99 B01-DN Báo cáo tình hình tài chính';
+    const b02 = 'TT99 B02-DN Báo cáo kết quả hoạt động kinh doanh';
+    await count(b01, { ...FISCAL, ...AS_AT }); // the first run warms what is cached
+    const small = {
+      b01: await count(b01, { ...FISCAL, ...AS_AT }),
+      b02: await count(b02, FISCAL),
+    };
+    expect(small.b01).toBeGreaterThan(5);
+    w.knex.removeListener('query', listener);
+    for (let n = 0; n < 100; n += 1)
+      await voucher(
+        w,
+        `${YEAR}-02-${String((n % 27) + 1).padStart(2, '0')}`,
+        'journalEntry',
+        [
+          ['111', 1_000 + n, 0],
+          ['511', 0, 1_000 + n],
+        ],
+      );
+    w.knex.on('query', listener);
+    expect({
+      b01: await count(b01, { ...FISCAL, ...AS_AT }),
+      b02: await count(b02, FISCAL),
+    }).toEqual(small);
+  } finally {
+    w.knex.removeListener('query', listener);
+  }
+});
+
+const generalLedger = (w: World, query: string) =>
+  call(w.plain, `/accounting/reports/generalLedger?${query}`);
+
+test('B01 names the temporary opening account that keeps it from balancing, and the amount', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  // The opening balances entered against 33882 and never cleared: a credit of 250.000 against cash.
+  await voucher(
+    w,
+    `${YEAR - 1}-12-31`,
+    'journalEntry',
+    [
+      ['111', 250_000, 0],
+      ['33882', 0, 250_000],
+    ],
+    { opening: true },
+  );
+  const result = await ok(w.plain, 'tt99/b01', {
+    filters: { ...FISCAL, ...AS_AT },
+  });
+  expect(valueOf(result, 'check_balance')).toBe(250_000);
+  const warning = (result.warnings as Row[]).find(
+    (item) => item.code === 'ACCOUNTING_REPORT_TEMPORARY_ACCOUNT_BALANCE',
+  );
+  expect(warning).toBeTruthy();
+  expect(warning!.accounts).toEqual([
+    expect.objectContaining({
+      id: w.acc['33882'],
+      number: '33882',
+      amount: -250_000,
+    }),
+  ]);
+  // Cleared, the warning and the check row go.
+  await voucher(
+    w,
+    `${YEAR - 1}-12-31`,
+    'journalEntry',
+    [
+      ['33882', 250_000, 0],
+      ['111', 0, 250_000],
+    ],
+    { opening: true },
+  );
+  const cleared = await ok(w.plain, 'tt99/b01', {
+    filters: { ...FISCAL, ...AS_AT },
+  });
+  expect(valueOf(cleared, 'check_balance') ?? 0).toBe(0);
+  expect(
+    (cleared.warnings as Row[]).some(
+      (item) => item.code === 'ACCOUNTING_REPORT_TEMPORARY_ACCOUNT_BALANCE',
+    ),
+  ).toBe(false);
+});
+
+test('B02 gives the same figures before and after a real period closing voucher, and the ledger drill leaves its lines out', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const before = await ok(w.plain, 'tt99/b02', { filters: FISCAL });
+  // A closing voucher of the first half of the year: the sales and costs of the small ledger are all in January.
+  const made = await call(
+    w.admin,
+    '/documents/periodClosingVoucher/records',
+    send({
+      values: {
+        fiscalYear: FISCAL.fromFiscalYear,
+        closingAccountHead: w.acc['4212'],
+        remarks: '[e2e] b16 close',
+        periodStartDate: `${YEAR}-01-01`,
+        periodEndDate: `${YEAR}-06-30`,
+      },
+    }),
+  );
+  expect({ status: made.status, error: made.body.error }).toEqual({
+    status: 201,
+    error: undefined,
+  });
+  const id = made.body.data.id as string;
+  const submitted = await call(
+    w.admin,
+    `/documents/periodClosingVoucher/records/${id}/transitions/submit`,
+    send({}),
+  );
+  expect({ status: submitted.status, error: submitted.body.error }).toEqual({
+    status: 200,
+    error: undefined,
+  });
+  const until = Date.now() + 30_000;
+  let state = '';
+  while (Date.now() < until) {
+    const row = (await w
+      .knex('period_closing_vouchers')
+      .where('id', id)
+      .first()) as Record<string, unknown>;
+    state = String(row.gle_processing_status);
+    if (state === 'completed') break;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  expect(state).toBe('completed');
+  // The voucher wrote its lines into the ledger.
+  const lines = (await w
+    .knex('gl_entries')
+    .where({ voucher_type: 'periodClosingVoucher', voucher_no: id })) as Row[];
+  expect(lines.length).toBeGreaterThan(0);
+  // B02 reads the results before the closing: every figure is the one it had.
+  const after = await ok(w.plain, 'tt99/b02', { filters: FISCAL });
+  expect(after.rows.map((row: Row) => [row.referenceCode, row.values])).toEqual(
+    before.rows.map((row: Row) => [row.referenceCode, row.values]),
+  );
+  const revenue = valueOf(before, 'ms_01');
+  expect(revenue).toBe(valueOf(after, 'ms_01'));
+  // The ledger of the revenue account: with the closing lines the sum is not the revenue, without them it is (the drill of R2).
+  const range = `from=${YEAR}-01-01&to=${YEAR}-12-31&accounts=${w.acc['511']}`;
+  const withClosing = await generalLedger(w, range);
+  const without = await generalLedger(w, `${range}&excludeClosing=true`);
+  expect(withClosing.status).toBe(200);
+  expect(without.status).toBe(200);
+  const net = (reply: Reply): number =>
+    Number(reply.body.data.summary?.total?.credit ?? 0) -
+    Number(reply.body.data.summary?.total?.debit ?? 0);
+  const own = (await w
+    .knex('gl_entries')
+    .where({ account: w.acc['511'], is_cancelled: false })
+    .whereNot('voucher_type', 'periodClosingVoucher')
+    .select(
+      w.knex.raw('COALESCE(SUM(credit), 0) - COALESCE(SUM(debit), 0) AS net'),
+    )
+    .first()) as { net: unknown };
+  expect(net(without)).toBe(Number(own.net));
+  expect(Number(own.net)).toBeGreaterThan(0);
+  expect(net(withClosing)).toBeLessThan(net(without));
+  const types = (reply: Reply): string[] =>
+    (reply.body.data.rows as Row[]).map((line) => String(line.voucherType));
+  expect(types(withClosing)).toContain('periodClosingVoucher');
+  expect(types(without)).not.toContain('periodClosingVoucher');
 });

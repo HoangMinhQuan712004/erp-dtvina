@@ -2266,7 +2266,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: true,
         reverseSign: true,
         calculationFormula:
-          '{"source":"tt99.accountMovement","params":{"categories":["TT99-131 Phải thu của khách hàng","TT99-133 Phải thu nội bộ","TT99-135 Phải thu khác","TT99-137 Tài sản thiếu chờ xử lý","TT99-162 Thuế GTGT được khấu trừ","TT99-163 Thuế và các khoản khác phải thu Nhà nước"],"side":"debit_minus_credit","excludeCategories":["TT99-B03DT Phải thu, phải trả hoạt động đầu tư","TT99-B03TC Phải thu, phải trả hoạt động tài chính"]}}',
+          '{"source":"tt99.accountMovement","params":{"categories":["TT99-131 Phải thu của khách hàng","TT99-133 Phải thu nội bộ","TT99-135 Phải thu khác","TT99-137 Tài sản thiếu chờ xử lý","TT99-162 Thuế GTGT được khấu trừ","TT99-163 Thuế và các khoản khác phải thu Nhà nước"],"side":"debit_minus_credit","excludeAccounts":["1332"],"excludeCategories":["TT99-B03DT Phải thu, phải trả hoạt động đầu tư","TT99-B03TC Phải thu, phải trả hoạt động tài chính"]}}',
       },
       {
         referenceCode: 'ms_10',
@@ -2293,7 +2293,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: true,
         reverseSign: false,
         calculationFormula:
-          '{"source":"tt99.accountMovement","params":{"categories":["TT99-311 Phải trả người bán","TT99-314 Thuế và các khoản phải nộp Nhà nước","TT99-315 Phải trả người lao động","TT99-316 Chi phí phải trả","TT99-317 Phải trả nội bộ","TT99-318 Thanh toán theo tiến độ hợp đồng xây dựng","TT99-319 Doanh thu chờ phân bổ","TT99-320 Phải trả, phải nộp khác"],"side":"credit_minus_debit","excludeAccounts":["3334"],"excludeCategories":["TT99-B03LV Lãi vay phải trả","TT99-B03DT Phải thu, phải trả hoạt động đầu tư","TT99-B03TC Phải thu, phải trả hoạt động tài chính"]}}',
+          '{"source":"tt99.accountMovement","params":{"categories":["TT99-311 Phải trả người bán","TT99-314 Thuế và các khoản phải nộp Nhà nước","TT99-315 Phải trả người lao động","TT99-316 Chi phí phải trả","TT99-317 Phải trả nội bộ","TT99-318 Thanh toán theo tiến độ hợp đồng xây dựng","TT99-319 Doanh thu chờ phân bổ","TT99-320 Phải trả, phải nộp khác"],"side":"credit_minus_debit","excludeAccounts":["3334"],"excludeCounterAccounts":["1332"],"excludeCategories":["TT99-B03LV Lãi vay phải trả","TT99-B03DT Phải thu, phải trả hoạt động đầu tư","TT99-B03TC Phải thu, phải trả hoạt động tài chính"]}}',
       },
       {
         referenceCode: 'ms_12',

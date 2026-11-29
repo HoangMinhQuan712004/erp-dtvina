@@ -26,11 +26,19 @@ import {
  */
 export type StatementKind = 'sales' | 'purchase';
 export type RateGroup =
-  'exempt' | 'notDeclared' | 'rate0' | 'rate5' | 'rate8' | 'rate10' | 'other';
+  | 'exempt'
+  | 'notDeclared'
+  | 'outOfScope'
+  | 'rate0'
+  | 'rate5'
+  | 'rate8'
+  | 'rate10'
+  | 'other';
 
 export const RATE_GROUPS: readonly RateGroup[] = [
   'exempt',
   'notDeclared',
+  'outOfScope',
   'rate0',
   'rate5',
   'rate8',
@@ -170,7 +178,10 @@ export async function taxStatement(
         ? ['bill_no', knex.raw(`${dateOf(ctx, 'bill_date')} as bill_date`)]
         : []),
     )
-    .whereIn('status', filters.showCancelled ? ['approved', 'cancelled'] : ['approved'])
+    .whereIn(
+      'status',
+      filters.showCancelled ? ['approved', 'cancelled'] : ['approved'],
+    )
     .where('is_opening', false)
     .where('posting_date', '>=', filters.from)
     .where('posting_date', '<=', filters.to)
@@ -205,19 +216,25 @@ export async function taxStatement(
     const ids = chunk.map((invoice) => str(invoice.id));
     const items = await rowsOf(
       knex(tables.items)
-        .select('id', 'document_id', 'base_net_amount', 'item_tax_template')
+        .select(
+          'id',
+          'document_id',
+          'sort',
+          'base_net_amount',
+          'item_tax_template',
+        )
         .whereIn('document_id', ids),
     );
     const details = await rowsOf(
       knex(tables.details)
-        .select('item_row')
+        .select('document_id', 'item_row')
         .sum({ rate: 'rate', amount: 'amount' })
         .whereIn('document_id', ids)
-        .groupBy('item_row'),
+        .groupBy('document_id', 'item_row'),
     );
     const detailOf = new Map(
       details.map((row) => [
-        str(row.item_row),
+        `${str(row.document_id)}:${str(row.item_row)}`,
         { rate: numberOf(row.rate), amount: sumOf(row.amount) },
       ]),
     );
@@ -233,7 +250,11 @@ export async function taxStatement(
         { taxable: number; tax: number; rate: number | null }
       >();
       for (const item of linesOf.get(str(invoice.id)) ?? []) {
-        const detail = detailOf.get(str(item.id));
+        // The detail names the item by its number in the invoice: `item_row` "1" is the line with `sort` 0 (found in B16 part 2: the
+        // list read it as the line's id, so a taxed line showed as 0 %).
+        const detail = detailOf.get(
+          `${str(item.document_id)}:${Number(item.sort ?? 0) + 1}`,
+        );
         const kind = item.item_tax_template
           ? kinds.get(str(item.item_tax_template))
           : undefined;
@@ -242,7 +263,9 @@ export async function taxStatement(
             ? { group: 'exempt' as RateGroup, rate: null }
             : kind === 'notDeclared'
               ? { group: 'notDeclared' as RateGroup, rate: null }
-              : groupOf(detail?.rate ?? 0);
+              : kind === 'outOfScope'
+                ? { group: 'outOfScope' as RateGroup, rate: null }
+                : groupOf(detail?.rate ?? 0);
         const part = split.get(group) ?? { taxable: 0, tax: 0, rate };
         part.taxable += sumOf(item.base_net_amount);
         part.tax += detail?.amount ?? 0;

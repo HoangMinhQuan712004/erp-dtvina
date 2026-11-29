@@ -605,6 +605,7 @@ export default class AccountingProvider extends ServiceProvider<Application> {
         'accounting.company',
         'accounting.settings',
         'accounting.chart',
+        'accounting.vatReturn',
       ])
         audit.registerObjectType({
           type,

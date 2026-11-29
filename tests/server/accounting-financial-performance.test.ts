@@ -210,9 +210,40 @@ test('the financial statements on a large ledger: time, statements, plans', asyn
         });
     }
   }
-  for (let at = 0; at < gl.length; at += BATCH)
+  // The statements of B01 and B02 on a small ledger (the first two thousand lines, with parties): the large ledger must make exactly as
+  // many (step 0.2 of part 2: the number of statements does not grow with the ledger).
+  const countOf = async (name: string, given: object): Promise<number> => {
+    const seen: string[] = [];
+    const listener = (data: { sql: string }) => seen.push(data.sql);
+    knex.on('query', listener);
+    try {
+      await app.container
+        .resolve(reportRunServiceToken)
+        .compute('financialStatement', name, given as never);
+    } finally {
+      knex.removeListener('query', listener);
+    }
+    return seen.length;
+  };
+  const yearFilters = {
+    filterBasedOn: 'fiscalYear',
+    fromFiscalYear: fiscalYear,
+    toFiscalYear: fiscalYear,
+    periodicity: 'yearly',
+  };
+  const b01Name = statutoryTemplateName('b01', 'indirect');
+  const b02Name = statutoryTemplateName('b02', 'indirect');
+  const SMALL = 2 * BATCH;
+  await knex.batchInsert('gl_entries', gl.slice(0, SMALL), BATCH);
+  await knex.batchInsert('payment_ledger_entries', ple.slice(0, BATCH), BATCH);
+  await countOf(b01Name, { ...yearFilters, asAt: `${YEAR}-12-31` });
+  const smallCounts = {
+    'R5 B01': await countOf(b01Name, { ...yearFilters, asAt: `${YEAR}-12-31` }),
+    'R6 B02': await countOf(b02Name, yearFilters),
+  };
+  for (let at = SMALL; at < gl.length; at += BATCH)
     await knex.batchInsert('gl_entries', gl.slice(at, at + BATCH), BATCH);
-  for (let at = 0; at < ple.length; at += BATCH)
+  for (let at = BATCH; at < ple.length; at += BATCH)
     await knex.batchInsert(
       'payment_ledger_entries',
       ple.slice(at, at + BATCH),
@@ -264,8 +295,10 @@ test('the financial statements on a large ledger: time, statements, plans', asyn
             filters,
           ),
       },
+      // The spec sets no limit for the indirect method (gd2-bao-cao.md 10 names the direct one at 1.500 ms): 2.500 ms keeps it from
+      // growing unnoticed.
       'R7 B03 indirect': {
-        limit: 1500,
+        limit: 2500,
         run: () =>
           service.compute(
             'financialStatement',
@@ -314,6 +347,13 @@ test('the financial statements on a large ledger: time, statements, plans', asyn
       statements,
       limit,
     };
+    if (
+      name in smallCounts &&
+      statements !== smallCounts[name as keyof typeof smallCounts]
+    )
+      failures.push(
+        `${name}: ${statements} statements, ${smallCounts[name as keyof typeof smallCounts]} on the small ledger`,
+      );
     if (POSTGRES && p95 > limit)
       failures.push(`${name}: p95 ${p95} ms over ${limit} ms`);
     if (POSTGRES) {

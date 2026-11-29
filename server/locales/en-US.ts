@@ -262,6 +262,7 @@ const enUS = {
     rateGroups: {
       exempt: 'Not taxable',
       notDeclared: 'Not declared or paid',
+      outOfScope: 'Out of the scope of VAT',
       rate0: '0 %',
       rate5: '5 %',
       rate8: '8 %',

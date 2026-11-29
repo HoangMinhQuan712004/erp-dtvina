@@ -24,6 +24,7 @@ import {
   type TemplateRowSeed,
 } from './template-types.js';
 import { TT99_CATEGORIES } from './tt99-categories.js';
+import { GROSS_NET_TEMPLATE } from './gross-net-template.js';
 import { TT99_TEMPLATES } from './tt99-templates.js';
 import { validateRows } from './validate.js';
 
@@ -43,7 +44,7 @@ export const TEMPLATE_TYPE = 'financialReportTemplate';
 export const TEMPLATE_COLLECTION = 'financialReportTemplates';
 export const TEMPLATE_ROWS = 'rows';
 
-/** The names of the TT99 templates: statutory statements, so they need `viewStatutory`. */
+/** The names of the TT99 templates (statutory statements). */
 export const STATUTORY_TEMPLATE_NAMES: ReadonlySet<string> = new Set(
   TT99_TEMPLATES.map((template) => template.templateName),
 );
@@ -312,7 +313,7 @@ export async function seedTt99(
     ).map((row) => row.name),
   );
   let templatesAdded = 0;
-  for (const template of TT99_TEMPLATES) {
+  for (const template of [...TT99_TEMPLATES, GROSS_NET_TEMPLATE]) {
     if (haveTemplates.has(template.templateName)) continue;
     const id = randomUUID();
     await tx.query

@@ -479,6 +479,15 @@ const taxLineFields = (purchase: boolean, accountTypes: readonly string[]) => ({
     type: 'boolean',
     default: false,
   }),
+  // B16 part 2 ([25] of the 01/GTGT): a purchase tax row that may be deducted; false for a tax that goes to the cost.
+  ...(purchase
+    ? {
+        vatDeductible: field('vatDeductible', {
+          type: 'boolean',
+          default: true,
+        }),
+      }
+    : {}),
 });
 
 /**
@@ -533,8 +542,16 @@ const purchaseTaxesTemplate = catalog(
   ],
 );
 
-/** How the VAT of an item shows on the sales and purchase lists (accounting.md 12): by rate, exempt, or not declared. */
-export const VAT_KINDS = ['byRate', 'exempt', 'notDeclared'] as const;
+/**
+ * How the VAT of an item shows on the sales and purchase lists (accounting.md 12): by rate, exempt, not declared, or (B16 part 2,
+ * [34a] of the 01/GTGT) out of the scope of the VAT law.
+ */
+export const VAT_KINDS = [
+  'byRate',
+  'exempt',
+  'notDeclared',
+  'outOfScope',
+] as const;
 
 /**
  * item_tax_template.json and its row (item_tax_template_detail.json), with one field ERPNext has not: `vatKind` ("Loại thuế

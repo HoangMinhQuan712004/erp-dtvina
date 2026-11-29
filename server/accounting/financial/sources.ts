@@ -65,6 +65,16 @@ export interface CustomSource<P = unknown> {
     env: RunEnv,
     params: P,
   ): Promise<Readonly<Record<string, SourceValue>>>;
+  /**
+   * Called for every row of the run before the first row is computed, so a source can tell what it will read and have it read in one
+   * statement for all the rows (`movement-batch.ts`). Never reads.
+   */
+  plan?(env: RunEnv, params: P): void;
+  /**
+   * Called for every row once every row has been planned: starts, without waiting, the statements the source will ask for, so the
+   * statements of a run go to the database together (B16 part 2, step 0.2). The answer comes from the same memo, through `compute`.
+   */
+  start?(env: RunEnv, params: P): void;
   drill?(params: P, column: EngineColumn): SourceDrill | null;
 }
 
@@ -157,6 +167,18 @@ export class RunEnv {
 
   get precision(): number {
     return this.scope.precision;
+  }
+
+  private readonly plans = new Map<string, Map<string, unknown>>();
+
+  /** What the rows of the run have said they will read, by kind (see {@link CustomSource.plan}). */
+  planned<T>(kind: string): Map<string, T> {
+    let found = this.plans.get(kind);
+    if (!found) {
+      found = new Map();
+      this.plans.set(kind, found);
+    }
+    return found as Map<string, T>;
   }
 
   once<T>(key: string, make: () => Promise<T>): Promise<T> {

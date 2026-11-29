@@ -165,6 +165,7 @@ export const messages = {
     groups: {
       exempt: 'Hàng hoá, dịch vụ không chịu thuế GTGT',
       notDeclared: 'Hàng hoá, dịch vụ không kê khai, tính nộp thuế',
+      outOfScope: 'Không thuộc phạm vi chịu thuế GTGT',
       rate0: 'Hàng hoá, dịch vụ chịu thuế suất 0 %',
       rate5: 'Hàng hoá, dịch vụ chịu thuế suất 5 %',
       rate8: 'Hàng hoá, dịch vụ chịu thuế suất 8 %',

@@ -32,9 +32,9 @@ import { reportSourceRegistryToken } from '../accounting/financial/sources.js';
 import {
   assignTt99,
   seedTt99,
-  STATUTORY_TEMPLATE_NAMES,
   statutoryTemplateName,
 } from '../accounting/financial/template.js';
+import { GROSS_NET_TEMPLATE } from '../accounting/financial/gross-net-template.js';
 import { validateRows } from '../accounting/financial/validate.js';
 import {
   REPORT_ACCESS,
@@ -179,10 +179,13 @@ function translate<T>(work: () => Promise<T>): Promise<T> {
   });
 }
 
-/** `accounting.reports` view, and the action this statement needs. */
-async function needs(context: Context, action: string): Promise<void> {
+/**
+ * `accounting.reports` view. Decision 3 of the coordinator (gd2-bao-cao.md, 2026-11-29): no separate viewing right; every report of
+ * stage 2 uses the `view` action that exists. Only finalizing a tax return has an action of its own.
+ */
+async function needs(context: Context): Promise<void> {
   const authz = authzOf(context);
-  for (const wanted of ['view', action]) {
+  for (const wanted of ['view']) {
     if (
       !(await authz.can({
         resource: { type: 'settings', id: REPORT_ACCESS.id },
@@ -201,8 +204,7 @@ async function needs(context: Context, action: string): Promise<void> {
 /**
  * `/api/accounting/financial/*` (B16 part 1, gd2-bao-cao.md 2 to 6): the Balance Sheet, Profit and Loss and Cash Flow by the account
  * tree, the report template engine and the three TT99 statements built on it, the saved and locked runs, and the assignment of TT99
- * categories. Every route needs `accounting.reports` `view` and the action of the statement (`viewFinancial`; `viewStatutory` for the TT99
- * statements). Mounting authenticates nothing: each route installs `auth.required()`.
+ * categories. Every route needs `accounting.reports` `view` (no separate viewing right, decision 3 of the coordinator). Mounting authenticates nothing: each route installs `auth.required()`.
  */
 export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
   defineApiRoutes((app) => {
@@ -216,9 +218,6 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
     const userOf = (context: Context): string =>
       authzOf(context).identity.principal.id;
     const filtersOf = (body: FiltersBody): RunFilters => clean(body);
-    /** The action a template needs: the TT99 set is statutory, any other template is a financial statement. */
-    const actionOf = (name: string): string =>
-      STATUTORY_TEMPLATE_NAMES.has(name) ? 'viewStatutory' : 'viewFinancial';
     const nameOf = async (given: string): Promise<string> => {
       const found = await loadTemplate(
         await reportContext(connection()),
@@ -263,13 +262,13 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
         describeRoute({
           tags,
           summary,
-          description: `${description} A read: the body is the filters. More than the cap of ledger lines (\`FINANCIAL_STATEMENT_GL_ROWS_MAX\`) is 413 \`ACCOUNTING_REPORT_TOO_LARGE\` with \`background: true\` in the metadata: ask \`POST /accounting/financial/runs\` instead. Needs \`accounting.reports\` view and viewFinancial.`,
+          description: `${description} A read: the body is the filters. More than the cap of ledger lines (\`FINANCIAL_STATEMENT_GL_ROWS_MAX\`) is 413 \`ACCOUNTING_REPORT_TOO_LARGE\` with \`background: true\` in the metadata: ask \`POST /accounting/financial/runs\` instead. Needs \`accounting.reports\` view.`,
           operationId: `run${report.charAt(0).toUpperCase()}${report.slice(1)}`,
           responses: { '200': dataResponse(anyData), ...errors },
         }),
         apiValidator('json', Filters),
         async (context) => {
-          await needs(context, 'viewFinancial');
+          await needs(context);
           const body = context.req.valid('json');
           const data = await translate(() =>
             runs().compute(report, undefined, filtersOf(body)),
@@ -305,16 +304,20 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'Run a report template (R4)',
         description:
-          'Runs a financial report template by id or name with the filters. The TT99 templates need viewStatutory, any other viewFinancial. 400 for a template that is not valid (`ACCOUNTING_REPORT_TEMPLATE_*`: a circle in the formulas, a repeated reference code, a source that is not registered), 400 `ACCOUNTING_REPORT_TEMPLATE_DIVIDE_BY_ZERO` naming the row, 404 for a template that does not exist, 413 past the cap on ledger lines.',
+          'Runs a financial report template by id or name with the filters. 400 for a template that is not valid (`ACCOUNTING_REPORT_TEMPLATE_*`: a circle in the formulas, a repeated reference code, a source that is not registered), 400 `ACCOUNTING_REPORT_TEMPLATE_DIVIDE_BY_ZERO` naming the row, 404 for a template that does not exist, 413 past the cap on ledger lines.',
         operationId: 'runFinancialStatement',
         responses: { '200': dataResponse(anyData), ...errors },
       }),
       apiValidator('json', StatementBody),
       async (context) => {
         const body = context.req.valid('json');
-        if (body.template.startsWith('TT99')) await ensureSeeded();
+        if (
+          body.template.startsWith('TT99') ||
+          body.template === GROSS_NET_TEMPLATE.templateName
+        )
+          await ensureSeeded();
         const name = await nameOf(body.template);
-        await needs(context, actionOf(name));
+        await needs(context);
         const data = await translate(() =>
           runs().compute('financialStatement', name, filtersOf(body.filters)),
         );
@@ -330,7 +333,7 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'Run B01-DN, B02-DN or B03-DN (R5, R6, R7)',
         description:
-          'The Thông tư 99/2025 statements on the engine: `b01` (financial position), `b02` (results), `b03` (cash flow; `method` indirect, the default, or direct). Needs viewStatutory.',
+          'The Thông tư 99/2025 statements on the engine: `b01` (financial position), `b02` (results), `b03` (cash flow; `method` indirect, the default, or direct). ',
         operationId: 'runTt99Statement',
         responses: { '200': dataResponse(anyData), ...errors },
       }),
@@ -340,7 +343,7 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
       ),
       apiValidator('json', Tt99Body),
       async (context) => {
-        await needs(context, 'viewStatutory');
+        await needs(context);
         const { report } = context.req.valid('param');
         const body = context.req.valid('json');
         const name = statutoryTemplateName(report, body.method ?? 'indirect');
@@ -407,12 +410,12 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'The custom sources a template row may name',
         description:
-          'The names registered in the report source register. Needs viewFinancial.',
+          'The names registered in the report source register. Needs `accounting.reports` view.',
         operationId: 'listReportSources',
         responses: { '200': dataResponse(z.array(z.string())), ...errors },
       }),
       async (context) => {
-        await needs(context, 'viewFinancial');
+        await needs(context);
         return context.json({ data: registry().names() });
       },
     );
@@ -425,13 +428,13 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'Check the rows of a template without saving',
         description:
-          'The same checks the template catalog makes on save: reference codes, required fields, formulas, circles, account filters and sources. Answers the list of problems (empty when the rows are valid). Needs viewFinancial.',
+          'The same checks the template catalog makes on save: reference codes, required fields, formulas, circles, account filters and sources. Answers the list of problems (empty when the rows are valid). Needs `accounting.reports` view.',
         operationId: 'validateReportTemplate',
         responses: { '200': dataResponse(anyData), ...errors },
       }),
       apiValidator('json', ValidateBody),
       async (context) => {
-        await needs(context, 'viewFinancial');
+        await needs(context);
         const body = context.req.valid('json');
         const problems = validateRows(
           body.rows.map((row) => clean(row)) as never,
@@ -442,16 +445,6 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
     );
 
     // Runs.
-    const runAction = async (
-      context: Context,
-      run: { report: string; template: string | null },
-    ): Promise<void> => {
-      const action =
-        run.report === 'financialStatement' && run.template
-          ? actionOf(await nameOf(run.template).catch(() => run.template!))
-          : 'viewFinancial';
-      await needs(context, action);
-    };
     const knownRun = async (context: Context, runId: string) => {
       const run = await runs().get(runId);
       if (!run)
@@ -461,7 +454,7 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
           domain: DOMAIN,
           message: 'The run was not found.',
         });
-      await runAction(context, run);
+      await needs(context);
       return run;
     };
 
@@ -473,7 +466,7 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'Run a statement in the background and keep the run',
         description:
-          'Queues a run of one of the statements; the answer is the run (status `queued`). A sweep of any process runs it, stores the result and its SHA-256, and the run is `done`. The same `Idempotency-Key` answers the same run. `manual` holds hand entries (a return of part 2). Needs the action of the statement.',
+          'Queues a run of one of the statements; the answer is the run (status `queued`). A sweep of any process runs it, stores the result and its SHA-256, and the run is `done`. The same `Idempotency-Key` answers the same run. `manual` holds hand entries (a return of part 2). Needs `accounting.reports` view.',
         operationId: 'createReportRun',
         responses: { '200': dataResponse(anyData), ...errors },
       }),
@@ -492,8 +485,8 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
               message: 'Choose a template.',
             });
           template = await nameOf(body.template);
-          await needs(context, actionOf(template));
-        } else await needs(context, 'viewFinancial');
+        }
+        await needs(context);
         const runId = `run-${createHash('sha256').update(`${receipt.principal}:${receipt.key}`).digest('hex').slice(0, 40)}`;
         const data = await translate(() =>
           runs().enqueue({
@@ -518,13 +511,13 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'The runs of statements',
         description:
-          'Newest first; `report` narrows by report, `mine` to the runs of the caller, `before` is the id of the last run of the page before. Needs viewFinancial.',
+          'Newest first; `report` narrows by report, `mine` to the runs of the caller, `before` is the id of the last run of the page before. Needs `accounting.reports` view.',
         operationId: 'listReportRuns',
         responses: { '200': dataResponse(z.array(anyData)), ...errors },
       }),
       apiValidator('query', RunList),
       async (context) => {
-        await needs(context, 'viewFinancial');
+        await needs(context);
         const query = context.req.valid('query');
         const data = await runs().list({
           report: query.report,
@@ -544,7 +537,7 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'One run, with its stored result',
         description:
-          'The run and, when it is done, its result; `verified` says the hash of the stored result is the one recorded. Needs the action of the statement.',
+          'The run and, when it is done, its result; `verified` says the hash of the stored result is the one recorded. Needs `accounting.reports` view.',
         operationId: 'getReportRun',
         responses: { '200': dataResponse(anyData), ...errors },
       }),
@@ -565,7 +558,7 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'Lock a run (chốt)',
         description:
-          'Keeps the figures of a finished run: they are read back as they were, whatever the ledger does after. 400 `ACCOUNTING_REPORT_RUN_STATE` for a run that is not done. Needs the action of the statement.',
+          'Keeps the figures of a finished run: they are read back as they were, whatever the ledger does after. 400 `ACCOUNTING_REPORT_RUN_STATE` for a run that is not done. Needs `accounting.reports` view.',
         operationId: 'lockReportRun',
         responses: { '200': dataResponse(anyData), ...errors },
       }),
@@ -619,7 +612,7 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'Run a run again',
         description:
-          'Another run with the same parameters; the first is not changed. Requires an `Idempotency-Key`. Needs the action of the statement.',
+          'Another run with the same parameters; the first is not changed. Requires an `Idempotency-Key`. Needs `accounting.reports` view.',
         operationId: 'rerunReportRun',
         responses: { '200': dataResponse(anyData), ...errors },
       }),
@@ -644,7 +637,7 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'Delete a run',
         description:
-          '400 `ACCOUNTING_REPORT_RUN_LOCKED` for a locked run. Needs the action of the statement.',
+          '400 `ACCOUNTING_REPORT_RUN_LOCKED` for a locked run. Needs `accounting.reports` view.',
         operationId: 'deleteReportRun',
         responses: { '200': dataResponse(anyData), ...errors },
       }),
@@ -665,7 +658,7 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'Compare two runs',
         description:
-          'The lines whose figures differ between two finished runs, by column. Needs the action of the statement.',
+          'The lines whose figures differ between two finished runs, by column. Needs `accounting.reports` view.',
         operationId: 'compareReportRuns',
         responses: { '200': dataResponse(anyData), ...errors },
       }),

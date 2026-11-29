@@ -255,6 +255,7 @@ const zhCN: AppServerResource = {
     rateGroups: {
       exempt: '不征税',
       notDeclared: '不申报、不缴纳',
+      outOfScope: '不属于增值税征税范围',
       rate0: '0 %',
       rate5: '5 %',
       rate8: '8 %',

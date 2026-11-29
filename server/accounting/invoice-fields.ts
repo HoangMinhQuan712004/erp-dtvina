@@ -281,6 +281,8 @@ export const PURCHASE_HEADER_FIELDS: Readonly<
   toDate: date('toDate'),
   isPaid: flag('isPaid', { filterable: true }),
   isReturn: flag('isReturn', { filterable: true }),
+  // B16 part 2: imported goods, for [23a] and [24a] of the 01/GTGT.
+  isImport: flag('isImport', { filterable: true }),
   costCenter: cat('costCenter', 'costCenter'),
   postingDate: date('postingDate', { filterable: true }),
   postingTime: str('postingTime', 8),
@@ -425,6 +427,8 @@ export const PURCHASE_TAX_FIELDS: Readonly<
   baseNetAmount: num('baseNetAmount'),
   setByItemTaxTemplate: flag('setByItemTaxTemplate'),
   dontRecomputeTax: flag('dontRecomputeTax'),
+  // B16 part 2: the tax of this row may be deducted ([25] of the 01/GTGT); the default is true.
+  vatDeductible: flag('vatDeductible', { default: true }),
 };
 
 export const PURCHASE_ADVANCE_FIELDS: Readonly<

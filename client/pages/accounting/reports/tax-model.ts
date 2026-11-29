@@ -16,6 +16,7 @@ export type StatementKind = 'sales' | 'purchase';
 export type RateGroup =
   | 'exempt'
   | 'notDeclared'
+  | 'outOfScope'
   | 'rate0'
   | 'rate5'
   | 'rate8'

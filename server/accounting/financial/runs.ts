@@ -397,6 +397,13 @@ export class ReportRunService {
         'The run was not found.',
         404,
       );
+    // A finalized VAT return is the filed record: it is never unlocked, deleted or run again through the generic endpoints.
+    if (!locked && run.report === 'vatReturn')
+      throw new ReportError(
+        'ACCOUNTING_VAT_RETURN_FINAL',
+        'A finalized VAT return cannot be changed here.',
+        400,
+      );
     if (locked && run.status !== 'done')
       throw new ReportError(
         'ACCOUNTING_REPORT_RUN_STATE',
@@ -415,6 +422,13 @@ export class ReportRunService {
         'ACCOUNTING_REPORT_RUN_NOT_FOUND',
         'The run was not found.',
         404,
+      );
+    // A finalized VAT return is the filed record: it is never unlocked, deleted or run again through the generic endpoints.
+    if (run.report === 'vatReturn')
+      throw new ReportError(
+        'ACCOUNTING_VAT_RETURN_FINAL',
+        'A finalized VAT return cannot be changed here.',
+        400,
       );
     if (run.locked)
       throw new ReportError(
@@ -437,6 +451,13 @@ export class ReportRunService {
         'ACCOUNTING_REPORT_RUN_NOT_FOUND',
         'The run was not found.',
         404,
+      );
+    // A finalized VAT return is the filed record: it is never unlocked, deleted or run again through the generic endpoints.
+    if (run.report === 'vatReturn')
+      throw new ReportError(
+        'ACCOUNTING_VAT_RETURN_FINAL',
+        'A finalized VAT return cannot be changed here.',
+        400,
       );
     return this.enqueue({
       ...(newId ? { id: newId } : {}),

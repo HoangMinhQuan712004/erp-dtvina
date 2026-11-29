@@ -118,6 +118,7 @@ const LedgerQuery = z
     showCancelled: flag.optional(),
     showOpeningEntries: flag.optional(),
     showReversals: flag.optional(),
+    excludeClosing: flag.optional(),
     includeDimensions: flag.optional(),
     cursor: cursor.optional(),
     page: pageNumber.optional(),
@@ -254,6 +255,7 @@ const LedgerBody = z
     showCancelled: z.boolean().optional(),
     showOpeningEntries: z.boolean().optional(),
     showReversals: z.boolean().optional(),
+    excludeClosing: z.boolean().optional(),
     includeDimensions: z.boolean().optional(),
   })
   .strict();
@@ -508,7 +510,7 @@ export const accountingReportRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'General ledger',
         description:
-          'The lines of `gl_entries` for a period, paged by number: `page` (from 1; with `cursor`, the `nextCursor` of the page before, it is one indexed statement, without it the server finds that cursor itself, up to 20 000 lines deep, else 400 `ACCOUNTING_REPORT_PAGE_TOO_DEEP`); `limit` 1 to 1 000 (200). The answer has `page`, `prevCursor`, `nextCursor`, `total` (counted up to 5 000) and `totalCapped`. `accounts` (a group means its branch), `partyType`, `parties`, `voucher` (id or number), `againstVoucher`, `costCenters` (a group means its branch), `groupBy` (`none`, `account`, `party`, `voucher`), `showCancelled`, `showOpeningEntries`, `showReversals` (default true; with the immutable ledger on, false leaves out the reversal lines of cancelled vouchers), `sortBy` (`date`, `voucher`, `remarks`, `account`, `party`, `against`, `due`, `debit`, `credit`) with `sortDir` (`asc`, `desc`; the cursor keeps the sort, a voucher grouping sorts by `date`, `voucher`, `account`, `debit` or `credit` only). Each line carries `voucherType` and `voucherId`; the running balance restarts for each group and is right across pages, in the date order; under another sort every `balance` is 0 and the `sort` of the answer says so. `summary` is of the whole report, on every page. Needs `accounting.reports` view.',
+          'The lines of `gl_entries` for a period, paged by number: `page` (from 1; with `cursor`, the `nextCursor` of the page before, it is one indexed statement, without it the server finds that cursor itself, up to 20 000 lines deep, else 400 `ACCOUNTING_REPORT_PAGE_TOO_DEEP`); `limit` 1 to 1 000 (200). The answer has `page`, `prevCursor`, `nextCursor`, `total` (counted up to 5 000) and `totalCapped`. `accounts` (a group means its branch), `partyType`, `parties`, `voucher` (id or number), `againstVoucher`, `costCenters` (a group means its branch), `groupBy` (`none`, `account`, `party`, `voucher`), `showCancelled`, `showOpeningEntries`, `showReversals` (default true; with the immutable ledger on, false leaves out the reversal lines of cancelled vouchers), `excludeClosing` (true leaves out the lines of period closing vouchers, in the period and before it), `sortBy` (`date`, `voucher`, `remarks`, `account`, `party`, `against`, `due`, `debit`, `credit`) with `sortDir` (`asc`, `desc`; the cursor keeps the sort, a voucher grouping sorts by `date`, `voucher`, `account`, `debit` or `credit` only). Each line carries `voucherType` and `voucherId`; the running balance restarts for each group and is right across pages, in the date order; under another sort every `balance` is 0 and the `sort` of the answer says so. `summary` is of the whole report, on every page. Needs `accounting.reports` view.',
         operationId: 'getAccountingGeneralLedger',
         responses: { '200': dataResponse(anyData), ...errors },
       }),

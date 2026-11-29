@@ -39,3 +39,39 @@ describeMigration('202611292200_accounting_financial_reports', {
     await expectCollection('accounts').not.toHaveField('accountCategory');
   },
 });
+
+// B16 part 1, indexes added by a new migration (the first one already ran on development).
+describeMigration('202611292330_accounting_financial_indexes', {
+  sources,
+  up: async ({ expectCollection }) => {
+    await expectCollection('accountCategories').toHaveIndex(['active']);
+    await expectCollection('accountCategories').toHaveIndex(['ownerId']);
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('accountCategories').toExist();
+    await expectCollection('accountCategories').not.toHaveIndex(['active']);
+    await expectCollection('accountCategories').not.toHaveIndex(['ownerId']);
+  },
+});
+
+// B16 part 2: the deductible flag on the purchase tax rows and the import flag on the purchase invoice.
+describeMigration('202611292340_accounting_vat_return', {
+  sources,
+  up: async ({ expectCollection }) => {
+    await expectCollection('purchaseInvoiceTaxes').toHaveField('vatDeductible');
+    await expectCollection('purchaseTaxesAndCharges').toHaveField(
+      'vatDeductible',
+    );
+    await expectCollection('purchaseInvoices').toHaveField('isImport');
+    await expectCollection('purchaseInvoices').toHaveIndex(['isImport']);
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('purchaseInvoiceTaxes').not.toHaveField(
+      'vatDeductible',
+    );
+    await expectCollection('purchaseTaxesAndCharges').not.toHaveField(
+      'vatDeductible',
+    );
+    await expectCollection('purchaseInvoices').not.toHaveField('isImport');
+  },
+});

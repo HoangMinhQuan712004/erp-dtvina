@@ -160,6 +160,7 @@ export const messages = {
     groups: {
       exempt: '不征增值税的货物和服务',
       notDeclared: '不申报、不缴纳税款的货物和服务',
+      outOfScope: '不属于增值税征税范围',
       rate0: '适用税率 0 % 的货物和服务',
       rate5: '适用税率 5 % 的货物和服务',
       rate8: '适用税率 8 % 的货物和服务',

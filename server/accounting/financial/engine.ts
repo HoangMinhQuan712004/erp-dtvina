@@ -257,7 +257,9 @@ export interface TemplateResult {
     readonly datasets: readonly { name: string; values: (number | null)[] }[];
   };
   readonly warnings: readonly {
-    code: 'ACCOUNTING_REPORT_UNASSIGNED_ACCOUNTS';
+    code:
+      | 'ACCOUNTING_REPORT_UNASSIGNED_ACCOUNTS'
+      | 'ACCOUNTING_REPORT_TEMPORARY_ACCOUNT_BALANCE';
     accounts: {
       id: string;
       number: string | null;
@@ -314,7 +316,8 @@ async function core(
     );
   const scope = await statementContext(ctx, filters);
   const columns = buildColumns(template, filters, scope);
-  await guardRows(
+  // The guard counts the ledger while the statements of the run are started (a 413 stops the run after they have been asked).
+  const rowsGuard = guardRows(
     ctx,
     {
       from: null,
@@ -322,6 +325,7 @@ async function core(
     },
     filters.background === true,
   );
+  rowsGuard.catch(() => undefined);
   const categories = await loadCategories(ctx, scope.accounts);
   const env: RunEnv = new RunEnv(
     ctx,
@@ -432,15 +436,27 @@ async function core(
     });
   }
 
-  // Custom sources.
-  for (const row of template.rows) {
-    if (row.dataSource !== 'customSource') continue;
-    const call = parseSourceCall(row.calculationFormula ?? '') as {
-      source: string;
-      params: unknown;
-    };
-    const source = registry.get(call.source)!;
-    const params = source.schema.parse(call.params);
+  // Custom sources: every row says what it will read first, so the sources that share one statement read once for all of them.
+  const calls = template.rows
+    .filter((row) => row.dataSource === 'customSource')
+    .map((row) => {
+      const call = parseSourceCall(row.calculationFormula ?? '') as {
+        source: string;
+        params: unknown;
+      };
+      const source = registry.get(call.source)!;
+      return { row, source, params: source.schema.parse(call.params) };
+    });
+  for (const { source, params } of calls) source.plan?.(env, params as never);
+  for (const { source, params } of calls) source.start?.(env, params as never);
+  // A statutory statement ends by looking for the accounts that hold a balance and no category (`unassigned`): asked now with the rest.
+  if (calls.some(({ source }) => source.name.startsWith('tt99.'))) {
+    const main = columns[0];
+    env.balances('closing', 'dropExceptHeads', [main]).catch(() => undefined);
+    env.balances('movement', 'drop', [main]).catch(() => undefined);
+  }
+  await rowsGuard;
+  for (const { row, source, params } of calls) {
     const answer = await source.compute(env, params);
     const values: Record<string, number> = {};
     const details: Record<string, readonly SourceDetail[]> = {};
@@ -704,6 +720,33 @@ export async function runTemplate(
       warnings.push({
         code: 'ACCOUNTING_REPORT_UNASSIGNED_ACCOUNTS',
         accounts,
+      });
+  }
+  // B01 does not balance while the temporary opening account (`33882`, "Tài khoản tạm đầu kỳ") holds a balance: the opening balances were
+  // entered against it and it has to be cleared to zero. The check row says the amount; this warning says the account (B16 part 2).
+  if (template.rows.some((row) => row.referenceCode === 'check_balance')) {
+    const main = columns[0];
+    const closing = await env.balances('closing', 'dropExceptHeads', [main]);
+    const temporary = env.accounts
+      .filter(
+        (account) =>
+          !account.isGroup &&
+          (account.accountType === 'temporary' || account.number === '33882'),
+      )
+      .map((account) => ({
+        id: account.id,
+        number: account.number,
+        name: account.name,
+        amount: roundTo(
+          closing.sums.get(account.id)?.[main.key] ?? 0,
+          precision,
+        ),
+      }))
+      .filter((account) => Math.abs(account.amount) >= 0.5 / 10 ** precision);
+    if (temporary.length)
+      warnings.push({
+        code: 'ACCOUNTING_REPORT_TEMPORARY_ACCOUNT_BALANCE',
+        accounts: temporary,
       });
   }
   const unsupported = [
