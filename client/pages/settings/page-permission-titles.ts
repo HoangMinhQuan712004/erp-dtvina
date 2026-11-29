@@ -6,6 +6,8 @@ import type { PagePermissionTitles } from './page-permissions.js';
  * Do not add navigation/breadcrumbs or change authorization ids just to name a permission.
  */
 export const pagePermissionTitles: PagePermissionTitles = {
+  // A template's drawer shares the templates tab's grant (`erp.print` manage).
+  printTemplate: 'print.admin.templatesTab',
   // A notification's drawer shares the delivery history's grant (`page:notification.logs`).
   notificationLog: 'notificationSettings.history.tab',
   // A journal entry's add form and drawer share their list's grant.

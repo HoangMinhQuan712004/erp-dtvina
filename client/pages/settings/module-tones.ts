@@ -22,6 +22,8 @@ export const SETTINGS_MODULE_TONES: Readonly<Record<string, Tone>> = {
   backgroundJobs: 'violet',
   // System settings → Kế toán (.agents/rules/accounting.md).
   accountingSettings: 'green',
+  // System settings → Mẫu in (.agents/rules/print.md).
+  printAdmin: 'rose',
 };
 
 /** The tone of the first listed route name, or `undefined` when none is a known module. */

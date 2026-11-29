@@ -1,0 +1,414 @@
+import { useApiClient, useToaster } from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import {
+  DownloadIcon,
+  FileTextIcon,
+  PrinterIcon,
+  RefreshCwIcon,
+} from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+
+import { Loading } from '#components/loading';
+import { TouchSwitch } from '#components/touch-switch';
+import { Button } from '#components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '#components/ui/dialog';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '#components/ui/select';
+
+import {
+  printRefusal,
+  readRun,
+  runBlob,
+  saveBlob,
+  sendPrint,
+  usePrintLabels,
+  usePrintTemplates,
+  type PrintLabels,
+  type PrintTarget,
+} from './model.js';
+
+const AUTO = 'auto';
+const POLL_MS = 1000;
+
+type View =
+  | { readonly state: 'loading'; readonly done?: number; readonly total?: number }
+  | { readonly state: 'ready'; readonly url: string; readonly blob: Blob }
+  | { readonly state: 'failed'; readonly reason: string | undefined };
+
+const targetKey = (target: PrintTarget): string =>
+  target.kind === 'document' ? target.type : target.report;
+
+/**
+ * The print screen (ERPNext's print view): a dialog with the template to print from (the default is chosen), the company
+ * header on or off, the PDF as it will print, "In" (the browser's print box), "Tải PDF" and, when the template is a Word or
+ * Excel file, "Tải Word" or "Tải Excel". Several records print as one PDF the server makes in the background; the screen
+ * follows its progress and shows the PDF when it is done. `.agents/rules/print.md`.
+ */
+export function PrintDialog({
+  open,
+  onOpenChange,
+  target,
+  title,
+  fixedTemplate,
+  preview = false,
+}: {
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly target: PrintTarget;
+  /** What the dialog is about: the record's number, "3 chứng từ", the report's name. */
+  readonly title: string;
+  /** A template the screen is for (the preview of one); the choice of template is not shown. */
+  readonly fixedTemplate?: string;
+  /** A manager's trial of a template on a real record: `erp.print` `manage` instead of `print`. */
+  readonly preview?: boolean;
+}): ReactElement {
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const toaster = useToaster();
+  const key = targetKey(target);
+  // A manager's preview reads the template itself, so a turned-off one can be tried; everyone else sees the turned-on ones.
+  const templates = usePrintTemplates({ kind: target.kind, key }, open, preview);
+  const documentLabels = usePrintLabels(
+    target.kind === 'document' ? target.type : undefined,
+    open && target.kind === 'document',
+  );
+  const [picked, setPicked] = useState(AUTO);
+  const templateId = fixedTemplate ?? picked;
+  const [letterhead, setLetterhead] = useState(true);
+  // What the screen shows is kept with the request it answers: a changed request shows "loading" at once, without the
+  // effect having to set state before it starts.
+  const [stored, setStored] = useState<{ readonly forKey: string; readonly view: View }>();
+  const [attempt, setAttempt] = useState(0);
+  const frameRef = useRef<HTMLIFrameElement>(null);
+  const [busy, setBusy] = useState(false);
+
+  const labelsNow: PrintLabels | undefined =
+    target.kind === 'document'
+      ? documentLabels.labels
+      : { ...target.labels, $type: { title: target.title } };
+  // The words are built again on every render; the print starts again only when a word changes, so the effect below
+  // depends on this stable copy (a fresh object each time would start a print, set the state and loop).
+  const labelsText = labelsNow ? JSON.stringify(labelsNow) : undefined;
+  const labels = useMemo<PrintLabels | undefined>(
+    () => (labelsText ? (JSON.parse(labelsText) as PrintLabels) : undefined),
+    [labelsText],
+  );
+  const ids = target.kind === 'document' ? target.ids.join(',') : '';
+  const filters = target.kind === 'report' ? JSON.stringify(target.filters) : '';
+  const method = target.kind === 'report' ? (target.method ?? '') : '';
+  const chosen = templates.data?.find((item) => item.id === templateId);
+  const runKey = JSON.stringify([
+    templateId,
+    letterhead,
+    ids,
+    filters,
+    method,
+    key,
+    attempt,
+    preview,
+    labelsText,
+    templates.data?.map((item) => item.id),
+  ]);
+  const view: View =
+    templates.data?.length === 0
+      ? { state: 'failed', reason: 'NO_TEMPLATE' }
+      : stored?.forKey === runKey
+        ? stored.view
+        : { state: 'loading' };
+
+  useEffect(() => {
+    if (!open) return undefined;
+    if (!templates.data || !labels) return undefined;
+    if (templates.data.length === 0) return undefined;
+    const abort = new AbortController();
+    let revoke: string | undefined;
+    const show = (next: View): void => setStored({ forKey: runKey, view: next });
+    const request = {
+      ...(templateId === AUTO ? {} : { templateId }),
+      output: 'pdf' as const,
+      letterhead,
+      labels,
+      ...(preview ? { preview: true } : {}),
+    };
+    const finish = (blob: Blob) => {
+      if (abort.signal.aborted) return;
+      revoke = URL.createObjectURL(blob);
+      show({ state: 'ready', url: revoke, blob });
+    };
+    const follow = async (id: string) => {
+      for (;;) {
+        const run = await readRun(api, id, abort.signal);
+        if (abort.signal.aborted) return;
+        if (run.status === 'failed')
+          throw Object.assign(new Error(run.message ?? 'failed'), {
+            runFailed: run.message,
+          });
+        if (run.status === 'done') {
+          finish(await runBlob(api, id, abort.signal));
+          return;
+        }
+        show({
+          state: 'loading',
+          done: run.processed,
+          total: run.total ?? undefined,
+        });
+        await new Promise<void>((resolve) => {
+          const timer = window.setTimeout(resolve, POLL_MS);
+          abort.signal.addEventListener(
+            'abort',
+            () => {
+              window.clearTimeout(timer);
+              resolve();
+            },
+            { once: true },
+          );
+        });
+      }
+    };
+    void (async () => {
+      try {
+        let answer;
+        try {
+          answer = await sendPrint(api, target, request, abort.signal);
+        } catch (error) {
+          // A report too big for one answer goes to the background and is followed like a run.
+          if (
+            target.kind === 'report' &&
+            printRefusal(error).reason === 'REPORT_TOO_LARGE'
+          )
+            answer = await sendPrint(
+              api,
+              target,
+              { ...request, background: true },
+              abort.signal,
+            );
+          else throw error;
+        }
+        if (abort.signal.aborted) return;
+        if (answer.kind === 'file') finish(answer.blob);
+        else await follow(answer.run.id);
+      } catch (error) {
+        if (abort.signal.aborted) return;
+        const runFailed = (error as { runFailed?: string }).runFailed;
+        const reason = runFailed?.split(':')[0];
+        show({
+          state: 'failed',
+          reason: reason ?? printRefusal(error).reason,
+        });
+      }
+    })();
+    return () => {
+      abort.abort();
+      if (revoke) URL.revokeObjectURL(revoke);
+    };
+    // The target is read by the strings that stand for it: the same records and filters print the same way.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, templates.data, labels, templateId, letterhead, ids, filters, method, key, attempt, preview, runKey]);
+
+  const printNow = useCallback(() => {
+    const win = frameRef.current?.contentWindow;
+    if (view.state !== 'ready') return;
+    try {
+      win?.focus();
+      win?.print();
+    } catch {
+      // Some browsers do not let a page print a PDF in a frame: the PDF opens in a tab and prints from there.
+      window.open(view.url, '_blank', 'noopener');
+    }
+  }, [view]);
+
+  const fileBase = target.fileName;
+  const downloadPdf = () => {
+    if (view.state === 'ready') void saveBlob(view.blob, `${fileBase}.pdf`);
+  };
+  const downloadNative = async () => {
+    if (!labels || !nativeFormat) return;
+    setBusy(true);
+    try {
+      const answer = await sendPrint(
+        api,
+        target,
+        {
+          ...(chosen ? { templateId: chosen.id } : {}),
+          output: 'native',
+          letterhead,
+          labels,
+          ...(preview ? { preview: true } : {}),
+        },
+        undefined,
+        nativeFormat,
+      );
+      if (answer.kind === 'file')
+        await saveBlob(answer.blob, `${fileBase}.${nativeFormat}`);
+    } catch (error) {
+      toaster.show({
+        type: 'error',
+        title: t(`print.errors.${printRefusal(error).reason ?? 'GENERIC'}`, {
+          defaultValue: t('print.errors.GENERIC'),
+        }),
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const items = [
+    { value: AUTO, label: t('print.dialog.auto') },
+    ...(templates.data ?? []).map((item) => ({
+      value: item.id,
+      label: item.name,
+    })),
+  ];
+  const single = target.kind === 'report' || target.ids.length === 1;
+  // With "Mẫu mặc định" the server picks the template (by the record's condition); the button names the format of the
+  // default one, and the file is asked for without a template so the server's pick is the one downloaded.
+  const nativeFormat = (
+    chosen ??
+    templates.data?.find((item) => item.isDefault) ??
+    templates.data?.[0]
+  )?.format;
+  const nativeLabel = nativeFormat
+    ? t(nativeFormat === 'xlsx' ? 'print.dialog.downloadExcel' : 'print.dialog.downloadWord')
+    : '';
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        data-slot='print-dialog'
+        className='flex h-[92dvh] max-h-[92dvh] w-[calc(100vw-1rem)] max-w-5xl flex-col gap-3 sm:max-w-5xl'
+      >
+        <DialogHeader>
+          <DialogTitle>{t('print.dialog.titleFor', { name: title })}</DialogTitle>
+          <DialogDescription className='sr-only'>
+            {t('print.dialog.description')}
+          </DialogDescription>
+        </DialogHeader>
+        <div
+          data-slot='print-options'
+          className='flex flex-wrap items-center gap-x-4 gap-y-2'
+        >
+          {fixedTemplate ? null : (
+          <Select
+            items={items}
+            value={templateId}
+            onValueChange={(value) => setPicked(String(value ?? AUTO))}
+          >
+            <SelectTrigger
+              aria-label={t('print.dialog.template')}
+              className='min-w-0 flex-1 sm:w-80 sm:flex-none'
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {items.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          )}
+          <TouchSwitch
+            id='print-letterhead'
+            checked={letterhead}
+            onCheckedChange={setLetterhead}
+            label={t('print.dialog.letterhead')}
+          />
+        </div>
+        <div
+          data-slot='print-view'
+          className='bg-muted/40 relative min-h-0 flex-1 overflow-hidden rounded-md border'
+        >
+          {view.state === 'ready' ? (
+            <iframe
+              ref={frameRef}
+              src={view.url}
+              title={t('print.dialog.frameTitle')}
+              className='size-full border-0 bg-white'
+            />
+          ) : null}
+          {view.state === 'loading' ? (
+            <div className='flex h-full flex-col items-center justify-center gap-2'>
+              <Loading />
+              <p className='text-muted-foreground text-sm'>
+                {view.total
+                  ? t('print.dialog.progress', {
+                      done: view.done ?? 0,
+                      total: view.total,
+                    })
+                  : t('print.dialog.preparing')}
+              </p>
+            </div>
+          ) : null}
+          {view.state === 'failed' ? (
+            <div
+              role='alert'
+              className='flex h-full flex-col items-center justify-center gap-3 p-6 text-center'
+            >
+              <FileTextIcon className='text-muted-foreground size-8' aria-hidden />
+              <p className='max-w-md text-sm'>
+                {t(`print.errors.${view.reason ?? 'GENERIC'}`, {
+                  defaultValue: t('print.errors.GENERIC'),
+                })}
+              </p>
+              {view.reason === 'NO_TEMPLATE' ? null : (
+                <Button
+                  variant='outline'
+                  className='pointer-coarse:min-h-11'
+                  onClick={() => setAttempt((count) => count + 1)}
+                >
+                  <RefreshCwIcon aria-hidden />
+                  {t('print.dialog.retry')}
+                </Button>
+              )}
+            </div>
+          ) : null}
+        </div>
+        <div
+          data-slot='print-actions'
+          className='flex flex-wrap items-center justify-end gap-2'
+        >
+          {single && nativeFormat ? (
+            <Button
+              variant='outline'
+              disabled={busy || view.state === 'loading'}
+              className='pointer-coarse:min-h-11'
+              onClick={() => void downloadNative()}
+            >
+              <DownloadIcon aria-hidden />
+              {nativeLabel}
+            </Button>
+          ) : null}
+          <Button
+            variant='outline'
+            disabled={view.state !== 'ready'}
+            className='pointer-coarse:min-h-11'
+            onClick={downloadPdf}
+          >
+            <DownloadIcon aria-hidden />
+            {t('print.dialog.downloadPdf')}
+          </Button>
+          <Button
+            disabled={view.state !== 'ready'}
+            className='pointer-coarse:min-h-11'
+            onClick={printNow}
+          >
+            <PrinterIcon aria-hidden />
+            {t('print.dialog.print')}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

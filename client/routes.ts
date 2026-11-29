@@ -6,6 +6,7 @@ import organizationRoutes from './pages/settings/organization/routes.js';
 import processRoutes from './pages/settings/process/routes.js';
 import accountingSettingsRoutes from './pages/settings/accounting/routes.js';
 import excelRoutes from './pages/excel/routes.js';
+import printRoutes from './pages/print/routes.js';
 import backgroundJobsRoutes from './pages/settings/background-jobs/routes.js';
 import { readAppClientRuntimeConfig } from '@nocobase/app-client/runtime';
 import notificationRoutes from './pages/settings/notifications/routes.js';
@@ -139,6 +140,8 @@ export function createApplicationRoutes(
     // Application change: Excel import and export, the personal page and System settings → Nhập và xuất Excel
     // (.agents/rules/import-export.md, phase 12).
     excelRoutes,
+    // Application change: System settings → Mẫu in, print templates and the letterhead (.agents/rules/print.md).
+    printRoutes,
     // Application change: System settings → Việc nền, the Redis jobs backend (docs/design/redis-plugins.md).
     backgroundJobsRoutes,
     // Application change: System settings → Kế toán, the company, Accounts Settings and the chart loader

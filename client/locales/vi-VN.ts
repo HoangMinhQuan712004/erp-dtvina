@@ -31,6 +31,7 @@ import { catalogWords } from './catalog-words/vi-VN.js';
 import * as accountingReports from './accounting-reports/vi-VN.js';
 import notificationSettings from './notification-settings/vi-VN.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/vi-VN.js';
+import * as printWords from './print/vi-VN.js';
 import type { AppResource } from './en-US.js';
 import foundationUiViVN from './foundation-guide/plugin-overrides-vi-VN.json' with { type: 'json' };
 import foundationGuideViVN from './foundation-guide/vi-VN.json' with { type: 'json' };
@@ -309,6 +310,7 @@ const viVN: AppResource = {
       process: 'Quy trình chứng từ',
       excel: 'Nhập và xuất Excel',
       jobs: 'Việc nền',
+      print: printWords.auditModule,
       notifications: 'Thông báo',
       accounting: 'Kế toán',
     },
@@ -428,6 +430,7 @@ const viVN: AppResource = {
       },
       excel: {
         export: 'Xuất Excel',
+      print: printWords.auditActions,
         import: 'Nhập Excel',
         importUndo: 'Hoàn tác lần nhập',
         settingsUpdate: 'Đổi cài đặt nhập và xuất Excel',
@@ -556,6 +559,7 @@ const viVN: AppResource = {
       },
       excel: {
         settings: 'Cài đặt nhập và xuất Excel',
+      print: printWords.auditObjectTypes,
       },
       jobs: { backend: 'Backend việc nền' },
       notification: { settings: 'Cài đặt thông báo' },
@@ -6205,6 +6209,8 @@ const viVN: AppResource = {
         'Các lần xuất và nhập của bạn trong những ngày gần đây: tải lại file, theo dõi lần nhập đang chạy, hoàn tác một lần nhập.',
       open: 'Mở lịch sử',
       menu: 'Nhập và xuất Excel',
+  // Printing by template (.agents/rules/print.md): the print screen and System settings → Mẫu in.
+  print: printWords.print,
     },
     status: {
       queued: 'Đang chờ',

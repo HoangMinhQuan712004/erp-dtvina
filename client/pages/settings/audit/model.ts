@@ -196,6 +196,16 @@ export const AUDIT_ACTIONS = {
   audit: ['audit.retentionUpdate', 'audit.purge', 'audit.export'],
   // Phase 12 (.agents/rules/import-export.md): System settings › Nhập và xuất Excel.
   excel: ['excel.settingsUpdate'],
+  // System settings › Mẫu in (.agents/rules/print.md).
+  print: [
+    'print.templateUpload',
+    'print.templateRevision',
+    'print.templateUpdate',
+    'print.templateDefault',
+    'print.templateActive',
+    'print.templateDelete',
+    'print.settingsUpdate',
+  ],
   accounting: [
     'accounting.companyUpdate',
     'accounting.settingsUpdate',
@@ -241,6 +251,8 @@ export const AUDIT_ACTIONS = {
     'excel.export',
     'excel.import',
     'excel.importUndo',
+    // A print of a record, filed under the document type (.agents/rules/print.md).
+    'print.render',
     // Phase 11 (docs/design/record-page.md): comments on the record page.
     'record.comment',
     'record.commentDelete',

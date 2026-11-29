@@ -29,6 +29,7 @@ import { catalogWords } from './catalog-words/en-US.js';
 import * as accountingReports from './accounting-reports/en-US.js';
 import notificationSettings from './notification-settings/en-US.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/en-US.js';
+import * as printWords from './print/en-US.js';
 import type { LocaleResource } from '@nocobase/i18n';
 
 import systemEnUS from './system/en-US.js';
@@ -308,6 +309,7 @@ const enUS = {
       process: 'Document process',
       excel: 'Excel import and export',
       jobs: 'Background jobs',
+      print: printWords.auditModule,
       notifications: 'Notifications',
       accounting: 'Accounting',
     },
@@ -427,6 +429,7 @@ const enUS = {
       },
       excel: {
         export: 'Export to Excel',
+      print: printWords.auditActions,
         import: 'Import from Excel',
         importUndo: 'Undo an import',
         settingsUpdate: 'Change Excel settings',
@@ -555,6 +558,7 @@ const enUS = {
       },
       excel: {
         settings: 'Excel settings',
+      print: printWords.auditObjectTypes,
       },
       jobs: { backend: 'Background jobs backend' },
       notification: { settings: 'Notification settings' },
@@ -6237,6 +6241,8 @@ const enUS = {
         'Your exports and imports of the last days: download the files again, follow a running import, undo one.',
       open: 'Open history',
       menu: 'Excel import and export',
+  // Printing by template (.agents/rules/print.md): the print screen and System settings → Mẫu in.
+  print: printWords.print,
     },
     status: {
       queued: 'Waiting',

@@ -29,6 +29,7 @@ import { catalogWords } from './catalog-words/zh-CN.js';
 import * as accountingReports from './accounting-reports/zh-CN.js';
 import notificationSettings from './notification-settings/zh-CN.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/zh-CN.js';
+import * as printWords from './print/zh-CN.js';
 import type { AppResource } from './en-US.js';
 import systemZhCN from './system/zh-CN.js';
 import { registerUnlistedGuideEntries } from './foundation-guide/unlisted-entries.js';
@@ -298,6 +299,7 @@ const zhCN: AppResource = {
       process: '单据流程',
       excel: 'Excel 导入导出',
       jobs: '后台任务',
+      print: printWords.auditModule,
       notifications: '通知',
       accounting: '会计',
     },
@@ -415,6 +417,7 @@ const zhCN: AppResource = {
       },
       excel: {
         export: '导出 Excel',
+      print: printWords.auditActions,
         import: '导入 Excel',
         importUndo: '撤销导入',
         settingsUpdate: '修改 Excel 导入导出设置',
@@ -543,6 +546,7 @@ const zhCN: AppResource = {
       },
       excel: {
         settings: 'Excel 导入导出设置',
+      print: printWords.auditObjectTypes,
       },
       jobs: { backend: '后台任务后端' },
       notification: { settings: '通知设置' },
@@ -5808,6 +5812,8 @@ const zhCN: AppResource = {
         '你最近的导出和导入：重新下载文件、跟踪正在运行的导入、撤销某次导入。',
       open: '打开历史',
       menu: 'Excel 导入导出',
+  // Printing by template (.agents/rules/print.md): the print screen and System settings → Mẫu in.
+  print: printWords.print,
     },
     status: {
       queued: '等待中',
