@@ -26,6 +26,11 @@ export const messages = {
     customer: '选择客户',
     supplier: '选择供应商',
   },
+  reference: {
+    noun: '凭证',
+    needAccount: '请先选择本行科目',
+    needType: '请先选择凭证类型',
+  },
   needAccount: '请先选择科目',
   moreTitle: '更多信息',
   moreSummary: {

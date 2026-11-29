@@ -66,6 +66,7 @@ export const messages = {
   bar: {
     complete: '{{count}} dòng đủ, tổng',
     start: 'Chọn khách hàng và nhập số còn nợ để bắt đầu',
+    startPurchase: 'Chọn nhà cung cấp và nhập số còn nợ để bắt đầu',
     rowLacks: 'Dòng {{row}} thiếu {{what}}',
     others: '(còn {{count}} dòng khác)',
     customer: 'khách hàng',

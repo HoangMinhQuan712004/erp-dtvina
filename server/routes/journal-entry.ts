@@ -23,10 +23,15 @@ import {
   balanceSheetAccounts,
   outstandingForWriteOff,
 } from '../accounting/journal-fill.js';
+import {
+  referenceChoices,
+  referenceOutstanding,
+} from '../accounting/journal-reference-options.js';
 import { journalWarnings } from '../accounting/journal-rules.js';
 import {
   JOURNAL_COLLECTION,
   JOURNAL_LINES_COLLECTION,
+  JOURNAL_REFERENCE_TYPES,
   JOURNAL_TYPE,
 } from '../accounting/journal-types.js';
 import { documentRegistryToken } from '../documents/registry.js';
@@ -84,6 +89,45 @@ const OutstandingSchema = z.object({
   /** More invoices matched than the 500 returned. */
   truncated: z.boolean(),
 });
+const ReferenceType = z.enum(JOURNAL_REFERENCE_TYPES);
+const ReferenceChoicesQuery = z
+  .object({
+    type: ReferenceType,
+    account: z.string().max(64).optional(),
+    party: z.string().max(64).optional(),
+    costCenter: z.string().max(64).optional(),
+    search: z.string().max(200).optional(),
+    ids: z.string().max(4000).optional(),
+    limit: z.coerce.number().int().min(1).max(100).optional(),
+  })
+  .strict();
+const ReferenceChoicesSchema = z.array(
+  z.object({
+    id: z.string(),
+    code: z.string(),
+    name: z.string(),
+    active: z.boolean(),
+    postingDate: z.string().nullable(),
+    outstanding: z.number().nullable(),
+  }),
+);
+const ReferenceOutstandingQuery = z
+  .object({
+    type: ReferenceType,
+    id: z.string().min(1).max(64),
+    account: z.string().max(64).optional(),
+    party: z.string().max(64).optional(),
+  })
+  .strict();
+const ReferenceOutstandingSchema = z
+  .object({
+    side: z.enum(['debit', 'credit']),
+    amount: z.number(),
+    partyType: z.enum(['customer', 'supplier']).optional(),
+    party: z.string().nullable().optional(),
+    dueDate: z.string().nullable().optional(),
+  })
+  .nullable();
 const ReversalSchema = z.object({
   /** The entry this one reverses. */
   reversalOf: LinkSchema,
@@ -264,6 +308,65 @@ export const journalEntryRoutes: AppApiRouteContribution<Application> =
             basedOn,
             writeOffAmount ?? 0,
           ),
+        });
+      },
+    );
+
+    router.get(
+      '/accounting/journalEntries/referenceChoices',
+      auth.required(),
+      authz.middleware(),
+      describeRoute({
+        tags,
+        summary: 'The vouchers a journal entry line may refer to',
+        description:
+          'The choices of the "Chứng từ tham chiếu" cell, filtered as ERPNext\'s `reference_name_query`: for an invoice the approved ones that still owe something on the same receivable or payable `account`, the same `party` and a `costCenter` of the line or none; for a journal entry (`get_against_jv`) the approved ones with a line on `account` that names no reference and the same party; for a payment entry the approved ones of `party`. Orders are not made yet and give none. `ids` (comma-separated) names the values a form carries, in use or not; `search` matches the number. Needs create on the journal entry type.',
+        operationId: 'listJournalReferenceChoices',
+        responses: { '200': dataResponse(ReferenceChoicesSchema), ...errors },
+      }),
+      apiValidator('query', ReferenceChoicesQuery),
+      async (context) => {
+        const query = context.req.valid('query');
+        await may(context, 'create');
+        return context.json({
+          data: await referenceChoices(database().connection(), {
+            type: query.type,
+            account: query.account,
+            party: query.party,
+            costCenter: query.costCenter,
+            search: query.search,
+            ids: query.ids
+              ?.split(',')
+              .map((item) => item.trim())
+              .filter(Boolean)
+              .slice(0, 100),
+            limit: query.limit ?? 20,
+          }),
+        });
+      },
+    );
+
+    router.get(
+      '/accounting/journalEntries/referenceOutstanding',
+      auth.required(),
+      authz.middleware(),
+      describeRoute({
+        tags,
+        summary: 'What choosing a referenced voucher fills into the line',
+        description:
+          'ERPNext\'s `get_outstanding`: for an invoice the amount it still owes, the side it goes on (a sales invoice that owes: Có; a purchase invoice: Nợ; a negative balance swaps them), the party and the due date; for a journal entry the unreferenced Nợ minus Có of `account` (and `party`), on the opposite side. Null for any other type. Needs create on the journal entry type.',
+        operationId: 'getJournalReferenceOutstanding',
+        responses: {
+          '200': dataResponse(ReferenceOutstandingSchema),
+          ...errors,
+        },
+      }),
+      apiValidator('query', ReferenceOutstandingQuery),
+      async (context) => {
+        const query = context.req.valid('query');
+        await may(context, 'create');
+        return context.json({
+          data: await referenceOutstanding(database().connection(), query),
         });
       },
     );

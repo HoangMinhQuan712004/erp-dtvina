@@ -26,6 +26,11 @@ export const messages = {
     customer: 'Chọn khách hàng',
     supplier: 'Chọn nhà cung cấp',
   },
+  reference: {
+    noun: 'chứng từ',
+    needAccount: 'Chọn tài khoản của dòng trước',
+    needType: 'Chọn loại chứng từ trước',
+  },
   needAccount: 'Chọn tài khoản trước',
   moreTitle: 'Thông tin thêm',
   moreSummary: {

@@ -255,6 +255,24 @@ describe('the Opening balances screen', () => {
     expect(await heading('Supplier')).toBeVisible();
   });
 
+  it('tells a purchase table to start with a supplier, not a customer', async () => {
+    const user = userEvent.setup();
+    options(<OpeningInvoicesPage />);
+    await heading('Customer');
+    expect(
+      screen.getByText('Choose a customer and enter the amount owed to begin'),
+    ).toBeVisible();
+    await user.click(await screen.findByRole('radio', { name: /^Purchase/u }));
+    expect(
+      await screen.findByText(
+        'Choose a supplier and enter the amount owed to begin',
+      ),
+    ).toBeVisible();
+    expect(
+      screen.queryByText('Choose a customer and enter the amount owed to begin'),
+    ).toBeNull();
+  });
+
   async function typeOneRow(user: ReturnType<typeof userEvent.setup>) {
     await heading('Customer');
     await user.type(

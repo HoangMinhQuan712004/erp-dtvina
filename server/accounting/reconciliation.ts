@@ -492,7 +492,7 @@ async function outstandingInvoicesPage(
     .where('posting_status', 'posted')
     .where('is_return', false)
     .where(customer ? 'customer' : 'supplier', query.party)
-    .where(customer ? 'debit_to' : 'credit_to', query.receivablePayableAccount)
+    .whereIn(customer ? 'debit_to' : 'credit_to', invoiceAccounts(query))
     .where('outstanding_amount', '>', 0)
     .orderBy('posting_date')
     .orderBy('created_at')
@@ -636,6 +636,20 @@ interface InvoiceFacts {
   readonly postingDate: string | null;
   readonly costCenter: string | null;
 }
+
+/**
+ * The accounts an invoice may be on to be LISTED (`get_outstanding_invoices` reads the payment ledger of
+ * `[receivable_payable_account, default_advance_account]`): the party's receivable or payable, and the advance account when one
+ * was named, so an invoice booked straight into a separate advance account is taken out as well. Paying such an invoice is
+ * still refused (`ACCOUNTING_RECON_INVOICE_PARTY_MISMATCH`): the payment's ledger rows sit on its own party account, so they
+ * would not net against the invoice's rows on the advance account.
+ */
+const invoiceAccounts = (
+  query: Pick<ReconcileQuery, 'receivablePayableAccount' | 'defaultAdvanceAccount'>,
+): string[] =>
+  query.defaultAdvanceAccount
+    ? [query.receivablePayableAccount, query.defaultAdvanceAccount]
+    : [query.receivablePayableAccount];
 
 /** The invoice a pair pays, read as it is now. */
 async function readInvoice(

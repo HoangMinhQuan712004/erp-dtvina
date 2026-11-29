@@ -373,18 +373,19 @@ for (const profile of profiles) {
           }),
         );
         await page.goto(`${applicationUrl}/sales/sales-invoices/new`);
-        const date = page.locator('[data-field=postingDate]').first();
+        const date = page.locator('[data-doc-field=postingDate]').first();
         await expect(date).toBeVisible({ timeout: 20_000 });
         // Today is after the closing day: nothing is said yet.
         await expect(page.locator('[data-slot=frozen-date-note]')).toHaveCount(
           0,
         );
-        // The posting date is locked until "Cho sửa ngày giờ hạch toán" is on, as for any person who may back-date.
-        await page
-          .locator('[data-field=setPostingTime]')
-          .getByRole('switch')
-          .click();
-        await date.getByRole('button').first().click();
+        // The posting date is locked until the padlock ("Sửa ngày giờ hạch toán") is pressed, as for any person who may back-date.
+        await date.getByRole('button', { name: 'Sửa ngày giờ hạch toán' }).click();
+        // The relock padlock lies over the end of the day box and, on a phone, the sticky heading over its top: the day box is
+        // opened from the keyboard, which needs neither.
+        const day = date.getByRole('button', { name: /^Ngày hạch toán/u }).first();
+        await day.focus();
+        await page.keyboard.press('Enter');
         const typed = page
           .getByRole('textbox', { name: 'Ngày hạch toán' })
           .last();
@@ -433,11 +434,11 @@ for (const profile of profiles) {
       await page.goto(`${applicationUrl}/accounting/payment-entries/new`);
       const drawerBox = page.locator('[role=dialog]').first();
       await expect(drawerBox).toBeVisible({ timeout: 20_000 });
-      await drawerBox.locator('[data-field=partyType]').first().waitFor();
+      await drawerBox.locator('[data-doc-field=party]').first().waitFor();
       await shot(page, 'flow4-form');
       const optionNames = async (field: string): Promise<string[]> => {
         await drawerBox
-          .locator(`[data-field=${field}]`)
+          .locator(`[data-doc-field=${field}]`)
           .getByRole('combobox')
           .click();
         await page.getByRole('option').first().waitFor({ timeout: 20_000 });
@@ -461,11 +462,14 @@ for (const profile of profiles) {
       }
       // The customer's own account: the party must be chosen for the field to show; a receipt shows it once a party is picked.
       await drawerBox
-        .locator('[data-field=party]')
+        .locator('[data-doc-field=party]')
         .getByRole('combobox')
         .click();
       await takeOption(page, CUSTOMER);
       await page.waitForTimeout(1500);
+      // The customer's own account sits in the "Kế toán" fold of the form once a party is picked.
+      const fold = drawerBox.getByRole('button', { name: /^Mở Kế toán/u });
+      if (await fold.isVisible().catch(() => false)) await fold.click();
       const from = await optionNames('paidFrom');
       expect(from.length).toBeGreaterThan(0);
       for (const text of from)

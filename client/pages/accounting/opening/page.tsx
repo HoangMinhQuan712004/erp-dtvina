@@ -1009,7 +1009,11 @@ export function OpeningInvoicesPage(): ReactElement {
           </span>
         ) : (
           <span className='text-muted-foreground'>
-            {t('accountingOpening.bar.start')}
+            {t(
+              purchase
+                ? 'accountingOpening.bar.startPurchase'
+                : 'accountingOpening.bar.start',
+            )}
           </span>
         )}
         {existing && existing.invoices > 0 ? (

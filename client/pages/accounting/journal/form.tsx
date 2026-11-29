@@ -62,6 +62,14 @@ import {
 } from './config.js';
 import { useJournalFill } from './fill-bar.js';
 import {
+  asksOutstanding,
+  REFERENCE_CHOICES,
+  withOutstanding,
+  withReferenceType,
+  type ReferenceOutstanding,
+} from './reference-fill.js';
+import { ReferencePicker } from './reference-picker.js';
+import {
   amountOf,
   JOURNAL_LINES_SPEC,
   startOf,
@@ -251,9 +259,43 @@ export function JournalFields({
   /** A line is a debit or a credit, never both: typing one side empties the other (journal_entry.py). */
   const setCell = (row: LineDraft, name: string, value: string): void =>
     patchRow(row.key, (held) => {
-      const next = { ...held, [name]: value };
+      const next =
+        name === 'referenceType'
+          ? withReferenceType(held, value)
+          : { ...held, [name]: value };
       return JOURNAL_LINES_SPEC.afterChange?.(name, next, { index: 0 }) ?? next;
     });
+
+  /**
+   * Choosing the voucher a line refers to (`journal_entry.js`, `reference_name`): when the line does not yet hold the amount the
+   * voucher would put there, the amount it still owes, the side, the party and the due date are read and written in.
+   */
+  const pickReference = (row: LineDraft, id: string): void => {
+    setCell(row, 'referenceName', id);
+    const held = row.values;
+    if (!id || !asksOutstanding({ ...held, referenceName: id })) return;
+    const query: Record<string, string> = {
+      type: held.referenceType ?? '',
+      id,
+    };
+    if (held.account) query.account = held.account;
+    if (held.party) query.party = held.party;
+    api
+      .request<{ data: ReferenceOutstanding | null }>({
+        path: 'accounting/journalEntries/referenceOutstanding',
+        query,
+      })
+      .then(({ data }) => {
+        if (!data) return;
+        const newest = latestRef.current;
+        const found = (newest.lines.accounts ?? []).find(
+          (item) => item.key === row.key,
+        );
+        if (found?.values.referenceName !== id) return;
+        patchRow(row.key, (now) => withOutstanding(now, data), newest);
+      })
+      .catch(() => undefined);
+  };
 
   /** What the account is for decides who the line is about, and whether it needs a cost centre. */
   const pickAccount = (row: LineDraft, id: string): void => {
@@ -667,6 +709,40 @@ export function JournalFields({
       const id = fieldId(idPrefix, `accounts-${index}-${name}`);
       const locked = holds(JOURNAL_LINE_RULES.readOnly?.[name], { values: v });
       const error = problems[`lines.accounts.${index}.${name}`];
+      if (name === 'referenceName')
+        return (
+          <DocField
+            key={name}
+            label={t(field.title)}
+            required={lineNeeded(row, name)}
+            error={error}
+            span={span}
+            htmlFor={id}
+          >
+            <ReferencePicker
+              id={id}
+              label={t(field.title)}
+              type={v.referenceType ?? ''}
+              account={v.account ?? ''}
+              party={v.party ?? ''}
+              costCenter={v.costCenter ?? ''}
+              value={v.referenceName ?? ''}
+              invalid={Boolean(error)}
+              describedBy={error ? `${id}-error` : undefined}
+              onChange={(next) => pickReference(row, next)}
+            />
+          </DocField>
+        );
+      // Orders are not made yet: a line cannot name one, so the list of types leaves them out.
+      const shown =
+        name === 'referenceType' && field.options
+          ? {
+              ...field,
+              options: field.options.filter((option) =>
+                REFERENCE_CHOICES.includes(option.value),
+              ),
+            }
+          : field;
       return (
         <DocField
           key={name}
@@ -678,7 +754,7 @@ export function JournalFields({
         >
           <DocControl
             docType={JOURNAL_KEY}
-            field={field}
+            field={shown}
             line='accounts'
             id={id}
             label={t(field.title)}

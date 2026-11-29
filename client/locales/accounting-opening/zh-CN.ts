@@ -66,6 +66,7 @@ export const messages = {
   bar: {
     complete: '{{count}} 行完整，合计',
     start: '选择客户并填写欠款金额即可开始',
+    startPurchase: '选择供应商并填写欠款金额即可开始',
     rowLacks: '第 {{row}} 行缺少{{what}}',
     others: '（另有 {{count}} 行）',
     customer: '客户',

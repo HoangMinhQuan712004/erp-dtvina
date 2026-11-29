@@ -26,6 +26,11 @@ export const messages = {
     customer: 'Choose a customer',
     supplier: 'Choose a supplier',
   },
+  reference: {
+    noun: 'voucher',
+    needAccount: 'Choose the account of the line first',
+    needType: 'Choose the voucher type first',
+  },
   needAccount: 'Choose an account first',
   moreTitle: 'More information',
   moreSummary: {

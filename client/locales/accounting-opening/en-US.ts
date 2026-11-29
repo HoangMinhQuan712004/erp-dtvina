@@ -66,6 +66,7 @@ export const messages = {
   bar: {
     complete: '{{count}} complete rows, total',
     start: 'Choose a customer and enter the amount owed to begin',
+    startPurchase: 'Choose a supplier and enter the amount owed to begin',
     rowLacks: 'Row {{row}} lacks {{what}}',
     others: '({{count}} more rows)',
     customer: 'the customer',

@@ -972,3 +972,52 @@ test('default advance account: advances booked apart are listed and reconciled t
     await setCompany(false);
   }
 }, 120_000);
+
+test('default advance account: an invoice booked straight into the advance account is listed when the account is named, and not otherwise', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const advanceAccount = await create(w.admin, 'account', {
+    name: 'Khách ứng trước (hoá đơn)',
+    accountNumber: '27',
+    parentAccount: w.acc['2'],
+    accountType: 'receivable',
+  });
+  const fresh = await create(w.admin, 'customer', { name: 'Khách hoá đơn ứng riêng' });
+  const inv = await invoice(w, 'salesInvoice', 400_000, {
+    customer: fresh,
+    debitTo: advanceAccount,
+  });
+  expect((await row(app, 'salesInvoices', inv)).debitTo).toBe(advanceAccount);
+  const invoicesOf = async (extra: Record<string, string>) => {
+    const reply = await entries(w, { party: fresh, ...extra });
+    ok(reply);
+    return openOf(reply).invoices.map((item) => String(item.invoiceNumber));
+  };
+  // ERPNext reads the payment ledger of `[receivable_payable_account, default_advance_account]`: without the advance account the
+  // invoice on it is not owed on the receivable, with it the invoice is taken out.
+  expect(await invoicesOf({})).not.toContain(inv);
+  expect(await invoicesOf({ defaultAdvanceAccount: advanceAccount })).toContain(inv);
+  // Paying it is still refused: the payment's ledger rows sit on the party account, not the advance account, so they would not
+  // net against the invoice (the pair says "another account").
+  const receipt = await payment(w, {
+    paymentType: 'receive',
+    amount: 150_000,
+    values: { party: fresh },
+  });
+  const refused = await call(
+    w.admin,
+    RECONCILE,
+    send({
+      partyType: 'customer',
+      party: fresh,
+      receivablePayableAccount: w.acc['113'],
+      defaultAdvanceAccount: advanceAccount,
+      allocations: [pair(receipt, inv, 150_000)],
+    }),
+  );
+  expect(refused.status).toBe(400);
+  expect(reasonOf(refused)).toBe('ACCOUNTING_RECON_INVOICE_PARTY_MISMATCH');
+  expect(await outstandingOf(app, inv)).toBe(400_000);
+}, 120_000);
