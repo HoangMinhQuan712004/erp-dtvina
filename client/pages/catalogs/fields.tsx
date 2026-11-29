@@ -90,6 +90,9 @@ export interface CatalogFieldsProps {
   readonly pickQuery?: Readonly<Record<string, Readonly<Record<string, string>>>>;
 }
 
+/** The shared field grid with tighter rows: a customer's edit page has to stay near one screen (design table, "Làm lại 4"). */
+const CATALOG_GRID = cn(FIELD_GRID, 'gap-y-3');
+
 /**
  * A catalog record's fields in the configured groups (docs/design/catalogs.md, "Ngăn bản ghi"), shared by the record's
  * "Thông tin" tab and the add form. Pairs share a row from 30rem of the form's own width.
@@ -127,7 +130,8 @@ export function CatalogFields({
     fieldShown(config, name, draft.values);
   // The value an empty cell will take is said once, under the cell the cursor is in; the cell itself only says "Mặc định".
   const [focused, setFocused] = useState<string>();
-  const codeShown = byName.has('code') && shown('code');
+  // A record that exists shows its code above its name, not as a box that cannot be changed; only a new one has the box.
+  const codeShown = byName.has('code') && shown('code') && mode === 'create';
   const set = (name: string, value: string) => {
     const next = { ...draft.values, [name]: value };
     // The party names a record of the type chosen beside it: another type starts it over.
@@ -145,6 +149,8 @@ export function CatalogFields({
       return t(
         value === 'true' ? 'dataTable.filter.yes' : 'dataTable.filter.no',
       );
+    if (field.type === 'choice' && isSwitch(field, config))
+      return t(value === 'yes' ? 'dataTable.filter.yes' : 'dataTable.filter.no');
     if (!value)
       return (
         <span className='text-muted-foreground'>
@@ -168,7 +174,12 @@ export function CatalogFields({
       return (
         <span className='inline-flex min-w-0 flex-wrap items-center gap-2'>
           {path ? (
-            <RecordLink to={{ pathname: path, search }}>{text}</RecordLink>
+            <RecordLink
+              to={{ pathname: path, search }}
+              className='pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:items-center'
+            >
+              {text}
+            </RecordLink>
           ) : (
             text
           )}
@@ -218,6 +229,19 @@ export function CatalogFields({
     holds(config.mandatory?.[name], { values: draft.values }) ||
     holds(config.expected?.[name], { values: draft.values });
 
+  /** Whether a reading has anything to say about a field: a value, and for a switch only when it is on. */
+  const viewValue = (field: DescribedField, value: string): boolean => {
+    if (!value) return false;
+    if (!isSwitch(field, config)) return true;
+    const yes = yesNoOf(
+      (field.options ?? []).map((option) => ({
+        value: option.value,
+        label: option.title,
+      })),
+    );
+    return value === (yes?.on ?? (field.type === 'choice' ? 'yes' : 'true'));
+  };
+
   const control = (name: string): ReactNode => {
     const field = byName.get(name);
     if (!field || !shown(name)) return null;
@@ -231,7 +255,10 @@ export function CatalogFields({
       holds(config.readOnlyWhen?.[name], { values: draft.values }) ||
       (mode === 'edit' && Boolean(config.lockedOnEdit?.includes(name)));
     const span = spanOf(field, config, codeShown);
-    if (!onChange)
+    if (!onChange) {
+      // Reading shows only what the record has: no "Chưa đặt", and a switch that is off says nothing (docs/design/
+      // accounting-ui.md, "Làm lại 4", luật "ô trống không hiện ở chế độ xem").
+      if (!viewValue(field, value)) return null;
       return (
         <dl
           key={name}
@@ -246,6 +273,7 @@ export function CatalogFields({
           </dd>
         </dl>
       );
+    }
     const retired =
       field.type === 'catalog' &&
       field.catalog &&
@@ -320,9 +348,8 @@ export function CatalogFields({
               ? { exclude: recordId }
               : pickQuery?.[name]
           }
-          emptyText={
-            inherited.texts[name] ? t('catalogForm.inheritedShort') : undefined
-          }
+          // An empty cell says what it will take ("Công ty: 511"), short enough to read in the cell itself.
+          emptyText={inherited.texts[name]}
           value={value || null}
           selected={value ? refs?.[target]?.[value] : undefined}
           onChange={(next) => set(name, next ?? '')}
@@ -434,8 +461,8 @@ export function CatalogFields({
       input = (
         <Textarea
           id={id}
-          rows={2}
-          className='min-h-14'
+          rows={1}
+          className='min-h-9 pointer-coarse:min-h-11'
           maxLength={field.maxLength}
           autoFocus={shared.autoFocus}
           aria-invalid={shared.invalid || undefined}
@@ -455,7 +482,7 @@ export function CatalogFields({
           readOnly={code && mode === 'edit'}
           placeholder={
             code && mode === 'create'
-              ? t('catalogs.common.codePlaceholder')
+              ? t('catalogForm.create.codeAuto')
               : undefined
           }
           aria-invalid={shared.invalid || undefined}
@@ -542,7 +569,8 @@ export function CatalogFields({
   /** The fields of a group that are on the form now, in reading order. */
   const namesOf = (group: CatalogConfig['form'][number]): string[] =>
     [...readingOrder(group.rows.flat())].filter(
-      (name) => byName.has(name) && shown(name),
+      (name) =>
+        byName.has(name) && shown(name) && !(name === 'code' && !codeShown),
     );
 
   /** What a field says as one short piece of the closed fold's summary; nothing when it is empty. */
@@ -595,7 +623,7 @@ export function CatalogFields({
   const flush = (key: string) => {
     if (run.length)
       blocks.push(
-        <div key={`grid-${key}`} data-slot='catalog-grid' className={FIELD_GRID}>
+        <div key={`grid-${key}`} data-slot='catalog-grid' className={CATALOG_GRID}>
           {run}
         </div>,
       );
@@ -605,18 +633,26 @@ export function CatalogFields({
     const names = namesOf(group);
     if (!names.length) return;
     if (!group.fold || !group.title) {
-      run.push(...names.map(control));
+      run.push(...names.map(control).filter((node) => node !== null));
       return;
     }
     flush(String(at));
     const missing = names.some(
       (name) => !(draft.values[name] ?? '') && isNeeded(name),
     );
-    const filledAny = names.some((name) => Boolean(draft.values[name]));
+    const filledAny = names.some((name) => {
+      const field = byName.get(name);
+      return field ? viewValue(field, draft.values[name] ?? '') : false;
+    });
     const failed = names.some(fieldProblem);
     const content = (
-      <div className={FIELD_GRID}>{names.map(control)}</div>
+      <div className={CATALOG_GRID}>{names.map(control)}</div>
     );
+    // Reading: the fields with nothing are not drawn, and one line says how many took the default instead.
+    const leftEmpty = names.filter((name) => {
+      const field = byName.get(name);
+      return field && !viewValue(field, draft.values[name] ?? '');
+    }).length;
     blocks.push(
       !onChange ? (
         <DocFold
@@ -626,6 +662,14 @@ export function CatalogFields({
           title={t(group.title)}
         >
           {content}
+          {leftEmpty && config.inherits ? (
+            <p
+              data-slot='catalog-view-defaults'
+              className='text-[12.5px] text-muted-foreground'
+            >
+              {t('catalogForm.view.defaults', { count: leftEmpty })}
+            </p>
+          ) : null}
         </DocFold>
       ) : (
         <CatalogFold
@@ -645,7 +689,7 @@ export function CatalogFields({
   return (
     <div
       data-slot='catalog-fields'
-      className='@container/overlay flex min-w-0 flex-col gap-4'
+      className='@container/overlay flex min-w-0 flex-col gap-3'
     >
       {blocks}
       {Lines

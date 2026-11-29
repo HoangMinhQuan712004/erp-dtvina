@@ -23,4 +23,46 @@ export const messages = {
     pagerNext: '下一页',
     pagerPage: '第 {{page}} 页',
   },
+  view: {
+    defaults_one: '{{count}} 个框留空，使用公司默认值。',
+    defaults_other: '{{count}} 个框留空，使用公司默认值。',
+    edit: '编辑',
+  },
+  edit: {
+    discardTitle_one: '放弃 {{count}} 项未保存的更改？',
+    discardTitle_other: '放弃 {{count}} 项未保存的更改？',
+    stay: '继续编辑',
+    discard: '放弃更改',
+    saved: '已保存',
+  },
+  delete: {
+    kind: '删除{{noun}} {{code}}',
+    checking: '正在检查使用位置',
+    usedBy: '已在 {{places}} 中使用，暂时无法彻底删除。',
+    deactivateHint: '停用后，{{noun}}不再出现在新记录的选择列表中；已有单据保持不变。',
+    cannotDeactivate: '仍有记录引用它，无法删除。',
+    free: '删除后无法恢复。',
+    instead: '改为停用',
+    remove: '删除',
+    close: '关闭',
+  },
+  create: {
+    again: '创建并继续添加',
+    keep: '下一次保留{{fields}}',
+    codeAuto: '保存时自动生成',
+  },
+  quick: {
+    create: '创建“{{name}}”',
+  },
+  inherited: {
+    fromCompany: '公司：{{value}}',
+    fromGroup: {
+      item: '商品组 {{name}}：{{value}}',
+      customer: '客户组 {{name}}：{{value}}',
+      customerGroup: '上级组 {{name}}：{{value}}',
+      supplier: '供应商组 {{name}}：{{value}}',
+      supplierGroup: '上级组 {{name}}：{{value}}',
+      itemGroup: '商品组 {{name}}：{{value}}',
+    },
+  },
 };

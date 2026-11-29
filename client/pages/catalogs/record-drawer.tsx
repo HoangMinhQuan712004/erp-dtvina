@@ -1,6 +1,12 @@
 import { useApiClient, useSubmission } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { CircleOff, Hourglass, RotateCcw, UsersRound } from 'lucide-react';
+import {
+  CircleOff,
+  Hourglass,
+  Pencil,
+  RotateCcw,
+  UsersRound,
+} from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -12,9 +18,12 @@ import { flushSync } from 'react-dom';
 import { useNavigate, useParams } from 'react-router';
 
 import type { DocumentTypeDescription } from '#components/document-list';
+import { DocBar } from '#components/document-form';
 import { DRAWER_WIDTH } from '#components/drawer-widths';
+import { ConfirmDialog } from '#components/overlay';
 import type { RecordPageContextValue } from '#components/record-page/context';
 import {
+  isEditable,
   recordPath,
   withoutRecordTab,
   type RecordPageBundle,
@@ -22,11 +31,13 @@ import {
 import { DocumentRecordDrawer } from '#components/record-page/record-drawer';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
+import { Kbd } from '#components/ui/kbd';
 import { Skeleton } from '#components/ui/skeleton';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { useListData } from '#hooks/use-list-data';
 import { usePageSearch } from '#hooks/use-page-search';
 import { settleSubmission } from '#hooks/use-submissions';
+import { cn } from 'cn';
 
 import { useRoutePaths } from '../accounting/home/use-route-paths.js';
 
@@ -34,6 +45,7 @@ import { subjectOf, useCatalogActions } from './actions.js';
 import { CATALOG_CONFIGS, type CatalogConfig } from './config.js';
 import { focusFirstInvalid, invalidForm, useFormProblems } from './errors.js';
 import { CatalogFields } from './fields.js';
+import { readingOrder } from './field-layout.js';
 import {
   changesOf,
   draftOf,
@@ -57,6 +69,24 @@ interface Edits {
 
 const noSummary = () => [];
 
+/** How many boxes and line tables an edit has changed since the record was read. */
+function changedCount(
+  description: DocumentTypeDescription,
+  edits: Edits | undefined,
+): number {
+  const body = edits && changesOf(description, edits.base, edits.draft);
+  return body
+    ? Object.keys(body.values ?? {}).length + Object.keys(body.lines ?? {}).length
+    : 0;
+}
+
+/** The first box the cursor goes to when a record opens for editing: the name, never a code that cannot change. */
+function firstBox(config: CatalogConfig): string | undefined {
+  return config.form
+    .flatMap((group) => readingOrder(group.rows.flat()))
+    .find((name) => name !== 'code' && !config.lockedOnEdit?.includes(name));
+}
+
 function InfoTab({
   page,
   place,
@@ -64,6 +94,9 @@ function InfoTab({
   description,
   edits,
   onEdit,
+  editing,
+  onStartEdit,
+  onLeaveEdit,
 }: {
   readonly page: RecordPageContextValue;
   readonly place: CatalogPlace;
@@ -71,8 +104,15 @@ function InfoTab({
   readonly description: DocumentTypeDescription | undefined;
   readonly edits: Edits | undefined;
   readonly onEdit: (edits: Edits) => void;
+  /** The tab shows the form (true) or the record read (false, how a drawer opens). */
+  readonly editing: boolean;
+  readonly onStartEdit: () => void;
+  /** Back to reading; `discard` drops what was typed. */
+  readonly onLeaveEdit: (discard: boolean) => void;
 }): ReactElement {
+  const { t } = useTranslation();
   const rootRef = useRef<HTMLDivElement>(null);
+  const [asking, setAsking] = useState(false);
   const errors = page.errors;
   const seenRef = useRef(errors);
   // The errors an edit rewrote (moved with their lines) are not a save's: they must not move the person.
@@ -127,9 +167,36 @@ function InfoTab({
       page.replaceErrors(still);
     }
   };
+  const changed = changedCount(description, kept);
+  const leave = () => (changed ? setAsking(true) : onLeaveEdit(true));
   const Lead = CATALOG_PARTS[config.key]?.Lead;
+  const canEdit = page.editable;
   return (
-    <div ref={rootRef} className='flex flex-col gap-5'>
+    <div
+      ref={rootRef}
+      data-slot='catalog-record'
+      data-mode={editing ? 'edit' : 'view'}
+      className='flex flex-col gap-5 @container/doc'
+      onKeyDownCapture={
+        editing
+          ? (event) => {
+              // Esc steps back to reading (asking first when something was typed) instead of closing the drawer. A list
+              // that is open takes the key for itself first, and so does a dialog above this one.
+              if (event.key !== 'Escape') return;
+              if (
+                (event.target instanceof HTMLElement &&
+                  event.target.closest('[aria-expanded="true"]')) ||
+                document.querySelector('[role="listbox"],[role="menu"]') ||
+                document.querySelectorAll('[role="dialog"],[role="alertdialog"]').length > 1
+              )
+                return;
+              event.preventDefault();
+              event.stopPropagation();
+              leave();
+            }
+          : undefined
+      }
+    >
       {Lead ? (
         <Lead recordId={String(record.id)} name={textOf(record.name)} />
       ) : null}
@@ -138,12 +205,60 @@ function InfoTab({
         config={config}
         description={description}
         draft={draft}
-        onChange={page.editable ? edit : undefined}
+        onChange={editing && canEdit ? edit : undefined}
         problems={page.errors}
         refs={page.bundle.refs?.catalogs}
         mode='edit'
         idPrefix={`catalog-${place.key}`}
         recordId={String(record.id)}
+        autoFocus={editing ? firstBox(config) : undefined}
+      />
+      {editing && canEdit ? (
+        <DocBar
+          className='-mx-4 -mb-4 @xl/record:-mx-6 @xl/record:-mb-6'
+          edited={changed}
+          errors={Object.keys(page.errors).length}
+          onNextError={() => focusFirstInvalid(rootRef.current)}
+          onDiscard={leave}
+          primary={{
+            label: t('recordPage.save'),
+            shortcut: 'Ctrl S',
+            onSelect: () => void page.save(),
+          }}
+          busy={page.saving}
+          // The record page binds Ctrl S itself.
+          shortcuts={false}
+          summary={<span className='text-muted-foreground'>{t('catalogForm.requiredNote')}</span>}
+        />
+      ) : canEdit ? (
+        // Narrow, the way to edit sits at the foot of the sheet where the thumb is; the head has it from 36rem.
+        <div
+          data-slot='catalog-edit-bar'
+          className={cn(
+            'sticky bottom-0 z-10 -mx-4 -mb-4 flex min-h-16 items-center justify-end border-t bg-card px-4 py-2',
+            '@xl/record:hidden',
+          )}
+        >
+          <Button
+            type='button'
+            className='h-11 w-full'
+            onClick={onStartEdit}
+          >
+            <Pencil aria-hidden />
+            {t('catalogForm.view.edit')}
+          </Button>
+        </div>
+      ) : null}
+      <ConfirmDialog
+        open={asking}
+        onClose={() => setAsking(false)}
+        title={t('catalogForm.edit.discardTitle', { count: changed })}
+        confirmLabel={t('catalogForm.edit.discard')}
+        cancelLabel={t('catalogForm.edit.stay')}
+        onConfirm={() => {
+          setAsking(false);
+          onLeaveEdit(true);
+        }}
       />
     </div>
   );
@@ -173,6 +288,8 @@ function CatalogRecord({
   const problems = useFormProblems(description);
   const submission = useSubmission();
   const [edits, setEdits] = useState<Edits>();
+  // A drawer opens as the record read; "Sửa" (or `E`) turns the same drawer into its form and a save turns it back.
+  const [editing, setEditing] = useState(false);
   // A deleted record is not read again while its drawer closes: that read could only answer "not found".
   const [deleted, setDeleted] = useState(false);
   const dirty =
@@ -222,6 +339,7 @@ function CatalogRecord({
     }
     // The saved values stay on screen until the record is read again.
     setEdits({ ...edits, base: edits.draft });
+    setEditing(false);
     announceDataChange({ scopes: [`documents/${type}`] });
   }, [api, config, description, edits, id, problems, submission, t, type]);
 
@@ -260,6 +378,37 @@ function CatalogRecord({
   const useSummary = CATALOG_PARTS[type]?.useSummary ?? noSummary;
   const [bundle, setBundle] = useState<RecordPageBundle>();
   const summary = useSummary(bundle, place);
+  // The record's own answer to "may this person change it", read from the bundle the page holds.
+  const mayEdit = bundle ? isEditable(bundle) : false;
+  // `E` opens the form while the record is read, unless the cursor is in a box or a dialog is open.
+  useEffect(() => {
+    if (editing || !mayEdit) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (
+        event.key.toLowerCase() !== 'e' ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        event.defaultPrevented
+      )
+        return;
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        target.closest(
+          'input,textarea,select,[contenteditable="true"],[role="menu"],[role="listbox"]',
+        )
+      )
+        return;
+      // The drawer is one dialog; another one open over it (Xoá, a picker's sheet) keeps its own keys.
+      if (document.querySelectorAll('[role="dialog"],[role="alertdialog"]').length > 1)
+        return;
+      event.preventDefault();
+      setEditing(true);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [editing, mayEdit]);
 
   // "Ngừng dùng", or "Tạm khoá" for a customer on hold; a record in use and free of holds shows nothing.
   const stateBadge = (page: RecordPageBundle) => {
@@ -287,6 +436,8 @@ function CatalogRecord({
           `${listPath}/${encodeURIComponent(other)}${search}`
         }
         title={({ record }) => textOf(record.name)}
+        // The code is not a box (it never changes): it is the small line above the name.
+        code={({ record }) => (config.hideCode ? null : textOf(record.code))}
         // The head is drawn on every tab, so the summary also reads when the drawer opens on "Nhật ký".
         badges={(current) => (
           <>
@@ -328,13 +479,32 @@ function CatalogRecord({
                 description={description}
                 edits={edits}
                 onEdit={setEdits}
+                editing={editing}
+                onStartEdit={() => setEditing(true)}
+                onLeaveEdit={(discard) => {
+                  if (discard) setEdits(undefined);
+                  setEditing(false);
+                }}
               />
             ),
           },
         ]}
-        stateActions={({ bundle: current }) =>
+        saveInHeader={false}
+        stateActions={({ bundle: current, editable }) =>
           // The record's own answer: with record scope "Cá nhân" only the person's own records may be changed.
-          current.record.active === false && current.permissions.update ? (
+          !editing && editable && current.record.active !== false ? (
+            <Button
+              data-slot='catalog-edit'
+              className='pointer-coarse:min-h-11 @max-xl/record:hidden'
+              onClick={() => setEditing(true)}
+            >
+              <Pencil aria-hidden />
+              {t('catalogForm.view.edit')}
+              <Kbd className='pointer-coarse:hidden bg-primary-foreground/20 text-primary-foreground'>
+                E
+              </Kbd>
+            </Button>
+          ) : current.record.active === false && current.permissions.update ? (
             <Button
               variant='outline'
               className='pointer-coarse:min-h-11 pointer-coarse:min-w-11'
@@ -352,10 +522,11 @@ function CatalogRecord({
           ) : null
         }
         menuItems={({ record, permissions: own }) => [
-          ...partyReports.map((item) => ({
+          ...partyReports.map((item, at) => ({
             key: item.key,
             label: item.label,
             icon: item.icon,
+            separatorBefore: at === 0,
             onSelect: () =>
               void navigate(
                 `${item.to}?${new URLSearchParams({ ...item.query, parties: String(record.id) })}`,
@@ -371,6 +542,7 @@ function CatalogRecord({
                       : 'catalogs.common.deactivate',
                   ),
                   icon: record.active === false ? RotateCcw : CircleOff,
+                  separatorBefore: partyReports.length === 0,
                   // Unsaved changes would be lost to a record that then reads only.
                   disabled: dirty && record.active !== false,
                   onSelect: () =>

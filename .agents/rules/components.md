@@ -1377,3 +1377,36 @@ The coordinator confirmed the six rules below ("Luật đề xuất", 2026-11-29
 - **An item with no picture draws no picture block** (`ItemImage`): the 80px tile and its sentence pushed the fields down by 100px; the file is added in "Tệp đính kèm".
 - **Touch size without a bigger look** (R4 step 0): the picker's × is a 44px button whose visible chip stays 28px; the record header's list link and status button are 44px tall under a finger by padding paid back with a negative margin, so the header does not grow. Measure the rectangle, not a pseudo-element.
 - **Payments name a return as a return** (`documentKindKey`): an invoice with `is_return` is "Hoá đơn bán trả hàng" / "Hoá đơn mua trả hàng" in the allocation table, the unreconcile box and "Lấy chứng từ còn nợ"; its negative amount owed stays negative. A payment's totals card hides "Tổng đã phân bổ" when it equals the amount and "Chênh lệch" when it is 0 (`totalsShown`).
+
+## Catalog record drawer: view, edit, delete (job 2 of "Làm lại 4", 2026-11-29)
+
+- **A record opens to a reading view, not a form.** `client/pages/catalogs/record-drawer.tsx`: the "Thông tin" tab is a `dl` strip (`CatalogFields` without `onChange`); a field with no value is not drawn (no "–", no "Chưa đặt"), a switch that is off says nothing, a fold with nothing is left out and a fold with content is open without a button. One faint line says how many empty boxes took the default (`catalogForm.view.defaults`). The code is not a box: it sits in the small head line after the type (`RecordPage code`), and a record that exists never shows a code input.
+- **Editing is in place.** The head "Sửa" button (36rem and up) or the key `E` turns the same page into the form (`data-mode="edit"` on `[data-slot="catalog-record"]`), the first box is focused and the data and scroll stay. Under 36rem a sticky bottom bar (`data-slot="catalog-edit-bar"`) carries a full-width "Sửa". Edit mode has a `DocBar` (changes count, errors, "Lưu" Ctrl S, "Bỏ thay đổi" Esc), `RecordPage saveInHeader={false}` so the head has no second Save. Esc with changes asks "Bỏ N thay đổi chưa lưu?" (Stay / Discard); Save returns to the view. No dialog opens for a reading table either: a line opened from it shows in place under the table (`lines-line-panel`).
+- **The ⋯ menu is grouped**: print and party reports, a separator (`RecordMenuItem.separatorBefore`), then "Ngừng dùng" and "Xoá". A person without delete permission does not see "Xoá".
+- **The delete dialog follows use** (`delete-dialog.tsx`, `GET /api/documents/:type/records/:id/usage`, same rule as the server's `RECORD_IN_USE`): in use, no "Xoá" button at all, the sentence says where it is used and the one primary button is "Ngừng dùng" (toast with "Hoàn tác" for 8 seconds, `UNDO_MS`); not in use, a destructive "Xoá" and a link "Ngừng dùng thay vì xoá". A refusal from the server on DELETE flips the dialog to the in-use form.
+- **Create** (`create.tsx`): a right drawer at 1440 and a bottom sheet at 390 for `createAs: 'drawer'` types (item, item group among them), the name first, the code faint ("Tự động") while the numbering gives it, a `DocBar` with the create button and "Tạo và thêm tiếp" in its menu; after creating the record opens in the reading view. A dialog-form create keeps its "Thêm tiếp" switch.
+- **Quick create from a picker** (`catalog-picker.tsx`): the "Tạo …" row only appears once something is typed, and the new form opens with that text in the name; the count footer is gone.
+- **Reading-view links are 44px under a finger** (`pointer-coarse:min-h-11` on the `RecordLink` in a value), fold summaries wrap to two lines instead of being cut (`DocFold`), and `CatalogFields` rows are `gap-y-3` with a one-line address box so a customer's edit stays under 0.92 screen at 1440.
+
+## Catalog lists, the account tree and module homes (job 3 of "Làm lại 4", 2026-11-29)
+
+- **A catalog list is `ListToolbar`'s, with nothing permanent besides the search.** No `SortChoice`, no `quickFilters` boxes:
+  sorting is the column heads, and ERPNext's "in_standard_filter" fields (`CATALOG_LIST_OPTIONS[..].common` plus the old
+  `quickFilters`, in `list-options.ts`) are listed first under "Hay dùng" in the Filter popover. The one field a catalog is
+  read by is a quick tab (item goods/service, customer and supplier company/individual, bank account company's/partner's);
+  a tab is not a condition, so it never makes a chip. A catalog with no such field has no tab row.
+- **"Ngừng dùng" is a toggle chip** (`hideByDefault: 'inactive'` of `DocumentListPage`, URL param `inactive=1`), off by
+  default; the status column and the state words appear only while it is on, because a column of "Đang dùng" says nothing.
+  `activeConditions(conditions, inactiveShown)` in `list-model.ts` is the one place that turns it into the `active` condition.
+- **Select several is on demand on phones and tablets** (`DataTable selectOnDemand`): the cards carry no checkbox until
+  "Chọn nhiều" (menu ⋯ or the inline button) is pressed; "Xong" leaves the mode and clears the selection. Tables keep their
+  checkbox column. The checkbox element is 44px under a finger with a 20px drawn box (`SELECT_BOX_CLASS`).
+- **The account tree** keeps a search box that narrows the tree on a desktop: the matches and the nodes above them show, those
+  branches open, the rest hidden, the hit marked in the number and name (`RowFilter.match`, `Marked`); a phone keeps the pick
+  list. The type of account has its own column; the status column follows the "Ngừng dùng" chip. Test:
+  `tests/client/catalog-tree-page.test.tsx`.
+- **Module homes** share `client/pages/catalogs/module-home.tsx`: `ModuleQuickActions` (the create buttons of documents the
+  viewer may create) and `ModuleAttention` ("Cần chú ý", one link per figure to the list on the tab that holds those
+  records). The figures come from one request, `GET /api/accounting/homeSummary`; a figure the caller may not view is not in
+  the answer and so has no row, a zero figure is not listed, and nothing needing attention gives no block. Tests:
+  `tests/server/accounting-home.test.ts`, `tests/client/module-home.test.tsx`.

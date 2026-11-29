@@ -11,12 +11,12 @@ import {
 import { Link, useNavigate, useSearchParams } from 'react-router';
 
 import type { DocumentTypeDescription } from '#components/document-list';
+import { DocBar } from '#components/document-form';
 import { useDrawerHeadControls } from '#components/drawer-head';
 import { DRAWER_WIDTH } from '#components/drawer-widths';
 import { IconTile } from '#components/icon-tile';
 import { useMediaQuery } from '#components/list-detail/layout';
 import {
-  OverlayFooter,
   OverlayHeader,
   TileLead,
   type OverlayFooterProps,
@@ -192,7 +192,8 @@ function CreateForm({
     return t('catalogs.errors.codeExists', { code });
   }
 
-  async function submit(): Promise<void> {
+  /** `again`: the record is made and the form starts over for the next one (the drawer's "Tạo và thêm tiếp"). */
+  async function submit(again = false): Promise<void> {
     if (!description || !draft || busy) return;
     setFailure(undefined);
     const found = problemsText.local(
@@ -248,7 +249,7 @@ function CreateForm({
       search,
     };
     const title = t('catalogs.common.created', { code: created.code });
-    if (dialog && more) {
+    if (again || (dialog && more)) {
       toaster.show({
         type: 'success',
         title,
@@ -268,7 +269,7 @@ function CreateForm({
       });
       setTimeout(() =>
         rootRef.current
-          ?.querySelector<HTMLInputElement>('[data-field="code"] input')
+          ?.querySelector<HTMLInputElement>('[data-field="name"] input')
           ?.focus(),
       );
       return;
@@ -280,6 +281,18 @@ function CreateForm({
 
   // No `<form>`: the overlay would count it as unsaved even after the record was saved (`discard-guard.tsx`).
   function onKeyDown(event: KeyboardEvent): void {
+    // The drawer's bar writes `Ctrl Enter`; a dialog's footer binds it itself, and `defaultPrevented` keeps one press from
+    // making two records.
+    if (
+      event.key === 'Enter' &&
+      (event.ctrlKey || event.metaKey) &&
+      !event.defaultPrevented &&
+      !dialog
+    ) {
+      event.preventDefault();
+      void submit();
+      return;
+    }
     if (
       event.key !== 'Enter' ||
       event.defaultPrevented ||
@@ -295,6 +308,13 @@ function CreateForm({
   }
 
   const errorCount = Object.keys(problems).length;
+  // What "Tạo và thêm tiếp" carries over, named in the bar's note.
+  const again = description
+    ? (config.keepOnCreateMore ?? []).flatMap((name) => {
+        const field = formFields(description).find((item) => item.name === name);
+        return field ? [t(field.title).toLocaleLowerCase()] : [];
+      })
+    : [];
   const footer: OverlayFooterProps = {
     primary: {
       label: t(`catalogs.${config.key}.new`),
@@ -347,8 +367,8 @@ function CreateForm({
           locked={under && config.tree ? [config.tree.parent] : undefined}
           idPrefix={`catalog-new-${place.key}`}
           // The form arrives after the overlay opened, which then left the focus on its ×. A touch screen stays
-          // there: focusing a field would raise the keyboard over the form.
-          autoFocus={touch ? undefined : 'code'}
+          // there: focusing a field would raise the keyboard over the form. The name leads: the code is assigned.
+          autoFocus={touch ? undefined : 'name'}
         />
       ) : (
         <Skeleton className='h-24 w-full' />
@@ -395,7 +415,36 @@ function CreateForm({
           title={title}
         />
         <div className='flex-1 px-4 py-5 sm:px-6'>{body}</div>
-        <OverlayFooter {...footer} className='sticky bottom-0 z-10' />
+        <div className='@container/doc sticky bottom-0 z-10'>
+          <DocBar
+            edited={changed.length + changedLines.length}
+            errors={errorCount}
+            onNextError={() => focusFirstInvalid(rootRef.current)}
+            onDiscard={() => reset(start)}
+            busy={busy}
+            primary={{
+              label: t(`catalogs.${config.key}.new`),
+              shortcut: 'Ctrl Enter',
+              onSelect: () => void submit(),
+              disabled: !description,
+            }}
+            menu={[
+              {
+                key: 'again',
+                label: t('catalogForm.create.again'),
+                onSelect: () => void submit(true),
+              },
+            ]}
+            shortcuts={false}
+            summary={
+              <span className='text-muted-foreground'>
+                {again.length
+                  ? t('catalogForm.create.keep', { fields: again.join(', ') })
+                  : t('catalogForm.requiredNote')}
+              </span>
+            }
+          />
+        </div>
       </div>
     </RouteDrawer>
   );

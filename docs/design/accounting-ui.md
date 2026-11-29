@@ -2252,6 +2252,30 @@ Thứ tự build: việc 1 sau R1-A (khung chứng từ), việc 3 sau R2-A (`Li
 
 Thành phần dùng chung: `FormField` (`required`, `markOptional`, `span`), `FIELD_GRID`, `field-layout.ts` (bề rộng theo kiểu ô), `CatalogFold`, `LinesEditor` với `compact` và `fold`, `DatePicker` "dd/mm/yyyy"; luật ở `components.md` ("Catalog form shared parts"). Số đo 1440 sáng, nhóm đóng: Mặt hàng sửa 0,87, Khách hàng sửa 0,95, Nhà cung cấp sửa 0,69, form tạo Mặt hàng (vẫn là hộp, việc 2 đổi thành ngăn) 1,26. Khác thiết kế: cờ mới `LinesSpec.fold` (vì `collapse` đã là gập thẻ của dòng); `Dialog` của bảng đọc chế độ xem chưa thay; ô Mã chỉ-đọc, nút Sửa, ngăn tạo thuộc việc 2; khối ảnh mặt hàng không vẽ khi chưa có ảnh; thứ tự đọc của Mặt hàng, Khách hàng, Nhà cung cấp trong `config.ts` đã đổi để lưới xếp đủ hàng (số ô không đổi, `catalog-form-layout.test.ts`). Chưa đo: 1024, 768, 390, tối, bảng giá 28 dòng ở 390, các hộp ngoài danh mục.
 
+### Việc 2 đã build (2026-11-29)
+
+Ngăn danh mục (`record-drawer.tsx`): mở ra là chế độ xem (`dl`, ô trống và công tắc tắt không vẽ, nhóm gập rỗng bỏ hẳn,
+một dòng mờ nói bao nhiêu ô lấy mặc định); sửa tại chỗ bằng nút Sửa hoặc phím `E`, giữ con trỏ và dữ liệu, `DocBar` có
+số thay đổi, Lưu Ctrl S, Bỏ thay đổi Esc; Esc khi đã sửa hỏi "Bỏ N thay đổi chưa lưu?". Menu ⋯ chia nhóm, người không có
+quyền xoá không thấy Xoá. Hộp xoá theo trạng thái dùng, lấy từ route mới `GET /api/documents/:type/records/:id/usage`:
+đang dùng thì không có nút Xoá, chỉ "Ngừng dùng" kèm Hoàn tác 8 giây; chưa dùng thì Xoá màu nguy hiểm và liên kết "Ngừng
+dùng thay vì xoá". Tạo mới: ngăn phải ở 1440, tờ dưới ở 390, Tên đầu tiên, mã tự động in mờ, tạo xong chuyển sang chế độ
+xem. Tạo nhanh từ ô chọn điền sẵn chữ đã gõ. Gợi ý thừa hưởng viết "Công ty: 511". `config.ts`: mọi `rows` là danh sách
+ô phẳng (số ô mỗi danh mục không đổi, có test).
+
+Khác với thiết kế: (1) form tạo dạng hộp thoại vẫn giữ công tắc "Thêm tiếp" (ngăn dùng mục "Tạo và thêm tiếp" trong menu của
+`DocBar`); (2) các nơi đang dùng trong hộp xoá là chữ, chưa phải liên kết; (3) mã bản ghi nằm ở dòng nhỏ trên tên, không phải
+ô; (4) thêm route `usage` ở server, lặp luật `RECORD_IN_USE` (ERPNext chặn xoá khi còn liên kết, `LinkExistsError`) để hộp
+nói trước điều server sẽ từ chối; (5) tạo mới của mặt hàng và nhóm hàng đổi từ hộp thoại sang ngăn (`createAs: 'drawer'`);
+(6) dòng đếm ở chân ô chọn bỏ đi, cũng như dòng "Tạo" khi chưa gõ gì; (7) khách hàng khi sửa ở 1440 dài 0,92 màn hình (thiết
+kế 0,77), cần ô địa chỉ một dòng và khoảng cách hàng 12px để vào giới hạn 0,15.
+
+### Việc 3 đã build (2026-11-29, phiên R4-3)
+
+Bước 0: bốn test `document-list` đỏ (bộ phân trang đánh số thay "Page N of M"), bảng DataTable tràn 4px (tay kéo cột của cột cuối thò ra ngoài), ô chọn 44px cho mọi bảng (phần tử 44px, hộp vẽ 20px). Việc 3: danh sách danh mục qua `ListToolbar` (không còn `quickFilters` thường trực và ô sắp xếp; trường "Hay dùng" vào popover Lọc; tab nhanh theo `list-options.ts`; chip "Ngừng dùng" thay chip trạng thái; chọn nhiều theo yêu cầu ở thẻ); cây tài khoản có cột Loại và ô tìm thu gọn cây; `module-home.tsx` (Tạo nhanh, Cần chú ý) ở trang chủ Kế toán, Bán hàng, Mua hàng; route `GET /api/accounting/homeSummary`; thanh bên theo ba nhóm. Luật ở `components.md` (mục "Catalog lists, the account tree and module homes") và `shell.md` ("Module menu groups").
+
+**Khác thiết kế**: (1) `modules.ts` giữ `groups` làm đề mục của trang chủ phân hệ; nhóm menu "Danh mục" khai ở `routes.ts` (`catalogMenu`), nên không sửa `modules.ts`; (2) trạng thái gập của nhóm thanh bên chỉ nhớ trong phiên, chưa nhớ qua lần tải lại; (3) "hoá đơn mua đến hạn 7 ngày" mở danh sách ở tab "Chưa thanh toán" (hoá đơn có tab `unpaid` nhưng chưa có tab "đến hạn 7 ngày"), con số đếm đúng 7 ngày; (4) trang chủ Kho không có Cần chú ý và Tạo nhanh (không có số nào để đếm, không có chứng từ); (5) `ModuleHome` không thành một component bọc cả trang: hai trang chủ giữ bố cục riêng và dùng chung hai khối `ModuleAttention`, `ModuleQuickActions`; (6) `tests/client/client-routes.test.ts` đỏ từ trước (danh sách trang chưa có các trang Kế toán), không phải do việc này. **Bám ERPNext**: tab và bộ lọc lấy từ `in_standard_filter` và `in_list_view` của item, customer, supplier, account, bank_account; ERPNext không có bộ lọc "đến hạn 7 ngày" ở danh sách chuẩn nên khác ở điểm (3).
+
 ## Mẫu tham khảo
 
 Đã mở từng trang bằng trình duyệt không giao diện, chụp ảnh, đọc chữ trên trang. Ảnh để trong thư mục tạm, không đưa

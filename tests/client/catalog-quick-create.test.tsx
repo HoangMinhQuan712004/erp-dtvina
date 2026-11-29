@@ -184,14 +184,11 @@ beforeEach(() => {
 });
 
 describe('the creating row of a catalog picker', () => {
-  it('ends the list with the typed text, and with a blank form text when nothing is typed', async () => {
+  it('offers the typed text as its last row, and nothing to create while nothing is typed', async () => {
     const user = await renderForm();
     await user.click(field_('Group'));
-    expect(
-      await screen.findByRole('option', {
-        name: copy.createBlank.replace('{{noun}}', 'item group'),
-      }),
-    ).toBeDefined();
+    await screen.findByRole('option', { name: /Pro tools/u });
+    expect(screen.queryByRole('option', { name: /Create item group/u })).toBeNull();
     await user.type(await search(), 'pro');
     const row = await screen.findByRole('option', {
       name: 'Create item group “pro”',

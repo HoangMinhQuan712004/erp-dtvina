@@ -67,7 +67,7 @@ export interface CatalogColumn {
   readonly keep?: boolean;
 }
 
-/** A group of the form; each row is one field, or two that share a row from 30rem of width. */
+/** A group of the form: its fields in reading order. The form lays them out by their kind (`field-layout.ts`). */
 export interface CatalogFormGroup {
   /** A translation key; a group of one field has none. A group that is not a `fold` does not draw it. */
   readonly title?: string;
@@ -78,8 +78,8 @@ export interface CatalogFormGroup {
    */
   readonly fold?: boolean;
   /**
-   * The fields in reading order. The form lays them out by their own kind (`field-layout.ts`), so a pair needs no row of its
-   * own: `[a, b]` is kept only so the order stays readable, and `config.span` overrides a field's width.
+   * The fields in reading order. The form lays them out by their own kind (`field-layout.ts`), so no catalog pairs them by
+   * hand any more (the accounting documents' own forms still do, through this type); `config.span` overrides a field's width.
    */
   readonly rows: readonly (string | readonly [string, string])[];
 }
@@ -180,7 +180,7 @@ const simple = (
   key,
   icon,
   columns: [{ field: 'name' }],
-  form: [{ rows: [['code', 'name']] }],
+  form: [{ rows: ['code', 'name'] }],
   createAs: 'dialog',
   drawer: 'simple',
   ...extra,
@@ -188,19 +188,21 @@ const simple = (
 
 export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
   uom: simple('uom', Ruler, {
-    form: [{ rows: [['code', 'name'], 'wholeNumber'] }],
+    form: [{ rows: ['code', 'name', 'wholeNumber'] }],
   }),
   itemGroup: simple('itemGroup', Shapes, {
     tree: { parent: 'parentItemGroup', view: 'tree' },
     inherits: {},
     columns: [{ field: 'name' }, { field: 'parentItemGroup' }],
     card: ['parentItemGroup'],
-    form: [{ rows: [['code', 'name'], 'parentItemGroup', 'isGroup'] }],
+    form: [{ rows: ['code', 'name', 'parentItemGroup', 'isGroup'] }],
+    // Eleven fields and a table: a drawer (docs/design/accounting-ui.md, "Làm lại 4", "Từng danh mục").
+    createAs: 'drawer',
   }),
   warehouse: simple('warehouse', MapPinHouse, {
     columns: [{ field: 'name', sub: 'address' }],
     card: ['address'],
-    form: [{ rows: [['code', 'name'], 'address'] }],
+    form: [{ rows: ['code', 'name', 'address'] }],
   }),
   customerGroup: simple('customerGroup', UsersRound, {
     tree: { parent: 'parentCustomerGroup', view: 'tree' },
@@ -210,7 +212,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     form: [
       {
         rows: [
-          ['code', 'name'],
+          'code', 'name',
           'parentCustomerGroup',
           'isGroup',
           'defaultPriceList',
@@ -223,7 +225,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     tree: { parent: 'parentTerritory', view: 'tree' },
     columns: [{ field: 'name' }, { field: 'parentTerritory' }],
     card: ['parentTerritory'],
-    form: [{ rows: [['code', 'name'], 'parentTerritory', 'isGroup'] }],
+    form: [{ rows: ['code', 'name', 'parentTerritory', 'isGroup'] }],
   }),
   item: {
     key: 'item',
@@ -242,7 +244,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     // Reading order only; the form lays the boxes out by their kind (field-layout.ts): name and code, type and group, then the
     // unit, price and discount on one row, the warehouse and the two switches on the next.
     form: [
-      { rows: [['code', 'name']] },
+      { rows: ['code', 'name'] },
       {
         rows: [
           'itemType',
@@ -260,7 +262,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     ],
     money: ['standardPrice'],
     percent: ['maxDiscount'],
-    createAs: 'dialog',
+    createAs: 'drawer',
     keepOnCreateMore: ['itemGroup', 'uom', 'itemType'],
     drawer: 'record',
   },
@@ -269,7 +271,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     icon: Tags,
     columns: [{ field: 'name' }],
     filters: ['items.item'],
-    form: [{ rows: [['code', 'name']] }],
+    form: [{ rows: ['code', 'name'] }],
     createAs: 'drawer',
     drawer: 'record',
   },
@@ -302,7 +304,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     form: [
       {
         rows: [
-          ['code', 'name'],
+          'code', 'name',
           'customerType',
           'customerGroup',
           'territory',
@@ -336,7 +338,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     form: [
       {
         rows: [
-          ['code', 'name'],
+          'code', 'name',
           'parentSupplierGroup',
           'isGroup',
           'paymentTerms',
@@ -361,7 +363,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     form: [
       {
         rows: [
-          ['code', 'name'],
+          'code', 'name',
           'supplierType',
           'supplierGroup',
           'paymentTerms',
@@ -397,8 +399,8 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     form: [
       {
         rows: [
-          ['code', 'name'],
-          ['invoicePortion', 'modeOfPayment'],
+          'code', 'name',
+          'invoicePortion', 'modeOfPayment',
         ],
       },
       {
@@ -410,8 +412,8 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
         title: 'catalogs.formGroups.discount',
         fold: true,
         rows: [
-          ['discountType', 'discount'],
-          ['discountValidityBasedOn', 'discountValidity'],
+          'discountType', 'discount',
+          'discountValidityBasedOn', 'discountValidity',
         ],
       },
     ],
@@ -452,7 +454,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     noOwner: true,
     icon: ClipboardList,
     columns: [{ field: 'name' }],
-    form: [{ rows: [['code', 'name'], 'allocatePaymentBasedOnPaymentTerms'] }],
+    form: [{ rows: ['code', 'name', 'allocatePaymentBasedOnPaymentTerms'] }],
     // payment_terms_template_detail.json, and the template's `toggle_reqd` of the term.
     lineRules: {
       terms: {
@@ -515,11 +517,11 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     // (account.js 33 to 38 and 73 to 75).
     form: [
       {
-        rows: [['accountNumber', 'name'], 'parentAccount', 'isGroup'],
+        rows: ['accountNumber', 'name', 'parentAccount', 'isGroup'],
       },
       {
         title: 'catalogs.formGroups.accountRoot',
-        rows: [['rootType', 'reportType']],
+        rows: ['rootType', 'reportType'],
       },
       {
         title: 'catalogs.formGroups.accountClass',
@@ -575,7 +577,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     card: ['costCenterNumber', 'parentCostCenter'],
     form: [
       {
-        rows: [['costCenterNumber', 'name'], 'parentCostCenter', 'isGroup'],
+        rows: ['costCenterNumber', 'name', 'parentCostCenter', 'isGroup'],
       },
     ],
     createAs: 'dialog',
@@ -600,8 +602,8 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     form: [
       {
         rows: [
-          ['code', 'name'],
-          ['yearStartDate', 'yearEndDate'],
+          'code', 'name',
+          'yearStartDate', 'yearEndDate',
           'isShortYear',
         ],
       },
@@ -620,8 +622,8 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     form: [
       {
         rows: [
-          ['code', 'name'],
-          ['swiftNumber', 'website'],
+          'code', 'name',
+          'swiftNumber', 'website',
         ],
       },
     ],
@@ -631,7 +633,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     columns: [{ field: 'name' }, { field: 'modeType' }],
     filters: ['modeType'],
     card: ['modeType'],
-    form: [{ rows: [['code', 'name'], 'modeType'] }],
+    form: [{ rows: ['code', 'name', 'modeType'] }],
   }),
   bankAccount: {
     key: 'bankAccount',
@@ -649,7 +651,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     form: [
       {
         title: 'catalogs.formGroups.bankAccount',
-        rows: [['code', 'name'], 'bank', 'bankAccountNo'],
+        rows: ['code', 'name', 'bank', 'bankAccountNo'],
       },
       {
         title: 'catalogs.formGroups.ledger',
@@ -659,12 +661,12 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       {
         title: 'catalogs.formGroups.partyOfAccount',
         fold: true,
-        rows: [['partyType', 'party']],
+        rows: ['partyType', 'party'],
       },
       {
         title: 'catalogForm.groups.international',
         fold: true,
-        rows: [['iban', 'branchCode']],
+        rows: ['iban', 'branchCode'],
       },
     ],
     showWhen: { companyAccount: 'isCompanyAccount' },
@@ -680,7 +682,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     icon: Receipt,
     columns: [{ field: 'name' }],
     filters: ['isDefault'],
-    form: [{ rows: [['code', 'name'], 'isDefault'] }],
+    form: [{ rows: ['code', 'name', 'isDefault'] }],
     lineRules: {
       taxes: {
         // accounts.js `setup_tax_filters` and taxes.py: no account before the type; the type decides which of rate and
@@ -714,7 +716,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     icon: ReceiptText,
     columns: [{ field: 'name' }],
     filters: ['isDefault'],
-    form: [{ rows: [['code', 'name'], 'isDefault'] }],
+    form: [{ rows: ['code', 'name', 'isDefault'] }],
     lineRules: {
       taxes: {
         // accounts.js `setup_tax_filters` and taxes.py: no account before the type; the type decides which of rate and
@@ -752,7 +754,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     columns: [{ field: 'name' }, { field: 'vatKind' }],
     filters: ['vatKind'],
     card: ['vatKind'],
-    form: [{ rows: [['code', 'name'], 'vatKind'] }],
+    form: [{ rows: ['code', 'name', 'vatKind'] }],
     // item_tax_template.json: a rate is locked while the row is "not applicable".
     lineRules: {
       taxes: {

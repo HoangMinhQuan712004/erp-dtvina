@@ -262,8 +262,15 @@ export function CatalogPicker({
     items.some(
       (item) => foldSearchText(item.name.trim()) === foldSearchText(typedName),
     );
+  // "Tạo “chữ đã gõ”" is offered only once something is typed: a record made from nothing has no name to start from
+  // (docs/design/accounting-ui.md, "Làm lại 4", "Tạo nhanh").
   const canCreate =
-    Boolean(creator) && !disabled && !loading && !failed && !sameName;
+    Boolean(creator) &&
+    !disabled &&
+    !loading &&
+    !failed &&
+    !sameName &&
+    typedName !== '';
 
   const change = (next: boolean) => {
     if (!next && keepOpenRef.current) return;
@@ -494,9 +501,7 @@ export function CatalogPicker({
                 <span className='min-w-0 break-words'>
                   {creating
                     ? t('catalogs.picker.creating', { noun })
-                    : typedName
-                      ? t('catalogs.picker.create', { noun, q: typedName })
-                      : t('catalogs.picker.createBlank', { noun })}
+                    : t('catalogs.picker.create', { noun, q: typedName })}
                 </span>
               </ComboboxItem>
             );
@@ -557,15 +562,13 @@ export function CatalogPicker({
           );
         }}
       </ComboboxList>
-      {!loading && !failed && items.length > 0 ? (
+      {/* No count of the list ("15 nhóm hàng"): a number nobody asked for (`table.md`, "không ghi N mục"). */}
+      {!loading && !failed && items.length > 0 && footerNote ? (
         <p
           data-slot='picker-footer'
           className='px-2 pb-1 text-xs break-words text-muted-foreground'
         >
-          {search.trim()
-            ? t('catalogs.picker.matches', { count: items.length, noun })
-            : t('catalogs.picker.count', { count: items.length, noun })}
-          {footerNote ? ` ${footerNote}` : ''}
+          {footerNote}
         </p>
       ) : null}
     </>

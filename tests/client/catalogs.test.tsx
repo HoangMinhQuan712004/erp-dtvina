@@ -101,6 +101,8 @@ let items: unknown[] = [];
 let retired: unknown[] = [];
 let granted: string[] = [];
 let deletion: () => unknown = () => new Response(null, { status: 204 });
+/** Where the record is named, as `GET …/usage` answers. */
+let usage: unknown = { count: 0, capped: false, usages: [] };
 
 const api = vi.fn((call: ApiCall) => {
   const { method, path } = call;
@@ -141,6 +143,17 @@ const api = vi.fn((call: ApiCall) => {
     return { data: bundle };
   if (method === 'PUT' && path === 'documents/uom/records/u1/active')
     return { data: {} };
+  // The record the "add" tests make, read the way the server would give it.
+  if (method === 'GET' && path === 'documents/uom/records/u2/page')
+    return {
+      data: { ...bundle, record: { ...record, id: 'u2', code: 'DVT-002', name: 'Box' } },
+    };
+  if (method === 'GET' && path.startsWith('documents/uom/records/u2/'))
+    return { data: { items: [], nextCursor: null } };
+  if (method === 'PATCH' && path === 'documents/uom/records/u1')
+    return { data: {} };
+  if (method === 'GET' && path === 'documents/uom/records/u1/usage')
+    return { data: usage };
   if (method === 'DELETE' && path === 'documents/uom/records/u1')
     return deletion();
   if (method === 'GET' && path === 'documents/uom/records/u1/activity/actors')
@@ -217,6 +230,7 @@ beforeEach(() => {
   retired = [];
   granted = ['read', 'create', 'update', 'delete', 'duplicate'];
   deletion = () => new Response(null, { status: 204 });
+  usage = { count: 0, capped: false, usages: [] };
   api.mockClear();
   clearDrawerSettingsCache();
   window.localStorage.clear();
@@ -335,6 +349,10 @@ describe('"add" on a catalog', () => {
     await waitFor(() => expect(location()).toBe('/stock/uoms/u2'));
     const [call] = sent('POST', 'documents/uom/records');
     expect(call).toMatchObject({ json: { values: { name: 'Box' } } });
+    // The new record opens read, not as a form: nothing is typed in until "Sửa" is pressed.
+    const drawer = await screen.findByRole('dialog', { name: copy.uom.title }, LOAD);
+    await within(drawer).findByRole('heading', { name: 'Box' }, LOAD);
+    expect(within(drawer).queryByLabelText(/^Name/u)).toBeNull();
   });
 
   it('keeps the dialog open and empty for the next one with "Add another"', async () => {
@@ -371,15 +389,44 @@ describe("a catalog record's drawer", () => {
     return { ...view, drawer };
   };
 
-  it('saves the changed field only and shows the code as fixed', async () => {
+  it('opens as the record read: no box to type in, and "Sửa" turns the same drawer into its form with the cursor on the name', async () => {
     const { user, drawer } = await open();
-    const name = await within(drawer).findByLabelText(/^Name/u, {}, LOAD);
-    expect(
-      within(drawer).getByText(copy.common.codeLocked),
-    ).toBeInTheDocument();
-    await user.type(name, ' set');
+    // Read: the values, no field.
+    expect(within(drawer).queryByLabelText(/^Name/u)).toBeNull();
+    expect(within(drawer).queryByRole('textbox')).toBeNull();
+    expect(within(drawer).getAllByText('Piece').length).toBeGreaterThan(0);
     await user.click(
-      within(drawer).getByRole('button', { name: enUS.recordPage.save }),
+      within(drawer).getAllByRole('button', { name: /^Edit/u })[0]!,
+    );
+    const name = await within(drawer).findByLabelText(/^Name/u, {}, LOAD);
+    // What was read is what is in the box, and the cursor is in it.
+    expect(name).toHaveValue('Piece');
+    await waitFor(() => expect(name).toHaveFocus());
+    expect(location()).toBe('/stock/uoms/u1');
+  });
+
+  it('turns to its form on "E", but not while typing in a box', async () => {
+    const { user, drawer } = await open();
+    await user.keyboard('e');
+    const name = await within(drawer).findByLabelText(/^Name/u, {}, LOAD);
+    await user.type(name, 'e');
+    expect(name).toHaveValue('Piecee');
+  });
+
+  it('saves the changed field only and keeps the code out of the boxes, then reads again', async () => {
+    const { user, drawer } = await open();
+    await user.keyboard('e');
+    const name = await within(drawer).findByLabelText(/^Name/u, {}, LOAD);
+    // The code never changes, so it is no box: it stands after the type's name above the title.
+    expect(within(drawer).queryByLabelText(/^Code/u)).toBeNull();
+    expect(
+      drawer.querySelector('[data-slot="record-code"]'),
+    ).toHaveTextContent('DVT-001');
+    await user.type(name, ' set');
+    // The save bar says what was edited, once.
+    expect(within(drawer).getByText(/changed, not saved/u)).toBeInTheDocument();
+    await user.click(
+      within(drawer).getByRole('button', { name: new RegExp(`^${enUS.recordPage.save}`, 'u') }),
     );
     await waitFor(() =>
       expect(sent('PATCH', 'documents/uom/records/u1')).toHaveLength(1),
@@ -387,14 +434,39 @@ describe("a catalog record's drawer", () => {
     expect(sent('PATCH', 'documents/uom/records/u1')[0]).toMatchObject({
       json: { values: { name: 'Piece set' } },
     });
+    // Saved: the drawer reads again.
+    await waitFor(() =>
+      expect(within(drawer).queryByLabelText(/^Name/u)).toBeNull(),
+    );
+  });
+
+  it('asks before leaving the form with something typed, and Esc steps back to reading instead of closing', async () => {
+    const { user, drawer } = await open();
+    await user.keyboard('e');
+    const name = await within(drawer).findByLabelText(/^Name/u, {}, LOAD);
+    await user.type(name, 'x');
+    await user.keyboard('{Escape}');
+    expect(await screen.findByText(/Discard 1 unsaved change/u)).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: /^Stay/u }));
+    expect(location()).toBe('/stock/uoms/u1');
+    expect(name).toHaveValue('Piecex');
+    await user.keyboard('{Escape}');
+    await user.click(
+      await screen.findByRole('button', { name: 'Discard changes' }),
+    );
+    await waitFor(() =>
+      expect(within(drawer).queryByLabelText(/^Name/u)).toBeNull(),
+    );
+    expect(location()).toBe('/stock/uoms/u1');
   });
 
   it("drops a field's error of the last save once the field is right", async () => {
     const { user, drawer } = await open();
+    await user.keyboard('e');
     const name = await within(drawer).findByLabelText(/^Name/u, {}, LOAD);
     await user.clear(name);
     await user.click(
-      within(drawer).getByRole('button', { name: enUS.recordPage.save }),
+      within(drawer).getByRole('button', { name: new RegExp(`^${enUS.recordPage.save}`, 'u') }),
     );
     await waitFor(() => expect(name).toHaveAttribute('aria-invalid', 'true'));
     // Blank still: the error stays.
@@ -419,7 +491,68 @@ describe("a catalog record's drawer", () => {
     expect(screen.getByTestId('search').textContent).toBe('?q=Pie');
   });
 
-  it('keeps the delete dialog open and lists where the record is used', async () => {
+  const openDelete = async () => {
+    const { user, drawer } = await open();
+    await user.click(
+      within(drawer).getByRole('button', { name: enUS.recordPage.more }),
+    );
+    await user.click(
+      await screen.findByRole('menuitem', { name: enUS.docs.actions.delete }),
+    );
+    return { user, drawer };
+  };
+
+  it('offers only "Ngừng dùng" for a record that is used, saying where, and no delete button', async () => {
+    usage = {
+      count: 2,
+      capped: false,
+      usages: [
+        { type: 'item', title: 'catalogs.types.item', field: 'uom', count: 2 },
+      ],
+    };
+    const { user } = await openDelete();
+    const dialog = await screen.findByRole('dialog', { name: /Piece/u }, LOAD);
+    expect(
+      await within(dialog).findByText(/Used in 2 item, so it cannot be deleted/u),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).queryByRole('button', { name: enUS.catalogForm.delete.remove }),
+    ).toBeNull();
+    await user.click(
+      within(dialog).getByRole('button', { name: new RegExp(`^${copy.common.deactivate}`, 'u') }),
+    );
+    await waitFor(() =>
+      expect(sent('PUT', 'documents/uom/records/u1/active')).toHaveLength(1),
+    );
+    expect(sent('PUT', 'documents/uom/records/u1/active')[0]).toMatchObject({
+      json: { active: false },
+    });
+    // The record is never deleted from here.
+    expect(sent('DELETE', 'documents/uom/records/u1')).toHaveLength(0);
+  });
+
+  it('offers "Xoá" in red and "Ngừng dùng thay vì xoá" for a record nothing names', async () => {
+    const { user } = await openDelete();
+    const dialog = await screen.findByRole('dialog', { name: /Piece/u }, LOAD);
+    expect(
+      await within(dialog).findByText(/cannot be undone/u),
+    ).toBeInTheDocument();
+    const remove = within(dialog).getByRole('button', {
+      name: new RegExp(`^${enUS.catalogForm.delete.remove}`, 'u'),
+    });
+    expect(remove).toBeEnabled();
+    expect(
+      within(dialog).getByRole('button', {
+        name: enUS.catalogForm.delete.instead,
+      }),
+    ).toBeInTheDocument();
+    // Cancel: nothing was sent.
+    await user.click(within(dialog).getByRole('button', { name: /^Cancel/u }));
+    expect(sent('DELETE', 'documents/uom/records/u1')).toHaveLength(0);
+    expect(sent('PUT', 'documents/uom/records/u1/active')).toHaveLength(0);
+  });
+
+  it('turns into the "used" dialog when the server still refuses the delete', async () => {
     deletion = () =>
       Response.json(
         {
@@ -443,33 +576,58 @@ describe("a catalog record's drawer", () => {
         },
         { status: 400 },
       );
-    const { user, drawer } = await open();
+    const { user } = await openDelete();
+    const dialog = await screen.findByRole('dialog', { name: /Piece/u }, LOAD);
     await user.click(
-      within(drawer).getByRole('button', {
-        name: enUS.recordPage.more,
-      }),
-    );
-    await user.click(
-      await screen.findByRole('menuitem', { name: enUS.docs.actions.delete }),
-    );
-    const dialog = await screen.findByRole('alertdialog', {}, LOAD);
-    // Retiring is offered first and chosen.
-    const permanent = within(dialog).getByRole('radio', {
-      name: new RegExp(copy.delete.permanent, 'u'),
-    });
-    await user.click(permanent);
-    await user.click(
-      within(dialog).getByRole('button', {
-        name: copy.delete.action.replace('{{noun}}', 'unit of measure'),
+      await within(dialog).findByRole('button', {
+        name: new RegExp(`^${enUS.catalogForm.delete.remove}`, 'u'),
       }),
     );
     expect(
-      await within(dialog).findByText(/Cannot delete: DVT-001/u),
+      await within(dialog).findByText(/Used in 2 item/u),
     ).toBeInTheDocument();
-    expect(within(dialog).getByText('Item: 2')).toBeInTheDocument();
     expect(location()).toBe('/stock/uoms/u1');
     expect(
-      within(dialog).getByRole('button', { name: copy.common.deactivate }),
-    ).toBeEnabled();
+      within(dialog).queryByRole('button', { name: enUS.catalogForm.delete.remove }),
+    ).toBeNull();
+  });
+
+  it('hides "Xoá" from someone who may not delete', async () => {
+    bundle.permissions.delete = false;
+    try {
+      const { user, drawer } = await open();
+      await user.click(
+        within(drawer).getByRole('button', { name: enUS.recordPage.more }),
+      );
+      await screen.findByRole('menuitem', { name: /Copy link/u });
+      expect(
+        screen.queryByRole('menuitem', { name: enUS.docs.actions.delete }),
+      ).toBeNull();
+    } finally {
+      bundle.permissions.delete = true;
+    }
+  });
+
+  it('takes "Ngừng dùng" back for eight seconds ("Hoàn tác")', async () => {
+    const { user, drawer } = await open();
+    await user.click(
+      within(drawer).getByRole('button', { name: enUS.recordPage.more }),
+    );
+    await user.click(
+      await screen.findByRole('menuitem', { name: copy.common.deactivate }),
+    );
+    await waitFor(() =>
+      expect(sent('PUT', 'documents/uom/records/u1/active')).toHaveLength(1),
+    );
+    // The toast stands outside the open drawer, which makes it inert to the accessibility tree.
+    await user.click(
+      await screen.findByRole('button', { name: copy.common.undo, hidden: true }),
+    );
+    await waitFor(() =>
+      expect(sent('PUT', 'documents/uom/records/u1/active')).toHaveLength(2),
+    );
+    expect(sent('PUT', 'documents/uom/records/u1/active')[1]).toMatchObject({
+      json: { active: true },
+    });
   });
 });

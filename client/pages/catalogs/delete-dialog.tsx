@@ -4,19 +4,20 @@ import {
   useSubmission,
 } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { CircleAlert } from 'lucide-react';
-import { useState, type ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 
-import { DangerDialog, type DangerOption } from '#components/overlay';
+import { DocDialog } from '#components/document-form';
 import { recordPath } from '#components/record-page/model';
-import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
+import { Alert, AlertDescription } from '#components/ui/alert';
+import { Button } from '#components/ui/button';
+import { Skeleton } from '#components/ui/skeleton';
 import { settleSubmission } from '#hooks/use-submissions';
 
 import type { CatalogSubject } from './actions.js';
 import type { CatalogPlace } from './modules.js';
 import { useCatalogNoun } from './noun.js';
 
-/** Where a record is named, from `RECORD_IN_USE` (`error.metadata`). */
+/** Where a record is named, from `GET …/usage` and from `RECORD_IN_USE` (`error.metadata`). */
 interface Usage {
   readonly type: string;
   readonly title: string;
@@ -45,8 +46,11 @@ function inUseOf(error: unknown): InUse | undefined {
 }
 
 /**
- * "Xoá": taking the record out of use is offered first and already chosen. A record something names cannot be deleted;
- * the server's refusal stays in the dialog, listing where it is used.
+ * "Xoá" of a catalog record (docs/design/accounting-ui.md, "Làm lại 4", "Hộp dùng chung"), a `sm` dialog that asks the
+ * server first where the record is named. In use: a sentence saying where, and the one safe way out, "Ngừng dùng"; there is
+ * no "Xoá" to press, so nothing dead is on screen. Not in use: "Xoá hẳn không khôi phục được", the red "Xoá", and a quiet
+ * "Ngừng dùng thay vì xoá". A refusal the server still gives (something named it meanwhile) turns the dialog into the first
+ * case. ERPNext refuses the delete the same way (`LinkExistsError`, frappe `delete_doc`) and offers `disabled` instead.
  */
 export function DeleteDialog({
   place,
@@ -70,8 +74,27 @@ export function DeleteDialog({
   const noun = useCatalogNoun()(place.key);
   const submission = useSubmission();
   const [busy, setBusy] = useState(false);
-  const [inUse, setInUse] = useState<InUse>();
-  const count = (value: number, capped?: boolean) =>
+  // `undefined` while the server is asked; `null` when it could not answer (the delete is then tried and may refuse).
+  const [inUse, setInUse] = useState<InUse | null>();
+
+  useEffect(() => {
+    let live = true;
+    api
+      .request<{ data: InUse }>({
+        path: `${recordPath(place.key, subject.id)}/usage`,
+      })
+      .then(({ data }) => {
+        if (live) setInUse(data.count > 0 ? data : null);
+      })
+      .catch(() => {
+        if (live) setInUse(null);
+      });
+    return () => {
+      live = false;
+    };
+  }, [api, place.key, subject.id]);
+
+  const number = (value: number, capped?: boolean) =>
     `${new Intl.NumberFormat(i18n.language).format(value)}${capped ? '+' : ''}`;
 
   async function remove(): Promise<void> {
@@ -99,82 +122,102 @@ export function DeleteDialog({
     }
   }
 
-  const refusal = inUse ? (
-    <Alert variant='destructive' data-slot='catalog-in-use'>
-      <CircleAlert />
-      <AlertTitle className='break-words'>
-        {t('catalogs.delete.inUse', {
-          code: subject.code,
-          places: count(inUse.count, inUse.capped),
-        })}
-      </AlertTitle>
-      <AlertDescription>
-        <ul className='flex flex-col'>
-          {inUse.usages.map((usage) => {
-            const type = t(usage.title, { defaultValue: usage.type });
-            return (
-              <li key={`${usage.type}.${usage.line ?? ''}.${usage.field}`}>
-                {t('catalogs.delete.usage', {
-                  place: usage.line
-                    ? t('catalogs.delete.usageLine', {
-                        type,
-                        line: t(`catalogs.lineNouns.${usage.line}`, {
-                          defaultValue: usage.line,
-                        }),
-                      })
-                    : type,
-                  count: count(usage.count),
-                })}
-              </li>
-            );
-          })}
-        </ul>
-        {canDeactivate ? <p>{t('catalogs.delete.deactivateInstead')}</p> : null}
-      </AlertDescription>
-    </Alert>
-  ) : null;
+  function deactivate(): void {
+    setBusy(true);
+    void onDeactivate().finally(() => setBusy(false));
+  }
 
-  const options: DangerOption[] = [
-    ...(canDeactivate
-      ? [
-          {
-            value: 'deactivate',
-            label: t('catalogs.common.deactivate'),
-            description: t('catalogs.delete.deactivateText'),
-            action: t('catalogs.common.deactivate'),
-          },
-        ]
-      : []),
-    {
-      value: 'delete',
-      label: t('catalogs.delete.permanent'),
-      description: t('catalogs.delete.permanentText'),
-      action: t('catalogs.delete.action', { noun }),
-      destructive: true,
-      note: t('catalogs.delete.note'),
-      disabled: Boolean(inUse),
-      after: refusal,
-    },
-  ];
+  // "3 hoá đơn bán và 2 bảng giá": the first places by how many names there are, then "…".
+  const places = inUse
+    ? new Intl.ListFormat(i18n.language, {
+        style: 'long',
+        type: 'conjunction',
+      }).format(
+        inUse.usages.slice(0, 3).map((usage) => {
+          const type = t(usage.title, {
+            defaultValue: usage.type,
+          }).toLocaleLowerCase(i18n.language);
+          const name = usage.line
+            ? t('catalogs.delete.usageLine', {
+                type,
+                line: t(`catalogs.lineNouns.${usage.line}`, {
+                  defaultValue: usage.line,
+                }),
+              })
+            : type;
+          return `${number(usage.count)} ${name}`;
+        }),
+      ) + (inUse.usages.length > 3 ? '…' : '')
+    : '';
+
+  const checking = inUse === undefined;
+  const kind = t('catalogForm.delete.kind', { noun, code: subject.code });
+  const dialogProps = {
+    open: true,
+    onClose,
+    size: 'sm' as const,
+    kind,
+    title: subject.name,
+    busy,
+  };
+
+  if (inUse)
+    return (
+      <DocDialog
+        {...dialogProps}
+        // Someone who may not turn it off (or a record already off) has nothing to press but "Đóng": no button is dead.
+        primary={
+          canDeactivate
+            ? { label: t('catalogs.common.deactivate'), onSelect: deactivate }
+            : { label: t('catalogForm.delete.close'), onSelect: onClose }
+        }
+      >
+        <div className='grid gap-3 text-sm' data-slot='catalog-in-use'>
+          <Alert variant='destructive'>
+            <AlertDescription className='break-words'>
+              {t('catalogForm.delete.usedBy', { places })}
+            </AlertDescription>
+          </Alert>
+          <p className='text-muted-foreground'>
+            {canDeactivate
+              ? t('catalogForm.delete.deactivateHint', { noun })
+              : t('catalogForm.delete.cannotDeactivate')}
+          </p>
+        </div>
+      </DocDialog>
+    );
 
   return (
-    <DangerDialog
-      open
-      onClose={onClose}
-      size='sm'
-      busy={busy}
-      eyebrow={t('catalogs.delete.action', { noun })}
-      title={subject.name}
-      options={options}
-      // With nothing safe to offer, a refused delete leaves nothing to press.
-      disabled={Boolean(inUse) && !canDeactivate}
-      onConfirm={(value) => {
-        if (value === 'delete') void remove();
-        else {
-          setBusy(true);
-          void onDeactivate().finally(() => setBusy(false));
-        }
+    <DocDialog
+      {...dialogProps}
+      note={
+        canDeactivate && !checking ? (
+          <Button
+            type='button'
+            variant='link'
+            className='h-auto p-0 text-[12.5px] pointer-coarse:min-h-11'
+            disabled={busy}
+            onClick={deactivate}
+          >
+            {t('catalogForm.delete.instead')}
+          </Button>
+        ) : undefined
+      }
+      primary={{
+        label: t('catalogForm.delete.remove'),
+        destructive: true,
+        disabled: checking,
+        onSelect: () => void remove(),
       }}
-    />
+    >
+      {checking ? (
+        <div className='grid gap-2' aria-busy='true'>
+          <Skeleton className='h-4 w-3/4' />
+          <span className='sr-only'>{t('catalogForm.delete.checking')}</span>
+        </div>
+      ) : (
+        <p className='text-sm'>{t('catalogForm.delete.free')}</p>
+      )}
+    </DocDialog>
   );
 }

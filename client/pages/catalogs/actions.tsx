@@ -18,6 +18,9 @@ import { DeleteDialog } from './delete-dialog.js';
 import { useCatalogLinks } from './links.js';
 import type { CatalogPlace } from './modules.js';
 
+/** How long "Hoàn tác" stays on screen after a record is turned off. */
+const UNDO_MS = 8000;
+
 /** The record an action is about. */
 export interface CatalogSubject {
   readonly id: string;
@@ -136,6 +139,8 @@ export function useCatalogActions(
         ...(active
           ? {}
           : {
+              // Eight seconds to take it back (docs/design/accounting-ui.md, "Làm lại 4", "Ngừng dùng").
+              duration: UNDO_MS,
               action: {
                 label: t('catalogs.common.undo'),
                 onClick: () => void change({ ...subject, active: false }, true),

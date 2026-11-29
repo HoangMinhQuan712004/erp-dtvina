@@ -32,6 +32,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import {
+  Fragment,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -134,6 +135,8 @@ export interface RecordMenuItem {
   readonly icon?: LucideIcon;
   readonly onSelect: () => void;
   readonly disabled?: boolean;
+  /** A line above the entry, so the menu reads in groups (Nhân bản and the link; the type's own; Xoá). */
+  readonly separatorBefore?: boolean;
 }
 
 /** A type that can be made next from this record ("Tạo ▾"). */
@@ -166,6 +169,8 @@ export interface RecordPageProps {
   readonly tabs: readonly RecordTab[];
   /** The record's name in the header; by default its number, code or name. */
   readonly title?: (bundle: RecordPageBundle) => ReactNode;
+  /** A short code written after the type's name in the small line above the title ("Mặt hàng MH00071"). */
+  readonly code?: (bundle: RecordPageBundle) => ReactNode;
   /** The few numbers of "Tóm tắt", such as an amount and a due date. */
   readonly summary?: (bundle: RecordPageBundle) => readonly RecordSummaryItem[];
   /** The type's icons in "Thao tác nhanh", after Sao chép liên kết; only what the viewer may do. */
@@ -198,6 +203,11 @@ export interface RecordPageProps {
   readonly onSave?: () => Promise<void>;
   /** Drops the form's changes when the person leaves without saving. */
   readonly onDiscard?: () => void;
+  /**
+   * `false` when the type draws its own save bar (a catalog's drawer: `DocBar` at the foot): the head then has neither the main
+   * "Lưu" button nor the "Chưa lưu" label, so a page says it once. Default `true`.
+   */
+  readonly saveInHeader?: boolean;
   /**
    * `drawer` when the page is the body of a record's drawer over its list (`DocumentRecordDrawer`, docs/design/
    * drawer.md "Chứng từ và danh mục"): it leaves the shell's breadcrumb to the list. Either way it lays itself out by
@@ -542,6 +552,7 @@ function LoadedRecordPage({
   recordId,
   tabs: givenTabs,
   title: titleOf,
+  code: codeOf,
   summary: summaryOf,
   quickActions: quickActionsOf,
   secondaryActions,
@@ -570,6 +581,7 @@ function LoadedRecordPage({
   dirtyCount,
   submitGate,
   cancelNote,
+  saveInHeader = true,
 }: RecordPageProps & {
   readonly data: RecordPageBundle;
   readonly reloadBundle: () => void;
@@ -931,7 +943,7 @@ function LoadedRecordPage({
         onDecided={reload}
       />
     );
-  else if (editable && dirty && onSave)
+  else if (saveInHeader && editable && dirty && onSave)
     primary = (
       <Button
         onClick={() => void save()}
@@ -1024,14 +1036,16 @@ function LoadedRecordPage({
         {typeItems.map((item) => {
           const Icon = item.icon;
           return (
-            <DropdownMenuItem
-              key={item.key}
-              onClick={item.onSelect}
-              disabled={item.disabled}
-            >
-              {Icon ? <Icon /> : null}
-              {item.label}
-            </DropdownMenuItem>
+            <Fragment key={item.key}>
+              {item.separatorBefore ? <DropdownMenuSeparator /> : null}
+              <DropdownMenuItem
+                onClick={item.onSelect}
+                disabled={item.disabled}
+              >
+                {Icon ? <Icon /> : null}
+                {item.label}
+              </DropdownMenuItem>
+            </Fragment>
           );
         })}
         {canDelete ? (
@@ -1090,6 +1104,11 @@ function LoadedRecordPage({
           ) : (
             t(data.type.title)
           )}
+          {codeOf?.(data) ? (
+            <span data-slot='record-code' className='ml-1.5 tabular-nums'>
+              {codeOf(data)}
+            </span>
+          ) : null}
         </p>
         <div className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
           <h1
@@ -1107,7 +1126,7 @@ function LoadedRecordPage({
             <StatusPath status={status} process={process} />
           )}
           {context.badges}
-          {dirty && editable ? (
+          {saveInHeader && dirty && editable ? (
             <StatusBadge tone='warning' size='sm' data-slot='record-unsaved'>
               {t('recordPage.unsaved')}
             </StatusBadge>

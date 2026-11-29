@@ -48,12 +48,6 @@ import { RecordLink } from '#components/record-link';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '#components/ui/dialog';
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -778,7 +772,7 @@ export function LinesEditor({
           {path ? (
             <RecordLink
               to={{ pathname: path, search: pageSearch }}
-              className='min-w-0 break-words'
+              className='min-w-0 break-words pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:items-center'
             >
               {text}
             </RecordLink>
@@ -1109,9 +1103,18 @@ export function LinesEditor({
     const field = fields.get(name);
     if (!field) return null;
     const heading = cell.heading ? t(cell.heading) : fieldLabel(name);
+    // Reading shows what the line has: a cell with nothing in it is not drawn (docs/design/accounting-ui.md, "Làm lại 4").
+    if (!editable && !row.values[name] && !asText) return null;
     if (!editable || asText)
       return (
-        <dl key={name} data-field={name} className='flex min-w-0 flex-col'>
+        <dl
+          key={name}
+          data-field={name}
+          className={cn(
+            'flex min-w-0 flex-col',
+            gridSpan && FIELD_SPAN[spanOfCell(cell, field)],
+          )}
+        >
           <dt className='text-[13px] leading-5 text-muted-foreground'>
             {heading}
           </dt>
@@ -1211,6 +1214,13 @@ export function LinesEditor({
       editable && cells.some((cell) => inheritedText(cell.fields[0]))
         ? t('catalogForm.inheritedNote')
         : undefined;
+    // Reading: how many cells took the default instead of a value of their own.
+    const leftEmpty = editable
+      ? 0
+      : cells.filter((cell) => {
+          const name = cellField(cell, row.values);
+          return name && !row.values[name] && inheritedText(cell.fields[0]);
+        }).length;
     const fieldsGrid = (
       <div className='flex min-w-0 flex-col gap-3'>
         {note ? (
@@ -1221,6 +1231,11 @@ export function LinesEditor({
         <div data-slot='lines-single-fields' className={FIELD_GRID}>
           {cells.map((cell) => labelled(row, 0, cell, false, true))}
         </div>
+        {leftEmpty ? (
+          <p data-slot='lines-note' className='text-[12.5px] text-muted-foreground'>
+            {t('catalogForm.view.defaults', { count: leftEmpty })}
+          </p>
+        ) : null}
       </div>
     );
     if (spec.fold)
@@ -1983,30 +1998,36 @@ export function LinesEditor({
         ? (() => {
             const index = rows.findIndex((row) => row.key === lineOpen);
             const row = rows[index];
+            // Opened in place under the table, not in a dialog (docs/design/accounting-ui.md, "Làm lại 4"): the line's own
+            // cells, with the table still on screen to pick another one.
             return row ? (
-              <Dialog
-                open
-                onOpenChange={(next) => {
-                  if (!next) setLineOpen(undefined);
-                }}
+              <section
+                data-slot='lines-line-panel'
+                aria-label={`${t(line.title)} ${index + 1}`}
+                className='grid min-w-0 gap-3 rounded-xl border bg-card p-4'
               >
-                <DialogContent
-                  data-slot='lines-line-dialog'
-                  className='max-h-[85dvh] overflow-y-auto sm:max-w-lg'
-                >
-                  <DialogHeader>
-                    <DialogTitle>
-                      {t(line.title)} {index + 1}
-                    </DialogTitle>
-                  </DialogHeader>
-                  <div
-                    data-slot='lines-details'
-                    className='grid min-w-0 gap-4 @[28rem]/lines:grid-cols-2'
+                <div className='flex items-center justify-between gap-2'>
+                  <h4 className='text-sm font-semibold'>
+                    {t(line.title)} {index + 1}
+                  </h4>
+                  <Button
+                    type='button'
+                    variant='ghost'
+                    size='icon-sm'
+                    aria-label={t('catalogForm.delete.close')}
+                    className='pointer-coarse:size-11'
+                    onClick={() => setLineOpen(undefined)}
                   >
-                    {spec.cells.map((cell) => labelled(row, index, cell))}
-                  </div>
-                </DialogContent>
-              </Dialog>
+                    <XIcon aria-hidden />
+                  </Button>
+                </div>
+                <div
+                  data-slot='lines-details'
+                  className='grid min-w-0 gap-4 @[28rem]/lines:grid-cols-2'
+                >
+                  {spec.cells.map((cell) => labelled(row, index, cell))}
+                </div>
+              </section>
             ) : null;
           })()
         : null}

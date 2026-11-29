@@ -24,4 +24,47 @@ export const messages = {
     pagerNext: 'Trang sau',
     pagerPage: 'Trang {{page}}',
   },
+  view: {
+    defaults_one: '{{count}} ô để trống, dùng mặc định của công ty.',
+    defaults_other: '{{count}} ô để trống, dùng mặc định của công ty.',
+    edit: 'Sửa',
+  },
+  edit: {
+    discardTitle_one: 'Bỏ {{count}} thay đổi chưa lưu?',
+    discardTitle_other: 'Bỏ {{count}} thay đổi chưa lưu?',
+    stay: 'Ở lại',
+    discard: 'Bỏ thay đổi',
+    saved: 'Đã lưu',
+  },
+  delete: {
+    kind: 'Xoá {{noun}} {{code}}',
+    checking: 'Đang kiểm tra nơi dùng',
+    usedBy: 'Đang dùng ở {{places}}, nên chưa xoá hẳn được.',
+    deactivateHint:
+      'Ngừng dùng thì {{noun}} ẩn khỏi ô chọn mới, chứng từ đã lập vẫn giữ nguyên.',
+    cannotDeactivate: 'Còn bản ghi nhắc tới nên chưa xoá được.',
+    free: 'Xoá hẳn không khôi phục được.',
+    instead: 'Ngừng dùng thay vì xoá',
+    remove: 'Xoá',
+    close: 'Đóng',
+  },
+  create: {
+    again: 'Tạo và thêm tiếp',
+    keep: 'Giữ {{fields}} cho lần sau',
+    codeAuto: 'Tự cấp khi lưu',
+  },
+  quick: {
+    create: 'Tạo “{{name}}”',
+  },
+  inherited: {
+    fromCompany: 'Công ty: {{value}}',
+    fromGroup: {
+      item: 'Nhóm hàng {{name}}: {{value}}',
+      customer: 'Nhóm khách {{name}}: {{value}}',
+      customerGroup: 'Nhóm cha {{name}}: {{value}}',
+      supplier: 'Nhóm nhà cung cấp {{name}}: {{value}}',
+      supplierGroup: 'Nhóm cha {{name}}: {{value}}',
+      itemGroup: 'Nhóm hàng {{name}}: {{value}}',
+    },
+  },
 };

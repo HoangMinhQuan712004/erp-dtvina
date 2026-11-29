@@ -2376,12 +2376,25 @@ export class DocumentService {
     return found;
   }
 
-  /** Refuses to delete a catalog record any record or line names, saying how many places do. */
-  private async assertNotInUse(
+  /**
+   * Where a catalog record is named, as `assertNotInUse` counts it: by record type and line table, each up to the cap. Read
+   * only; the delete dialog asks it first so a record in use never offers "Xoá" (docs/design/accounting-ui.md, "Làm lại 4").
+   */
+  private async usageOf(
     tx: DatabaseConnection,
     type: DocumentType,
     id: string,
-  ): Promise<void> {
+  ): Promise<{
+    count: number;
+    capped: boolean;
+    usages: {
+      type: string;
+      title: string;
+      line: string | null;
+      field: string;
+      count: number;
+    }[];
+  }> {
     const usages: {
       type: string;
       title: string;
@@ -2410,16 +2423,57 @@ export class DocumentService {
         count: Math.min(found, TOTAL_CAP),
       });
     }
+    return { count: Math.min(count, TOTAL_CAP), capped: count > TOTAL_CAP, usages };
+  }
+
+  /** Refuses to delete a catalog record any record or line names, saying how many places do. */
+  private async assertNotInUse(
+    tx: DatabaseConnection,
+    type: DocumentType,
+    id: string,
+  ): Promise<void> {
+    const { count, capped, usages } = await this.usageOf(tx, type, id);
     if (!count) return;
-    const shown = Math.min(count, TOTAL_CAP);
-    const capped = count > TOTAL_CAP;
     throw new DocumentError(
       'RECORD_IN_USE',
-      `This record is used in ${shown}${capped ? '+' : ''} place(s). Turn it off instead of deleting it.`,
+      `This record is used in ${count}${capped ? '+' : ''} place(s). Turn it off instead of deleting it.`,
       undefined,
       undefined,
-      { count: shown, capped, usages },
+      { count, capped, usages },
     );
+  }
+
+  /**
+   * Where a catalog record is named (`GET …/usage`), for someone who may delete it: the same count `remove` refuses on, read
+   * without changing anything. A document type has no usage to ask for.
+   */
+  async usage(
+    caller: DocumentCaller,
+    typeKey: string,
+    id: string,
+  ): Promise<{
+    count: number;
+    capped: boolean;
+    usages: {
+      type: string;
+      title: string;
+      line: string | null;
+      field: string;
+      count: number;
+    }[];
+  }> {
+    const type = this.type(typeKey);
+    if (type.kind !== 'catalog')
+      throw new DocumentError(
+        'ACTION_DENIED',
+        'Only a catalog record has a usage.',
+      );
+    const scopes = await this.scopesFor(caller, type, 'delete');
+    return this.guarded(async () => {
+      const connection = this.database.connection();
+      await this.forAction(connection, scopes, type, id, 'delete');
+      return this.usageOf(connection, type, id);
+    });
   }
 
   /**

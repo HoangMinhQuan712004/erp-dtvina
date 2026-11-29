@@ -44,8 +44,8 @@ const ADVANCE = 'accounts.advanceAccount';
 const OVERDUE = 'creditLimits.overdueBillingThreshold';
 
 /**
- * What the empty accounting cells of a customer, supplier, item or group will take ("Thừa hưởng từ nhóm Cà phê: 5111 Doanh
- * thu", docs/design/accounting-ui.md section 2): the value of the record's group, or of the company, read from the server
+ * What the empty accounting cells of a customer, supplier, item or group will take ("Công ty: 5111 Doanh thu", "Nhóm hàng
+ * Cà phê: 5111 Doanh thu"; docs/design/accounting-ui.md, "Làm lại 4"): the value of the record's group, or of the company, read from the server
  * with the group the form holds now. A catalog without `inherits` has none.
  */
 export function useInheritedHints(
@@ -81,8 +81,8 @@ export function useInheritedHints(
         : (hint.text ?? '');
     texts[field] =
       hint.from === 'company' || !hint.fromName
-        ? t('catalogs.inherited.fromCompany', { value })
-        : t(`catalogs.inherited.fromGroup.${config.key}`, {
+        ? t('catalogForm.inherited.fromCompany', { value })
+        : t(`catalogForm.inherited.fromGroup.${config.key}`, {
             name: hint.fromName,
             value,
           });

@@ -828,6 +828,44 @@ export const documentRoutes: AppApiRouteContribution<Application> =
       },
     );
 
+    router.get(
+      '/documents/:type/records/:id/usage',
+      describeRoute({
+        tags: ['Documents'],
+        summary: 'Where a catalog record is named',
+        description:
+          'Catalogs only, for someone who may delete the record. The same count that refuses its deletion with `RECORD_IN_USE`: `count` (up to 1 000, `capped` past it) and `usages` (`type`, `title`, `line`, `field`, `count`). A record with `count` 0 can be deleted.',
+        operationId: 'getCatalogRecordUsage',
+        responses: {
+          '200': dataResponse(
+            z.object({
+              count: z.number(),
+              capped: z.boolean(),
+              usages: z.array(
+                z.object({
+                  type: z.string(),
+                  title: z.string(),
+                  line: z.string().nullable(),
+                  field: z.string(),
+                  count: z.number(),
+                }),
+              ),
+            }),
+          ),
+          ...errors,
+        },
+      }),
+      apiValidator('param', RecordParams),
+      async (context) => {
+        const { type, id } = context.req.valid('param');
+        return context.json({
+          data: await translate(() =>
+            documents().usage(callerOf(context), type, id),
+          ),
+        });
+      },
+    );
+
     router.put(
       '/documents/:type/records/:id/active',
       describeRoute({

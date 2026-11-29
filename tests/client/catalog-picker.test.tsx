@@ -106,7 +106,7 @@ describe('CatalogPicker', () => {
     expect(await screen.findByText(/^Phải thu khách hàng/u)).toBeTruthy();
   });
 
-  it('colours the number by the root type, never cuts a name, and counts the matches', async () => {
+  it('colours the number by the root type, never cuts a name, and writes no count', async () => {
     numbered = true;
     const user = await renderPicker();
     await user.click(field());
@@ -118,9 +118,8 @@ describe('CatalogPicker', () => {
     const name = screen.getByText(/^Phải thu khách hàng/u);
     expect(name.className).not.toContain('truncate');
     expect(name.className).toContain('break-words');
-    expect(
-      document.querySelector('[data-slot="picker-footer"]')?.textContent,
-    ).toBe('2 unit');
+    // No count of the list at its foot ("2 unit"): the numbers beside the names are enough.
+    expect(document.querySelector('[data-slot="picker-footer"]')).toBeNull();
   });
 
   it('puts the × inside the box as a sibling of the open button, in the same frame with or without a value', async () => {
