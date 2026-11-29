@@ -18,6 +18,7 @@ import type { MailersConfig } from '@nocobase/app-server/mailers/config';
 import { databaseManagerToken } from '@nocobase/db';
 import { ServiceProvider, type ServiceToken } from '@nocobase/service-provider';
 
+import { accountingScenarios } from '../accounting/accounting-mail.js';
 import { approvalScenarios, channelsOf } from '../approval/notify.js';
 import { workScenarios } from '../assignment/notify.js';
 import { SETTINGS_SUBSYSTEM } from '../audit/modules.js';
@@ -100,6 +101,7 @@ export default class NotificationSettingsProvider extends ServiceProvider<Applic
       ...workScenarios(),
       mentionScenario(),
       ...excelScenarios(),
+      ...accountingScenarios(),
     ])
       this.releases.push(settings.register(spec));
     if (container.has(authorizationToken)) {

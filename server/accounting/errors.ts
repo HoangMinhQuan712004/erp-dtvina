@@ -10,6 +10,7 @@ import { PAYMENT_REQUEST_ERRORS } from './payment-request-errors.js';
 import { DUNNING_ERRORS } from './dunning-errors.js';
 import { REPOST_ERRORS } from './repost-errors.js';
 import { TAX_ERRORS } from './tax-errors.js';
+import { B14_ERRORS } from './b14-errors.js';
 
 /**
  * The refusals of the accounting rules, each with a reason of its own (`ACCOUNTING_<NAME>`), which the client translates
@@ -192,6 +193,8 @@ export const ACCOUNTING_ERRORS = {
   ...DUNNING_ERRORS,
   ...PAYMENT_REQUEST_ERRORS,
   ...AUTO_RECONCILE_ERRORS,
+  // The letters, the journal entry template, the auto repeat and the subscription (B14): `ACCOUNTING_MAIL_*`, `ACCOUNTING_JET_*`, `ACCOUNTING_AR_*`, `ACCOUNTING_SUB*`.
+  ...B14_ERRORS,
 } as const;
 
 export type AccountingErrorReason = keyof typeof ACCOUNTING_ERRORS;

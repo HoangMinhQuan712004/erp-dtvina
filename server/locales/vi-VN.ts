@@ -1,5 +1,8 @@
 import type { AppServerResource } from './en-US.js';
 
+// The words of the accounting notices are one file the client shares, so the two never drift.
+import { notices as accountingNotices } from '../../client/locales/accounting-b14/vi-VN.js';
+
 const viVN: AppServerResource = {
   approval: {
     flows: {
@@ -176,6 +179,7 @@ const viVN: AppServerResource = {
     },
     channels: { inbox: 'Hộp thư', push: 'Thông báo đẩy', email: 'Email' },
   },
+  accounting: { notices: accountingNotices },
   accountingReports: {
     columns: {
       account: 'Tài khoản',

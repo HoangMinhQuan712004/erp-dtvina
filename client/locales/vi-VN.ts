@@ -8,6 +8,7 @@ import * as accountingControls from './accounting-controls/vi-VN.js';
 import * as accountingDimension from './accounting-dimension/vi-VN.js';
 import * as accountingB12 from './accounting-b12/vi-VN.js';
 import * as accountingB13 from './accounting-b13/vi-VN.js';
+import * as accountingB14 from './accounting-b14/vi-VN.js';
 import * as accountingPeriod from './accounting-period/vi-VN.js';
 import * as accountingDoc from './accounting-doc/vi-VN.js';
 import * as accountingInvoice from './accounting-invoice/vi-VN.js';
@@ -1972,6 +1973,7 @@ const viVN: AppResource = {
       ACCOUNTING_RECON_INVOICE_IS_RETURN: 'Không đối chiếu vào hoá đơn trả hàng.',
       ...accountingB12.errors,
       ...accountingB13.errors,
+      ...accountingB14.errors,
       ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED:
       ACCOUNTING_RECON_INVOICE_EXCEEDS: 'Số tiền phân bổ vượt số còn phải thu hoặc phải trả của hoá đơn.',
       ACCOUNTING_RECON_NOTE_OUTSTANDING: 'Hoá đơn đã được đối chiếu cùng lúc bởi người khác nên giấy báo vượt số còn nợ.',
@@ -3026,6 +3028,7 @@ const viVN: AppResource = {
     save: { saving: 'Đang lưu…' },
   },
   accounting: {
+    notices: accountingB14.notices,
     explain: accountingSettings.explain,
     refusals: accountingSettings.refusals,
     search: accountingSettings.search,

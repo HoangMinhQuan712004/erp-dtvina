@@ -6,6 +6,7 @@ import * as accountingControls from './accounting-controls/zh-CN.js';
 import * as accountingDimension from './accounting-dimension/zh-CN.js';
 import * as accountingB12 from './accounting-b12/zh-CN.js';
 import * as accountingB13 from './accounting-b13/zh-CN.js';
+import * as accountingB14 from './accounting-b14/zh-CN.js';
 import * as accountingPeriod from './accounting-period/zh-CN.js';
 import * as accountingDoc from './accounting-doc/zh-CN.js';
 import * as accountingInvoice from './accounting-invoice/zh-CN.js';
@@ -1853,6 +1854,7 @@ const zhCN: AppResource = {
       ...accountingDimension.errors,
       ...accountingB12.errors,
       ...accountingB13.errors,
+      ...accountingB14.errors,
       ACCOUNTING_PE_TAX_ACCOUNT_REQUIRED:
         '请选择税费科目。',
       ACCOUNTING_PE_TAX_ACCOUNT_INVALID:
@@ -2801,6 +2803,7 @@ const zhCN: AppResource = {
     save: { saving: '正在保存…' },
   },
   accounting: {
+    notices: accountingB14.notices,
     explain: accountingSettings.explain,
     refusals: accountingSettings.refusals,
     search: accountingSettings.search,

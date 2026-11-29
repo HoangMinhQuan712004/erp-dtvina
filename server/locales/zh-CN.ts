@@ -1,5 +1,8 @@
 import type { AppServerResource } from './en-US.js';
 
+// The words of the accounting notices are one file the client shares, so the two never drift.
+import { notices as accountingNotices } from '../../client/locales/accounting-b14/zh-CN.js';
+
 const zhCN: AppServerResource = {
   approval: {
     flows: {
@@ -174,6 +177,7 @@ const zhCN: AppServerResource = {
     },
     channels: { inbox: '收件箱', push: '推送', email: '邮件' },
   },
+  accounting: { notices: accountingNotices },
   accountingReports: {
     columns: {
       account: '科目',

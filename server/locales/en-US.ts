@@ -1,5 +1,8 @@
 import type { LocaleResource } from '@nocobase/i18n';
 
+// The words of the accounting notices (letters, auto repeat) are one file the client shares, so the two never drift.
+import { notices as accountingNotices } from '../../client/locales/accounting-b14/en-US.js';
+
 // The application's own server-side wording: the approval notices (server/approval/notify.ts), which are written in
 // the application's default language. `approval.notices` holds only the document type, its number, who sent it and
 // what to do. Use `overrides` to reword a plugin's.
@@ -181,6 +184,7 @@ const enUS = {
     },
     channels: { inbox: 'Inbox', push: 'Push', email: 'Email' },
   },
+  accounting: { notices: accountingNotices },
   accountingReports: {
     columns: {
       account: 'Account',

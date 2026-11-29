@@ -6,6 +6,7 @@ import * as accountingControls from './accounting-controls/en-US.js';
 import * as accountingDimension from './accounting-dimension/en-US.js';
 import * as accountingB12 from './accounting-b12/en-US.js';
 import * as accountingB13 from './accounting-b13/en-US.js';
+import * as accountingB14 from './accounting-b14/en-US.js';
 import * as accountingPeriod from './accounting-period/en-US.js';
 import * as accountingDoc from './accounting-doc/en-US.js';
 import * as accountingInvoice from './accounting-invoice/en-US.js';
@@ -1979,6 +1980,7 @@ const enUS = {
       ...accountingDimension.errors,
       ...accountingB12.errors,
       ...accountingB13.errors,
+      ...accountingB14.errors,
       ACCOUNTING_RECON_INVOICE_NOT_APPROVED: 'The invoice is not approved.',
       ACCOUNTING_RECON_INVOICE_PARTY_MISMATCH: 'The invoice belongs to another party.',
       ACCOUNTING_RECON_INVOICE_IS_RETURN: 'A return invoice cannot be paid.',
@@ -3040,6 +3042,7 @@ const enUS = {
     save: { saving: 'Saving…' },
   },
   accounting: {
+    notices: accountingB14.notices,
     explain: accountingSettings.explain,
     refusals: accountingSettings.refusals,
     search: accountingSettings.search,

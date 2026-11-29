@@ -1,6 +1,14 @@
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
+import {
+  describeNotificationTemplateChannel,
+  notificationServiceToken,
+  notificationTemplateRegistryToken,
+  type NotificationConfigInput,
+} from '@nocobase/app-plugin-notification/server';
 import type { Application } from '@nocobase/app-server/application';
 import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
+import { i18nToken } from '@nocobase/app-server/i18n';
+import { loggingToken } from '@nocobase/app-server/logging';
 import { databaseManagerToken } from '@nocobase/db';
 import type { ScheduleExecutor } from '@nocobase/jobs';
 import { ServiceProvider } from '@nocobase/service-provider';
@@ -86,6 +94,15 @@ import {
 } from '../accounting/auto-reconcile.js';
 import { reconciliationServiceToken } from '../accounting/reconciliation.js';
 import {
+  AccountingMailer,
+  accountingMailerToken,
+  accountingTemplateDefinitions,
+  channelsOf,
+} from '../accounting/accounting-mail.js';
+import { notificationSettingsToken } from '../notification-settings/service.js';
+import type { Translate } from '../excel/service.js';
+import { autoReconcileScheduleJob } from '../accounting/schedules.js';
+import {
   PAYMENT_REQUEST,
   createPaymentRequestType,
   paymentRequestOnStep,
@@ -132,7 +149,7 @@ import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
 import { numberingServiceToken } from '../numbering/service.js';
 import { organizationServiceToken } from '../organization/service.js';
-import { appText } from './audit.js';
+import { APP_NAMESPACE, appText } from './audit.js';
 
 /** The settings item of System settings › Kế toán: the company, Accounts Settings and the chart loader. */
 export const ACCOUNTING_SETTINGS = {
@@ -237,6 +254,51 @@ export default class AccountingProvider extends ServiceProvider<Application> {
               : undefined,
         }),
     );
+    // The letters and notices of the accounting module: the dunning, the payment request, the auto repeat (accounting-mail.ts).
+    container.singleton(accountingMailerToken, () => {
+      const config = this.app.config;
+      const logger = container.has(loggingToken)
+        ? container.resolve(loggingToken).getLogger('accounting-mail')
+        : undefined;
+      const locale =
+        config.get<{ defaultLocale?: string }>('i18n')?.defaultLocale ??
+        'vi-VN';
+      const translator = async (wanted: string): Promise<Translate> => {
+        if (!container.has(i18nToken)) return (key) => key;
+        const i18n = container.resolve(i18nToken);
+        await i18n.ensureLocaleLoaded(wanted);
+        const t = i18n.i18n.getFixedT(wanted, APP_NAMESPACE);
+        return (key, variables) =>
+          String(
+            t(key, {
+              ...(variables ?? {}),
+              interpolation: { escapeValue: false },
+            }),
+          );
+      };
+      return new AccountingMailer({
+        notifications: () =>
+          container.has(notificationServiceToken)
+            ? container.resolve(notificationServiceToken)
+            : undefined,
+        channels: () =>
+          channelsOf(config.get<NotificationConfigInput>('notification')),
+        locale,
+        translator,
+        settings: () =>
+          container.has(notificationSettingsToken)
+            ? container.resolve(notificationSettingsToken)
+            : undefined,
+        ...(logger
+          ? {
+              logger: {
+                warn: (bindings: object, message: string) =>
+                  logger.warn(bindings, message),
+              },
+            }
+          : {}),
+      });
+    });
     // Where B6 and later steps plug in the vouchers a journal entry line may refer to (journal_entry/services/reference_validator.py).
     container.singleton(journalReferencesToken, () => new JournalReferences());
     container.singleton(postingGateToken, () =>
@@ -418,6 +480,23 @@ export default class AccountingProvider extends ServiceProvider<Application> {
         { section: 'erp2.accounting' },
       );
     }
+    // The template directory (`.agents/rules/notification-templates.md`): one scenario for each kind, synthetic samples only.
+    if (container.has(notificationTemplateRegistryToken)) {
+      const notification =
+        this.app.config.get<NotificationConfigInput>('notification');
+      const channels = channelsOf(notification);
+      const registry = container.resolve(notificationTemplateRegistryToken);
+      for (const definition of accountingTemplateDefinitions(
+        container.resolve(accountingMailerToken),
+        () =>
+          [channels.inbox, channels.email]
+            .filter((name): name is string => !!name)
+            .map((name) =>
+              describeNotificationTemplateChannel(notification, name),
+            ),
+      ))
+        this.releases.push(registry.register(definition));
+    }
     if (container.has(auditServiceToken)) {
       const audit = container.resolve(auditServiceToken);
       for (const type of [
@@ -481,14 +560,11 @@ export default class AccountingProvider extends ServiceProvider<Application> {
     });
     // The automatic reconciliation (B13): carries on a document whose process died, and at the minutes `0/N * * * *` names starts the
     // queued ones. Any process may run it: a document is held by a lease taken with an atomic update.
-    await this.repostJob.addJob({
-      name: 'autoReconcile',
-      options: { every: 60_000 },
-      payload: {},
-      execute: async () => {
-        await this.app.container.resolve(autoReconcileServiceToken).sweep();
-      },
-    });
+    await this.repostJob.addJob(
+      autoReconcileScheduleJob(() =>
+        this.app.container.resolve(autoReconcileServiceToken),
+      ),
+    );
     await this.repostJob.setup();
   }
 
