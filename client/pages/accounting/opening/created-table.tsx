@@ -34,7 +34,7 @@ export function CreatedTable({
           return ownPath ? (
             <Link
               to={`${ownPath}/${item.kind === 'purchase' ? 'purchase-invoices' : 'sales-invoices'}/${encodeURIComponent(item.id)}`}
-              className='min-w-0 rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring pointer-coarse:py-2'
+              className='min-w-0 rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center'
               data-slot='created-link'
             >
               {item.number ?? item.id}

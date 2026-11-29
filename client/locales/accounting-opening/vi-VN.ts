@@ -15,26 +15,6 @@ export const messages = {
     purchase:
       'Đã có {{count}} hoá đơn mua đầu kỳ, còn nợ nhà cung cấp {{amount}}. Các dòng tạo thêm sẽ cộng vào số này.',
   },
-  head: {
-    title: 'Thông tin chung',
-    type: 'Loại hoá đơn',
-    sales: 'Bán',
-    purchase: 'Mua',
-    typeHintSales: 'Bán: khách hàng còn nợ mình, ghi vào Phải thu.',
-    typeHintPurchase: 'Mua: mình còn nợ nhà cung cấp, ghi vào Phải trả.',
-    createMissing: 'Tạo đối tượng nếu chưa có',
-    createMissingHint:
-      'Bật thì mỗi dòng chỉ cần gõ tên {{party}}; chưa có thì hệ thống tạo mới.',
-    customerNoun: 'khách hàng',
-    supplierNoun: 'nhà cung cấp',
-    costCenter: 'Trung tâm chi phí',
-    costCenterNoun: 'trung tâm chi phí',
-    costCenterHint:
-      'Bộ phận gánh khoản này. Dòng nào để trống thì lấy trung tâm này, rồi đến mặc định của công ty.',
-    supplierGroup: 'Nhóm nhà cung cấp mới',
-    supplierGroupNoun: 'nhóm nhà cung cấp',
-    supplierGroupHint: 'Nhà cung cấp tạo mới sẽ nằm trong nhóm này.',
-  },
   fields: {
     customer: 'Khách hàng',
     supplier: 'Nhà cung cấp',
@@ -50,14 +30,77 @@ export const messages = {
     qty: 'Số lượng',
     costCenter: 'Trung tâm chi phí',
   },
+  head: {
+    type: 'Loại hoá đơn',
+    sales: 'Bán',
+    salesText: 'Khách còn nợ mình, ghi Phải thu',
+    purchase: 'Mua',
+    purchaseText: 'Mình còn nợ nhà cung cấp, ghi Phải trả',
+    createMissingCustomer: 'Tạo khách hàng nếu chưa có',
+    createMissingSupplier: 'Tạo nhà cung cấp nếu chưa có',
+    customerNoun: 'khách hàng',
+    supplierNoun: 'nhà cung cấp',
+    costCenter: 'Trung tâm chi phí',
+    costCenterNoun: 'trung tâm chi phí',
+    supplierGroup: 'Nhóm nhà cung cấp mới',
+    supplierGroupNoun: 'nhóm nhà cung cấp',
+  },
   table: {
     title: 'Các khoản công nợ',
-    footer: '{{count}} hoá đơn, tổng còn nợ {{total}}',
   },
+  addRow: 'Thêm dòng',
+  rowLabel: 'Dòng {{number}}',
   row: {
-    accountDefault: 'Mặc định của công ty: {{account}}',
-    accountNone: 'Chưa có, hãy chọn một tài khoản tạm',
-    costCenterDefault: 'Mặc định của công ty',
+    accountDefault: 'Trống thì lấy của công ty: {{account}}',
+    accountNone: 'Công ty chưa có tài khoản tạm, hãy chọn một',
+    accountNoun: 'tài khoản tạm',
+    costCenterDefault: 'Trống thì lấy mặc định của công ty',
+    newCustomer: 'Tên khách hàng mới',
+    newSupplier: 'Tên nhà cung cấp mới',
+  },
+  foot: {
+    make: 'Tạo {{count}} hoá đơn',
+    makeNone: 'Tạo hoá đơn',
+    making: 'Đang tạo…',
+  },
+  bar: {
+    complete: '{{count}} dòng đủ, tổng',
+    start: 'Chọn khách hàng và nhập số còn nợ để bắt đầu',
+    rowLacks: 'Dòng {{row}} thiếu {{what}}',
+    others: '(còn {{count}} dòng khác)',
+    customer: 'khách hàng',
+    supplier: 'nhà cung cấp',
+    customerName: 'tên khách hàng',
+    supplierName: 'tên nhà cung cấp',
+    amount: 'số tiền',
+    and: ' và ',
+    lacks: 'Thiếu {{what}}',
+  },
+  help: {
+    label: 'Giải nghĩa các từ trên màn này',
+    invoice: {
+      term: 'Hoá đơn đầu kỳ',
+      meaning:
+        'Hoá đơn dựng lại một khoản công nợ đã có từ trước ngày bắt đầu dùng phần mềm. Tạo xong là đã duyệt và vào sổ ngay.',
+    },
+    sales: {
+      term: 'Bán',
+      meaning: 'Khách hàng còn nợ mình. Khoản này ghi vào Phải thu.',
+    },
+    purchase: {
+      term: 'Mua',
+      meaning: 'Mình còn nợ nhà cung cấp. Khoản này ghi vào Phải trả.',
+    },
+    temporary: {
+      term: 'Tài khoản tạm đầu kỳ',
+      meaning:
+        'Nơi ghi đối ứng của số nợ đầu kỳ, để sổ vẫn cân khi chưa nhập hết số dư. Dòng nào để trống thì lấy tài khoản tạm của công ty.',
+    },
+    createMissing: {
+      term: 'Tạo đối tượng nếu chưa có',
+      meaning:
+        'Bật thì mỗi dòng chỉ cần gõ tên; chưa có trong danh sách thì hệ thống tạo mới.',
+    },
   },
   paste: {
     open: 'Dán từ Excel',
@@ -85,15 +128,6 @@ export const messages = {
     label: 'Đang tạo {{count}} hoá đơn đầu kỳ',
     text: 'Việc chạy nền nên bạn cứ để trang mở. Xong, các hoá đơn hiện ở danh sách bên dưới.',
   },
-  foot: {
-    count: '{{count}} hoá đơn',
-    total: 'còn nợ tổng {{total}}',
-    noAmount: '{{count}} dòng chưa có số còn nợ',
-    empty: 'Chưa có dòng nào để tạo.',
-    make: 'Tạo {{count}} hoá đơn',
-    makeNone: 'Tạo hoá đơn',
-    making: 'Đang tạo…',
-  },
   change: {
     eyebrow: 'Đổi loại hoá đơn',
     toPurchase: 'Đổi sang hoá đơn Mua?',
@@ -106,7 +140,7 @@ export const messages = {
     title: 'Kết quả',
     failed: '{{count}} dòng chưa tạo được',
     failedHint:
-      'Các dòng này vẫn nằm trong bảng, lý do ghi ở ô bị lỗi. Số dòng ở đây là số dòng đang hiện trên bảng; bấm vào một dòng để đến ngay ô lỗi. Sửa rồi bấm tạo tiếp; các dòng đã tạo xong không bị tạo lại.',
+      'Các dòng này vẫn nằm trong bảng, lý do ghi ở dòng. Bấm một dòng để đến ngay chỗ lỗi. Sửa rồi bấm tạo tiếp; các dòng đã tạo xong không bị tạo lại.',
     row: 'Dòng {{row}} trên bảng',
     go: 'Đến ô lỗi của dòng {{row}}',
     created: 'Đã tạo {{count}} hoá đơn',

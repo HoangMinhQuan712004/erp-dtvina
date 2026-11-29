@@ -15,26 +15,6 @@ export const messages = {
     purchase:
       '{{count}} opening purchase invoices already exist; you owe suppliers {{amount}}. Rows made now add to it.',
   },
-  head: {
-    title: 'Common details',
-    type: 'Invoice type',
-    sales: 'Sales',
-    purchase: 'Purchase',
-    typeHintSales: 'Sales: customers owe you, posted to Receivable.',
-    typeHintPurchase: 'Purchase: you owe suppliers, posted to Payable.',
-    createMissing: 'Create the party if missing',
-    createMissingHint:
-      'On: each row needs only the {{party}} name; one that does not exist yet is created.',
-    customerNoun: 'customer',
-    supplierNoun: 'supplier',
-    costCenter: 'Cost centre',
-    costCenterNoun: 'cost centre',
-    costCenterHint:
-      'The department that carries this amount. A row left empty takes this one, then the company default.',
-    supplierGroup: 'Group of new suppliers',
-    supplierGroupNoun: 'supplier group',
-    supplierGroupHint: 'Suppliers made here are put in this group.',
-  },
   fields: {
     customer: 'Customer',
     supplier: 'Supplier',
@@ -50,14 +30,77 @@ export const messages = {
     qty: 'Quantity',
     costCenter: 'Cost centre',
   },
+  head: {
+    type: 'Invoice type',
+    sales: 'Sales',
+    salesText: 'Customers owe you, posted to Receivable',
+    purchase: 'Purchase',
+    purchaseText: 'You owe suppliers, posted to Payable',
+    createMissingCustomer: 'Create the customer if missing',
+    createMissingSupplier: 'Create the supplier if missing',
+    customerNoun: 'customer',
+    supplierNoun: 'supplier',
+    costCenter: 'Cost centre',
+    costCenterNoun: 'cost centre',
+    supplierGroup: 'Group of new suppliers',
+    supplierGroupNoun: 'supplier group',
+  },
   table: {
     title: 'Opening debts',
-    footer: '{{count}} invoices, {{total}} owed in total',
   },
+  addRow: 'Add a row',
+  rowLabel: 'Row {{number}}',
   row: {
-    accountDefault: 'Company default: {{account}}',
-    accountNone: 'None yet, choose a temporary account',
-    costCenterDefault: 'Company default',
+    accountDefault: 'Empty takes the company’s: {{account}}',
+    accountNone: 'The company has no temporary account, choose one',
+    accountNoun: 'temporary account',
+    costCenterDefault: 'Empty takes the company default',
+    newCustomer: 'New customer name',
+    newSupplier: 'New supplier name',
+  },
+  foot: {
+    make: 'Make {{count}} invoices',
+    makeNone: 'Make invoices',
+    making: 'Making…',
+  },
+  bar: {
+    complete: '{{count}} complete rows, total',
+    start: 'Choose a customer and enter the amount owed to begin',
+    rowLacks: 'Row {{row}} lacks {{what}}',
+    others: '({{count}} more rows)',
+    customer: 'the customer',
+    supplier: 'the supplier',
+    customerName: 'the customer name',
+    supplierName: 'the supplier name',
+    amount: 'the amount',
+    and: ' and ',
+    lacks: 'Lacks {{what}}',
+  },
+  help: {
+    label: 'What the words on this screen mean',
+    invoice: {
+      term: 'Opening invoice',
+      meaning:
+        'An invoice that rebuilds a debt that existed before you started using the software. Once made it is approved and posted at once.',
+    },
+    sales: {
+      term: 'Sales',
+      meaning: 'A customer owes you. The amount is posted to Receivable.',
+    },
+    purchase: {
+      term: 'Purchase',
+      meaning: 'You owe a supplier. The amount is posted to Payable.',
+    },
+    temporary: {
+      term: 'Temporary opening account',
+      meaning:
+        'Where the other side of an opening debt is posted, so the books balance before every opening balance is in. A row left empty takes the company’s temporary account.',
+    },
+    createMissing: {
+      term: 'Create the party if missing',
+      meaning:
+        'On: each row needs only a name; one that is not in the list yet is created.',
+    },
   },
   paste: {
     open: 'Paste from Excel',
@@ -86,15 +129,6 @@ export const messages = {
     label: 'Making {{count}} opening invoices',
     text: 'This runs in the background, so you can leave the page open. When it is done the invoices are listed below.',
   },
-  foot: {
-    count: '{{count}} invoices',
-    total: 'owed in total {{total}}',
-    noAmount: '{{count}} rows have no amount owed',
-    empty: 'No rows to make yet.',
-    make: 'Make {{count}} invoices',
-    makeNone: 'Make invoices',
-    making: 'Making…',
-  },
   change: {
     eyebrow: 'Change the invoice type',
     toPurchase: 'Switch to Purchase invoices?',
@@ -107,7 +141,7 @@ export const messages = {
     title: 'Result',
     failed: '{{count}} rows could not be made',
     failedHint:
-      'These rows stay in the table with the reason on the cell. The row numbers here are the ones the table shows now; press a row to go straight to its cell. Fix them and make again; rows already made are not made twice.',
+      'These rows stay in the table with the reason on the row. Press a row to go straight to the problem. Fix them and make again; rows already made are not made twice.',
     row: 'Row {{row}} of the table',
     go: 'Go to the cell with the error in row {{row}}',
     created: '{{count}} invoices made',

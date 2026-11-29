@@ -480,6 +480,21 @@ function isOnlyDefaults(row: LineDraft): boolean {
   );
 }
 
+/** What a typed row still lacks: the party (its name when the tool makes the missing ones) and a figure that is not 0 (7.2: `party`, `outstanding_amount`). */
+export type Missing = 'party' | 'amount';
+
+export function missingOf(
+  row: LineDraft,
+  createMissingParty: boolean,
+): readonly Missing[] {
+  const v = row.values;
+  const out: Missing[] = [];
+  if (!text(createMissingParty ? v.partyName : v.party)) out.push('party');
+  const amount = amountOf(v.outstandingAmount);
+  if (amount === null || amount === 0) out.push('amount');
+  return out;
+}
+
 export function totalOf(rows: readonly LineDraft[]): number {
   return (
     Math.round(

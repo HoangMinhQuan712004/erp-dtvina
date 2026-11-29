@@ -1,11 +1,11 @@
 import { useApiClient, useSubmission } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
-  CheckCircle2,
   CircleAlert,
+  CircleHelp,
   ClipboardPaste,
   FilePlus2,
-  Info,
+  Loader2,
 } from 'lucide-react';
 import {
   useCallback,
@@ -14,56 +14,76 @@ import {
   useRef,
   useState,
   type ReactElement,
+  type ReactNode,
 } from 'react';
 import { Outlet } from 'react-router';
+import { cn } from 'cn';
 
+import { useAccountingControls } from '#components/accounting-document/frozen-controls';
+import { FrozenDateNote } from '#components/accounting-document/frozen-date';
+import { DatePicker } from '#components/date-picker';
+import {
+  DocBar,
+  DocField,
+  DocLines,
+  DocSection,
+  EDIT_CARD_BELOW_PX,
+  numberInputProps,
+  type DocLineColumn,
+} from '#components/document-form';
+import { ConfirmDialog } from '#components/overlay';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
-import { ConfirmDialog, FormField } from '#components/overlay';
 import { TaskProgress } from '#components/task-progress';
+import { TouchSwitch } from '#components/touch-switch';
 import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
-import { Spinner } from '#components/ui/spinner';
-import { TouchSwitch } from '#components/touch-switch';
-import { useListData } from '#hooks/use-list-data';
+import { Input } from '#components/ui/input';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '#components/ui/popover';
 import { announceDataChange } from '#hooks/use-data-changes';
+import { useListData } from '#hooks/use-list-data';
 import { settleSubmission } from '#hooks/use-submissions';
 
 import { usePageLeave } from '../../../routing/route-leave-boundary.js';
 import { formatAmount, type LineDraft } from '../../catalogs/form-model.js';
-import { ChoiceField } from '../../catalogs/inputs.js';
-import { LinesEditor } from '../../catalogs/lines-editor.js';
-import { LinkPicker } from '../../catalogs/link-picker.js';
 import { CATALOG_ICONS } from '../../catalogs/config.js';
+import { LinkPicker } from '../../catalogs/link-picker.js';
+import { MoneyInput } from '../../catalogs/money-input.js';
 import { useRoutePaths } from '../home/use-route-paths.js';
 import { PasteDialog } from './paste-dialog.js';
 import { Results } from './results.js';
 import {
-  ROW_RULES,
-  ROWS,
-  amountOf,
   bodyOf,
   cellOf,
   filledRows,
-  lineDescription,
-  parentOf,
+  missingOf,
+  partyCatalog,
   settle,
-  spec,
+  sourceOf,
   startOf,
   totalOf,
   type Created,
   type Failed,
   type Head,
   type InvoiceType,
+  type Missing,
   type RowResult,
 } from './model.js';
 
 /**
- * Công nợ đầu kỳ (docs/design/accounting-ui.md 7.5): the debts that stand on the day the books begin, one row each, made into
- * approved invoices that sit on the temporary opening account. The head says what kind (sales or purchase), whether a party that
- * is not yet in the lists is made on the way, and the cost centre of every row that names none. The rows are a table typed in
- * like a sheet, or pasted from one. "Tạo hoá đơn" sends them under one operation key; fewer than 50 answer at once, more run in
- * the background and show their progress. What was made leaves the table and is listed; what failed stays, its reason on its cell.
+ * Công nợ đầu kỳ (docs/design/accounting-ui.md 7.5, accounting-fields/so-va-thanh-toan.md 7.1 and 7.2, ERPNext's Opening Invoice
+ * Creation Tool): the debts that stand on the day the books begin, one row each, made into approved invoices that sit on the
+ * temporary opening account. It is a document frame like the others: the three cells of the head on one row (what kind, whether a
+ * party that is not yet in the lists is made on the way, the cost centre of every row that names none), the rows as the frame's
+ * editable lines, the sticky bar with the count, the sum and the one main button. "Tạo N hoá đơn" never goes grey without a
+ * word: with no complete row it says "Thêm dòng" and goes to the first cell to fill; with an incomplete row it turns the bar red
+ * and says which row lacks what (ERPNext checks every row before it makes any, so nothing is made until they are filled). Fewer
+ * than 50 rows answer at once, more run in the background and show their progress; what was made leaves the table and is listed,
+ * what failed stays with its reason on its row.
  */
 
 /** Fifty rows or more are made in the background (the server's `OPENING_BACKGROUND_FROM`). */
@@ -116,10 +136,14 @@ const fresh = (values: Readonly<Record<string, string>>): LineDraft => {
   return { key: `opening-row-${counter}`, values };
 };
 
+/** A cell that lacks what the row needs (or that the server refused). */
+const INVALID = 'border-destructive ring-destructive/30 ring-2';
+
 export function OpeningInvoicesPage(): ReactElement {
   const { t, i18n } = useTranslation();
   const api = useApiClient();
   const submission = useSubmission();
+  const controls = useAccountingControls();
   const today = useMemo(() => todayText(), []);
   const [head, setHead] = useState<Head>({
     invoiceType: 'sales',
@@ -141,11 +165,28 @@ export function OpeningInvoicesPage(): ReactElement {
   const [refusal, setRefusal] = useState<string>();
   const [pasting, setPasting] = useState(false);
   const [asking, setAsking] = useState<InvoiceType>();
+  // Set by the first press of "Tạo" with a row that lacks something; from then on the red bar and the red cells follow the rows.
+  const [attempted, setAttempted] = useState(false);
+  const [openRow, setOpenRow] = useState<string | null>(null);
+  const [column, setColumn] = useState<HTMLDivElement | null>(null);
+  const [width, setWidth] = useState(0);
   const sentRef = useRef<readonly LineDraft[]>([]);
   const headRef = useRef(head);
   useEffect(() => {
     headRef.current = head;
   });
+  useEffect(() => {
+    if (!column || typeof ResizeObserver === 'undefined') return;
+    const measure = (): void => setWidth(column.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(column);
+    return () => observer.disconnect();
+  }, [column]);
+  const layout: 'table' | 'card' =
+    width === 0 || width >= EDIT_CARD_BELOW_PX ? 'table' : 'card';
+  // A purchase table has a sixth column; below 68rem of pane it would not fit beside the others, so that date joins the strip.
+  const dateColumn = width === 0 || width >= 1088;
 
   const summary = useListData<{ data: Summary }>(
     'accounting/openingInvoices/summary',
@@ -158,20 +199,39 @@ export function OpeningInvoicesPage(): ReactElement {
   const money = (value: number) => formatAmount(String(value), i18n.language);
   const purchase = head.invoiceType === 'purchase';
   const locked = busy || run !== undefined;
+  const kindKey = purchase ? 'purchaseInvoice' : 'salesInvoice';
+
+  // The rows that hold something and lack the party or the figure, by the position they have on the table.
+  const incomplete = useMemo(
+    () =>
+      rows.flatMap((row, index) => {
+        if (!filledRows([row]).length) return [];
+        const lacks = missingOf(row, head.createMissingParty);
+        return lacks.length ? [{ row, position: index + 1, lacks }] : [];
+      }),
+    [head.createMissingParty, rows],
+  );
+  const complete = typed.length - incomplete.length;
+  const lacksOf = (key: string): readonly Missing[] =>
+    attempted
+      ? (incomplete.find((item) => item.row.key === key)?.lacks ?? [])
+      : [];
 
   // A row that is still in the table and was refused shows why on its cell until the person changes that row.
   const refused = useMemo(() => {
     const byKey = new Map(failed.map((item) => [item.key, item] as const));
-    const problems: Record<string, string> = {};
-    rows.forEach((row, index) => {
+    const problems: Record<string, { cell: string; message: string }> = {};
+    rows.forEach((row) => {
       const item = byKey.get(row.key);
       if (!item) return;
-      const cell =
-        cellOf(item.field) ?? (head.createMissingParty ? 'partyName' : 'party');
-      problems[`lines.${ROWS}.${index}.${cell}`] = t(
-        `docs.errors.${item.reason}`,
-        { defaultValue: item.message },
-      );
+      problems[row.key] = {
+        cell:
+          cellOf(item.field) ??
+          (head.createMissingParty ? 'partyName' : 'party'),
+        message: t(`docs.errors.${item.reason}`, {
+          defaultValue: item.message,
+        }),
+      };
     });
     return problems;
   }, [failed, head.createMissingParty, rows, t]);
@@ -186,58 +246,37 @@ export function OpeningInvoicesPage(): ReactElement {
       }),
     [failed, rows],
   );
-  /** Brings the refused row into view and puts the cursor on the cell that holds the reason. */
-  function goToRow(key: string): void {
+
+  /** Brings a row into view and puts the cursor on its cell that holds the reason, or else on its first empty cell. */
+  function goToRow(key: string, cell?: string): void {
     const row = document.querySelector<HTMLElement>(
-      `[data-slot="opening-row"][data-line-key="${CSS.escape(key)}"]`,
+      `[data-doc-row="${CSS.escape(key)}"]`,
     );
     if (!row) return;
     row.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
-    const cell =
+    const target =
+      (cell
+        ? row.querySelector<HTMLElement>(
+            `[data-opening-cell="${cell}"] input, [data-opening-cell="${cell}"] button`,
+          )
+        : null) ??
       row.querySelector<HTMLElement>('[aria-invalid="true"]') ??
       row.querySelector<HTMLElement>('input, button');
-    cell?.focus({ preventScroll: true });
+    target?.focus({ preventScroll: true });
   }
+
+  /** The first cell of an incomplete row that wants filling. */
+  const cellToFix = (item: { readonly lacks: readonly Missing[] }): string =>
+    item.lacks[0] === 'party'
+      ? head.createMissingParty
+        ? 'partyName'
+        : 'party'
+      : 'outstandingAmount';
 
   const dirty = typed.length > 0;
   usePageLeave(dirty && !busy, busy, () => {
     setRows([]);
   });
-
-  const lineDescribed = useMemo(
-    () => lineDescription(head.invoiceType),
-    [head.invoiceType],
-  );
-  const lineSpec = useMemo(
-    () =>
-      spec(head.invoiceType, today, (list, translate) => {
-        const filled = filledRows(list);
-        if (!filled.length) return undefined;
-        return {
-          text: translate('accountingOpening.table.footer', {
-            count: filled.length,
-            total: formatAmount(String(totalOf(filled)), i18n.language),
-          }),
-          invalid: false,
-        };
-      }),
-    [head.invoiceType, i18n.language, today],
-  );
-  const hints = useMemo(
-    () => ({
-      texts: {
-        [`${ROWS}.temporaryOpeningAccount`]: summary.data?.data
-          .temporaryOpeningAccount
-          ? t('accountingOpening.row.accountDefault', {
-              account:
-                `${summary.data.data.temporaryOpeningAccount.number ?? ''} ${summary.data.data.temporaryOpeningAccount.name}`.trim(),
-            })
-          : t('accountingOpening.row.accountNone'),
-        [`${ROWS}.costCenter`]: t('accountingOpening.row.costCenterDefault'),
-      },
-    }),
-    [summary.data, t],
-  );
 
   const changeRows = useCallback(
     (next: readonly LineDraft[]) => {
@@ -257,9 +296,16 @@ export function OpeningInvoicesPage(): ReactElement {
     },
     [rows],
   );
+  const setCell = (row: LineDraft, name: string, value: string): void =>
+    changeRows(
+      rows.map((item) =>
+        item.key === row.key
+          ? { ...item, values: { ...item.values, [name]: value } }
+          : item,
+      ),
+    );
 
-  function chooseType(next: string) {
-    if (next !== 'sales' && next !== 'purchase') return;
+  function chooseType(next: InvoiceType) {
     if (next === head.invoiceType) return;
     if (typed.length > 0) {
       setAsking(next);
@@ -273,6 +319,7 @@ export function OpeningInvoicesPage(): ReactElement {
     setFailed([]);
     setRefusal(undefined);
     setAsking(undefined);
+    setAttempted(false);
   }
 
   /** Puts what an answer says onto the table: what was made leaves it, what was refused stays with its reason. */
@@ -334,13 +381,28 @@ export function OpeningInvoicesPage(): ReactElement {
   }, [api, runId]);
 
   async function create() {
-    const sent = filledRows(rows);
-    if (!sent.length || busy) return;
+    if (busy) return;
+    // Nothing to make yet: the button leads to the cell to fill, it does not sit grey.
+    if (typed.length === 0) {
+      const first = rows[0];
+      if (!first) setRows([fresh(startOf(today))]);
+      else goToRow(first.key, head.createMissingParty ? 'partyName' : 'party');
+      return;
+    }
+    // ERPNext checks every row before it makes one (`get_invoices`): a row that lacks something is shown, nothing is made.
+    if (incomplete.length) {
+      setAttempted(true);
+      const [firstMissing] = incomplete;
+      if (firstMissing) goToRow(firstMissing.row.key, cellToFix(firstMissing));
+      return;
+    }
+    const sent = typed;
     sentRef.current = sent;
     const body = bodyOf(headRef.current, sent);
     const path = 'accounting/openingInvoices';
     setBusy(true);
     setRefusal(undefined);
+    setAttempted(false);
     try {
       const answer = await submission.run({ path, body }, (key, signal) =>
         api
@@ -375,262 +437,729 @@ export function OpeningInvoicesPage(): ReactElement {
     }
   }
 
-  const count = typed.length;
-  const amountMissing = typed.filter(
-    (row) => amountOf(row.values.outstandingAmount) === null,
-  ).length;
-  const sales = summary.data?.data.sales;
-  const bought = summary.data?.data.purchase;
-  const existing = purchase ? bought : sales;
+  const existing =
+    (purchase ? summary.data?.data.purchase : summary.data?.data.sales) ??
+    undefined;
+  const account = summary.data?.data.temporaryOpeningAccount;
+  const accountText = account
+    ? `${account.number ?? ''} ${account.name}`.trim()
+    : '';
+  const frozenDay = controls.frozenTillDate
+    ? rows
+        .map((row) => row.values.postingDate)
+        .find(
+          (day) => day && day.slice(0, 10) <= (controls.frozenTillDate ?? ''),
+        )
+    : undefined;
 
-  return (
-    <PageContainer>
-      <PageHeader
-        title={t('accountingOpening.title')}
-        description={t('accountingOpening.description')}
-        icon={FilePlus2}
-        tone='green'
-      />
-      <div
-        data-slot='opening-tool'
-        className='flex min-w-0 flex-col gap-5 pb-24'
-      >
-        {summary.data && !summary.data.data.temporaryOpeningAccount ? (
-          <Alert variant='destructive' data-slot='opening-no-account'>
-            <CircleAlert />
-            <AlertTitle>{t('accountingOpening.noAccount.title')}</AlertTitle>
-            <AlertDescription>
-              {t('accountingOpening.noAccount.text')}
-            </AlertDescription>
-          </Alert>
-        ) : existing && existing.invoices > 0 ? (
-          <p
-            data-slot='opening-existing'
-            className='flex items-start gap-2 text-[13px] text-muted-foreground'
-          >
-            <Info aria-hidden className='mt-0.5 size-4 shrink-0' />
-            <span>
-              {t(
-                purchase
-                  ? 'accountingOpening.existing.purchase'
-                  : 'accountingOpening.existing.sales',
-                {
-                  count: existing.invoices,
-                  amount: money(existing.outstanding),
-                },
-              )}
-            </span>
-          </p>
-        ) : null}
+  // ---- The columns ------------------------------------------------------------------------------------------------------
+  const partyLabel = t(
+    head.createMissingParty
+      ? 'accountingOpening.fields.partyName'
+      : purchase
+        ? 'accountingOpening.fields.supplier'
+        : 'accountingOpening.fields.customer',
+  );
+  const columns = useMemo<readonly DocLineColumn[]>(
+    () => [
+      {
+        key: 'party',
+        header: partyLabel,
+        role: 'name',
+        width: 'minmax(11rem,2fr)',
+      },
+      {
+        key: 'invoiceNumber',
+        header: t('accountingOpening.fields.invoiceNumber'),
+        role: 'text',
+        width: 'minmax(7.5rem,1fr)',
+      },
+      {
+        key: 'postingDate',
+        header: t('accountingOpening.fields.postingDate'),
+        role: 'text',
+        width: '9.75rem',
+        cardHidden: true,
+      },
+      {
+        key: 'dueDate',
+        header: t('accountingOpening.fields.dueDate'),
+        role: 'text',
+        width: '9.75rem',
+        cardHidden: true,
+      },
+      ...(purchase && dateColumn
+        ? [
+            {
+              key: 'supplierInvoiceDate',
+              header: t('accountingOpening.fields.supplierInvoiceDate'),
+              role: 'text' as const,
+              width: '9.75rem',
+              cardHidden: true,
+            },
+          ]
+        : []),
+      {
+        key: 'outstandingAmount',
+        header: t('accountingOpening.fields.outstandingAmountHeading'),
+        role: 'amount',
+        width: 'minmax(9rem,max-content)',
+      },
+    ],
+    [partyLabel, purchase, dateColumn, t],
+  );
 
-        <section
-          aria-label={t('accountingOpening.head.title')}
-          data-slot='opening-head'
-          className='grid min-w-0 gap-4 @container sm:grid-cols-2 lg:grid-cols-4'
-        >
-          <FormField
-            id='opening-type'
-            label={t('accountingOpening.head.type')}
-            hint={t(
-              purchase
-                ? 'accountingOpening.head.typeHintPurchase'
-                : 'accountingOpening.head.typeHintSales',
-            )}
-          >
-            <ChoiceField
-              id='opening-type'
-              label={t('accountingOpening.head.type')}
-              value={head.invoiceType}
+  const cellId = (row: LineDraft, name: string): string =>
+    `opening-${row.key}-${name}`;
+
+  const renderCell = (
+    row: LineDraft,
+    column: DocLineColumn,
+    index: number,
+    shape: 'table' | 'card',
+  ): ReactNode => {
+    const v = row.values;
+    const lacks = lacksOf(row.key);
+    const refusedCell = refused[row.key]?.cell;
+    const invalid = (name: string, missing?: Missing): boolean =>
+      refusedCell === name ||
+      (missing !== undefined && lacks.includes(missing));
+    const bare = shape === 'table';
+    const label = (field: string): string =>
+      `${t(`accountingOpening.fields.${field}`)} ${index + 1}`;
+    const date = (name: 'postingDate' | 'dueDate' | 'supplierInvoiceDate') => (
+      <div data-opening-cell={name} className='w-full min-w-0'>
+        <DatePicker
+          id={cellId(row, name)}
+          label={label(name)}
+          value={v[name] ?? ''}
+          disabled={locked}
+          clearable={name === 'supplierInvoiceDate'}
+          placeholder={t('datePicker.placeholder')}
+          onChange={(next) => setCell(row, name, next)}
+        />
+      </div>
+    );
+    switch (column.key) {
+      case 'party':
+        return head.createMissingParty ? (
+          <div data-opening-cell='partyName' className='w-full min-w-0'>
+            <Input
+              id={cellId(row, 'partyName')}
+              aria-label={label('partyName')}
+              autoComplete='off'
+              maxLength={140}
               disabled={locked}
-              options={[
-                { value: 'sales', label: t('accountingOpening.head.sales') },
-                {
-                  value: 'purchase',
-                  label: t('accountingOpening.head.purchase'),
-                },
-              ]}
-              onChange={chooseType}
+              placeholder={t(
+                purchase
+                  ? 'accountingOpening.row.newSupplier'
+                  : 'accountingOpening.row.newCustomer',
+              )}
+              aria-invalid={invalid('partyName', 'party') || undefined}
+              className={cn(
+                'pointer-coarse:h-11',
+                invalid('partyName', 'party') && INVALID,
+              )}
+              value={v.partyName ?? ''}
+              onChange={(event) =>
+                setCell(row, 'partyName', event.target.value)
+              }
             />
-          </FormField>
-          <FormField
-            id='opening-missing'
-            label={t('accountingOpening.head.createMissing')}
-            hint={t('accountingOpening.head.createMissingHint', {
-              party: t(
+          </div>
+        ) : (
+          <div data-opening-cell='party' className='w-full min-w-0'>
+            <LinkPicker
+              target={partyCatalog(head.invoiceType)}
+              id={cellId(row, 'party')}
+              label={label(purchase ? 'supplier' : 'customer')}
+              noun={t(
                 purchase
                   ? 'accountingOpening.head.supplierNoun'
                   : 'accountingOpening.head.customerNoun',
-              ),
-            })}
-          >
-            <TouchSwitch
-              id='opening-missing'
-              ariaLabel={t('accountingOpening.head.createMissing')}
-              checked={head.createMissingParty}
-              disabled={locked}
-              onCheckedChange={(checked) =>
-                setHead({ ...head, createMissingParty: checked })
-              }
-              label={t(
-                head.createMissingParty
-                  ? 'dataTable.filter.yes'
-                  : 'dataTable.filter.no',
               )}
+              source={sourceOf(head.invoiceType, 'party') ?? ''}
+              noCreate
+              value={v.party || null}
+              onChange={(next) => setCell(row, 'party', next ?? '')}
+              disabled={locked}
+              clearable
+              invalid={invalid('party', 'party')}
+              icon={CATALOG_ICONS[partyCatalog(head.invoiceType)]}
+              tone='green'
+              bare={bare}
             />
-          </FormField>
-          <FormField
-            id='opening-cost-center'
-            label={t('accountingOpening.head.costCenter')}
-            optional
-            hint={t('accountingOpening.head.costCenterHint')}
-          >
+          </div>
+        );
+      case 'invoiceNumber':
+        return (
+          <div data-opening-cell='invoiceNumber' className='w-full min-w-0'>
+            <Input
+              id={cellId(row, 'invoiceNumber')}
+              aria-label={label('invoiceNumber')}
+              autoComplete='off'
+              maxLength={140}
+              disabled={locked}
+              aria-invalid={invalid('invoiceNumber') || undefined}
+              className={cn(
+                'pointer-coarse:h-11',
+                invalid('invoiceNumber') && INVALID,
+              )}
+              value={v.invoiceNumber ?? ''}
+              onChange={(event) =>
+                setCell(row, 'invoiceNumber', event.target.value)
+              }
+            />
+          </div>
+        );
+      case 'postingDate':
+      case 'dueDate':
+      case 'supplierInvoiceDate':
+        return date(column.key);
+      default:
+        return (
+          <div data-opening-cell='outstandingAmount' className='w-full min-w-0'>
+            <MoneyInput
+              id={cellId(row, 'outstandingAmount')}
+              label={label('outstandingAmount')}
+              value={v.outstandingAmount ?? ''}
+              onChange={(next) => setCell(row, 'outstandingAmount', next)}
+              invalid={invalid('outstandingAmount', 'amount')}
+              readOnly={locked}
+              suffixClassName='hidden'
+            />
+          </div>
+        );
+    }
+  };
+
+  /** The strip of a row: what 7.2 has besides the table's cells (and the dates, when the rows are cards). */
+  const expansion = (row: LineDraft, index: number): ReactNode => {
+    const v = row.values;
+    const refusedCell = refused[row.key]?.cell;
+    const text = (
+      name: 'itemName' | 'qty',
+      props: { readonly inputMode?: 'decimal'; readonly max: number },
+    ): ReactElement => (
+      <DocField
+        key={name}
+        label={t(`accountingOpening.fields.${name}`)}
+        htmlFor={cellId(row, name)}
+      >
+        <div data-opening-cell={name}>
+          <Input
+            id={cellId(row, name)}
+            autoComplete='off'
+            maxLength={props.max}
+            disabled={locked}
+            aria-invalid={refusedCell === name || undefined}
+            {...(name === 'qty' ? numberInputProps('decimal') : {})}
+            className={cn(
+              'pointer-coarse:h-11',
+              name === 'qty' && 'text-right tabular-nums',
+              refusedCell === name && INVALID,
+            )}
+            value={v[name] ?? ''}
+            onChange={(event) => setCell(row, name, event.target.value)}
+          />
+        </div>
+      </DocField>
+    );
+    const dateField = (
+      name: 'postingDate' | 'dueDate' | 'supplierInvoiceDate',
+    ): ReactElement => (
+      <DocField
+        key={name}
+        label={t(`accountingOpening.fields.${name}`)}
+        htmlFor={cellId(row, name)}
+      >
+        <DatePicker
+          id={cellId(row, name)}
+          label={`${t(`accountingOpening.fields.${name}`)} ${index + 1}`}
+          value={v[name] ?? ''}
+          disabled={locked}
+          clearable={name === 'supplierInvoiceDate'}
+          placeholder={t('datePicker.placeholder')}
+          onChange={(next) => setCell(row, name, next)}
+        />
+      </DocField>
+    );
+    return (
+      <>
+        {layout === 'card' ? dateField('postingDate') : null}
+        {layout === 'card' ? dateField('dueDate') : null}
+        {purchase && (layout === 'card' || !dateColumn)
+          ? dateField('supplierInvoiceDate')
+          : null}
+        <DocField
+          label={t('accountingOpening.fields.temporaryOpeningAccount')}
+          htmlFor={cellId(row, 'temporaryOpeningAccount')}
+          span={2}
+          hint={
+            v.temporaryOpeningAccount
+              ? undefined
+              : account
+                ? t('accountingOpening.row.accountDefault', {
+                    account: accountText,
+                  })
+                : t('accountingOpening.row.accountNone')
+          }
+        >
+          <div data-opening-cell='temporaryOpeningAccount'>
+            <LinkPicker
+              target='account'
+              id={cellId(row, 'temporaryOpeningAccount')}
+              label={`${t('accountingOpening.fields.temporaryOpeningAccount')} ${index + 1}`}
+              noun={t('accountingOpening.row.accountNoun')}
+              source={
+                sourceOf(head.invoiceType, 'temporaryOpeningAccount') ?? ''
+              }
+              query={{ accountType: 'temporary' }}
+              noCreate
+              value={v.temporaryOpeningAccount || null}
+              onChange={(next) =>
+                setCell(row, 'temporaryOpeningAccount', next ?? '')
+              }
+              disabled={locked}
+              clearable
+              invalid={refusedCell === 'temporaryOpeningAccount'}
+              icon={CATALOG_ICONS.account}
+              tone='green'
+            />
+          </div>
+        </DocField>
+        {text('itemName', { max: 140 })}
+        {text('qty', { inputMode: 'decimal', max: 20 })}
+        <DocField
+          label={t('accountingOpening.fields.costCenter')}
+          htmlFor={cellId(row, 'costCenter')}
+          span={2}
+          hint={
+            v.costCenter
+              ? undefined
+              : t('accountingOpening.row.costCenterDefault')
+          }
+        >
+          <div data-opening-cell='costCenter'>
             <LinkPicker
               target='costCenter'
-              id='opening-cost-center'
-              label={t('accountingOpening.head.costCenter')}
+              id={cellId(row, 'costCenter')}
+              label={`${t('accountingOpening.fields.costCenter')} ${index + 1}`}
               noun={t('accountingOpening.head.costCenterNoun')}
-              source={`documents/${purchase ? 'purchaseInvoice' : 'salesInvoice'}/options/costCenter`}
+              source={sourceOf(head.invoiceType, 'costCenter') ?? ''}
               noCreate
-              value={head.costCenter || null}
-              onChange={(id) => setHead({ ...head, costCenter: id ?? '' })}
+              value={v.costCenter || null}
+              onChange={(next) => setCell(row, 'costCenter', next ?? '')}
               disabled={locked}
               clearable
               icon={CATALOG_ICONS.costCenter}
               tone='green'
             />
-          </FormField>
-          {purchase && head.createMissingParty ? (
-            <FormField
-              id='opening-supplier-group'
-              label={t('accountingOpening.head.supplierGroup')}
-              hint={t('accountingOpening.head.supplierGroupHint')}
-            >
-              <LinkPicker
-                target='supplierGroup'
-                id='opening-supplier-group'
-                label={t('accountingOpening.head.supplierGroup')}
-                noun={t('accountingOpening.head.supplierGroupNoun')}
-                source='documents/supplier/options/supplierGroup'
-                noCreate
-                value={head.supplierGroup || null}
-                onChange={(id) => setHead({ ...head, supplierGroup: id ?? '' })}
-                disabled={locked}
-                icon={CATALOG_ICONS.supplierGroup}
-                tone='green'
-              />
-            </FormField>
-          ) : null}
-        </section>
-
-        <section
-          aria-label={t('accountingOpening.table.title')}
-          data-slot='opening-table'
-          className='flex min-w-0 flex-col gap-2'
-        >
-          <div className='flex justify-end'>
-            <Button
-              type='button'
-              variant='outline'
-              disabled={locked}
-              onClick={() => setPasting(true)}
-              data-action='paste-rows'
-              className='pointer-coarse:h-11'
-            >
-              <ClipboardPaste aria-hidden />
-              {t('accountingOpening.paste.open')}
-            </Button>
           </div>
-          <LinesEditor
-            key={head.invoiceType}
-            spec={lineSpec}
-            place={{ module: 'accounting' }}
-            catalog={purchase ? 'purchaseInvoice' : 'salesInvoice'}
-            line={lineDescribed}
-            rows={rows}
-            onChange={locked ? undefined : changeRows}
-            problems={refused}
-            rules={ROW_RULES}
-            parent={parentOf(head)}
-            hints={hints}
-          />
-        </section>
+        </DocField>
+      </>
+    );
+  };
 
-        {run ? (
-          <TaskProgress
-            status={run.done > 0 ? 'running' : 'queued'}
-            label={t('accountingOpening.progress.label', {
-              count: run.total,
-            })}
-            processed={run.done}
-            total={run.total}
-            continuesInBackground
-            message={t('accountingOpening.progress.text')}
-          />
-        ) : null}
+  // Error text of a row, under it: a refusal of the server, or what the row still lacks once "Tạo" was pressed.
+  const rowErrors: Record<string, string> = {};
+  for (const row of rows) {
+    const refusedRow = refused[row.key];
+    const lacks = lacksOf(row.key);
+    if (refusedRow) rowErrors[row.key] = refusedRow.message;
+    else if (lacks.length)
+      rowErrors[row.key] = t('accountingOpening.bar.lacks', {
+        what: whatLacks(lacks),
+      });
+  }
+  function whatLacks(lacks: readonly Missing[]): string {
+    const party = head.createMissingParty
+      ? purchase
+        ? 'accountingOpening.bar.supplierName'
+        : 'accountingOpening.bar.customerName'
+      : purchase
+        ? 'accountingOpening.bar.supplier'
+        : 'accountingOpening.bar.customer';
+    return lacks
+      .map((item) =>
+        t(item === 'amount' ? 'accountingOpening.bar.amount' : party),
+      )
+      .join(t('accountingOpening.bar.and'));
+  }
 
-        {refusal ? (
-          <Alert variant='destructive' role='alert' data-slot='opening-refusal'>
-            <CircleAlert />
-            <AlertTitle>{refusal}</AlertTitle>
-          </Alert>
-        ) : null}
-
-        <Results
-          created={created}
-          failed={placedFailures}
-          ownPath={ownPath}
-          onGo={goToRow}
-        />
-        <Outlet />
-      </div>
-
+  // ---- The head: three cells on one row ----------------------------------------------------------------------------------
+  const kinds: readonly {
+    readonly value: InvoiceType;
+    readonly title: string;
+    readonly text: string;
+  }[] = [
+    {
+      value: 'sales',
+      title: t('accountingOpening.head.sales'),
+      text: t('accountingOpening.head.salesText'),
+    },
+    {
+      value: 'purchase',
+      title: t('accountingOpening.head.purchase'),
+      text: t('accountingOpening.head.purchaseText'),
+    },
+  ];
+  const top = (
+    <div
+      data-slot='opening-head'
+      className='grid min-w-0 items-end gap-x-6 gap-y-3 @min-[48rem]/doc:grid-cols-[auto_auto_minmax(14rem,22rem)]'
+    >
       <div
-        data-slot='opening-foot'
-        className='sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t bg-background/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:mx-0 sm:rounded-lg sm:border'
+        role='radiogroup'
+        aria-label={t('accountingOpening.head.type')}
+        data-slot='opening-type'
+        className='inline-flex w-full gap-0.5 rounded-lg bg-muted p-0.5 @min-[48rem]/doc:w-fit'
       >
-        <p
-          className='min-w-0 text-sm'
-          role='status'
-          aria-live='polite'
-          data-slot='opening-summary'
-        >
-          {count > 0 ? (
-            <>
-              <span className='font-medium'>
-                {t('accountingOpening.foot.count', { count })}
+        {kinds.map((kind) => {
+          const on = kind.value === head.invoiceType;
+          return (
+            <button
+              key={kind.value}
+              type='button'
+              role='radio'
+              aria-checked={on}
+              disabled={locked}
+              data-kind={kind.value}
+              onClick={() => chooseType(kind.value)}
+              className={cn(
+                'grid min-w-0 flex-1 cursor-pointer content-center rounded-md px-3 py-1.5 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-12 disabled:cursor-default',
+                on
+                  ? 'bg-card text-foreground shadow-xs'
+                  : 'text-muted-foreground',
+              )}
+            >
+              <span className='text-[13px] font-medium'>{kind.title}</span>
+              <span className='hidden text-xs leading-4 font-normal text-muted-foreground @min-[40rem]/doc:block'>
+                {kind.text}
               </span>
-              <span className='text-muted-foreground'>
-                {' '}
-                {t('accountingOpening.foot.total', { total: money(total) })}
-              </span>
-              {amountMissing > 0 ? (
-                <span className='block text-xs text-(--status-warning)'>
-                  {t('accountingOpening.foot.noAmount', {
-                    count: amountMissing,
-                  })}
-                </span>
-              ) : null}
-            </>
-          ) : (
-            <span className='text-muted-foreground'>
-              {t('accountingOpening.foot.empty')}
-            </span>
+            </button>
+          );
+        })}
+      </div>
+      <div className='flex min-h-9 items-center'>
+        <TouchSwitch
+          id='opening-missing'
+          checked={head.createMissingParty}
+          disabled={locked}
+          onCheckedChange={(checked) =>
+            setHead({ ...head, createMissingParty: checked })
+          }
+          label={t(
+            purchase
+              ? 'accountingOpening.head.createMissingSupplier'
+              : 'accountingOpening.head.createMissingCustomer',
           )}
+        />
+      </div>
+      <DocField
+        label={t('accountingOpening.head.costCenter')}
+        htmlFor='opening-cost-center'
+      >
+        <LinkPicker
+          target='costCenter'
+          id='opening-cost-center'
+          label={t('accountingOpening.head.costCenter')}
+          noun={t('accountingOpening.head.costCenterNoun')}
+          source={`documents/${kindKey}/options/costCenter`}
+          noCreate
+          value={head.costCenter || null}
+          onChange={(id) => setHead({ ...head, costCenter: id ?? '' })}
+          disabled={locked}
+          clearable
+          icon={CATALOG_ICONS.costCenter}
+          tone='green'
+        />
+        <p className='sr-only'>
+          {t('accountingOpening.row.costCenterDefault')}
         </p>
-        <Button
-          type='button'
-          disabled={count === 0 || busy}
-          onClick={() => void create()}
-          data-action='create-opening'
-          className='min-w-40 pointer-coarse:h-11'
+      </DocField>
+      {purchase && head.createMissingParty ? (
+        <DocField
+          label={t('accountingOpening.head.supplierGroup')}
+          htmlFor='opening-supplier-group'
+          required
+          className='@min-[48rem]/doc:col-span-3 @min-[48rem]/doc:max-w-sm'
         >
-          {busy ? <Spinner aria-hidden /> : <CheckCircle2 aria-hidden />}
-          {busy
-            ? t('accountingOpening.foot.making')
-            : count > 0
-              ? t('accountingOpening.foot.make', { count })
-              : t('accountingOpening.foot.makeNone')}
-        </Button>
+          <LinkPicker
+            target='supplierGroup'
+            id='opening-supplier-group'
+            label={t('accountingOpening.head.supplierGroup')}
+            noun={t('accountingOpening.head.supplierGroupNoun')}
+            source='documents/supplier/options/supplierGroup'
+            noCreate
+            value={head.supplierGroup || null}
+            onChange={(id) => setHead({ ...head, supplierGroup: id ?? '' })}
+            disabled={locked}
+            icon={CATALOG_ICONS.supplierGroup}
+            tone='green'
+          />
+        </DocField>
+      ) : null}
+    </div>
+  );
+
+  // ---- The lines -----------------------------------------------------------------------------------------------------------
+  const lines = (
+    <DocSection title={t('accountingOpening.table.title')} count={rows.length}>
+      <div ref={setColumn} data-slot='opening-table' className='min-w-0'>
+        <DocLines<LineDraft & { readonly id: string }>
+          mode='edit'
+          layout={layout}
+          rows={rows.map((row) => ({ ...row, id: row.key }))}
+          columns={columns}
+          renderCell={(row, col, index, shape) =>
+            renderCell(row, col, index, shape)
+          }
+          renderExpansion={(row, index) => expansion(row, index)}
+          addLabel={t('accountingOpening.addRow')}
+          onAdd={
+            locked
+              ? undefined
+              : () => changeRows([...rows, fresh(startOf(today))])
+          }
+          onRemove={
+            locked
+              ? undefined
+              : (row) => changeRows(rows.filter((item) => item.key !== row.id))
+          }
+          rowErrors={rowErrors}
+          openRowId={openRow}
+          onOpenRowChange={setOpenRow}
+          rowLabel={(_row, index) =>
+            t('accountingOpening.rowLabel', { number: index + 1 })
+          }
+        />
+      </div>
+      {frozenDay ? (
+        <p className='text-[13px]' data-slot='opening-frozen'>
+          <FrozenDateNote posting={frozenDay} controls={controls} />
+        </p>
+      ) : null}
+    </DocSection>
+  );
+
+  const after = (
+    <>
+      {run ? (
+        <TaskProgress
+          status={run.done > 0 ? 'running' : 'queued'}
+          label={t('accountingOpening.progress.label', { count: run.total })}
+          processed={run.done}
+          total={run.total}
+          continuesInBackground
+          message={t('accountingOpening.progress.text')}
+        />
+      ) : null}
+      {refusal ? (
+        <Alert variant='destructive' role='alert' data-slot='opening-refusal'>
+          <CircleAlert />
+          <AlertTitle>{refusal}</AlertTitle>
+        </Alert>
+      ) : null}
+      <Results
+        created={created}
+        failed={placedFailures}
+        ownPath={ownPath}
+        onGo={(key) => goToRow(key)}
+      />
+    </>
+  );
+
+  // ---- The bar ----------------------------------------------------------------------------------------------------------
+  const redBar = attempted && incomplete.length > 0;
+  const first = incomplete[0];
+  const barSummary =
+    redBar && first ? (
+      <button
+        type='button'
+        data-slot='opening-bar-missing'
+        onClick={() => goToRow(first.row.key, cellToFix(first))}
+        className='flex min-w-0 items-start gap-1.5 text-left text-sm font-medium text-destructive underline-offset-2 hover:underline pointer-coarse:min-h-11 pointer-coarse:items-center'
+      >
+        <CircleAlert aria-hidden className='mt-0.5 size-4 shrink-0' />
+        <span className='min-w-0'>
+          {t('accountingOpening.bar.rowLacks', {
+            row: first.position,
+            what: whatLacks(first.lacks),
+          })}
+          {incomplete.length > 1
+            ? ` ${t('accountingOpening.bar.others', { count: incomplete.length - 1 })}`
+            : ''}
+        </span>
+      </button>
+    ) : (
+      <div
+        role='status'
+        aria-live='polite'
+        data-slot='opening-summary'
+        className='flex min-w-0 flex-wrap items-baseline gap-x-5 gap-y-0.5'
+      >
+        {typed.length > 0 ? (
+          <span className='grid min-w-0'>
+            <span className='text-xs text-muted-foreground'>
+              {t('accountingOpening.bar.complete', { count: complete })}
+            </span>
+            <span className='text-base leading-6 font-bold whitespace-nowrap tabular-nums'>
+              {money(total)}
+            </span>
+          </span>
+        ) : (
+          <span className='text-muted-foreground'>
+            {t('accountingOpening.bar.start')}
+          </span>
+        )}
+        {existing && existing.invoices > 0 ? (
+          <span
+            data-slot='opening-existing'
+            className='hidden min-w-0 text-[13px] text-muted-foreground @min-[48rem]/doc:inline'
+          >
+            {t(
+              purchase
+                ? 'accountingOpening.existing.purchase'
+                : 'accountingOpening.existing.sales',
+              { count: existing.invoices, amount: money(existing.outstanding) },
+            )}
+          </span>
+        ) : null}
+      </div>
+    );
+  const bar = (
+    <div
+      data-slot='opening-foot'
+      className={cn('sticky bottom-0 z-10 px-3 pb-3 @min-[40rem]/doc:px-6')}
+    >
+      <DocBar
+        className={cn(
+          'static rounded-xl border px-3 shadow-sm @min-[40rem]/doc:px-4',
+          redBar && 'border-destructive bg-destructive/10',
+        )}
+        summary={barSummary}
+        total={undefined}
+        primary={
+          busy
+            ? {
+                label: t('accountingOpening.foot.making'),
+                onSelect: () => undefined,
+                disabled: true,
+              }
+            : typed.length === 0
+              ? {
+                  label: t('accountingOpening.addRow'),
+                  onSelect: () => void create(),
+                }
+              : {
+                  label:
+                    complete > 0
+                      ? t('accountingOpening.foot.make', { count: complete })
+                      : t('accountingOpening.foot.makeNone'),
+                  shortcut: 'Ctrl S',
+                  onSelect: () => void create(),
+                }
+        }
+      />
+    </div>
+  );
+
+  const help = (
+    <Popover>
+      <PopoverTrigger
+        render={
+          <Button
+            type='button'
+            variant='ghost'
+            size='icon'
+            className='pointer-coarse:size-11'
+            data-slot='opening-help'
+            aria-label={t('accountingOpening.help.label')}
+            title={t('accountingOpening.help.label')}
+          />
+        }
+      >
+        <CircleHelp aria-hidden />
+      </PopoverTrigger>
+      <PopoverContent
+        align='start'
+        data-slot='opening-reading'
+        className='max-h-[70dvh] w-[min(28rem,calc(100vw-2rem))] overflow-y-auto text-sm'
+      >
+        <p className='text-muted-foreground'>
+          {t('accountingOpening.description')}
+        </p>
+        <dl className='mt-3 grid gap-2'>
+          {(
+            [
+              'invoice',
+              'sales',
+              'purchase',
+              'temporary',
+              'createMissing',
+            ] as const
+          ).map((term) => (
+            <div key={term}>
+              <dt className='font-medium text-foreground'>
+                {t(`accountingOpening.help.${term}.term`)}
+              </dt>
+              <dd className='text-muted-foreground'>
+                {t(`accountingOpening.help.${term}.meaning`)}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </PopoverContent>
+    </Popover>
+  );
+
+  return (
+    <PageContainer data-slot='opening-page'>
+      <PageHeader
+        compact
+        inlineActions
+        title={t('accountingOpening.title')}
+        icon={FilePlus2}
+        tone='green'
+        help={help}
+        actions={
+          <Button
+            type='button'
+            variant='secondary'
+            disabled={locked}
+            onClick={() => setPasting(true)}
+            data-action='paste-rows'
+            className='pointer-coarse:h-11'
+          >
+            <ClipboardPaste aria-hidden />
+            {t('accountingOpening.paste.open')}
+          </Button>
+        }
+      />
+      {summary.data && !summary.data.data.temporaryOpeningAccount ? (
+        <Alert variant='destructive' data-slot='opening-no-account'>
+          <CircleAlert />
+          <AlertTitle>{t('accountingOpening.noAccount.title')}</AlertTitle>
+          <AlertDescription>
+            {t('accountingOpening.noAccount.text')}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+      <div data-slot='opening-tool' className='min-w-0'>
+        {/* The frame's own body reserves a 20rem column for totals from 64rem; this screen has none, so it keeps the frame's
+            container (`@container/doc`, which `DocLines`, `DocBar` and the head answer to) and lays its blocks out in one column. */}
+        <div
+          data-slot='document-frame'
+          className='@container/doc flex min-h-0 flex-col'
+        >
+          <div className='grid min-w-0 gap-y-[22px] pb-4'>
+            {top}
+            {lines}
+            {after}
+          </div>
+          {bar}
+        </div>
+        <Outlet />
       </div>
 
       <PasteDialog
@@ -655,7 +1184,9 @@ export function OpeningInvoicesPage(): ReactElement {
             ? 'accountingOpening.change.toPurchase'
             : 'accountingOpening.change.toSales',
         )}
-        description={t('accountingOpening.change.text', { count })}
+        description={t('accountingOpening.change.text', {
+          count: typed.length,
+        })}
         confirmLabel={t('accountingOpening.change.confirm')}
         cancelLabel={t('accountingOpening.change.keep')}
         onConfirm={() => asking && switchType(asking)}
@@ -663,6 +1194,12 @@ export function OpeningInvoicesPage(): ReactElement {
       {created.length > 0 ? (
         <p className='sr-only' role='status'>
           {t('accountingOpening.results.announce', { count: created.length })}
+        </p>
+      ) : null}
+      {busy && !run ? (
+        <p className='sr-only' role='status'>
+          <Loader2 aria-hidden className='animate-spin' />
+          {t('accountingOpening.foot.making')}
         </p>
       ) : null}
     </PageContainer>

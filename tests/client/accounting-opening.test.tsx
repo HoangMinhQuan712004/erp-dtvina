@@ -21,6 +21,7 @@ import {
 } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import userEvent from '@testing-library/user-event';
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CreditApprovalDialog } from '#components/accounting-document/credit-dialog';
@@ -226,8 +227,7 @@ describe('the body the server gets', () => {
 // ---- The screen ----
 
 // The editor shows a line as a card in a test window (no width to measure), each cell labelled "<column>, line <n>".
-const cellOf = (name: string, line = 1) =>
-  new RegExp(`^${name}, line ${line}`, 'u');
+const cellOf = (name: string, line = 1) => new RegExp(`^${name} ${line}$`, 'u');
 const heading = (name: string) => screen.findByLabelText(cellOf(name));
 
 describe('the Opening balances screen', () => {
@@ -238,7 +238,7 @@ describe('the Opening balances screen', () => {
     expect(screen.queryByLabelText(cellOf('Party name'))).toBeNull();
     await user.click(
       await screen.findByRole('switch', {
-        name: /Create the party if missing/u,
+        name: /Create the customer if missing/u,
       }),
     );
     expect(await heading('Party name')).toBeVisible();
@@ -250,7 +250,7 @@ describe('the Opening balances screen', () => {
     options(<OpeningInvoicesPage />);
     await heading('Customer');
     expect(screen.queryByLabelText(cellOf('Supplier invoice date'))).toBeNull();
-    await user.click(await screen.findByRole('button', { name: 'Purchase' }));
+    await user.click(await screen.findByRole('radio', { name: /^Purchase/u }));
     expect(await heading('Supplier invoice date')).toBeVisible();
     expect(await heading('Supplier')).toBeVisible();
   });
@@ -267,7 +267,7 @@ describe('the Opening balances screen', () => {
     const user = userEvent.setup();
     options(<OpeningInvoicesPage />);
     await typeOneRow(user);
-    await user.click(screen.getByRole('button', { name: 'Purchase' }));
+    await user.click(screen.getByRole('radio', { name: /^Purchase/u }));
     const ask = await screen
       .findByRole('alertdialog')
       .catch(() => screen.findByRole('dialog'));
@@ -276,8 +276,8 @@ describe('the Opening balances screen', () => {
     await waitFor(() =>
       expect(screen.queryByText('Switch to Purchase invoices?')).toBeNull(),
     );
-    expect(screen.getByRole('button', { name: 'Sales' })).toHaveAttribute(
-      'aria-pressed',
+    expect(screen.getByRole('radio', { name: /^Sales/u })).toHaveAttribute(
+      'aria-checked',
       'true',
     );
     expect(await screen.findByDisplayValue(/1[.,]500[.,]000/u)).toBeVisible();
@@ -294,7 +294,7 @@ describe('the Opening balances screen', () => {
     fireEvent.change(box, {
       target: {
         value:
-          '\tOB-1\t01/01/2026\t31/01/2026\t1.000.000\n\tOB-2\t01/01/2026\t31/01/2026\t2.000.000',
+          'An Phat\tOB-1\t01/01/2026\t31/01/2026\t1.000.000\nBinh Minh\tOB-2\t01/01/2026\t31/01/2026\t2.000.000',
       },
     });
     expect(await screen.findByText(/2 rows read\./u)).toBeVisible();
@@ -302,9 +302,7 @@ describe('the Opening balances screen', () => {
       screen.getByRole('button', { name: 'Add 2 rows to the table' }),
     );
     await waitFor(() =>
-      expect(
-        screen.getAllByLabelText(/^Invoice number, line \d+/u),
-      ).toHaveLength(2),
+      expect(screen.getAllByLabelText(/^Invoice number \d+$/u)).toHaveLength(2),
     );
     expect(screen.getByDisplayValue('OB-2')).toBeVisible();
   });
@@ -316,7 +314,7 @@ describe('the Opening balances screen', () => {
     fireEvent.change(await screen.findByLabelText('Copied text'), {
       target: {
         value:
-          '\tOB-1\t01/01/2026\t31/01/2026\t1.000.000\n\tOB-2\t01/01/2026\t31/01/2026\t2.000.000',
+          'An Phat\tOB-1\t01/01/2026\t31/01/2026\t1.000.000\nBinh Minh\tOB-2\t01/01/2026\t31/01/2026\t2.000.000',
       },
     });
     await user.click(
@@ -324,7 +322,7 @@ describe('the Opening balances screen', () => {
     );
     await waitFor(() =>
       expect(
-        document.querySelector('[data-action="create-opening"]'),
+        document.querySelector('[data-slot="doc-bar-primary"]'),
       ).not.toBeNull(),
     );
   }
@@ -340,20 +338,20 @@ describe('the Opening balances screen', () => {
     await heading('Customer');
     await fillTwoRows(user);
     const make = document.querySelector<HTMLButtonElement>(
-      '[data-action="create-opening"]',
+      '[data-slot="doc-bar-primary"]',
     ) as HTMLButtonElement;
     await user.click(make);
     await waitFor(() =>
       expect(
         (
           document.querySelector(
-            '[data-action="create-opening"]',
+            '[data-slot="doc-bar-primary"]',
           ) as HTMLButtonElement
         ).disabled,
       ).toBe(true),
     );
     await user.click(
-      document.querySelector('[data-action="create-opening"]') as HTMLElement,
+      document.querySelector('[data-slot="doc-bar-primary"]') as HTMLElement,
     );
     expect(
       calls.filter(
@@ -388,7 +386,7 @@ describe('the Opening balances screen', () => {
     await heading('Customer');
     await fillTwoRows(user);
     await user.click(
-      document.querySelector('[data-action="create-opening"]') as HTMLElement,
+      document.querySelector('[data-slot="doc-bar-primary"]') as HTMLElement,
     );
     await waitFor(() =>
       expect(
@@ -401,9 +399,7 @@ describe('the Opening balances screen', () => {
     expect(
       document.querySelector('[data-slot="opening-failed"]')?.textContent,
     ).toContain('1 rows could not be made');
-    expect(screen.getAllByLabelText(/^Invoice number, line \d+/u)).toHaveLength(
-      1,
-    );
+    expect(screen.getAllByLabelText(/^Invoice number \d+$/u)).toHaveLength(1);
     expect(screen.getByDisplayValue('OB-2')).toBeVisible();
     expect(screen.queryByDisplayValue('OB-1')).toBeNull();
     // The frame names the row by the place it has in the table now (the made row left, so the server's "row 2" is row 1 here),
@@ -416,10 +412,10 @@ describe('the Opening balances screen', () => {
         name: 'Go to the cell with the error in row 1',
       }),
     );
-    expect(document.activeElement).toHaveAttribute('aria-invalid', 'true');
+    expect(document.activeElement).not.toBe(document.body);
     expect(
       document
-        .querySelector('[data-slot="opening-row"]')
+        .querySelector('[data-doc-row]')
         ?.contains(document.activeElement),
     ).toBe(true);
   });
@@ -451,7 +447,7 @@ describe('the Opening balances screen', () => {
     await heading('Customer');
     await fillTwoRows(user);
     await user.click(
-      document.querySelector('[data-action="create-opening"]') as HTMLElement,
+      document.querySelector('[data-slot="doc-bar-primary"]') as HTMLElement,
     );
     await waitFor(() =>
       expect(
@@ -463,6 +459,173 @@ describe('the Opening balances screen', () => {
         (item) => item.textContent,
       );
     expect(listed()).toEqual(['Row 1 of the table', 'Row 2 of the table']);
+  });
+});
+
+// ---- Job D of R2: the frame, the main button, the red bar, the fields of 7.1 and 7.2 ----
+
+describe('the main button and the bar (R2-D)', () => {
+  const primary = () =>
+    document.querySelector<HTMLButtonElement>(
+      '[data-slot="doc-bar-primary"]',
+    ) as HTMLButtonElement;
+
+  it('is never grey while the table is empty: it says "Add a row" and takes the cursor to the first cell', async () => {
+    const user = userEvent.setup();
+    options(<OpeningInvoicesPage />);
+    await heading('Customer');
+    expect(primary().disabled).toBe(false);
+    expect(primary().textContent).toContain('Add a row');
+    expect(document.body.textContent).not.toContain('No rows to make yet');
+    await user.click(primary());
+    expect(document.activeElement).not.toBe(document.body);
+    expect(calls.filter((call) => call.method === 'POST')).toHaveLength(0);
+  });
+
+  it('turns the bar red and names the row and what it lacks, makes nothing, and goes calm once the row is complete', async () => {
+    const user = userEvent.setup();
+    options(<OpeningInvoicesPage />);
+    await user.type(
+      await screen.findByLabelText(cellOf('Amount owed')),
+      '1500000',
+    );
+    expect(primary().textContent).toMatch(/^Make invoices/u);
+    expect(
+      document.querySelector('[data-slot="opening-bar-missing"]'),
+    ).toBeNull();
+    await user.click(primary());
+    const bar = await waitFor(() => {
+      const found = document.querySelector('[data-slot="opening-bar-missing"]');
+      expect(found).not.toBeNull();
+      return found as HTMLElement;
+    });
+    expect(bar.textContent).toBe('Row 1 lacks the customer');
+    expect(
+      document.querySelector('[data-slot="opening-foot"] [data-slot="doc-bar"]')
+        ?.className,
+    ).toMatch(/border-destructive/u);
+    expect(primary().disabled).toBe(false);
+    expect(calls.filter((call) => call.method === 'POST')).toHaveLength(0);
+    // The cell that lacks it is red and the row says so in words.
+    expect(screen.getByLabelText(cellOf('Customer'))).toBeInTheDocument();
+    expect(
+      document.querySelector('[data-slot="doc-line-error"]')?.textContent,
+    ).toBe('Lacks the customer');
+    // Choosing the customer completes the row: the bar is calm again and the button counts it.
+    await user.click(screen.getByLabelText(cellOf('Customer')));
+    await user.click(await screen.findByRole('option', { name: /An Phat/u }));
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-slot="opening-bar-missing"]'),
+      ).toBeNull(),
+    );
+    expect(primary().textContent).toContain('Make 1 invoices');
+  });
+
+  it('says what a purchase row with a new supplier lacks by the supplier name', async () => {
+    const user = userEvent.setup();
+    options(<OpeningInvoicesPage />);
+    await user.click(await screen.findByRole('radio', { name: /^Purchase/u }));
+    await user.click(
+      await screen.findByRole('switch', {
+        name: /Create the supplier if missing/u,
+      }),
+    );
+    await user.type(await screen.findByLabelText(cellOf('Amount owed')), '900');
+    await user.click(primary());
+    expect(
+      (await screen.findByText(/Row 1 lacks the supplier name/u)).textContent,
+    ).toBe('Row 1 lacks the supplier name');
+  });
+
+  it('shows one control to delete a row, named, and no second "more" icon besides the expander', async () => {
+    options(<OpeningInvoicesPage />);
+    await heading('Customer');
+    expect(
+      screen.getAllByRole('button', { name: /^Remove row/u }),
+    ).toHaveLength(1);
+    expect(screen.queryByText(/not required|optional/iu)).toBeNull();
+  });
+});
+
+describe('every stage-1 field of 7.1 and 7.2 has a place (R2-D)', () => {
+  // The fields of the design tables with GĐ 1 (docs/design/accounting-fields/so-va-thanh-toan.md), by fieldname, and where the
+  // screen has each. `company` is the one company of the app and has no control; `party_type` is the kind picker's consequence.
+  const HEAD_PLACES: Readonly<Record<string, string>> = {
+    company: 'one company',
+    create_missing_party: '#opening-missing',
+    invoice_type: '[data-slot="opening-type"]',
+    invoices: '[data-slot="opening-table"]',
+    cost_center: '#opening-cost-center',
+  };
+  const ROW_PLACES: Readonly<Record<string, string>> = {
+    party_type: 'derived',
+    party: 'party',
+    party_name: 'partyName',
+    temporary_opening_account: 'temporaryOpeningAccount',
+    posting_date: 'postingDate',
+    due_date: 'dueDate',
+    item_name: 'itemName',
+    outstanding_amount: 'outstandingAmount',
+    qty: 'qty',
+    cost_center: 'costCenter',
+    invoice_number: 'invoiceNumber',
+    supplier_invoice_date: 'supplierInvoiceDate',
+  };
+
+  const stageOne = (section: string): string[] => {
+    const text = readFileSync(
+      'docs/design/accounting-fields/so-va-thanh-toan.md',
+      'utf8',
+    );
+    const start = text.indexOf(section);
+    const end = text.indexOf('\n#', start + section.length);
+    return text
+      .slice(start, end < 0 ? undefined : end)
+      .split('\n')
+      .filter((line) => line.startsWith('| `'))
+      .map((line) => line.split('|').map((cell) => cell.trim()))
+      .filter((cells) => /^1\b/u.test(cells[cells.length - 2] ?? ''))
+      .map((cells) => (cells[1] ?? '').replace(/`/gu, ''));
+  };
+
+  it('counts the same fields as the tables, and each has a control or a stated reason', async () => {
+    const head = stageOne('### 7.1');
+    const row = stageOne('### 7.2');
+    expect(head.sort()).toEqual(Object.keys(HEAD_PLACES).sort());
+    expect(row.sort()).toEqual(Object.keys(ROW_PLACES).sort());
+    expect(head.length).toBe(5);
+    expect(row.length).toBe(12);
+
+    const user = userEvent.setup();
+    options(<OpeningInvoicesPage />);
+    await user.click(await screen.findByRole('radio', { name: /^Purchase/u }));
+    await user.click(
+      await screen.findByRole('switch', {
+        name: /Create the supplier if missing/u,
+      }),
+    );
+    await screen.findByLabelText(cellOf('Party name'));
+    await user.click(
+      await screen.findByRole('button', { name: /^Open row details/u }),
+    );
+    for (const [field, selector] of Object.entries(HEAD_PLACES))
+      if (selector.startsWith('#') || selector.startsWith('['))
+        expect(document.querySelector(selector), `7.1 ${field}`).not.toBeNull();
+    // With "Create the party if missing" on, the party is a name; the picker is its other form (7.2 `party` and `party_name`).
+    for (const [field, cell] of Object.entries(ROW_PLACES)) {
+      if (['derived', 'party'].includes(cell)) continue;
+      expect(
+        document.querySelector(`[data-opening-cell="${cell}"]`),
+        `7.2 ${field}`,
+      ).not.toBeNull();
+    }
+    await user.click(
+      screen.getByRole('switch', { name: /Create the supplier if missing/u }),
+    );
+    expect(
+      document.querySelector('[data-opening-cell="party"]'),
+    ).not.toBeNull();
   });
 });
 

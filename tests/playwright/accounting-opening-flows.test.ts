@@ -118,12 +118,16 @@ const SECOND_CUSTOMER = 'Công ty TNHH Siêu thị Mini Đà Thành';
 const SUPPLIER = /Hồng Hà/u;
 
 const opening = () => `${applicationUrl}/accounting/opening-invoices`;
+// R2-D: the cells are named "Khách hàng 1", the rows are `DocLines` rows (`data-doc-row`), the main button is the bar's.
 const rowCell = (page: Page, label: string, line: number): Locator =>
-  page.getByLabel(`${label}, dòng ${line}`).first();
+  page.getByLabel(`${label} ${line}`, { exact: true }).first();
 const comboCell = (page: Page, label: string, line: number): Locator =>
-  page.getByRole('combobox', { name: `${label}, dòng ${line}` }).first();
+  page.getByRole('combobox', { name: `${label} ${line}`, exact: true }).first();
 const makeButton = (page: Page): Locator =>
-  page.locator('[data-action=create-opening]');
+  page.locator('[data-slot=doc-bar-primary]');
+const rows = (page: Page): Locator => page.locator('[data-doc-row]');
+const kind = (page: Page, name: 'Bán' | 'Mua'): Locator =>
+  page.getByRole('radio', { name: new RegExp(`^${name}`, 'u') });
 
 /** Picks the option of a picker that is already open, once the list has loaded. */
 async function takeOption(page: Page, name: string | RegExp): Promise<void> {
@@ -205,7 +209,7 @@ for (const profile of profiles) {
       await page.close();
     });
 
-    test('flow 1: sales opening balances, one typed and two pasted, one refused and then fixed', async ({
+    test('flow 1: sales opening balances, one typed and two pasted, a row without a customer turns the bar red and is fixed', async ({
       page,
     }) => {
       const numbers = [1, 2, 3].map((n) => `${E2E_MARK} OB-${stamp}-${n}`);
@@ -215,6 +219,9 @@ for (const profile of profiles) {
       ).toBeVisible();
       await page.waitForLoadState('networkidle');
       await page.waitForTimeout(1500);
+      // The empty table: the main button is not grey, it says what to do.
+      await expect(makeButton(page)).toBeEnabled();
+      await expect(makeButton(page)).toContainText('Thêm dòng');
       await shot(page, 'flow1-open');
 
       // Row 1 by hand.
@@ -236,46 +243,27 @@ for (const profile of profiles) {
       await shot(page, 'flow1-paste');
       await page.getByRole('button', { name: /Thêm 2 dòng vào bảng/u }).click();
       await expect(page.locator('[data-slot=opening-summary]')).toContainText(
-        '3 hoá đơn',
+        '2 dòng đủ, tổng',
       );
-      await expect(page.locator('[data-slot=opening-summary]')).toContainText(
-        '6.500.000',
-      );
-      await expect(page.locator('[data-slot=opening-row]')).toHaveCount(3);
+      await expect(rows(page)).toHaveCount(3);
       await shot(page, 'flow1-three-rows');
 
-      // Make them: two are made, one stays with its reason.
+      // Make them: nothing is made while a row lacks the customer; the bar turns red and says which row and what.
       await makeButton(page).click();
-      await expect(page.locator('[data-slot=opening-created]')).toContainText(
-        'Đã tạo 2 hoá đơn',
-        { timeout: 30_000 },
-      );
-      await expect(page.locator('[data-slot=opening-failed]')).toContainText(
-        '1 dòng chưa tạo được',
-      );
-      await expect(page.locator('[data-slot=opening-failed]')).toContainText(
-        /Chọn khách hàng/u,
-      );
-      await expect(page.locator('[data-slot=opening-row]')).toHaveCount(1);
-      await expect(rowCell(page, 'Số hoá đơn', 1)).toHaveValue(numbers[2]!);
-      // The frame counts the row as the table does (it was the 3rd sent, it is the 1st now), and pressing it goes to the cell.
-      await expect(page.locator('[data-slot=opening-failed]')).toContainText(
-        'Dòng 1 trên bảng',
-      );
+      const missing = page.locator('[data-slot=opening-bar-missing]');
+      await expect(missing).toContainText('Dòng 3 thiếu khách hàng');
       await expect(
-        page.locator('[data-slot=opening-failed]'),
-      ).not.toContainText('Dòng 3');
-      await page.getByRole('button', { name: 'Đến ô lỗi của dòng 1' }).click();
-      await expect(
-        page.locator('[data-slot=opening-row] [aria-invalid=true]').first(),
-      ).toBeFocused();
-      await shot(page, 'flow1-refused');
-      for (const id of await idsOfLinks(page))
-        made.push({ type: 'salesInvoice', id });
-      expect(made.length).toBe(2);
+        page.locator('[data-slot=opening-foot] [data-slot=doc-bar]'),
+      ).toHaveClass(/border-destructive/u);
+      await expect(makeButton(page)).toBeEnabled();
+      await expect(page.locator('[data-slot=opening-created]')).toHaveCount(0);
+      await shot(page, 'flow1-red');
 
-      // Fix the refused row and make it.
-      await pickIn(page, comboCell(page, 'Khách hàng', 1), CUSTOMER);
+      // Fix the row (the bar's link goes to its customer cell) and make all three.
+      await missing.click();
+      await pickIn(page, comboCell(page, 'Khách hàng', 3), CUSTOMER);
+      await expect(missing).toHaveCount(0);
+      await expect(makeButton(page)).toContainText('Tạo 3 hoá đơn');
       await makeButton(page).click();
       await expect(page.locator('[data-slot=opening-created]')).toContainText(
         'Đã tạo 3 hoá đơn',
@@ -283,8 +271,7 @@ for (const profile of profiles) {
       );
       await expect(page.locator('[data-slot=opening-failed]')).toHaveCount(0);
       for (const id of await idsOfLinks(page))
-        if (!made.some((item) => item.id === id))
-          made.push({ type: 'salesInvoice', id });
+        made.push({ type: 'salesInvoice', id });
       expect(made.length).toBe(3);
       await shot(page, 'flow1-done');
 
@@ -311,7 +298,7 @@ for (const profile of profiles) {
       await page.goto(opening());
       await page.waitForLoadState('networkidle');
       await page.waitForTimeout(1500);
-      await page.getByRole('button', { name: 'Mua', exact: true }).click();
+      await kind(page, 'Mua').click();
       // On a phone the line is a card and the less used cells sit under "Mở chi tiết dòng".
       const details = page
         .getByRole('button', { name: /Mở chi tiết dòng/u })
@@ -326,7 +313,7 @@ for (const profile of profiles) {
       await typeAmount(page, rowCell(page, 'Số còn nợ', 1), '2500000');
       await page
         .getByRole('button', {
-          name: /Ngày hoá đơn nhà cung cấp, dòng 1/u,
+          name: /^Ngày hoá đơn nhà cung cấp 1/u,
         })
         .first()
         .click();
@@ -348,7 +335,7 @@ for (const profile of profiles) {
 
       // A row typed in, then the type changes: the box asks, Cancel keeps the table whole.
       await typeAmount(page, rowCell(page, 'Số còn nợ', 1), '1000');
-      await page.getByRole('button', { name: 'Bán', exact: true }).click();
+      await kind(page, 'Bán').click();
       await page.waitForTimeout(600);
       await shot(page, 'flow2-after-click');
       const ask = page
@@ -359,16 +346,12 @@ for (const profile of profiles) {
       await ask.getByRole('button', { name: 'Giữ nguyên' }).click();
       await expect(ask).toHaveCount(0);
       await expect(rowCell(page, 'Số còn nợ', 1)).toHaveValue(/1.000/u);
-      await expect(
-        page.getByRole('button', { name: 'Mua', exact: true }),
-      ).toHaveAttribute('aria-pressed', 'true');
+      await expect(kind(page, 'Mua')).toHaveAttribute('aria-checked', 'true');
 
       // Confirming clears the table and switches.
-      await page.getByRole('button', { name: 'Bán', exact: true }).click();
+      await kind(page, 'Bán').click();
       await ask.getByRole('button', { name: 'Xoá bảng và đổi loại' }).click();
-      await expect(
-        page.getByRole('button', { name: 'Bán', exact: true }),
-      ).toHaveAttribute('aria-pressed', 'true');
+      await expect(kind(page, 'Bán')).toHaveAttribute('aria-checked', 'true');
       await expect(rowCell(page, 'Số còn nợ', 1)).toHaveValue('');
     });
 
