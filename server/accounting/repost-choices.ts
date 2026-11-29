@@ -73,7 +73,7 @@ export async function voucherChoices(
     query.where('status', 'approved');
     const search = input.search?.trim();
     if (search)
-      query.whereRaw('number ILIKE ?', [`%${escapeLike(search)}%`]);
+      query.whereRaw("lower(number) LIKE ? ESCAPE '\\'", [`%${escapeLike(search.toLowerCase())}%`]);
   }
   const rows = await manyRows(
     query.orderBy(date, 'desc').orderBy('id', 'desc').limit(limit),

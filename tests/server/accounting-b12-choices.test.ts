@@ -47,6 +47,14 @@ test('the voucher choices hold the approved vouchers of one type and refuse a st
   const reply = await call(w.admin, url);
   expect(reply.status).toBe(200);
   expect(reply.body.data.map((row: { id: string }) => row.id)).toContain(id);
+  // Searching by the number must work on every dialect (ILIKE is not SQLite): a number found, a stranger's text finds nothing.
+  const number = reply.body.data.find((row: { id: string }) => row.id === id).number as string;
+  const found = await call(w.admin, `${url}&search=${encodeURIComponent(number.toLowerCase())}`);
+  expect(found.status).toBe(200);
+  expect(found.body.data.map((row: { id: string }) => row.id)).toContain(id);
+  const missing = await call(w.admin, `${url}&search=${encodeURIComponent('zz%_no')}`);
+  expect(missing.status).toBe(200);
+  expect(missing.body.data).toEqual([]);
   const none = await call(w.admin, '/accounting/repost/voucherChoices?type=uom');
   expect(none.body.data).toEqual([]);
 });
