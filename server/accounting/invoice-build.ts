@@ -24,6 +24,7 @@ import type {
 import { withTransaction } from './fx-lines.js';
 import { dimensionCarrier } from './dimension-values.js';
 import { dateText, flag, text } from './records.js';
+import { deferredSideOf, rowBooksDeferred } from './deferred-invoice-rules.js';
 import { readSettings } from './settings.js';
 
 /** `YYYY-MM-DD` of today in the company's calendar. */
@@ -403,6 +404,16 @@ export async function buildInvoiceLines(
     Boolean(numberOf(row.distributedDiscountAmount)),
   );
   const conversion = numberOf(header.conversionRate) || 1;
+  // B19, 3.2: a deferred row of an invoice that is not a return books to its holding account (3387, 242) until a deferral run moves
+  // it (`item.deferred_revenue_account if item.enable_deferred_revenue and not doc.is_return else item.income_account`,
+  // sales_invoice/services/gl_composer.py:122; the purchase composer is the same with the expense side).
+  const deferredSide = deferredSideOf(spec.kind);
+  const bookingAccount = (row: Record<string, unknown>): string =>
+    String(
+      rowBooksDeferred(deferredSide, row, isReturn)
+        ? row[deferredSide.accountField]
+        : row[spec.itemAccountField],
+    );
   for (const row of lines.items) {
     const amount = bookDiscount
       ? distributed
@@ -424,7 +435,7 @@ export async function buildInvoiceLines(
         : docMoney(row.amount)
       : docMoney(row.netAmount);
     itemLines.push({
-      account: String(row[spec.itemAccountField]),
+      account: bookingAccount(row),
       ...earned(amount),
       ...doc(!sales, docAmount),
       financeBook: text(row.financeBook),
@@ -484,7 +495,7 @@ export async function buildInvoiceLines(
             remarks,
           },
           {
-            account: String(row[spec.itemAccountField]),
+            account: bookingAccount(row),
             credit: amount,
             ...doc(false, docDiscount),
             costCenter: rowCentre,

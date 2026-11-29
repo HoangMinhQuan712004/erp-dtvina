@@ -17,6 +17,7 @@ import * as accountingB17Ui from './accounting-b17-ui/en-US.js';
 import * as accountingB18Ui from './accounting-b18-ui/en-US.js';
 import * as accountingB16Ui from './accounting-b16-ui/en-US.js';
 import * as accountingB18 from './accounting-b18/en-US.js';
+import * as accountingB19 from './accounting-b19/en-US.js';
 import * as accountingPeriod from './accounting-period/en-US.js';
 import * as accountingB16P2 from './accounting-b16-p2/en-US.js';
 import * as accountingDoc from './accounting-doc/en-US.js';
@@ -2029,6 +2030,7 @@ const enUS = {
       ACCOUNTING_SI_PARTY_DISABLED: 'This customer is disabled.',
       ...accountingB17.errors,
       ...accountingB18.errors,
+      ...accountingB19.errors,
       ACCOUNTING_SI_PARTY_BLOCKED:
         'This customer is blocked from sales invoices.',
       ACCOUNTING_SI_NO_FISCAL_YEAR: 'The posting date is in no fiscal year.',
@@ -3068,7 +3070,14 @@ const enUS = {
     save: { saving: 'Saving…' },
   },
   accounting: {
-    notices: accountingB14.notices,
+    notices: {
+      ...accountingB14.notices,
+      ...accountingB19.notices,
+      variables: {
+        ...accountingB14.notices.variables,
+        ...accountingB19.notices.variables,
+      },
+    },
     explain: accountingSettings.explain,
     refusals: accountingSettings.refusals,
     search: accountingSettings.search,
@@ -3507,6 +3516,7 @@ const enUS = {
     exchangeRateRevaluation: accountingB17.exchangeRateRevaluation,
     bankGuarantee: accountingB17.bankGuarantee,
     budget: accountingB18.budget,
+    processDeferred: accountingB19.processDeferred,
     budgetScreen: accountingB18Ui.budgetScreen,
     budgetReport: accountingB18Ui.budgetReport,
     budgetNotice: accountingB18Ui.budgetNotice,

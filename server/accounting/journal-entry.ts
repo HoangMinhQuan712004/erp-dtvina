@@ -191,6 +191,13 @@ export function createJournalEntryType(
       // B14: the template the rows were filled from (`from_template`), and the auto repeat that made the entry (`auto_repeat`).
       fromTemplate: link('fromTemplate', 'journalEntryTemplate'),
       autoRepeat: field('autoRepeat', { type: 'string', maxLength: 64 }),
+      // B19: the run of deferred accounting that made this entry (`process_deferred_accounting`); a link to a document that is
+      // created by it, so the client never writes it (create sets it, update drops it, as for `reversalOf`).
+      processDeferredAccounting: field('processDeferredAccounting', {
+        type: 'string',
+        maxLength: 64,
+        filterable: true,
+      }),
     },
     lines: [
       {

@@ -12,6 +12,7 @@ import { REPOST_ERRORS } from './repost-errors.js';
 import { TAX_ERRORS } from './tax-errors.js';
 import { B14_ERRORS } from './b14-errors.js';
 import { BUDGET_ERRORS } from './budget-errors.js';
+import { DEFERRED_ERRORS } from './deferred-errors.js';
 import { FX_ERRORS } from './fx-errors.js';
 import { BANK_ERRORS } from './bank-errors.js';
 import { FINANCIAL_ERRORS } from './financial-errors.js';
@@ -61,6 +62,7 @@ export const ACCOUNTING_ERRORS = {
   ACCOUNTING_SETTINGS_ROLE_NOT_FOUND: 'INVALID_ARGUMENT',
   ACCOUNTING_SETTINGS_AGEING_RANGE: 'INVALID_ARGUMENT',
   ACCOUNTING_SETTINGS_ROUNDING_METHOD: 'INVALID_ARGUMENT',
+  ACCOUNTING_SETTINGS_DEFERRED_BASIS: 'INVALID_ARGUMENT',
   ACCOUNTING_SETTINGS_RECON_TRIGGER: 'INVALID_ARGUMENT',
   ACCOUNTING_SETTINGS_RECON_QUEUE: 'INVALID_ARGUMENT',
   // Customers, suppliers and their groups (customer.py, supplier.py, customer_group.py, supplier_group.py, accounts/party.py).
@@ -202,6 +204,8 @@ export const ACCOUNTING_ERRORS = {
   ...FX_ERRORS,
   // The budget (B18): `ACCOUNTING_BUDGET_*`.
   ...BUDGET_ERRORS,
+  // Deferred revenue and expense (B19): `ACCOUNTING_DEFERRED_*`.
+  ...DEFERRED_ERRORS,
   ...FINANCIAL_ERRORS,
   // The bank transaction, the reconciliation tool, the clearance date, the rules and the statement import (B15): `ACCOUNTING_BANK_*`.
   ...BANK_ERRORS,

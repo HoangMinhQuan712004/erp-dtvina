@@ -4,6 +4,7 @@ import type { AppRouteContribution } from '@nocobase/app-server/router';
 import { accountingRoutes } from './accounting.js';
 import { accountingFxRoutes } from './accounting-fx.js';
 import { accountingBudgetRoutes } from './accounting-budget.js';
+import { accountingDeferredRoutes } from './accounting-deferred.js';
 import { accountingHintRoutes } from './accounting-hints.js';
 import { accountingHomeRoutes } from './accounting-home.js';
 import { accountingDimensionRoutes } from './accounting-dimensions.js';
@@ -76,6 +77,7 @@ const routes: readonly AppRouteContribution<Application>[] = [
   accountingReportRoutes,
   accountingFxRoutes,
   accountingBudgetRoutes,
+  accountingDeferredRoutes,
   accountingFinancialRoutes,
   accountingReportsB16Routes,
   accountingRepostRoutes,

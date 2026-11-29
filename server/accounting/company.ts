@@ -49,6 +49,9 @@ export interface CompanyView {
   exchangeLossAccount: string | null;
   /** B17: the one account the period-end revaluation books to (`unrealized_exchange_gain_loss_account`). */
   unrealizedExchangeGainLossAccount: string | null;
+  /** B19: the account a deferred row of a sales or purchase invoice books to when it names none (3387, 242). */
+  defaultDeferredRevenueAccount: string | null;
+  defaultDeferredExpenseAccount: string | null;
   /** B17: the finance book a report and the ledger take when none is picked (`default_finance_book`). */
   defaultFinanceBook: string | null;
   /** B17: the revaluation makes itself every `autoErrFrequency` and its journals are approved at once when `submitErrJv`. */

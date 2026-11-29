@@ -472,6 +472,23 @@ export async function checkJournal(
     if (numberOf(row.credit) > 0)
       row.againstAccount = [...new Set(debited)].join(', ');
   }
+  // A deferred journal's rows name the customer or the supplier of the invoice they refer to (`set_against_account`, :902).
+  if (
+    header.voucherType === 'deferredRevenue' ||
+    header.voucherType === 'deferredExpense'
+  )
+    for (const row of rows) {
+      const type = text(row.referenceType);
+      const name = text(row.referenceName);
+      if (!type || !name || !INVOICES.has(type)) continue;
+      const found = await tx.query
+        .selectFrom(type === 'salesInvoice' ? 'salesInvoices' : 'purchaseInvoices')
+        .select([type === 'salesInvoice' ? 'customerName' : 'supplierName'])
+        .where('id', '=', name)
+        .executeTakeFirst<Row>();
+      row.againstAccount =
+        text(found?.customerName) ?? text(found?.supplierName) ?? null;
+    }
 
   const remark = await remarkOf(context, header, rows);
   const printed = printFields(rows, accounts, customers, suppliers, currency);
@@ -583,6 +600,33 @@ export function journalWarnings(
   return warnings;
 }
 
+/**
+ * `get_deferred_booking_accounts` (deferred_revenue.py): the account of the invoice row a deferred journal's line must book to. A
+ * sales row books the holding account on the debit side and the income account on the credit side; a purchase row books the holding
+ * account on the credit side and the expense account on the debit side.
+ */
+async function deferredBookingAccount(
+  tx: DatabaseConnection,
+  type: string,
+  detailNo: string,
+  side: 'debit' | 'credit',
+): Promise<string | null> {
+  const sales = type === 'salesInvoice';
+  const row = await tx.query
+    .selectFrom(sales ? 'salesInvoiceItems' : 'purchaseInvoiceItems')
+    .select(
+      sales
+        ? ['incomeAccount', 'deferredRevenueAccount']
+        : ['expenseAccount', 'deferredExpenseAccount'],
+    )
+    .where('id', '=', detailNo)
+    .executeTakeFirst<Row>();
+  if (!row) return null;
+  if (sales)
+    return text(side === 'debit' ? row.deferredRevenueAccount : row.incomeAccount);
+  return text(side === 'debit' ? row.expenseAccount : row.deferredExpenseAccount);
+}
+
 /** `JournalEntryReferenceValidator.validate` and `validate_against_jv` (:590 to 660). */
 async function checkReferences(
   context: JournalContext,
@@ -659,10 +703,28 @@ async function checkReferences(
       );
     const known = voucher!;
     if (known.kind === 'invoice' && INVOICES.has(type)) {
+      // `_resolve_invoice_party_account`: a row of a deferred journal that names the invoice row is checked against the account the
+      // row books to (the holding account on one side, the income or expense account on the other), with no party (B19).
+      let expectedParty = known.party ?? '';
+      let expectedAccount: string | null = known.partyAccount;
+      const detailNo = text(row.referenceDetailNo);
+      if (
+        (header.voucherType === 'deferredRevenue' ||
+          header.voucherType === 'deferredExpense') &&
+        detailNo
+      ) {
+        expectedParty = '';
+        expectedAccount = await deferredBookingAccount(
+          tx,
+          type,
+          detailNo,
+          numberOf(row.debit) > 0 ? 'debit' : 'credit',
+        );
+      }
       if (
         !exempt &&
-        ((known.party ?? '') !== (text(row.party) ?? '') ||
-          known.partyAccount !== text(row.account))
+        (expectedParty !== (text(row.party) ?? '') ||
+          expectedAccount !== text(row.account))
       )
         fail(
           'ACCOUNTING_JE_REFERENCE_PARTY_ACCOUNT',

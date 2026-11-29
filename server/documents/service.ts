@@ -3265,6 +3265,7 @@ export class DocumentService {
       readonly collection: string;
       readonly rowId: string;
       readonly set: Record<string, unknown>;
+      readonly before: Record<string, unknown>;
     }[] = [];
     for (const [key, rows] of Object.entries(lines ?? {})) {
       const columns = allowed.lines?.[key];
@@ -3320,7 +3321,7 @@ export class DocumentService {
           }
         }
         if (Object.keys(set).length)
-          patches.push({ collection: definition.collection, rowId, set });
+          patches.push({ collection: definition.collection, rowId, set, before: current });
       }
     }
     if (!changed.length) return this.stripInternal({ ...before });
@@ -3351,6 +3352,7 @@ export class DocumentService {
       id,
       changed: [...new Set(changed)],
       actorId: caller.userId,
+      rows: patches,
     });
     await this.audit()?.record(tx, {
       category: 'data',

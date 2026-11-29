@@ -19,6 +19,7 @@ import * as accountingB17Ui from './accounting-b17-ui/vi-VN.js';
 import * as accountingB18Ui from './accounting-b18-ui/vi-VN.js';
 import * as accountingB16Ui from './accounting-b16-ui/vi-VN.js';
 import * as accountingB18 from './accounting-b18/vi-VN.js';
+import * as accountingB19 from './accounting-b19/vi-VN.js';
 import * as accountingPeriod from './accounting-period/vi-VN.js';
 import * as accountingB16P2 from './accounting-b16-p2/vi-VN.js';
 import * as accountingDoc from './accounting-doc/vi-VN.js';
@@ -2022,6 +2023,7 @@ const viVN: AppResource = {
       ACCOUNTING_SI_PARTY_DISABLED: 'Khách hàng này đã bị tắt.',
       ...accountingB17.errors,
       ...accountingB18.errors,
+      ...accountingB19.errors,
       ACCOUNTING_SI_PARTY_BLOCKED:
         'Khách hàng này đang bị chặn lập hoá đơn bán.',
       ACCOUNTING_SI_NO_FISCAL_YEAR:
@@ -3054,7 +3056,14 @@ const viVN: AppResource = {
     save: { saving: 'Đang lưu…' },
   },
   accounting: {
-    notices: accountingB14.notices,
+    notices: {
+      ...accountingB14.notices,
+      ...accountingB19.notices,
+      variables: {
+        ...accountingB14.notices.variables,
+        ...accountingB19.notices.variables,
+      },
+    },
     explain: accountingSettings.explain,
     refusals: accountingSettings.refusals,
     search: accountingSettings.search,
@@ -3492,6 +3501,7 @@ const viVN: AppResource = {
     exchangeRateRevaluation: accountingB17.exchangeRateRevaluation,
     bankGuarantee: accountingB17.bankGuarantee,
     budget: accountingB18.budget,
+    processDeferred: accountingB19.processDeferred,
     budgetScreen: accountingB18Ui.budgetScreen,
     budgetReport: accountingB18Ui.budgetReport,
     budgetNotice: accountingB18Ui.budgetNotice,

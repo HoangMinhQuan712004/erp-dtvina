@@ -253,6 +253,8 @@ export function journalEntryRules(deps: {
     beforeCreate: async ({ tx }, values) => {
       // Never the client's to say: the system makes these (`is_system_generated`), the reversal alone sets `reversalOf`.
       values.isSystemGenerated = false;
+      // B19: only the deferred accounting run says which run made an entry; it sets the column itself once the entry exists.
+      values.processDeferredAccounting = null;
       const reversalOf = text(values.reversalOf);
       if (reversalOf) await assertReversible(tx, reversalOf);
       else values.reversalOf = null;
@@ -260,6 +262,7 @@ export function journalEntryRules(deps: {
     beforeUpdate: (_context, { values }) => {
       delete values.reversalOf;
       delete values.isSystemGenerated;
+      delete values.processDeferredAccounting;
       return Promise.resolve();
     },
     lines: async (context, change) => {

@@ -16,6 +16,7 @@ import PaymentsProvider from './payments.js';
 import BankProvider from './bank.js';
 import AccountingControlsProvider from './accounting-controls.js';
 import ForeignCurrencyProvider from './foreign-currency.js';
+import AccountingDeferredProvider from './accounting-deferred.js';
 import BudgetProvider from './budget.js';
 import AccountingReportsProvider from './accounting-reports.js';
 import AccountingFinancialProvider from './accounting-financial.js';
@@ -49,6 +50,7 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   // The exchange gain or loss journals of the payments above, and the currency catalogs' rules (B17).
   ForeignCurrencyProvider,
   BudgetProvider,
+  AccountingDeferredProvider,
   BankProvider,
   // The reports read the ledgers the providers above write.
   AccountingReportsProvider,

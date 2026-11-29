@@ -297,11 +297,13 @@ const ITEM_CATALOG: Readonly<Record<ItemDefaultField, string>> = {
   expenseAccount: 'account',
   sellingCostCenter: 'costCenter',
   incomeAccount: 'account',
+  deferredRevenueAccount: 'account',
+  deferredExpenseAccount: 'account',
 };
 
 /**
  * An item (`group` is the item group it names: its row, then the company's) or an item group (`group` is ignored: its row falls
- * back to the company alone), the seven `vf_` values of Item Default.
+ * back to the company alone), the nine `vf_` values of Item Default (B19 added the two deferred accounts).
  */
 async function itemInherited(
   tx: DatabaseConnection,

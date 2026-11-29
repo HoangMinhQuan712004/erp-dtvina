@@ -52,7 +52,16 @@ export const SETTINGS_CHECKS = [
   ['allowStale', true],
   // B17: accounts_settings.json `allow_multi_currency_invoices_against_single_party_account` (party_validation.py:176).
   ['allowMultiCurrencyInvoicesAgainstSinglePartyAccount', false],
+  // B19 (gd3-ngan-sach-phan-bo.md 3.4, accounts_settings.json): the deferred entries are made by the hourly job on their own; they are
+  // booked through a journal entry (off: straight to the ledger, under the invoice); that journal is approved at once.
+  ['automaticallyProcessDeferredAccountingEntry', true],
+  ['bookDeferredEntriesViaJournalEntry', false],
+  ['submitJournalEntries', false],
 ] as const;
+
+/** accounts_settings.json `book_deferred_entries_based_on`: the share of a period is cut by the days it has or by whole months. */
+export const DEFERRED_BASES = ['days', 'months'] as const;
+export type DeferredBasis = (typeof DEFERRED_BASES)[number];
 
 export type SettingsCheck = (typeof SETTINGS_CHECKS)[number][0];
 
@@ -71,6 +80,7 @@ export interface SettingsView extends Record<SettingsCheck, boolean> {
   receivablePayableRemarksLength: number;
   defaultAgeingRange: string;
   roundingMethod: RoundingChoice;
+  bookDeferredEntriesBasedOn: DeferredBasis;
   /** `pcv_job_timeout`: seconds a day of a period closing may run before another process takes it again. */
   pcvJobTimeout: number;
   /**
@@ -135,6 +145,7 @@ export const SETTINGS_FIELDS: readonly string[] = [
   'subscriptionGracePeriod',
   'staleDays',
   'exchangeGainLossPostingDate',
+  'bookDeferredEntriesBasedOn',
 ];
 
 export function settingsView(row: Record<string, unknown>): SettingsView {
@@ -149,6 +160,8 @@ export function settingsView(row: Record<string, unknown>): SettingsView {
     ),
     defaultAgeingRange: asString(row.defaultAgeingRange, '30, 60, 90, 120'),
     roundingMethod: row.roundingMethod === 'commercial' ? 'commercial' : 'bankers',
+    bookDeferredEntriesBasedOn:
+      row.bookDeferredEntriesBasedOn === 'months' ? 'months' : 'days',
     pcvJobTimeout: Number(row.pcvJobTimeout ?? 0) || 3600,
     autoReconciliationJobTrigger: Number(row.autoReconciliationJobTrigger ?? 0) || 15,
     reconciliationQueueSize: Number(row.reconciliationQueueSize ?? 0) || 5,
@@ -311,6 +324,12 @@ export async function updateSettings(
       'ACCOUNTING_FX_POSTING_DATE',
       'The exchange gain or loss is dated by the invoice, the payment or the reconciliation date.',
       'exchangeGainLossPostingDate',
+    );
+  if (!(DEFERRED_BASES as readonly string[]).includes(after.bookDeferredEntriesBasedOn))
+    throw new AccountingError(
+      'ACCOUNTING_SETTINGS_DEFERRED_BASIS',
+      'The deferred entries are cut by days or by months.',
+      'bookDeferredEntriesBasedOn',
     );
   after.defaultAgeingRange = range.join(', ');
   after.repostAllowedTypes = repostTypesOf(after.repostAllowedTypes).join('\n');

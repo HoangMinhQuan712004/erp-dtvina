@@ -2,6 +2,7 @@ import type { DocumentTypeDefinition } from '../documents/registry.js';
 import { assertDimensionCells } from './dimension-rules.js';
 import { AccountingError } from './errors.js';
 import { postingInUse } from './posting.js';
+import { dateText } from './records.js';
 import { readSettings, repostTypesOf } from './settings.js';
 
 /** The cells B11 puts on a voucher: the five dimensions and the project. */
@@ -37,6 +38,33 @@ export function afterApprovalOf(
     fields: config.fields,
     ...(config.lines ? { lines: config.lines } : {}),
     onChange: async (tx, change) => {
+      // `validate_service_stop_date`: a stop date set after approval lies within the service and is not changed once set.
+      for (const row of change.rows ?? []) {
+        if (!('serviceStopDate' in row.set)) continue;
+        const stop = dateText(row.set.serviceStopDate);
+        const was = dateText(row.before.serviceStopDate);
+        const where = 'lines.items.serviceStopDate';
+        if (was && was !== stop)
+          throw new AccountingError(
+            'ACCOUNTING_DEFERRED_STOP_CHANGED',
+            'The service stop date cannot be changed once it is set.',
+            where,
+          );
+        const start = dateText(row.before.serviceStartDate);
+        const end = dateText(row.before.serviceEndDate);
+        if (stop && start && stop < start)
+          throw new AccountingError(
+            'ACCOUNTING_DEFERRED_STOP_BEFORE_START',
+            'The service stop date cannot be before the service start date.',
+            where,
+          );
+        if (stop && end && stop > end)
+          throw new AccountingError(
+            'ACCOUNTING_DEFERRED_STOP_AFTER_END',
+            'The service stop date cannot be after the service end date.',
+            where,
+          );
+      }
       // `accounting_dimensions_...` of accounts_controller.py: a dimension is `allow_on_submit` only when the voucher type is one
       // the Repost Accounting Ledger Settings allow; the project always is. A cell that changed must name a real record.
       if (
@@ -102,7 +130,14 @@ export const AFTER_APPROVAL = {
       ...CELLS,
     ],
     lines: {
-      items: ['incomeAccount', 'costCenter', 'discountAccount', ...CELLS],
+      items: [
+        'incomeAccount',
+        'costCenter',
+        'discountAccount',
+        // `service_stop_date` is `allow_on_submit` (sales_invoice_item.json); a stop date does not repost the ledger.
+        'serviceStopDate',
+        ...CELLS,
+      ],
       taxes: ['accountHead', 'costCenter', ...CELLS],
     },
     repost: [
@@ -127,7 +162,7 @@ export const AFTER_APPROVAL = {
       ...CELLS,
     ],
     lines: {
-      items: ['expenseAccount', 'costCenter', ...CELLS],
+      items: ['expenseAccount', 'costCenter', 'serviceStopDate', ...CELLS],
       taxes: ['accountHead', 'costCenter', ...CELLS],
     },
     repost: [

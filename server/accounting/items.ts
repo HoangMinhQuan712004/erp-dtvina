@@ -89,6 +89,9 @@ export const ITEM_DEFAULT_FIELDS = [
   'expenseAccount',
   'sellingCostCenter',
   'incomeAccount',
+  // B19 (item_default.json): the holding account a deferred row of an invoice books to.
+  'deferredRevenueAccount',
+  'deferredExpenseAccount',
 ] as const;
 export type ItemDefaultField = (typeof ITEM_DEFAULT_FIELDS)[number];
 
@@ -114,6 +117,8 @@ const COMPANY_FALLBACK: Readonly<Partial<Record<ItemDefaultField, string>>> = {
   sellingCostCenter: 'costCenter',
   expenseAccount: 'defaultExpenseAccount',
   incomeAccount: 'defaultIncomeAccount',
+  deferredRevenueAccount: 'defaultDeferredRevenueAccount',
+  deferredExpenseAccount: 'defaultDeferredExpenseAccount',
 };
 
 async function defaultsRow(

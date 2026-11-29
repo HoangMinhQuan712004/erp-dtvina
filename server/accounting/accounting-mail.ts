@@ -35,6 +35,8 @@ export const ACCOUNTING_NOTICE_KINDS = [
   'paymentRequest',
   'autoRepeatCreated',
   'autoRepeatFailed',
+  // B19: a deferral run that could not book some rows.
+  'deferredFailed',
 ] as const;
 export type AccountingNoticeKind = (typeof ACCOUNTING_NOTICE_KINDS)[number];
 
@@ -79,6 +81,13 @@ export const NOTICE_VARIABLES: Readonly<
     ['reference', 'PKT-2026-00041'],
     ['autoRepeat', 'AUT-AR-00001'],
     ['error', 'The posting date is in a closed period.'],
+  ],
+  deferredFailed: [
+    ['number', 'CPB-00001'],
+    ['type', 'Deferred revenue'],
+    ['endDate', '2026-11-30'],
+    ['count', '2'],
+    ['errors', 'SI-2026-0001: the posting date is in a closed period.'],
   ],
 };
 
@@ -292,6 +301,12 @@ const NAMES: Record<AccountingNoticeKind, [string, string, string, string]> = {
     'The person who made the auto repeat',
     'Inbox, and email when the person has an address. The auto repeat is switched off until someone fixes it.',
   ],
+  deferredFailed: [
+    'Deferred accounting run failed',
+    'A deferral run could not book some invoice rows',
+    'The person who made the run (the person of the company for the hourly job)',
+    'Inbox, and email when the person has an address. The rows that failed are tried again by the next run.',
+  ],
 };
 
 const CHANNELS: Record<AccountingNoticeKind, ('inbox' | 'email')[]> = {
@@ -299,6 +314,7 @@ const CHANNELS: Record<AccountingNoticeKind, ('inbox' | 'email')[]> = {
   paymentRequest: ['email'],
   autoRepeatCreated: ['email'],
   autoRepeatFailed: ['inbox', 'email'],
+  deferredFailed: ['inbox', 'email'],
 };
 
 /** The kinds of System settings › Thông báo. Group `record`: the page has no accounting group yet (U11-B14). */

@@ -170,6 +170,9 @@ export const COMPANY_ACCOUNT_FIELDS: readonly string[] = [
   'exchangeGainAccount',
   'exchangeLossAccount',
   'unrealizedExchangeGainLossAccount',
+  // B19 (company.json): where an invoice row that is deferred books its amount until the job moves it (3387 and 242 of Circular 99).
+  'defaultDeferredRevenueAccount',
+  'defaultDeferredExpenseAccount',
 ];
 
 /**
@@ -197,6 +200,8 @@ export const DEFAULT_ACCOUNT_BY_FILE: readonly string[] = [
   'exchangeGainAccount',
   'exchangeLossAccount',
   'unrealizedExchangeGainLossAccount',
+  'defaultDeferredRevenueAccount',
+  'defaultDeferredExpenseAccount',
 ];
 
 /** snake_case ERPNext fieldname → the camelCase column (`write_off_account` → `writeOffAccount`). */

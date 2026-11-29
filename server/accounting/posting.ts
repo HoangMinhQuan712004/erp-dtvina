@@ -16,6 +16,7 @@ import { POSTING_INPUT, type PostingGate } from '../process/posting.js';
 import { lockEntries } from '../process/progress.js';
 import { readCompany } from './company.js';
 import { roundOffDimensions } from './dimensions.js';
+import { assertNotDeferredInvoice } from './deferred-invoice-rules.js';
 import { AccountingError, type AccountingErrorReason } from './errors.js';
 import {
   anyGl,
@@ -848,6 +849,173 @@ export class PostingService implements PostingGate {
   }
 
   /**
+   * B19: the entries a deferral run writes straight to the ledger (`book_deferred_income_or_expense`, direct mode;
+   * gd3-ngan-sach-phan-bo.md 3.3, decision 7). They are written under the invoice they belong to (`voucher_type` the invoice,
+   * `voucher_detail_no` the row) and name the run in `against_voucher`, so cancelling the run finds them and cancelling the invoice
+   * reverses them with the rest of its entries. They go through the same checks as any posting (budget, closed period, frozen date,
+   * disabled accounts, dimensions, balance), on `bookingDate`, which the caller has already moved past a frozen date.
+   */
+  async postDeferredEntries(
+    tx: DatabaseConnection,
+    request: {
+      readonly type: string;
+      readonly id: string;
+      readonly bookingDate: string;
+      readonly lines: readonly PostingLine[];
+      readonly actorId?: string | null;
+      readonly plan?: PostingPlan | undefined;
+    },
+  ): Promise<{ readonly entries: number }> {
+    const type = this.deps.registry.get(request.type);
+    if (!type?.accounting)
+      throw new Error(`The document type ${request.type} posts nothing.`);
+    await lockEntries(tx, [docKey(type.key, request.id)]);
+    const record = await this.readRecord(tx, type, request.id);
+    if (text(record.postingStatus) !== 'posted' || record.status !== 'approved')
+      return { entries: 0 };
+    const prepared = await this.prepareEntries(tx, {
+      type,
+      def: { postingDate: '__bookingDate', build: () => request.lines },
+      record: { ...record, __bookingDate: request.bookingDate },
+      lineRows: {},
+      voucherId: request.id,
+      actorId: request.actorId ?? null,
+      plan: request.plan,
+      collect: false,
+    });
+    if (!prepared.lines.length) return { entries: 0 };
+    const live = await liveGlOf(tx, type.key, request.id, true);
+    const base = live.reduce((max, row) => Math.max(max, numberOf(row.sort)), -1) + 1;
+    const createdAt = this.now();
+    await insertGl(
+      tx,
+      prepared.lines.map((line, index) =>
+        glRow({
+          line,
+          postingDate: prepared.postingDate,
+          fiscalYear: prepared.fiscalYear,
+          voucherType: type.key,
+          voucherNo: request.id,
+          voucherNumber: text(record.number),
+          voucherSubtype: null,
+          isCancelled: false,
+          sort: base + index,
+          createdAt,
+        }),
+      ),
+    );
+    return { entries: prepared.lines.length };
+  }
+
+  /**
+   * B19: Process Deferred Accounting `on_cancel` (process_deferred_accounting.py): the entries the run wrote (`against_voucher` the
+   * run) are reversed, in the voucher each was written under. Journal entries a run made are not touched (ERPNext leaves them).
+   */
+  async reverseDeferredEntries(
+    tx: DatabaseConnection,
+    request: {
+      readonly processType: string;
+      readonly processId: string;
+      readonly actorId?: string | null;
+      readonly plan?: PostingPlan | undefined;
+    },
+  ): Promise<{ readonly entries: number }> {
+    const knex = await tx.client<Knex>();
+    const written = (await knex(GL_TABLE)
+      .select('voucher_type', 'voucher_no')
+      .where({
+        against_voucher_type: request.processType,
+        against_voucher: request.processId,
+        is_cancelled: false,
+      })
+      .groupBy('voucher_type', 'voucher_no')
+      .orderBy('voucher_no')) as { voucher_type: string; voucher_no: string }[];
+    if (!written.length) return { entries: 0 };
+    await lockEntries(
+      tx,
+      written.map((row) => docKey(row.voucher_type, row.voucher_no)),
+    );
+    const { company, settings } = request.plan ?? (await this.declarations(tx));
+    const immutable = settings.enableImmutableLedger;
+    const today = this.today();
+    const precision = precisionOf(company.defaultCurrency);
+    const round = roundWith(settings.roundingMethod);
+    const createdAt = this.now();
+    let entries = 0;
+    for (const voucher of written) {
+      const type = this.deps.registry.get(voucher.voucher_type);
+      const record = type
+        ? await this.readRecord(tx, type, voucher.voucher_no)
+        : {};
+      const live = (
+        await liveGlOf(tx, voucher.voucher_type, voucher.voucher_no, true)
+      ).filter(
+        (row) =>
+          row.against_voucher_type === request.processType &&
+          row.against_voucher === request.processId,
+      );
+      if (!live.length) continue;
+      const context: GuardContext = {
+        connection: tx,
+        type: voucher.voucher_type,
+        voucherId: voucher.voucher_no,
+        record,
+        cancelling: true,
+        actorId: request.actorId ?? null,
+        bypassFrozen: request.plan?.bypassFrozen ?? false,
+        exemptedRoles: request.plan?.exemptedRoles ?? [],
+        company,
+        settings,
+      };
+      for (const day of new Set(
+        live.map((row) => (immutable ? today : (dayOf(row.posting_date) ?? today))),
+      ))
+        await this.guards.validateFrozenDate(context, day);
+      if (!immutable)
+        await knex(GL_TABLE)
+          .whereIn(
+            'id',
+            live.map((row) => String(row.id)),
+          )
+          .update({ is_cancelled: true });
+      const base =
+        Math.max(
+          -1,
+          ...(
+            (await knex(GL_TABLE)
+              .max('sort as top')
+              .where({
+                voucher_type: voucher.voucher_type,
+                voucher_no: voucher.voucher_no,
+              })) as { top: unknown }[]
+          ).map((row) => numberOf(row.top)),
+        ) + 1;
+      const fiscalYear = immutable ? await this.fiscalYearOf(tx, today) : null;
+      const number = text(record.number) ?? voucher.voucher_no;
+      const rows = live
+        .map((row) => reversed(row))
+        .filter(
+          (row) =>
+            round(numberOf(row.debit), precision) !== 0 ||
+            round(numberOf(row.credit), precision) !== 0,
+        )
+        .map((row, index) => ({
+          ...row,
+          id: newId(),
+          remarks: `On cancellation of ${number}`,
+          is_cancelled: !immutable,
+          posting_date: immutable ? today : row.posting_date,
+          fiscal_year: immutable ? fiscalYear : row.fiscal_year,
+          sort: base + index,
+          created_at: createdAt,
+        }));
+      await insertGl(tx, rows);
+      entries += rows.length;
+    }
+    return { entries };
+  }
+
+  /**
    * `Repost Accounting Ledger` for one voucher (accounts/doctype/repost_accounting_ledger, called by `repost_accounting_entries`
    * after an edit of an approved voucher, accounts_controller.py:1596): the entries the voucher made are written again from what
    * it now says. A ledger that may be changed has its entries and its payment ledger rows deleted and made again (the vouchers
@@ -870,6 +1038,7 @@ export class PostingService implements PostingGate {
     const record = await this.readRecord(tx, type, request.id);
     if (text(record.postingStatus) !== 'posted' || record.status !== 'approved')
       return { status: 'unposted', entries: 0, paymentLedger: 0 };
+    await assertNotDeferredInvoice(tx, type.key, request.id);
     const { settings } = await this.declarations(tx);
     if (settings.enableImmutableLedger) {
       await this.reverse(tx, {
@@ -929,6 +1098,7 @@ export class PostingService implements PostingGate {
     const record = await this.readRecord(tx, type, request.id);
     if (text(record.postingStatus) !== 'posted' || record.status !== 'approved')
       return { status: 'unposted', entries: 0, paymentLedger: 0 };
+    await assertNotDeferredInvoice(tx, type.key, request.id);
     const { settings } = await this.declarations(tx);
     if (request.deleteCancelledEntries) {
       assertCanDeleteCancelledEntries(settings);

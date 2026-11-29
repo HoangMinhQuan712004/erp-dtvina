@@ -26,6 +26,7 @@ import {
   type AccountingService,
 } from '../accounting/service.js';
 import {
+  DEFERRED_BASES,
   EXCHANGE_GAIN_LOSS_POSTING_DATES,
   ROUNDING_METHODS,
 } from '../accounting/settings.js';
@@ -89,6 +90,8 @@ const CompanyInput = z
     exchangeGainAccount: account,
     exchangeLossAccount: account,
     unrealizedExchangeGainLossAccount: account,
+    defaultDeferredRevenueAccount: account,
+    defaultDeferredExpenseAccount: account,
     defaultFinanceBook: account,
     autoExchangeRateRevaluation: z.boolean(),
     autoErrFrequency: z.enum(['daily', 'weekly', 'monthly']).nullable(),
@@ -152,6 +155,11 @@ const SettingsInput = z
     receivablePayableRemarksLength: z.number().int().min(0).max(10_000),
     defaultAgeingRange: z.string().min(1).max(100),
     roundingMethod: z.enum(ROUNDING_METHODS),
+    // B19 (gd3-ngan-sach-phan-bo.md 3.4).
+    automaticallyProcessDeferredAccountingEntry: z.boolean(),
+    bookDeferredEntriesViaJournalEntry: z.boolean(),
+    submitJournalEntries: z.boolean(),
+    bookDeferredEntriesBasedOn: z.enum(DEFERRED_BASES),
   })
   .partial()
   .strict();

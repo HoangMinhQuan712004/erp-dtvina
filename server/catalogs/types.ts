@@ -216,6 +216,15 @@ export const itemDefaultLines = (
           { accountType: ['incomeAccount', 'temporary'] },
         ],
       }),
+      // item_default.json (B19): the holding accounts a deferred row of an invoice books to (3387, 242), balance sheet accounts.
+      deferredRevenueAccount: link('account', {
+        key: 'deferredRevenueAccount',
+        pickWhere: { reportType: 'balanceSheet' },
+      }),
+      deferredExpenseAccount: link('account', {
+        key: 'deferredExpenseAccount',
+        pickWhere: { reportType: 'balanceSheet' },
+      }),
     },
   },
 ];
@@ -333,6 +342,17 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
         default: true,
         filterable: true,
       }),
+      // item.json (B19): a deferred item makes its invoice rows deferred, over `noOfMonths` (revenue) or `noOfMonthsExp` (expense).
+      enableDeferredRevenue: field('enableDeferredRevenue', {
+        type: 'boolean',
+        default: false,
+      }),
+      noOfMonths: field('noOfMonths', { type: 'integer', min: 0 }),
+      enableDeferredExpense: field('enableDeferredExpense', {
+        type: 'boolean',
+        default: false,
+      }),
+      noOfMonthsExp: field('noOfMonthsExp', { type: 'integer', min: 0 }),
     },
     [
       ...itemDefaultLines('itemDefaults', 'itemDefaultRows'),

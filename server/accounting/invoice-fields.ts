@@ -190,6 +190,12 @@ export const SALES_ITEM_FIELDS: Readonly<
   stockUomRate: num('stockUomRate'),
   discountAccount: cat('discountAccount', 'account'),
   distributedDiscountAmount: num('distributedDiscountAmount'),
+  // B19 (sales_invoice_item.json): a deferred row books to the holding account until a deferral run moves it to income.
+  enableDeferredRevenue: flag('enableDeferredRevenue', { filterable: true }),
+  deferredRevenueAccount: cat('deferredRevenueAccount', 'account'),
+  serviceStartDate: date('serviceStartDate'),
+  serviceEndDate: date('serviceEndDate'),
+  serviceStopDate: date('serviceStopDate'),
 };
 
 export const SALES_TAX_FIELDS: Readonly<
@@ -396,6 +402,12 @@ export const PURCHASE_ITEM_FIELDS: Readonly<
   rateWithMargin: num('rateWithMargin'),
   baseRateWithMargin: num('baseRateWithMargin'),
   distributedDiscountAmount: num('distributedDiscountAmount'),
+  // B19 (purchase_invoice_item.json).
+  enableDeferredExpense: flag('enableDeferredExpense', { filterable: true }),
+  deferredExpenseAccount: cat('deferredExpenseAccount', 'account'),
+  serviceStartDate: date('serviceStartDate'),
+  serviceEndDate: date('serviceEndDate'),
+  serviceStopDate: date('serviceStopDate'),
 };
 
 export const PURCHASE_TAX_FIELDS: Readonly<

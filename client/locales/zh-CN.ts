@@ -17,6 +17,7 @@ import * as accountingB17Ui from './accounting-b17-ui/zh-CN.js';
 import * as accountingB18Ui from './accounting-b18-ui/zh-CN.js';
 import * as accountingB16Ui from './accounting-b16-ui/zh-CN.js';
 import * as accountingB18 from './accounting-b18/zh-CN.js';
+import * as accountingB19 from './accounting-b19/zh-CN.js';
 import * as accountingPeriod from './accounting-period/zh-CN.js';
 import * as accountingB16P2 from './accounting-b16-p2/zh-CN.js';
 import * as accountingDoc from './accounting-doc/zh-CN.js';
@@ -1903,6 +1904,7 @@ const zhCN: AppResource = {
       ACCOUNTING_SI_PARTY_BLOCKED: '该客户已被禁止开具销售发票。',
       ...accountingB17.errors,
       ...accountingB18.errors,
+      ...accountingB19.errors,
       ACCOUNTING_SI_NO_FISCAL_YEAR: '记账日期不在任何会计年度内。',
       ACCOUNTING_SI_DEBIT_NOTE_AND_RETURN:
         '一张销售发票不能同时是退货和借项通知单。',
@@ -2797,7 +2799,14 @@ const zhCN: AppResource = {
     save: { saving: '正在保存…' },
   },
   accounting: {
-    notices: accountingB14.notices,
+    notices: {
+      ...accountingB14.notices,
+      ...accountingB19.notices,
+      variables: {
+        ...accountingB14.notices.variables,
+        ...accountingB19.notices.variables,
+      },
+    },
     explain: accountingSettings.explain,
     refusals: accountingSettings.refusals,
     search: accountingSettings.search,
@@ -3229,6 +3238,7 @@ const zhCN: AppResource = {
     exchangeRateRevaluation: accountingB17.exchangeRateRevaluation,
     bankGuarantee: accountingB17.bankGuarantee,
     budget: accountingB18.budget,
+    processDeferred: accountingB19.processDeferred,
     budgetScreen: accountingB18Ui.budgetScreen,
     budgetReport: accountingB18Ui.budgetReport,
     budgetNotice: accountingB18Ui.budgetNotice,

@@ -42,6 +42,11 @@ import {
 } from './invoice-store.js';
 import { INVOICE_LINE_KEYS, type InvoiceSpec } from './invoice-types.js';
 import { resolveItemDefaults } from './items.js';
+import {
+  applyDeferredRow,
+  deferredSideOf,
+  readStoredDeferredRows,
+} from './deferred-invoice-rules.js';
 import { moneyInWords } from './money-words.js';
 import { openJournalLines } from './journal-advances.js';
 import { advanceEntries, unallocatedOf } from './payments.js';
@@ -408,6 +413,14 @@ export async function checkInvoice(
     itemTemplates[id] = template.rows;
   };
   const items: Row[] = [];
+  const deferredSide = deferredSideOf(spec.kind);
+  // A stop date is fixed once the invoice is approved; a draft may still be edited freely. The stored rows also tell a row that
+  // was deferred and no longer is (`clear_stale_deferred_fields`).
+  const storedDeferred = await readStoredDeferredRows(
+    tx,
+    deferredSide,
+    ctx.id,
+  );
   const itemAccounts = new Set<string>();
   const accountNames = new Set<string>();
   for (const [index, sent] of sentItems.entries()) {
@@ -531,6 +544,26 @@ export async function checkInvoice(
           cell('items', index, 'discountPercentage'),
         );
     }
+    // B19, 3.1: the deferred part of the row (the flag, the holding account and the service dates).
+    await applyDeferredRow({
+      tx,
+      side: deferredSide,
+      row,
+      index,
+      item,
+      defaults: itemId ? await resolveItemDefaults(tx, { item: itemId }) : {},
+      companyDefault:
+        (spec.kind === 'sales'
+          ? company.defaultDeferredRevenueAccount
+          : company.defaultDeferredExpenseAccount) ?? null,
+      postingDate,
+      stored: storedDeferred,
+      stopLocked: ctx.lifecycle !== 'draft',
+      accountOk: async (id) => {
+        const found = await memo.account(id);
+        return !!found && !found.isGroup && !!found.active;
+      },
+    });
     items.push(row);
   }
 

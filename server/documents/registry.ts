@@ -330,6 +330,13 @@ export interface DocumentTypeDefinition {
         readonly id: string;
         readonly changed: readonly string[];
         readonly actorId: string;
+        /** The line rows that changed: what each held before and what it was set to (a rule that compares with the old value). */
+        readonly rows?: readonly {
+          readonly collection: string;
+          readonly rowId: string;
+          readonly before: Readonly<Record<string, unknown>>;
+          readonly set: Readonly<Record<string, unknown>>;
+        }[];
       },
     ) => Promise<void>;
   };
