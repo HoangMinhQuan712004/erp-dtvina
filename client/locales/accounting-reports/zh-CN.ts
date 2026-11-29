@@ -394,6 +394,7 @@ export const messages = {
     expandAll: '全部展开',
     collapseAll: '全部收起',
     year: '会计年度 {{year}}，{{from}} 至 {{to}}。金额单位为 VND。',
+    yearShort: '会计年度 {{year}}',
     clamped: '（日期已调整到会计年度之内。）',
     emptyTitle: '此范围内没有数据',
     emptyText: '没有科目发生额或余额。请打开“同时显示无数据的科目”或更换日期。',

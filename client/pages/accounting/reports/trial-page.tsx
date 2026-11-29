@@ -48,6 +48,7 @@ import {
   type DataTableTree,
 } from '#components/data-table';
 import { DateRangeField } from '#components/date-range-panel';
+import { useNarrow } from '#components/list-toolbar';
 import { TouchSwitch } from '#components/touch-switch';
 import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
 import { usePageSearchParams } from '#hooks/use-page-search';
@@ -261,6 +262,8 @@ interface TreeProps {
   readonly hrefOf: (row: TrialRow) => string;
   readonly sort: TrialSort | null;
   readonly onSort: (sort: TrialSort | null) => void;
+  /** The note of the year, on a phone, in the row of the table's own buttons instead of a line of its own. */
+  readonly lead?: ReactNode;
 }
 
 /** The six amount columns, in the order of the two-tier head: a group's name over its Nợ and Có. */
@@ -281,6 +284,7 @@ function TrialTable({
   hrefOf,
   sort,
   onSort,
+  lead,
 }: TreeProps): ReactElement {
   const { t } = useTranslation();
   const format = useReportFormat();
@@ -445,6 +449,7 @@ function TrialTable({
         tree={tree}
         bottomLines={bottom}
         renderCard={renderCard}
+        toolbar={lead ? () => lead : undefined}
         actionsColumnId={null}
         rowClickable={(row) => row.original.number !== null}
         onRowClick={(row) => void navigate(hrefOf(row.original))}
@@ -467,29 +472,31 @@ function AmountGrid({
     ['period', figures.debit, figures.credit, bad?.period],
     ['closing', figures.closingDebit, figures.closingCredit, bad?.closing],
   ] as const;
+  // A card says "Nợ" and "Có" once per figure, small, in front of it (not as a header repeated in every card); a side with nothing
+  // is a dash with no label, so the line is as short as what it says.
+  const figure = (label: string, value: number, wrong?: boolean) => (
+    <span className='flex items-baseline justify-end gap-1.5 text-right tabular-nums'>
+      {value ? (
+        <span className='text-xs font-normal text-muted-foreground'>{label}</span>
+      ) : null}
+      <span>
+        {wrong ? <Warn label={t('accountingReports.trial.unbalancedCell')} /> : null}
+        {format.moneyOrDash(value)}
+      </span>
+    </span>
+  );
   return (
-    <div className='mt-1 grid grid-cols-[4.5rem_minmax(0,1fr)_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-sm font-normal'>
-      <span />
-      <span className='text-right text-xs text-muted-foreground'>
-        {t('accountingReports.debit')}
-      </span>
-      <span className='text-right text-xs text-muted-foreground'>
-        {t('accountingReports.credit')}
-      </span>
+    <div
+      data-slot='trial-amounts'
+      className='mt-1 grid grid-cols-[4.5rem_minmax(0,1fr)_minmax(0,1fr)] gap-x-2 gap-y-0.5 text-sm font-normal'
+    >
       {lines.map(([key, debit, credit, wrong]) => (
         <div key={key} className='contents'>
           <span className='text-xs text-muted-foreground'>
             {t(`accountingReports.trial.${key}`)}
           </span>
-          <span className='text-right tabular-nums'>
-            {wrong ? (
-              <Warn label={t('accountingReports.trial.unbalancedCell')} />
-            ) : null}
-            {format.moneyOrDash(debit)}
-          </span>
-          <span className='text-right tabular-nums'>
-            {format.moneyOrDash(credit)}
-          </span>
+          {figure(t('accountingReports.debit'), debit, wrong)}
+          {figure(t('accountingReports.credit'), credit)}
         </div>
       ))}
     </div>
@@ -537,6 +544,7 @@ function ProfitLossStrip({
 }
 
 export function TrialBalancePage(): ReactElement {
+  const narrow = useNarrow();
   const { t } = useTranslation();
   const format = useReportFormat();
   const screen = useTrialScreen();
@@ -795,7 +803,7 @@ export function TrialBalancePage(): ReactElement {
       }
     >
       <div data-slot='trial-body' className='flex min-w-0 flex-col gap-4'>
-        {result ? (
+        {result && !narrow ? (
           <p data-slot='trial-year' className='text-sm text-muted-foreground'>
             {t('accountingReports.trial.year', {
               year: result.fiscalYear.name,
@@ -834,6 +842,19 @@ export function TrialBalancePage(): ReactElement {
               hrefOf={hrefOf}
               sort={sort}
               onSort={setSort}
+              lead={
+                narrow ? (
+                  <span
+                    data-slot='trial-year'
+                    className='min-w-0 flex-1 basis-24 text-sm text-muted-foreground'
+                  >
+                    {t('accountingReports.trial.yearShort', {
+                      year: result.fiscalYear.name,
+                    })}
+                    {result.clamped ? ` ${t('accountingReports.trial.clamped')}` : ''}
+                  </span>
+                ) : undefined
+              }
             />
           ) : null}
         </ReportState>

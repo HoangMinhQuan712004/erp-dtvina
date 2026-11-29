@@ -2,6 +2,8 @@ import { createElement, Fragment, type ReactNode } from 'react';
 
 import type { CatalogRefs, DescribedField } from '#components/document-list';
 
+import { dayText } from '#lib/day-text';
+
 /**
  * What a field reads as in a view, as text: a link by its name (account numbers first), a choice by its label, a switch as
  * "Có" when it is on and as nothing when it is off. A view never prints a raw `true` or `false` (components.md, "Không
@@ -32,6 +34,7 @@ export function readValue(
         )
       : known.name;
   }
+  if (field?.type === 'date') return dayText(value);
   if (field?.type === 'choice') {
     const option = field.options?.find((item) => item.value === value);
     return option ? t(option.title) : value;

@@ -30,6 +30,7 @@ import { useCatalogLinks } from '../../catalogs/links.js';
 import { CLOSING_ICON, CLOSING_KEY, CLOSING_PATH } from './config.js';
 import { ClosingFields } from './fields.js';
 import { ClosingProgressPanel } from './progress.js';
+import type { ClosingState } from './progress-model.js';
 
 interface Edits {
   readonly stamp: string;
@@ -43,14 +44,37 @@ const countEdited = (base: CatalogDraft, draft: CatalogDraft): number =>
   ).length;
 
 /** The state of the closing job as a badge: running, done, failed (`gle_processing_status`). */
-function JobBadge({ status }: { readonly status: string }): ReactElement | null {
+function JobBadge({
+  status,
+  state,
+}: {
+  readonly status: string;
+  /** What the days of the job say; when known it leads, so the head and the progress never disagree. */
+  readonly state: ClosingState | undefined;
+}): ReactElement | null {
   const { t } = useTranslation();
   if (!status) return null;
+  const word =
+    state === 'paused' || state === 'canceled' || state === 'queued'
+      ? state
+      : state === 'running'
+        ? 'inProgress'
+        : state ?? status;
   const tone =
-    status === 'completed' ? 'success' : status === 'failed' ? 'danger' : 'info';
+    word === 'completed'
+      ? 'success'
+      : word === 'failed'
+        ? 'danger'
+        : word === 'paused'
+          ? 'warning'
+          : word === 'canceled'
+            ? 'neutral'
+            : 'info';
   return (
     <StatusBadge tone={tone} size='sm' data-slot='closing-job-badge'>
-      {t(`accounting.periodClosingVoucher.options.gleProcessingStatus.${status}`)}
+      {word === 'paused' || word === 'canceled' || word === 'queued'
+        ? t(`accountingClosing.progress.${word === 'queued' ? 'waiting' : word}`)
+        : t(`accounting.periodClosingVoucher.options.gleProcessingStatus.${word}`)}
     </StatusBadge>
   );
 }
@@ -61,12 +85,14 @@ function InfoTab({
   edits,
   onEdit,
   canChange,
+  onState,
 }: {
   readonly page: RecordPageContextValue;
   readonly description: DocumentTypeDescription | undefined;
   readonly edits: Edits | undefined;
   readonly onEdit: (edits: Edits | undefined) => void;
   readonly canChange: boolean;
+  readonly onState: (state: ClosingState) => void;
 }): ReactElement {
   if (!description) return <Skeleton className='h-40 w-full' />;
   const record = page.bundle.record;
@@ -104,6 +130,7 @@ function InfoTab({
               errorMessage={textOf(record.errorMessage)}
               canChange={canChange}
               onChanged={page.reload}
+              onState={onState}
             />
           ) : undefined
         }
@@ -141,6 +168,7 @@ function ClosingRecord({ id }: { readonly id: string }): ReactElement {
   const submission = useSubmission();
   const canChange = useDocumentCan(CLOSING_KEY, 'update').can;
   const [edits, setEdits] = useState<Edits>();
+  const [state, setState] = useState<ClosingState>();
   const dirty =
     description !== undefined &&
     edits !== undefined &&
@@ -188,7 +216,10 @@ function ClosingRecord({ id }: { readonly id: string }): ReactElement {
       title={({ record }) => textOf(record.number) || textOf(record.title)}
       badges={(current) => (
         <>
-          <JobBadge status={textOf(current.record.gleProcessingStatus)} />
+          <JobBadge
+            status={textOf(current.record.gleProcessingStatus)}
+            state={current.record.status === 'approved' ? state : undefined}
+          />
         </>
       )}
       blocks={['quickActions', 'progress', 'approval', 'owner', 'attachments']}
@@ -216,6 +247,7 @@ function ClosingRecord({ id }: { readonly id: string }): ReactElement {
                 edits={edits}
                 onEdit={setEdits}
                 canChange={canChange}
+                onState={setState}
               />
             );
           },

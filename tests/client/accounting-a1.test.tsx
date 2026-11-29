@@ -13,8 +13,8 @@ import { AfterApprovalEditor } from '../../client/components/accounting-document
 import { AFTER_APPROVAL_FIELDS } from '../../client/components/accounting-document/after-approval-fields.js';
 import enUS from '../../client/locales/en-US.js';
 import {
-  extraQuery,
-  NO_EXTRA,
+  filtersQuery,
+  NO_FILTERS,
 } from '../../client/pages/accounting/reconciliation/filters-model.js';
 import {
   agingQuery,
@@ -35,10 +35,10 @@ const NOW = new Date(2026, 10, 28);
 
 describe('the reconciliation filters', () => {
   it('sends only what is filled, the limits cut to 1..500', () => {
-    expect(extraQuery(NO_EXTRA)).toEqual({});
+    expect(filtersQuery(NO_FILTERS)).toEqual({});
     expect(
-      extraQuery({
-        ...NO_EXTRA,
+      filtersQuery({
+        ...NO_FILTERS,
         costCenter: 'cc1',
         bankCash: 'acc112',
         invoiceName: 'HDB-0001',
@@ -191,8 +191,11 @@ describe('the rows of an approved invoice', () => {
     await user.click(screen.getByRole('button', { name: 'Edit after approval' }));
     const save = screen.getByRole('button', { name: 'Save changes' });
     expect((save as HTMLButtonElement).disabled).toBe(true);
-    const row = document.querySelector('[data-slot="after-approval-rows"] li')!;
-    expect(row.textContent).toContain('1. Laptop');
+    // The rows are a compact table (R1-B2): the row of the line is the `role=row` that names it.
+    const row = Array.from(
+      document.querySelectorAll('[data-slot="after-approval-rows"] [role="row"]'),
+    ).find((item) => item.textContent?.includes('1. Laptop'))!;
+    expect(row).toBeDefined();
     const clear = within(row as HTMLElement).getAllByRole('button').find((b) => /clear|remove|×|xoá/iu.test(b.getAttribute('aria-label') ?? b.textContent ?? ''));
     expect(clear).toBeDefined();
     await user.click(clear!);

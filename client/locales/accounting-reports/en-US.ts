@@ -402,6 +402,7 @@ export const messages = {
     expandAll: 'Open all',
     collapseAll: 'Close all',
     year: 'Fiscal year {{year}}, from {{from}} to {{to}}. Amounts are in VND.',
+    yearShort: 'Fiscal year {{year}}',
     clamped: '(The days were brought inside the fiscal year.)',
     emptyTitle: 'No figures in this range',
     emptyText:

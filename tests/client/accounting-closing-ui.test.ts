@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest';
 
 import {
   canResume,
+  closingState,
   dayText,
+  dayRows,
   DAYS_SHOWN,
   pollDelay,
   taskStatus,
@@ -35,9 +37,14 @@ const progress = (days: ProgressDay[], status = 'running'): ClosingProgress => (
 });
 
 describe('the progress of a period closing voucher', () => {
-  it('leads with the voucher state: failed and completed are final', () => {
+  it('reads the days: a voucher that says done while a day is not is not shown as done', () => {
     expect(taskStatus('failed', undefined)).toBe('failed');
-    expect(taskStatus('completed', progress([day('2026-01-01', 'queued')]))).toBe('completed');
+    expect(taskStatus('failed', progress([day('2026-01-01', 'queued')]))).toBe('failed');
+    expect(taskStatus('completed', progress([day('2026-01-01', 'queued')]))).toBe('queued');
+    expect(taskStatus('completed', progress([day('2026-01-01', 'completed')]))).toBe('completed');
+    // A paused day stops the job: it reads as stopped (with its own word, "Tạm dừng"), never as done.
+    expect(taskStatus('completed', progress([day('2026-01-01', 'paused')]))).toBe('failed');
+    expect(closingState('completed', progress([day('2026-01-01', 'paused')]))).toBe('paused');
   });
 
   it('is queued until a day has been taken, then running, then completed when every day is done', () => {
@@ -59,6 +66,16 @@ describe('the progress of a period closing voucher', () => {
       day('2026-01-03', 'paused'),
     ];
     expect(unfinishedDays(days).map((item) => item.date)).toEqual(['2026-01-03', '2026-01-02']);
+  });
+
+  it('puts the two lines of a day (profit and loss, balance sheet) in one row, the worst state leading', () => {
+    const rows = dayRows([
+      { ...day('2026-01-01', 'completed'), reportType: 'profitAndLoss' },
+      { ...day('2026-01-01', 'paused'), reportType: 'balanceSheet', attempts: 5 },
+      day('2026-01-02', 'queued'),
+    ]);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({ date: '2026-01-01', status: 'paused', attempts: 5 });
   });
 
   it('offers "Chạy tiếp" only for a failed voucher or a paused day', () => {

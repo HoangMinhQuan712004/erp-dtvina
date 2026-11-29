@@ -405,6 +405,7 @@ export const messages = {
     expandAll: 'Mở hết',
     collapseAll: 'Gập hết',
     year: 'Năm tài chính {{year}}, từ {{from}} đến {{to}}. Số tiền tính bằng VND.',
+    yearShort: 'Năm tài chính {{year}}',
     clamped: '(Khoảng ngày đã được đưa về trong năm tài chính.)',
     emptyTitle: 'Không có số liệu trong khoảng này',
     emptyText:

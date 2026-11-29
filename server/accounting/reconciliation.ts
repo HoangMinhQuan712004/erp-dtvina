@@ -527,12 +527,7 @@ async function outstandingInvoicesPage(
     .where('delinked', false)
     .where('party_type', query.partyType)
     .where('party', query.party)
-    .whereIn(
-      'account',
-      query.defaultAdvanceAccount
-        ? [query.receivablePayableAccount, query.defaultAdvanceAccount]
-        : [query.receivablePayableAccount],
-    )
+    .whereIn('account', invoiceAccounts(query))
     .groupBy('against_voucher_no')
     .havingRaw('SUM(amount_in_account_currency) > 0');
   if (query.costCenter) void sums.where('cost_center', query.costCenter);
@@ -638,18 +633,15 @@ interface InvoiceFacts {
 }
 
 /**
- * The accounts an invoice may be on to be LISTED (`get_outstanding_invoices` reads the payment ledger of
- * `[receivable_payable_account, default_advance_account]`): the party's receivable or payable, and the advance account when one
- * was named, so an invoice booked straight into a separate advance account is taken out as well. Paying such an invoice is
- * still refused (`ACCOUNTING_RECON_INVOICE_PARTY_MISMATCH`): the payment's ledger rows sit on its own party account, so they
- * would not net against the invoice's rows on the advance account.
+ * The account an invoice may be on to be LISTED. `get_invoice_entries` passes `[receivable_payable_account, default_advance_account]`
+ * to the payment ledger query, but an invoice's own account is its receivable or payable (`debit_to`/`credit_to` must be of that
+ * account type), so the advance account only ever holds the PAYMENT side: advances booked apart. Listing an invoice that sits on the
+ * advance account made a row that could not be paid (its ledger rows are on another account than the payment's, so
+ * `ACCOUNTING_RECON_INVOICE_PARTY_MISMATCH`), so the invoice side reads the receivable or payable account alone.
  */
 const invoiceAccounts = (
-  query: Pick<ReconcileQuery, 'receivablePayableAccount' | 'defaultAdvanceAccount'>,
-): string[] =>
-  query.defaultAdvanceAccount
-    ? [query.receivablePayableAccount, query.defaultAdvanceAccount]
-    : [query.receivablePayableAccount];
+  query: Pick<ReconcileQuery, 'receivablePayableAccount'>,
+): string[] => [query.receivablePayableAccount];
 
 /** The invoice a pair pays, read as it is now. */
 async function readInvoice(

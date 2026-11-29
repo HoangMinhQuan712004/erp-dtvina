@@ -11,7 +11,6 @@ import { cn } from 'cn';
 
 import {
   AppliedActions,
-  ScrollRow,
   SavedViewsMenu,
   ToggleChip,
   ToolbarOverlay,
@@ -321,9 +320,11 @@ export function ReportToolbar({
           ) : null}
         </div>
         {hasChips ? (
-          <ScrollRow
+          // The chips of a report wrap at every width (a report has a few, each long): a row that scrolls sideways cut the
+          // second chip in half at 390 (U11-B11 step 0).
+          <div
             data-slot='report-applied-row'
-            className='items-center gap-1.5 pointer-coarse:gap-2 sm:flex-wrap sm:overflow-visible'
+            className='flex min-w-0 flex-wrap items-center gap-1.5 pointer-coarse:gap-2'
           >
             {chipFilters.map((filter) => (
               <span key={filter.key} className='contents'>
@@ -341,7 +342,7 @@ export function ReportToolbar({
               store={views.store}
               query={views.query}
             />
-          </ScrollRow>
+          </div>
         ) : null}
       </div>
     </PanelContext.Provider>

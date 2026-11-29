@@ -11,12 +11,15 @@ import { Spinner } from '#components/ui/spinner';
 
 import {
   canResume,
+  closingState,
   dayText,
   DAYS_SHOWN,
   pollDelay,
   taskStatus,
   unfinishedDays,
   type ClosingProgress,
+  type ClosingState,
+  type DayRow,
 } from './progress-model.js';
 
 const DAY_TONE: Readonly<Record<string, 'neutral' | 'info' | 'warning' | 'success' | 'danger'>> = {
@@ -26,6 +29,19 @@ const DAY_TONE: Readonly<Record<string, 'neutral' | 'info' | 'warning' | 'succes
   completed: 'success',
   cancelled: 'neutral',
 };
+
+/** The lines of one day, the ones with the same state said once: "Lãi lỗ / Bảng cân đối: Chờ". */
+function partsOf(row: DayRow): readonly { status: string; names: string[] }[] {
+  const groups = new Map<string, string[]>();
+  for (const part of row.parts)
+    groups.set(part.status, [
+      ...(groups.get(part.status) ?? []),
+      part.parentField === 'zOpeningBalances'
+        ? 'accountingClosing.progress.opening'
+        : `accountingClosing.progress.reportType.${part.reportType}`,
+    ]);
+  return [...groups].map(([status, names]) => ({ status, names }));
+}
 
 /**
  * The progress of an approved period closing voucher (docs/design/accounting-fields/gd2-so-ky-chieu.md 1.4): a bar of the days
@@ -39,6 +55,7 @@ export function ClosingProgressPanel({
   errorMessage,
   canChange,
   onChanged,
+  onState,
 }: {
   readonly id: string;
   /** `gleProcessingStatus` of the voucher: `inProgress`, `completed` or `failed`. */
@@ -48,6 +65,8 @@ export function ClosingProgressPanel({
   readonly canChange: boolean;
   /** The voucher's state moved: read the record again. */
   readonly onChanged: () => void;
+  /** What the days say the job is, for the badge in the head of the drawer to say the same. */
+  readonly onState?: (state: ClosingState) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -74,6 +93,12 @@ export function ClosingProgressPanel({
   }, [api, id]);
 
   const status = taskStatus(voucherStatus, progress);
+  const jobState = closingState(voucherStatus, progress);
+  useEffect(() => {
+    if (progress) onState?.(jobState);
+    // `onState` is a setter of the page; the state is what moves.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jobState, progress]);
 
   // One read when the panel opens or the voucher's state moves, then a read every few seconds while the job runs.
   useEffect(() => {
@@ -177,8 +202,9 @@ export function ClosingProgressPanel({
       running: 'accountingClosing.progress.running',
       completed: 'accountingClosing.progress.completed',
       failed: 'accountingClosing.progress.failed',
-      canceled: 'accountingClosing.progress.waiting',
-    }[status],
+      paused: 'accountingClosing.progress.paused',
+      canceled: 'accountingClosing.progress.canceled',
+    }[jobState],
   );
   return (
     <div data-slot='closing-progress' data-status={status} className='grid min-w-0 gap-3'>
@@ -186,19 +212,7 @@ export function ClosingProgressPanel({
         status={status}
         label={t('accountingClosing.progress.title')}
         statusLabel={statusLabel}
-        processed={progress?.done ?? 0}
-        total={progress?.total ?? null}
-        continuesInBackground={status === 'queued' || status === 'running'}
-        message={
-          status === 'failed' ? (
-            <span className='grid gap-1'>
-              <b className='font-semibold'>{t('accountingClosing.progress.errorTitle')}</b>
-              {errorMessage ? <span className='break-words'>{errorMessage}</span> : null}
-              <span>{t('accountingClosing.progress.errorHelp')}</span>
-            </span>
-          ) : undefined
-        }
-        actions={
+        statusAction={
           resumable && canChange ? (
             <Button
               size='sm'
@@ -212,6 +226,21 @@ export function ClosingProgressPanel({
             </Button>
           ) : undefined
         }
+
+        processed={progress?.done ?? 0}
+        total={progress?.total ?? null}
+        continuesInBackground={status === 'queued' || status === 'running'}
+        message={
+          jobState === 'paused' ? (
+            <span>{t('accountingClosing.progress.pausedHelp')}</span>
+          ) : status === 'failed' ? (
+            <span className='grid gap-1'>
+              <b className='font-semibold'>{t('accountingClosing.progress.errorTitle')}</b>
+              {errorMessage ? <span className='break-words'>{errorMessage}</span> : null}
+              <span>{t('accountingClosing.progress.errorHelp')}</span>
+            </span>
+          ) : undefined
+        }
       />
       {open.length > 0 ? (
         <div className='grid gap-1.5' data-slot='closing-days'>
@@ -219,29 +248,32 @@ export function ClosingProgressPanel({
             {t('accountingClosing.progress.onlyProblems')}
           </p>
           <ul className='grid gap-1'>
-            {listed.map((day) => (
+            {listed.map((row) => (
               <li
-                key={`${day.date}:${day.parentField}:${day.reportType}`}
-                className='flex min-h-8 flex-wrap items-center gap-x-2 gap-y-1 text-sm'
+                key={row.date}
+                data-slot='closing-day'
+                className='flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1 text-sm'
               >
-                <span className='tabular-nums'>{dayText(day.date)}</span>
-                <span className='text-muted-foreground'>
-                  {t(
-                    day.parentField === 'zOpeningBalances'
-                      ? 'accountingClosing.progress.opening'
-                      : `accountingClosing.progress.reportType.${day.reportType}`,
-                  )}
+                <span className='w-24 shrink-0 tabular-nums'>{dayText(row.date)}</span>
+                <span className='flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1'>
+                  {partsOf(row).map((part) => (
+                    <span key={part.status} className='flex items-center gap-1.5'>
+                      <span className='text-muted-foreground'>
+                        {part.names.map((name) => t(name)).join(' / ')}
+                      </span>
+                      <StatusBadge size='sm' tone={DAY_TONE[part.status] ?? 'neutral'}>
+                        {t(`accountingClosing.progress.dayStatus.${part.status}`, {
+                          defaultValue: part.status,
+                        })}
+                      </StatusBadge>
+                    </span>
+                  ))}
+                  {row.attempts > 1 ? (
+                    <span className='text-[13px] text-muted-foreground'>
+                      {t('accountingClosing.progress.attempts', { count: row.attempts })}
+                    </span>
+                  ) : null}
                 </span>
-                <StatusBadge size='sm' tone={DAY_TONE[day.status] ?? 'neutral'}>
-                  {t(`accountingClosing.progress.dayStatus.${day.status}`, {
-                    defaultValue: day.status,
-                  })}
-                </StatusBadge>
-                {day.attempts > 1 ? (
-                  <span className='text-[13px] text-muted-foreground'>
-                    {t('accountingClosing.progress.attempts', { count: day.attempts })}
-                  </span>
-                ) : null}
               </li>
             ))}
           </ul>

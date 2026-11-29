@@ -55,9 +55,9 @@ async function names(
   columns: readonly string[],
 ): Promise<Map<string, Record<string, unknown>>> {
   if (!ids.length) return new Map();
-  const rows: Record<string, unknown>[] = await knex(table)
+  const rows = (await knex(table)
     .select('id', ...columns)
-    .whereIn('id', [...ids]);
+    .whereIn('id', [...ids])) as Record<string, unknown>[];
   return new Map(rows.map((row) => [String(row.id), row]));
 }
 
@@ -145,7 +145,7 @@ export async function ledgerEntriesOf(
         .where('id', voucher.id)
         .first()) as Record<string, unknown> | undefined)
     : undefined;
-  const rows: Record<string, unknown>[] = await knex(GL_TABLE)
+  const rows = (await knex(GL_TABLE)
     .select(
       'id',
       'account',
@@ -162,7 +162,7 @@ export async function ledgerEntriesOf(
     .where({ voucher_type: voucher.type, voucher_no: voucher.id })
     .orderBy('created_at')
     .orderBy('sort')
-    .orderBy('id');
+    .orderBy('id')) as Record<string, unknown>[];
   const named = await nameLedgerLines(
     connection,
     rows.map((row) => ({

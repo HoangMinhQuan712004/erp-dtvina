@@ -973,7 +973,7 @@ test('default advance account: advances booked apart are listed and reconciled t
   }
 }, 120_000);
 
-test('default advance account: an invoice booked straight into the advance account is listed when the account is named, and not otherwise', async ({
+test('default advance account: an invoice booked straight into the advance account is not listed, so no row is left that cannot be paid', async ({
   app,
   testApp,
 }) => {
@@ -995,12 +995,10 @@ test('default advance account: an invoice booked straight into the advance accou
     ok(reply);
     return openOf(reply).invoices.map((item) => String(item.invoiceNumber));
   };
-  // ERPNext reads the payment ledger of `[receivable_payable_account, default_advance_account]`: without the advance account the
-  // invoice on it is not owed on the receivable, with it the invoice is taken out.
+  // An invoice's own account is a receivable or payable; the advance account holds the payment side only. An invoice forced onto it
+  // is not listed (it could not be paid: its ledger rows are on another account than the payment's), named or not.
   expect(await invoicesOf({})).not.toContain(inv);
-  expect(await invoicesOf({ defaultAdvanceAccount: advanceAccount })).toContain(inv);
-  // Paying it is still refused: the payment's ledger rows sit on the party account, not the advance account, so they would not
-  // net against the invoice (the pair says "another account").
+  expect(await invoicesOf({ defaultAdvanceAccount: advanceAccount })).not.toContain(inv);
   const receipt = await payment(w, {
     paymentType: 'receive',
     amount: 150_000,

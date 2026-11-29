@@ -25,6 +25,8 @@ export interface TaskProgressProps {
   readonly message?: ReactNode;
   /** Real actions only: download, retry, or a cancel the server supports. */
   readonly actions?: ReactNode;
+  /** One action that belongs to the status itself, such as "Resume" on a stopped job: it sits beside the status word. */
+  readonly statusAction?: ReactNode;
   readonly className?: string;
 }
 
@@ -43,6 +45,7 @@ export function TaskProgress({
   continuesInBackground = false,
   message,
   actions,
+  statusAction,
   className,
 }: TaskProgressProps): ReactElement {
   const { t } = useTranslation();
@@ -85,13 +88,16 @@ export function TaskProgress({
         <span className='min-w-0 text-sm font-medium wrap-anywhere'>
           {label}
         </span>
-        <span
-          className={cn(
-            'text-sm',
-            status === 'failed' ? 'text-destructive' : 'text-muted-foreground',
-          )}
-        >
-          {statusText}
+        <span className='flex items-center gap-2'>
+          <span
+            className={cn(
+              'text-sm',
+              status === 'failed' ? 'text-destructive' : 'text-muted-foreground',
+            )}
+          >
+            {statusText}
+          </span>
+          {statusAction}
         </span>
       </div>
       {active ? (
