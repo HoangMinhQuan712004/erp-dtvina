@@ -164,7 +164,22 @@ export async function refreshInvoices(
         .set({ paymentStatus: status })
         .where('id', '=', id)
         .execute();
+    // `refresh_subscription_status` (B14): the invoice a subscription made changed, so the subscription's status is read again.
+    const subscription = text(record.subscription);
+    if (subscription && subscriptionRefresh)
+      await subscriptionRefresh(tx, subscription, today);
   }
+}
+
+type SubscriptionRefresh = (
+  tx: DatabaseConnection,
+  subscription: string,
+  today: string,
+) => Promise<void>;
+let subscriptionRefresh: SubscriptionRefresh | null = null;
+/** Registered by the subscription service (a late binding: the service reads invoices, so it must not be imported here). */
+export function setSubscriptionRefresh(hook: SubscriptionRefresh | null): void {
+  subscriptionRefresh = hook;
 }
 
 /** `afterOutstanding` of the accounting definition: the ledger changed these invoices' outstanding amount. */

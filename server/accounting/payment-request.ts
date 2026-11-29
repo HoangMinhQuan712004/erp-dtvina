@@ -31,6 +31,7 @@ import { ACCOUNTING_SUBSYSTEM } from './types.js';
 export const PAYMENT_REQUEST = 'paymentRequest';
 export const PAYMENT_REQUEST_COLLECTION = 'paymentRequests';
 export const PAYMENT_REFERENCE_LINES = 'paymentReference';
+export const PAYMENT_SUBSCRIPTION_LINES = 'subscriptionPlans';
 export const PAYMENT_REFERENCE_COLLECTION = 'paymentReferences';
 
 export const PAYMENT_REQUEST_TYPES = ['inward', 'outward'] as const;
@@ -191,6 +192,16 @@ export function createPaymentRequestType(
             type: 'string',
             maxLength: 64,
           }),
+        },
+      },
+      // `subscription_plans` (B14): the plans of the subscription the invoice belongs to (`get_subscription_plans`).
+      {
+        key: PAYMENT_SUBSCRIPTION_LINES,
+        collection: 'paymentRequestSubscriptionPlans',
+        title: `${P}.lines.subscriptionPlans`,
+        fields: {
+          plan: link('plan', 'subscriptionPlan', { required: true }),
+          qty: field('qty', { type: 'integer', required: true, min: 1 }),
         },
       },
     ],
@@ -779,7 +790,7 @@ export async function makePaymentRequest(
   today: string = todayOf(),
 ): Promise<{
   values: Row;
-  lines: { [PAYMENT_REFERENCE_LINES]: Row[] };
+  lines: { [PAYMENT_REFERENCE_LINES]: Row[]; [PAYMENT_SUBSCRIPTION_LINES]: Row[] };
   draft: string | null;
 }> {
   const reference = await readReference(
@@ -876,6 +887,22 @@ export async function makePaymentRequest(
     currency: bill.currency,
   }));
   const partyType = PARTY_OF_REFERENCE[bill.type];
+  // `get_subscription_plans`: the plans of the subscription the invoice was made by; `is_a_subscription` follows.
+  const invoiceRow = await tx.query
+    .selectFrom(INVOICE_TABLES[bill.type].table)
+    .select(['subscription'])
+    .where('id', '=', bill.id)
+    .executeTakeFirst<Row>();
+  const plans = invoiceRow?.subscription
+    ? (
+        await tx.query
+          .selectFrom('subscriptionPlanDetails')
+          .select(['plan', 'qty'])
+          .where('documentId', '=', text(invoiceRow.subscription) ?? '')
+          .orderBy('sort')
+          .execute<Row>()
+      ).map((row) => ({ plan: row.plan, qty: Number(row.qty) }))
+    : [];
   const values: Row = {
     paymentRequestType: bill.type === 'purchaseInvoice' ? 'outward' : 'inward',
     transactionDate: today,
@@ -895,10 +922,11 @@ export async function makePaymentRequest(
     project: bill.project,
     muteEmail: Boolean(input.muteEmail),
     phoneNumber: input.phoneNumber ?? null,
+    isSubscription: plans.length > 0,
   };
   return {
     values,
-    lines: { [PAYMENT_REFERENCE_LINES]: rows },
+    lines: { [PAYMENT_REFERENCE_LINES]: rows, [PAYMENT_SUBSCRIPTION_LINES]: plans },
     draft: drafts.length ? String(drafts[0].id) : null,
   };
 }

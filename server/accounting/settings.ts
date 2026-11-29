@@ -40,6 +40,9 @@ export const SETTINGS_CHECKS = [
   ['fetchPaymentScheduleInPaymentRequest', true],
   // B13 (gd2-so-ky-chieu.md 7.1): the schedule that runs the process payment reconciliations is on only when this is.
   ['autoReconcilePayments', false],
+  // B14 (gd2-nhac-no-lap-lai-bao-cao.md 5.4), Subscription Settings `cancel_after_grace` and `prorate`.
+  ['subscriptionCancelAfterGrace', false],
+  ['subscriptionProrate', true],
 ] as const;
 
 export type SettingsCheck = (typeof SETTINGS_CHECKS)[number][0];
@@ -70,6 +73,8 @@ export interface SettingsView extends Record<SettingsCheck, boolean> {
   autoReconciliationJobTrigger: number;
   /** B13, `reconciliation_queue_size`: how many different filters one run takes (5 to 100). */
   reconciliationQueueSize: number;
+  /** B14, Subscription Settings `grace_period`: days after an invoice's due date before a subscription is Unpaid (default 1). */
+  subscriptionGracePeriod: number;
 }
 
 export const DEFAULT_REPOST_TYPES = [
@@ -102,6 +107,7 @@ export const SETTINGS_FIELDS: readonly string[] = [
   'repostAllowedTypes',
   'autoReconciliationJobTrigger',
   'reconciliationQueueSize',
+  'subscriptionGracePeriod',
 ];
 
 export function settingsView(row: Record<string, unknown>): SettingsView {
@@ -119,6 +125,10 @@ export function settingsView(row: Record<string, unknown>): SettingsView {
     pcvJobTimeout: Number(row.pcvJobTimeout ?? 0) || 3600,
     autoReconciliationJobTrigger: Number(row.autoReconciliationJobTrigger ?? 0) || 15,
     reconciliationQueueSize: Number(row.reconciliationQueueSize ?? 0) || 5,
+    subscriptionGracePeriod:
+      row.subscriptionGracePeriod === null || row.subscriptionGracePeriod === undefined
+        ? 1
+        : Number(row.subscriptionGracePeriod),
     repostAllowedTypes: row.repostAllowedTypes
       ? repostTypesOf(row.repostAllowedTypes).join('\n')
       : DEFAULT_REPOST_TYPES.join('\n'),
@@ -224,6 +234,16 @@ export async function updateSettings(
       'ACCOUNTING_SETTINGS_RECON_QUEUE',
       'The reconciliation queue size is a whole number from 5 to 100.',
       'reconciliationQueueSize',
+    );
+  if (
+    !Number.isInteger(after.subscriptionGracePeriod) ||
+    after.subscriptionGracePeriod < 0 ||
+    after.subscriptionGracePeriod > 365
+  )
+    throw new AccountingError(
+      'ACCOUNTING_SUB_GRACE',
+      'The grace period is a whole number of days from 0 to 365.',
+      'subscriptionGracePeriod',
     );
   after.defaultAgeingRange = range.join(', ');
   after.repostAllowedTypes = repostTypesOf(after.repostAllowedTypes).join('\n');

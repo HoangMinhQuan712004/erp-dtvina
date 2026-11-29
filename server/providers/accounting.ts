@@ -101,7 +101,39 @@ import {
 } from '../accounting/accounting-mail.js';
 import { notificationSettingsToken } from '../notification-settings/service.js';
 import type { Translate } from '../excel/service.js';
+import {
+  autoRepeatScheduleJob,
+  subscriptionScheduleJob,
+} from '../accounting/schedules.js';
 import { autoReconcileScheduleJob } from '../accounting/schedules.js';
+import {
+  AUTO_REPEAT,
+  AUTO_REPEAT_DECLARED,
+  autoRepeatRules,
+} from '../accounting/auto-repeat.js';
+import {
+  AutoRepeatService,
+  autoRepeatServiceToken,
+} from '../accounting/auto-repeat-service.js';
+import {
+  JOURNAL_TEMPLATE_DECLARED,
+  JOURNAL_TEMPLATE_TYPE,
+  journalTemplateRules,
+} from '../accounting/journal-template.js';
+import { readCompany } from '../accounting/company.js';
+import { setSubscriptionRefresh } from '../accounting/invoices.js';
+import {
+  SUBSCRIPTION,
+  SUBSCRIPTION_DECLARED,
+  SUBSCRIPTION_PLAN,
+  SUBSCRIPTION_PLAN_DECLARED,
+  subscriptionPlanRules,
+  subscriptionRules,
+} from '../accounting/subscription.js';
+import {
+  SubscriptionService,
+  subscriptionServiceToken,
+} from '../accounting/subscription-service.js';
 import {
   PAYMENT_REQUEST,
   createPaymentRequestType,
@@ -299,6 +331,45 @@ export default class AccountingProvider extends ServiceProvider<Application> {
           : {}),
       });
     });
+    // B14: the callers the jobs act as (the owner of a record), and the two services.
+    const callerFor = (userId: string) =>
+      userId && container.has(authorizationToken)
+        ? {
+            authz: container
+              .resolve(authorizationToken)
+              .for({ principal: { type: 'user', id: userId } }),
+            userId,
+          }
+        : undefined;
+    const jobLogger = () =>
+      container.has(loggingToken)
+        ? (() => {
+            const logger = container.resolve(loggingToken).getLogger('accounting-recurring');
+            return {
+              warn: (bindings: object, message: string) => logger.warn(bindings, message),
+            };
+          })()
+        : undefined;
+    container.singleton(autoRepeatServiceToken, () => {
+      const logger = jobLogger();
+      return new AutoRepeatService({
+        database: container.resolve(databaseManagerToken),
+        registry: container.resolve(documentRegistryToken),
+        documents: () => container.resolve(documentServiceToken),
+        callerFor,
+        mailer: () => container.resolve(accountingMailerToken),
+        ...(logger ? { logger } : {}),
+      });
+    });
+    container.singleton(subscriptionServiceToken, () => {
+      const logger = jobLogger();
+      return new SubscriptionService({
+        database: container.resolve(databaseManagerToken),
+        documents: () => container.resolve(documentServiceToken),
+        callerFor,
+        ...(logger ? { logger } : {}),
+      });
+    });
     // Where B6 and later steps plug in the vouchers a journal entry line may refer to (journal_entry/services/reference_validator.py).
     container.singleton(journalReferencesToken, () => new JournalReferences());
     container.singleton(postingGateToken, () =>
@@ -321,6 +392,11 @@ export default class AccountingProvider extends ServiceProvider<Application> {
     this.releases.push(registry.add(TAX_RULE_DECLARED));
     // B12: the ledger merge, a catalog (after the accounts it names).
     this.releases.push(registry.add(LEDGER_MERGE_DECLARED));
+    // B14: the journal entry template (named by the entry's `fromTemplate`) and the subscription plan (named by the payment request's
+    // plan rows and by the subscription), then the subscription.
+    this.releases.push(registry.add(JOURNAL_TEMPLATE_DECLARED));
+    this.releases.push(registry.add(SUBSCRIPTION_PLAN_DECLARED));
+    this.releases.push(registry.add(SUBSCRIPTION_DECLARED));
     // B13: the dunning type (a catalog) and the dunning (a document; it posts nothing, a receipt's deduction collects its fee).
     this.releases.push(registry.add(DUNNING_TYPE_DECLARED));
     this.releases.push(registry.add(createDunningType(dunningOnStep)));
@@ -339,6 +415,8 @@ export default class AccountingProvider extends ServiceProvider<Application> {
     const references = () => container.resolve(journalReferencesToken);
     this.releases.push(registry.add(createJournalEntryType(references)));
     this.releases.push(registry.add(createPeriodClosingVoucherType()));
+    // B14: the auto repeat repeats a journal entry or a payment entry, so it comes after them.
+    this.releases.push(registry.add(AUTO_REPEAT_DECLARED));
     // B12: the repost tools (gd2-so-ky-chieu.md 5): what approving and cancelling do is `RepostService.onStep`.
     const repost = container.resolve(repostServiceToken);
     this.releases.push(
@@ -357,6 +435,10 @@ export default class AccountingProvider extends ServiceProvider<Application> {
     );
     const documents = container.resolve(documentServiceToken);
     const ledger = container.resolve(accountingLedgerToken);
+    // B14: an invoice a subscription made changed (submitted, paid, cancelled): the subscription's status is read again.
+    const subscriptions = container.resolve(subscriptionServiceToken);
+    setSubscriptionRefresh((tx, id, today) => subscriptions.refreshStatus(tx, id, today));
+    this.releases.push(() => setSubscriptionRefresh(null));
     // The rules of accounts and cost centres read the real general ledger from here on.
     this.releases.push(ledger.use(GL_LEDGER));
     const service = container.resolve(accountingServiceToken);
@@ -413,6 +495,26 @@ export default class AccountingProvider extends ServiceProvider<Application> {
       documents.useRules(TAX_CATEGORY_TYPE, taxCategoryRules()),
       documents.useRules(TAX_RULE_TYPE, taxRuleRules()),
       documents.useRules(LEDGER_MERGE_TYPE, ledgerMergeRules()),
+      documents.useRules(JOURNAL_TEMPLATE_TYPE, journalTemplateRules()),
+      documents.useRules(SUBSCRIPTION_PLAN, subscriptionPlanRules()),
+      documents.useRules(
+        SUBSCRIPTION,
+        subscriptionRules({
+          companyCurrency: async (tx) =>
+            (await readCompany(tx)).defaultCurrency,
+        }),
+      ),
+      documents.useRules(
+        AUTO_REPEAT,
+        autoRepeatRules({
+          mayChange: async (caller, typeKey) => {
+            const type = registry.get(typeKey);
+            return !!type && (await documents.roleScope(caller, type, 'update')) !== false;
+          },
+          collectionOf: (typeKey) => registry.get(typeKey)?.collection,
+          inTest: process.env.NODE_ENV === 'test',
+        }),
+      ),
       documents.useRules(DUNNING_TYPE_TYPE, dunningTypeRules()),
       documents.useRules(DUNNING_TYPE, dunningRules()),
       documents.useRules(PAYMENT_REQUEST, paymentRequestRules()),
@@ -563,6 +665,19 @@ export default class AccountingProvider extends ServiceProvider<Application> {
     await this.repostJob.addJob(
       autoReconcileScheduleJob(() =>
         this.app.container.resolve(autoReconcileServiceToken),
+      ),
+    );
+    // B14: the auto repeat's and the subscription's daily work (ERPNext runs both once a day). They run every hour here: both are safe to
+    // repeat (a date or a period is made once), and the hour is how soon a subscription saved today has its first invoice, which ERPNext
+    // makes on the save (`after_insert`), a hook this application's document service does not have.
+    await this.repostJob.addJob(
+      autoRepeatScheduleJob(() =>
+        this.app.container.resolve(autoRepeatServiceToken),
+      ),
+    );
+    await this.repostJob.addJob(
+      subscriptionScheduleJob(() =>
+        this.app.container.resolve(subscriptionServiceToken),
       ),
     );
     await this.repostJob.setup();

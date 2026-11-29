@@ -806,6 +806,8 @@ Tách đúng bốn việc của [accounting-completion-plan.md](../accounting-co
 
 **Trạng thái (2026-11-29): B13 phần máy chủ đã build** (nhắc nợ và yêu cầu thanh toán; chi tiết, chỗ lệch ERPNext và việc của giao diện ở `.agents/rules/accounting.md` mục B13). Chưa làm: gửi email/thư, `subscription_plans` (B14).
 
+**Trạng thái (2026-11-29): B14 phần máy chủ đã build** (mẫu phiếu, lặp định kỳ cho phiếu kế toán và phiếu thanh toán, thuê bao, gửi thư nhắc nợ/yêu cầu thanh toán, `subscription_plans`); chi tiết, chỗ lệch ERPNext và việc của giao diện ở `.agents/rules/accounting.md` mục B14. Còn lại: giao diện U11-B14, B16.
+
 Thứ tự đề xuất: **B13 trước B14** vì nhắc nợ chỉ cần phiếu thu có sẵn; **B14 song song B13** về trường nhưng **sau B13** về jobs nếu nhóm muốn một người xử lý jobs một lần; **B16 sau kết chuyển cuối kỳ** (đã ở GĐ2 phần 1)
 vì engine dựa vào `Account Closing Balance`. Trong B14: (1) mẫu phiếu (nhỏ, độc lập, ra trước); (2) lặp định kỳ (đụng 4 loại chứng từ, kèm lịch jobs); (3) thuê bao (cần lặp? **không**: thuê bao tự lập hoá đơn,
 không qua Auto Repeat; chỉ dùng chung hạ tầng jobs và hai trường `from_date`, `to_date`); (4) chạy thuê bao. Trong B16: (1) `account_category` và điền TT99; (2) khuôn + dòng + bộ kiểm; (3) engine; (4) ba báo cáo + khuôn TT99 seed.

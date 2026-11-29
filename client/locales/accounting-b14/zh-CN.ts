@@ -8,8 +8,6 @@ export const errors = {
   ACCOUNTING_PAYREQ_MAIL_STATE: '无法发送付款链接:请求必须已批准、为收款类型,且尚未发起或已付款。',
   ACCOUNTING_JET_PARTY_TYPE: '往来方类型仅适用于应收或应付科目。',
   ACCOUNTING_JET_PARTY: '请先选择往来方类型再选往来方。',
-  ACCOUNTING_JET_ACCOUNT: '科目必须是明细科目,不能是分组。',
-  ACCOUNTING_JET_DEFAULT_ACCOUNT: '未找到此凭证类型的默认科目。',
   ACCOUNTING_AR_DOCTYPE: '此类单据不能自动重复。',
   ACCOUNTING_AR_REFERENCE: '请选择存在的单据。',
   ACCOUNTING_AR_ALREADY_REPEATING: '该单据已被另一个自动重复使用。',
@@ -22,7 +20,6 @@ export const errors = {
   ACCOUNTING_AR_NEXT_AFTER_END: '下次执行日期晚于结束日期。',
   ACCOUNTING_AR_REPEAT_DAY: '每月的日期必须在 1 到 31 之间。',
   ACCOUNTING_SUBPLAN_INTERVAL_COUNT: '计费间隔数至少为 1。',
-  ACCOUNTING_SUBPLAN_CURRENCY: '套餐需要币种。',
   ACCOUNTING_SUBPLAN_PRICE: '套餐价格不能为负,按价目表定价的套餐必须有价目表。',
   ACCOUNTING_SUB_PARTY: '往来方必须是存在的客户或供应商。',
   ACCOUNTING_SUB_PLANS: '请至少添加一个套餐。',
@@ -41,6 +38,7 @@ export const errors = {
   ACCOUNTING_SUB_NOT_CANCELLED: '只有已取消的订阅才能重新启动。',
   ACCOUNTING_SUB_BUSY: '订阅正在处理,请稍后再试。',
   ACCOUNTING_SUB_FUTURE: '下一个周期尚未开始。',
+  ACCOUNTING_SUB_GRACE: '宽限期为 0 到 365 的整数天数。',
 };
 
 export const notices = {
@@ -101,5 +99,210 @@ export const notices = {
     autoRepeat: '自动重复',
     reference: '源单据',
     error: '失败原因',
+  },
+};
+
+/** The catalog type names of the B14 screens (`catalogs.types`). */
+export const catalogTypes = {
+  journalEntryTemplate: '日记账模板',
+  autoRepeat: '自动重复',
+  subscriptionPlan: '订阅计划',
+  subscription: '订阅',
+};
+
+export const paymentEntryFields = {
+  autoRepeat: '自动重复',
+};
+
+export const paymentRequestLines = {
+  subscriptionPlans: '订阅计划',
+};
+
+export const invoiceFields = {
+  subscription: '订阅',
+  fromDate: '计费期起',
+  toDate: '计费期止',
+};
+
+export const journalEntryFields = {
+  fromTemplate: '来自模板',
+  autoRepeat: '自动重复',
+};
+
+export const journalEntryTemplate = {
+  fields: {
+    voucherType: '凭证类型',
+    isOpening: '期初凭证',
+    multiCurrency: '多币种',
+    account: '科目',
+    partyType: '往来类型',
+    party: '往来方',
+    costCenter: '成本中心',
+  },
+  options: {
+    voucherType: {
+      journalEntry: '日记账凭证',
+      interCompanyJournalEntry: '公司间日记账',
+      bankEntry: '银行凭证',
+      cashEntry: '现金凭证',
+      creditCardEntry: '信用卡凭证',
+      debitNote: '借项通知单',
+      creditNote: '贷项通知单',
+      contraEntry: '对销凭证',
+      exciseEntry: '消费税凭证',
+      writeOffEntry: '核销凭证',
+      openingEntry: '期初凭证',
+      depreciationEntry: '折旧凭证',
+      exchangeRateRevaluation: '汇率重估',
+    },
+    partyType: {
+      customer: '客户',
+      supplier: '供应商',
+    },
+  },
+  lines: {
+    accounts: '科目',
+  },
+};
+
+export const autoRepeat = {
+  fields: {
+    referenceDoctype: '单据类型',
+    referenceDocument: '单据',
+    startDate: '开始日期',
+    endDate: '结束日期',
+    disabled: '停用',
+    frequency: '频率',
+    repeatOnDay: '每月重复日',
+    nextScheduleDate: '下次日期',
+    notifyByEmail: '邮件通知',
+    recipients: '收件人',
+    template: '邮件模板',
+    subject: '主题',
+    message: '内容',
+    printFormat: '打印格式',
+    repeatStatus: '状态',
+    repeatOnLastDay: '每月最后一天重复',
+    submitOnCreation: '创建时提交',
+    attachPrint: '附上打印件',
+    lastError: '最近错误',
+    day: '星期',
+  },
+  options: {
+    referenceDoctype: {
+      journalEntry: '日记账凭证',
+      paymentEntry: '付款凭证',
+    },
+    frequency: {
+      daily: '每天',
+      weekly: '每周',
+      fortnightly: '每两周',
+      monthly: '每月',
+      quarterly: '每季度',
+      halfYearly: '每半年',
+      yearly: '每年',
+    },
+    repeatStatus: {
+      active: '启用',
+      disabled: '已停用',
+      completed: '已完成',
+    },
+    day: {
+      monday: '星期一',
+      tuesday: '星期二',
+      wednesday: '星期三',
+      thursday: '星期四',
+      friday: '星期五',
+      saturday: '星期六',
+      sunday: '星期日',
+    },
+  },
+  lines: {
+    repeatOnDays: '重复的星期',
+  },
+};
+
+export const subscriptionPlan = {
+  fields: {
+    currency: '币种',
+    item: '物料',
+    priceDetermination: '定价方式',
+    cost: '价格',
+    priceList: '价格表',
+    billingInterval: '计费周期',
+    billingIntervalCount: '周期数',
+    costCenter: '成本中心',
+  },
+  options: {
+    priceDetermination: {
+      fixedRate: '固定价格',
+      basedOnPriceList: '按价格表',
+      monthlyRate: '按月计价',
+    },
+    billingInterval: {
+      day: '日',
+      week: '周',
+      month: '月',
+      year: '年',
+    },
+  },
+};
+
+export const subscription = {
+  fields: {
+    partyType: '往来类型',
+    party: '往来方',
+    startDate: '开始日期',
+    endDate: '结束日期',
+    trialPeriodStart: '试用开始',
+    trialPeriodEnd: '试用结束',
+    subscriptionStatus: '状态',
+    cancelationDate: '取消日期',
+    cancelAtPeriodEnd: '期末取消',
+    currentInvoiceStart: '当前发票起',
+    currentInvoiceEnd: '当前发票止',
+    nextBillingPeriodStart: '下个计费期起',
+    nextBillingPeriodEnd: '下个计费期止',
+    daysUntilDue: '到期天数',
+    generateInvoiceAt: '开票时间',
+    numberOfDays: '期前天数',
+    generateNewInvoicesPastDueDate: '发票逾期后仍生成新发票',
+    submitInvoice: '提交发票',
+    followCalendarMonths: '按日历月',
+    costCenter: '成本中心',
+    salesTaxTemplate: '销售税费模板',
+    purchaseTaxTemplate: '采购税费模板',
+    applyAdditionalDiscount: '附加折扣基于',
+    additionalDiscountPercentage: '附加折扣(%)',
+    additionalDiscountAmount: '附加折扣金额',
+    plan: '计划',
+    qty: '数量',
+  },
+  options: {
+    partyType: {
+      customer: '客户',
+      supplier: '供应商',
+    },
+    subscriptionStatus: {
+      trialing: '试用中',
+      active: '有效',
+      gracePeriod: '宽限期',
+      cancelled: '已取消',
+      unpaid: '未付款',
+      completed: '已完成',
+      refunded: '已退款',
+    },
+    generateInvoiceAt: {
+      endOfPeriod: '后付(期末开票)',
+      beginningOfPeriod: '预付(期初开票)',
+      daysBefore: '期前 N 天开票',
+    },
+    applyAdditionalDiscount: {
+      grandTotal: '总计',
+      netTotal: '净额',
+    },
+  },
+  lines: {
+    plans: '计划',
   },
 };

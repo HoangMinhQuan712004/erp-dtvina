@@ -147,6 +147,8 @@ export const PAYMENT_HEADER_FIELDS: Readonly<
   reconcileOnAdvancePaymentDate: flag('reconcileOnAdvancePaymentDate'),
   isOpening: flag('isOpening', { filterable: true }),
   paymentTermDiscountsCalculated: flag('paymentTermDiscountsCalculated'),
+  // The auto repeat that made this payment (B14): written by the job, never typed.
+  autoRepeat: str('autoRepeat', 64),
 };
 
 export const PAYMENT_REFERENCE_FIELDS: Readonly<

@@ -8,8 +8,6 @@ export const errors = {
   ACCOUNTING_PAYREQ_MAIL_STATE: 'Không gửi được liên kết thanh toán: yêu cầu phải đã duyệt, loại thu, và chưa khởi tạo hay đã thanh toán.',
   ACCOUNTING_JET_PARTY_TYPE: 'Loại đối tác chỉ dùng cho tài khoản phải thu hoặc phải trả.',
   ACCOUNTING_JET_PARTY: 'Hãy chọn loại đối tác trước khi chọn đối tác.',
-  ACCOUNTING_JET_ACCOUNT: 'Tài khoản phải là tài khoản chi tiết, không phải nhóm.',
-  ACCOUNTING_JET_DEFAULT_ACCOUNT: 'Không tìm thấy tài khoản mặc định cho loại phiếu này.',
   ACCOUNTING_AR_DOCTYPE: 'Loại chứng từ này không lặp lại được.',
   ACCOUNTING_AR_REFERENCE: 'Hãy chọn một chứng từ có thật.',
   ACCOUNTING_AR_ALREADY_REPEATING: 'Chứng từ này đã được một lặp lại tự động khác sử dụng.',
@@ -22,7 +20,6 @@ export const errors = {
   ACCOUNTING_AR_NEXT_AFTER_END: 'Ngày chạy kế tiếp nằm sau ngày kết thúc.',
   ACCOUNTING_AR_REPEAT_DAY: 'Ngày trong tháng phải từ 1 đến 31.',
   ACCOUNTING_SUBPLAN_INTERVAL_COUNT: 'Số kỳ thanh toán phải từ 1 trở lên.',
-  ACCOUNTING_SUBPLAN_CURRENCY: 'Cần có tiền tệ của gói.',
   ACCOUNTING_SUBPLAN_PRICE: 'Giá của gói không được âm, và gói theo bảng giá phải có bảng giá.',
   ACCOUNTING_SUB_PARTY: 'Đối tác phải là khách hàng hoặc nhà cung cấp có thật.',
   ACCOUNTING_SUB_PLANS: 'Hãy thêm ít nhất một gói.',
@@ -41,6 +38,7 @@ export const errors = {
   ACCOUNTING_SUB_NOT_CANCELLED: 'Chỉ đăng ký đã huỷ mới khởi động lại được.',
   ACCOUNTING_SUB_BUSY: 'Đăng ký đang được xử lý. Hãy thử lại sau ít phút.',
   ACCOUNTING_SUB_FUTURE: 'Kỳ kế tiếp chưa bắt đầu.',
+  ACCOUNTING_SUB_GRACE: 'Thời gian gia hạn là số ngày nguyên từ 0 đến 365.',
 };
 
 export const notices = {
@@ -101,5 +99,210 @@ export const notices = {
     autoRepeat: 'Lặp lại tự động',
     reference: 'Chứng từ gốc',
     error: 'Lý do thất bại',
+  },
+};
+
+/** The catalog type names of the B14 screens (`catalogs.types`). */
+export const catalogTypes = {
+  journalEntryTemplate: 'Mẫu bút toán',
+  autoRepeat: 'Lặp lại tự động',
+  subscriptionPlan: 'Gói thuê bao',
+  subscription: 'Thuê bao',
+};
+
+export const paymentEntryFields = {
+  autoRepeat: 'Lặp lại tự động',
+};
+
+export const paymentRequestLines = {
+  subscriptionPlans: 'Gói thuê bao',
+};
+
+export const invoiceFields = {
+  subscription: 'Thuê bao',
+  fromDate: 'Kỳ thanh toán từ',
+  toDate: 'Kỳ thanh toán đến',
+};
+
+export const journalEntryFields = {
+  fromTemplate: 'Từ mẫu',
+  autoRepeat: 'Lặp lại tự động',
+};
+
+export const journalEntryTemplate = {
+  fields: {
+    voucherType: 'Loại bút toán',
+    isOpening: 'Bút toán số dư đầu kỳ',
+    multiCurrency: 'Đa tiền tệ',
+    account: 'Tài khoản',
+    partyType: 'Loại đối tác',
+    party: 'Đối tác',
+    costCenter: 'Trung tâm chi phí',
+  },
+  options: {
+    voucherType: {
+      journalEntry: 'Bút toán tổng hợp',
+      interCompanyJournalEntry: 'Bút toán liên công ty',
+      bankEntry: 'Bút toán ngân hàng',
+      cashEntry: 'Bút toán tiền mặt',
+      creditCardEntry: 'Bút toán thẻ tín dụng',
+      debitNote: 'Giấy báo nợ',
+      creditNote: 'Giấy báo có',
+      contraEntry: 'Bút toán đối ứng',
+      exciseEntry: 'Bút toán thuế tiêu thụ đặc biệt',
+      writeOffEntry: 'Bút toán xoá nợ',
+      openingEntry: 'Bút toán số dư đầu kỳ',
+      depreciationEntry: 'Bút toán khấu hao',
+      exchangeRateRevaluation: 'Đánh giá lại tỷ giá',
+    },
+    partyType: {
+      customer: 'Khách hàng',
+      supplier: 'Nhà cung cấp',
+    },
+  },
+  lines: {
+    accounts: 'Các tài khoản',
+  },
+};
+
+export const autoRepeat = {
+  fields: {
+    referenceDoctype: 'Loại chứng từ',
+    referenceDocument: 'Chứng từ',
+    startDate: 'Ngày bắt đầu',
+    endDate: 'Ngày kết thúc',
+    disabled: 'Tắt',
+    frequency: 'Tần suất',
+    repeatOnDay: 'Lặp vào ngày trong tháng',
+    nextScheduleDate: 'Ngày kế tiếp',
+    notifyByEmail: 'Báo bằng email',
+    recipients: 'Người nhận',
+    template: 'Mẫu email',
+    subject: 'Tiêu đề',
+    message: 'Nội dung',
+    printFormat: 'Mẫu in',
+    repeatStatus: 'Trạng thái',
+    repeatOnLastDay: 'Lặp vào ngày cuối tháng',
+    submitOnCreation: 'Duyệt ngay khi tạo',
+    attachPrint: 'Đính kèm bản in',
+    lastError: 'Lỗi gần nhất',
+    day: 'Thứ',
+  },
+  options: {
+    referenceDoctype: {
+      journalEntry: 'Bút toán',
+      paymentEntry: 'Phiếu thu chi',
+    },
+    frequency: {
+      daily: 'Hàng ngày',
+      weekly: 'Hàng tuần',
+      fortnightly: 'Hai tuần một lần',
+      monthly: 'Hàng tháng',
+      quarterly: 'Hàng quý',
+      halfYearly: 'Nửa năm',
+      yearly: 'Hàng năm',
+    },
+    repeatStatus: {
+      active: 'Đang chạy',
+      disabled: 'Đã tắt',
+      completed: 'Đã hoàn tất',
+    },
+    day: {
+      monday: 'Thứ hai',
+      tuesday: 'Thứ ba',
+      wednesday: 'Thứ tư',
+      thursday: 'Thứ năm',
+      friday: 'Thứ sáu',
+      saturday: 'Thứ bảy',
+      sunday: 'Chủ nhật',
+    },
+  },
+  lines: {
+    repeatOnDays: 'Lặp vào các thứ',
+  },
+};
+
+export const subscriptionPlan = {
+  fields: {
+    currency: 'Tiền tệ',
+    item: 'Mặt hàng',
+    priceDetermination: 'Cách tính giá',
+    cost: 'Giá',
+    priceList: 'Bảng giá',
+    billingInterval: 'Chu kỳ thanh toán',
+    billingIntervalCount: 'Số chu kỳ',
+    costCenter: 'Trung tâm chi phí',
+  },
+  options: {
+    priceDetermination: {
+      fixedRate: 'Giá cố định',
+      basedOnPriceList: 'Theo bảng giá',
+      monthlyRate: 'Giá theo tháng',
+    },
+    billingInterval: {
+      day: 'Ngày',
+      week: 'Tuần',
+      month: 'Tháng',
+      year: 'Năm',
+    },
+  },
+};
+
+export const subscription = {
+  fields: {
+    partyType: 'Loại đối tác',
+    party: 'Đối tác',
+    startDate: 'Ngày bắt đầu',
+    endDate: 'Ngày kết thúc',
+    trialPeriodStart: 'Bắt đầu dùng thử',
+    trialPeriodEnd: 'Kết thúc dùng thử',
+    subscriptionStatus: 'Trạng thái',
+    cancelationDate: 'Ngày huỷ',
+    cancelAtPeriodEnd: 'Huỷ khi hết kỳ',
+    currentInvoiceStart: 'Hoá đơn hiện tại từ',
+    currentInvoiceEnd: 'Hoá đơn hiện tại đến',
+    nextBillingPeriodStart: 'Kỳ thanh toán kế tiếp từ',
+    nextBillingPeriodEnd: 'Kỳ thanh toán kế tiếp đến',
+    daysUntilDue: 'Số ngày đến hạn',
+    generateInvoiceAt: 'Lập hoá đơn',
+    numberOfDays: 'Số ngày trước kỳ',
+    generateNewInvoicesPastDueDate: 'Lập hoá đơn mới dù hoá đơn cũ quá hạn',
+    submitInvoice: 'Duyệt hoá đơn',
+    followCalendarMonths: 'Theo tháng dương lịch',
+    costCenter: 'Trung tâm chi phí',
+    salesTaxTemplate: 'Mẫu thuế bán hàng',
+    purchaseTaxTemplate: 'Mẫu thuế mua hàng',
+    applyAdditionalDiscount: 'Áp giảm giá thêm trên',
+    additionalDiscountPercentage: 'Giảm giá thêm (%)',
+    additionalDiscountAmount: 'Số tiền giảm giá thêm',
+    plan: 'Gói',
+    qty: 'Số lượng',
+  },
+  options: {
+    partyType: {
+      customer: 'Khách hàng',
+      supplier: 'Nhà cung cấp',
+    },
+    subscriptionStatus: {
+      trialing: 'Dùng thử',
+      active: 'Đang chạy',
+      gracePeriod: 'Gia hạn nợ',
+      cancelled: 'Đã huỷ',
+      unpaid: 'Chưa thanh toán',
+      completed: 'Đã hoàn tất',
+      refunded: 'Đã hoàn tiền',
+    },
+    generateInvoiceAt: {
+      endOfPeriod: 'Trả sau (lập cuối kỳ)',
+      beginningOfPeriod: 'Trả trước (lập đầu kỳ)',
+      daysBefore: 'Lập trước kỳ N ngày',
+    },
+    applyAdditionalDiscount: {
+      grandTotal: 'Tổng cộng',
+      netTotal: 'Tổng chưa thuế',
+    },
+  },
+  lines: {
+    plans: 'Các gói',
   },
 };

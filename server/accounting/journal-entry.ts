@@ -187,6 +187,9 @@ export function createJournalEntryType(
         type: 'boolean',
         default: false,
       }),
+      // B14: the template the rows were filled from (`from_template`), and the auto repeat that made the entry (`auto_repeat`).
+      fromTemplate: link('fromTemplate', 'journalEntryTemplate'),
+      autoRepeat: field('autoRepeat', { type: 'string', maxLength: 64 }),
     },
     lines: [
       {

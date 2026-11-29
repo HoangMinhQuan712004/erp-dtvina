@@ -1,6 +1,8 @@
 import type { ScheduleJob } from '@nocobase/jobs';
 
 import type { AutoReconcileService } from './auto-reconcile.js';
+import type { AutoRepeatService } from './auto-repeat-service.js';
+import type { SubscriptionService } from './subscription-service.js';
 
 /**
  * The jobs of the accounting providers that are more than one line, built here so a test can run the very object the provider
@@ -12,6 +14,8 @@ export const ACCOUNTING_SCHEDULES = {
   /** B10 to B13: the closing, repost, merge and automatic reconciliation sweeps share one executor. */
   repost: 'erp2.accounting-repost',
   autoReconcile: 'autoReconcile',
+  autoRepeat: 'autoRepeat',
+  subscription: 'subscription',
 } as const;
 
 /** The automatic reconciliation (B13): carries on a document whose process died and, at the minutes the setting names, starts queued ones. */
@@ -24,6 +28,36 @@ export function autoReconcileScheduleJob(
     payload: {},
     execute: async () => {
       await service().sweep();
+    },
+  };
+}
+
+const HOUR_MS = 3_600_000;
+
+/** The auto repeat (B14): every active record that is due makes its document; a date is made once, whichever process runs this. */
+export function autoRepeatScheduleJob(
+  service: () => AutoRepeatService,
+): ScheduleJob<Record<string, never>> {
+  return {
+    name: ACCOUNTING_SCHEDULES.autoRepeat,
+    options: { every: HOUR_MS },
+    payload: {},
+    execute: async () => {
+      await service().sweep();
+    },
+  };
+}
+
+/** The subscription (B14): `process_all`; a subscription is held by a lease while it is worked on. */
+export function subscriptionScheduleJob(
+  service: () => SubscriptionService,
+): ScheduleJob<Record<string, never>> {
+  return {
+    name: ACCOUNTING_SCHEDULES.subscription,
+    options: { every: HOUR_MS },
+    payload: {},
+    execute: async () => {
+      await service().processAll();
     },
   };
 }
