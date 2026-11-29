@@ -23,6 +23,24 @@ import {
   JournalReferences,
   journalReferencesToken,
 } from '../accounting/journal-references.js';
+import {
+  checkStoredAllocation,
+  costCenterAllocationRules,
+} from '../accounting/cost-center-allocation.js';
+import {
+  accountingDimensionFilterRules,
+  accountingDimensionRules,
+  createDimensionSaveCheck,
+  projectRules,
+} from '../accounting/dimension-rules.js';
+import {
+  ALLOCATION_TYPE,
+  DIMENSION_TYPE,
+  DIMENSION_TYPES,
+  FILTER_TYPE,
+  PROJECT_TYPE,
+  createCostCenterAllocationType,
+} from '../accounting/dimension-types.js';
 import { PostingService, postingServiceToken } from '../accounting/posting.js';
 import {
   accountingPeriodRules,
@@ -141,6 +159,9 @@ export default class AccountingProvider extends ServiceProvider<Application> {
       registry.declareSubsystemTone(ACCOUNTING_SUBSYSTEM, ACCOUNTING_TONE),
     );
     for (const type of ACCOUNTING_TYPES) this.releases.push(registry.add(type));
+    // B11: the project, the accounting dimension and its filter, and the cost centre allocation (after the cost centres they name).
+    for (const type of DIMENSION_TYPES) this.releases.push(registry.add(type));
+    this.releases.push(registry.add(createCostCenterAllocationType()));
     // The journal entry names catalogs registered above (accounts, cost centres, modes of payment, bank accounts).
     const references = () => container.resolve(journalReferencesToken);
     this.releases.push(registry.add(createJournalEntryType(references)));
@@ -169,6 +190,14 @@ export default class AccountingProvider extends ServiceProvider<Application> {
             await closing.cancel(tx, step.id, checks);
         }),
     );
+    // Approving an allocation checks it again against the allocations approved since it was saved.
+    this.releases.push(
+      container
+        .resolve(postingServiceToken)
+        .useStepHandler(ALLOCATION_TYPE, async (tx, step) => {
+          if (step.to === 'approved') await checkStoredAllocation(tx, step.id);
+        }),
+    );
     const deps = {
       ledger: () => ledger.current,
       mayFreeze: (userId: string) => service.mayFreeze(userId),
@@ -185,6 +214,14 @@ export default class AccountingProvider extends ServiceProvider<Application> {
         }),
       ),
       documents.useRules('accountingPeriod', accountingPeriodRules({ registry })),
+      documents.useRules(PROJECT_TYPE, projectRules()),
+      documents.useRules(
+        DIMENSION_TYPE,
+        accountingDimensionRules({ registry }),
+      ),
+      documents.useRules(FILTER_TYPE, accountingDimensionFilterRules()),
+      documents.useRules(ALLOCATION_TYPE, costCenterAllocationRules()),
+      documents.useSaveCheck(createDimensionSaveCheck({ registry })),
       documents.useRules(
         PCV_TYPE,
         periodClosingVoucherRules({

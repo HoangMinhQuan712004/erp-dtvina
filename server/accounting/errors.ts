@@ -1,5 +1,6 @@
 import { DocumentError } from '../documents/values.js';
 import { CONTROL_ERRORS } from './control-errors.js';
+import { DIMENSION_ERRORS } from './dimension-errors.js';
 import { INVOICE_ERRORS } from './invoice-errors.js';
 import { PAYMENT_ERRORS } from './payment-errors.js';
 import { PERIOD_ERRORS } from './period-errors.js';
@@ -174,6 +175,8 @@ export const ACCOUNTING_ERRORS = {
   // The frozen date, the credit and overdue limits and the opening invoice tool (B8): `ACCOUNTING_FROZEN_*`, `ACCOUNTING_CREDIT_*`, `ACCOUNTING_OPENING_*`.
   ...CONTROL_ERRORS,
   ...PERIOD_ERRORS,
+  // The accounting dimension, its filters, the cost centre allocation and the project (B11): `ACCOUNTING_DIMENSION_*`, `ACCOUNTING_CCA_*`.
+  ...DIMENSION_ERRORS,
 } as const;
 
 export type AccountingErrorReason = keyof typeof ACCOUNTING_ERRORS;

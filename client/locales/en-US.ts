@@ -3,6 +3,7 @@ import permissionMatrix from './permission-matrix/en-US.js';
 import orgChart from './org-chart/en-US.js';
 import * as accountingSettings from './accounting-settings/en-US.js';
 import * as accountingControls from './accounting-controls/en-US.js';
+import * as accountingDimension from './accounting-dimension/en-US.js';
 import * as accountingPeriod from './accounting-period/en-US.js';
 import * as accountingDoc from './accounting-doc/en-US.js';
 import * as accountingInvoice from './accounting-invoice/en-US.js';
@@ -1407,6 +1408,7 @@ const enUS = {
       account: 'Account',
       costCenter: 'Cost center',
       fiscalYear: 'Fiscal year',
+      ...accountingDimension.catalogTypes,
       paymentTerm: 'Payment term',
       paymentTermsTemplate: 'Payment terms template',
       supplierGroup: 'Supplier group',
@@ -1431,6 +1433,7 @@ const enUS = {
       customerType: 'Customer type',
       customerGroup: 'Customer group',
       territory: 'Territory',
+      ...accountingDimension.catalogFields,
       taxId: 'Tax ID',
       contactName: 'Contact person',
       phone: 'Phone',
@@ -1546,6 +1549,7 @@ const enUS = {
       itemGroupDefaults: 'Accounting defaults',
       itemTaxes: 'Item taxes',
       itemGroupTaxes: 'Item group taxes',
+      ...accountingDimension.catalogLines,
     },
     options: {
       modeType: {
@@ -1559,6 +1563,7 @@ const enUS = {
       },
       chargeType: {
         actual: 'Actual',
+      ...accountingDimension.catalogOptions,
         onNetTotal: 'On net total',
         onPreviousRowAmount: 'On previous row amount',
         onPreviousRowTotal: 'On previous row total',
@@ -1960,6 +1965,7 @@ const enUS = {
       ACCOUNTING_RECON_UNRECONCILE_FORBIDDEN: 'You are not allowed to unreconcile.',
       ACCOUNTING_RECON_UNRECONCILE_NO_CANCEL: 'An Unreconcile Payment cannot be cancelled.',
       ...accountingControls.errors,
+      ...accountingDimension.errors,
       ...accountingPeriod.errors,
       ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED:
         'The payment has less unallocated than the amount taken.',
@@ -3400,6 +3406,8 @@ const enUS = {
       },
     },
     periodClosingVoucher: accountingPeriod.periodClosingVoucher,
+    costCenterAllocation: accountingDimension.costCenterAllocation,
+    dimension: accountingDimension.dimension,
     journalEntry: {
       title: 'Journal entry',
       lines: { accounts: 'Entries' },

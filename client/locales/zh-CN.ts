@@ -3,6 +3,7 @@ import permissionMatrix from './permission-matrix/zh-CN.js';
 import orgChart from './org-chart/zh-CN.js';
 import * as accountingSettings from './accounting-settings/zh-CN.js';
 import * as accountingControls from './accounting-controls/zh-CN.js';
+import * as accountingDimension from './accounting-dimension/zh-CN.js';
 import * as accountingPeriod from './accounting-period/zh-CN.js';
 import * as accountingDoc from './accounting-doc/zh-CN.js';
 import * as accountingInvoice from './accounting-invoice/zh-CN.js';
@@ -1348,6 +1349,7 @@ const zhCN: AppResource = {
       customer: '客户',
       account: '会计科目',
       costCenter: '成本中心',
+      ...accountingDimension.catalogTypes,
       fiscalYear: '会计年度',
       paymentTerm: '付款条款',
       paymentTermsTemplate: '付款条款模板',
@@ -1372,6 +1374,7 @@ const zhCN: AppResource = {
       price: '价格',
       customerType: '类型',
       customerGroup: '客户组',
+      ...accountingDimension.catalogFields,
       territory: '区域',
       taxId: '税号',
       contactName: '联系人',
@@ -1487,6 +1490,7 @@ const zhCN: AppResource = {
       itemDefaults: '会计默认值',
       itemGroupDefaults: '会计默认值',
       itemTaxes: '商品税',
+      ...accountingDimension.catalogLines,
       itemGroupTaxes: '商品组税',
     },
     options: {
@@ -1500,6 +1504,7 @@ const zhCN: AppResource = {
         supplier: '供应商',
       },
       chargeType: {
+      ...accountingDimension.catalogOptions,
         actual: '实际',
         onNetTotal: '按净总额',
         onPreviousRowAmount: '按上一行金额',
@@ -1834,6 +1839,7 @@ const zhCN: AppResource = {
         '实际金额类税费不能含在付款金额内。',
       ACCOUNTING_PE_INVOICE_HAS_PAYMENTS:
         '该发票已有审批的付款单，请先取消付款单。',
+      ...accountingDimension.errors,
       ACCOUNTING_RECON_PARTY_REQUIRED: '请选择要核销的往来单位。',
       ACCOUNTING_RECON_ACCOUNT_REQUIRED: '请选择应收或应付科目。',
       ACCOUNTING_RECON_ACCOUNT_INVALID: '该科目不是应收或应付科目。',
@@ -3122,6 +3128,8 @@ const zhCN: AppResource = {
         taxAmount: '税额',
         total: '累计',
         baseTaxAmount: '税额（公司币种）',
+    costCenterAllocation: accountingDimension.costCenterAllocation,
+    dimension: accountingDimension.dimension,
         baseTotal: '累计（公司币种）',
         addDeductTax: '加或减',
         includedInPaidAmount: '含在付款金额内',

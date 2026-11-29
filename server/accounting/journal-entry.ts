@@ -13,6 +13,7 @@ import { defineDocumentType } from '../documents/registry.js';
 import type { DocumentRules } from '../documents/rules.js';
 import type { ProcessRule } from '../process/declaration.js';
 import { AFTER_APPROVAL, afterApprovalOf } from './after-approval.js';
+import { dimensionFields } from './dimension-types.js';
 import { ACCOUNTING_SUBSYSTEM } from './types.js';
 import { buildJournalLines, journalEntryRules } from './journal-build.js';
 import type { JournalReferences } from './journal-references.js';
@@ -196,6 +197,7 @@ export function createJournalEntryType(
           account: link('account', 'account', { required: true }),
           accountType: field('accountType', { type: 'string', maxLength: 64 }),
           costCenter: link('costCenter', 'costCenter'),
+          ...dimensionFields(),
           partyType: choiceOf('partyType', JOURNAL_PARTY_TYPES, {
             required: false,
           }),

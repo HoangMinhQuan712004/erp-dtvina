@@ -15,6 +15,7 @@ import { NUMBERING_TIME_ZONE } from '../numbering/service.js';
 import { POSTING_INPUT, type PostingGate } from '../process/posting.js';
 import { lockEntries } from '../process/progress.js';
 import { readCompany } from './company.js';
+import { roundOffDimensions } from './dimensions.js';
 import { AccountingError, type AccountingErrorReason } from './errors.js';
 import {
   anyGl,
@@ -318,7 +319,7 @@ export class PostingService implements PostingGate {
   async post(
     tx: DatabaseConnection,
     request: PostingRequest,
-    options: { readonly force?: boolean } = {},
+    options: { readonly force?: boolean; readonly fromRepost?: boolean } = {},
   ): Promise<PostingOutcome> {
     const type = this.deps.registry.get(request.type);
     if (!type) throw new Error(`Unknown document type ${request.type}.`);
@@ -342,6 +343,7 @@ export class PostingService implements PostingGate {
       actorId: request.actorId,
       plan: request.plan,
       collect: false,
+      fromRepost: options.fromRepost === true,
     });
     if (!prepared.lines.length) {
       await this.setStatus(tx, type, request.id, 'posted');
@@ -779,7 +781,7 @@ export class PostingService implements PostingGate {
     return this.post(
       tx,
       { type: type.key, id: request.id, actorId: request.actorId ?? null },
-      { force: true },
+      { force: true, fromRepost: true },
     );
   }
 
@@ -990,6 +992,7 @@ export class PostingService implements PostingGate {
       readonly actorId: string | null;
       readonly plan: PostingPlan | undefined;
       readonly collect: boolean;
+      readonly fromRepost?: boolean;
     },
   ): Promise<{
     lines: LedgerLine[];
@@ -1042,6 +1045,8 @@ export class PostingService implements PostingGate {
       actorId: input.actorId,
       bypassFrozen: input.plan?.bypassFrozen ?? false,
       exemptedRoles: input.plan?.exemptedRoles ?? [],
+      postingDate,
+      fromRepost: input.fromRepost === true,
       company,
       settings,
     };
@@ -1421,6 +1426,13 @@ export class PostingService implements PostingGate {
     });
     if (!existing) lines.push(row);
     const read = await this.readAccounts(connection, [account]);
+    // `update_accounting_dimensions`: a line made here takes the voucher's dimensions, or the company's defaults.
+    if (!existing)
+      row.dimensions = await roundOffDimensions(
+        connection,
+        input.record,
+        read.get(account)?.reportType ?? null,
+      );
     return read.get(account);
   }
 

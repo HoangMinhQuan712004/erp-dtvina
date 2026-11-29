@@ -268,6 +268,10 @@ export interface GuardContext {
   readonly bypassFrozen: boolean;
   /** See {@link PostingPlan.exemptedRoles}. */
   readonly exemptedRoles?: readonly string[];
+  /** The posting date of the voucher (`gl_map[0].posting_date`): the day a cost centre allocation is looked up for. */
+  readonly postingDate?: string;
+  /** The entries are made again for a voucher already posted (`from_repost`): `validate_dimensions_for_pl_and_bs` is not made. */
+  readonly fromRepost?: boolean;
   readonly company: PostingCompany;
   readonly settings: PostingSettings;
 }

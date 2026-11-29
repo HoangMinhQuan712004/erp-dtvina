@@ -5,6 +5,7 @@ import permissionMatrix from './permission-matrix/vi-VN.js';
 import orgChart from './org-chart/vi-VN.js';
 import * as accountingSettings from './accounting-settings/vi-VN.js';
 import * as accountingControls from './accounting-controls/vi-VN.js';
+import * as accountingDimension from './accounting-dimension/vi-VN.js';
 import * as accountingPeriod from './accounting-period/vi-VN.js';
 import * as accountingDoc from './accounting-doc/vi-VN.js';
 import * as accountingInvoice from './accounting-invoice/vi-VN.js';
@@ -1398,6 +1399,7 @@ const viVN: AppResource = {
       account: 'Tài khoản kế toán',
       costCenter: 'Trung tâm chi phí',
       fiscalYear: 'Năm tài chính',
+      ...accountingDimension.catalogTypes,
       paymentTerm: 'Điều khoản thanh toán',
       paymentTermsTemplate: 'Mẫu điều khoản thanh toán',
       supplierGroup: 'Nhóm nhà cung cấp',
@@ -1422,6 +1424,7 @@ const viVN: AppResource = {
       customerType: 'Loại',
       customerGroup: 'Nhóm khách hàng',
       territory: 'Khu vực',
+      ...accountingDimension.catalogFields,
       taxId: 'Mã số thuế',
       contactName: 'Người liên hệ',
       phone: 'Điện thoại',
@@ -1538,6 +1541,7 @@ const viVN: AppResource = {
       itemGroupDefaults: 'Mặc định kế toán',
       itemTaxes: 'Thuế theo mặt hàng',
       itemGroupTaxes: 'Thuế theo nhóm hàng',
+      ...accountingDimension.catalogLines,
     },
     options: {
       modeType: {
@@ -1551,6 +1555,7 @@ const viVN: AppResource = {
       },
       chargeType: {
         actual: 'Thực tế',
+      ...accountingDimension.catalogOptions,
         onNetTotal: 'Trên tổng thuần',
         onPreviousRowAmount: 'Trên số thuế dòng trước',
         onPreviousRowTotal: 'Trên tổng đến dòng trước',
@@ -1953,6 +1958,7 @@ const viVN: AppResource = {
       ...accountingControls.errors,
       ...accountingPeriod.errors,
       ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED:
+      ...accountingDimension.errors,
         'Chứng từ thanh toán không còn đủ tiền chưa phân bổ.',
       ACCOUNTING_SI_PARTY_REQUIRED: 'Hãy chọn khách hàng.',
       ACCOUNTING_SI_PARTY_DISABLED: 'Khách hàng này đã bị tắt.',
@@ -3385,6 +3391,8 @@ const viVN: AppResource = {
     },
     periodClosingVoucher: accountingPeriod.periodClosingVoucher,
     journalEntry: {
+    costCenterAllocation: accountingDimension.costCenterAllocation,
+    dimension: accountingDimension.dimension,
       title: 'Phiếu kế toán',
       lines: { accounts: 'Dòng bút toán' },
       followUps: { postPending: 'Ghi sổ phiếu lớn' },

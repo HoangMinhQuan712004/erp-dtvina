@@ -55,6 +55,7 @@ import {
   type InheritedType,
   type InheritedValues,
 } from './inherited.js';
+import { readDimensions, type DimensionInfo } from './dimensions.js';
 import { AccountingError } from './errors.js';
 import { autoCreateFiscalYears, type AutoCreated } from './fiscal-year.js';
 import type { AccountingLedger } from './ledger.js';
@@ -181,6 +182,22 @@ export class AccountingService {
 
   settings(): Promise<SettingsView> {
     return readSettings(this.connection);
+  }
+
+  /**
+   * `get_dimensions` (accounting_dimension.py): the dimensions a voucher screen shows, by slot, with the company's defaults
+   * (docs/design/accounting-fields/gd2-so-ky-chieu.md 2.1). A disabled dimension is listed with `active: false`: its values are
+   * in the ledger and the reports still name it.
+   */
+  async dimensions(): Promise<{
+    enabled: boolean;
+    dimensions: DimensionInfo[];
+  }> {
+    const settings = await readSettings(this.connection);
+    return {
+      enabled: settings.enableAccountingDimensions,
+      dimensions: await readDimensions(this.connection),
+    };
   }
 
   async updateSettings(

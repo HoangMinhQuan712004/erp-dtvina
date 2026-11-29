@@ -37,6 +37,8 @@ import type { PostingBuildContext, PostingLine } from './posting-types.js';
 import { AFTER_APPROVAL, afterApprovalOf } from './after-approval.js';
 import { dateText, flag, text } from './records.js';
 import { readSettings } from './settings.js';
+import { dimensionCarrier } from './dimension-values.js';
+import { dimensionFields } from './dimension-types.js';
 import { ACCOUNTING_SUBSYSTEM } from './types.js';
 
 /**
@@ -60,8 +62,9 @@ const LINE_FIELDS: Readonly<
   Record<PaymentLineKey, Readonly<Record<string, DocumentFieldDefinition>>>
 > = {
   references: PAYMENT_REFERENCE_FIELDS,
-  deductions: PAYMENT_DEDUCTION_FIELDS,
-  taxes: PAYMENT_TAX_FIELDS,
+  // B11: a deduction and an advance tax carry their own dimensions and project.
+  deductions: { ...PAYMENT_DEDUCTION_FIELDS, ...dimensionFields() },
+  taxes: { ...PAYMENT_TAX_FIELDS, ...dimensionFields() },
 };
 
 /** `YYYY-MM-DD` of today in the company's calendar. */
@@ -281,6 +284,8 @@ async function buildPaymentLines(
   const partyType = text(header.partyType) as 'customer' | 'supplier' | null;
   const party = text(header.party);
   const out: PostingLine[] = [];
+  // B11: the project and dimensions of the head, or of the row for a deduction and a tax.
+  const carry = await dimensionCarrier(context.connection, header);
   // Booked in the party's advance account (set at save: `set_liability_account`).
   const booked = flag(header.bookAdvancePaymentsInSeparatePartyAccount);
 
@@ -295,6 +300,7 @@ async function buildPaymentLines(
       partyType,
       party,
       remarks,
+      ...carry(),
     } as const;
     for (const row of lines.references) {
       const allocated = money(row.allocatedAmount);
@@ -349,6 +355,7 @@ async function buildPaymentLines(
           party,
           costCenter: cost,
           remarks,
+          ...carry(),
           voucherDetailNo: text(row.id),
           postingDate: movedOn,
           transfer: true,
@@ -388,6 +395,7 @@ async function buildPaymentLines(
       costCenter: centre,
       postNetValue: true,
       remarks,
+      ...carry(),
     });
   if (receive || transfer)
     out.push({
@@ -395,6 +403,7 @@ async function buildPaymentLines(
       debit: money(header.baseReceivedAmount),
       costCenter: centre,
       remarks,
+      ...carry(),
     });
 
   // 3. The deductions.
@@ -406,6 +415,7 @@ async function buildPaymentLines(
       debit: amount,
       costCenter: text(row.costCenter),
       remarks,
+      ...carry(row),
     });
   }
 
@@ -420,6 +430,7 @@ async function buildPaymentLines(
       costCenter: text(row.costCenter),
       postNetValue: true,
       remarks,
+      ...carry(row),
     });
     if (!flag(row.includedInPaidAmount))
       out.push({
@@ -428,6 +439,7 @@ async function buildPaymentLines(
         costCenter: centre,
         postNetValue: true,
         remarks,
+        ...carry(row),
       });
   }
   void against;
@@ -450,7 +462,7 @@ export function createPaymentEntryType(
       reset: 'year',
       dateField: 'postingDate',
     },
-    fields: PAYMENT_HEADER_FIELDS,
+    fields: { ...PAYMENT_HEADER_FIELDS, ...dimensionFields() },
     lines: PAYMENT_LINE_KEYS.map((key) => ({
       key,
       collection: PAYMENT_LINE_TABLES[key],

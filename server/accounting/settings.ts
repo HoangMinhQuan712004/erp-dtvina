@@ -32,6 +32,10 @@ export const SETTINGS_CHECKS = [
   ['enableImmutableLedger', false],
   // B10 (gd2-so-ky-chieu.md 8.1): the reports read the ledger itself, not the closing balances of the period closing vouchers.
   ['ignoreAccountClosingBalance', false],
+  // B11 (gd2-so-ky-chieu.md 2.6 item 7): a form shows the dimension cells only when this is on; the posting path never reads it.
+  ['enableAccountingDimensions', false],
+  // B11: the ledger report starts with its dimension columns off (`frappe.boot.sysdefaults.disable_include_dimensions`).
+  ['disableIncludeDimensions', false],
 ] as const;
 
 export type SettingsCheck = (typeof SETTINGS_CHECKS)[number][0];

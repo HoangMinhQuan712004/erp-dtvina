@@ -115,6 +115,8 @@ const SettingsInput = z
     previewMode: z.boolean(),
     enableImmutableLedger: z.boolean(),
     ignoreAccountClosingBalance: z.boolean(),
+    enableAccountingDimensions: z.boolean(),
+    disableIncludeDimensions: z.boolean(),
     pcvJobTimeout: z.number().int().min(1).max(86_400),
     generalLedgerRemarksLength: z.number().int().min(0).max(10_000),
     receivablePayableRemarksLength: z.number().int().min(0).max(10_000),
@@ -313,6 +315,20 @@ export const accountingRoutes: AppApiRouteContribution<Application> =
         responses: { '200': dataResponse(SettingsSchema), ...errors },
       }),
       async (context) => context.json({ data: await accounting().settings() }),
+    );
+
+    router.get(
+      `${BASE}/dimensions`,
+      describeRoute({
+        tags,
+        summary: 'The accounting dimensions',
+        description:
+          'The dimensions in use, by `slot` (1 to 5: a voucher cell is `dimension<slot>`): its `label`, the catalog its values come from (`documentType`), `active`, and the company defaults (`defaultDimension`, `mandatoryForBs`, `mandatoryForPl`, `automaticallyPostBalancingAccountingEntry`, `offsettingAccount`). `enabled` is Accounts Settings `enableAccountingDimensions`. Any signed-in person may read it: a voucher screen needs it to show the cells.',
+        operationId: 'getAccountingDimensions',
+        responses: { '200': dataResponse(SettingsSchema), ...errors },
+      }),
+      async (context) =>
+        context.json({ data: await accounting().dimensions() }),
     );
 
     router.put(

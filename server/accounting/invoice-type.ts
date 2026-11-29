@@ -23,6 +23,7 @@ import {
 } from './invoice-types.js';
 import { AFTER_APPROVAL, afterApprovalOf } from './after-approval.js';
 import { afterOutstandingOf, afterStepOf } from './invoices.js';
+import { dimensionFields } from './dimension-types.js';
 import { ACCOUNTING_SUBSYSTEM } from './types.js';
 import { flag, text } from './records.js';
 
@@ -66,19 +67,20 @@ function invoiceType(
       reset: 'year',
       dateField: 'postingDate',
     },
-    fields: parts.header,
+    // B11: the dimensions and the project, on the head and on each line table of the invoice.
+    fields: { ...parts.header, ...dimensionFields() },
     lines: [
       {
         key: 'items',
         collection: spec.lineTables.items,
         title: LINE_TITLES.items,
-        fields: parts.items,
+        fields: { ...parts.items, ...dimensionFields() },
       },
       {
         key: 'taxes',
         collection: spec.lineTables.taxes,
         title: LINE_TITLES.taxes,
-        fields: parts.taxes,
+        fields: { ...parts.taxes, ...dimensionFields() },
       },
       {
         key: 'advances',
