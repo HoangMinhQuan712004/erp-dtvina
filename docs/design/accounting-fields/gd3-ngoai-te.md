@@ -1,6 +1,6 @@
 # Giai đoạn 3, phần 3a: ngoại tệ (tỷ giá, đánh giá lại, chênh lệch tỷ giá), sổ tài chính, bảo lãnh ngân hàng
 
-Trạng thái: **tài liệu đặc tả trường, chưa có mã.** Việc S6 của [accounting-completion-plan.md](../accounting-completion-plan.md); đầu vào cho **B17** (ngoại tệ). Đọc cùng
+Trạng thái: **đặc tả trường; phần máy chủ của B17 đã làm xong (2026-11-29), giao diện U-B17 chưa làm.** Chỗ erp2 lệch ERPNext và lý do ghi ở mục B17 của [accounting.md của quy tắc](../../../.agents/rules/accounting.md). Việc S6 của [accounting-completion-plan.md](../accounting-completion-plan.md); đầu vào cho **B17** (ngoại tệ). Đọc cùng
 [accounting.md](../accounting.md) (mục 4 chứng từ, mục 10 quyền, mục 13 giai đoạn), [accounting.md của quy tắc](../../../.agents/rules/accounting.md) (mục "Giai đoạn 1 chỉ có một tiền tệ" và các dòng "lệch ERPNext") và
 [báo cáo tìm hiểu](../../research/erpnext-ke-toan.md). Nguồn: mã ERPNext tại `erpnext/<module>/doctype/<tên>/<tên>.json` (mảng `fields`, đã bỏ trường bố cục Section Break, Column Break, Tab Break,
 HTML, Button, Heading, Fold), tệp `.py` và `.js` cạnh nó. Đường dẫn `file:dòng` bên dưới tính từ `erpnext/accounts/doctype/<doctype>/` (trừ khi ghi khác), số dòng theo bản mã đang có ở `/root/jobs/erpnext`.
