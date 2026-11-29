@@ -388,6 +388,8 @@ test('the status says what a load would replace, and the sample is the importer 
     costCenters: 2,
     hasEntries: false,
     chartOfAccounts: 'mini',
+    // A2 item 6: `validate_coa_input` turns every value but "Existing Company" into "Standard Template", and erp2 has one company.
+    createChartOfAccountsBasedOn: 'standardTemplate',
   });
   // The count of cost centres is part of the answer for anyone who may read the settings (the status card of the chart
   // tab), and the answer is refused to someone who may not, and to someone not signed in.

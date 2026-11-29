@@ -139,6 +139,17 @@ export interface DocumentSaveCheck {
     readonly record: Readonly<Record<string, unknown>>;
     readonly prepared: unknown;
   }) => Promise<void>;
+  /**
+   * The line rows a save writes (`lines` of the type, by key, the values as written), after the rules have made theirs. ERPNext
+   * checks the Link fields of child tables as it does those of the head; a check that has a cell on a line table makes it here.
+   */
+  readonly lines?: (context: {
+    readonly tx: DatabaseConnection;
+    readonly type: DocumentType;
+    readonly caller: DocumentCaller;
+    readonly lines: Readonly<Record<string, readonly Record<string, unknown>[]>>;
+    readonly prepared: unknown;
+  }) => Promise<void>;
 }
 
 export interface DocumentFilterCondition {
@@ -566,6 +577,19 @@ export class DocumentService {
   ): Promise<void> {
     for (const check of this.saveChecks)
       await check.run({ tx, type, caller, record, prepared: prepared.get(check) });
+  }
+
+  /** The line rows of a save, handed to the checks that look at them (`DocumentSaveCheck.lines`). */
+  private async runSaveCheckLines(
+    tx: DatabaseConnection,
+    type: DocumentType,
+    caller: DocumentCaller,
+    prepared: Map<DocumentSaveCheck, unknown>,
+    lines: Record<string, Record<string, unknown>[]> | undefined,
+  ): Promise<void> {
+    if (!lines) return;
+    for (const check of this.saveChecks)
+      await check.lines?.({ tx, type, caller, lines, prepared: prepared.get(check) });
   }
 
   /** What a type's rules read before the transaction (see `DocumentRules.prepare`). */
@@ -2837,6 +2861,13 @@ export class DocumentService {
         prepared = this.process.withReplacedLines(type, prepared, made);
         if (prepared && (lineInput || made.size))
           this.process.assertLines(type, prepared);
+        await this.runSaveCheckLines(
+          tx,
+          type,
+          caller,
+          checkInput,
+          editableLines(prepared),
+        );
         // Before the number is issued, so catalog rows are always locked ahead of the counter.
         await this.assertCatalogRefs(tx, type, values, prepared);
         if (
@@ -3120,6 +3151,13 @@ export class DocumentService {
         });
         prepared = this.process.withReplacedLines(type, prepared, made);
         if (prepared) this.process.assertLines(type, prepared);
+        await this.runSaveCheckLines(
+          tx,
+          type,
+          caller,
+          checkInput,
+          editableLines(prepared),
+        );
         // What the record already named stays usable, turned off or not.
         await this.assertCatalogRefs(tx, type, values, prepared, {
           values: before,

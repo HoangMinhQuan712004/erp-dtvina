@@ -682,3 +682,223 @@ test('the reports filter on a project and on a dimension, and keep to the permis
     ).status,
   ).toBe(401);
 });
+
+test('a dimension cell of a line must be a record of the dimension catalog, as the head of the voucher must', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const refused = await journal(w, '2026-05-20', [
+    ['111', 10, 0, { dimension1: 'not-a-unit' }],
+    ['31', 0, 10],
+  ]);
+  expect(reasonOf(refused)).toBe('ACCOUNTING_DIMENSION_VALUE_UNKNOWN');
+  expect(refused.body.error?.message).toContain('not-a-unit');
+  // An edit of a draft is checked the same way.
+  const ok = await journal(w, '2026-05-20', [
+    ['111', 10, 0],
+    ['31', 0, 10],
+  ]);
+  expect(ok.status).toBe(201);
+  const patched = await call(
+    w.admin,
+    `/documents/journalEntry/records/${ok.body.data.id}`,
+    send(
+      {
+        lines: {
+          accounts: [
+            {
+              values: {
+                account: w.acc['111'],
+                costCenter: w.costCenter,
+                debitInAccountCurrency: 10,
+                creditInAccountCurrency: 0,
+                dimension1: 'not-a-unit',
+              },
+            },
+          ],
+        },
+      },
+      'PATCH',
+    ),
+  );
+  expect(reasonOf(patched)).toBe('ACCOUNTING_DIMENSION_VALUE_UNKNOWN');
+});
+
+test('a copy of a voucher carries the dimension and the project of its head and lines (neither is `no_copy` in ERPNext), and a dimension of an approved voucher changes only for a type the repost settings allow', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const a = await unit(w, '[e2e] Copy A');
+  const b = await unit(w, '[e2e] Copy B');
+  const project = await create(w, 'project', {
+    values: { name: '[e2e] Copy project' },
+  });
+  const made = await journal(w, '2026-05-21', [
+    ['111', 30, 0, { dimension1: a, project: project.body.data.id }],
+    ['31', 0, 30, { dimension1: a }],
+  ]);
+  expect(made.status).toBe(201);
+  const copy = await call(
+    w.admin,
+    `/documents/journalEntry/records/${made.body.data.id}/duplicate`,
+    send({}),
+  );
+  expect(copy.status).toBe(201);
+  const copied = (await (await knexOf(app))('journal_entry_accounts')
+    .where('document_id', copy.body.data.id)
+    .orderBy('sort')) as Record<string, any>[];
+  expect(copied.map((row) => row.dimension1)).toEqual([a, a]);
+  expect(copied[0].project).toBe(project.body.data.id);
+  // After approval the cell may change (the journal entry is allowed by default); the ledger follows.
+  const id = await approvedJournal(w, '2026-05-22', [
+    ['111', 40, 0, { dimension1: a }],
+    ['31', 0, 40, { dimension1: a }],
+  ]);
+  const lines = (await (await knexOf(app))('journal_entry_accounts')
+    .where('document_id', id)
+    .orderBy('sort')) as { id: string }[];
+  const edit = (value: string) =>
+    call(
+      w.admin,
+      `/documents/journalEntry/records/${id}`,
+      send({ lines: { accounts: [{ values: { id: lines[0].id, dimension1: value } }] } }, 'PATCH'),
+    );
+  const changed = await edit(b);
+  expect(changed.status).toBe(200);
+  expect((await ledgerOf(app, id)).map((row) => row.dimension1)).toContain(b);
+  expect(reasonOf(await edit('not-a-unit'))).toBe(
+    'ACCOUNTING_DIMENSION_VALUE_UNKNOWN',
+  );
+  // A type taken off the list of allowed types keeps its dimensions.
+  await (await knexOf(app))('account_settings')
+    .where('id', 'main')
+    .update({ repost_allowed_types: 'salesInvoice' });
+  try {
+    expect(reasonOf(await edit(a))).toBe('ACCOUNTING_REPOST_TYPE_NOT_ALLOWED');
+  } finally {
+    await (await knexOf(app))('account_settings')
+      .where('id', 'main')
+      .update({
+        repost_allowed_types:
+          'salesInvoice\npurchaseInvoice\njournalEntry\npaymentEntry',
+      });
+  }
+});
+
+test('the screens of the dimensions: the catalogs a dimension can be made of, and the warning of a later allocation, each for people who may view the type', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  // The sources: a catalog that is not part of the books is offered, one that is, is not.
+  expect((await anonymous(testApp, '/accounting/dimensions/sources')).status).toBe(401);
+  const stranger = await call(w.stranger, '/accounting/dimensions/sources');
+  expect(stranger.status).toBe(403);
+  const sources = await call(w.admin, '/accounting/dimensions/sources');
+  expect(sources.status).toBe(200);
+  const offered = (sources.body.data as { type: string }[]).map((item) => item.type);
+  expect(offered).toContain('uom');
+  expect(offered).toContain('warehouse');
+  for (const kept of ['account', 'costCenter', 'project', 'accountingDimension', 'costCenterAllocation'])
+    expect(offered).not.toContain(kept);
+
+  // The warning: an approved allocation of the same centre that starts on or after the day.
+  const warnings = (query: string) =>
+    call(w.admin, `/accounting/costCenterAllocations/warnings?${query}`);
+  const root = await connectionOf(app)
+    .query.selectFrom('costCenters')
+    .select(['id'])
+    .where('isGroup', '=', true)
+    .executeTakeFirstOrThrow<{ id: string }>();
+  const centre = async (name: string) => {
+    const made = await create(w, 'costCenter', {
+      values: { name, parentCostCenter: root.id, isGroup: false },
+    });
+    expect(made.status).toBe(201);
+    return made.body.data.id as string;
+  };
+  const main = await centre('[e2e] Warn main');
+  const part = await centre('[e2e] Warn part');
+  const made = await create(w, 'costCenterAllocation', {
+    values: { mainCostCenter: main, validFrom: '2026-09-01' },
+    lines: { allocationPercentages: [{ values: { costCenter: part, percentage: 100 } }] },
+  });
+  expect(made.status).toBe(201);
+  const id = made.body.data.id as string;
+  expect(
+    (await transition(w, 'costCenterAllocation', id, 'submit')).status,
+  ).toBe(200);
+  const earlier = await warnings(`mainCostCenter=${main}&validFrom=2026-08-01`);
+  expect(earlier.status).toBe(200);
+  expect(earlier.body.data).toHaveLength(1);
+  expect(earlier.body.data[0].reason).toBe('FUTURE_ALLOCATION');
+  expect(earlier.body.data[0].metadata.validFrom).toBe('2026-09-01');
+  // The allocation itself is left out when it is the one being edited, and a later day has nothing after it.
+  expect(
+    (await warnings(`mainCostCenter=${main}&validFrom=2026-09-01&exceptId=${id}`)).body.data,
+  ).toEqual([]);
+  expect((await warnings(`mainCostCenter=${main}&validFrom=2026-10-01`)).body.data).toEqual([]);
+  expect((await warnings(`mainCostCenter=${main}&validFrom=not-a-day`)).status).toBe(400);
+  expect(
+    (
+      await anonymous(
+        testApp,
+        `/accounting/costCenterAllocations/warnings?mainCostCenter=${main}&validFrom=2026-08-01`,
+      )
+    ).status,
+  ).toBe(401);
+  expect(
+    (await call(w.stranger, `/accounting/costCenterAllocations/warnings?mainCostCenter=${main}&validFrom=2026-08-01`))
+      .status,
+  ).toBe(403);
+  await transition(w, 'costCenterAllocation', id, 'cancel', { reason: 'x' });
+});
+
+test('the values of a dimension for a voucher form: the records of its catalog, for people who may view the voucher, and not once the dimension is off', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const warehouse = await create(w, 'warehouse', { values: { name: '[e2e] Kho chiều' } });
+  expect(warehouse.status).toBe(201);
+  const made = await create(w, 'accountingDimension', {
+    values: { name: '[e2e] Kho', documentType: 'warehouse' },
+  });
+  expect(made.status).toBe(201);
+  const slot = Number(made.body.data.slot);
+  const url = (extra: string) =>
+    `/accounting/dimensions/${slot}/options?forType=journalEntry${extra}`;
+  expect((await anonymous(testApp, url(''))).status).toBe(401);
+  expect((await call(w.stranger, url(''))).status).toBe(403);
+  const found = await call(w.admin, url('&search=kho'));
+  expect(found.status).toBe(200);
+  expect((found.body.data as { name: string }[]).map((row) => row.name)).toContain('[e2e] Kho chiều');
+  expect((await call(w.admin, url('&search=zzzznothing'))).body.data).toEqual([]);
+  expect((await call(w.admin, `/accounting/dimensions/${slot}/options`)).status).toBe(400);
+  // By catalog (the default of a dimension and the values of a filter, before any slot exists): a source, the cost centres and the
+  // projects; never a catalog of the books.
+  const bySource = (type: string, extra = '') =>
+    call(w.admin, `/accounting/dimensions/sources/${type}/options?forType=accountingDimension${extra}`);
+  expect((await bySource('warehouse', '&search=kho')).body.data).toHaveLength(1);
+  expect((await bySource('costCenter')).status).toBe(200);
+  expect((await bySource('project')).status).toBe(200);
+  expect((await bySource('account')).status).toBe(404);
+  expect((await call(w.stranger, `/accounting/dimensions/sources/warehouse/options?forType=accountingDimension`)).status).toBe(403);
+  expect((await anonymous(testApp, `/accounting/dimensions/sources/warehouse/options?forType=accountingDimension`)).status).toBe(401);
+  // Off, the dimension has no cell on a form: its values are not offered, but the ones a form holds still read by id.
+  expect(
+    (
+      await call(
+        w.admin,
+        `/documents/accountingDimension/records/${made.body.data.id}/active`,
+        send({ active: false }, 'PUT'),
+      )
+    ).status,
+  ).toBe(204);
+  expect((await call(w.admin, url('&search=kho'))).status).toBe(404);
+  const byId = await call(w.admin, url(`&ids=${warehouse.body.data.id}`));
+  expect(byId.status).toBe(200);
+  expect(byId.body.data).toHaveLength(1);
+});

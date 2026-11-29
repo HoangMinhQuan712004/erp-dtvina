@@ -16,6 +16,7 @@ import {
   FILTER_ACCOUNTS_TABLE,
   activeOf,
   readDimensions,
+  type DimensionInfo,
 } from './dimensions.js';
 import { AccountingError } from './errors.js';
 import { GL_TABLE } from './ledger-sql.js';
@@ -33,7 +34,7 @@ type Row = Record<string, unknown>;
  * The catalogs a dimension cannot be made of: the accounting ones the books are built on (`accounting_dimension.py:validate_doctype`
  * refuses Account, Cost Center, Project, the dimension itself and the core doctypes) and the filters over them.
  */
-const RESERVED_TYPES: ReadonlySet<string> = new Set([
+export const RESERVED_TYPES: ReadonlySet<string> = new Set([
   'account',
   'costCenter',
   'fiscalYear',
@@ -310,38 +311,64 @@ export function projectRules(): DocumentRules {
 }
 
 /**
- * The Link check Frappe makes on a dimension cell of a voucher: the value is a record of the catalog the dimension names. Made on
- * the head of every voucher that has the cells; the cells of its lines are the ones the ledger takes at posting.
+ * The Link check Frappe makes on a dimension cell of a voucher: the value is a record of the catalog its dimension names. ERPNext
+ * makes it on the head and on every row of the child tables, because each cell is a Link field of its own table (`validate_links`
+ * of `frappe/model/base_document.py` walks the child documents too). Here the head goes through `run` and the rows being written
+ * through `lines`; an edit after approval re-reads what is stored and calls {@link assertDimensionCells}.
  */
+export async function assertDimensionCells(
+  tx: DatabaseConnection,
+  registry: DocumentRegistry,
+  record: Readonly<Record<string, unknown>>,
+  path: string,
+  dimensions?: readonly DimensionInfo[],
+): Promise<void> {
+  const cells = DIMENSION_COLUMNS.filter((column) => text(record[column]));
+  if (!cells.length) return;
+  const active = dimensions ?? activeOf(await readDimensions(tx));
+  for (const column of cells) {
+    const dimension = active.find((entry) => entry.fieldname === column);
+    const value = text(record[column]) as string;
+    const catalog = dimension ? registry.get(dimension.documentType) : undefined;
+    if (
+      dimension &&
+      catalog &&
+      !(await recordExists(tx, catalog.collection, value))
+    )
+      throw new AccountingError(
+        'ACCOUNTING_DIMENSION_VALUE_UNKNOWN',
+        `${value} is not a record of ${dimension.label}.`,
+        `${path}${column}`,
+        { dimension: dimension.label, value },
+      );
+  }
+}
+
 export function createDimensionSaveCheck(
   deps: DimensionRulesDeps,
 ): DocumentSaveCheck {
   return {
     run: async ({ tx, type, record }) => {
       if (!DIMENSION_COLUMNS.every((column) => column in type.fields)) return;
-      const cells = DIMENSION_COLUMNS.filter((column) => text(record[column]));
-      if (!cells.length) return;
+      await assertDimensionCells(tx, deps.registry, record, '');
+    },
+    // The rows being written: each table that carries the six cells (the lines of both invoices, the deductions and advance taxes
+    // of a payment entry, the lines of a journal entry).
+    lines: async ({ tx, type, lines }) => {
+      const carriers = type.lines.filter((line) =>
+        DIMENSION_COLUMNS.every((column) => column in line.fields),
+      );
+      if (!carriers.length) return;
       const dimensions = activeOf(await readDimensions(tx));
-      for (const column of cells) {
-        const dimension = dimensions.find(
-          (entry) => entry.fieldname === column,
-        );
-        const value = text(record[column]) as string;
-        const catalog = dimension
-          ? deps.registry.get(dimension.documentType)
-          : undefined;
-        if (
-          dimension &&
-          catalog &&
-          !(await recordExists(tx, catalog.collection, value))
-        )
-          throw new AccountingError(
-            'ACCOUNTING_DIMENSION_VALUE_UNKNOWN',
-            `${value} is not a record of ${dimension.label}.`,
-            column,
-            { dimension: dimension.label, value },
+      for (const line of carriers)
+        for (const [index, row] of (lines[line.key] ?? []).entries())
+          await assertDimensionCells(
+            tx,
+            deps.registry,
+            row,
+            `lines.${line.key}.${index}.`,
+            dimensions,
           );
-      }
     },
   };
 }
