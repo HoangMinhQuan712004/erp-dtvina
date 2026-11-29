@@ -189,7 +189,7 @@ function AgeingRow({
                       aria-label={t('accounting.settings.ageing.remove', {
                         n: index + 1,
                       })}
-                      className='inline-flex size-6 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-9'
+                      className='inline-flex size-6 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11'
                       onClick={() =>
                         write(parts.filter((_, at) => at !== index))
                       }

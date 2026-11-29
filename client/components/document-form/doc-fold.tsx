@@ -70,7 +70,7 @@ export function DocFold({
       >
         <span className='text-sm font-semibold'>{title}</span>
         {!open && summary ? (
-          <span className='ml-auto min-w-0 truncate text-[12.5px] text-muted-foreground'>
+          <span className='ml-auto min-w-0 text-right text-[12.5px] leading-4 text-muted-foreground line-clamp-2 break-words'>
             {summary}
           </span>
         ) : (

@@ -601,13 +601,16 @@ function UnitFormBody({
           ) : null}
         </FormSection>
         {mode === 'create' ? (
-          <div className='flex items-center gap-2 sm:hidden'>
+          <div className='flex min-h-11 items-center gap-2 sm:hidden'>
             <Checkbox
               id={`${formId}-keep-adding`}
               checked={keepAdding}
               onCheckedChange={(checked) => setKeepAdding(checked === true)}
             />
-            <Label htmlFor={`${formId}-keep-adding`} className='font-normal'>
+            <Label
+              htmlFor={`${formId}-keep-adding`}
+              className='flex min-h-11 flex-1 items-center font-normal'
+            >
               {t('org.form.keepAdding')}
             </Label>
           </div>

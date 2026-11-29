@@ -115,7 +115,15 @@ export function DocDialog({
               <Loader2 data-icon='inline-start' className='animate-spin' />
             ) : null}
             {primary.label}
-            <Kbd className='pointer-coarse:hidden hidden bg-primary-foreground/20 text-primary-foreground sm:inline-flex'>
+            <Kbd
+              className={cn(
+                'pointer-coarse:hidden hidden sm:inline-flex',
+                // The destructive button is a pale red with red words: the default hint (white on the fill) vanishes on it.
+                primary.destructive
+                  ? 'bg-destructive/15 text-destructive'
+                  : 'bg-primary-foreground/20 text-primary-foreground',
+              )}
+            >
               Enter
             </Kbd>
           </Button>

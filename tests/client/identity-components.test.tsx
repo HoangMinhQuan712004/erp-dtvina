@@ -283,7 +283,10 @@ describe('PageHeader identity additions', () => {
       app,
     );
     const heading = screen.getByRole('heading', { level: 1, name: 'Users' });
-    const tile = heading.parentElement!.previousElementSibling!;
+    // The title sits in a row that may hold a help button, so the tile is found from the header, not the heading's parent.
+    const tile = heading
+      .closest('[data-slot="page-header"]')!
+      .querySelector('[data-slot="icon-tile"]')!;
     expect(tile).toHaveAttribute('data-slot', 'icon-tile');
     expect(tile).toHaveClass('size-10', 'bg-tone-blue-surface');
 
