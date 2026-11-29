@@ -7,6 +7,7 @@ import * as accountingDimension from './accounting-dimension/en-US.js';
 import * as accountingB12 from './accounting-b12/en-US.js';
 import * as accountingB13 from './accounting-b13/en-US.js';
 import * as accountingB14 from './accounting-b14/en-US.js';
+import * as accountingB15 from './accounting-b15/en-US.js';
 import * as accountingPeriod from './accounting-period/en-US.js';
 import * as accountingDoc from './accounting-doc/en-US.js';
 import * as accountingInvoice from './accounting-invoice/en-US.js';
@@ -1420,6 +1421,7 @@ const enUS = {
       ...accountingB12.catalogTypes,
       ...accountingB13.catalogTypes,
       ...accountingB14.catalogTypes,
+      ...accountingB15.catalogTypes,
       warehouse: 'Warehouse',
       customerGroup: 'Customer group',
       territory: 'Territory',
@@ -1446,6 +1448,7 @@ const enUS = {
       name: 'Name',
       ...accountingDimension.catalogFields,
       ...accountingB12.catalogFields,
+      ...accountingB15.catalogFields,
       address: 'Address',
       itemGroup: 'Item group',
       uom: 'Unit of measure',
@@ -1563,6 +1566,7 @@ const enUS = {
       ...accountingPeriod.catalogLines,
       ...accountingDimension.catalogLines,
       ...accountingB12.catalogLines,
+      ...accountingB15.catalogLines,
       items: 'Item prices',
       accounts: 'Default accounts',
       creditLimits: 'Receivables',
@@ -1578,6 +1582,7 @@ const enUS = {
     },
       ...accountingDimension.catalogOptions,
       ...accountingB12.catalogOptions,
+      ...accountingB15.catalogOptions,
     options: {
       modeType: {
         cash: 'Cash',
@@ -1983,6 +1988,7 @@ const enUS = {
       ...accountingB12.errors,
       ...accountingB13.errors,
       ...accountingB14.errors,
+      ...accountingB15.errors,
       ACCOUNTING_RECON_INVOICE_NOT_APPROVED: 'The invoice is not approved.',
       ACCOUNTING_RECON_INVOICE_PARTY_MISMATCH: 'The invoice belongs to another party.',
       ACCOUNTING_RECON_INVOICE_IS_RETURN: 'A return invoice cannot be paid.',
@@ -3442,6 +3448,9 @@ const enUS = {
         ...accountingB14.paymentRequestLines,
       },
     },
+    bankTransaction: accountingB15.bankTransaction,
+    bankTransactionRule: accountingB15.bankTransactionRule,
+    bankAccountBalance: accountingB15.bankAccountBalance,
     journalEntryTemplate: accountingB14.journalEntryTemplate,
     autoRepeat: accountingB14.autoRepeat,
     subscriptionPlan: accountingB14.subscriptionPlan,
@@ -3560,7 +3569,9 @@ const enUS = {
       settings: 'Accounting settings',
       reconciliation: 'Payment reconciliation',
       ...accountingControls.permissions,
+      ...accountingB15.permissions,
       actions: {
+        ...accountingB15.permissionActions,
         create: 'Create',
         read: 'View',
         update: 'Change',

@@ -386,8 +386,37 @@ const stamp = (date: Date) => {
   return `${local.getUTCFullYear()}${p(local.getUTCMonth() + 1)}${p(local.getUTCDate())}-${p(local.getUTCHours())}${p(local.getUTCMinutes())}`;
 };
 
+/** Called once an import of the type finished (B15: the statement import sets the closing balance and runs the bank rules). */
+export type ImportListener = (
+  taskId: string,
+  counts: Record<string, number>,
+) => Promise<void>;
+
 export class ExcelService {
   constructor(private readonly deps: ExcelDependencies) {}
+
+  private readonly importListeners = new Map<string, ImportListener[]>();
+  private readonly undoByCancel = new Set<string>();
+
+  /** B15: runs `listener` after each import of `typeKey` completes, before the notice. Returns the way to remove it. */
+  useImportListener(typeKey: string, listener: ImportListener): () => void {
+    const list = this.importListeners.get(typeKey) ?? [];
+    list.push(listener);
+    this.importListeners.set(typeKey, list);
+    return () => {
+      const at = list.indexOf(listener);
+      if (at >= 0) list.splice(at, 1);
+    };
+  }
+
+  /**
+   * B15: the records an import of this type created are approved the moment they are made (the bank transactions of a statement),
+   * so its undo cancels them where it would delete a draft. A cancel the lifecycle refuses is reported as `REJECTED`.
+   */
+  undoesByCancel(typeKey: string): () => void {
+    this.undoByCancel.add(typeKey);
+    return () => void this.undoByCancel.delete(typeKey);
+  }
 
   private get connection() {
     return this.deps.database.connection();
@@ -2857,6 +2886,15 @@ export class ExcelService {
           },
         }),
       );
+    for (const listener of this.importListeners.get(typeKey) ?? [])
+      try {
+        await listener(id, counts);
+      } catch (error) {
+        this.deps.logger?.error(
+          { taskId: id, error: (error as Error).message },
+          'excel import listener failed',
+        );
+      }
     await this.notifyFinished(id);
   }
 
@@ -3037,7 +3075,22 @@ export class ExcelService {
             if (record.stamp && iso(current.updatedAt) !== record.stamp)
               outcome = { undo: 'skipped', reason: 'EDITED_SINCE' };
             else if (record.action === 'created') {
-              if (current.status !== undefined && current.status !== 'draft')
+              if (
+                current.status === 'approved' &&
+                this.undoByCancel.has(typeKey)
+              ) {
+                await documents.transition(
+                  caller,
+                  typeKey,
+                  String(record.recordId),
+                  'cancel',
+                  { reason: 'Import undone' },
+                );
+                outcome = { undo: 'done' };
+              } else if (
+                current.status !== undefined &&
+                current.status !== 'draft'
+              )
                 outcome = { undo: 'skipped', reason: 'NOT_DRAFT' };
               else {
                 await documents.remove(

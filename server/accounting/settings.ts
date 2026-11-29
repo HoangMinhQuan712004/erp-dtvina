@@ -40,6 +40,11 @@ export const SETTINGS_CHECKS = [
   ['fetchPaymentScheduleInPaymentRequest', true],
   // B13 (gd2-so-ky-chieu.md 7.1): the schedule that runs the process payment reconciliations is on only when this is.
   ['autoReconcilePayments', false],
+  // B15 (gd2-ngan-hang.md 5): a transaction's party is guessed by the other side's account or IBAN; names are compared too when fuzzy
+  // matching is on; the rules run by the hour over the transactions no rule has seen (accounts_settings.json defaults).
+  ['enablePartyMatching', false],
+  ['enableFuzzyMatching', false],
+  ['automaticallyRunRulesOnUnreconciledTransactions', true],
   // B14 (gd2-nhac-no-lap-lai-bao-cao.md 5.4), Subscription Settings `cancel_after_grace` and `prorate`.
   ['subscriptionCancelAfterGrace', false],
   ['subscriptionProrate', true],
@@ -73,6 +78,8 @@ export interface SettingsView extends Record<SettingsCheck, boolean> {
   autoReconciliationJobTrigger: number;
   /** B13, `reconciliation_queue_size`: how many different filters one run takes (5 to 100). */
   reconciliationQueueSize: number;
+  /** B15, `transfer_match_days`: how many days apart the two sides of a transfer between our bank accounts may be (default 3). */
+  transferMatchDays: number;
   /** B14, Subscription Settings `grace_period`: days after an invoice's due date before a subscription is Unpaid (default 1). */
   subscriptionGracePeriod: number;
 }
@@ -107,6 +114,7 @@ export const SETTINGS_FIELDS: readonly string[] = [
   'repostAllowedTypes',
   'autoReconciliationJobTrigger',
   'reconciliationQueueSize',
+  'transferMatchDays',
   'subscriptionGracePeriod',
 ];
 
@@ -125,6 +133,10 @@ export function settingsView(row: Record<string, unknown>): SettingsView {
     pcvJobTimeout: Number(row.pcvJobTimeout ?? 0) || 3600,
     autoReconciliationJobTrigger: Number(row.autoReconciliationJobTrigger ?? 0) || 15,
     reconciliationQueueSize: Number(row.reconciliationQueueSize ?? 0) || 5,
+    transferMatchDays:
+      row.transferMatchDays === null || row.transferMatchDays === undefined
+        ? 3
+        : Number(row.transferMatchDays),
     subscriptionGracePeriod:
       row.subscriptionGracePeriod === null || row.subscriptionGracePeriod === undefined
         ? 1
@@ -234,6 +246,16 @@ export async function updateSettings(
       'ACCOUNTING_SETTINGS_RECON_QUEUE',
       'The reconciliation queue size is a whole number from 5 to 100.',
       'reconciliationQueueSize',
+    );
+  if (
+    !Number.isInteger(after.transferMatchDays) ||
+    after.transferMatchDays < 0 ||
+    after.transferMatchDays > 365
+  )
+    throw new AccountingError(
+      'ACCOUNTING_BANK_TRANSFER_DAYS',
+      'The days a transfer may be apart is a whole number from 0 to 365.',
+      'transferMatchDays',
     );
   if (
     !Number.isInteger(after.subscriptionGracePeriod) ||

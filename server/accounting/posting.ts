@@ -154,6 +154,12 @@ export type PostingStepHandler = (
   plan: PostingPlan | undefined,
 ) => Promise<void>;
 
+/** A voucher of this type was cancelled in this transaction (see `PostingService.useCancelListener`). */
+export type PostingCancelListener = (
+  tx: DatabaseConnection,
+  voucher: { readonly type: string; readonly id: string },
+) => Promise<void>;
+
 export class PostingService implements PostingGate {
   private guards: PostingGuards = NO_GUARDS;
   private cached:
@@ -162,6 +168,8 @@ export class PostingService implements PostingGate {
   private readonly tables = new Map<string, string>();
   /** The types that reach the ledger by a path of their own (the period closing voucher, B10), see {@link useStepHandler}. */
   private readonly stepHandlers = new Map<string, PostingStepHandler>();
+  /** What else wants to know that a posted voucher was cancelled (a bank transaction lets the voucher go, B15). */
+  private readonly cancelListeners = new Set<PostingCancelListener>();
   /** The clock of "today" for a reversal in an immutable ledger; the tests set it. */
   now: () => Date = () => new Date();
 
@@ -189,6 +197,17 @@ export class PostingService implements PostingGate {
     this.stepHandlers.set(type, handler);
     return () => {
       if (this.stepHandlers.get(type) === handler) this.stepHandlers.delete(type);
+    };
+  }
+
+  /**
+   * Runs `listener` in the transaction of every cancel step of a voucher that posts to the ledger, after its entries are reversed
+   * (ERPNext's `on_cancel` hooks of other apps: `remove_from_bank_transaction`). Returns the way back.
+   */
+  useCancelListener(listener: PostingCancelListener): () => void {
+    this.cancelListeners.add(listener);
+    return () => {
+      this.cancelListeners.delete(listener);
     };
   }
 
@@ -310,6 +329,8 @@ export class PostingService implements PostingGate {
         actorId: request.actorId,
         plan,
       });
+      for (const listener of this.cancelListeners)
+        await listener(tx, { type: step.type, id: step.id });
     }
   }
 

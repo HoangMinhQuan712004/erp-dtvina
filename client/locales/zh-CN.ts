@@ -7,6 +7,7 @@ import * as accountingDimension from './accounting-dimension/zh-CN.js';
 import * as accountingB12 from './accounting-b12/zh-CN.js';
 import * as accountingB13 from './accounting-b13/zh-CN.js';
 import * as accountingB14 from './accounting-b14/zh-CN.js';
+import * as accountingB15 from './accounting-b15/zh-CN.js';
 import * as accountingPeriod from './accounting-period/zh-CN.js';
 import * as accountingDoc from './accounting-doc/zh-CN.js';
 import * as accountingInvoice from './accounting-invoice/zh-CN.js';
@@ -1361,6 +1362,7 @@ const zhCN: AppResource = {
       ...accountingB12.catalogTypes,
       ...accountingB13.catalogTypes,
       ...accountingB14.catalogTypes,
+      ...accountingB15.catalogTypes,
       warehouse: '仓库',
       customerGroup: '客户组',
       territory: '区域',
@@ -1387,6 +1389,7 @@ const zhCN: AppResource = {
       name: '名称',
       ...accountingDimension.catalogFields,
       ...accountingB12.catalogFields,
+      ...accountingB15.catalogFields,
       address: '地址',
       itemGroup: '物料组',
       uom: '计量单位',
@@ -1504,6 +1507,7 @@ const zhCN: AppResource = {
       ...accountingPeriod.catalogLines,
       ...accountingDimension.catalogLines,
       ...accountingB12.catalogLines,
+      ...accountingB15.catalogLines,
       items: '价格明细',
       accounts: '默认科目',
       creditLimits: '应收款',
@@ -1519,6 +1523,7 @@ const zhCN: AppResource = {
     },
       ...accountingDimension.catalogOptions,
       ...accountingB12.catalogOptions,
+      ...accountingB15.catalogOptions,
     options: {
       modeType: {
         cash: '现金',
@@ -1857,6 +1862,7 @@ const zhCN: AppResource = {
       ...accountingB12.errors,
       ...accountingB13.errors,
       ...accountingB14.errors,
+      ...accountingB15.errors,
       ACCOUNTING_PE_TAX_ACCOUNT_REQUIRED:
         '请选择税费科目。',
       ACCOUNTING_PE_TAX_ACCOUNT_INVALID:
@@ -3164,6 +3170,9 @@ const zhCN: AppResource = {
         ...accountingB14.paymentRequestLines,
       },
     },
+    bankTransaction: accountingB15.bankTransaction,
+    bankTransactionRule: accountingB15.bankTransactionRule,
+    bankAccountBalance: accountingB15.bankAccountBalance,
     journalEntryTemplate: accountingB14.journalEntryTemplate,
     autoRepeat: accountingB14.autoRepeat,
     subscriptionPlan: accountingB14.subscriptionPlan,
@@ -3321,7 +3330,9 @@ const zhCN: AppResource = {
       settings: '会计设置',
       reconciliation: '往来核销',
       ...accountingControls.permissions,
+      ...accountingB15.permissions,
       actions: {
+        ...accountingB15.permissionActions,
         create: '创建',
         read: '查看',
         update: '修改',

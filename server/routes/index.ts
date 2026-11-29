@@ -11,13 +11,14 @@ import { assignmentRoutes } from './assignment.js';
 import { auditRoutes } from './audit.js';
 import { journalEntryRoutes } from './journal-entry.js';
 import { accountingReportRoutes } from './accounting-reports.js';
-import { ledgerRoutes } from './ledger.js';
+import { accountingAutoReconcileRoutes } from './accounting-auto-reconcile.js';
+import { accountingBankRoutes } from './accounting-bank.js';
 import { accountingRepostRoutes } from './accounting-repost.js';
 import { accountingLetterRoutes } from './accounting-letters.js';
 import { accountingRecurringRoutes } from './accounting-recurring.js';
-import { accountingAutoReconcileRoutes } from './accounting-auto-reconcile.js';
 import { accountingRequestRoutes } from './accounting-requests.js';
 import { accountingTaxRoutes } from './accounting-tax.js';
+import { ledgerRoutes } from './ledger.js';
 import { openingInvoiceRoutes } from './opening-invoices.js';
 import { paymentRoutes } from './payments.js';
 import { reconciliationRoutes } from './reconciliation.js';
@@ -67,14 +68,15 @@ const routes: readonly AppRouteContribution<Application>[] = [
   accountingDimensionRoutes,
   ledgerRoutes,
   accountingReportRoutes,
-  journalEntryRoutes,
-  paymentRoutes,
   accountingRepostRoutes,
   accountingRequestRoutes,
   accountingLetterRoutes,
   accountingRecurringRoutes,
   accountingAutoReconcileRoutes,
+  accountingBankRoutes,
   accountingTaxRoutes,
+  journalEntryRoutes,
+  paymentRoutes,
   reconciliationRoutes,
   openingInvoiceRoutes,
 ];

@@ -61,7 +61,7 @@ const STATUS: Record<
 };
 
 /** The service's refusals as API errors whose `reason` the client translates; the documents' ones through theirs. */
-async function excelTranslate<T>(work: () => Promise<T>): Promise<T> {
+export async function excelTranslate<T>(work: () => Promise<T>): Promise<T> {
   try {
     return await translate(work);
   } catch (caught) {
@@ -81,7 +81,7 @@ const authzOf = (context: Context) =>
   (context.var as unknown as { authz: AuthorizationContext }).authz;
 
 /** Who asks, as the service runs tasks for them: their identity, id, name and account. */
-function actorOf(context: Context): ExcelActor {
+export function actorOf(context: Context): ExcelActor {
   const authz = authzOf(context);
   const auth = (
     context.var as {

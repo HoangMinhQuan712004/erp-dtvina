@@ -252,10 +252,63 @@ export const ITEM_TAX_ACCOUNT_TYPES = types(
 );
 
 /** bank.json: the name is `bank_name` (autoname `field:bank_name`, unique). */
-const bank = catalog('bank', 'banks', ACCOUNTING_SUBSYSTEM, 'NGH', {
-  swiftNumber: field('swiftNumber', { type: 'string', maxLength: 64 }),
-  website: field('website', { type: 'string', maxLength: 255 }),
-});
+/**
+ * bank.json and bank_transaction_mapping.json (B15, gd2-ngan-hang.md section 1): the table maps a column of a statement file
+ * (`fileField`, the text of its heading) to a field of the bank transaction (`bankTransactionField`); the statement import reads it
+ * and writes back the mapping the person last used (`update_mapping_db`). Plaid is not made.
+ */
+export const BANK_TRANSACTION_FIELDS = [
+  'date',
+  'description',
+  'referenceNumber',
+  'transactionId',
+  'transactionType',
+  'deposit',
+  'withdrawal',
+  'bankPartyName',
+  'bankPartyIban',
+  'bankPartyAccountNumber',
+  'includedFee',
+  'excludedFee',
+] as const;
+const bank = catalog(
+  'bank',
+  'banks',
+  ACCOUNTING_SUBSYSTEM,
+  'NGH',
+  {
+    swiftNumber: field('swiftNumber', { type: 'string', maxLength: 64 }),
+    website: field('website', { type: 'string', maxLength: 255 }),
+  },
+  [
+    {
+      key: 'bankTransactionMapping',
+      collection: 'bankTransactionMappings',
+      title: 'catalogs.lines.bankTransactionMapping',
+      fields: {
+        bankTransactionField: choice(
+          'bankTransactionField',
+          BANK_TRANSACTION_FIELDS,
+        ),
+        fileField: field('fileField', { type: 'string', maxLength: 255, required: true }),
+      },
+    },
+  ],
+);
+
+/** bank_account_type.json and bank_account_subtype.json: two catalogs of one name each, named by the bank account. */
+const bankAccountType = catalog(
+  'bankAccountType',
+  'bankAccountTypes',
+  ACCOUNTING_SUBSYSTEM,
+  'LTK',
+);
+const bankAccountSubtype = catalog(
+  'bankAccountSubtype',
+  'bankAccountSubtypes',
+  ACCOUNTING_SUBSYSTEM,
+  'LCTK',
+);
 
 export const MODE_OF_PAYMENT_TYPES = ['cash', 'bank', 'general'] as const;
 
@@ -296,8 +349,8 @@ export const BANK_ACCOUNT_PARTY_TYPES = ['customer', 'supplier'] as const;
  * bank_account.json. `account_name` is the record's name, `disabled` its `active` the other way round, and `company` is a fixed
  * value. `account` is `companyAccount` (its label would clash with the party rows' `account`); the picker narrows to ledger
  * accounts of type Bank (bank_account.js 6 to 13). `party` holds the id of a customer or a supplier by `partyType` (a dynamic
- * link: the rules check it, not the framework). Not made: `account_type`, `account_subtype` (their catalogs are not made) and
- * the Plaid fields.
+ * link: the rules check it, not the framework). `account_type` and `account_subtype` (B15) name the two catalogs
+ * above. Not made: the Plaid fields.
  */
 const bankAccount = catalog(
   'bankAccount',
@@ -344,6 +397,11 @@ const bankAccount = catalog(
       default: false,
       filterable: true,
     }),
+    // B15 (gd2-ngan-hang.md section 1): the two catalogs above, and the password of a statement file (the PDF path is not made, the
+    // column is the table's).
+    accountType: link('bankAccountType', { key: 'accountType' }),
+    accountSubtype: link('bankAccountSubtype', { key: 'accountSubtype' }),
+    statementPassword: field('statementPassword', { type: 'string', maxLength: 140 }),
   },
 );
 
@@ -513,6 +571,8 @@ export const ACCOUNTING_TYPES: readonly DocumentType[] = [
   costCenter,
   fiscalYear,
   bank,
+  bankAccountType,
+  bankAccountSubtype,
   modeOfPayment,
   bankAccount,
   paymentTerm,
