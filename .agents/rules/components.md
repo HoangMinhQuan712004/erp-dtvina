@@ -1523,3 +1523,18 @@ Mỗi luật nằm ở một component gốc; màn báo cáo mới không phải
 3. Tiêu đề cột lấy từ nhãn của máy chủ (`againstLabel`: "Cost Center") là lỗi lộ tiếng Anh; cột đầu của báo cáo dùng nhãn đã dịch của chính lựa chọn bộ lọc.
 
 **Trạng thái cần mở:** màn Ngân sách (thêm, nháp, đã duyệt, đã huỷ), tab Kỳ phân bổ chia đều và sửa tay, dải cảnh báo và dải lỗi vượt ngân sách trên phiếu kế toán, báo cáo có và không có dữ liệu, ở 1440/1024/768/390 sáng và tối.
+
+## Vá giao diện kế toán lặt vặt (P3, 2026-11-30)
+
+1. Một lỗi máy chủ từ chối một bộ lọc (R13: hơn 12 giá trị chiều) nói bằng câu tiếng Việt NGAY DƯỚI thanh bộ lọc, qua `error` của `ReportFilter`; không dựng một khung lỗi riêng trong thân báo cáo (một thông tin một lần, và người đọc đang nhìn bộ lọc).
+2. Báo cáo có nhiều ô chọn ở thanh trên cùng giữ MỘT ô chính trên dòng; các ô còn lại là `options` của `ReportToolbar`: bề rộng đủ thì nằm trên dòng, dưới 640px gom vào "Lọc" và hiện chip khi lệch mặc định. Bốn ô chọn xếp dọc ở 390 (báo cáo Ngân sách và thực tế) là lỗi.
+3. Nhãn của một ô chỉ tiếng Việt: "Bộ phận", không "Bộ phận (cost center)". Chú giải tiếng Anh trong ngoặc chỉ nằm trong tài liệu thiết kế, không nằm trong nhãn, tiêu đề cột hay chip.
+4. Ô liên kết ở chế độ xem đọc "số tên" như bộ chọn viết ("6427 Chi phí dịch vụ mua ngoài"), cách một khoảng trắng; chỉ hiện tên là lỗi. Danh mục có `number` (tài khoản, bộ phận) đều theo luật này trong `useScreenCells`.
+5. Một danh sách bản ghi trả `{ data: { items } }`, không phải mảng. Đọc `data` như mảng làm `.filter` ném lỗi, `catch` nuốt, và màn nói "chưa đọc được" dù máy chủ trả đủ (hộp "Lấy khoản quá hạn", bộ lọc sổ tài chính): mọi chỗ gọi `documents/<loại>/records` đọc `data.items` và có test chạm đúng luồng.
+6. Màn xem PDF có phóng to: nút + và −, "Vừa bề rộng", chụm hai ngón; vẽ lại canvas theo độ phóng để chữ nét, vùng chạm ≥ 44px. Ở dưới 640px màn In chiếm toàn màn hình.
+
+**Trạng thái cần mở:** hộp 413 của báo cáo tài chính (hộp tự mở hộp xác nhận "Chạy báo cáo nền?"), R13 với 13 giá trị, phiếu nhắc nợ ở 390 bằng chạm, màn In có PDF ở 390 ở 100%, 200% và 300%, báo cáo Ngân sách và thực tế ở 1440/768/390.
+5. Một khung đọc không thể là mảng khi API trả `{ data: { items } }`: mock test của danh sách chứng từ phải đúng dạng thật, nếu không test xanh mà màn thật trống (khối lãi lỗ tỷ giá và các liên kết phiếu đánh giá lại từng bị vậy).
+6. Phiếu do máy chủ lập bằng tiền công ty (lãi lỗ tỷ giá) có số ở `debit` / `credit` còn số theo tiền tệ tài khoản bằng 0: màn xem và ô tổng phải đọc số tiền công ty, không để bảng dòng trống.
+7. Tên của một bản ghi chọn từ danh mục (sổ tài chính trong ô lọc, chip) không bao giờ hiện bằng id trong lúc danh mục chưa tải xong: ô đọc rỗng cho tới khi có tên.
+
