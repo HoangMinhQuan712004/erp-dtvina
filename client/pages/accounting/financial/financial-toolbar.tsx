@@ -1,0 +1,426 @@
+import { useTranslation } from '@nocobase/i18n/client';
+import { Landmark } from 'lucide-react';
+import { useMemo, type ReactElement } from 'react';
+
+import {
+  ChipList,
+  ChipPicker,
+  Segmented,
+  SelectField,
+  SwitchFilter,
+} from '#components/accounting-report/filters';
+import {
+  FilterChip,
+  type ReportFilter,
+} from '#components/accounting-report/filter-bar';
+import {
+  ReportToolbar,
+  type ReportOption,
+} from '#components/accounting-report/report-toolbar';
+import { usePeriodPresets } from '#components/data-table';
+import { DatePicker } from '#components/date-picker';
+import { DateRangeField } from '#components/date-range-panel';
+
+import {
+  dimensionFilterCount,
+  useDimensionFilters,
+} from '../reports/dimension-filters.js';
+import {
+  ACCUMULATED_BY_DEFAULT,
+  type CompareWith,
+  type FinancialFilters,
+  type Periodicity,
+  type SelectedView,
+  type StatementKind,
+} from './model.js';
+import type { FinancialPatch } from './use-financial-screen.js';
+import type { FiscalYear } from './use-financial.js';
+
+export type FinancialScreenKind = StatementKind | 'b01' | 'b02' | 'b03';
+
+/**
+ * The parameters of a financial report, laid out as ERPNext's `financial_statements.js` offers them (Filter Based On, the
+ * years or the days, Periodicity, Accumulated Values, Cost Center, Project, the dimensions, Show Zero Values, Select View)
+ * in the frame every accounting report stands in (`ReportToolbar`): the period on the row, the conditions in the panel, the
+ * presentation options ("Mỗi cột là", the view) at the right, a yes or no as a chip.
+ */
+export function FinancialToolbar({
+  kind,
+  viewsId,
+  filters,
+  update,
+  clear,
+  years,
+  current,
+  method,
+  onMethod,
+}: {
+  readonly kind: FinancialScreenKind;
+  readonly viewsId: string;
+  readonly filters: FinancialFilters;
+  readonly update: (patch: FinancialPatch) => void;
+  readonly clear: () => void;
+  readonly years: readonly FiscalYear[];
+  readonly current: FiscalYear | undefined;
+  /** B03 only: the method, indirect or direct. */
+  readonly method?: 'indirect' | 'direct';
+  readonly onMethod?: (method: 'indirect' | 'direct') => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const presets = usePeriodPresets({ periodGroups: ['past', 'current'] });
+  const statement = kind === 'balanceSheet' || kind === 'profitAndLoss' || kind === 'cashFlow';
+  const dimensionFilters = useDimensionFilters(filters, update);
+  const yearOptions = useMemo(
+    () => years.map((year) => ({ value: year.id, label: year.name })),
+    [years],
+  );
+  const fromYear = filters.fromFiscalYear || current?.id || '';
+  const toYear = filters.toFiscalYear || fromYear;
+
+  const yearSelect = (
+    label: string,
+    value: string,
+    set: (id: string) => void,
+  ): ReactElement => (
+    <SelectField
+      label={label}
+      value={value}
+      options={yearOptions}
+      onChange={set}
+      className='sm:w-44'
+    />
+  );
+
+  const dateMode = filters.filterBasedOn === 'dateRange';
+  const defaultFrom = current?.start ?? '';
+  const defaultTo = current?.end ?? '';
+
+  let main: ReactElement;
+  if (kind === 'b01') {
+    main = (
+      <DatePicker
+        label={t('financial.filters.asAt')}
+        value={filters.asAt || defaultTo}
+        onChange={(asAt) => update({ asAt })}
+        className='w-full sm:w-48'
+      />
+    );
+  } else if (dateMode) {
+    main = (
+      <DateRangeField
+        className='w-full sm:w-72 max-sm:[&_button>svg:first-child]:hidden'
+        label={t('accountingReports.filters.range')}
+        from={filters.periodStartDate || defaultFrom}
+        to={filters.periodEndDate || defaultTo}
+        presets={presets}
+        onChange={(from, to) =>
+          update({ periodStartDate: from, periodEndDate: to })
+        }
+      />
+    );
+  } else {
+    main = yearSelect(t('financial.filters.fiscalYear'), fromYear, (id) =>
+      update({
+        fromFiscalYear: id,
+        // The last year may not come before the first: it follows.
+        toFiscalYear:
+          filters.toFiscalYear &&
+          (years.find((year) => year.id === filters.toFiscalYear)?.start ?? '') <
+            (years.find((year) => year.id === id)?.start ?? '')
+            ? ''
+            : filters.toFiscalYear,
+      }),
+    );
+  }
+
+  const toggle = (
+    key: string,
+    title: string,
+    hint: string,
+    checked: boolean,
+    first: boolean,
+    apply: (next: boolean) => void,
+    chipLabel: string,
+  ): ReportFilter => ({
+    key,
+    kind: 'switch',
+    toggle: { label: chipLabel, set: apply, value: checked },
+    label: title,
+    hint,
+    control: <SwitchFilter label={title} checked={checked} onChange={apply} />,
+    // "On" is away from the first value: the chip shows then, and its × puts the first value back.
+    on: checked !== first,
+    chips: (
+      <FilterChip
+        label=''
+        text={chipLabel}
+        onRemove={() => apply(first)}
+      />
+    ),
+  });
+
+  const secondary: ReportFilter[] = [];
+  if (kind !== 'b01') {
+    secondary.push({
+      key: 'basedOn',
+      label: t('financial.filters.basedOn'),
+      control: (
+        <SelectField
+          label={t('financial.filters.basedOn')}
+          value={filters.filterBasedOn}
+          options={[
+            { value: 'fiscalYear', label: t('financial.filters.byYear') },
+            { value: 'dateRange', label: t('financial.filters.byDates') },
+          ]}
+          className='sm:w-full'
+          onChange={(value) =>
+            value === 'dateRange'
+              ? update({
+                  filterBasedOn: 'dateRange',
+                  periodStartDate:
+                    years.find((year) => year.id === fromYear)?.start ?? defaultFrom,
+                  periodEndDate:
+                    years.find((year) => year.id === toYear)?.end ?? defaultTo,
+                  fromFiscalYear: '',
+                  toFiscalYear: '',
+                })
+              : update({
+                  filterBasedOn: 'fiscalYear',
+                  periodStartDate: '',
+                  periodEndDate: '',
+                })
+          }
+        />
+      ),
+      on: dateMode,
+      chips: (
+        <FilterChip
+          label=''
+          text={t('financial.filters.byDates')}
+          onRemove={() =>
+            update({ filterBasedOn: 'fiscalYear', periodStartDate: '', periodEndDate: '' })
+          }
+        />
+      ),
+    });
+    // ERPNext's "End Year": a report of several years has its last year chosen apart from its first.
+    if (!dateMode && statement)
+      secondary.push({
+        key: 'toYear',
+        label: t('financial.filters.toYear'),
+        control: yearSelect(t('financial.filters.toYear'), toYear, (id) =>
+          update({ toFiscalYear: id === fromYear ? '' : id }),
+        ),
+        on: toYear !== fromYear,
+        chips: (
+          <FilterChip
+            label={t('financial.filters.toYear')}
+            text={years.find((year) => year.id === toYear)?.name ?? ''}
+            onRemove={() => update({ toFiscalYear: '' })}
+          />
+        ),
+      });
+  }
+  if (kind === 'b01' || kind === 'b02' || kind === 'b03') {
+    const compareOptions =
+      kind === 'b01'
+        ? (['openingOfYear', 'priorYear', 'none'] as const)
+        : (['priorYear', 'previousPeriod', 'none'] as const);
+    const first: CompareWith = kind === 'b01' ? 'openingOfYear' : 'priorYear';
+    secondary.push({
+      key: 'compareWith',
+      label: t('financial.filters.compareWith'),
+      control: (
+        <SelectField
+          label={t('financial.filters.compareWith')}
+          value={filters.compareWith || first}
+          options={compareOptions.map((value) => ({
+            value,
+            label: t(`financial.compare.${kind === 'b01' ? 'asAt' : 'period'}.${value}`),
+          }))}
+          className='sm:w-full'
+          onChange={(value) => update({ compareWith: value === first ? '' : (value as CompareWith) })}
+        />
+      ),
+      on: Boolean(filters.compareWith) && filters.compareWith !== first,
+      chips: (
+        <FilterChip
+          label=''
+          text={t(
+            `financial.compare.${kind === 'b01' ? 'asAt' : 'period'}.${filters.compareWith || first}`,
+          )}
+          onRemove={() => update({ compareWith: '' })}
+        />
+      ),
+    });
+  }
+  secondary.push({
+    key: 'costCenters',
+    label: t('accountingReports.filters.costCenters'),
+    control: (
+      <ChipPicker
+        label={t('accountingReports.filters.costCenters')}
+        noun={t('accountingReports.filters.costCenterNoun')}
+        source='accounting/options/costCenter'
+        ids={filters.costCenters}
+        onChange={(ids) => update({ costCenters: [...ids] })}
+        icon={Landmark}
+        fill
+        addText={t('accountingReports.filters.addCostCenter')}
+      />
+    ),
+    on: filters.costCenters.length > 0,
+    chips: (
+      <ChipList
+        label={t('accountingReports.filters.costCenters')}
+        named
+        source='accounting/options/costCenter'
+        ids={filters.costCenters}
+        onChange={(ids) => update({ costCenters: [...ids] })}
+        className='contents'
+      />
+    ),
+  });
+  secondary.push(...dimensionFilters);
+  if (statement) {
+    secondary.push(
+      toggle(
+        'accumulated',
+        t('financial.filters.accumulated'),
+        t('financial.filters.accumulatedHint'),
+        filters.accumulatedValues,
+        ACCUMULATED_BY_DEFAULT[kind],
+        (value) => update({ accumulatedValues: value }),
+        t('financial.filters.accumulatedChip'),
+      ),
+    );
+  }
+  secondary.push(
+    toggle(
+      'zero',
+      t('financial.filters.zero'),
+      t('financial.filters.zeroHint'),
+      filters.showZeroValues,
+      false,
+      (value) => update({ showZeroValues: value }),
+      t('financial.filters.zeroChip'),
+    ),
+  );
+  if (kind === 'cashFlow')
+    secondary.push(
+      toggle(
+        'cash',
+        t('financial.filters.cashBalances'),
+        t('financial.filters.cashBalancesHint'),
+        filters.showOpeningAndClosingBalance,
+        false,
+        (value) => update({ showOpeningAndClosingBalance: value }),
+        t('financial.filters.cashBalancesChip'),
+      ),
+    );
+
+  const options: ReportOption[] = [];
+  if (statement)
+    options.push({
+      key: 'periodicity',
+      label: t('financial.filters.periodicity'),
+      control: (
+        <SelectField
+          label={t('financial.filters.periodicity')}
+          value={filters.periodicity}
+          options={(['yearly', 'halfYearly', 'quarterly', 'monthly'] as const).map(
+            (value) => ({
+              value,
+              label: t(`financial.periodicity.${value}`),
+            }),
+          )}
+          onChange={(value) => update({ periodicity: value as Periodicity })}
+          className='sm:w-40'
+        />
+      ),
+      on: filters.periodicity !== 'yearly',
+      chips: (
+        <FilterChip
+          label={t('financial.filters.periodicity')}
+          text={t(`financial.periodicity.${filters.periodicity}`)}
+          onRemove={() => update({ periodicity: 'yearly' })}
+        />
+      ),
+    });
+  if (kind === 'balanceSheet' || kind === 'profitAndLoss') {
+    const views: SelectedView[] =
+      kind === 'profitAndLoss' ? ['report', 'growth', 'margin'] : ['report', 'growth'];
+    options.push({
+      key: 'view',
+      label: t('financial.filters.view'),
+      control: (
+        <Segmented
+          label={t('financial.filters.view')}
+          value={filters.selectedView}
+          options={views.map((value) => ({
+            value,
+            label: t(`financial.view.${value}`),
+          }))}
+          onChange={(value) => update({ selectedView: value as SelectedView })}
+        />
+      ),
+      on: filters.selectedView !== 'report',
+      chips: (
+        <FilterChip
+          label={t('financial.filters.view')}
+          text={t(`financial.view.${filters.selectedView}`)}
+          onRemove={() => update({ selectedView: 'report' })}
+        />
+      ),
+    });
+  }
+  if (kind === 'b03' && onMethod)
+    options.push({
+      key: 'method',
+      label: t('financial.filters.method'),
+      control: (
+        <Segmented
+          label={t('financial.filters.method')}
+          value={method ?? 'indirect'}
+          options={[
+            { value: 'indirect', label: t('financial.method.indirect') },
+            { value: 'direct', label: t('financial.method.direct') },
+          ]}
+          onChange={(value) => onMethod(value as 'indirect' | 'direct')}
+        />
+      ),
+      on: method === 'direct',
+      chips: (
+        <FilterChip
+          label=''
+          text={t('financial.method.direct')}
+          onRemove={() => onMethod('indirect')}
+        />
+      ),
+    });
+
+  const changed =
+    dateMode ||
+    Boolean(filters.toFiscalYear && filters.toFiscalYear !== filters.fromFiscalYear) ||
+    filters.periodicity !== 'yearly' ||
+    (statement && filters.accumulatedValues !== ACCUMULATED_BY_DEFAULT[kind]) ||
+    filters.showZeroValues ||
+    filters.showOpeningAndClosingBalance ||
+    filters.selectedView !== 'report' ||
+    Boolean(filters.compareWith) ||
+    Boolean(filters.asAt) ||
+    method === 'direct' ||
+    filters.costCenters.length > 0 ||
+    dimensionFilterCount(filters) > 0;
+
+  return (
+    <ReportToolbar
+      viewsId={viewsId}
+      main={main}
+      filters={secondary}
+      options={options}
+      filtered={changed}
+      onClear={clear}
+    />
+  );
+}

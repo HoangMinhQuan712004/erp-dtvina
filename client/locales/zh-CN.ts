@@ -12,6 +12,7 @@ import * as accountingB14Ui from './accounting-b14-ui/zh-CN.js';
 import * as accountingB15Ui from './accounting-b15-ui/zh-CN.js';
 import * as accountingB15 from './accounting-b15/zh-CN.js';
 import * as accountingB16 from './accounting-b16/zh-CN.js';
+import * as accountingB16Ui from './accounting-b16-ui/zh-CN.js';
 import * as accountingPeriod from './accounting-period/zh-CN.js';
 import * as accountingDoc from './accounting-doc/zh-CN.js';
 import * as accountingInvoice from './accounting-invoice/zh-CN.js';
@@ -686,6 +687,7 @@ const zhCN: AppResource = {
   catalogList: catalogList.messages,
   accountingReconciliation: accountingPayment.reconciliation,
   accountingBank: accountingB15Ui.messages,
+  financial: accountingB16Ui.financial,
   accountingReports: accountingReports.messages,
   accountingDocument: {
     ledger: {
@@ -825,6 +827,7 @@ const zhCN: AppResource = {
   },
   catalogs: {
     ...catalogWords,
+    ...accountingB16Ui.catalogWords,
     modules: {
       sales: {
         title: '销售',

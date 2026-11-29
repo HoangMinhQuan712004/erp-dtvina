@@ -460,6 +460,34 @@ export const ITEM_TAXES_SPEC: LinesSpec = {
   ],
 };
 
+/**
+ * The rows of a financial report template (financial_report_row.json, B16): the name and reference code, where the figure
+ * comes from (accounts, a formula, a source, a blank line), the indent and the look. Formulas and filters are text the
+ * server checks on save and on "Kiểm trước".
+ */
+export const REPORT_ROWS_SPEC: LinesSpec = {
+  tableFrom: 1000,
+  collapse: true,
+  emptyIcon: Tags,
+  cells: [
+    { fields: ['displayName'], width: 'minmax(0,1.5fr)', need: 16, main: true },
+    { fields: ['referenceCode'], width: '9rem', need: 9, drop: 4 },
+    { fields: ['dataSource'], width: '11rem', need: 11, main: true },
+    { fields: ['indentationLevel'], width: '6.5rem', need: 6.5, drop: 3 },
+    { fields: ['balanceType'], width: '9.5rem', need: 9.5, drop: 2 },
+    { fields: ['calculationFormula'], width: 'minmax(0,1.3fr)', need: 14, drop: 1 },
+    { fields: ['boldText'], width: '5rem', need: 5, drop: 5 },
+    { fields: ['reverseSign'], width: '6rem', need: 6, drop: 6 },
+    { fields: ['italicText'], width: '5rem', need: 5, drop: 7 },
+    { fields: ['hiddenCalculation'], width: '6rem', need: 6, drop: 8 },
+    { fields: ['hideWhenEmpty'], width: '6rem', need: 6, drop: 9 },
+    { fields: ['includeInCharts'], width: '6rem', need: 6, drop: 10 },
+    { fields: ['fieldtype'], width: '8rem', need: 8, drop: 11 },
+    { fields: ['advancedFiltering'], width: '6rem', need: 6, drop: 12 },
+    { fields: ['color'], width: '6rem', need: 6, drop: 13 },
+  ],
+};
+
 const isSpec = (
   specs: LinesSpec | Readonly<Record<string, LinesSpec>>,
 ): specs is LinesSpec => 'cells' in specs && Array.isArray(specs.cells);

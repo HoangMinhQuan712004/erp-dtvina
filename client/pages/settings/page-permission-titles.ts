@@ -56,6 +56,8 @@ export const pagePermissionTitles: PagePermissionTitles = {
       ]),
     ),
   ),
+  // A saved report run's drawer shares the list's grant (`accounting.reports`).
+  accountingReportRunsRecord: 'financial.runs.title',
   // A catalog's add form and record drawer share their list's grant.
   ...Object.fromEntries(
     CATALOG_PLACES.flatMap((place) =>

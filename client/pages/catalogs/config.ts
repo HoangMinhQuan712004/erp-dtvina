@@ -76,7 +76,9 @@ export type CatalogKey =
   | 'journalEntryTemplate'
   | 'autoRepeat'
   | 'subscriptionPlan'
-  | 'subscription';
+  | 'subscription'
+  | 'accountCategory'
+  | 'financialReportTemplate';
 
 export type CatalogModuleKey = 'sales' | 'stock' | 'accounting' | 'purchasing';
 
@@ -1083,6 +1085,35 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     createAs: 'drawer',
     drawer: 'record',
   },
+  // The two catalogs of the financial reports (B16): the group an account reports under, and the template whose rows make a
+  // statement. Fields and lines are the server's (`server/accounting/financial/template.ts`); the rows' own checks run on save
+  // and "Kiểm trước" (parts) asks for them without saving.
+  accountCategory: simple('accountCategory', Tags, {
+    noOwner: true,
+    columns: [{ field: 'name' }, { field: 'rootType', keep: true }],
+    card: ['rootType'],
+    filters: ['rootType'],
+    form: [{ rows: ['name', 'rootType', 'description'] }],
+  }),
+  financialReportTemplate: {
+    key: 'financialReportTemplate',
+    noOwner: true,
+    icon: LayoutTemplate,
+    columns: [
+      { field: 'name' },
+      { field: 'reportType', keep: true },
+      { field: 'columnLayout' },
+    ],
+    filters: ['reportType', 'columnLayout'],
+    card: ['reportType'],
+    form: [
+      {
+        rows: ['name', 'reportType', 'columnLayout', 'compareDefault', 'negativeStyle'],
+      },
+    ],
+    createAs: 'drawer',
+    drawer: 'record',
+  },
   // auto_repeat.json (Frappe): the source, the dates, then the schedule, then the notification. `name` is the record's own code
   // (AUT-AR-00001) and is not typed. The next date and the status are the server's; they are in the record's summary.
   autoRepeat: {
@@ -1307,6 +1338,8 @@ export const CATALOG_ICONS: Readonly<Record<CatalogKey, LucideIcon>> = {
   autoRepeat: Repeat,
   subscriptionPlan: PackageOpen,
   subscription: CalendarSync,
+  accountCategory: Tags,
+  financialReportTemplate: LayoutTemplate,
 };
 
 /** The subsystem a catalog's data belongs to (server/catalogs/types.ts). */
@@ -1348,4 +1381,6 @@ export const CATALOG_SUBSYSTEM: Readonly<Record<CatalogKey, CatalogModuleKey>> =
     autoRepeat: 'accounting',
     subscriptionPlan: 'accounting',
     subscription: 'accounting',
+    accountCategory: 'accounting',
+    financialReportTemplate: 'accounting',
   };

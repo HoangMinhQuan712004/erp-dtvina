@@ -134,6 +134,11 @@ no heading. The shell is unchanged apart from two additions:
   sổ cái, Ghi lại sổ công nợ, Công nợ đầu kỳ, Kết chuyển cuối kỳ), "Tự động" (`accountingAutomation`, U11-B14: Lặp lại tự động, Chạy thuê bao), then "Báo cáo", "Danh mục". Name a new group so it does
   not end in `Documents`, or it becomes an always-open section. A section stays at 5 entries or fewer: a sixth goes in the group
   it belongs to, or in a new collapsible one.
+- "Báo cáo" in two folds (U11-G, 2026-11-29): "Báo cáo" held 7 entries before the financial statements and a sixth entry goes in a group, so
+  the new pages follow ERPNext's "Financial Reports" workspace: "Báo cáo tài chính" (`accountingFinancialReports`: Bảng cân đối kế toán, Lãi
+  lỗ, Lưu chuyển tiền tệ) and "Thông tư 99" (`accountingTt99Reports`: B01, B02, B03, Lần chạy báo cáo, Gán nhóm theo TT99), nested inside
+  "Báo cáo" (`client/pages/accounting/financial/routes.ts`, spread into `ACCOUNTING_REPORTS_GROUP`). The paths stay `reports/<page>` whatever
+  the group, so a page finds its neighbours by replacing its last segment.
 - A menu label, page title and page-permission name is the short Vietnamese name ("Ghi lại sổ cái", "Phiếu nhắc nợ"); the
   English name lives in the en-US locale only, never in brackets in vi-VN.
 

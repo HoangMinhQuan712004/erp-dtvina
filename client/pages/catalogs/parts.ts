@@ -55,6 +55,7 @@ import {
   DimensionFilterLines,
 } from './dimension-lines.js';
 import { PriceLinesEditor } from './price-lines.js';
+import { TemplateRowLines } from './template-rows.js';
 
 export interface CatalogLinesProps {
   readonly place: CatalogPlace;
@@ -184,4 +185,7 @@ export const CATALOG_PARTS: Partial<Record<CatalogKey, CatalogParts>> = {
     Lines: linesFor('purchaseTaxesAndChargesTemplate', PURCHASE_TAXES_SPEC),
   },
   itemTaxTemplate: { Lines: linesFor('itemTaxTemplate', ITEM_TAX_SPEC) },
+  accountCategory: {},
+  // The rows of a report template, with "Kiểm trước" and "Xem trước" over them.
+  financialReportTemplate: { Lines: TemplateRowLines },
 };

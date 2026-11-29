@@ -1,0 +1,295 @@
+import { useTranslation } from '@nocobase/i18n/client';
+import {
+  ArrowRightLeftIcon,
+  Building2Icon,
+  TrendingUpIcon,
+  AlertTriangleIcon,
+  CoinsIcon,
+  type LucideIcon,
+} from 'lucide-react';
+import { useCallback, useMemo, useState, type ReactElement } from 'react';
+import { Outlet, useResolvedPath } from 'react-router';
+
+import { ReportPage, ReportState } from '#components/accounting-report/report-frame';
+import { StatStrip, StatTile } from '#components/stat-tile';
+import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
+import { useReportFormat } from '#components/accounting-report/format';
+import { DIMENSION_FILTER_NAMES } from '../reports/dimension-filters.js';
+
+import { FinancialToolbar } from './financial-toolbar.js';
+import {
+  financialBody,
+  ledgerQuery,
+  openGroups,
+  SUMMARY_KEYS,
+  visibleStatementRows,
+  type StatementColumn,
+  type StatementKind,
+  type StatementResult,
+  type StatementRow,
+} from './model.js';
+import { TooLargeBox } from './run-queue.js';
+import { StatementTable, type StatementLink } from './statement-table.js';
+import { useFinancialRead, useFiscalYears } from './use-financial.js';
+import { useFinancialScreen } from './use-financial-screen.js';
+
+const ICONS: Readonly<Record<StatementKind, LucideIcon>> = {
+  balanceSheet: Building2Icon,
+  profitAndLoss: TrendingUpIcon,
+  cashFlow: ArrowRightLeftIcon,
+};
+
+/** The pages next to a report in the menu: the ledger and the other statements. */
+const SIBLINGS: Readonly<Record<string, string>> = {
+  generalLedger: 'general-ledger',
+  balanceSheet: 'balance-sheet',
+  profitAndLoss: 'profit-and-loss',
+  cashFlow: 'cash-flow',
+};
+
+/** Ledgers are asked for up to this many accounts at once; a cash flow line of more is words, not a link. */
+const MAX_LEDGER_ACCOUNTS = 120;
+
+/**
+ * The Balance Sheet, the Profit and Loss and the Cash Flow of the account tree (R1, R2, R3; ERPNext `balance_sheet`,
+ * `profit_and_loss_statement`, `cash_flow` on `financial_statements.js`): the same filters, the same tree, one column for
+ * each period. One component for the three, told which by `kind`; the differences are the default of "Cộng dồn", the
+ * views (growth, margin) and what the cash flow adds.
+ */
+function StatementScreen({ kind }: { readonly kind: StatementKind }): ReactElement {
+  const { t } = useTranslation();
+  const format = useReportFormat();
+  const { filters, update, clear } = useFinancialScreen(kind);
+  const { years, current } = useFiscalYears();
+  const body = useMemo(() => financialBody(filters, kind), [filters, kind]);
+  const read = useFinancialRead<StatementResult>(
+    `accounting/financial/${kind}`,
+    body,
+  );
+  const result = read.data;
+  const here = useResolvedPath('.').pathname;
+  const sibling = useCallback(
+    (name: string) => here.replace(/\/[^/]+\/?$/u, `/${SIBLINGS[name] ?? name}`),
+    [here],
+  );
+  const [chosen, setChosen] = useState<ReadonlySet<string> | undefined>();
+  const open = useMemo(
+    () => chosen ?? (result ? openGroups(result.rows) : new Set<string>()),
+    [chosen, result],
+  );
+  const shown = useMemo(
+    () => (result ? visibleStatementRows(result.rows, open) : []),
+    [result, open],
+  );
+  const groups = useMemo(
+    () =>
+      result?.rows
+        .filter((row) => row.kind === 'account' && row.isGroup && row.account)
+        .map((row) => row.account!) ?? [],
+    [result],
+  );
+  const toggle = useCallback(
+    (id: string) => {
+      const next = new Set(open);
+      if (!next.delete(id)) next.add(id);
+      setChosen(next);
+    },
+    [open],
+  );
+
+  const dimensions = useMemo(
+    () =>
+      Object.fromEntries(
+        DIMENSION_FILTER_NAMES.map((name) => [name, filters[name]]),
+      ),
+    [filters],
+  );
+  const rangeOf = useCallback(
+    (column: StatementColumn | null) => {
+      const columns = result?.columns ?? [];
+      return {
+        from: column?.from ?? columns[0]?.from ?? '',
+        to: column?.to ?? columns.at(-1)?.to ?? '',
+      };
+    },
+    [result],
+  );
+  const linkOf = useCallback<StatementLink>(
+    (row: StatementRow, column) => {
+      if (!result) return null;
+      const drill = row.drill;
+      if (!drill) return null;
+      const range = rangeOf(column);
+      const withFilters = {
+        costCenters: result.drillFilters.costCenters ?? filters.costCenters,
+        dimensions,
+      };
+      if (drill.screen === 'profitAndLoss') {
+        const params = new URLSearchParams(window.location.search);
+        params.delete('selectedView');
+        return `${sibling('profitAndLoss')}?${params}`;
+      }
+      if (drill.accounts.length === 0 || drill.accounts.length > MAX_LEDGER_ACCOUNTS)
+        return null;
+      // ERPNext's profit and loss drills into a ledger without the period closing vouchers (R2's `excludeClosing`): the
+      // figure in the report and the total of the ledger then agree.
+      return `${sibling('generalLedger')}?${ledgerQuery({
+        accounts: drill.accounts,
+        ...range,
+        ...withFilters,
+        excludeClosing: result.drillFilters.excludeClosing,
+      })}`;
+    },
+    [result, rangeOf, filters.costCenters, dimensions, sibling],
+  );
+
+  const request = useMemo(
+    () => ({ report: kind, filters: body }),
+    [kind, body],
+  );
+  const [boxOpen, setBoxOpen] = useState(true);
+
+  const failure = read.status === 'error' ? read.failure : undefined;
+  const tooLarge = failure?.status === 413;
+  const empty = read.status === 'ready' && (result?.rows.length ?? 0) === 0;
+  const Icon = ICONS[kind];
+
+  const cards = (result?.summary ?? []).map((card) => ({
+    key: SUMMARY_KEYS[card.label] ?? card.label,
+    value: card.value,
+  }));
+  const strip =
+    result && cards.length ? (
+      <StatStrip label={t(`financial.${kind}.title`)}>
+        {cards.map((card, index) => (
+          <StatTile
+            key={`${card.key}${index}`}
+            size='compact'
+            icon={index === cards.length - 1 ? CoinsIcon : Icon}
+            tone='green'
+            label={t(`financial.summary.${card.key}`, { defaultValue: card.key })}
+            value={format.money(card.value)}
+          />
+        ))}
+      </StatStrip>
+    ) : null;
+
+  return (
+    <ReportPage
+      title={t(`financial.${kind}.title`)}
+      description={t(`financial.${kind}.description`)}
+      icon={Icon}
+      readings={[
+        {
+          term: t('financial.reading.accumulatedTerm'),
+          meaning: t('financial.reading.accumulatedMeaning'),
+        },
+        {
+          term: t('financial.reading.periodsTerm'),
+          meaning: t('financial.reading.periodsMeaning'),
+        },
+        ...(kind === 'balanceSheet'
+          ? [
+              {
+                term: t('financial.reading.provisionalTerm'),
+                meaning: t('financial.reading.provisionalMeaning'),
+              },
+            ]
+          : []),
+        ...(kind === 'profitAndLoss'
+          ? [
+              {
+                term: t('financial.reading.closingTerm'),
+                meaning: t('financial.reading.closingMeaning'),
+              },
+            ]
+          : []),
+        ...(kind === 'cashFlow'
+          ? [
+              {
+                term: t('financial.reading.cashTerm'),
+                meaning: t('financial.reading.cashMeaning'),
+              },
+            ]
+          : []),
+      ]}
+      exporting={null}
+      filterBar={
+        <FinancialToolbar
+          kind={kind}
+          viewsId={`accounting.reports.${kind}.views`}
+          filters={filters}
+          update={update}
+          clear={clear}
+          years={years}
+          current={current}
+        />
+      }
+      strip={strip}
+    >
+      <div data-slot='statement-body' className='flex min-w-0 flex-col gap-4'>
+        {result?.message ? (
+          <Alert data-slot='statement-message'>
+            <AlertTriangleIcon aria-hidden />
+            <AlertTitle>
+              {t(
+                result.message === 'Previous Financial Year is not closed'
+                  ? 'financial.message.notClosedTitle'
+                  : 'financial.message.title',
+              )}
+            </AlertTitle>
+            <AlertDescription>
+              {result.message === 'Previous Financial Year is not closed'
+                ? t('financial.message.notClosed')
+                : result.message}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+        {tooLarge && failure ? (
+          <TooLargeBox
+            failure={failure}
+            request={request}
+            open={boxOpen}
+            onClose={() => setBoxOpen(false)}
+          />
+        ) : (
+          <ReportState
+            report={read}
+            empty={empty}
+            emptyTitle={t('financial.states.emptyTitle')}
+            summary={t('financial.states.emptyText')}
+            onClearFilters={clear}
+            showing={Boolean(result)}
+          >
+            {result ? (
+              <StatementTable
+                report={kind}
+                tableId={`accounting.reports.${kind}`}
+                rows={shown}
+                columns={result.columns}
+                view={filters.selectedView}
+                accumulated={result.accumulated}
+                open={open}
+                onToggle={toggle}
+                onOpenAll={() => setChosen(new Set(groups))}
+                onCloseAll={() => setChosen(new Set())}
+                linkOf={linkOf}
+              />
+            ) : null}
+          </ReportState>
+        )}
+      </div>
+      <Outlet />
+    </ReportPage>
+  );
+}
+
+export function BalanceSheetPage(): ReactElement {
+  return <StatementScreen kind='balanceSheet' />;
+}
+export function ProfitAndLossPage(): ReactElement {
+  return <StatementScreen kind='profitAndLoss' />;
+}
+export function CashFlowPage(): ReactElement {
+  return <StatementScreen kind='cashFlow' />;
+}

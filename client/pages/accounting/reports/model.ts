@@ -217,6 +217,8 @@ export interface LedgerFilters extends DimensionFilters {
   readonly showReversals: boolean;
   /** The columns of the project and the dimensions (`include_dimensions`); on unless the URL says `includeDimensions=0`. */
   readonly includeDimensions: boolean;
+  /** Leaves out the lines of period closing vouchers (a drill from the profit and loss, whose figures never had them). */
+  readonly excludeClosing: boolean;
 }
 
 export interface TrialFilters extends DimensionFilters {
@@ -278,6 +280,7 @@ export function readLedgerFilters(
     showOpeningEntries: flag(params.get('showOpeningEntries')),
     showReversals: params.get('showReversals') !== '0',
     includeDimensions: params.get('includeDimensions') !== '0',
+    excludeClosing: flag(params.get('excludeClosing')),
     ...readDimensionFilters(params),
   };
 }
@@ -330,6 +333,7 @@ export function ledgerQuery(
     ...(filters.showCancelled ? { showCancelled: 'true' } : {}),
     ...(filters.showOpeningEntries ? { showOpeningEntries: 'true' } : {}),
     ...(filters.showReversals ? {} : { showReversals: 'false' }),
+    ...(filters.excludeClosing ? { excludeClosing: 'true' } : {}),
     ...(kind === 'generalLedger' && !filters.includeDimensions
       ? { includeDimensions: 'false' }
       : {}),

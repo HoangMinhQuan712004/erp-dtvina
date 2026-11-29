@@ -1518,3 +1518,10 @@ label:has(> .sr-only:focus-visible),
   background: var(--card);
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
 }
+
+/* The financial statements (R1-R3, client/pages/accounting/financial): a total line is shaded and bold so the eye finds the
+   sums down the account tree. `data-fin` is set on the row by `StatementTable` through DataTable's `rowData`. */
+tr[data-fin='total'] > td {
+  background: color-mix(in srgb, var(--muted-foreground) 9%, transparent);
+  font-weight: 600;
+}

@@ -14,6 +14,7 @@ import * as accountingB14Ui from './accounting-b14-ui/vi-VN.js';
 import * as accountingB15Ui from './accounting-b15-ui/vi-VN.js';
 import * as accountingB15 from './accounting-b15/vi-VN.js';
 import * as accountingB16 from './accounting-b16/vi-VN.js';
+import * as accountingB16Ui from './accounting-b16-ui/vi-VN.js';
 import * as accountingPeriod from './accounting-period/vi-VN.js';
 import * as accountingDoc from './accounting-doc/vi-VN.js';
 import * as accountingInvoice from './accounting-invoice/vi-VN.js';
@@ -701,6 +702,7 @@ const viVN: AppResource = {
   catalogList: catalogList.messages,
   accountingReconciliation: accountingPayment.reconciliation,
   accountingBank: accountingB15Ui.messages,
+  financial: accountingB16Ui.financial,
   accountingReports: accountingReports.messages,
   accountingDocument: {
     ledger: {
@@ -849,6 +851,7 @@ const viVN: AppResource = {
   },
   catalogs: {
     ...catalogWords,
+    ...accountingB16Ui.catalogWords,
     modules: {
       sales: {
         title: 'Bán hàng',

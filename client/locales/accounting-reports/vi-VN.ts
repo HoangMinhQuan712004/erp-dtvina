@@ -353,6 +353,10 @@ export const messages = {
     chipCancelled: 'Đã huỷ',
     chipOpening: 'Đầu kỳ',
     chipReversals: 'Bút toán đảo',
+    chipExcludeClosing: 'Bỏ phiếu kết chuyển',
+    excludeClosingTitle: 'Bỏ phiếu kết chuyển',
+    excludeClosing:
+      'Bỏ các dòng của phiếu kết chuyển cuối kỳ, để số ở sổ cái khớp với báo cáo Lãi lỗ, vốn không có chúng.',
     showReversalsTitle: 'Bút toán đảo',
     showReversals: 'Hiện cả dòng đảo của chứng từ đã huỷ (khi bật sổ bất biến)',
     showReversalsOff: 'Ẩn bút toán đảo',

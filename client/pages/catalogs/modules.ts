@@ -147,6 +147,12 @@ export const CATALOG_MODULES: readonly CatalogModule[] = [
         places: [
           place('accounting', 'account', 'Accounts', 'accounts'),
           place('accounting', 'costCenter', 'CostCenters', 'cost-centers'),
+          place(
+            'accounting',
+            'accountCategory',
+            'AccountCategories',
+            'account-categories',
+          ),
         ],
       },
       {
@@ -268,6 +274,12 @@ export const CATALOG_MODULES: readonly CatalogModule[] = [
             'journalEntryTemplate',
             'JournalEntryTemplates',
             'journal-entry-templates',
+          ),
+          place(
+            'accounting',
+            'financialReportTemplate',
+            'FinancialReportTemplates',
+            'financial-report-templates',
           ),
           place(
             'accounting',

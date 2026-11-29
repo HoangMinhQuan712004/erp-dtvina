@@ -1,0 +1,376 @@
+/** B16 part 1 words (screens): the statements of the account tree, TT99 B01/B02/B03, the report runs, the grouping; see `vi-VN.ts`. */
+
+export const financial = {
+  balanceSheet: {
+    menu: 'Balance Sheet',
+    title: 'Balance Sheet',
+    description:
+      'Assets, liabilities and equity by account tree, as at the last day of each period.',
+  },
+  profitAndLoss: {
+    menu: 'Profit and Loss',
+    title: 'Profit and Loss',
+    description: 'Income and expenses by account tree, the profit of each period.',
+  },
+  cashFlow: {
+    menu: 'Cash Flow',
+    title: 'Cash Flow',
+    description:
+      'Cash in and out of operations, investing and financing, worked out from the movement of the accounts.',
+  },
+  groups: { statements: 'Financial statements', tt99: 'Circular 99' },
+  filters: {
+    basedOn: 'Based on',
+    byYear: 'Fiscal year',
+    byDates: 'Date range',
+    fiscalYear: 'Fiscal year',
+    toYear: 'To year',
+    asAt: 'As at',
+    periodicity: 'Periodicity',
+    view: 'View',
+    method: 'Method',
+    compareWith: 'Compare with',
+    accumulated: 'Accumulated',
+    accumulatedChip: 'Accumulated',
+    accumulatedHint: 'Each column adds up from the start of the range to its own end.',
+    zero: 'Show zero lines',
+    zeroChip: 'Zero lines',
+    zeroHint: 'Keep the lines that have no figure.',
+    cashBalances: 'Show opening and closing cash',
+    cashBalancesChip: 'Opening and closing cash',
+    cashBalancesHint: 'Add the opening and closing cash lines to the report.',
+  },
+  compare: {
+    asAt: {
+      openingOfYear: 'Start of year',
+      priorYear: 'Same day last year',
+      none: 'No comparison',
+    },
+    period: {
+      priorYear: 'Same period last year',
+      previousPeriod: 'Previous period',
+      none: 'No comparison',
+    },
+  },
+  periodicity: {
+    yearly: 'Yearly',
+    halfYearly: 'Half-yearly',
+    quarterly: 'Quarterly',
+    monthly: 'Monthly',
+  },
+  view: { report: 'Amounts', growth: 'Growth', margin: 'Margin' },
+  method: { indirect: 'Indirect', direct: 'Direct' },
+  column: {
+    account: 'Account',
+    total: 'Total',
+    asAt: 'As at {{date}}',
+    year: 'Year {{year}}',
+    half1: 'First half {{year}}',
+    half2: 'Second half {{year}}',
+    quarter: 'Q{{quarter}} {{year}}',
+    month: '{{month}}/{{year}}',
+    untilMonth: 'Until {{month}}/{{year}}',
+  },
+  row: {
+    lossMark: 'Negative figure',
+    profit: 'Profit for the period',
+    profitStart: 'Net profit',
+    provisional: 'Provisional profit / loss (credit)',
+    totalCredit: 'Total liabilities and equity',
+    unclosed: 'Previous year not closed',
+    total: {
+      asset: 'Total assets',
+      liability: 'Total liabilities',
+      equity: 'Total equity',
+      income: 'Total income',
+      expense: 'Total expenses',
+    },
+  },
+  cash: {
+    operations: 'Cash flow from operations',
+    investing: 'Cash flow from investing',
+    financing: 'Cash flow from financing',
+    operationsNet: 'Net cash from operations',
+    investingNet: 'Net cash from investing',
+    financingNet: 'Net cash from financing',
+    depreciation: 'Depreciation',
+    receivable: 'Change in receivables',
+    payable: 'Change in payables',
+    stock: 'Change in inventory',
+    other: 'Change in other balance sheet accounts',
+    fixedAsset: 'Change in fixed assets',
+    equity: 'Change in equity',
+    opening: 'Opening cash',
+    netChange: 'Net change in cash',
+    closing: 'Closing cash (opening plus change)',
+  },
+  summary: {
+    asset: 'Total assets',
+    liability: 'Total liabilities',
+    equity: 'Total equity',
+    provisional: 'Provisional profit / loss',
+    income: 'Income',
+    expense: 'Expenses',
+    profit: 'Profit',
+    operations: 'Cash from operations',
+    investing: 'Cash from investing',
+    financing: 'Cash from financing',
+    netChange: 'Net change in cash',
+  },
+  reading: {
+    accumulatedTerm: 'Accumulated',
+    accumulatedMeaning:
+      'Each column is the figure from the start of the range to the end of that column, not the column’s own period.',
+    periodsTerm: 'Period columns',
+    periodsMeaning:
+      'The periodicity cuts the chosen range into year, half-year, quarter or month columns.',
+    provisionalTerm: 'Provisional profit / loss',
+    provisionalMeaning:
+      'The year’s profit that has not been closed, added to equity so the balance sheet agrees.',
+    closingTerm: 'Closing entries',
+    closingMeaning:
+      'The period closing voucher moves income and expenses to retained earnings. A ledger opened from this report leaves them out so the figures agree.',
+    cashTerm: 'Cash flow',
+    cashMeaning:
+      'Worked out from the movement of the non-cash accounts, so an unclassified amount shows as a difference in closing cash.',
+  },
+  message: {
+    title: 'Note',
+    notClosedTitle: 'The previous fiscal year is not closed',
+    notClosed:
+      'Last year’s profit has not been closed, so the opening figures include it on a line of its own.',
+  },
+  states: {
+    emptyTitle: 'No figures',
+    emptyText: 'Nothing was posted in this period. Change the period or the filters.',
+  },
+  tooLarge: {
+    title: 'This report is too large to read now',
+    text: 'The books hold {{rows}} lines, more than the {{max}} one reading allows. Run it in the background: the server works it out and keeps the result in Report runs.',
+    textShort:
+      'The books hold too many lines for one reading. Run it in the background: the server works it out and keeps the result in Report runs.',
+    run: 'Run in background',
+    running: 'Queuing',
+    dialogTitle: 'Run the report in the background?',
+    dialogText:
+      'The books hold {{rows}} lines, more than the {{max}} one reading allows.',
+    dialogTextShort: 'The books hold too many lines for one reading.',
+    dialogWhere:
+      'The server works it out in the background and keeps the result. When it is done, open Report runs to see it.',
+  },
+  tt99: {
+    b01: {
+      menu: 'B01 Financial position',
+      title: 'B01-DN Statement of financial position',
+      description:
+        'The balance sheet in the form of Circular 99: item codes and two columns, end and start of the year.',
+    },
+    b02: {
+      menu: 'B02 Business results',
+      title: 'B02-DN Statement of business results',
+      description:
+        'Income, expenses and profit of the period in the form of Circular 99, against the previous period.',
+    },
+    b03: {
+      menu: 'B03 Cash flows',
+      title: 'B03-DN Statement of cash flows',
+      description:
+        'The cash flows of the period in the form of Circular 99, by the indirect or the direct method.',
+    },
+    item: 'Item',
+    code: 'Code',
+    codeShort: 'Code {{code}}',
+    notes: 'Notes',
+    codeMeaning: 'The number of the item on the form of Circular 99.',
+    notesMeaning: 'The number of the note that explains the item (B09-DN).',
+    checksTerm: 'Check lines',
+    checksMeaning:
+      'Comparisons between figures that tell whether the statement can be filed; they show as warnings above it.',
+    costCenterTerm: 'Cost center',
+    costCenterMeaning:
+      'Filtering by a cost center counts only the entries tagged with it.',
+    closingYear: 'End of year',
+    closingDay: 'End of {{date}}',
+    openingYear: 'Start of year',
+    thisYear: 'This year',
+    thisPeriod: 'This period',
+    lastYear: 'Last year',
+    lastPeriod: 'Last period',
+    howCalculated: 'How item {{code}} is worked out',
+    howTitle: 'Item {{code}} is worked out as follows',
+    summary: {
+      b01: { ms_280: 'Total assets', ms_440: 'Total capital' },
+      b02: {
+        ms_10: 'Net revenue',
+        ms_20: 'Gross profit',
+        ms_50: 'Profit before tax',
+        ms_60: 'Profit after tax',
+      },
+      b03: {
+        ms_20: 'Cash from operations',
+        ms_30: 'Cash from investing',
+        ms_40: 'Cash from financing',
+        ms_70: 'Closing cash',
+      },
+    },
+    review: {
+      b01: 'These figures need the chief accountant’s review before filing. The notes column is empty because B09-DN does not exist yet.',
+      b02: 'These figures need the chief accountant’s review before filing. The notes column is empty because B09-DN does not exist yet.',
+      b03: 'These figures need the chief accountant’s review before filing. The notes column is empty because B09-DN does not exist yet.',
+    },
+  },
+  check: {
+    alsoBefore: 'The same amount was also out by {{amount}} on {{date}}.',
+    account: '{{account}}: {{amount}} {{side}} balance left',
+    check_balance: {
+      title: 'The balance sheet does not balance',
+      positive:
+        'Total assets exceed total capital by {{amount}}. Usually a temporary account still holds a balance.',
+      negative:
+        'Total capital exceeds total assets by {{amount}}. Usually a temporary account still holds a balance.',
+      advice: 'Clear the temporary account balances (listed below), then run the report again.',
+    },
+    check_pl: {
+      title: 'Profit on B01 differs from B02',
+      positive: 'Undistributed profit on B01 is {{amount}} more than on B02.',
+      negative: 'Undistributed profit on B01 is {{amount}} less than on B02.',
+      advice: 'Look at the closing and adjusting entries of the year.',
+    },
+    check_cash: {
+      title: 'Cash on B03 differs from cash on B01',
+      positive: 'Closing cash on B03 is {{amount}} more than on B01.',
+      negative: 'Closing cash on B03 is {{amount}} less than on B01.',
+      advice:
+        'Look at the unclassified cash flows and at cash accounts that have no group.',
+    },
+    cash_unclassified: {
+      title: 'Unclassified cash flows',
+      text: '{{amount}} of cash in or out belongs to no item of B03. The vouchers:',
+    },
+    unassigned: {
+      title: 'Accounts with no Circular 99 group',
+      text: '{{count}} accounts have a balance but no group, so the balance lands in no item.',
+      open: 'Assign the TT99 groups',
+    },
+  },
+  runs: {
+    menu: 'Report runs',
+    title: 'Report runs',
+    description:
+      'The financial reports the server worked out and kept: see them again as they were, lock them, run them again and compare two runs.',
+    view: 'Saved result',
+    save: 'Save as a run',
+    open: 'Open',
+    compare: 'Compare',
+    rerun: 'Run again',
+    lock: 'Lock',
+    unlock: 'Unlock',
+    delete: 'Delete',
+    locked: 'Locked',
+    close: 'Close',
+    actionsFor: 'Actions for {{name}}',
+    queuedToast: 'Queued to run in the background',
+    queueFailed: 'The run could not be queued',
+    failed: 'This could not be done',
+    ranAt: 'run at {{time}}',
+    verified: 'The figures match what was run.',
+    unverifiedTitle: 'The saved figures no longer match',
+    unverified:
+      'The saved result differs from the check code made when it ran. Run the report again.',
+    noResultTitle: 'No result yet',
+    noResultText: 'This run has not produced figures.',
+    emptyTitle: 'No runs yet',
+    emptyText:
+      'Press "Save as a run" on B01, B02 or B03, or "Run in background" when a report is too large.',
+    column: {
+      report: 'Report',
+      period: 'Period',
+      status: 'Status',
+      rows: 'Lines',
+      createdAt: 'Created',
+      actions: 'Actions',
+    },
+    status: {
+      queued: 'Waiting',
+      running: 'Running',
+      done: 'Done',
+      failed: 'Failed',
+      cancelled: 'Cancelled',
+    },
+    filter: {
+      who: 'Whose',
+      all: 'All',
+      mine: 'Mine',
+      report: 'Report',
+      anyReport: 'Any report',
+      tt99: 'Circular 99',
+    },
+    done: {
+      lock: 'The run is locked',
+      unlock: 'The run is unlocked',
+      rerun: 'Queued to run again',
+      delete: 'The run was deleted',
+    },
+    deleteTitle: 'Delete this run?',
+    deleteText:
+      'The saved result of "{{name}}" is lost. The report can still be seen by running it again.',
+    compareTitle: 'Compare two runs',
+    compareText: '"{{name}}" run at {{time}}. Choose another run of the same report.',
+    compareWith: 'Compare with run',
+    compareNone: 'There is no other run of the same report to compare with.',
+    comparing: 'Comparing',
+    compareFailed: 'The two runs could not be compared.',
+    same: 'The two runs give the same figures.',
+    diff: { line: 'Item', was: 'This run', now: 'Other run' },
+  },
+  template: {
+    check: 'Check rows',
+    preview: 'Preview',
+    errorTitle: 'This could not be done',
+    valid: 'The rows are valid.',
+    problems: '{{count}} to fix',
+    row: 'Row {{row}}',
+    checkFailed: 'The rows could not be checked.',
+    previewFailed: 'This template could not be run.',
+    previewTitle: 'Template preview',
+    previewText: 'The lines of the saved template with this year’s figures.',
+  },
+  assign: {
+    menu: 'Assign TT99 groups',
+    title: 'Assign TT99 groups',
+    description:
+      'An account with a balance and no report group lands in no item of B01, B02 or B03.',
+    button: 'Assign TT99 groups',
+    confirmTitle: 'Assign the Circular 99 groups?',
+    confirmText:
+      'Only accounts with no group get one, by their Circular 99 account number. An account that has a group keeps it; the groups and report templates that are missing are added.',
+    running: 'Assigning',
+    done: 'The groups were assigned',
+    failed: 'The groups could not be assigned',
+    result:
+      '{{assigned}} accounts assigned, {{categories}} groups and {{templates}} templates added; {{kept}} accounts that had a group were left as they were.',
+    emptyTitle: 'Every account with a balance has a group',
+    emptyText: 'No account is left to assign.',
+    listLabel: 'Accounts with no group',
+  },
+} as const;
+
+/** Words of the two new catalogs: the menu, the list page and the add form read these at `catalogs.<key>`. */
+export const catalogWords = {
+  accountCategory: {
+    title: 'Account categories',
+    description: 'The report category of an account (cash, receivables); report templates add up by it.',
+    new: 'Add account category',
+    newTitle: 'New account category',
+    emptyTitle: 'No account categories yet',
+    emptyText: 'Add one or press "Assign TT99 groups" to get the Circular 99 categories.',
+  },
+  financialReportTemplate: {
+    title: 'Report templates',
+    description: 'The rows and formulas that make a financial report, such as B01, B02, B03 of Circular 99.',
+    new: 'Add report template',
+    newTitle: 'New report template',
+    emptyTitle: 'No report templates yet',
+    emptyText: 'Press "Assign TT99 groups" to get the Circular 99 templates, or add your own.',
+  },
+} as const;

@@ -292,6 +292,33 @@ export function LedgerFilterBar({
         />
       ),
     },
+    // The period closing vouchers left out (U11-B16: the profit and loss opens a ledger that agrees with its own figures).
+    {
+      key: 'excludeClosing',
+      kind: 'switch',
+      toggle: {
+        label: t('accountingReports.filters.chipExcludeClosing'),
+        set: (excludeClosing) => onChange({ excludeClosing }),
+        value: filters.excludeClosing,
+      },
+      label: t('accountingReports.filters.excludeClosingTitle'),
+      hint: t('accountingReports.filters.excludeClosing'),
+      control: (
+        <SwitchFilter
+          label={t('accountingReports.filters.excludeClosingTitle')}
+          checked={filters.excludeClosing}
+          onChange={(excludeClosing) => onChange({ excludeClosing })}
+        />
+      ),
+      on: filters.excludeClosing,
+      chips: (
+        <FilterChip
+          label=''
+          text={t('accountingReports.filters.excludeClosingTitle')}
+          onRemove={() => onChange({ excludeClosing: false })}
+        />
+      ),
+    },
     // Reversal lines of cancelled vouchers (the immutable ledger): shown first; the chip shows while they are hidden.
     {
       key: 'showReversals',

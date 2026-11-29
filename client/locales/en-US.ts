@@ -12,6 +12,7 @@ import * as accountingB14Ui from './accounting-b14-ui/en-US.js';
 import * as accountingB15Ui from './accounting-b15-ui/en-US.js';
 import * as accountingB15 from './accounting-b15/en-US.js';
 import * as accountingB16 from './accounting-b16/en-US.js';
+import * as accountingB16Ui from './accounting-b16-ui/en-US.js';
 import * as accountingPeriod from './accounting-period/en-US.js';
 import * as accountingDoc from './accounting-doc/en-US.js';
 import * as accountingInvoice from './accounting-invoice/en-US.js';
@@ -699,6 +700,7 @@ const enUS = {
   catalogList: catalogList.messages,
   accountingReconciliation: accountingPayment.reconciliation,
   accountingBank: accountingB15Ui.messages,
+  financial: accountingB16Ui.financial,
   accountingReports: accountingReports.messages,
   accountingDocument: {
     ledger: {
@@ -849,6 +851,7 @@ const enUS = {
   },
   catalogs: {
     ...catalogWords,
+    ...accountingB16Ui.catalogWords,
     modules: {
       sales: {
         title: 'Sales',

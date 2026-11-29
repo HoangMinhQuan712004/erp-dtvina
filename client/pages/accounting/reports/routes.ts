@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 
 import { BANK_REPORT_ROUTE } from '../bank/routes.js';
+import { FINANCIAL_REPORT_GROUPS } from '../financial/routes.js';
 
 type Loader = () => Promise<{ default: () => React.ReactElement }>;
 
@@ -187,6 +188,8 @@ export const ACCOUNTING_REPORTS_GROUP: AppClientRouteDefinition = {
     PARTY_LEDGER_ROUTE,
     TAX_STATEMENT_ROUTE,
     BANK_REPORT_ROUTE,
+    // The statements of the account tree and the TT99 forms: two folds of their own (shell.md, "Nhóm Kế toán").
+    ...FINANCIAL_REPORT_GROUPS,
   ],
 };
 

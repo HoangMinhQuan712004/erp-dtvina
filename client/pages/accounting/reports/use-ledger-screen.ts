@@ -21,7 +21,7 @@ export type LedgerScreenKind = 'generalLedger' | 'partyLedger';
 /** The filters of a ledger screen as they stand on the URL, and what changing them does. */
 export type LedgerPatch = Partial<LedgerFilters>;
 
-const FLAGS = ['showCancelled', 'showOpeningEntries'] as const;
+const FLAGS = ['showCancelled', 'showOpeningEntries', 'excludeClosing'] as const;
 const LISTS = [
   'accounts',
   'parties',

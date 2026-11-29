@@ -352,6 +352,10 @@ export const messages = {
     chipCancelled: 'Cancelled',
     chipOpening: 'Opening',
     chipReversals: 'Reversals',
+    chipExcludeClosing: 'No closing vouchers',
+    excludeClosingTitle: 'Leave out closing vouchers',
+    excludeClosing:
+      'Leaves out the lines of period closing vouchers, so the ledger agrees with the Profit and Loss, which never has them.',
     showReversalsTitle: 'Reversal entries',
     showReversals: 'Show the reversal lines of cancelled vouchers (with the immutable ledger on)',
     showReversalsOff: 'Reversals hidden',
