@@ -152,6 +152,8 @@ export interface FieldKit {
       readonly last?: boolean;
       readonly bare?: boolean;
       readonly readOnly?: boolean;
+      /** The cell's name when it is not the field's title: the column's heading. */
+      readonly label?: string;
     },
   ) => ReactNode;
   /** A line cell inside a labelled `DocField`, for the strip under a row. */
@@ -532,7 +534,8 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
     cell: (table, row, name, index, extra = {}) => {
       const field = lineOf(table)?.fields.find((item) => item.name === name);
       if (!field) return null;
-      const label = `${t(field.title)} ${index + 1}`;
+      // A screen may name a cell by its column's heading (the tax table's `rate` is "Thuế suất", not the field's "Đơn giá").
+      const label = `${extra.label ?? t(field.title)} ${index + 1}`;
       const id = idOf(idPrefix, `${table}-${row.key}-${name}`);
       const problem = problems[`lines.${table}.${index}.${name}`];
       const unit = cellUnit(table, name, row.values);
@@ -545,7 +548,9 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
         source: `documents/${kind.type}/options/${table}.${name}`,
         readOnly,
         invalid: Boolean(problem),
-        clearable: name !== 'itemCode' && name !== 'uom',
+        // A tax row's account is always there (the row means nothing without it), so no clear button takes room from its name.
+        clearable:
+          name !== 'itemCode' && name !== 'uom' && name !== 'accountHead',
         noCreate: true,
         compact: true,
         bare: extra.bare ?? false,

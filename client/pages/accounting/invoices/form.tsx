@@ -975,7 +975,9 @@ export function InvoiceForm({
                 </span>
               );
             }
-            return kit.cell('taxes', row, column.key, index);
+            return kit.cell('taxes', row, column.key, index, {
+              label: column.header,
+            });
           }}
           renderExpansion={(row, index) => (
             <>
