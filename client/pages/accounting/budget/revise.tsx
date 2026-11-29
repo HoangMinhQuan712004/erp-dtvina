@@ -80,11 +80,15 @@ export function ReviseButton({
         type='button'
         variant='ghost'
         data-action='budget-revise'
-        className='pointer-coarse:min-h-11'
+        // In a narrow drawer the head has the number, the status, this button and the menu: the word would push the menu
+        // onto a second line at 390, so there the icon stands for it (its name stays for a screen reader and a long press).
+        aria-label={t('accounting.budgetScreen.revise')}
+        title={t('accounting.budgetScreen.revise')}
+        className='pointer-coarse:min-h-11 pointer-coarse:min-w-11'
         onClick={() => setAsking(true)}
       >
         <FilePenLine aria-hidden />
-        {t('accounting.budgetScreen.revise')}
+        <span className='@max-xl/record:sr-only'>{t('accounting.budgetScreen.revise')}</span>
       </Button>
       <AlertDialog open={asking} onOpenChange={(open) => !busy && setAsking(open)}>
         <AlertDialogContent>

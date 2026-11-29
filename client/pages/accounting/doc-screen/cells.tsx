@@ -125,7 +125,11 @@ export function useScreenCells({
       const target = found.catalog as CatalogKey | undefined;
       const shown =
         found.type === 'catalog' && target
-          ? (refs?.[target]?.[value]?.name ?? value)
+          ? (() => {
+              // An account reads "112 Tiền gửi", number first, a space between (owner rule), as everywhere else.
+              const ref = refs?.[target]?.[value];
+              return ref?.number ? `${ref.number} ${ref.name}` : (ref?.name ?? value);
+            })()
           : found.type === 'choice'
             ? (() => {
                 const option = found.options?.find((item) => item.value === value);

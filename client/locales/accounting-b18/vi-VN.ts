@@ -16,7 +16,7 @@ export const errors = {
   ACCOUNTING_BUDGET_DISTRIBUTION_AMOUNT: 'Tổng các kỳ khác số tiền ngân sách.',
   ACCOUNTING_BUDGET_DISTRIBUTION_PERCENT: 'Tổng phần trăm của các kỳ phải bằng 100.',
   ACCOUNTING_BUDGET_DISTRIBUTION_ROW: 'Một kỳ của ngân sách không hợp lệ.',
-  ACCOUNTING_BUDGET_REVISE_STATE: 'Chỉ ngân sách đã duyệt mới được sửa đổi bản (revise).',
+  ACCOUNTING_BUDGET_REVISE_STATE: 'Chỉ ngân sách đã duyệt mới được sửa đổi.',
   ACCOUNTING_BUDGET_REPORT_FILTER: 'Chọn chiều hợp lệ và năm tài chính có thật.',
 };
 
@@ -24,7 +24,7 @@ export const budget = {
   title: 'Ngân sách',
   fields: {
     budgetAgainst: 'Ngân sách theo',
-    costCenter: 'Bộ phận (cost center)',
+    costCenter: 'Bộ phận',
     project: 'Dự án',
     account: 'Tài khoản',
     budgetAmount: 'Số tiền ngân sách',
@@ -58,7 +58,7 @@ export const budget = {
   },
   options: {
     budgetAgainst: {
-      costCenter: 'Bộ phận (cost center)',
+      costCenter: 'Bộ phận',
       project: 'Dự án',
       dimension1: 'Chiều kế toán 1',
       dimension2: 'Chiều kế toán 2',

@@ -10,7 +10,7 @@ import { ChipList, ChipPicker, SelectField, SwitchFilter } from '#components/acc
 import { useReportFormat } from '#components/accounting-report/format';
 import { ReportPage, ReportState } from '#components/accounting-report/report-frame';
 import { ReportTable, type ReportColumn } from '#components/accounting-report/report-table';
-import { ReportToolbar } from '#components/accounting-report/report-toolbar';
+import { ReportToolbar, type ReportOption } from '#components/accounting-report/report-toolbar';
 
 import { ledgerFilterOf, useDimensionChoices, withFilters } from '../analysis/analysis-shared.js';
 import { useUrlParams } from '../analysis/use-url-params.js';
@@ -292,6 +292,82 @@ export function BudgetVariancePage(): ReactElement {
     values.length > 0 ||
     cumulative;
 
+  // Under 640px only the first year stays on the line; the others fold into "Lọc" (a chip says what departs), as every report does.
+  const periodChoice = t(`accounting.budgetReport.periods.${period}`);
+  const options: ReportOption[] = [
+    {
+      key: 'toFiscalYear',
+      label: t('accounting.budgetReport.filters.toYear'),
+      control: (
+        <SelectField
+          named
+          label={t('accounting.budgetReport.filters.toYear')}
+          value={toYear}
+          options={yearOptions}
+          onChange={(id) => setFilter({ toFiscalYear: id === current?.id ? '' : id })}
+          className='sm:w-52'
+        />
+      ),
+      on: Boolean(url.text('toFiscalYear')) && url.text('toFiscalYear') !== current?.id,
+      chips: (
+        <FilterChip
+          label={t('accounting.budgetReport.filters.toYear')}
+          text={years.find((year) => year.id === toYear)?.name ?? ''}
+          onRemove={() => setFilter({ toFiscalYear: '' })}
+        />
+      ),
+    },
+    {
+      key: 'period',
+      label: t('accounting.budgetReport.filters.period'),
+      control: (
+        <SelectField
+          named
+          label={t('accounting.budgetReport.filters.period')}
+          value={period}
+          options={PERIODS.map((item) => ({
+            value: item,
+            label: t(`accounting.budgetReport.periods.${item}`),
+          }))}
+          onChange={(value) =>
+            setFilter({ period: value === 'yearly' ? '' : value, ...(value === 'yearly' ? { cumulative: false } : {}) })
+          }
+          className='sm:w-48'
+        />
+      ),
+      on: period !== 'yearly',
+      chips: (
+        <FilterChip
+          label={t('accounting.budgetReport.filters.period')}
+          text={periodChoice}
+          onRemove={() => setFilter({ period: '', cumulative: false })}
+        />
+      ),
+    },
+    {
+      key: 'against',
+      label: t('accounting.budgetReport.filters.against'),
+      control: (
+        <SelectField
+          named
+          label={t('accounting.budgetReport.filters.against')}
+          value={against}
+          options={choices.map((choice) => ({ value: choice.value, label: choice.label }))}
+          onChange={(value) => setFilter({ budgetAgainst: value === 'costCenter' ? '' : value, values: [] })}
+          className='sm:w-64'
+        />
+      ),
+      on: against !== 'costCenter',
+      chips: (
+        <FilterChip
+          label={t('accounting.budgetReport.filters.against')}
+          text={chosen?.label ?? ''}
+          onRemove={() => setFilter({ budgetAgainst: '', values: [] })}
+        />
+      ),
+    },
+  ];
+
   return (
     <ReportPage
       title={t('accounting.budgetReport.title')}
@@ -315,40 +391,10 @@ export function BudgetVariancePage(): ReactElement {
                 onChange={(id) => setFilter({ fromFiscalYear: id === current?.id ? '' : id })}
                 className='sm:w-52'
               />
-              <SelectField
-                named
-                label={t('accounting.budgetReport.filters.toYear')}
-                value={toYear}
-                options={yearOptions}
-                onChange={(id) => setFilter({ toFiscalYear: id === current?.id ? '' : id })}
-                className='sm:w-52'
-              />
-              <SelectField
-                named
-                label={t('accounting.budgetReport.filters.period')}
-                value={period}
-                options={PERIODS.map((item) => ({
-                  value: item,
-                  label: t(`accounting.budgetReport.periods.${item}`),
-                }))}
-                onChange={(value) =>
-                  setFilter({ period: value === 'yearly' ? '' : value, ...(value === 'yearly' ? { cumulative: false } : {}) })
-                }
-                className='sm:w-48'
-              />
-              <SelectField
-                named
-                label={t('accounting.budgetReport.filters.against')}
-                value={against}
-                options={choices.map((choice) => ({ value: choice.value, label: choice.label }))}
-                onChange={(value) =>
-                  setFilter({ budgetAgainst: value === 'costCenter' ? '' : value, values: [] })
-                }
-                className='sm:w-64'
-              />
             </div>
           }
           filters={secondary}
+          options={options}
           filtered={filtered}
           onClear={url.clear}
         />

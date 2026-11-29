@@ -195,12 +195,14 @@ export function BudgetFields(props: ScreenFieldsProps): ReactElement {
               readOnly: lockedHead('account'),
             })}
             {cells.head('fromFiscalYear', {
-              span: 1,
+              // Half a row: at a quarter the placeholder "Chọn năm tài chính" was cut off at 768.
+              span: 2,
               required: true,
               readOnly: lockedHead('fromFiscalYear'),
             })}
             {cells.head('toFiscalYear', {
-              span: 1,
+              // Half a row: at a quarter the placeholder "Chọn năm tài chính" was cut off at 768.
+              span: 2,
               required: true,
               readOnly: lockedHead('toFiscalYear'),
             })}
