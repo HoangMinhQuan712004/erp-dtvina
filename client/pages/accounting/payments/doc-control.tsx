@@ -51,6 +51,8 @@ export interface DocControlProps {
   /** A cell of a table: no frame until hovered. */
   readonly bare?: boolean;
   readonly placeholder?: string;
+  /** The document type the field belongs to (its option endpoints); the payment entry unless another screen borrows the control. */
+  readonly docType?: string;
 }
 
 export function DocControl({
@@ -73,6 +75,7 @@ export function DocControl({
   className,
   bare,
   placeholder,
+  docType = PAYMENT_TYPE,
 }: DocControlProps): ReactElement {
   const { t } = useTranslation();
   const noun = useCatalogNoun();
@@ -82,7 +85,7 @@ export function DocControl({
       <DynamicLinkPicker
         id={id}
         label={label}
-        type={PAYMENT_TYPE}
+        type={docType}
         field={name}
         target={head[field.dynamicLink.typeField] ?? ''}
         value={value}
@@ -100,7 +103,7 @@ export function DocControl({
         id={id}
         label={label}
         noun={noun(target)}
-        source={`documents/${PAYMENT_TYPE}/options/${name}`}
+        source={`documents/${docType}/options/${name}`}
         query={pickQuery}
         value={value || null}
         selected={value ? refs?.[target]?.[value] : undefined}

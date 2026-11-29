@@ -32,6 +32,17 @@ export const messages: DocMessages = {
     index: '#',
     count: '{{count}} 行',
   },
+  balance: {
+    debit: '借方合计',
+    credit: '贷方合计',
+    difference: '差额',
+    balanced: '平衡',
+    both: '借方和贷方',
+    debitOver: '借方大于贷方。',
+    creditOver: '贷方大于借方。',
+    mustBalance: '平衡后才能记账。',
+    add: '添加平衡行 {{amount}}',
+  },
   totals: {
     discount: '额外折扣',
     words: '大写：{{words}}',

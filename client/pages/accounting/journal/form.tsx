@@ -1,37 +1,86 @@
+import { moneyInWords } from '@erp2/accounting-calc';
+import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { ChevronDown } from 'lucide-react';
-import { useState, type ReactElement } from 'react';
+import { Zap } from 'lucide-react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { cn } from 'cn';
-
-import type {
-  CatalogRefs,
-  DocumentTypeDescription,
-} from '#components/document-list';
-import { useListData } from '#hooks/use-list-data';
 
 import { useAccountingControls } from '#components/accounting-document/frozen-controls';
 import { frozenNotes } from '#components/accounting-document/frozen-notes';
-import { CatalogFields } from '../../catalogs/fields.js';
-import type { CatalogDraft } from '../../catalogs/form-model.js';
-import { LinesEditor } from '../../catalogs/lines-editor.js';
-import type { CatalogPlace } from '../../catalogs/modules.js';
+import { DatePicker } from '#components/date-picker';
+import {
+  DocBalance,
+  DocBar,
+  DocErrorStrip,
+  DocField,
+  DocFold,
+  DocGrid,
+  DocKindPicker,
+  DocLines,
+  DocMeta,
+  DocSection,
+  DocSwitchField,
+  DocView,
+  DocumentFrame,
+  focusDocField,
+  type DocBarMenuItem,
+  type DocError,
+  type DocLineColumn,
+  type DocMetaItem,
+} from '#components/document-form';
+import type {
+  CatalogRefs,
+  DescribedField,
+  DocumentTypeDescription,
+} from '#components/document-list';
+import { Button } from '#components/ui/button';
+import { useListData } from '#hooks/use-list-data';
+
+import { holds } from '../../catalogs/conditions.js';
+import {
+  fieldShown,
+  formatAmount,
+  type CatalogDraft,
+  type LineDraft,
+} from '../../catalogs/form-model.js';
+import { fieldId } from '../../catalogs/noun.js';
+import { DocControl } from '../payments/doc-control.js';
+import { readValue } from '../payments/read-value.js';
+import { today } from '../invoices/draft.js';
 import {
   DEFAULT_ACCOUNT_BY_TYPE,
-  JOURNAL_BILL,
   JOURNAL_HEAD,
   JOURNAL_KEY,
   JOURNAL_LINE_RULES,
-  JOURNAL_REMARK,
 } from './config.js';
-import { JournalFillBar } from './fill-bar.js';
-import { JOURNAL_LINES_SPEC, totalsOf } from './lines-spec.js';
+import { useJournalFill } from './fill-bar.js';
+import {
+  amountOf,
+  JOURNAL_LINES_SPEC,
+  startOf,
+  totalsOf,
+} from './lines-spec.js';
+import { MAIN_KINDS } from './placement.js';
 
-/** The module's tone and where a link goes: the journal entry is an accounting document. */
-const JOURNAL_PLACE: Pick<CatalogPlace, 'module'> = {
-  module: 'accounting',
+/**
+ * The journal entry on the shared document frame (docs/design/accounting-ui.md, "Làm lại 2", job D): the kind picker and one
+ * grid of fields at the head, the table of accounts with its Nợ and Có, the balance block in the right column (a strip under
+ * the lines when the pane is narrower), and the rarely used fields in one fold. The same component draws the entry in view (no
+ * `onChange`): meta, the lines, the balance, "Sửa sau khi duyệt" in place. Every stage-1 field of so-va-thanh-toan.md 4.1 and
+ * 4.2 has a place in `placement.ts`; a test counts them.
+ */
+
+const PARTY_OF: Readonly<Record<string, string>> = {
+  receivable: 'customer',
+  payable: 'supplier',
 };
-
-const BILL_FIELDS = ['billNo', 'billDate', 'dueDate'] as const;
 
 /** The default cash and bank accounts of the company; the person may not read the company, then there are none. */
 function useCompanyAccounts(): Record<string, string> {
@@ -48,67 +97,16 @@ function useCompanyAccounts(): Record<string, string> {
   return result;
 }
 
-function useMoney(): (value: number) => string {
-  const { i18n } = useTranslation();
-  const format = new Intl.NumberFormat(i18n.language, {
-    maximumFractionDigits: 6,
-  });
-  return (value) => format.format(value);
-}
-
-/** Total debit, total credit and their difference, always on screen under the lines (accounting-ui.md 7.1). */
-export function JournalTotals({
-  rows,
-  error,
-}: {
-  readonly rows: CatalogDraft['lines'][string];
-  /** The server's refusal of the balance, shown with the figures it is about. */
-  readonly error?: string;
-}): ReactElement {
-  const { t } = useTranslation();
-  const money = useMoney();
-  const totals = totalsOf(rows);
-  const level = totals.difference === 0;
-  const cell = (label: string, value: string, bad = false) => (
-    <div className='flex min-w-0 flex-col'>
-      <dt className='text-[13px] leading-5 text-muted-foreground'>{label}</dt>
-      <dd
-        className={cn(
-          'text-sm font-medium break-words tabular-nums',
-          bad && 'text-destructive',
-        )}
-      >
-        {value}
-      </dd>
-    </div>
-  );
-  return (
-    <div className='flex flex-col gap-1.5'>
-      <dl
-        data-slot='journal-totals'
-        data-level={level ? 'true' : 'false'}
-        className='grid grid-cols-3 gap-3 rounded-lg border bg-muted/40 px-3 py-2'
-      >
-        {cell(t('accountingDocument.lines.totalDebit'), money(totals.debit))}
-        {cell(t('accountingDocument.lines.totalCredit'), money(totals.credit))}
-        {cell(
-          t('accountingDocument.lines.difference'),
-          money(totals.difference),
-          !level,
-        )}
-      </dl>
-      {error ? (
-        <p
-          role='alert'
-          data-field='difference'
-          aria-invalid='true'
-          className='text-[13px] text-destructive'
-        >
-          {error}
-        </p>
-      ) : null}
-    </div>
-  );
+export interface JournalBarProps {
+  /** "Lưu nháp" */
+  readonly onSave: () => void;
+  /** "Lưu và duyệt": the draft is saved, then approved on its page. */
+  readonly onSaveApprove?: () => void;
+  readonly busy?: boolean;
+  readonly edited: number;
+  readonly onDiscard?: () => void;
+  /** The page already binds Ctrl S (a record page does). */
+  readonly pageSaves?: boolean;
 }
 
 export interface JournalFieldsProps {
@@ -120,13 +118,18 @@ export interface JournalFieldsProps {
   readonly refs?: CatalogRefs;
   readonly idPrefix: string;
   readonly autoFocus?: string;
-  readonly recordId?: string;
+  /** The save bar at the foot (a form only). */
+  readonly bar?: JournalBarProps;
+  /** The record's status: a cancelled one says so at the head of the view. */
+  readonly status?: string;
+  /** "Sửa sau khi duyệt", under the meta of an approved view. */
+  readonly afterApproval?: ReactNode;
+  /** "Nhập nhanh" (a new entry only). */
+  readonly onQuick?: () => void;
+  /** What stands under the head of the view (the entries this one reverses or is reversed by). */
+  readonly related?: ReactNode;
 }
 
-/**
- * The journal entry's form: the head, the lines with their totals, the bill fields folded away, then the remarks
- * (docs/design/accounting-ui.md 7.1). It is the catalog form three times over one draft, with the line table between.
- */
 export function JournalFields({
   description,
   draft,
@@ -135,27 +138,73 @@ export function JournalFields({
   refs,
   idPrefix,
   autoFocus,
-  recordId,
+  bar,
+  status,
+  afterApproval,
+  onQuick,
+  related,
 }: JournalFieldsProps): ReactElement {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const api = useApiClient();
+  const language = i18n.language;
   const accounts = useCompanyAccounts();
   const controls = useAccountingControls();
-  const line = description.lines.find((item) => item.key === 'accounts');
-  const rows = draft.lines.accounts ?? [];
-  const billFilled = BILL_FIELDS.some((name) => draft.values[name]);
-  const billFailed = BILL_FIELDS.some((name) => problems[name]);
-  const [billOpen, setBillOpen] = useState(false);
-  const showBill = billOpen || billFilled || billFailed;
+  const editing = Boolean(onChange);
+  const values = draft.values;
+  const rows = useMemo(() => draft.lines.accounts ?? [], [draft.lines]);
+  const kind = values.voucherType || 'journalEntry';
+  const [otherOpen, setOtherOpen] = useState(
+    () => !(MAIN_KINDS as readonly string[]).includes(kind),
+  );
+  const pickerValue =
+    otherOpen || !(MAIN_KINDS as readonly string[]).includes(kind)
+      ? 'other'
+      : kind;
+  const [openRow, setOpenRow] = useState<string | null>(null);
+  const [unlocked, setUnlocked] = useState(
+    () => Boolean(values.postingDate) && values.postingDate !== today(),
+  );
+  // The newest draft, for the one answer that arrives after the render that asked (the account the person picked).
+  const latestRef = useRef(draft);
+  useEffect(() => {
+    latestRef.current = draft;
+  });
+  // The row whose party cell opens by itself once the account has told what it is for.
+  const [partyRow, setPartyRow] = useState<string | null>(null);
 
+  const byName = useMemo(
+    () => new Map(description.fields.map((field) => [field.name, field])),
+    [description],
+  );
+  const lineFields = useMemo(
+    () =>
+      description.lines.find((line) => line.key === 'accounts')?.fields ?? [],
+    [description],
+  );
+  const lineField = (name: string): DescribedField | undefined =>
+    lineFields.find((field) => field.name === name);
+  const label = (name: string): string => {
+    const field = byName.get(name);
+    return field ? t(field.title) : name;
+  };
+  const lineLabel = (name: string): string => {
+    const field = lineField(name);
+    return field ? t(field.title) : name;
+  };
+  const notes = frozenNotes(values.postingDate, controls) ?? {};
+  const money = (value: number | string): string =>
+    formatAmount(String(value || 0), language);
+
+  // ---- Changes ---------------------------------------------------------------------------------------------------------
   /** What a change of the type of entry does to the rest: the opening flag, and the company's account on a bank entry. */
-  function change(next: CatalogDraft): void {
+  const commit = (next: CatalogDraft): void => {
     if (!onChange) return;
     const before = draft.values.voucherType;
     const now = next.values.voucherType;
     if (now === before) return onChange(next);
-    const values: Record<string, string> = { ...next.values };
-    if (now === 'openingEntry') values.isOpening = 'true';
-    else if (before === 'openingEntry') values.isOpening = 'false';
+    const nextValues: Record<string, string> = { ...next.values };
+    if (now === 'openingEntry') nextValues.isOpening = 'true';
+    else if (before === 'openingEntry') nextValues.isOpening = '';
     let lines = next.lines;
     const key = now ? DEFAULT_ACCOUNT_BY_TYPE[now] : undefined;
     const account = key ? accounts[key] : undefined;
@@ -178,132 +227,912 @@ export function JournalFields({
           },
         ],
       };
-    onChange({ values, lines });
-  }
+    onChange({ values: nextValues, lines });
+  };
 
-  return (
-    <div data-slot='journal-fields' className='flex min-w-0 flex-col gap-5'>
-      <CatalogFields
-        place={{
-          module: 'accounting',
-          key: JOURNAL_HEAD.key,
-          name: 'accountingJournalEntries',
-          path: '/journal-entries',
-        }}
-        config={JOURNAL_HEAD}
-        description={description}
-        draft={draft}
-        onChange={onChange ? change : undefined}
-        problems={problems}
-        refs={refs}
-        mode='edit'
-        idPrefix={`${idPrefix}-head`}
-        autoFocus={autoFocus}
-        recordId={recordId}
-        notes={frozenNotes(draft.values.postingDate, controls)}
-      />
-      {line ? (
-        <section
-          data-slot='journal-lines'
-          className='flex min-w-0 flex-col gap-3'
-        >
-          {onChange ? (
-            <JournalFillBar
-              voucherType={draft.values.voucherType ?? ''}
-              writeOffBasedOn={draft.values.writeOffBasedOn ?? ''}
-              writeOffAmount={draft.values.writeOffAmount ?? ''}
-              rows={rows}
-              onRows={(next) =>
-                onChange({
-                  ...draft,
-                  lines: { ...draft.lines, accounts: next },
-                })
-              }
-            />
-          ) : null}
-          <LinesEditor
-            spec={JOURNAL_LINES_SPEC}
-            place={JOURNAL_PLACE}
-            catalog={JOURNAL_KEY}
-            line={line}
-            rows={rows}
-            onChange={
-              onChange
-                ? (next) =>
-                    onChange({
-                      ...draft,
-                      lines: { ...draft.lines, accounts: next },
-                    })
-                : undefined
-            }
-            problems={Object.fromEntries(
-              Object.entries(problems).filter(([path]) =>
-                path.startsWith('lines.accounts.'),
-              ),
-            )}
-            refs={refs}
-            rules={JOURNAL_LINE_RULES}
-            parent={draft.values}
-          />
-          <JournalTotals rows={rows} error={problems.difference} />
-        </section>
-      ) : null}
-      <section
-        data-slot='journal-bill'
-        className='flex min-w-0 flex-col gap-3 border-t pt-5'
-      >
-        <button
-          type='button'
-          aria-expanded={showBill}
-          onClick={() => setBillOpen(!showBill)}
-          className='flex min-h-9 cursor-pointer items-center gap-2 self-start text-[13px] font-semibold pointer-coarse:min-h-11'
-        >
-          <ChevronDown
-            aria-hidden
-            className={cn(
-              'size-4 transition-transform',
-              !showBill && '-rotate-90',
-            )}
-          />
-          {t('accountingDocument.lines.billSection')}
-        </button>
-        {showBill ? (
-          <CatalogFields
-            place={{
-              module: 'accounting',
-              key: JOURNAL_BILL.key,
-              name: 'accountingJournalEntries',
-              path: '/journal-entries',
-            }}
-            config={JOURNAL_BILL}
-            description={description}
-            draft={draft}
-            onChange={onChange}
-            problems={problems}
-            refs={refs}
-            mode='edit'
-            idPrefix={`${idPrefix}-bill`}
-          />
-        ) : null}
-      </section>
-      <div className='border-t pt-5'>
-        <CatalogFields
-          place={{
-            module: 'accounting',
-            key: JOURNAL_REMARK.key,
-            name: 'accountingJournalEntries',
-            path: '/journal-entries',
+  const set = (name: string, value: string): void =>
+    commit({ ...draft, values: { ...draft.values, [name]: value } });
+  const setRows = (next: readonly LineDraft[], from = draft): void =>
+    commit({ ...from, lines: { ...from.lines, accounts: next } });
+  const patchRow = (
+    key: string,
+    change: (
+      values: Readonly<Record<string, string>>,
+    ) => Record<string, string>,
+    from = draft,
+  ): void =>
+    setRows(
+      (from.lines.accounts ?? []).map((row) =>
+        row.key === key ? { ...row, values: change(row.values) } : row,
+      ),
+      from,
+    );
+
+  /** A line is a debit or a credit, never both: typing one side empties the other (journal_entry.py). */
+  const setCell = (row: LineDraft, name: string, value: string): void =>
+    patchRow(row.key, (held) => {
+      const next = { ...held, [name]: value };
+      return JOURNAL_LINES_SPEC.afterChange?.(name, next, { index: 0 }) ?? next;
+    });
+
+  /** What the account is for decides who the line is about, and whether it needs a cost centre. */
+  const pickAccount = (row: LineDraft, id: string): void => {
+    if (!id) {
+      patchRow(row.key, (held) => ({
+        ...held,
+        account: '',
+        accountType: '',
+        reportType: '',
+        partyType: '',
+        party: '',
+      }));
+      return;
+    }
+    setCell(row, 'account', id);
+    api
+      .request<{ data: Record<string, unknown> }>({
+        path: `documents/account/records/${encodeURIComponent(id)}`,
+      })
+      .then((answer) => {
+        const newest = latestRef.current;
+        const found = (newest.lines.accounts ?? []).find(
+          (item) => item.key === row.key,
+        );
+        if (found?.values.account !== id) return;
+        const apply = JOURNAL_LINES_SPEC.fetchOnPick?.account?.apply;
+        if (!apply) return;
+        patchRow(row.key, (held) => apply(answer.data, { ...held }), newest);
+        const type =
+          typeof answer.data.accountType === 'string'
+            ? answer.data.accountType
+            : '';
+        if (PARTY_OF[type]) setPartyRow(row.key);
+      })
+      .catch(() => undefined);
+  };
+
+  // The party cell of a receivable or payable account opens by itself: that is the next thing the line needs.
+  useEffect(() => {
+    if (!partyRow) return;
+    const handle = requestAnimationFrame(() => {
+      document
+        .querySelector<HTMLElement>(
+          `[data-doc-row="${CSS.escape(partyRow)}"] [data-journal-party] button, [data-doc-row="${CSS.escape(partyRow)}"] [data-journal-party] input`,
+        )
+        ?.click();
+      setPartyRow(null);
+    });
+    return () => cancelAnimationFrame(handle);
+  }, [partyRow, rows]);
+
+  const addRow = (start: Record<string, string> = {}): string => {
+    const key = `new-line-${Date.now()}-${rows.length}`;
+    setRows([...rows, { key, values: start }]);
+    return key;
+  };
+
+  /** "Thêm dòng cân": a line that carries the difference on the side that is short, the cursor in its account. */
+  const balance = (): void => {
+    // As journal_entry.py get_balance does: the difference goes on the last line that has no amount yet (its account is
+    // kept), and a line is added only when there is none.
+    const blank = [...rows]
+      .reverse()
+      .find(
+        (row) =>
+          amountOf(row.values.debitInAccountCurrency) === 0 &&
+          amountOf(row.values.creditInAccountCurrency) === 0,
+      );
+    const start = startOf(rows);
+    let key: string;
+    if (blank) {
+      key = blank.key;
+      patchRow(key, (held) => ({
+        ...held,
+        debitInAccountCurrency: '',
+        creditInAccountCurrency: '',
+        ...start,
+      }));
+    } else key = addRow(start);
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() =>
+        document
+          .querySelector<HTMLElement>(
+            `[data-doc-row="${CSS.escape(key)}"] [role="combobox"], [data-doc-row="${CSS.escape(key)}"] button`,
+          )
+          ?.focus(),
+      ),
+    );
+  };
+
+  const needed = (name: string): boolean => {
+    const field = byName.get(name);
+    return (
+      Boolean(field?.required) ||
+      holds(JOURNAL_HEAD.mandatory?.[name], { values })
+    );
+  };
+
+  /** One field of the grid: label, star, control, error. `null` while its rule hides it. */
+  const cell = (
+    name: string,
+    options: {
+      readonly span?: 1 | 2 | 4;
+      readonly always?: boolean;
+      readonly money?: boolean;
+    } = {},
+  ): ReactElement | null => {
+    const field = byName.get(name);
+    if (!field) return null;
+    if (!options.always && !fieldShown(JOURNAL_HEAD, name, values)) return null;
+    const text = t(field.title);
+    const id = fieldId(idPrefix, name);
+    const locked = holds(
+      name === 'remark'
+        ? { field: 'customRemark', filled: false }
+        : JOURNAL_HEAD.readOnlyWhen?.[name],
+      { values },
+    );
+    const required = needed(name);
+    const error = problems[name];
+    if (field.type === 'boolean')
+      return (
+        <DocSwitchField
+          key={name}
+          name={name}
+          span={options.span}
+          label={text}
+          checked={values[name] === 'true'}
+          disabled={locked}
+          onCheckedChange={(next) => set(name, next ? 'true' : '')}
+        />
+      );
+    const control =
+      name === 'postingDate' ? (
+        <DatePicker
+          id={id}
+          label={text}
+          value={values.postingDate ?? ''}
+          onChange={(next) => set('postingDate', next)}
+          clearable={false}
+          lockable
+          locked={!unlocked}
+          onLockedChange={(isLocked) => {
+            setUnlocked(!isLocked);
+            if (isLocked) set('postingDate', today());
           }}
-          config={JOURNAL_REMARK}
-          description={description}
-          draft={draft}
-          onChange={onChange}
-          problems={problems}
+          unlockLabel={t('doc.lock.edit')}
+          relockLabel={t('doc.lock.relock')}
+          className={cn(
+            error && 'border-destructive ring-3 ring-destructive/20',
+          )}
+        />
+      ) : (
+        <div className='min-w-0 [&>*]:max-w-full'>
+          <DocControl
+            docType={JOURNAL_KEY}
+            field={field}
+            id={id}
+            label={text}
+            value={values[name] ?? ''}
+            onChange={(next) => set(name, next)}
+            head={values}
+            refs={refs}
+            invalid={Boolean(error)}
+            describedBy={error ? `${id}-error` : undefined}
+            disabled={locked}
+            clearable={!required}
+            money={options.money}
+            autoFocus={autoFocus === name}
+            className='w-full min-w-0'
+          />
+        </div>
+      );
+    return (
+      <DocField
+        key={name}
+        name={name}
+        label={text}
+        required={required}
+        error={error}
+        hint={name === 'postingDate' ? notes.postingDate : undefined}
+        span={options.span}
+        htmlFor={id}
+      >
+        {control}
+      </DocField>
+    );
+  };
+
+  // ---- The lines ---------------------------------------------------------------------------------------------------------
+  const { debit, credit } = totalsOf(rows);
+  const fill = useJournalFill({
+    voucherType: kind,
+    writeOffBasedOn: values.writeOffBasedOn ?? '',
+    writeOffAmount: values.writeOffAmount ?? '',
+    rows,
+    onRows: setRows,
+  });
+  const [column, setColumn] = useState<HTMLDivElement | null>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    if (!column || typeof ResizeObserver === 'undefined') return;
+    const measure = (): void => setWidth(column.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(column);
+    return () => observer.disconnect();
+  }, [column]);
+  // Beside the balance column the table has 20rem less than the pane: a table that cannot fit is drawn as cards.
+  const layout: 'table' | 'card' =
+    width === 0 || width >= 700 ? 'table' : 'card';
+
+  const columns = useMemo<readonly DocLineColumn[]>(
+    () => [
+      {
+        key: 'account',
+        header: t('accountingJournal.columns.account'),
+        role: 'name',
+        width: 'minmax(13rem,2fr)',
+      },
+      {
+        key: 'party',
+        header: t('accountingJournal.columns.party'),
+        role: 'amount',
+        width: 'minmax(8rem,1fr)',
+      },
+      {
+        key: 'debit',
+        header: t('accountingJournal.columns.debit'),
+        role: 'rate',
+        width: editing ? '9rem' : 'minmax(7.5rem,max-content)',
+      },
+      {
+        key: 'credit',
+        header: t('accountingJournal.columns.credit'),
+        role: 'rate',
+        width: editing ? '9rem' : 'minmax(7.5rem,max-content)',
+      },
+    ],
+    [t, editing],
+  );
+
+  const accountName = (row: LineDraft): string => {
+    const id = row.values.account;
+    if (!id) return '';
+    const known = refs?.account?.[id];
+    return known?.name ?? '';
+  };
+  const partyName = (row: LineDraft): string => {
+    const type = row.values.partyType;
+    const id = row.values.party;
+    return type && id ? (refs?.[type]?.[id]?.name ?? '') : '';
+  };
+  const takesParty = (row: LineDraft): boolean =>
+    holds(JOURNAL_LINE_RULES.depends?.party, { values: row.values }, true);
+  const lineNeeded = (row: LineDraft, name: string): boolean =>
+    Boolean(lineField(name)?.required) ||
+    holds(JOURNAL_LINE_RULES.mandatory?.[name], {
+      values: row.values,
+      parent: values,
+    });
+
+  const rowErrors: Record<string, string> = {};
+  rows.forEach((row, index) => {
+    const prefix = `lines.accounts.${index}.`;
+    const text = Object.entries(problems)
+      .filter(([path]) => path.startsWith(prefix))
+      .map(([path, message]) => {
+        const name = path.slice(prefix.length);
+        return lineField(name) ? `${lineLabel(name)}: ${message}` : message;
+      })
+      .join(' ');
+    if (text) rowErrors[row.key] = text;
+  });
+
+  const renderCell = (
+    row: LineDraft,
+    column: DocLineColumn,
+    index: number,
+    layoutNow: 'table' | 'card',
+  ): ReactNode => {
+    const v = row.values;
+    const bare = layoutNow === 'table';
+    const invalid = (name: string): boolean =>
+      Boolean(problems[`lines.accounts.${index}.${name}`]);
+    if (column.key === 'account') {
+      const field = lineField('account');
+      if (!editing || !field)
+        return (
+          <span className='grid min-w-0 gap-0.5'>
+            <span className='font-semibold break-words'>
+              {accountName(row) || '…'}
+            </span>
+          </span>
+        );
+      return (
+        <DocControl
+          docType={JOURNAL_KEY}
+          field={field}
+          line='accounts'
+          id={fieldId(idPrefix, `accounts-${index}-account`)}
+          label={`${t('accountingJournal.columns.account')} ${index + 1}`}
+          value={v.account ?? ''}
+          onChange={(next) => pickAccount(row, next)}
+          head={v}
           refs={refs}
-          mode='edit'
-          idPrefix={`${idPrefix}-remark`}
+          invalid={invalid('account')}
+          clearable={false}
+          bare={bare}
+        />
+      );
+    }
+    if (column.key === 'party') {
+      if (!takesParty(row))
+        return layoutNow === 'card' ? null : (
+          <span className='text-[13px] font-normal text-muted-foreground'>
+            {editing ? t('accountingJournal.partyNone') : ''}
+          </span>
+        );
+      const field = lineField('party');
+      if (!editing || !field)
+        return (
+          <span className='w-full min-w-0 text-left break-words'>
+            {partyName(row)}
+          </span>
+        );
+      return (
+        <div data-journal-party className='w-full min-w-0'>
+          <DocControl
+            docType={JOURNAL_KEY}
+            field={field}
+            line='accounts'
+            id={fieldId(idPrefix, `accounts-${index}-party`)}
+            label={`${t('accountingJournal.columns.party')} ${index + 1}`}
+            value={v.party ?? ''}
+            onChange={(next) => setCell(row, 'party', next)}
+            head={v}
+            refs={refs}
+            invalid={invalid('party')}
+            bare={bare}
+          />
+        </div>
+      );
+    }
+    const name =
+      column.key === 'debit'
+        ? 'debitInAccountCurrency'
+        : 'creditInAccountCurrency';
+    const header = t(`accountingJournal.columns.${column.key}`);
+    if (!editing)
+      return (
+        <span className='font-semibold tabular-nums'>
+          {amountOf(v[name]) === 0 ? '' : money(v[name] ?? '')}
+        </span>
+      );
+    const field = lineField(name);
+    if (!field) return null;
+    return (
+      <div data-part={name} className='w-full min-w-0'>
+        <DocControl
+          docType={JOURNAL_KEY}
+          field={field}
+          line='accounts'
+          id={fieldId(idPrefix, `accounts-${index}-${name}`)}
+          label={`${header} ${index + 1}`}
+          value={v[name] ?? ''}
+          onChange={(next) => setCell(row, name, next)}
+          head={v}
+          invalid={invalid(name)}
+          money
         />
       </div>
+    );
+  };
+
+  const expansion = (row: LineDraft, index: number): ReactNode => {
+    const v = row.values;
+    const shown: ReactElement[] = [];
+    const readOnly = (name: string, text: ReactNode): void => {
+      if (!text) return;
+      shown.push(
+        <DocField key={name} label={lineLabel(name)}>
+          <p className='min-h-8 text-sm leading-8 break-words'>{text}</p>
+        </DocField>,
+      );
+    };
+    const typed = (name: string, span?: 1 | 2 | 4): ReactElement | null => {
+      const field = lineField(name);
+      if (!field) return null;
+      if (!holds(JOURNAL_LINE_RULES.depends?.[name], { values: v }, true))
+        return null;
+      const id = fieldId(idPrefix, `accounts-${index}-${name}`);
+      const locked = holds(JOURNAL_LINE_RULES.readOnly?.[name], { values: v });
+      const error = problems[`lines.accounts.${index}.${name}`];
+      return (
+        <DocField
+          key={name}
+          label={t(field.title)}
+          required={lineNeeded(row, name)}
+          error={error}
+          span={span}
+          htmlFor={id}
+        >
+          <DocControl
+            docType={JOURNAL_KEY}
+            field={field}
+            line='accounts'
+            id={id}
+            label={t(field.title)}
+            value={v[name] ?? ''}
+            onChange={(next) => setCell(row, name, next)}
+            head={v}
+            refs={refs}
+            invalid={Boolean(error)}
+            disabled={locked}
+            clearable={!lineNeeded(row, name)}
+          />
+        </DocField>
+      );
+    };
+    const dateText = (value: string | undefined): string => {
+      const match = /^(\d{4})-(\d{2})-(\d{2})/u.exec(value ?? '');
+      return match ? `${match[3]}/${match[2]}/${match[1]}` : '';
+    };
+    const read = (name: string): ReactNode =>
+      readValue(lineField(name), v[name] ?? '', refs, t);
+    if (editing) {
+      const out: (ReactElement | null)[] = [
+        typed('partyType'),
+        typed('costCenter'),
+        typed('bankAccount'),
+        typed('referenceType'),
+        typed('referenceName'),
+        typed('referenceDueDate'),
+        typed('isAdvance'),
+        typed('userRemark', 2),
+      ];
+      readOnly('accountType', v.accountType ? String(v.accountType) : '');
+      readOnly('againstAccount', v.againstAccount ?? '');
+      return (
+        <>
+          {out}
+          {shown}
+        </>
+      );
+    }
+    const pairs: [string, ReactNode][] = [
+      ['partyType', takesParty(row) ? read('partyType') : ''],
+      ['costCenter', read('costCenter')],
+      ['bankAccount', read('bankAccount')],
+      ['referenceType', read('referenceType')],
+      ['referenceName', v.referenceName ?? ''],
+      ['referenceDueDate', dateText(v.referenceDueDate)],
+      ['isAdvance', v.isAdvance === 'yes' ? read('isAdvance') : ''],
+      ['userRemark', v.userRemark ?? ''],
+      ['againstAccount', v.againstAccount ?? ''],
+    ];
+    for (const [name, text] of pairs) readOnly(name, text);
+    return shown.length ? <>{shown}</> : null;
+  };
+
+  const kindOptions = (
+    description.fields.find((field) => field.name === 'voucherType')?.options ??
+    []
+  ).filter(
+    (option) => !(MAIN_KINDS as readonly string[]).includes(option.value),
+  );
+
+  // ---- The head ----------------------------------------------------------------------------------------------------------
+  const picker = editing ? (
+    <div className='grid min-w-0 gap-2.5'>
+      <DocKindPicker
+        label={label('voucherType')}
+        value={pickerValue}
+        options={[
+          ...MAIN_KINDS.map((value) => ({
+            value: value,
+            label: t(`accountingJournal.kinds.${value}`),
+          })),
+          { value: 'other', label: t('accountingJournal.kindsOther') },
+        ]}
+        onChange={(next) => {
+          if (next === 'other') setOtherOpen(true);
+          else {
+            setOtherOpen(false);
+            set('voucherType', next);
+          }
+        }}
+      />
+      {pickerValue === 'other' ? (
+        <div className='max-w-sm'>
+          <DocControl
+            docType={JOURNAL_KEY}
+            field={{
+              ...(byName.get('voucherType') as DescribedField),
+              options: kindOptions,
+            }}
+            id={fieldId(idPrefix, 'voucherType')}
+            label={t('accountingJournal.kindsOtherLabel')}
+            value={(MAIN_KINDS as readonly string[]).includes(kind) ? '' : kind}
+            onChange={(next) => next && set('voucherType', next)}
+            head={values}
+            clearable={false}
+          />
+        </div>
+      ) : null}
     </div>
+  ) : null;
+
+  const bank = kind === 'bankEntry';
+  const chequeHeld = Boolean(
+    values.chequeNo ||
+    values.chequeDate ||
+    problems.chequeNo ||
+    problems.chequeDate,
+  );
+  const top = editing ? (
+    <div data-slot='journal-fields' className='grid min-w-0 gap-[18px]'>
+      {picker}
+      <DocGrid>
+        {cell('postingDate', { span: 2 })}
+        {cell('modeOfPayment', { span: 2, always: true })}
+        {cell('payToRecdFrom', { span: 4, always: true })}
+        {bank || chequeHeld
+          ? cell('chequeNo', { span: 2, always: true })
+          : null}
+        {bank || chequeHeld
+          ? cell('chequeDate', { span: 2, always: true })
+          : null}
+        {cell('writeOffBasedOn', { span: 2 })}
+        {cell('writeOffAmount', { span: 2, money: true })}
+      </DocGrid>
+    </div>
+  ) : (
+    <div data-slot='journal-fields' className='min-w-0'>
+      <DocView
+        cancelled={
+          status === 'cancelled'
+            ? t('accountingJournal.view.cancelled')
+            : undefined
+        }
+        meta={viewMeta()}
+        afterApproval={afterApproval}
+      >
+        {related}
+      </DocView>
+    </div>
+  );
+
+  function viewMeta(): DocMetaItem[] {
+    const text = (name: string): ReactNode =>
+      readValue(byName.get(name), values[name] ?? '', refs, t);
+    const dateText = (value: string | undefined): string => {
+      const match = /^(\d{4})-(\d{2})-(\d{2})/u.exec(value ?? '');
+      return match ? `${match[3]}/${match[2]}/${match[1]}` : '';
+    };
+    const items: DocMetaItem[] = [
+      {
+        key: 'kind',
+        label: label('voucherType'),
+        value: text('voucherType'),
+        strong: true,
+      },
+      {
+        key: 'date',
+        label: label('postingDate'),
+        value: dateText(values.postingDate),
+      },
+      {
+        key: 'paidTo',
+        label: label('payToRecdFrom'),
+        value: values.payToRecdFrom ?? '',
+        span: 2,
+      },
+      {
+        key: 'mode',
+        label: label('modeOfPayment'),
+        value: text('modeOfPayment'),
+      },
+      {
+        key: 'bankRef',
+        label: label('chequeNo'),
+        value: values.chequeNo
+          ? values.chequeDate
+            ? t('accountingJournal.view.bankRef', {
+                no: values.chequeNo,
+                date: dateText(values.chequeDate),
+              })
+            : values.chequeNo
+          : '',
+        span: 2,
+      },
+    ];
+    if (kind === 'writeOffEntry') {
+      items.push(
+        {
+          key: 'basis',
+          label: label('writeOffBasedOn'),
+          value: text('writeOffBasedOn'),
+        },
+        {
+          key: 'writeOffAmount',
+          label: label('writeOffAmount'),
+          value: amountOf(values.writeOffAmount)
+            ? money(values.writeOffAmount ?? '')
+            : '',
+        },
+      );
+    }
+    return items;
+  }
+
+  // ---- The fold ------------------------------------------------------------------------------------------------------------
+  const failedMore = [
+    'userRemark',
+    'remark',
+    'billNo',
+    'billDate',
+    'dueDate',
+  ].some((name) => Boolean(problems[name]));
+  const moreSummary = [
+    values.billNo
+      ? t('accountingJournal.moreSummary.bill', { no: values.billNo })
+      : '',
+    values.isOpening === 'true'
+      ? t('accountingJournal.moreSummary.opening')
+      : '',
+    values.reversalOf ? t('accountingJournal.moreSummary.reversal') : '',
+    values.customRemark === 'true'
+      ? t('accountingJournal.moreSummary.custom')
+      : '',
+  ]
+    .filter(Boolean)
+    .join(', ');
+  const moreEmpty =
+    !moreSummary &&
+    !values.userRemark &&
+    !values.remark &&
+    !values.billDate &&
+    !values.dueDate &&
+    values.isSystemGenerated !== 'true';
+  const readMeta = (names: readonly string[]): DocMetaItem[] =>
+    names
+      // A switch that is off says nothing (a view never prints "false").
+      .filter((name) => values[name] && values[name] !== 'false')
+      .map((name) => ({
+        key: name,
+        label: label(name),
+        value:
+          values[name] === 'true'
+            ? t('accountingJournal.view.yes')
+            : readValue(byName.get(name), values[name] ?? '', refs, t) ||
+              values[name],
+        span:
+          name === 'userRemark' || name === 'remark' ? (4 as const) : undefined,
+      }));
+  const fold = (
+    <DocFold
+      key='more'
+      view={!editing}
+      empty={moreEmpty}
+      title={t('accountingJournal.moreTitle')}
+      summary={moreSummary || t('accountingJournal.moreSummary.none')}
+      defaultOpen={
+        failedMore ||
+        Boolean(values.userRemark) ||
+        values.customRemark === 'true'
+      }
+      forceOpen={failedMore}
+    >
+      {editing ? (
+        <div className='grid gap-3.5'>
+          <DocGrid>
+            {cell('userRemark', { span: 4, always: true })}
+            {cell('customRemark', { span: 4, always: true })}
+            {cell('remark', { span: 4, always: true })}
+            {bank || chequeHeld
+              ? null
+              : cell('chequeNo', { span: 2, always: true })}
+            {bank || chequeHeld
+              ? null
+              : cell('chequeDate', { span: 2, always: true })}
+            {cell('billNo', { span: 2, always: true })}
+            {cell('billDate', { span: 1, always: true })}
+            {cell('dueDate', { span: 1, always: true })}
+            {cell('isOpening', { span: 4, always: true })}
+          </DocGrid>
+          {values.reversalOf || values.isSystemGenerated === 'true' ? (
+            <DocMeta items={readMeta(['reversalOf', 'isSystemGenerated'])} />
+          ) : null}
+        </div>
+      ) : (
+        <DocMeta
+          items={[
+            ...readMeta([
+              'userRemark',
+              'remark',
+              'billNo',
+              'billDate',
+              'dueDate',
+              'isOpening',
+              'isSystemGenerated',
+            ]),
+          ]}
+        />
+      )}
+    </DocFold>
+  );
+
+  // ---- The lines section ---------------------------------------------------------------------------------------------------
+  const linesSection = (
+    <DocSection
+      title={t('accountingJournal.linesTitle')}
+      count={rows.length}
+      action={
+        editing ? (
+          <>
+            {fill.button}
+            {onQuick ? (
+              <Button
+                type='button'
+                variant='secondary'
+                size='sm'
+                data-action='journal-quick'
+                onClick={onQuick}
+                className='pointer-coarse:h-11'
+              >
+                <Zap data-icon='inline-start' />
+                {t('accountingDocument.journal.quick.menu')}
+              </Button>
+            ) : null}
+          </>
+        ) : undefined
+      }
+    >
+      {editing ? fill.notes : null}
+      <div ref={setColumn} data-slot='journal-lines' className='min-w-0'>
+        <DocLines<LineDraft & { readonly id: string }>
+          mode={editing ? 'edit' : 'view'}
+          rows={rows.map((row) => ({ ...row, id: row.key }))}
+          columns={columns}
+          layout={editing ? layout : undefined}
+          renderCell={(row, column, index, shape) =>
+            renderCell(row, column, index, shape)
+          }
+          renderExpansion={(row, index) => expansion(row, index)}
+          addLabel={editing ? t('accountingJournal.addLine') : undefined}
+          onAdd={editing ? () => addRow(startOf(rows)) : undefined}
+          onRemove={
+            editing
+              ? (row) => setRows(rows.filter((item) => item.key !== row.id))
+              : undefined
+          }
+          rowErrors={rowErrors}
+          openRowId={openRow}
+          onOpenRowChange={setOpenRow}
+          rowLabel={(row, index) =>
+            accountName(row) ||
+            t('accountingJournal.rowLabel', { number: index + 1 })
+          }
+        />
+      </div>
+    </DocSection>
+  );
+
+  // ---- The balance ---------------------------------------------------------------------------------------------------------
+  const words =
+    debit !== 0 && debit === credit
+      ? moneyInWords(Math.abs(debit), 'VND')
+      : undefined;
+  const totals = (
+    <DocBalance
+      debit={debit}
+      credit={credit}
+      format={(value) => money(value)}
+      onBalance={editing ? balance : undefined}
+      words={
+        words ?? (!editing ? values.totalAmountInWords || undefined : undefined)
+      }
+      error={problems.difference}
+    />
+  );
+
+  // ---- The errors of a refused save, as links ------------------------------------------------------------------------------------
+  const errors: DocError[] = Object.entries(problems).map(([path, message]) => {
+    const line = /^lines\.accounts\.(\d+)\.(.+)$/u.exec(path);
+    if (line) {
+      const row = rows[Number(line[1])];
+      return {
+        field: row?.key ?? path,
+        label: t('accountingJournal.errors.rows', {
+          row: Number(line[1]) + 1,
+          field: lineField(line[2]) ? lineLabel(line[2]) : line[2],
+          message,
+        }),
+        reveal: () => {
+          if (
+            row &&
+            ![
+              'account',
+              'party',
+              'debitInAccountCurrency',
+              'creditInAccountCurrency',
+            ].includes(line[2])
+          )
+            setOpenRow(row.key);
+        },
+      };
+    }
+    return {
+      field: path,
+      label: `${byName.has(path) ? label(path) : t('doc.balance.difference')}: ${message}`,
+      reveal: () => {
+        if (
+          ['userRemark', 'remark', 'billNo', 'billDate', 'dueDate'].includes(
+            path,
+          )
+        )
+          return;
+      },
+    };
+  });
+  const strip = editing ? <DocErrorStrip errors={errors} /> : null;
+
+  const menu: DocBarMenuItem[] = bar?.onSaveApprove
+    ? [
+        {
+          key: 'approve',
+          label: t('accountingJournal.saveApprove'),
+          shortcut: 'Ctrl Shift S',
+          onSelect: bar.onSaveApprove,
+        },
+      ]
+    : [];
+  const difference = Math.round((debit - credit) * 1e6) / 1e6;
+  const barNode = bar ? (
+    <DocBar
+      shortcuts={!bar.pageSaves}
+      edited={bar.edited}
+      errors={errors.length}
+      onNextError={() => {
+        const first = errors[0];
+        if (first) focusDocField(first.field, first.reveal);
+      }}
+      onDiscard={bar.onDiscard}
+      busy={bar.busy}
+      total={
+        rows.length > 0
+          ? {
+              label:
+                difference === 0
+                  ? t('doc.balance.both')
+                  : t('doc.balance.difference'),
+              value: money(difference === 0 ? debit : Math.abs(difference)),
+              onClick: () =>
+                document
+                  .getElementById('doc-totals')
+                  ?.scrollIntoView?.({ behavior: 'smooth', block: 'center' }),
+            }
+          : undefined
+      }
+      primary={{
+        label: t('accountingJournal.save'),
+        shortcut: 'Ctrl S',
+        onSelect: bar.onSave,
+      }}
+      menu={menu}
+    />
+  ) : undefined;
+
+  return (
+    <DocumentFrame
+      strip={strip}
+      top={top}
+      lines={linesSection}
+      totals={totals}
+      totalsWide
+      after={fold}
+      bar={barNode}
+    />
   );
 }

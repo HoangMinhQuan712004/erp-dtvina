@@ -1,17 +1,9 @@
 import { useApiClient, useSubmission } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { Zap } from 'lucide-react';
 import { useId, useState, type ReactElement } from 'react';
 
 import { DatePicker } from '#components/date-picker';
-import {
-  FormDialog,
-  FormField,
-  FormSection,
-  OverlayFooter,
-  OverlayHeader,
-  TileLead,
-} from '#components/overlay';
+import { DocDialog, DocField } from '#components/document-form';
 import { fieldErrorsOf } from '#components/record-page/model';
 import { Alert, AlertTitle } from '#components/ui/alert';
 import { Textarea } from '#components/ui/textarea';
@@ -159,150 +151,142 @@ export function QuickEntryDialog({
     }
   }
 
-  const errors = Object.keys(problems).length;
   return (
-    <FormDialog
+    <DocDialog
       open={open}
       onClose={onClose}
       busy={busy}
       dirty={dirty}
       size='sm'
-      header={
-        <OverlayHeader
-          lead={<TileLead icon={Zap} tone={tone} />}
-          eyebrow={t('accountingDocument.journal.quick.eyebrow')}
-          title={t('accountingDocument.journal.quick.title')}
-        />
-      }
-      footer={
-        <OverlayFooter
-          errorCount={errors}
-          cleanText={t('accountingDocument.journal.quick.note')}
-          primary={{
-            label: t('accountingDocument.journal.quick.action'),
-            busy,
-            pendingLabel: t('catalogs.common.adding'),
-            onClick: () => void submit(),
-          }}
-        />
-      }
+      kind={t('accountingDocument.journal.quick.eyebrow')}
+      title={t('accountingDocument.journal.quick.title')}
+      note={t('accountingDocument.journal.quick.note')}
+      primary={{
+        label: t('accountingDocument.journal.quick.action'),
+        onSelect: () => void submit(),
+      }}
     >
-      <div data-slot='quick-entry' className='flex min-w-0 flex-col gap-4'>
+      <div
+        data-slot='quick-entry'
+        className='flex min-w-0 flex-col gap-4 px-4 py-3 sm:px-(--overlay-pad)'
+      >
         {failure ? (
           <Alert variant='destructive'>
             <AlertTitle>{failure}</AlertTitle>
           </Alert>
         ) : null}
-        <FormSection
-          description={t('accountingDocument.journal.quick.description')}
+        <p className='text-sm text-muted-foreground'>
+          {t('accountingDocument.journal.quick.description')}
+        </p>
+        <DocField
+          label={t('accountingDocument.journal.quick.date')}
+          required
+          error={problems.date}
+          htmlFor={`${id}-date`}
         >
-          <FormField
+          <DatePicker
             id={`${id}-date`}
+            value={date}
+            onChange={(next) => {
+              setDate(next);
+              setProblems(({ date: _drop, ...rest }) => rest);
+            }}
             label={t('accountingDocument.journal.quick.date')}
-            error={problems.date}
-          >
-            <DatePicker
-              id={`${id}-date`}
-              value={date}
-              onChange={(next) => {
-                setDate(next);
-                setProblems(({ date: _drop, ...rest }) => rest);
-              }}
-              label={t('accountingDocument.journal.quick.date')}
-              disabled={busy}
-            />
-          </FormField>
-          <FormField
+            disabled={busy}
+          />
+        </DocField>
+        <DocField
+          label={t('accountingDocument.journal.quick.debit')}
+          required
+          hint={t('accountingDocument.journal.quick.debitHint')}
+          error={problems.debit}
+          htmlFor={`${id}-debit`}
+        >
+          <LinkPicker
+            target='account'
             id={`${id}-debit`}
             label={t('accountingDocument.journal.quick.debit')}
-            hint={t('accountingDocument.journal.quick.debitHint')}
-            error={problems.debit}
-          >
-            <LinkPicker
-              target='account'
-              id={`${id}-debit`}
-              label={t('accountingDocument.journal.quick.debit')}
-              noun={t('accountingDocument.journal.quick.accountNoun')}
-              source={`documents/${JOURNAL_KEY}/options/accounts.account`}
-              noCreate
-              value={debit?.id ?? null}
-              invalid={Boolean(problems.debit)}
-              disabled={busy}
-              onChange={(next, option) => {
-                setDebit(
-                  next
-                    ? { id: next, rootType: option?.rootType ?? null }
-                    : undefined,
-                );
-                setProblems(({ debit: _drop, credit: _same, ...rest }) => rest);
-              }}
-              icon={CATALOG_ICONS.account}
-              tone={tone}
-            />
-          </FormField>
-          <FormField
+            noun={t('accountingDocument.journal.quick.accountNoun')}
+            source={`documents/${JOURNAL_KEY}/options/accounts.account`}
+            noCreate
+            value={debit?.id ?? null}
+            invalid={Boolean(problems.debit)}
+            disabled={busy}
+            onChange={(next, option) => {
+              setDebit(
+                next
+                  ? { id: next, rootType: option?.rootType ?? null }
+                  : undefined,
+              );
+              setProblems(({ debit: _drop, credit: _same, ...rest }) => rest);
+            }}
+            icon={CATALOG_ICONS.account}
+            tone={tone}
+          />
+        </DocField>
+        <DocField
+          label={t('accountingDocument.journal.quick.credit')}
+          required
+          hint={t('accountingDocument.journal.quick.creditHint')}
+          error={problems.credit}
+          htmlFor={`${id}-credit`}
+        >
+          <LinkPicker
+            target='account'
             id={`${id}-credit`}
             label={t('accountingDocument.journal.quick.credit')}
-            hint={t('accountingDocument.journal.quick.creditHint')}
-            error={problems.credit}
-          >
-            <LinkPicker
-              target='account'
-              id={`${id}-credit`}
-              label={t('accountingDocument.journal.quick.credit')}
-              noun={t('accountingDocument.journal.quick.accountNoun')}
-              source={`documents/${JOURNAL_KEY}/options/accounts.account`}
-              noCreate
-              value={credit?.id ?? null}
-              invalid={Boolean(problems.credit)}
-              disabled={busy}
-              onChange={(next, option) => {
-                setCredit(
-                  next
-                    ? { id: next, rootType: option?.rootType ?? null }
-                    : undefined,
-                );
-                setProblems(({ credit: _drop, ...rest }) => rest);
-              }}
-              icon={CATALOG_ICONS.account}
-              tone={tone}
-            />
-          </FormField>
-          <FormField
+            noun={t('accountingDocument.journal.quick.accountNoun')}
+            source={`documents/${JOURNAL_KEY}/options/accounts.account`}
+            noCreate
+            value={credit?.id ?? null}
+            invalid={Boolean(problems.credit)}
+            disabled={busy}
+            onChange={(next, option) => {
+              setCredit(
+                next
+                  ? { id: next, rootType: option?.rootType ?? null }
+                  : undefined,
+              );
+              setProblems(({ credit: _drop, ...rest }) => rest);
+            }}
+            icon={CATALOG_ICONS.account}
+            tone={tone}
+          />
+        </DocField>
+        <DocField
+          label={t('accountingDocument.journal.quick.amount')}
+          required
+          hint={t('accountingDocument.journal.quick.amountHint')}
+          error={problems.amount}
+          htmlFor={`${id}-amount`}
+        >
+          <MoneyInput
             id={`${id}-amount`}
-            label={t('accountingDocument.journal.quick.amount')}
-            hint={t('accountingDocument.journal.quick.amountHint')}
-            error={problems.amount}
-          >
-            <MoneyInput
-              id={`${id}-amount`}
-              value={amount}
-              invalid={Boolean(problems.amount)}
-              describedBy={
-                problems.amount ? `${id}-amount-error` : `${id}-amount-hint`
-              }
-              onChange={(next) => {
-                setAmount(next);
-                setProblems(({ amount: _drop, ...rest }) => rest);
-              }}
-            />
-          </FormField>
-          <FormField
+            value={amount}
+            invalid={Boolean(problems.amount)}
+            describedBy={
+              problems.amount ? `${id}-amount-error` : `${id}-amount-hint`
+            }
+            onChange={(next) => {
+              setAmount(next);
+              setProblems(({ amount: _drop, ...rest }) => rest);
+            }}
+          />
+        </DocField>
+        <DocField
+          label={t('accountingDocument.journal.quick.remark')}
+          htmlFor={`${id}-remark`}
+        >
+          <Textarea
             id={`${id}-remark`}
-            label={t('accountingDocument.journal.quick.remark')}
-            optional
-          >
-            <Textarea
-              id={`${id}-remark`}
-              value={remark}
-              rows={2}
-              disabled={busy}
-              onChange={(event) => setRemark(event.target.value)}
-              className='pointer-coarse:min-h-11'
-            />
-          </FormField>
-        </FormSection>
+            value={remark}
+            rows={2}
+            disabled={busy}
+            onChange={(event) => setRemark(event.target.value)}
+            className='pointer-coarse:min-h-11'
+          />
+        </DocField>
       </div>
-    </FormDialog>
+    </DocDialog>
   );
 }

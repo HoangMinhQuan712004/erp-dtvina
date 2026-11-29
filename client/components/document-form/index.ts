@@ -1,3 +1,4 @@
+export { DocBalance, type DocBalanceProps } from './doc-balance.js';
 export { DocBar, type DocBarMenuItem } from './doc-bar.js';
 export { DocDialog, type DocDialogSize } from './doc-dialog.js';
 export { DocErrorStrip, type DocError } from './doc-errors.js';

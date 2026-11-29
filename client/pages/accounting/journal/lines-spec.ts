@@ -46,7 +46,7 @@ export function totalsOf(rows: readonly LineDraft[]): JournalTotals {
 }
 
 /** A new line starts with the amount that balances the others, on the side that is short. */
-function startOf(rows: readonly LineDraft[]): Values {
+export function startOf(rows: readonly LineDraft[]): Values {
   const { difference } = totalsOf(rows);
   if (difference > 0) return { creditInAccountCurrency: String(difference) };
   if (difference < 0) return { debitInAccountCurrency: String(-difference) };

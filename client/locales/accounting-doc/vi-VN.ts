@@ -32,6 +32,17 @@ export const messages: DocMessages = {
     index: '#',
     count: '{{count}} dòng',
   },
+  balance: {
+    debit: 'Tổng Nợ',
+    credit: 'Tổng Có',
+    difference: 'Chênh lệch',
+    balanced: 'Cân',
+    both: 'Nợ và Có',
+    debitOver: 'Nợ nhiều hơn Có.',
+    creditOver: 'Có nhiều hơn Nợ.',
+    mustBalance: 'Cân bằng thì mới ghi sổ được.',
+    add: 'Thêm dòng cân {{amount}}',
+  },
   totals: {
     discount: 'Chiết khấu thêm',
     words: 'Bằng chữ: {{words}}',

@@ -13,6 +13,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 
 import type { DocumentTypeDescription } from '#components/document-list';
 import { AfterApprovalEditor } from '#components/accounting-document/after-approval-editor';
+import { AfterApprovalTrigger } from '#components/accounting-document/after-approval-trigger';
 import { LedgerTab } from '#components/accounting-document/ledger-tab';
 import { PostingConfirmDialog } from '#components/accounting-document/posting-confirm';
 import { AccountingDocumentBadges } from '#components/accounting-document/document-badges';
@@ -57,6 +58,7 @@ import {
 } from '../../catalogs/form-model.js';
 import { useCatalogLinks } from '../../catalogs/links.js';
 import { JOURNAL_HEAD, JOURNAL_KEY } from './config.js';
+import { editedCells } from './edited.js';
 import { JournalFields } from './form.js';
 import { withoutZeroSides } from './lines-spec.js';
 
@@ -130,12 +132,16 @@ function InfoTab({
   edits,
   onEdit,
   relation,
+  afterOpen,
+  onAfterOpen,
 }: {
   readonly page: RecordPageContextValue;
   readonly description: DocumentTypeDescription | undefined;
   readonly edits: Edits | undefined;
-  readonly onEdit: (edits: Edits) => void;
+  readonly onEdit: (edits: Edits | undefined) => void;
   readonly relation: Relation | undefined;
+  readonly afterOpen: boolean;
+  readonly onAfterOpen: (open: boolean) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -196,21 +202,9 @@ function InfoTab({
       page.replaceErrors(still);
     }
   };
+  const approved = record.status === 'approved';
   return (
-    <div ref={rootRef} className='flex flex-col gap-5'>
-      {record.status === 'approved' && description ? (
-        <AfterApprovalEditor
-          type={JOURNAL_KEY}
-          id={String(record.id)}
-          record={record}
-          label={(key) => {
-            const field = description.fields.find((item) => item.name === key);
-            return field ? t(field.title) : key;
-          }}
-          onSaved={page.reload}
-        />
-      ) : null}
-      <Related page={page} relation={relation} />
+    <div ref={rootRef} data-slot='journal-info-tab'>
       <JournalFields
         description={description}
         draft={draft}
@@ -218,7 +212,40 @@ function InfoTab({
         problems={page.errors}
         refs={page.bundle.refs?.catalogs}
         idPrefix='journal'
-        recordId={String(record.id)}
+        status={textOf(record.status)}
+        related={<Related page={page} relation={relation} />}
+        afterApproval={
+          approved ? (
+            <AfterApprovalEditor
+              type={JOURNAL_KEY}
+              id={String(record.id)}
+              record={record}
+              label={(key) => {
+                const field = description.fields.find(
+                  (item) => item.name === key,
+                );
+                return field ? t(field.title) : key;
+              }}
+              open={afterOpen}
+              onOpenChange={onAfterOpen}
+              onSaved={page.reload}
+            />
+          ) : undefined
+        }
+        bar={
+          page.editable
+            ? {
+                onSave: () => void page.save(),
+                busy: page.saving,
+                edited: editedCells(kept?.base ?? stored, draft),
+                pageSaves: true,
+                onDiscard: () => {
+                  onEdit(undefined);
+                  page.replaceErrors({});
+                },
+              }
+            : undefined
+        }
       />
     </div>
   );
@@ -297,7 +324,7 @@ function JournalRecord({ id }: { readonly id: string }): ReactElement {
   const toaster = useToaster();
   const navigate = useNavigate();
   const search = usePageSearch();
-  const [, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const described = useListData<{ data: DocumentTypeDescription }>(
     `documents/${JOURNAL_KEY}`,
   );
@@ -308,6 +335,7 @@ function JournalRecord({ id }: { readonly id: string }): ReactElement {
   const problems = useFormProblems(description);
   const submission = useSubmission();
   const [edits, setEdits] = useState<Edits>();
+  const [afterOpen, setAfterOpen] = useState(false);
   const [bundle, setBundle] = useState<RecordPageBundle>();
   const pageRef = useRef<RecordPageContextValue>(undefined);
   const dirty =
@@ -389,7 +417,28 @@ function JournalRecord({ id }: { readonly id: string }): ReactElement {
     [bundle, description, edits, problems, setSearchParams],
   );
 
+  // "Lưu và duyệt" of the add form lands here with `?approve=1`: the draft is approved through the same questions as a click.
+  const wantsApprove = searchParams.get('approve') === '1';
+  const status0 = status === 'draft' || status === 'returned';
+  const dropApprove = useCallback(
+    () =>
+      setSearchParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          next.delete('approve');
+          return next;
+        },
+        { replace: true },
+      ),
+    [setSearchParams],
+  );
+  useEffect(() => {
+    if (wantsApprove && bundle && !status0) dropApprove();
+  }, [wantsApprove, bundle, status0, dropApprove]);
+
   const gate: SubmitGate = {
+    autoStart: wantsApprove && status0,
+    onAutoStarted: dropApprove,
     before: (go) => {
       void (async () => {
         if (dirty) {
@@ -484,7 +533,8 @@ function JournalRecord({ id }: { readonly id: string }): ReactElement {
       <DocumentRecordDrawer
         type={JOURNAL_KEY}
         recordId={id}
-        width={DRAWER_WIDTH.record}
+        width={DRAWER_WIDTH.invoice}
+        sideFromPx={1100}
         icon={BookOpenText}
         list={{ label: t('accountingDocument.journal.title'), to: listTo }}
         recordHref={(other) =>
@@ -544,6 +594,8 @@ function JournalRecord({ id }: { readonly id: string }): ReactElement {
                   edits={edits}
                   onEdit={setEdits}
                   relation={relation}
+                  afterOpen={afterOpen}
+                  onAfterOpen={setAfterOpen}
                 />
               );
             },
@@ -579,12 +631,21 @@ function JournalRecord({ id }: { readonly id: string }): ReactElement {
               ]
             : []
         }
+        stateActions={({ bundle: current }) =>
+          current.record.status === 'approved' && !afterOpen ? (
+            <AfterApprovalTrigger onOpen={() => setAfterOpen(true)} />
+          ) : null
+        }
         submitGate={gate}
         cancelNote={({ record }) =>
           // A draft has no entries to reverse: the sentence is for a posted entry only.
           record.status === 'approved'
             ? t('accountingDocument.journal.cancelNote')
             : null
+        }
+        frame='document'
+        dirtyCount={
+          description && edits ? editedCells(edits.base, edits.draft) : 0
         }
         dirty={dirty}
         onSave={save}

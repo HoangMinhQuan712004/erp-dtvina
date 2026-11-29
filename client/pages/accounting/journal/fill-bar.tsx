@@ -29,24 +29,33 @@ interface Fetched {
 
 const BASES: readonly string[] = ['receivable', 'payable'];
 
-/**
- * The two buttons above the lines of a journal entry that fill the table (docs/design/accounting-ui.md 7.1, `journal_entry.js`):
- * "Lấy tài khoản bảng cân đối" on an opening entry and "Lấy hoá đơn còn nợ" on a write-off entry. A table that already has
- * lines asks first whether to add to them or replace them; the toast that follows has "Hoàn tác" that puts the old lines back.
- */
-export function JournalFillBar({
-  voucherType,
-  writeOffBasedOn,
-  writeOffAmount,
-  rows,
-  onRows,
-}: {
+export interface JournalFillProps {
   readonly voucherType: string;
   readonly writeOffBasedOn: string;
   readonly writeOffAmount: string;
   readonly rows: readonly LineDraft[];
   readonly onRows: (rows: readonly LineDraft[]) => void;
-}): ReactElement | null {
+}
+
+/**
+ * The two buttons that fill the table of a journal entry (docs/design/accounting-ui.md 7.1, `journal_entry.js`): "Lấy tài khoản
+ * bảng cân đối" on an opening entry and "Lấy hoá đơn còn nợ" on a write-off entry. A table that already has lines asks first
+ * whether to add to them or replace them; the toast that follows has "Hoàn tác" that puts the old lines back.
+ *
+ * A hook so the form can put the button at the end of the section's title (a secondary button, beside "Nhập nhanh") and the
+ * message and the question under it: `button` and `notes` are `null` for a kind of entry that has no such button.
+ */
+// eslint-disable-next-line react-refresh/only-export-components -- the hook and the bar share the button and notes; a hook is not a component, so a reload of this file remounts the form once, which is fine.
+export function useJournalFill({
+  voucherType,
+  writeOffBasedOn,
+  writeOffAmount,
+  rows,
+  onRows,
+}: JournalFillProps): {
+  readonly button: ReactElement | null;
+  readonly notes: ReactElement | null;
+} {
   const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
@@ -65,7 +74,6 @@ export function JournalFillBar({
       : voucherType === 'writeOffEntry'
         ? 'writeOff'
         : undefined;
-  if (!kind) return null;
   const tone = catalogModule('accounting').tone;
 
   async function fetchLines(): Promise<Fetched | undefined> {
@@ -170,38 +178,34 @@ export function JournalFillBar({
     });
   }
 
+  if (!kind) return { button: null, notes: null };
   const opening = kind === 'balanceSheet';
   const Icon = opening ? ListPlus : ReceiptText;
-  return (
-    <div
-      data-slot='journal-fill'
-      className='flex min-w-0 flex-col gap-2 rounded-lg border border-dashed bg-muted/30 p-3'
+  const button = (
+    <Button
+      type='button'
+      variant='secondary'
+      size='sm'
+      data-action={opening ? 'fill-balance-sheet' : 'fill-outstanding'}
+      aria-busy={busy}
+      disabled={busy}
+      onClick={() => void start()}
+      className='pointer-coarse:h-11'
     >
-      <div className='flex flex-wrap items-center gap-x-4 gap-y-2'>
-        <Button
-          type='button'
-          variant='outline'
-          data-action={opening ? 'fill-balance-sheet' : 'fill-outstanding'}
-          aria-busy={busy}
-          disabled={busy}
-          onClick={() => void start()}
-          className='pointer-coarse:h-11'
-        >
-          {busy ? <Spinner aria-hidden /> : <Icon aria-hidden />}
-          {t(
-            opening
-              ? 'accountingDocument.journal.fill.balanceSheet'
-              : 'accountingDocument.journal.fill.outstanding',
-          )}
-        </Button>
-        <p className='min-w-0 flex-1 basis-60 text-[13px] leading-5 text-muted-foreground'>
-          {t(
-            opening
-              ? 'accountingDocument.journal.fill.balanceSheetHint'
-              : 'accountingDocument.journal.fill.outstandingHint',
-          )}
-        </p>
-      </div>
+      {busy ? (
+        <Spinner data-icon='inline-start' aria-hidden />
+      ) : (
+        <Icon data-icon='inline-start' aria-hidden />
+      )}
+      {t(
+        opening
+          ? 'accountingDocument.journal.fill.balanceSheet'
+          : 'accountingDocument.journal.fill.outstanding',
+      )}
+    </Button>
+  );
+  const notes = (
+    <>
       {message ? (
         <p
           role={message.tone === 'error' ? 'alert' : 'status'}
@@ -256,6 +260,19 @@ export function JournalFillBar({
           }
         />
       ) : null}
+    </>
+  );
+  return { button, notes };
+}
+
+/** The button with its message and question in one block (what the old form drew above the lines). */
+export function JournalFillBar(props: JournalFillProps): ReactElement | null {
+  const { button, notes } = useJournalFill(props);
+  if (!button) return null;
+  return (
+    <div data-slot='journal-fill' className='flex min-w-0 flex-col gap-2'>
+      <div className='flex flex-wrap items-center gap-2'>{button}</div>
+      {notes}
     </div>
   );
 }

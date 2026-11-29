@@ -30,6 +30,17 @@ export const messages = {
     index: '#',
     count: '{{count}} rows',
   },
+  balance: {
+    debit: 'Total debit',
+    credit: 'Total credit',
+    difference: 'Difference',
+    balanced: 'Balanced',
+    both: 'Debit and credit',
+    debitOver: 'Debit is more than credit.',
+    creditOver: 'Credit is more than debit.',
+    mustBalance: 'It has to balance before it can be posted.',
+    add: 'Add balancing line {{amount}}',
+  },
   totals: {
     discount: 'Extra discount',
     words: 'In words: {{words}}',

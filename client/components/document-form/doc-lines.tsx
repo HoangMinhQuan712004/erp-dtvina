@@ -449,21 +449,24 @@ export function DocLines<Row extends DocLineRow>({
                 </div>
                 {others.length ? (
                   <div className='flex flex-wrap gap-x-2 gap-y-2'>
-                    {others.map((column) => (
-                      <div
-                        key={column.key}
-                        data-doc-cell
-                        data-card-role={column.role}
-                        className={cn('min-w-0', CARD_CELL[column.role])}
-                      >
-                        <div className='mb-1 text-xs text-muted-foreground'>
-                          {column.header}
+                    {others.map((column) => {
+                      const content = renderCell(row, column, index, 'card');
+                      // A cell that has nothing for this row (a party on a cash line) leaves no empty label behind.
+                      if (content === null || content === false) return null;
+                      return (
+                        <div
+                          key={column.key}
+                          data-doc-cell
+                          data-card-role={column.role}
+                          className={cn('min-w-0', CARD_CELL[column.role])}
+                        >
+                          <div className='mb-1 text-xs text-muted-foreground'>
+                            {column.header}
+                          </div>
+                          <div className='text-sm tabular-nums'>{content}</div>
                         </div>
-                        <div className='text-sm tabular-nums'>
-                          {renderCell(row, column, index, 'card')}
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 ) : null}
                 <div className='flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t pt-2'>

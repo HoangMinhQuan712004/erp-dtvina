@@ -401,7 +401,7 @@ describe('the quick entry box', () => {
   it('says what is missing and makes nothing', async () => {
     const user = userEvent.setup();
     const onCreated = await open();
-    await user.click(await screen.findByRole('button', { name: 'Make draft' }));
+    await user.click(await screen.findByRole('button', { name: /^Make draft/u }));
     expect(await screen.findAllByText('Choose an account')).toHaveLength(2);
     expect(screen.getByText('Type an amount greater than 0')).toBeVisible();
     expect(onCreated).not.toHaveBeenCalled();
@@ -415,7 +415,7 @@ describe('the quick entry box', () => {
     await pick(user, 'Credit account', /Cash/u);
     await user.type(screen.getByLabelText(/^Amount/u), '100000');
     await user.type(screen.getByLabelText(/^Remark/u), '[[e2e] rent');
-    await user.click(screen.getByRole('button', { name: 'Make draft' }));
+    await user.click(screen.getByRole('button', { name: /^Make draft/u }));
     await waitFor(() =>
       expect(onCreated).toHaveBeenCalledWith({ id: 'je-1', number: 'PKT-1' }),
     );
@@ -453,7 +453,7 @@ describe('the quick entry box', () => {
     await pick(user, 'Debit account', /Cash/u);
     await pick(user, 'Credit account', /Cash/u);
     await user.type(screen.getByLabelText(/^Amount/u), '5');
-    await user.click(screen.getByRole('button', { name: 'Make draft' }));
+    await user.click(screen.getByRole('button', { name: /^Make draft/u }));
     expect(
       await screen.findByText('Debit and credit must be different accounts'),
     ).toBeVisible();
@@ -479,11 +479,11 @@ describe('the quick entry box', () => {
     await pick(user, 'Debit account', /Admin expense/u);
     await pick(user, 'Credit account', /Cash/u);
     await user.type(screen.getByLabelText(/^Amount/u), '5');
-    await user.click(screen.getByRole('button', { name: 'Make draft' }));
+    await user.click(screen.getByRole('button', { name: /^Make draft/u }));
     expect(
       await screen.findByText(/needs to name the customer or supplier/u),
     ).toBeVisible();
     expect(onCreated).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Make draft' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /^Make draft/u })).toBeEnabled();
   });
 });

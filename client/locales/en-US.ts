@@ -7,6 +7,7 @@ import * as accountingDoc from './accounting-doc/en-US.js';
 import * as accountingInvoice from './accounting-invoice/en-US.js';
 import * as accountingOpening from './accounting-opening/en-US.js';
 import * as accountingPayment from './accounting-payment/en-US.js';
+import * as accountingJournal from './accounting-journal/en-US.js';
 import * as listToolbar from './list-toolbar/en-US.js';
 import * as accountingReports from './accounting-reports/en-US.js';
 import notificationSettings from './notification-settings/en-US.js';
@@ -677,6 +678,7 @@ const enUS = {
   accountingOpening: accountingOpening.messages,
   accountingGuards: accountingOpening.guards,
   accountingPayment: accountingPayment.messages,
+  accountingJournal: accountingJournal.messages,
   listToolbar: listToolbar.messages,
   accountingReconciliation: accountingPayment.reconciliation,
   accountingReports: accountingReports.messages,

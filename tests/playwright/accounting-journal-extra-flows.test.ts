@@ -87,16 +87,16 @@ const profiles = [
 
 const dialog = (page: Page): Locator =>
   page.locator('[role=dialog], [role=alertdialog]').last();
-const drawer = (page: Page): Locator => page.locator('[role=dialog]').first();
+// The drawer comes after the toast that announces "Đã tạo phiếu …" (also a dialog) in the page.
+const drawer = (page: Page): Locator => page.locator('[role=dialog]').last();
 
 /** Picks the option of a picker that is already open, once the list has loaded. */
 async function takeOption(page: Page, name: string | RegExp): Promise<void> {
   await page.getByRole('option', { name }).first().click({ timeout: 20_000 });
 }
 async function chooseType(page: Page, label: string): Promise<void> {
-  const field = page.getByLabel('Loại phiếu', { exact: true }).first();
-  await field.click();
-  await page.getByRole('option', { name: label, exact: true }).first().click();
+  // The kind picker of the document frame: five kinds as radios.
+  await page.getByRole('radio', { name: label, exact: true }).click();
   await page.waitForTimeout(500);
 }
 
@@ -153,10 +153,8 @@ for (const profile of profiles) {
       ).toBeVisible({ timeout: 20_000 });
       await page.waitForLoadState('networkidle');
 
-      // The ⋯ menu of the new entry holds "Nhập nhanh".
-      await page.locator('[data-action=journal-more]').click();
-      await shot(page, 'flowA-menu');
-      await page.getByRole('menuitem', { name: 'Nhập nhanh' }).click();
+      // "Nhập nhanh" is a secondary button at the head of the lines.
+      await page.locator('[data-action=journal-quick]').click();
       const box = dialog(page);
       await expect(box.getByText('Nhập nhanh phiếu kế toán')).toBeVisible();
       await shot(page, 'flowA-box');
@@ -165,7 +163,6 @@ for (const profile of profiles) {
       await box.getByRole('button', { name: 'Tạo phiếu nháp' }).click();
       await expect(box.getByText('Chọn một tài khoản').first()).toBeVisible();
       await expect(box.getByText('Nhập số tiền lớn hơn 0')).toBeVisible();
-      await expect(box.getByText(/\d lỗi cần sửa|lỗi/u).first()).toBeVisible();
       await shot(page, 'flowA-errors');
 
       // Fill it with the keyboard order a person would use.
@@ -198,7 +195,7 @@ for (const profile of profiles) {
 
       // Nợ equals Có on the page, and in the record the two lines are what was typed.
       await expect(
-        drawer(page).locator('[data-slot=journal-totals]'),
+        drawer(page).locator('[data-slot=doc-balance]'),
       ).toHaveAttribute('data-level', 'true');
       const record = await page.request.get(
         `${applicationUrl}/api/documents/journalEntry/records/${id}`,
@@ -220,8 +217,10 @@ for (const profile of profiles) {
       ).toBeVisible({ timeout: 20_000 });
       await page.waitForLoadState('networkidle');
       // An ordinary entry has no fill buttons.
-      await expect(page.locator('[data-slot=journal-fill]')).toHaveCount(0);
-      await chooseType(page, 'Phiếu đầu kỳ');
+      await expect(
+        page.locator('[data-action=fill-balance-sheet]'),
+      ).toHaveCount(0);
+      await chooseType(page, 'Số dư đầu kỳ');
       const fill = page.locator('[data-action=fill-balance-sheet]');
       await expect(fill).toBeVisible();
       await shot(page, 'flowB-type');
@@ -232,7 +231,7 @@ for (const profile of profiles) {
         timeout: 20_000,
       });
       await shot(page, 'flowB-filled');
-      const rows = page.locator('[data-slot=journal-line]');
+      const rows = page.locator('[data-doc-row]');
       const count = await rows.count();
       expect(count).toBeGreaterThan(3);
       // One line for each leaf account of the balance sheet the server lists, and none for a profit-and-loss account.
@@ -296,7 +295,7 @@ for (const profile of profiles) {
         page.locator('[data-slot=journal-create-drawer]'),
       ).toBeVisible({ timeout: 20_000 });
       await page.waitForLoadState('networkidle');
-      await chooseType(page, 'Phiếu xoá nợ');
+      await chooseType(page, 'Xoá nợ');
       const fill = page.locator('[data-action=fill-outstanding]');
       await expect(fill).toBeVisible();
 
@@ -313,7 +312,7 @@ for (const profile of profiles) {
       });
       await page.waitForTimeout(600);
       await shot(page, 'flowC-receivable');
-      const rows = page.locator('[data-slot=journal-line]');
+      const rows = page.locator('[data-doc-row]');
       const count = await rows.count();
       expect(count).toBeGreaterThan(1);
       // Compare with the list of approved sales invoices that still owe something.
