@@ -1,3 +1,4 @@
+import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useState, type ReactElement, type ReactNode } from 'react';
 
@@ -24,6 +25,7 @@ import { Input } from '#components/ui/input';
 import { Switch } from '#components/ui/switch';
 import { TouchSwitch } from '#components/touch-switch';
 import { Textarea } from '#components/ui/textarea';
+import { useLatest } from '#hooks/use-latest';
 import { useListData } from '#hooks/use-list-data';
 import { usePageSearch } from '#hooks/use-page-search';
 import { recordPath } from '#components/record-page/model';
@@ -39,6 +41,7 @@ import {
   fieldShown,
   formatAmount,
   formFields,
+  isBlankLine,
   type CatalogDraft,
 } from './form-model.js';
 import {
@@ -90,7 +93,9 @@ export interface CatalogFieldsProps {
   /** A line under a field in the place of its hint (a posting date inside a closed period says so), by field name. */
   readonly notes?: Readonly<Record<string, ReactNode>>;
   /** Extra query of a catalog picker's options, by field name (a payment's account fields narrow to types of account). */
-  readonly pickQuery?: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  readonly pickQuery?: Readonly<
+    Record<string, Readonly<Record<string, string>>>
+  >;
 }
 
 /** The shared field grid with tighter rows: a customer's edit page has to stay near one screen (design table, "Làm lại 4"). */
@@ -135,6 +140,50 @@ export function CatalogFields({
   const [focused, setFocused] = useState<string>();
   // A record that exists shows its code above its name, not as a box that cannot be changed; only a new one has the box.
   const codeShown = byName.has('code') && shown('code') && mode === 'create';
+  const api = useApiClient();
+  const latest = useLatest(draft);
+  /**
+   * `voucher_type` of a journal entry template (journal_entry_template.js): another kind of entry clears the account rows, and a
+   * bank or cash entry starts with the company's default account of that kind. Rows the person typed are kept: ERPNext clears
+   * them silently, here only the rows nobody typed (none, or the default row an earlier choice added) are replaced.
+   */
+  const startTemplateRows = (
+    base: CatalogDraft,
+    voucherType: string,
+  ): CatalogDraft => {
+    const rows = base.lines.accounts ?? [];
+    const untouched = rows.every(
+      (row) => row.key.startsWith('default-') || isBlankLine(row),
+    );
+    if (!untouched) return base;
+    const kind =
+      voucherType === 'bankEntry'
+        ? 'bank'
+        : voucherType === 'cashEntry'
+          ? 'cash'
+          : undefined;
+    if (kind)
+      void api
+        .request<{ data: { account: string | null } }>({
+          path: 'accounting/journalEntryTemplates/defaultAccount',
+          query: { accountType: kind },
+        })
+        .then(({ data }) => {
+          const now = latest();
+          if (data.account && now.values.voucherType === voucherType)
+            onChange?.({
+              ...now,
+              lines: {
+                ...now.lines,
+                accounts: [
+                  { key: 'default-account', values: { account: data.account } },
+                ],
+              },
+            });
+        })
+        .catch(() => undefined);
+    return { ...base, lines: { ...base.lines, accounts: [] } };
+  };
   const set = (name: string, value: string, extra?: { title?: string }) => {
     const next = { ...draft.values, [name]: value };
     // The party names a record of the type chosen beside it: another type starts it over.
@@ -143,11 +192,14 @@ export function CatalogFields({
     if (value !== 'true')
       for (const [dependent, master] of Object.entries(config.showWhen ?? {}))
         if (master === name) next[dependent] = '';
+    const after = afterSet(config, { ...draft, values: next }, name, {
+      creating: mode === 'create',
+      title: extra?.title ? t(extra.title) : undefined,
+    });
     onChange?.(
-      afterSet(config, { ...draft, values: next }, name, {
-        creating: mode === 'create',
-        title: extra?.title ? t(extra.title) : undefined,
-      }),
+      config.key === 'journalEntryTemplate' && name === 'voucherType'
+        ? startTemplateRows(after, value)
+        : after,
     );
   };
 
@@ -158,7 +210,9 @@ export function CatalogFields({
         value === 'true' ? 'dataTable.filter.yes' : 'dataTable.filter.no',
       );
     if (field.type === 'choice' && isSwitch(field, config))
-      return t(value === 'yes' ? 'dataTable.filter.yes' : 'dataTable.filter.no');
+      return t(
+        value === 'yes' ? 'dataTable.filter.yes' : 'dataTable.filter.no',
+      );
     if (!value)
       return (
         <span className='text-muted-foreground'>
@@ -626,7 +680,11 @@ export function CatalogFields({
     }
     if (field.type === 'catalog' && field.catalog) {
       const known = refs?.[field.catalog]?.[value];
-      return known ? (known.number ? `${known.number} ${known.name}` : known.name) : '';
+      return known
+        ? known.number
+          ? `${known.number} ${known.name}`
+          : known.name
+        : '';
     }
     if (field.type === 'choice') {
       const option = field.options?.find((item) => item.value === value);
@@ -658,7 +716,11 @@ export function CatalogFields({
   const flush = (key: string) => {
     if (run.length)
       blocks.push(
-        <div key={`grid-${key}`} data-slot='catalog-grid' className={CATALOG_GRID}>
+        <div
+          key={`grid-${key}`}
+          data-slot='catalog-grid'
+          className={CATALOG_GRID}
+        >
           {run}
         </div>,
       );
@@ -680,9 +742,7 @@ export function CatalogFields({
       return field ? viewValue(field, draft.values[name] ?? '') : false;
     });
     const failed = names.some(fieldProblem);
-    const content = (
-      <div className={CATALOG_GRID}>{names.map(control)}</div>
-    );
+    const content = <div className={CATALOG_GRID}>{names.map(control)}</div>;
     // Reading: the fields with nothing are not drawn, and one line says how many took the default instead.
     const leftEmpty = names.filter((name) => {
       const field = byName.get(name);

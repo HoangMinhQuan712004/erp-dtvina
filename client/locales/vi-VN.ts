@@ -10,6 +10,7 @@ import * as accountingB12 from './accounting-b12/vi-VN.js';
 import * as accountingB13 from './accounting-b13/vi-VN.js';
 import * as accountingB13Ui from './accounting-b13-ui/vi-VN.js';
 import * as accountingB14 from './accounting-b14/vi-VN.js';
+import * as accountingB14Ui from './accounting-b14-ui/vi-VN.js';
 import * as accountingB15Ui from './accounting-b15-ui/vi-VN.js';
 import * as accountingB15 from './accounting-b15/vi-VN.js';
 import * as accountingB16 from './accounting-b16/vi-VN.js';
@@ -866,6 +867,7 @@ const viVN: AppResource = {
     },
     ...accountingDimension.catalogScreens,
     ...accountingB12.catalogScreens,
+    ...accountingB14Ui.catalogScreens,
     groups: {
       salesGoods: 'Hàng hoá và giá',
       salesCustomers: 'Khách hàng',
@@ -879,6 +881,7 @@ const viVN: AppResource = {
       accountingTaxes: 'Thuế',
       accountingDocuments: 'Chứng từ',
       accountingBankWork: 'Ngân hàng',
+      ...accountingB14Ui.catalogGroups,
       accountingTools: 'Công cụ',
       salesDocuments: 'Chứng từ',
       purchasingDocuments: 'Chứng từ',
@@ -1542,6 +1545,7 @@ const viVN: AppResource = {
       netAmount: 'Tiền chịu thuế (thuần)',
       setByItemTaxTemplate: 'Do mẫu thuế mặt hàng đặt',
       dontRecomputeTax: 'Không tính lại thuế',
+      vatDeductible: 'Được khấu trừ',
       chargeCategory: 'Tính thuế hay phí vào',
       addDeductTax: 'Cộng hay trừ',
       vatKind: 'Loại thuế GTGT',
@@ -1610,6 +1614,7 @@ const viVN: AppResource = {
         byRate: 'Theo thuế suất',
         exempt: 'Không chịu thuế',
         notDeclared: 'Không kê khai, tính nộp',
+        outOfScope: 'Không thuộc phạm vi chịu thuế GTGT',
       },
       itemType: {
         goods: 'Hàng hoá',
@@ -3172,6 +3177,7 @@ const viVN: AppResource = {
         isOpening: 'Số dư đầu kỳ',
         isPaid: 'Trả ngay',
         isReturn: 'Trả hàng',
+        isImport: 'Hàng nhập khẩu',
         itemCode: 'Mặt hàng',
         itemGroup: 'Nhóm mặt hàng',
         itemName: 'Tên mặt hàng',
@@ -3444,6 +3450,7 @@ const viVN: AppResource = {
     bankTransactionRule: accountingB15.bankTransactionRule,
     bankAccountBalance: accountingB15.bankAccountBalance,
     financialReport: accountingB16.financialReport,
+    recurring: accountingB14Ui.recurring,
     journalEntryTemplate: accountingB14.journalEntryTemplate,
     autoRepeat: accountingB14.autoRepeat,
     subscriptionPlan: accountingB14.subscriptionPlan,
@@ -3616,6 +3623,7 @@ const viVN: AppResource = {
         reports: 'Sổ và báo cáo',
         reconcile: 'Đối trừ tự động',
         bank: 'Đối chiếu ngân hàng',
+        subscription: 'Thuê bao',
       },
       fields: {
         checkSupplierInvoiceUniqueness:

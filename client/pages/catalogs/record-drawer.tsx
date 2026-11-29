@@ -76,7 +76,8 @@ function changedCount(
 ): number {
   const body = edits && changesOf(description, edits.base, edits.draft);
   return body
-    ? Object.keys(body.values ?? {}).length + Object.keys(body.lines ?? {}).length
+    ? Object.keys(body.values ?? {}).length +
+        Object.keys(body.lines ?? {}).length
     : 0;
 }
 
@@ -187,7 +188,9 @@ function InfoTab({
                 (event.target instanceof HTMLElement &&
                   event.target.closest('[aria-expanded="true"]')) ||
                 document.querySelector('[role="listbox"],[role="menu"]') ||
-                document.querySelectorAll('[role="dialog"],[role="alertdialog"]').length > 1
+                document.querySelectorAll(
+                  '[role="dialog"],[role="alertdialog"]',
+                ).length > 1
               )
                 return;
               event.preventDefault();
@@ -198,7 +201,11 @@ function InfoTab({
       }
     >
       {Lead ? (
-        <Lead recordId={String(record.id)} name={textOf(record.name)} />
+        <Lead
+          recordId={String(record.id)}
+          name={textOf(record.name)}
+          record={record}
+        />
       ) : null}
       <CatalogFields
         place={place}
@@ -228,7 +235,11 @@ function InfoTab({
           busy={page.saving}
           // The record page binds Ctrl S itself.
           shortcuts={false}
-          summary={<span className='text-muted-foreground'>{t('catalogForm.requiredNote')}</span>}
+          summary={
+            <span className='text-muted-foreground'>
+              {t('catalogForm.requiredNote')}
+            </span>
+          }
         />
       ) : canEdit ? (
         // Narrow, the way to edit sits at the foot of the sheet where the thumb is; the head has it from 36rem.
@@ -239,11 +250,7 @@ function InfoTab({
             '@xl/record:hidden',
           )}
         >
-          <Button
-            type='button'
-            className='h-11 w-full'
-            onClick={onStartEdit}
-          >
+          <Button type='button' className='h-11 w-full' onClick={onStartEdit}>
             <Pencil aria-hidden />
             {t('catalogForm.view.edit')}
           </Button>
@@ -401,7 +408,10 @@ function CatalogRecord({
       )
         return;
       // The drawer is one dialog; another one open over it (Xoá, a picker's sheet) keeps its own keys.
-      if (document.querySelectorAll('[role="dialog"],[role="alertdialog"]').length > 1)
+      if (
+        document.querySelectorAll('[role="dialog"],[role="alertdialog"]')
+          .length > 1
+      )
         return;
       event.preventDefault();
       setEditing(true);
@@ -490,39 +500,51 @@ function CatalogRecord({
               />
             ),
           },
+          ...(CATALOG_PARTS[type]?.tabs?.((key) => t(key)) ?? []),
         ]}
         saveInHeader={false}
-        stateActions={({ bundle: current, editable }) =>
-          // The record's own answer: with record scope "Cá nhân" only the person's own records may be changed.
-          !editing && editable && current.record.active !== false ? (
-            <Button
-              data-slot='catalog-edit'
-              className='pointer-coarse:min-h-11 @max-xl/record:hidden'
-              onClick={() => setEditing(true)}
-            >
-              <Pencil aria-hidden />
-              {t('catalogForm.view.edit')}
-              <Kbd className='pointer-coarse:hidden bg-primary-foreground/20 text-primary-foreground'>
-                E
-              </Kbd>
-            </Button>
-          ) : current.record.active === false && current.permissions.update ? (
-            <Button
-              variant='outline'
-              className='pointer-coarse:min-h-11 pointer-coarse:min-w-11'
-              title={t('catalogs.common.reactivate')}
-              onClick={() =>
-                void actions.setActive(subjectOf(current.record), true)
-              }
-            >
-              <RotateCcw aria-hidden />
-              {/* A narrow head keeps the words for the code and name; the button is then its icon. */}
-              <span className='@max-xl/record:sr-only'>
-                {t('catalogs.common.reactivate')}
-              </span>
-            </Button>
-          ) : null
-        }
+        stateActions={(page) => {
+          const { bundle: current, editable } = page;
+          const Own = CATALOG_PARTS[type]?.Actions;
+          const own = Own && !editing ? <Own page={page} /> : null;
+          const main =
+            // The record's own answer: with record scope "Cá nhân" only the person's own records may be changed.
+            !editing && editable && current.record.active !== false ? (
+              <Button
+                data-slot='catalog-edit'
+                className='pointer-coarse:min-h-11 @max-xl/record:hidden'
+                onClick={() => setEditing(true)}
+              >
+                <Pencil aria-hidden />
+                {t('catalogForm.view.edit')}
+                <Kbd className='pointer-coarse:hidden bg-primary-foreground/20 text-primary-foreground'>
+                  E
+                </Kbd>
+              </Button>
+            ) : current.record.active === false &&
+              current.permissions.update ? (
+              <Button
+                variant='outline'
+                className='pointer-coarse:min-h-11 pointer-coarse:min-w-11'
+                title={t('catalogs.common.reactivate')}
+                onClick={() =>
+                  void actions.setActive(subjectOf(current.record), true)
+                }
+              >
+                <RotateCcw aria-hidden />
+                {/* A narrow head keeps the words for the code and name; the button is then its icon. */}
+                <span className='@max-xl/record:sr-only'>
+                  {t('catalogs.common.reactivate')}
+                </span>
+              </Button>
+            ) : null;
+          return own || main ? (
+            <>
+              {own}
+              {main}
+            </>
+          ) : null;
+        }}
         menuItems={({ record, permissions: own }) => [
           ...partyReports.map((item, at) => ({
             key: item.key,

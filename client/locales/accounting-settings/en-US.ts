@@ -129,6 +129,8 @@ export const company = {
 
 export const settings = {
   groupDescriptions: {
+    subscription:
+      'When a subscription counts as unpaid and how a mid-period plan change is charged.',
     bank: 'Match bank transactions with ledger vouchers: party matching, rules and transfers.',
     invoicing:
       'Checks when an invoice is made or cancelled and when it is posted.',
@@ -139,6 +141,7 @@ export const settings = {
     reconcile: 'Match payments and invoices in the background.',
   },
   groupShort: {
+    subscription: 'Subscriptions',
     bank: 'Bank reconciliation',
     reconcile: 'Auto reconcile',
     invoicing: 'Invoices, payments',
@@ -202,9 +205,19 @@ export const settings = {
     ok: 'Turn on',
   },
   labels: {
+    subscriptionGracePeriod: 'Grace days after the due date',
+    subscriptionCancelAfterGrace:
+      'Cancel a subscription after the grace period',
+    subscriptionProrate: 'Prorate when the plan changes',
     previewMode: 'Check the entries when saving a draft',
   },
   rowHints: {
+    subscriptionGracePeriod:
+      'A subscription becomes unpaid when its invoice is overdue by more than this many days, 0 to 365.',
+    subscriptionCancelAfterGrace:
+      'When on, an unpaid subscription past the grace period is cancelled instead of staying unpaid.',
+    subscriptionProrate:
+      'When a plan changes mid-period, the new plan is charged for the days left in the period.',
     previewMode:
       'Saving a draft builds the entries as a trial and reports errors at once; nothing is posted.',
     roundRowWiseTax: 'Round each row’s tax first, then add them up.',
@@ -269,6 +282,9 @@ export const refusals = {
 
 export const search = {
   keywords: {
+    subscriptionGracePeriod: 'subscription, grace, unpaid, overdue, days',
+    subscriptionCancelAfterGrace: 'subscription, auto cancel, grace, unpaid',
+    subscriptionProrate: 'subscription, plan change, prorate, mid-period',
     defaultReceivableAccount: 'debt, receivable, customer owes, 131',
     defaultPayableAccount: 'debt, payable, owed to supplier, 331',
     creditLimit: 'debt, credit limit',
@@ -647,6 +663,27 @@ export const explain = {
       'Applies to the next import. Turn it off to run the rules by hand with Chạy quy tắc.',
     example:
       "On: a statement line saying 'phi duy tri tai khoan' is matched to a bank charge without a click.",
+  },
+  subscriptionGracePeriod: {
+    use: 'How many days a subscription invoice may be overdue before the subscription becomes unpaid.',
+    change:
+      'Takes effect at the next subscription scan. Existing statuses do not change at once.',
+    example:
+      'Set 3: an invoice due on the 10th keeps the subscription active until the end of the 13th.',
+  },
+  subscriptionCancelAfterGrace: {
+    use: 'A subscription that stays unpaid past the grace period is cancelled instead of staying unpaid.',
+    change:
+      'Takes effect at the next scan. A cancelled subscription can be restarted.',
+    example:
+      'On: a subscription unpaid beyond 3 grace days is cancelled and makes no invoice next period.',
+  },
+  subscriptionProrate: {
+    use: 'When a subscription changes plan mid-period, the new plan is charged for the rest of the period, not the whole one.',
+    change:
+      'Takes effect at the next plan change. Invoices already made do not change.',
+    example:
+      'On: changing plan with half the period left bills half the new plan price.',
   },
   transferMatchDays: {
     use: 'A transfer is the same amount leaving one bank account and arriving at another. The other side is looked for within this many days.',

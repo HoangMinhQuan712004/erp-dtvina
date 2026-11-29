@@ -4,7 +4,11 @@ import type {
   CatalogRefs,
   DocumentTypeDescription,
 } from '#components/document-list';
-import type { RecordSummaryItem } from '#components/record-page/context';
+import type {
+  RecordPageContextValue,
+  RecordSummaryItem,
+} from '#components/record-page/context';
+import type { RecordTab } from '#components/record-page/record-page';
 import type { RecordPageBundle } from '#components/record-page/model';
 
 import type { LineRules } from './conditions.js';
@@ -13,6 +17,17 @@ import type { CatalogKey } from './config.js';
 import { useCustomerSummary } from './customer-summary.js';
 import type { LineDraft } from './form-model.js';
 import { ItemImage } from './item-image.js';
+import {
+  AUTO_REPEAT_TABS,
+  AutoRepeatActions,
+  AutoRepeatLead,
+  useAutoRepeatSummary,
+} from '../accounting/recurring/auto-repeat-parts.js';
+import {
+  SUBSCRIPTION_TABS,
+  SubscriptionActions,
+  useSubscriptionSummary,
+} from '../accounting/recurring/subscription-parts.js';
 import { useItemSummary } from './item-summary.js';
 import type { CatalogPlace } from './modules.js';
 import {
@@ -27,6 +42,9 @@ import {
   SALES_TAXES_SPEC,
   TERMS_SPEC,
   LETTER_SPEC,
+  REPEAT_DAYS_SPEC,
+  SUBSCRIPTION_PLANS_SPEC,
+  TEMPLATE_ACCOUNTS_SPEC,
   RULE_ACCOUNTS_SPEC,
   RULE_CONDITIONS_SPEC,
   linesFor,
@@ -65,7 +83,16 @@ export interface CatalogParts {
   readonly Lead?: ComponentType<{
     readonly recordId: string;
     readonly name: string;
+    /** The record as the server holds it (an auto repeat's last error). */
+    readonly record?: Readonly<Record<string, unknown>>;
   }>;
+  /** Tabs after "Thông tin" and before "Nhật ký" (an auto repeat's schedule and runs, a subscription's invoices). */
+  readonly tabs?: (t: (key: string) => string) => readonly RecordTab[];
+  /**
+   * Buttons of the record's own actions in the drawer head (a subscription's "Huỷ thuê bao"), drawn before "Sửa" while the
+   * record is read. They act on the saved record, so they show only to someone who may change it.
+   */
+  readonly Actions?: ComponentType<{ readonly page: RecordPageContextValue }>;
   /** The figures of the record drawer's "Tóm tắt"; a hook, so it may read more. */
   readonly useSummary?: (
     bundle: RecordPageBundle | undefined,
@@ -113,7 +140,33 @@ export const CATALOG_PARTS: Partial<Record<CatalogKey, CatalogParts>> = {
   paymentTermsTemplate: {
     Lines: linesFor('paymentTermsTemplate', TERMS_SPEC),
   },
-  dunningType: { Lines: linesFor('dunningType', { dunningLetterText: LETTER_SPEC }) },
+  dunningType: {
+    Lines: linesFor('dunningType', { dunningLetterText: LETTER_SPEC }),
+  },
+  journalEntryTemplate: {
+    Lines: linesFor('journalEntryTemplate', {
+      accounts: TEMPLATE_ACCOUNTS_SPEC,
+    }),
+  },
+  autoRepeat: {
+    // auto_repeat.json: the days table has `depends_on: eval:doc.frequency=='Weekly'`.
+    Lines: linesFor(
+      'autoRepeat',
+      { repeatOnDays: REPEAT_DAYS_SPEC },
+      (_key, head) => head?.frequency === 'weekly',
+    ),
+    Lead: AutoRepeatLead,
+    tabs: AUTO_REPEAT_TABS,
+    Actions: AutoRepeatActions,
+    useSummary: useAutoRepeatSummary,
+  },
+  subscriptionPlan: {},
+  subscription: {
+    Lines: linesFor('subscription', { plans: SUBSCRIPTION_PLANS_SPEC }),
+    tabs: SUBSCRIPTION_TABS,
+    Actions: SubscriptionActions,
+    useSummary: useSubscriptionSummary,
+  },
   bankTransactionRule: {
     Lines: linesFor('bankTransactionRule', {
       descriptionRules: RULE_CONDITIONS_SPEC,

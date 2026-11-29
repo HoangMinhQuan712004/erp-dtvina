@@ -9,6 +9,7 @@ import {
   Hourglass,
   LineChart,
   Percent,
+  Repeat,
   ShieldAlert,
   Wallet,
   type LucideIcon,
@@ -154,6 +155,16 @@ export const SETTINGS_GROUPS: readonly FieldGroup[] = [
       'enableFuzzyMatching',
       'automaticallyRunRulesOnUnreconciledTransactions',
       'transferMatchDays',
+    ],
+  },
+  {
+    id: 'subscription',
+    tone: 'violet',
+    icon: Repeat,
+    rows: [
+      'subscriptionGracePeriod',
+      'subscriptionCancelAfterGrace',
+      'subscriptionProrate',
     ],
   },
 ];

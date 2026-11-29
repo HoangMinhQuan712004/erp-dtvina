@@ -71,6 +71,8 @@ const SWITCHES = new Set([
   'enablePartyMatching',
   'enableFuzzyMatching',
   'automaticallyRunRulesOnUnreconciledTransactions',
+  'subscriptionCancelAfterGrace',
+  'subscriptionProrate',
 ]);
 const ROLES = new Set([
   'creditController',
@@ -84,6 +86,7 @@ const REMARKS = new Map([
   ['autoReconciliationJobTrigger', 'minutesUnit'],
   ['reconciliationQueueSize', 'queueUnit'],
   ['transferMatchDays', 'daysUnit'],
+  ['subscriptionGracePeriod', 'daysUnit'],
 ]);
 /** The tone of an ageing chip, from the youngest debt to the oldest: green to rose. */
 const AGE_TONES = [

@@ -4,14 +4,17 @@ import {
   BookOpenText,
   CalendarClock,
   CalendarRange,
+  CalendarSync,
   CalendarX2,
   ClipboardList,
   Contact,
   FolderKanban,
   Layers,
+  LayoutTemplate,
   ListFilter,
   CreditCard,
   Landmark,
+  PackageOpen,
   Percent,
   Receipt,
   ReceiptText,
@@ -20,6 +23,7 @@ import {
   MapPinHouse,
   MapPinned,
   Package,
+  Repeat,
   Ruler,
   Scale,
   Shapes,
@@ -68,7 +72,11 @@ export type CatalogKey =
   | 'bankAccountType'
   | 'bankAccountSubtype'
   | 'bankAccountBalance'
-  | 'bankTransactionRule';
+  | 'bankTransactionRule'
+  | 'journalEntryTemplate'
+  | 'autoRepeat'
+  | 'subscriptionPlan'
+  | 'subscription';
 
 export type CatalogModuleKey = 'sales' | 'stock' | 'accounting' | 'purchasing';
 
@@ -193,6 +201,13 @@ export interface CatalogConfig {
   readonly createAs: 'dialog' | 'drawer';
   /** What a new record starts with where the type declares no default of its own. */
   readonly defaults?: Readonly<Record<string, string>>;
+  /** Date fields a new record starts with today's date in (Frappe's `default: Today` of an auto repeat's start). */
+  readonly todayFields?: readonly string[];
+  /**
+   * Fields the add form takes from the address (`?referenceDocument=…`): the "Lặp định kỳ" entry of a journal entry opens the
+   * add form with its source already chosen.
+   */
+  readonly fromParams?: readonly string[];
   /** Kept in the form by "Thêm tiếp". */
   readonly keepOnCreateMore?: readonly string[];
   /** Simple catalogs have a narrow drawer and neither comments nor attachments. */
@@ -239,7 +254,8 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     form: [
       {
         rows: [
-          'code', 'name',
+          'code',
+          'name',
           'parentCustomerGroup',
           'isGroup',
           'defaultPriceList',
@@ -331,7 +347,8 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     form: [
       {
         rows: [
-          'code', 'name',
+          'code',
+          'name',
           'customerType',
           'customerGroup',
           'territory',
@@ -370,7 +387,8 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     form: [
       {
         rows: [
-          'code', 'name',
+          'code',
+          'name',
           'parentSupplierGroup',
           'isGroup',
           'paymentTerms',
@@ -395,7 +413,8 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     form: [
       {
         rows: [
-          'code', 'name',
+          'code',
+          'name',
           'supplierType',
           'supplierGroup',
           'paymentTerms',
@@ -431,10 +450,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     // payment_term.json's order: the name, share and mode; the due date; the early-payment discount; the description last.
     form: [
       {
-        rows: [
-          'code', 'name',
-          'invoicePortion', 'modeOfPayment',
-        ],
+        rows: ['code', 'name', 'invoicePortion', 'modeOfPayment'],
       },
       {
         title: 'catalogs.formGroups.dueDate',
@@ -445,8 +461,10 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
         title: 'catalogs.formGroups.discount',
         fold: true,
         rows: [
-          'discountType', 'discount',
-          'discountValidityBasedOn', 'discountValidity',
+          'discountType',
+          'discount',
+          'discountValidityBasedOn',
+          'discountValidity',
         ],
       },
     ],
@@ -552,9 +570,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     card: ['startDate', 'endDate'],
     roleFields: ['exemptedRole'],
     defaultSort: '-startDate',
-    form: [
-      { rows: ['code', 'name', 'startDate', 'endDate', 'exemptedRole'] },
-    ],
+    form: [{ rows: ['code', 'name', 'startDate', 'endDate', 'exemptedRole'] }],
     createAs: 'drawer',
     drawer: 'record',
   },
@@ -662,8 +678,23 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       { field: 'taxCategory' },
       { field: 'priority' },
     ],
-    hidden: ['item', 'customerGroup', 'supplierGroup', 'itemGroup', 'fromDate', 'toDate'],
-    filters: ['taxType', 'taxCategory', 'customerGroup', 'supplierGroup', 'item', 'fromDate', 'toDate'],
+    hidden: [
+      'item',
+      'customerGroup',
+      'supplierGroup',
+      'itemGroup',
+      'fromDate',
+      'toDate',
+    ],
+    filters: [
+      'taxType',
+      'taxCategory',
+      'customerGroup',
+      'supplierGroup',
+      'item',
+      'fromDate',
+      'toDate',
+    ],
     card: ['salesTaxTemplate', 'purchaseTaxTemplate', 'taxCategory'],
     form: [
       {
@@ -821,11 +852,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     // The dates and the short-year flag are set once (the rules); the schedule makes the next year by itself.
     form: [
       {
-        rows: [
-          'code', 'name',
-          'yearStartDate', 'yearEndDate',
-          'isShortYear',
-        ],
+        rows: ['code', 'name', 'yearStartDate', 'yearEndDate', 'isShortYear'],
       },
     ],
     createAs: 'dialog',
@@ -841,10 +868,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     card: ['swiftNumber', 'website'],
     form: [
       {
-        rows: [
-          'code', 'name',
-          'swiftNumber', 'website',
-        ],
+        rows: ['code', 'name', 'swiftNumber', 'website'],
       },
     ],
   }),
@@ -865,7 +889,11 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     icon: Scale,
     noOwner: true,
     hideCode: true,
-    columns: [{ field: 'bankAccount' }, { field: 'date' }, { field: 'balance' }],
+    columns: [
+      { field: 'bankAccount' },
+      { field: 'date' },
+      { field: 'balance' },
+    ],
     hidden: ['name'],
     filters: ['bankAccount', 'date'],
     card: ['bankAccount', 'date', 'balance'],
@@ -889,8 +917,12 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     card: ['classifyAs', 'transactionType', 'priority'],
     form: [
       { rows: ['code', 'name', 'priority'] },
-      { rows: ['transactionType', 'minAmount', 'maxAmount', 'ruleDescription'] },
-      { rows: ['classifyAs', 'bankEntryType', 'account', 'partyType', 'party'] },
+      {
+        rows: ['transactionType', 'minAmount', 'maxAmount', 'ruleDescription'],
+      },
+      {
+        rows: ['classifyAs', 'bankEntryType', 'account', 'partyType', 'party'],
+      },
     ],
     defaults: { transactionType: 'any' },
     // The party and the account follow what the rule makes: a payment names a party, a bank entry an account.
@@ -1033,6 +1065,208 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     createAs: 'drawer',
     drawer: 'record',
   },
+  // journal_entry_template.json: the title, the entry type and the opening flag; the account rows are its table. "Multi currency"
+  // is not drawn: this phase has one currency, as the journal entry's own form (`CARRIED_HEAD`).
+  journalEntryTemplate: {
+    key: 'journalEntryTemplate',
+    noOwner: true,
+    hideCode: true,
+    icon: LayoutTemplate,
+    columns: [
+      { field: 'name' },
+      { field: 'voucherType', keep: true },
+      { field: 'isOpening' },
+    ],
+    filters: ['voucherType', 'isOpening'],
+    card: ['voucherType'],
+    form: [{ rows: ['name', 'voucherType', 'isOpening'] }],
+    createAs: 'drawer',
+    drawer: 'record',
+  },
+  // auto_repeat.json (Frappe): the source, the dates, then the schedule, then the notification. `name` is the record's own code
+  // (AUT-AR-00001) and is not typed. The next date and the status are the server's; they are in the record's summary.
+  autoRepeat: {
+    key: 'autoRepeat',
+    noOwner: true,
+    icon: Repeat,
+    columns: [
+      { field: 'referenceDocument' },
+      { field: 'frequency' },
+      { field: 'nextScheduleDate' },
+      { field: 'repeatStatus', keep: true },
+    ],
+    hidden: ['startDate', 'endDate', 'referenceDoctype'],
+    filters: [
+      'referenceDoctype',
+      'frequency',
+      'repeatStatus',
+      'startDate',
+      'endDate',
+      'nextScheduleDate',
+    ],
+    card: ['frequency', 'nextScheduleDate'],
+    // The weekly table shows with the weekly frequency; the day of the month with the month-based ones when "last day" is off.
+    depends: {
+      repeatOnLastDay: { field: 'frequency', oneOf: ['monthly'] },
+      repeatOnDay: {
+        allOf: [
+          {
+            field: 'frequency',
+            oneOf: ['monthly', 'quarterly', 'halfYearly', 'yearly'],
+          },
+          { field: 'repeatOnLastDay', filled: false },
+        ],
+      },
+      recipients: { field: 'notifyByEmail', filled: true },
+      subject: { field: 'notifyByEmail', filled: true },
+      message: { field: 'notifyByEmail', filled: true },
+    },
+    mandatory: {
+      recipients: { field: 'notifyByEmail', filled: true },
+    },
+    form: [
+      {
+        rows: [
+          'referenceDoctype',
+          'referenceDocument',
+          'submitOnCreation',
+          'startDate',
+          'endDate',
+          'disabled',
+        ],
+      },
+      {
+        title: 'catalogs.autoRepeat.groups.schedule',
+        rows: ['frequency', 'repeatOnLastDay', 'repeatOnDay'],
+      },
+      {
+        title: 'catalogs.autoRepeat.groups.notification',
+        fold: true,
+        rows: ['notifyByEmail', 'recipients', 'subject', 'message'],
+      },
+    ],
+    defaultSort: '-createdAt',
+    todayFields: ['startDate'],
+    fromParams: ['referenceDoctype', 'referenceDocument'],
+    createAs: 'drawer',
+    drawer: 'record',
+  },
+  // subscription_plan.json: the name, the currency and item, how the price is found, the billing cycle.
+  subscriptionPlan: {
+    key: 'subscriptionPlan',
+    noOwner: true,
+    hideCode: true,
+    icon: PackageOpen,
+    columns: [
+      { field: 'name' },
+      { field: 'item' },
+      { field: 'cost' },
+      { field: 'billingInterval', keep: true },
+      { field: 'billingIntervalCount' },
+    ],
+    hidden: ['priceDetermination', 'priceList', 'currency', 'costCenter'],
+    filters: ['priceDetermination', 'billingInterval', 'item'],
+    card: ['item', 'cost'],
+    money: ['cost'],
+    depends: {
+      cost: {
+        field: 'priceDetermination',
+        oneOf: ['fixedRate', 'monthlyRate'],
+      },
+      priceList: { field: 'priceDetermination', oneOf: ['basedOnPriceList'] },
+    },
+    mandatory: {
+      priceList: { field: 'priceDetermination', oneOf: ['basedOnPriceList'] },
+    },
+    form: [
+      { rows: ['name', 'currency', 'item'] },
+      { rows: ['priceDetermination', 'cost', 'priceList'] },
+      { rows: ['billingInterval', 'billingIntervalCount'] },
+      {
+        title: 'catalogs.subscriptionPlan.groups.dimensions',
+        fold: true,
+        rows: ['costCenter'],
+      },
+    ],
+    defaults: { currency: 'VND' },
+    createAs: 'drawer',
+    drawer: 'record',
+  },
+  // subscription.json: the party, the period, the plans, the tax template and the discount. The status, the cancel date and the
+  // two periods are the server's (they show in the record's summary and its billing block).
+  subscription: {
+    key: 'subscription',
+    noOwner: true,
+    icon: CalendarSync,
+    columns: [
+      { field: 'party' },
+      { field: 'subscriptionStatus', keep: true },
+      { field: 'nextBillingPeriodStart' },
+      { field: 'startDate' },
+    ],
+    hidden: ['endDate', 'partyType', 'generateInvoiceAt'],
+    filters: [
+      'partyType',
+      'subscriptionStatus',
+      'startDate',
+      'endDate',
+      'nextBillingPeriodStart',
+    ],
+    card: ['party', 'nextBillingPeriodStart'],
+    depends: {
+      trialPeriodEnd: { field: 'trialPeriodStart', filled: true },
+      numberOfDays: { field: 'generateInvoiceAt', oneOf: ['daysBefore'] },
+      salesTaxTemplate: { field: 'partyType', oneOf: ['customer'] },
+      purchaseTaxTemplate: { field: 'partyType', oneOf: ['supplier'] },
+    },
+    mandatory: {
+      numberOfDays: { field: 'generateInvoiceAt', oneOf: ['daysBefore'] },
+    },
+    days: ['daysUntilDue', 'numberOfDays'],
+    money: ['additionalDiscountAmount'],
+    percent: ['additionalDiscountPercentage'],
+    form: [
+      { rows: ['partyType', 'party'] },
+      {
+        title: 'catalogs.subscription.groups.period',
+        rows: [
+          'startDate',
+          'endDate',
+          'trialPeriodStart',
+          'trialPeriodEnd',
+          'generateInvoiceAt',
+          'numberOfDays',
+          'daysUntilDue',
+          'followCalendarMonths',
+          'generateNewInvoicesPastDueDate',
+          'submitInvoice',
+          'cancelAtPeriodEnd',
+        ],
+      },
+      {
+        title: 'catalogs.subscription.groups.tax',
+        fold: true,
+        rows: ['salesTaxTemplate', 'purchaseTaxTemplate'],
+      },
+      {
+        title: 'catalogs.subscription.groups.discount',
+        fold: true,
+        rows: [
+          'applyAdditionalDiscount',
+          'additionalDiscountPercentage',
+          'additionalDiscountAmount',
+        ],
+      },
+      {
+        title: 'catalogs.subscription.groups.dimensions',
+        fold: true,
+        rows: ['costCenter'],
+      },
+    ],
+    defaultSort: '-createdAt',
+    createAs: 'drawer',
+    drawer: 'record',
+  },
 };
 
 /** Each catalog's icon, also for those not switched on yet (a picker or a usage may name them). */
@@ -1069,6 +1303,10 @@ export const CATALOG_ICONS: Readonly<Record<CatalogKey, LucideIcon>> = {
   bankAccountSubtype: Tags,
   bankAccountBalance: Scale,
   bankTransactionRule: ListFilter,
+  journalEntryTemplate: LayoutTemplate,
+  autoRepeat: Repeat,
+  subscriptionPlan: PackageOpen,
+  subscription: CalendarSync,
 };
 
 /** The subsystem a catalog's data belongs to (server/catalogs/types.ts). */
@@ -1106,4 +1344,8 @@ export const CATALOG_SUBSYSTEM: Readonly<Record<CatalogKey, CatalogModuleKey>> =
     bankAccountSubtype: 'accounting',
     bankAccountBalance: 'accounting',
     bankTransactionRule: 'accounting',
+    journalEntryTemplate: 'accounting',
+    autoRepeat: 'accounting',
+    subscriptionPlan: 'accounting',
+    subscription: 'accounting',
   };

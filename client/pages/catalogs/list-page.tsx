@@ -33,6 +33,7 @@ import { SegmentedFilter } from '#components/list-detail/tab-parts';
 import { PageHeader } from '#components/page-header';
 import { PersonAvatar } from '#components/person-avatar';
 import { RecordLink } from '#components/record-link';
+import { dayText } from '#lib/day-text';
 import { RowActions } from '#components/row-actions';
 import { buildListPath, useListData } from '#hooks/use-list-data';
 import { usePageSearch } from '#hooks/use-page-search';
@@ -52,6 +53,7 @@ import { useCatalogLinks } from './links.js';
 import { CommentCount, OwnerChangeDialog, StateChip } from './list-controls.js';
 import { ACTIVE, activeConditions, stateOf } from './list-model.js';
 import { commonFieldsOf, quickTabsOf } from './list-options.js';
+import { DynamicLinkText } from './dynamic-link.js';
 import { SourceText } from './source-field.js';
 import { catalogModule, type CatalogPlace } from './modules.js';
 import { CatalogTreeView } from './tree/catalog-tree.js';
@@ -362,6 +364,18 @@ function CatalogList({
         // The catalog a dimension is made of is a key (`warehouse`): its list shows the catalog's name, as the form does.
         const sourceMode = config.sourceFields?.[name];
         if (sourceMode) return <SourceText mode={sourceMode} value={value} />;
+        // A document named by a type chosen beside it (the source of an auto repeat) reads as its number, never its id.
+        if (field.dynamicLink)
+          return (
+            <DynamicLinkText
+              type={config.key}
+              field={name}
+              target={textOf(record[field.dynamicLink.typeField])}
+              value={value}
+            />
+          );
+        if (field.type === 'date')
+          return <span className='tabular-nums'>{dayText(value)}</span>;
         if (field.type === 'boolean')
           return t(
             value === 'true' ? 'dataTable.filter.yes' : 'dataTable.filter.no',
@@ -590,6 +604,23 @@ function CatalogList({
               </span>,
             ];
           }
+          if (field.dynamicLink)
+            return [
+              <span key={name} className='max-w-full truncate'>
+                <DynamicLinkText
+                  type={config.key}
+                  field={name}
+                  target={textOf(record[field.dynamicLink.typeField])}
+                  value={value}
+                />
+              </span>,
+            ];
+          if (field.type === 'date')
+            return [
+              <span key={name} className='max-w-full truncate tabular-nums'>
+                {dayText(value)}
+              </span>,
+            ];
           const option = field.options?.find((item) => item.value === value);
           const sourceMode = config.sourceFields?.[name];
           return [

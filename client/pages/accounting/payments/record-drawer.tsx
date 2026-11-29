@@ -49,6 +49,7 @@ import {
   type CatalogDraft,
 } from '../../catalogs/form-model.js';
 import { formatAmount } from '../../catalogs/form-model.js';
+import { useRepeatMenu } from '../recurring/repeat-menu.js';
 import { plain } from './calc.js';
 import { editedCells } from './allocation.js';
 import { PaymentFields } from './form.js';
@@ -214,6 +215,7 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
   const listTo = `${LIST_PATH}${withoutRecordTab(search)}`;
   const problems = useFormProblems(description);
   const submission = useSubmission();
+  const repeatItems = useRepeatMenu('paymentEntry');
   const mayUnreconcile = useRouteCan({
     resource: { type: 'settings', id: 'accounting.reconciliation' },
     action: 'unreconcile',
@@ -432,8 +434,8 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
             },
           },
         ]}
-        menuItems={({ record }) =>
-          record.status === 'approved' &&
+        menuItems={({ record }) => [
+          ...(record.status === 'approved' &&
           mayUnreconcile &&
           Number(record.totalAllocatedAmount ?? 0) !== 0
             ? [
@@ -444,8 +446,9 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
                   onSelect: () => setUnreconciling(true),
                 },
               ]
-            : []
-        }
+            : []),
+          ...repeatItems(record),
+        ]}
         stateActions={({ bundle: current }) =>
           current.record.status === 'approved' && !afterOpen ? (
             <AfterApprovalTrigger onOpen={() => setAfterOpen(true)} />

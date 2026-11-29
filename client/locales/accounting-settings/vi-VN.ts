@@ -132,6 +132,8 @@ export const company = {
 
 export const settings = {
   groupDescriptions: {
+    subscription:
+      'Khi nào thuê bao bị coi là chưa trả và cách tính tiền khi đổi gói giữa kỳ.',
     bank: 'Khớp giao dịch ngân hàng với chứng từ trong sổ: khớp đối tác, quy tắc và chuyển khoản.',
     invoicing: 'Kiểm tra khi lập, huỷ hoá đơn và khi ghi sổ.',
     taxes: 'Thuế được thêm vào chứng từ thế nào và làm tròn ra sao.',
@@ -140,6 +142,7 @@ export const settings = {
     reconcile: 'Tự đối trừ thanh toán và hoá đơn trong nền.',
   },
   groupShort: {
+    subscription: 'Thuê bao',
     bank: 'Đối chiếu ngân hàng',
     reconcile: 'Đối trừ tự động',
     invoicing: 'Hoá đơn, thanh toán',
@@ -202,10 +205,19 @@ export const settings = {
     ok: 'Bật sổ bất biến',
   },
   labels: {
+    subscriptionGracePeriod: 'Số ngày gia hạn sau hạn thanh toán',
+    subscriptionCancelAfterGrace: 'Huỷ thuê bao khi quá thời gian gia hạn',
+    subscriptionProrate: 'Tính tiền theo tỷ lệ khi đổi gói',
     previewMode: 'Kiểm bút toán ngay khi lưu nháp',
   },
   /** The hints that differ from the old page. */
   rowHints: {
+    subscriptionGracePeriod:
+      'Thuê bao thành chưa trả khi hoá đơn quá hạn quá số ngày này, từ 0 đến 365.',
+    subscriptionCancelAfterGrace:
+      'Khi bật, thuê bao chưa trả quá thời gian gia hạn thì tự huỷ thay vì để chưa trả.',
+    subscriptionProrate:
+      'Khi đổi gói giữa kỳ, tiền của gói mới tính theo số ngày còn lại của kỳ.',
     previewMode: 'Lưu nháp là dựng thử bút toán và báo lỗi ngay, chưa ghi sổ.',
     roundRowWiseTax: 'Làm tròn thuế của từng dòng rồi mới cộng lại.',
     bookTaxDiscountLoss:
@@ -270,6 +282,9 @@ export const refusals = {
 
 export const search = {
   keywords: {
+    subscriptionGracePeriod: 'thuê bao, gia hạn, chưa trả, quá hạn, số ngày',
+    subscriptionCancelAfterGrace: 'thuê bao, huỷ tự động, gia hạn, chưa trả',
+    subscriptionProrate: 'thuê bao, đổi gói, tỷ lệ, giữa kỳ',
     defaultReceivableAccount: 'công nợ, phải thu, khách nợ, 131',
     defaultPayableAccount: 'công nợ, phải trả, nợ người bán, 331',
     creditLimit: 'công nợ, hạn mức, giới hạn nợ',
@@ -645,6 +660,25 @@ export const explain = {
     change: 'Có hiệu lực từ lần nhập sau. Tắt đi nếu muốn tự bấm Chạy quy tắc.',
     example:
       "Bật: dòng sao kê 'phí duy trì tài khoản' được khớp với phí ngân hàng mà không phải bấm.",
+  },
+  subscriptionGracePeriod: {
+    use: 'Hoá đơn của thuê bao quá hạn bao nhiêu ngày thì thuê bao chuyển sang chưa trả.',
+    change:
+      'Có hiệu lực từ lần hệ thống quét thuê bao sau. Trạng thái đã có không đổi ngay.',
+    example:
+      'Đặt 3: hoá đơn hạn ngày 10 thì tới hết ngày 13 thuê bao vẫn đang hoạt động.',
+  },
+  subscriptionCancelAfterGrace: {
+    use: 'Thuê bao chưa trả quá thời gian gia hạn sẽ tự huỷ thay vì ở lại trạng thái chưa trả.',
+    change: 'Có hiệu lực từ lần quét sau. Thuê bao đã huỷ khởi động lại được.',
+    example:
+      'Bật: thuê bao chưa trả quá 3 ngày gia hạn tự huỷ, không lập hoá đơn kỳ sau.',
+  },
+  subscriptionProrate: {
+    use: 'Khi thuê bao đổi gói giữa kỳ, tiền của gói mới tính theo phần kỳ còn lại thay vì cả kỳ.',
+    change: 'Có hiệu lực từ lần đổi gói sau. Hoá đơn đã lập không đổi.',
+    example:
+      'Bật: đổi gói khi còn nửa kỳ thì hoá đơn tính nửa giá của gói mới.',
   },
   transferMatchDays: {
     use: 'Chuyển khoản là cùng một số tiền rời tài khoản này và vào tài khoản kia. Bên kia được tìm trong khoảng số ngày này.',

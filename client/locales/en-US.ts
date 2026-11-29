@@ -8,6 +8,7 @@ import * as accountingB12 from './accounting-b12/en-US.js';
 import * as accountingB13 from './accounting-b13/en-US.js';
 import * as accountingB13Ui from './accounting-b13-ui/en-US.js';
 import * as accountingB14 from './accounting-b14/en-US.js';
+import * as accountingB14Ui from './accounting-b14-ui/en-US.js';
 import * as accountingB15Ui from './accounting-b15-ui/en-US.js';
 import * as accountingB15 from './accounting-b15/en-US.js';
 import * as accountingB16 from './accounting-b16/en-US.js';
@@ -866,6 +867,7 @@ const enUS = {
     },
     ...accountingDimension.catalogScreens,
     ...accountingB12.catalogScreens,
+    ...accountingB14Ui.catalogScreens,
     groups: {
       salesGoods: 'Goods and prices',
       salesCustomers: 'Customers',
@@ -879,6 +881,7 @@ const enUS = {
       accountingTaxes: 'Taxes',
       accountingDocuments: 'Documents',
       accountingBankWork: 'Banking',
+      ...accountingB14Ui.catalogGroups,
       accountingTools: 'Tools',
       salesDocuments: 'Documents',
       purchasingDocuments: 'Documents',
@@ -1550,6 +1553,7 @@ const enUS = {
       netAmount: 'Net amount',
       setByItemTaxTemplate: 'Set by item tax template',
       dontRecomputeTax: 'Do not recompute tax',
+      vatDeductible: 'Deductible',
       chargeCategory: 'Consider tax or charge for',
       addDeductTax: 'Add or deduct',
       vatKind: 'VAT type',
@@ -1618,6 +1622,7 @@ const enUS = {
         byRate: 'By rate',
         exempt: 'Exempt from VAT',
         notDeclared: 'Not declared, not paid',
+        outOfScope: 'Out of the scope of VAT',
       },
       itemType: {
         goods: 'Goods',
@@ -3186,6 +3191,7 @@ const enUS = {
         isOpening: 'Opening entry',
         isPaid: 'Paid now',
         isReturn: 'Return',
+        isImport: 'Imported goods',
         itemCode: 'Item',
         itemGroup: 'Item group',
         itemName: 'Item name',
@@ -3459,6 +3465,7 @@ const enUS = {
     bankTransactionRule: accountingB15.bankTransactionRule,
     bankAccountBalance: accountingB15.bankAccountBalance,
     financialReport: accountingB16.financialReport,
+    recurring: accountingB14Ui.recurring,
     journalEntryTemplate: accountingB14.journalEntryTemplate,
     autoRepeat: accountingB14.autoRepeat,
     subscriptionPlan: accountingB14.subscriptionPlan,
@@ -3629,6 +3636,7 @@ const enUS = {
         reports: 'Ledgers and reports',
         reconcile: 'Automatic reconciliation',
         bank: 'Bank reconciliation',
+        subscription: 'Subscriptions',
       },
       fields: {
         checkSupplierInvoiceUniqueness:

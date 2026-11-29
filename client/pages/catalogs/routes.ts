@@ -30,11 +30,14 @@ import { DUNNING_ROUTE } from '../accounting/dunning/routes.js';
 import { REQUEST_ROUTE } from '../accounting/payment-request/routes.js';
 import { OPENING_ROUTE } from '../accounting/opening/routes.js';
 import { RECONCILIATION_ROUTE } from '../accounting/reconciliation/routes.js';
+import { SUBSCRIPTION_RUNS_ROUTE } from '../accounting/recurring/routes.js';
 import { ACCOUNTING_REPORTS_GROUP } from '../accounting/reports/routes.js';
 
 import { CATALOG_CONFIGS, type CatalogConfig } from './config.js';
 import {
+  AUTO_REPEAT_PLACE,
   CATALOG_MODULES,
+  SUBSCRIPTION_PLACE,
   type CatalogModule,
   type CatalogPlace,
 } from './modules.js';
@@ -160,6 +163,11 @@ function moduleRoute(module: CatalogModule): AppClientRouteDefinition {
                 PAYMENT_ROUTE,
                 DUNNING_ROUTE,
                 REQUEST_ROUTE,
+                // ERPNext lists the subscription with the invoicing documents (Accounting workspace, "Invoicing & Payments").
+                catalogRoutes(
+                  SUBSCRIPTION_PLACE,
+                  CATALOG_CONFIGS.subscription!,
+                ),
               ],
             },
             // The banking and the tools of the module, grouped as ERPNext's Accounting workspace groups them (Banking,
@@ -184,6 +192,16 @@ function moduleRoute(module: CatalogModule): AppClientRouteDefinition {
                 REPOST_PAYMENT_ROUTE,
                 OPENING_ROUTE,
                 CLOSING_ROUTE,
+              ],
+            },
+            // What runs on its own: the auto repeats (Frappe lists them among its automation tools) and the log of the
+            // subscription job. Its own collapsible group because "Công cụ" already holds six entries (shell.md, "Nhóm Kế toán").
+            {
+              name: 'accountingAutomation',
+              navigation: { title: 'catalogs.groups.accountingAutomation' },
+              children: [
+                catalogRoutes(AUTO_REPEAT_PLACE, CATALOG_CONFIGS.autoRepeat!),
+                SUBSCRIPTION_RUNS_ROUTE,
               ],
             },
             // The reports of the module (docs/design/accounting-ui.md 8, 9): a heading of their own under the documents.

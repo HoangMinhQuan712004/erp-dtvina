@@ -312,6 +312,12 @@ test('the auto repeat routes: schedule and runs answer, "run" makes the due docu
   const runs = await call(w.admin, `/accounting/autoRepeats/${id}/runs`);
   expect(runs.status).toBe(200);
   expect(runs.body.data.length).toBe(run.body.data.made);
+  // Each made document comes with its type and number, so the run tab can name and open it.
+  for (const item of runs.body.data as Row[]) {
+    expect(item.documentType).toBe('journalEntry');
+    expect(typeof item.documentNumber === 'string' || item.documentNumber === null).toBe(true);
+    expect(item.documentId).toBeTruthy();
+  }
   for (const [url, post] of [[`/accounting/autoRepeats/${id}/schedule`, false], [`/accounting/autoRepeats/${id}/runs`, false], [`/accounting/autoRepeats/${id}/run`, true]] as const) {
     expect((await anonymous(testApp, url)).status).toBe(401);
     expect((await call(w.stranger, url, post ? send(undefined) : undefined)).status).toBe(403);

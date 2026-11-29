@@ -63,6 +63,7 @@ import {
   JOURNAL_LINE_RULES,
 } from './config.js';
 import { useJournalFill } from './fill-bar.js';
+import { useTemplateFill } from './template-fill.js';
 import {
   asksOutstanding,
   REFERENCE_CHOICES,
@@ -497,6 +498,8 @@ export function JournalFields({
     rows,
     onRows: setRows,
   });
+  // "Từ mẫu": a template's kind, flag and rows, over what the entry holds (asked first when it holds lines).
+  const template = useTemplateFill({ draft, onApply: commit });
   const [column, setColumn] = useState<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
   useEffect(() => {
@@ -1107,6 +1110,7 @@ export function JournalFields({
       action={
         editing ? (
           <>
+            {template.button}
             {fill.button}
             {onQuick ? (
               <Button
@@ -1126,6 +1130,7 @@ export function JournalFields({
       }
     >
       {editing ? fill.notes : null}
+      {editing ? template.dialog : null}
       <div ref={setColumn} data-slot='journal-lines' className='min-w-0'>
         <DocLines<LineDraft & { readonly id: string }>
           mode={editing ? 'edit' : 'view'}

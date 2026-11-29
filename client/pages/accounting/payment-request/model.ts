@@ -1,6 +1,8 @@
 /** The payment request (payment_request.json): made from an invoice, approved, then paid by a payment entry. */
 export const REQUEST_KEY = 'paymentRequest';
 export const REQUEST_LINES = 'paymentReference';
+/** The subscription plans the server copies from the invoice's subscription (`subscription_plans`); read only here. */
+export const REQUEST_PLAN_LINES = 'subscriptionPlans';
 export const REQUEST_PATH = '/payment-requests';
 
 /** The status chip tones of `paymentRequestStatus`. */

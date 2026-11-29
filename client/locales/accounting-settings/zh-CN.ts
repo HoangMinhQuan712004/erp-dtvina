@@ -113,6 +113,7 @@ export const company = {
 
 export const settings = {
   groupDescriptions: {
+    subscription: '订阅何时算未付，以及期中换方案如何计费。',
     bank: '将银行交易与账簿凭证匹配：往来方匹配、规则和转账。',
     invoicing: '开具、作废发票和过账时的检查。',
     taxes: '税额如何加入单据，以及如何取整。',
@@ -121,6 +122,7 @@ export const settings = {
     reconcile: '在后台自动核销付款和发票。',
   },
   groupShort: {
+    subscription: '订阅',
     bank: '银行对账',
     reconcile: '自动核销',
     invoicing: '发票、付款',
@@ -183,9 +185,17 @@ export const settings = {
     ok: '开启',
   },
   labels: {
+    subscriptionGracePeriod: '到期后宽限天数',
+    subscriptionCancelAfterGrace: '宽限期过后取消订阅',
+    subscriptionProrate: '换方案时按比例计费',
     previewMode: '保存草稿时检查分录',
   },
   rowHints: {
+    subscriptionGracePeriod:
+      '发票逾期超过此天数，订阅变为未付，范围 0 到 365。',
+    subscriptionCancelAfterGrace:
+      '开启后，未付超过宽限期的订阅会自动取消，而不是一直保持未付。',
+    subscriptionProrate: '期中换方案时，新方案按本期剩余天数计费。',
     previewMode: '保存草稿时试生成分录并立即报错，不会过账。',
     roundRowWiseTax: '先对每行的税取整，再相加。',
     bookTaxDiscountLoss: '客户提前付款的减免中，税的部分单独列出。',
@@ -234,6 +244,9 @@ export const refusals = {
 
 export const search = {
   keywords: {
+    subscriptionGracePeriod: '订阅, 宽限, 未付, 逾期, 天数',
+    subscriptionCancelAfterGrace: '订阅, 自动取消, 宽限, 未付',
+    subscriptionProrate: '订阅, 换方案, 按比例, 期中',
     defaultReceivableAccount: '往来, 应收, 客户欠款, 131',
     defaultPayableAccount: '往来, 应付, 欠供应商, 331',
     creditLimit: '往来, 信用额度',
@@ -568,6 +581,21 @@ export const explain = {
     use: '导入对账单后，规则会自动对其中未匹配的交易运行。',
     change: '从下一次导入起生效。关闭后可手动点击“运行规则”。',
     example: '开启：对账单中“账户维护费”一行无需点击即匹配到银行费用。',
+  },
+  subscriptionGracePeriod: {
+    use: '订阅发票逾期多少天后，订阅变为未付。',
+    change: '从下次订阅扫描起生效，已有状态不会立刻改变。',
+    example: '设为 3：10 日到期的发票，订阅到 13 日结束前仍为有效。',
+  },
+  subscriptionCancelAfterGrace: {
+    use: '未付超过宽限期的订阅会自动取消，而不是保持未付。',
+    change: '从下次扫描起生效。已取消的订阅可以重新启动。',
+    example: '开启：未付超过 3 天宽限的订阅自动取消，下一周期不再开票。',
+  },
+  subscriptionProrate: {
+    use: '订阅期中换方案时，新方案只按本期剩余部分计费，而不是整期。',
+    change: '从下次换方案起生效，已开具的发票不变。',
+    example: '开启：剩半期时换方案，按新方案一半的价格开票。',
   },
   transferMatchDays: {
     use: '转账是同一金额从一个银行账户转出、到另一个账户转入。在此天数内查找对方交易。',

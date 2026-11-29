@@ -420,7 +420,7 @@ export class AutoRepeatService {
         autoRepeat: text(repeat.code) ?? id,
         error: message,
       },
-      path: `/settings/accounting/autoRepeat/${id}`,
+      path: `/accounting/auto-repeats/${id}`,
     });
   }
 

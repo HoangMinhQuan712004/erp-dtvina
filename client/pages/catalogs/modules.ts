@@ -201,10 +201,30 @@ export const CATALOG_MODULES: readonly CatalogModule[] = [
         places: [
           place('accounting', 'bank', 'Banks', 'banks'),
           place('accounting', 'bankAccount', 'BankAccounts', 'bank-accounts'),
-          place('accounting', 'bankAccountType', 'BankAccountTypes', 'bank-account-types'),
-          place('accounting', 'bankAccountSubtype', 'BankAccountSubtypes', 'bank-account-subtypes'),
-          place('accounting', 'bankAccountBalance', 'BankAccountBalances', 'bank-account-balances'),
-          place('accounting', 'bankTransactionRule', 'BankTransactionRules', 'bank-transaction-rules'),
+          place(
+            'accounting',
+            'bankAccountType',
+            'BankAccountTypes',
+            'bank-account-types',
+          ),
+          place(
+            'accounting',
+            'bankAccountSubtype',
+            'BankAccountSubtypes',
+            'bank-account-subtypes',
+          ),
+          place(
+            'accounting',
+            'bankAccountBalance',
+            'BankAccountBalances',
+            'bank-account-balances',
+          ),
+          place(
+            'accounting',
+            'bankTransactionRule',
+            'BankTransactionRules',
+            'bank-transaction-rules',
+          ),
           place(
             'accounting',
             'modeOfPayment',
@@ -239,6 +259,24 @@ export const CATALOG_MODULES: readonly CatalogModule[] = [
           place('accounting', 'taxRule', 'TaxRules', 'tax-rules'),
         ],
       },
+      {
+        name: 'accountingTemplates',
+        title: 'catalogs.groups.accountingTemplates',
+        places: [
+          place(
+            'accounting',
+            'journalEntryTemplate',
+            'JournalEntryTemplates',
+            'journal-entry-templates',
+          ),
+          place(
+            'accounting',
+            'subscriptionPlan',
+            'SubscriptionPlans',
+            'subscription-plans',
+          ),
+        ],
+      },
     ],
     stats: [{ key: 'account' }, { key: 'costCenter' }, { key: 'fiscalYear' }],
   },
@@ -269,10 +307,32 @@ export function catalogModule(key: CatalogModuleKey): CatalogModule {
   return CATALOG_MODULES.find((module) => module.key === key)!;
 }
 
+/**
+ * Catalogs that stand in the module's Chứng từ and Tự động groups, not among the Danh mục (shell.md, "Nhóm Kế toán"): ERPNext
+ * keeps the subscription with the invoicing documents and the auto repeat among the automation tools. They have a place so
+ * that a link, a notice and a search result can open them.
+ */
+export const AUTO_REPEAT_PLACE: CatalogPlace = place(
+  'accounting',
+  'autoRepeat',
+  'AutoRepeats',
+  'auto-repeats',
+);
+export const SUBSCRIPTION_PLACE: CatalogPlace = place(
+  'accounting',
+  'subscription',
+  'Subscriptions',
+  'subscriptions',
+);
+
 /** The places of the catalogs switched on and usable, in menu order. */
-export const CATALOG_PLACES: readonly CatalogPlace[] = CATALOG_MODULES.flatMap(
-  (module) => module.groups.flatMap((group) => group.places),
-).filter((item) => {
+export const CATALOG_PLACES: readonly CatalogPlace[] = [
+  ...CATALOG_MODULES.flatMap((module) =>
+    module.groups.flatMap((group) => group.places),
+  ),
+  AUTO_REPEAT_PLACE,
+  SUBSCRIPTION_PLACE,
+].filter((item) => {
   const config = CATALOG_CONFIGS[item.key];
   // A catalog still `pending` has no route, so no menu entry, home card or link.
   return config !== undefined && !config.pending;

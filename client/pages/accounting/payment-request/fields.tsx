@@ -33,6 +33,7 @@ import {
   canMakePayment,
   REQUEST_KEY,
   REQUEST_LINES,
+  REQUEST_PLAN_LINES,
   REQUEST_TONES,
 } from './model.js';
 
@@ -88,14 +89,16 @@ export function PaymentRequestFields(props: ScreenFieldsProps): ReactElement {
     formatAmount(value ?? '0', i18n.language);
   const canPay = useDocumentCan('paymentEntry', 'create').can;
 
-  const errors: DocError[] = Object.entries(problems).map(([path, message]) => ({
-    field: path,
-    label: `${
-      cells.field(path)
-        ? cells.label(path)
-        : t('accounting.paymentRequestScreen.lines.paymentReference')
-    }: ${message}`,
-  }));
+  const errors: DocError[] = Object.entries(problems).map(
+    ([path, message]) => ({
+      field: path,
+      label: `${
+        cells.field(path)
+          ? cells.label(path)
+          : t('accounting.paymentRequestScreen.lines.paymentReference')
+      }: ${message}`,
+    }),
+  );
 
   const strip =
     saved && record ? (
@@ -105,12 +108,16 @@ export function PaymentRequestFields(props: ScreenFieldsProps): ReactElement {
         className='flex flex-wrap items-center gap-2'
       >
         <StatusBadge tone={REQUEST_TONES[requestStatus] ?? 'neutral'}>
-          {t(`accounting.paymentRequest.options.paymentRequestStatus.${requestStatus}`, {
-            defaultValue: requestStatus,
-          })}
+          {t(
+            `accounting.paymentRequest.options.paymentRequestStatus.${requestStatus}`,
+            {
+              defaultValue: requestStatus,
+            },
+          )}
         </StatusBadge>
         <span className='flex-1' />
-        {canMakePayment(documentStatus, requestStatus, outstanding) && canPay ? (
+        {canMakePayment(documentStatus, requestStatus, outstanding) &&
+        canPay ? (
           <Button
             size='sm'
             className='pointer-coarse:min-h-11'
@@ -203,6 +210,42 @@ export function PaymentRequestFields(props: ScreenFieldsProps): ReactElement {
     />
   );
 
+  // `subscription_plans` (ERPNext get_subscription_plans): the plans of the subscription the invoice belongs to, which the
+  // server copies in when the request is made from that invoice; the screen only shows them.
+  const planRows = draft.lines[REQUEST_PLAN_LINES] ?? [];
+  const planColumns: DocLineColumn[] = [
+    {
+      key: 'plan',
+      header: t('accounting.recurring.paymentRequest.plan'),
+      role: 'name',
+    },
+    {
+      key: 'qty',
+      header: t('accounting.recurring.paymentRequest.qty'),
+      role: 'amount',
+    },
+  ];
+  const planTable = planRows.length ? (
+    <DocLines<LineDraft & { readonly id: string }>
+      mode='view'
+      rows={planRows.map((row) => ({ ...row, id: row.key }))}
+      columns={planColumns}
+      rowLabel={(_row, index) =>
+        t('accounting.paymentRequestScreen.row', { row: index + 1 })
+      }
+      renderCell={(row, column) =>
+        column.key === 'plan' ? (
+          <span className='min-w-0 font-medium break-words'>
+            {refs?.subscriptionPlan?.[row.values.plan ?? '']?.name ||
+              t('accounting.recurring.paymentRequest.plan')}
+          </span>
+        ) : (
+          <span className='tabular-nums'>{row.values.qty}</span>
+        )
+      }
+    />
+  ) : null;
+
   const sendOpen = type === 'inward';
   const hasRecipient = Boolean(
     values.emailTo || values.subject || values.message || values.phoneNumber,
@@ -230,7 +273,11 @@ export function PaymentRequestFields(props: ScreenFieldsProps): ReactElement {
                 )}
               </span>
               <p className='min-h-8 text-sm leading-8 break-words'>
-                {values.partyName || refs?.[values.partyType === 'supplier' ? 'supplier' : 'customer']?.[values.party ?? '']?.name || '—'}
+                {values.partyName ||
+                  refs?.[
+                    values.partyType === 'supplier' ? 'supplier' : 'customer'
+                  ]?.[values.party ?? '']?.name ||
+                  '—'}
               </p>
             </div>
             <div
@@ -294,11 +341,21 @@ export function PaymentRequestFields(props: ScreenFieldsProps): ReactElement {
         rows.length ? (
           <div className='grid min-w-0 gap-2' data-slot='request-lines'>
             <DocSection
-              title={t('accounting.paymentRequestScreen.lines.paymentReference')}
+              title={t(
+                'accounting.paymentRequestScreen.lines.paymentReference',
+              )}
               count={rows.length}
             >
               {table}
             </DocSection>
+            {planTable ? (
+              <DocSection
+                title={t('accounting.recurring.paymentRequest.plans')}
+                count={planRows.length}
+              >
+                {planTable}
+              </DocSection>
+            ) : null}
           </div>
         ) : undefined
       }

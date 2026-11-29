@@ -178,7 +178,31 @@ export const accountingRecurringRoutes: AppApiRouteContribution<Application> =
           .orderBy('scheduleDate', 'desc')
           .limit(200)
           .execute<Record<string, unknown>>();
-        return context.json({ data: rows });
+        // The made document is of the source's own type; its number lets the screen name it (a missing one stays unnamed).
+        const owner = await connection()
+          .query.selectFrom('autoRepeats')
+          .select(['referenceDoctype'])
+          .where('id', '=', id)
+          .executeTakeFirst<Record<string, unknown>>();
+        const documentType = typeof owner?.referenceDoctype === 'string' ? owner.referenceDoctype : '';
+        const collection = app.container.resolve(documentRegistryToken).get(documentType)?.collection;
+        const ids = rows.map((row) => row.documentId).filter(Boolean);
+        const numbers = new Map<string, unknown>();
+        if (collection && ids.length > 0) {
+          const found = await connection()
+            .query.selectFrom(collection)
+            .select(['id', 'number'])
+            .where('id', 'in', ids as string[])
+            .execute<Record<string, unknown>>();
+          for (const item of found) numbers.set(String(item.id), item.number);
+        }
+        return context.json({
+          data: rows.map((row) => ({
+            ...row,
+            documentType: row.documentId ? documentType : null,
+            documentNumber: numbers.get(String(row.documentId)) ?? null,
+          })),
+        });
       },
     );
 

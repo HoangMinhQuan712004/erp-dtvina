@@ -63,6 +63,7 @@ describe('business module menus', () => {
       'accountingDocuments',
       'accountingBankWork',
       'accountingTools',
+      'accountingAutomation',
       'accountingReports',
       'accountingCatalogs',
     ]);

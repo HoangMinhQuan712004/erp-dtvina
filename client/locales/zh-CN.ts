@@ -8,6 +8,7 @@ import * as accountingB12 from './accounting-b12/zh-CN.js';
 import * as accountingB13 from './accounting-b13/zh-CN.js';
 import * as accountingB13Ui from './accounting-b13-ui/zh-CN.js';
 import * as accountingB14 from './accounting-b14/zh-CN.js';
+import * as accountingB14Ui from './accounting-b14-ui/zh-CN.js';
 import * as accountingB15Ui from './accounting-b15-ui/zh-CN.js';
 import * as accountingB15 from './accounting-b15/zh-CN.js';
 import * as accountingB16 from './accounting-b16/zh-CN.js';
@@ -842,6 +843,7 @@ const zhCN: AppResource = {
     },
     ...accountingDimension.catalogScreens,
     ...accountingB12.catalogScreens,
+    ...accountingB14Ui.catalogScreens,
     groups: {
       salesGoods: '商品与价格',
       salesCustomers: '客户',
@@ -855,6 +857,7 @@ const zhCN: AppResource = {
       accountingTaxes: '税',
       accountingDocuments: '单据',
       accountingBankWork: '银行',
+      ...accountingB14Ui.catalogGroups,
       accountingTools: '工具',
       salesDocuments: '单据',
       purchasingDocuments: '单据',
@@ -1491,6 +1494,7 @@ const zhCN: AppResource = {
       netAmount: '净额',
       setByItemTaxTemplate: '由商品税模板设定',
       dontRecomputeTax: '不重新计算税',
+      vatDeductible: '可抵扣',
       chargeCategory: '税费计入',
       addDeductTax: '加或减',
       vatKind: '增值税类型',
@@ -1559,6 +1563,7 @@ const zhCN: AppResource = {
         byRate: '按税率',
         exempt: '不征税',
         notDeclared: '不申报、不缴纳',
+        outOfScope: '不属于增值税征税范围',
       },
       itemType: {
         goods: '货物',
@@ -2910,6 +2915,7 @@ const zhCN: AppResource = {
         isOpening: '期初',
         isPaid: '立即付款',
         isReturn: '退货',
+        isImport: '进口货物',
         itemCode: '物料',
         itemGroup: '物料组',
         itemName: '物料名称',
@@ -3181,6 +3187,7 @@ const zhCN: AppResource = {
     bankTransactionRule: accountingB15.bankTransactionRule,
     bankAccountBalance: accountingB15.bankAccountBalance,
     financialReport: accountingB16.financialReport,
+    recurring: accountingB14Ui.recurring,
     journalEntryTemplate: accountingB14.journalEntryTemplate,
     autoRepeat: accountingB14.autoRepeat,
     subscriptionPlan: accountingB14.subscriptionPlan,
@@ -3349,6 +3356,7 @@ const zhCN: AppResource = {
         reports: '账簿和报表',
         reconcile: '自动核销',
         bank: '银行对账',
+        subscription: '订阅',
       },
       fields: {
         checkSupplierInvoiceUniqueness: '检查供应商发票号不重复',

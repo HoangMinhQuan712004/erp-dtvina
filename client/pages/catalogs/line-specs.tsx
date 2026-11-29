@@ -1,4 +1,12 @@
-import { CalendarX2, Mail, Percent, Tags, Wallet } from 'lucide-react';
+import {
+  CalendarDays,
+  CalendarX2,
+  Mail,
+  PackageOpen,
+  Percent,
+  Tags,
+  Wallet,
+} from 'lucide-react';
 import type { ReactElement } from 'react';
 
 import type { CatalogKey } from './config.js';
@@ -277,6 +285,43 @@ export const RULE_ACCOUNTS_SPEC: LinesSpec = {
   ],
 };
 
+/**
+ * The accounts of a journal entry template (journal_entry_template_account.json): the account, the party type and party, the
+ * cost centre and the project. No amount: a template carries none.
+ */
+export const TEMPLATE_ACCOUNTS_SPEC: LinesSpec = {
+  tableFrom: 880,
+  collapse: true,
+  emptyIcon: Wallet,
+  cells: [
+    { fields: ['account'], width: 'minmax(0,1.4fr)', need: 16, main: true },
+    { fields: ['partyType'], width: '9rem', need: 9, drop: 3 },
+    { fields: ['party'], width: 'minmax(0,1fr)', need: 12, drop: 3 },
+    { fields: ['costCenter'], width: 'minmax(0,1fr)', need: 12, drop: 1 },
+    { fields: ['project'], width: 'minmax(0,1fr)', need: 12, drop: 2 },
+  ],
+};
+
+/** The days of a weekly auto repeat (auto_repeat_day.json): one day of the week a row. */
+export const REPEAT_DAYS_SPEC: LinesSpec = {
+  tableFrom: 0,
+  emptyIcon: CalendarDays,
+  cells: [{ fields: ['day'], width: 'minmax(0,1fr)', need: 12, main: true }],
+};
+
+/** The plans of a subscription (subscription_plan_detail.json): the plan and how many of it. */
+export const SUBSCRIPTION_PLANS_SPEC: LinesSpec = {
+  tableFrom: 640,
+  collapse: false,
+  newLine: { qty: '1' },
+  emptyIcon: PackageOpen,
+  enterField: 'qty',
+  cells: [
+    { fields: ['plan'], width: 'minmax(0,1fr)', need: 18, main: true },
+    { fields: ['qty'], width: '8rem', need: 8, main: true },
+  ],
+};
+
 export const MODE_ACCOUNT_SPEC: LinesSpec = {
   tableFrom: 0,
   single: true,
@@ -423,8 +468,11 @@ const isSpec = (
 export function linesFor(
   catalog: CatalogKey,
   specs: LinesSpec | Readonly<Record<string, LinesSpec>>,
+  /** A table shown only while the head says so (`depends_on` of the table: the weekly days of an auto repeat). */
+  shownWhen?: (lineKey: string, head: CatalogLinesProps['parent']) => boolean,
 ): (props: CatalogLinesProps) => ReactElement | null {
   return function CatalogLines(props: CatalogLinesProps): ReactElement | null {
+    if (shownWhen && !shownWhen(props.line.key, props.parent)) return null;
     const spec: LinesSpec | undefined = isSpec(specs)
       ? specs
       : specs[props.line.key];

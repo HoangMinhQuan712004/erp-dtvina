@@ -52,6 +52,13 @@ import { catalogModule, type CatalogPlace } from './modules.js';
 
 const MORE_KEY = 'catalogs.createMore';
 
+/** Today as `yyyy-mm-dd` in the browser's own day. */
+function todayText(): string {
+  const now = new Date();
+  const pad = (part: number) => String(part).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
 function rememberedMore(): boolean {
   try {
     return window.localStorage.getItem(MORE_KEY) === '1';
@@ -105,6 +112,14 @@ function CreateForm({
   const under = config.tree ? params.get('under') : null;
   const [defaults] = useState<Record<string, string>>(() => ({
     ...config.defaults,
+    ...Object.fromEntries(
+      (config.todayFields ?? []).map((name) => [name, todayText()]),
+    ),
+    ...Object.fromEntries(
+      (config.fromParams ?? []).flatMap((name) =>
+        params.get(name) ? [[name, params.get(name) ?? '']] : [],
+      ),
+    ),
     ...prefillOf(config, params.get('filter')),
     ...(under && config.tree ? { [config.tree.parent]: under } : {}),
   }));
@@ -311,7 +326,9 @@ function CreateForm({
   // What "Tạo và thêm tiếp" carries over, named in the bar's note.
   const again = description
     ? (config.keepOnCreateMore ?? []).flatMap((name) => {
-        const field = formFields(description).find((item) => item.name === name);
+        const field = formFields(description).find(
+          (item) => item.name === name,
+        );
         return field ? [t(field.title).toLocaleLowerCase()] : [];
       })
     : [];

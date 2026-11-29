@@ -57,6 +57,7 @@ import {
   type CatalogDraft,
 } from '../../catalogs/form-model.js';
 import { useCatalogLinks } from '../../catalogs/links.js';
+import { useRepeatMenu } from '../recurring/repeat-menu.js';
 import { JOURNAL_HEAD, JOURNAL_KEY } from './config.js';
 import { editedCells } from './edited.js';
 import { JournalFields } from './form.js';
@@ -364,6 +365,7 @@ function JournalRecord({ id }: { readonly id: string }): ReactElement {
   const [afterOpen, setAfterOpen] = useState(false);
   const [bundle, setBundle] = useState<RecordPageBundle>();
   const pageRef = useRef<RecordPageContextValue>(undefined);
+  const repeatItems = useRepeatMenu('journalEntry');
   const dirty =
     description !== undefined &&
     edits !== undefined &&
@@ -643,8 +645,8 @@ function JournalRecord({ id }: { readonly id: string }): ReactElement {
             },
           },
         ]}
-        menuItems={({ record, permissions }) =>
-          record.status === 'approved' && permissions.duplicate
+        menuItems={({ record, permissions }) => [
+          ...(record.status === 'approved' && permissions.duplicate
             ? [
                 {
                   key: 'reverse',
@@ -655,8 +657,9 @@ function JournalRecord({ id }: { readonly id: string }): ReactElement {
                   onSelect: () => setReversing(true),
                 },
               ]
-            : []
-        }
+            : []),
+          ...repeatItems(record),
+        ]}
         stateActions={({ bundle: current }) =>
           current.record.status === 'approved' && !afterOpen ? (
             <AfterApprovalTrigger onOpen={() => setAfterOpen(true)} />

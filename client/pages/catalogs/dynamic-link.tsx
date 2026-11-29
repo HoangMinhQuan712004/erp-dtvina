@@ -1,14 +1,12 @@
+import { FileText } from 'lucide-react';
 import type { ReactElement } from 'react';
 
+import { CatalogPicker } from '#components/catalog-picker';
 import { RecordLink } from '#components/record-link';
 import { useListData } from '#hooks/use-list-data';
 import { usePageSearch } from '#hooks/use-page-search';
 
-import {
-  CATALOG_ICONS,
-  CATALOG_SUBSYSTEM,
-  type CatalogKey,
-} from './config.js';
+import { CATALOG_ICONS, CATALOG_SUBSYSTEM, type CatalogKey } from './config.js';
 import { LinkPicker } from './link-picker.js';
 import { useCatalogLinks } from './links.js';
 import { catalogModule } from './modules.js';
@@ -48,6 +46,28 @@ export function DynamicLinkPicker({
 }): ReactElement {
   const noun = useCatalogNoun();
   const catalog = target as CatalogKey;
+  // A document is not a catalog (an auto repeat's source is a journal entry or a payment entry): it is chosen among the
+  // vouchers of that type, as the repost tool does.
+  if (target && !(catalog in CATALOG_SUBSYSTEM))
+    return (
+      <CatalogPicker
+        key={target}
+        id={id}
+        label={label}
+        noun={label.toLocaleLowerCase()}
+        source='accounting/repost/voucherChoices'
+        query={{ type: target }}
+        value={value || null}
+        onChange={(next) => onChange(next ?? '')}
+        icon={FileText}
+        tone={catalogModule('accounting').tone}
+        clearable
+        invalid={invalid}
+        describedBy={describedBy}
+        bare={bare}
+        triggerClassName={triggerClassName}
+      />
+    );
   return (
     <LinkPicker
       // A new type is a new list: the picker forgets the record it knew.
@@ -90,11 +110,21 @@ export function DynamicLinkText({
 }): ReactElement {
   const links = useCatalogLinks('accounting');
   const search = usePageSearch();
-  const path = `documents/${type}/options/${field}/linked?target=${encodeURIComponent(target)}&ids=${encodeURIComponent(value)}`;
-  const read = useListData<{ data: { id: string; name: string }[] }>(path, {
-    active: Boolean(target && value),
-  });
-  const found = read.path === path ? read.data?.data[0] : undefined;
+  const isDocument = Boolean(target) && !(target in CATALOG_SUBSYSTEM);
+  const path = isDocument
+    ? `documents/${target}/records/${encodeURIComponent(value)}`
+    : `documents/${type}/options/${field}/linked?target=${encodeURIComponent(target)}&ids=${encodeURIComponent(value)}`;
+  const read = useListData<{
+    data: { id: string; name: string }[] | { number?: string };
+  }>(path, { active: Boolean(target && value) });
+  const body = read.path === path ? read.data?.data : undefined;
+  const found = isDocument
+    ? body && !Array.isArray(body) && body.number
+      ? { name: body.number }
+      : undefined
+    : Array.isArray(body)
+      ? body[0]
+      : undefined;
   const to = links.recordPath(target, value);
   const text = found?.name ?? '…';
   return to ? (
