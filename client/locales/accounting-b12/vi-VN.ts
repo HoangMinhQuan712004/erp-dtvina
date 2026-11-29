@@ -44,9 +44,9 @@ export const errors = {
 };
 
 export const catalogTypes = {
-  taxCategory: 'Nhóm thuế (Tax Category)',
-  taxRule: 'Luật thuế (Tax Rule)',
-  ledgerMerge: 'Gộp tài khoản (Ledger Merge)',
+  taxCategory: 'Nhóm thuế',
+  taxRule: 'Luật thuế',
+  ledgerMerge: 'Gộp tài khoản',
 };
 
 export const catalogFields = {

@@ -150,7 +150,7 @@ test('an overdue invoice becomes an approved dunning that collects its fee and i
   // The row is the invoice's schedule row, with its due date and the days worked from the dates.
   await expect(dialog(page).getByText('15/10/2026')).toBeVisible({ timeout: 20_000 });
   await expect(dialog(page).getByRole('link', { name: /HDB-/u })).toBeVisible();
-  await dialog(page).getByText('Chọn loại nhắc nợ (dunning type)').click();
+  await dialog(page).getByText('Chọn loại nhắc nợ').click();
   await page.getByRole('option', { name: typeName }).first().click();
   // The type's fee and rate fill the cells and the totals follow.
   const type = await get(page, `documents/dunningType/records/${typeId}`);

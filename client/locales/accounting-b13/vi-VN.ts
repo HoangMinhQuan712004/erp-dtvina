@@ -57,7 +57,7 @@ export const errors = {
 };
 
 export const catalogTypes = {
-  dunningType: 'Loại nhắc nợ (dunning type)',
+  dunningType: 'Loại nhắc nợ',
 };
 
 export const dunningType = {
