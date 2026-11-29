@@ -5,6 +5,7 @@ import {
   FileDiff,
   Hand,
   HandCoins,
+  MailWarning,
   Undo2,
   Unlink,
 } from 'lucide-react';
@@ -74,7 +75,7 @@ import {
 import { useCatalogLinks } from '../../catalogs/links.js';
 import { useRoutePaths } from '../home/use-route-paths.js';
 import { PAYMENT_TYPE } from '../payments/kinds.js';
-import { withPseudo } from './draft.js';
+import { today, withPseudo } from './draft.js';
 import { useInvoiceSettings } from './engine.js';
 import { CreditApprovalDialog } from '#components/accounting-document/credit-dialog';
 import {
@@ -479,6 +480,9 @@ function InvoiceRecord({
   const canHold = useDocumentCan(kind.type, 'update').can;
   // "Ghi nhận thanh toán" makes a payment entry; "Gỡ đối trừ" is the reconciliation tool's own permission.
   const canPay = useDocumentCan(PAYMENT_TYPE, 'create').can;
+  // "Tạo" menu of ERPNext: the dunning (an overdue sales invoice) and the payment request (an invoice still owed).
+  const canDun = useDocumentCan('dunning', 'create').can;
+  const canAsk = useDocumentCan('paymentRequest', 'create').can;
   const canUnreconcile = useRouteCan({
     resource: { type: 'settings', id: 'accounting.reconciliation' },
     action: 'unreconcile',
@@ -882,6 +886,34 @@ function InvoiceRecord({
               label: t('accountingPayment.menu.unreconcile'),
               icon: Unlink,
               onSelect: () => setUnreconciling(true),
+            });
+          const owedNow = Number(record.outstandingAmount ?? 0) > 0;
+          if (canAsk && owedNow && record.isReturn !== true)
+            items.push({
+              key: 'paymentRequest',
+              label: t('accounting.b13Invoice.paymentRequest'),
+              icon: HandCoins,
+              onSelect: () =>
+                void navigate(
+                  `/accounting/payment-requests/new?fromInvoice=${kind.type}:${encodeURIComponent(id)}`,
+                ),
+            });
+          if (
+            canDun &&
+            kind.key === 'sales' &&
+            owedNow &&
+            record.isReturn !== true &&
+            typeof record.dueDate === 'string' &&
+            record.dueDate.slice(0, 10) < today()
+          )
+            items.push({
+              key: 'dunning',
+              label: t('accounting.b13Invoice.dunning'),
+              icon: MailWarning,
+              onSelect: () =>
+                void navigate(
+                  `/accounting/dunnings/new?fromInvoice=${encodeURIComponent(id)}`,
+                ),
             });
           return items;
         }}

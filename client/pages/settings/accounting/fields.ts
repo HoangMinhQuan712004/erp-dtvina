@@ -4,8 +4,9 @@ import {
   Coins,
   CreditCard,
   FileText,
-  Hourglass,
+  GitCompareArrows,
   Landmark,
+  Hourglass,
   LineChart,
   Percent,
   ShieldAlert,
@@ -132,6 +133,16 @@ export const SETTINGS_GROUPS: readonly FieldGroup[] = [
       'defaultAgeingRange',
       'generalLedgerRemarksLength',
       'receivablePayableRemarksLength',
+    ],
+  },
+  {
+    id: 'reconcile',
+    tone: 'cyan',
+    icon: GitCompareArrows,
+    rows: [
+      'autoReconcilePayments',
+      'autoReconciliationJobTrigger',
+      'reconciliationQueueSize',
     ],
   },
   {

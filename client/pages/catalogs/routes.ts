@@ -25,6 +25,9 @@ import {
   BANK_RECONCILIATION_ROUTE,
   BANK_STATEMENT_ROUTE,
 } from '../accounting/bank/routes.js';
+import { AUTO_ROUTE } from '../accounting/auto-reconcile/routes.js';
+import { DUNNING_ROUTE } from '../accounting/dunning/routes.js';
+import { REQUEST_ROUTE } from '../accounting/payment-request/routes.js';
 import { OPENING_ROUTE } from '../accounting/opening/routes.js';
 import { RECONCILIATION_ROUTE } from '../accounting/reconciliation/routes.js';
 import { ACCOUNTING_REPORTS_GROUP } from '../accounting/reports/routes.js';
@@ -155,14 +158,32 @@ function moduleRoute(module: CatalogModule): AppClientRouteDefinition {
               children: [
                 JOURNAL_ROUTE,
                 PAYMENT_ROUTE,
-                RECONCILIATION_ROUTE,
-                OPENING_ROUTE,
-                CLOSING_ROUTE,
-                REPOST_ACCOUNTING_ROUTE,
-                REPOST_PAYMENT_ROUTE,
+                DUNNING_ROUTE,
+                REQUEST_ROUTE,
+              ],
+            },
+            // The banking and the tools of the module, grouped as ERPNext's Accounting workspace groups them (Banking,
+            // Accounts Setup/Tools): a name that does not end in "Documents", so the shell keeps both collapsible
+            // (.agents/rules/shell.md, "Nhóm Kế toán").
+            {
+              name: 'accountingBankWork',
+              navigation: { title: 'catalogs.groups.accountingBankWork' },
+              children: [
                 BANK_RECONCILIATION_ROUTE,
                 BANK_STATEMENT_ROUTE,
                 BANK_CLEARANCE_ROUTE,
+              ],
+            },
+            {
+              name: 'accountingTools',
+              navigation: { title: 'catalogs.groups.accountingTools' },
+              children: [
+                RECONCILIATION_ROUTE,
+                AUTO_ROUTE,
+                REPOST_ACCOUNTING_ROUTE,
+                REPOST_PAYMENT_ROUTE,
+                OPENING_ROUTE,
+                CLOSING_ROUTE,
               ],
             },
             // The reports of the module (docs/design/accounting-ui.md 8, 9): a heading of their own under the documents.

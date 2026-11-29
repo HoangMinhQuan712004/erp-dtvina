@@ -1,5 +1,6 @@
 import {
   BadgePercent,
+  MailWarning,
   BookOpenText,
   CalendarClock,
   CalendarRange,
@@ -63,6 +64,7 @@ export type CatalogKey =
   | 'accountingDimensionFilter'
   | 'taxCategory'
   | 'taxRule'
+  | 'dunningType'
   | 'bankAccountType'
   | 'bankAccountSubtype'
   | 'bankAccountBalance'
@@ -511,6 +513,27 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
         },
       },
     },
+    createAs: 'drawer',
+    drawer: 'record',
+  },
+  // dunning_type.json: the name, the fee and the yearly interest, the account and cost centre of the fee; the letter texts are its table.
+  dunningType: {
+    key: 'dunningType',
+    noOwner: true,
+    icon: MailWarning,
+    columns: [
+      { field: 'name' },
+      { field: 'dunningFee' },
+      { field: 'rateOfInterest' },
+      { field: 'isDefault', keep: true },
+    ],
+    filters: ['isDefault'],
+    card: ['dunningFee', 'rateOfInterest'],
+    form: [
+      { rows: ['code', 'name', 'isDefault'] },
+      { rows: ['dunningFee', 'rateOfInterest'] },
+      { rows: ['incomeAccount', 'costCenter'] },
+    ],
     createAs: 'drawer',
     drawer: 'record',
   },
@@ -1041,6 +1064,7 @@ export const CATALOG_ICONS: Readonly<Record<CatalogKey, LucideIcon>> = {
   accountingDimensionFilter: ListFilter,
   taxCategory: BadgePercent,
   taxRule: Scale,
+  dunningType: MailWarning,
   bankAccountType: Shapes,
   bankAccountSubtype: Tags,
   bankAccountBalance: Scale,
@@ -1077,6 +1101,7 @@ export const CATALOG_SUBSYSTEM: Readonly<Record<CatalogKey, CatalogModuleKey>> =
     accountingDimensionFilter: 'accounting',
     taxCategory: 'accounting',
     taxRule: 'accounting',
+    dunningType: 'accounting',
     bankAccountType: 'accounting',
     bankAccountSubtype: 'accounting',
     bankAccountBalance: 'accounting',

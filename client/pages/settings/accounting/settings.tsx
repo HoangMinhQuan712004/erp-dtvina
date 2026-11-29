@@ -67,6 +67,7 @@ const SWITCHES = new Set([
   'ignoreAccountClosingBalance',
   'enableAccountingDimensions',
   'disableIncludeDimensions',
+  'autoReconcilePayments',
   'enablePartyMatching',
   'enableFuzzyMatching',
   'automaticallyRunRulesOnUnreconciledTransactions',
@@ -80,6 +81,8 @@ const REMARKS = new Map([
   ['generalLedgerRemarksLength', 'remarksUnit'],
   ['receivablePayableRemarksLength', 'remarksUnit'],
   ['pcvJobTimeout', 'secondsUnit'],
+  ['autoReconciliationJobTrigger', 'minutesUnit'],
+  ['reconciliationQueueSize', 'queueUnit'],
   ['transferMatchDays', 'daysUnit'],
 ]);
 /** The tone of an ageing chip, from the youngest debt to the oldest: green to rose. */

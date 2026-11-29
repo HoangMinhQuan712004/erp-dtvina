@@ -292,11 +292,11 @@ describe('the rows and the search catalogue', () => {
     expect(drawn).toContain('defaultAdvancePaidAccount');
   });
 
-  it('Thiết lập draws the 28 rows in the groups, the role that bypasses the block under its switch, and each is in the catalogue', async () => {
+  it('Thiết lập draws the 32 rows in the groups, the role that bypasses the block under its switch, and each is in the catalogue', async () => {
     await render('settings');
     await loaded();
     const declared = SETTINGS_GROUPS.flatMap((group) => group.rows);
-    expect(declared).toHaveLength(28);
+    expect(declared).toHaveLength(32);
     // The overdue block is on in the fixture, so its role row is drawn under it.
     expect(new Set(rowIds())).toEqual(new Set(declared));
     expect(new Set(tabRows('accountingAccountsSettings'))).toEqual(

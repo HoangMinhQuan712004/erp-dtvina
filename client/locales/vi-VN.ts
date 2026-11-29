@@ -8,6 +8,7 @@ import * as accountingControls from './accounting-controls/vi-VN.js';
 import * as accountingDimension from './accounting-dimension/vi-VN.js';
 import * as accountingB12 from './accounting-b12/vi-VN.js';
 import * as accountingB13 from './accounting-b13/vi-VN.js';
+import * as accountingB13Ui from './accounting-b13-ui/vi-VN.js';
 import * as accountingB14 from './accounting-b14/vi-VN.js';
 import * as accountingB15Ui from './accounting-b15-ui/vi-VN.js';
 import * as accountingB15 from './accounting-b15/vi-VN.js';
@@ -21,8 +22,8 @@ import * as catalogForm from './catalog-form/vi-VN.js';
 import * as accountingJournal from './accounting-journal/vi-VN.js';
 import * as accountingClosing from './accounting-closing/vi-VN.js';
 import * as listToolbar from './list-toolbar/vi-VN.js';
-import * as accountingReports from './accounting-reports/vi-VN.js';
 import * as catalogList from './catalog-list/vi-VN.js';
+import * as accountingReports from './accounting-reports/vi-VN.js';
 import notificationSettings from './notification-settings/vi-VN.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/vi-VN.js';
 import type { AppResource } from './en-US.js';
@@ -695,10 +696,10 @@ const viVN: AppResource = {
   accountingJournal: accountingJournal.messages,
   accountingClosing: accountingClosing.messages,
   listToolbar: listToolbar.messages,
+  catalogList: catalogList.messages,
   accountingReconciliation: accountingPayment.reconciliation,
   accountingBank: accountingB15Ui.messages,
   accountingReports: accountingReports.messages,
-  catalogList: catalogList.messages,
   accountingDocument: {
     ledger: {
       tab: 'Bút toán',
@@ -877,6 +878,8 @@ const viVN: AppResource = {
       accountingBanking: 'Ngân hàng và thanh toán',
       accountingTaxes: 'Thuế',
       accountingDocuments: 'Chứng từ',
+      accountingBankWork: 'Ngân hàng',
+      accountingTools: 'Công cụ',
       salesDocuments: 'Chứng từ',
       purchasingDocuments: 'Chứng từ',
       ...accountingDimension.catalogGroups,
@@ -1409,14 +1412,14 @@ const viVN: AppResource = {
     },
     types: {
       accountingPeriod: accountingPeriod.catalogType,
-      uom: 'Đơn vị tính',
-      itemGroup: 'Nhóm hàng',
       ...accountingDimension.catalogTypes,
       ...accountingB12.catalogTypes,
       ...accountingB13.catalogTypes,
       ...accountingB14.catalogTypes,
       ...accountingB15.catalogTypes,
       ...accountingB16.catalogTypes,
+      uom: 'Đơn vị tính',
+      itemGroup: 'Nhóm hàng',
       warehouse: 'Kho',
       customerGroup: 'Nhóm khách hàng',
       territory: 'Khu vực',
@@ -1426,7 +1429,6 @@ const viVN: AppResource = {
       account: 'Tài khoản kế toán',
       costCenter: 'Trung tâm chi phí',
       fiscalYear: 'Năm tài chính',
-      ...accountingDimension.catalogTypes,
       paymentTerm: 'Điều khoản thanh toán',
       paymentTermsTemplate: 'Mẫu điều khoản thanh toán',
       supplierGroup: 'Nhóm nhà cung cấp',
@@ -1440,10 +1442,10 @@ const viVN: AppResource = {
     },
     fields: {
       ...accountingPeriod.catalogFields,
-      name: 'Tên',
       ...accountingDimension.catalogFields,
-      ...accountingB12.catalogFields,
       ...accountingB15.catalogFields,
+      ...accountingB12.catalogFields,
+      name: 'Tên',
       address: 'Địa chỉ',
       itemGroup: 'Nhóm hàng',
       uom: 'Đơn vị tính',
@@ -1454,7 +1456,6 @@ const viVN: AppResource = {
       customerType: 'Loại',
       customerGroup: 'Nhóm khách hàng',
       territory: 'Khu vực',
-      ...accountingDimension.catalogFields,
       taxId: 'Mã số thuế',
       contactName: 'Người liên hệ',
       phone: 'Điện thoại',
@@ -1562,8 +1563,8 @@ const viVN: AppResource = {
     lines: {
       ...accountingPeriod.catalogLines,
       ...accountingDimension.catalogLines,
-      ...accountingB12.catalogLines,
       ...accountingB15.catalogLines,
+      ...accountingB12.catalogLines,
       items: 'Giá mặt hàng',
       accounts: 'Tài khoản mặc định',
       creditLimits: 'Công nợ',
@@ -1575,12 +1576,11 @@ const viVN: AppResource = {
       itemGroupDefaults: 'Mặc định kế toán',
       itemTaxes: 'Thuế theo mặt hàng',
       itemGroupTaxes: 'Thuế theo nhóm hàng',
-      ...accountingDimension.catalogLines,
     },
-      ...accountingDimension.catalogOptions,
-      ...accountingB12.catalogOptions,
-      ...accountingB15.catalogOptions,
     options: {
+      ...accountingDimension.catalogOptions,
+      ...accountingB15.catalogOptions,
+      ...accountingB12.catalogOptions,
       modeType: {
         cash: 'Tiền mặt',
         bank: 'Ngân hàng',
@@ -1592,7 +1592,6 @@ const viVN: AppResource = {
       },
       chargeType: {
         actual: 'Thực tế',
-      ...accountingDimension.catalogOptions,
         onNetTotal: 'Trên tổng thuần',
         onPreviousRowAmount: 'Trên số thuế dòng trước',
         onPreviousRowTotal: 'Trên tổng đến dòng trước',
@@ -1858,8 +1857,7 @@ const viVN: AppResource = {
         'Chứng từ chỉ tạo ra một bút toán; cần ít nhất hai.',
       ACCOUNTING_GL_UNBALANCED: 'Tổng Nợ và tổng Có không bằng nhau.',
       ACCOUNTING_GL_ZERO_AMOUNT: 'Mỗi bút toán phải có số tiền Nợ hoặc Có.',
-      ACCOUNTING_JE_NO_ACCOUNTS:
-        'Phiếu cần ít nhất một dòng bút toán.',
+      ACCOUNTING_JE_NO_ACCOUNTS: 'Phiếu cần ít nhất một dòng bút toán.',
       ACCOUNTING_JE_PARTY_TYPE_MISMATCH:
         'Loại đối tượng không khớp loại tài khoản (khách hàng đi với phải thu, nhà cung cấp đi với phải trả).',
       ACCOUNTING_JE_SUPPLIER_BLOCKED:
@@ -1872,8 +1870,7 @@ const viVN: AppResource = {
         'Khoản trả trước cho nhà cung cấp phải ghi Nợ.',
       ACCOUNTING_JE_MULTI_CURRENCY:
         'Tài khoản ngoại tệ chưa dùng được ở giai đoạn này.',
-      ACCOUNTING_JE_BOTH_SIDES:
-        'Một dòng không được vừa Nợ vừa Có.',
+      ACCOUNTING_JE_BOTH_SIDES: 'Một dòng không được vừa Nợ vừa Có.',
       ACCOUNTING_SETTINGS_ROUNDING_METHOD:
         'Cách làm tròn phải là bankers hoặc commercial.',
       ACCOUNTING_PE_PAYMENT_TYPE_INVALID:
@@ -1882,14 +1879,11 @@ const viVN: AppResource = {
         'Chọn đối tượng (khách hàng hoặc nhà cung cấp).',
       ACCOUNTING_PE_PARTY_INVALID:
         'Đối tượng này không tồn tại hoặc không phải khách hàng, nhà cung cấp.',
-      ACCOUNTING_PE_PARTY_DISABLED:
-        'Đối tượng này đã ngừng sử dụng.',
-      ACCOUNTING_PE_PARTY_BLOCKED:
-        'Đối tượng này đang bị chặn thanh toán.',
+      ACCOUNTING_PE_PARTY_DISABLED: 'Đối tượng này đã ngừng sử dụng.',
+      ACCOUNTING_PE_PARTY_BLOCKED: 'Đối tượng này đang bị chặn thanh toán.',
       ACCOUNTING_PE_MODE_OF_PAYMENT_DISABLED:
         'Hình thức thanh toán này đã ngừng sử dụng.',
-      ACCOUNTING_PE_ACCOUNT_REQUIRED:
-        'Chọn tài khoản.',
+      ACCOUNTING_PE_ACCOUNT_REQUIRED: 'Chọn tài khoản.',
       ACCOUNTING_PE_ACCOUNT_INVALID:
         'Tài khoản phải là tài khoản chi tiết đang sử dụng.',
       ACCOUNTING_PE_ACCOUNT_SAME:
@@ -1900,10 +1894,8 @@ const viVN: AppResource = {
         'Tài khoản của đối tượng phải là phải thu (khách hàng) hoặc phải trả (nhà cung cấp).',
       ACCOUNTING_PE_CURRENCY:
         'Tài khoản dùng tiền tệ khác; chứng từ thanh toán dùng tiền công ty.',
-      ACCOUNTING_PE_AMOUNT_REQUIRED:
-        'Nhập số tiền.',
-      ACCOUNTING_PE_AMOUNT_NEGATIVE:
-        'Số tiền phải lớn hơn 0.',
+      ACCOUNTING_PE_AMOUNT_REQUIRED: 'Nhập số tiền.',
+      ACCOUNTING_PE_AMOUNT_NEGATIVE: 'Số tiền phải lớn hơn 0.',
       ACCOUNTING_PE_RECEIVED_EXCEEDS_PAID:
         'Số tiền nhận vào không được lớn hơn số tiền chi ra.',
       ACCOUNTING_PE_NO_FISCAL_YEAR:
@@ -1920,16 +1912,14 @@ const viVN: AppResource = {
         'Đối tượng này không phân bổ được vào loại chứng từ này.',
       ACCOUNTING_PE_REFERENCE_REQUIRED:
         'Nêu loại và số của chứng từ tham chiếu.',
-      ACCOUNTING_PE_REFERENCE_NOT_FOUND:
-        'Chứng từ này không tồn tại.',
+      ACCOUNTING_PE_REFERENCE_NOT_FOUND: 'Chứng từ này không tồn tại.',
       ACCOUNTING_PE_REFERENCE_NOT_APPROVED:
         'Chứng từ này phải được duyệt trước.',
       ACCOUNTING_PE_REFERENCE_PARTY_MISMATCH:
         'Chứng từ này của đối tượng khác.',
       ACCOUNTING_PE_REFERENCE_PARTY_ACCOUNT:
         'Chứng từ này dùng tài khoản phải thu/phải trả khác.',
-      ACCOUNTING_PE_REFERENCE_ON_HOLD:
-        'Hoá đơn này đang bị giữ lại.',
+      ACCOUNTING_PE_REFERENCE_ON_HOLD: 'Hoá đơn này đang bị giữ lại.',
       ACCOUNTING_PE_REFERENCE_UNAVAILABLE:
         'Chưa phân bổ được vào loại chứng từ này.',
       ACCOUNTING_PE_REFERENCE_DUPLICATE:
@@ -1950,8 +1940,7 @@ const viVN: AppResource = {
         'Chọn tài khoản của dòng khấu trừ.',
       ACCOUNTING_PE_DEDUCTION_ACCOUNT_INVALID:
         'Tài khoản khấu trừ phải là tài khoản chi tiết đang sử dụng.',
-      ACCOUNTING_PE_TAX_ACCOUNT_REQUIRED:
-        'Chọn tài khoản thuế.',
+      ACCOUNTING_PE_TAX_ACCOUNT_REQUIRED: 'Chọn tài khoản thuế.',
       ACCOUNTING_PE_TAX_ACCOUNT_INVALID:
         'Tài khoản thuế phải là tài khoản chi tiết đang sử dụng.',
       ACCOUNTING_PE_TAX_ROW_REFERENCE_FIRST_ROW:
@@ -1983,12 +1972,6 @@ const viVN: AppResource = {
       ACCOUNTING_RECON_INVOICE_NOT_APPROVED: 'Hoá đơn chưa được duyệt.',
       ACCOUNTING_RECON_INVOICE_PARTY_MISMATCH: 'Hoá đơn thuộc đối tượng khác.',
       ACCOUNTING_RECON_INVOICE_IS_RETURN: 'Không đối chiếu vào hoá đơn trả hàng.',
-      ...accountingB12.errors,
-      ...accountingB13.errors,
-      ...accountingB14.errors,
-      ...accountingB15.errors,
-      ...accountingB16.errors,
-      ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED:
       ACCOUNTING_RECON_INVOICE_EXCEEDS: 'Số tiền phân bổ vượt số còn phải thu hoặc phải trả của hoá đơn.',
       ACCOUNTING_RECON_NOTE_OUTSTANDING: 'Hoá đơn đã được đối chiếu cùng lúc bởi người khác nên giấy báo vượt số còn nợ.',
       ACCOUNTING_RECON_UNRECONCILE_VOUCHER_TYPE: 'Chỉ bỏ đối chiếu được chứng từ thanh toán hoặc bút toán.',
@@ -2000,8 +1983,13 @@ const viVN: AppResource = {
       ACCOUNTING_RECON_UNRECONCILE_NO_CANCEL: 'Chứng từ bỏ đối chiếu không huỷ được.',
       ...accountingControls.errors,
       ...accountingPeriod.errors,
-      ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED:
       ...accountingDimension.errors,
+      ...accountingB12.errors,
+      ...accountingB13.errors,
+      ...accountingB14.errors,
+      ...accountingB15.errors,
+      ...accountingB16.errors,
+      ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED:
         'Chứng từ thanh toán không còn đủ tiền chưa phân bổ.',
       ACCOUNTING_SI_PARTY_REQUIRED: 'Hãy chọn khách hàng.',
       ACCOUNTING_SI_PARTY_DISABLED: 'Khách hàng này đã bị tắt.',
@@ -2212,8 +2200,7 @@ const viVN: AppResource = {
         'Hoá đơn chỉ giữ lại được sau khi đã duyệt.',
       ACCOUNTING_PI_HOLD_NO_OUTSTANDING:
         'Hoá đơn này không còn nợ nên không có gì để giữ.',
-      ACCOUNTING_JE_UNBALANCED:
-        'Tổng Nợ và tổng Có của phiếu phải bằng nhau.',
+      ACCOUNTING_JE_UNBALANCED: 'Tổng Nợ và tổng Có của phiếu phải bằng nhau.',
       ACCOUNTING_JE_CHEQUE_REQUIRED:
         'Phiếu ngân hàng bắt buộc có số và ngày chứng từ ngân hàng.',
       ACCOUNTING_JE_CHEQUE_NO_REQUIRED:
@@ -2222,8 +2209,7 @@ const viVN: AppResource = {
         'Đã nhập số chứng từ ngân hàng thì phải có ngày chứng từ.',
       ACCOUNTING_JE_REFERENCE_UNAVAILABLE:
         'Loại chứng từ tham chiếu này chưa có trong hệ thống.',
-      ACCOUNTING_JE_REFERENCE_INVALID:
-        'Chứng từ tham chiếu không tồn tại.',
+      ACCOUNTING_JE_REFERENCE_INVALID: 'Chứng từ tham chiếu không tồn tại.',
       ACCOUNTING_JE_REFERENCE_SELF:
         'Dòng không được tham chiếu chính phiếu này.',
       ACCOUNTING_JE_REFERENCE_DIRECTION:
@@ -2238,8 +2224,7 @@ const viVN: AppResource = {
         'Đối tượng hoặc tài khoản không khớp với chứng từ tham chiếu.',
       ACCOUNTING_JE_REFERENCE_OUTSTANDING:
         'Số tiền vượt quá số còn nợ của chứng từ tham chiếu.',
-      ACCOUNTING_JE_REFERENCE_BLOCKED:
-        'Hoá đơn tham chiếu đang bị giữ lại.',
+      ACCOUNTING_JE_REFERENCE_BLOCKED: 'Hoá đơn tham chiếu đang bị giữ lại.',
       ACCOUNTING_JE_ORDER_DIRECTION:
         'Đơn bán chỉ tham chiếu được bên Có, đơn mua chỉ bên Nợ.',
       ACCOUNTING_JE_ORDER_STATE:
@@ -2250,10 +2235,8 @@ const viVN: AppResource = {
         'Chỉ đảo được phiếu đã duyệt.',
       ACCOUNTING_JE_REVERSAL_OF_REVERSAL:
         'Phiếu này đã là phiếu đảo; hãy huỷ nó thay vì đảo tiếp.',
-      ACCOUNTING_JE_REVERSAL_EXISTS:
-        'Phiếu này đã có một phiếu đảo.',
-      ACCOUNTING_JE_REVERSAL_SOURCE_NOT_FOUND:
-        'Không tìm thấy phiếu cần đảo.',
+      ACCOUNTING_JE_REVERSAL_EXISTS: 'Phiếu này đã có một phiếu đảo.',
+      ACCOUNTING_JE_REVERSAL_SOURCE_NOT_FOUND: 'Không tìm thấy phiếu cần đảo.',
       ACCOUNTING_CHART_HAS_ENTRIES:
         'Công ty đã có giao dịch nên không thay được sơ đồ tài khoản.',
       ACCOUNTING_CHART_FILE:
@@ -3123,13 +3106,17 @@ const viVN: AppResource = {
         basePaymentAmount: 'Số tiền phải trả (quy đổi tiền tệ công ty)',
         basePriceListRate: 'Đơn giá bảng giá (quy đổi tiền tệ công ty)',
         baseRate: 'Đơn giá (quy đổi tiền tệ công ty)',
-        baseRateWithMargin: 'Đơn giá cộng biên lợi nhuận (quy đổi tiền tệ công ty)',
+        baseRateWithMargin:
+          'Đơn giá cộng biên lợi nhuận (quy đổi tiền tệ công ty)',
         baseRoundedTotal: 'Tổng đã làm tròn (quy đổi tiền tệ công ty)',
         baseRoundingAdjustment: 'Chênh lệch làm tròn (quy đổi tiền tệ công ty)',
         baseTaxAmount: 'Tiền thuế (quy đổi tiền tệ công ty)',
-        baseTaxAmountAfterDiscountAmount: 'Tiền thuế sau chiết khấu (quy đổi tiền tệ công ty)',
-        baseTaxesAndChargesAdded: 'Thuế và phí cộng thêm (quy đổi tiền tệ công ty)',
-        baseTaxesAndChargesDeducted: 'Thuế và phí trừ đi (quy đổi tiền tệ công ty)',
+        baseTaxAmountAfterDiscountAmount:
+          'Tiền thuế sau chiết khấu (quy đổi tiền tệ công ty)',
+        baseTaxesAndChargesAdded:
+          'Thuế và phí cộng thêm (quy đổi tiền tệ công ty)',
+        baseTaxesAndChargesDeducted:
+          'Thuế và phí trừ đi (quy đổi tiền tệ công ty)',
         baseTotal: 'Tổng (quy đổi tiền tệ công ty)',
         baseTotalTaxesAndCharges: 'Tổng thuế và phí (quy đổi tiền tệ công ty)',
         baseWriteOffAmount: 'Số tiền xoá nợ (quy đổi tiền tệ công ty)',
@@ -3367,7 +3354,8 @@ const viVN: AppResource = {
         baseReceivedAmountAfterTax: 'Số tiền nhận vào sau thuế (tiền công ty)',
         paidFromAccountType: 'Loại tài khoản chi ra',
         paidToAccountType: 'Loại tài khoản nhận vào',
-        bookAdvancePaymentsInSeparatePartyAccount: 'Hạch toán trả trước vào tài khoản riêng',
+        bookAdvancePaymentsInSeparatePartyAccount:
+          'Hạch toán trả trước vào tài khoản riêng',
         baseInWords: 'Bằng chữ (tiền công ty)',
         inWords: 'Bằng chữ',
         reconcileOnAdvancePaymentDate: 'Đối trừ theo ngày trả trước',
@@ -3426,6 +3414,19 @@ const viVN: AppResource = {
         },
         chargeType: {
           actual: 'Số tiền cố định',
+          onPaidAmount: 'Trên số tiền chi ra',
+          onPreviousRowAmount: 'Trên tiền thuế dòng trước',
+          onPreviousRowTotal: 'Trên cộng dồn dòng trước',
+        },
+        addDeductTax: {
+          add: 'Cộng',
+          deduct: 'Trừ',
+        },
+      },
+    },
+    periodClosingVoucher: accountingPeriod.periodClosingVoucher,
+    costCenterAllocation: accountingDimension.costCenterAllocation,
+    dimension: accountingDimension.dimension,
     repostAccountingLedger: accountingB12.repostAccountingLedger,
     repostPaymentLedger: accountingB12.repostPaymentLedger,
     repostScreen: accountingB12.repostScreen,
@@ -3448,21 +3449,12 @@ const viVN: AppResource = {
     subscriptionPlan: accountingB14.subscriptionPlan,
     subscription: accountingB14.subscription,
     processPaymentReconciliation: accountingB13.processPaymentReconciliation,
+    dunningScreen: accountingB13Ui.dunningScreen,
+    paymentRequestScreen: accountingB13Ui.paymentRequestScreen,
+    letterDialog: accountingB13Ui.letterDialog,
+    autoReconcileScreen: accountingB13Ui.autoReconcileScreen,
+    b13Invoice: accountingB13Ui.b13Invoice,
     journalEntry: {
-          onPaidAmount: 'Trên số tiền chi ra',
-          onPreviousRowAmount: 'Trên tiền thuế dòng trước',
-          onPreviousRowTotal: 'Trên cộng dồn dòng trước',
-        },
-        addDeductTax: {
-          add: 'Cộng',
-          deduct: 'Trừ',
-        },
-      },
-    },
-    periodClosingVoucher: accountingPeriod.periodClosingVoucher,
-    journalEntry: {
-    costCenterAllocation: accountingDimension.costCenterAllocation,
-    dimension: accountingDimension.dimension,
       title: 'Phiếu kế toán',
       lines: { accounts: 'Dòng bút toán' },
       followUps: { postPending: 'Ghi sổ phiếu lớn' },
@@ -3579,7 +3571,8 @@ const viVN: AppResource = {
       suggestUse: 'Dùng',
       reconciliation: {
         advancePaymentDate: 'Ngày trả trước',
-        oldestOfInvoiceOrAdvance: 'Ngày cũ nhất của hoá đơn hoặc khoản trả trước',
+        oldestOfInvoiceOrAdvance:
+          'Ngày cũ nhất của hoá đơn hoặc khoản trả trước',
         reconciliationDate: 'Ngày đối trừ',
       },
       fields: {
@@ -3621,6 +3614,7 @@ const viVN: AppResource = {
         taxes: 'Thuế',
         credit: 'Hạn mức và quá hạn',
         reports: 'Sổ và báo cáo',
+        reconcile: 'Đối trừ tự động',
         bank: 'Đối chiếu ngân hàng',
       },
       fields: {
@@ -3643,24 +3637,27 @@ const viVN: AppResource = {
         creditController: 'Vai trò được vượt hạn mức công nợ',
         enableOverdueBillingThreshold:
           'Chặn lập hoá đơn bán khi khách nợ quá hạn',
-        ignoreAccountClosingBalance: 'Bỏ số dư đóng sổ khi lập báo cáo',
-        enableAccountingDimensions: 'Bật các chiều kế toán trên chứng từ',
-        disableIncludeDimensions: 'Ẩn cột chiều ở sổ cái chi tiết mặc định',
-        pcvJobTimeout: 'Thời gian chờ việc kết chuyển',
-        enablePartyMatching: 'Khớp giao dịch ngân hàng theo đối tác',
-        enableFuzzyMatching: 'Khớp cả diễn giải gần giống',
-        automaticallyRunRulesOnUnreconciledTransactions: 'Chạy quy tắc cho mỗi giao dịch mới',
-        transferMatchDays: 'Số ngày tìm giao dịch chuyển khoản',
         roleAllowedToBypassOverdueBilling:
           'Vai trò được bỏ qua chặn nợ quá hạn',
         showBalanceInCoa: 'Hiện số dư trong cây tài khoản',
         mergeSimilarAccountHeads: 'Gộp các dòng cùng tài khoản khi ghi sổ',
-        ignoreIsOpeningCheckForReporting:
-          'Bỏ cờ "đầu kỳ" cũ khi lập báo cáo',
+        ignoreIsOpeningCheckForReporting: 'Bỏ cờ "đầu kỳ" cũ khi lập báo cáo',
         enableImmutableLedger: 'Bật sổ bất biến',
         defaultAgeingRange: 'Khoảng tuổi nợ mặc định',
         generalLedgerRemarksLength: 'Độ dài ghi chú trong sổ cái',
         receivablePayableRemarksLength: 'Độ dài ghi chú trong sổ công nợ',
+        ignoreAccountClosingBalance: 'Bỏ số dư đóng sổ khi lập báo cáo',
+        enableAccountingDimensions: 'Bật các chiều kế toán trên chứng từ',
+        disableIncludeDimensions: 'Ẩn cột chiều ở sổ cái chi tiết mặc định',
+        pcvJobTimeout: 'Thời gian chờ việc kết chuyển',
+        repostAllowedTypes: 'Loại chứng từ được ghi lại sổ',
+        autoReconcilePayments: 'Tự động đối trừ thanh toán',
+        autoReconciliationJobTrigger: 'Quét phiếu đối trừ đang chờ mỗi',
+        reconciliationQueueSize: 'Số phiếu đối trừ khởi chạy mỗi lần',
+        enablePartyMatching: 'Khớp giao dịch ngân hàng theo đối tác',
+        enableFuzzyMatching: 'Khớp cả diễn giải gần giống',
+        automaticallyRunRulesOnUnreconciledTransactions: 'Chạy quy tắc cho mỗi giao dịch mới',
+        transferMatchDays: 'Số ngày tìm giao dịch chuyển khoản',
       },
     },
     chart: {
@@ -6043,14 +6040,6 @@ const viVN: AppResource = {
     activity: {
       title: 'Hoạt động',
       loadFailed: 'Không tải được hoạt động.',
-      invoiceHold: 'đã giữ thanh toán hoá đơn',
-      invoiceHoldUntil: 'đã giữ thanh toán hoá đơn tới ngày {{date}}',
-      invoiceHoldReason: 'đã giữ thanh toán hoá đơn, lý do: {{reason}}',
-      invoiceHoldUntilReason:
-        'đã giữ thanh toán hoá đơn tới ngày {{date}}, lý do: {{reason}}',
-      invoiceRelease: 'đã bỏ giữ thanh toán hoá đơn',
-      invoiceReleaseWas:
-        'đã bỏ giữ thanh toán hoá đơn (đang giữ tới ngày {{date}})',
       empty: 'Chưa có hoạt động nào.',
       more: 'Xem hoạt động cũ hơn',
       system: 'Hệ thống',
@@ -6060,6 +6049,14 @@ const viVN: AppResource = {
       changedHidden: 'đã đổi {{field}}',
       moved: 'đã chuyển trạng thái từ {{from}} sang {{to}}',
       ownerChanged: 'đã đổi người phụ trách từ {{from}} sang {{to}}',
+      invoiceHold: 'đã giữ thanh toán hoá đơn',
+      invoiceHoldUntil: 'đã giữ thanh toán hoá đơn tới ngày {{date}}',
+      invoiceHoldReason: 'đã giữ thanh toán hoá đơn, lý do: {{reason}}',
+      invoiceHoldUntilReason:
+        'đã giữ thanh toán hoá đơn tới ngày {{date}}, lý do: {{reason}}',
+      invoiceRelease: 'đã bỏ giữ thanh toán hoá đơn',
+      invoiceReleaseWas:
+        'đã bỏ giữ thanh toán hoá đơn (đang giữ tới ngày {{date}})',
       other: 'đã làm: {{action}}',
       causedBy: 'Do chứng từ',
       onObject: 'Trên chứng từ',

@@ -2,6 +2,12 @@ import type { AppClientRouteDefinition } from '@nocobase/app-client/plugins';
 
 import type { ScreenConfig } from './types.js';
 
+/** What a route needs of a screen: where it lives and what it is called, no component (the screens load lazily). */
+export type ScreenStatic = Pick<
+  ScreenConfig,
+  'key' | 'icon' | 'path' | 'routeName' | 'titleKey' | 'text'
+>;
+
 type Loader = NonNullable<AppClientRouteDefinition['componentLoader']>;
 
 /**
@@ -10,7 +16,7 @@ type Loader = NonNullable<AppClientRouteDefinition['componentLoader']>;
  * lazy loader of the list page (each screen draws its own columns).
  */
 export function screenRoute(
-  config: ScreenConfig,
+  config: ScreenStatic,
   list: Loader,
   record: Loader,
   create: Loader,

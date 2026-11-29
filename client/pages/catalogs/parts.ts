@@ -26,6 +26,7 @@ import {
   PURCHASE_TAXES_SPEC,
   SALES_TAXES_SPEC,
   TERMS_SPEC,
+  LETTER_SPEC,
   RULE_ACCOUNTS_SPEC,
   RULE_CONDITIONS_SPEC,
   linesFor,
@@ -112,6 +113,7 @@ export const CATALOG_PARTS: Partial<Record<CatalogKey, CatalogParts>> = {
   paymentTermsTemplate: {
     Lines: linesFor('paymentTermsTemplate', TERMS_SPEC),
   },
+  dunningType: { Lines: linesFor('dunningType', { dunningLetterText: LETTER_SPEC }) },
   bankTransactionRule: {
     Lines: linesFor('bankTransactionRule', {
       descriptionRules: RULE_CONDITIONS_SPEC,

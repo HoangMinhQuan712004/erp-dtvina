@@ -118,9 +118,11 @@ export const settings = {
     taxes: '税额如何加入单据，以及如何取整。',
     credit: '谁可以超出信用额度，以及是否拦截逾期客户。',
     reports: '总账如何记录，报表如何读取。',
+    reconcile: '在后台自动核销付款和发票。',
   },
   groupShort: {
     bank: '银行对账',
+    reconcile: '自动核销',
     invoicing: '发票、付款',
     taxes: '税',
     credit: '额度、逾期',
@@ -170,12 +172,13 @@ export const settings = {
     empty: '至少输入一个界限。',
   },
   remarksUnit: '字符',
-  daysUnit: '天',
   secondsUnit: '秒',
+  minutesUnit: '分钟',
+  queueUnit: '张',
+  daysUnit: '天',
   immutable: {
     title: '开启不可变总账？',
-    body:
-      '从现在起，作废单据不会删除原分录，而是在作废日期添加冲销分录。以后关闭不会改变已写入的分录，但之后作废的单据将不再保留全部痕迹。',
+    body: '从现在起，作废单据不会删除原分录，而是在作废日期添加冲销分录。以后关闭不会改变已写入的分录，但之后作废的单据将不再保留全部痕迹。',
     keep: '暂不开启',
     ok: '开启',
   },
@@ -193,12 +196,15 @@ export const settings = {
     defaultAgeingRange: '递增的天数界限，用于账龄报表。',
     generalLedgerRemarksLength: '0 表示不限。',
     receivablePayableRemarksLength: '0 表示不限。',
-    ignoreAccountClosingBalance:
-      '报表读取整个总账，而不是结转凭证的关账余额。',
-    enableAccountingDimensions: '仅在启用后单据才显示维度和项目字段；总账始终保留已记账的维度。',
+    ignoreAccountClosingBalance: '报表读取整个总账，而不是结转凭证的关账余额。',
+    enableAccountingDimensions:
+      '仅在启用后单据才显示维度和项目字段；总账始终保留已记账的维度。',
     disableIncludeDimensions: '总账打开时不带维度列；每个人仍可重新打开。',
-    pcvJobTimeout:
-      '某一天超过这么多秒仍未完成，就由其他进程接手。',
+    pcvJobTimeout: '某一天超过这么多秒仍未完成，就由其他进程接手。',
+    autoReconcilePayments:
+      '开启后，已审批的自动核销单会在后台把付款与发票配对。运行期间不能对同一往来方手工核销。',
+    autoReconciliationJobTrigger: '系统启动等待中核销单的间隔，1 到 59 分钟。',
+    reconciliationQueueSize: '每次检查最多启动这么多张，5 到 100。',
     enablePartyMatching:
       '开启后，银行交易的建议会把银行所记往来方的凭证排在前面。',
     enableFuzzyMatching:
@@ -259,6 +265,9 @@ export const search = {
     enableAccountingDimensions: '会计维度, 部门, 项目, 单据',
     disableIncludeDimensions: '会计维度, 总账, 列',
     pcvJobTimeout: '结转, 后台任务, 超时, 秒',
+    autoReconcilePayments: '自动核销, 配对付款, 后台任务',
+    autoReconciliationJobTrigger: '自动核销, 间隔, 分钟',
+    reconciliationQueueSize: '自动核销, 队列, 每次数量',
     enablePartyMatching: '银行, 往来方, 匹配, 建议',
     enableFuzzyMatching: '银行, 相似名称, 模糊',
     automaticallyRunRulesOnUnreconciledTransactions: '银行, 规则, 自动, 对账单',
@@ -421,8 +430,10 @@ export const explain = {
   },
   enableDiscountAccounting: {
     use: '开启后，折扣不再直接冲减销售发票的收入：收入保持全额，折扣借记商品行或发票上的折扣科目。没有折扣科目的行或发票沿用旧方式。',
-    change: '只对今后审批的发票生效。已审批的发票保持原分录，直到修改其折扣科目。',
-    example: '商品行 1,000,000，折扣 100,000，有折扣科目：贷收入 1,000,000，借折扣科目 100,000（而不是贷收入 900,000）。',
+    change:
+      '只对今后审批的发票生效。已审批的发票保持原分录，直到修改其折扣科目。',
+    example:
+      '商品行 1,000,000，折扣 100,000，有折扣科目：贷收入 1,000,000，借折扣科目 100,000（而不是贷收入 900,000）。',
   },
   previewMode: {
     use: '开启后，保存草稿时系统试生成分录并立即报错（缺科目、借贷不平等），但不过账。',
@@ -510,7 +521,8 @@ export const explain = {
   ignoreAccountClosingBalance: {
     use: '余额报表通常读取最近结转凭证的关账余额，再加上之后的部分。开启后读取整个总账。',
     change: '只改变报表读取数据的方式：大账簿上更慢，不修改任何分录或余额。',
-    example: '已结转到 31/12：开启后试算平衡表会从 01/01 之前的所有分录重新算期初。',
+    example:
+      '已结转到 31/12：开启后试算平衡表会从 01/01 之前的所有分录重新算期初。',
   },
   enableAccountingDimensions: {
     use: '会计维度（部门、地区等）是单据上的附加列。启用后单据表单显示维度和项目字段。',
@@ -526,6 +538,21 @@ export const explain = {
     use: '结转期间的每一天是一个后台任务。超过这么多秒仍在运行的任务视为进程已死并被重新接手。',
     change: '只对之后的运行生效。设得太小，较慢的一天会被运行两次。',
     example: '设为 3600：运行超过 1 小时的一天会被其他进程接手。',
+  },
+  autoReconcilePayments: {
+    use: '无需有人点击“核销”按钮，已审批的核销单会自动把付款与发票配对。',
+    change: '下次检查起生效。正在运行的单据继续；关闭只阻止新的启动。',
+    example: '开启：某客户已审批的自动核销单会在检查间隔内自行运行。',
+  },
+  autoReconciliationJobTrigger: {
+    use: '系统查找已审批且仍在等待的核销单并启动它们。',
+    change: '从下次检查起生效。',
+    example: '设为 15：等待中的单据在审批后 15 分钟内启动。',
+  },
+  reconciliationQueueSize: {
+    use: '每次检查最多启动这么多张等待中的单据，其余等下一次。',
+    change: '从下次检查起生效。数值大会加重服务器负担。',
+    example: '设为 5：12 张等待单据分三次检查运行。',
   },
   enablePartyMatching: {
     use: '银行交易的建议把同一往来方的凭证排在最前，对账单中所记客户的来款凭证位于顶部。',

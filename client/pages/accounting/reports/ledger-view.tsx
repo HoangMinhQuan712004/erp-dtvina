@@ -577,7 +577,7 @@ export function LedgerResult(props: LedgerViewProps): ReactElement {
       !hideBalance && parts.opening
         ? [openingLine('opening:all', parts.opening)]
         : [],
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the line builder only reads `t` and `format`
+    // eslint-disable-next-line @eslint-react/exhaustive-deps, react-hooks/exhaustive-deps -- the line builder only reads `t` and `format`
     [parts.opening, hideBalance, format, t],
   );
 
@@ -658,7 +658,7 @@ export function LedgerResult(props: LedgerViewProps): ReactElement {
             },
           }
         : undefined,
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the line builders only read `t` and `format`
+    // eslint-disable-next-line @eslint-react/exhaustive-deps, react-hooks/exhaustive-deps -- the line builders only read `t` and `format`
     [parts, props.collapsed, hideBalance, onToggle, format, t],
   );
 
@@ -770,7 +770,7 @@ export function LedgerResult(props: LedgerViewProps): ReactElement {
         paging.onChange({ pageSize: next.pageSize });
       else paging.onChange({ page: next.pageIndex + 1 });
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `paginationState` is built from `paging`
+    // eslint-disable-next-line @eslint-react/exhaustive-deps, react-hooks/exhaustive-deps -- `paginationState` is built from `paging`
     [paging],
   );
 

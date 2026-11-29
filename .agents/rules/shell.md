@@ -128,6 +128,14 @@ no heading. The shell is unchanged apart from two additions:
   `false` elsewhere (open at first). The group holding the page on screen always opens (`useDisclosure`). A closed group shows
   "N mục" beside its chevron (`catalogList.groups.count`). The state is kept for the session, not across reloads.
 - Never give a heading to a single entry other than "Chứng từ". Test: `tests/client/business-module-menu.test.ts`.
+- Nhóm Kế toán (U11-D, 2026-11-29): "Chứng từ" holds only what is written every day (Phiếu kế toán, Chứng từ thanh toán, Phiếu
+  nhắc nợ, Yêu cầu thanh toán); the rest follow ERPNext's Accounting workspace: "Ngân hàng" (`accountingBankWork`: Đối chiếu
+  ngân hàng, Nhập sao kê, Ngày tiền về) and "Công cụ" (`accountingTools`: Đối trừ công nợ, Tiến trình đối trừ tự động, Ghi lại
+  sổ cái, Ghi lại sổ công nợ, Công nợ đầu kỳ, Kết chuyển cuối kỳ), then "Báo cáo", "Danh mục". Name a new group so it does
+  not end in `Documents`, or it becomes an always-open section. A section stays at 5 entries or fewer: a sixth goes in the group
+  it belongs to, or in a new collapsible one.
+- A menu label, page title and page-permission name is the short Vietnamese name ("Ghi lại sổ cái", "Phiếu nhắc nợ"); the
+  English name lives in the en-US locale only, never in brackets in vi-VN.
 
 ### Document view access
 

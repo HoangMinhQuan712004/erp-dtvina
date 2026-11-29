@@ -95,7 +95,7 @@ const rowOptions = {
 };
 
 export const repostAccountingLedger = {
-  title: 'Ghi lại sổ cái (Repost Accounting Ledger)',
+  title: 'Ghi lại sổ cái',
   lines: { vouchers: 'Chứng từ' },
   fields: {
     deleteCancelledEntries: 'Xoá các bút toán đã huỷ',
@@ -118,7 +118,7 @@ export const repostAccountingLedger = {
 };
 
 export const repostPaymentLedger = {
-  title: 'Ghi lại sổ công nợ (Repost Payment Ledger)',
+  title: 'Ghi lại sổ công nợ',
   lines: { repostVouchers: 'Chứng từ' },
   fields: {
     postingDate: 'Ngày hạch toán',

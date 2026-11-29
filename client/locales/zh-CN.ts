@@ -6,6 +6,7 @@ import * as accountingControls from './accounting-controls/zh-CN.js';
 import * as accountingDimension from './accounting-dimension/zh-CN.js';
 import * as accountingB12 from './accounting-b12/zh-CN.js';
 import * as accountingB13 from './accounting-b13/zh-CN.js';
+import * as accountingB13Ui from './accounting-b13-ui/zh-CN.js';
 import * as accountingB14 from './accounting-b14/zh-CN.js';
 import * as accountingB15Ui from './accounting-b15-ui/zh-CN.js';
 import * as accountingB15 from './accounting-b15/zh-CN.js';
@@ -19,8 +20,8 @@ import * as catalogForm from './catalog-form/zh-CN.js';
 import * as accountingJournal from './accounting-journal/zh-CN.js';
 import * as accountingClosing from './accounting-closing/zh-CN.js';
 import * as listToolbar from './list-toolbar/zh-CN.js';
-import * as accountingReports from './accounting-reports/zh-CN.js';
 import * as catalogList from './catalog-list/zh-CN.js';
+import * as accountingReports from './accounting-reports/zh-CN.js';
 import notificationSettings from './notification-settings/zh-CN.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/zh-CN.js';
 import type { AppResource } from './en-US.js';
@@ -680,10 +681,10 @@ const zhCN: AppResource = {
   accountingJournal: accountingJournal.messages,
   accountingClosing: accountingClosing.messages,
   listToolbar: listToolbar.messages,
+  catalogList: catalogList.messages,
   accountingReconciliation: accountingPayment.reconciliation,
   accountingBank: accountingB15Ui.messages,
   accountingReports: accountingReports.messages,
-  catalogList: catalogList.messages,
   accountingDocument: {
     ledger: {
       tab: '分录',
@@ -853,6 +854,8 @@ const zhCN: AppResource = {
       accountingBanking: '银行与付款',
       accountingTaxes: '税',
       accountingDocuments: '单据',
+      accountingBankWork: '银行',
+      accountingTools: '工具',
       salesDocuments: '单据',
       purchasingDocuments: '单据',
       ...accountingDimension.catalogGroups,
@@ -1359,14 +1362,14 @@ const zhCN: AppResource = {
     },
     types: {
       accountingPeriod: accountingPeriod.catalogType,
-      uom: '计量单位',
-      itemGroup: '物料组',
       ...accountingDimension.catalogTypes,
       ...accountingB12.catalogTypes,
       ...accountingB13.catalogTypes,
       ...accountingB14.catalogTypes,
       ...accountingB15.catalogTypes,
       ...accountingB16.catalogTypes,
+      uom: '计量单位',
+      itemGroup: '物料组',
       warehouse: '仓库',
       customerGroup: '客户组',
       territory: '区域',
@@ -1375,7 +1378,6 @@ const zhCN: AppResource = {
       customer: '客户',
       account: '会计科目',
       costCenter: '成本中心',
-      ...accountingDimension.catalogTypes,
       fiscalYear: '会计年度',
       paymentTerm: '付款条款',
       paymentTermsTemplate: '付款条款模板',
@@ -1390,10 +1392,10 @@ const zhCN: AppResource = {
     },
     fields: {
       ...accountingPeriod.catalogFields,
-      name: '名称',
       ...accountingDimension.catalogFields,
-      ...accountingB12.catalogFields,
       ...accountingB15.catalogFields,
+      ...accountingB12.catalogFields,
+      name: '名称',
       address: '地址',
       itemGroup: '物料组',
       uom: '计量单位',
@@ -1403,7 +1405,6 @@ const zhCN: AppResource = {
       price: '价格',
       customerType: '类型',
       customerGroup: '客户组',
-      ...accountingDimension.catalogFields,
       territory: '区域',
       taxId: '税号',
       contactName: '联系人',
@@ -1511,8 +1512,8 @@ const zhCN: AppResource = {
     lines: {
       ...accountingPeriod.catalogLines,
       ...accountingDimension.catalogLines,
-      ...accountingB12.catalogLines,
       ...accountingB15.catalogLines,
+      ...accountingB12.catalogLines,
       items: '价格明细',
       accounts: '默认科目',
       creditLimits: '应收款',
@@ -1523,13 +1524,12 @@ const zhCN: AppResource = {
       itemDefaults: '会计默认值',
       itemGroupDefaults: '会计默认值',
       itemTaxes: '商品税',
-      ...accountingDimension.catalogLines,
       itemGroupTaxes: '商品组税',
     },
-      ...accountingDimension.catalogOptions,
-      ...accountingB12.catalogOptions,
-      ...accountingB15.catalogOptions,
     options: {
+      ...accountingDimension.catalogOptions,
+      ...accountingB15.catalogOptions,
+      ...accountingB12.catalogOptions,
       modeType: {
         cash: '现金',
         bank: '银行',
@@ -1540,7 +1540,6 @@ const zhCN: AppResource = {
         supplier: '供应商',
       },
       chargeType: {
-      ...accountingDimension.catalogOptions,
         actual: '实际',
         onNetTotal: '按净总额',
         onPreviousRowAmount: '按上一行金额',
@@ -1773,115 +1772,66 @@ const zhCN: AppResource = {
       ACCOUNTING_GL_SINGLE_ENTRY: '单据只生成一条分录，至少需要两条。',
       ACCOUNTING_GL_UNBALANCED: '借方合计与贷方合计不相等。',
       ACCOUNTING_GL_ZERO_AMOUNT: '每条分录都需要借方或贷方金额。',
-      ACCOUNTING_JE_NO_ACCOUNTS:
-        '记账凭证至少需要一行分录。',
+      ACCOUNTING_JE_NO_ACCOUNTS: '记账凭证至少需要一行分录。',
       ACCOUNTING_JE_PARTY_TYPE_MISMATCH:
         '往来类型与科目类型不符（客户对应应收，供应商对应应付）。',
-      ACCOUNTING_JE_SUPPLIER_BLOCKED:
-        '该供应商已被禁止付款，无法制单。',
-      ACCOUNTING_JE_ADVANCE_ORDER:
-        '针对销售或采购订单的付款必须标记为预付。',
-      ACCOUNTING_JE_ADVANCE_CUSTOMER_DEBIT:
-        '客户预付款必须记贷方。',
-      ACCOUNTING_JE_ADVANCE_SUPPLIER_CREDIT:
-        '预付供应商的款项必须记借方。',
-      ACCOUNTING_JE_MULTI_CURRENCY:
-        '此阶段暂不能使用外币科目。',
-      ACCOUNTING_JE_BOTH_SIDES:
-        '一行不能同时有借方和贷方。',
-      ACCOUNTING_SETTINGS_ROUNDING_METHOD: '舍入方式必须是 bankers 或 commercial。',
+      ACCOUNTING_JE_SUPPLIER_BLOCKED: '该供应商已被禁止付款，无法制单。',
+      ACCOUNTING_JE_ADVANCE_ORDER: '针对销售或采购订单的付款必须标记为预付。',
+      ACCOUNTING_JE_ADVANCE_CUSTOMER_DEBIT: '客户预付款必须记贷方。',
+      ACCOUNTING_JE_ADVANCE_SUPPLIER_CREDIT: '预付供应商的款项必须记借方。',
+      ACCOUNTING_JE_MULTI_CURRENCY: '此阶段暂不能使用外币科目。',
+      ACCOUNTING_JE_BOTH_SIDES: '一行不能同时有借方和贷方。',
+      ACCOUNTING_SETTINGS_ROUNDING_METHOD:
+        '舍入方式必须是 bankers 或 commercial。',
       ACCOUNTING_PE_PAYMENT_TYPE_INVALID:
         '付款类型必须是收款、付款或内部转账。',
-      ACCOUNTING_PE_PARTY_REQUIRED:
-        '请选择往来方。',
-      ACCOUNTING_PE_PARTY_INVALID:
-        '该往来方不存在，或不是客户/供应商。',
-      ACCOUNTING_PE_PARTY_DISABLED:
-        '该往来方已停用。',
-      ACCOUNTING_PE_PARTY_BLOCKED:
-        '该往来方被禁止付款。',
-      ACCOUNTING_PE_MODE_OF_PAYMENT_DISABLED:
-        '该付款方式已停用。',
-      ACCOUNTING_PE_ACCOUNT_REQUIRED:
-        '请选择科目。',
-      ACCOUNTING_PE_ACCOUNT_INVALID:
-        '科目必须是启用的明细科目。',
-      ACCOUNTING_PE_ACCOUNT_SAME:
-        '付款账户与收款账户必须不同。',
+      ACCOUNTING_PE_PARTY_REQUIRED: '请选择往来方。',
+      ACCOUNTING_PE_PARTY_INVALID: '该往来方不存在，或不是客户/供应商。',
+      ACCOUNTING_PE_PARTY_DISABLED: '该往来方已停用。',
+      ACCOUNTING_PE_PARTY_BLOCKED: '该往来方被禁止付款。',
+      ACCOUNTING_PE_MODE_OF_PAYMENT_DISABLED: '该付款方式已停用。',
+      ACCOUNTING_PE_ACCOUNT_REQUIRED: '请选择科目。',
+      ACCOUNTING_PE_ACCOUNT_INVALID: '科目必须是启用的明细科目。',
+      ACCOUNTING_PE_ACCOUNT_SAME: '付款账户与收款账户必须不同。',
       ACCOUNTING_PE_ADVANCE_ACCOUNT_REQUIRED: '请设置公司默认的预收预付科目，或往来方的预收预付科目。',
-      ACCOUNTING_PE_ACCOUNT_PARTY_TYPE:
-        '往来科目：客户用应收，供应商用应付。',
-      ACCOUNTING_PE_CURRENCY:
-        '科目币种与公司币种不同。',
-      ACCOUNTING_PE_AMOUNT_REQUIRED:
-        '请输入金额。',
-      ACCOUNTING_PE_AMOUNT_NEGATIVE:
-        '金额必须大于零。',
-      ACCOUNTING_PE_RECEIVED_EXCEEDS_PAID:
-        '收款金额不能大于付款金额。',
-      ACCOUNTING_PE_NO_FISCAL_YEAR:
-        '记账日期不在任何会计年度内。',
-      ACCOUNTING_PE_CHEQUE_REQUIRED:
-        '银行交易必须填写单据号和日期。',
+      ACCOUNTING_PE_ACCOUNT_PARTY_TYPE: '往来科目：客户用应收，供应商用应付。',
+      ACCOUNTING_PE_CURRENCY: '科目币种与公司币种不同。',
+      ACCOUNTING_PE_AMOUNT_REQUIRED: '请输入金额。',
+      ACCOUNTING_PE_AMOUNT_NEGATIVE: '金额必须大于零。',
+      ACCOUNTING_PE_RECEIVED_EXCEEDS_PAID: '收款金额不能大于付款金额。',
+      ACCOUNTING_PE_NO_FISCAL_YEAR: '记账日期不在任何会计年度内。',
+      ACCOUNTING_PE_CHEQUE_REQUIRED: '银行交易必须填写单据号和日期。',
       ACCOUNTING_PE_NEGATIVE_OUTSTANDING_RECEIVE:
         '不能对负的未结金额向客户收款。',
-      ACCOUNTING_PE_DIFFERENCE_NOT_ZERO:
-        '差额为零才能审批。',
+      ACCOUNTING_PE_DIFFERENCE_NOT_ZERO: '差额为零才能审批。',
       ACCOUNTING_PE_EXCHANGE_ACCOUNT_REQUIRED:
         '请在公司设置中指定银行手续费科目和成本中心，以核算差额。',
-      ACCOUNTING_PE_REFERENCE_TYPE_INVALID:
-        '该往来方不能对此类单据付款。',
-      ACCOUNTING_PE_REFERENCE_REQUIRED:
-        '请填写引用单据的类型和编号。',
-      ACCOUNTING_PE_REFERENCE_NOT_FOUND:
-        '该单据不存在。',
-      ACCOUNTING_PE_REFERENCE_NOT_APPROVED:
-        '该单据须先审批。',
-      ACCOUNTING_PE_REFERENCE_PARTY_MISMATCH:
-        '该单据属于其他往来方。',
-      ACCOUNTING_PE_REFERENCE_PARTY_ACCOUNT:
-        '该单据使用的应收/应付科目不同。',
-      ACCOUNTING_PE_REFERENCE_ON_HOLD:
-        '该发票已被搁置。',
-      ACCOUNTING_PE_REFERENCE_UNAVAILABLE:
-        '暂不支持对此类单据付款。',
-      ACCOUNTING_PE_REFERENCE_DUPLICATE:
-        '同一单据与付款期限重复。',
-      ACCOUNTING_PE_REFERENCE_ORDER_STATE:
-        '该订单已关闭或已全额开票。',
-      ACCOUNTING_PE_ALLOCATED_EXCEEDS_OUTSTANDING:
-        '分配金额超过未结金额。',
+      ACCOUNTING_PE_REFERENCE_TYPE_INVALID: '该往来方不能对此类单据付款。',
+      ACCOUNTING_PE_REFERENCE_REQUIRED: '请填写引用单据的类型和编号。',
+      ACCOUNTING_PE_REFERENCE_NOT_FOUND: '该单据不存在。',
+      ACCOUNTING_PE_REFERENCE_NOT_APPROVED: '该单据须先审批。',
+      ACCOUNTING_PE_REFERENCE_PARTY_MISMATCH: '该单据属于其他往来方。',
+      ACCOUNTING_PE_REFERENCE_PARTY_ACCOUNT: '该单据使用的应收/应付科目不同。',
+      ACCOUNTING_PE_REFERENCE_ON_HOLD: '该发票已被搁置。',
+      ACCOUNTING_PE_REFERENCE_UNAVAILABLE: '暂不支持对此类单据付款。',
+      ACCOUNTING_PE_REFERENCE_DUPLICATE: '同一单据与付款期限重复。',
+      ACCOUNTING_PE_REFERENCE_ORDER_STATE: '该订单已关闭或已全额开票。',
+      ACCOUNTING_PE_ALLOCATED_EXCEEDS_OUTSTANDING: '分配金额超过未结金额。',
       ACCOUNTING_PE_ALLOCATED_EXCEEDS_TERM:
         '分配金额超过该付款期限的未结金额。',
-      ACCOUNTING_PE_ALLOCATED_ORDER_TOTAL:
-        '预付款不能超过订单总额。',
+      ACCOUNTING_PE_ALLOCATED_ORDER_TOTAL: '预付款不能超过订单总额。',
       ACCOUNTING_PE_PAYMENT_TERM_REQUIRED:
         '该发票按付款期限收款，请选择付款期限。',
-      ACCOUNTING_PE_PAYMENT_TERM_UNKNOWN:
-        '发票没有该付款期限。',
-      ACCOUNTING_PE_DEDUCTION_ACCOUNT_REQUIRED:
-        '请选择扣减科目。',
-      ACCOUNTING_PE_DEDUCTION_ACCOUNT_INVALID:
-        '扣减科目必须是启用的明细科目。',
-      ...accountingDimension.errors,
-      ...accountingB12.errors,
-      ...accountingB13.errors,
-      ...accountingB14.errors,
-      ...accountingB15.errors,
-      ...accountingB16.errors,
-      ACCOUNTING_PE_TAX_ACCOUNT_REQUIRED:
-        '请选择税费科目。',
-      ACCOUNTING_PE_TAX_ACCOUNT_INVALID:
-        '税费科目必须是启用的明细科目。',
-      ACCOUNTING_PE_TAX_ROW_REFERENCE_FIRST_ROW:
-        '第一行税费不能按上一行计算。',
-      ACCOUNTING_PE_TAX_ROW_REFERENCE_FORWARD:
-        '税费行只能引用其之前的行。',
-      ACCOUNTING_PE_TAX_INCLUDED_ACTUAL:
-        '实际金额类税费不能含在付款金额内。',
+      ACCOUNTING_PE_PAYMENT_TERM_UNKNOWN: '发票没有该付款期限。',
+      ACCOUNTING_PE_DEDUCTION_ACCOUNT_REQUIRED: '请选择扣减科目。',
+      ACCOUNTING_PE_DEDUCTION_ACCOUNT_INVALID: '扣减科目必须是启用的明细科目。',
+      ACCOUNTING_PE_TAX_ACCOUNT_REQUIRED: '请选择税费科目。',
+      ACCOUNTING_PE_TAX_ACCOUNT_INVALID: '税费科目必须是启用的明细科目。',
+      ACCOUNTING_PE_TAX_ROW_REFERENCE_FIRST_ROW: '第一行税费不能按上一行计算。',
+      ACCOUNTING_PE_TAX_ROW_REFERENCE_FORWARD: '税费行只能引用其之前的行。',
+      ACCOUNTING_PE_TAX_INCLUDED_ACTUAL: '实际金额类税费不能含在付款金额内。',
       ACCOUNTING_PE_INVOICE_HAS_PAYMENTS:
         '该发票已有审批的付款单，请先取消付款单。',
-      ...accountingDimension.errors,
       ACCOUNTING_RECON_PARTY_REQUIRED: '请选择要核销的往来单位。',
       ACCOUNTING_RECON_ACCOUNT_REQUIRED: '请选择应收或应付科目。',
       ACCOUNTING_RECON_ACCOUNT_INVALID: '该科目不是应收或应付科目。',
@@ -1914,6 +1864,12 @@ const zhCN: AppResource = {
       ACCOUNTING_RECON_UNRECONCILE_NO_CANCEL: '取消核销单不能作废。',
       ...accountingControls.errors,
       ...accountingPeriod.errors,
+      ...accountingDimension.errors,
+      ...accountingB12.errors,
+      ...accountingB13.errors,
+      ...accountingB14.errors,
+      ...accountingB15.errors,
+      ...accountingB16.errors,
       ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED: '付款单未分配金额不足。',
       ACCOUNTING_SI_PARTY_REQUIRED: '请选择客户。',
       ACCOUNTING_SI_PARTY_DISABLED: '该客户已停用。',
@@ -1938,17 +1894,20 @@ const zhCN: AppResource = {
       ACCOUNTING_SI_QTY_ZERO: '数量不能为零。',
       ACCOUNTING_SI_QTY_NOT_WHOLE: '该计量单位只允许整数数量。',
       ACCOUNTING_SI_PAYMENT_SCHEDULE_TOTAL: '付款计划合计必须等于应付金额。',
-      ACCOUNTING_SI_PAYMENT_SCHEDULE_DUPLICATE_DUE_DATE: '两行付款计划的到期日相同。',
-      ACCOUNTING_SI_PAYMENT_SCHEDULE_DISCOUNT_DATE: '折扣截止日不能晚于到期日。',
-      ACCOUNTING_SI_PAYMENT_SCHEDULE_DUE_BEFORE_DATE: '到期日不能早于记账日期。',
-      ACCOUNTING_SI_PAYMENT_TERMS_PORTION_TOTAL: '付款条款的比例合计必须为 100。',
-      ACCOUNTING_SI_ADVANCE_REFERENCE_REQUIRED: '请填写该预付款对应的付款单或分录。',
+      ACCOUNTING_SI_PAYMENT_SCHEDULE_DUPLICATE_DUE_DATE:
+        '两行付款计划的到期日相同。',
+      ACCOUNTING_SI_PAYMENT_SCHEDULE_DISCOUNT_DATE:
+        '折扣截止日不能晚于到期日。',
+      ACCOUNTING_SI_PAYMENT_SCHEDULE_DUE_BEFORE_DATE:
+        '到期日不能早于记账日期。',
+      ACCOUNTING_SI_PAYMENT_TERMS_PORTION_TOTAL:
+        '付款条款的比例合计必须为 100。',
+      ACCOUNTING_SI_ADVANCE_REFERENCE_REQUIRED:
+        '请填写该预付款对应的付款单或分录。',
       ACCOUNTING_SI_ADVANCE_NOT_AVAILABLE:
         '该付款单未审批，不能作为预付款抵扣。',
-      ACCOUNTING_SI_ADVANCE_EXCEEDS_UNALLOCATED:
-        '付款单剩余未分配金额不足。',
-      ACCOUNTING_SI_ADVANCE_PARTY_MISMATCH:
-        '该付款单属于其他往来方。',
+      ACCOUNTING_SI_ADVANCE_EXCEEDS_UNALLOCATED: '付款单剩余未分配金额不足。',
+      ACCOUNTING_SI_ADVANCE_PARTY_MISMATCH: '该付款单属于其他往来方。',
       ACCOUNTING_SI_ADVANCE_EXCEEDS_TOTAL: '预付款合计不能超过销售发票合计。',
       ACCOUNTING_SI_RETURN_AGAINST_NOT_FOUND: '退货所指的发票不存在。',
       ACCOUNTING_SI_RETURN_AGAINST_NOT_APPROVED: '退货所指的发票尚未批准。',
@@ -2002,17 +1961,20 @@ const zhCN: AppResource = {
       ACCOUNTING_PI_QTY_ZERO: '数量不能为零。',
       ACCOUNTING_PI_QTY_NOT_WHOLE: '该计量单位只允许整数数量。',
       ACCOUNTING_PI_PAYMENT_SCHEDULE_TOTAL: '付款计划合计必须等于应付金额。',
-      ACCOUNTING_PI_PAYMENT_SCHEDULE_DUPLICATE_DUE_DATE: '两行付款计划的到期日相同。',
-      ACCOUNTING_PI_PAYMENT_SCHEDULE_DISCOUNT_DATE: '折扣截止日不能晚于到期日。',
-      ACCOUNTING_PI_PAYMENT_SCHEDULE_DUE_BEFORE_DATE: '到期日不能早于记账日期。',
-      ACCOUNTING_PI_PAYMENT_TERMS_PORTION_TOTAL: '付款条款的比例合计必须为 100。',
-      ACCOUNTING_PI_ADVANCE_REFERENCE_REQUIRED: '请填写该预付款对应的付款单或分录。',
+      ACCOUNTING_PI_PAYMENT_SCHEDULE_DUPLICATE_DUE_DATE:
+        '两行付款计划的到期日相同。',
+      ACCOUNTING_PI_PAYMENT_SCHEDULE_DISCOUNT_DATE:
+        '折扣截止日不能晚于到期日。',
+      ACCOUNTING_PI_PAYMENT_SCHEDULE_DUE_BEFORE_DATE:
+        '到期日不能早于记账日期。',
+      ACCOUNTING_PI_PAYMENT_TERMS_PORTION_TOTAL:
+        '付款条款的比例合计必须为 100。',
+      ACCOUNTING_PI_ADVANCE_REFERENCE_REQUIRED:
+        '请填写该预付款对应的付款单或分录。',
       ACCOUNTING_PI_ADVANCE_NOT_AVAILABLE:
         '该付款单未审批，不能作为预付款抵扣。',
-      ACCOUNTING_PI_ADVANCE_EXCEEDS_UNALLOCATED:
-        '付款单剩余未分配金额不足。',
-      ACCOUNTING_PI_ADVANCE_PARTY_MISMATCH:
-        '该付款单属于其他往来方。',
+      ACCOUNTING_PI_ADVANCE_EXCEEDS_UNALLOCATED: '付款单剩余未分配金额不足。',
+      ACCOUNTING_PI_ADVANCE_PARTY_MISMATCH: '该付款单属于其他往来方。',
       ACCOUNTING_PI_ADVANCE_EXCEEDS_TOTAL: '预付款合计不能超过采购发票合计。',
       ACCOUNTING_PI_RETURN_AGAINST_NOT_FOUND: '退货所指的发票不存在。',
       ACCOUNTING_PI_RETURN_AGAINST_NOT_APPROVED: '退货所指的发票尚未批准。',
@@ -2024,69 +1986,58 @@ const zhCN: AppResource = {
       ACCOUNTING_PI_RETURN_ITEM_NOT_FOUND: '该物料不在原发票上。',
       ACCOUNTING_PI_RETURN_QTY_EXCEEDED: '退货数量不能超过原发票数量。',
       ACCOUNTING_PI_RETURN_RATE_EXCEEDED: '退货单价不能高于原发票单价。',
-      ACCOUNTING_PI_TAX_ROW_REFERENCE_FIRST_ROW: '第一行税费不能基于前一行计算。',
+      ACCOUNTING_PI_TAX_ROW_REFERENCE_FIRST_ROW:
+        '第一行税费不能基于前一行计算。',
       ACCOUNTING_PI_TAX_ROW_REFERENCE_FORWARD: '税行只能参照其上方的行。',
       ACCOUNTING_PI_TAX_ROW_REFERENCE_MISSING: '请填写该税费所基于的行。',
       ACCOUNTING_PI_TAX_ROW_REFERENCE_NOT_ALLOWED: '该计费类型不参照其他行。',
       ACCOUNTING_PI_INCLUSIVE_TAX_ACTUAL: '含税价中的税不能是实际金额。',
-      ACCOUNTING_PI_INCLUSIVE_TAX_PREVIOUS_ROW: '含税价中的税不能基于前一行合计。',
-      ACCOUNTING_PI_INCLUSIVE_TAX_VALUATION: '含税价中的税不能是计入成本的费用。',
+      ACCOUNTING_PI_INCLUSIVE_TAX_PREVIOUS_ROW:
+        '含税价中的税不能基于前一行合计。',
+      ACCOUNTING_PI_INCLUSIVE_TAX_VALUATION:
+        '含税价中的税不能是计入成本的费用。',
       ACCOUNTING_PI_DISCOUNT_EXCEEDS_TOTAL: '额外折扣不能超过合计。',
       ACCOUNTING_PI_CONVERSION_RATE_REQUIRED: '请输入汇率。',
       ACCOUNTING_PI_ITEM_WISE_TAX_MISMATCH: '按物料的税额与税行不一致。',
       ACCOUNTING_PI_CALCULATION: '无法计算该采购发票的金额。',
       ACCOUNTING_PI_ROUND_OFF_ACCOUNT_REQUIRED: '请在会计设置中设置舍入科目。',
-      ACCOUNTING_PI_ROUND_OFF_OPENING_REQUIRED: '请在会计设置中设置期初分录的舍入科目。',
+      ACCOUNTING_PI_ROUND_OFF_OPENING_REQUIRED:
+        '请在会计设置中设置期初分录的舍入科目。',
       ACCOUNTING_PI_BILL_NO_DUPLICATE: '该供应商已有相同发票号的采购发票。',
-      ACCOUNTING_PI_PAID_ACCOUNT_REQUIRED: '请选择立即付款所用的现金或银行科目。',
+      ACCOUNTING_PI_PAID_ACCOUNT_REQUIRED:
+        '请选择立即付款所用的现金或银行科目。',
       ACCOUNTING_PI_PAID_AMOUNT_EXCEEDS: '已付金额不能超过发票合计。',
       ACCOUNTING_PI_WRITE_OFF_ACCOUNT_REQUIRED: '请选择核销科目。',
       ACCOUNTING_PI_HOLD_RELEASE_DATE: '解除日期必须晚于今天。',
       ACCOUNTING_PI_HOLD_RETURN: '退货不能被暂挂。',
       ACCOUNTING_PI_HOLD_NOT_APPROVED: '发票批准后才能暂挂。',
       ACCOUNTING_PI_HOLD_NO_OUTSTANDING: '该发票已无未结金额，无需暂挂。',
-      ACCOUNTING_JE_UNBALANCED:
-        '凭证的借方合计与贷方合计必须相等。',
-      ACCOUNTING_JE_CHEQUE_REQUIRED:
-        '银行凭证必须填写银行单据号和日期。',
-      ACCOUNTING_JE_CHEQUE_NO_REQUIRED:
-        '填了银行单据日期就必须有单据号。',
-      ACCOUNTING_JE_CHEQUE_DATE_REQUIRED:
-        '填了银行单据号就必须有单据日期。',
-      ACCOUNTING_JE_REFERENCE_UNAVAILABLE:
-        '系统中还没有这种引用单据。',
-      ACCOUNTING_JE_REFERENCE_INVALID:
-        '引用的单据不存在。',
-      ACCOUNTING_JE_REFERENCE_SELF:
-        '一行不能引用本凭证自身。',
+      ACCOUNTING_JE_UNBALANCED: '凭证的借方合计与贷方合计必须相等。',
+      ACCOUNTING_JE_CHEQUE_REQUIRED: '银行凭证必须填写银行单据号和日期。',
+      ACCOUNTING_JE_CHEQUE_NO_REQUIRED: '填了银行单据日期就必须有单据号。',
+      ACCOUNTING_JE_CHEQUE_DATE_REQUIRED: '填了银行单据号就必须有单据日期。',
+      ACCOUNTING_JE_REFERENCE_UNAVAILABLE: '系统中还没有这种引用单据。',
+      ACCOUNTING_JE_REFERENCE_INVALID: '引用的单据不存在。',
+      ACCOUNTING_JE_REFERENCE_SELF: '一行不能引用本凭证自身。',
       ACCOUNTING_JE_REFERENCE_DIRECTION:
         '资产类科目只有记贷方时才能引用单据，负债类科目只有记借方时才能引用。',
       ACCOUNTING_JE_REFERENCE_ACCOUNT_MISSING:
         '被引用的凭证没有此科目，或已核销到其他单据。',
       ACCOUNTING_JE_REFERENCE_NO_UNMATCHED:
         '被引用的凭证没有方向正确的未核销行。',
-      ACCOUNTING_JE_REFERENCE_NOT_APPROVED:
-        '引用的单据尚未审批。',
-      ACCOUNTING_JE_REFERENCE_PARTY_ACCOUNT:
-        '往来单位或科目与引用单据不一致。',
-      ACCOUNTING_JE_REFERENCE_OUTSTANDING:
-        '金额超过引用单据的未结金额。',
-      ACCOUNTING_JE_REFERENCE_BLOCKED:
-        '引用的发票已被暂扣。',
+      ACCOUNTING_JE_REFERENCE_NOT_APPROVED: '引用的单据尚未审批。',
+      ACCOUNTING_JE_REFERENCE_PARTY_ACCOUNT: '往来单位或科目与引用单据不一致。',
+      ACCOUNTING_JE_REFERENCE_OUTSTANDING: '金额超过引用单据的未结金额。',
+      ACCOUNTING_JE_REFERENCE_BLOCKED: '引用的发票已被暂扣。',
       ACCOUNTING_JE_ORDER_DIRECTION:
         '销售订单只能引用贷方，采购订单只能引用借方。',
-      ACCOUNTING_JE_ORDER_STATE:
-        '引用的订单已全部开票或已关闭。',
-      ACCOUNTING_JE_ORDER_ADVANCE_TOTAL:
-        '预付款合计超过订单总额。',
-      ACCOUNTING_JE_REVERSAL_SOURCE_NOT_APPROVED:
-        '只有已批准的凭证才能冲销。',
+      ACCOUNTING_JE_ORDER_STATE: '引用的订单已全部开票或已关闭。',
+      ACCOUNTING_JE_ORDER_ADVANCE_TOTAL: '预付款合计超过订单总额。',
+      ACCOUNTING_JE_REVERSAL_SOURCE_NOT_APPROVED: '只有已批准的凭证才能冲销。',
       ACCOUNTING_JE_REVERSAL_OF_REVERSAL:
         '此凭证本身已是冲销凭证，请直接取消而不是再冲销。',
-      ACCOUNTING_JE_REVERSAL_EXISTS:
-        '此凭证已有一张冲销凭证。',
-      ACCOUNTING_JE_REVERSAL_SOURCE_NOT_FOUND:
-        '找不到要冲销的凭证。',
+      ACCOUNTING_JE_REVERSAL_EXISTS: '此凭证已有一张冲销凭证。',
+      ACCOUNTING_JE_REVERSAL_SOURCE_NOT_FOUND: '找不到要冲销的凭证。',
       ACCOUNTING_CHART_HAS_ENTRIES: '公司已有交易，不能替换科目表。',
       ACCOUNTING_CHART_FILE:
         '文件不符合模板：请使用含8个标准列的 .csv 或 .xlsx。',
@@ -3161,30 +3112,6 @@ const zhCN: AppResource = {
         accountType: '科目类型',
         paymentTermOutstanding: '期限未结金额',
         reconcileEffectOn: '核销生效日',
-    costCenterAllocation: accountingDimension.costCenterAllocation,
-    dimension: accountingDimension.dimension,
-    repostAccountingLedger: accountingB12.repostAccountingLedger,
-    repostPaymentLedger: accountingB12.repostPaymentLedger,
-    repostScreen: accountingB12.repostScreen,
-    ledgerMergeScreen: accountingB12.ledgerMergeScreen,
-    dunningType: accountingB13.dunningType,
-    dunning: accountingB13.dunning,
-    paymentRequest: {
-      ...accountingB13.paymentRequest,
-      lines: {
-        ...accountingB13.paymentRequest.lines,
-        ...accountingB14.paymentRequestLines,
-      },
-    },
-    bankTransaction: accountingB15.bankTransaction,
-    bankTransactionRule: accountingB15.bankTransactionRule,
-    bankAccountBalance: accountingB15.bankAccountBalance,
-    financialReport: accountingB16.financialReport,
-    journalEntryTemplate: accountingB14.journalEntryTemplate,
-    autoRepeat: accountingB14.autoRepeat,
-    subscriptionPlan: accountingB14.subscriptionPlan,
-    subscription: accountingB14.subscription,
-    processPaymentReconciliation: accountingB13.processPaymentReconciliation,
         advanceVoucherType: '预付订单类型',
         advanceVoucherNo: '预付订单',
         paymentTermDiscount: '提前付款折扣',
@@ -3198,8 +3125,6 @@ const zhCN: AppResource = {
         taxAmount: '税额',
         total: '累计',
         baseTaxAmount: '税额（公司币种）',
-    costCenterAllocation: accountingDimension.costCenterAllocation,
-    dimension: accountingDimension.dimension,
         baseTotal: '累计（公司币种）',
         addDeductTax: '加或减',
         includedInPaidAmount: '含在付款金额内',
@@ -3237,6 +3162,35 @@ const zhCN: AppResource = {
       },
     },
     periodClosingVoucher: accountingPeriod.periodClosingVoucher,
+    costCenterAllocation: accountingDimension.costCenterAllocation,
+    dimension: accountingDimension.dimension,
+    repostAccountingLedger: accountingB12.repostAccountingLedger,
+    repostPaymentLedger: accountingB12.repostPaymentLedger,
+    repostScreen: accountingB12.repostScreen,
+    ledgerMergeScreen: accountingB12.ledgerMergeScreen,
+    dunningType: accountingB13.dunningType,
+    dunning: accountingB13.dunning,
+    paymentRequest: {
+      ...accountingB13.paymentRequest,
+      lines: {
+        ...accountingB13.paymentRequest.lines,
+        ...accountingB14.paymentRequestLines,
+      },
+    },
+    bankTransaction: accountingB15.bankTransaction,
+    bankTransactionRule: accountingB15.bankTransactionRule,
+    bankAccountBalance: accountingB15.bankAccountBalance,
+    financialReport: accountingB16.financialReport,
+    journalEntryTemplate: accountingB14.journalEntryTemplate,
+    autoRepeat: accountingB14.autoRepeat,
+    subscriptionPlan: accountingB14.subscriptionPlan,
+    subscription: accountingB14.subscription,
+    processPaymentReconciliation: accountingB13.processPaymentReconciliation,
+    dunningScreen: accountingB13Ui.dunningScreen,
+    paymentRequestScreen: accountingB13Ui.paymentRequestScreen,
+    letterDialog: accountingB13Ui.letterDialog,
+    autoReconcileScreen: accountingB13Ui.autoReconcileScreen,
+    b13Invoice: accountingB13Ui.b13Invoice,
     journalEntry: {
       title: '记账凭证',
       lines: { accounts: '分录行' },
@@ -3368,14 +3322,6 @@ const zhCN: AppResource = {
         paymentTerms: '默认付款条款模板',
         defaultIncomeAccount: '默认收入科目',
         defaultExpenseAccount: '默认销货成本科目',
-        ignoreAccountClosingBalance: '报表忽略关账余额',
-        enableAccountingDimensions: '在单据上启用会计维度',
-        disableIncludeDimensions: '总账默认隐藏维度列',
-        pcvJobTimeout: '结转任务超时',
-        enablePartyMatching: '按往来方匹配银行交易',
-        enableFuzzyMatching: '匹配相似的摘要',
-        automaticallyRunRulesOnUnreconciledTransactions: '对每笔新交易运行规则',
-        transferMatchDays: '匹配转账的天数',
         defaultDiscountAccount: '默认付款折扣科目',
         writeOffAccount: '核销科目',
         bankChargesAccount: '银行手续费科目',
@@ -3401,6 +3347,7 @@ const zhCN: AppResource = {
         taxes: '税',
         credit: '额度和逾期',
         reports: '账簿和报表',
+        reconcile: '自动核销',
         bank: '银行对账',
       },
       fields: {
@@ -3424,6 +3371,18 @@ const zhCN: AppResource = {
         defaultAgeingRange: '默认账龄区间',
         generalLedgerRemarksLength: '总账备注长度',
         receivablePayableRemarksLength: '往来账备注长度',
+        ignoreAccountClosingBalance: '报表忽略关账余额',
+        enableAccountingDimensions: '在单据上启用会计维度',
+        disableIncludeDimensions: '总账默认隐藏维度列',
+        pcvJobTimeout: '结转任务超时',
+        repostAllowedTypes: '允许重新过账的单据类型',
+        autoReconcilePayments: '自动核销付款',
+        autoReconciliationJobTrigger: '每隔多久检查等待中的核销单',
+        reconciliationQueueSize: '每次启动的核销单数量',
+        enablePartyMatching: '按往来方匹配银行交易',
+        enableFuzzyMatching: '匹配相似的摘要',
+        automaticallyRunRulesOnUnreconciledTransactions: '对每笔新交易运行规则',
+        transferMatchDays: '匹配转账的天数',
       },
     },
     chart: {

@@ -84,8 +84,43 @@ function CreateForm({
   const [params] = useSearchParams();
   const [search] = useState(() => {
     const kept = new URLSearchParams(params);
+    if (config.from) kept.delete(config.from.param);
     return kept.size ? `?${kept}` : '';
   });
+  // The record the form starts from (`config.from`): the values and rows the server answers, read once.
+  const fromId = config.from ? (params.get(config.from.param) ?? '') : '';
+  const [seed, setSeed] = useState<{
+    readonly id: string;
+    readonly record?: Record<string, unknown>;
+  }>();
+  useEffect(() => {
+    if (!config.from || !fromId) return undefined;
+    let live = true;
+    void config.from
+      .load(api, fromId, params)
+      .then((found) => {
+        if (live)
+          setSeed({
+            id: fromId,
+            record: { ...(config.initial?.() ?? {}), ...found.values, lines: found.lines },
+          });
+      })
+      .catch((error: unknown) => {
+        if (!live) return;
+        const reason = (error as { reason?: string } | null)?.reason;
+        toaster.show({
+          type: 'error',
+          title: t(`docs.errors.${reason}`, {
+            defaultValue: t(config.text.createFailed),
+          }),
+        });
+        setSeed({ id: fromId });
+      });
+    return () => {
+      live = false;
+    };
+  }, [api, config, fromId, params, t, toaster]);
+  const seeding = Boolean(fromId) && seed?.id !== fromId;
   const links = useCatalogLinks('accounting');
   const listPath = links.listPath(config.key) ?? `/accounting${config.path}`;
   const problemsText = useFormProblems(description);
@@ -98,9 +133,12 @@ function CreateForm({
   const savedRef = useRef(false);
 
   // The date starts as today; a form nobody has typed in is not "edited" for that.
-  const initial = description
-    ? draftOf(description, undefined, config.initial?.() ?? {})
-    : undefined;
+  const initial =
+    description && !seeding
+      ? seed?.record
+        ? draftOf(description, seed.record)
+        : draftOf(description, undefined, config.initial?.() ?? {})
+      : undefined;
   const draft = typed ?? initial;
 
   function edit(next: CatalogDraft): void {
@@ -253,7 +291,17 @@ function CreateForm({
               </Alert>
             </div>
           ) : null}
-          {description && draft ? (
+          {config.from?.required && !fromId ? (
+            <div
+              data-slot='doc-screen-from-required'
+              className='mx-3 my-4 grid gap-1 rounded-xl border border-dashed p-5 text-center @min-[40rem]/overlay:mx-6'
+            >
+              <p className='font-medium'>{t(config.from.required.titleKey)}</p>
+              <p className='text-sm text-muted-foreground'>
+                {t(config.from.required.textKey)}
+              </p>
+            </div>
+          ) : description && draft ? (
             <config.Fields
               description={description}
               draft={draft}

@@ -6,6 +6,7 @@ import * as accountingControls from './accounting-controls/en-US.js';
 import * as accountingDimension from './accounting-dimension/en-US.js';
 import * as accountingB12 from './accounting-b12/en-US.js';
 import * as accountingB13 from './accounting-b13/en-US.js';
+import * as accountingB13Ui from './accounting-b13-ui/en-US.js';
 import * as accountingB14 from './accounting-b14/en-US.js';
 import * as accountingB15Ui from './accounting-b15-ui/en-US.js';
 import * as accountingB15 from './accounting-b15/en-US.js';
@@ -19,8 +20,8 @@ import * as catalogForm from './catalog-form/en-US.js';
 import * as accountingJournal from './accounting-journal/en-US.js';
 import * as accountingClosing from './accounting-closing/en-US.js';
 import * as listToolbar from './list-toolbar/en-US.js';
-import * as accountingReports from './accounting-reports/en-US.js';
 import * as catalogList from './catalog-list/en-US.js';
+import * as accountingReports from './accounting-reports/en-US.js';
 import notificationSettings from './notification-settings/en-US.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/en-US.js';
 import type { LocaleResource } from '@nocobase/i18n';
@@ -693,10 +694,10 @@ const enUS = {
   accountingJournal: accountingJournal.messages,
   accountingClosing: accountingClosing.messages,
   listToolbar: listToolbar.messages,
+  catalogList: catalogList.messages,
   accountingReconciliation: accountingPayment.reconciliation,
   accountingBank: accountingB15Ui.messages,
   accountingReports: accountingReports.messages,
-  catalogList: catalogList.messages,
   accountingDocument: {
     ledger: {
       tab: 'Entries',
@@ -877,6 +878,8 @@ const enUS = {
       accountingBanking: 'Banks and payments',
       accountingTaxes: 'Taxes',
       accountingDocuments: 'Documents',
+      accountingBankWork: 'Banking',
+      accountingTools: 'Tools',
       salesDocuments: 'Documents',
       purchasingDocuments: 'Documents',
       ...accountingDimension.catalogGroups,
@@ -1418,14 +1421,14 @@ const enUS = {
     },
     types: {
       accountingPeriod: accountingPeriod.catalogType,
-      uom: 'Unit of measure',
-      itemGroup: 'Item group',
       ...accountingDimension.catalogTypes,
       ...accountingB12.catalogTypes,
       ...accountingB13.catalogTypes,
       ...accountingB14.catalogTypes,
       ...accountingB15.catalogTypes,
       ...accountingB16.catalogTypes,
+      uom: 'Unit of measure',
+      itemGroup: 'Item group',
       warehouse: 'Warehouse',
       customerGroup: 'Customer group',
       territory: 'Territory',
@@ -1435,7 +1438,6 @@ const enUS = {
       account: 'Account',
       costCenter: 'Cost center',
       fiscalYear: 'Fiscal year',
-      ...accountingDimension.catalogTypes,
       paymentTerm: 'Payment term',
       paymentTermsTemplate: 'Payment terms template',
       supplierGroup: 'Supplier group',
@@ -1449,10 +1451,10 @@ const enUS = {
     },
     fields: {
       ...accountingPeriod.catalogFields,
-      name: 'Name',
       ...accountingDimension.catalogFields,
-      ...accountingB12.catalogFields,
       ...accountingB15.catalogFields,
+      ...accountingB12.catalogFields,
+      name: 'Name',
       address: 'Address',
       itemGroup: 'Item group',
       uom: 'Unit of measure',
@@ -1463,7 +1465,6 @@ const enUS = {
       customerType: 'Customer type',
       customerGroup: 'Customer group',
       territory: 'Territory',
-      ...accountingDimension.catalogFields,
       taxId: 'Tax ID',
       contactName: 'Contact person',
       phone: 'Phone',
@@ -1570,8 +1571,8 @@ const enUS = {
     lines: {
       ...accountingPeriod.catalogLines,
       ...accountingDimension.catalogLines,
-      ...accountingB12.catalogLines,
       ...accountingB15.catalogLines,
+      ...accountingB12.catalogLines,
       items: 'Item prices',
       accounts: 'Default accounts',
       creditLimits: 'Receivables',
@@ -1583,12 +1584,11 @@ const enUS = {
       itemGroupDefaults: 'Accounting defaults',
       itemTaxes: 'Item taxes',
       itemGroupTaxes: 'Item group taxes',
-      ...accountingDimension.catalogLines,
     },
-      ...accountingDimension.catalogOptions,
-      ...accountingB12.catalogOptions,
-      ...accountingB15.catalogOptions,
     options: {
+      ...accountingDimension.catalogOptions,
+      ...accountingB15.catalogOptions,
+      ...accountingB12.catalogOptions,
       modeType: {
         cash: 'Cash',
         bank: 'Bank',
@@ -1600,7 +1600,6 @@ const enUS = {
       },
       chargeType: {
         actual: 'Actual',
-      ...accountingDimension.catalogOptions,
         onNetTotal: 'On net total',
         onPreviousRowAmount: 'On previous row amount',
         onPreviousRowTotal: 'On previous row total',
@@ -1867,8 +1866,7 @@ const enUS = {
       ACCOUNTING_GL_UNBALANCED: 'Total debit and total credit are not equal.',
       ACCOUNTING_GL_ZERO_AMOUNT:
         'Every entry needs a debit or a credit amount.',
-      ACCOUNTING_JE_NO_ACCOUNTS:
-        'A journal entry needs at least one line.',
+      ACCOUNTING_JE_NO_ACCOUNTS: 'A journal entry needs at least one line.',
       ACCOUNTING_JE_PARTY_TYPE_MISMATCH:
         'The party type does not match the account type (a customer goes with a receivable account, a supplier with a payable one).',
       ACCOUNTING_JE_SUPPLIER_BLOCKED:
@@ -1881,24 +1879,19 @@ const enUS = {
         'An advance to a supplier must be a debit.',
       ACCOUNTING_JE_MULTI_CURRENCY:
         'Accounts in another currency cannot be used at this stage.',
-      ACCOUNTING_JE_BOTH_SIDES:
-        'A line cannot be both a debit and a credit.',
+      ACCOUNTING_JE_BOTH_SIDES: 'A line cannot be both a debit and a credit.',
       ACCOUNTING_SETTINGS_ROUNDING_METHOD:
         'The rounding method must be bankers or commercial.',
       ACCOUNTING_PE_PAYMENT_TYPE_INVALID:
         'The payment type must be receipt, payment or internal transfer.',
-      ACCOUNTING_PE_PARTY_REQUIRED:
-        'Choose the party.',
+      ACCOUNTING_PE_PARTY_REQUIRED: 'Choose the party.',
       ACCOUNTING_PE_PARTY_INVALID:
         'This party does not exist or is not a customer or supplier.',
-      ACCOUNTING_PE_PARTY_DISABLED:
-        'This party is disabled.',
-      ACCOUNTING_PE_PARTY_BLOCKED:
-        'This party is blocked from payments.',
+      ACCOUNTING_PE_PARTY_DISABLED: 'This party is disabled.',
+      ACCOUNTING_PE_PARTY_BLOCKED: 'This party is blocked from payments.',
       ACCOUNTING_PE_MODE_OF_PAYMENT_DISABLED:
         'This mode of payment is disabled.',
-      ACCOUNTING_PE_ACCOUNT_REQUIRED:
-        'Choose the account.',
+      ACCOUNTING_PE_ACCOUNT_REQUIRED: 'Choose the account.',
       ACCOUNTING_PE_ACCOUNT_INVALID:
         'The account must be a ledger account that is in use.',
       ACCOUNTING_PE_ACCOUNT_SAME:
@@ -1909,14 +1902,11 @@ const enUS = {
         'The party account must be a receivable account for a customer and a payable account for a supplier.',
       ACCOUNTING_PE_CURRENCY:
         'The account is in another currency; payments are in the company currency.',
-      ACCOUNTING_PE_AMOUNT_REQUIRED:
-        'Enter the amount.',
-      ACCOUNTING_PE_AMOUNT_NEGATIVE:
-        'The amount must be greater than zero.',
+      ACCOUNTING_PE_AMOUNT_REQUIRED: 'Enter the amount.',
+      ACCOUNTING_PE_AMOUNT_NEGATIVE: 'The amount must be greater than zero.',
       ACCOUNTING_PE_RECEIVED_EXCEEDS_PAID:
         'The received amount cannot be greater than the paid amount.',
-      ACCOUNTING_PE_NO_FISCAL_YEAR:
-        'The posting date is in no fiscal year.',
+      ACCOUNTING_PE_NO_FISCAL_YEAR: 'The posting date is in no fiscal year.',
       ACCOUNTING_PE_CHEQUE_REQUIRED:
         'A bank transaction needs the bank document number and date.',
       ACCOUNTING_PE_NEGATIVE_OUTSTANDING_RECEIVE:
@@ -1929,16 +1919,14 @@ const enUS = {
         'This party cannot be paid against this type of document.',
       ACCOUNTING_PE_REFERENCE_REQUIRED:
         'Name the type and number of the document.',
-      ACCOUNTING_PE_REFERENCE_NOT_FOUND:
-        'This document does not exist.',
+      ACCOUNTING_PE_REFERENCE_NOT_FOUND: 'This document does not exist.',
       ACCOUNTING_PE_REFERENCE_NOT_APPROVED:
         'This document must be approved first.',
       ACCOUNTING_PE_REFERENCE_PARTY_MISMATCH:
         'This document belongs to another party.',
       ACCOUNTING_PE_REFERENCE_PARTY_ACCOUNT:
         'This document is on another receivable or payable account.',
-      ACCOUNTING_PE_REFERENCE_ON_HOLD:
-        'This invoice is on hold.',
+      ACCOUNTING_PE_REFERENCE_ON_HOLD: 'This invoice is on hold.',
       ACCOUNTING_PE_REFERENCE_UNAVAILABLE:
         'Payments against this type of document are not available yet.',
       ACCOUNTING_PE_REFERENCE_DUPLICATE:
@@ -1959,8 +1947,7 @@ const enUS = {
         'Choose the account of the deduction.',
       ACCOUNTING_PE_DEDUCTION_ACCOUNT_INVALID:
         'The deduction account must be a ledger account that is in use.',
-      ACCOUNTING_PE_TAX_ACCOUNT_REQUIRED:
-        'Choose the tax account.',
+      ACCOUNTING_PE_TAX_ACCOUNT_REQUIRED: 'Choose the tax account.',
       ACCOUNTING_PE_TAX_ACCOUNT_INVALID:
         'The tax account must be a ledger account that is in use.',
       ACCOUNTING_PE_TAX_ROW_REFERENCE_FIRST_ROW:
@@ -1989,12 +1976,6 @@ const enUS = {
       ACCOUNTING_RECON_ENTRY_MODIFIED: 'Someone changed the voucher: reload the list and try again.',
       ACCOUNTING_RECON_PAYMENT_EXCEEDS: 'The allocated amount is more than the payment voucher has left unallocated.',
       ACCOUNTING_RECON_INVOICE_NOT_FOUND: 'The invoice was not found.',
-      ...accountingDimension.errors,
-      ...accountingB12.errors,
-      ...accountingB13.errors,
-      ...accountingB14.errors,
-      ...accountingB15.errors,
-      ...accountingB16.errors,
       ACCOUNTING_RECON_INVOICE_NOT_APPROVED: 'The invoice is not approved.',
       ACCOUNTING_RECON_INVOICE_PARTY_MISMATCH: 'The invoice belongs to another party.',
       ACCOUNTING_RECON_INVOICE_IS_RETURN: 'A return invoice cannot be paid.',
@@ -2008,8 +1989,13 @@ const enUS = {
       ACCOUNTING_RECON_UNRECONCILE_FORBIDDEN: 'You are not allowed to unreconcile.',
       ACCOUNTING_RECON_UNRECONCILE_NO_CANCEL: 'An Unreconcile Payment cannot be cancelled.',
       ...accountingControls.errors,
-      ...accountingDimension.errors,
       ...accountingPeriod.errors,
+      ...accountingDimension.errors,
+      ...accountingB12.errors,
+      ...accountingB13.errors,
+      ...accountingB14.errors,
+      ...accountingB15.errors,
+      ...accountingB16.errors,
       ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED:
         'The payment has less unallocated than the amount taken.',
       ACCOUNTING_SI_PARTY_REQUIRED: 'Choose the customer.',
@@ -2231,8 +2217,7 @@ const enUS = {
         'This kind of referenced document is not in the system yet.',
       ACCOUNTING_JE_REFERENCE_INVALID:
         'The referenced document does not exist.',
-      ACCOUNTING_JE_REFERENCE_SELF:
-        'A line cannot refer to this same entry.',
+      ACCOUNTING_JE_REFERENCE_SELF: 'A line cannot refer to this same entry.',
       ACCOUNTING_JE_REFERENCE_DIRECTION:
         'An asset account can refer to a voucher only when credited, a liability account only when debited.',
       ACCOUNTING_JE_REFERENCE_ACCOUNT_MISSING:
@@ -2250,14 +2235,12 @@ const enUS = {
         'A sales order can be referred to on the credit side only, a purchase order on the debit side only.',
       ACCOUNTING_JE_ORDER_STATE:
         'The referenced order is fully billed or closed.',
-      ACCOUNTING_JE_ORDER_ADVANCE_TOTAL:
-        'The advances exceed the order total.',
+      ACCOUNTING_JE_ORDER_ADVANCE_TOTAL: 'The advances exceed the order total.',
       ACCOUNTING_JE_REVERSAL_SOURCE_NOT_APPROVED:
         'Only an approved entry can be reversed.',
       ACCOUNTING_JE_REVERSAL_OF_REVERSAL:
         'This entry is already a reversal; cancel it instead of reversing it.',
-      ACCOUNTING_JE_REVERSAL_EXISTS:
-        'This entry already has a reversal.',
+      ACCOUNTING_JE_REVERSAL_EXISTS: 'This entry already has a reversal.',
       ACCOUNTING_JE_REVERSAL_SOURCE_NOT_FOUND:
         'The entry to reverse was not found.',
       ACCOUNTING_CHART_HAS_ENTRIES:
@@ -3142,9 +3125,11 @@ const enUS = {
         baseRoundedTotal: 'Rounded total (company currency)',
         baseRoundingAdjustment: 'Rounding adjustment (company currency)',
         baseTaxAmount: 'Tax amount (company currency)',
-        baseTaxAmountAfterDiscountAmount: 'Tax amount after discount (company currency)',
+        baseTaxAmountAfterDiscountAmount:
+          'Tax amount after discount (company currency)',
         baseTaxesAndChargesAdded: 'Taxes and charges added (company currency)',
-        baseTaxesAndChargesDeducted: 'Taxes and charges deducted (company currency)',
+        baseTaxesAndChargesDeducted:
+          'Taxes and charges deducted (company currency)',
         baseTotal: 'Total (company currency)',
         baseTotalTaxesAndCharges: 'Total taxes and charges (company currency)',
         baseWriteOffAmount: 'Write-off amount (company currency)',
@@ -3190,7 +3175,8 @@ const enUS = {
         expenseAccount: 'Expense account',
         grandTotal: 'Grand total',
         holdComment: 'Reason for hold',
-        ignoreDefaultPaymentTermsTemplate: 'Ignore default payment terms template',
+        ignoreDefaultPaymentTermsTemplate:
+          'Ignore default payment terms template',
         inWords: 'In words',
         includedInPrintRate: 'Included in rate',
         incomeAccount: 'Income account',
@@ -3379,10 +3365,12 @@ const enUS = {
         paidAmountAfterTax: 'Paid amount after tax',
         basePaidAmountAfterTax: 'Paid amount after tax (company currency)',
         receivedAmountAfterTax: 'Received amount after tax',
-        baseReceivedAmountAfterTax: 'Received amount after tax (company currency)',
+        baseReceivedAmountAfterTax:
+          'Received amount after tax (company currency)',
         paidFromAccountType: 'Paid from account type',
         paidToAccountType: 'Paid to account type',
-        bookAdvancePaymentsInSeparatePartyAccount: 'Book advances in a separate party account',
+        bookAdvancePaymentsInSeparatePartyAccount:
+          'Book advances in a separate party account',
         baseInWords: 'In words (company currency)',
         inWords: 'In words',
         reconcileOnAdvancePaymentDate: 'Reconcile on advance payment date',
@@ -3441,6 +3429,19 @@ const enUS = {
         },
         chargeType: {
           actual: 'Actual',
+          onPaidAmount: 'On paid amount',
+          onPreviousRowAmount: 'On previous row amount',
+          onPreviousRowTotal: 'On previous row total',
+        },
+        addDeductTax: {
+          add: 'Add',
+          deduct: 'Deduct',
+        },
+      },
+    },
+    periodClosingVoucher: accountingPeriod.periodClosingVoucher,
+    costCenterAllocation: accountingDimension.costCenterAllocation,
+    dimension: accountingDimension.dimension,
     repostAccountingLedger: accountingB12.repostAccountingLedger,
     repostPaymentLedger: accountingB12.repostPaymentLedger,
     repostScreen: accountingB12.repostScreen,
@@ -3463,19 +3464,11 @@ const enUS = {
     subscriptionPlan: accountingB14.subscriptionPlan,
     subscription: accountingB14.subscription,
     processPaymentReconciliation: accountingB13.processPaymentReconciliation,
-          onPaidAmount: 'On paid amount',
-          onPreviousRowAmount: 'On previous row amount',
-          onPreviousRowTotal: 'On previous row total',
-        },
-        addDeductTax: {
-          add: 'Add',
-          deduct: 'Deduct',
-        },
-      },
-    },
-    periodClosingVoucher: accountingPeriod.periodClosingVoucher,
-    costCenterAllocation: accountingDimension.costCenterAllocation,
-    dimension: accountingDimension.dimension,
+    dunningScreen: accountingB13Ui.dunningScreen,
+    paymentRequestScreen: accountingB13Ui.paymentRequestScreen,
+    letterDialog: accountingB13Ui.letterDialog,
+    autoReconcileScreen: accountingB13Ui.autoReconcileScreen,
+    b13Invoice: accountingB13Ui.b13Invoice,
     journalEntry: {
       title: 'Journal entry',
       lines: { accounts: 'Entries' },
@@ -3634,6 +3627,7 @@ const enUS = {
         taxes: 'Taxes',
         credit: 'Credit limits and overdue',
         reports: 'Ledgers and reports',
+        reconcile: 'Automatic reconciliation',
         bank: 'Bank reconciliation',
       },
       fields: {
@@ -3657,16 +3651,9 @@ const enUS = {
           'Block sales invoices for customers overdue',
         roleAllowedToBypassOverdueBilling:
           'Role allowed to bypass the overdue block',
-        ignoreAccountClosingBalance: 'Ignore closing balances in reports',
-        enableAccountingDimensions: 'Show accounting dimensions on vouchers',
-        disableIncludeDimensions: 'Hide dimension columns in the general ledger by default',
-        pcvJobTimeout: 'Closing job timeout',
-        enablePartyMatching: 'Match bank transactions by party',
-        enableFuzzyMatching: 'Match similar descriptions',
-        automaticallyRunRulesOnUnreconciledTransactions: 'Run the rules on every new transaction',
-        transferMatchDays: 'Days to match a transfer',
         showBalanceInCoa: 'Show balances in the chart of accounts',
-        mergeSimilarAccountHeads: 'Merge lines of the same account when posting',
+        mergeSimilarAccountHeads:
+          'Merge lines of the same account when posting',
         ignoreIsOpeningCheckForReporting:
           'Ignore the old "opening" flag in reports',
         enableImmutableLedger: 'Enable immutable ledger',
@@ -3674,6 +3661,18 @@ const enUS = {
         generalLedgerRemarksLength: 'Remarks length in the general ledger',
         receivablePayableRemarksLength:
           'Remarks length in the receivable and payable ledger',
+        ignoreAccountClosingBalance: 'Ignore closing balances in reports',
+        enableAccountingDimensions: 'Show accounting dimensions on vouchers',
+        disableIncludeDimensions: 'Hide dimension columns in the general ledger by default',
+        pcvJobTimeout: 'Closing job timeout',
+        repostAllowedTypes: 'Document types that can be reposted',
+        autoReconcilePayments: 'Reconcile payments automatically',
+        autoReconciliationJobTrigger: 'Look for waiting reconciliations every',
+        reconciliationQueueSize: 'Reconciliations started each time',
+        enablePartyMatching: 'Match bank transactions by party',
+        enableFuzzyMatching: 'Match similar descriptions',
+        automaticallyRunRulesOnUnreconciledTransactions: 'Run the rules on every new transaction',
+        transferMatchDays: 'Days to match a transfer',
       },
     },
     chart: {
@@ -6072,14 +6071,6 @@ const enUS = {
     activity: {
       title: 'Activity',
       loadFailed: 'Activity could not be loaded.',
-      invoiceHold: 'held the invoice from payment',
-      invoiceHoldUntil: 'held the invoice from payment until {{date}}',
-      invoiceHoldReason: 'held the invoice from payment, reason: {{reason}}',
-      invoiceHoldUntilReason:
-        'held the invoice from payment until {{date}}, reason: {{reason}}',
-      invoiceRelease: 'released the invoice for payment',
-      invoiceReleaseWas:
-        'released the invoice for payment (it was held until {{date}})',
       empty: 'Nothing has happened yet.',
       more: 'Show older activity',
       system: 'System',
@@ -6089,6 +6080,14 @@ const enUS = {
       changedHidden: 'changed {{field}}',
       moved: 'moved the status from {{from}} to {{to}}',
       ownerChanged: 'changed the owner from {{from}} to {{to}}',
+      invoiceHold: 'held the invoice from payment',
+      invoiceHoldUntil: 'held the invoice from payment until {{date}}',
+      invoiceHoldReason: 'held the invoice from payment, reason: {{reason}}',
+      invoiceHoldUntilReason:
+        'held the invoice from payment until {{date}}, reason: {{reason}}',
+      invoiceRelease: 'released the invoice for payment',
+      invoiceReleaseWas:
+        'released the invoice for payment (it was held until {{date}})',
       other: 'did: {{action}}',
       causedBy: 'Because of',
       onObject: 'On',

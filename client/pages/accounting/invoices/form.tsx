@@ -144,7 +144,7 @@ export function AgainstValue({
  * cannot fit is drawn as cards instead of being cut at its right edge (`layoutFor`).
  */
 function useColumnWidth(): {
-  readonly ref: (node: HTMLElement | null) => void;
+  readonly attach: (node: HTMLElement | null) => void;
   readonly layoutFor: (need: number) => 'table' | 'card';
 } {
   const [width, setWidth] = useState(0);
@@ -152,6 +152,8 @@ function useColumnWidth(): {
   useLayoutEffect(() => {
     if (!node) return;
     const measure = (): void => setWidth(node.clientWidth);
+    // A measurement of the DOM node, which is what an effect is for: the first read must land before paint.
+    // eslint-disable-next-line @eslint-react/set-state-in-effect
     measure();
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(measure);
@@ -159,7 +161,7 @@ function useColumnWidth(): {
     return () => observer.disconnect();
   }, [node]);
   return {
-    ref: setNode,
+    attach: setNode,
     // Not measured yet (a test, the first paint): the table, as `DocLines` itself would.
     layoutFor: (need) => (width === 0 || width >= need ? 'table' : 'card'),
   };
@@ -327,7 +329,7 @@ export function InvoiceForm({
     hasCell: (name) => Boolean(kit.field(name)),
     set: kit.set,
   });
-  const columnWidth = useColumnWidth();
+  const { attach: attachColumn, layoutFor } = useColumnWidth();
   const rules = checkConfigOf(kind).lineRules ?? {};
   const [open, setOpen] = useState<string | null>(null);
   const [advanceBusy, setAdvanceBusy] = useState(false);
@@ -620,7 +622,7 @@ export function InvoiceForm({
     values.isCashOrNonTradeDiscount === 'true';
 
   const headTop = (
-    <div ref={columnWidth.ref} className='grid gap-4'>
+    <div ref={attachColumn} className='grid gap-4'>
       <DocKindPicker
         label={t('accountingInvoice.doc.kinds.label')}
         value={form}
@@ -714,7 +716,7 @@ export function InvoiceForm({
       action={<DocShortcuts />}
     >
       <DocLines<LineDraft & { readonly id: string }>
-        layout={columnWidth.layoutFor(740)}
+        layout={layoutFor(740)}
         mode='edit'
         rows={itemRows.map((row) => ({ ...row, id: row.key }))}
         columns={itemColumns}
@@ -751,13 +753,13 @@ export function InvoiceForm({
                 <span
                   className={cn(
                     'shrink-0',
-                    columnWidth.layoutFor(740) === 'table'
+                    layoutFor(740) === 'table'
                       ? 'w-[4.25rem]'
                       : 'w-[6.5rem]',
                   )}
                 >
                   {kit.cell('items', row, 'uom', index, {
-                    bare: columnWidth.layoutFor(740) === 'table',
+                    bare: layoutFor(740) === 'table',
                   })}
                 </span>
               </span>
@@ -923,7 +925,7 @@ export function InvoiceForm({
           </div>
         ) : null}
         <DocLines<LineDraft & { readonly id: string }>
-          layout={columnWidth.layoutFor(purchase ? 830 : 720)}
+          layout={layoutFor(purchase ? 830 : 720)}
           mode='edit'
           rows={taxRows.map((row) => ({ ...row, id: row.key }))}
           columns={taxColumns}
@@ -1105,7 +1107,7 @@ export function InvoiceForm({
               </p>
             ) : null}
             <DocLines<LineDraft & { readonly id: string }>
-              layout={columnWidth.layoutFor(660)}
+              layout={layoutFor(660)}
               mode='edit'
               rows={scheduleRows.map((row) => ({ ...row, id: row.key }))}
               columns={scheduleColumns}

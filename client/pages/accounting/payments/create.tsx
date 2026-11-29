@@ -47,7 +47,12 @@ import {
   PAYMENT_PATH,
   PAYMENT_TYPE,
 } from './kinds.js';
-import { parseFromInvoice, usePrefill } from './prefill.js';
+import {
+  parseFromInvoice,
+  serverPrefillPath,
+  usePrefill,
+  useServerPrefill,
+} from './prefill.js';
 
 interface Created {
   readonly id: string;
@@ -93,6 +98,8 @@ function CreateForm({
   const [search] = useState(() => {
     const kept = new URLSearchParams(params);
     kept.delete('fromInvoice');
+    kept.delete('fromDunning');
+    kept.delete('fromRequest');
     return kept.size ? `?${kept}` : '';
   });
   const from = parseFromInvoice(params.get('fromInvoice'));
@@ -100,6 +107,15 @@ function CreateForm({
   const submission = useSubmission();
   const { settings, company, ready } = usePaymentSettings();
   const prefill = usePrefill({ from, description, settings, company, ready });
+  // From a dunning or a payment request the server makes the values and rows (get_payment_entry, make_payment_entry).
+  const serverPath = serverPrefillPath(params);
+  const seeded = useServerPrefill({
+    path: serverPath,
+    description,
+    settings,
+    company,
+    ready,
+  });
   const rootRef = useRef<HTMLFieldSetElement>(null);
   const [typed, setTyped] = useState<CatalogDraft>();
   const [problems, setProblems] = useState<Record<string, string>>({});
@@ -116,7 +132,7 @@ function CreateForm({
         paidTo: company.defaultBankAccount ?? '',
       })
     : undefined;
-  const initial = from ? prefill.draft : fresh;
+  const initial = from ? prefill.draft : serverPath ? seeded.draft : fresh;
   const draft = typed ?? initial;
 
   function edit(next: CatalogDraft): void {
@@ -225,7 +241,7 @@ function CreateForm({
   }
 
   const title = t(
-    from
+    from || serverPath
       ? draft?.values.paymentType === 'pay'
         ? 'accountingPayment.newFrom.pay'
         : 'accountingPayment.newFrom.receive'
@@ -251,7 +267,7 @@ function CreateForm({
           onKeyDown={onKeyDown}
           className='@container/overlay flex min-h-0 min-w-0 flex-1 flex-col'
         >
-          {failure || prefill.failed ? (
+          {failure || prefill.failed || seeded.failed ? (
             <div className='px-3 pt-3 @min-[40rem]/overlay:px-6'>
               <Alert variant='destructive'>
                 <CircleAlert />

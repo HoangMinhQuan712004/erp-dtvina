@@ -136,9 +136,11 @@ export const settings = {
     credit:
       'Who may go over the credit limit, and whether overdue customers are blocked.',
     reports: 'How the ledger is written and how reports read it.',
+    reconcile: 'Match payments and invoices in the background.',
   },
   groupShort: {
     bank: 'Bank reconciliation',
+    reconcile: 'Auto reconcile',
     invoicing: 'Invoices, payments',
     taxes: 'Taxes',
     credit: 'Limit, overdue',
@@ -189,12 +191,13 @@ export const settings = {
     empty: 'Enter at least one limit.',
   },
   remarksUnit: 'characters',
-  daysUnit: 'days',
   secondsUnit: 'seconds',
+  minutesUnit: 'minutes',
+  queueUnit: 'documents',
+  daysUnit: 'days',
   immutable: {
     title: 'Turn on the immutable ledger?',
-    body:
-      'From now on cancelling a document keeps its old entries and adds reversing entries on the cancel date. Turning it off later does not change the entries already written, but the ledger then no longer keeps every trace for documents cancelled afterwards.',
+    body: 'From now on cancelling a document keeps its old entries and adds reversing entries on the cancel date. Turning it off later does not change the entries already written, but the ledger then no longer keeps every trace for documents cancelled afterwards.',
     keep: 'Not now',
     ok: 'Turn on',
   },
@@ -219,10 +222,18 @@ export const settings = {
     receivablePayableRemarksLength: '0 means no limit.',
     ignoreAccountClosingBalance:
       'Reports read the whole ledger instead of the closing balances of the period closing voucher.',
-    enableAccountingDimensions: 'Vouchers show the dimension and project cells only while this is on; the ledger always keeps the dimensions already posted.',
-    disableIncludeDimensions: 'The general ledger opens without dimension columns; each person can turn them back on.',
+    enableAccountingDimensions:
+      'Vouchers show the dimension and project cells only while this is on; the ledger always keeps the dimensions already posted.',
+    disableIncludeDimensions:
+      'The general ledger opens without dimension columns; each person can turn them back on.',
     pcvJobTimeout:
       'A day that has not finished after this many seconds is taken again by another process.',
+    autoReconcilePayments:
+      'When on, an approved reconciliation document matches payments and invoices in the background. Hand matching of the same party is blocked while one runs.',
+    autoReconciliationJobTrigger:
+      'How often the system starts waiting reconciliation documents, from 1 to 59 minutes.',
+    reconciliationQueueSize:
+      'How many reconciliation documents may start at one check, from 5 to 100.',
     enablePartyMatching:
       'When on, the suggestions of a bank transaction rank the vouchers of the party the bank names higher.',
     enableFuzzyMatching:
@@ -285,16 +296,23 @@ export const search = {
     enableOverdueBillingThreshold: 'debt, overdue, block sales',
     roleAllowedToBypassOverdueBilling: 'debt, overdue, block sales',
     enableImmutableLedger: 'immutable ledger, reversal, cancel',
-    ignoreAccountClosingBalance: 'closing, closing balance, report, trial balance',
-    enableAccountingDimensions: 'accounting dimensions, department, project, voucher',
+    ignoreAccountClosingBalance:
+      'closing, closing balance, report, trial balance',
+    enableAccountingDimensions:
+      'accounting dimensions, department, project, voucher',
     disableIncludeDimensions: 'accounting dimensions, ledger, columns',
     pcvJobTimeout: 'closing, background job, timeout, seconds',
+    autoReconcilePayments:
+      'automatic reconciliation, match payments, background',
+    autoReconciliationJobTrigger: 'automatic reconciliation, interval, minutes',
+    reconciliationQueueSize: 'automatic reconciliation, queue, batch',
     enablePartyMatching: 'bank, party, match, suggest',
     enableFuzzyMatching: 'bank, similar name, fuzzy',
     automaticallyRunRulesOnUnreconciledTransactions:
       'bank, rules, automatic, statement',
     transferMatchDays: 'bank, transfer, days, match',
-    repostAllowedTypes: 'repost, repost allowed types, document type, dimension, edit after approval',
+    repostAllowedTypes:
+      'repost, repost allowed types, document type, dimension, edit after approval',
     defaultAgeingRange: 'ageing, debt, overdue, report',
     accountsFrozenTillDate: 'lock period, close books, freeze',
     roleAllowedForFrozenEntries: 'lock period, close books, chief accountant',
@@ -568,23 +586,48 @@ export const explain = {
   },
   ignoreAccountClosingBalance: {
     use: 'Balance reports normally read the closing balances of the latest period closing voucher and add what came after. When on, they read the whole general ledger.',
-    change: 'Only changes how reports read the data: slower on a large ledger, no entry or balance is edited.',
-    example: 'Closed to 31/12: when on, the trial balance works the opening out again from every entry before 01/01.',
+    change:
+      'Only changes how reports read the data: slower on a large ledger, no entry or balance is edited.',
+    example:
+      'Closed to 31/12: when on, the trial balance works the opening out again from every entry before 01/01.',
   },
   enableAccountingDimensions: {
     use: 'Accounting dimensions (department, region...) are extra columns on vouchers. When on, voucher forms show the dimension and project cells.',
-    change: 'Only shows or hides the input cells; dimensions already on vouchers and in the ledger stay.',
-    example: 'On: a sales invoice gets an "Accounting dimensions" group to pick a department and a project.',
+    change:
+      'Only shows or hides the input cells; dimensions already on vouchers and in the ledger stay.',
+    example:
+      'On: a sales invoice gets an "Accounting dimensions" group to pick a department and a project.',
   },
   disableIncludeDimensions: {
     use: 'The general ledger starts without dimension and project columns.',
-    change: 'Only changes the report\'s default, not any figure.',
-    example: 'On: the ledger opens compact; the "Show dimension columns" switch in the filter turns them on.',
+    change: "Only changes the report's default, not any figure.",
+    example:
+      'On: the ledger opens compact; the "Show dimension columns" switch in the filter turns them on.',
   },
   pcvJobTimeout: {
     use: 'Each day of the closing period is a background job. A job still running after this many seconds is taken to be dead and is taken again.',
-    change: 'Applies to later runs only. Too small and a slow day is run twice.',
-    example: 'Set 3600: a day running for over 1 hour is taken again by another process.',
+    change:
+      'Applies to later runs only. Too small and a slow day is run twice.',
+    example:
+      'Set 3600: a day running for over 1 hour is taken again by another process.',
+  },
+  autoReconcilePayments: {
+    use: 'Payments and invoices are matched without anyone pressing the Reconcile button, on the documents that someone approved.',
+    change:
+      'Takes effect at the next check. A document already running keeps going; turning it off stops new starts.',
+    example:
+      'On: an approved reconciliation document for one customer starts by itself within the interval.',
+  },
+  autoReconciliationJobTrigger: {
+    use: 'The system looks for approved reconciliation documents that are still waiting and starts them.',
+    change: 'Applies from the next check.',
+    example: 'Set 15: waiting documents start within 15 minutes of approval.',
+  },
+  reconciliationQueueSize: {
+    use: 'At most this many waiting documents start at each check; the rest wait for the next one.',
+    change:
+      'Applies from the next check. A large number loads the server more.',
+    example: 'Set 5: 12 waiting documents start over three checks.',
   },
   enablePartyMatching: {
     use: "The suggestions of a bank transaction put the vouchers of the same party first, so a payment from the bank's named customer is on top.",
@@ -614,7 +657,9 @@ export const explain = {
   },
   repostAllowedTypes: {
     use: 'The document types a repost may name. A type that is not listed cannot be reposted, and its dimensions cannot be changed after approval.',
-    change: 'Applies from the next save or approval. A repost already approved is not changed.',
-    example: 'Choose Sales Invoice and Journal Entry: a repost can name only those two types.',
+    change:
+      'Applies from the next save or approval. A repost already approved is not changed.',
+    example:
+      'Choose Sales Invoice and Journal Entry: a repost can name only those two types.',
   },
 };

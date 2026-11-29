@@ -22,6 +22,13 @@ export const pagePermissionTitles: PagePermissionTitles = {
   accountingRepostPaymentLedgersRecord: 'accounting.repostPaymentLedger.title',
   accountingLedgerMergesNew: 'catalogs.types.ledgerMerge',
   accountingLedgerMergesRecord: 'catalogs.types.ledgerMerge',
+  // The add forms and drawers of the dunning, the payment request and the automatic reconciliation share their list's grant.
+  accountingDunningsNew: 'accounting.dunning.title',
+  accountingDunningsRecord: 'accounting.dunning.title',
+  accountingPaymentRequestsNew: 'accounting.paymentRequest.title',
+  accountingPaymentRequestsRecord: 'accounting.paymentRequest.title',
+  accountingAutoReconciliationsNew: 'accounting.processPaymentReconciliation.title',
+  accountingAutoReconciliationsRecord: 'accounting.processPaymentReconciliation.title',
   // A bank transaction's drawer over the reconciliation shares its grant.
   accountingBankReconciliationRecord: 'accountingBank.recon.title',
   // A payment entry's add form and drawer share their list's grant.

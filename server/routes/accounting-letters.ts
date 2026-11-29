@@ -21,6 +21,8 @@ import {
   type AccountingMailer,
 } from '../accounting/accounting-mail.js';
 import {
+  previewDunningLetter,
+  previewPaymentRequestEmail,
   sendDunningLetter,
   sendPaymentRequestEmail,
 } from '../accounting/letters.js';
@@ -44,6 +46,12 @@ const Body = z
   })
   .strict();
 const Sent = z.object({ queued: z.array(z.string()) });
+const Preview = z.object({
+  recipients: z.array(z.string()),
+  subject: z.string(),
+  message: z.string(),
+  refused: z.enum(['notConfigured', 'switchedOff']).nullable(),
+});
 
 /**
  * "Email" of the dunning and "Resend Payment Email" of the payment request (B13 follow-up). Mounting authenticates nothing: each
@@ -80,6 +88,58 @@ export const accountingLetterRoutes: AppApiRouteContribution<Application> =
     };
     const keyOf = (context: Context): string =>
       context.req.header('Idempotency-Key') ?? randomUUID();
+
+    router.get(
+      '/accounting/dunnings/:id/letterPreview',
+      auth.required(),
+      authz.middleware(),
+      describeRoute({
+        tags,
+        summary: 'Preview the email of a dunning',
+        description:
+          'What `sendLetter` would queue, without sending: the default address, the subject and the message made of the letter text, the overdue payments and the totals, and `refused` when no email can leave now. The dunning must be approved (400 `ACCOUNTING_DUNNING_MAIL_STATE`). Needs view of the dunning and update of its type.',
+        operationId: 'previewDunningLetter',
+        responses: { '200': dataResponse(Preview), ...errors },
+      }),
+      apiValidator('param', Id),
+      async (context) => {
+        const { id } = context.req.valid('param');
+        await may(context, 'dunning', id);
+        const data = await translate(() =>
+          previewDunningLetter(
+            { connection: connection(), mailer: mailer() },
+            id,
+          ),
+        );
+        return context.json({ data });
+      },
+    );
+
+    router.get(
+      '/accounting/paymentRequests/:id/emailPreview',
+      auth.required(),
+      authz.middleware(),
+      describeRoute({
+        tags,
+        summary: 'Preview the email of a payment request',
+        description:
+          'What `sendEmail` would queue, without sending: `emailTo`, the subject and the message with their variables filled, and `refused` when no email can leave now. 400 `ACCOUNTING_PAYREQ_MAIL_STATE` for a request that cannot be mailed. Needs view of the request and update of its type.',
+        operationId: 'previewPaymentRequestEmail',
+        responses: { '200': dataResponse(Preview), ...errors },
+      }),
+      apiValidator('param', Id),
+      async (context) => {
+        const { id } = context.req.valid('param');
+        await may(context, 'paymentRequest', id);
+        const data = await translate(() =>
+          previewPaymentRequestEmail(
+            { connection: connection(), mailer: mailer() },
+            id,
+          ),
+        );
+        return context.json({ data });
+      },
+    );
 
     router.post(
       '/accounting/dunnings/:id/sendLetter',

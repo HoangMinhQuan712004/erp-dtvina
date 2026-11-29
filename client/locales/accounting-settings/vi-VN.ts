@@ -137,9 +137,11 @@ export const settings = {
     taxes: 'Thuế được thêm vào chứng từ thế nào và làm tròn ra sao.',
     credit: 'Ai được vượt hạn mức công nợ và có chặn khách nợ quá hạn không.',
     reports: 'Cách ghi sổ cái và cách đọc báo cáo.',
+    reconcile: 'Tự đối trừ thanh toán và hoá đơn trong nền.',
   },
   groupShort: {
     bank: 'Đối chiếu ngân hàng',
+    reconcile: 'Đối trừ tự động',
     invoicing: 'Hoá đơn, thanh toán',
     taxes: 'Thuế',
     credit: 'Hạn mức, quá hạn',
@@ -189,12 +191,13 @@ export const settings = {
     empty: 'Nhập ít nhất một mốc.',
   },
   remarksUnit: 'ký tự',
-  daysUnit: 'ngày',
   secondsUnit: 'giây',
+  minutesUnit: 'phút',
+  queueUnit: 'phiếu',
+  daysUnit: 'ngày',
   immutable: {
     title: 'Bật sổ bất biến?',
-    body:
-      'Từ giờ huỷ chứng từ không xoá bút toán cũ mà thêm bút toán đảo vào ngày huỷ. Tắt lại sau này không đổi các bút toán đã ghi, nhưng sổ sẽ không còn giữ nguyên dấu vết cho các chứng từ huỷ về sau.',
+    body: 'Từ giờ huỷ chứng từ không xoá bút toán cũ mà thêm bút toán đảo vào ngày huỷ. Tắt lại sau này không đổi các bút toán đã ghi, nhưng sổ sẽ không còn giữ nguyên dấu vết cho các chứng từ huỷ về sau.',
     keep: 'Chưa bật',
     ok: 'Bật sổ bất biến',
   },
@@ -218,10 +221,18 @@ export const settings = {
     receivablePayableRemarksLength: '0 là không giới hạn.',
     ignoreAccountClosingBalance:
       'Báo cáo đọc lại toàn bộ sổ thay vì số dư đã đóng của phiếu kết chuyển.',
-    enableAccountingDimensions: 'Chứng từ chỉ hiện ô chiều và dự án khi bật mục này; sổ cái luôn ghi chiều đã có.',
-    disableIncludeDimensions: 'Sổ cái chi tiết mở ra không kèm cột chiều; từng người vẫn bật lại được.',
+    enableAccountingDimensions:
+      'Chứng từ chỉ hiện ô chiều và dự án khi bật mục này; sổ cái luôn ghi chiều đã có.',
+    disableIncludeDimensions:
+      'Sổ cái chi tiết mở ra không kèm cột chiều; từng người vẫn bật lại được.',
     pcvJobTimeout:
       'Quá số giây này mà một ngày chưa xong thì việc kết chuyển được nhận lại.',
+    autoReconcilePayments:
+      'Khi bật, phiếu đối trừ tự động đã duyệt tự ghép thanh toán với hoá đơn ở nền. Trong lúc nó chạy, không đối trừ tay cùng đối tượng được.',
+    autoReconciliationJobTrigger:
+      'Chu kỳ hệ thống khởi chạy các phiếu đang chờ, từ 1 đến 59 phút.',
+    reconciliationQueueSize:
+      'Mỗi lần quét khởi chạy tối đa bấy nhiêu phiếu, từ 5 đến 100.',
     enablePartyMatching:
       'Khi bật, gợi ý cho một giao dịch ngân hàng xếp chứng từ của đối tác mà ngân hàng ghi tên lên trước.',
     enableFuzzyMatching:
@@ -287,16 +298,21 @@ export const search = {
     enableOverdueBillingThreshold: 'công nợ, quá hạn, chặn bán, nợ xấu',
     roleAllowedToBypassOverdueBilling: 'công nợ, quá hạn, chặn bán',
     enableImmutableLedger: 'sổ bất biến, đảo bút toán, huỷ chứng từ',
-    ignoreAccountClosingBalance: 'kết chuyển, số dư đóng sổ, báo cáo, bảng cân đối thử',
+    ignoreAccountClosingBalance:
+      'kết chuyển, số dư đóng sổ, báo cáo, bảng cân đối thử',
     enableAccountingDimensions: 'chiều kế toán, phòng ban, dự án, chứng từ',
     disableIncludeDimensions: 'chiều kế toán, sổ cái, cột',
     pcvJobTimeout: 'kết chuyển, việc nền, thời gian chờ, giây',
+    autoReconcilePayments: 'đối trừ tự động, ghép thanh toán, việc nền',
+    autoReconciliationJobTrigger: 'đối trừ tự động, chu kỳ, phút',
+    reconciliationQueueSize: 'đối trừ tự động, hàng chờ, số phiếu mỗi lần',
     enablePartyMatching: 'ngân hàng, đối tác, khớp, gợi ý',
     enableFuzzyMatching: 'ngân hàng, tên gần giống',
     automaticallyRunRulesOnUnreconciledTransactions:
       'ngân hàng, quy tắc, tự động, sao kê',
     transferMatchDays: 'ngân hàng, chuyển khoản, số ngày, khớp',
-    repostAllowedTypes: 'ghi lại sổ, repost, loại chứng từ, chiều, sửa sau duyệt',
+    repostAllowedTypes:
+      'ghi lại sổ, repost, loại chứng từ, chiều, sửa sau duyệt',
     defaultAgeingRange: 'tuổi nợ, công nợ, quá hạn, báo cáo',
     accountsFrozenTillDate: 'khoá kỳ, đóng sổ, đóng kỳ, khoá sổ',
     roleAllowedForFrozenEntries: 'khoá kỳ, đóng sổ, kế toán trưởng',
@@ -570,23 +586,47 @@ export const explain = {
   },
   ignoreAccountClosingBalance: {
     use: 'Báo cáo số dư thường đọc số dư đóng sổ của phiếu kết chuyển gần nhất rồi cộng phần sau đó. Bật thì báo cáo đọc lại toàn bộ sổ cái.',
-    change: 'Chỉ đổi cách báo cáo đọc dữ liệu: chậm hơn trên sổ lớn, không sửa bút toán hay số dư nào.',
-    example: 'Đã kết chuyển đến 31/12: bật thì bảng cân đối thử tính lại số đầu kỳ từ mọi bút toán trước 01/01.',
+    change:
+      'Chỉ đổi cách báo cáo đọc dữ liệu: chậm hơn trên sổ lớn, không sửa bút toán hay số dư nào.',
+    example:
+      'Đã kết chuyển đến 31/12: bật thì bảng cân đối thử tính lại số đầu kỳ từ mọi bút toán trước 01/01.',
   },
   enableAccountingDimensions: {
     use: 'Các chiều kế toán (phòng ban, khu vực...) là cột thêm trên chứng từ. Bật thì form chứng từ hiện ô chiều và dự án.',
-    change: 'Chỉ bật tắt ô nhập trên form; chiều đã ghi trên chứng từ và sổ cái không mất.',
-    example: 'Bật: hoá đơn bán có nhóm "Chiều kế toán" để chọn phòng ban và dự án.',
+    change:
+      'Chỉ bật tắt ô nhập trên form; chiều đã ghi trên chứng từ và sổ cái không mất.',
+    example:
+      'Bật: hoá đơn bán có nhóm "Chiều kế toán" để chọn phòng ban và dự án.',
   },
   disableIncludeDimensions: {
     use: 'Sổ cái chi tiết mặc định không hiện cột chiều và dự án.',
     change: 'Chỉ đổi mặc định của màn hình báo cáo, không đổi số liệu.',
-    example: 'Bật: sổ cái mở ra gọn; công tắc "Hiện cột chiều" trong bộ lọc bật lại.',
+    example:
+      'Bật: sổ cái mở ra gọn; công tắc "Hiện cột chiều" trong bộ lọc bật lại.',
   },
   pcvJobTimeout: {
     use: 'Mỗi ngày của kỳ kết chuyển là một việc nền. Việc nào chạy quá số giây này mà chưa xong thì coi như tiến trình đã chết và được nhận lại.',
-    change: 'Chỉ áp cho các lần chạy sau. Đặt quá nhỏ thì ngày chạy lâu bị chạy lại hai lần.',
-    example: 'Đặt 3600: một ngày đang chạy quá 1 giờ được tiến trình khác nhận lại.',
+    change:
+      'Chỉ áp cho các lần chạy sau. Đặt quá nhỏ thì ngày chạy lâu bị chạy lại hai lần.',
+    example:
+      'Đặt 3600: một ngày đang chạy quá 1 giờ được tiến trình khác nhận lại.',
+  },
+  autoReconcilePayments: {
+    use: 'Thanh toán và hoá đơn được ghép tự động mà không ai bấm nút Đối trừ, trên các phiếu đã có người duyệt.',
+    change:
+      'Có hiệu lực từ lần quét kế tiếp. Phiếu đang chạy vẫn chạy tiếp; tắt chỉ chặn khởi chạy mới.',
+    example:
+      'Bật: phiếu đối trừ tự động của một khách đã duyệt sẽ tự chạy trong chu kỳ quét.',
+  },
+  autoReconciliationJobTrigger: {
+    use: 'Hệ thống tìm các phiếu đối trừ đã duyệt còn chờ và khởi chạy chúng.',
+    change: 'Áp dụng từ lần quét kế tiếp.',
+    example: 'Đặt 15: phiếu chờ sẽ khởi chạy trong vòng 15 phút sau khi duyệt.',
+  },
+  reconciliationQueueSize: {
+    use: 'Mỗi lần quét chỉ khởi chạy tối đa bấy nhiêu phiếu chờ; phần còn lại đợi lần sau.',
+    change: 'Áp dụng từ lần quét kế tiếp. Số lớn làm máy chủ nặng hơn.',
+    example: 'Đặt 5: 12 phiếu chờ sẽ chạy qua ba lần quét.',
   },
   enablePartyMatching: {
     use: 'Gợi ý của một giao dịch ngân hàng đặt chứng từ cùng đối tác lên đầu, nên khoản tiền khách hàng có tên trong sao kê chuyển vào hiện trên cùng.',
@@ -614,7 +654,9 @@ export const explain = {
   },
   repostAllowedTypes: {
     use: 'Danh sách loại chứng từ mà phiếu ghi lại sổ được phép chọn. Loại không có trong danh sách thì không ghi lại sổ được, và chiều của nó cũng không sửa được sau khi đã duyệt.',
-    change: 'Chỉ áp cho lần lưu hoặc duyệt sau. Phiếu ghi lại sổ đã duyệt không bị đổi.',
-    example: 'Chọn Hoá đơn bán, Phiếu kế toán: phiếu ghi lại sổ chỉ chọn được hai loại này.',
+    change:
+      'Chỉ áp cho lần lưu hoặc duyệt sau. Phiếu ghi lại sổ đã duyệt không bị đổi.',
+    example:
+      'Chọn Hoá đơn bán, Phiếu kế toán: phiếu ghi lại sổ chỉ chọn được hai loại này.',
   },
 };

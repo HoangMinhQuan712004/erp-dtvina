@@ -78,7 +78,7 @@ export const dunningType = {
 };
 
 export const dunning = {
-  title: 'Phiếu nhắc nợ (dunning)',
+  title: 'Phiếu nhắc nợ',
   lines: {
     overduePayments: 'Các khoản quá hạn',
   },

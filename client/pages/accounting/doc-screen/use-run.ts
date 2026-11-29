@@ -20,11 +20,11 @@ export function useRunJob(options: {
   const api = useApiClient();
   const toaster = useToaster();
   const [busy, setBusy] = useState(false);
-  const live = useRef(true);
+  const liveRef = useRef(true);
   useEffect(() => {
-    live.current = true;
+    liveRef.current = true;
     return () => {
-      live.current = false;
+      liveRef.current = false;
     };
   }, []);
   async function run(): Promise<void> {
@@ -47,7 +47,7 @@ export function useRunJob(options: {
     } finally {
       announceDataChange({ scopes: [options.scope] });
       options.onDone();
-      if (live.current) setBusy(false);
+      if (liveRef.current) setBusy(false);
     }
   }
   return { run, busy };

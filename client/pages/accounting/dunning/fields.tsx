@@ -1,0 +1,533 @@
+import { useApiClient } from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import { CheckCheck, FilePlus2, Mail, ReceiptText } from 'lucide-react';
+import { useState, type ReactElement } from 'react';
+import { Link } from 'react-router';
+
+import {
+  DocBar,
+  DocErrorStrip,
+  DocFold,
+  DocGrid,
+  DocLines,
+  DocSection,
+  DocTotals,
+  DocumentFrame,
+  focusDocField,
+  type DocError,
+  type DocLineColumn,
+} from '#components/document-form';
+import { StatusBadge } from '#components/status-badge';
+import { Button } from '#components/ui/button';
+import { Spinner } from '#components/ui/spinner';
+import { useLatest } from '#hooks/use-latest';
+import { dayText } from '#lib/day-text';
+
+import { formatAmount, type LineDraft } from '../../catalogs/form-model.js';
+import { useDocumentCan } from '../../../routing/document-view-access.js';
+import { useScreenCells } from '../doc-screen/cells.js';
+import { textOf } from '../doc-screen/text.js';
+import type { ScreenFieldsProps } from '../doc-screen/types.js';
+import { useRunJob } from '../doc-screen/use-run.js';
+import { LetterDialog } from '../letters/send-dialog.js';
+import {
+  DUNNING_KEY,
+  DUNNING_LINES,
+  DUNNING_TONES,
+  letterTextOf,
+  recalculateDunning,
+} from './model.js';
+import { completeRows } from './rows.js';
+import { OverdueDialog, type OverdueInvoice } from './overdue-dialog.js';
+import { useInvoiceNumbers } from './use-invoice-numbers.js';
+
+/**
+ * The form of a dunning in the order of dunning.json: the customer and the date, the type with the fee, the rate and the
+ * accounts it fills, the letter text, the table of overdue payments (no row is typed: they come from "Lấy khoản quá hạn"
+ * or from the invoice's own button, as `cannot_add_rows` says), and the totals card. An approved notice shows what it is
+ * for: "Tạo phiếu thu" (the Create menu's Payment), "Giải quyết" (Resolve), "Gửi thư".
+ */
+export function DunningFields(props: ScreenFieldsProps): ReactElement {
+  const { t, i18n } = useTranslation();
+  const api = useApiClient();
+  const {
+    description,
+    draft,
+    onChange,
+    problems,
+    idPrefix,
+    bar,
+    record,
+    recordId,
+    onReload,
+    refs,
+  } = props;
+  const editing = Boolean(onChange);
+  // The type's update right, not the record's: an approved record is no longer editable, but the notice can still be sent and marked.
+  const canUpdate = useDocumentCan(DUNNING_KEY, 'update').can;
+  const rows = draft.lines[DUNNING_LINES] ?? [];
+
+  const change = onChange
+    ? (next: typeof draft): void => onChange(recalculateDunning(next))
+    : undefined;
+  const cells = useScreenCells({
+    typeKey: DUNNING_KEY,
+    description,
+    draft,
+    onChange: change,
+    problems,
+    refs,
+    idPrefix,
+  });
+  const values = draft.values;
+  // The last draft: an answer from the server arrives after the person kept typing, so it is applied to what is there now.
+  const latest = useLatest(draft);
+
+  // ---- What choosing a type fills: the fee, the rate, the accounts and the letter text of the language.
+  async function fillFromType(typeId: string, language: string): Promise<void> {
+    if (!typeId) return;
+    try {
+      const { data } = await api.request<{ data: Record<string, unknown> }>({
+        path: `documents/dunningType/records/${encodeURIComponent(typeId)}`,
+      });
+      const lines = (
+        (data.lines as Record<string, readonly Record<string, unknown>[]> | undefined)
+          ?.dunningLetterText ?? []
+      ).map(
+        (row, index): LineDraft => ({
+          key: `type-${index}`,
+          values: Object.fromEntries(
+            Object.entries(row).map(([name, value]) => [name, textOf(value, value === true ? 'true' : '')]),
+          ),
+        }),
+      );
+      const letter = letterTextOf(lines, language);
+      const patch: Record<string, string> = {
+        dunningFee: textOf(data.dunningFee),
+        rateOfInterest: textOf(data.rateOfInterest),
+        incomeAccount: textOf(data.incomeAccount),
+        costCenter: textOf(data.costCenter),
+        ...(letter ?? {}),
+      };
+      const base = latest();
+      change?.({ ...base, values: { ...base.values, ...patch } });
+    } catch {
+      // The type could not be read: the cells keep what they hold; the person types them.
+    }
+  }
+
+  const status = textOf(record?.dunningStatus ?? values.dunningStatus, 'draft');
+  const documentStatus = textOf(record?.status, 'draft');
+  const approved = documentStatus === 'approved';
+  const saved = Boolean(recordId);
+
+  const errors: DocError[] = Object.entries(problems).map(([path, message]) => ({
+    field: path,
+    label: `${
+      cells.field(path)
+        ? cells.label(path)
+        : t('accounting.dunningScreen.lines.overduePayments')
+    }: ${message}`,
+  }));
+
+  // ---- The table.
+  const taken = new Set(rows.map((row) => row.values.salesInvoice ?? ''));
+  const numbers = useInvoiceNumbers('salesInvoice', [...taken]);
+  const [fetching, setFetching] = useState(false);
+  const [mailing, setMailing] = useState(false);
+
+  async function takeInvoices(invoices: readonly OverdueInvoice[]): Promise<void> {
+    if (!change) return;
+    const added: LineDraft[] = [];
+    let typeValues: Record<string, string> | undefined;
+    for (const invoice of invoices) {
+      try {
+        const made = await api.request<{
+          data: {
+            values: Record<string, unknown>;
+            lines: Record<string, readonly Record<string, unknown>[]>;
+          };
+        }>({
+          path: `accounting/dunnings/fromInvoice?salesInvoice=${encodeURIComponent(invoice.id)}`,
+        });
+        const completed = await completeRows(api, made.data.lines[DUNNING_LINES] ?? []);
+        added.push(
+          ...completed.map((row, index) => ({
+            key: `fetched-${invoice.id}-${index}`,
+            values: Object.fromEntries(
+              Object.entries(row).map(([name, value]) => [name, textOf(value)]),
+            ),
+          })),
+        );
+        // The first invoice fills what the default type decides, as the mapper of ERPNext does for a new notice.
+        if (!typeValues && made.data.values.dunningType)
+          typeValues = {
+            dunningType: textOf(made.data.values.dunningType),
+            dunningFee: textOf(made.data.values.dunningFee),
+            rateOfInterest: textOf(made.data.values.rateOfInterest),
+            incomeAccount: textOf(made.data.values.incomeAccount),
+            costCenter: textOf(made.data.values.costCenter),
+          };
+      } catch {
+        // An invoice that has nothing overdue any more is left out.
+      }
+    }
+    const base = latest();
+    const present = new Set(
+      (base.lines[DUNNING_LINES] ?? []).map(
+        (row) => `${row.values.salesInvoice}|${row.values.paymentSchedule}`,
+      ),
+    );
+    change({
+      values: base.values.dunningType
+        ? base.values
+        : { ...base.values, ...(typeValues ?? {}) },
+      lines: {
+        ...base.lines,
+        [DUNNING_LINES]: [
+          ...(base.lines[DUNNING_LINES] ?? []),
+          ...added.filter(
+            (row) =>
+              !present.has(`${row.values.salesInvoice}|${row.values.paymentSchedule}`),
+          ),
+        ],
+      },
+    });
+  }
+
+  const columns: DocLineColumn[] = [
+    {
+      key: 'salesInvoice',
+      header: t('accounting.dunningScreen.col.invoice'),
+      role: 'name',
+    },
+    {
+      key: 'dueDate',
+      header: t('accounting.dunningScreen.col.due'),
+      role: 'text',
+      width: '8rem',
+    },
+    {
+      key: 'overdueDays',
+      header: t('accounting.dunningScreen.col.days'),
+      role: 'percent',
+      width: '8rem',
+    },
+    {
+      key: 'outstanding',
+      header: t('accounting.dunningScreen.col.owed'),
+      role: 'amount',
+    },
+    {
+      key: 'interest',
+      header: t('accounting.dunningScreen.col.interest'),
+      role: 'amount',
+      width: '7rem',
+    },
+  ];
+  const money = (value: string | undefined): string =>
+    formatAmount(value ?? '0', i18n.language);
+  const rowErrors = Object.fromEntries(
+    rows.flatMap((row, index) => {
+      const message = Object.entries(problems).find(([path]) =>
+        path.startsWith(`lines.${DUNNING_LINES}.${index}.`),
+      )?.[1];
+      return message ? [[row.key, message]] : [];
+    }),
+  );
+  const table = (
+    <DocLines<LineDraft & { readonly id: string }>
+      mode={editing ? 'edit' : 'view'}
+      rows={rows.map((row) => ({ ...row, id: row.key }))}
+      columns={columns}
+      onRemove={
+        change
+          ? (row) =>
+              change({
+                ...draft,
+                lines: {
+                  ...draft.lines,
+                  [DUNNING_LINES]: rows.filter((item) => item.key !== row.key),
+                },
+              })
+          : undefined
+      }
+      rowLabel={(row) => numbers[row.values.salesInvoice ?? ''] ?? ''}
+      rowErrors={rowErrors}
+      renderCell={(row, column) => {
+        const value = row.values;
+        switch (column.key) {
+          case 'salesInvoice': {
+            const id = value.salesInvoice ?? '';
+            return (
+              <Link
+                to={`/sales/sales-invoices/${encodeURIComponent(id)}`}
+                className='min-w-0 font-medium break-words text-primary hover:underline'
+              >
+                {numbers[id] ?? id}
+              </Link>
+            );
+          }
+          case 'dueDate':
+            return <span className='tabular-nums'>{dayText(value.dueDate ?? '')}</span>;
+          case 'overdueDays':
+            return <span className='tabular-nums'>{value[column.key] ?? ''}</span>;
+          default:
+            return <span className='tabular-nums'>{money(value[column.key])}</span>;
+        }
+      }}
+    />
+  );
+
+  // ---- The totals.
+  const totals = (
+    <DocTotals
+      label={t('accounting.dunningScreen.totals.grand')}
+      total={`${money(values.grandTotal)} ₫`}
+      lines={[
+        {
+          key: 'outstanding',
+          label: t('accounting.dunningScreen.totals.outstanding'),
+          value: money(values.totalOutstanding),
+        },
+        {
+          key: 'interest',
+          label: t('accounting.dunningScreen.totals.interest'),
+          value: money(values.totalInterest),
+        },
+        {
+          key: 'fee',
+          label: t('accounting.dunningScreen.totals.fee'),
+          value: money(values.dunningFee),
+        },
+      ]}
+    />
+  );
+
+  // ---- The state and the buttons of an approved notice.
+  const canPay = useDocumentCan('paymentEntry', 'create').can;
+  const { run: resolve, busy: resolving } = useRunJob({
+    path: `accounting/dunnings/${encodeURIComponent(recordId ?? '')}/resolve`,
+    scope: `documents/${DUNNING_KEY}`,
+    onDone: () => onReload?.(),
+    failedKey: 'accounting.dunningScreen.resolveFailed',
+  });
+  const superseded = textOf(record?.supersededBy);
+  const strip =
+    saved && record ? (
+      <div
+        data-slot='dunning-state'
+        data-status={status}
+        className='flex flex-wrap items-center gap-2'
+      >
+        <StatusBadge tone={DUNNING_TONES[status] ?? 'neutral'}>
+          {t(`accounting.dunning.options.dunningStatus.${status}`, {
+            defaultValue: status,
+          })}
+        </StatusBadge>
+        {superseded ? (
+          <span className='text-sm text-muted-foreground'>
+            {t('accounting.dunningScreen.supersededBy')}
+          </span>
+        ) : null}
+        <span className='flex-1' />
+        {approved && status !== 'resolved' && canPay ? (
+          <Button
+            size='sm'
+            className='pointer-coarse:min-h-11'
+            data-action='dunning-payment'
+            render={
+              <Link
+                to={`/accounting/payment-entries/new?fromDunning=${encodeURIComponent(recordId ?? '')}`}
+              />
+            }
+            nativeButton={false}
+          >
+            <ReceiptText aria-hidden data-icon='inline-start' />
+            {t('accounting.dunningScreen.createPayment')}
+          </Button>
+        ) : null}
+        {approved && status === 'unresolved' && canUpdate ? (
+          <Button
+            size='sm'
+            variant='outline'
+            className='pointer-coarse:min-h-11'
+            disabled={resolving}
+            onClick={() => void resolve()}
+            data-action='dunning-resolve'
+          >
+            {resolving ? (
+              <Spinner data-icon='inline-start' />
+            ) : (
+              <CheckCheck aria-hidden data-icon='inline-start' />
+            )}
+            {t('accounting.dunningScreen.resolve')}
+          </Button>
+        ) : null}
+        {approved && canUpdate ? (
+          <Button
+            size='sm'
+            variant='outline'
+            className='pointer-coarse:min-h-11'
+            onClick={() => setMailing(true)}
+            data-action='dunning-mail'
+          >
+            <Mail aria-hidden data-icon='inline-start' />
+            {t('accounting.dunningScreen.sendLetter')}
+          </Button>
+        ) : null}
+        {recordId ? (
+          <LetterDialog
+            open={mailing}
+            onClose={() => setMailing(false)}
+            kind='dunning'
+            id={recordId}
+            number={textOf(record.number)}
+          />
+        ) : null}
+      </div>
+    ) : null;
+
+  const letterFilled = Boolean(values.bodyText || values.closingText);
+  const fetchBlocked = !values.customer;
+
+  return (
+    <DocumentFrame
+      strip={editing ? <DocErrorStrip errors={errors} /> : null}
+      top={
+        <div className='grid min-w-0 gap-5'>
+          {strip}
+          <DocGrid>
+            {cells.head('customer', {
+              span: 2,
+              after: (_value, option) =>
+                change?.({
+                  ...draft,
+                  values: {
+                    ...draft.values,
+                    customer: _value,
+                    customerName: option?.name ?? '',
+                  },
+                  // The rows belonged to another customer's invoices.
+                  lines: { ...draft.lines, [DUNNING_LINES]: [] },
+                }),
+              readOnly: saved,
+            })}
+            {cells.head('postingDate', { span: 1 })}
+            {cells.head('dunningType', {
+              span: 2,
+              after: (value) => void fillFromType(value, values.language ?? ''),
+            })}
+            {cells.head('dunningFee', { unit: 'money' })}
+            {cells.head('rateOfInterest', {
+              unit: 'percent',
+              hint: t('accounting.dunningScreen.rateHint'),
+            })}
+            {cells.head('language', {
+              after: (value) =>
+                void fillFromType(values.dunningType ?? '', value),
+            })}
+            {cells.head('incomeAccount', { span: 2 })}
+            {cells.head('costCenter', { span: 2 })}
+          </DocGrid>
+          <DocFold
+            title={t('accounting.dunningScreen.letter')}
+            summary={
+              letterFilled ? t('accounting.dunningScreen.letterFilled') : undefined
+            }
+            defaultOpen={letterFilled}
+            view={!editing}
+            empty={!letterFilled}
+          >
+            <DocGrid>
+              {cells.head('bodyText', { span: 4, rows: 4 })}
+              {cells.head('closingText', { span: 4, rows: 3 })}
+            </DocGrid>
+          </DocFold>
+        </div>
+      }
+      lines={
+        <div className='grid min-w-0 gap-2' data-slot='dunning-lines'>
+            <DocSection
+              title={t('accounting.dunningScreen.lines.overduePayments')}
+              count={rows.length}
+              action={
+                editing ? (
+                  <Button
+                    size='sm'
+                    variant='outline'
+                    className='pointer-coarse:min-h-11'
+                    disabled={fetchBlocked}
+                    title={
+                      fetchBlocked
+                        ? t('accounting.dunningScreen.pickCustomerFirst')
+                        : undefined
+                    }
+                    onClick={() => setFetching(true)}
+                    data-action='fetch-overdue'
+                  >
+                    <FilePlus2 aria-hidden data-icon='inline-start' />
+                    {t('accounting.dunningScreen.fetch')}
+                  </Button>
+                ) : undefined
+              }
+            >
+              {rows.length ? (
+                table
+              ) : (
+                <p
+                  data-slot='dunning-no-rows'
+                  className='rounded-lg border border-dashed px-3 py-4 text-sm text-muted-foreground'
+                >
+                  {editing
+                    ? t('accounting.dunningScreen.noRows')
+                    : t('accounting.dunningScreen.noRowsView')}
+                </p>
+              )}
+            </DocSection>
+          <OverdueDialog
+            open={fetching}
+            customer={values.customer ?? ''}
+            customerName={values.customerName ?? ''}
+            taken={taken}
+            onClose={() => setFetching(false)}
+            onTake={takeInvoices}
+          />
+        </div>
+      }
+      totals={rows.length || approved ? totals : undefined}
+      bar={
+        bar ? (
+          <DocBar
+            shortcuts={!bar.pageSaves}
+            edited={bar.edited}
+            errors={errors.length}
+            onNextError={() => {
+              const first = errors[0];
+              if (first) focusDocField(first.field);
+            }}
+            onDiscard={bar.onDiscard}
+            busy={bar.busy}
+            primary={{
+              label: t('accounting.dunningScreen.save'),
+              shortcut: 'Ctrl S',
+              onSelect: bar.onSave,
+            }}
+            menu={
+              bar.onSaveApprove
+                ? [
+                    {
+                      key: 'approve',
+                      label: t('accounting.dunningScreen.saveApprove'),
+                      shortcut: 'Ctrl Shift S',
+                      onSelect: bar.onSaveApprove,
+                    },
+                  ]
+                : []
+            }
+          />
+        ) : undefined
+      }
+    />
+  );
+}

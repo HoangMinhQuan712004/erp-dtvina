@@ -4,6 +4,7 @@ import { interpolate } from '../notification-settings/content.js';
 import {
   addressesOf,
   isAddress,
+  renderAccountingNotice,
   type AccountingMailer,
 } from './accounting-mail.js';
 import { AccountingError, type AccountingErrorReason } from './errors.js';
@@ -179,16 +180,12 @@ export async function sendDunningLetter(
   return { queued: sent.queued };
 }
 
-/**
- * `get_message` + `send_email` of the payment request: the saved `message` with its `{{name}}` variables filled, to `emailTo`. A request
- * that is not approved, is Outward, or is Initiated or Paid is refused as `resend_payment_email` does ("Payment Link couldn't be sent.").
- */
-export async function sendPaymentRequestEmail(
-  deps: { readonly connection: DatabaseConnection; readonly mailer: AccountingMailer },
+/** The request, its mail variables and the address it goes to; refused as `resend_payment_email` does when it cannot be sent. */
+async function paymentRequestLetter(
+  tx: DatabaseConnection,
   id: string,
-  input: LetterInput,
-): Promise<LetterResult> {
-  const request = await deps.connection.query
+): Promise<{ values: Record<string, string>; emailTo: string | null }> {
+  const request = await tx.query
     .selectFrom('paymentRequests')
     .selectAll()
     .where('id', '=', id)
@@ -209,7 +206,7 @@ export async function sendPaymentRequestEmail(
     request.referenceDoctype === 'purchaseInvoice'
       ? 'purchaseInvoices'
       : 'salesInvoices';
-  const invoice = await deps.connection.query
+  const invoice = await tx.query
     .selectFrom(table)
     .select(['number'])
     .where('id', '=', idText(request.referenceName))
@@ -226,7 +223,20 @@ export async function sendPaymentRequestEmail(
   const saved = idText(request.message);
   values.message = interpolate(saved, values);
   values.subject = interpolate(values.subject ?? '', values);
-  const to = recipientsOf(input.recipients, text(request.emailTo));
+  return { values, emailTo: text(request.emailTo) };
+}
+
+/**
+ * `get_message` + `send_email` of the payment request: the saved `message` with its `{{name}}` variables filled, to `emailTo`. A request
+ * that is not approved, is Outward, or is Initiated or Paid is refused as `resend_payment_email` does ("Payment Link couldn't be sent.").
+ */
+export async function sendPaymentRequestEmail(
+  deps: { readonly connection: DatabaseConnection; readonly mailer: AccountingMailer },
+  id: string,
+  input: LetterInput,
+): Promise<LetterResult> {
+  const { values, emailTo } = await paymentRequestLetter(deps.connection, id);
+  const to = recipientsOf(input.recipients, emailTo);
   const sent = await deps.mailer.email('paymentRequest', {
     key: `${id}:${input.key}`,
     referenceId: id,
@@ -241,4 +251,52 @@ export async function sendPaymentRequestEmail(
   });
   if ('refused' in sent) return refusalOf(sent.refused);
   return { queued: sent.queued };
+}
+
+export interface LetterPreview {
+  /** The addresses the letter would go to (the default of the document); empty when it has none. */
+  readonly recipients: string[];
+  readonly subject: string;
+  readonly message: string;
+  /** Why no email can leave now (no channel, or the notice's switch is off); null when one can. */
+  readonly refused: 'notConfigured' | 'switchedOff' | null;
+}
+
+/** What "Gửi thư" would send, without sending (the preview of the dialog). The words are the ones `email` queues. */
+export async function previewDunningLetter(
+  deps: { readonly connection: DatabaseConnection; readonly mailer: AccountingMailer },
+  id: string,
+): Promise<LetterPreview> {
+  const letter = await dunningLetterValues(deps.connection, id);
+  if (!letter.approved)
+    refuse('ACCOUNTING_DUNNING_MAIL_STATE', 'Approve the dunning before sending it.');
+  const content = renderAccountingNotice(
+    'dunningLetter',
+    letter.values,
+    await deps.mailer.translator(),
+  );
+  return {
+    recipients: addressesOf(letter.contactEmail),
+    subject: content.title,
+    message: content.body,
+    refused: await deps.mailer.canEmail('dunningLetter'),
+  };
+}
+
+export async function previewPaymentRequestEmail(
+  deps: { readonly connection: DatabaseConnection; readonly mailer: AccountingMailer },
+  id: string,
+): Promise<LetterPreview> {
+  const { values, emailTo } = await paymentRequestLetter(deps.connection, id);
+  const content = renderAccountingNotice(
+    'paymentRequest',
+    values,
+    await deps.mailer.translator(),
+  );
+  return {
+    recipients: addressesOf(emailTo),
+    subject: values.subject || content.title,
+    message: values.message || content.body,
+    refused: await deps.mailer.canEmail('paymentRequest'),
+  };
 }

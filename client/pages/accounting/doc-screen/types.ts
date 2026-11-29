@@ -59,6 +59,8 @@ export interface ScreenConfig {
   };
   /** A document is approved before it works; a catalog type is not (no "Lưu và duyệt"). */
   readonly approvable: boolean;
+  /** The list has no "Thêm" button: the records are made from another screen (an invoice's Tạo menu). */
+  readonly noCreateButton?: boolean;
   readonly Fields: ComponentType<ScreenFieldsProps>;
   /** The values a new record starts with, beside the type's own defaults. */
   readonly initial?: () => Record<string, string>;
@@ -73,6 +75,26 @@ export interface ScreenConfig {
     base: CatalogDraft,
     draft: CatalogDraft,
   ) => Record<string, unknown> | undefined;
+  /**
+   * The add form can start from another record (`?<param>=<id>`: a dunning from an overdue invoice): `load` asks the server for
+   * the values and the rows, which fill the form as a saved record's would. A refusal is said in the person's words and the
+   * form opens blank.
+   */
+  readonly from?: {
+    readonly param: string;
+    /** The add form has no meaning without it (a payment request is made from an invoice): says so instead of a blank form. */
+    readonly required?: { readonly titleKey: string; readonly textKey: string };
+    readonly load: (
+      api: {
+        request: <T>(options: { path: string }) => Promise<T>;
+      },
+      id: string,
+      params: URLSearchParams,
+    ) => Promise<{
+      readonly values: Readonly<Record<string, unknown>>;
+      readonly lines: Readonly<Record<string, readonly Record<string, unknown>[]>>;
+    }>;
+  };
   /** Whether the saved record may still be edited by the person (a draft document; a merge that did not succeed). */
   readonly editable?: (record: Readonly<Record<string, unknown>>) => boolean;
 }

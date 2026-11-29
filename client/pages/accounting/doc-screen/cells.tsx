@@ -1,0 +1,308 @@
+import { useTranslation } from '@nocobase/i18n/client';
+import type { ReactNode } from 'react';
+import { cn } from 'cn';
+
+import { DatePicker } from '#components/date-picker';
+import type {
+  CatalogRefs,
+  DescribedField,
+  DocumentTypeDescription,
+} from '#components/document-list';
+import {
+  DocField,
+  DocSwitchField,
+  DOC_INVALID_CLASS,
+} from '#components/document-form';
+import { Input } from '#components/ui/input';
+import { Textarea } from '#components/ui/textarea';
+
+import {
+  CATALOG_ICONS,
+  CATALOG_SUBSYSTEM,
+  type CatalogKey,
+} from '../../catalogs/config.js';
+import { formatAmount, type CatalogDraft } from '../../catalogs/form-model.js';
+import { ChoiceField, PercentInput } from '../../catalogs/inputs.js';
+import { LinkPicker } from '../../catalogs/link-picker.js';
+import { catalogModule } from '../../catalogs/modules.js';
+import { MoneyInput } from '../../catalogs/money-input.js';
+import { useCatalogNoun } from '../../catalogs/noun.js';
+
+/** What a cell of a screen's head may be told beyond the field's own description. */
+export interface CellOptions {
+  readonly span?: 1 | 2 | 4;
+  readonly required?: boolean;
+  /** The value is shown but not typed (a figure the server works out, or a field a rule locks). */
+  readonly readOnly?: boolean;
+  readonly unit?: 'money' | 'percent';
+  readonly label?: string;
+  readonly hint?: ReactNode;
+  readonly sub?: ReactNode;
+  readonly info?: ReactNode;
+  /** Run after the value is written: another cell follows it (a type fills the fee). */
+  readonly after?: (value: string, option?: { readonly name: string }) => void;
+  readonly clearable?: boolean;
+  readonly rows?: number;
+}
+
+export interface ScreenCells {
+  readonly values: Readonly<Record<string, string>>;
+  readonly set: (name: string, value: string) => void;
+  /** Writes several cells at once (one change, so a type that fills three cells is one edit). */
+  readonly setMany: (patch: Readonly<Record<string, string>>) => void;
+  readonly field: (name: string) => DescribedField | undefined;
+  readonly label: (name: string) => string;
+  /** A labelled cell of the grid, or `null` when the type has no such field. */
+  readonly head: (name: string, options?: CellOptions) => ReactNode;
+  /** A yes/no cell as a switch. */
+  readonly headSwitch: (name: string, options?: CellOptions) => ReactNode;
+  /** The bare control (no label), for a cell inside a table. */
+  readonly control: (
+    name: string,
+    options?: CellOptions & { readonly id?: string; readonly compact?: boolean },
+  ) => ReactNode;
+}
+
+/**
+ * The cells of a B13 document's head: one place that turns a field of the type's description into the control that edits it
+ * (a catalog link, a choice, a date, an amount, a percent, a note) inside the frame's own cell, with the star, the error and the
+ * hint. The screens only say which fields go where; the rules of which cell shows are theirs.
+ */
+export function useScreenCells({
+  typeKey,
+  description,
+  draft,
+  onChange,
+  problems,
+  refs,
+  idPrefix,
+}: {
+  readonly typeKey: string;
+  readonly description: DocumentTypeDescription;
+  readonly draft: CatalogDraft;
+  readonly onChange?: (draft: CatalogDraft) => void;
+  readonly problems: Readonly<Record<string, string>>;
+  readonly refs?: CatalogRefs;
+  readonly idPrefix: string;
+}): ScreenCells {
+  const { t, i18n } = useTranslation();
+  const noun = useCatalogNoun();
+  const values = draft.values;
+  const byName = new Map(description.fields.map((item) => [item.name, item]));
+  const idOf = (name: string): string => `${idPrefix}-${name}`;
+  const write = (patch: Readonly<Record<string, string>>): void =>
+    onChange?.({ ...draft, values: { ...values, ...patch } });
+  const label = (name: string): string => {
+    const found = byName.get(name);
+    return found ? t(found.title) : name;
+  };
+
+  const control = (
+    name: string,
+    options: CellOptions & {
+      readonly id?: string;
+      readonly compact?: boolean;
+    } = {},
+  ): ReactNode => {
+    const found = byName.get(name);
+    if (!found) return null;
+    const id = options.id ?? idOf(name);
+    const value = values[name] ?? '';
+    const readOnly = options.readOnly === true;
+    const invalid = Boolean(problems[name]);
+    const describedBy = invalid ? `${id}-error` : undefined;
+    const name2 = options.label ?? t(found.title);
+    if (!onChange) {
+      // Reading: the value as words, not a disabled box.
+      const target = found.catalog as CatalogKey | undefined;
+      const shown =
+        found.type === 'catalog' && target
+          ? (refs?.[target]?.[value]?.name ?? value)
+          : found.type === 'choice'
+            ? (() => {
+                const option = found.options?.find((item) => item.value === value);
+                return option ? t(option.title) : value;
+              })()
+            : found.type === 'date' && value
+              ? new Intl.DateTimeFormat(i18n.language, {
+                  day: '2-digit',
+                  month: '2-digit',
+                  year: 'numeric',
+                  timeZone: 'UTC',
+                }).format(new Date(`${value.slice(0, 10)}T00:00:00Z`))
+              : options.unit === 'money' && value
+                ? formatAmount(value, i18n.language)
+                : options.unit === 'percent' && value
+                  ? `${formatAmount(value, i18n.language)}%`
+                  : value;
+      return (
+        <p
+          id={id}
+          className={cn(
+            'min-h-8 text-sm leading-8 break-words',
+            found.type === 'text' && 'leading-6 whitespace-pre-wrap',
+          )}
+        >
+          {shown || '—'}
+        </p>
+      );
+    }
+    const put = (next: string, option?: { readonly name: string }): void => {
+      write({ [name]: next });
+      options.after?.(next, option);
+    };
+    if (found.type === 'catalog' && found.catalog) {
+      const target = found.catalog as CatalogKey;
+      return (
+        <LinkPicker
+          target={target}
+          id={id}
+          label={name2}
+          noun={noun(target)}
+          source={`documents/${typeKey}/options/${name}`}
+          noCreate
+          value={value || null}
+          selected={value ? refs?.[target]?.[value] : undefined}
+          onChange={(next, option) => put(next ?? '', option)}
+          icon={CATALOG_ICONS[target]}
+          tone={catalogModule(CATALOG_SUBSYSTEM[target]).tone}
+          disabled={readOnly}
+          clearable={options.clearable ?? !found.required}
+          invalid={invalid}
+          describedBy={describedBy}
+        />
+      );
+    }
+    if (found.type === 'choice')
+      return (
+        <ChoiceField
+          id={id}
+          label={name2}
+          value={value}
+          options={(found.options ?? []).map((option) => ({
+            value: option.value,
+            label: t(option.title),
+          }))}
+          invalid={invalid}
+          describedBy={describedBy}
+          disabled={readOnly}
+          onChange={(next) => put(next)}
+        />
+      );
+    if (found.type === 'date')
+      return (
+        <DatePicker
+          id={id}
+          label={name2}
+          placeholder={t('datePicker.placeholder')}
+          value={value}
+          disabled={readOnly}
+          clearable={!found.required}
+          onChange={(next) => put(next)}
+          className={cn(invalid && 'rounded-lg border border-destructive')}
+        />
+      );
+    if (found.type === 'text')
+      return (
+        <Textarea
+          id={id}
+          rows={options.rows ?? 3}
+          className={cn('min-h-16', invalid && DOC_INVALID_CLASS)}
+          maxLength={found.maxLength}
+          readOnly={readOnly}
+          aria-invalid={invalid || undefined}
+          aria-describedby={describedBy}
+          value={value}
+          onChange={(event) => put(event.target.value)}
+        />
+      );
+    if (options.unit === 'money')
+      return (
+        <MoneyInput
+          id={id}
+          value={value}
+          onChange={(next) => put(next)}
+          invalid={invalid}
+          describedBy={describedBy}
+          label={name2}
+          readOnly={readOnly}
+          suffixClassName={options.compact ? 'hidden' : undefined}
+        />
+      );
+    if (options.unit === 'percent')
+      return (
+        <PercentInput
+          id={id}
+          value={value}
+          onChange={(next) => put(next)}
+          invalid={invalid}
+          describedBy={describedBy}
+          label={name2}
+          readOnly={readOnly}
+        />
+      );
+    return (
+      <Input
+        id={id}
+        aria-label={name2}
+        autoComplete='off'
+        maxLength={found.maxLength}
+        readOnly={readOnly}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
+        className={cn(invalid && DOC_INVALID_CLASS)}
+        value={value}
+        onChange={(event) => put(event.target.value)}
+      />
+    );
+  };
+
+  return {
+    values,
+    set: (name, value) => write({ [name]: value }),
+    setMany: write,
+    field: (name) => byName.get(name),
+    label,
+    control,
+    head: (name, options = {}) => {
+      const found = byName.get(name);
+      if (!found) return null;
+      const id = idOf(name);
+      return (
+        <DocField
+          key={name}
+          name={name}
+          label={options.label ?? t(found.title)}
+          // The asterisk is for a cell being filled: a record that is only read has nothing left to ask.
+          required={onChange ? (options.required ?? found.required) : false}
+          htmlFor={id}
+          span={options.span}
+          sub={options.sub}
+          hint={options.hint}
+          info={options.info}
+          error={problems[name]}
+        >
+          {control(name, options)}
+        </DocField>
+      );
+    },
+    headSwitch: (name, options = {}) => {
+      const found = byName.get(name);
+      if (!found) return null;
+      return (
+        <DocSwitchField
+          key={name}
+          name={name}
+          span={options.span}
+          label={options.label ?? t(found.title)}
+          checked={values[name] === 'true'}
+          disabled={!onChange || options.readOnly === true}
+          onCheckedChange={(next) => {
+            write({ [name]: next ? 'true' : 'false' });
+            options.after?.(next ? 'true' : 'false');
+          }}
+        />
+      );
+    },
+  };
+}

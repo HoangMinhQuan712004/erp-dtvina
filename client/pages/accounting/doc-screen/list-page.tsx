@@ -29,7 +29,8 @@ export function ScreenListPage({
   const { t } = useTranslation();
   const search = usePageSearch();
   const listPath = `/accounting${config.path}`;
-  const create = useDocumentCan(config.key, 'create').can;
+  const create =
+    useDocumentCan(config.key, 'create').can && !config.noCreateButton;
   const recordHref = useCallback(
     (record: DocumentRecord) => `${listPath}/${encodeURIComponent(record.id)}`,
     [listPath],

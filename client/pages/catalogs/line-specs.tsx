@@ -1,4 +1,4 @@
-import { CalendarX2, Percent, Tags, Wallet } from 'lucide-react';
+import { CalendarX2, Mail, Percent, Tags, Wallet } from 'lucide-react';
 import type { ReactElement } from 'react';
 
 import type { CatalogKey } from './config.js';
@@ -234,6 +234,20 @@ export const PERIOD_CLOSED_SPEC: LinesSpec = {
   cells: [
     { fields: ['documentType'], width: 'minmax(0,1fr)', need: 14, main: true },
     { fields: ['closed'], width: '7rem', need: 7, main: true },
+  ],
+};
+
+/** The letter texts of a dunning type (dunning_letter_text.json): one per language, the default one marked. */
+export const LETTER_SPEC: LinesSpec = {
+  tableFrom: 760,
+  collapse: true,
+  newLine: { isDefaultLanguage: 'false' },
+  emptyIcon: Mail,
+  cells: [
+    { fields: ['language'], width: '8rem', need: 8, main: true },
+    { fields: ['isDefaultLanguage'], width: '9rem', need: 9, drop: 2 },
+    { fields: ['bodyText'], width: 'minmax(0,1fr)', need: 16, main: true },
+    { fields: ['closingText'], width: 'minmax(0,1fr)', need: 16, drop: 1 },
   ],
 };
 

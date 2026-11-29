@@ -249,6 +249,47 @@ test('a payment request mails its message with the variables filled, and only in
   sent.mockRestore();
 });
 
+test('the preview shows what would be sent and sends nothing', async ({ app, testApp }) => {
+  const w = await world(app, testApp);
+  const sent = spy(app);
+  // The dunning: refused as a draft, then the real letter once approved, with the default address of the customer's contact.
+  const dunning = await approvedDunning(w);
+  expect(reasonOf(await call(w.admin, `/accounting/dunnings/${dunning}/letterPreview`))).toBe(
+    'ACCOUNTING_DUNNING_MAIL_STATE',
+  );
+  expect((await step(w, 'dunning', dunning, 'submit')).status).toBe(200);
+  const letter = await call(w.admin, `/accounting/dunnings/${dunning}/letterPreview`);
+  expect(letter.status).toBe(200);
+  expect(Array.isArray(letter.body.data.recipients)).toBe(true);
+  expect(letter.body.data.message).toContain('Total outstanding');
+  expect(letter.body.data.subject).not.toBe('');
+  expect(letter.body.data.message).not.toContain('{{');
+  expect([null, 'notConfigured', 'switchedOff']).toContain(letter.body.data.refused);
+  // The payment request: the saved subject and message with their variables filled, to `emailTo`.
+  const request = await approvedRequest(w);
+  const email = await call(w.admin, `/accounting/paymentRequests/${request}/emailPreview`);
+  expect(email.status).toBe(200);
+  expect(email.body.data.recipients).toEqual(['buyer@example.test']);
+  expect(email.body.data.subject).toMatch(/^Pay \S+$/);
+  expect(email.body.data.message).toContain('please pay 10000000');
+  expect(email.body.data.message).not.toContain('{{');
+  // Initiated: the same refusal as `sendEmail`.
+  await (await import('./accounting-b13-world.js')).knexOf(app).then((knex) =>
+    knex('payment_requests').where({ id: request }).update({ payment_request_status: 'initiated' }),
+  );
+  expect(reasonOf(await call(w.admin, `/accounting/paymentRequests/${request}/emailPreview`))).toBe(
+    'ACCOUNTING_PAYREQ_MAIL_STATE',
+  );
+  // A missing record, a stranger and no session.
+  expect((await call(w.admin, '/accounting/dunnings/nope/letterPreview')).status).toBe(404);
+  expect((await call(w.stranger, `/accounting/dunnings/${dunning}/letterPreview`)).status).toBe(403);
+  expect((await anonymous(testApp, `/accounting/dunnings/${dunning}/letterPreview`)).status).toBe(401);
+  expect((await anonymous(testApp, `/accounting/paymentRequests/${request}/emailPreview`)).status).toBe(401);
+  // Nothing was queued by any of it.
+  expect(sent).not.toHaveBeenCalled();
+  sent.mockRestore();
+});
+
 test('Notifications can switch the email off, and an app with no email channel says so', async ({
   app,
   testApp,

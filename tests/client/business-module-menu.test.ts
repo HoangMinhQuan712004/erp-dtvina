@@ -61,6 +61,8 @@ describe('business module menus', () => {
         .map((child) => child.name);
     expect(groupNames('accounting')).toEqual([
       'accountingDocuments',
+      'accountingBankWork',
+      'accountingTools',
       'accountingReports',
       'accountingCatalogs',
     ]);

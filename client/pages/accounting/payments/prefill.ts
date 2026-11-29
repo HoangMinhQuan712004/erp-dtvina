@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 
 import type { DocumentTypeDescription } from '#components/document-list';
 
-import { draftOf, type CatalogDraft } from '../../catalogs/form-model.js';
+import { draftOf, type CatalogDraft, type LineDraft } from '../../catalogs/form-model.js';
 import { today } from '../invoices/draft.js';
 import {
   amountOf,
@@ -150,5 +150,119 @@ export function usePrefill({
       live = false;
     };
   }, [api, from, description, ready, method, company]);
+  return state;
+}
+
+/** `get_payment_entry` of a dunning and `make_payment_entry` of a payment request: the server makes the values and rows. */
+export function serverPrefillPath(params: URLSearchParams): string | undefined {
+  const dunning = params.get('fromDunning');
+  if (dunning) return `accounting/dunnings/${encodeURIComponent(dunning)}/paymentEntry`;
+  const request = params.get('fromRequest');
+  if (request)
+    return `accounting/paymentRequests/${encodeURIComponent(request)}/paymentEntry`;
+  return undefined;
+}
+
+/**
+ * The add form of a receipt or a payment that starts from a dunning or a payment request (`?fromDunning=<id>`,
+ * `?fromRequest=<id>`): the server answers with the head's values and the references and deductions, as `get_payment_entry`
+ * does, and the form works the totals out again from them.
+ */
+export function useServerPrefill({
+  path,
+  description,
+  settings,
+  company,
+  ready,
+}: {
+  readonly path: string | undefined;
+  readonly description: DocumentTypeDescription | undefined;
+  readonly settings: SettingsData;
+  readonly company: CompanyData;
+  readonly ready: boolean;
+}): { readonly draft?: CatalogDraft; readonly failed: boolean } {
+  const api = useApiClient();
+  const [state, setState] = useState<{ draft?: CatalogDraft; failed: boolean }>({
+    failed: false,
+  });
+  const method = settings.roundingMethod;
+  useEffect(() => {
+    if (!path || !description || !ready) return;
+    let live = true;
+    void (async () => {
+      try {
+        const answer = await api.request<{
+          data: {
+            values: Record<string, unknown>;
+            lines: Record<string, readonly Record<string, unknown>[]>;
+          };
+        }>({ path });
+        const values: Record<string, string> = { postingDate: today() };
+        for (const [name, value] of Object.entries(answer.data.values))
+          if (value !== null && value !== undefined) values[name] = text(value);
+        // `get_payment_entry` of a dunning leaves the money side and the amount to the form: the money goes into the company's
+        // bank, the party's account is the one of the first invoice named, and what is paid is what the rows ask for plus the
+        // fee and interest the deduction collects (a negative amount).
+        const rows = answer.data.lines.references ?? [];
+        const cuts = answer.data.lines.deductions ?? [];
+        const receive = values.paymentType !== 'pay';
+        if (!values[receive ? 'paidTo' : 'paidFrom'] && text(company.defaultBankAccount))
+          values[receive ? 'paidTo' : 'paidFrom'] = text(company.defaultBankAccount);
+        const first = rows[0];
+        if (!values[receive ? 'paidFrom' : 'paidTo'] && first && text(first.referenceName)) {
+          try {
+            const bill = await api.request<{ data: Record<string, unknown> }>({
+              path: `documents/${text(first.referenceDoctype)}/records/${encodeURIComponent(text(first.referenceName))}`,
+            });
+            const account = text(bill.data.debitTo) || text(bill.data.creditTo);
+            if (account) values[receive ? 'paidFrom' : 'paidTo'] = account;
+          } catch {
+            // The account is left for the person to choose.
+          }
+        }
+        if (!values.paidAmount) {
+          const asked = rows.reduce((sum, row) => sum + Number(text(row.allocatedAmount) || '0'), 0);
+          const cut = cuts.reduce((sum, row) => sum + Number(text(row.amount) || '0'), 0);
+          values.paidAmount = plain(asked - cut);
+        }
+        for (const name of ['paidFrom', 'paidTo'] as const) {
+          if (!values[name]) continue;
+          try {
+            const found = await api.request<{ data: Record<string, unknown> }>({
+              path: `documents/account/records/${encodeURIComponent(values[name])}`,
+            });
+            values[`${name}AccountType`] = text(found.data.accountType);
+          } catch {
+            values[`${name}AccountType`] = '';
+          }
+        }
+        const base = draftOf(description, undefined, values);
+        const lines: Record<string, readonly LineDraft[]> = { ...base.lines };
+        for (const [line, rows] of Object.entries(answer.data.lines))
+          lines[line] = rows.map((row, index) => ({
+            key: `new-line-${line}-${index}`,
+            values: Object.fromEntries(
+              Object.entries(row)
+                .filter(([, value]) => value !== null && value !== undefined)
+                .map(([name, value]) => [name, text(value)]),
+            ),
+          }));
+        const worked = recalculate(
+          { ...base, lines },
+          {
+            roundingMethod: method ?? 'bankers',
+            bankChargesAccount: text(company.bankChargesAccount),
+            costCenter: text(company.costCenter),
+          },
+        ).draft;
+        if (live) setState({ draft: worked, failed: false });
+      } catch {
+        if (live) setState({ failed: true });
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [api, path, description, ready, method, company]);
   return state;
 }

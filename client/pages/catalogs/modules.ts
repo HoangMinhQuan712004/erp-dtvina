@@ -192,6 +192,7 @@ export const CATALOG_MODULES: readonly CatalogModule[] = [
             'payment-terms-templates',
           ),
           place('accounting', 'paymentTerm', 'PaymentTerms', 'payment-terms'),
+          place('accounting', 'dunningType', 'DunningTypes', 'dunning-types'),
         ],
       },
       {
