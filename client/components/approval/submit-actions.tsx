@@ -3,6 +3,10 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { Send, Undo2 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 
+import {
+  clearBudgetBlock,
+  reportBudgetBlock,
+} from '#components/accounting-document/budget-notice';
 import { Button } from '#components/ui/button';
 import { useListData } from '#hooks/use-list-data';
 import {
@@ -11,6 +15,8 @@ import {
   useSubmissions,
 } from '#hooks/use-submissions';
 import { cn } from '#lib/utils';
+
+import { failureOf } from '../../pages/accounting/reports/use-report.js';
 
 interface ProcessTransition {
   readonly name: string;
@@ -112,6 +118,7 @@ export function ApprovalSubmitActions({
   async function fire(name: string): Promise<void> {
     if (!view) return;
     setBusy(name);
+    clearBudgetBlock(type, recordId);
     try {
       const path = `documents/${encodeURIComponent(type)}/records/${encodeURIComponent(recordId)}/transitions/${name}`;
       const json = { expectVersion: view.version };
@@ -149,6 +156,19 @@ export function ApprovalSubmitActions({
         return;
       }
       const reason = reasonOf(error);
+      // A budget the voucher would go over (B18): the drawer shows which budget and by how much, with a link to it, in a strip that
+      // stays; the toast only says the step did not happen.
+      if (
+        reason === 'ACCOUNTING_BUDGET_EXCEEDED' &&
+        reportBudgetBlock(type, recordId, failureOf(error).metadata)
+      ) {
+        toaster.show({
+          type: 'error',
+          title: t('accounting.budgetNotice.blockedTitle'),
+        });
+        process.reload();
+        return;
+      }
       toaster.show({
         type: 'error',
         // The document refusals are worded in `docs.errors.*` (APPROVERS_NOT_FOUND, APPROVAL_DECIDED, CONFLICT…).

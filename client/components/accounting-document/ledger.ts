@@ -26,6 +26,8 @@ export interface PostingIssue {
   readonly message: string;
   /** 1-based line of the builder, when the issue is about one. */
   readonly line?: number;
+  /** What the refusal knows (the budget a voucher would go over). */
+  readonly metadata?: Readonly<Record<string, unknown>>;
 }
 
 export interface LedgerPreview {

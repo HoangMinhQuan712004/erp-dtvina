@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   type ReactElement,
+  type ReactNode,
 } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 
@@ -14,6 +15,7 @@ import { AfterApprovalEditor } from '#components/accounting-document/after-appro
 import { AfterApprovalTrigger } from '#components/accounting-document/after-approval-trigger';
 import { AccountingDocumentBadges } from '#components/accounting-document/document-badges';
 import { LedgerTab } from '#components/accounting-document/ledger-tab';
+import { BudgetNotices, useBudgetPreviewWarnings } from '#components/accounting-document/budget-notice';
 import { PostingConfirmDialog } from '#components/accounting-document/posting-confirm';
 import { UnreconcileDialog } from '#components/accounting-document/unreconcile-dialog';
 import type { SubmitGate } from '#components/approval/submit-actions';
@@ -144,6 +146,12 @@ function InfoTab({
   const approved = record.status === 'approved';
   return (
     <div ref={rootRef} data-slot='payment-info-tab'>
+      <BudgetNotices
+        voucherType={PAYMENT_TYPE}
+        voucherId={String(record.id)}
+        approved={approved}
+        version={page.refreshKey}
+      />
       <PaymentFields
         description={description}
         draft={draft}
@@ -325,6 +333,8 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
     [bundle, description, edits, problems, setSearchParams],
   );
 
+  const previewBudget = useBudgetPreviewWarnings();
+  const [budgetNotes, setBudgetNotes] = useState<readonly ReactNode[] | null>([]);
   const gate: SubmitGate = {
     before: (go) => {
       void (async () => {
@@ -340,7 +350,10 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
             return;
           }
         }
+        // The question waits for what a budget would say (it never blocks the button).
+        setBudgetNotes(null);
         setConfirm({ go });
+        setBudgetNotes(await previewBudget(PAYMENT_TYPE, id));
       })();
     },
     onError: showErrors,
@@ -483,7 +496,7 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
       <PostingConfirmDialog
         open={confirm !== undefined}
         number={number}
-        warnings={[]}
+        warnings={budgetNotes}
         onConfirm={async () => {
           const pending = confirm;
           setConfirm(undefined);

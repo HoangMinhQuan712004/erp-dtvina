@@ -5,6 +5,11 @@ const accountChange =
 
 export const company = {
   groups: {
+    budget: {
+      title: 'Budget',
+      short: 'Budget',
+      description: 'The role that may approve a voucher going over a budget.',
+    },
     foreign: {
       title: 'Foreign currency',
       short: 'Foreign currency',
@@ -48,6 +53,7 @@ export const company = {
     },
   },
   labels: {
+    exceptionBudgetApproverRole: 'Exception budget approver role',
     exchangeGainAccount: 'Exchange gain account',
     exchangeLossAccount: 'Exchange loss account',
     unrealizedExchangeGainLossAccount: 'Unrealized exchange gain/loss account',
@@ -69,6 +75,7 @@ export const company = {
     defaultAdvancePaidAccount: 'Advances paid to suppliers account',
   },
   hints: {
+    exceptionBudgetApproverRole: 'People with this role can still approve a voucher that goes over a budget set to Stop; they only get a warning.',
     exchangeGainAccount: 'Income or Expense root. Takes the gain when a payment settles at a different rate than the invoice.',
     exchangeLossAccount: 'Income or Expense root. Takes the loss when a payment settles at a different rate than the invoice.',
     unrealizedExchangeGainLossAccount: 'Income or Expense root. Takes the difference when balances are revalued at period end.',

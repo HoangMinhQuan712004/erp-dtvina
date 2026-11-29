@@ -9,6 +9,7 @@ import {
   Hourglass,
   LineChart,
   Percent,
+  PiggyBank,
   Repeat,
   ShieldAlert,
   Wallet,
@@ -98,6 +99,13 @@ export const COMPANY_GROUPS: readonly FieldGroup[] = [
       'autoErrFrequency',
       'submitErrJv',
     ],
+  },
+  // B18 (company.json "Budget Detail"): who may go over a budget set to Stop.
+  {
+    id: 'budget',
+    tone: 'amber',
+    icon: PiggyBank,
+    rows: ['exceptionBudgetApproverRole'],
   },
 ];
 

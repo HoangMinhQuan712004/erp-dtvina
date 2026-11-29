@@ -5,6 +5,11 @@ const accountChange =
 
 export const company = {
   groups: {
+    budget: {
+      title: '预算',
+      short: '预算',
+      description: '可审批超预算凭证的角色。',
+    },
     foreign: {
       title: '外币',
       short: '外币',
@@ -42,6 +47,7 @@ export const company = {
     },
   },
   labels: {
+    exceptionBudgetApproverRole: '可超预算的角色',
     exchangeGainAccount: '汇兑收益科目',
     exchangeLossAccount: '汇兑损失科目',
     unrealizedExchangeGainLossAccount: '未实现汇兑损益科目',
@@ -63,6 +69,7 @@ export const company = {
     defaultAdvancePaidAccount: '预付账款科目',
   },
   hints: {
+    exceptionBudgetApproverRole: '拥有此角色的人仍可审批超出“停止”预算的凭证，只会收到警告。',
     exchangeGainAccount: '收入或费用类。收付款汇率与发票汇率不同时记入收益。',
     exchangeLossAccount: '收入或费用类。收付款汇率与发票汇率不同时记入损失。',
     unrealizedExchangeGainLossAccount: '收入或费用类。期末重估余额时记入差额。',

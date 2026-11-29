@@ -135,7 +135,8 @@ export function createBudgetType(
         pickWhere: { isGroup: false, reportType: 'profitAndLoss' },
       }),
       budgetAmount: money('budgetAmount', { required: true, filterable: true }),
-      revisionOf: make('revisionOf', { type: 'string', maxLength: 64 }),
+      // `filterable`: a cancelled budget's screen finds the revision made from it (the link between the two).
+      revisionOf: make('revisionOf', { type: 'string', maxLength: 64, filterable: true }),
       distributeEqually: make('distributeEqually', { type: 'boolean', default: true }),
       fromFiscalYear: link('fromFiscalYear', 'fiscalYear', { required: true }),
       toFiscalYear: link('toFiscalYear', 'fiscalYear', { required: true }),

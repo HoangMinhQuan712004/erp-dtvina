@@ -16,7 +16,7 @@ import { settleSubmission } from '#hooks/use-submissions';
 
 import {
   changesOf,
-  draftOf,
+  draftOf as draftOfRecord,
   formFields,
   problemsOf,
   textOf,
@@ -24,7 +24,7 @@ import {
 } from '../../catalogs/form-model.js';
 import { invalidForm, useFormProblems } from '../../catalogs/errors.js';
 import { useCatalogLinks } from '../../catalogs/links.js';
-import type { ScreenConfig } from './types.js';
+import type { ScreenConfig, ScreenTabContext } from './types.js';
 
 interface Edits {
   readonly stamp: string;
@@ -61,7 +61,7 @@ function InfoTab({
   if (!description) return <Skeleton className='h-40 w-full' />;
   const record = page.bundle.record;
   const stamp = textOf(record.updatedAt);
-  const stored = draftOf(description, record);
+  const stored = draftOfRecord(description, record);
   const kept =
     edits &&
     (edits.stamp === stamp ||
@@ -141,9 +141,10 @@ function ScreenRecord({
       ? config.changes(description, edits.base, edits.draft)
       : changesOf(description, edits.base, edits.draft);
     if (!body) return;
-    const found = problems.local(
-      problemsOf(description, edits.draft, (field) => t(field.title)),
-    );
+    const found = problems.local({
+      ...problemsOf(description, edits.draft, (field) => t(field.title)),
+      ...config.validate?.(description, edits.draft),
+    });
     if (Object.keys(found).length) throw invalidForm(found);
     const path = recordPath(config.key, id);
     try {
@@ -167,6 +168,45 @@ function ScreenRecord({
     setEdits({ ...edits, base: edits.draft });
     announceDataChange({ scopes: [`documents/${config.key}`] });
   }, [api, config, description, edits, id, problems, submission, t]);
+
+  /** The draft a tab shows: the saved record, or what the person changed of it (the same as the information tab's). */
+  const draftOf = (page: RecordPageContextValue): CatalogDraft | undefined => {
+    if (!description) return undefined;
+    const record = page.bundle.record;
+    const stamp = textOf(record.updatedAt);
+    const stored = draftOfRecord(description, record);
+    const kept =
+      edits &&
+      (edits.stamp === stamp ||
+        changesOf(description, edits.base, edits.draft) !== undefined)
+        ? edits
+        : undefined;
+    return kept?.draft ?? stored;
+  };
+  const tabContext: ScreenTabContext = {
+    t,
+    description,
+    draftOf,
+    mayEdit: (page) =>
+      page.editable && (config.editable ? config.editable(page.bundle.record) : true),
+    edit: (page, next) => {
+      if (!description) return;
+      const record = page.bundle.record;
+      const stamp = textOf(record.updatedAt);
+      const stored = draftOfRecord(description, record);
+      const kept =
+        edits &&
+        (edits.stamp === stamp ||
+          changesOf(description, edits.base, edits.draft) !== undefined)
+          ? edits
+          : undefined;
+      setEdits({
+        stamp: kept?.stamp ?? stamp,
+        base: kept?.base ?? stored,
+        draft: next,
+      });
+    },
+  };
 
   return (
     <DocumentRecordDrawer
@@ -210,7 +250,9 @@ function ScreenRecord({
             />
           ),
         },
+        ...(config.extraTabs?.(tabContext) ?? []),
       ]}
+      stateActions={config.stateActions}
       cancelNote={({ record }) =>
         record.status === 'approved' && config.text.cancelNote
           ? t(config.text.cancelNote)

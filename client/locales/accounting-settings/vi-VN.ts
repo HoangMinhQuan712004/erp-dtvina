@@ -10,6 +10,11 @@ const accountChange =
 
 export const company = {
   groups: {
+    budget: {
+      title: 'Ngân sách',
+      short: 'Ngân sách',
+      description: 'Vai trò được duyệt chứng từ làm vượt ngân sách.',
+    },
     foreign: {
       title: 'Ngoại tệ',
       short: 'Ngoại tệ',
@@ -54,6 +59,7 @@ export const company = {
   },
   /** The label of a row: the field's name without the word "mặc định" every row would repeat. */
   labels: {
+    exceptionBudgetApproverRole: 'Vai trò được vượt ngân sách',
     exchangeGainAccount: 'Tài khoản lãi tỷ giá',
     exchangeLossAccount: 'Tài khoản lỗ tỷ giá',
     unrealizedExchangeGainLossAccount: 'Tài khoản lãi lỗ tỷ giá chưa thực hiện',
@@ -75,6 +81,7 @@ export const company = {
     defaultAdvancePaidAccount: 'Tài khoản trả trước cho người bán',
   },
   hints: {
+    exceptionBudgetApproverRole: 'Người giữ vai trò này vẫn duyệt được chứng từ làm vượt ngân sách đặt "Dừng"; họ chỉ nhận cảnh báo.',
     exchangeGainAccount: 'Gốc Doanh thu hoặc Chi phí. Ghi lãi khi thu, trả tiền ở tỷ giá khác tỷ giá hoá đơn.',
     exchangeLossAccount: 'Gốc Doanh thu hoặc Chi phí. Ghi lỗ khi thu, trả tiền ở tỷ giá khác tỷ giá hoá đơn.',
     unrealizedExchangeGainLossAccount: 'Gốc Doanh thu hoặc Chi phí. Ghi chênh lệch khi đánh giá lại số dư cuối kỳ.',

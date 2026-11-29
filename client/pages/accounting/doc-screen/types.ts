@@ -5,8 +5,10 @@ import type {
   CatalogRefs,
   DocumentTypeDescription,
 } from '#components/document-list';
+import type { RecordPageContextValue } from '#components/record-page/context';
+import type { RecordTab } from '#components/record-page/record-page';
 
-import type { CatalogDraft } from '../../catalogs/form-model.js';
+import type { CatalogDraft, FormProblems } from '../../catalogs/form-model.js';
 
 /** The bottom bar a form screen draws (save, save and approve, discard). */
 export interface ScreenBar {
@@ -97,4 +99,25 @@ export interface ScreenConfig {
   };
   /** Whether the saved record may still be edited by the person (a draft document; a merge that did not succeed). */
   readonly editable?: (record: Readonly<Record<string, unknown>>) => boolean;
+  /** Tabs beside the information tab, drawn from the same draft and the same save (the periods of a budget). */
+  readonly extraTabs?: (context: ScreenTabContext) => readonly RecordTab[];
+  /** Buttons in the record's header beside the state (a budget's "Sửa đổi"). */
+  readonly stateActions?: (page: RecordPageContextValue) => ReactNode;
+  /** What the draft breaks before it is sent, by cell (the periods that do not add up): the save stops and names the cell. */
+  readonly validate?: (
+    description: DocumentTypeDescription,
+    draft: CatalogDraft,
+  ) => FormProblems;
+}
+
+/** What an extra tab of a record screen is told: the draft being edited, and the way to change it. */
+export interface ScreenTabContext {
+  /** Words for the tab's label (the tab list is built outside the render of its content). */
+  readonly t: (key: string) => string;
+  readonly description: DocumentTypeDescription | undefined;
+  /** The draft of the page now: the saved record, or what the person has changed of it. */
+  readonly draftOf: (page: RecordPageContextValue) => CatalogDraft | undefined;
+  /** Whether the person may change the draft (a draft document they may update). */
+  readonly mayEdit: (page: RecordPageContextValue) => boolean;
+  readonly edit: (page: RecordPageContextValue, draft: CatalogDraft) => void;
 }

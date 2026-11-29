@@ -16,6 +16,7 @@ import * as accountingB15 from './accounting-b15/vi-VN.js';
 import * as accountingB16 from './accounting-b16/vi-VN.js';
 import * as accountingB17 from './accounting-b17/vi-VN.js';
 import * as accountingB17Ui from './accounting-b17-ui/vi-VN.js';
+import * as accountingB18Ui from './accounting-b18-ui/vi-VN.js';
 import * as accountingB16Ui from './accounting-b16-ui/vi-VN.js';
 import * as accountingB18 from './accounting-b18/vi-VN.js';
 import * as accountingPeriod from './accounting-period/vi-VN.js';
@@ -898,6 +899,7 @@ const viVN: AppResource = {
       accountingTaxes: 'Thuế',
       accountingDocuments: 'Chứng từ',
       accountingBankWork: 'Ngân hàng',
+      accountingBudgeting: 'Ngân sách',
       ...accountingB14Ui.catalogGroups,
       accountingTools: 'Công cụ',
       salesDocuments: 'Chứng từ',
@@ -3490,6 +3492,9 @@ const viVN: AppResource = {
     exchangeRateRevaluation: accountingB17.exchangeRateRevaluation,
     bankGuarantee: accountingB17.bankGuarantee,
     budget: accountingB18.budget,
+    budgetScreen: accountingB18Ui.budgetScreen,
+    budgetReport: accountingB18Ui.budgetReport,
+    budgetNotice: accountingB18Ui.budgetNotice,
     processPaymentReconciliation: accountingB13.processPaymentReconciliation,
     dunningScreen: accountingB13Ui.dunningScreen,
     paymentRequestScreen: accountingB13Ui.paymentRequestScreen,

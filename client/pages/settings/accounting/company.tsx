@@ -30,6 +30,7 @@ import {
   AccountPicker,
   ChoiceField,
   MoneyField,
+  RoleField,
   TextInput,
   type AccountFilter,
 } from './form.js';
@@ -39,6 +40,7 @@ import { LinkValue, optionText } from './link-value.js';
 import { companyHint, companyLabel, keyExists } from './row-text.js';
 import { asText, useAccountingForm, type Value } from './use-form.js';
 import { useHasChoices, useOptionLookup } from './use-has-choices.js';
+import { useRoles, useTitle } from '../permissions/data.js';
 
 const RECONCILIATION = [
   'advancePaymentDate',
@@ -344,6 +346,13 @@ export default function AccountingCompanyPage(): ReactElement {
         : templates;
 
   const financeBookName = useFinanceBookName(asText(current?.defaultFinanceBook));
+  const roles = useRoles().data?.data;
+  const roleTitle = useTitle();
+  const roleName = (raw: unknown): string => {
+    const key = asText(raw);
+    const found = roles?.find((role) => role.key === key);
+    return found ? roleTitle(found.title, found.key) : key;
+  };
   const label = (name: string) => companyLabel(t, exists, name);
   const text = (name: string): string => asText(value(name));
   const savedText = (name: string): string => asText(current?.[name]);
@@ -396,6 +405,34 @@ export default function AccountingCompanyPage(): ReactElement {
 
   const rowFor = (name: string): ReactElement | null => {
     if (name === 'companyName' || name === 'taxId') return textRow(name);
+    // "Budget Detail": the role that may go over a budget set to Stop (a Link to Role in company.json).
+    if (name === 'exceptionBudgetApproverRole')
+      return (
+        <SettingRow
+          key={name}
+          id={name}
+          controlId='company-exceptionBudgetApproverRole'
+          label={label(name)}
+          hint={companyHint(t, name)}
+          changed={form.changed(name)}
+          previous={roleName(savedText(name)) || t('accounting.company.unset')}
+          error={error(name)}
+          control={
+            canUpdate ? (
+              <RoleField
+                id='company-exceptionBudgetApproverRole'
+                label={label(name)}
+                value={text(name)}
+                onChange={(next) => set(name, next)}
+              />
+            ) : (
+              <ReadOnlyValue empty={t('accounting.company.unset')}>
+                {roleName(savedText(name)) || undefined}
+              </ReadOnlyValue>
+            )
+          }
+        />
+      );
     if (name === 'defaultCurrency')
       return (
         <SettingRow

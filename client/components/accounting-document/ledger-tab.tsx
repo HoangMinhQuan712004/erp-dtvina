@@ -14,6 +14,7 @@ import {
 import { cn } from 'cn';
 
 import { DataTable, type DataTableLine } from '#components/data-table';
+import { BudgetExcessLine, excessOf } from './budget-notice.js';
 import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
 import { Skeleton } from '#components/ui/skeleton';
 
@@ -294,9 +295,14 @@ function Issues({
                     line: issue.line,
                   })
                 : null}
-              {t(`docs.errors.${issue.reason}`, {
-                defaultValue: issue.message,
-              })}
+              {issue.reason === 'ACCOUNTING_BUDGET_EXCEEDED' &&
+              excessOf(issue.metadata) ? (
+                <BudgetExcessLine data={excessOf(issue.metadata)!} />
+              ) : (
+                t(`docs.errors.${issue.reason}`, {
+                  defaultValue: issue.message,
+                })
+              )}
             </li>
           ))}
         </ul>

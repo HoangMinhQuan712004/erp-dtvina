@@ -33,6 +33,8 @@ export const pagePermissionTitles: PagePermissionTitles = {
   accountingRevaluationsRecord: 'accounting.exchangeRateRevaluation.title',
   accountingBankGuaranteesNew: 'accounting.bankGuarantee.title',
   accountingBankGuaranteesRecord: 'accounting.bankGuarantee.title',
+  accountingBudgetsNew: 'accounting.budget.title',
+  accountingBudgetsRecord: 'accounting.budget.title',
   accountingAutoReconciliationsNew: 'accounting.processPaymentReconciliation.title',
   accountingAutoReconciliationsRecord: 'accounting.processPaymentReconciliation.title',
   // A bank transaction's drawer over the reconciliation shares its grant.

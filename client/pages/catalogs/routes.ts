@@ -29,6 +29,12 @@ import {
 import { AUTO_ROUTE } from '../accounting/auto-reconcile/routes.js';
 import { DUNNING_ROUTE } from '../accounting/dunning/routes.js';
 import { REQUEST_ROUTE } from '../accounting/payment-request/routes.js';
+import { GUARANTEE_ROUTE } from '../accounting/bank-guarantee/routes.js';
+import {
+  BUDGET_ROUTE,
+  BUDGET_VARIANCE_ROUTE,
+} from '../accounting/budget/routes.js';
+import { REVALUATION_ROUTE } from '../accounting/revaluation/routes.js';
 import { OPENING_ROUTE } from '../accounting/opening/routes.js';
 import { RECONCILIATION_ROUTE } from '../accounting/reconciliation/routes.js';
 import { SUBSCRIPTION_RUNS_ROUTE } from '../accounting/recurring/routes.js';
@@ -164,6 +170,8 @@ function moduleRoute(module: CatalogModule): AppClientRouteDefinition {
                 PAYMENT_ROUTE,
                 DUNNING_ROUTE,
                 REQUEST_ROUTE,
+                REVALUATION_ROUTE,
+                GUARANTEE_ROUTE,
                 // ERPNext lists the subscription with the invoicing documents (Accounting workspace, "Invoicing & Payments").
                 catalogRoutes(
                   SUBSCRIPTION_PLACE,
@@ -206,6 +214,13 @@ function moduleRoute(module: CatalogModule): AppClientRouteDefinition {
                 catalogRoutes(AUTO_REPEAT_PLACE, CATALOG_CONFIGS.autoRepeat!),
                 SUBSCRIPTION_RUNS_ROUTE,
               ],
+            },
+            // ERPNext sets Budget and Budget Variance side by side under Budgeting: the budget and its report in one group
+            // (.agents/rules/shell.md, "Nhóm Kế toán").
+            {
+              name: 'accountingBudgeting',
+              navigation: { title: 'catalogs.groups.accountingBudgeting' },
+              children: [BUDGET_ROUTE, BUDGET_VARIANCE_ROUTE],
             },
             // The reports of the module (docs/design/accounting-ui.md 8, 9): a heading of their own under the documents.
             ...ACCOUNTING_REPORT_GROUPS,

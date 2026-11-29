@@ -1515,3 +1515,11 @@ Mỗi luật nằm ở một component gốc; màn báo cáo mới không phải
 4. **Cột mã/thẻ chữ đơn cách (`font-mono`) có chiều rộng tối thiểu (`min-w-56`) và ngắt ở dấu chấm, không ngắt từng ký tự** (`break-words`, không `break-all`): ở 390 bảng cuộn ngang thay vì bẻ `{d.company.name}` thành cột chữ đứng.
 
 **Trạng thái cần mở:** màn In của một chứng từ và của một lô (6 chứng từ) ở 1440/1024/768/390 sáng và tối, thấy chữ trên trang PDF; quản trị Mẫu in: danh sách (tên dài xuống dòng), ngăn chi tiết, hộp tải lên, ba tab Thẻ dữ liệu, Tiêu đề, Nhật ký.
+
+## Ngân sách: ba lỗi giao diện (U-B18, 2026-11-30)
+
+1. Số cột bên trong một thẻ nhỏ (hai ô chọn trong thẻ nhóm hành động rộng 370px) do bề rộng của thẻ quyết định, không phải bề rộng của trang: dùng `@min-[..]/doc:grid-cols-2` ở trong thẻ làm hai ô chồng lên nhau và nhãn dài xuống dòng lệch. Ô trong thẻ hẹp xếp một cột.
+2. Tab thêm vào drawer chứng từ (`extraTabs`) tự đặt lề ngang `px-6` như tab Thông tin; bảng và ghi chú của tab sát mép drawer là lỗi.
+3. Tiêu đề cột lấy từ nhãn của máy chủ (`againstLabel`: "Cost Center") là lỗi lộ tiếng Anh; cột đầu của báo cáo dùng nhãn đã dịch của chính lựa chọn bộ lọc.
+
+**Trạng thái cần mở:** màn Ngân sách (thêm, nháp, đã duyệt, đã huỷ), tab Kỳ phân bổ chia đều và sửa tay, dải cảnh báo và dải lỗi vượt ngân sách trên phiếu kế toán, báo cáo có và không có dữ liệu, ở 1440/1024/768/390 sáng và tối.

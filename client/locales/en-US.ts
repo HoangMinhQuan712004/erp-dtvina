@@ -14,6 +14,7 @@ import * as accountingB15 from './accounting-b15/en-US.js';
 import * as accountingB16 from './accounting-b16/en-US.js';
 import * as accountingB17 from './accounting-b17/en-US.js';
 import * as accountingB17Ui from './accounting-b17-ui/en-US.js';
+import * as accountingB18Ui from './accounting-b18-ui/en-US.js';
 import * as accountingB16Ui from './accounting-b16-ui/en-US.js';
 import * as accountingB18 from './accounting-b18/en-US.js';
 import * as accountingPeriod from './accounting-period/en-US.js';
@@ -898,6 +899,7 @@ const enUS = {
       accountingTaxes: 'Taxes',
       accountingDocuments: 'Documents',
       accountingBankWork: 'Banking',
+      accountingBudgeting: 'Budgeting',
       ...accountingB14Ui.catalogGroups,
       accountingTools: 'Tools',
       salesDocuments: 'Documents',
@@ -3505,6 +3507,9 @@ const enUS = {
     exchangeRateRevaluation: accountingB17.exchangeRateRevaluation,
     bankGuarantee: accountingB17.bankGuarantee,
     budget: accountingB18.budget,
+    budgetScreen: accountingB18Ui.budgetScreen,
+    budgetReport: accountingB18Ui.budgetReport,
+    budgetNotice: accountingB18Ui.budgetNotice,
     processPaymentReconciliation: accountingB13.processPaymentReconciliation,
     dunningScreen: accountingB13Ui.dunningScreen,
     paymentRequestScreen: accountingB13Ui.paymentRequestScreen,

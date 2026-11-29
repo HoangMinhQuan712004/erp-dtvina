@@ -131,7 +131,7 @@ no heading. The shell is unchanged apart from two additions:
 - Nhóm Kế toán (U11-D, 2026-11-29): "Chứng từ" holds only what is written every day (Phiếu kế toán, Chứng từ thanh toán, Phiếu
   nhắc nợ, Yêu cầu thanh toán, Thuê bao, 5 mục); the rest follow ERPNext's Accounting workspace: "Ngân hàng" (`accountingBankWork`: Đối chiếu
   ngân hàng, Nhập sao kê, Ngày tiền về) and "Công cụ" (`accountingTools`: Đối trừ công nợ, Tiến trình đối trừ tự động, Ghi lại
-  sổ cái, Ghi lại sổ công nợ, Công nợ đầu kỳ, Kết chuyển cuối kỳ), "Tự động" (`accountingAutomation`, U11-B14: Lặp lại tự động, Chạy thuê bao), then "Báo cáo", "Danh mục". Name a new group so it does
+  sổ cái, Ghi lại sổ công nợ, Công nợ đầu kỳ, Kết chuyển cuối kỳ), "Tự động" (`accountingAutomation`, U11-B14: Lặp lại tự động, Chạy thuê bao), "Ngân sách" (`accountingBudgeting`, U-B18: Ngân sách, Ngân sách và thực tế; ERPNext sets Budget and Budget Variance side by side under Budgeting, so the report sits with the document, not in a report group), then "Báo cáo", "Danh mục". Name a new group so it does
   not end in `Documents`, or it becomes an always-open section. A section stays at 5 entries or fewer: a sixth goes in the group
   it belongs to, or in a new collapsible one.
 - Báo cáo: các nhóm ngang hàng (U11-P2, 2026-11-30; replaces "two folds" and "six groups"): "Báo cáo" is not a folder holding folders. Each

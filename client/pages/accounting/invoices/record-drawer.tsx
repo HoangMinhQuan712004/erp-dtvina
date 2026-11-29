@@ -82,6 +82,7 @@ import {
   creditCrossed,
   type CreditCheck,
 } from '#components/accounting-document/credit-check';
+import { BudgetNotices, useBudgetPreviewWarnings } from '#components/accounting-document/budget-notice';
 import { CreditStrip, DueDateStrip } from './notices.js';
 import {
   isDueBeyond,
@@ -623,6 +624,8 @@ function InvoiceRecord({
   useEffect(() => {
     if (wantsApprove && bundle && !isDraft) dropApprove();
   }, [wantsApprove, bundle, isDraft, dropApprove]);
+  const previewBudget = useBudgetPreviewWarnings();
+  const [budgetNotes, setBudgetNotes] = useState<readonly ReactNode[] | null>([]);
   const gate: SubmitGate = {
     autoStart: wantsApprove && isDraft,
     onAutoStarted: dropApprove,
@@ -655,7 +658,9 @@ function InvoiceRecord({
             // The check is a courtesy: when it cannot be read the ordinary question follows and the server still decides.
           }
         }
+        setBudgetNotes(null);
         setConfirm({ go });
+        setBudgetNotes(await previewBudget(kind.type, id));
       })();
     },
     onError: showErrors,
@@ -685,6 +690,13 @@ function InvoiceRecord({
   const creditOnly = creditWarnings.filter((item) => !isDueBeyond(item.reason));
   const strip: ReactNode = (
     <div className='mb-4 grid gap-3 empty:hidden'>
+      <BudgetNotices
+        bare
+        voucherType={kind.type}
+        voucherId={id}
+        approved={heldRecord?.status === 'approved'}
+        version={bundle?.record.updatedAt}
+      />
       {creditOnly.length ? (
         <CreditStrip warnings={creditOnly} refused={Boolean(refused)} />
       ) : (
@@ -978,7 +990,11 @@ function InvoiceRecord({
       <PostingConfirmDialog
         open={confirm !== undefined}
         number={number}
-        warnings={creditOnly.length ? creditOnly.map(creditText) : []}
+        warnings={
+          budgetNotes === null
+            ? null
+            : [...creditOnly.map(creditText), ...budgetNotes]
+        }
         onConfirm={async () => {
           const pending = confirm;
           setConfirm(undefined);

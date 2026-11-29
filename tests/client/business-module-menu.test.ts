@@ -64,6 +64,7 @@ describe('business module menus', () => {
       'accountingBankWork',
       'accountingTools',
       'accountingAutomation',
+      'accountingBudgeting',
       'accountingBookReports',
       'accountingPartyReports',
       'accountingTaxReports',
