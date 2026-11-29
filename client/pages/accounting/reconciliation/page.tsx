@@ -1,17 +1,10 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import {
-  BookOpenText,
-  CircleAlert,
-  Link2,
-  ListChecks,
-  Scale,
-  Trash2,
-  UserRound,
-} from 'lucide-react';
-import type { ColumnDef } from '@tanstack/react-table';
+import { CircleHelp, RefreshCw, Scale } from 'lucide-react';
 import {
   useCallback,
+  useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactElement,
@@ -19,217 +12,64 @@ import {
 } from 'react';
 import { cn } from 'cn';
 
-import { CatalogPicker, type CatalogOption } from '#components/catalog-picker';
-import { DataTable } from '#components/data-table';
-import { FrozenDateNote } from '#components/accounting-document/frozen-date';
+import type { CatalogOption } from '#components/catalog-picker';
 import { useAccountingControls } from '#components/accounting-document/frozen-controls';
-import { DatePicker } from '#components/date-picker';
+import { QuickTabs, usePhone } from '#components/list-toolbar';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
-import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
-import { Input } from '#components/ui/input';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '#components/ui/popover';
 import { Skeleton } from '#components/ui/skeleton';
 import { announceDataChange } from '#hooks/use-data-changes';
+import { usePageSearchParams } from '#hooks/use-page-search';
 import { settleSubmission } from '#hooks/use-submissions';
 
 import { useRouteCan } from '../../../routing/document-view-access.js';
 import { formatAmount } from '../../catalogs/form-model.js';
-import { ChoiceField } from '../../catalogs/inputs.js';
-import { ReconciliationFilterBar } from './filters.js';
+import { PairList, ReconDock } from './dock.js';
 import {
-  extraQuery,
-  NO_EXTRA,
-  type ExtraFilters,
+  filtersQuery,
+  FILTER_KEYS,
+  readFilters,
+  type ReconFilters,
 } from './filters-model.js';
+import {
+  invoiceKey,
+  isReturnSource,
+  paymentKey,
+  reasonOf,
+  todayText,
+  type Entries,
+  type Pair,
+  type PartyType,
+  type SidePage,
+} from './model.js';
+import { ParamsRow } from './params-row.js';
+import { PickTable } from './pick-table.js';
+import { problemOf, type PairProblem } from './problems.js';
+import { useReconColumns } from './use-columns.js';
 
 /**
- * Đối trừ công nợ (docs/design/accounting-ui.md 7.3): the payments of a party that are not yet charged to an invoice, and the
- * invoices it still owes, side by side. The person ticks on both sides, "Ghép" pairs them, the amount of each pair can be
- * changed, "Đối trừ" applies them. One primary button at a time: Lấy chứng từ, then Ghép, then Đối trừ. On a phone the two
- * tables and the pairs are three tabs and the strip of what is ticked sticks to the bottom.
+ * Đối trừ công nợ (docs/design/accounting-ui.md, "Làm lại 3", "Đối trừ công nợ"): the payments of a party that are not yet
+ * charged to an invoice, and the invoices it still owes, side by side. One row of parameters, two tables, one block at the
+ * bottom. Choosing the party (or changing the account or a condition) reads both tables by itself; the person ticks on
+ * both sides, "Ghép" pairs them, the amount of each pair can be changed, "Đối trừ" applies them. One primary button at a
+ * time, and what is ticked is counted in one place, the block at the bottom. On a phone the two tables and the pairs are
+ * three tabs and the block is one row.
  */
 
-type PartyType = 'customer' | 'supplier';
-
-interface PaymentRow {
-  readonly referenceType: string;
-  readonly referenceName: string;
-  readonly referenceNumber: string | null;
-  readonly referenceRow: string | null;
-  readonly postingDate: string | null;
-  readonly isAdvance: boolean;
-  readonly amount: number;
-  readonly costCenter: string | null;
-  readonly remarks: string | null;
-}
-
-interface InvoiceRow {
-  readonly invoiceType: string;
-  readonly invoiceNumber: string;
-  readonly invoiceLabel: string | null;
-  readonly invoiceDate: string | null;
-  readonly dueDate: string | null;
-  readonly amount: number;
-  readonly outstandingAmount: number;
-  readonly costCenter: string | null;
-}
-
-interface Pair {
-  readonly referenceType: string;
-  readonly referenceName: string;
-  readonly referenceRow?: string | null;
-  readonly invoiceType: string;
-  readonly invoiceNumber: string;
-  readonly allocatedAmount: number;
-  readonly unreconciledAmount?: number | null;
-  readonly costCenter?: string | null;
-  /** Only for a payment that is a return invoice: the day its credit or debit note is posted. */
-  readonly debitOrCreditNotePostingDate?: string | null;
-}
-
-/** How many matched a side, counted up to 1 000, and what it was cut to. */
-interface SidePage {
-  readonly total: number;
-  readonly totalCapped: boolean;
-  readonly limit: number;
-}
-
-interface Entries {
-  readonly payments: readonly PaymentRow[];
-  readonly invoices: readonly InvoiceRow[];
-  readonly paymentsPage: SidePage;
-  readonly invoicesPage: SidePage;
-}
-
-/** A return invoice given as a payment makes a credit or debit note, which has a day of its own. */
-const isReturnSource = (type: string): boolean =>
-  type === 'salesInvoice' || type === 'purchaseInvoice';
-
-/** Today in the company's calendar, as `YYYY-MM-DD` (the server's default for the note's day). */
-const todayText = (): string =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(
-    new Date(),
-  );
-
-const paymentKey = (row: PaymentRow | Pair): string =>
-  `${row.referenceType}:${row.referenceName}:${row.referenceRow ?? ''}`;
-const invoiceKey = (row: InvoiceRow | Pair): string =>
-  `${'invoiceType' in row ? row.invoiceType : ''}:${'invoiceNumber' in row ? row.invoiceNumber : ''}`;
-
-const PARTY_SOURCE: Record<PartyType, string> = {
-  customer: 'documents/salesInvoice/options/customer',
-  supplier: 'documents/purchaseInvoice/options/supplier',
-};
-
-const dateOf = (value: string | null, language: string): string => {
-  const match = /^(\d{4})-(\d{2})-(\d{2})/u.exec(value ?? '');
-  if (!match) return '';
-  return new Intl.DateTimeFormat(language, {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  }).format(new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
-};
-
-/** A message the server sent with its refusal, if any. */
-function reasonOf(error: unknown): {
-  readonly reason?: string;
-  readonly metadata?: { applied?: number; notes?: unknown[] };
-} {
-  const reason = (error as { reason?: string } | null)?.reason;
-  const metadata = (
-    error as {
-      payload?: {
-        error?: { metadata?: { applied?: number; notes?: unknown[] } };
-      };
-    } | null
-  )?.payload?.error?.metadata;
-  return { reason, metadata };
-}
-
-/**
- * One of the two lists of what is open for the party, as the shared `DataTable`: the checkbox column and "select this page"
- * are the table's own, the columns sort by their heading, and what is ticked comes back through `onPick`. Under 768px each
- * row is a card with its checkbox, as the lists were before. Not a line editor: nothing in it is typed.
- */
-function PickTable<Row>({
-  tableId,
-  slot,
-  title,
-  empty,
-  rows,
-  columns,
-  rowKey,
-  card,
-  onPick,
-  note,
-}: {
-  readonly tableId: string;
-  readonly slot: string;
-  readonly title: string;
-  readonly empty: string;
-  readonly rows: readonly Row[];
-  readonly columns: ColumnDef<Row>[];
-  readonly rowKey: (row: Row) => string;
-  readonly card: (row: Row, select: ReactNode, toggle: () => void) => ReactNode;
-  readonly onPick: (rows: readonly Row[]) => void;
-  /** Said under the heading when the list was cut to its limit. */
-  readonly note?: ReactNode;
-}): ReactElement {
-  const rowData = useCallback(
-    () => ({ 'line-slot': slot.replace('-table', '-row') }),
-    [slot],
-  );
-  return (
-    <section
-      data-slot={slot}
-      className='flex min-w-0 flex-col gap-2 rounded-lg border bg-card p-3'
-    >
-      <h3 className='text-sm font-semibold'>
-        {title}{' '}
-        <span className='font-normal text-muted-foreground'>
-          ({rows.length})
-        </span>
-      </h3>
-      {note}
-      {rows.length === 0 ? (
-        <p
-          data-slot='entries-empty'
-          className='rounded-lg border border-dashed px-3 py-6 text-center text-sm text-muted-foreground'
-        >
-          {empty}
-        </p>
-      ) : (
-        <DataTable
-          tableId={tableId}
-          columns={columns}
-          data={rows}
-          pagination={false}
-          getRowId={rowKey}
-          getColumnLabel={(column) => column.columnDef.meta?.label ?? column.id}
-          actionsColumnId={null}
-          bulkActions={() => []}
-          onSelectionChange={onPick}
-          quietSelection
-          // A press anywhere on a row ticks it, as the lists did when each row was a label.
-          onRowClick={(row) => row.toggleSelected()}
-          rowKeyboard
-          rowData={rowData}
-          renderCard={(row, parts) =>
-            card(row.original, parts.select, () => row.toggleSelected())
-          }
-        />
-      )}
-    </section>
-  );
-}
+type Tab = 'invoices' | 'payments' | 'pairs';
 
 export function ReconciliationPage(): ReactElement {
   const { t, i18n } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
   const submission = useSubmission();
+  const phone = usePhone();
   const can = useRouteCan({
     resource: { type: 'settings', id: 'accounting.reconciliation' },
     action: 'reconcile',
@@ -238,11 +78,32 @@ export function ReconciliationPage(): ReactElement {
   const [partyType, setPartyType] = useState<PartyType>('customer');
   const [party, setParty] = useState<CatalogOption | null>(null);
   const [account, setAccount] = useState<CatalogOption | null>(null);
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
-  const [extra, setExtra] = useState<ExtraFilters>(NO_EXTRA);
+  // The conditions live on the URL: a reload, a link and the saved filters keep them.
+  const [params, setParams] = usePageSearchParams();
+  const search = params.toString();
+  const filters = useMemo(
+    () => readFilters(new URLSearchParams(search)),
+    [search],
+  );
+  const query = useMemo(() => filtersQuery(filters), [filters]);
+  const queryKey = JSON.stringify(query);
+  const changeFilters = useCallback(
+    (patch: Partial<ReconFilters>) =>
+      setParams((current) => {
+        const next = new URLSearchParams(current);
+        for (const key of FILTER_KEYS) {
+          const value = patch[key];
+          if (value === undefined) continue;
+          if (value) next.set(key, value);
+          else next.delete(key);
+        }
+        return next;
+      }),
+    [setParams],
+  );
   const controls = useAccountingControls();
   const [entries, setEntries] = useState<Entries>();
+  const [version, setVersion] = useState(0);
   const [loading, setLoading] = useState(false);
   const [loadFailure, setLoadFailure] = useState<string>();
   const [payPicked, setPayPicked] = useState<ReadonlySet<string>>(
@@ -254,63 +115,76 @@ export function ReconciliationPage(): ReactElement {
   const [pairs, setPairs] = useState<readonly Pair[]>([]);
   const [pairing, setPairing] = useState(false);
   const [applying, setApplying] = useState(false);
-  const [failure, setFailure] = useState<string>();
-  const [partial, setPartial] = useState<{ applied: number; reason: string }>();
-  const [tab, setTab] = useState<'invoices' | 'payments' | 'pairs'>('invoices');
+  const [notice, setNotice] = useState<{
+    tone: 'error' | 'partial';
+    text: string;
+  }>();
+  const [problem, setProblem] = useState<PairProblem>();
+  const [tab, setTab] = useState<Tab>('invoices');
   const turnRef = useRef(0);
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
 
   const money = (value: number | string) =>
     formatAmount(String(value), i18n.language);
 
-  const load = useCallback(async (override: Record<string, string> = {}) => {
-    if (!party || !account) return;
-    const turn = (turnRef.current += 1);
-    setLoading(true);
-    setLoadFailure(undefined);
-    const query: Record<string, string> = {
-      partyType,
-      party: party.id,
-      receivablePayableAccount: account.id,
-    };
-    if (from) {
-      query.fromInvoiceDate = from;
-      query.fromPaymentDate = from;
-    }
-    if (to) {
-      query.toInvoiceDate = to;
-      query.toPaymentDate = to;
-    }
-    Object.assign(query, extraQuery(extra), override);
-    try {
-      const answer = await api.request<{ data: Entries }>({
-        path: 'accounting/reconciliation/entries',
-        query,
-      });
-      if (turn !== turnRef.current) return;
-      setEntries(answer.data);
-      setPayPicked(new Set());
-      setInvPicked(new Set());
-      setPairs([]);
-    } catch (error) {
-      if (turn !== turnRef.current) return;
-      const { reason } = reasonOf(error);
-      setLoadFailure(
-        t(`docs.errors.${reason}`, {
-          defaultValue: t('accountingReconciliation.loadFailed'),
-        }),
-      );
-    } finally {
-      if (turn === turnRef.current) setLoading(false);
-    }
-  }, [account, api, extra, from, party, partyType, t, to]);
+  /** Reads both tables for the party; the answer of a turn that is no longer the latest is dropped. */
+  const load = useCallback(
+    async (override: Record<string, string> = {}) => {
+      if (!party || !account) return;
+      const turn = (turnRef.current += 1);
+      setLoading(true);
+      setLoadFailure(undefined);
+      try {
+        const answer = await api.request<{ data: Entries }>({
+          path: 'accounting/reconciliation/entries',
+          query: {
+            partyType,
+            party: party.id,
+            receivablePayableAccount: account.id,
+            ...(JSON.parse(queryKey) as Record<string, string>),
+            ...override,
+          },
+        });
+        if (turn !== turnRef.current) return;
+        setEntries(answer.data);
+        setVersion((count) => count + 1);
+        setPayPicked(new Set());
+        setInvPicked(new Set());
+        setPairs([]);
+        setProblem(undefined);
+      } catch (error) {
+        if (turn !== turnRef.current) return;
+        const { reason } = reasonOf(error);
+        setLoadFailure(
+          tRef.current(`docs.errors.${reason}`, {
+            defaultValue: tRef.current('accountingReconciliation.loadFailed'),
+          }),
+        );
+      } finally {
+        if (turn === turnRef.current) setLoading(false);
+      }
+    },
+    [account, api, party, partyType, queryKey],
+  );
+
+  // Choosing the party, the account or a condition is fetching the documents: nothing to press, nothing changes in the books.
+  useEffect(() => {
+    if (!party || !account) return undefined;
+    const timer = setTimeout(() => void load(), 300);
+    return () => clearTimeout(timer);
+  }, [party, account, load]);
 
   /** Choosing a party brings its own receivable or payable account in. */
   async function pickParty(id: string | null, option?: CatalogOption) {
     turnRef.current += 1;
     setEntries(undefined);
+    setLoading(false);
     setPairs([]);
-    setPartial(undefined);
-    setFailure(undefined);
+    setNotice(undefined);
+    setLoadFailure(undefined);
     if (!id) {
       setParty(null);
       return;
@@ -356,13 +230,14 @@ export function ReconciliationPage(): ReactElement {
     setParty(null);
     setAccount(null);
     setEntries(undefined);
+    setLoading(false);
     setPairs([]);
-    setPartial(undefined);
-    setFailure(undefined);
+    setNotice(undefined);
+    setLoadFailure(undefined);
   }
 
-  const payments = entries?.payments ?? [];
-  const invoices = entries?.invoices ?? [];
+  const payments = useMemo(() => entries?.payments ?? [], [entries]);
+  const invoices = useMemo(() => entries?.invoices ?? [], [entries]);
   const pickedPayments = payments.filter((row) =>
     payPicked.has(paymentKey(row)),
   );
@@ -374,16 +249,30 @@ export function ReconciliationPage(): ReactElement {
     (sum, row) => sum + row.outstandingAmount,
     0,
   );
+  const payByKey = useMemo(
+    () => new Map(payments.map((row) => [paymentKey(row), row])),
+    [payments],
+  );
+  const invByKey = useMemo(
+    () => new Map(invoices.map((row) => [invoiceKey(row), row])),
+    [invoices],
+  );
+
+  // As ERPNext's "Allocate": a side with nothing ticked gives every row it has.
+  const pairPayments = pickedPayments.length ? pickedPayments : payments;
+  const pairInvoices = pickedInvoices.length ? pickedInvoices : invoices;
+  const canPair = pairPayments.length > 0 && pairInvoices.length > 0;
 
   async function pair(): Promise<void> {
-    if (!pickedPayments.length || !pickedInvoices.length) return;
+    if (!canPair || pairing) return;
     setPairing(true);
-    setFailure(undefined);
+    setNotice(undefined);
+    setProblem(undefined);
     try {
       const answer = await api.request<{ data: Pair[] }>({
         path: 'accounting/reconciliation/allocate',
         method: 'POST',
-        json: { payments: pickedPayments, invoices: pickedInvoices },
+        json: { payments: pairPayments, invoices: pairInvoices },
       });
       // A return invoice made a payment: its credit or debit note is posted today unless the person says another day.
       setPairs(
@@ -396,45 +285,70 @@ export function ReconciliationPage(): ReactElement {
       setTab('pairs');
     } catch (error) {
       const { reason } = reasonOf(error);
-      setFailure(
-        t(`docs.errors.${reason}`, {
+      setNotice({
+        tone: 'error',
+        text: t(`docs.errors.${reason}`, {
           defaultValue: t('accountingReconciliation.pairFailed'),
         }),
-      );
+      });
     } finally {
       setPairing(false);
     }
   }
 
-  const payByKey = new Map(payments.map((row) => [paymentKey(row), row]));
-  const invByKey = new Map(invoices.map((row) => [invoiceKey(row), row]));
-
   function setAmount(index: number, value: string): void {
+    setProblem(undefined);
     setPairs((held) =>
       held.map((row, at) => {
         if (at !== index) return row;
         const number = Number(value.replace(/[^0-9.]/gu, ''));
-        const payment = payByKey.get(paymentKey(row));
-        const invoice = invByKey.get(invoiceKey(row));
-        const cap = Math.min(
-          payment?.amount ?? Infinity,
-          Math.abs(invoice?.outstandingAmount ?? Infinity),
-        );
         return {
           ...row,
-          allocatedAmount: Number.isFinite(number) ? Math.min(number, cap) : 0,
+          allocatedAmount: Number.isFinite(number) ? number : 0,
         };
       }),
     );
   }
 
+  function setPairCostCenter(index: number, value: string): void {
+    setPairs((held) =>
+      held.map((row, at) =>
+        at === index ? { ...row, costCenter: value || null } : row,
+      ),
+    );
+  }
+
+  function setNoteDate(index: number, value: string): void {
+    setProblem(undefined);
+    setPairs((held) =>
+      held.map((row, at) =>
+        at === index ? { ...row, debitOrCreditNotePostingDate: value } : row,
+      ),
+    );
+  }
+
   async function apply(): Promise<void> {
     if (!party || !account || !pairs.length || applying) return;
+    const found = problemOf(pairs, payByKey, invByKey, controls);
+    if (found) {
+      setProblem(found);
+      if ('index' in found) {
+        if (phone) setTab('pairs');
+        const target =
+          found.kind === 'over'
+            ? `pair-amount-${found.index}`
+            : `pair-note-date-${found.index}`;
+        setTimeout(() => {
+          const element = document.getElementById(target);
+          element?.scrollIntoView?.({ block: 'nearest' });
+          element?.focus();
+        }, 0);
+      }
+      return;
+    }
     const usable = pairs.filter((row) => row.allocatedAmount > 0);
-    if (!usable.length) return;
     setApplying(true);
-    setFailure(undefined);
-    setPartial(undefined);
+    setNotice(undefined);
     const path = 'accounting/reconciliation/reconcile';
     const body = {
       partyType,
@@ -483,6 +397,7 @@ export function ReconciliationPage(): ReactElement {
         type: 'success',
         title: t('accountingReconciliation.done', { count: done.allocations }),
       });
+      setTab('invoices');
       await load();
     } catch (error) {
       settleSubmission(submission, error);
@@ -492,188 +407,52 @@ export function ReconciliationPage(): ReactElement {
       });
       if (metadata?.applied) {
         // Part of the pairs went through before the refusal: say what was and what was not, and read both tables again.
-        setPartial({ applied: metadata.applied, reason: text });
         await load();
+        setNotice({
+          tone: 'partial',
+          text: `${t('accountingReconciliation.partialTitle', { count: metadata.applied })} ${t('accountingReconciliation.partialText', { reason: text })}`,
+        });
       } else {
-        setFailure(text);
+        setNotice({ tone: 'error', text });
       }
     } finally {
       setApplying(false);
     }
   }
 
-  const invoiceColumns: ColumnDef<InvoiceRow>[] = [
-    {
-      id: 'document',
-      accessorFn: (row) => row.invoiceLabel ?? row.invoiceNumber,
-      header: t('accountingReconciliation.columns.document'),
-      meta: {
-        label: t('accountingReconciliation.columns.document'),
-        fitWidth: 160,
-        minWidth: 110,
-        wrap: true,
-      },
-      cell: ({ row }) => (
-        <span className='font-medium tabular-nums'>
-          {row.original.invoiceLabel ?? row.original.invoiceNumber}
-        </span>
-      ),
-    },
-    {
-      id: 'due',
-      accessorFn: (row) => row.dueDate ?? '',
-      header: t('accountingReconciliation.columns.due'),
-      meta: {
-        label: t('accountingReconciliation.columns.due'),
-        plain: true,
-        autoHide: 1,
-        fitWidth: 110,
-      },
-      cell: ({ row }) => (
-        <span className='tabular-nums'>
-          {dateOf(row.original.dueDate, i18n.language)}
-        </span>
-      ),
-    },
-    {
-      id: 'outstanding',
-      accessorFn: (row) => row.outstandingAmount,
-      header: t('accountingReconciliation.columns.outstanding'),
-      meta: {
-        label: t('accountingReconciliation.columns.outstanding'),
-        align: 'end',
-        fitWidth: 140,
-        minWidth: 110,
-      },
-      cell: ({ row }) => (
-        <span className='tabular-nums'>{money(row.original.outstandingAmount)}</span>
-      ),
-    },
-  ];
-  const paymentColumns: ColumnDef<PaymentRow>[] = [
-    {
-      id: 'document',
-      accessorFn: (row) => row.referenceNumber ?? row.referenceName,
-      header: t('accountingReconciliation.columns.document'),
-      meta: {
-        label: t('accountingReconciliation.columns.document'),
-        fitWidth: 190,
-        minWidth: 120,
-        wrap: true,
-      },
-      cell: ({ row }) => (
-        <span className='flex min-w-0 flex-col'>
-          <span className='font-medium tabular-nums'>
-            {row.original.referenceNumber ?? row.original.referenceName}
-          </span>
-          <span className='text-xs text-muted-foreground'>
-            {t(`accountingReconciliation.sources.${row.original.referenceType}`, {
-              defaultValue: row.original.referenceType,
-            })}
-            {row.original.isAdvance ? (
-              <span className='ml-1.5 rounded-md border px-1.5 text-[11px]'>
-                {t('accountingReconciliation.advance')}
-              </span>
-            ) : null}
-          </span>
-        </span>
-      ),
-    },
-    {
-      id: 'date',
-      accessorFn: (row) => row.postingDate ?? '',
-      header: t('accountingReconciliation.columns.date'),
-      meta: {
-        label: t('accountingReconciliation.columns.date'),
-        plain: true,
-        autoHide: 1,
-        fitWidth: 110,
-      },
-      cell: ({ row }) => (
-        <span className='tabular-nums'>
-          {dateOf(row.original.postingDate, i18n.language)}
-        </span>
-      ),
-    },
-    {
-      id: 'unreconciled',
-      accessorFn: (row) => row.amount,
-      header: t('accountingReconciliation.columns.unreconciled'),
-      meta: {
-        label: t('accountingReconciliation.columns.unreconciled'),
-        align: 'end',
-        fitWidth: 140,
-        minWidth: 110,
-      },
-      cell: ({ row }) => (
-        <span className='tabular-nums'>{money(row.original.amount)}</span>
-      ),
-    },
-  ];
-  // Under 768px a row is a card: the tick, the document and its date, the amount at the right.
-  const invoiceCard = (
-    row: InvoiceRow,
-    select: ReactNode,
-    toggle: () => void,
-  ): ReactElement => (
-    <div
-      data-line-slot='invoice-row'
-      onClick={toggle}
-      className='flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border bg-card px-3 py-2 text-sm'
-    >
-      {select}
-      <span className='flex min-w-0 flex-1 flex-col'>
-        <span className='font-medium tabular-nums'>
-          {row.invoiceLabel ?? row.invoiceNumber}
-        </span>
-        <span className='text-xs text-muted-foreground'>
-          {dateOf(row.dueDate, i18n.language)}
-        </span>
-      </span>
-      <span className='tabular-nums'>{money(row.outstandingAmount)}</span>
-    </div>
-  );
-  const paymentCard = (
-    row: PaymentRow,
-    select: ReactNode,
-    toggle: () => void,
-  ): ReactElement => (
-    <div
-      data-line-slot='payment-row'
-      onClick={toggle}
-      className='flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border bg-card px-3 py-2 text-sm'
-    >
-      {select}
-      <span className='flex min-w-0 flex-1 flex-col'>
-        <span className='font-medium tabular-nums'>
-          {row.referenceNumber ?? row.referenceName}
-        </span>
-        <span className='text-xs text-muted-foreground'>
-          {t(`accountingReconciliation.sources.${row.referenceType}`, {
-            defaultValue: row.referenceType,
-          })}
-          {row.isAdvance ? (
-            <span className='ml-1.5 rounded-md border px-1.5 text-[11px]'>
-              {t('accountingReconciliation.advance')}
-            </span>
-          ) : null}
-        </span>
-        <span className='text-xs text-muted-foreground'>
-          {dateOf(row.postingDate, i18n.language)}
-        </span>
-      </span>
-      <span className='tabular-nums'>{money(row.amount)}</span>
-    </div>
-  );
+  // Ctrl Enter does what the primary button does.
+  const primaryRef = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    primaryRef.current = () => {
+      if (!can) return;
+      if (pairs.length) void apply();
+      else if (canPair) void pair();
+    };
+  });
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+        event.preventDefault();
+        primaryRef.current();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
-  /** "Showing 50 of 120": the list was cut to its limit; the person narrows the filters or lifts the limit (to 500 at most). */
+  const { invoiceColumns, paymentColumns, invoiceCard, paymentCard } =
+    useReconColumns(i18n.language);
+
+  /** "Showing 50 of 120": the list was cut to its limit; the person narrows the conditions or lifts the limit (to 500 at most). */
   function cutNote(
     side: 'invoices' | 'payments',
     page: SidePage | undefined,
     shown: number,
   ): ReactNode {
     if (!page || page.total <= shown) return null;
-    const total = page.totalCapped ? `${money(page.total)}+` : money(page.total);
+    const total = page.totalCapped
+      ? `${money(page.total)}+`
+      : money(page.total);
     const key = side === 'invoices' ? 'invoiceLimit' : 'paymentLimit';
     return (
       <p
@@ -687,14 +466,11 @@ export function ReconciliationPage(): ReactElement {
         {page.limit < 500 ? (
           <Button
             type='button'
-            variant='outline'
+            variant='secondary'
             size='sm'
             className='pointer-coarse:min-h-11'
             data-action={`raise-${side}`}
-            onClick={() => {
-              setExtra((held) => ({ ...held, [key]: '500' }));
-              void load({ [key === 'invoiceLimit' ? 'invoiceLimit' : 'paymentLimit']: '500' });
-            }}
+            onClick={() => changeFilters({ [key]: '500' })}
           >
             {t('accountingReconciliation.cut.raise')}
           </Button>
@@ -704,185 +480,132 @@ export function ReconciliationPage(): ReactElement {
   }
 
   const ready = Boolean(party && account);
-  const stage: 'fetch' | 'pair' | 'apply' = pairs.length
-    ? 'apply'
-    : entries
-      ? 'pair'
-      : 'fetch';
-  const canPair = pickedPayments.length > 0 && pickedInvoices.length > 0;
-  const tabs = [
-    ['invoices', t('accountingReconciliation.invoices'), invoices.length],
-    ['payments', t('accountingReconciliation.payments'), payments.length],
-    ['pairs', t('accountingReconciliation.pairs'), pairs.length],
-  ] as const;
+  const hasRows = payments.length > 0 || invoices.length > 0;
+  const tabs = {
+    label: t('accountingReconciliation.tabsLabel'),
+    tabs: [
+      { value: 'invoices', label: t('accountingReconciliation.tabInvoices') },
+      { value: 'payments', label: t('accountingReconciliation.tabPayments') },
+      { value: 'pairs', label: t('accountingReconciliation.pairs') },
+    ],
+    value: tab,
+    onChange: (value: string) => setTab(value as Tab),
+  };
+  const help = (
+    <Popover>
+      <PopoverTrigger
+        render={
+          <Button
+            type='button'
+            variant='ghost'
+            size='icon'
+            className='pointer-coarse:size-11'
+            data-slot='report-help'
+            aria-label={t('accountingReconciliation.helpLabel')}
+            title={t('accountingReconciliation.helpLabel')}
+          />
+        }
+      >
+        <CircleHelp aria-hidden />
+      </PopoverTrigger>
+      <PopoverContent
+        align='start'
+        data-slot='report-reading'
+        className='w-[min(28rem,calc(100vw-2rem))] text-sm'
+      >
+        <p className='text-muted-foreground'>
+          {t('accountingReconciliation.description')}
+        </p>
+      </PopoverContent>
+    </Popover>
+  );
 
   return (
     <PageContainer data-slot='reconciliation-page'>
       <PageHeader
+        compact
+        inlineActions
         title={t('accountingReconciliation.title')}
-        description={t('accountingReconciliation.description')}
         icon={Scale}
         tone='green'
+        help={help}
       />
 
-      <section
-        data-slot='reconciliation-filters'
-        className='flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-3 sm:p-4'
-      >
-        <div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-4'>
-          <div className='flex min-w-0 flex-col gap-1.5'>
-            <span className='text-[13px] font-medium'>
-              {t('accountingReconciliation.partyType')}
-            </span>
-            <ChoiceField
-              id='recon-party-type'
-              label={t('accountingReconciliation.partyType')}
-              value={partyType}
-              options={(['customer', 'supplier'] as const).map((type) => ({
-                value: type,
-                label: t(`accountingReconciliation.partyTypes.${type}`),
-              }))}
-              onChange={(next) => changePartyType(next as PartyType)}
-            />
-          </div>
-          <div className='flex min-w-0 flex-col gap-1.5'>
-            <label className='text-[13px] font-medium' htmlFor='recon-party'>
-              {t('accountingReconciliation.party')}
-            </label>
-            <CatalogPicker
-              key={partyType}
-              id='recon-party'
-              label={t('accountingReconciliation.party')}
-              noun={t(`accountingReconciliation.partyNoun.${partyType}`)}
-              source={PARTY_SOURCE[partyType]}
-              value={party?.id ?? null}
-              selected={party ?? undefined}
-              onChange={(id, option) => void pickParty(id, option)}
-              icon={UserRound}
-              tone='green'
-              clearable
-            />
-          </div>
-          <div className='flex min-w-0 flex-col gap-1.5 lg:col-span-2'>
-            <label className='text-[13px] font-medium' htmlFor='recon-account'>
-              {t(
-                partyType === 'customer'
-                  ? 'accountingReconciliation.receivable'
-                  : 'accountingReconciliation.payable',
-              )}
-            </label>
-            <CatalogPicker
-              key={`${partyType}-account`}
-              id='recon-account'
-              label={t('accountingReconciliation.account')}
-              noun={t('accountingReconciliation.accountNoun')}
-              source='accounting/options/account'
-              value={account?.id ?? null}
-              selected={account ?? undefined}
-              onChange={(id, option) => {
-                setAccount(
-                  id
-                    ? (option ?? { id, code: '', name: '', active: true })
-                    : null,
-                );
-                setEntries(undefined);
-                setPairs([]);
-              }}
-              icon={BookOpenText}
-              tone='green'
-            />
-          </div>
-        </div>
-        <ReconciliationFilterBar
-          from={from}
-          to={to}
-          onFrom={setFrom}
-          onTo={setTo}
-          extra={extra}
-          onExtra={(patch) => setExtra((held) => ({ ...held, ...patch }))}
-        />
-        <div className='flex flex-wrap items-center gap-3'>
-          {can ? (
-            <Button
-              type='button'
-              variant={stage === 'fetch' ? 'default' : 'outline'}
-              disabled={!ready || loading}
-              onClick={() => void load()}
-              className='pointer-coarse:min-h-11'
-              data-action='fetch'
-            >
-              <ListChecks aria-hidden />
-              {t('accountingReconciliation.fetch')}
-            </Button>
-          ) : null}
-          {!ready ? (
-            <p className='text-[13px] text-muted-foreground'>
-              {t('accountingReconciliation.needParty')}
-            </p>
-          ) : null}
-        </div>
-        {loadFailure ? (
-          <p role='alert' className='text-[13px] text-destructive'>
-            {loadFailure}
-          </p>
-        ) : null}
-      </section>
+      <ParamsRow
+        partyType={partyType}
+        onPartyType={changePartyType}
+        party={party}
+        onParty={(id, option) => void pickParty(id, option)}
+        account={account}
+        onAccount={(id, option) => {
+          setAccount(
+            id ? (option ?? { id, code: '', name: '', active: true }) : null,
+          );
+          setEntries(undefined);
+          setPairs([]);
+        }}
+        filters={filters}
+        onFilters={changeFilters}
+      />
 
-      {partial ? (
-        <Alert data-slot='partial-note' variant='destructive'>
-          <CircleAlert />
-          <AlertTitle>
-            {t('accountingReconciliation.partialTitle', {
-              count: partial.applied,
-            })}
-          </AlertTitle>
-          <AlertDescription>
-            {t('accountingReconciliation.partialText', {
-              reason: partial.reason,
-            })}
-          </AlertDescription>
-        </Alert>
-      ) : null}
-      {failure ? (
-        <Alert variant='destructive' data-slot='reconcile-failure'>
-          <CircleAlert />
-          <AlertTitle>{failure}</AlertTitle>
-        </Alert>
+      {loadFailure ? (
+        <div
+          role='alert'
+          data-slot='load-failure'
+          className='flex flex-wrap items-center gap-3 rounded-lg border border-destructive/40 px-3 py-2 text-[13px] text-destructive'
+        >
+          <span className='min-w-0 flex-1'>{loadFailure}</span>
+          <Button
+            type='button'
+            variant='secondary'
+            className='pointer-coarse:min-h-11'
+            onClick={() => void load()}
+          >
+            <RefreshCw aria-hidden />
+            {t('accountingReconciliation.retry')}
+          </Button>
+        </div>
       ) : null}
 
-      {loading ? (
-        <div className='flex flex-col gap-2'>
+      {!ready ? (
+        <p
+          data-slot='entries-idle'
+          className='rounded-lg border border-dashed px-3 py-10 text-center text-sm text-muted-foreground'
+        >
+          {t(`accountingReconciliation.needParty.${partyType}`)}
+        </p>
+      ) : loading && !entries ? (
+        <div className='flex flex-col gap-2' data-slot='entries-loading'>
+          <Skeleton className='h-11 w-full' />
           <Skeleton className='h-11 w-full' />
           <Skeleton className='h-11 w-full' />
         </div>
       ) : entries ? (
         <>
+          {phone && hasRows ? <QuickTabs tabs={tabs} /> : null}
+          {!hasRows ? (
+            <p
+              data-slot='entries-empty'
+              className='rounded-lg border border-dashed px-3 py-10 text-center text-sm text-muted-foreground'
+            >
+              {t('accountingReconciliation.emptyBoth', {
+                party: party?.name ?? '',
+              })}
+            </p>
+          ) : null}
           <div
-            role='tablist'
-            aria-label={t('accountingReconciliation.tabsLabel')}
-            className='flex gap-1.5 md:hidden'
+            hidden={!hasRows}
+            className={cn(
+              'grid min-w-0 gap-4 md:grid-cols-2',
+              loading && 'opacity-60',
+            )}
+            aria-busy={loading || undefined}
           >
-            {tabs.map(([key, label, count]) => (
-              <Button
-                key={key}
-                type='button'
-                role='tab'
-                size='sm'
-                aria-selected={tab === key}
-                variant={tab === key ? 'secondary' : 'outline'}
-                className='h-auto min-h-11 min-w-0 flex-1 px-1.5 py-1.5 leading-tight whitespace-normal'
-                onClick={() => setTab(key)}
-              >
-                {label} ({count})
-              </Button>
-            ))}
-          </div>
-
-          <div className='grid min-w-0 gap-4 md:grid-cols-2'>
             <div
-              className={cn('min-w-0', tab !== 'invoices' && 'max-md:hidden')}
+              className={cn('min-w-0', phone && tab !== 'invoices' && 'hidden')}
             >
               <PickTable
+                key={`inv-${version}`}
                 slot='invoice-table'
                 tableId='accounting.reconciliation.invoices'
                 title={t('accountingReconciliation.invoices')}
@@ -890,20 +613,26 @@ export function ReconciliationPage(): ReactElement {
                   party: party?.name ?? '',
                 })}
                 rows={invoices}
-                note={cutNote('invoices', entries.invoicesPage, invoices.length)}
+                note={cutNote(
+                  'invoices',
+                  entries.invoicesPage,
+                  invoices.length,
+                )}
                 columns={invoiceColumns}
                 rowKey={invoiceKey}
                 card={invoiceCard}
                 onPick={(rows) => {
                   setInvPicked(new Set(rows.map(invoiceKey)));
                   setPairs([]);
+                  setProblem(undefined);
                 }}
               />
             </div>
             <div
-              className={cn('min-w-0', tab !== 'payments' && 'max-md:hidden')}
+              className={cn('min-w-0', phone && tab !== 'payments' && 'hidden')}
             >
               <PickTable
+                key={`pay-${version}`}
                 slot='payment-table'
                 tableId='accounting.reconciliation.payments'
                 title={t('accountingReconciliation.payments')}
@@ -911,199 +640,76 @@ export function ReconciliationPage(): ReactElement {
                   party: party?.name ?? '',
                 })}
                 rows={payments}
-                note={cutNote('payments', entries.paymentsPage, payments.length)}
+                note={cutNote(
+                  'payments',
+                  entries.paymentsPage,
+                  payments.length,
+                )}
                 columns={paymentColumns}
                 rowKey={paymentKey}
                 card={paymentCard}
                 onPick={(rows) => {
                   setPayPicked(new Set(rows.map(paymentKey)));
                   setPairs([]);
+                  setProblem(undefined);
                 }}
               />
             </div>
           </div>
 
-          <div
-            data-slot='selected-strip'
-            className='sticky bottom-0 z-10 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg border bg-popover px-3 py-2 text-sm'
-          >
-            <span>
-              {t('accountingReconciliation.selected.invoices')}{' '}
-              <b data-total='invoices' className='tabular-nums'>
-                {money(invTotal)}
-              </b>
-            </span>
-            <span>
-              {t('accountingReconciliation.selected.payments')}{' '}
-              <b data-total='payments' className='tabular-nums'>
-                {money(payTotal)}
-              </b>
-            </span>
-            <span>
-              {t('accountingReconciliation.selected.difference')}{' '}
-              <b data-total='difference' className='tabular-nums'>
-                {money(invTotal - payTotal)}
-              </b>
-            </span>
-            {can ? (
-              <Button
-                type='button'
-                variant={stage === 'pair' ? 'default' : 'outline'}
-                disabled={!canPair || pairing}
-                onClick={() => void pair()}
-                className='ml-auto pointer-coarse:min-h-11'
-                data-action='pair'
+          {phone && tab === 'pairs' ? (
+            pairs.length ? (
+              <PairList
+                pairs={pairs}
+                payments={payByKey}
+                invoices={invByKey}
+                controls={controls}
+                problem={problem}
+                onAmount={setAmount}
+                onNoteDate={setNoteDate}
+                onCostCenter={setPairCostCenter}
+                onRemove={(index) =>
+                  setPairs((held) => held.filter((_, at) => at !== index))
+                }
+                className='rounded-lg border bg-card p-3'
+              />
+            ) : (
+              <p
+                data-slot='pairs-empty'
+                className='rounded-lg border border-dashed px-3 py-6 text-center text-sm text-muted-foreground'
               >
-                <Link2 aria-hidden />
-                {t('accountingReconciliation.pair')}
-              </Button>
-            ) : null}
-          </div>
-
-          {pairs.length ? (
-            <section
-              data-slot='pair-table'
-              className={cn(
-                'flex min-w-0 flex-col gap-2 rounded-lg border bg-card p-3',
-                tab !== 'pairs' && 'max-md:hidden',
-              )}
-            >
-              <h3 className='text-sm font-semibold'>
-                {t('accountingReconciliation.pairs')} ({pairs.length})
-              </h3>
-              <p className='text-[13px] text-muted-foreground'>
-                {t('accountingReconciliation.pairsHint')}
+                {t('accountingReconciliation.pairsEmpty')}
               </p>
-              {pairs.map((row, index) => {
-                const payment = payByKey.get(paymentKey(row));
-                const invoice = invByKey.get(invoiceKey(row));
-                return (
-                  <div
-                    key={`${paymentKey(row)}|${invoiceKey(row)}`}
-                    data-slot='pair-row'
-                    className='flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border px-3 py-2 text-sm'
-                  >
-                    <span className='flex min-w-0 flex-1 basis-48 flex-col'>
-                      <span className='text-xs text-muted-foreground'>
-                        {t('accountingReconciliation.columns.invoice')}
-                      </span>
-                      <span className='font-medium tabular-nums'>
-                        {invoice?.invoiceLabel ?? row.invoiceNumber}
-                      </span>
-                    </span>
-                    <span className='flex min-w-0 flex-1 basis-48 flex-col'>
-                      <span className='text-xs text-muted-foreground'>
-                        {t('accountingReconciliation.columns.payment')}
-                      </span>
-                      <span className='font-medium tabular-nums'>
-                        {payment?.referenceNumber ?? row.referenceName}
-                      </span>
-                    </span>
-                    <span className='flex flex-col gap-1'>
-                      <label
-                        htmlFor={`pair-amount-${index}`}
-                        className='text-xs text-muted-foreground'
-                      >
-                        {t('accountingReconciliation.columns.allocated')}
-                      </label>
-                      <Input
-                        id={`pair-amount-${index}`}
-                        inputMode='decimal'
-                        autoComplete='off'
-                        className='w-40 text-right tabular-nums pointer-coarse:h-11'
-                        defaultValue={String(row.allocatedAmount)}
-                        onBlur={(event) => {
-                          setAmount(index, event.target.value);
-                          event.target.value = String(
-                            Math.min(
-                              Number(
-                                event.target.value.replace(/[^0-9.]/gu, ''),
-                              ) || 0,
-                              Math.min(
-                                payment?.amount ?? Infinity,
-                                Math.abs(
-                                  invoice?.outstandingAmount ?? Infinity,
-                                ),
-                              ),
-                            ),
-                          );
-                        }}
-                      />
-                    </span>
-                    {isReturnSource(row.referenceType) ? (
-                      <span
-                        data-slot='note-date'
-                        className='flex min-w-0 basis-full flex-col gap-1'
-                      >
-                        <label
-                          htmlFor={`pair-note-date-${index}`}
-                          className='text-xs text-muted-foreground'
-                        >
-                          {t('accountingReconciliation.noteDate')}
-                        </label>
-                        <span className='flex flex-wrap items-center gap-x-3 gap-y-1'>
-                          <DatePicker
-                            id={`pair-note-date-${index}`}
-                            value={row.debitOrCreditNotePostingDate ?? ''}
-                            label={t('accountingReconciliation.noteDate')}
-                            onChange={(value) =>
-                              setPairs((held) =>
-                                held.map((item, at) =>
-                                  at === index
-                                    ? {
-                                        ...item,
-                                        debitOrCreditNotePostingDate:
-                                          value || todayText(),
-                                      }
-                                    : item,
-                                ),
-                              )
-                            }
-                          />
-                          <FrozenDateNote
-                            posting={row.debitOrCreditNotePostingDate ?? ''}
-                            controls={controls}
-                          />
-                        </span>
-                        <span className='text-xs text-muted-foreground'>
-                          {t(
-                            row.referenceType === 'salesInvoice'
-                              ? 'accountingReconciliation.noteHintSales'
-                              : 'accountingReconciliation.noteHintPurchase',
-                          )}
-                        </span>
-                      </span>
-                    ) : null}
-                    <Button
-                      type='button'
-                      variant='ghost'
-                      size='icon'
-                      aria-label={t('accountingReconciliation.removePair')}
-                      className='pointer-coarse:size-11'
-                      onClick={() =>
-                        setPairs((held) => held.filter((_, at) => at !== index))
-                      }
-                    >
-                      <Trash2 aria-hidden />
-                    </Button>
-                  </div>
-                );
-              })}
-              {can ? (
-                <div className='flex justify-end'>
-                  <Button
-                    type='button'
-                    disabled={applying}
-                    onClick={() => void apply()}
-                    className='pointer-coarse:min-h-11'
-                    data-action='apply'
-                  >
-                    <Scale aria-hidden />
-                    {t('accountingReconciliation.apply')}
-                  </Button>
-                </div>
-              ) : null}
-            </section>
+            )
+          ) : null}
+
+          {hasRows || notice ? (
+            <ReconDock
+              can={can}
+              invoiceCount={pickedInvoices.length}
+              invoiceTotal={invTotal}
+              paymentCount={pickedPayments.length}
+              paymentTotal={payTotal}
+              canPair={canPair}
+              pairInvoices={pairInvoices.length}
+              pairPayments={pairPayments.length}
+              pairs={pairs}
+              payments={payByKey}
+              invoices={invByKey}
+              controls={controls}
+              pairing={pairing}
+              applying={applying}
+              {...(notice ? { notice } : {})}
+              {...(problem ? { problem } : {})}
+              onPair={() => void pair()}
+              onApply={() => void apply()}
+              onAmount={setAmount}
+              onNoteDate={setNoteDate}
+              onCostCenter={setPairCostCenter}
+              onRemove={(index) =>
+                setPairs((held) => held.filter((_, at) => at !== index))
+              }
+            />
           ) : null}
         </>
       ) : null}

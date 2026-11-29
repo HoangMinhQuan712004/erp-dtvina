@@ -1,7 +1,6 @@
 // The U7 screens of the Kế toán module (docs/design/accounting-ui.md 6, 7.3, 7.4): the payment entry's form rules (a new kind
 // puts the accounts on the right sides, a bank account asks for the bank's reference, no allocation above what an invoice
-// owes, the difference goes to a deduction), the form a payment starts from an invoice, "Gỡ đối trừ" and its warning, and the
-// reconciliation tool (the operation key and what the server says when only part went through).
+// owes, the difference goes to a deduction), the form a payment starts from an invoice, and "Gỡ đối trừ" with its warning.
 import { apiClientToken } from '@nocobase/app-client';
 import {
   AuthorizationClient,
@@ -12,11 +11,10 @@ import {
   renderWithApp,
   type ApiCall,
 } from '@nocobase/app-testing/client';
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { UnreconcileDialog } from '#components/accounting-document/unreconcile-dialog';
@@ -41,7 +39,6 @@ import {
 } from '../../client/pages/accounting/payments/kinds.js';
 import { OutstandingDialog } from '../../client/pages/accounting/payments/outstanding-dialog.js';
 import { parseFromInvoice } from '../../client/pages/accounting/payments/prefill.js';
-import { ReconciliationPage } from '../../client/pages/accounting/reconciliation/page.js';
 import {
   fieldShown,
   type CatalogDraft,
@@ -553,147 +550,4 @@ describe('"Gỡ đối trừ"', () => {
   });
 });
 
-// ---- Đối trừ công nợ ----
-
-function Reconciliation() {
-  return (
-    <Routes>
-      <Route path='/' element={<ReconciliationPage />} />
-    </Routes>
-  );
-}
-
-describe('the reconciliation tool', () => {
-  it('has no buttons for someone without the reconcile permission', async () => {
-    permissions = { unrestricted: false, permissions: [] };
-    await options(<Reconciliation />);
-    expect(
-      await screen.findByRole('heading', { name: 'Reconciliation' }),
-    ).toBeVisible();
-    await waitFor(() =>
-      expect(api).toHaveBeenCalledWith(
-        expect.objectContaining({ path: 'authorization/permissions' }),
-      ),
-    );
-    expect(document.querySelector('[data-action="fetch"]')).toBeNull();
-    expect(document.querySelector('[data-action="apply"]')).toBeNull();
-  });
-
-  it('shows the fetch button to someone who may reconcile', async () => {
-    await options(<Reconciliation />);
-    await waitFor(() =>
-      expect(document.querySelector('[data-action="fetch"]')).not.toBeNull(),
-    );
-  });
-
-  async function pairAndApply() {
-    const user = userEvent.setup();
-    await options(<Reconciliation />);
-    await user.click(await screen.findByRole('combobox', { name: 'Party' }));
-    await user.click(await screen.findByRole('option', { name: /An Phat/u }));
-    const fetch = await waitFor(() => {
-      const button = document.querySelector<HTMLButtonElement>(
-        '[data-action="fetch"]',
-      );
-      expect(button).not.toBeNull();
-      expect(button?.disabled).toBe(false);
-      return button as HTMLButtonElement;
-    });
-    await user.click(fetch);
-    const invoice = await waitFor(() => {
-      const row = document.querySelector('[data-line-slot="invoice-row"]');
-      expect(row).not.toBeNull();
-      return row as HTMLElement;
-    });
-    // The two lists are the shared DataTable: ticking a row counts it in "Selected", and the strip follows the ticks.
-    expect(
-      document.querySelectorAll(
-        '[data-slot="invoice-table"] [data-slot="data-table"], [data-slot="payment-table"] [data-slot="data-table"]',
-      ),
-    ).toHaveLength(2);
-    expect(
-      document.querySelector('[data-total="difference"]')!.textContent,
-    ).toBe('0');
-    await user.click(within(invoice).getByRole('checkbox'));
-    await waitFor(() =>
-      expect(
-        document.querySelector('[data-total="invoices"]')!.textContent,
-      ).not.toBe('0'),
-    );
-    const payment = document.querySelector(
-      '[data-line-slot="payment-row"]',
-    ) as HTMLElement;
-    await user.click(within(payment).getByRole('checkbox'));
-    await waitFor(() =>
-      expect(
-        document.querySelector('[data-total="payments"]')!.textContent,
-      ).not.toBe('0'),
-    );
-    await user.click(
-      document.querySelector('[data-action="pair"]') as HTMLElement,
-    );
-    await user.click(
-      await waitFor(() => {
-        const button = document.querySelector('[data-action="apply"]');
-        expect(button).not.toBeNull();
-        return button as HTMLElement;
-      }),
-    );
-    return user;
-  }
-
-  it('posts the pairs with an operation key and reloads both tables', async () => {
-    await pairAndApply();
-    await waitFor(() =>
-      expect(
-        calls.some(
-          (call) => call.path === 'accounting/reconciliation/reconcile',
-        ),
-      ).toBe(true),
-    );
-    const post = calls.find(
-      (call) => call.path === 'accounting/reconciliation/reconcile',
-    );
-    expect(post?.method).toBe('POST');
-    const sent = [...keys.entries()].find(([path]) =>
-      path.endsWith('accounting/reconciliation/reconcile'),
-    );
-    expect(sent?.[1]).toBeTruthy();
-    const fetched = calls.filter(
-      (call) => call.path === 'accounting/reconciliation/entries',
-    );
-    await waitFor(() =>
-      expect(
-        calls.filter(
-          (call) => call.path === 'accounting/reconciliation/entries',
-        ).length,
-      ).toBeGreaterThan(fetched.length - 1),
-    );
-    expect(fetched.length).toBeGreaterThanOrEqual(2);
-  });
-
-  it('says what went through when the server refuses after applying part of the pairs', async () => {
-    reconcileAnswer = () =>
-      Response.json(
-        {
-          error: {
-            code: 'ACCOUNTING_RECON_SAME_VOUCHER',
-            reason: 'ACCOUNTING_RECON_SAME_VOUCHER',
-            message: 'refused',
-            metadata: { applied: 1, notes: ['second pair: invoice is paid'] },
-          },
-        },
-        { status: 409 },
-      );
-    await pairAndApply();
-    expect(
-      await screen.findByText(
-        /Only 1 pairs were reconciled; the rest was not done/u,
-      ),
-    ).toBeVisible();
-    const fetched = calls.filter(
-      (call) => call.path === 'accounting/reconciliation/entries',
-    );
-    expect(fetched.length).toBeGreaterThanOrEqual(2);
-  });
-});
+// The reconciliation tool's tests are in accounting-reconciliation.test.tsx.

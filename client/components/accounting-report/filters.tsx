@@ -37,7 +37,8 @@ import { FilterChip } from './filter-bar.js';
 const known = new Map<string, CatalogOption>();
 
 /** The records `ids` name, looked up from the options endpoint when a chip has no name yet. */
-function useOptionNames(
+// eslint-disable-next-line react-refresh/only-export-components -- a hook shared with the cells that show a chosen record's name
+export function useOptionNames(
   source: string,
   ids: readonly string[],
 ): ReadonlyMap<string, CatalogOption> {

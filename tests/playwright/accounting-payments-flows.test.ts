@@ -5,7 +5,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 //   1  A sales invoice is approved; "Ghi nhận thanh toán" opens the payment form filled from it; a part is paid through the bank
 //      with a reference number; the payment is approved, the person returns to the invoice ("Trả một phần", the right amount
 //      still owed) and the receipt's Bút toán tab shows Nợ 112 / Có 131.
-//   2  A prepaid receipt (no allocation) for the same customer; "Đối trừ công nợ": Lấy chứng từ, Ghép, Đối trừ; the invoice is paid.
+//   2  A prepaid receipt (no allocation) for the same customer; "Đối trừ công nợ": choosing the customer reads the tables, then Ghép, Đối trừ; the invoice is paid.
 //   3  The invoice's "Gỡ đối trừ": the dialog warns that the document cannot be cancelled; confirmed, the invoice owes again.
 //   4  A payment voucher made from a purchase invoice with a bank-fee deduction row (paid = owed + fee); the totals agree.
 // Each flow runs at 1440 with the mouse and at 390 with touch, in the light and the dark scheme. Everything the flows make is
@@ -482,8 +482,7 @@ for (const profile of profiles) {
       await page.goto(`${applicationUrl}/accounting/reconciliation`);
       await page.locator('#recon-party').click();
       await page.getByRole('option', { name: CUSTOMER }).first().click();
-      await page.waitForTimeout(1500);
-      await page.locator('[data-action=fetch]').click();
+      // Choosing the party reads both tables by itself: there is no "Lấy chứng từ" to press (Làm lại 3, job C).
       const invoiceRow = page
         .locator('[data-line-slot=invoice-row]')
         .filter({ hasText: invoiceNumber });
@@ -492,7 +491,7 @@ for (const profile of profiles) {
       await invoiceRow.click();
       // A phone shows one table at a time behind tabs; a tablet and wider show both side by side.
       const paymentsTab = page.getByRole('tab', {
-        name: /Thanh toán chưa đối trừ/u,
+        name: /^Thanh toán$/u,
       });
       if (await paymentsTab.count()) await paymentsTab.click();
       const paymentRow = page
