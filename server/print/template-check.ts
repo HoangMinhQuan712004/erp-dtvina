@@ -149,7 +149,7 @@ export async function checkTemplate(
         );
   const found: string[] = [];
   for (const name of names) {
-    const entry = zip.files[name];
+    const entry = zip.files[name]!;
     if (entry.dir) continue;
     const size = (entry as unknown as { _data?: { uncompressedSize?: number } })._data
       ?.uncompressedSize;

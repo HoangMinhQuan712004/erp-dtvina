@@ -169,6 +169,20 @@ export const CATALOG_MODULES: readonly CatalogModule[] = [
         ],
       },
       {
+        name: 'accountingCurrency',
+        title: 'catalogs.groups.accountingCurrency',
+        places: [
+          place('accounting', 'currency', 'Currencies', 'currencies'),
+          place(
+            'accounting',
+            'currencyExchange',
+            'CurrencyExchanges',
+            'currency-exchanges',
+          ),
+          place('accounting', 'financeBook', 'FinanceBooks', 'finance-books'),
+        ],
+      },
+      {
         name: 'accountingDimensions',
         title: 'catalogs.groups.accountingDimensions',
         places: [

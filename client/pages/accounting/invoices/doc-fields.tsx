@@ -22,6 +22,7 @@ import {
   CATALOG_SUBSYSTEM,
   type CatalogKey,
 } from '../../catalogs/config.js';
+import { CurrencyField } from '../../catalogs/currency-field.js';
 import { ChoiceField, CountInput } from '../../catalogs/inputs.js';
 import {
   formatAmount,
@@ -131,6 +132,8 @@ export interface FieldKit {
       readonly trailing?: ReactNode;
       /** The cell's name when it is not the field's title: a dimension is called by its own name. */
       readonly label?: string;
+      /** A problem the form knows that the server's list does not (the rate of a day that has none). */
+      readonly error?: string;
     },
   ) => ReactNode;
   /** A yes/no head field as a switch in a cell. */
@@ -299,6 +302,33 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
       label,
       last,
     } = options2;
+    // B17: the currency is a choice among the switched-on currencies; the rate is a number with its decimals.
+    if (field.name === 'currency' && !options2.compact)
+      return (
+        <CurrencyField
+          id={id}
+          label={label}
+          value={value}
+          invalid={invalid}
+          describedBy={options2.describedBy}
+          disabled={readOnly}
+          clearable={false}
+          onChange={write}
+        />
+      );
+    if (field.name === 'conversionRate' && !options2.compact)
+      return (
+        <NumberCell
+          id={id}
+          value={value}
+          onChange={write}
+          unit='number'
+          label={label}
+          invalid={invalid}
+          readOnly={readOnly}
+          className='pointer-coarse:h-11'
+        />
+      );
     const dimension = /^dimension([1-5])$/u.exec(field.name);
     if (dimension) {
       return (
@@ -513,7 +543,7 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
           hint={extra.hint ?? extra.note}
           info={extra.info}
           trailing={extra.trailing}
-          error={problems[name]}
+          error={problems[name] ?? extra.error}
         >
           {headControl(name, id, extra.label)}
         </DocField>

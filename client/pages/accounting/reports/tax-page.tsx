@@ -98,7 +98,7 @@ function useTaxScreen() {
           } else if (name === 'from' || name === 'to') {
             if (typeof value === 'string' && value) next.set(name, value);
             else next.delete(name);
-          } else if (name === 'showCancelled') {
+          } else if (name === 'showCancelled' || name === 'deductibleOnly') {
             if (value) next.set(name, '1');
             else next.delete(name);
           } else {
@@ -247,6 +247,24 @@ function FilterBar({
       ),
     },
     // Opened from the 01/GTGT: only the groups of an indicator. No control, a chip that takes the narrowing off.
+    // [25] of the 01/GTGT: only the tax that may be deducted. Also a chip that takes the narrowing off.
+    ...(filters.deductibleOnly
+      ? [
+          {
+            key: 'deductibleOnly',
+            label: t('vatReturn.deductibleFilter'),
+            control: <></>,
+            on: true,
+            chips: (
+              <FilterChip
+                label={t('vatReturn.deductibleFilter')}
+                text={t('vatReturn.deductibleFilterOn')}
+                onRemove={() => onChange({ deductibleOnly: false })}
+              />
+            ),
+          } satisfies ReportFilter,
+        ]
+      : []),
     ...(filters.groups.length
       ? [
           {

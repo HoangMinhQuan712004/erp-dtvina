@@ -73,6 +73,8 @@ const SWITCHES = new Set([
   'automaticallyRunRulesOnUnreconciledTransactions',
   'subscriptionCancelAfterGrace',
   'subscriptionProrate',
+  'allowStale',
+  'allowMultiCurrencyInvoicesAgainstSinglePartyAccount',
 ]);
 const ROLES = new Set([
   'creditController',
@@ -87,6 +89,7 @@ const REMARKS = new Map([
   ['reconciliationQueueSize', 'queueUnit'],
   ['transferMatchDays', 'daysUnit'],
   ['subscriptionGracePeriod', 'daysUnit'],
+  ['staleDays', 'daysUnit'],
 ]);
 /** The tone of an ageing chip, from the youngest debt to the oldest: green to rose. */
 const AGE_TONES = [
@@ -412,6 +415,39 @@ export default function AccountingAccountsSettingsPage(): ReactElement {
         />
       );
     }
+    if (name === 'exchangeGainLossPostingDate') {
+      const keys = ['invoice', 'payment', 'reconciliationDate'] as const;
+      const now = asText(value(name));
+      const picked = keys.find((key) => key === now) ?? 'payment';
+      const was = keys.find((key) => key === asText(current?.[name]));
+      return (
+        <ChoiceSettingRow<(typeof keys)[number]>
+          key={name}
+          id={name}
+          controlId='settings-exchangeGainLossPostingDate'
+          label={label(name)}
+          hint={settingsHint(t, name)}
+          value={picked}
+          readOnly={!canUpdate}
+          changed={form.changed(name)}
+          {...(was
+            ? {
+                previous: t(
+                  `accounting.settings.postingDate.${was}.label`,
+                ),
+              }
+            : {})}
+          error={error(name)}
+          {...explainProps(name)}
+          choices={keys.map((key) => ({
+            value: key,
+            label: t(`accounting.settings.postingDate.${key}.label`),
+            description: t(`accounting.settings.postingDate.${key}.description`),
+          }))}
+          onChange={(next) => set(name, next)}
+        />
+      );
+    }
     if (ROLES.has(name))
       return (
         <SettingRow
@@ -519,9 +555,21 @@ export default function AccountingAccountsSettingsPage(): ReactElement {
     // The role that bypasses the overdue block shows only while the block is on, in a band under its switch.
     const out: ReactElement[] = [];
     for (const name of group.rows) {
-      if (name === 'roleAllowedToBypassOverdueBilling') continue;
+      if (name === 'roleAllowedToBypassOverdueBilling' || name === 'staleDays')
+        continue;
       const row = rowFor(name);
       if (row) out.push(row);
+      // accounts_settings.json: `stale_days` depends on `allow_stale == 0`, so it shows only while old rates are refused.
+      if (name === 'allowStale')
+        out.push(
+          <RevealRows
+            key='stale'
+            caption={t('accounting.settings.revealStale')}
+            open={value('allowStale') !== true}
+          >
+            {rowFor('staleDays')}
+          </RevealRows>,
+        );
       if (name === 'enableOverdueBillingThreshold')
         out.push(
           <RevealRows

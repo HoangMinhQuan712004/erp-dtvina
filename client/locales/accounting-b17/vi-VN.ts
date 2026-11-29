@@ -57,7 +57,9 @@ export const journalEntryFields = {
 };
 
 export const currency = {
+  moreGroup: 'Thông tin thêm',
   fields: {
+    name: 'Mã tiền tệ',
     currencyName: 'Tên tiền tệ',
     symbol: 'Ký hiệu',
     symbolOnRight: 'Ký hiệu đứng sau số',
@@ -141,3 +143,9 @@ export const bankGuarantee = {
     bgType: { receiving: 'Nhận (từ khách hàng)', providing: 'Cấp (cho nhà cung cấp)' },
   },
 };
+
+/** Nhóm trong menu Kế toán (`catalogs.groups`). */
+export const catalogGroups = { accountingCurrency: 'Tiền tệ và tỷ giá' };
+
+/** Ô chọn tiền tệ của một danh mục (`accounting.currencyField`). */
+export const currencyField = { option: '{{code}}, {{title}}' };

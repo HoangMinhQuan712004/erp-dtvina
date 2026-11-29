@@ -54,6 +54,8 @@ import {
 import { yesNoOf } from './choice-rules.js';
 import { isSwitch, readingOrder, spanOf } from './field-layout.js';
 import { ACCOUNT_TYPE_HEADINGS, ACCOUNT_TYPE_ROOTS } from './account-types.js';
+import { useMoneyUnit } from '../../hooks/doc-currency.js';
+import { CurrencyField } from './currency-field.js';
 import { ChoiceCombobox, type ChoiceGroup } from './choice-combobox.js';
 import { DynamicLinkPicker, DynamicLinkText } from './dynamic-link.js';
 import { LinkPicker } from './link-picker.js';
@@ -122,6 +124,7 @@ export function CatalogFields({
   pickQuery,
 }: CatalogFieldsProps): ReactElement {
   const { t, i18n } = useTranslation();
+  const unit = useMoneyUnit();
   const accountLine = useAccountLine(
     config.key === 'account' ? draft.values.parentAccount : undefined,
   );
@@ -273,7 +276,7 @@ export function CatalogFields({
     if (config.money?.includes(field.name))
       return (
         <span className='tabular-nums'>
-          {formatAmount(value, i18n.language)} {t('catalogs.common.currency')}
+          {formatAmount(value, i18n.language)} {unit}
         </span>
       );
     if (config.days?.includes(field.name))
@@ -462,6 +465,19 @@ export function CatalogFields({
           label={t(
             value === 'yes' ? 'dataTable.filter.yes' : 'dataTable.filter.no',
           )}
+        />
+      );
+    else if (config.currencyFields?.includes(name))
+      input = (
+        <CurrencyField
+          id={id}
+          label={label}
+          value={value}
+          invalid={Boolean(error)}
+          describedBy={describedBy}
+          disabled={lockedByRule}
+          clearable={!needed}
+          onChange={shared.onChange}
         />
       );
     else if (config.roleFields?.includes(name))
@@ -691,7 +707,7 @@ export function CatalogFields({
       return option ? t(option.title) : value;
     }
     if (config.money?.includes(name))
-      return `${formatAmount(value, i18n.language)} ${t('catalogs.common.currency')}`;
+      return `${formatAmount(value, i18n.language)} ${unit}`;
     if (config.percent?.includes(name))
       return `${formatAmount(value, i18n.language)}%`;
     if (field.type === 'date')

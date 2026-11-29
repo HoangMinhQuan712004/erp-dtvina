@@ -58,7 +58,7 @@ const status = async (
 ): Promise<{ status: number; body: any }> => {
   const response = await session.fetch(url, init);
   const text = await response.text();
-  let body: unknown;
+  let body: unknown = {};
   try {
     body = text ? JSON.parse(text) : {};
   } catch {

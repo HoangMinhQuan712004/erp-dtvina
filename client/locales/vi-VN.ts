@@ -15,6 +15,7 @@ import * as accountingB15Ui from './accounting-b15-ui/vi-VN.js';
 import * as accountingB15 from './accounting-b15/vi-VN.js';
 import * as accountingB16 from './accounting-b16/vi-VN.js';
 import * as accountingB17 from './accounting-b17/vi-VN.js';
+import * as accountingB17Ui from './accounting-b17-ui/vi-VN.js';
 import * as accountingB16Ui from './accounting-b16-ui/vi-VN.js';
 import * as accountingPeriod from './accounting-period/vi-VN.js';
 import * as accountingB16P2 from './accounting-b16-p2/vi-VN.js';
@@ -861,6 +862,7 @@ const viVN: AppResource = {
   catalogs: {
     ...catalogWords,
     ...accountingB16Ui.catalogWords,
+    ...accountingB17Ui.catalogWords,
     modules: {
       sales: {
         title: 'Bán hàng',
@@ -900,6 +902,7 @@ const viVN: AppResource = {
       salesDocuments: 'Chứng từ',
       purchasingDocuments: 'Chứng từ',
       ...accountingDimension.catalogGroups,
+      ...accountingB17.catalogGroups,
     },
     uom: {
       title: 'Đơn vị tính',
@@ -3478,6 +3481,9 @@ const viVN: AppResource = {
     paymentRequestScreen: accountingB13Ui.paymentRequestScreen,
     letterDialog: accountingB13Ui.letterDialog,
     currency: accountingB17.currency,
+    currencyField: accountingB17.currencyField,
+    fx: accountingB17Ui.fx,
+    invoiceFx: accountingB17Ui.invoiceFx,
     currencyExchange: accountingB17.currencyExchange,
     financeBook: accountingB17.financeBook,
     exchangeRateRevaluation: accountingB17.exchangeRateRevaluation,
@@ -3641,6 +3647,7 @@ const viVN: AppResource = {
       ...accountingSettings.settings,
       tab: 'Thiết lập',
       groups: {
+        currency: 'Ngoại tệ',
         invoicing: 'Hoá đơn và thanh toán',
         taxes: 'Thuế',
         credit: 'Hạn mức và quá hạn',

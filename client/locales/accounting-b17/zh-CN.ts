@@ -54,7 +54,9 @@ export const journalEntryFields = {
 };
 
 export const currency = {
+  moreGroup: '更多信息',
   fields: {
+    name: '货币代码',
     currencyName: '币种名称',
     symbol: '符号',
     symbolOnRight: '符号在数字右侧',
@@ -138,3 +140,9 @@ export const bankGuarantee = {
     bgType: { receiving: '收取(客户)', providing: '出具(供应商)' },
   },
 };
+
+/** Nhóm trong menu Kế toán (`catalogs.groups`). */
+export const catalogGroups = { accountingCurrency: '货币与汇率' };
+
+/** Ô chọn tiền tệ của một danh mục (`accounting.currencyField`). */
+export const currencyField = { option: '{{code}}，{{title}}' };

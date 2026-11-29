@@ -224,6 +224,13 @@ const TaxQuery = z
     dimension4: list.optional(),
     dimension5: list.optional(),
     showCancelled: flag.optional(),
+    // The rate groups to list (the 01/GTGT drills into the ones of an indicator); empty or absent lists every group.
+    groups: list
+      .refine((items) => items.every((item) => (RATE_GROUPS as readonly string[]).includes(item)))
+      .transform((items) => items as RateGroup[])
+      .optional(),
+    // Purchase only: the lines whose tax may be deducted (the 01/GTGT opens [25] with it).
+    deductibleOnly: flag.optional(),
     page: pageNumber.optional(),
     limit: limit.optional(),
   })
@@ -232,11 +239,6 @@ const TaxQuery = z
 const CheckQuery = z
   .object({
     from: day.optional(),
-    // The rate groups to list (the 01/GTGT drills into the ones of an indicator); empty or absent lists every group.
-    groups: list
-      .refine((items) => items.every((item) => (RATE_GROUPS as readonly string[]).includes(item)))
-      .transform((items) => items as RateGroup[])
-      .optional(),
     to: day.optional(),
     partyType: z.enum(['customer', 'supplier']).optional(),
     parties: list.optional(),

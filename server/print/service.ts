@@ -172,18 +172,8 @@ export type PrintResult =
   | { readonly kind: 'file'; readonly file: PrintedFile }
   | { readonly kind: 'run'; readonly run: RunView };
 
-const text = (value: unknown): string => {
-  if (value === null || value === undefined) return '';
-  if (typeof value === 'string') return value;
-  if (
-    typeof value === 'number' ||
-    typeof value === 'boolean' ||
-    typeof value === 'bigint'
-  )
-    return String(value);
-  if (value instanceof Date) return value.toISOString();
-  return JSON.stringify(value);
-};
+const text = (value: unknown): string =>
+  value === null || value === undefined ? '' : String(value);
 const flag = (value: unknown): boolean =>
   value === true || value === 1 || value === '1';
 const iso = (value: unknown): string =>
@@ -485,21 +475,21 @@ export class PrintService {
     if (where.kind) query = query.where('targetKind', '=', where.kind);
     if (where.key) query = query.where('targetKey', '=', where.key);
     if (where.activeOnly) query = query.where('active', '=', true);
-    const templates = await query
+    const templates = (await query
       .orderBy('targetKind')
       .orderBy('targetKey')
       .orderBy('name')
-      .execute<TemplateRow>();
+      .execute()) as TemplateRow[];
     if (!templates.length) return [];
     const ids = templates
       .map((row) => text(row.currentRevisionId))
       .filter(Boolean);
     const revisions = ids.length
-      ? await connection.query
+      ? ((await connection.query
           .selectFrom('printTemplateRevisions')
           .select(['id', 'revision', 'fileName', 'size'])
           .where('id', 'in', ids)
-          .execute<TemplateRow>()
+          .execute()) as TemplateRow[])
       : [];
     const byId = new Map(revisions.map((row) => [text(row.id), row]));
     return templates.map((row) =>
@@ -531,12 +521,12 @@ export class PrintService {
     const [template] = await this.rows({ id });
     if (!template)
       throw new PrintError('TEMPLATE_NOT_FOUND', `No template ${id}.`);
-    const rows = await this.connection()
+    const rows = (await this.connection()
       .query.selectFrom('printTemplateRevisions')
       .selectAll()
       .where('templateId', '=', id)
       .orderBy('revision', 'desc')
-      .execute<TemplateRow>();
+      .execute()) as TemplateRow[];
     return rows.map((row) => ({
       id: text(row.id),
       revision: Number(row.revision),
@@ -1020,11 +1010,11 @@ export class PrintService {
           'Make another template the default before deleting this one.',
         );
     }
-    const revisions = await this.connection()
+    const revisions = (await this.connection()
       .query.selectFrom('printTemplateRevisions')
       .select(['fileKey'])
       .where('templateId', '=', id)
-      .execute<{ fileKey: string }>();
+      .execute()) as { fileKey: string }[];
     await this.as(actor, () =>
       transactionUnder(this.connection(), call, async (tx) => {
         await tx.query.deleteFrom('printTemplateRevisions').where('templateId', '=', id).execute();
@@ -1086,9 +1076,9 @@ export class PrintService {
       .selectAll()
       .where('id', '=', 'main')
       .executeTakeFirst<TemplateRow>();
-    const company: Record<string, unknown> = await readCompanyRow(
-      this.connection(),
-    ).catch(() => ({}));
+    const company = await readCompanyRow(this.connection()).catch(
+      () => ({}) as Record<string, unknown>,
+    );
     return {
       address: text(row?.address),
       phone: text(row?.phone),
@@ -1281,7 +1271,7 @@ export class PrintService {
       if (request.options.output === 'native')
         throw new PrintError('NOTHING_TO_PRINT', 'Several records are printed as one PDF.');
       // A run: the first record is read now so a record out of the person's scope is refused before anything is queued.
-      await this.loadDocument(actor, request.typeKey, ids[0], request.options.labels);
+      await this.loadDocument(actor, request.typeKey, ids[0]!, request.options.labels);
       if (!chosen && !templates.length)
         throw new PrintError('TEMPLATE_NOT_FOUND', 'This type has no print template.');
       return {
@@ -1297,7 +1287,7 @@ export class PrintService {
         }),
       };
     }
-    const data = await this.loadDocument(actor, request.typeKey, ids[0], request.options.labels);
+    const data = await this.loadDocument(actor, request.typeKey, ids[0]!, request.options.labels);
     chosen ??= this.pick(templates, data);
     if (!chosen)
       throw new PrintError('TEMPLATE_NOT_FOUND', 'This type has no print template.');
@@ -1310,8 +1300,8 @@ export class PrintService {
       category: 'export',
       action: 'print.render',
       objectType: request.typeKey,
-      objectId: ids[0],
-      objectLabel: text(data.number) || ids[0],
+      objectId: ids[0]!,
+      objectLabel: text(data.number) || ids[0]!,
       changes: {
         details: {
           template: chosen.name,
@@ -1323,7 +1313,7 @@ export class PrintService {
         },
       },
     });
-    const name = ascii(text(data.number)) || ascii(ids[0]) || TYPE_TITLE_FALLBACK;
+    const name = ascii(text(data.number)) || ascii(ids[0]!) || TYPE_TITLE_FALLBACK;
     return {
       kind: 'file',
       file: {
@@ -1714,12 +1704,12 @@ export class PrintService {
   /** The hourly sweep: runs a process left `running` go back to the queue, old runs lose their file. */
   async sweep(): Promise<{ requeued: number; removed: number }> {
     const connection = this.connection();
-    const stuck = await connection.query
+    const stuck = (await connection.query
       .selectFrom('printRuns')
       .select(['id'])
       .where('status', '=', 'running')
       .where('startedAt', '<', new Date(Date.now() - STUCK_RUN_MS))
-      .execute<{ id: string }>();
+      .execute()) as { id: string }[];
     for (const { id } of stuck) {
       await connection.query
         .updateTable('printRuns')
@@ -1729,11 +1719,11 @@ export class PrintService {
         .execute();
       await this.deps.dispatch?.(id);
     }
-    const old = await connection.query
+    const old = (await connection.query
       .selectFrom('printRuns')
       .select(['id', 'fileKey'])
       .where('createdAt', '<', new Date(Date.now() - RUN_FILE_DAYS * 86_400_000))
-      .execute<{ id: string; fileKey: string | null }>();
+      .execute()) as { id: string; fileKey: string | null }[];
     for (const run of old) {
       if (run.fileKey) await this.deps.disk().delete(run.fileKey).catch(() => undefined);
       await connection.query.deleteFrom('printRuns').where('id', '=', run.id).execute();

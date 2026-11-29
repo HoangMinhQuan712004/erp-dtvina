@@ -84,6 +84,21 @@ export const COMPANY_GROUPS: readonly FieldGroup[] = [
       'reconciliationTakesEffectOn',
     ],
   },
+  // B17 (company.json "Exchange Gain / Loss" and "Exchange Rate Revaluation Settings"; gd3-ngoai-te.md, 4).
+  {
+    id: 'foreign',
+    tone: 'teal',
+    icon: Coins,
+    rows: [
+      'exchangeGainAccount',
+      'exchangeLossAccount',
+      'unrealizedExchangeGainLossAccount',
+      'defaultFinanceBook',
+      'autoExchangeRateRevaluation',
+      'autoErrFrequency',
+      'submitErrJv',
+    ],
+  },
 ];
 
 export const SETTINGS_GROUPS: readonly FieldGroup[] = [
@@ -167,6 +182,18 @@ export const SETTINGS_GROUPS: readonly FieldGroup[] = [
       'subscriptionProrate',
     ],
   },
+  // B17 (accounts_settings.json "Foreign Currency" fields; gd3-ngoai-te.md, 4).
+  {
+    id: 'currency',
+    tone: 'teal',
+    icon: Coins,
+    rows: [
+      'allowStale',
+      'staleDays',
+      'exchangeGainLossPostingDate',
+      'allowMultiCurrencyInvoicesAgainstSinglePartyAccount',
+    ],
+  },
 ];
 
 /** The rows that name an account, a cost centre or a payment terms template, by the catalog they pick from. */
@@ -189,6 +216,9 @@ export const LINK_KINDS: Readonly<
   roundOffForOpening: 'account',
   defaultAdvanceReceivedAccount: 'account',
   defaultAdvancePaidAccount: 'account',
+  exchangeGainAccount: 'account',
+  exchangeLossAccount: 'account',
+  unrealizedExchangeGainLossAccount: 'account',
 };
 
 /** The ledger accounts a company field takes; the others take any ledger account. */

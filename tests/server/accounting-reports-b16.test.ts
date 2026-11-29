@@ -686,6 +686,23 @@ test('the VAT return reads vatDeductible and the tax row of a real purchase invo
   expect(figure(result, '25')).toBe(100_000);
   expect(figure(result, '23a')).toBe(1_000_000);
   expect(figure(result, '24a')).toBe(100_000);
+  // [25] opens the lines whose tax may be deducted: one invoice, 100.000 tax, the imported one is left out.
+  const from = d(5, 1);
+  const to = d(5, 28);
+  const read = async (extra: string) => {
+    const reply = await call(
+      w.viewer,
+      `${BASE}/taxStatement?kind=purchase&from=${from}&to=${to}${extra}`,
+    );
+    expect(reply.status).toBe(200);
+    return reply.body.data;
+  };
+  const all = await read('');
+  const deductible = await read('&deductibleOnly=true');
+  expect(all.rows).toHaveLength(2);
+  expect(deductible.rows).toHaveLength(1);
+  expect(deductible.rows[0]).toMatchObject({ taxable: 1_000_000, tax: 100_000 });
+  expect(deductible.groups.reduce((sum: number, g: Row) => sum + g.tax, 0)).toBe(100_000);
 });
 
 test('the Day Book: whole vouchers a page, the footer of the whole filter, and the immutable ledger reversal flag', async ({

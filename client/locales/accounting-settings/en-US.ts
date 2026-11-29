@@ -5,6 +5,11 @@ const accountChange =
 
 export const company = {
   groups: {
+    foreign: {
+      title: 'Foreign currency',
+      short: 'Foreign currency',
+      description: 'Accounts for exchange gain and loss, automatic revaluation and the default finance book.',
+    },
     general: {
       title: 'General',
       short: 'General',
@@ -43,6 +48,13 @@ export const company = {
     },
   },
   labels: {
+    exchangeGainAccount: 'Exchange gain account',
+    exchangeLossAccount: 'Exchange loss account',
+    unrealizedExchangeGainLossAccount: 'Unrealized exchange gain/loss account',
+    defaultFinanceBook: 'Default finance book',
+    autoExchangeRateRevaluation: 'Create exchange rate revaluations automatically',
+    autoErrFrequency: 'Frequency',
+    submitErrJv: 'Approve revaluation journals',
     costCenter: 'Cost centre',
     defaultReceivableAccount: 'Receivable account',
     defaultPayableAccount: 'Payable account',
@@ -57,9 +69,16 @@ export const company = {
     defaultAdvancePaidAccount: 'Advances paid to suppliers account',
   },
   hints: {
+    exchangeGainAccount: 'Income or Expense root. Takes the gain when a payment settles at a different rate than the invoice.',
+    exchangeLossAccount: 'Income or Expense root. Takes the loss when a payment settles at a different rate than the invoice.',
+    unrealizedExchangeGainLossAccount: 'Income or Expense root. Takes the difference when balances are revalued at period end.',
+    defaultFinanceBook: 'Reports use this book when the viewer has chosen none.',
+    autoExchangeRateRevaluation: 'At the end of each period the system makes a revaluation of the foreign currency balances.',
+    autoErrFrequency: 'How often it makes one: daily, weekly or monthly.',
+    submitErrJv: 'When on, the journals of an automatic revaluation are approved at once.',
     companyName: 'Printed on every document.',
     taxId: 'Printed on invoices and tax reports.',
-    defaultCurrency: 'Stage 1 uses one currency.',
+    defaultCurrency: 'The currency of the books. Vouchers in another currency are converted to it.',
     costCenter: 'Used when a document names no cost centre.',
     defaultReceivableAccount:
       'A ledger account of type Receivable, root Asset.',
@@ -90,6 +109,8 @@ export const company = {
   },
   revealAdvance: 'Shown because “Book advances in their own account” is on.',
   currencyName: 'Vietnamese dong',
+  frequency: { daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly' },
+  financeBookNoun: 'finance book',
   unit: 'VND',
   types: {
     receivable: 'Receivable',
@@ -129,6 +150,7 @@ export const company = {
 
 export const settings = {
   groupDescriptions: {
+    currency: 'Stale rates and the date of exchange gain or loss.',
     subscription:
       'When a subscription counts as unpaid and how a mid-period plan change is charged.',
     bank: 'Match bank transactions with ledger vouchers: party matching, rules and transfers.',
@@ -141,6 +163,7 @@ export const settings = {
     reconcile: 'Match payments and invoices in the background.',
   },
   groupShort: {
+    currency: 'Foreign currency',
     subscription: 'Subscriptions',
     bank: 'Bank reconciliation',
     reconcile: 'Auto reconcile',
@@ -193,6 +216,12 @@ export const settings = {
       'The limits are days in increasing order, such as 30, 60, 90, 120. Limit {{n}} is not larger than the one before.',
     empty: 'Enter at least one limit.',
   },
+  postingDate: {
+    invoice: { label: 'Invoice date', description: 'The gain or loss journal takes the invoice date.' },
+    payment: { label: 'Payment date', description: 'The gain or loss journal takes the payment date.' },
+    reconciliationDate: { label: 'Reconciliation date', description: 'The gain or loss journal takes the reconciliation date.' },
+  },
+  revealStale: 'Shown because "Allow stale exchange rates" is off.',
   remarksUnit: 'characters',
   secondsUnit: 'seconds',
   minutesUnit: 'minutes',
@@ -205,6 +234,10 @@ export const settings = {
     ok: 'Turn on',
   },
   labels: {
+    allowStale: 'Allow stale exchange rates',
+    staleDays: 'Stale days',
+    exchangeGainLossPostingDate: 'Posting date of exchange gain or loss',
+    allowMultiCurrencyInvoicesAgainstSinglePartyAccount: 'Allow multi-currency invoices against a single party account',
     subscriptionGracePeriod: 'Grace days after the due date',
     subscriptionCancelAfterGrace:
       'Cancel a subscription after the grace period',
@@ -212,6 +245,10 @@ export const settings = {
     previewMode: 'Check the entries when saving a draft',
   },
   rowHints: {
+    allowStale: 'When on, a voucher takes the latest saved rate on or before its date, however old.',
+    staleDays: 'A rate older than this many days is ignored. The external rate source, if on, is asked again.',
+    exchangeGainLossPostingDate: 'Applies to normal payments only.',
+    allowMultiCurrencyInvoicesAgainstSinglePartyAccount: 'Allows an invoice in a foreign currency against a party account in the company currency.',
     subscriptionGracePeriod:
       'A subscription becomes unpaid when its invoice is overdue by more than this many days, 0 to 365.',
     subscriptionCancelAfterGrace:
@@ -282,6 +319,17 @@ export const refusals = {
 
 export const search = {
   keywords: {
+    exchangeGainAccount: 'exchange, gain, 515, foreign currency',
+    exchangeLossAccount: 'exchange, loss, 635, foreign currency',
+    unrealizedExchangeGainLossAccount: 'exchange, revaluation, unrealized, 4131',
+    defaultFinanceBook: 'finance book, default book',
+    autoExchangeRateRevaluation: 'exchange, revaluation, automatic, period end',
+    autoErrFrequency: 'exchange, revaluation, frequency',
+    submitErrJv: 'exchange, revaluation, approve',
+    allowStale: 'exchange rate, stale, foreign currency',
+    staleDays: 'exchange rate, stale, days',
+    exchangeGainLossPostingDate: 'exchange rate, gain, loss, posting date',
+    allowMultiCurrencyInvoicesAgainstSinglePartyAccount: 'foreign currency, party account, receivable',
     subscriptionGracePeriod: 'subscription, grace, unpaid, overdue, days',
     subscriptionCancelAfterGrace: 'subscription, auto cancel, grace, unpaid',
     subscriptionProrate: 'subscription, plan change, prorate, mid-period',
@@ -354,6 +402,58 @@ export const search = {
 };
 
 export const explain = {
+  exchangeGainAccount: {
+    use: 'When a foreign currency payment settles at a rate better than the invoice, the gain is booked to this account.',
+    example: 'Invoice of 100 USD on 11/11 at 25,000; paid on 21/11 at 26,000: the gain of 100,000 is credited to 515.',
+  },
+  exchangeLossAccount: {
+    use: 'When a foreign currency payment settles at a rate worse than the invoice, the loss is booked to this account.',
+    example: 'Invoice of 100 USD at 25,000; paid at 24,000: the loss of 100,000 is debited to 635.',
+  },
+  unrealizedExchangeGainLossAccount: {
+    use: 'When foreign currency balances are revalued at period end, the unrealized difference is booked to this account.',
+    example: '100 USD still receivable, the closing rate goes from 25,000 to 26,000: the 100,000 difference is booked here.',
+  },
+  defaultFinanceBook: {
+    use: 'The finance book reports use when the viewer has chosen none.',
+    change: 'Reports opened from now filter by this book. Entries already booked do not change.',
+    example: 'Set "Tax book": the General Ledger opens with the tax book entries and entries with no book.',
+  },
+  autoExchangeRateRevaluation: {
+    use: 'At the end of each period the system makes the exchange rate revaluation for foreign currency balances, at the frequency below.',
+    change: 'From the next period the system makes it; revaluations already made do not change.',
+    example: 'On, monthly: at the end of November the system makes a revaluation dated 30/11.',
+  },
+  autoErrFrequency: {
+    use: 'How often the revaluation makes itself: daily, weekly or monthly.',
+    change: 'Applies from the next period. One revaluation per period.',
+    example: 'Weekly: one revaluation a week, dated the last day of the week just ended.',
+  },
+  submitErrJv: {
+    use: 'When on, the journals of an automatic revaluation are approved at once; off, they wait as drafts for the accountant.',
+    change: 'Applies to the next automatic revaluation. Journals already made do not change.',
+    example: 'Off: the revaluation journals stay drafts until the chief accountant approves them.',
+  },
+  allowStale: {
+    use: 'When on, a foreign currency voucher takes the latest saved rate on or before its date, however old.',
+    change: 'Applies to vouchers made from now. A saved voucher keeps its rate.',
+    example: 'Off, 7 days: a rate saved 10 days ago is ignored and the person must type the rate.',
+  },
+  staleDays: {
+    use: 'A saved rate older than this many days is ignored while "Allow stale exchange rates" is off.',
+    change: 'Applies to vouchers made from now.',
+    example: 'Set 3: with no rate on 20/11, the rate of 15/11 counts as stale.',
+  },
+  exchangeGainLossPostingDate: {
+    use: 'The date of the gain or loss journal when a payment settles: the invoice date, the payment date or the reconciliation date. Normal payments only.',
+    change: 'Applies to gain or loss journals made from now.',
+    example: 'Payment date: paid on 21/11, the gain or loss journal is dated 21/11.',
+  },
+  allowMultiCurrencyInvoicesAgainstSinglePartyAccount: {
+    use: 'Allows a foreign currency invoice against a receivable or payable account in the company currency of the party.',
+    change: 'Applies to invoices made from now. Saved invoices do not change.',
+    example: 'On: an invoice of 100 USD posts to the customer\'s VND account 131.',
+  },
   accountChange,
   costCenter: {
     use: 'Every income and expense is booked to a cost centre (a department, shop or project) so you know whose money it is. This field is where it goes when the person making the document does not choose.',

@@ -46,6 +46,8 @@ import { useDimensionDefaults } from '../dimensions/use-dimensions.js';
 import { useCatalogLinks } from '../../catalogs/links.js';
 import { amountOf, plain } from './calc.js';
 import { readText, useFieldKit, type FieldKit } from './doc-fields.js';
+import { DocCurrencyProvider } from '#hooks/doc-currency';
+import { COMPANY_CURRENCY } from '#hooks/use-currencies';
 import { useInvoiceEngine, useInvoiceSettings } from './engine.js';
 import {
   checkConfigOf,
@@ -233,8 +235,10 @@ function useNamedLinks(
   }, [wanted, api]);
   return useMemo(() => {
     if (!Object.keys(found).length) return refs;
-    const merged: Record<string, Record<string, CatalogRefs[string][string]>> =
-      {};
+    const merged: Record<
+      string,
+      Record<string, CatalogRefs[string][string]>
+    > = {};
     for (const [catalog, rows] of Object.entries(refs ?? {}))
       merged[catalog] = { ...rows };
     for (const [catalog, rows] of Object.entries(found))
@@ -676,6 +680,16 @@ export function InvoiceForm({
           />
         </DocField>
         {kit.head('dueDate')}
+        {kit.head('currency')}
+        {kit.head('conversionRate', {
+          sub: t('accounting.invoiceFx.rateSub', {
+            from: values.currency,
+            to: COMPANY_CURRENCY,
+          }),
+          error: engine.rateMissing
+            ? t('docs.errors.ACCOUNTING_FX_RATE_MISSING')
+            : undefined,
+        })}
         {against ? (
           <DocField
             name='returnAgainst'
@@ -754,9 +768,7 @@ export function InvoiceForm({
                 <span
                   className={cn(
                     'shrink-0',
-                    layoutFor(740) === 'table'
-                      ? 'w-[4.25rem]'
-                      : 'w-[6.5rem]',
+                    layoutFor(740) === 'table' ? 'w-[4.25rem]' : 'w-[6.5rem]',
                   )}
                 >
                   {kit.cell('items', row, 'uom', index, {
@@ -898,7 +910,13 @@ export function InvoiceForm({
     <DocFold
       key='taxes'
       title={t('accountingInvoice.taxesTitle')}
-      summary={summaryOf(kit, ['taxCategory', 'taxesAndCharges'], refs, language, tr)}
+      summary={summaryOf(
+        kit,
+        ['taxCategory', 'taxesAndCharges'],
+        refs,
+        language,
+        tr,
+      )}
       defaultOpen={taxRows.length > 0 || Boolean(values.taxesAndCharges)}
       forceOpen={
         failed(['taxCategory', 'taxesAndCharges']) || lineFailed('taxes')
@@ -1386,78 +1404,80 @@ export function InvoiceForm({
   );
 
   return (
-    <DocumentFrame
-      totalsWide
-      strip={
-        <>
-          {strip}
-          {refusalText ? (
-            <Alert
-              variant='destructive'
-              data-slot='calc-refusal'
-              className='mb-4'
-            >
-              <AlertTitle>{refusalText}</AlertTitle>
-            </Alert>
-          ) : null}
-          {failure ? (
-            <Alert variant='destructive' className='mb-4'>
-              <AlertTitle>{failure}</AlertTitle>
-            </Alert>
-          ) : null}
-          <DocErrorStrip errors={errors} />
-        </>
-      }
-      top={headTop}
-      lines={linesSection}
-      totals={totalsCard}
-      after={
-        <>
-          {taxFold}
-          {termsFold}
-          {writeOffFold}
-          {accountingFold}
-          <DimensionsFold
-            dimensions={kit.dimensions}
-            hasProject={Boolean(kit.field('project'))}
-            values={values}
-            cell={(name, extra) => kit.head(name, extra)}
-            failed={failed}
+    <DocCurrencyProvider currency={values.currency}>
+      <DocumentFrame
+        totalsWide
+        strip={
+          <>
+            {strip}
+            {refusalText ? (
+              <Alert
+                variant='destructive'
+                data-slot='calc-refusal'
+                className='mb-4'
+              >
+                <AlertTitle>{refusalText}</AlertTitle>
+              </Alert>
+            ) : null}
+            {failure ? (
+              <Alert variant='destructive' className='mb-4'>
+                <AlertTitle>{failure}</AlertTitle>
+              </Alert>
+            ) : null}
+            <DocErrorStrip errors={errors} />
+          </>
+        }
+        top={headTop}
+        lines={linesSection}
+        totals={totalsCard}
+        after={
+          <>
+            {taxFold}
+            {termsFold}
+            {writeOffFold}
+            {accountingFold}
+            <DimensionsFold
+              dimensions={kit.dimensions}
+              hasProject={Boolean(kit.field('project'))}
+              values={values}
+              cell={(name, extra) => kit.head(name, extra)}
+              failed={failed}
+            />
+            {moreFold}
+          </>
+        }
+        bar={
+          <DocBar
+            total={{
+              label: t(`accountingInvoice.doc.totalHead.${totals.head}`),
+              value: money(totals.total),
+              onClick: () =>
+                document
+                  .getElementById('doc-totals')
+                  ?.scrollIntoView({ block: 'center' }),
+            }}
+            summary={
+              <span className='hidden text-sm text-muted-foreground @min-[40rem]/doc:inline'>
+                {t('accountingInvoice.doc.bar.summary', {
+                  count: itemRows.length,
+                })}
+              </span>
+            }
+            edited={save.edited}
+            errors={errors.length}
+            onNextError={() => {
+              const first = errors[0];
+              if (first) focusFirst(first);
+            }}
+            onDiscard={save.onDiscard}
+            shortcuts={!save.pageSaves}
+            primary={save.primary}
+            menu={save.menu}
+            busy={save.busy}
           />
-          {moreFold}
-        </>
-      }
-      bar={
-        <DocBar
-          total={{
-            label: t(`accountingInvoice.doc.totalHead.${totals.head}`),
-            value: money(totals.total),
-            onClick: () =>
-              document
-                .getElementById('doc-totals')
-                ?.scrollIntoView({ block: 'center' }),
-          }}
-          summary={
-            <span className='hidden text-sm text-muted-foreground @min-[40rem]/doc:inline'>
-              {t('accountingInvoice.doc.bar.summary', {
-                count: itemRows.length,
-              })}
-            </span>
-          }
-          edited={save.edited}
-          errors={errors.length}
-          onNextError={() => {
-            const first = errors[0];
-            if (first) focusFirst(first);
-          }}
-          onDiscard={save.onDiscard}
-          shortcuts={!save.pageSaves}
-          primary={save.primary}
-          menu={save.menu}
-          busy={save.busy}
-        />
-      }
-    />
+        }
+      />
+    </DocCurrencyProvider>
   );
 }
 

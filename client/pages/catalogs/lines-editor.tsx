@@ -1,5 +1,6 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
+import { useMoneyUnit } from '../../hooks/doc-currency.js';
 import {
   ChevronDown,
   ChevronLeft,
@@ -357,6 +358,7 @@ export function LinesEditor({
   hints,
 }: LinesEditorProps): ReactElement {
   const { t, i18n } = useTranslation();
+  const moneyUnit = useMoneyUnit();
   const api = useApiClient();
   const noun = useCatalogNoun();
   const links = useCatalogLinks(place.module);
@@ -861,7 +863,7 @@ export function LinesEditor({
             : unit === 'money'
               ? cell?.noSuffix
                 ? ''
-                : ` ${t('catalogs.common.currency')}`
+                : ` ${moneyUnit}`
               : unit === 'days'
                 ? ` ${t('catalogs.common.days')}`
                 : unit === 'months'

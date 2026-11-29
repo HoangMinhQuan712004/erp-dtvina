@@ -1,4 +1,7 @@
 import {
+  ArrowLeftRight,
+  BookMarked,
+  Coins,
   BadgePercent,
   MailWarning,
   BookOpenText,
@@ -78,7 +81,10 @@ export type CatalogKey =
   | 'subscriptionPlan'
   | 'subscription'
   | 'accountCategory'
-  | 'financialReportTemplate';
+  | 'financialReportTemplate'
+  | 'currency'
+  | 'currencyExchange'
+  | 'financeBook';
 
 export type CatalogModuleKey = 'sales' | 'stock' | 'accounting' | 'purchasing';
 
@@ -153,6 +159,8 @@ export interface CatalogConfig {
   readonly searchChoices?: readonly string[];
   /** String fields that hold a role key, drawn as a choice among the roles (the exempted role of an accounting period). */
   readonly roleFields?: readonly string[];
+  /** String fields that hold a currency code, drawn as a choice among the switched-on currencies (the pair of an exchange rate). */
+  readonly currencyFields?: readonly string[];
   /**
    * String fields that name a catalog the books can hang a dimension on, drawn as a choice among them: `dimension` lists the
    * catalogs a dimension can be made of (the "Document Type" of an accounting dimension), `filter` lists those and the cost
@@ -1088,6 +1096,64 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
   // The two catalogs of the financial reports (B16): the group an account reports under, and the template whose rows make a
   // statement. Fields and lines are the server's (`server/accounting/financial/template.ts`); the rows' own checks run on save
   // and "Kiểm trước" (parts) asks for them without saving.
+  // B17 (docs/design/accounting-fields/gd3-ngoai-te.md; ERPNext Currency, Currency Exchange, Finance Book). The code of a currency is its
+  // `name` and is set once; "Trạng thái" is `enabled`. A rate's date, pair and sides are set once (currency_exchange.js).
+  currency: simple('currency', Coins, {
+    noOwner: true,
+    hideCode: true,
+    columns: [
+      { field: 'name', keep: true },
+      { field: 'currencyName' },
+      { field: 'symbol' },
+      { field: 'precision' },
+    ],
+    hidden: ['fraction', 'fractionUnits', 'smallestFractionValue', 'symbolOnRight'],
+    card: ['currencyName', 'symbol'],
+    lockedOnEdit: ['name'],
+    form: [
+      { rows: ['name', 'currencyName', 'symbol', 'precision'] },
+      {
+        title: 'accounting.currency.moreGroup',
+        fold: true,
+        rows: [
+          'symbolOnRight',
+          'fraction',
+          'fractionUnits',
+          'smallestFractionValue',
+        ],
+      },
+    ],
+  }),
+  currencyExchange: simple('currencyExchange', ArrowLeftRight, {
+    noOwner: true,
+    hideCode: true,
+    defaultSort: '-date',
+    columns: [
+      { field: 'date', keep: true },
+      { field: 'fromCurrency' },
+      { field: 'toCurrency' },
+      { field: 'exchangeRate' },
+      { field: 'forBuying' },
+      { field: 'forSelling' },
+    ],
+    filters: ['date', 'fromCurrency', 'toCurrency', 'forBuying', 'forSelling'],
+    card: ['fromCurrency', 'toCurrency', 'exchangeRate'],
+    currencyFields: ['fromCurrency', 'toCurrency'],
+    lockedOnEdit: ['date', 'fromCurrency', 'toCurrency', 'forBuying', 'forSelling'],
+    form: [
+      {
+        rows: [
+          'date',
+          'fromCurrency',
+          'toCurrency',
+          'exchangeRate',
+          'forBuying',
+          'forSelling',
+        ],
+      },
+    ],
+  }),
+  financeBook: simple('financeBook', BookMarked, { noOwner: true }),
   accountCategory: simple('accountCategory', Tags, {
     noOwner: true,
     columns: [{ field: 'name' }, { field: 'rootType', keep: true }],
@@ -1339,6 +1405,9 @@ export const CATALOG_ICONS: Readonly<Record<CatalogKey, LucideIcon>> = {
   subscriptionPlan: PackageOpen,
   subscription: CalendarSync,
   accountCategory: Tags,
+  currency: Coins,
+  currencyExchange: ArrowLeftRight,
+  financeBook: BookMarked,
   financialReportTemplate: LayoutTemplate,
 };
 
@@ -1382,5 +1451,8 @@ export const CATALOG_SUBSYSTEM: Readonly<Record<CatalogKey, CatalogModuleKey>> =
     subscriptionPlan: 'accounting',
     subscription: 'accounting',
     accountCategory: 'accounting',
+    currency: 'accounting',
+    currencyExchange: 'accounting',
+    financeBook: 'accounting',
     financialReportTemplate: 'accounting',
   };

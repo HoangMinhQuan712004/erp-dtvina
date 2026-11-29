@@ -13,6 +13,7 @@ import * as accountingB15Ui from './accounting-b15-ui/en-US.js';
 import * as accountingB15 from './accounting-b15/en-US.js';
 import * as accountingB16 from './accounting-b16/en-US.js';
 import * as accountingB17 from './accounting-b17/en-US.js';
+import * as accountingB17Ui from './accounting-b17-ui/en-US.js';
 import * as accountingB16Ui from './accounting-b16-ui/en-US.js';
 import * as accountingPeriod from './accounting-period/en-US.js';
 import * as accountingB16P2 from './accounting-b16-p2/en-US.js';
@@ -861,6 +862,7 @@ const enUS = {
   catalogs: {
     ...catalogWords,
     ...accountingB16Ui.catalogWords,
+    ...accountingB17Ui.catalogWords,
     modules: {
       sales: {
         title: 'Sales',
@@ -900,6 +902,7 @@ const enUS = {
       salesDocuments: 'Documents',
       purchasingDocuments: 'Documents',
       ...accountingDimension.catalogGroups,
+      ...accountingB17.catalogGroups,
     },
     uom: {
       title: 'Units of measure',
@@ -3493,6 +3496,9 @@ const enUS = {
     paymentRequestScreen: accountingB13Ui.paymentRequestScreen,
     letterDialog: accountingB13Ui.letterDialog,
     currency: accountingB17.currency,
+    currencyField: accountingB17.currencyField,
+    fx: accountingB17Ui.fx,
+    invoiceFx: accountingB17Ui.invoiceFx,
     currencyExchange: accountingB17.currencyExchange,
     financeBook: accountingB17.financeBook,
     exchangeRateRevaluation: accountingB17.exchangeRateRevaluation,
@@ -3654,6 +3660,7 @@ const enUS = {
       ...accountingSettings.settings,
       tab: 'Settings',
       groups: {
+        currency: 'Foreign currency',
         invoicing: 'Invoices and payments',
         taxes: 'Taxes',
         credit: 'Credit limits and overdue',

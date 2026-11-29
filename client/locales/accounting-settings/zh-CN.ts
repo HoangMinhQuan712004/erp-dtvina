@@ -5,6 +5,11 @@ const accountChange =
 
 export const company = {
   groups: {
+    foreign: {
+      title: '外币',
+      short: '外币',
+      description: '汇兑损益科目、自动重估和默认财务账簿。',
+    },
     general: {
       title: '基本信息',
       short: '基本信息',
@@ -37,6 +42,13 @@ export const company = {
     },
   },
   labels: {
+    exchangeGainAccount: '汇兑收益科目',
+    exchangeLossAccount: '汇兑损失科目',
+    unrealizedExchangeGainLossAccount: '未实现汇兑损益科目',
+    defaultFinanceBook: '默认财务账簿',
+    autoExchangeRateRevaluation: '自动创建汇率重估单',
+    autoErrFrequency: '频率',
+    submitErrJv: '自动审核重估分录',
     costCenter: '成本中心',
     defaultReceivableAccount: '应收账款科目',
     defaultPayableAccount: '应付账款科目',
@@ -51,9 +63,16 @@ export const company = {
     defaultAdvancePaidAccount: '预付账款科目',
   },
   hints: {
+    exchangeGainAccount: '收入或费用类。收付款汇率与发票汇率不同时记入收益。',
+    exchangeLossAccount: '收入或费用类。收付款汇率与发票汇率不同时记入损失。',
+    unrealizedExchangeGainLossAccount: '收入或费用类。期末重估余额时记入差额。',
+    defaultFinanceBook: '查看者未选账簿时报表使用此账簿。',
+    autoExchangeRateRevaluation: '每期期末系统自动重估外币余额。',
+    autoErrFrequency: '自动创建的周期：每天、每周或每月。',
+    submitErrJv: '开启后，自动重估生成的分录直接审核。',
     companyName: '印在每张单据上。',
     taxId: '印在发票和税务报表上。',
-    defaultCurrency: '第一阶段只用一种币种。',
+    defaultCurrency: '账簿本位币。其他币种的单据会折算为此币种。',
     costCenter: '单据没有选成本中心时使用。',
     defaultReceivableAccount: '“应收”类型、“资产”大类的明细科目。',
     defaultPayableAccount: '“应付”类型、“负债”大类的明细科目。',
@@ -78,6 +97,8 @@ export const company = {
   },
   revealAdvance: '因为开启了“预付款记入单独科目”才显示。',
   currencyName: '越南盾',
+  frequency: { daily: '每天', weekly: '每周', monthly: '每月' },
+  financeBookNoun: '财务账簿',
   unit: 'VND',
   types: {
     receivable: '应收',
@@ -113,6 +134,7 @@ export const company = {
 
 export const settings = {
   groupDescriptions: {
+    currency: '过期汇率与汇兑损益日期。',
     subscription: '订阅何时算未付，以及期中换方案如何计费。',
     bank: '将银行交易与账簿凭证匹配：往来方匹配、规则和转账。',
     invoicing: '开具、作废发票和过账时的检查。',
@@ -122,6 +144,7 @@ export const settings = {
     reconcile: '在后台自动核销付款和发票。',
   },
   groupShort: {
+    currency: '外币',
     subscription: '订阅',
     bank: '银行对账',
     reconcile: '自动核销',
@@ -173,6 +196,12 @@ export const settings = {
       '界限必须是递增的天数，例如 30, 60, 90, 120。界限 {{n}} 没有大于前一个。',
     empty: '至少输入一个界限。',
   },
+  postingDate: {
+    invoice: { label: '发票日期', description: '汇兑损益分录取发票日期。' },
+    payment: { label: '付款日期', description: '汇兑损益分录取付款日期。' },
+    reconciliationDate: { label: '核销日期', description: '汇兑损益分录取核销日期。' },
+  },
+  revealStale: '因“允许使用过期汇率”已关闭而显示。',
   remarksUnit: '字符',
   secondsUnit: '秒',
   minutesUnit: '分钟',
@@ -185,12 +214,20 @@ export const settings = {
     ok: '开启',
   },
   labels: {
+    allowStale: '允许使用过期汇率',
+    staleDays: '过期天数',
+    exchangeGainLossPostingDate: '汇兑损益记账日期',
+    allowMultiCurrencyInvoicesAgainstSinglePartyAccount: '允许多币种发票使用单一往来科目',
     subscriptionGracePeriod: '到期后宽限天数',
     subscriptionCancelAfterGrace: '宽限期过后取消订阅',
     subscriptionProrate: '换方案时按比例计费',
     previewMode: '保存草稿时检查分录',
   },
   rowHints: {
+    allowStale: '开启后，单据取不晚于其日期的最近一条已存汇率，无论多旧。',
+    staleDays: '早于此天数的汇率被忽略；若开启外部汇率源，则重新查询。',
+    exchangeGainLossPostingDate: '仅适用于普通收付款。',
+    allowMultiCurrencyInvoicesAgainstSinglePartyAccount: '允许外币发票记入公司本位币的往来科目。',
     subscriptionGracePeriod:
       '发票逾期超过此天数，订阅变为未付，范围 0 到 365。',
     subscriptionCancelAfterGrace:
@@ -244,6 +281,17 @@ export const refusals = {
 
 export const search = {
   keywords: {
+    exchangeGainAccount: '汇率,收益,515,外币',
+    exchangeLossAccount: '汇率,损失,635,外币',
+    unrealizedExchangeGainLossAccount: '汇率,重估,未实现,4131',
+    defaultFinanceBook: '财务账簿,默认账簿',
+    autoExchangeRateRevaluation: '汇率,重估,自动,期末',
+    autoErrFrequency: '汇率,重估,频率',
+    submitErrJv: '汇率,重估,审核',
+    allowStale: '汇率,过期,外币',
+    staleDays: '汇率,过期,天数',
+    exchangeGainLossPostingDate: '汇率,损益,记账日期',
+    allowMultiCurrencyInvoicesAgainstSinglePartyAccount: '外币,往来科目,应收',
     subscriptionGracePeriod: '订阅, 宽限, 未付, 逾期, 天数',
     subscriptionCancelAfterGrace: '订阅, 自动取消, 宽限, 未付',
     subscriptionProrate: '订阅, 换方案, 按比例, 期中',
@@ -310,6 +358,58 @@ export const search = {
 };
 
 export const explain = {
+  exchangeGainAccount: {
+    use: '外币收付款汇率优于发票汇率时，收益记入此科目。',
+    example: '11/11 开 100 美元发票，汇率 25,000；21/11 收款汇率 26,000：收益 100,000 记贷 515。',
+  },
+  exchangeLossAccount: {
+    use: '外币收付款汇率劣于发票汇率时，损失记入此科目。',
+    example: '100 美元发票汇率 25,000；收款汇率 24,000：损失 100,000 记借 635。',
+  },
+  unrealizedExchangeGainLossAccount: {
+    use: '期末重估外币余额时，未实现差额记入此科目。',
+    example: '应收 100 美元，期末汇率由 25,000 升到 26,000：差额 100,000 记入此处。',
+  },
+  defaultFinanceBook: {
+    use: '查看者未选账簿时，报表使用的财务账簿。',
+    change: '此后打开的报表按此账簿筛选，已记账分录不变。',
+    example: '设为“税务账簿”：明细账打开时只含税务账簿和未指定账簿的分录。',
+  },
+  autoExchangeRateRevaluation: {
+    use: '每期期末系统按下方频率自动对外币余额做汇率重估。',
+    change: '从下一期起自动生成；已生成的不变。',
+    example: '开启、按月：11 月底系统生成 30/11 的重估单。',
+  },
+  autoErrFrequency: {
+    use: '自动重估的周期：每天、每周或每月。',
+    change: '从下一期起适用。每期只生成一张。',
+    example: '每周：每周一张，日期为刚结束一周的最后一天。',
+  },
+  submitErrJv: {
+    use: '开启后自动重估生成的分录直接审核；关闭则保持草稿待会计查看。',
+    change: '适用于下一次自动重估；已生成的分录不变。',
+    example: '关闭：重估分录保持草稿，直到总会计审核。',
+  },
+  allowStale: {
+    use: '开启后，外币单据取不晚于其日期的最近一条已存汇率，无论多旧。',
+    change: '适用于此后开具的单据；已保存单据保留其汇率。',
+    example: '关闭、7 天：10 天前保存的汇率被忽略，需手工输入。',
+  },
+  staleDays: {
+    use: '“允许使用过期汇率”关闭时，早于此天数的已存汇率被忽略。',
+    change: '适用于此后开具的单据。',
+    example: '设为 3：20/11 没有汇率时，15/11 的汇率视为过期。',
+  },
+  exchangeGainLossPostingDate: {
+    use: '收付款汇兑损益分录的日期：发票日期、付款日期或核销日期。仅适用于普通收付款。',
+    change: '适用于此后生成的损益分录。',
+    example: '付款日期：21/11 收款，损益分录日期为 21/11。',
+  },
+  allowMultiCurrencyInvoicesAgainstSinglePartyAccount: {
+    use: '允许外币发票记入对方本位币的应收或应付科目。',
+    change: '适用于此后开具的发票；已保存的不变。',
+    example: '开启：100 美元发票记入客户的越南盾 131 科目。',
+  },
   accountChange,
   costCenter: {
     use: '每笔收入和支出都记在某个成本中心（部门、门店或项目）上，便于知道是谁的钱。制单人没有选择时，就记在这里。',

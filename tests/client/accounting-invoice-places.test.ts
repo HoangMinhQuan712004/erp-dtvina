@@ -44,11 +44,12 @@ const unique = (list: readonly string[]): boolean =>
   new Set(list).size === list.length;
 
 describe('the invoice head places every field once', () => {
-  it('counts the design’s 58 cells of the sales invoice and 66 of the purchase invoice', () => {
+  it('counts the design’s cells of the two invoices, with the currency and the rate that B17 made head cells', () => {
     const sales = all(SALES_PLACES);
     const purchase = all(PURCHASE_PLACES);
-    expect(sales).toHaveLength(58);
-    expect(purchase).toHaveLength(67);
+    // 58 and 67 of the stage-1 design, plus `currency` and `conversionRate` on each (ERPNext's "Currency and Price List").
+    expect(sales).toHaveLength(60);
+    expect(purchase).toHaveLength(69);
     expect(unique(sales)).toBe(true);
     expect(unique(purchase)).toBe(true);
   });
@@ -85,8 +86,10 @@ describe('the line tables place every column once', () => {
     rows: Readonly<Record<string, readonly Cell[] | undefined>>,
   ) => all(rows);
   it('counts the design’s cells of each table', () => {
-    expect(columns(ROW_PLACES.salesItems)).toHaveLength(27);
-    expect(columns(ROW_PLACES.purchaseItems)).toHaveLength(26);
+    // 27 and 26 of the stage-1 design, plus `finance_book` that B17 added to both item tables (ERPNext's `depends_on: asset`; erp2 has
+    // no assets, so the column is a system one, carried and never drawn).
+    expect(columns(ROW_PLACES.salesItems)).toHaveLength(28);
+    expect(columns(ROW_PLACES.purchaseItems)).toHaveLength(27);
     expect(columns(ROW_PLACES.salesTaxes)).toHaveLength(13);
     expect(columns(ROW_PLACES.purchaseTaxes)).toHaveLength(16);
     expect(columns(ROW_PLACES.advances)).toHaveLength(6);

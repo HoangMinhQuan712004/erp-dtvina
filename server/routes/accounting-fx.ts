@@ -195,6 +195,53 @@ export const accountingFxRoutes: AppApiRouteContribution<Application> = defineAp
       },
     );
 
+    router.get(
+      '/accounting/exchangeRateSource/runs',
+      auth.required(),
+      authz.middleware(),
+      describeRoute({
+        tags,
+        summary: 'The recent fetches of exchange rates',
+        description:
+          'The last fifty days-and-pairs the daily fetch tried (`fxFetchRuns`), newest first: the day, the pair, `status` (`pending`, `done` or `failed`) and for a failed one the `reason`. Needs `accounting.settings` read.',
+        operationId: 'listExchangeRateFetchRuns',
+        responses: {
+          '200': dataResponse(
+            z.array(
+              z.object({
+                runDate: z.string(),
+                fromCurrency: z.string(),
+                toCurrency: z.string(),
+                status: z.string(),
+                reason: z.string().nullable(),
+                updatedAt: z.string(),
+              }),
+            ),
+          ),
+          ...errors,
+        },
+      }),
+      async (context) => {
+        await needSettings(context, 'read');
+        const rows = await connection()
+          .query.selectFrom('fxFetchRuns')
+          .select(['runDate', 'fromCurrency', 'toCurrency', 'status', 'reason', 'updatedAt'])
+          .orderBy('updatedAt', 'desc')
+          .limit(50)
+          .execute<Record<string, unknown>>();
+        return context.json({
+          data: rows.map((row) => ({
+            runDate: String(row.runDate).slice(0, 10),
+            fromCurrency: String(row.fromCurrency),
+            toCurrency: String(row.toCurrency),
+            status: String(row.status),
+            reason: row.reason === null || row.reason === undefined ? null : String(row.reason),
+            updatedAt: new Date(row.updatedAt as string | Date).toISOString(),
+          })),
+        });
+      },
+    );
+
     router.post(
       '/accounting/exchangeRateSource/fetch',
       auth.required(),

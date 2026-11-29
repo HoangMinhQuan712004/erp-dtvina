@@ -30,6 +30,8 @@ export const vatReturn = {
   description: '某一期间 01/GTGT 表的数字，取自已过账的发票。每个指标可附原因调整，然后锁定并将可抵扣余额结转到下一期。',
   cancel: '取消',
   groupsFilter: '税率组',
+  deductibleFilter: '可抵扣税额',
+  deductibleFilterOn: '仅可抵扣部分',
   kind: { month: '月', quarter: '季' },
   period: { month: '{{year}} 年 {{period}} 月', quarter: '{{year}} 年第 {{period}} 季' },
   amendment: { official: '正式', nth: '补充第 {{n}} 次' },

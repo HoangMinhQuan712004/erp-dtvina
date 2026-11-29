@@ -35,6 +35,8 @@ export const SALES_PLACES: Readonly<
     ['postingTime', 'f'],
     ['setPostingTime', 'f'],
     ['dueDate', 'f'],
+    ['currency', 'f'],
+    ['conversionRate', 'f'],
     ['returnAgainst', 'f'],
     ['addressDisplay', 'r'],
     ['isDebitNote', 'f'],
@@ -115,6 +117,8 @@ export const PURCHASE_PLACES: Readonly<
     ['setPostingTime', 'f'],
     ['billNo', 'f'],
     ['billDate', 'f'],
+    ['currency', 'f'],
+    ['conversionRate', 'f'],
     ['returnAgainst', 'f'],
     ['billingAddressDisplay', 'r'],
     ['updateOutstandingForSelf', 'f'],
@@ -240,6 +244,8 @@ export const ROW_PLACES: Readonly<{
     system: [
       ['itemTaxRate', 's'],
       ['salesInvoiceItem', 's'],
+      // ERPNext shows it only `depends_on: asset`; erp2 has no assets, so the column is carried and never drawn.
+      ['financeBook', 's'],
     ],
   },
   purchaseItems: {
@@ -276,6 +282,8 @@ export const ROW_PLACES: Readonly<{
     system: [
       ['itemTaxRate', 's'],
       ['purchaseInvoiceItem', 's'],
+      // As on the sales row: ERPNext's `depends_on: asset`; erp2 has no assets.
+      ['financeBook', 's'],
     ],
   },
   salesTaxes: {
@@ -372,14 +380,12 @@ export const ROW_PLACES: Readonly<{
 };
 
 /**
- * Fields the server keeps but no screen draws, because stage 1 is one currency (VND): the currency itself and its rates, and the
- * `base…` copy of every amount in the company's currency (equal to the amount, so showing both would say each figure twice). The
+ * Fields the server keeps but no screen draws: the price list's currency and rate (the invoice's own currency and rate are head cells from
+ * B17) and the `base…` copy of every amount in the company's currency (equal to the amount, so showing both would say each figure twice). The
  * payment status is the status label, set by the server; the subscription and its period are set by the subscription that makes the invoice. `tests/client/accounting-invoice-places.test.ts` holds that nothing
  * else is missing.
  */
 export const CARRIED: readonly string[] = [
-  'currency',
-  'conversionRate',
   'priceListCurrency',
   'plcConversionRate',
   'partyAccountCurrency',

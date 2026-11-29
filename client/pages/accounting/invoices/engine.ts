@@ -13,6 +13,7 @@ import {
   useState,
 } from 'react';
 
+import { COMPANY_CURRENCY } from '#hooks/use-currencies';
 import { useListData } from '#hooks/use-list-data';
 
 import type { CatalogDraft, LineDraft } from '../../catalogs/form-model.js';
@@ -129,6 +130,8 @@ export interface InvoiceEngine {
   /** Takes the offered template: its rows replace the tax table. */
   readonly applyTaxOffer: () => void;
   readonly dismissTaxOffer: () => void;
+  /** The rate of the invoice's currency on its date is not entered (`ACCOUNTING_FX_RATE_MISSING`): the rate cell says so. */
+  readonly rateMissing: boolean;
 }
 
 export interface TaxOffer {
@@ -190,6 +193,7 @@ export function useInvoiceEngine({
   );
   const [notice, setNotice] = useState<string>();
   const [taxOffer, setTaxOffer] = useState<TaxOffer>();
+  const [rateMissing, setRateMissing] = useState(false);
   // What the tax table looked like when a template last filled it (undefined: not known yet, read at the first need).
   const filledTaxes = useRef<string | undefined>(undefined);
   const cacheRef = useRef(new Map<string, Promise<Record_ | undefined>>());
@@ -511,7 +515,10 @@ export function useInvoiceEngine({
       try {
         answer = (
           await api.request<{
-            data: { taxesAndCharges: string | null; taxCategory: string | null };
+            data: {
+              taxesAndCharges: string | null;
+              taxCategory: string | null;
+            };
           }>({ path: 'accounting/taxTemplate', query })
         ).data;
       } catch {
@@ -569,6 +576,57 @@ export function useInvoiceEngine({
     void fillTaxes(offer.id);
   }, [taxOffer, finish, fillTaxes]);
 
+  /**
+   * ERPNext (transaction.js `currency()` / `set_dynamic_labels`): a change of currency or date fetches the rate of that day;
+   * the company currency is 1. A day with no rate leaves the cell empty and says so (the person types it or enters the rate).
+   */
+  const fillRate = useCallback(
+    async (currency: string, date: string) => {
+      if (!currency || currency === COMPANY_CURRENCY) {
+        setRateMissing(false);
+        if (draftRef.current.values.conversionRate !== '1')
+          finish(
+            {
+              ...draftRef.current,
+              values: { ...draftRef.current.values, conversionRate: '1' },
+            },
+            undefined,
+            true,
+          );
+        return;
+      }
+      const side = kind.key === 'sales' ? 'forSelling' : 'forBuying';
+      const answer = await api
+        .request<{ data: { rate: number | string } }>({
+          path: 'accounting/exchangeRate',
+          params: {
+            from: currency,
+            to: COMPANY_CURRENCY,
+            date,
+            side,
+            forType: kind.type,
+          },
+        })
+        .then((got) => Number(got.data.rate) || 0)
+        .catch(() => 0);
+      const now = draftRef.current.values;
+      if (now.currency !== currency || now.postingDate !== date) return;
+      setRateMissing(answer === 0);
+      finish(
+        {
+          ...draftRef.current,
+          values: {
+            ...now,
+            conversionRate: answer === 0 ? '' : String(answer),
+          },
+        },
+        undefined,
+        true,
+      );
+    },
+    [api, kind, finish],
+  );
+
   const change = useCallback(
     (next: CatalogDraft) => {
       const before = draftRef.current;
@@ -625,6 +683,15 @@ export function useInvoiceEngine({
         values.postingDate !== before.values.postingDate
       )
         void askTaxTemplate(false);
+      if (
+        values.currency !== before.values.currency ||
+        (values.currency &&
+          values.currency !== COMPANY_CURRENCY &&
+          values.postingDate !== before.values.postingDate)
+      )
+        void fillRate(values.currency ?? '', values.postingDate ?? '');
+      else if (values.conversionRate !== before.values.conversionRate)
+        setRateMissing(false);
       if (values.taxesAndCharges !== before.values.taxesAndCharges)
         void fillTaxes(values.taxesAndCharges ?? '');
       const had = new Map(
@@ -634,7 +701,16 @@ export function useInvoiceEngine({
         if (row.values.itemCode && row.values.itemCode !== had.get(row.key))
           void fillItem(row.key, row.values.itemCode);
     },
-    [kind, terms.length, finish, fillParty, fillTaxes, fillItem, askTaxTemplate],
+    [
+      kind,
+      terms.length,
+      finish,
+      fillParty,
+      fillTaxes,
+      fillItem,
+      askTaxTemplate,
+      fillRate,
+    ],
   );
 
   const commit = useCallback((next: CatalogDraft) => finish(next), [finish]);
@@ -649,5 +725,6 @@ export function useInvoiceEngine({
     taxOffer,
     applyTaxOffer,
     dismissTaxOffer: () => setTaxOffer(undefined),
+    rateMissing,
   };
 }

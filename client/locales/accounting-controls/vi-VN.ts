@@ -52,6 +52,8 @@ export const errors = {
     'Các khoảng tuổi nợ phải là số ngày tăng dần, ví dụ 30, 60, 90, 120.',
   ACCOUNTING_REPORT_TOO_LARGE:
     'Báo cáo có quá nhiều dòng để hiện. Hãy thu hẹp bộ lọc hoặc xuất ra Excel.',
+  ACCOUNTING_REPORT_PAGE_TOO_DEEP:
+    'Trang này nằm quá sâu để mở thẳng. Hãy thu hẹp bộ lọc theo ngày hoặc tài khoản, hoặc xuất ra Excel.',
 };
 
 export const permissions = {

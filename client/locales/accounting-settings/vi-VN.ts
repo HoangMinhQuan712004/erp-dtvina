@@ -10,6 +10,11 @@ const accountChange =
 
 export const company = {
   groups: {
+    foreign: {
+      title: 'Ngoại tệ',
+      short: 'Ngoại tệ',
+      description: 'Tài khoản ghi lãi lỗ tỷ giá, đánh giá lại tự động và sổ tài chính mặc định.',
+    },
     general: {
       title: 'Thông tin chung',
       short: 'Thông tin chung',
@@ -49,6 +54,13 @@ export const company = {
   },
   /** The label of a row: the field's name without the word "mặc định" every row would repeat. */
   labels: {
+    exchangeGainAccount: 'Tài khoản lãi tỷ giá',
+    exchangeLossAccount: 'Tài khoản lỗ tỷ giá',
+    unrealizedExchangeGainLossAccount: 'Tài khoản lãi lỗ tỷ giá chưa thực hiện',
+    defaultFinanceBook: 'Sổ tài chính mặc định',
+    autoExchangeRateRevaluation: 'Tự lập phiếu đánh giá lại tỷ giá',
+    autoErrFrequency: 'Tần suất',
+    submitErrJv: 'Tự duyệt phiếu kế toán đánh giá lại',
     costCenter: 'Trung tâm chi phí',
     defaultReceivableAccount: 'Tài khoản phải thu khách hàng',
     defaultPayableAccount: 'Tài khoản phải trả người bán',
@@ -63,9 +75,16 @@ export const company = {
     defaultAdvancePaidAccount: 'Tài khoản trả trước cho người bán',
   },
   hints: {
+    exchangeGainAccount: 'Gốc Doanh thu hoặc Chi phí. Ghi lãi khi thu, trả tiền ở tỷ giá khác tỷ giá hoá đơn.',
+    exchangeLossAccount: 'Gốc Doanh thu hoặc Chi phí. Ghi lỗ khi thu, trả tiền ở tỷ giá khác tỷ giá hoá đơn.',
+    unrealizedExchangeGainLossAccount: 'Gốc Doanh thu hoặc Chi phí. Ghi chênh lệch khi đánh giá lại số dư cuối kỳ.',
+    defaultFinanceBook: 'Báo cáo chọn sổ này khi người xem chưa chọn sổ nào.',
+    autoExchangeRateRevaluation: 'Cuối mỗi kỳ hệ thống tự lập phiếu đánh giá lại các số dư ngoại tệ.',
+    autoErrFrequency: 'Chu kỳ của lần tự lập: hằng ngày, tuần hoặc tháng.',
+    submitErrJv: 'Bật thì phiếu kế toán của lần đánh giá lại tự lập được duyệt luôn.',
     companyName: 'In trên mọi chứng từ.',
     taxId: 'In trên hoá đơn và báo cáo thuế.',
-    defaultCurrency: 'Giai đoạn 1 chỉ dùng một tiền tệ.',
+    defaultCurrency: 'Tiền tệ ghi sổ. Chứng từ bằng tiền khác được quy đổi về tiền này.',
     costCenter: 'Dùng khi chứng từ không chọn trung tâm chi phí.',
     defaultReceivableAccount: 'Tài khoản chi tiết loại Phải thu, gốc Tài sản.',
     defaultPayableAccount: 'Tài khoản chi tiết loại Phải trả, gốc Nợ phải trả.',
@@ -92,6 +111,8 @@ export const company = {
   },
   revealAdvance: 'Hiện vì đang bật “Ghi tiền trả trước vào tài khoản riêng”.',
   currencyName: 'Đồng Việt Nam',
+  frequency: { daily: 'Hằng ngày', weekly: 'Hằng tuần', monthly: 'Hằng tháng' },
+  financeBookNoun: 'sổ tài chính',
   unit: 'VND',
   /** The words of an account type and of a root, for the notes under an empty account row. */
   types: {
@@ -132,6 +153,7 @@ export const company = {
 
 export const settings = {
   groupDescriptions: {
+    currency: 'Tỷ giá cũ và ngày ghi lãi lỗ tỷ giá.',
     subscription:
       'Khi nào thuê bao bị coi là chưa trả và cách tính tiền khi đổi gói giữa kỳ.',
     bank: 'Khớp giao dịch ngân hàng với chứng từ trong sổ: khớp đối tác, quy tắc và chuyển khoản.',
@@ -142,6 +164,7 @@ export const settings = {
     reconcile: 'Tự đối trừ thanh toán và hoá đơn trong nền.',
   },
   groupShort: {
+    currency: 'Ngoại tệ',
     subscription: 'Thuê bao',
     bank: 'Đối chiếu ngân hàng',
     reconcile: 'Đối trừ tự động',
@@ -193,6 +216,12 @@ export const settings = {
       'Các mốc phải là số ngày tăng dần, ví dụ 30, 60, 90, 120. Mốc {{n}} chưa lớn hơn mốc trước.',
     empty: 'Nhập ít nhất một mốc.',
   },
+  postingDate: {
+    invoice: { label: 'Ngày hoá đơn', description: 'Phiếu lãi lỗ lấy ngày của hoá đơn.' },
+    payment: { label: 'Ngày thanh toán', description: 'Phiếu lãi lỗ lấy ngày của phiếu thanh toán.' },
+    reconciliationDate: { label: 'Ngày đối trừ', description: 'Phiếu lãi lỗ lấy ngày đối trừ.' },
+  },
+  revealStale: 'Hiện vì đang tắt “Cho dùng tỷ giá cũ”.',
   remarksUnit: 'ký tự',
   secondsUnit: 'giây',
   minutesUnit: 'phút',
@@ -205,6 +234,10 @@ export const settings = {
     ok: 'Bật sổ bất biến',
   },
   labels: {
+    allowStale: 'Cho dùng tỷ giá cũ',
+    staleDays: 'Số ngày tỷ giá được coi là cũ',
+    exchangeGainLossPostingDate: 'Ngày ghi lãi lỗ tỷ giá',
+    allowMultiCurrencyInvoicesAgainstSinglePartyAccount: 'Cho hoá đơn nhiều tiền tệ trên một tài khoản đối tác',
     subscriptionGracePeriod: 'Số ngày gia hạn sau hạn thanh toán',
     subscriptionCancelAfterGrace: 'Huỷ thuê bao khi quá thời gian gia hạn',
     subscriptionProrate: 'Tính tiền theo tỷ lệ khi đổi gói',
@@ -212,6 +245,10 @@ export const settings = {
   },
   /** The hints that differ from the old page. */
   rowHints: {
+    allowStale: 'Bật thì chứng từ lấy tỷ giá đã lưu gần nhất không muộn hơn ngày của nó, cũ đến đâu cũng được.',
+    staleDays: 'Tỷ giá cũ hơn số ngày này bị bỏ qua. Nguồn tỷ giá ngoài, nếu bật, được hỏi lại.',
+    exchangeGainLossPostingDate: 'Chỉ áp cho thanh toán thường.',
+    allowMultiCurrencyInvoicesAgainstSinglePartyAccount: 'Cho lập hoá đơn ngoại tệ vào tài khoản phải thu, phải trả bằng tiền công ty của đối tác.',
     subscriptionGracePeriod:
       'Thuê bao thành chưa trả khi hoá đơn quá hạn quá số ngày này, từ 0 đến 365.',
     subscriptionCancelAfterGrace:
@@ -282,6 +319,17 @@ export const refusals = {
 
 export const search = {
   keywords: {
+    exchangeGainAccount: 'tỷ giá, lãi, 515, ngoại tệ',
+    exchangeLossAccount: 'tỷ giá, lỗ, 635, ngoại tệ',
+    unrealizedExchangeGainLossAccount: 'tỷ giá, đánh giá lại, chưa thực hiện, 4131',
+    defaultFinanceBook: 'sổ tài chính, sổ mặc định',
+    autoExchangeRateRevaluation: 'tỷ giá, đánh giá lại, tự động, cuối kỳ',
+    autoErrFrequency: 'tỷ giá, đánh giá lại, tần suất',
+    submitErrJv: 'tỷ giá, đánh giá lại, duyệt',
+    allowStale: 'tỷ giá, cũ, ngoại tệ',
+    staleDays: 'tỷ giá, cũ, số ngày',
+    exchangeGainLossPostingDate: 'tỷ giá, lãi lỗ, ngày ghi',
+    allowMultiCurrencyInvoicesAgainstSinglePartyAccount: 'ngoại tệ, tài khoản đối tác, phải thu',
     subscriptionGracePeriod: 'thuê bao, gia hạn, chưa trả, quá hạn, số ngày',
     subscriptionCancelAfterGrace: 'thuê bao, huỷ tự động, gia hạn, chưa trả',
     subscriptionProrate: 'thuê bao, đổi gói, tỷ lệ, giữa kỳ',
@@ -354,6 +402,58 @@ export const search = {
 
 /** "Giải thích bằng lời thường": what a row is for, what changing it does, an example with an amount. */
 export const explain = {
+  exchangeGainAccount: {
+    use: 'Khi thu hoặc trả tiền ngoại tệ ở tỷ giá cao hơn tỷ giá hoá đơn (phải thu) hoặc thấp hơn (phải trả), phần lãi ghi vào tài khoản này.',
+    example: 'Hoá đơn 100 USD ngày 11/11 tỷ giá 25.000; thu ngày 21/11 tỷ giá 26.000: lãi 100.000 ghi Có 515.',
+  },
+  exchangeLossAccount: {
+    use: 'Khi thu hoặc trả tiền ngoại tệ ở tỷ giá bất lợi so với tỷ giá hoá đơn, phần lỗ ghi vào tài khoản này.',
+    example: 'Hoá đơn 100 USD tỷ giá 25.000; thu ở tỷ giá 24.000: lỗ 100.000 ghi Nợ 635.',
+  },
+  unrealizedExchangeGainLossAccount: {
+    use: 'Khi đánh giá lại số dư ngoại tệ cuối kỳ, phần chênh lệch chưa thực hiện ghi vào tài khoản này.',
+    example: 'Còn phải thu 100 USD, tỷ giá cuối kỳ tăng từ 25.000 lên 26.000: chênh lệch 100.000 ghi vào đây.',
+  },
+  defaultFinanceBook: {
+    use: 'Sổ tài chính mà các báo cáo dùng khi người xem chưa chọn sổ nào.',
+    change: 'Báo cáo mở từ giờ lọc theo sổ này. Bút toán đã ghi không đổi.',
+    example: 'Đặt “Sổ thuế”: sổ cái chi tiết mở ra chỉ gồm bút toán của sổ thuế và bút toán chưa gắn sổ.',
+  },
+  autoExchangeRateRevaluation: {
+    use: 'Cuối mỗi kỳ hệ thống tự lập phiếu đánh giá lại tỷ giá cho các số dư ngoại tệ, theo tần suất bên dưới.',
+    change: 'Từ kỳ kế tiếp hệ thống tự lập phiếu; phiếu đã lập không đổi.',
+    example: 'Bật, hằng tháng: hết tháng 11 hệ thống lập phiếu đánh giá lại ngày 30/11.',
+  },
+  autoErrFrequency: {
+    use: 'Chu kỳ của lần tự lập phiếu đánh giá lại: hằng ngày, hằng tuần hoặc hằng tháng.',
+    change: 'Áp dụng từ kỳ tiếp theo. Mỗi kỳ chỉ lập một phiếu.',
+    example: 'Hằng tuần: mỗi tuần một phiếu, ngày cuối tuần vừa qua.',
+  },
+  submitErrJv: {
+    use: 'Bật thì phiếu kế toán của lần đánh giá lại tự lập được duyệt luôn; tắt thì để nháp cho kế toán xem.',
+    change: 'Áp dụng cho lần tự lập kế tiếp. Phiếu đã lập không đổi.',
+    example: 'Tắt: phiếu đánh giá lại nằm ở nháp tới khi kế toán trưởng duyệt.',
+  },
+  allowStale: {
+    use: 'Bật thì chứng từ ngoại tệ lấy tỷ giá đã lưu gần nhất không muộn hơn ngày của nó, cũ đến đâu cũng được.',
+    change: 'Áp dụng cho chứng từ lập từ giờ. Chứng từ đã lưu giữ tỷ giá của nó.',
+    example: 'Tắt, 7 ngày: tỷ giá lưu cách đây 10 ngày bị bỏ qua và người lập phải nhập tỷ giá.',
+  },
+  staleDays: {
+    use: 'Tỷ giá đã lưu cũ hơn số ngày này bị bỏ qua khi “Cho dùng tỷ giá cũ” đang tắt.',
+    change: 'Áp dụng cho chứng từ lập từ giờ.',
+    example: 'Đặt 3: ngày 20/11 không có tỷ giá, tỷ giá ngày 15/11 bị coi là cũ.',
+  },
+  exchangeGainLossPostingDate: {
+    use: 'Ngày ghi của phiếu lãi lỗ tỷ giá khi thu, trả tiền: ngày hoá đơn, ngày thanh toán hoặc ngày đối trừ. Chỉ áp cho thanh toán thường.',
+    change: 'Áp dụng cho phiếu lãi lỗ lập từ giờ.',
+    example: 'Ngày thanh toán: thu ngày 21/11 thì phiếu lãi lỗ ghi ngày 21/11.',
+  },
+  allowMultiCurrencyInvoicesAgainstSinglePartyAccount: {
+    use: 'Cho lập hoá đơn ngoại tệ vào tài khoản phải thu hoặc phải trả bằng tiền công ty của đối tác.',
+    change: 'Áp dụng cho hoá đơn lập từ giờ. Hoá đơn đã lưu không đổi.',
+    example: 'Bật: hoá đơn 100 USD ghi vào tài khoản 131 bằng VND của khách.',
+  },
   accountChange,
   costCenter: {
     use: 'Mỗi khoản thu, chi được ghi vào một trung tâm chi phí (phòng ban, cửa hàng, dự án) để biết tiền của bộ phận nào. Ô này là nơi ghi khi người lập chứng từ không chọn.',

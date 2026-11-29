@@ -19,6 +19,7 @@ import {
   type CatalogDraft,
   type LineDraft,
 } from '../../catalogs/form-model.js';
+import { COMPANY_CURRENCY } from '../../../hooks/use-currencies.js';
 import type { InvoiceKindKey } from './kinds.js';
 
 /**
@@ -60,10 +61,7 @@ export function amountOf(value: string | undefined): number {
 export function plain(value: number): string {
   if (!Number.isFinite(value)) return '';
   if (Number.isInteger(value)) return String(value);
-  return value
-    .toFixed(6)
-    .replace(/0+$/u, '')
-    .replace(/\.$/u, '');
+  return value.toFixed(6).replace(/0+$/u, '').replace(/\.$/u, '');
 }
 
 const isOn = (value: string | undefined): boolean => value === 'true';
@@ -86,6 +84,7 @@ export function inputOf(
   context: CalcContext,
 ): InvoiceInput {
   const values = draft.values;
+  const invoiceCurrency = values.currency || COMPANY_CURRENCY;
   const items = filled(draft.lines.items).map((row) => ({
     key: row.key,
     qty: amountOf(row.values.qty),
@@ -110,9 +109,7 @@ export function inputOf(
       taxAmount: amountOf(row.values.taxAmount),
       category: (row.values.category || undefined) as TaxCategory | undefined,
       addDeductTax: (row.values.addDeductTax || undefined) as
-        | 'add'
-        | 'deduct'
-        | undefined,
+        'add' | 'deduct' | undefined,
       setByItemTaxTemplate: isOn(row.values.setByItemTaxTemplate),
     }));
   const advances = filled(draft.lines.advances).map((row) => ({
@@ -123,9 +120,13 @@ export function inputOf(
     items,
     taxes,
     itemTaxTemplates: context.itemTaxTemplates,
-    currency: 'VND',
-    companyCurrency: 'VND',
-    conversionRate: 1,
+    currency: invoiceCurrency,
+    companyCurrency: COMPANY_CURRENCY,
+    // A foreign currency invoice is converted at the rate in its cell (B17); a company currency one never is.
+    conversionRate:
+      invoiceCurrency === COMPANY_CURRENCY
+        ? 1
+        : amountOf(values.conversionRate) || 1,
     isReturn: isOn(values.isReturn),
     isDebitNote: isOn(values.isDebitNote),
     returnAgainst: values.returnAgainst || null,
@@ -168,9 +169,7 @@ function scheduleRows(draft: CatalogDraft) {
     discountedAmount: amountOf(row.values.discountedAmount),
     discountDate: row.values.discountDate || null,
     discountType: (row.values.discountType || null) as
-      | 'percentage'
-      | 'amount'
-      | null,
+      'percentage' | 'amount' | null,
     discount: amountOf(row.values.discount),
     dueDateBasedOn: (row.values.dueDateBasedOn || null) as
       | 'daysAfterInvoiceDate'
@@ -181,8 +180,8 @@ function scheduleRows(draft: CatalogDraft) {
     creditMonths: row.values.creditMonths
       ? amountOf(row.values.creditMonths)
       : null,
-    discountValidityBasedOn: (row.values.discountValidityBasedOn ||
-      null) as 'daysAfterInvoiceDate' | null,
+    discountValidityBasedOn: (row.values.discountValidityBasedOn || null) as
+      'daysAfterInvoiceDate' | null,
     discountValidity: row.values.discountValidity
       ? amountOf(row.values.discountValidity)
       : null,
@@ -195,6 +194,7 @@ export function compute(
   context: CalcContext,
 ): Computation {
   const values = draft.values;
+  const invoiceCurrency = values.currency || COMPANY_CURRENCY;
   try {
     const calculation = calculateInvoice(inputOf(draft, context), {
       roundingMethod: context.roundingMethod,
@@ -218,8 +218,8 @@ export function compute(
         isReturn,
         isPaid: paidNow,
         isOpening: isOn(values.isOpening),
-        companyCurrency: 'VND',
-        partyAccountCurrency: 'VND',
+        companyCurrency: COMPANY_CURRENCY,
+        partyAccountCurrency: invoiceCurrency,
       },
       { roundingMethod: context.roundingMethod },
     );
@@ -237,7 +237,11 @@ const set = (
   value: number | string | null | undefined,
 ): void => {
   values[name] =
-    typeof value === 'number' ? plain(value) : value === null ? '' : (value ?? '');
+    typeof value === 'number'
+      ? plain(value)
+      : value === null
+        ? ''
+        : (value ?? '');
 };
 
 /**
@@ -265,7 +269,11 @@ export function applyComputed(
   }
   set(values, 'discountAmount', calc.discountAmount);
   set(values, 'baseDiscountAmount', calc.baseDiscountAmount);
-  set(values, 'additionalDiscountPercentage', calc.additionalDiscountPercentage);
+  set(
+    values,
+    'additionalDiscountPercentage',
+    calc.additionalDiscountPercentage,
+  );
   set(values, 'grandTotal', calc.grandTotal);
   set(values, 'baseGrandTotal', calc.baseGrandTotal);
   set(values, 'roundingAdjustment', calc.roundingAdjustment);
@@ -275,7 +283,8 @@ export function applyComputed(
   set(values, 'totalAdvance', calc.totalAdvance);
   set(values, 'outstandingAmount', calc.outstandingAmount);
   // A fixed amount typed in the discount box is kept as typed; a percentage fills the amount (`tt:989`).
-  if (schedule.dueDate && !computed.noSchedule) values.dueDate = schedule.dueDate;
+  if (schedule.dueDate && !computed.noSchedule)
+    values.dueDate = schedule.dueDate;
 
   const byKey = new Map(calc.items.map((item) => [item.key, item]));
   const items = (draft.lines.items ?? []).map((row) => {
@@ -410,6 +419,7 @@ export function recalculate(
   readonly refusal?: { readonly code: string; readonly row: number | null };
 } {
   const result = compute(draft, context);
-  if (!result.ok) return { draft, refusal: { code: result.code, row: result.row } };
+  if (!result.ok)
+    return { draft, refusal: { code: result.code, row: result.row } };
   return { draft: applyComputed(draft, result.computed, context) };
 }

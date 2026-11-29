@@ -25,7 +25,7 @@ export const COMMON_TAGS: readonly TagInfo[] = [
 export function normalizeTag(tag: string): string | undefined {
   const inner = tag.trim().replace(/^\{/u, '').replace(/\}$/u, '');
   if (!inner.startsWith('d.')) return undefined;
-  const pathPart = inner.slice(2).split(':')[0].trim();
+  const pathPart = inner.slice(2).split(':')[0]!.trim();
   return pathPart
     .replace(/\[i\s*[+-]\s*\d+\]/gu, '[i]')
     .replace(/\[\d+\]/gu, '[i]')
@@ -56,13 +56,13 @@ export function sampleData(tags: readonly TagInfo[]): Record<string, unknown> {
     const parts = path.split('.');
     let node: Record<string, unknown> = root;
     for (let at = 0; at < parts.length; at += 1) {
-      const raw = parts[at];
+      const raw = parts[at]!;
       const array = raw.endsWith('[i]');
       const key = array ? raw.slice(0, -3) : raw;
       const last = at === parts.length - 1;
       if (array) {
         const list = (node[key] ??= [{}]) as Record<string, unknown>[];
-        if (last) list[0].value = info.example;
+        if (last) list[0]!.value = info.example;
         else node = list[0]!;
       } else if (last) {
         node[key] = info.example;

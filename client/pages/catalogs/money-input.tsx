@@ -8,6 +8,8 @@ import {
   InputGroupInput,
 } from '#components/ui/input-group';
 
+import { useMoneyUnit } from '../../hooks/doc-currency.js';
+
 import { formatAmount, parseAmount } from './form-model.js';
 
 export interface ControlProps {
@@ -42,7 +44,8 @@ export function MoneyInput({
   /** The value is shown, not typed (a field another field's value locks). */
   readonly readOnly?: boolean;
 }): ReactElement {
-  const { t, i18n } = useTranslation();
+  const { i18n } = useTranslation();
+  const unit = useMoneyUnit();
   // The text as typed while the field has focus.
   const [typed, setTyped] = useState<string>();
   return (
@@ -71,7 +74,7 @@ export function MoneyInput({
         align='inline-end'
         className={cn('font-normal', suffixClassName)}
       >
-        {t('catalogs.common.currency')}
+        {unit}
       </InputGroupAddon>
     </InputGroup>
   );

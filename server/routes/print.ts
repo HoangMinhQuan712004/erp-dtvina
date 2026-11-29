@@ -528,8 +528,8 @@ export const printRoutes: AppApiRouteContribution<Application> =
               who,
               {
                 targetKind: kind.data,
-                targetKey: fields.targetKey,
-                name: fields.name,
+                targetKey: fields.targetKey!,
+                name: fields.name!,
                 description: fields.description,
                 whenField: fields.whenField || null,
                 whenValue: fields.whenValue || null,
@@ -696,7 +696,7 @@ export const printRoutes: AppApiRouteContribution<Application> =
         const file = await printTranslate(() =>
           print().download(actor(context), templateId, query.revisionId),
         );
-        return sendDrive(context, file, MIME[file.format]);
+        return sendDrive(context, file, MIME[file.format]!);
       },
     );
 
@@ -845,7 +845,7 @@ export const printRoutes: AppApiRouteContribution<Application> =
         const file = await printTranslate(() =>
           print().runFile(actor(context), runId),
         );
-        return sendDrive(context, file, MIME.pdf);
+        return sendDrive(context, file, MIME.pdf!);
       },
     );
 

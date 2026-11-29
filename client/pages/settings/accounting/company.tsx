@@ -1,9 +1,10 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { Lock } from 'lucide-react';
-import { useRef, type ReactElement } from 'react';
+import { BookMarked, Lock } from 'lucide-react';
+import { useApiClient } from '@nocobase/app-client';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { Link, useLocation } from 'react-router';
 
-import type { CatalogOption } from '#components/catalog-picker';
+import { CatalogPicker, type CatalogOption } from '#components/catalog-picker';
 import {
   GroupIndex,
   ReadOnlyValue,
@@ -79,7 +80,38 @@ export const FILTERS: Readonly<Record<string, AccountFilter>> = {
     rootType: ['asset'],
     accountType: ['payable'],
   },
+  // company.js 310 to 316: the gain, loss and unrealized accounts are Income or Expense accounts.
+  exchangeGainAccount: { rootType: ['income', 'expense'] },
+  exchangeLossAccount: { rootType: ['income', 'expense'] },
+  unrealizedExchangeGainLossAccount: { rootType: ['income', 'expense'] },
 };
+
+const FREQUENCIES = ['daily', 'weekly', 'monthly'] as const;
+
+/** The name of the saved finance book, for a reader who may not change it. */
+function useFinanceBookName(id: string): string {
+  const api = useApiClient();
+  const [found, setFound] = useState<{ id: string; name: string }>();
+  useEffect(() => {
+    if (!id) return;
+    let live = true;
+    void api
+      .request<{ data: { id: string; name: string }[] }>({
+        path: 'documents/journalEntry/options/financeBook',
+        query: { ids: id },
+      })
+      .then(
+        ({ data }) => {
+          if (live && data[0]) setFound({ id, name: data[0].name });
+        },
+        () => undefined,
+      );
+    return () => {
+      live = false;
+    };
+  }, [api, id]);
+  return found?.id === id ? found.name : '';
+}
 
 interface Suggestion {
   readonly id: string;
@@ -311,6 +343,7 @@ export default function AccountingCompanyPage(): ReactElement {
         ? centers
         : templates;
 
+  const financeBookName = useFinanceBookName(asText(current?.defaultFinanceBook));
   const label = (name: string) => companyLabel(t, exists, name);
   const text = (name: string): string => asText(value(name));
   const savedText = (name: string): string => asText(current?.[name]);
@@ -503,6 +536,98 @@ export default function AccountingCompanyPage(): ReactElement {
         />
       );
     }
+    if (name === 'autoExchangeRateRevaluation' || name === 'submitErrJv')
+      return (
+        <SwitchSettingRow
+          key={name}
+          id={name}
+          controlId={`company-${name}`}
+          label={label(name)}
+          hint={companyHint(t, name)}
+          checked={value(name) === true}
+          readOnly={!canUpdate}
+          changed={form.changed(name)}
+          previous={
+            current?.[name] === true
+              ? t('settingsForm.yes')
+              : t('settingsForm.no')
+          }
+          error={error(name)}
+          {...explainProps(name)}
+          onChange={(next) => set(name, next)}
+        />
+      );
+    if (name === 'autoErrFrequency') {
+      const options = FREQUENCIES.map((option) => ({
+        value: option,
+        label: t(`accounting.company.frequency.${option}`),
+      }));
+      return (
+        <SettingRow
+          key={name}
+          id={name}
+          controlId='company-autoErrFrequency'
+          label={label(name)}
+          hint={companyHint(t, name)}
+          changed={form.changed(name)}
+          previous={
+            options.find((option) => option.value === savedText(name))
+              ?.label ?? t('accounting.company.unset')
+          }
+          error={error(name)}
+          control={
+            canUpdate ? (
+              <ChoiceField
+                id='company-autoErrFrequency'
+                label={label(name)}
+                value={text(name)}
+                options={options}
+                onChange={(next) => set(name, next)}
+              />
+            ) : (
+              <ReadOnlyValue empty={t('accounting.company.unset')}>
+                {
+                  options.find((option) => option.value === savedText(name))
+                    ?.label
+                }
+              </ReadOnlyValue>
+            )
+          }
+        />
+      );
+    }
+    if (name === 'defaultFinanceBook')
+      return (
+        <SettingRow
+          key={name}
+          id={name}
+          controlId='company-defaultFinanceBook'
+          label={label(name)}
+          hint={companyHint(t, name)}
+          changed={form.changed(name)}
+          error={error(name)}
+          control={
+            !canUpdate ? (
+              <ReadOnlyValue empty={t('accounting.company.unset')}>
+                {financeBookName || undefined}
+              </ReadOnlyValue>
+            ) : (
+            <CatalogPicker
+              id='company-defaultFinanceBook'
+              label={label(name)}
+              noun={t('accounting.company.financeBookNoun')}
+              source='documents/journalEntry/options/financeBook'
+              invalid={error(name) !== undefined}
+              value={(value(name) as string | null) || null}
+              icon={BookMarked}
+              tone='teal'
+              clearable
+              onChange={(next) => set(name, next ?? '')}
+            />
+            )
+          }
+        />
+      );
     return link(name);
   };
 

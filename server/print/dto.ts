@@ -34,18 +34,8 @@ export interface PrintSource {
   readonly labels: PrintLabels;
 }
 
-const text = (value: unknown): string => {
-  if (value === null || value === undefined) return '';
-  if (typeof value === 'string') return value;
-  if (
-    typeof value === 'number' ||
-    typeof value === 'boolean' ||
-    typeof value === 'bigint'
-  )
-    return String(value);
-  if (value instanceof Date) return value.toISOString();
-  return JSON.stringify(value);
-};
+const text = (value: unknown): string =>
+  value === null || value === undefined ? '' : String(value);
 
 function shape(
   out: Record<string, unknown>,
@@ -228,7 +218,7 @@ function tagsOf(
       case 'text':
         if (field.ref) {
           add(`${name}.name`, 'text', title, 'Nguyễn Văn An');
-        } else add(name, 'text', title, EXAMPLE[field.type]);
+        } else add(name, 'text', title, EXAMPLE[field.type]!);
         break;
       case 'integer':
         add(name, 'number', title, '12');
@@ -250,15 +240,15 @@ function tagsOf(
         add(`${name}Year`, 'text', title, '2026');
         break;
       case 'datetime':
-        add(name, 'date', title, EXAMPLE.datetime);
+        add(name, 'date', title, EXAMPLE.datetime!);
         break;
       case 'catalog':
         add(`${name}.code`, 'catalog', title, '111');
         add(`${name}.name`, 'catalog', title, 'Tiền mặt');
-        add(`${name}.label`, 'catalog', title, EXAMPLE.catalog);
+        add(`${name}.label`, 'catalog', title, EXAMPLE.catalog!);
         break;
       case 'choice':
-        add(`${name}.label`, 'choice', title, EXAMPLE.choice);
+        add(`${name}.label`, 'choice', title, EXAMPLE.choice!);
         add(`${name}.value`, 'choice', title, 'approved');
         break;
     }

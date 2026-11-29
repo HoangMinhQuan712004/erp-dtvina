@@ -86,6 +86,13 @@ const G = 'accounting.bankGuarantee';
  * `precision` is the digits of an amount in the currency (the number format of Frappe), which `precisionOf` reads.
  */
 const currency = catalog(CURRENCY, 'currencies', ACCOUNTING_SUBSYSTEM, 'TT', {
+  // The name is the ISO code, so the screens call it "Mã tiền tệ" (U-B17); the rule checks it is three capital letters.
+  name: make(C, 'name', {
+    type: 'string',
+    required: true,
+    searchable: true,
+    filterable: true,
+  }),
   currencyName: make(C, 'currencyName', { type: 'string', maxLength: 140, searchable: true }),
   symbol: make(C, 'symbol', { type: 'string', maxLength: 16 }),
   symbolOnRight: make(C, 'symbolOnRight', { type: 'boolean', default: false }),

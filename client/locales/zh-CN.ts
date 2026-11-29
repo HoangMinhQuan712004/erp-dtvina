@@ -13,6 +13,7 @@ import * as accountingB15Ui from './accounting-b15-ui/zh-CN.js';
 import * as accountingB15 from './accounting-b15/zh-CN.js';
 import * as accountingB16 from './accounting-b16/zh-CN.js';
 import * as accountingB17 from './accounting-b17/zh-CN.js';
+import * as accountingB17Ui from './accounting-b17-ui/zh-CN.js';
 import * as accountingB16Ui from './accounting-b16-ui/zh-CN.js';
 import * as accountingPeriod from './accounting-period/zh-CN.js';
 import * as accountingB16P2 from './accounting-b16-p2/zh-CN.js';
@@ -837,6 +838,7 @@ const zhCN: AppResource = {
   catalogs: {
     ...catalogWords,
     ...accountingB16Ui.catalogWords,
+    ...accountingB17Ui.catalogWords,
     modules: {
       sales: {
         title: '销售',
@@ -876,6 +878,7 @@ const zhCN: AppResource = {
       salesDocuments: '单据',
       purchasingDocuments: '单据',
       ...accountingDimension.catalogGroups,
+      ...accountingB17.catalogGroups,
     },
     uom: {
       title: '计量单位',
@@ -3215,6 +3218,9 @@ const zhCN: AppResource = {
     paymentRequestScreen: accountingB13Ui.paymentRequestScreen,
     letterDialog: accountingB13Ui.letterDialog,
     currency: accountingB17.currency,
+    currencyField: accountingB17.currencyField,
+    fx: accountingB17Ui.fx,
+    invoiceFx: accountingB17Ui.invoiceFx,
     currencyExchange: accountingB17.currencyExchange,
     financeBook: accountingB17.financeBook,
     exchangeRateRevaluation: accountingB17.exchangeRateRevaluation,
@@ -3374,6 +3380,7 @@ const zhCN: AppResource = {
       ...accountingSettings.settings,
       tab: '设置',
       groups: {
+        currency: '外币',
         invoicing: '发票和付款',
         taxes: '税',
         credit: '额度和逾期',

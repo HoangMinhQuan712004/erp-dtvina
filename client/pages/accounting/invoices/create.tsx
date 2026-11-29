@@ -1,3 +1,4 @@
+import { COMPANY_CURRENCY } from '#hooks/use-currencies';
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
@@ -133,6 +134,9 @@ function CreateForm({
     ? withPseudo(
         draftOf(description, undefined, {
           postingDate: today(),
+          // B17: a new voucher is in the company's currency at rate 1 until another currency is chosen.
+          currency: COMPANY_CURRENCY,
+          conversionRate: '1',
           // The receivable or payable account starts as the company's, as the party's own replaces it when one is picked;
           // left empty it would be a second thing to fix when a customer is missing.
           [kind.accountField]:

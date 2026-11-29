@@ -1,6 +1,7 @@
 import {
   BookOpenCheck,
   Building2,
+  Coins,
   FileSpreadsheet,
   LockKeyhole,
   SlidersHorizontal,
@@ -23,8 +24,8 @@ const SETTINGS_READ = {
 } as const;
 
 /**
- * System settings → Kế toán (docs/design/system-settings.md; .agents/rules/accounting.md): a module of four tabs under
- * the settings item `accounting.settings`: the company, Accounts Settings, the chart of accounts loader and the closing of
+ * System settings → Kế toán (docs/design/system-settings.md; .agents/rules/accounting.md): a module of five tabs under
+ * the settings item `accounting.settings`: the company, Accounts Settings, the source of exchange rates (Tỷ giá), the chart of accounts loader and the closing of
  * the books (Khoá sổ). The accounts,
  * cost centres and fiscal years are catalogs in the Kế toán module of the sidebar, not here.
  */
@@ -60,6 +61,15 @@ const accountingSettingsRoutes: AppClientRouteContribution = defineAppRoutes([
         },
         breadcrumb: { title: 'accounting.settings.tab' },
         componentLoader: () => import('./settings.js'),
+      },
+      {
+        name: 'accountingExchangeRates',
+        path: '/accounting/exchange-rates',
+        auth: 'required',
+        authz: SETTINGS_READ,
+        navigation: { title: 'accounting.fx.tab', icon: Coins },
+        breadcrumb: { title: 'accounting.fx.tab' },
+        componentLoader: () => import('./fx-source.js'),
       },
       {
         name: 'accountingChartLoader',

@@ -8,6 +8,7 @@ import type { CatalogModuleKey } from '../../catalogs/config.js';
 import type { LineRules } from '../../catalogs/conditions.js';
 import type { LineDraft } from '../../catalogs/form-model.js';
 import type { LinesSpec } from '../../catalogs/lines-editor.js';
+import { COMPANY_CURRENCY } from '../../../hooks/use-currencies.js';
 import { amountOf } from './calc.js';
 import {
   PURCHASE_TAXES_SPEC,
@@ -131,6 +132,12 @@ const PURCHASE_HAS_TERMS: Rule = {
   ],
 };
 
+/**
+ * `depends_on` of ERPNext's `conversion_rate` (transaction.js `set_dynamic_labels`: the field is shown only while the currency is not the
+ * company's): the rate cell is there for a foreign currency invoice and absent for one in the company's currency.
+ */
+const FOREIGN: Rule = { field: 'currency', oneOf: [COMPANY_CURRENCY], not: true };
+
 /** The head of the sales invoice: the cells above the lines, one group each (accounting-ui.md 5, "Đầu hoá đơn"). */
 export const SALES_HEAD: CatalogConfig = {
   key: 'salesInvoice' as unknown as CatalogKey,
@@ -144,11 +151,13 @@ export const SALES_HEAD: CatalogConfig = {
         ['customer', 'postingDate'],
         ['setPostingTime', 'postingTime'],
         'dueDate',
+        ['currency', 'conversionRate'],
         'updateOutstandingForSelf',
       ],
     },
   ],
   depends: {
+    conversionRate: FOREIGN,
     postingTime: { field: 'setPostingTime', filled: true },
     returnAgainst: RETURN_LIKE,
     updateOutstandingForSelf: [
@@ -162,7 +171,7 @@ export const SALES_HEAD: CatalogConfig = {
   },
   // hoa-don.md 1.1: `customer` and `posting_date` are required; `selling_price_list` is too, but the party's price list fills it
   // (`fillParty`) and the server refuses an empty one, so it is only drawn as required (`expected`).
-  mandatory: { customer: {}, postingDate: {} },
+  mandatory: { customer: {}, postingDate: {}, conversionRate: FOREIGN },
   expected: { sellingPriceList: {} },
   // ERPNext (stock_controller.js): the date and time are locked unless "Cho sửa ngày giờ hạch toán" is on.
   readOnlyWhen: {
@@ -182,12 +191,13 @@ export const PURCHASE_HEAD: CatalogConfig = {
         ['billNo', 'billDate'],
         ['setPostingTime', 'postingTime'],
         'dueDate',
+        ['currency', 'conversionRate'],
         'updateOutstandingForSelf',
         'isPaid',
       ],
     },
   ],
-  mandatory: { supplier: {}, postingDate: {} },
+  mandatory: { supplier: {}, postingDate: {}, conversionRate: FOREIGN },
   expected: {},
 };
 
@@ -1089,6 +1099,7 @@ export const ITEM_SURFACE = {
   ],
   kept: [
     'itemGroup',
+    'financeBook',
     'itemTaxRate',
     'salesInvoiceItem',
     'purchaseInvoiceItem',
