@@ -346,18 +346,17 @@ export function LedgerMergeFields(props: ScreenFieldsProps): ReactElement {
         t('accounting.ledgerMergeScreen.row', { row: index + 1 })
       }
       rowErrors={rowErrors}
-      renderExpansion={
-        editing
-          ? undefined
-          : (row) =>
-              row.values.error ? (
-                <pre
-                  data-slot='merge-error'
-                  className='col-span-full max-h-48 overflow-auto rounded-lg bg-card p-3 text-xs break-words whitespace-pre-wrap'
-                >
-                  {row.values.error}
-                </pre>
-              ) : null
+      // A failed row keeps its reason whether or not the record is open for editing: a failed run reopens in edit mode ("sửa rồi
+      // thử lại"), and the reason is what tells the user what to fix.
+      renderExpansion={(row) =>
+        row.values.error ? (
+          <pre
+            data-slot='merge-error'
+            className='col-span-full max-h-48 overflow-auto rounded-lg bg-card p-3 text-xs break-words whitespace-pre-wrap'
+          >
+            {row.values.error}
+          </pre>
+        ) : null
       }
       renderCell={(row, column) => {
         const value = row.values;
