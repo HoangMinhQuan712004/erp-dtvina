@@ -57,13 +57,14 @@ function OverdueDialogBody({
       { field: 'paymentStatus', op: 'in', value: ['overdue'] },
     ]);
     void api
-      .request<{ data: readonly Record<string, unknown>[] }>({
+      .request<{ data: { items: readonly Record<string, unknown>[] } }>({
         path: `documents/salesInvoice/records?filter=${encodeURIComponent(filter)}&sort=dueDate&limit=100`,
       })
       .then(({ data }) => {
         if (!live) return;
         setFound(
-          data
+          // A list of records answers `{ data: { items } }`; reading `data` as the array made every fetch say it could not read.
+          data.items
             .filter((row) => row.status === 'approved')
             .map((row) => ({
               id: textOf(row.id),
@@ -159,10 +160,11 @@ function OverdueDialogBody({
               <span className='min-w-0 flex-1'>
                 {t('accounting.dunningScreen.overdue.invoice')}
               </span>
-              <span className='w-28 text-right'>
+              {/* Under 640px the due day and the debt sit under the number (below), so the heads are the number's alone. */}
+              <span className='w-28 text-right max-sm:hidden'>
                 {t('accounting.dunningScreen.overdue.due')}
               </span>
-              <span className='w-32 text-right'>
+              <span className='w-32 text-right max-sm:hidden'>
                 {t('accounting.dunningScreen.overdue.owed')}
               </span>
             </li>
@@ -172,7 +174,9 @@ function OverdueDialogBody({
                 <li key={item.id}>
                   <label
                     className={cn(
-                      'flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-sm',
+                      // A phone has no room for the number and two fixed columns on one line (the number broke into three lines at
+                      // 390): the number takes the line and the due day and the debt share the one under it.
+                      'flex min-h-11 cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-3 py-2 text-sm',
                       held && 'cursor-default opacity-60',
                     )}
                   >
@@ -181,7 +185,7 @@ function OverdueDialogBody({
                       disabled={held}
                       onCheckedChange={() => toggle(item.id)}
                     />
-                    <span className='min-w-0 flex-1 font-medium break-words'>
+                    <span className='min-w-0 flex-1 font-medium break-words max-sm:basis-[calc(100%-2rem)]'>
                       {item.number}
                       {held ? (
                         <span className='ml-2 text-xs font-normal text-muted-foreground'>
@@ -189,10 +193,10 @@ function OverdueDialogBody({
                         </span>
                       ) : null}
                     </span>
-                    <span className='w-28 text-right tabular-nums'>
+                    <span className='text-right tabular-nums sm:w-28 max-sm:ml-8 max-sm:text-left'>
                       {dayText(item.dueDate)}
                     </span>
-                    <span className='w-32 text-right tabular-nums'>
+                    <span className='text-right tabular-nums sm:w-32 max-sm:ml-auto'>
                       {money(item.outstanding)}
                     </span>
                   </label>

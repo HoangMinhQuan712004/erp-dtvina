@@ -83,13 +83,13 @@ function useBooks(): readonly Book[] {
   useEffect(() => {
     let live = true;
     void api
-      .request<{ data: readonly Record<string, unknown>[] }>({
+      .request<{ data: { items: readonly Record<string, unknown>[] } }>({
         path: 'documents/financeBook/records?limit=200',
       })
       .then((answer) => {
         if (live)
           setBooks(
-            answer.data.map((row) => ({
+            answer.data.items.map((row) => ({
               id: String(row.id),
               name: typeof row.name === 'string' ? row.name : '',
             })),
@@ -128,7 +128,8 @@ export function useFinanceBookFilters(
       control: (
         <SelectField
           label={label}
-          value={filters.financeBook}
+          // The id of a book is never drawn: the choice reads empty until the catalog has answered with its name.
+          value={name === undefined ? '' : filters.financeBook}
           options={[
             { value: '', label: t('accountingReports.filters.allBooks') },
             ...books.map((book) => ({ value: book.id, label: book.name })),
@@ -140,7 +141,7 @@ export function useFinanceBookFilters(
       chips: (
         <FilterChip
           label={label}
-          text={name ?? filters.financeBook}
+          text={name ?? ''}
           onRemove={() => onChange({ financeBook: '' })}
         />
       ),
