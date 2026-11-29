@@ -69,8 +69,18 @@ export interface CatalogColumn {
 
 /** A group of the form; each row is one field, or two that share a row from 30rem of width. */
 export interface CatalogFormGroup {
-  /** A translation key; a group of one field has none. */
+  /** A translation key; a group of one field has none. A group that is not a `fold` does not draw it. */
   readonly title?: string;
+  /**
+   * Fields used less often, in a group closed until asked, with one line of what it holds beside its title
+   * (docs/design/accounting-ui.md, "Làm lại 4", luật 6). It opens by itself while a required field in it is empty or has an
+   * error. Needs a `title`. Nothing is left out: every field of a fold is still there.
+   */
+  readonly fold?: boolean;
+  /**
+   * The fields in reading order. The form lays them out by their own kind (`field-layout.ts`), so a pair needs no row of its
+   * own: `[a, b]` is kept only so the order stays readable, and `config.span` overrides a field's width.
+   */
   readonly rows: readonly (string | readonly [string, string])[];
 }
 
@@ -150,6 +160,8 @@ export interface CatalogConfig {
    * the empty cell: "Thừa hưởng từ nhóm …"). `group` is the field naming the record's group, or its parent for a group.
    */
   readonly inherits?: { readonly group?: string };
+  /** A field's share of the four-part row where its kind does not decide it well (`field-layout.ts`). */
+  readonly span?: Readonly<Record<string, 1 | 2 | 3 | 4>>;
   /** How "Thêm" opens (dialogs.md, "Khi nào dùng hộp, ngăn"). */
   readonly createAs: 'dialog' | 'drawer';
   /** What a new record starts with where the type declares no default of its own. */
@@ -227,21 +239,24 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     hidden: ['maxDiscount', 'defaultWarehouse', 'description', 'note'],
     filters: ['itemGroup', 'uom', 'itemType'],
     card: ['itemGroup', 'uom', 'itemType'],
+    // Reading order only; the form lays the boxes out by their kind (field-layout.ts): name and code, type and group, then the
+    // unit, price and discount on one row, the warehouse and the two switches on the next.
     form: [
-      { title: 'catalogs.formGroups.item', rows: [['code', 'name']] },
+      { rows: [['code', 'name']] },
       {
-        title: 'catalogs.formGroups.classification',
         rows: [
           'itemType',
-          ['itemGroup', 'uom'],
-          ['isSalesItem', 'isPurchaseItem'],
+          'itemGroup',
+          'uom',
+          'standardPrice',
+          'maxDiscount',
+          'defaultWarehouse',
+          'isSalesItem',
+          'isPurchaseItem',
+          'description',
         ],
       },
-      {
-        title: 'catalogs.formGroups.pricing',
-        rows: [['standardPrice', 'maxDiscount'], 'defaultWarehouse'],
-      },
-      { rows: ['description', 'note'] },
+      { title: 'catalogForm.groups.notes', fold: true, rows: ['note'] },
     ],
     money: ['standardPrice'],
     percent: ['maxDiscount'],
@@ -282,28 +297,31 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     quickFilters: ['customerGroup', 'territory'],
     searchHint: 'catalogs.customer.searchPlaceholder',
     card: ['customerGroup', 'territory', 'phone'],
+    // Reading order only (the boxes are laid out by their kind, field-layout.ts): the name, type and group, then the territory,
+    // tax number and phone on one row, the contact and email, the address, the terms and price list. The hold is a fold.
     form: [
       {
-        title: 'catalogs.formGroups.customer',
-        rows: [['code', 'name'], 'customerType'],
+        rows: [
+          ['code', 'name'],
+          'customerType',
+          'customerGroup',
+          'territory',
+          'taxId',
+          'phone',
+          'contactName',
+          'email',
+          'address',
+          'paymentTerms',
+          'defaultPriceList',
+        ],
       },
       {
-        title: 'catalogs.formGroups.classification',
-        rows: [['customerGroup', 'territory'], 'defaultPriceList'],
-      },
-      {
-        title: 'catalogs.formGroups.contact',
-        rows: [['contactName', 'phone'], 'email', 'address'],
-      },
-      {
-        title: 'catalogs.formGroups.credit',
-        rows: ['taxId', 'paymentTerms'],
-      },
-      {
-        title: 'catalogs.formGroups.transactions',
+        title: 'catalogForm.groups.hold',
+        fold: true,
         rows: ['onHold', 'holdReason', 'releaseDate', 'isFrozen'],
       },
     ],
+    span: { phone: 2 },
     showWhen: { holdReason: 'onHold', releaseDate: 'onHold' },
     createAs: 'drawer',
     // The add drawer has no "Thêm tiếp"; these fill a new customer from a list filtered to one value.
@@ -342,19 +360,18 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     card: ['supplierGroup', 'taxId'],
     form: [
       {
-        title: 'catalogs.formGroups.supplier',
-        rows: [['code', 'name'], 'supplierType'],
+        rows: [
+          ['code', 'name'],
+          'supplierType',
+          'supplierGroup',
+          'paymentTerms',
+          'defaultPriceList',
+          'taxId',
+        ],
       },
       {
-        title: 'catalogs.formGroups.classification',
-        rows: ['supplierGroup', 'defaultPriceList'],
-      },
-      {
-        title: 'catalogs.formGroups.credit',
-        rows: ['taxId', 'paymentTerms'],
-      },
-      {
-        title: 'catalogs.formGroups.transactions',
+        title: 'catalogForm.groups.hold',
+        fold: true,
         rows: ['onHold', 'holdType', 'releaseDate', 'isFrozen'],
       },
     ],
@@ -388,14 +405,15 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
         title: 'catalogs.formGroups.dueDate',
         rows: ['dueDateBasedOn', 'creditDays', 'creditMonths'],
       },
+      { rows: ['description'] },
       {
         title: 'catalogs.formGroups.discount',
+        fold: true,
         rows: [
           ['discountType', 'discount'],
           ['discountValidityBasedOn', 'discountValidity'],
         ],
       },
-      { rows: ['description'] },
     ],
     // payment_term.json: the credit days or months by the way the due date is set; the discount's hold only with a discount.
     depends: {
@@ -509,6 +527,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       },
       {
         title: 'catalogs.formGroups.accountControl',
+        fold: true,
         rows: ['freezeAccount', 'balanceMustBe'],
       },
     ],
@@ -630,21 +649,23 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     form: [
       {
         title: 'catalogs.formGroups.bankAccount',
-        rows: [['code', 'name'], 'bank'],
+        rows: [['code', 'name'], 'bank', 'bankAccountNo'],
       },
       {
         title: 'catalogs.formGroups.ledger',
         rows: ['isCompanyAccount', 'companyAccount'],
       },
+      { rows: ['isDefaultAccount', 'isCreditCard'] },
       {
         title: 'catalogs.formGroups.partyOfAccount',
+        fold: true,
         rows: [['partyType', 'party']],
       },
       {
-        title: 'catalogs.formGroups.numbers',
-        rows: ['bankAccountNo', ['iban', 'branchCode']],
+        title: 'catalogForm.groups.international',
+        fold: true,
+        rows: [['iban', 'branchCode']],
       },
-      { rows: ['isDefaultAccount', 'isCreditCard'] },
     ],
     showWhen: { companyAccount: 'isCompanyAccount' },
     // bank_account.json: the party is chosen once its type is (a dynamic link).

@@ -1,5 +1,4 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { Package } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 
 import type { RecordAttachment } from '#components/record-attachments';
@@ -33,22 +32,21 @@ export function ItemImage({
   // The address that failed to draw, so another file is tried again.
   const [failed, setFailed] = useState<string>();
   const shown = image && image.contentUrl !== failed ? image : undefined;
+  // No picture, no block: the row of a blank tile and a sentence pushed the fields down by 100px (docs/design/accounting-ui.md,
+  // "Làm lại 4": "hết khối ảnh 80px kèm câu dẫn"). A file is added in "Tệp đính kèm", as the line there says.
+  if (!shown) return <></>;
   return (
     <div data-slot='item-image' className='flex items-center gap-3'>
-      <span className='flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-muted text-muted-foreground'>
-        {shown ? (
-          <img
-            src={shown.contentUrl}
-            alt={name}
-            className='size-full object-cover'
-            onError={() => setFailed(shown.contentUrl)}
-          />
-        ) : (
-          <Package className='size-8' aria-hidden />
-        )}
+      <span className='flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-muted text-muted-foreground'>
+        <img
+          src={shown.contentUrl}
+          alt={name}
+          className='size-full object-cover'
+          onError={() => setFailed(shown.contentUrl)}
+        />
       </span>
       <span className='min-w-0 text-[13px] leading-5 text-muted-foreground'>
-        {t(shown ? 'catalogs.item.imageSet' : 'catalogs.item.imageNone')}
+        {t('catalogs.item.imageSet')}
       </span>
     </div>
   );

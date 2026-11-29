@@ -4,7 +4,14 @@ export {
   type DangerDialogProps,
   type DangerOption,
 } from './danger-dialog.js';
-export { FieldError, FieldHint, FormField } from './field.js';
+export {
+  FIELD_GRID,
+  FIELD_SPAN,
+  FieldError,
+  FieldHint,
+  FormField,
+  type FieldSpan,
+} from './field.js';
 export { FormDialog, type FormDialogProps } from './form-dialog.js';
 export { FormSection, type FormSectionProps } from './form-section.js';
 export { identityDialogSizeOf } from './identity-routes.js';

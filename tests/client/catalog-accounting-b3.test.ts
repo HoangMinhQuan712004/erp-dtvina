@@ -78,9 +78,13 @@ describe('the catalogs of B3a and B3b', () => {
       for (const group of CATALOG_CONFIGS[key]!.form) {
         if (group.title)
           expect(
-            (catalogs.formGroups as Record<string, string>)[
-              group.title.split('.').at(-1)!
-            ],
+            group.title.startsWith('catalogForm.groups.')
+              ? ((locale as { catalogForm: { groups: unknown } }).catalogForm.groups as Record<string, string>)[
+                  group.title.split('.').at(-1)!
+                ]
+              : (catalogs.formGroups as Record<string, string>)[
+                  group.title.split('.').at(-1)!
+                ],
           ).toBeTruthy();
         for (const row of group.rows)
           for (const field of typeof row === 'string' ? [row] : row)

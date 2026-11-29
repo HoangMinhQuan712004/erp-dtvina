@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import type { ReactElement, ReactNode } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 
 import { DatePicker } from '#components/date-picker';
 import { cn } from 'cn';
@@ -9,10 +9,19 @@ import type {
   DescribedField,
   DocumentTypeDescription,
 } from '#components/document-list';
-import { FormField, FormSection } from '#components/overlay';
+import { DocFold } from '#components/document-form';
+import { CatalogFold } from './catalog-fold.js';
+import {
+  FieldError,
+  FieldHint,
+  FIELD_GRID,
+  FIELD_SPAN as SPAN_CLASS,
+  FormField,
+} from '#components/overlay';
 import { RecordLink } from '#components/record-link';
 import { StatusBadge } from '#components/status-badge';
 import { Input } from '#components/ui/input';
+import { Switch } from '#components/ui/switch';
 import { TouchSwitch } from '#components/touch-switch';
 import { Textarea } from '#components/ui/textarea';
 import { useListData } from '#hooks/use-list-data';
@@ -40,6 +49,7 @@ import {
   YesNoField,
 } from './inputs.js';
 import { yesNoOf } from './choice-rules.js';
+import { isSwitch, readingOrder, spanOf } from './field-layout.js';
 import { ACCOUNT_TYPE_HEADINGS, ACCOUNT_TYPE_ROOTS } from './account-types.js';
 import { ChoiceCombobox, type ChoiceGroup } from './choice-combobox.js';
 import { DynamicLinkPicker, DynamicLinkText } from './dynamic-link.js';
@@ -115,6 +125,9 @@ export function CatalogFields({
   // A field shown while a switch is on starts over when the switch is turned off (`showWhen`).
   const shown = (name: string): boolean =>
     fieldShown(config, name, draft.values);
+  // The value an empty cell will take is said once, under the cell the cursor is in; the cell itself only says "Mặc định".
+  const [focused, setFocused] = useState<string>();
+  const codeShown = byName.has('code') && shown('code');
   const set = (name: string, value: string) => {
     const next = { ...draft.values, [name]: value };
     // The party names a record of the type chosen beside it: another type starts it over.
@@ -199,6 +212,12 @@ export function CatalogFields({
     return <span className='whitespace-pre-wrap'>{value}</span>;
   };
 
+  /** Whether a field is asked for: by its type, or by the other values of the record (`mandatory`, `expected`). */
+  const isNeeded = (name: string): boolean =>
+    Boolean(byName.get(name)?.required) ||
+    holds(config.mandatory?.[name], { values: draft.values }) ||
+    holds(config.expected?.[name], { values: draft.values });
+
   const control = (name: string): ReactNode => {
     const field = byName.get(name);
     if (!field || !shown(name)) return null;
@@ -207,16 +226,18 @@ export function CatalogFields({
     const value = draft.values[name] ?? '';
     const error = problems[name];
     const code = name === 'code';
-    const needed =
-      Boolean(field.required) ||
-      holds(config.mandatory?.[name], { values: draft.values }) ||
-      holds(config.expected?.[name], { values: draft.values });
+    const needed = isNeeded(name);
     const lockedByRule =
       holds(config.readOnlyWhen?.[name], { values: draft.values }) ||
       (mode === 'edit' && Boolean(config.lockedOnEdit?.includes(name)));
+    const span = spanOf(field, config, codeShown);
     if (!onChange)
       return (
-        <dl key={name} data-field={name} className='flex min-w-0 flex-col'>
+        <dl
+          key={name}
+          data-field={name}
+          className={cn('flex min-w-0 flex-col', SPAN_CLASS[span])}
+        >
           <dt className='text-[13px] leading-5 text-muted-foreground'>
             {label}
           </dt>
@@ -241,7 +262,9 @@ export function CatalogFields({
           })
         : name === 'parentAccount'
           ? accountLine
-          : undefined;
+          : focused === name && !value
+            ? inherited.texts[name]
+            : undefined;
     const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
     const shared = {
       id,
@@ -297,7 +320,9 @@ export function CatalogFields({
               ? { exclude: recordId }
               : pickQuery?.[name]
           }
-          emptyText={inherited.texts[name]}
+          emptyText={
+            inherited.texts[name] ? t('catalogForm.inheritedShort') : undefined
+          }
           value={value || null}
           selected={value ? refs?.[target]?.[value] : undefined}
           onChange={(next) => set(name, next ?? '')}
@@ -444,77 +469,185 @@ export function CatalogFields({
           onChange={(event) => set(name, event.target.value)}
         />
       );
+    const message = error ? (
+      <FieldError id={`${id}-error`}>{error}</FieldError>
+    ) : (notes?.[name] ?? hint) ? (
+      <FieldHint id={`${id}-hint`}>{notes?.[name] ?? hint}</FieldHint>
+    ) : null;
+    if (isSwitch(field, config)) {
+      const yesNo = yesNoOf(
+        (field.options ?? []).map((option) => ({
+          value: option.value,
+          label: option.title,
+        })),
+      );
+      const choice = field.type === 'choice';
+      const on = yesNo ? yesNo.on : choice ? 'yes' : 'true';
+      const off = yesNo ? yesNo.off : choice ? 'no' : 'false';
+      // A switch is one cell of the grid: its label beside it, in a box as tall as a text box (no "Có" or "Không": the switch
+      // says it).
+      return (
+        <div
+          key={name}
+          data-field={name}
+          className={cn('flex min-w-0 flex-col gap-1.5', SPAN_CLASS[span])}
+        >
+          <label
+            htmlFor={id}
+            data-slot='switch-cell'
+            className={cn(
+              'flex min-h-8 cursor-pointer items-center justify-between gap-3 rounded-lg border border-input px-2.5 text-[13px] leading-5 pointer-coarse:min-h-11',
+              lockedByRule && 'cursor-default opacity-60',
+              Boolean(error) && 'border-destructive',
+            )}
+          >
+            <span className='min-w-0 break-words'>{label}</span>
+            <Switch
+              id={id}
+              aria-label={label}
+              aria-describedby={describedBy}
+              checked={value === on}
+              disabled={lockedByRule}
+              onCheckedChange={(next) => set(name, next ? on : off)}
+              className='shrink-0 pointer-coarse:after:-inset-y-[13px]'
+            />
+          </label>
+          {message}
+        </div>
+      );
+    }
     return (
-      <div key={name} data-field={name} className='min-w-0'>
-        <FormField
-          id={id}
-          label={label}
-          optional={
-            code
-              ? mode === 'create'
-              : !needed &&
-                field.type !== 'boolean' &&
-                !(
-                  field.type === 'choice' &&
-                  yesNoOf(
-                    (field.options ?? []).map((option) => ({
-                      value: option.value,
-                      label: option.title,
-                    })),
-                  )
-                )
-          }
-          hint={notes?.[name] ?? hint}
-          error={error}
+      <FormField
+        key={name}
+        id={id}
+        fieldName={name}
+        label={label}
+        span={span}
+        required={needed && !code}
+        markOptional={false}
+        hint={notes?.[name] ?? hint}
+        error={error}
+      >
+        <div
+          className='min-w-0'
+          onFocusCapture={() => setFocused(name)}
+          onBlurCapture={() => setFocused(undefined)}
         >
           {input}
-        </FormField>
-      </div>
+        </div>
+      </FormField>
     );
   };
 
-  // A group of one field whose title only repeats that field's label has no title.
-  const groupTitle = (
-    group: CatalogConfig['form'][number],
-  ): string | undefined => {
-    if (!group.title) return undefined;
-    const names = group.rows
-      .flat()
-      .filter((name) => byName.has(name) && shown(name));
-    const only = names.length === 1 ? byName.get(names[0]) : undefined;
-    const title = t(group.title);
-    return only &&
-      t(only.title).trim().toLocaleLowerCase() ===
-        title.trim().toLocaleLowerCase()
-      ? undefined
-      : title;
+  /** The fields of a group that are on the form now, in reading order. */
+  const namesOf = (group: CatalogConfig['form'][number]): string[] =>
+    [...readingOrder(group.rows.flat())].filter(
+      (name) => byName.has(name) && shown(name),
+    );
+
+  /** What a field says as one short piece of the closed fold's summary; nothing when it is empty. */
+  const piece = (name: string): string => {
+    const field = byName.get(name);
+    const value = draft.values[name] ?? '';
+    if (!field || !value) return '';
+    if (isSwitch(field, config)) {
+      const yes = yesNoOf(
+        (field.options ?? []).map((option) => ({
+          value: option.value,
+          label: option.title,
+        })),
+      );
+      return value === (yes?.on ?? (field.type === 'choice' ? 'yes' : 'true'))
+        ? t(field.title)
+        : '';
+    }
+    if (field.type === 'catalog' && field.catalog) {
+      const known = refs?.[field.catalog]?.[value];
+      return known ? (known.number ? `${known.number} ${known.name}` : known.name) : '';
+    }
+    if (field.type === 'choice') {
+      const option = field.options?.find((item) => item.value === value);
+      return option ? t(option.title) : value;
+    }
+    if (config.money?.includes(name))
+      return `${formatAmount(value, i18n.language)} ${t('catalogs.common.currency')}`;
+    if (config.percent?.includes(name))
+      return `${formatAmount(value, i18n.language)}%`;
+    if (field.type === 'date')
+      return value.slice(0, 10).split('-').reverse().join('/');
+    return value.length > 40 ? `${value.slice(0, 40)}…` : value;
   };
+
+  /** "Doanh thu 511, Chi phí 6417" : up to three filled fields and "+N" for the rest. */
+  const summaryOf = (names: readonly string[]): string => {
+    const filled = names.map(piece).filter(Boolean);
+    if (!filled.length) return t('catalogForm.foldNone');
+    const rest = filled.length - 3;
+    return `${filled.slice(0, 3).join(', ')}${rest > 0 ? ` +${rest}` : ''}`;
+  };
+
+  const fieldProblem = (name: string): boolean => Boolean(problems[name]);
+
+  // Open groups run together in one four-part grid; a fold (docs/design/accounting-ui.md, "Làm lại 4") closes its fields
+  // behind a title and a line of what they hold. Config order is kept, so a fold sits where its group does.
+  const blocks: ReactNode[] = [];
+  let run: ReactNode[] = [];
+  const flush = (key: string) => {
+    if (run.length)
+      blocks.push(
+        <div key={`grid-${key}`} data-slot='catalog-grid' className={FIELD_GRID}>
+          {run}
+        </div>,
+      );
+    run = [];
+  };
+  config.form.forEach((group, at) => {
+    const names = namesOf(group);
+    if (!names.length) return;
+    if (!group.fold || !group.title) {
+      run.push(...names.map(control));
+      return;
+    }
+    flush(String(at));
+    const missing = names.some(
+      (name) => !(draft.values[name] ?? '') && isNeeded(name),
+    );
+    const filledAny = names.some((name) => Boolean(draft.values[name]));
+    const failed = names.some(fieldProblem);
+    const content = (
+      <div className={FIELD_GRID}>{names.map(control)}</div>
+    );
+    blocks.push(
+      !onChange ? (
+        <DocFold
+          key={`fold-${at}`}
+          view
+          empty={!filledAny}
+          title={t(group.title)}
+        >
+          {content}
+        </DocFold>
+      ) : (
+        <CatalogFold
+          key={`fold-${at}`}
+          title={t(group.title)}
+          summary={summaryOf(names)}
+          openAtStart={missing || failed}
+          forceOpen={failed}
+        >
+          {content}
+        </CatalogFold>
+      ),
+    );
+  });
+  flush('end');
 
   return (
     <div
       data-slot='catalog-fields'
-      className='@container/overlay flex min-w-0 flex-col gap-5 [&>section+section]:border-t [&>section+section]:pt-5'
+      className='@container/overlay flex min-w-0 flex-col gap-4'
     >
-      {config.form.map((group) => (
-        <FormSection
-          key={group.rows.flat().join('.')}
-          title={groupTitle(group)}
-        >
-          {group.rows.map((row) => {
-            if (typeof row === 'string') return control(row);
-            const cells = row.map(control);
-            // A row whose fields are all hidden by their rules leaves no gap.
-            return cells.every((cell) => cell === null) ? null : (
-              <div
-                key={row.join('.')}
-                className='grid items-start gap-4 @[30rem]/overlay:grid-cols-2'
-              >
-                {cells}
-              </div>
-            );
-          })}
-        </FormSection>
-      ))}
+      {blocks}
       {Lines
         ? description.lines.map((line) => (
             <Lines

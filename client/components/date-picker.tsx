@@ -86,6 +86,23 @@ export function DatePicker({
       }),
     [language],
   );
+  // An empty box says how a day is written ("dd/mm/yyyy"), never the label again (that is above the box).
+  const pattern = useMemo(
+    () =>
+      format
+        .formatToParts(new Date(2000, 10, 22))
+        .map((part) =>
+          part.type === 'day'
+            ? 'dd'
+            : part.type === 'month'
+              ? 'mm'
+              : part.type === 'year'
+                ? 'yyyy'
+                : part.value,
+        )
+        .join(''),
+    [format],
+  );
   if (lockable && locked) {
     return (
       <div
@@ -98,7 +115,7 @@ export function DatePicker({
       >
         {/* No calendar icon: the day is text here, and the room goes to the whole date in a one-part cell. */}
         <span id={id} className='truncate tabular-nums' aria-label={label}>
-          {selected ? format.format(selected) : (placeholder ?? label)}
+          {selected ? format.format(selected) : (placeholder ?? pattern)}
         </span>
         <Button
           type='button'
@@ -144,7 +161,7 @@ export function DatePicker({
               selected ? undefined : 'text-muted-foreground',
             )}
           >
-            {selected ? format.format(selected) : (placeholder ?? label)}
+            {selected ? format.format(selected) : (placeholder ?? pattern)}
           </span>
         </PopoverTrigger>
         <PopoverContent className='w-auto p-0' align='start'>

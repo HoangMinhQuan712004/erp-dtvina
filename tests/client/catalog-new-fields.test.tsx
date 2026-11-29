@@ -33,7 +33,7 @@ import packageMetadata from '../../package.json' with { type: 'json' };
 import { authorizationServices } from './authorization-services.js';
 
 const copy = enUS.catalogs;
-// A label carries "Optional" after the name.
+// A label no longer carries "Optional"; the reason is found by its name.
 const reason = /^Reason for the hold/u;
 const place = (module: 'sales' | 'stock', key: string) =>
   catalogModule(module)
@@ -159,6 +159,10 @@ describe('the customer form', () => {
     expect(
       screen.getByRole('combobox', { name: copy.fields.defaultPriceList }),
     ).toBeInTheDocument();
+    // The hold sits in a fold, closed until asked: "Hold on transactions", with what it holds beside the title.
+    await user.click(
+      screen.getByRole('button', { name: /Hold on transactions/u }),
+    );
     const hold = screen.getByRole('switch', { name: copy.fields.onHold });
     expect(hold).not.toBeChecked();
     expect(screen.queryByLabelText(reason)).toBeNull();
@@ -278,9 +282,11 @@ describe("an item's picture", () => {
     expect(screen.getByText(copy.item.imageSet)).toBeInTheDocument();
   });
 
-  it('says how to add one when there is no image', async () => {
+  it('draws nothing when there is no image: the fields start at the top', async () => {
     await show([file('sheet', 'pdf', 'application/pdf')]);
-    expect(await screen.findByText(copy.item.imageNone)).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByText(copy.item.imageNone)).toBeNull();
     expect(screen.queryByRole('img')).toBeNull();
+    expect(document.querySelector('[data-slot=item-image]')).toBeNull();
   });
 });

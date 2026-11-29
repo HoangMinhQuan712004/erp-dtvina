@@ -26,9 +26,10 @@ describe('DatePicker', () => {
   it('names itself, picks a day from the calendar as yyyy-mm-dd and clears it', async () => {
     const user = userEvent.setup();
     await renderWithApp(<Field initial='' />, { namespace, namespaces });
-    // Empty, the field shows its label and is named by it.
+    // Empty, the field is named by its label and shows how a day is written, not the label a second time.
     const field = screen.getByRole('button', { name: 'From' });
-    expect(field).toHaveTextContent('From');
+    expect(field).toHaveTextContent(/^(dd\/mm|mm\/dd)\/yyyy$/u);
+    expect(field).not.toHaveTextContent('From');
 
     await user.click(field);
     const days = await screen.findAllByRole('button', { name: /15/u });

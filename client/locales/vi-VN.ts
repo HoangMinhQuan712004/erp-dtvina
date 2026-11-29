@@ -9,6 +9,7 @@ import * as accountingDoc from './accounting-doc/vi-VN.js';
 import * as accountingInvoice from './accounting-invoice/vi-VN.js';
 import * as accountingOpening from './accounting-opening/vi-VN.js';
 import * as accountingPayment from './accounting-payment/vi-VN.js';
+import * as catalogForm from './catalog-form/vi-VN.js';
 import * as accountingJournal from './accounting-journal/vi-VN.js';
 import * as listToolbar from './list-toolbar/vi-VN.js';
 import * as accountingReports from './accounting-reports/vi-VN.js';
@@ -680,6 +681,7 @@ const viVN: AppResource = {
   accountingOpening: accountingOpening.messages,
   accountingGuards: accountingOpening.guards,
   accountingPayment: accountingPayment.messages,
+  catalogForm: catalogForm.messages,
   accountingJournal: accountingJournal.messages,
   listToolbar: listToolbar.messages,
   accountingReconciliation: accountingPayment.reconciliation,

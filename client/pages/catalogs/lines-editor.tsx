@@ -2,6 +2,8 @@ import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
   Copy,
   EllipsisVertical,
@@ -32,8 +34,16 @@ import type {
   DescribedField,
   DocumentTypeDescription,
 } from '#components/document-list';
-import { IconTile } from '#components/icon-tile';
-import { FieldError, FormField } from '#components/overlay';
+import { DocFold } from '#components/document-form';
+import { CatalogFold } from './catalog-fold.js';
+import {
+  FIELD_GRID,
+  FIELD_SPAN,
+  FieldError,
+  FormField,
+  type FieldSpan,
+} from '#components/overlay';
+import { pageSlots } from '#components/data-table/pagination';
 import { RecordLink } from '#components/record-link';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
@@ -109,6 +119,13 @@ export interface LineCell {
   readonly read?: (row: LineDraft, index: number) => string;
   /** A computed column is a number: right-aligned. */
   readonly number?: boolean;
+  /**
+   * The cell's share of a four-part row where a `single` table or a line's details is laid out as fields; left out it follows
+   * the field (a record or an amount takes two parts, any other number one).
+   */
+  readonly span?: FieldSpan;
+  /** A translation key of the short word a closed fold's summary puts before this cell's value ("Doanh thu 511"). */
+  readonly summaryLabel?: string;
 }
 
 /**
@@ -165,6 +182,24 @@ export interface LinesSpec {
   readonly pickQuery?: Readonly<Record<string, Readonly<Record<string, string>>>>;
   /** The field Enter moves down, adding a line at the last. */
   readonly enterField?: string;
+  /**
+   * The whole table is a group closed behind its title with one line of what it holds beside it (docs/design/accounting-ui.md,
+   * "Làm lại 4", luật 6): open at the start only while a required cell is empty or a cell has a problem. A `single` table
+   * lays its cells out as fields of a four-part grid inside the fold.
+   */
+  readonly fold?: boolean;
+  /** What the closed fold says when it has the line(s) it holds; the cells with a `summaryLabel` otherwise. */
+  readonly foldSummary?: (
+    rows: readonly LineDraft[],
+    t: (key: string, options?: Record<string, unknown>) => string,
+  ) => string | undefined;
+  /**
+   * The dense list of a long table (docs/design/accounting-ui.md, "Bảng con"): under `tableFrom` a line is 52px, its first cell
+   * on the left as text and the second on the right as a box, with no label on any line (the labels stand once above); a tap
+   * on the name opens the rest of the line in place. The lines are paged by 12 (10 on a phone), and the search box is there
+   * from the first line. Left out, nothing changes: cards, and the search from `search.from`.
+   */
+  readonly compact?: boolean;
   /**
    * A card of a line that is already saved shows its summary and its main cells only; "Mở đủ ô" opens the rest. A line
    * added now, or with a problem, is open.
@@ -244,6 +279,16 @@ export interface LinesEditorProps {
 export interface LineHints {
   readonly texts: Readonly<Record<string, string>>;
   readonly hidden?: readonly string[];
+}
+
+/** A cell's share of a four-part row: a record or a sum of money takes two parts, a long text four, any other box one. */
+function spanOfCell(cell: LineCell, field: DescribedField): FieldSpan {
+  if (cell.span) return cell.span;
+  if (field.type === 'text') return 4;
+  if (field.type === 'catalog' || field.type === 'choice') return 2;
+  if (cell.unit?.({}) === 'money') return 2;
+  if (field.type === 'decimal' || field.type === 'integer' || field.type === 'date' || field.type === 'boolean') return 1;
+  return 2;
 }
 
 let made = 0;
@@ -348,7 +393,14 @@ export function LinesEditor({
       options,
     );
   const rowSlot = spec.rowSlot ?? 'lines-row';
-  const [query, setQuery] = useState('');
+  const [query, setQueryNow] = useState('');
+  const [page, setPage] = useState(1);
+  // The cell the cursor is in: the value an empty cell will take is said under that cell only.
+  const [focused, setFocused] = useState<string>();
+  const setQuery = (next: string) => {
+    setQueryNow(next);
+    setPage(1);
+  };
   const [adding, setAdding] = useState(false);
   const [opening, setOpening] = useState<string>();
   // The line whose cells the reading table's click opens, all of them, in a dialog.
@@ -454,9 +506,12 @@ export function LinesEditor({
     }
   });
 
+  const searchFrom = spec.search ? (spec.compact ? 1 : spec.search.from) : 0;
+  const searchShown =
+    spec.search !== undefined && rows.length >= searchFrom && !viewing;
   const searching =
     spec.search !== undefined &&
-    rows.length >= spec.search.from &&
+    rows.length >= searchFrom &&
     query.trim() !== '';
   const visible = rows
     .map((row, index) => ({ row, index }))
@@ -475,6 +530,15 @@ export function LinesEditor({
         matchesSearch(`${label.code} ${label.name}`, query)
       );
     });
+
+  // A long table is paged (12 lines, 10 on a phone); the lines of a page are all in the draft, so a change on one page survives
+  // a move to another.
+  const pageSize = spec.compact && !reading ? (width && width < 640 ? 10 : 12) : 0;
+  const pageCount = pageSize ? Math.max(1, Math.ceil(visible.length / pageSize)) : 1;
+  const here = Math.min(page, pageCount);
+  const onPage = pageSize
+    ? visible.slice((here - 1) * pageSize, here * pageSize)
+    : visible;
 
   const detailFields = detailCells.flatMap((cell) => cell.fields).join(',');
   // A problem in a cell that lives in the line's details opens them, so the cell and its words are on screen.
@@ -567,7 +631,17 @@ export function LinesEditor({
       : (spec.newLine ?? {});
   const addLine = (at = rowsRef.current.length) => {
     const next = newLine(startOf(rowsRef.current));
-    setQuery('');
+    setQueryNow('');
+    // The new line is at the end (or where it was inserted): the page that holds it is the one shown.
+    setPage(
+      pageSize && at >= rowsRef.current.length
+        ? Math.floor(rowsRef.current.length / pageSize) + 1
+        : pageSize
+          ? Math.floor(at / pageSize) + 1
+          : 1,
+    );
+    // A compact line is a row of text until it is opened: the new one is open, so its first cell can be chosen.
+    if (spec.compact) setOpened((open) => new Set([...open, next.key]));
     const first = spec.cells[0]?.fields[0];
     if (fields.get(first ?? '')?.type === 'catalog') setOpening(next.key);
     else focusRef.current = { key: next.key, part: first ?? '' };
@@ -645,7 +719,13 @@ export function LinesEditor({
     event.stopPropagation();
     const at = visible.findIndex((entry) => entry.index === index);
     const next = visible[at + (event.shiftKey ? -1 : 1)];
-    if (next) element(next.row.key, spec.enterField)?.focus();
+    if (next && pageSize) {
+      const target = Math.floor((at + (event.shiftKey ? -1 : 1)) / pageSize) + 1;
+      // The next line may stand on the next page: the page turns and the focus follows once its box is drawn.
+      focusRef.current = { key: next.row.key, part: spec.enterField };
+      if (target !== here) setPage(target);
+      else element(next.row.key, spec.enterField)?.focus();
+    } else if (next) element(next.row.key, spec.enterField)?.focus();
     else if (!event.shiftKey && !spec.noAdd) {
       addLine();
       focusRef.current = undefined;
@@ -653,7 +733,8 @@ export function LinesEditor({
   };
 
   const showLine = (index: number) => {
-    setQuery('');
+    setQueryNow('');
+    if (pageSize) setPage(Math.floor(index / pageSize) + 1);
     const key = rows[index]?.key;
     const first = spec.cells[0]?.fields[0];
     if (!key || !first) return;
@@ -829,7 +910,9 @@ export function LinesEditor({
           }
           query={spec.pickQuery?.[name]}
           noCreate
-          emptyText={inheritedText(name)}
+          emptyText={
+            inheritedText(name) ? t('catalogForm.inheritedShort') : undefined
+          }
           value={value || null}
           selected={value ? labelOf(target, value) : undefined}
           onChange={(next, option) => pick(row.key, name, next, option)}
@@ -1018,6 +1101,8 @@ export function LinesEditor({
     cell: LineCell,
     // The value as text under its label, even where the line can be edited (a collapsed card).
     asText = false,
+    // The cell is a field of a four-part grid (a `single` table, a line's details in a fold): it takes its share of the row.
+    gridSpan = false,
   ): ReactNode => {
     const name = cellField(cell, row.values);
     if (!name) return null;
@@ -1037,14 +1122,22 @@ export function LinesEditor({
       );
     const id = `lines-${line.key}-${row.key}-${name}`;
     return (
-      <div key={name} data-part={name} data-field={name} className='min-w-0'>
+      <div
+        key={name}
+        data-part={name}
+        data-field={name}
+        className={cn('min-w-0', gridSpan && FIELD_SPAN[spanOfCell(cell, field)])}
+        onFocusCapture={() => setFocused(name)}
+        onBlurCapture={() => setFocused(undefined)}
+      >
         <FormField
           id={id}
           label={heading}
-          optional={!requiredBy(name, row.values) && field.type !== 'boolean'}
+          required={requiredBy(name, row.values) && field.type !== 'boolean'}
+          markOptional={false}
           hint={
-            // A number says its inherited value under the box; a record says it inside the empty box.
-            !row.values[name] && field.type !== 'catalog'
+            // The value an empty cell will take is said once, under the cell the cursor is in; an empty box says "Mặc định".
+            !row.values[name] && focused === name
               ? inheritedText(name)
               : undefined
           }
@@ -1060,30 +1153,115 @@ export function LinesEditor({
     );
   };
 
+  /**
+   * What a closed fold says beside its title: the spec's own sentence, else the cells that carry a `summaryLabel` with their
+   * value ("Doanh thu 511") and a count of the other filled cells ("+2"), at most three pieces; "Chưa có" when nothing is set.
+   */
+  const foldSummary = (): string => {
+    const own = spec.foldSummary?.(rows, t);
+    if (own) return own;
+    if (!spec.single)
+      return filled ? t('catalogForm.foldRows', { count: filled }) : t('catalogForm.foldNone');
+    const values = rows[0]?.values ?? {};
+    const pieces: string[] = [];
+    let others = 0;
+    for (const cell of spec.cells) {
+      const name = cellField(cell, values);
+      const value = name ? values[name] : '';
+      if (!name || !value) continue;
+      const field = fields.get(name);
+      const known =
+        field?.type === 'catalog' && field.catalog
+          ? labelOf(field.catalog, value)
+          : undefined;
+      const text = known
+        ? (known.number ?? known.code ?? known.name)
+        : field?.type === 'decimal' || field?.type === 'integer'
+          ? formatAmount(value, i18n.language)
+          : value;
+      if (cell.summaryLabel && pieces.length < 3)
+        pieces.push(`${t(cell.summaryLabel)} ${text}`);
+      else others += 1;
+    }
+    if (others) pieces.push(t('catalogForm.foldOthers', { count: others }));
+    return pieces.length ? pieces.join(', ') : t('catalogForm.foldNone');
+  };
+
   // ---------------------------------------------------------------------------------------------------- single line
 
   if (spec.single) {
     const row = rows[0] ?? { key: 'single-line', values: {} };
+    const cells = spec.cells.filter(
+      (cell) => !hints?.hidden?.includes(`${line.key}.${cell.fields[0]}`),
+    );
+    const title = t(line.title);
+    // A heading that only repeats the one field's label is left out of an open section; a fold always has its title.
+    const repeats =
+      spec.cells.length === 1 &&
+      fieldLabel(spec.cells[0].fields[0]).toLocaleLowerCase() ===
+        title.toLocaleLowerCase();
+    const missing = cells.some((cell) => {
+      const name = cellField(cell, row.values);
+      return name && requiredBy(name, row.values) && !row.values[name];
+    });
+    const failed = Object.keys(problems).some((path) =>
+      path.startsWith(`lines.${line.key}.`),
+    );
+    const note =
+      editable && cells.some((cell) => inheritedText(cell.fields[0]))
+        ? t('catalogForm.inheritedNote')
+        : undefined;
+    const fieldsGrid = (
+      <div className='flex min-w-0 flex-col gap-3'>
+        {note ? (
+          <p data-slot='lines-note' className='text-xs text-muted-foreground'>
+            {note}
+          </p>
+        ) : null}
+        <div data-slot='lines-single-fields' className={FIELD_GRID}>
+          {cells.map((cell) => labelled(row, 0, cell, false, true))}
+        </div>
+      </div>
+    );
+    if (spec.fold)
+      return (
+        <section
+          ref={rootRef}
+          data-slot='lines-single'
+          aria-label={title}
+          className='@container/overlay @container/lines min-w-0'
+        >
+          {editable ? (
+            <CatalogFold
+              title={title}
+              summary={foldSummary()}
+              openAtStart={missing || failed}
+              forceOpen={failed}
+            >
+              {fieldsGrid}
+            </CatalogFold>
+          ) : (
+            <DocFold
+              view
+              title={title}
+              empty={!cells.some((cell) => cellField(cell, row.values) && row.values[cellField(cell, row.values) ?? ''])}
+            >
+              {fieldsGrid}
+            </DocFold>
+          )}
+        </section>
+      );
     return (
       <section
         ref={rootRef}
         data-slot='lines-single'
-        aria-label={t(line.title)}
-        className='@container/lines flex min-w-0 flex-col gap-3 border-t pt-5'
+        aria-label={title}
+        className='@container/overlay @container/lines flex min-w-0 flex-col gap-3'
       >
-        {/* A heading that only repeats the one field's label is left out. */}
-        {spec.cells.length === 1 &&
-        fieldLabel(spec.cells[0].fields[0]).toLocaleLowerCase() ===
-          t(line.title).toLocaleLowerCase() ? null : (
-          <h3 className='text-[13px] leading-5 font-semibold'>
-            {t(line.title)}
-          </h3>
+        {repeats ? null : (
+          <h3 className='text-[13px] leading-5 font-semibold'>{title}</h3>
         )}
-        {spec.cells
-          .filter(
-            (cell) => !hints?.hidden?.includes(`${line.key}.${cell.fields[0]}`),
-          )
-          .map((cell) => labelled(row, 0, cell))}
+        {fieldsGrid}
       </section>
     );
   }
@@ -1128,6 +1306,139 @@ export function LinesEditor({
   const hasActions = editable || reading;
 
   const footer = spec.footer?.(rows, t);
+
+  // The dense list of a `compact` table under its `tableFrom`: first cell as text on the left, second as a box on the right.
+  const compactList = Boolean(spec.compact) && !wide && !reading && rows.length > 0;
+  const compactLeft = spec.cells[0];
+  const compactRight = spec.cells[1];
+  const headingOf = (cell: LineCell) =>
+    cell.heading ? t(cell.heading) : fieldLabel(cell.fields[0]);
+  const compactRow = (row: LineDraft, index: number): ReactElement => {
+    const open = opened.has(row.key);
+    const leftName = compactLeft ? cellField(compactLeft, row.values) : undefined;
+    const leftField = leftName ? fields.get(leftName) : undefined;
+    const rightName = compactRight ? cellField(compactRight, row.values) : undefined;
+    const known =
+      leftField?.type === 'catalog' && leftField.catalog && leftName
+        ? labelOf(leftField.catalog, row.values[leftName] ?? '')
+        : undefined;
+    const name = known
+      ? known.number
+        ? `${known.number} ${known.name}`
+        : known.name
+      : (leftName && row.values[leftName]) || '';
+    const restCells = spec.cells.slice(2);
+    const hasProblem = Object.keys(problems).some((path) =>
+      path.startsWith(`lines.${line.key}.${index}.`),
+    );
+    return (
+      <li
+        key={row.key}
+        data-slot={rowSlot}
+        data-line-key={row.key}
+        data-compact
+        className='min-w-0'
+      >
+        <div
+          className={cn(
+            'grid min-h-[52px] items-center gap-2 py-1',
+            open
+              ? 'grid-cols-[minmax(0,1fr)_8rem_auto]'
+              : 'grid-cols-[minmax(0,1fr)_8rem]',
+          )}
+        >
+          <button
+            type='button'
+            data-part='name'
+            aria-expanded={open}
+            aria-label={t('catalogForm.lines.openLineOf', { line: index + 1 })}
+            onClick={() => toggleCard(row.key)}
+            className={cn(
+              'min-h-11 min-w-0 cursor-pointer rounded-md px-1 text-left text-sm leading-5 break-words line-clamp-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+              !name && 'text-muted-foreground',
+              hasProblem && 'text-destructive',
+            )}
+          >
+            {name || '–'}
+          </button>
+          <div data-part={rightName} className='min-w-0'>
+            {compactRight ? cellBody(row, index, compactRight, true) : null}
+          </div>
+          {open && editable ? rowMenu(row, index) : null}
+        </div>
+        {open ? (
+          <div
+            data-slot='lines-open'
+            className={cn('mb-2 grid min-w-0 gap-3 rounded-lg bg-muted/30 p-3', 'grid-cols-1')}
+          >
+            {compactLeft ? labelled(row, index, compactLeft) : null}
+            {restCells.map((cell) => labelled(row, index, cell))}
+          </div>
+        ) : null}
+      </li>
+    );
+  };
+
+  const pager =
+    pageSize && pageCount > 1 ? (
+      <nav
+        data-slot='lines-pager'
+        aria-label={t('catalogForm.lines.pagerLabel')}
+        className='flex flex-wrap items-center justify-between gap-2 text-sm'
+      >
+        <span className='text-muted-foreground tabular-nums'>
+          {t('catalogForm.lines.pagerRange', {
+            from: (here - 1) * pageSize + 1,
+            to: Math.min(here * pageSize, visible.length),
+            total: visible.length,
+          })}
+        </span>
+        <span className='flex items-center gap-1'>
+          <Button
+            type='button'
+            variant='outline'
+            size='icon'
+            aria-label={t('catalogForm.lines.pagerPrevious')}
+            className='pointer-coarse:size-11'
+            disabled={here <= 1}
+            onClick={() => setPage(here - 1)}
+          >
+            <ChevronLeft />
+          </Button>
+          {pageSlots(here, pageCount, true, false).map((slot, at) =>
+            typeof slot === 'number' ? (
+              <Button
+                key={slot}
+                type='button'
+                variant={slot === here ? 'secondary' : 'ghost'}
+                size='icon'
+                aria-label={t('catalogForm.lines.pagerPage', { page: slot })}
+                aria-current={slot === here ? 'page' : undefined}
+                className='pointer-coarse:size-11'
+                onClick={() => setPage(slot)}
+              >
+                {slot}
+              </Button>
+            ) : (
+              <span key={`${slot}-${at}`} aria-hidden className='px-1 text-muted-foreground'>
+                …
+              </span>
+            ),
+          )}
+          <Button
+            type='button'
+            variant='outline'
+            size='icon'
+            aria-label={t('catalogForm.lines.pagerNext')}
+            className='pointer-coarse:size-11'
+            disabled={here >= pageCount}
+            onClick={() => setPage(here + 1)}
+          >
+            <ChevronRight />
+          </Button>
+        </span>
+      </nav>
+    ) : null;
 
   const rowMenu = (row: LineDraft, index: number) => {
     const number = index + 1;
@@ -1270,39 +1581,28 @@ export function LinesEditor({
   ) : null;
 
   const body = !rows.length ? (
+    // A table with no line is one sentence and its buttons, never a block with a picture (components.md, "Khối trống nhỏ").
     <div
       data-slot='lines-empty'
-      className='flex flex-col items-center gap-2 rounded-lg bg-muted/50 px-4 py-6 text-center'
+      className='flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border border-dashed px-3 py-2'
     >
-      {spec.emptyIcon ? (
-        <IconTile
-          icon={spec.emptyIcon}
-          tone={catalogModule(place.module).tone}
-          size={32}
-        />
-      ) : null}
-      <p className='text-sm font-medium'>{w('emptyTitle')}</p>
-      {editable ? (
-        <>
-          <p className='max-w-sm text-sm text-muted-foreground'>
-            {w('emptyText')}
-          </p>
-          {spec.noAdd ? null : (
-            <div className='mt-1 flex flex-wrap justify-center gap-2'>
-              <Button
-                type='button'
-                variant='outline'
-                data-part='add'
-                className='pointer-coarse:min-h-11'
-                onClick={() => addLine()}
-              >
-                <Plus aria-hidden />
-                {w('add')}
-              </Button>
-              {addMenu}
-            </div>
-          )}
-        </>
+      <p className='min-w-0 text-sm text-muted-foreground'>
+        {w('emptyTitle')}
+      </p>
+      {editable && !spec.noAdd ? (
+        <div className='flex flex-wrap gap-2'>
+          <Button
+            type='button'
+            variant='outline'
+            data-part='add'
+            className='pointer-coarse:min-h-11'
+            onClick={() => addLine()}
+          >
+            <Plus aria-hidden />
+            {w('add')}
+          </Button>
+          {addMenu}
+        </div>
       ) : null}
     </div>
   ) : (
@@ -1340,10 +1640,25 @@ export function LinesEditor({
             <span />
           </div>
         ) : null}
+        {compactList ? (
+          <div
+            aria-hidden
+            data-slot='lines-compact-head'
+            className='grid min-h-8 grid-cols-[minmax(0,1fr)_8rem] items-center gap-2 border-b px-1 text-xs text-muted-foreground'
+          >
+            <span>{compactLeft ? headingOf(compactLeft) : ''}</span>
+            <span className='text-right'>
+              {compactRight ? headingOf(compactRight) : ''}
+            </span>
+          </div>
+        ) : null}
         <ul
-          className={cn('flex min-w-0 flex-col', wide ? 'divide-y' : 'gap-3')}
+          className={cn(
+            'flex min-w-0 flex-col',
+            wide || compactList ? 'divide-y' : 'gap-3',
+          )}
         >
-          {visible.map(({ row, index }) => {
+          {onPage.map(({ row, index }) => {
             const number = index + 1;
             const summary = spec.summary?.(row.values, t);
             // A saved line without problems is a short card; one added now, or one that is wrong, is open.
@@ -1371,6 +1686,7 @@ export function LinesEditor({
                 )}
               </span>
             );
+            if (compactList) return compactRow(row, index);
             if (wide)
               return (
                 <li
@@ -1590,6 +1906,7 @@ export function LinesEditor({
           {w('noMatch', { q: query.trim() })}
         </p>
       ) : null}
+      {pager}
       {tableProblem ? (
         <FieldError id={`lines-${line.key}-error`}>{tableProblem}</FieldError>
       ) : null}
@@ -1624,19 +1941,22 @@ export function LinesEditor({
     </>
   );
 
-  return (
+  const section = (
     <section
       ref={rootRef}
       data-slot='lines-editor'
       data-wide={wide || undefined}
       aria-label={t(line.title)}
-      className='@container/lines flex min-w-0 flex-col gap-3 border-t pt-5'
+      className={cn(
+        '@container/lines flex min-w-0 flex-col gap-3',
+        !spec.fold && 'border-t pt-5',
+      )}
     >
       <div className='flex min-w-0 flex-wrap items-center justify-between gap-2'>
-        {heading}
+        {spec.fold ? <span /> : heading}
         {rows.length ? (
           <div className='flex min-w-0 flex-wrap items-center gap-2'>
-            {spec.search && rows.length >= spec.search.from ? (
+            {searchShown ? (
               <InputGroup className='w-60 pointer-coarse:h-11 max-sm:w-full'>
                 <InputGroupAddon>
                   <Search aria-hidden />
@@ -1714,6 +2034,24 @@ export function LinesEditor({
         </div>
       ) : null}
     </section>
+  );
+  if (!spec.fold) return section;
+  const failed = Object.keys(problems).some((path) =>
+    path.startsWith(`lines.${line.key}.`),
+  );
+  return editable ? (
+    <CatalogFold
+      title={t(line.title)}
+      summary={foldSummary()}
+      openAtStart={failed}
+      forceOpen={failed}
+    >
+      {section}
+    </CatalogFold>
+  ) : (
+    <DocFold view title={t(line.title)} empty={!filled}>
+      {section}
+    </DocFold>
   );
 }
 

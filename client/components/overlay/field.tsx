@@ -57,15 +57,42 @@ export function FieldError({
 }
 
 /**
- * A labelled field of an identity dialog. Most fields are required, so the exception says so: `optional` writes
- * "không bắt buộc" in small muted text on the label's own line, with no frame, so it never makes the label taller and
- * two fields in a row keep their inputs at one height; there is no `*`. Under the input there is the error, or else
- * the hint, one line. The input carries its own `id`, `aria-invalid` and `aria-describedby` (`${id}-error`, `${id}-hint`).
+ * How many parts of a four-part row a field takes (docs/design/accounting-ui.md, "Lưới bốn phần"). The row is measured in its
+ * own `@container/overlay`, not the screen: from 36rem there are four parts; narrower, two (a one-part field takes half, the
+ * rest the whole row). The grid itself is `FIELD_GRID`.
+ */
+export type FieldSpan = 1 | 2 | 3 | 4;
+
+// eslint-disable-next-line react-refresh/only-export-components -- class tables shared by every form built on the grid
+export const FIELD_SPAN: Record<FieldSpan, string> = {
+  1: 'col-span-1',
+  2: 'col-span-2',
+  3: 'col-span-2 @min-[36rem]/overlay:col-span-3',
+  4: 'col-span-2 @min-[36rem]/overlay:col-span-4',
+};
+
+/** The grid a form's fields sit in: two columns, four from 36rem of the form's own width (`@container/overlay` above it). */
+// eslint-disable-next-line react-refresh/only-export-components -- class tables shared by every form built on the grid
+export const FIELD_GRID =
+  'grid grid-cols-2 items-start gap-x-4 gap-y-4 @min-[36rem]/overlay:grid-cols-4';
+
+/**
+ * A labelled field of an identity dialog. `required` puts a small red star after the label; `optional` writes "không bắt
+ * buộc" in small muted text on the label's own line, and only while `markOptional` is on (the default, which the identity
+ * dialogs of Users and Roles keep: most of their fields are required, so the exception says so). A catalog form turns it off:
+ * most of its fields are optional, so the star marks the exception and no label carries words (owner rule, "Làm lại 2"). The
+ * words never make the label taller, so two fields in a row keep their inputs at one height. Under the input there is the
+ * error, or else the hint, one line. The input carries its own `id`, `aria-invalid` and `aria-describedby` (`${id}-error`,
+ * `${id}-hint`). `span` is the field's share of a `FIELD_GRID` row.
  */
 export function FormField({
   id,
   label,
   optional = false,
+  markOptional = true,
+  required = false,
+  span,
+  fieldName,
   hint,
   error,
   children,
@@ -74,6 +101,13 @@ export function FormField({
   readonly id: string;
   readonly label: ReactNode;
   readonly optional?: boolean;
+  /** Whether `optional` writes its words (default). Off, an optional field says nothing. */
+  readonly markOptional?: boolean;
+  /** A red star after the label. */
+  readonly required?: boolean;
+  readonly span?: FieldSpan;
+  /** Written as `data-field`, which tests and focus helpers look for. */
+  readonly fieldName?: string;
   readonly hint?: ReactNode;
   readonly error?: ReactNode;
   readonly children: ReactNode;
@@ -83,11 +117,26 @@ export function FormField({
   return (
     <div
       data-slot='form-field'
-      className={cn('flex min-w-0 flex-col gap-1.5', className)}
+      data-field={fieldName}
+      className={cn(
+        'flex min-w-0 flex-col gap-1.5',
+        span && FIELD_SPAN[span],
+        className,
+      )}
     >
       <Label htmlFor={id} className='text-[13px] leading-5'>
         {label}
-        {optional ? (
+        {required ? (
+          <span
+            data-slot='form-required'
+            title={t('doc.required')}
+            className='font-semibold text-destructive'
+          >
+            <span aria-hidden>*</span>
+            <span className='sr-only'>{t('doc.required')}</span>
+          </span>
+        ) : null}
+        {optional && markOptional ? (
           <span className='text-xs font-normal text-muted-foreground'>
             {t('overlay.optional')}
           </span>

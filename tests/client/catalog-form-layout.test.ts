@@ -1,0 +1,114 @@
+import { describe, expect, it } from 'vitest';
+
+import { CATALOG_CONFIGS } from '../../client/pages/catalogs/config';
+import {
+  readingOrder,
+  spanOf,
+} from '../../client/pages/catalogs/field-layout';
+import {
+  CREDIT_LIMIT_SPEC,
+  ITEM_DEFAULTS_SPEC,
+  ITEM_TAX_SPEC,
+  ITEM_TAXES_SPEC,
+  MODE_ACCOUNT_SPEC,
+  PAYABLE_ACCOUNTS_SPEC,
+  PRICE_SPEC,
+  PURCHASE_TAXES_SPEC,
+  RECEIVABLE_ACCOUNTS_SPEC,
+  SALES_TAXES_SPEC,
+  TERMS_SPEC,
+} from '../../client/pages/catalogs/line-specs';
+
+// "Làm lại 4" only changes how the boxes are laid out, never which boxes there are. These are the fields of every catalog form
+// as they stood before it (the union of `form[].rows` at the commit before the change, sorted).
+const BEFORE: Record<string, string[]> = {
+  uom: ["code", "name", "wholeNumber"],
+  itemGroup: ["code", "isGroup", "name", "parentItemGroup"],
+  warehouse: ["address", "code", "name"],
+  customerGroup: ["code", "defaultPriceList", "isGroup", "name", "parentCustomerGroup", "paymentTerms"],
+  territory: ["code", "isGroup", "name", "parentTerritory"],
+  item: ["code", "defaultWarehouse", "description", "isPurchaseItem", "isSalesItem", "itemGroup", "itemType", "maxDiscount", "name", "note", "standardPrice", "uom"],
+  priceList: ["code", "name"],
+  customer: ["address", "code", "contactName", "customerGroup", "customerType", "defaultPriceList", "email", "holdReason", "isFrozen", "name", "onHold", "paymentTerms", "phone", "releaseDate", "taxId", "territory"],
+  supplierGroup: ["code", "isGroup", "name", "parentSupplierGroup", "paymentTerms"],
+  supplier: ["code", "defaultPriceList", "holdType", "isFrozen", "name", "onHold", "paymentTerms", "releaseDate", "supplierGroup", "supplierType", "taxId"],
+  paymentTerm: ["code", "creditDays", "creditMonths", "description", "discount", "discountType", "discountValidity", "discountValidityBasedOn", "dueDateBasedOn", "invoicePortion", "modeOfPayment", "name"],
+  paymentTermsTemplate: ["allocatePaymentBasedOnPaymentTerms", "code", "name"],
+  account: ["accountNumber", "accountType", "balanceMustBe", "freezeAccount", "isGroup", "name", "parentAccount", "reportType", "rootType", "taxRate"],
+  costCenter: ["costCenterNumber", "isGroup", "name", "parentCostCenter"],
+  fiscalYear: ["code", "isShortYear", "name", "yearEndDate", "yearStartDate"],
+  bank: ["code", "name", "swiftNumber", "website"],
+  modeOfPayment: ["code", "modeType", "name"],
+  bankAccount: ["bank", "bankAccountNo", "branchCode", "code", "companyAccount", "iban", "isCompanyAccount", "isCreditCard", "isDefaultAccount", "name", "party", "partyType"],
+  salesTaxesAndChargesTemplate: ["code", "isDefault", "name"],
+  purchaseTaxesAndChargesTemplate: ["code", "isDefault", "name"],
+  itemTaxTemplate: ["code", "name", "vatKind"],
+};
+
+describe('Làm lại 4 leaves no box out of a catalog form', () => {
+  it('has every catalog it had', () => {
+    expect(Object.keys(CATALOG_CONFIGS).sort()).toEqual(Object.keys(BEFORE).sort());
+  });
+
+  for (const [key, before] of Object.entries(BEFORE)) {
+    it(`${key}: the same ${before.length} fields, in groups or folds`, () => {
+      const config = CATALOG_CONFIGS[key as keyof typeof CATALOG_CONFIGS]!;
+      const after = config.form.flatMap((group) => group.rows.flat()).sort();
+      expect(after).toEqual(before);
+      // A fold needs its title, and nothing is shown twice.
+      for (const group of config.form) if (group.fold) expect(group.title).toBeTruthy();
+      expect(new Set(after).size).toBe(after.length);
+    });
+  }
+
+  it('counts the cells of every line table the same', () => {
+    const counts = Object.entries({
+      ITEM_DEFAULTS_SPEC,
+      CREDIT_LIMIT_SPEC,
+      RECEIVABLE_ACCOUNTS_SPEC,
+      PAYABLE_ACCOUNTS_SPEC,
+      MODE_ACCOUNT_SPEC,
+      ITEM_TAXES_SPEC,
+      ITEM_TAX_SPEC,
+      PRICE_SPEC,
+      TERMS_SPEC,
+      SALES_TAXES_SPEC,
+      PURCHASE_TAXES_SPEC,
+    }).map(([name, spec]) => [name, spec.cells.length]);
+    expect(Object.fromEntries(counts)).toEqual({
+      ITEM_DEFAULTS_SPEC: 7,
+      CREDIT_LIMIT_SPEC: 2,
+      RECEIVABLE_ACCOUNTS_SPEC: 2,
+      PAYABLE_ACCOUNTS_SPEC: 2,
+      MODE_ACCOUNT_SPEC: 1,
+      ITEM_TAXES_SPEC: 4,
+      ITEM_TAX_SPEC: 3,
+      PRICE_SPEC: 2,
+      TERMS_SPEC: 10,
+      SALES_TAXES_SPEC: 9,
+      PURCHASE_TAXES_SPEC: 11,
+    });
+  });
+});
+
+const field = (name: string, type: string, extra = {}) =>
+  ({ name, type, title: name, ...extra }) as never;
+
+describe('a field takes its width from its kind', () => {
+  const item = CATALOG_CONFIGS.item!;
+  it('names lead codes, and the code is one part', () => {
+    expect(readingOrder(['code', 'name'])).toEqual(['name', 'code']);
+    expect(readingOrder(['accountNumber', 'name'])).toEqual(['accountNumber', 'name']);
+    expect(spanOf(field('name', 'string'), item, true)).toBe(3);
+    expect(spanOf(field('name', 'string'), item, false)).toBe(4);
+    expect(spanOf(field('code', 'string'), item, true)).toBe(1);
+  });
+  it('a record link is two parts, a unit one, a sum of money two, a percent one, a switch one, a paragraph four', () => {
+    expect(spanOf(field('itemGroup', 'catalog', { catalog: 'itemGroup' }), item, true)).toBe(2);
+    expect(spanOf(field('uom', 'catalog', { catalog: 'uom' }), item, true)).toBe(1);
+    expect(spanOf(field('standardPrice', 'decimal'), item, true)).toBe(2);
+    expect(spanOf(field('maxDiscount', 'decimal'), item, true)).toBe(1);
+    expect(spanOf(field('isSalesItem', 'boolean'), item, true)).toBe(1);
+    expect(spanOf(field('description', 'text'), item, true)).toBe(4);
+  });
+});

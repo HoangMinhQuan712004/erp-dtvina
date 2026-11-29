@@ -7,6 +7,7 @@ import * as accountingDoc from './accounting-doc/zh-CN.js';
 import * as accountingInvoice from './accounting-invoice/zh-CN.js';
 import * as accountingOpening from './accounting-opening/zh-CN.js';
 import * as accountingPayment from './accounting-payment/zh-CN.js';
+import * as catalogForm from './catalog-form/zh-CN.js';
 import * as accountingJournal from './accounting-journal/zh-CN.js';
 import * as listToolbar from './list-toolbar/zh-CN.js';
 import * as accountingReports from './accounting-reports/zh-CN.js';
@@ -665,6 +666,7 @@ const zhCN: AppResource = {
   accountingOpening: accountingOpening.messages,
   accountingGuards: accountingOpening.guards,
   accountingPayment: accountingPayment.messages,
+  catalogForm: catalogForm.messages,
   accountingJournal: accountingJournal.messages,
   listToolbar: listToolbar.messages,
   accountingReconciliation: accountingPayment.reconciliation,

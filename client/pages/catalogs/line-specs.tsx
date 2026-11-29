@@ -224,11 +224,14 @@ export const ITEM_TAX_SPEC: LinesSpec = {
 export const MODE_ACCOUNT_SPEC: LinesSpec = {
   tableFrom: 0,
   single: true,
+  fold: true,
   cells: [{ fields: ['defaultAccount'] }],
 };
 
 export const PRICE_SPEC: LinesSpec = {
   tableFrom: 640,
+  // Under 640px a line is 52px with no label of its own, paged by 10 (12 above); the search is there from the first line.
+  compact: true,
   copy: 'catalogs.priceLines',
   ownCopy: [
     'add',
@@ -270,6 +273,7 @@ export const PRICE_SPEC: LinesSpec = {
 const partyAccounts = (receivable: boolean): LinesSpec => ({
   tableFrom: 0,
   single: true,
+  fold: true,
   cells: [
     {
       fields: ['account'],
@@ -292,8 +296,13 @@ export const PAYABLE_ACCOUNTS_SPEC = partyAccounts(false);
 export const CREDIT_LIMIT_SPEC: LinesSpec = {
   tableFrom: 0,
   single: true,
+  fold: true,
   cells: [
-    { fields: ['creditLimit'], unit: money },
+    {
+      fields: ['creditLimit'],
+      unit: money,
+      summaryLabel: 'catalogForm.short.creditLimit',
+    },
     { fields: ['overdueBillingThreshold'], unit: money },
   ],
 };
@@ -302,9 +311,11 @@ export const CREDIT_LIMIT_SPEC: LinesSpec = {
 export const ITEM_DEFAULTS_SPEC: LinesSpec = {
   tableFrom: 0,
   single: true,
+  // Seven boxes of which a person fills one or two: closed behind "Doanh thu 511, Chi phí 6417, +2".
+  fold: true,
   cells: [
-    { fields: ['incomeAccount'] },
-    { fields: ['expenseAccount'] },
+    { fields: ['incomeAccount'], summaryLabel: 'catalogForm.short.income' },
+    { fields: ['expenseAccount'], summaryLabel: 'catalogForm.short.expense' },
     { fields: ['sellingCostCenter'] },
     { fields: ['buyingCostCenter'] },
     { fields: ['defaultSupplier'] },
@@ -317,6 +328,7 @@ export const ITEM_DEFAULTS_SPEC: LinesSpec = {
 export const ITEM_TAXES_SPEC: LinesSpec = {
   tableFrom: 600,
   collapse: true,
+  fold: true,
   emptyIcon: Percent,
   cells: [
     {
