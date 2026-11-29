@@ -8,7 +8,7 @@ import { readCompanyRow, rowOf, text } from './records.js';
  * The accounting rules of the items and the item groups (docs/design/accounting-fields/khai-bao.md: Item, Item Default, Item Tax,
  * Item Group), ported from stock/doctype/item/item.py and setup/doctype/item_group/item_group.py; each comment names the lines it
  * follows. erp2 has one company, so the defaults table and the tax table hold what one company needs and `company` is no column.
- * Not made here: the fixed-asset and valuation rules of the item (item.py 433 to 448: stage 3) and the stock account check of a
+ * Not made here: the valuation rules of the item and the stock account check of a
  * default row (item.py 1923 to 1940: stock).
  */
 
@@ -58,8 +58,55 @@ function checkTemplatesOnce(rows: readonly Record<string, unknown>[]): void {
   }
 }
 
+/**
+ * item.py 433 to 448, `validate_fixed_asset`: a fixed-asset item is not kept in stock and names its category (the stock-ledger check,
+ * :441, needs the stock part); the flag stays on while an approved card of the item exists.
+ */
+async function checkFixedAsset(
+  tx: DatabaseConnection,
+  id: string | undefined,
+  values: Record<string, unknown>,
+): Promise<void> {
+  if (values.isFixedAsset === true || values.isFixedAsset === 1) {
+    if (values.itemType === 'goods')
+      throw new AccountingError(
+        'ACCOUNTING_ITEM_ASSET_STOCK',
+        'Fixed Asset Item must be a non-stock item.',
+        'itemType',
+      );
+    if (!text(values.assetCategory))
+      throw new AccountingError(
+        'ACCOUNTING_ITEM_ASSET_CATEGORY_REQUIRED',
+        'Asset Category is mandatory for Fixed Asset item.',
+        'assetCategory',
+      );
+    return;
+  }
+  if (!id) return;
+  const card = await tx.query
+    .selectFrom('assets')
+    .select(['id'])
+    .where('itemCode', '=', id)
+    .where('status', '=', 'approved')
+    .limit(1)
+    .executeTakeFirst<Record<string, unknown>>();
+  if (card)
+    throw new AccountingError(
+      'ACCOUNTING_ITEM_ASSET_EXISTS',
+      '"Is Fixed Asset" cannot be unchecked, as Asset record exists against the item.',
+      'isFixedAsset',
+    );
+}
+
 export function itemRules(): DocumentRules {
   return {
+    beforeCreate: (context, values) =>
+      checkFixedAsset(context.tx, undefined, values),
+    beforeUpdate: (context, change) =>
+      checkFixedAsset(context.tx, change.id, {
+        ...change.before,
+        ...change.values,
+      }),
     lines: async (_context, { lines }) => {
       if (lines?.itemDefaults)
         checkDefaultRows(lines.itemDefaults, 'itemDefaults');

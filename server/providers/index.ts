@@ -17,6 +17,7 @@ import BankProvider from './bank.js';
 import AccountingControlsProvider from './accounting-controls.js';
 import ForeignCurrencyProvider from './foreign-currency.js';
 import AccountingDeferredProvider from './accounting-deferred.js';
+import AssetsProvider from './assets.js';
 import BudgetProvider from './budget.js';
 import AccountingReportsProvider from './accounting-reports.js';
 import AccountingFinancialProvider from './accounting-financial.js';
@@ -51,6 +52,8 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   ForeignCurrencyProvider,
   BudgetProvider,
   AccountingDeferredProvider,
+  // The fixed assets: the card and the movement name items, locations and categories declared above (B20-1).
+  AssetsProvider,
   BankProvider,
   // The reports read the ledgers the providers above write.
   AccountingReportsProvider,

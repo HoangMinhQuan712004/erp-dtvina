@@ -52,6 +52,17 @@ export interface CompanyView {
   /** B19: the account a deferred row of a sales or purchase invoice books to when it names none (3387, 242). */
   defaultDeferredRevenueAccount: string | null;
   defaultDeferredExpenseAccount: string | null;
+  /** B20-1: the accounts of the fixed assets a category falls back to (company.json); the two disposal accounts are the TT99 split (811, 711). */
+  accumulatedDepreciationAccount: string | null;
+  depreciationExpenseAccount: string | null;
+  capitalWorkInProgressAccount: string | null;
+  assetReceivedButNotBilled: string | null;
+  disposalGainAccount: string | null;
+  disposalLossAccount: string | null;
+  /** B20-1: the cost centre depreciation books to when the card names none (`depreciation_cost_center`). */
+  depreciationCostCenter: string | null;
+  /** B20-1: kept from company.json `series_for_depreciation_entry`; erp2 numbers a journal by its numbering settings (no effect yet). */
+  seriesForDepreciationEntry: string | null;
   /** B17: the finance book a report and the ledger take when none is picked (`default_finance_book`). */
   defaultFinanceBook: string | null;
   /** B17: the revaluation makes itself every `autoErrFrequency` and its journals are approved at once when `submitErrJv`. */
@@ -88,6 +99,8 @@ export const COMPANY_FIELDS = [
   'submitErrJv',
   'roundOffCostCenter',
   'costCenter',
+  'depreciationCostCenter',
+  'seriesForDepreciationEntry',
   'creditLimit',
   'paymentTerms',
   'bookAdvancePaymentsInSeparatePartyAccount',
@@ -127,6 +140,7 @@ export function companyView(row: Record<string, unknown>): CompanyView {
     paymentTerms: text(row.paymentTerms),
     roleAllowedForFrozenEntries: text(row.roleAllowedForFrozenEntries),
     exceptionBudgetApproverRole: text(row.exceptionBudgetApproverRole),
+    seriesForDepreciationEntry: text(row.seriesForDepreciationEntry),
   };
 }
 
@@ -274,7 +288,7 @@ async function check(
       'The automatic revaluation needs how often it runs.',
       'autoErrFrequency',
     );
-  for (const field of ['roundOffCostCenter', 'costCenter'] as const) {
+  for (const field of ['roundOffCostCenter', 'costCenter', 'depreciationCostCenter'] as const) {
     const id = next[field];
     if (!id) continue;
     const row = await tx.query

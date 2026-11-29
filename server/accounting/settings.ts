@@ -57,6 +57,9 @@ export const SETTINGS_CHECKS = [
   ['automaticallyProcessDeferredAccountingEntry', true],
   ['bookDeferredEntriesViaJournalEntry', false],
   ['submitJournalEntries', false],
+  // B20-1 (gd3-tai-san.md 12, accounts_settings.json): depreciation is booked by the job on its own; the month is cut by the days of the year.
+  ['bookAssetDepreciationEntryAutomatically', true],
+  ['calculateDeprUsingTotalDays', false],
 ] as const;
 
 /** accounts_settings.json `book_deferred_entries_based_on`: the share of a period is cut by the days it has or by whole months. */
@@ -76,6 +79,8 @@ export type RoundingChoice = (typeof ROUNDING_METHODS)[number];
 export interface SettingsView extends Record<SettingsCheck, boolean> {
   creditController: string | null;
   roleAllowedToBypassOverdueBilling: string | null;
+  /** B20-1: the role told when the depreciation job fails (`role_to_notify_on_depreciation_failure`). */
+  roleToNotifyOnDepreciationFailure: string | null;
   generalLedgerRemarksLength: number;
   receivablePayableRemarksLength: number;
   defaultAgeingRange: string;
@@ -133,6 +138,7 @@ export const SETTINGS_FIELDS: readonly string[] = [
   'creditController',
   ...SETTINGS_CHECKS.map(([name]) => name),
   'roleAllowedToBypassOverdueBilling',
+  'roleToNotifyOnDepreciationFailure',
   'generalLedgerRemarksLength',
   'receivablePayableRemarksLength',
   'defaultAgeingRange',
@@ -154,6 +160,7 @@ export function settingsView(row: Record<string, unknown>): SettingsView {
     roleAllowedToBypassOverdueBilling: text(
       row.roleAllowedToBypassOverdueBilling,
     ),
+    roleToNotifyOnDepreciationFailure: text(row.roleToNotifyOnDepreciationFailure),
     generalLedgerRemarksLength: Number(row.generalLedgerRemarksLength ?? 0),
     receivablePayableRemarksLength: Number(
       row.receivablePayableRemarksLength ?? 0,
@@ -253,6 +260,7 @@ export async function updateSettings(
   for (const name of [
     'creditController',
     'roleAllowedToBypassOverdueBilling',
+    'roleToNotifyOnDepreciationFailure',
   ] as const)
     if (after[name] && !context.roles.has(after[name]))
       throw new AccountingError(

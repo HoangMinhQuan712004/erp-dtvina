@@ -353,6 +353,26 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
         default: false,
       }),
       noOfMonthsExp: field('noOfMonthsExp', { type: 'integer', min: 0 }),
+      // item.json (B20-1): an item that is a fixed asset, the category its cards take, whether a purchase makes the cards by itself,
+      // and the naming series (kept as text; erp2 numbers the cards by its numbering settings).
+      isFixedAsset: field('isFixedAsset', {
+        type: 'boolean',
+        default: false,
+        filterable: true,
+      }),
+      assetCategory: link('assetCategory'),
+      assetNamingSeries: field('assetNamingSeries', {
+        type: 'string',
+        maxLength: 64,
+      }),
+      autoCreateAssets: field('autoCreateAssets', {
+        type: 'boolean',
+        default: false,
+      }),
+      isGroupedAsset: field('isGroupedAsset', {
+        type: 'boolean',
+        default: false,
+      }),
     },
     [
       ...itemDefaultLines('itemDefaults', 'itemDefaultRows'),

@@ -20,6 +20,7 @@ import * as accountingB18Ui from './accounting-b18-ui/vi-VN.js';
 import * as accountingB16Ui from './accounting-b16-ui/vi-VN.js';
 import * as accountingB18 from './accounting-b18/vi-VN.js';
 import * as accountingB19 from './accounting-b19/vi-VN.js';
+import * as accountingB20 from './accounting-b20/vi-VN.js';
 import * as accountingPeriod from './accounting-period/vi-VN.js';
 import * as accountingB16P2 from './accounting-b16-p2/vi-VN.js';
 import * as accountingDoc from './accounting-doc/vi-VN.js';
@@ -1447,6 +1448,7 @@ const viVN: AppResource = {
       warehouse: 'Kho',
       customerGroup: 'Nhóm khách hàng',
       ...accountingB17.catalogTypes,
+      ...accountingB20.catalogTypes,
       territory: 'Khu vực',
       item: 'Mặt hàng',
       priceList: 'Bảng giá',
@@ -1469,6 +1471,7 @@ const viVN: AppResource = {
       ...accountingPeriod.catalogFields,
       ...accountingDimension.catalogFields,
       ...accountingB15.catalogFields,
+      ...accountingB20.catalogFields,
       ...accountingB12.catalogFields,
       name: 'Tên',
       address: 'Địa chỉ',
@@ -2024,6 +2027,7 @@ const viVN: AppResource = {
       ...accountingB17.errors,
       ...accountingB18.errors,
       ...accountingB19.errors,
+      ...accountingB20.errors,
       ACCOUNTING_SI_PARTY_BLOCKED:
         'Khách hàng này đang bị chặn lập hoá đơn bán.',
       ACCOUNTING_SI_NO_FISCAL_YEAR:
@@ -3502,6 +3506,11 @@ const viVN: AppResource = {
     bankGuarantee: accountingB17.bankGuarantee,
     budget: accountingB18.budget,
     processDeferred: accountingB19.processDeferred,
+    asset: accountingB20.asset,
+    assetMovement: accountingB20.assetMovement,
+    assetCategory: accountingB20.assetCategory,
+    assetShiftFactor: accountingB20.assetShiftFactor,
+    assetFinanceBook: accountingB20.assetFinanceBook,
     budgetScreen: accountingB18Ui.budgetScreen,
     budgetReport: accountingB18Ui.budgetReport,
     budgetNotice: accountingB18Ui.budgetNotice,

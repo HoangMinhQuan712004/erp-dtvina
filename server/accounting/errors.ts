@@ -11,6 +11,7 @@ import { DUNNING_ERRORS } from './dunning-errors.js';
 import { REPOST_ERRORS } from './repost-errors.js';
 import { TAX_ERRORS } from './tax-errors.js';
 import { B14_ERRORS } from './b14-errors.js';
+import { ASSET_ERRORS } from './asset-errors.js';
 import { BUDGET_ERRORS } from './budget-errors.js';
 import { DEFERRED_ERRORS } from './deferred-errors.js';
 import { FX_ERRORS } from './fx-errors.js';
@@ -206,6 +207,8 @@ export const ACCOUNTING_ERRORS = {
   ...BUDGET_ERRORS,
   // Deferred revenue and expense (B19): `ACCOUNTING_DEFERRED_*`.
   ...DEFERRED_ERRORS,
+  // The fixed assets (B20-1): `ACCOUNTING_ASSET_*`.
+  ...ASSET_ERRORS,
   ...FINANCIAL_ERRORS,
   // The bank transaction, the reconciliation tool, the clearance date, the rules and the statement import (B15): `ACCOUNTING_BANK_*`.
   ...BANK_ERRORS,

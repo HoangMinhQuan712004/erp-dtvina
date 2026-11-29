@@ -1,4 +1,5 @@
 import { FX_CATALOGS } from '../accounting/fx-types.js';
+import { ASSET_CATALOGS } from '../accounting/asset-types.js';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import {
   describeNotificationTemplateChannel,
@@ -389,6 +390,8 @@ export default class AccountingProvider extends ServiceProvider<Application> {
     for (const type of DIMENSION_TYPES) this.releases.push(registry.add(type));
     // B17: the currencies, the exchange rates and the finance books (named by accounts, rows of invoices and journal entries).
     for (const type of FX_CATALOGS) this.releases.push(registry.add(type));
+    // B20-1: the asset category, the location and the shift factor (the items name the category, the cards name the location).
+    for (const type of ASSET_CATALOGS) this.releases.push(registry.add(type));
     this.releases.push(registry.add(createCostCenterAllocationType()));
     // B12: the tax category (named by the templates, by `late`) and the tax rule (which names the templates).
     this.releases.push(registry.add(TAX_CATEGORY_DECLARED));

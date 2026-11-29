@@ -18,6 +18,7 @@ import * as accountingB18Ui from './accounting-b18-ui/zh-CN.js';
 import * as accountingB16Ui from './accounting-b16-ui/zh-CN.js';
 import * as accountingB18 from './accounting-b18/zh-CN.js';
 import * as accountingB19 from './accounting-b19/zh-CN.js';
+import * as accountingB20 from './accounting-b20/zh-CN.js';
 import * as accountingPeriod from './accounting-period/zh-CN.js';
 import * as accountingB16P2 from './accounting-b16-p2/zh-CN.js';
 import * as accountingDoc from './accounting-doc/zh-CN.js';
@@ -1397,6 +1398,7 @@ const zhCN: AppResource = {
       warehouse: '仓库',
       customerGroup: '客户组',
       ...accountingB17.catalogTypes,
+      ...accountingB20.catalogTypes,
       territory: '区域',
       item: '物料',
       priceList: '价格表',
@@ -1419,6 +1421,7 @@ const zhCN: AppResource = {
       ...accountingPeriod.catalogFields,
       ...accountingDimension.catalogFields,
       ...accountingB15.catalogFields,
+      ...accountingB20.catalogFields,
       ...accountingB12.catalogFields,
       name: '名称',
       address: '地址',
@@ -1905,6 +1908,7 @@ const zhCN: AppResource = {
       ...accountingB17.errors,
       ...accountingB18.errors,
       ...accountingB19.errors,
+      ...accountingB20.errors,
       ACCOUNTING_SI_NO_FISCAL_YEAR: '记账日期不在任何会计年度内。',
       ACCOUNTING_SI_DEBIT_NOTE_AND_RETURN:
         '一张销售发票不能同时是退货和借项通知单。',
@@ -3239,6 +3243,11 @@ const zhCN: AppResource = {
     bankGuarantee: accountingB17.bankGuarantee,
     budget: accountingB18.budget,
     processDeferred: accountingB19.processDeferred,
+    asset: accountingB20.asset,
+    assetMovement: accountingB20.assetMovement,
+    assetCategory: accountingB20.assetCategory,
+    assetShiftFactor: accountingB20.assetShiftFactor,
+    assetFinanceBook: accountingB20.assetFinanceBook,
     budgetScreen: accountingB18Ui.budgetScreen,
     budgetReport: accountingB18Ui.budgetReport,
     budgetNotice: accountingB18Ui.budgetNotice,

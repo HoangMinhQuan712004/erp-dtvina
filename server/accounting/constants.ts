@@ -173,6 +173,14 @@ export const COMPANY_ACCOUNT_FIELDS: readonly string[] = [
   // B19 (company.json): where an invoice row that is deferred books its amount until the job moves it (3387 and 242 of Circular 99).
   'defaultDeferredRevenueAccount',
   'defaultDeferredExpenseAccount',
+  // B20-1 (company.json): the accounts of the fixed assets. The two disposal accounts are ours: ERPNext books the net gain or loss to one
+  // `disposal_account`, TT99 asks for 811 (the remaining value) and 711 (the proceeds) apart (gd3-tai-san.md, decision 1 of the coordinator).
+  'accumulatedDepreciationAccount',
+  'depreciationExpenseAccount',
+  'capitalWorkInProgressAccount',
+  'assetReceivedButNotBilled',
+  'disposalGainAccount',
+  'disposalLossAccount',
 ];
 
 /**
@@ -202,6 +210,12 @@ export const DEFAULT_ACCOUNT_BY_FILE: readonly string[] = [
   'unrealizedExchangeGainLossAccount',
   'defaultDeferredRevenueAccount',
   'defaultDeferredExpenseAccount',
+  'accumulatedDepreciationAccount',
+  'depreciationExpenseAccount',
+  'capitalWorkInProgressAccount',
+  'assetReceivedButNotBilled',
+  'disposalGainAccount',
+  'disposalLossAccount',
 ];
 
 /** snake_case ERPNext fieldname → the camelCase column (`write_off_account` → `writeOffAccount`). */
