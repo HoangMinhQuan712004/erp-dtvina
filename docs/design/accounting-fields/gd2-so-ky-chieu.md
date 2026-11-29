@@ -1131,7 +1131,7 @@ Thứ tự theo kế hoạch ([accounting-completion-plan.md](../accounting-comp
 - việc nền kết chuyển và việc huỷ (mục 1.3, 1.4);
 - báo cáo bảng cân đối số phát sinh đọc số dư đóng sổ (mục 11); cài đặt `ignoreAccountClosingBalance`, `pcvJobTimeout`; phần còn lại của sổ bất biến (8.3).
 - Phụ thuộc: không cần B11 xong trước, vì bảng số dư đóng sổ đã có sẵn cột chiều và `project` (cột `project` là chuỗi hay khoá danh mục tuỳ quyết định ở "Chỗ chưa chắc" mục 4).
-- **Đã build phần máy chủ (2026-11-29, B10 GĐ2):** mọi mục trên, kèm route tiến trình và chạy lại (`.agents/rules/accounting.md`, mục "Kỳ kế toán, phiếu kết chuyển…"). Chưa có giao diện (U11).
+- **Đã build phần máy chủ (2026-11-29, B10 GĐ2):** mọi mục trên, kèm route tiến trình và chạy lại (`.agents/rules/accounting.md`, mục "Kỳ kế toán, phiếu kết chuyển…"). Giao diện U11-B10 đã build (2026-11-29): kỳ kế toán, phiếu kết chuyển có tiến độ theo ngày và "Chạy tiếp", hai cài đặt mới, tuỳ chọn kết chuyển ở Bảng cân đối, chip "Bút toán đảo" ở Sổ cái (`.agents/rules/accounting.md`, mục "Màn B10 (U11)").
 
 **B11: chiều kế toán và phân bổ bộ phận** (mục 2, 3). Có thể chạy song song B10 vì chỉ chạm sổ cái từ phía đầu vào; khác nhau ở chỗ nào đụng cùng guard: cần xếp trước hoặc sau trong cùng một đợt sửa `posting.ts`.
 

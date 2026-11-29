@@ -154,6 +154,12 @@ export const CATALOG_MODULES: readonly CatalogModule[] = [
         title: 'catalogs.groups.accountingPeriods',
         places: [
           place('accounting', 'fiscalYear', 'FiscalYears', 'fiscal-years'),
+          place(
+            'accounting',
+            'accountingPeriod',
+            'AccountingPeriods',
+            'accounting-periods',
+          ),
         ],
       },
       {

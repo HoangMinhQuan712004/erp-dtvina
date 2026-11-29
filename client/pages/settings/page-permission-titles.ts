@@ -11,6 +11,8 @@ export const pagePermissionTitles: PagePermissionTitles = {
   // A journal entry's add form and drawer share their list's grant.
   accountingJournalEntriesNew: 'accountingDocument.journal.title',
   accountingJournalEntriesRecord: 'accountingDocument.journal.title',
+  accountingPeriodClosingsNew: 'accountingClosing.title',
+  accountingPeriodClosingsRecord: 'accountingClosing.title',
   // A payment entry's add form and drawer share their list's grant.
   accountingPaymentEntriesNew: 'accountingPayment.title',
   accountingPaymentEntriesRecord: 'accountingPayment.title',

@@ -63,6 +63,34 @@ describe('the filters on the URL', () => {
     });
   });
 
+  it('keeps the reversal lines and the period closing entries on unless the URL turns them off (B10)', () => {
+    const defaults = readLedgerFilters(new URLSearchParams(), 'generalLedger', NOW);
+    expect(defaults.showReversals).toBe(true);
+    expect(ledgerQuery(defaults, 'generalLedger')).not.toHaveProperty('showReversals');
+    const hidden = readLedgerFilters(
+      new URLSearchParams('showReversals=0'),
+      'generalLedger',
+      NOW,
+    );
+    expect(hidden.showReversals).toBe(false);
+    expect(ledgerQuery(hidden, 'generalLedger').showReversals).toBe('false');
+
+    const trial = readTrialFilters(new URLSearchParams(), NOW);
+    expect(trial.withPeriodClosingEntryForOpening).toBe(true);
+    expect(trial.withPeriodClosingEntryForCurrentPeriod).toBe(true);
+    expect(trialQuery(trial)).not.toHaveProperty('withPeriodClosingEntryForOpening');
+    const off = readTrialFilters(
+      new URLSearchParams(
+        'withPeriodClosingEntryForOpening=false&withPeriodClosingEntryForCurrentPeriod=false',
+      ),
+      NOW,
+    );
+    expect(trialQuery(off)).toMatchObject({
+      withPeriodClosingEntryForOpening: 'false',
+      withPeriodClosingEntryForCurrentPeriod: 'false',
+    });
+  });
+
   it('falls back to the first of last month and today, and ignores a bad day', () => {
     const filters = readLedgerFilters(
       new URLSearchParams('from=garbage'),

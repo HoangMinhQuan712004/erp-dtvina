@@ -70,6 +70,10 @@ export function useLedgerScreen(kind: LedgerScreenKind) {
           if (name === 'from' || name === 'to') {
             if (typeof value === 'string' && value) next.set(name, value);
             else next.delete(name);
+          } else if (name === 'showReversals') {
+            // On unless the URL says otherwise (the server's default), so only "off" is written.
+            if (value) next.delete(name);
+            else next.set(name, '0');
           } else if ((FLAGS as readonly string[]).includes(name)) {
             if (value) next.set(name, '1');
             else next.delete(name);

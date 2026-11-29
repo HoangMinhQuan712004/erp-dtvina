@@ -168,6 +168,14 @@ export const settings = {
     empty: '至少输入一个界限。',
   },
   remarksUnit: '字符',
+  secondsUnit: '秒',
+  immutable: {
+    title: '开启不可变总账？',
+    body:
+      '从现在起，作废单据不会删除原分录，而是在作废日期添加冲销分录。以后关闭不会改变已写入的分录，但之后作废的单据将不再保留全部痕迹。',
+    keep: '暂不开启',
+    ok: '开启',
+  },
   labels: {
     previewMode: '保存草稿时检查分录',
   },
@@ -182,6 +190,10 @@ export const settings = {
     defaultAgeingRange: '递增的天数界限，用于账龄报表。',
     generalLedgerRemarksLength: '0 表示不限。',
     receivablePayableRemarksLength: '0 表示不限。',
+    ignoreAccountClosingBalance:
+      '报表读取整个总账，而不是结转凭证的关账余额。',
+    pcvJobTimeout:
+      '某一天超过这么多秒仍未完成，就由其他进程接手。',
     checkSupplierInvoiceUniqueness: '拒绝同一供应商已有的采购发票号。',
     unlinkPaymentOnCancellationOfInvoice:
       '作废发票时，与它关联的付款解除关联。',
@@ -228,6 +240,8 @@ export const search = {
     enableOverdueBillingThreshold: '往来, 逾期, 拦截销售',
     roleAllowedToBypassOverdueBilling: '往来, 逾期, 拦截销售',
     enableImmutableLedger: '不可变账簿, 冲销, 作废',
+    ignoreAccountClosingBalance: '结转, 关账余额, 报表, 试算平衡表',
+    pcvJobTimeout: '结转, 后台任务, 超时, 秒',
     defaultAgeingRange: '账龄, 往来, 逾期, 报表',
     accountsFrozenTillDate: '锁账, 关账, 冻结',
     roleAllowedForFrozenEntries: '锁账, 关账, 财务主管',
@@ -470,5 +484,15 @@ export const explain = {
     use: '往来账簿每行显示备注的字符数；更长的备注显示时被截断。0 表示不限。',
     change: '只改变往来账簿的显示；备注仍完整保存。',
     example: '设为 0：往来账簿显示完整备注，不论多长。',
+  },
+  ignoreAccountClosingBalance: {
+    use: '余额报表通常读取最近结转凭证的关账余额，再加上之后的部分。开启后读取整个总账。',
+    change: '只改变报表读取数据的方式：大账簿上更慢，不修改任何分录或余额。',
+    example: '已结转到 31/12：开启后试算平衡表会从 01/01 之前的所有分录重新算期初。',
+  },
+  pcvJobTimeout: {
+    use: '结转期间的每一天是一个后台任务。超过这么多秒仍在运行的任务视为进程已死并被重新接手。',
+    change: '只对之后的运行生效。设得太小，较慢的一天会被运行两次。',
+    example: '设为 3600：运行超过 1 小时的一天会被其他进程接手。',
   },
 };

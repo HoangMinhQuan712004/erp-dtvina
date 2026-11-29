@@ -2,6 +2,7 @@ import {
   BookOpenText,
   CalendarClock,
   CalendarRange,
+  CalendarX2,
   ClipboardList,
   Contact,
   CreditCard,
@@ -41,6 +42,7 @@ export type CatalogKey =
   | 'account'
   | 'costCenter'
   | 'fiscalYear'
+  | 'accountingPeriod'
   | 'paymentTerm'
   | 'paymentTermsTemplate'
   | 'supplierGroup'
@@ -123,6 +125,8 @@ export interface CatalogConfig {
   readonly switches?: readonly string[];
   /** Choice fields drawn as a search box over the choices, grouped (see `ACCOUNT_TYPE_GROUPS`). */
   readonly searchChoices?: readonly string[];
+  /** String fields that hold a role key, drawn as a choice among the roles (the exempted role of an accounting period). */
+  readonly roleFields?: readonly string[];
   /** A translation key for the search box's placeholder where it names more than code and name. */
   readonly searchHint?: string;
   /** Catalog-link fields with their own box on the toolbar, beside the Filter button; the box and its chip agree. */
@@ -487,6 +491,27 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     createAs: 'drawer',
     drawer: 'record',
   },
+  accountingPeriod: {
+    key: 'accountingPeriod',
+    noOwner: true,
+    icon: CalendarX2,
+    // accounting_period.json: the name, the two dates and the table of closed types; the role that still posts is a fold-free field.
+    columns: [
+      { field: 'name' },
+      { field: 'startDate', keep: true },
+      { field: 'endDate' },
+      { field: 'exemptedRole' },
+    ],
+    filters: ['startDate', 'endDate'],
+    card: ['startDate', 'endDate'],
+    roleFields: ['exemptedRole'],
+    defaultSort: '-startDate',
+    form: [
+      { rows: ['code', 'name', 'startDate', 'endDate', 'exemptedRole'] },
+    ],
+    createAs: 'drawer',
+    drawer: 'record',
+  },
   account: {
     key: 'account',
     icon: BookOpenText,
@@ -783,6 +808,7 @@ export const CATALOG_ICONS: Readonly<Record<CatalogKey, LucideIcon>> = {
   account: BookOpenText,
   costCenter: Landmark,
   fiscalYear: CalendarRange,
+  accountingPeriod: CalendarX2,
   paymentTerm: CalendarClock,
   paymentTermsTemplate: ClipboardList,
   supplierGroup: UsersRound,
@@ -809,6 +835,7 @@ export const CATALOG_SUBSYSTEM: Readonly<Record<CatalogKey, CatalogModuleKey>> =
     account: 'accounting',
     costCenter: 'accounting',
     fiscalYear: 'accounting',
+    accountingPeriod: 'accounting',
     paymentTerm: 'accounting',
     paymentTermsTemplate: 'accounting',
     supplierGroup: 'purchasing',

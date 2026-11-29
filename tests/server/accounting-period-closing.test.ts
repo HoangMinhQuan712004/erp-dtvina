@@ -551,6 +551,18 @@ test('a closing voucher closes profit and loss by day, writes the closing balanc
   // The entries: each profit and loss account reversed, the difference on the closing account, all on the end date.
   const entries = await entriesOf(app, id);
   expect(entries).toHaveLength(4);
+  // The voucher's "Bút toán" tab reads them through the ledger route (the voucher has no posting step list or `posting_status`).
+  const shownEntries = await call(
+    w.admin,
+    `/accounting/ledger/entries/periodClosingVoucher/${id}`,
+  );
+  expect(shownEntries.status).toBe(200);
+  expect(shownEntries.body.data.lines).toHaveLength(4);
+  expect(shownEntries.body.data.postingStatus).toBeNull();
+  expect(
+    (await call(w.stranger, `/accounting/ledger/entries/periodClosingVoucher/${id}`))
+      .status,
+  ).toBe(403);
   expect(net(entries, w.acc['31']!)).toBe(1_000_000);
   expect(net(entries, w.acc['41']!)).toBe(-600_000);
   expect(net(entries, w.acc['42']!)).toBe(-150_000);

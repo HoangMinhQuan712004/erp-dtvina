@@ -14,6 +14,16 @@ import {
   SwitchSettingRow,
   type GroupIndexItem,
 } from '#components/settings-form';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '#components/ui/alert-dialog';
 import { Button } from '#components/ui/button';
 import {
   InputGroup,
@@ -53,14 +63,17 @@ const SWITCHES = new Set([
   'mergeSimilarAccountHeads',
   'ignoreIsOpeningCheckForReporting',
   'enableImmutableLedger',
+  'ignoreAccountClosingBalance',
 ]);
 const ROLES = new Set([
   'creditController',
   'roleAllowedToBypassOverdueBilling',
 ]);
-const REMARKS = new Set([
-  'generalLedgerRemarksLength',
-  'receivablePayableRemarksLength',
+/** The rows that are a whole number with a unit word after the box: the characters of a remark, the seconds a closing day may run. */
+const REMARKS = new Map([
+  ['generalLedgerRemarksLength', 'remarksUnit'],
+  ['receivablePayableRemarksLength', 'remarksUnit'],
+  ['pcvJobTimeout', 'secondsUnit'],
 ]);
 /** The tone of an ageing chip, from the youngest debt to the oldest: green to rose. */
 const AGE_TONES = [
@@ -266,7 +279,7 @@ export default function AccountingAccountsSettingsPage(): ReactElement {
     (draft) => {
       const json: Record<string, unknown> = {};
       for (const [name, next] of Object.entries(draft)) {
-        if (name.endsWith('RemarksLength')) json[name] = Number(next || 0);
+        if (REMARKS.has(name)) json[name] = Number(next || 0);
         else json[name] = next === '' ? null : next;
       }
       return json;
@@ -284,6 +297,23 @@ export default function AccountingAccountsSettingsPage(): ReactElement {
     return found ? roleTitle(found.title, found.key) : key;
   };
   const [ageingTouched, setAgeingTouched] = useState(false);
+  // Turning the immutable ledger on asks first (decision 6 of gd2-so-ky-chieu.md): it changes how every later cancel reads in the ledger.
+  const [asking, setAsking] = useState(false);
+  const answerRef = useRef<((go: boolean) => void) | undefined>(undefined);
+  const turningOnImmutable =
+    value('enableImmutableLedger') === true &&
+    current?.enableImmutableLedger !== true;
+  const confirm = (): Promise<boolean> => {
+    if (!turningOnImmutable) return Promise.resolve(true);
+    return new Promise((resolve) => {
+      answerRef.current = (go) => {
+        answerRef.current = undefined;
+        setAsking(false);
+        resolve(go);
+      };
+      setAsking(true);
+    });
+  };
 
   const ageing = asText(value('defaultAgeingRange'));
   const ageingBad = ageing === '' || !ageingRangeIsValid(ageing);
@@ -414,7 +444,8 @@ export default function AccountingAccountsSettingsPage(): ReactElement {
           explain={explainOf(name)}
         />
       );
-    if (REMARKS.has(name))
+    if (REMARKS.has(name)) {
+      const unit = t(`accounting.settings.${REMARKS.get(name)}`);
       return (
         <SettingRow
           key={name}
@@ -423,7 +454,7 @@ export default function AccountingAccountsSettingsPage(): ReactElement {
           label={label(name)}
           hint={settingsHint(t, name)}
           changed={form.changed(name)}
-          previous={`${asText(current?.[name])} ${t('accounting.settings.remarksUnit')}`}
+          previous={`${asText(current?.[name])} ${unit}`}
           error={error(name)}
           {...explainProps(name)}
           control={
@@ -442,17 +473,18 @@ export default function AccountingAccountsSettingsPage(): ReactElement {
                   }
                 />
                 <InputGroupAddon align='inline-end' className='font-normal'>
-                  {t('accounting.settings.remarksUnit')}
+                  {unit}
                 </InputGroupAddon>
               </InputGroup>
             ) : (
               <ReadOnlyValue>
-                {`${asText(current?.[name])} ${t('accounting.settings.remarksUnit')}`}
+                {`${asText(current?.[name])} ${unit}`}
               </ReadOnlyValue>
             )
           }
         />
       );
+    }
     return null;
   };
 
@@ -511,6 +543,7 @@ export default function AccountingAccountsSettingsPage(): ReactElement {
     <AccountingSettingsPage>
       <FormFrame
         form={form}
+        confirm={confirm}
         disabled={ageingBad}
         invalid={ageingBad ? ['defaultAgeingRange'] : []}
         onRefuse={() => setAgeingTouched(true)}
@@ -543,6 +576,32 @@ export default function AccountingAccountsSettingsPage(): ReactElement {
           </SettingsLayout>
         ) : null}
       </FormFrame>
+      <AlertDialog
+        open={asking}
+        onOpenChange={(open) => {
+          if (!open) answerRef.current?.(false);
+        }}
+      >
+        <AlertDialogContent data-slot='immutable-dialog'>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t('accounting.settings.immutable.title')}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('accounting.settings.immutable.body')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            {/* "Chưa bật" has the focus: Enter never turns it on by accident. */}
+            <AlertDialogCancel autoFocus>
+              {t('accounting.settings.immutable.keep')}
+            </AlertDialogCancel>
+            <AlertDialogAction onClick={() => answerRef.current?.(true)}>
+              {t('accounting.settings.immutable.ok')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AccountingSettingsPage>
   );
 }

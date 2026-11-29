@@ -135,13 +135,16 @@ export async function ledgerEntriesOf(
   },
 ): Promise<LedgerEntries> {
   const knex = await connection.client<Knex>();
-  const header: Record<string, unknown> | undefined = await knex(
-    // The table of the type is the collection's physical name, snake case.
-    voucher.collection.replace(/[A-Z]/gu, (c) => `_${c.toLowerCase()}`),
-  )
-    .select('posting_status')
-    .where('id', voucher.id)
-    .first();
+  // The table of the type is the collection's physical name, snake case.
+  const table = voucher.collection.replace(/[A-Z]/gu, (c) => `_${c.toLowerCase()}`);
+  // The period closing voucher posts by its own path and keeps no `posting_status`: its entries read, its status is null.
+  const keepsStatus = await knex.schema.hasColumn(table, 'posting_status');
+  const header = keepsStatus
+    ? ((await knex(table)
+        .select('posting_status')
+        .where('id', voucher.id)
+        .first()) as Record<string, unknown> | undefined)
+    : undefined;
   const rows: Record<string, unknown>[] = await knex(GL_TABLE)
     .select(
       'id',

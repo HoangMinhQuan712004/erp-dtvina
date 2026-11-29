@@ -11,6 +11,7 @@ import * as accountingOpening from './accounting-opening/en-US.js';
 import * as accountingPayment from './accounting-payment/en-US.js';
 import * as catalogForm from './catalog-form/en-US.js';
 import * as accountingJournal from './accounting-journal/en-US.js';
+import * as accountingClosing from './accounting-closing/en-US.js';
 import * as listToolbar from './list-toolbar/en-US.js';
 import * as accountingReports from './accounting-reports/en-US.js';
 import * as catalogList from './catalog-list/en-US.js';
@@ -684,6 +685,7 @@ const enUS = {
   accountingPayment: accountingPayment.messages,
   catalogForm: catalogForm.messages,
   accountingJournal: accountingJournal.messages,
+  accountingClosing: accountingClosing.messages,
   listToolbar: listToolbar.messages,
   accountingReconciliation: accountingPayment.reconciliation,
   accountingReports: accountingReports.messages,
@@ -969,6 +971,15 @@ const enUS = {
       newTitle: 'New fiscal year',
       emptyTitle: 'No fiscal years yet',
       emptyText: 'Add the first fiscal year to start posting.',
+    },
+    accountingPeriod: {
+      title: 'Accounting periods',
+      description:
+        'A range of days that closes the books to the document types chosen; the person with the exempted role may still post.',
+      new: 'Add accounting period',
+      newTitle: 'New accounting period',
+      emptyTitle: 'No accounting periods yet',
+      emptyText: 'Add a period to close the books by date for the document types.',
     },
     paymentTerm: {
       title: 'Payment terms',
@@ -2202,8 +2213,7 @@ const enUS = {
         'The party or account does not match the referenced document.',
       ACCOUNTING_JE_REFERENCE_OUTSTANDING:
         'The amount is more than the outstanding amount of the referenced document.',
-      ACCOUNTING_JE_REFERENCE_BLOCKED:
-        'The referenced invoice is on hold.',
+      ACCOUNTING_JE_REFERENCE_BLOCKED: 'The referenced invoice is on hold.',
       ACCOUNTING_JE_ORDER_DIRECTION:
         'A sales order can be referred to on the credit side only, a purchase order on the debit side only.',
       ACCOUNTING_JE_ORDER_STATE:
@@ -3585,6 +3595,8 @@ const enUS = {
           'Block sales invoices for customers overdue',
         roleAllowedToBypassOverdueBilling:
           'Role allowed to bypass the overdue block',
+        ignoreAccountClosingBalance: 'Ignore closing balances in reports',
+        pcvJobTimeout: 'Closing job timeout',
         showBalanceInCoa: 'Show balances in the chart of accounts',
         mergeSimilarAccountHeads: 'Merge lines of the same account when posting',
         ignoreIsOpeningCheckForReporting:

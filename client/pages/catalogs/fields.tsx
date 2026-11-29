@@ -60,6 +60,7 @@ import { catalogModule, type CatalogPlace } from './modules.js';
 import { capitalized, fieldId, useCatalogNoun } from './noun.js';
 import { CATALOG_PARTS } from './parts.js';
 import { useInheritedHints } from './inherited.js';
+import { RoleField } from '../settings/accounting/form.js';
 
 export { ChoiceField, DaysInput, PercentInput, YesNoField };
 
@@ -383,6 +384,16 @@ export function CatalogFields({
           label={t(
             value === 'yes' ? 'dataTable.filter.yes' : 'dataTable.filter.no',
           )}
+        />
+      );
+    else if (config.roleFields?.includes(name))
+      input = (
+        <RoleField
+          id={id}
+          label={label}
+          value={value}
+          disabled={lockedByRule}
+          onChange={shared.onChange}
         />
       );
     else if (field.type === 'choice' && config.searchChoices?.includes(name))

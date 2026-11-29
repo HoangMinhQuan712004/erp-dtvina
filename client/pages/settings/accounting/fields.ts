@@ -122,6 +122,8 @@ export const SETTINGS_GROUPS: readonly FieldGroup[] = [
       'mergeSimilarAccountHeads',
       'ignoreIsOpeningCheckForReporting',
       'enableImmutableLedger',
+      'ignoreAccountClosingBalance',
+      'pcvJobTimeout',
       'roundingMethod',
       'defaultAgeingRange',
       'generalLedgerRemarksLength',

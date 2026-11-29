@@ -98,7 +98,12 @@ function useTrialScreen() {
           if (name === 'from' || name === 'to') {
             if (typeof value === 'string' && value) next.set(name, value);
             else next.delete(name);
-          } else if (name === 'showNetValues' || name === 'showGroupAccounts') {
+          } else if (
+            name === 'showNetValues' ||
+            name === 'showGroupAccounts' ||
+            name === 'withPeriodClosingEntryForOpening' ||
+            name === 'withPeriodClosingEntryForCurrentPeriod'
+          ) {
             // On unless the URL says otherwise (ERPNext's default), so only "off" is written.
             if (value) next.delete(name);
             else next.set(name, 'false');
@@ -586,6 +591,8 @@ export function TrialBalancePage(): ReactElement {
       !filters.showNetValues,
       !filters.showGroupAccounts,
       filters.showOpeningEntries,
+      !filters.withPeriodClosingEntryForOpening,
+      !filters.withPeriodClosingEntryForCurrentPeriod,
     ].filter(Boolean).length + (filters.costCenters.length ? 1 : 0);
   const switchFilter = (
     key: string,
@@ -694,6 +701,51 @@ export function TrialBalancePage(): ReactElement {
       false,
       t('accountingReports.filters.chipOpening'),
     ),
+    // The period closing entries (B10): both on first; the chip shows while one is left out, and its x puts it back.
+    {
+      ...switchFilter(
+        'closingOpening',
+        t('accountingReports.filters.closingOpeningTitle'),
+        t('accountingReports.filters.closingOpening'),
+        filters.withPeriodClosingEntryForOpening,
+        !filters.withPeriodClosingEntryForOpening,
+        (withPeriodClosingEntryForOpening) =>
+          screen.update({ withPeriodClosingEntryForOpening }),
+        true,
+        t('accountingReports.filters.chipClosingOpening'),
+      ),
+      chips: (
+        <FilterChip
+          label=''
+          text={t('accountingReports.filters.closingOpeningOff')}
+          onRemove={() =>
+            screen.update({ withPeriodClosingEntryForOpening: true })
+          }
+        />
+      ),
+    },
+    {
+      ...switchFilter(
+        'closingPeriod',
+        t('accountingReports.filters.closingPeriodTitle'),
+        t('accountingReports.filters.closingPeriod'),
+        filters.withPeriodClosingEntryForCurrentPeriod,
+        !filters.withPeriodClosingEntryForCurrentPeriod,
+        (withPeriodClosingEntryForCurrentPeriod) =>
+          screen.update({ withPeriodClosingEntryForCurrentPeriod }),
+        true,
+        t('accountingReports.filters.chipClosingPeriod'),
+      ),
+      chips: (
+        <FilterChip
+          label=''
+          text={t('accountingReports.filters.closingPeriodOff')}
+          onRemove={() =>
+            screen.update({ withPeriodClosingEntryForCurrentPeriod: true })
+          }
+        />
+      ),
+    },
   ];
   return (
     <ReportPage

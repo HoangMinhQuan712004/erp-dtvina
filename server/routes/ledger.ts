@@ -18,6 +18,7 @@ import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
 import { balancesByNode } from '../accounting/balances.js';
+import { PCV_TYPE } from '../accounting/period.js';
 import {
   ledgerEntriesOf,
   nameLedgerLines,
@@ -221,7 +222,9 @@ export const ledgerRoutes: AppApiRouteContribution<Application> =
         const registered = app.container
           .resolve(documentRegistryToken)
           .get(type);
-        if (!registered?.accounting)
+        // The period closing voucher has no `accounting` step list (it posts by its own path) but its entries are ledger lines
+        // of its own, so its tab reads them here like any posting document's.
+        if (!registered || (!registered.accounting && type !== PCV_TYPE))
           throw new ApiError({
             status: 'NOT_FOUND',
             reason: 'TYPE_POSTS_NOTHING',

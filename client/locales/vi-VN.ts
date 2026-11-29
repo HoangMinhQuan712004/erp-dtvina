@@ -13,6 +13,7 @@ import * as accountingOpening from './accounting-opening/vi-VN.js';
 import * as accountingPayment from './accounting-payment/vi-VN.js';
 import * as catalogForm from './catalog-form/vi-VN.js';
 import * as accountingJournal from './accounting-journal/vi-VN.js';
+import * as accountingClosing from './accounting-closing/vi-VN.js';
 import * as listToolbar from './list-toolbar/vi-VN.js';
 import * as accountingReports from './accounting-reports/vi-VN.js';
 import * as catalogList from './catalog-list/vi-VN.js';
@@ -686,6 +687,7 @@ const viVN: AppResource = {
   accountingPayment: accountingPayment.messages,
   catalogForm: catalogForm.messages,
   accountingJournal: accountingJournal.messages,
+  accountingClosing: accountingClosing.messages,
   listToolbar: listToolbar.messages,
   accountingReconciliation: accountingPayment.reconciliation,
   accountingReports: accountingReports.messages,
@@ -969,6 +971,15 @@ const viVN: AppResource = {
       newTitle: 'Năm tài chính mới',
       emptyTitle: 'Chưa có năm tài chính',
       emptyText: 'Thêm năm tài chính đầu tiên để bắt đầu ghi sổ.',
+    },
+    accountingPeriod: {
+      title: 'Kỳ kế toán',
+      description:
+        'Khoảng ngày mà sổ đóng với những loại chứng từ chọn trước; người giữ vai được miễn vẫn ghi được.',
+      new: 'Thêm kỳ kế toán',
+      newTitle: 'Kỳ kế toán mới',
+      emptyTitle: 'Chưa có kỳ kế toán',
+      emptyText: 'Thêm kỳ để đóng sổ theo ngày cho các loại chứng từ.',
     },
     paymentTerm: {
       title: 'Điều khoản thanh toán',
@@ -3569,6 +3580,8 @@ const viVN: AppResource = {
         creditController: 'Vai trò được vượt hạn mức công nợ',
         enableOverdueBillingThreshold:
           'Chặn lập hoá đơn bán khi khách nợ quá hạn',
+        ignoreAccountClosingBalance: 'Bỏ số dư đóng sổ khi lập báo cáo',
+        pcvJobTimeout: 'Thời gian chờ việc kết chuyển',
         roleAllowedToBypassOverdueBilling:
           'Vai trò được bỏ qua chặn nợ quá hạn',
         showBalanceInCoa: 'Hiện số dư trong cây tài khoản',

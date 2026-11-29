@@ -187,6 +187,14 @@ export const settings = {
     empty: 'Enter at least one limit.',
   },
   remarksUnit: 'characters',
+  secondsUnit: 'seconds',
+  immutable: {
+    title: 'Turn on the immutable ledger?',
+    body:
+      'From now on cancelling a document keeps its old entries and adds reversing entries on the cancel date. Turning it off later does not change the entries already written, but the ledger then no longer keeps every trace for documents cancelled afterwards.',
+    keep: 'Not now',
+    ok: 'Turn on',
+  },
   labels: {
     previewMode: 'Check the entries when saving a draft',
   },
@@ -206,6 +214,10 @@ export const settings = {
       'Day limits in increasing order, used in the ageing reports.',
     generalLedgerRemarksLength: '0 means no limit.',
     receivablePayableRemarksLength: '0 means no limit.',
+    ignoreAccountClosingBalance:
+      'Reports read the whole ledger instead of the closing balances of the period closing voucher.',
+    pcvJobTimeout:
+      'A day that has not finished after this many seconds is taken again by another process.',
     checkSupplierInvoiceUniqueness:
       'Refuse a purchase invoice whose number the same supplier already has.',
     unlinkPaymentOnCancellationOfInvoice:
@@ -258,6 +270,8 @@ export const search = {
     enableOverdueBillingThreshold: 'debt, overdue, block sales',
     roleAllowedToBypassOverdueBilling: 'debt, overdue, block sales',
     enableImmutableLedger: 'immutable ledger, reversal, cancel',
+    ignoreAccountClosingBalance: 'closing, closing balance, report, trial balance',
+    pcvJobTimeout: 'closing, background job, timeout, seconds',
     defaultAgeingRange: 'ageing, debt, overdue, report',
     accountsFrozenTillDate: 'lock period, close books, freeze',
     roleAllowedForFrozenEntries: 'lock period, close books, chief accountant',
@@ -528,5 +542,15 @@ export const explain = {
     change:
       'Only changes how that ledger is shown; the remark is still saved in full.',
     example: 'Set 0: the ledger shows the whole remark, however long.',
+  },
+  ignoreAccountClosingBalance: {
+    use: 'Balance reports normally read the closing balances of the latest period closing voucher and add what came after. When on, they read the whole general ledger.',
+    change: 'Only changes how reports read the data: slower on a large ledger, no entry or balance is edited.',
+    example: 'Closed to 31/12: when on, the trial balance works the opening out again from every entry before 01/01.',
+  },
+  pcvJobTimeout: {
+    use: 'Each day of the closing period is a background job. A job still running after this many seconds is taken to be dead and is taken again.',
+    change: 'Applies to later runs only. Too small and a slow day is run twice.',
+    example: 'Set 3600: a day running for over 1 hour is taken again by another process.',
   },
 };

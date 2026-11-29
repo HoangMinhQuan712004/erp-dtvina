@@ -203,6 +203,8 @@ export interface LedgerFilters {
   readonly groupBy: GroupBy;
   readonly showCancelled: boolean;
   readonly showOpeningEntries: boolean;
+  /** The reversal lines of cancelled vouchers under the immutable ledger; on unless the URL says `showReversals=0`. */
+  readonly showReversals: boolean;
 }
 
 export interface TrialFilters {
@@ -215,6 +217,9 @@ export interface TrialFilters {
   readonly showGroupAccounts: boolean;
   readonly showOpeningEntries: boolean;
   readonly showUnclosedProfitLoss: boolean;
+  /** The period closing entries are part of the opening, and of the period (both on unless the URL turns them off). */
+  readonly withPeriodClosingEntryForOpening: boolean;
+  readonly withPeriodClosingEntryForCurrentPeriod: boolean;
 }
 
 const list = (value: string | null): readonly string[] =>
@@ -259,6 +264,7 @@ export function readLedgerFilters(
           : 'none',
     showCancelled: flag(params.get('showCancelled')),
     showOpeningEntries: flag(params.get('showOpeningEntries')),
+    showReversals: params.get('showReversals') !== '0',
   };
 }
 
@@ -276,6 +282,10 @@ export function readTrialFilters(
     showGroupAccounts: params.get('showGroupAccounts') !== 'false',
     showOpeningEntries: flag(params.get('showOpeningEntries')),
     showUnclosedProfitLoss: flag(params.get('showUnclosedProfitLoss')),
+    withPeriodClosingEntryForOpening:
+      params.get('withPeriodClosingEntryForOpening') !== 'false',
+    withPeriodClosingEntryForCurrentPeriod:
+      params.get('withPeriodClosingEntryForCurrentPeriod') !== 'false',
   };
 }
 
@@ -304,6 +314,7 @@ export function ledgerQuery(
     ...(kind === 'generalLedger' ? { groupBy: filters.groupBy } : {}),
     ...(filters.showCancelled ? { showCancelled: 'true' } : {}),
     ...(filters.showOpeningEntries ? { showOpeningEntries: 'true' } : {}),
+    ...(filters.showReversals ? {} : { showReversals: 'false' }),
   };
 }
 
@@ -321,6 +332,12 @@ export function trialQuery(filters: TrialFilters): Record<string, string> {
     ...(filters.showUnclosedProfitLoss
       ? { showUnclosedProfitLoss: 'true' }
       : {}),
+    ...(filters.withPeriodClosingEntryForOpening
+      ? {}
+      : { withPeriodClosingEntryForOpening: 'false' }),
+    ...(filters.withPeriodClosingEntryForCurrentPeriod
+      ? {}
+      : { withPeriodClosingEntryForCurrentPeriod: 'false' }),
   };
 }
 

@@ -1,4 +1,4 @@
-import { Percent, Tags, Wallet } from 'lucide-react';
+import { CalendarX2, Percent, Tags, Wallet } from 'lucide-react';
 import type { ReactElement } from 'react';
 
 import type { CatalogKey } from './config.js';
@@ -219,6 +219,22 @@ export const ITEM_TAX_SPEC: LinesSpec = {
     field === 'notApplicable' && values.notApplicable === 'true'
       ? { ...values, taxRate: '0' }
       : values,
+};
+
+/**
+ * The table "Chứng từ bị đóng" of an accounting period (closed_document.json): which document types the period closes. The type
+ * is a choice among the types that can be closed (`accounting/periods/closableTypes`, the types that post plus the period closing
+ * voucher), not free text; the server describes it as a string, so the line is described again here as a choice.
+ */
+export const PERIOD_CLOSED_SPEC: LinesSpec = {
+  tableFrom: 560,
+  newLine: { closed: 'true' },
+  emptyIcon: CalendarX2,
+  quickRemove: true,
+  cells: [
+    { fields: ['documentType'], width: 'minmax(0,1fr)', need: 14, main: true },
+    { fields: ['closed'], width: '7rem', need: 7, main: true },
+  ],
 };
 
 export const MODE_ACCOUNT_SPEC: LinesSpec = {

@@ -133,6 +133,8 @@ const SETTINGS = {
   mergeSimilarAccountHeads: false,
   ignoreIsOpeningCheckForReporting: false,
   enableImmutableLedger: false,
+  ignoreAccountClosingBalance: false,
+  pcvJobTimeout: 3600,
   roundingMethod: 'bankers',
   defaultAgeingRange: '30, 60, 90, 120',
   generalLedgerRemarksLength: 200,
@@ -155,6 +157,7 @@ async function render(
     actions?: readonly string[];
     put?: (call: ApiCall) => unknown;
     company?: Record<string, unknown>;
+    settings?: Record<string, unknown>;
     /** The route state the page is reached with, as the Sơ đồ tab sends it after a load. */
     state?: unknown;
   } = {},
@@ -167,7 +170,8 @@ async function render(
     if (call.method === 'PUT') return options.put?.(call) ?? { data: {} };
     if (call.path === 'accounting/company')
       return { data: options.company ?? COMPANY };
-    if (call.path === 'accounting/settings') return { data: SETTINGS };
+    if (call.path === 'accounting/settings')
+      return { data: { ...SETTINGS, ...options.settings } };
     if (call.path === 'accounting/company/suggestions') return { data: {} };
     if (call.path.startsWith('accounting/options/')) {
       const query = (call.query ?? {}) as Record<string, string>;
@@ -286,11 +290,11 @@ describe('the rows and the search catalogue', () => {
     expect(drawn).toContain('defaultAdvancePaidAccount');
   });
 
-  it('Thiết lập draws the 20 rows in four groups, the role that bypasses the block under its switch, and each is in the catalogue', async () => {
+  it('Thiết lập draws the 22 rows in four groups, the role that bypasses the block under its switch, and each is in the catalogue', async () => {
     await render('settings');
     await loaded();
     const declared = SETTINGS_GROUPS.flatMap((group) => group.rows);
-    expect(declared).toHaveLength(20);
+    expect(declared).toHaveLength(22);
     // The overdue block is on in the fixture, so its role row is drawn under it.
     expect(new Set(rowIds())).toEqual(new Set(declared));
     expect(new Set(tabRows('accountingAccountsSettings'))).toEqual(
@@ -625,5 +629,65 @@ describe('the search finds a value that is set', () => {
     expect(
       await screen.findByRole('option', { name: /Receivable account/ }, LOAD),
     ).toBeTruthy();
+  });
+});
+
+describe('the rows of the period closing (B10)', () => {
+  it('asks before the immutable ledger is turned on, and sends nothing when it is kept off', async () => {
+    const { user, calls } = await render('settings');
+    await loaded();
+    await user.click(
+      within(row('enableImmutableLedger')).getByRole('switch'),
+    );
+    await user.click(screen.getByRole('button', { name: /^Save/ }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent(enWords.settings.immutable.title);
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: enWords.settings.immutable.keep,
+      }),
+    );
+    expect(puts(calls)).toHaveLength(0);
+
+    await user.click(screen.getByRole('button', { name: /^Save/ }));
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: enWords.settings.immutable.ok,
+      }),
+    );
+    await waitFor(() => expect(puts(calls)).toHaveLength(1));
+    expect(puts(calls)[0]!.json).toEqual({ enableImmutableLedger: true });
+  });
+
+  it('turning the immutable ledger off asks nothing', async () => {
+    const { user, calls } = await render('settings', { settings: { enableImmutableLedger: true } });
+    await loaded();
+    await user.click(
+      within(row('enableImmutableLedger')).getByRole('switch'),
+    );
+    await user.click(screen.getByRole('button', { name: /^Save/ }));
+    await waitFor(() => expect(puts(calls)).toHaveLength(1));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(puts(calls)[0]!.json).toEqual({ enableImmutableLedger: false });
+  });
+
+  it('saves the closing job timeout as a number of seconds and the closing balances switch as a flag', async () => {
+    const { user, calls } = await render('settings');
+    await loaded();
+    const box = document.getElementById(
+      'settings-pcvJobTimeout',
+    ) as HTMLInputElement;
+    expect(box.value).toBe('3600');
+    await user.clear(box);
+    await user.type(box, '1800');
+    await user.click(
+      within(row('ignoreAccountClosingBalance')).getByRole('switch'),
+    );
+    await user.click(screen.getByRole('button', { name: /^Save/ }));
+    await waitFor(() => expect(puts(calls)).toHaveLength(1));
+    expect(puts(calls)[0]!.json).toEqual({
+      pcvJobTimeout: 1800,
+      ignoreAccountClosingBalance: true,
+    });
   });
 });

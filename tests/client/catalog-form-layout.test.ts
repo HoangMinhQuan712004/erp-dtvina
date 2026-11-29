@@ -12,6 +12,7 @@ import {
   ITEM_TAXES_SPEC,
   MODE_ACCOUNT_SPEC,
   PAYABLE_ACCOUNTS_SPEC,
+  PERIOD_CLOSED_SPEC,
   PRICE_SPEC,
   PURCHASE_TAXES_SPEC,
   RECEIVABLE_ACCOUNTS_SPEC,
@@ -37,6 +38,8 @@ const BEFORE: Record<string, string[]> = {
   account: ["accountNumber", "accountType", "balanceMustBe", "freezeAccount", "isGroup", "name", "parentAccount", "reportType", "rootType", "taxRate"],
   costCenter: ["costCenterNumber", "isGroup", "name", "parentCostCenter"],
   fiscalYear: ["code", "isShortYear", "name", "yearEndDate", "yearStartDate"],
+  // Added by B10 (gd2-so-ky-chieu.md 1.1): period_name, start_date, end_date and exempted_role, with the auto code; `disabled` is the status.
+  accountingPeriod: ["code", "endDate", "exemptedRole", "name", "startDate"],
   bank: ["code", "name", "swiftNumber", "website"],
   modeOfPayment: ["code", "modeType", "name"],
   bankAccount: ["bank", "bankAccountNo", "branchCode", "code", "companyAccount", "iban", "isCompanyAccount", "isCreditCard", "isDefaultAccount", "name", "party", "partyType"],
@@ -74,6 +77,7 @@ describe('Làm lại 4 leaves no box out of a catalog form', () => {
       TERMS_SPEC,
       SALES_TAXES_SPEC,
       PURCHASE_TAXES_SPEC,
+      PERIOD_CLOSED_SPEC,
     }).map(([name, spec]) => [name, spec.cells.length]);
     expect(Object.fromEntries(counts)).toEqual({
       ITEM_DEFAULTS_SPEC: 7,
@@ -87,6 +91,8 @@ describe('Làm lại 4 leaves no box out of a catalog form', () => {
       TERMS_SPEC: 10,
       SALES_TAXES_SPEC: 9,
       PURCHASE_TAXES_SPEC: 11,
+      // closed_document.json (1.2): the document type and `closed`.
+      PERIOD_CLOSED_SPEC: 2,
     });
   });
 });

@@ -187,6 +187,14 @@ export const settings = {
     empty: 'Nhập ít nhất một mốc.',
   },
   remarksUnit: 'ký tự',
+  secondsUnit: 'giây',
+  immutable: {
+    title: 'Bật sổ bất biến?',
+    body:
+      'Từ giờ huỷ chứng từ không xoá bút toán cũ mà thêm bút toán đảo vào ngày huỷ. Tắt lại sau này không đổi các bút toán đã ghi, nhưng sổ sẽ không còn giữ nguyên dấu vết cho các chứng từ huỷ về sau.',
+    keep: 'Chưa bật',
+    ok: 'Bật sổ bất biến',
+  },
   labels: {
     previewMode: 'Kiểm bút toán ngay khi lưu nháp',
   },
@@ -205,6 +213,10 @@ export const settings = {
     defaultAgeingRange: 'Các mốc ngày tăng dần, dùng ở báo cáo tuổi nợ.',
     generalLedgerRemarksLength: '0 là không giới hạn.',
     receivablePayableRemarksLength: '0 là không giới hạn.',
+    ignoreAccountClosingBalance:
+      'Báo cáo đọc lại toàn bộ sổ thay vì số dư đã đóng của phiếu kết chuyển.',
+    pcvJobTimeout:
+      'Quá số giây này mà một ngày chưa xong thì việc kết chuyển được nhận lại.',
     checkSupplierInvoiceUniqueness:
       'Từ chối hoá đơn mua trùng số của cùng một nhà cung cấp.',
     unlinkPaymentOnCancellationOfInvoice:
@@ -260,6 +272,8 @@ export const search = {
     enableOverdueBillingThreshold: 'công nợ, quá hạn, chặn bán, nợ xấu',
     roleAllowedToBypassOverdueBilling: 'công nợ, quá hạn, chặn bán',
     enableImmutableLedger: 'sổ bất biến, đảo bút toán, huỷ chứng từ',
+    ignoreAccountClosingBalance: 'kết chuyển, số dư đóng sổ, báo cáo, bảng cân đối thử',
+    pcvJobTimeout: 'kết chuyển, việc nền, thời gian chờ, giây',
     defaultAgeingRange: 'tuổi nợ, công nợ, quá hạn, báo cáo',
     accountsFrozenTillDate: 'khoá kỳ, đóng sổ, đóng kỳ, khoá sổ',
     roleAllowedForFrozenEntries: 'khoá kỳ, đóng sổ, kế toán trưởng',
@@ -530,5 +544,15 @@ export const explain = {
     use: 'Số ký tự ghi chú hiện ở mỗi dòng sổ công nợ; ghi chú dài hơn bị cắt khi hiển thị. 0 là không giới hạn.',
     change: 'Chỉ đổi cách hiển thị sổ công nợ; ghi chú vẫn lưu đầy đủ.',
     example: 'Đặt 0: sổ công nợ hiện đủ ghi chú, dài bao nhiêu cũng hiện hết.',
+  },
+  ignoreAccountClosingBalance: {
+    use: 'Báo cáo số dư thường đọc số dư đóng sổ của phiếu kết chuyển gần nhất rồi cộng phần sau đó. Bật thì báo cáo đọc lại toàn bộ sổ cái.',
+    change: 'Chỉ đổi cách báo cáo đọc dữ liệu: chậm hơn trên sổ lớn, không sửa bút toán hay số dư nào.',
+    example: 'Đã kết chuyển đến 31/12: bật thì bảng cân đối thử tính lại số đầu kỳ từ mọi bút toán trước 01/01.',
+  },
+  pcvJobTimeout: {
+    use: 'Mỗi ngày của kỳ kết chuyển là một việc nền. Việc nào chạy quá số giây này mà chưa xong thì coi như tiến trình đã chết và được nhận lại.',
+    change: 'Chỉ áp cho các lần chạy sau. Đặt quá nhỏ thì ngày chạy lâu bị chạy lại hai lần.',
+    example: 'Đặt 3600: một ngày đang chạy quá 1 giờ được tiến trình khác nhận lại.',
   },
 };

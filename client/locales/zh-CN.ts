@@ -11,6 +11,7 @@ import * as accountingOpening from './accounting-opening/zh-CN.js';
 import * as accountingPayment from './accounting-payment/zh-CN.js';
 import * as catalogForm from './catalog-form/zh-CN.js';
 import * as accountingJournal from './accounting-journal/zh-CN.js';
+import * as accountingClosing from './accounting-closing/zh-CN.js';
 import * as listToolbar from './list-toolbar/zh-CN.js';
 import * as accountingReports from './accounting-reports/zh-CN.js';
 import * as catalogList from './catalog-list/zh-CN.js';
@@ -671,6 +672,7 @@ const zhCN: AppResource = {
   accountingPayment: accountingPayment.messages,
   catalogForm: catalogForm.messages,
   accountingJournal: accountingJournal.messages,
+  accountingClosing: accountingClosing.messages,
   listToolbar: listToolbar.messages,
   accountingReconciliation: accountingPayment.reconciliation,
   accountingReports: accountingReports.messages,
@@ -936,6 +938,14 @@ const zhCN: AppResource = {
       newTitle: '新会计年度',
       emptyTitle: '还没有会计年度',
       emptyText: '添加第一个会计年度即可开始记账。',
+    },
+    accountingPeriod: {
+      title: '会计期间',
+      description: '一段日期内，所选单据类型的账簿关闭；持有豁免角色的人仍可过账。',
+      new: '添加会计期间',
+      newTitle: '新建会计期间',
+      emptyTitle: '还没有会计期间',
+      emptyText: '添加期间，按日期对各类单据关账。',
     },
     paymentTerm: {
       title: '付款条款',
@@ -3295,6 +3305,8 @@ const zhCN: AppResource = {
         paymentTerms: '默认付款条款模板',
         defaultIncomeAccount: '默认收入科目',
         defaultExpenseAccount: '默认销货成本科目',
+        ignoreAccountClosingBalance: '报表忽略关账余额',
+        pcvJobTimeout: '结转任务超时',
         defaultDiscountAccount: '默认付款折扣科目',
         writeOffAccount: '核销科目',
         bankChargesAccount: '银行手续费科目',

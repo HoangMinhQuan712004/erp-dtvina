@@ -288,6 +288,33 @@ export function LedgerFilterBar({
         />
       ),
     },
+    // Reversal lines of cancelled vouchers (the immutable ledger): shown first; the chip shows while they are hidden.
+    {
+      key: 'showReversals',
+      kind: 'switch',
+      toggle: {
+        label: t('accountingReports.filters.chipReversals'),
+        set: (showReversals) => onChange({ showReversals }),
+        value: filters.showReversals,
+      },
+      label: t('accountingReports.filters.showReversalsTitle'),
+      hint: t('accountingReports.filters.showReversals'),
+      control: (
+        <SwitchFilter
+          label={t('accountingReports.filters.showReversalsTitle')}
+          checked={filters.showReversals}
+          onChange={(showReversals) => onChange({ showReversals })}
+        />
+      ),
+      on: !filters.showReversals,
+      chips: (
+        <FilterChip
+          label=''
+          text={t('accountingReports.filters.showReversalsOff')}
+          onRemove={() => onChange({ showReversals: true })}
+        />
+      ),
+    },
   );
   const options: ReportOption[] = [];
   if (kind === 'partyLedger')
