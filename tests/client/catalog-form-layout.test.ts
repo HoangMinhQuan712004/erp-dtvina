@@ -35,7 +35,8 @@ const BEFORE: Record<string, string[]> = {
   supplier: ["code", "defaultPriceList", "holdType", "isFrozen", "name", "onHold", "paymentTerms", "releaseDate", "supplierGroup", "supplierType", "taxCategory", "taxId"],
   paymentTerm: ["code", "creditDays", "creditMonths", "description", "discount", "discountType", "discountValidity", "discountValidityBasedOn", "dueDateBasedOn", "invoicePortion", "modeOfPayment", "name"],
   paymentTermsTemplate: ["allocatePaymentBasedOnPaymentTerms", "code", "name"],
-  account: ["accountNumber", "accountType", "balanceMustBe", "freezeAccount", "isGroup", "name", "parentAccount", "reportType", "rootType", "taxRate"],
+  // B17 added the account currency (account.json `account_currency`).
+  account: ["accountCurrency", "accountNumber", "accountType", "balanceMustBe", "freezeAccount", "isGroup", "name", "parentAccount", "reportType", "rootType", "taxRate"],
   costCenter: ["costCenterNumber", "isGroup", "name", "parentCostCenter"],
   fiscalYear: ["code", "isShortYear", "name", "yearEndDate", "yearStartDate"],
   // Added by B10 (gd2-so-ky-chieu.md 1.1): period_name, start_date, end_date and exempted_role, with the auto code; `disabled` is the status.

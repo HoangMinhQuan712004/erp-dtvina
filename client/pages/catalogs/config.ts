@@ -161,6 +161,8 @@ export interface CatalogConfig {
   readonly roleFields?: readonly string[];
   /** String fields that hold a currency code, drawn as a choice among the switched-on currencies (the pair of an exchange rate). */
   readonly currencyFields?: readonly string[];
+  /** The field that holds the currency of this record's amounts (ERPNext's `options: currency` on a Currency field): the unit of every amount names it. */
+  readonly amountCurrency?: string;
   /**
    * String fields that name a catalog the books can hang a dimension on, drawn as a choice among them: `dimension` lists the
    * catalogs a dimension can be made of (the "Document Type" of an accounting dimension), `filter` lists those and the cost
@@ -786,7 +788,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       },
       {
         title: 'catalogs.formGroups.accountClass',
-        rows: ['accountType', 'taxRate'],
+        rows: ['accountType', 'taxRate', 'accountCurrency'],
       },
       {
         title: 'catalogs.formGroups.accountControl',
@@ -804,12 +806,15 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
         ],
       },
       freezeAccount: { field: 'isGroup', filled: false },
+      // `account.json`: a group holds no money of its own, so it has no currency; a blank one is the company's.
+      accountCurrency: { field: 'isGroup', filled: false },
     },
     mandatory: {
       rootType: { field: 'parentAccount', filled: false },
       reportType: { field: 'parentAccount', filled: false },
     },
     switches: ['freezeAccount'],
+    currencyFields: ['accountCurrency'],
     searchChoices: ['accountType'],
     percent: ['taxRate'],
     createAs: 'dialog',
@@ -1257,14 +1262,18 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     columns: [
       { field: 'name' },
       { field: 'item' },
+      { field: 'currency' },
       { field: 'cost' },
       { field: 'billingInterval', keep: true },
       { field: 'billingIntervalCount' },
     ],
-    hidden: ['priceDetermination', 'priceList', 'currency', 'costCenter'],
-    filters: ['priceDetermination', 'billingInterval', 'item'],
+    hidden: ['priceDetermination', 'priceList', 'costCenter'],
+    filters: ['priceDetermination', 'billingInterval', 'item', 'currency'],
     card: ['item', 'cost'],
     money: ['cost'],
+    // subscription_plan.json: `currency` is a Link to Currency; the cost is a Currency field of that currency.
+    currencyFields: ['currency'],
+    amountCurrency: 'currency',
     depends: {
       cost: {
         field: 'priceDetermination',

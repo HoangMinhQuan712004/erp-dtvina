@@ -54,6 +54,7 @@ import {
 import { yesNoOf } from './choice-rules.js';
 import { isSwitch, readingOrder, spanOf } from './field-layout.js';
 import { ACCOUNT_TYPE_HEADINGS, ACCOUNT_TYPE_ROOTS } from './account-types.js';
+import { DocCurrencyProvider } from '../../hooks/doc-currency.js';
 import { useMoneyUnit } from '../../hooks/use-money-unit.js';
 import { CurrencyField } from './currency-field.js';
 import { ChoiceCombobox, type ChoiceGroup } from './choice-combobox.js';
@@ -124,7 +125,10 @@ export function CatalogFields({
   pickQuery,
 }: CatalogFieldsProps): ReactElement {
   const { t, i18n } = useTranslation();
-  const unit = useMoneyUnit();
+  const outerUnit = useMoneyUnit();
+  // A catalog whose amounts are in a currency of its own (a subscription plan's cost) names that currency, not the company's.
+  const ownCurrency = config.amountCurrency ? draft.values[config.amountCurrency] : undefined;
+  const unit = ownCurrency || outerUnit;
   const accountLine = useAccountLine(
     config.key === 'account' ? draft.values.parentAccount : undefined,
   );
@@ -558,7 +562,12 @@ export function CatalogFields({
           unit={unitOf(config.units[name], draft.values)}
         />
       );
-    else if (config.money?.includes(name)) input = <MoneyInput {...shared} />;
+    else if (config.money?.includes(name))
+      input = (
+        <DocCurrencyProvider currency={ownCurrency}>
+          <MoneyInput {...shared} />
+        </DocCurrencyProvider>
+      );
     else if (config.days?.includes(name)) input = <DaysInput {...shared} />;
     else if (config.percent?.includes(name))
       input = <PercentInput {...shared} />;

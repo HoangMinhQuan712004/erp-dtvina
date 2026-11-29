@@ -50,6 +50,7 @@ import {
   type BankBalance,
   type BankTransaction,
 } from './model.js';
+import { useCurrencies } from '../../../hooks/use-currencies.js';
 import { BankStatusBadge } from './status.js';
 import { refusalReason, useBankCommand } from './use-bank-command.js';
 import { VoucherDialog, type VoucherMaking } from './voucher-dialog.js';
@@ -120,6 +121,15 @@ export function BankReconciliationPage(): ReactElement {
   const money = useCallback(
     (value: number) => formatAmount(String(value), i18n.language),
     [i18n.language],
+  );
+  // A transaction in a currency other than the company's names it ("1.000 USD"); one in the company's currency reads as before.
+  const { base } = useCurrencies();
+  const moneyIn = useCallback(
+    (value: number, currency: string | null) =>
+      currency && currency !== base
+        ? `${money(value)} ${currency}`
+        : money(value),
+    [base, money],
   );
 
   const listPath = account
@@ -328,7 +338,9 @@ export function BankReconciliationPage(): ReactElement {
         },
         cell: ({ row }) => (
           <span className='tabular-nums'>
-            {row.original.withdrawal > 0 ? money(row.original.withdrawal) : ''}
+            {row.original.withdrawal > 0
+              ? moneyIn(row.original.withdrawal, row.original.currency)
+              : ''}
           </span>
         ),
       },
@@ -343,7 +355,9 @@ export function BankReconciliationPage(): ReactElement {
         },
         cell: ({ row }) => (
           <span className='tabular-nums'>
-            {row.original.deposit > 0 ? money(row.original.deposit) : ''}
+            {row.original.deposit > 0
+              ? moneyIn(row.original.deposit, row.original.currency)
+              : ''}
           </span>
         ),
       },
@@ -358,7 +372,7 @@ export function BankReconciliationPage(): ReactElement {
         },
         cell: ({ row }) => (
           <span className='font-medium tabular-nums'>
-            {money(row.original.unallocatedAmount)}
+            {moneyIn(row.original.unallocatedAmount, row.original.currency)}
           </span>
         ),
       },
@@ -376,7 +390,7 @@ export function BankReconciliationPage(): ReactElement {
         ),
       },
     ],
-    [money, t],
+    [money, moneyIn, t],
   );
 
   const card = (row: BankTransaction, select: ReactNode): ReactElement => {
@@ -412,11 +426,11 @@ export function BankReconciliationPage(): ReactElement {
               )}
             >
               <Arrow className='size-4' aria-hidden />
-              {money(sizeOf(row))}
+              {moneyIn(sizeOf(row), row.currency)}
             </span>
             <span className='text-xs text-muted-foreground tabular-nums'>
               {t('accountingBank.recon.columns.unallocated')}:{' '}
-              {money(row.unallocatedAmount)}
+              {moneyIn(row.unallocatedAmount, row.currency)}
             </span>
           </span>
         </span>

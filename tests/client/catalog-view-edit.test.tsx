@@ -138,19 +138,22 @@ describe('the form of every catalog', () => {
     territory: 4,
     item: 12,
     priceList: 2,
-    customer: 16,
+    // B12 added the tax category to the customer and supplier forms.
+    customer: 17,
     supplierGroup: 5,
-    supplier: 11,
+    supplier: 12,
     paymentTerm: 12,
     paymentTermsTemplate: 3,
-    account: 10,
+    // B17 added the account's currency.
+    account: 11,
     costCenter: 4,
     fiscalYear: 5,
     bank: 4,
     modeOfPayment: 3,
-    bankAccount: 12,
-    salesTaxesAndChargesTemplate: 3,
-    purchaseTaxesAndChargesTemplate: 3,
+    // B15 added the account type and subtype.
+    bankAccount: 14,
+    salesTaxesAndChargesTemplate: 4,
+    purchaseTaxesAndChargesTemplate: 4,
     itemTaxTemplate: 3,
   };
 

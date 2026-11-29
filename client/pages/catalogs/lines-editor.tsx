@@ -429,7 +429,7 @@ export function LinesEditor({
   // The in-place line panel of the reading table shuts on Escape, like every other overlay (no dialog traps the focus here).
   useEffect(() => {
     if (!lineOpen) return undefined;
-    const onKey = (event: KeyboardEvent) => {
+    const onKey = (event: globalThis.KeyboardEvent) => {
       if (event.key === 'Escape') setLineOpen(undefined);
     };
     document.addEventListener('keydown', onKey);

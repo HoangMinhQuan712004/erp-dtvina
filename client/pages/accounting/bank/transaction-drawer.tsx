@@ -44,6 +44,7 @@ import {
   type Suggestion,
   type VoucherKind,
 } from './model.js';
+import { useCurrencies } from '../../../hooks/use-currencies.js';
 import { refusalReason, useBankCommand } from './use-bank-command.js';
 import { VoucherDialog, type VoucherMaking } from './voucher-dialog.js';
 import { BankStatusBadge } from './status.js';
@@ -125,9 +126,12 @@ function DrawerBody({
   const { t, i18n } = useTranslation();
   const toaster = useToaster();
   const command = useBankCommand();
+  // A transaction in a currency other than the company's names it ("1.000 USD"); one in the company's currency reads as before.
+  const { base: companyCurrency } = useCurrencies();
+  const unit = txn.currency && txn.currency !== companyCurrency ? ` ${txn.currency}` : '';
   const money = useCallback(
-    (value: number) => formatAmount(String(value), i18n.language),
-    [i18n.language],
+    (value: number) => `${formatAmount(String(value), i18n.language)}${unit}`,
+    [i18n.language, unit],
   );
   const row = useMemo(
     () => ({
