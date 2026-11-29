@@ -30,7 +30,7 @@ import {
 import { readCompany } from './company.js';
 import { AccountingError } from './errors.js';
 import { numberOf, precisionOf, roundTo } from './posting-math.js';
-import { flag, text } from './records.js';
+import { flag, readCompanyRow, text } from './records.js';
 import { readSettings } from './settings.js';
 import { ACCOUNTING_SUBSYSTEM } from './types.js';
 
@@ -228,8 +228,10 @@ async function checkCurrency(tx: DatabaseConnection, header: Row): Promise<void>
     .select('a.account_currency as currency')
     .where('b.id', bankAccount)
     .first()) as Row | undefined;
-  const accountCurrency = text(found?.currency);
-  if (accountCurrency && accountCurrency !== currency)
+  // `get_account_currency`: the account's own currency, else the company's.
+  const accountCurrency =
+    text(found?.currency) ?? text((await readCompanyRow(tx)).defaultCurrency) ?? 'VND';
+  if (accountCurrency !== currency)
     refuse(
       'ACCOUNTING_BANK_CURRENCY',
       `Transaction currency: ${currency} cannot be different from Bank Account(${bankAccount}) currency: ${accountCurrency}`,

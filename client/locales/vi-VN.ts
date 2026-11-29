@@ -14,6 +14,7 @@ import * as accountingB14Ui from './accounting-b14-ui/vi-VN.js';
 import * as accountingB15Ui from './accounting-b15-ui/vi-VN.js';
 import * as accountingB15 from './accounting-b15/vi-VN.js';
 import * as accountingB16 from './accounting-b16/vi-VN.js';
+import * as accountingB17 from './accounting-b17/vi-VN.js';
 import * as accountingB16Ui from './accounting-b16-ui/vi-VN.js';
 import * as accountingPeriod from './accounting-period/vi-VN.js';
 import * as accountingB16P2 from './accounting-b16-p2/vi-VN.js';
@@ -1434,6 +1435,7 @@ const viVN: AppResource = {
       itemGroup: 'Nhóm hàng',
       warehouse: 'Kho',
       customerGroup: 'Nhóm khách hàng',
+      ...accountingB17.catalogTypes,
       territory: 'Khu vực',
       item: 'Mặt hàng',
       priceList: 'Bảng giá',
@@ -2008,6 +2010,7 @@ const viVN: AppResource = {
         'Chứng từ thanh toán không còn đủ tiền chưa phân bổ.',
       ACCOUNTING_SI_PARTY_REQUIRED: 'Hãy chọn khách hàng.',
       ACCOUNTING_SI_PARTY_DISABLED: 'Khách hàng này đã bị tắt.',
+      ...accountingB17.errors,
       ACCOUNTING_SI_PARTY_BLOCKED:
         'Khách hàng này đang bị chặn lập hoá đơn bán.',
       ACCOUNTING_SI_NO_FISCAL_YEAR:
@@ -3233,6 +3236,7 @@ const viVN: AppResource = {
         roundingAdjustment: 'Chênh lệch làm tròn',
         rowId: 'Tính trên dòng',
         salesInvoiceItem: 'Dòng hoá đơn gốc',
+        ...accountingB17.invoiceFields,
         sellingPriceList: 'Bảng giá',
         setByItemTaxTemplate: 'Do mẫu thuế mặt hàng đặt',
         setPostingTime: 'Cho sửa ngày giờ hạch toán',
@@ -3469,6 +3473,11 @@ const viVN: AppResource = {
     dunningScreen: accountingB13Ui.dunningScreen,
     paymentRequestScreen: accountingB13Ui.paymentRequestScreen,
     letterDialog: accountingB13Ui.letterDialog,
+    currency: accountingB17.currency,
+    currencyExchange: accountingB17.currencyExchange,
+    financeBook: accountingB17.financeBook,
+    exchangeRateRevaluation: accountingB17.exchangeRateRevaluation,
+    bankGuarantee: accountingB17.bankGuarantee,
     autoReconcileScreen: accountingB13Ui.autoReconcileScreen,
     b13Invoice: accountingB13Ui.b13Invoice,
     journalEntry: {
@@ -3506,6 +3515,7 @@ const viVN: AppResource = {
         accountType: 'Loại tài khoản',
         costCenter: 'Trung tâm chi phí',
         partyType: 'Loại đối tượng',
+        ...accountingB17.journalEntryFields,
         party: 'Đối tượng',
         accountCurrency: 'Tiền tệ tài khoản',
         exchangeRate: 'Tỷ giá',

@@ -363,7 +363,7 @@ test('every column of the schema that names an account is moved by a merge', asy
         )) as { table: string; column: string }[]);
   // Columns whose name mentions an account without naming one: a currency, a type, a number, a name, a flag, the mailbox accounts.
   const notReferences =
-    /account_(currency|type|number|name|id|no)$|^accounts_|^mail_|in_account_currency$|^freeze_account$|^merge_similar_account_heads$|^ignore_account_closing_balance$|^book_advance_payments_in_separate_party_account$|^is_company_account$|^is_default_account$|^bank_account$|^party_bank_account$|bank_account$|^actor_account$|^primary_for_account_id$|^default_for_account_id$|^accounting_|^account_id$|^show_balance_in_coa$|^parent_account$|^old_parent$|paid_(from|to)_account_(currency|type)$|_account_currency$/u;
+    /account_(currency|type|number|name|id|no)$|^accounts_|^mail_|in_account_currency$|^freeze_account$|^merge_similar_account_heads$|^ignore_account_closing_balance$|^book_advance_payments_in_separate_party_account$|^is_company_account$|^is_default_account$|^bank_account$|^party_bank_account$|bank_account$|^actor_account$|^primary_for_account_id$|^default_for_account_id$|^accounting_|^account_id$|^show_balance_in_coa$|^allow_multi_currency_invoices_against_single_party_account$|^parent_account$|^old_parent$|paid_(from|to)_account_(currency|type)$|_account_currency$/u;
   // Free text, not links: the names of the accounts a line is booked against, and the chart template the company was made from.
   const text = new Set([
     'companies.create_chart_of_accounts_based_on',

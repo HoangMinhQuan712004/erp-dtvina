@@ -164,6 +164,12 @@ export const COMPANY_ACCOUNT_FIELDS: readonly string[] = [
   // company.py 420 to 441: the two advance accounts are held to the company's currency too.
   'defaultAdvanceReceivedAccount',
   'defaultAdvancePaidAccount',
+  // B17 (company.json): the gain and the loss of an exchange booked when a payment settles an invoice in another currency, the one account
+  // ERPNext books both to (`exchange_gain_loss_account`, the fallback), and the account the period-end revaluation books to.
+  'exchangeGainLossAccount',
+  'exchangeGainAccount',
+  'exchangeLossAccount',
+  'unrealizedExchangeGainLossAccount',
 ];
 
 /**
@@ -188,6 +194,9 @@ export const DEFAULT_ACCOUNT_BY_FILE: readonly string[] = [
   'defaultIncomeAccount',
   'writeOffAccount',
   'bankChargesAccount',
+  'exchangeGainAccount',
+  'exchangeLossAccount',
+  'unrealizedExchangeGainLossAccount',
 ];
 
 /** snake_case ERPNext fieldname → the camelCase column (`write_off_account` → `writeOffAccount`). */

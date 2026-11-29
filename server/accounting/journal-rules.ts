@@ -1,6 +1,7 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
 import { AccountingError, type AccountingErrorReason } from './errors.js';
+import { getExchangeRate } from './fx.js';
 import { JOURNAL_LINES } from './journal-types.js';
 import type {
   JournalReferences,
@@ -353,32 +354,76 @@ export async function checkJournal(
     }
   });
 
-  // `validate_multi_currency` (:714), `set_exchange_rate` (:749), `set_amounts_in_company_currency` (:736).
-  rows.forEach((row, index) => {
+  // `validate_multi_currency` (:714), `set_exchange_rate` (:749), `set_amounts_in_company_currency` (:736): a line on an account in
+  // another currency takes its rate from the invoice it refers to, else the rate of the day (`get_exchange_rate`), unless one was typed.
+  let foreign = false;
+  for (const [index, row] of rows.entries()) {
     const account = accounts.get(text(row.account) ?? '');
     row.accountType = account?.accountType ?? null;
     const accountCurrency = account?.accountCurrency || currency;
     row.accountCurrency = accountCurrency;
-    if (accountCurrency !== currency)
-      fail(
-        'ACCOUNTING_JE_MULTI_CURRENCY',
-        `Account ${labelOf(account, String(row.account))} is in ${accountCurrency}; only ${currency} is booked until multi-currency arrives.`,
-        index,
-        'account',
-      );
-    row.exchangeRate = 1;
+    if (accountCurrency === currency) row.exchangeRate = 1;
+    else if (exempt) foreign = true;
+    else {
+      if (
+        numberOf(row.debitInAccountCurrency) ||
+        numberOf(row.creditInAccountCurrency)
+      )
+        foreign = true;
+      else if (!numberOf(row.exchangeRate)) {
+        // Nothing booked in the account's currency on this line: it has no rate to ask for (`alternate_currency`, :727).
+        row.exchangeRate = 0;
+        row.debit = 0;
+        row.credit = 0;
+        continue;
+      }
+      const typed = numberOf(row.exchangeRate);
+      const reference = text(row.referenceType);
+      const invoiced =
+        (reference === 'salesInvoice' || reference === 'purchaseInvoice') &&
+        text(row.referenceName);
+      if (!typed || typed === 1 || invoiced) {
+        let rate = 0;
+        if (invoiced) {
+          const found = await tx.query
+            .selectFrom(
+              reference === 'salesInvoice' ? 'salesInvoices' : 'purchaseInvoices',
+            )
+            .select(['conversionRate'])
+            .where('id', '=', String(row.referenceName))
+            .executeTakeFirst<Row>();
+          rate = numberOf(found?.conversionRate);
+        }
+        if (!rate && header.postingDate)
+          rate = await getExchangeRate(
+            tx,
+            accountCurrency,
+            currency,
+            header.postingDate,
+          );
+        row.exchangeRate = rate || typed;
+      }
+      if (!numberOf(row.exchangeRate))
+        fail(
+          'ACCOUNTING_JE_EXCHANGE_RATE_REQUIRED',
+          `Row ${index + 1}: Exchange Rate is mandatory (${accountCurrency} to ${currency}).`,
+          index,
+          'exchangeRate',
+        );
+    }
     if (!exempt) {
-      const debitIn = roundTo(numberOf(row.debitInAccountCurrency), precision);
+      const rowPrecision = precisionOf(accountCurrency);
+      const debitIn = roundTo(numberOf(row.debitInAccountCurrency), rowPrecision);
       const creditIn = roundTo(
         numberOf(row.creditInAccountCurrency),
-        precision,
+        rowPrecision,
       );
       row.debitInAccountCurrency = debitIn;
       row.creditInAccountCurrency = creditIn;
-      row.debit = roundTo(debitIn * 1, precision);
-      row.credit = roundTo(creditIn * 1, precision);
+      row.debit = roundTo(debitIn * numberOf(row.exchangeRate), precision);
+      row.credit = roundTo(creditIn * numberOf(row.exchangeRate), precision);
     }
-  });
+  }
 
   // `validate_debit_credit_amount` (:684) and `set_total_debit_credit` (:699).
   if (!exempt)
@@ -433,6 +478,7 @@ export async function checkJournal(
 
   const values: Record<string, unknown> = {
     isOpening: header.voucherType === 'openingEntry' ? true : header.isOpening,
+    multiCurrency: header.multiCurrency || foreign,
     totalDebit,
     totalCredit,
     difference,
@@ -556,6 +602,13 @@ async function checkReferences(
     const type = text(row.referenceType);
     const name = text(row.referenceName);
     if (!type || !name) continue;
+    // B17: the revaluation names itself on its journals, and an exchange gain or loss journal names the payment that made it: neither
+    // is an invoice or an order, so there is nothing to match them against (ERPNext's validator only reads its five types).
+    if (
+      type === 'exchangeRateRevaluation' ||
+      (exempt && type !== 'salesInvoice' && type !== 'purchaseInvoice')
+    )
+      continue;
     if (type === 'journalEntry') {
       await checkAgainstEntry(context, header, row, index, accounts);
       continue;

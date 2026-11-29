@@ -247,6 +247,7 @@ export class RunEnv {
           pcvEntries: pcv,
           costCenters: this.scope.costCenters,
           dimensions: this.scope.dimensions,
+          book: this.scope.book,
         });
       },
     );

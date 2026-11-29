@@ -8,8 +8,30 @@ import { rounded } from '@erp2/accounting-calc';
 /** The decimals of a currency's smallest unit; the ones the app knows by name, two for the rest. */
 const PRECISION: Readonly<Record<string, number>> = { VND: 0, JPY: 0, KRW: 0 };
 
-export const precisionOf = (currency: string | null | undefined): number =>
-  PRECISION[(currency ?? '').toUpperCase()] ?? 2;
+/**
+ * The precision of the catalog of currencies (`currencies.precision`), set when the application starts and when a currency is saved
+ * (`loadCurrencyPrecisions`, fx.ts). A code the catalog does not hold keeps the built-in one above.
+ */
+const CATALOG_PRECISION = new Map<string, number>();
+export function setCurrencyPrecisions(
+  rows: readonly (readonly [string, number])[],
+): void {
+  CATALOG_PRECISION.clear();
+  for (const [code, precision] of rows)
+    if (Number.isInteger(precision) && precision >= 0 && precision <= 9)
+      CATALOG_PRECISION.set(code.toUpperCase(), precision);
+}
+
+/** One currency of the catalog, when it is saved. */
+export function setCurrencyPrecision(code: string, precision: number): void {
+  if (Number.isInteger(precision) && precision >= 0 && precision <= 9)
+    CATALOG_PRECISION.set(code.toUpperCase(), precision);
+}
+
+export const precisionOf = (currency: string | null | undefined): number => {
+  const code = (currency ?? '').toUpperCase();
+  return CATALOG_PRECISION.get(code) ?? PRECISION[code] ?? 2;
+};
 
 /** How the path rounds an amount: the setting `roundingMethod` of Accounts Settings (`bankers` or `commercial`). */
 export type RoundMethod = 'bankers' | 'commercial';

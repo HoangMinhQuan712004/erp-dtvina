@@ -21,7 +21,7 @@ import {
   releaseJournalReference,
   splitJournalLine,
 } from './journal-advances.js';
-import { numberOf, roundTo } from './posting-math.js';
+import { numberOf, precisionOf, roundTo } from './posting-math.js';
 import type { PostingService } from './posting.js';
 import { readCompany } from './company.js';
 import { dateText, flag, text } from './records.js';
@@ -242,6 +242,8 @@ export async function allocateToReference(
       readonly account: string | null;
       readonly accountType: 'receivable' | 'payable';
       readonly postingDate: string | null;
+      /** B17: the rate of the voucher's currency to the company's (its `conversion_rate`); 1 in the company's currency. */
+      readonly exchangeRate?: number;
     };
   },
 ): Promise<void> {
@@ -265,7 +267,17 @@ export async function allocateToReference(
       'advances',
       { unallocated: left },
     );
-  const round = (value: number) => roundTo(value, input.precision);
+  // B17: the amounts of the payment are in the party account's currency, its base amounts at the rate of the payment's own side.
+  const receiving = text(row.paymentType) === 'receive';
+  const partyCurrency =
+    text(receiving ? row.paidFromAccountCurrency : row.paidToAccountCurrency) ?? null;
+  const partyRate =
+    numberOf(receiving ? row.sourceExchangeRate : row.targetExchangeRate) || 1;
+  const round = (value: number) =>
+    roundTo(value, partyCurrency ? precisionOf(partyCurrency) : input.precision);
+  const base = (value: number) => roundTo(value, input.precision);
+  const referenceRate = input.details.exchangeRate ?? 1;
+  const gainLoss = base(input.amount * partyRate) - base(input.amount * referenceRate);
   const existing = await tx.query
     .selectFrom(PAYMENT_LINE_TABLES.references)
     .selectAll()
@@ -283,6 +295,7 @@ export async function allocateToReference(
       .updateTable(PAYMENT_LINE_TABLES.references)
       .set({
         allocatedAmount: round(numberOf(same.allocatedAmount) + input.amount),
+        exchangeGainLoss: base(numberOf(same.exchangeGainLoss) + gainLoss),
       })
       .where('id', '=', String(same.id))
       .execute();
@@ -300,8 +313,8 @@ export async function allocateToReference(
         totalAmount: input.details.totalAmount,
         outstandingAmount: input.details.outstandingAmount,
         allocatedAmount: input.amount,
-        exchangeRate: 1,
-        exchangeGainLoss: 0,
+        exchangeRate: referenceRate,
+        exchangeGainLoss: gainLoss,
         account: input.details.account,
         accountType: input.details.accountType,
         paymentType: text(row.paymentType),
@@ -320,8 +333,8 @@ export async function allocateToReference(
     .updateTable(PAYMENT_COLLECTION)
     .set({
       totalAllocatedAmount: round(numberOf(row.totalAllocatedAmount) + input.amount),
-      baseTotalAllocatedAmount: round(
-        numberOf(row.baseTotalAllocatedAmount) + input.amount,
+      baseTotalAllocatedAmount: base(
+        numberOf(row.baseTotalAllocatedAmount) + base(input.amount * partyRate),
       ),
       unallocatedAmount: round(left - input.amount),
     })

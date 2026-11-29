@@ -39,6 +39,7 @@ import {
   type PaymentPartyType,
   type Row,
 } from './payment-types.js';
+import { getExchangeRate, missingRate } from './fx.js';
 import { numberOf, precisionOf, roundWith } from './posting-math.js';
 import { dateText, flag, readAccount, text, type AccountRow } from './records.js';
 import type { SettingsView } from './settings.js';
@@ -122,6 +123,9 @@ interface ReferenceFacts {
   readonly terms: readonly Row[];
   readonly invoiceTaxAccounts: readonly string[];
   readonly invoiceTotal: number;
+  /** B17: the rate of the voucher's currency to the company's (`conversion_rate`, the row's `exchange_rate` of a journal entry) and its currency. */
+  readonly exchangeRate: number;
+  readonly currency: string | null;
 }
 
 /** Reads, checks and fills the reference rows; returns the rows that carry an allocation, in order. */
@@ -134,6 +138,12 @@ async function checkReferences(
   partyAccount: string,
   rows: readonly Row[],
   deductionRows: readonly Row[],
+  money: {
+    /** The party account's currency and the rate the payment takes it at (`source_exchange_rate` of a receipt, `target_exchange_rate` of a payment). */
+    readonly currency: string;
+    readonly rate: number;
+    readonly base: (value: number) => number;
+  },
 ): Promise<Row[]> {
   const { tx } = ctx;
   const allowed = REFERENCE_TYPES_OF_PARTY[partyType];
@@ -209,11 +219,23 @@ async function checkReferences(
       account: partyAccount,
       accountType: partyType === 'customer' ? 'receivable' : 'payable',
       paymentType: kind,
-      exchangeRate: 1,
-      exchangeGainLoss: 0,
+      // `calculate_base_allocated_amount_for_reference`: what the payment pays in the company's currency, less what the voucher
+      // booked for the same amount; an order carries none (it has no rate of its own to differ from).
+      exchangeRate: isOrderType(t) ? money.rate : fact.exchangeRate,
+      exchangeGainLoss: isOrderType(t)
+        ? 0
+        : money.base(allocated * money.rate) -
+          money.base(allocated * fact.exchangeRate),
       reconcileEffectOn: header.postingDate,
       paymentTermDiscount: 0,
     };
+    if (fact.currency && fact.currency !== money.currency)
+      refuse(
+        'REFERENCE_CURRENCY',
+        `${n} is in ${fact.currency}; the account of the party is in ${money.currency}.`,
+        at('referenceName'),
+        { currency: fact.currency },
+      );
     if (isOrderType(t)) {
       // An order takes a prepayment: nothing is owed on it yet. `advance_voucher_*` makes the line a row of the advance ledger.
       base.totalAmount = fact.total;
@@ -337,6 +359,8 @@ async function readReference(
     termBased: false,
     invoiceTaxAccounts: [] as string[],
     invoiceTotal: 0,
+    exchangeRate: 1,
+    currency: null as string | null,
   };
   const spec = specOfType(type);
   if (spec) {
@@ -392,6 +416,8 @@ async function readReference(
       .execute<Row>();
     const total = numberOf(record.roundedTotal) || numberOf(record.grandTotal);
     return {
+      exchangeRate: numberOf(record.conversionRate) || 1,
+      currency: text(record.currency),
       total,
       outstanding: numberOf(record.outstandingAmount),
       dueDate: dateText(record.dueDate),
@@ -423,7 +449,7 @@ async function readReference(
     // `validate_journal_entry`: the entry must have a line on the party's account for this party that no voucher took yet.
     const lines = await tx.query
       .selectFrom(JOURNAL_LINES_COLLECTION)
-      .select(['debit', 'credit', 'referenceType'])
+      .select(['debit', 'credit', 'referenceType', 'exchangeRate', 'accountCurrency'])
       .where('documentId', '=', id)
       .where('account', '=', partyAccount)
       .where('party', '=', party)
@@ -451,6 +477,9 @@ async function readReference(
     const outstanding = sums.get(`${type}:${id}`)?.get(partyAccount) ?? 0;
     return {
       ...empty,
+      // The line's own rate; the journal entry has no currency of its own, the account's is the line's.
+      exchangeRate: numberOf(usable[0]?.exchangeRate) || 1,
+      currency: text(usable[0]?.accountCurrency),
       total: usable.reduce((sum, line) => sum + numberOf(line[side]), 0),
       outstanding,
       dueDate: dateText((entry).dueDate),
@@ -498,7 +527,7 @@ async function readReference(
   };
 }
 
-/** A ledger account the payment may use: not a group, in use, in the company's currency. */
+/** A ledger account the payment may use: not a group, in use (B17: in any currency). */
 async function ledgerAccount(
   ctx: PaymentContext,
   id: string | null,
@@ -515,13 +544,6 @@ async function ledgerAccount(
       field,
     );
   const row = account;
-  const currency = ctx.company.defaultCurrency;
-  if (row.accountCurrency && row.accountCurrency !== currency)
-    refuse(
-      'CURRENCY',
-      `Account ${row.name} is in ${row.accountCurrency}; a payment is in ${currency}.`,
-      field,
-    );
   return row;
 }
 
@@ -590,6 +612,8 @@ export async function checkPayment(
   const precision = precisionOf(currency);
   const roundBy = roundWith(settings.roundingMethod);
   const round = (value: number): number => roundBy(value, precision);
+  const roundIn = (code: string) => (value: number): number =>
+    roundBy(value, precisionOf(code));
 
   // ---- The kind and the date -----------------------------------------------------------------------------------------------
   const kind = text(header.paymentType) as PaymentKind | null;
@@ -743,8 +767,12 @@ export async function checkPayment(
     'ACCOUNT_REQUIRED',
     'ACCOUNT_INVALID',
   );
-  set('paidFromAccountCurrency', currency);
-  set('paidToAccountCurrency', currency);
+  // B17: each side is in its account's currency (the company's when the account names none), at the rate of the day unless one was
+  // typed (`set_source_exchange_rate`, `set_target_exchange_rate`: a company-currency side is always 1).
+  const fromCurrency = from.accountCurrency ?? currency;
+  const toCurrency = to.accountCurrency ?? currency;
+  set('paidFromAccountCurrency', fromCurrency);
+  set('paidToAccountCurrency', toCurrency);
   set('paidFromAccountType', from.accountType);
   set('paidToAccountType', to.accountType);
   if (transfer && from.id === to.id)
@@ -810,8 +838,22 @@ export async function checkPayment(
     set('bank', null);
     set('bankAccountNo', null);
   }
-  set('sourceExchangeRate', 1);
-  set('targetExchangeRate', 1);
+  const rateOf = async (code: string, name: string): Promise<number> => {
+    if (code === currency) return 1;
+    const typed = numberOf(header[name]);
+    if (typed > 0) return typed;
+    const found = await getExchangeRate(tx, code, currency, postingDate);
+    if (!(found > 0)) throw missingRate(code, currency, name);
+    return found;
+  };
+  const sourceRate = await rateOf(fromCurrency, 'sourceExchangeRate');
+  const targetRate = await rateOf(toCurrency, 'targetExchangeRate');
+  set('sourceExchangeRate', sourceRate);
+  set('targetExchangeRate', targetRate);
+  const partyRate = type === 'receive' ? sourceRate : type === 'pay' ? targetRate : 1;
+  const partyCurrency = type === 'receive' ? fromCurrency : type === 'pay' ? toCurrency : currency;
+  const roundPaid = roundIn(fromCurrency);
+  const roundReceived = roundIn(toCurrency);
 
   // `validate_transaction_reference`: a bank entry carries the bank's own number and date.
   const bankAccountRow = type === 'receive' ? to : from;
@@ -826,8 +868,14 @@ export async function checkPayment(
     );
 
   // ---- The amounts that are asked for ---------------------------------------------------------------------------------------
-  const paid = round(numberOf(header.paidAmount));
-  const askedReceived = transfer ? round(numberOf(header.receivedAmount)) : paid;
+  const paid = roundPaid(numberOf(header.paidAmount));
+  // `set_received_amount`: money that moves between two currencies arrives as the base amount over the rate of the account it enters;
+  // inside one currency a receipt or a payment receives what it pays.
+  const askedReceived = transfer
+    ? roundReceived(numberOf(header.receivedAmount))
+    : fromCurrency === toCurrency
+      ? paid
+      : roundReceived(round(paid * sourceRate) / targetRate);
   for (const [name, value] of [
     ['paidAmount', paid],
     ['receivedAmount', askedReceived],
@@ -837,7 +885,7 @@ export async function checkPayment(
     if (!value)
       refuse('AMOUNT_REQUIRED', 'The amount is required.', name);
   }
-  if (askedReceived > paid)
+  if (fromCurrency === toCurrency && askedReceived > paid)
     refuse(
       'RECEIVED_EXCEEDS_PAID',
       'The received amount cannot be greater than the paid amount.',
@@ -879,6 +927,7 @@ export async function checkPayment(
       partyAccountId as string,
       input.lines.references,
       deductions,
+      { currency: partyCurrency, rate: partyRate, base: round },
     );
     // `validate_payment_type_with_outstanding`.
     const net = references.reduce(
@@ -960,6 +1009,11 @@ export async function checkPayment(
         hasParty: party !== null,
         paidAmount: paid,
         receivedAmount: askedReceived,
+        sourceRate,
+        targetRate,
+        roundPaid,
+        roundReceived,
+        roundParty: roundIn(partyCurrency),
         allocated: references.map((row) => numberOf(row.allocatedAmount)),
         deductions: calcDeductions(),
         taxes: calcTaxes,
@@ -984,7 +1038,7 @@ export async function checkPayment(
   let calc = run();
   // `set_exchange_gain_loss`: an internal transfer that receives less than it pays carries the rest as a deduction.
   if (calc.exchangeGainLoss) {
-    const account = company.bankChargesAccount;
+    const account = company.bankChargesAccount ?? company.exchangeGainLossAccount;
     if (!account || !company.costCenter)
       refuse(
         'EXCHANGE_ACCOUNT_REQUIRED',
@@ -1020,8 +1074,22 @@ export async function checkPayment(
   set('paymentTermDiscountsCalculated', true);
   set('title', transfer ? `${from.name} - ${to.name}` : header.partyName);
   const shown = type === 'receive' ? paid : calc.receivedAmount;
-  set('inWords', moneyInWords(Math.abs(shown), currency));
-  set('baseInWords', moneyInWords(Math.abs(shown), currency));
+  set('inWords', moneyInWords(Math.abs(shown), type === 'receive' ? fromCurrency : toCurrency));
+  set(
+    'baseInWords',
+    moneyInWords(
+      Math.abs(type === 'receive' ? calc.basePaidAmount : calc.baseReceivedAmount),
+      currency,
+    ),
+  );
+  // `calculate_base_allocated_amount_for_reference`, settled once the rates and the amounts are: the gain or loss of each reference.
+  references.forEach((row, index) => {
+    if (isOrderType(String(row.referenceDoctype))) return;
+    row.exchangeGainLoss = round(
+      calc.baseAllocated[index] -
+        round(numberOf(row.allocatedAmount) * numberOf(row.exchangeRate)),
+    );
+  });
   if (!flag(header.customRemarks))
     set('remarks', remarksOf(type, header, references, deductions, currency, from, to));
   taxes.forEach((row, index) => {

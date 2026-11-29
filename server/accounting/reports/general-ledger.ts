@@ -3,6 +3,13 @@ import type { Knex } from 'knex';
 import { numberOf } from '../posting-math.js';
 import { DIMENSION_COLUMNS } from '../posting-types.js';
 import {
+  applyFinanceBook,
+  financeBookCondition,
+  type BookCondition,
+  type BookFlavour,
+  type FinanceBookFilters,
+} from './finance-book.js';
+import {
   applyDimensionFilters,
   dimensionFiltersOf,
   type DimensionFilters,
@@ -44,7 +51,7 @@ import {
  */
 export type LedgerGroupBy = 'none' | 'account' | 'party' | 'voucher';
 
-export interface LedgerFilters extends DimensionFilters {
+export interface LedgerFilters extends DimensionFilters, FinanceBookFilters {
   readonly from: string;
   readonly to: string;
   /** Account ids; a group account means its whole branch. */
@@ -209,6 +216,8 @@ export interface Plan {
   readonly costCenters: readonly string[] | null;
   /** The project and dimension filters. */
   readonly dimensions: DimensionFilters;
+  /** B17: what the finance book filter lets through (null: every line). */
+  readonly book: BookCondition | null;
   /** The lines carry `project` and `dimensions`. */
   readonly includeDimensions: boolean;
   readonly groupBy: LedgerGroupBy;
@@ -340,6 +349,8 @@ export interface PlanOverrides {
   readonly excludeClosingInPeriod?: boolean;
   /** `with_period_closing_entry_for_opening` off: they do not count in the opening either. */
   readonly excludeClosingInOpening?: boolean;
+  /** Which report's finance book condition is followed (default: the general ledger's). */
+  readonly bookFlavour?: BookFlavour;
 }
 
 export async function planLedger(
@@ -391,6 +402,7 @@ export async function planLedger(
     againstVoucher: filters.againstVoucher?.trim() || null,
     costCenters,
     dimensions: dimensionFiltersOf(filters),
+    book: await financeBookCondition(ctx, filters, overrides.bookFlavour ?? 'ledger'),
     includeDimensions: filters.includeDimensions ?? !dimensionsOff,
     groupBy,
     showCancelled: filters.showCancelled === true,
@@ -431,6 +443,7 @@ function applyBase(query: Knex.QueryBuilder, plan: Plan): Knex.QueryBuilder {
   if (plan.parties.length) query.whereIn('party', [...plan.parties]);
   if (plan.costCenters) query.whereIn('cost_center', [...plan.costCenters]);
   applyDimensionFilters(query, plan.dimensions);
+  applyFinanceBook(query, plan.book);
   if (plan.voucher) {
     const value = plan.voucher;
     query.where(function () {

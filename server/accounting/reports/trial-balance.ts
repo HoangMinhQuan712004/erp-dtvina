@@ -1,5 +1,6 @@
 import { dimensionFiltersOf } from './dimension-filter.js';
 import { precisionOf } from '../posting-math.js';
+import type { FinanceBookFilters } from './finance-book.js';
 import { applyClosingOpening, closingOpening } from './closing-balances.js';
 import { emptySums, net, planLedger, sumsOf, split } from './general-ledger.js';
 import {
@@ -24,7 +25,7 @@ import {
  * (`show_unclosed_fy_pl_balances` brings the earlier years back), opening-flag lines count in the opening, "net values" put
  * each balance on one side, a zero row stays when a row below it does not, and the total adds the roots of the tree.
  */
-export interface TrialBalanceInput {
+export interface TrialBalanceInput extends FinanceBookFilters {
   /** A fiscal year by id. Without it the year that holds `from` (or today). */
   readonly fiscalYear?: string | undefined;
   readonly from?: string | undefined;
@@ -148,10 +149,15 @@ export async function trialBalance(
       to,
       ...(input.costCenters?.length ? { costCenters: input.costCenters } : {}),
       ...dimensionFiltersOf(input),
+      ...(input.financeBook ? { financeBook: input.financeBook } : {}),
+      ...(input.includeDefaultBookEntries !== undefined
+        ? { includeDefaultBookEntries: input.includeDefaultBookEntries }
+        : {}),
       showOpeningEntries: input.showOpeningEntries === true,
     },
     {
       scope: true,
+      bookFlavour: 'statement',
       yearStart: year.start,
       keepEarlierProfitLoss: input.showUnclosedProfitLoss === true,
       excludeClosingInPeriod:
@@ -168,6 +174,7 @@ export async function trialBalance(
     yearStart: year.start,
     costCenters: input.costCenters?.length ? input.costCenters : null,
     dimensions: dimensionFiltersOf(input),
+    book: plan.book,
     withClosingEntries: input.withPeriodClosingEntryForOpening !== false,
     keepEarlierProfitLoss: input.showUnclosedProfitLoss === true,
   });

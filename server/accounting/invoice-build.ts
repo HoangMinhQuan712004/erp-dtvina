@@ -21,6 +21,7 @@ import type {
   PostingLine,
   PostingPlan,
 } from './posting-types.js';
+import { withTransaction } from './fx-lines.js';
 import { dimensionCarrier } from './dimension-values.js';
 import { dateText, flag, text } from './records.js';
 import { readSettings } from './settings.js';
@@ -304,6 +305,31 @@ export async function buildInvoiceLines(
   const own = !isReturn || !against || flag(header.updateOutstandingForSelf);
   const precision = precisionOf(company.defaultCurrency);
   const money = (value: unknown): number => roundTo(numberOf(value), precision);
+  // B17: the voucher's own currency. Every ledger line carries it with the rate and the amount in it (`set_transaction_currency_and_rate`
+  // in the gl composers); the party line also carries the amount in the party account's currency (the grand total when that account
+  // is in the invoice's currency, else the base amount).
+  const currency = text(header.currency) ?? company.defaultCurrency;
+  const docPrecision = precisionOf(currency);
+  const docMoney = (value: unknown): number =>
+    roundTo(numberOf(value), docPrecision);
+  const partyCurrency = text(header.partyAccountCurrency) ?? currency;
+  const inTransaction = (debitSide: boolean, amount: number): PostingLine =>
+    ({
+      account: '',
+      ...(debitSide
+        ? { debitInTransactionCurrency: amount }
+        : { creditInTransactionCurrency: amount }),
+    });
+  const inParty = (debitSide: boolean, amount: number): Partial<PostingLine> =>
+    partyCurrency === currency
+      ? debitSide
+        ? { debitInAccountCurrency: amount }
+        : { creditInAccountCurrency: amount }
+      : {};
+  const doc = (debitSide: boolean, amount: number): Partial<PostingLine> => {
+    const { account: _account, ...rest } = inTransaction(debitSide, amount);
+    return rest;
+  };
   // The debit side of a sales invoice is the credit side of a purchase invoice.
   const owed = (amount: number) =>
     sales ? { debit: amount } : { credit: amount };
@@ -321,10 +347,15 @@ export async function buildInvoiceLines(
   const total = rounding
     ? money(header.baseRoundedTotal)
     : money(header.baseGrandTotal);
+  const docTotal = rounding
+    ? docMoney(header.roundedTotal)
+    : docMoney(header.grandTotal);
   if (total)
     out.push({
       account: partyAccount,
       ...owed(total),
+      ...inParty(sales, docTotal),
+      ...doc(sales, docTotal),
       ...settle,
       costCenter: centre,
       ...carry(),
@@ -351,9 +382,14 @@ export async function buildInvoiceLines(
     if (!amount) continue;
     if (!sales && text(row.category) === 'valuation') continue;
     const deduct = !sales && text(row.addDeductTax) === 'deduct';
+    const docAmount =
+      bookDiscount && text(header.applyDiscountOn) === 'grandTotal'
+        ? docMoney(row.taxAmount)
+        : docMoney(row.taxAmountAfterDiscountAmount);
     taxLines.push({
       account: String(row.accountHead),
       ...(deduct ? { credit: amount } : earned(amount)),
+      ...doc(deduct ? false : !sales, docAmount),
       costCenter: text(row.costCenter) ?? centre,
       ...carry(row, 'head'),
       remarks,
@@ -380,9 +416,18 @@ export async function buildInvoiceLines(
         : money(row.baseAmount)
       : money(row.baseNetAmount);
     if (!amount) continue;
+    const docAmount = bookDiscount
+      ? distributed
+        ? docMoney(
+            numberOf(row.netAmount) + numberOf(row.distributedDiscountAmount),
+          )
+        : docMoney(row.amount)
+      : docMoney(row.netAmount);
     itemLines.push({
       account: String(row[spec.itemAccountField]),
       ...earned(amount),
+      ...doc(!sales, docAmount),
+      financeBook: text(row.financeBook),
       costCenter: text(row.costCenter) ?? centre,
       voucherDetailNo: text(row.id),
       ...carry(row, 'rowOrHead'),
@@ -403,6 +448,8 @@ export async function buildInvoiceLines(
     out.push({
       account,
       ...(sales ? { debit: loss } : { credit: loss }),
+      // The precision lost lives in the company's currency only.
+      ...doc(sales, 0),
       costCenter: roundOffCenter(company, header),
       ...carry(),
       remarks,
@@ -423,10 +470,14 @@ export async function buildInvoiceLines(
         );
         if (!amount) continue;
         const rowCentre = text(row.costCenter) ?? centre;
+        const docDiscount = docMoney(
+          numberOf(row.discountAmount) * numberOf(row.qty),
+        );
         out.push(
           {
             account,
             debit: amount,
+            ...doc(true, docDiscount),
             costCenter: rowCentre,
             voucherDetailNo: text(row.id),
             ...carry(row, 'row'),
@@ -435,6 +486,7 @@ export async function buildInvoiceLines(
           {
             account: String(row[spec.itemAccountField]),
             credit: amount,
+            ...doc(false, docDiscount),
             costCenter: rowCentre,
             voucherDetailNo: text(row.id),
             ...carry(row, 'rowOrHead'),
@@ -452,6 +504,7 @@ export async function buildInvoiceLines(
         out.push({
           account: additionalAccount,
           debit: amount,
+          ...doc(true, docMoney(header.discountAmount)),
           costCenter: centre,
           ...carry(),
           remarks,
@@ -467,10 +520,13 @@ export async function buildInvoiceLines(
     money(header.basePaidAmount)
   ) {
     const paid = money(header.basePaidAmount);
+    const docPaid = docMoney(header.paidAmount);
     out.push(
       {
         account: partyAccount,
         debit: paid,
+        ...inParty(true, docPaid),
+        ...doc(true, docPaid),
         partyType: spec.party,
         party: partyId,
         againstVoucherType: spec.type,
@@ -482,6 +538,7 @@ export async function buildInvoiceLines(
       {
         account: String(header.cashBankAccount),
         credit: paid,
+        ...doc(false, docPaid),
         costCenter: centre,
         ...carry(),
         remarks,
@@ -495,10 +552,13 @@ export async function buildInvoiceLines(
     money(header.baseWriteOffAmount)
   ) {
     const written = money(header.baseWriteOffAmount);
+    const docWritten = docMoney(header.writeOffAmount);
     out.push(
       {
         account: partyAccount,
         debit: written,
+        ...inParty(true, docWritten),
+        ...doc(true, docWritten),
         partyType: spec.party,
         party: partyId,
         againstVoucherType: spec.type,
@@ -510,6 +570,7 @@ export async function buildInvoiceLines(
       {
         account: String(header.writeOffAccount),
         credit: written,
+        ...doc(false, docWritten),
         costCenter: text(header.writeOffCostCenter) ?? centre,
         ...carry(),
         remarks,
@@ -522,12 +583,13 @@ export async function buildInvoiceLines(
     out.push({
       account: roundOffAccount(spec, company, flag(header.isOpening)),
       ...(sales ? { credit: rounding } : { debit: rounding }),
+      ...doc(!sales, docMoney(header.roundingAdjustment)),
       costCenter: roundOffCenter(company, header),
       ...carry(),
       remarks,
     });
   }
-  return out;
+  return out.map((line) => withTransaction(line, currency, conversion, docPrecision));
 }
 
 function roundOffAccount(

@@ -18,6 +18,12 @@ import {
 
 import type { CompanyView } from './company.js';
 import { AccountingError, type AccountingErrorReason } from './errors.js';
+import {
+  assertCurrency,
+  getExchangeRate,
+  missingRate,
+  sideOf,
+} from './fx.js';
 import { calcReason } from './invoice-errors.js';
 import { dueDateFinding } from './invoice-due-date.js';
 import {
@@ -230,8 +236,12 @@ export async function checkInvoice(
     header[name] = value;
     values[name] = value;
   };
-  const currency = company.defaultCurrency;
-  const precision = precisionOf(currency);
+  // The invoice's own currency is settled once the party account is known (below); until then it is the company's.
+  const companyCurrency = company.defaultCurrency;
+  let currency = companyCurrency;
+  let precision = precisionOf(currency);
+  let basePrecision = precision;
+  let conversionRate = 1;
 
   // ---- The flags ------------------------------------------------------------------------------------------------------
   const isReturn = flag(header.isReturn);
@@ -276,10 +286,6 @@ export async function checkInvoice(
   } else {
     set('companyTaxId', company.taxId);
   }
-  set('currency', currency);
-  set('conversionRate', 1);
-  set('priceListCurrency', currency);
-  set('plcConversionRate', 1);
   const priceListField = spec.priceListField;
   if (!text(header[priceListField]))
     set(
@@ -335,18 +341,51 @@ export async function checkInvoice(
       `The account must be a balance sheet ledger account of type ${spec.accountType}.`,
       spec.accountField,
     );
+  // The invoice's currency (ERPNext `set_missing_values`: the currency typed, else the party account's, else the company's) and its
+  // rate (`get_exchange_rate` of the day: selling for a sales invoice, buying for a purchase invoice; a rate typed stays).
+  const partyAccountCurrency = partyAccount.accountCurrency ?? companyCurrency;
+  let returned: Row | undefined;
+  if (isReturn && !text(header.currency) && text(header.returnAgainst))
+    returned = (await storedInvoice(tx, spec, String(header.returnAgainst))) ?? undefined;
+  currency =
+    text(header.currency) ??
+    text(returned?.currency) ??
+    (partyAccountCurrency !== companyCurrency ? partyAccountCurrency : companyCurrency);
+  await assertCurrency(tx, currency, 'currency');
+  precision = precisionOf(currency);
+  basePrecision = precisionOf(companyCurrency);
+  const side = sideOf(spec.kind);
+  if (currency === companyCurrency) conversionRate = 1;
+  else {
+    const typed = numberOf(header.conversionRate);
+    conversionRate =
+      typed > 0
+        ? typed
+        : await getExchangeRate(tx, currency, companyCurrency, postingDate, side);
+    if (!(conversionRate > 0))
+      throw missingRate(currency, companyCurrency, 'conversionRate');
+  }
+  set('currency', currency);
+  set('conversionRate', conversionRate);
+  set('priceListCurrency', currency);
+  set('plcConversionRate', 1);
+  // `validate_party_account_currency`: the receivable or payable account is in the invoice's currency; one in the company's currency
+  // serves a foreign invoice only when Accounts Settings allows many currencies against one party account.
   if (
     !isOpening &&
-    partyAccount.accountCurrency &&
-    partyAccount.accountCurrency !== currency
+    partyAccountCurrency !== currency &&
+    !(
+      partyAccountCurrency === companyCurrency &&
+      settings.allowMultiCurrencyInvoicesAgainstSinglePartyAccount
+    )
   )
     refuse(
       ctx,
       'ACCOUNT_INVALID',
-      `The account is in ${partyAccount.accountCurrency}; the invoice is in ${currency}.`,
+      `The account is in ${partyAccountCurrency}; the invoice is in ${currency}.`,
       spec.accountField,
     );
-  set('partyAccountCurrency', partyAccount.accountCurrency ?? currency);
+  set('partyAccountCurrency', partyAccountCurrency);
 
   // ---- 2.1 step 3: the cost centre ---------------------------------------------------------------------------------------
   if (!text(header.costCenter)) set('costCenter', company.costCenter);
@@ -522,6 +561,8 @@ export async function checkInvoice(
         ? {
             category: row.category ?? 'total',
             addDeductTax: row.addDeductTax ?? 'add',
+            // [25] of the 01/GTGT: the template's flag follows its row (ERPNext copies every column of the template row).
+            vatDeductible: row.vatDeductible === undefined ? true : flag(row.vatDeductible),
           }
         : {}),
     }));
@@ -537,7 +578,7 @@ export async function checkInvoice(
         cell('taxes', index, 'accountHead'),
       );
     if (!text(row.costCenter)) row.costCenter = text(header.costCenter);
-    row.accountCurrency = currency;
+    row.accountCurrency = text(row.accountCurrency) ?? currency;
     if (!text(row.description)) row.description = account.name;
   }
 
@@ -561,8 +602,6 @@ export async function checkInvoice(
         cell('advances', index, 'referenceName'),
       );
 
-            // [25] of the 01/GTGT: the template's flag follows its row (ERPNext copies every column of the template row).
-            vatDeductible: row.vatDeductible === undefined ? true : flag(row.vatDeductible),
   const previousReturnDiscount =
     isReturn && original
       ? (await approvedReturns(tx, spec, String(original.id), ctx.id)).reduce(
@@ -610,8 +649,8 @@ export async function checkInvoice(
           taxes: taxInputs,
           itemTaxTemplates: itemTemplates,
           currency,
-          companyCurrency: currency,
-          conversionRate: 1,
+          companyCurrency,
+          conversionRate,
           isReturn,
           isDebitNote,
           returnAgainst: original ? String(original.id) : null,
@@ -631,7 +670,7 @@ export async function checkInvoice(
           ...extra,
         },
         {
-          precision: { currency: precision, float: 3 },
+          precision: { currency: precision, base: basePrecision, float: 3 },
           roundingMethod: settings.roundingMethod,
           roundRowWiseTax: settings.roundRowWiseTax,
           validate: true,
@@ -958,7 +997,7 @@ export async function checkInvoice(
           conversionRate: calc.conversionRate,
           currency: calc.currency,
           writeOffAmount: writeOff,
-          baseWriteOffAmount: writeOff,
+          baseWriteOffAmount: roundTo(writeOff * conversionRate, basePrecision),
         },
         postingDate,
         billDate,
@@ -993,7 +1032,7 @@ export async function checkInvoice(
         isReturn,
         isOpening,
         isPaid,
-        companyCurrency: currency,
+        companyCurrency,
         partyAccountCurrency: text(header.partyAccountCurrency) ?? currency,
         keepSettled: ctx.lifecycle === 'approved',
         absorbRoundingInLastRow: true,

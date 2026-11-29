@@ -447,8 +447,8 @@ async function core(
       const source = registry.get(call.source)!;
       return { row, source, params: source.schema.parse(call.params) };
     });
-  for (const { source, params } of calls) source.plan?.(env, params as never);
-  for (const { source, params } of calls) source.start?.(env, params as never);
+  for (const { source, params } of calls) source.plan?.(env, params);
+  for (const { source, params } of calls) source.start?.(env, params);
   // A statutory statement ends by looking for the accounts that hold a balance and no category (`unassigned`): asked now with the rest.
   if (calls.some(({ source }) => source.name.startsWith('tt99.'))) {
     const main = columns[0];
@@ -750,8 +750,6 @@ export async function runTemplate(
       });
   }
   const unsupported = [
-    'financeBook',
-    'includeDefaultBookEntries',
     'presentationCurrency',
     'groupByDimension',
   ].filter((key) => (filters as Record<string, unknown>)[key] !== undefined);

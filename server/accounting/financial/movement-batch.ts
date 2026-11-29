@@ -1,3 +1,4 @@
+import { applyFinanceBook } from '../reports/finance-book.js';
 import { applyDimensionFilters } from '../reports/dimension-filter.js';
 import { GL, rowsOf, str, sumOf } from '../reports/shared.js';
 import type { RunEnv } from './sources.js';
@@ -167,6 +168,7 @@ async function readAll(
   if (env.scope.costCenters?.length)
     query.whereIn('g.cost_center', [...env.scope.costCenters]);
   applyDimensionFilters(query, env.scope.dimensions, 'g');
+  applyFinanceBook(query, env.scope.book, 'g');
 
   env.statements += 1;
   const rows = await rowsOf(query);
@@ -206,8 +208,8 @@ async function readAll(
         read.set(account, values);
       }
       columns.forEach((column, columnAt) => {
-        values![`d_${column.key}`] += sumOf(row[`d_${columnAt}`]);
-        values![`c_${column.key}`] += sumOf(row[`c_${columnAt}`]);
+        values[`d_${column.key}`] += sumOf(row[`d_${columnAt}`]);
+        values[`c_${column.key}`] += sumOf(row[`c_${columnAt}`]);
       });
     });
   }

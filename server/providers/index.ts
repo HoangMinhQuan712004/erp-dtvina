@@ -14,6 +14,7 @@ import InvoicesProvider from './invoices.js';
 import PaymentsProvider from './payments.js';
 import BankProvider from './bank.js';
 import AccountingControlsProvider from './accounting-controls.js';
+import ForeignCurrencyProvider from './foreign-currency.js';
 import AccountingReportsProvider from './accounting-reports.js';
 import AccountingFinancialProvider from './accounting-financial.js';
 import PurchasingProvider from './purchasing.js';
@@ -43,6 +44,8 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   // The frozen date, the credit limit and the opening invoice tool plug into the posting path and the invoices above.
   AccountingControlsProvider,
   // The bank transactions match the vouchers above and the bank accounts of the accounting catalogs (B15).
+  // The exchange gain or loss journals of the payments above, and the currency catalogs' rules (B17).
+  ForeignCurrencyProvider,
   BankProvider,
   // The reports read the ledgers the providers above write.
   AccountingReportsProvider,

@@ -1,7 +1,7 @@
 /** B15 words (server part): the bank transaction, the closing balance, the rules, the clearance tool; see `vi-VN.ts`. */
 
 export const errors = {
-  ACCOUNTING_BANK_CURRENCY: 'Giao dịch ngân hàng chỉ hỗ trợ tiền tệ của công ty.',
+  ACCOUNTING_BANK_CURRENCY: 'Tiền tệ của giao dịch phải trùng tiền tệ của tài khoản ngân hàng.',
   ACCOUNTING_BANK_DUPLICATE_VOUCHER: 'Chứng từ này đã được khớp với giao dịch.',
   ACCOUNTING_BANK_FEE_BIGGER: 'Phí đã gồm không được lớn hơn số tiền rút.',
   ACCOUNTING_BANK_EXCLUDED_FEE_DEPOSIT: 'Không nhập phí ngoài (excluded fee) cho giao dịch tiền vào.',

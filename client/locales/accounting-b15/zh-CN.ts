@@ -1,7 +1,7 @@
 /** B15 words (server part): the bank transaction, the closing balance, the rules, the clearance tool; see `vi-VN.ts`. */
 
 export const errors = {
-  ACCOUNTING_BANK_CURRENCY: '银行交易仅支持公司本位币。',
+  ACCOUNTING_BANK_CURRENCY: '交易币种必须与银行账户的币种一致。',
   ACCOUNTING_BANK_DUPLICATE_VOUCHER: '该凭证已与此交易匹配。',
   ACCOUNTING_BANK_FEE_BIGGER: '含税费用不能大于支出金额。',
   ACCOUNTING_BANK_EXCLUDED_FEE_DEPOSIT: '存款不能录入外加费用。',

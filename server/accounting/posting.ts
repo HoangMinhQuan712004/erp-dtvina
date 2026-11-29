@@ -157,7 +157,12 @@ export type PostingStepHandler = (
 /** A voucher of this type was cancelled in this transaction (see `PostingService.useCancelListener`). */
 export type PostingCancelListener = (
   tx: DatabaseConnection,
-  voucher: { readonly type: string; readonly id: string },
+  voucher: {
+    readonly type: string;
+    readonly id: string;
+    /** The person who took the step (none for the system). */
+    readonly actorId?: string | null;
+  },
 ) => Promise<void>;
 
 export class PostingService implements PostingGate {
@@ -170,6 +175,8 @@ export class PostingService implements PostingGate {
   private readonly stepHandlers = new Map<string, PostingStepHandler>();
   /** What else wants to know that a posted voucher was cancelled (a bank transaction lets the voucher go, B15). */
   private readonly cancelListeners = new Set<PostingCancelListener>();
+  /** What else wants to know that a voucher was posted (B17: a payment's exchange gain or loss is booked once it is). */
+  private readonly postListeners = new Set<PostingCancelListener>();
   /** The clock of "today" for a reversal in an immutable ledger; the tests set it. */
   now: () => Date = () => new Date();
 
@@ -208,6 +215,17 @@ export class PostingService implements PostingGate {
     this.cancelListeners.add(listener);
     return () => {
       this.cancelListeners.delete(listener);
+    };
+  }
+
+  /**
+   * Runs `listener` in the transaction of every approval step that posted a voucher to the ledger (`on_submit` hooks of other apps:
+   * ERPNext's `make_exchange_gain_loss_journal` of a payment entry). Returns the way back.
+   */
+  usePostListener(listener: PostingCancelListener): () => void {
+    this.postListeners.add(listener);
+    return () => {
+      this.postListeners.delete(listener);
     };
   }
 
@@ -321,6 +339,12 @@ export class PostingService implements PostingGate {
         actorId: request.actorId,
         plan,
       });
+      for (const listener of this.postListeners)
+        await listener(tx, {
+          type: step.type,
+          id: step.id,
+          actorId: request.actorId,
+        });
     } else if (step.to === 'cancelled' && step.transition === 'cancel') {
       await this.reverse(tx, request);
       await type.accounting.afterStep?.(tx, {
@@ -330,7 +354,11 @@ export class PostingService implements PostingGate {
         plan,
       });
       for (const listener of this.cancelListeners)
-        await listener(tx, { type: step.type, id: step.id });
+        await listener(tx, {
+          type: step.type,
+          id: step.id,
+          actorId: request.actorId,
+        });
     }
   }
 
@@ -475,8 +503,18 @@ export class PostingService implements PostingGate {
       isOpening: def.isOpening ? flag(record[def.isOpening]) : false,
       remarks: def.remarks ? text(record[def.remarks]) : null,
     };
+    const currencies = await this.accountCurrencies(tx, built);
     let lines = built.map((line, index) =>
-      normalize(line, index + 1, company, settings, defaults, precision, round),
+      normalize(
+        line,
+        index + 1,
+        company,
+        settings,
+        defaults,
+        precision,
+        round,
+        currencies,
+      ),
     );
     const exempt = def.skipBalanceCheck?.(record) === true;
     if (def.mergeWhenEnabled === true && settings.mergeSimilarAccountHeads)
@@ -568,9 +606,19 @@ export class PostingService implements PostingGate {
       isOpening: def.isOpening ? flag(record[def.isOpening]) : false,
       remarks: def.remarks ? text(record[def.remarks]) : null,
     };
+    const currencies = await this.accountCurrencies(tx, built);
     const lines = built
       .map((line, index) =>
-        normalize(line, index + 1, company, settings, defaults, precision, round),
+        normalize(
+          line,
+          index + 1,
+          company,
+          settings,
+          defaults,
+          precision,
+          round,
+          currencies,
+        ),
       )
       .map(toggleNegative);
     const live = await liveGlOf(tx, type.key, request.id, true);
@@ -1170,8 +1218,18 @@ export class PostingService implements PostingGate {
         : def.subtype
           ? text(record[def.subtype])
           : null;
+    const currencies = await this.accountCurrencies(connection, built);
     let lines = built.map((line, index) =>
-      normalize(line, index + 1, company, settings, defaults, precision, round),
+      normalize(
+        line,
+        index + 1,
+        company,
+        settings,
+        defaults,
+        precision,
+        round,
+        currencies,
+      ),
     );
     // 1. Budget (phase 3). 2. Offsetting entries of the dimensions (phase 2). 3. The closed period.
     await run(() => this.guards.validateBudget(context, lines));
@@ -1763,6 +1821,18 @@ export class PostingService implements PostingGate {
       .execute();
   }
 
+  /** The currency of each account a builder names (`account_currency`), for `normalize` to fill the in-account amounts. */
+  private async accountCurrencies(
+    connection: DatabaseConnection,
+    built: readonly PostingLine[],
+  ): Promise<ReadonlyMap<string, string | null>> {
+    const read = await this.readAccounts(
+      connection,
+      built.map((line) => line.account),
+    );
+    return new Map([...read].map(([id, info]) => [id, info.accountCurrency]));
+  }
+
   private async readAccounts(
     connection: DatabaseConnection,
     ids: readonly string[],
@@ -1993,33 +2063,43 @@ function normalize(
   },
   precision: number,
   round: Round,
+  currencies?: ReadonlyMap<string, string | null>,
 ): LedgerLine {
   const debit = round(line.debit ?? 0, precision);
   const credit = round(line.credit ?? 0, precision);
+  // `set_balance_in_account_currency` (general_ledger.py): the line is in its account's currency (the company's when the account names
+  // none). In the company's currency the in-account amounts are the base ones; in another, the builder's own, else the base amount
+  // over the rate of the voucher (`transaction_exchange_rate`), which needs the voucher in that same currency.
+  const accountCurrency =
+    currencies?.get(line.account) ?? line.accountCurrency ?? company.defaultCurrency;
+  const transactionCurrency =
+    line.transactionCurrency ?? company.defaultCurrency;
+  const rate = line.transactionExchangeRate ?? 1;
+  const inAccount = (given: number | undefined, base: number): number => {
+    if (accountCurrency === company.defaultCurrency) return base;
+    if (given !== undefined) return round(given, precisionOf(accountCurrency));
+    if (transactionCurrency === accountCurrency && rate > 0)
+      return round(base / rate, precisionOf(accountCurrency));
+    return round(base, precisionOf(accountCurrency));
+  };
   const remarks = line.remarks ?? defaults.remarks;
   const length = settings.generalLedgerRemarksLength;
   return {
     account: line.account,
     debit,
     credit,
-    accountCurrency: company.defaultCurrency,
-    debitInAccountCurrency: round(
-      line.debitInAccountCurrency ?? debit,
-      precision,
-    ),
-    creditInAccountCurrency: round(
-      line.creditInAccountCurrency ?? credit,
-      precision,
-    ),
-    transactionCurrency: company.defaultCurrency,
-    transactionExchangeRate: 1,
+    accountCurrency,
+    debitInAccountCurrency: inAccount(line.debitInAccountCurrency, debit),
+    creditInAccountCurrency: inAccount(line.creditInAccountCurrency, credit),
+    transactionCurrency,
+    transactionExchangeRate: rate,
     debitInTransactionCurrency: round(
       line.debitInTransactionCurrency ?? debit,
-      precision,
+      precisionOf(transactionCurrency),
     ),
     creditInTransactionCurrency: round(
       line.creditInTransactionCurrency ?? credit,
-      precision,
+      precisionOf(transactionCurrency),
     ),
     partyType: line.partyType ?? null,
     party: line.party ?? null,

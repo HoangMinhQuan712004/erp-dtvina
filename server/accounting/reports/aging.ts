@@ -1,3 +1,8 @@
+import {
+  applyFinanceBook,
+  financeBookCondition,
+  type FinanceBookFilters,
+} from './finance-book.js';
 import { applyDimensionFilters } from './dimension-filter.js';
 import type { Knex } from 'knex';
 
@@ -40,7 +45,7 @@ import {
 export type AccountType = 'receivable' | 'payable';
 export type AgeingBasis = 'dueDate' | 'postingDate' | 'supplierInvoiceDate';
 
-export interface AgingFilters {
+export interface AgingFilters extends FinanceBookFilters {
   readonly accountType: AccountType;
   readonly reportDate: string;
   readonly ageingBasedOn?: AgeingBasis | undefined;
@@ -267,6 +272,8 @@ async function conditions(
     plan.partyType === 'customer' && filters.territory
       ? await treeIds(ctx, 'territories', [filters.territory])
       : null;
+  // accounts_receivable.py:1019: a book picked reads that book's lines only; none picked reads every line.
+  const book = await financeBookCondition(ctx, filters, 'partyLedger');
   const partyTable = plan.partyType === 'customer' ? 'customers' : 'suppliers';
   const groupColumn =
     plan.partyType === 'customer' ? 'customer_group' : 'supplier_group';
@@ -279,6 +286,7 @@ async function conditions(
     if (filters.parties?.length) query.whereIn('party', [...filters.parties]);
     if (costIds) query.whereIn('cost_center', costIds);
     applyDimensionFilters(query, filters);
+    applyFinanceBook(query, book);
     if (groups)
       query.whereIn(
         'party',
@@ -622,7 +630,7 @@ function paged<
       rows: rows.filter((row) => inSlice(row, 'notDue')).length,
     },
     ...totals.buckets.map((amount, index) => ({
-      slice: index as AgingSlice,
+      slice: index,
       amount,
       rows: rows.filter((row) => inSlice(row, index)).length,
     })),

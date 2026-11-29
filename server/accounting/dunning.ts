@@ -13,6 +13,7 @@ import { AccountingError, type AccountingErrorReason } from './errors.js';
 import { todayOf } from './invoice-build.js';
 import { numberOf, precisionOf, roundWith } from './posting-math.js';
 import { readCompany } from './company.js';
+import { getExchangeRate, missingRate } from './fx.js';
 import { dateText, flag, readAccount, text } from './records.js';
 import { readSettings } from './settings.js';
 import { ACCOUNTING_SUBSYSTEM } from './types.js';
@@ -407,13 +408,23 @@ export async function computeDunning(
   const header = input.header;
   const company = await readCompany(tx);
   const settings = await readSettings(tx);
-  const precision = precisionOf(company.defaultCurrency);
+  const precision = precisionOf(text(header.currency) ?? company.defaultCurrency);
   const round = roundWith(settings.roundingMethod);
   const customer = text(header.customer);
   const postingDate = dateText(header.postingDate) ?? todayOf();
-  // One currency (accounting.md "Giai đoạn 1 chỉ có một tiền tệ"): the dunning's currency is the invoices' and the rate is 1.
+  // `validate_currency` (dunning.py:87): the company's currency by default, rate 1 for it; another currency takes the rate typed, else the
+  // selling rate of the posting date, and a rate that is not above zero is refused.
   const currency = text(header.currency) ?? company.defaultCurrency;
-  const values: Row = { currency, conversionRate: 1 };
+  let conversionRate = 1;
+  if (currency !== company.defaultCurrency) {
+    conversionRate =
+      numberOf(header.conversionRate) > 0
+        ? numberOf(header.conversionRate)
+        : await getExchangeRate(tx, currency, company.defaultCurrency, postingDate, 'forSelling');
+    if (!(conversionRate > 0))
+      throw missingRate(currency, company.defaultCurrency, 'conversionRate', 'Conversion Rate');
+  }
+  const values: Row = { currency, conversionRate };
   const invoices = await readInvoices(tx, [
     ...new Set(input.rows.map((row) => idOf(row.salesInvoice))),
   ]);
@@ -464,7 +475,7 @@ export async function computeDunning(
     if ((bill.currency ?? company.defaultCurrency) !== currency)
       refuse(
         'ACCOUNTING_DUNNING_CURRENCY',
-        `Row ${index + 1}: the invoice ${bill.number ?? bill.id} has another currency than this notice.`,
+        `Row ${index + 1}: the invoice ${bill.number ?? bill.id} must have the same currency as this notice.`,
         at('salesInvoice'),
       );
     const schedule = bill.schedule.find(
@@ -551,7 +562,7 @@ export async function computeDunning(
   values.totalOutstanding = totalOutstanding;
   values.totalInterest = totalInterest;
   values.dunningAmount = dunningAmount;
-  values.baseDunningAmount = dunningAmount;
+  values.baseDunningAmount = round(dunningAmount * conversionRate, precisionOf(company.defaultCurrency));
   values.grandTotal = round(totalOutstanding + dunningAmount, precision);
 
   // `set_party_details`: the customer's own address and contact; erp2 has no Address and Contact doctypes.

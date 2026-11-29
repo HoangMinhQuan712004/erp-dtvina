@@ -49,6 +49,8 @@ export const JOURNAL_REFERENCE_TYPES = [
   'salesOrder',
   'purchaseOrder',
   'paymentEntry',
+  // B17: the lines of the journals a period-end revaluation makes name the revaluation (`reference_type = Exchange Rate Revaluation`).
+  'exchangeRateRevaluation',
 ] as const;
 export type JournalReferenceType = (typeof JOURNAL_REFERENCE_TYPES)[number];
 

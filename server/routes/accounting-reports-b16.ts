@@ -147,6 +147,8 @@ const PartyBody = z
     accounts: ids.optional(),
     costCenters: ids.optional(),
     hideZero: z.boolean().optional(),
+    // B17 (customer_ledger_summary.py:387): a book picked reads that book only.
+    financeBook: z.string().min(1).max(64).optional(),
     page: z.number().int().min(1).optional(),
     limit: z.number().int().min(1).max(500).optional(),
   })

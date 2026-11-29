@@ -288,13 +288,20 @@ export function unreconcileRules(deps: {
 /**
  * `on_submit` (unreconcile_payment.py): lets go of every row, in the transaction of the approval. The voucher and the invoices it
  * names are locked in key order first; a row the voucher no longer pays is refused (`ACCOUNTING_RECON_UNRECONCILE_NOT_LINKED`).
- * Nothing about exchange rates: the exchange gain or loss journals of ERPNext's second step do not exist with one currency.
+ * B17: the exchange gain or loss journal of each pair let go is cancelled once the step has committed (`cancel_exchange_gain_loss_journal`,
+ * unreconcile_payment.py `on_submit`).
  */
 export async function unreconcileApproved(
   tx: DatabaseConnection,
   deps: {
     readonly posting: PostingService;
     readonly audit: AuditService | undefined;
+    readonly cancelGainLoss?: (
+      parent: { readonly type: string; readonly id: string },
+      only: { readonly type: string; readonly id: string },
+      actorId: string,
+    ) => Promise<void>;
+    readonly actorId?: string;
   },
   documentId: string,
 ): Promise<number> {
@@ -368,6 +375,15 @@ export async function unreconcileApproved(
       .where('id', String(row.id))
       .update({ unlinked: true });
     done += 1;
+    const cancelGainLoss = deps.cancelGainLoss;
+    if (cancelGainLoss && deps.actorId)
+      tx.afterCommit(async () => {
+        await cancelGainLoss(
+          { type: voucherType, id: voucherId },
+          { type, id: name },
+          deps.actorId ?? '',
+        ).catch(() => undefined);
+      });
     const label = text(voucher.number);
     for (const side of [
       {
@@ -406,7 +422,7 @@ export async function unreconcileApproved(
 export function createUnreconcilePaymentType(
   onApproved: (
     tx: DatabaseConnection,
-    step: { readonly id: string },
+    step: { readonly id: string; readonly actorId: string },
   ) => Promise<void>,
 ): DocumentType {
   const definition: DocumentTypeDefinition = {
@@ -469,7 +485,7 @@ export function createUnreconcilePaymentType(
         step.to === 'approved' &&
         (step.transition === 'submit' || step.transition === 'approve')
       )
-        await onApproved(tx, { id: step.id });
+        await onApproved(tx, { id: step.id, actorId: step.actorId });
     },
   };
   return defineDocumentType(definition);

@@ -101,6 +101,8 @@ const sortOf = (input: {
 
 const LedgerQuery = z
   .object({
+    financeBook: id.optional(),
+    includeDefaultBookEntries: flag.optional(),
     from: day,
     to: day,
     accounts: list.optional(),
@@ -130,6 +132,8 @@ const LedgerQuery = z
 
 const PartyLedgerQuery = z
   .object({
+    financeBook: id.optional(),
+    includeDefaultBookEntries: flag.optional(),
     partyType: z.enum(['customer', 'supplier']),
     from: day,
     to: day,
@@ -154,6 +158,8 @@ const PartyLedgerQuery = z
 
 const TrialBalanceQuery = z
   .object({
+    financeBook: id.optional(),
+    includeDefaultBookEntries: flag.optional(),
     fiscalYear: id.optional(),
     from: day.optional(),
     to: day.optional(),
@@ -176,6 +182,8 @@ const TrialBalanceQuery = z
 
 const AgingQuery = z
   .object({
+    financeBook: id.optional(),
+    includeDefaultBookEntries: flag.optional(),
     accountType: z.enum(['receivable', 'payable']),
     mode: z.enum(['detail', 'summary']).optional(),
     reportDate: day,

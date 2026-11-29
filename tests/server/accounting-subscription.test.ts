@@ -127,7 +127,7 @@ test('the save refuses what ERPNext refuses', async ({ app, testApp }) => {
   expect(await attempt({ followCalendarMonths: true, endDate: `${YEAR + 2}-12-31` }, [yearly])).toBe('ACCOUNTING_SUB_CALENDAR_MONTH');
   expect(await attempt({ party: 'nope' })).toBe('ACCOUNTING_SUB_PARTY');
   const foreign = await plan(app, w, { currency: 'USD' });
-  expect(await attempt({}, [foreign])).toBe('ACCOUNTING_SUB_CURRENCY');
+  expect(await attempt({}, [monthly, foreign])).toBe('ACCOUNTING_SUB_CURRENCY');
 });
 
 // ---- Billing ----------------------------------------------------------------------------------------------------------

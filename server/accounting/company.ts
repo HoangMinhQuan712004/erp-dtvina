@@ -5,6 +5,7 @@ import type { AuditService } from '../audit/service.js';
 import type { DocumentType } from '../documents/registry.js';
 import { searchTextOf } from '../documents/search.js';
 import { COMPANY_ACCOUNT_FIELDS } from './constants.js';
+import { REVALUATION_FREQUENCIES } from './fx-types.js';
 import { AccountingError } from './errors.js';
 import type { LedgerProbe } from './ledger.js';
 import { asString, dateText, flag, readCompanyRow, text } from './records.js';
@@ -42,6 +43,18 @@ export interface CompanyView {
   defaultDiscountAccount: string | null;
   defaultAdvanceReceivedAccount: string | null;
   defaultAdvancePaidAccount: string | null;
+  /** B17: the account both a gain and a loss go to when the two below are not set (company.json `exchange_gain_loss_account`). */
+  exchangeGainLossAccount: string | null;
+  exchangeGainAccount: string | null;
+  exchangeLossAccount: string | null;
+  /** B17: the one account the period-end revaluation books to (`unrealized_exchange_gain_loss_account`). */
+  unrealizedExchangeGainLossAccount: string | null;
+  /** B17: the finance book a report and the ledger take when none is picked (`default_finance_book`). */
+  defaultFinanceBook: string | null;
+  /** B17: the revaluation makes itself every `autoErrFrequency` and its journals are approved at once when `submitErrJv`. */
+  autoExchangeRateRevaluation: boolean;
+  autoErrFrequency: string | null;
+  submitErrJv: boolean;
   roundOffForOpening: string | null;
   roundOffCostCenter: string | null;
   costCenter: string | null;
@@ -64,6 +77,10 @@ export const COMPANY_FIELDS = [
   'createChartOfAccountsBasedOn',
   'chartOfAccounts',
   ...COMPANY_ACCOUNT_FIELDS,
+  'defaultFinanceBook',
+  'autoExchangeRateRevaluation',
+  'autoErrFrequency',
+  'submitErrJv',
   'roundOffCostCenter',
   'costCenter',
   'creditLimit',
@@ -94,6 +111,10 @@ export function companyView(row: Record<string, unknown>): CompanyView {
       'oldestOfInvoiceOrAdvance',
     ),
     accountsFrozenTillDate: dateText(row.accountsFrozenTillDate),
+    defaultFinanceBook: text(row.defaultFinanceBook),
+    autoExchangeRateRevaluation: flag(row.autoExchangeRateRevaluation),
+    autoErrFrequency: text(row.autoErrFrequency),
+    submitErrJv: flag(row.submitErrJv),
     taxId: text(row.taxId),
     chartOfAccounts: text(row.chartOfAccounts),
     createChartOfAccountsBasedOn: text(row.createChartOfAccountsBasedOn),
@@ -192,6 +213,7 @@ async function check(
       if (!flag(row.active)) throw invalid(`${String(row.name)} is disabled.`);
       if (flag(row.isGroup))
         throw invalid(`${String(row.name)} is a group, not a ledger account.`);
+      // company.py:414 `validate_default_accounts` keeps this rule with many currencies: a default account is in the company's currency.
       const currency = text(row.accountCurrency);
       if (currency && currency !== next.defaultCurrency)
         throw invalid(
@@ -213,6 +235,35 @@ async function check(
         'paymentTerms',
       );
   }
+  // B17 (company.json): the default finance book is one of the catalog; the automatic revaluation needs how often it runs.
+  if (next.defaultFinanceBook) {
+    const book = await tx.query
+      .selectFrom('financeBooks')
+      .select(['id', 'active'])
+      .where('id', '=', next.defaultFinanceBook)
+      .executeTakeFirst<Record<string, unknown>>();
+    if (!book || !flag(book.active))
+      throw new AccountingError(
+        'ACCOUNTING_FX_FINANCE_BOOK_INVALID',
+        'The finance book does not exist or is turned off.',
+        'defaultFinanceBook',
+      );
+  }
+  if (
+    next.autoErrFrequency &&
+    !(REVALUATION_FREQUENCIES as readonly string[]).includes(next.autoErrFrequency)
+  )
+    throw new AccountingError(
+      'ACCOUNTING_FX_FREQUENCY_INVALID',
+      'The frequency is daily, weekly or monthly.',
+      'autoErrFrequency',
+    );
+  if (next.autoExchangeRateRevaluation && !next.autoErrFrequency)
+    throw new AccountingError(
+      'ACCOUNTING_FX_FREQUENCY_INVALID',
+      'The automatic revaluation needs how often it runs.',
+      'autoErrFrequency',
+    );
   for (const field of ['roundOffCostCenter', 'costCenter'] as const) {
     const id = next[field];
     if (!id) continue;

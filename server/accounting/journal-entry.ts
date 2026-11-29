@@ -144,6 +144,7 @@ export function createJournalEntryType(
       totalDebit: money('totalDebit'),
       totalCredit: money('totalCredit'),
       difference: money('difference'),
+      financeBook: link('financeBook', 'financeBook'),
       multiCurrency: field('multiCurrency', {
         type: 'boolean',
         default: false,

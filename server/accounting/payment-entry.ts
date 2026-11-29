@@ -1,3 +1,4 @@
+import { withTransaction } from './fx-lines.js';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 
 import type {
@@ -299,6 +300,32 @@ async function buildPaymentLines(
   const money = (value: unknown): number => roundTo(numberOf(value), precision);
   const centre = text(header.costCenter);
   const remarks = text(header.remarks);
+  // B17: the party side's currency and rate. `set_transaction_currency_and_rate`: a receipt is in the currency of `paid_from`, a payment
+  // in that of `paid_to` when it is not the company's; everything else stays in the company's.
+  const companyCurrency = company.defaultCurrency;
+  const fromCurrency = text(header.paidFromAccountCurrency) ?? companyCurrency;
+  const toCurrency = text(header.paidToAccountCurrency) ?? companyCurrency;
+  const sourceRate = numberOf(header.sourceExchangeRate) || 1;
+  const targetRate = numberOf(header.targetExchangeRate) || 1;
+  const partyRate = receive ? sourceRate : kind === 'pay' ? targetRate : 1;
+  const transactionCurrency = receive
+    ? fromCurrency
+    : toCurrency !== companyCurrency
+      ? toCurrency
+      : companyCurrency;
+  const transactionRate = receive
+    ? sourceRate
+    : toCurrency !== companyCurrency
+      ? targetRate
+      : 1;
+  const inTransaction = (debit: boolean, amount: number): Partial<PostingLine> =>
+    debit
+      ? { debitInTransactionCurrency: amount }
+      : { creditInTransactionCurrency: amount };
+  const inAccount = (debit: boolean, amount: number): Partial<PostingLine> =>
+    debit
+      ? { debitInAccountCurrency: amount }
+      : { creditInAccountCurrency: amount };
   const partyType = text(header.partyType) as 'customer' | 'supplier' | null;
   const party = text(header.party);
   const out: PostingLine[] = [];
@@ -321,7 +348,11 @@ async function buildPaymentLines(
       ...carry(),
     } as const;
     for (const row of lines.references) {
-      const allocated = money(row.allocatedAmount);
+      const allocatedDoc = roundTo(
+        numberOf(row.allocatedAmount),
+        precisionOf(receive ? fromCurrency : toCurrency),
+      );
+      const allocated = money(allocatedDoc * partyRate);
       if (!allocated) continue;
       const type = String(row.referenceDoctype);
       const invoice = type === 'salesInvoice' || type === 'purchaseInvoice';
@@ -345,6 +376,8 @@ async function buildPaymentLines(
       out.push({
         ...own,
         ...side(credit, allocated),
+        ...inAccount(!credit, allocatedDoc),
+        ...inTransaction(!credit, allocatedDoc),
         costCenter: cost,
         ...(order
           ? {
@@ -396,11 +429,17 @@ async function buildPaymentLines(
         );
       }
     }
-    const unallocated = money(header.unallocatedAmount);
+    const unallocatedDoc = roundTo(
+      numberOf(header.unallocatedAmount),
+      precisionOf(receive ? fromCurrency : toCurrency),
+    );
+    const unallocated = money(unallocatedDoc * partyRate);
     if (unallocated)
       out.push({
         ...own,
         ...side(receive, unallocated),
+        ...inAccount(!receive, unallocatedDoc),
+        ...inTransaction(!receive, unallocatedDoc),
         costCenter: centre,
       });
   }
@@ -410,6 +449,10 @@ async function buildPaymentLines(
     out.push({
       account: String(header.paidFrom),
       credit: money(header.basePaidAmount),
+      creditInAccountCurrency: roundTo(
+        numberOf(header.paidAmount),
+        precisionOf(fromCurrency),
+      ),
       costCenter: centre,
       postNetValue: true,
       remarks,
@@ -419,6 +462,10 @@ async function buildPaymentLines(
     out.push({
       account: String(header.paidTo),
       debit: money(header.baseReceivedAmount),
+      debitInAccountCurrency: roundTo(
+        numberOf(header.receivedAmount),
+        precisionOf(toCurrency),
+      ),
       costCenter: centre,
       remarks,
       ...carry(),
@@ -439,7 +486,7 @@ async function buildPaymentLines(
 
   // 4. The taxes: the tax account, and against it the bank or cash account that carried the tax.
   for (const row of lines.taxes) {
-    const amount = money(row.taxAmount);
+    const amount = money(row.baseTaxAmount ?? row.taxAmount);
     const add = row.addDeductTax !== 'deduct';
     const credit = receive ? add : !add;
     out.push({
@@ -461,7 +508,9 @@ async function buildPaymentLines(
       });
   }
   void against;
-  return out;
+  return out.map((line) =>
+    withTransaction(line, transactionCurrency, transactionRate, precisionOf(transactionCurrency)),
+  );
 }
 
 /** The type. A factory because its checks read the order references B6 registers (`JournalReferences`), kept in the container. */

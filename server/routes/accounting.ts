@@ -25,7 +25,10 @@ import {
   accountingServiceToken,
   type AccountingService,
 } from '../accounting/service.js';
-import { ROUNDING_METHODS } from '../accounting/settings.js';
+import {
+  EXCHANGE_GAIN_LOSS_POSTING_DATES,
+  ROUNDING_METHODS,
+} from '../accounting/settings.js';
 import { REPORT_ACCESS } from '../accounting/reports/shared.js';
 import { ACCOUNTING_SETTINGS } from '../providers/accounting.js';
 import { receiveUpload } from '../shared/file-transfer.js';
@@ -81,6 +84,15 @@ const CompanyInput = z
     defaultDiscountAccount: account,
     defaultAdvanceReceivedAccount: account,
     defaultAdvancePaidAccount: account,
+    // B17 (gd3-ngoai-te.md 3, 6): the exchange gain and loss accounts, the revaluation and the default finance book.
+    exchangeGainLossAccount: account,
+    exchangeGainAccount: account,
+    exchangeLossAccount: account,
+    unrealizedExchangeGainLossAccount: account,
+    defaultFinanceBook: account,
+    autoExchangeRateRevaluation: z.boolean(),
+    autoErrFrequency: z.enum(['daily', 'weekly', 'monthly']).nullable(),
+    submitErrJv: z.boolean(),
     roundOffForOpening: account,
     roundOffCostCenter: account,
     costCenter: account,
@@ -126,6 +138,11 @@ const SettingsInput = z
     subscriptionGracePeriod: z.number().int().min(0).max(365),
     subscriptionCancelAfterGrace: z.boolean(),
     subscriptionProrate: z.boolean(),
+    // B17: exchange rates and multi-currency invoices (gd3-ngoai-te.md 4).
+    allowStale: z.boolean(),
+    allowMultiCurrencyInvoicesAgainstSinglePartyAccount: z.boolean(),
+    staleDays: z.number().int().min(0).max(3650),
+    exchangeGainLossPostingDate: z.enum(EXCHANGE_GAIN_LOSS_POSTING_DATES),
     autoReconciliationJobTrigger: z.number().int().min(1).max(59),
     reconciliationQueueSize: z.number().int().min(5).max(100),
     pcvJobTimeout: z.number().int().min(1).max(86_400),

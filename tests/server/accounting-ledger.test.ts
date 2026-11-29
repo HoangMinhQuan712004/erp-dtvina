@@ -662,10 +662,8 @@ test('each check of step 9 refuses with its own reason and writes nothing', asyn
     .set({ isFrozen: false })
     .where('id', '=', w.customer)
     .execute();
-  // A currency that is not the account's.
-  await set(w.acc['111'], { accountCurrency: 'USD' });
-  await refused(app, 'GJ', PAIR(w), 'ACCOUNTING_GL_CURRENCY');
-  await set(w.acc['111'], { accountCurrency: null });
+  // B17: a line takes its account's currency from the account, so a voucher can no longer carry a currency that is not the
+  // account's; `ACCOUNTING_GL_CURRENCY` stays as the guard for a builder that does (tests/server/accounting-foreign-currency.test.ts).
   // The balance an account must keep: a cash account that must stay debit cannot go below zero.
   await set(w.acc['51'], { balanceMustBe: 'credit' });
   await refused(

@@ -48,6 +48,10 @@ export const SETTINGS_CHECKS = [
   // B14 (gd2-nhac-no-lap-lai-bao-cao.md 5.4), Subscription Settings `cancel_after_grace` and `prorate`.
   ['subscriptionCancelAfterGrace', false],
   ['subscriptionProrate', true],
+  // B17 (gd3-ngoai-te.md 4): `get_exchange_rate` takes a rate of any age when on; off, only one within `staleDays` of the day.
+  ['allowStale', true],
+  // B17: accounts_settings.json `allow_multi_currency_invoices_against_single_party_account` (party_validation.py:176).
+  ['allowMultiCurrencyInvoicesAgainstSinglePartyAccount', false],
 ] as const;
 
 export type SettingsCheck = (typeof SETTINGS_CHECKS)[number][0];
@@ -82,7 +86,20 @@ export interface SettingsView extends Record<SettingsCheck, boolean> {
   transferMatchDays: number;
   /** B14, Subscription Settings `grace_period`: days after an invoice's due date before a subscription is Unpaid (default 1). */
   subscriptionGracePeriod: number;
+  /** B17, `stale_days`: the age in days a stored exchange rate may have when `allowStale` is off (default 1). */
+  staleDays: number;
+  /** B17, `exchange_gain_loss_posting_date`: the day of the journal that books an exchange gain or loss (default Payment). */
+  exchangeGainLossPostingDate: ExchangeGainLossPostingDate;
 }
+
+/** accounts_settings.json `exchange_gain_loss_posting_date`: Invoice, Payment, Reconciliation Date. */
+export const EXCHANGE_GAIN_LOSS_POSTING_DATES = [
+  'invoice',
+  'payment',
+  'reconciliationDate',
+] as const;
+export type ExchangeGainLossPostingDate =
+  (typeof EXCHANGE_GAIN_LOSS_POSTING_DATES)[number];
 
 export const DEFAULT_REPOST_TYPES = [
   'salesInvoice',
@@ -116,6 +133,8 @@ export const SETTINGS_FIELDS: readonly string[] = [
   'reconciliationQueueSize',
   'transferMatchDays',
   'subscriptionGracePeriod',
+  'staleDays',
+  'exchangeGainLossPostingDate',
 ];
 
 export function settingsView(row: Record<string, unknown>): SettingsView {
@@ -141,6 +160,15 @@ export function settingsView(row: Record<string, unknown>): SettingsView {
       row.subscriptionGracePeriod === null || row.subscriptionGracePeriod === undefined
         ? 1
         : Number(row.subscriptionGracePeriod),
+    staleDays:
+      row.staleDays === null || row.staleDays === undefined
+        ? 1
+        : Number(row.staleDays),
+    exchangeGainLossPostingDate: (
+      EXCHANGE_GAIN_LOSS_POSTING_DATES as readonly string[]
+    ).includes(String(row.exchangeGainLossPostingDate))
+      ? (row.exchangeGainLossPostingDate)
+      : 'payment',
     repostAllowedTypes: row.repostAllowedTypes
       ? repostTypesOf(row.repostAllowedTypes).join('\n')
       : DEFAULT_REPOST_TYPES.join('\n'),
@@ -266,6 +294,23 @@ export async function updateSettings(
       'ACCOUNTING_SUB_GRACE',
       'The grace period is a whole number of days from 0 to 365.',
       'subscriptionGracePeriod',
+    );
+  // accounts_settings.json: `stale_days` is read only when stale rates are not allowed; it is kept a non-negative whole number.
+  if (
+    !Number.isInteger(after.staleDays) ||
+    after.staleDays < 0 ||
+    after.staleDays > 3650
+  )
+    throw new AccountingError(
+      'ACCOUNTING_FX_STALE_DAYS',
+      'The days a rate counts as current are a whole number from 0 to 3650.',
+      'staleDays',
+    );
+  if (!EXCHANGE_GAIN_LOSS_POSTING_DATES.includes(after.exchangeGainLossPostingDate))
+    throw new AccountingError(
+      'ACCOUNTING_FX_POSTING_DATE',
+      'The exchange gain or loss is dated by the invoice, the payment or the reconciliation date.',
+      'exchangeGainLossPostingDate',
     );
   after.defaultAgeingRange = range.join(', ');
   after.repostAllowedTypes = repostTypesOf(after.repostAllowedTypes).join('\n');

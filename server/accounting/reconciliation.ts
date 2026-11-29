@@ -630,6 +630,21 @@ interface InvoiceFacts {
   readonly billNo: string | null;
   readonly postingDate: string | null;
   readonly costCenter: string | null;
+  /** B17: the invoice's own currency (null for the company's) and its rate to the company's (`conversion_rate`). */
+  readonly currency?: string | null;
+  readonly exchangeRate?: number;
+}
+
+/** The digits of the currency the party account (and so the amounts of the tool) is in; the company's when the account names none. */
+async function amountPrecision(tx: DatabaseConnection, account: string): Promise<number> {
+  const found = await tx.query
+    .selectFrom('accounts')
+    .select(['accountCurrency'])
+    .where('id', '=', account)
+    .executeTakeFirst<Row>();
+  const currency = text(found?.accountCurrency);
+  if (currency) return precisionOf(currency);
+  return precisionOf((await readCompany(tx)).defaultCurrency);
 }
 
 /**
@@ -704,6 +719,8 @@ async function readInvoice(
       billNo: text(row.bill_no),
       postingDate: dateText(row.posting_date),
       costCenter: text(row.cost_center),
+      currency: text(row.currency),
+      exchangeRate: numberOf(row.conversion_rate) || 1,
     };
   }
   const entry = (await knex('journal_entries')
@@ -856,6 +873,8 @@ export interface ReconciliationDeps {
   readonly frozen?: (
     userId: string,
   ) => Promise<{ readonly till: string | null; readonly bypass: boolean }>;
+  /** B17: books the exchange gain or loss of a payment whose allocations changed (`make_exchange_gain_loss_journal`), after the commit. */
+  readonly exchangeGainLoss?: (paymentId: string, actorId: string) => Promise<void>;
 }
 
 export class ReconciliationService {
@@ -902,7 +921,7 @@ export class ReconciliationService {
     if (sources.length) {
       const sub: ReconcileInput = { ...input, allocations: sources };
       const applied = await transactionUnder(connection, call, (tx) =>
-        this.applySources(tx, sub, input.allocations),
+        this.applySources(tx, sub, input.allocations, caller.userId),
       );
       for (const item of applied) vouchers.set(`${item.type}:${item.id}`, item);
     }
@@ -984,8 +1003,7 @@ export class ReconciliationService {
     rows: readonly AllocationInput[],
   ): Promise<Map<string, InvoiceFacts>> {
     const knex = await tx.client<Knex>();
-    const company = await readCompany(tx);
-    const precision = precisionOf(company.defaultCurrency);
+    const precision = await amountPrecision(tx, input.receivablePayableAccount);
     const customer = input.partyType === 'customer';
     const invoices = new Map<string, InvoiceFacts>();
     const taken = new Map<string, number>();
@@ -1164,9 +1182,11 @@ export class ReconciliationService {
     tx: DatabaseConnection,
     input: ReconcileInput,
     all: ReconcileInput['allocations'],
+    actorId: string,
   ): Promise<{ type: string; id: string; number: string | null }[]> {
     const company = await readCompany(tx);
     const precision = precisionOf(company.defaultCurrency);
+    const amountDigits = await amountPrecision(tx, input.receivablePayableAccount);
     const keys = await lockKeys(tx, input);
     const locked = await lockEntries(tx, keys);
     const whole: ReconcileInput = { ...input, allocations: all };
@@ -1175,6 +1195,7 @@ export class ReconciliationService {
     const customer = input.partyType === 'customer';
     const posting = this.deps.posting();
     const consumed = new Map<string, number>();
+    const booked = new Set<string>();
     const changes = new Map<
       string,
       { type: string; id: string; number: string | null; with: Row[] }
@@ -1192,7 +1213,7 @@ export class ReconciliationService {
     };
     for (const row of input.allocations) {
       const index = all.indexOf(row);
-      const amount = roundTo(numberOf(row.allocatedAmount), precision);
+      const amount = roundTo(numberOf(row.allocatedAmount), amountDigits);
       const invoice = invoices.get(`${row.invoiceType}:${row.invoiceNumber}`)!;
       if (row.referenceType === PAYMENT_TYPE) {
         await allocateToReference(tx, posting, {
@@ -1209,8 +1230,17 @@ export class ReconciliationService {
             account: input.receivablePayableAccount,
             accountType: customer ? 'receivable' : 'payable',
             postingDate: invoice.postingDate,
+            exchangeRate: invoice.exchangeRate ?? 1,
           },
         });
+        const paymentId = row.referenceName;
+        const book = this.deps.exchangeGainLoss;
+        if (book && !booked.has(paymentId)) {
+          booked.add(paymentId);
+          tx.afterCommit(async () => {
+            await book(paymentId, actorId).catch(() => undefined);
+          });
+        }
       } else {
         const key = `${row.referenceName}:${row.referenceRow}`;
         const before = consumed.get(key) ?? 0;
@@ -1220,11 +1250,11 @@ export class ReconciliationService {
           referenceType: invoice.type,
           referenceName: invoice.id,
           amount,
-          precision,
+          precision: amountDigits,
           seen:
             row.unreconciledAmount == null
               ? null
-              : roundTo(row.unreconciledAmount - before, precision),
+              : roundTo(row.unreconciledAmount - before, amountDigits),
           party: { type: input.partyType, id: input.party },
           account: input.receivablePayableAccount,
           field: cell(index, 'referenceRow'),
@@ -1279,7 +1309,7 @@ export class ReconciliationService {
   }> {
     const connection = this.deps.database();
     const company = await readCompany(connection);
-    const precision = precisionOf(company.defaultCurrency);
+    const precision = await amountPrecision(connection, input.receivablePayableAccount);
     const customer = input.partyType === 'customer';
     const amount = roundTo(numberOf(row.allocatedAmount), precision);
     // Read again, now that the payments before it have been applied.
@@ -1299,6 +1329,10 @@ export class ReconciliationService {
       partyType: input.partyType,
       party: input.party,
       costCenter: row.costCenter ?? invoice.costCenter ?? company.costCenter,
+      // B17: a note on a foreign account is at the rate of the invoice it pays.
+      ...(invoice.exchangeRate && invoice.exchangeRate !== 1
+        ? { exchangeRate: invoice.exchangeRate }
+        : {}),
     };
     const documents = this.deps.documents();
     const made = await documents.create(caller, JOURNAL_TYPE, {

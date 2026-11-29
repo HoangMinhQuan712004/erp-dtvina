@@ -1,3 +1,4 @@
+import { applyFinanceBook, type BookCondition } from './finance-book.js';
 import { applyDimensionFilters, type DimensionFilters } from './dimension-filter.js';
 import type { Sums } from './general-ledger.js';
 import { GL, rowsOf, str, sumOf, type ReportContext } from './shared.js';
@@ -30,6 +31,8 @@ export async function closingOpening(
     readonly costCenters: readonly string[] | null;
     /** The project and dimension filters: the closing balances keep these columns. */
     readonly dimensions?: DimensionFilters;
+    /** B17: the finance book condition of the report (trial_balance.py:341). */
+    readonly book?: BookCondition | null;
     /** `with_period_closing_entry_for_opening`. */
     readonly withClosingEntries: boolean;
     /** `show_unclosed_fy_pl_balances`. */
@@ -84,6 +87,7 @@ export async function closingOpening(
     closing.where('is_period_closing_voucher_entry', false);
   if (input.costCenters) closing.whereIn('cost_center', [...input.costCenters]);
   if (input.dimensions) applyDimensionFilters(closing, input.dimensions);
+  applyFinanceBook(closing, input.book ?? null);
   add(await rowsOf(closing));
   // A report that starts mid-year also reads the ledger from the day after the voucher.
   const next = new Date(Date.parse(`${closedUntil}T00:00:00Z`) + 86_400_000)
@@ -104,6 +108,7 @@ export async function closingOpening(
       gap.whereNot('voucher_type', 'periodClosingVoucher');
     if (input.costCenters) gap.whereIn('cost_center', [...input.costCenters]);
     if (input.dimensions) applyDimensionFilters(gap, input.dimensions);
+    applyFinanceBook(gap, input.book ?? null);
     if (!input.keepEarlierProfitLoss)
       gap.whereNot(function () {
         this.where('posting_date', '<', input.yearStart).whereIn(

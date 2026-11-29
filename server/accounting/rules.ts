@@ -4,6 +4,7 @@ import type { DocumentCaller } from '../documents/service.js';
 import type { DocumentRuleContext, DocumentRules } from '../documents/rules.js';
 import { readNode, treeSql } from '../documents/tree.js';
 import { PARENT_ONLY_ACCOUNT_TYPES, reportTypeOf } from './constants.js';
+import { assertCurrency } from './fx.js';
 import { AccountingError } from './errors.js';
 import { assertFiscalYearDates, assertNoOverlap } from './fiscal-year.js';
 import type { LedgerProbe } from './ledger.js';
@@ -88,8 +89,8 @@ async function assertNumberFree(
 }
 
 /**
- * account.py 386 to 399: a blank currency takes the company's. The first stage has one currency (khai-bao.md, "luôn VND,
- * ẩn"), so a value other than the company's is refused until foreign currencies are built (stage 3).
+ * account.py 386 to 399: a blank currency takes the company's; another must be a currency of the catalog that is switched on
+ * (`Link` to Currency, `enabled`). B17 takes the single-currency stop away: an account may be in a foreign currency.
  */
 async function accountCurrency(
   tx: DatabaseConnection,
@@ -97,12 +98,17 @@ async function accountCurrency(
 ): Promise<string> {
   const company = text((await readCompanyRow(tx)).defaultCurrency) ?? 'VND';
   const given = text(value);
-  if (given && given !== company)
-    throw new AccountingError(
-      'ACCOUNTING_ACCOUNT_CURRENCY',
-      `An account is in the company's currency (${company}); other currencies come with multi-currency.`,
-      'accountCurrency',
-    );
+  if (given && given !== company) {
+    const currency = await assertCurrency(tx, given, 'accountCurrency');
+    if (!currency.active)
+      throw new AccountingError(
+        'ACCOUNTING_FX_CURRENCY_DISABLED',
+        `The currency ${given} is switched off.`,
+        'accountCurrency',
+        { currency: given },
+      );
+    return given;
+  }
   return company;
 }
 

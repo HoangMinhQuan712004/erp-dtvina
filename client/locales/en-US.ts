@@ -12,6 +12,7 @@ import * as accountingB14Ui from './accounting-b14-ui/en-US.js';
 import * as accountingB15Ui from './accounting-b15-ui/en-US.js';
 import * as accountingB15 from './accounting-b15/en-US.js';
 import * as accountingB16 from './accounting-b16/en-US.js';
+import * as accountingB17 from './accounting-b17/en-US.js';
 import * as accountingB16Ui from './accounting-b16-ui/en-US.js';
 import * as accountingPeriod from './accounting-period/en-US.js';
 import * as accountingB16P2 from './accounting-b16-p2/en-US.js';
@@ -1443,6 +1444,7 @@ const enUS = {
       itemGroup: 'Item group',
       warehouse: 'Warehouse',
       customerGroup: 'Customer group',
+      ...accountingB17.catalogTypes,
       territory: 'Territory',
       item: 'Item',
       priceList: 'Price list',
@@ -2015,6 +2017,7 @@ const enUS = {
         'The payment has less unallocated than the amount taken.',
       ACCOUNTING_SI_PARTY_REQUIRED: 'Choose the customer.',
       ACCOUNTING_SI_PARTY_DISABLED: 'This customer is disabled.',
+      ...accountingB17.errors,
       ACCOUNTING_SI_PARTY_BLOCKED:
         'This customer is blocked from sales invoices.',
       ACCOUNTING_SI_NO_FISCAL_YEAR: 'The posting date is in no fiscal year.',
@@ -3247,6 +3250,7 @@ const enUS = {
         roundingAdjustment: 'Rounding adjustment',
         rowId: 'Refer to row',
         salesInvoiceItem: 'Original invoice row',
+        ...accountingB17.invoiceFields,
         sellingPriceList: 'Price list',
         setByItemTaxTemplate: 'Set by item tax template',
         setPostingTime: 'Allow editing posting date and time',
@@ -3484,6 +3488,11 @@ const enUS = {
     dunningScreen: accountingB13Ui.dunningScreen,
     paymentRequestScreen: accountingB13Ui.paymentRequestScreen,
     letterDialog: accountingB13Ui.letterDialog,
+    currency: accountingB17.currency,
+    currencyExchange: accountingB17.currencyExchange,
+    financeBook: accountingB17.financeBook,
+    exchangeRateRevaluation: accountingB17.exchangeRateRevaluation,
+    bankGuarantee: accountingB17.bankGuarantee,
     autoReconcileScreen: accountingB13Ui.autoReconcileScreen,
     b13Invoice: accountingB13Ui.b13Invoice,
     journalEntry: {
@@ -3521,6 +3530,7 @@ const enUS = {
         accountType: 'Account type',
         costCenter: 'Cost center',
         partyType: 'Party type',
+        ...accountingB17.journalEntryFields,
         party: 'Party',
         accountCurrency: 'Account currency',
         exchangeRate: 'Exchange rate',

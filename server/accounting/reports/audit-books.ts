@@ -18,6 +18,7 @@ import {
   type Row,
 } from './shared.js';
 import { REVERSAL_REMARKS } from './general-ledger.js';
+import { applyFinanceBook, financeBookCondition } from './finance-book.js';
 
 /**
  * R9 the Day Book and R10 the two audit reports of the ledger (docs/design/accounting-fields/gd2-bao-cao.md, 8.2 and 8.3; B16 part 2).
@@ -133,7 +134,10 @@ export async function dayBook(
     if (filters.voucherType) query.where('voucher_type', filters.voucherType);
     if (filters.voucherNo) query.where('voucher_no', filters.voucherNo);
     if (filters.accounts?.length)
+  // B17, day_book.py:86: the lines of no finance book and of the company's default book.
+  const book = await financeBookCondition(ctx, {}, 'dayBook');
       query.whereIn('account', [...filters.accounts]);
+    applyFinanceBook(query, book);
     if (filters.partyType) query.where('party_type', filters.partyType);
     if (filters.party) query.where('party', filters.party);
     if (cost) query.whereIn('cost_center', cost);

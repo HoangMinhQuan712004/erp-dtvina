@@ -12,6 +12,7 @@ import * as accountingB14Ui from './accounting-b14-ui/zh-CN.js';
 import * as accountingB15Ui from './accounting-b15-ui/zh-CN.js';
 import * as accountingB15 from './accounting-b15/zh-CN.js';
 import * as accountingB16 from './accounting-b16/zh-CN.js';
+import * as accountingB17 from './accounting-b17/zh-CN.js';
 import * as accountingB16Ui from './accounting-b16-ui/zh-CN.js';
 import * as accountingPeriod from './accounting-period/zh-CN.js';
 import * as accountingB16P2 from './accounting-b16-p2/zh-CN.js';
@@ -1384,6 +1385,7 @@ const zhCN: AppResource = {
       itemGroup: '物料组',
       warehouse: '仓库',
       customerGroup: '客户组',
+      ...accountingB17.catalogTypes,
       territory: '区域',
       item: '物料',
       priceList: '价格表',
@@ -1889,6 +1891,7 @@ const zhCN: AppResource = {
       ACCOUNTING_SI_PARTY_REQUIRED: '请选择客户。',
       ACCOUNTING_SI_PARTY_DISABLED: '该客户已停用。',
       ACCOUNTING_SI_PARTY_BLOCKED: '该客户已被禁止开具销售发票。',
+      ...accountingB17.errors,
       ACCOUNTING_SI_NO_FISCAL_YEAR: '记账日期不在任何会计年度内。',
       ACCOUNTING_SI_DEBIT_NOTE_AND_RETURN:
         '一张销售发票不能同时是退货和借项通知单。',
@@ -2971,6 +2974,7 @@ const zhCN: AppResource = {
         roundingAdjustment: '舍入调整',
         rowId: '参照行',
         salesInvoiceItem: '原发票行',
+        ...accountingB17.invoiceFields,
         sellingPriceList: '价目表',
         setByItemTaxTemplate: '由物料税模板设置',
         setPostingTime: '允许修改记账日期时间',
@@ -3206,6 +3210,11 @@ const zhCN: AppResource = {
     dunningScreen: accountingB13Ui.dunningScreen,
     paymentRequestScreen: accountingB13Ui.paymentRequestScreen,
     letterDialog: accountingB13Ui.letterDialog,
+    currency: accountingB17.currency,
+    currencyExchange: accountingB17.currencyExchange,
+    financeBook: accountingB17.financeBook,
+    exchangeRateRevaluation: accountingB17.exchangeRateRevaluation,
+    bankGuarantee: accountingB17.bankGuarantee,
     autoReconcileScreen: accountingB13Ui.autoReconcileScreen,
     b13Invoice: accountingB13Ui.b13Invoice,
     journalEntry: {
@@ -3243,6 +3252,7 @@ const zhCN: AppResource = {
         accountType: '科目类型',
         costCenter: '成本中心',
         partyType: '往来类型',
+        ...accountingB17.journalEntryFields,
         party: '往来单位',
         accountCurrency: '科目币种',
         exchangeRate: '汇率',

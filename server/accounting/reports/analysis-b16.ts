@@ -20,6 +20,7 @@ import {
   type FiscalYear,
   type ReportContext,
 } from './shared.js';
+import { applyFinanceBook, financeBookCondition } from './finance-book.js';
 
 /**
  * R13 balances by dimension, R14 profitability, R15 financial ratios and R20 the summary of the parties (B16 part 2,
@@ -429,6 +430,7 @@ export interface PartySummaryFilters {
   readonly to: string;
   readonly accounts?: readonly string[] | undefined;
   readonly costCenters?: readonly string[] | undefined;
+  readonly financeBook?: string | undefined;
   readonly hideZero?: boolean | undefined;
   readonly page?: number | undefined;
   readonly limit?: number | undefined;
@@ -517,7 +519,10 @@ export async function partySummary(
       [filters.from, filters.to, ...INVOICE_TYPES],
     ],
   });
+  // B17, customer_ledger_summary.py:387: a book picked reads that book only; none picked reads every line.
+  const book = await financeBookCondition(ctx, { financeBook: filters.financeBook }, 'partyLedger');
   const base = (query: Knex.QueryBuilder): void => {
+    applyFinanceBook(query, book);
     query
       .where('delinked', false)
       .where('party_type', filters.partyType)

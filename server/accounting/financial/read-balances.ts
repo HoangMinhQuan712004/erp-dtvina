@@ -1,3 +1,4 @@
+import { applyFinanceBook, type BookCondition } from '../reports/finance-book.js';
 import type { Knex } from 'knex';
 
 import {
@@ -54,6 +55,8 @@ export interface BalanceSpec {
   /** Already expanded to the cost centres below the ones chosen. */
   readonly costCenters?: readonly string[] | undefined;
   readonly dimensions?: DimensionFilters | undefined;
+  /** B17: the finance book condition of the statement. */
+  readonly book?: BookCondition | null | undefined;
 }
 
 export interface BalanceResult {
@@ -165,6 +168,7 @@ export async function readBalances(
     if (spec.costCenters?.length)
       query.whereIn('acb.cost_center', [...spec.costCenters]);
     if (spec.dimensions) applyDimensionFilters(query, spec.dimensions, 'acb');
+    applyFinanceBook(query, spec.book ?? null, 'acb');
     for (const row of await rowsOf(query)) {
       const net = money(sumOf(row.d) - sumOf(row.c));
       for (const bucket of spec.buckets)
@@ -233,6 +237,7 @@ export async function readBalances(
   if (spec.costCenters?.length)
     query.whereIn('cost_center', [...spec.costCenters]);
   if (spec.dimensions) applyDimensionFilters(query, spec.dimensions);
+  applyFinanceBook(query, spec.book ?? null);
   for (const row of await rowsOf(query))
     for (const bucket of spec.buckets) {
       const value = sumOf(row[bucket.key]);

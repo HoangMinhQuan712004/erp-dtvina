@@ -635,12 +635,15 @@ export function subscriptionRules(
           'The party must be a customer or a supplier that exists.',
           'party',
         );
-      const currency = await deps.companyCurrency(tx);
-      const foreign = plans.filter((plan) => plan.currency !== currency);
+      // `validate_party_billing_currency` (subscription.py:380): the plans are in the party's billing currency, else the company's. A party
+      // has no currency of its own here (B17 deviation), so the billing currency is the one currency the plans share; the invoice takes
+      // the first plan's (`_set_invoice_currency`), and the rate of its day.
+      const billing = (plans[0]?.currency as string | undefined) ?? (await deps.companyCurrency(tx));
+      const foreign = plans.filter((plan) => plan.currency !== billing);
       if (foreign.length)
         refuse(
           'ACCOUNTING_SUB_CURRENCY',
-          `Below Subscription Plans are of different currency to the party default billing currency/Company currency: ${currency}`,
+          `Below Subscription Plans are of different currency to the party default billing currency/Company currency: ${billing}`,
           'lines.plans',
         );
       if (!change.id) {

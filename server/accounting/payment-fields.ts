@@ -27,7 +27,8 @@ import { ADD_DEDUCT } from './types.js';
  *   `customRemarks`), `inWords`, `bank`, `bankAccountNo`, `paymentTermDiscountsCalculated`, and on a reference its figures
  *   (`totalAmount`, `outstandingAmount`, `dueDate`, `billNo`, `account`, `accountType`, `paymentType`, `exchangeRate`,
  *   `exchangeGainLoss`, `paymentTermOutstanding`, `paymentTermDiscount`).
- * - The columns of one currency: the rates are 1, and the account currencies equal the company's (`ACCOUNTING_PE_CURRENCY`).
+ * - The currencies and rates (B17): the account currencies are the accounts' own, the rates the day's (`getExchangeRate`) or the one typed, and
+ *   `ACCOUNTING_PE_CURRENCY` is gone.
  */
 
 const T = 'accounting.paymentEntry';

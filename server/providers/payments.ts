@@ -30,6 +30,7 @@ import {
   unreconcileApproved,
   unreconcileRules,
 } from '../accounting/unreconcile.js';
+import { exchangeGainLossServiceToken } from '../accounting/exchange-gain-loss.js';
 import { auditServiceToken } from '../audit/service.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
@@ -57,6 +58,11 @@ export default class PaymentsProvider extends ServiceProvider<Application> {
             container.has(auditServiceToken)
               ? container.resolve(auditServiceToken)
               : undefined,
+          exchangeGainLoss: async (paymentId, actorId) => {
+            await container
+              .resolve(exchangeGainLossServiceToken)
+              .bookForPayment(paymentId, actorId);
+          },
           frozen: async (userId) => {
             const company = await readCompany(
               container.resolve(databaseManagerToken).connection(),
@@ -98,9 +104,20 @@ export default class PaymentsProvider extends ServiceProvider<Application> {
       // Unreconcile Payment: a document that lets a payment or a journal entry go of the invoices it paid, when it is approved.
       registry.add(
         createUnreconcilePaymentType((tx, step) =>
-          unreconcileApproved(tx, { posting: posting(), audit: audit() }, step.id).then(
-            () => undefined,
-          ),
+          unreconcileApproved(
+            tx,
+            {
+              posting: posting(),
+              audit: audit(),
+              actorId: step.actorId,
+              cancelGainLoss: async (parent, only, actorId) => {
+                await container
+                  .resolve(exchangeGainLossServiceToken)
+                  .cancelFor(parent, actorId, only);
+              },
+            },
+            step.id,
+          ).then(() => undefined),
         ),
       ),
       documents.useRules(

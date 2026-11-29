@@ -1,0 +1,196 @@
+// @vitest-environment node
+import { expect } from 'vitest';
+
+import {
+  YEAR,
+  amount,
+  call,
+  connectionOf,
+  glOf,
+  gainLossJournals,
+  rowOf,
+  saveRate,
+  send,
+  step,
+  test,
+  until,
+  usdInvoice,
+  world,
+} from './accounting-fx-world.js';
+
+/**
+ * Foreign currency (B17, docs/design/accounting-fields/gd3-ngoai-te.md): the rate of the day, an invoice in dollars, a payment at another
+ * rate and the exchange gain or loss journal it makes, and what cancelling gives back. Company currency VND, one account in USD.
+ */
+test('an invoice in dollars takes the rate of its day and posts the pair of amounts', async ({ app, testApp }) => {
+  const w = await world(app, testApp);
+  expect((await saveRate(w, `${YEAR}-06-14`, 24_800)).status).toBe(201);
+  expect((await saveRate(w, `${YEAR}-06-15`, 25_000)).status).toBe(201);
+  const id = await usdInvoice(w, `${YEAR}-06-16`, 100);
+  const head = await rowOf(app, 'salesInvoices', id);
+  // The newest rate on or before the day: the 15th.
+  expect(amount(head.conversionRate)).toBe(25_000);
+  expect(head.currency).toBe('USD');
+  expect(amount(head.grandTotal)).toBe(100);
+  expect(amount(head.baseGrandTotal)).toBe(2_500_000);
+  expect(amount(head.outstandingAmount)).toBe(100);
+  const gl = await glOf(app, id);
+  const party = gl.find((line) => line.account === w.receivable)!;
+  expect(amount(party.debit)).toBe(2_500_000);
+  expect(amount(party.debitInAccountCurrency)).toBe(100);
+  expect(party.accountCurrency).toBe('USD');
+  expect(party.transactionCurrency).toBe('USD');
+  expect(amount(party.transactionExchangeRate)).toBe(25_000);
+  const income = gl.find((line) => line.account !== w.receivable)!;
+  expect(amount(income.credit)).toBe(2_500_000);
+  expect(amount(income.creditInTransactionCurrency)).toBe(100);
+  expect(gl.reduce((sum, line) => sum + amount(line.debit) - amount(line.credit), 0)).toBe(0);
+});
+
+test('a receipt at a higher rate books the gain to the gain account; cancelling it takes the journal back', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  await saveRate(w, `${YEAR}-07-01`, 25_000, { forBuying: false });
+  const inv = await usdInvoice(w, `${YEAR}-07-02`, 100);
+  const paid = await call(
+    w.admin,
+    '/documents/paymentEntry/records',
+    send({
+      values: {
+        paymentType: 'receive',
+        postingDate: `${YEAR}-07-10`,
+        partyType: 'customer',
+        party: w.customer,
+        paidFrom: w.receivable,
+        paidTo: w.cash,
+        paidAmount: 100,
+        sourceExchangeRate: 26_000,
+        targetExchangeRate: 26_000,
+      },
+      lines: {
+        references: [{ values: { referenceDoctype: 'salesInvoice', referenceName: inv, allocatedAmount: 100 } }],
+      },
+    }),
+  );
+  expect({ status: paid.status, error: paid.body.error }).toEqual({ status: 201, error: undefined });
+  const id = paid.body.data!.id;
+  const head = await rowOf(app, 'paymentEntries', id);
+  expect(amount(head.basePaidAmount)).toBe(2_600_000);
+  expect(amount(head.baseReceivedAmount)).toBe(2_600_000);
+  expect(head.paidFromAccountCurrency).toBe('USD');
+  const refs = await connectionOf(app)
+    .query.selectFrom('paymentEntryReferences')
+    .selectAll()
+    .where('documentId', '=', id)
+    .execute<Row>();
+  expect(amount(refs[0].exchangeRate)).toBe(25_000);
+  expect(amount(refs[0].exchangeGainLoss)).toBe(100_000);
+  expect((await step(w.admin, 'paymentEntry', id, 'submit')).status).toBe(200);
+  const gl = await glOf(app, id);
+  const party = gl.find((line) => line.account === w.receivable)!;
+  expect(amount(party.credit)).toBe(2_600_000);
+  expect(amount(party.creditInAccountCurrency)).toBe(100);
+  // The invoice is paid in dollars though 100 000 đồng remain on it until the journal comes.
+  expect(amount((await rowOf(app, 'salesInvoices', inv)).outstandingAmount)).toBe(0);
+  const journals = await until(() => gainLossJournals(app, id), (rows) => rows.length > 0);
+  expect(journals).toHaveLength(1);
+  const journal = journals[0];
+  expect(journal.voucherType).toBe('exchangeGainOrLoss');
+  expect(journal.status).toBe('approved');
+  expect(amount(journal.totalDebit)).toBe(100_000);
+  expect(amount(journal.totalCredit)).toBe(100_000);
+  const lines = await glOf(app, String(journal.id));
+  const partyLine = lines.find((line) => line.account === w.receivable)!;
+  const gainLine = lines.find((line) => line.account === w.acc['32'])!;
+  expect(amount(partyLine.debit)).toBe(100_000);
+  expect(amount(partyLine.debitInAccountCurrency)).toBe(0);
+  expect(partyLine.againstVoucher).toBe(inv);
+  expect(amount(gainLine.credit)).toBe(100_000);
+  // The base outstanding of the invoice is nil: 2 500 000 - 2 600 000 + 100 000.
+  const ledger = await connectionOf(app)
+    .query.selectFrom('paymentLedgerEntries')
+    .selectAll()
+    .where('againstVoucherNo', '=', inv)
+    .where('delinked', '=', false)
+    .execute<Row>();
+  expect(ledger.reduce((sum, line) => sum + amount(line.amount), 0)).toBe(0);
+  expect(ledger.reduce((sum, line) => sum + amount(line.amountInAccountCurrency), 0)).toBe(0);
+  // Cancelling the payment cancels the journal.
+  expect((await step(w.admin, 'paymentEntry', id, 'cancel')).status).toBe(200);
+  const after = await until(
+    () => gainLossJournals(app, id),
+    (rows) => rows.every((row) => row.status === 'cancelled'),
+  );
+  expect(after.map((row) => row.status)).toEqual(['cancelled']);
+});
+
+test('a receipt at a lower rate books the loss to the loss account', async ({ app, testApp }) => {
+  const w = await world(app, testApp);
+  await saveRate(w, `${YEAR}-08-01`, 25_000);
+  const inv = await usdInvoice(w, `${YEAR}-08-02`, 100);
+  const paid = await call(
+    w.admin,
+    '/documents/paymentEntry/records',
+    send({
+      values: {
+        paymentType: 'receive',
+        postingDate: `${YEAR}-08-10`,
+        partyType: 'customer',
+        party: w.customer,
+        paidFrom: w.receivable,
+        paidTo: w.cash,
+        paidAmount: 100,
+        sourceExchangeRate: 24_000,
+        targetExchangeRate: 24_000,
+      },
+      lines: {
+        references: [{ values: { referenceDoctype: 'salesInvoice', referenceName: inv, allocatedAmount: 100 } }],
+      },
+    }),
+  );
+  expect({ status: paid.status, error: paid.body.error }).toEqual({ status: 201, error: undefined });
+  const id = paid.body.data!.id;
+  expect((await step(w.admin, 'paymentEntry', id, 'submit')).status).toBe(200);
+  const journals = await until(() => gainLossJournals(app, id), (rows) => rows.length > 0);
+  expect(journals).toHaveLength(1);
+  const lines = await glOf(app, String(journals[0].id));
+  const partyLine = lines.find((line) => line.account === w.receivable)!;
+  const lossLine = lines.find((line) => line.account === w.acc['45'])!;
+  // 100 USD paid at 24 000 against an invoice of 25 000: 100 000 short, the party line is credited back.
+  expect(amount(partyLine.credit)).toBe(100_000);
+  expect(amount(lossLine.debit)).toBe(100_000);
+});
+
+test('the company settings route takes the exchange accounts, the revaluation switch and the default finance book', async ({ app, testApp }) => {
+  const w = await world(app, testApp);
+  const saved = await call(
+    w.admin,
+    '/accounting/company',
+    send(
+      {
+        exchangeGainAccount: w.acc['32'],
+        exchangeLossAccount: w.acc['45'],
+        autoExchangeRateRevaluation: true,
+        autoErrFrequency: 'monthly',
+      },
+      'PUT',
+    ),
+  );
+  expect({ status: saved.status, error: saved.body.error }).toEqual({ status: 200, error: undefined });
+  expect(saved.body.data).toMatchObject({
+    exchangeGainAccount: w.acc['32'],
+    exchangeLossAccount: w.acc['45'],
+    autoExchangeRateRevaluation: true,
+    autoErrFrequency: 'monthly',
+  });
+  const refused = await call(w.admin, '/accounting/company', send({ autoErrFrequency: 'yearly' }, 'PUT'));
+  expect(refused.status).toBe(400);
+  const off = await call(
+    w.admin,
+    '/accounting/company',
+    send({ autoExchangeRateRevaluation: false, autoErrFrequency: null }, 'PUT'),
+  );
+  expect(off.status).toBe(200);
+});

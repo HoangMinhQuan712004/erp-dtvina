@@ -11,7 +11,7 @@ export const errors = {
   ACCOUNTING_DUNNING_SCHEDULE_DUPLICATE: 'A payment schedule row is listed twice.',
   ACCOUNTING_DUNNING_NOT_OVERDUE: 'The payment is not overdue yet.',
   ACCOUNTING_DUNNING_OUTSTANDING: 'The outstanding amount is not more than zero.',
-  ACCOUNTING_DUNNING_CURRENCY: 'Only the company currency is supported.',
+  ACCOUNTING_DUNNING_CURRENCY: 'The invoice must have the same currency as the dunning.',
   ACCOUNTING_DUNNING_INCOME_ACCOUNT_REQUIRED: 'Income account is required to collect dunning fees or interest.',
   ACCOUNTING_DUNNING_NO_OVERDUE: 'There are no overdue payments to include in this dunning.',
   ACCOUNTING_DUNNING_NOT_UNRESOLVED: 'Only an approved notice that is unresolved can be resolved.',

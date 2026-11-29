@@ -11,6 +11,7 @@ import { DUNNING_ERRORS } from './dunning-errors.js';
 import { REPOST_ERRORS } from './repost-errors.js';
 import { TAX_ERRORS } from './tax-errors.js';
 import { B14_ERRORS } from './b14-errors.js';
+import { FX_ERRORS } from './fx-errors.js';
 import { BANK_ERRORS } from './bank-errors.js';
 import { FINANCIAL_ERRORS } from './financial-errors.js';
 
@@ -197,6 +198,7 @@ export const ACCOUNTING_ERRORS = {
   ...AUTO_RECONCILE_ERRORS,
   // The letters, the journal entry template, the auto repeat and the subscription (B14): `ACCOUNTING_MAIL_*`, `ACCOUNTING_JET_*`, `ACCOUNTING_AR_*`, `ACCOUNTING_SUB*`.
   ...B14_ERRORS,
+  ...FX_ERRORS,
   ...FINANCIAL_ERRORS,
   // The bank transaction, the reconciliation tool, the clearance date, the rules and the statement import (B15): `ACCOUNTING_BANK_*`.
   ...BANK_ERRORS,

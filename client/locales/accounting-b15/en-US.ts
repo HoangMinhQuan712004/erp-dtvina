@@ -1,7 +1,7 @@
 /** B15 words (server part): the bank transaction, the closing balance, the rules, the clearance tool; see `vi-VN.ts`. */
 
 export const errors = {
-  ACCOUNTING_BANK_CURRENCY: 'Only the company currency is supported on a bank transaction.',
+  ACCOUNTING_BANK_CURRENCY: 'The currency of the transaction must be the currency of the bank account.',
   ACCOUNTING_BANK_DUPLICATE_VOUCHER: 'This voucher is already matched to the transaction.',
   ACCOUNTING_BANK_FEE_BIGGER: 'The included fee cannot be bigger than the withdrawal.',
   ACCOUNTING_BANK_EXCLUDED_FEE_DEPOSIT: 'An excluded fee cannot be entered on a deposit.',

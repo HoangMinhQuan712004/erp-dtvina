@@ -80,6 +80,11 @@ export interface PostingLine {
   readonly creditInAccountCurrency?: number;
   readonly debitInTransactionCurrency?: number;
   readonly creditInTransactionCurrency?: number;
+  /** The currency of the voucher the line belongs to (the company's when absent) and the rate of that currency to the company's. */
+  readonly transactionCurrency?: string;
+  readonly transactionExchangeRate?: number;
+  /** Only for a line whose account is not read (the account's own currency wins otherwise). */
+  readonly accountCurrency?: string;
   readonly partyType?: PartyType | null;
   readonly party?: string | null;
   readonly costCenter?: string | null;

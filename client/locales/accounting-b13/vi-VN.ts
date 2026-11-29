@@ -11,7 +11,7 @@ export const errors = {
   ACCOUNTING_DUNNING_SCHEDULE_DUPLICATE: 'Một dòng lịch thanh toán bị liệt kê hai lần.',
   ACCOUNTING_DUNNING_NOT_OVERDUE: 'Khoản thanh toán này chưa quá hạn.',
   ACCOUNTING_DUNNING_OUTSTANDING: 'Số còn phải thu không lớn hơn 0.',
-  ACCOUNTING_DUNNING_CURRENCY: 'Chỉ hỗ trợ tiền tệ của công ty.',
+  ACCOUNTING_DUNNING_CURRENCY: 'Hoá đơn phải cùng tiền tệ với phiếu nhắc nợ.',
   ACCOUNTING_DUNNING_INCOME_ACCOUNT_REQUIRED: 'Cần tài khoản thu nhập để thu phí hoặc lãi nhắc nợ.',
   ACCOUNTING_DUNNING_NO_OVERDUE: 'Không có khoản quá hạn nào để đưa vào phiếu nhắc nợ.',
   ACCOUNTING_DUNNING_NOT_UNRESOLVED: 'Chỉ phiếu nhắc nợ đã duyệt và chưa giải quyết mới được đánh dấu đã giải quyết.',

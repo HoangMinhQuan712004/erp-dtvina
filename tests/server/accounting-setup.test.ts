@@ -567,10 +567,10 @@ test('account rules: parent, root and report type, numbers, default accounts, le
     expect(reasonOf(await patch(admin, 'account', id, { isGroup: true }))).toBe(
       'ACCOUNTING_ACCOUNT_HAS_ENTRIES',
     );
-    // The first stage has one currency: an account is in the company's (the locked branch waits for multi-currency).
+    // B17: an account may be in another currency, but only one that exists (USD is in the catalog but switched off).
     expect(
       reasonOf(await patch(admin, 'account', id, { accountCurrency: 'USD' })),
-    ).toBe('ACCOUNTING_ACCOUNT_CURRENCY');
+    ).toBe('ACCOUNTING_FX_CURRENCY_DISABLED');
     expect(reasonOf(await remove(admin, 'account', id))).toBe(
       'ACCOUNTING_ACCOUNT_HAS_ENTRIES',
     );

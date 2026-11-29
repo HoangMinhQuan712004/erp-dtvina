@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { applyFinanceBook } from '../reports/finance-book.js';
 import { applyDimensionFilters } from '../reports/dimension-filter.js';
 import { dateText } from '../records.js';
 import {
@@ -280,6 +281,7 @@ async function glByColumns(
     if (env.scope.costCenters?.length)
       query.whereIn('g.cost_center', [...env.scope.costCenters]);
     applyDimensionFilters(query, env.scope.dimensions, 'g');
+    applyFinanceBook(query, env.scope.book, 'g');
   }
   build(query);
   env.statements += 1;
@@ -813,7 +815,14 @@ export const cashDirect: CustomSource<z.infer<typeof cashDirectSchema>> = {
   },
 };
 
-/** 6.5.7 `tt99.fxRevaluation`: zero until the revaluation (B17) is built. */
+/**
+ * 6.5.7 `tt99.fxRevaluation` (B17, gd3-ngoai-te.md 3.1): the exchange gain or loss the period-end revaluation and the exchange gain or loss
+ * journals of payments put on the books. It reads the ledger rows on the exchange accounts (515, 635 and the company's unrealized
+ * account) of the journal entries of the two voucher types `exchangeRateRevaluation` and `exchangeGainOrLoss`; `gain` is what they
+ * credit, `loss` what they debit, `net` the first less the second. `scope = cash` takes the journals that touch a cash or bank account
+ * (the effect of the rate on the cash, code 61), `nonCash` all the others (code 04). Deviation: ERPNext has no such source; this is
+ * erp2's own reading of the statement, and the unrealized account is counted though TT99 shows it in equity.
+ */
 const fxSchema = z.object({
   scope: z.enum(['cash', 'nonCash']),
   kind: z.enum(['gain', 'loss', 'net']),
@@ -821,8 +830,65 @@ const fxSchema = z.object({
 export const fxRevaluation: CustomSource<z.infer<typeof fxSchema>> = {
   name: 'tt99.fxRevaluation',
   schema: fxSchema,
-  async compute(env) {
-    return none(env);
+  async compute(env, params) {
+    const read = await env.once('fxRevaluation', async () => {
+      const company = await env.ctx
+        .knex('companies')
+        .first<Record<string, unknown> | undefined>('unrealized_exchange_gain_loss_account');
+      const unrealized = (company?.unrealized_exchange_gain_loss_account as string | null) ?? null;
+      const cashJournals = env.ctx
+        .knex('journal_entry_accounts as jea')
+        .join('accounts as ca', 'ca.id', 'jea.account')
+        .whereIn('ca.account_type', ['cash', 'bank'])
+        .select('jea.document_id');
+      const query = env.ctx
+        .knex(`${GL} as g`)
+        .join('journal_entries as je', 'je.id', 'g.voucher_no')
+        .where('g.voucher_type', 'journalEntry')
+        .where('g.is_cancelled', false)
+        .whereIn('je.voucher_type', ['exchangeRateRevaluation', 'exchangeGainOrLoss'])
+        .whereIn(
+          'g.account',
+          env.ctx
+            .knex('accounts')
+            .select('id')
+            .where('is_group', false)
+            .where(function () {
+              this.where('account_number', 'like', '515%').orWhere('account_number', 'like', '635%');
+              if (unrealized) this.orWhere('id', unrealized);
+            }),
+        )
+        .select(
+          env.ctx.knex.raw('CASE WHEN g.voucher_no IN (?) THEN 1 ELSE 0 END AS is_cash', [cashJournals]),
+        );
+      for (const column of env.columns)
+        query.select(
+          env.ctx.knex.raw(
+            `COALESCE(SUM(CASE WHEN g.posting_date >= ? AND g.posting_date <= ? THEN g.credit ELSE 0 END), 0) AS "g_${column.key}"`,
+            [column.from, column.to],
+          ),
+          env.ctx.knex.raw(
+            `COALESCE(SUM(CASE WHEN g.posting_date >= ? AND g.posting_date <= ? THEN g.debit ELSE 0 END), 0) AS "l_${column.key}"`,
+            [column.from, column.to],
+          ),
+        );
+      // By voucher: the cash flag is a function of it, and PostgreSQL wants the column the flag reads in the GROUP BY.
+      query.groupBy('g.voucher_no');
+      return (await query) as Record<string, unknown>[];
+    });
+    const out: Record<string, SourceValue> = {};
+    for (const column of env.columns) {
+      let gain = 0;
+      let loss = 0;
+      for (const row of read) {
+        if ((Number(row.is_cash) === 1) !== (params.scope === 'cash')) continue;
+        gain += Number(row[`g_${column.key}`] ?? 0);
+        loss += Number(row[`l_${column.key}`] ?? 0);
+      }
+      const value = params.kind === 'gain' ? gain : params.kind === 'loss' ? loss : gain - loss;
+      out[column.key] = { value: env.round(value) };
+    }
+    return out;
   },
   drill: () => null,
 };

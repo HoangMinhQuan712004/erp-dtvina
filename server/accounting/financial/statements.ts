@@ -1,3 +1,9 @@
+import {
+  applyFinanceBook,
+  financeBookCondition,
+  type BookCondition,
+  type FinanceBookFilters,
+} from '../reports/finance-book.js';
 import { precisionOf, roundTo } from '../posting-math.js';
 import {
   applyDimensionFilters,
@@ -47,7 +53,7 @@ import {
  * ledger restriction; the cash flow reads the ledger once for every account type instead of once for each.
  */
 
-export interface StatementFilters extends PeriodFilters, DimensionFilters {
+export interface StatementFilters extends PeriodFilters, DimensionFilters, FinanceBookFilters {
   readonly costCenters?: readonly string[] | undefined;
   readonly showZeroValues?: boolean | undefined;
   readonly selectedView?: 'report' | 'growth' | 'margin' | undefined;
@@ -143,6 +149,8 @@ export interface StatementContext {
   readonly precision: number;
   readonly costCenters: readonly string[] | undefined;
   readonly dimensions: DimensionFilters;
+  /** B17: what the finance book filter lets through (financial_statements.py:826); null reads every line. */
+  readonly book: BookCondition | null;
   readonly today: string;
 }
 
@@ -167,13 +175,12 @@ export async function statementContext(
     precision: precisionOf(currency),
     costCenters: centers,
     dimensions: dimensionFiltersOf(filters),
+    book: await financeBookCondition(ctx, filters, 'statement'),
     today: todayText(),
   };
 }
 
 const UNSUPPORTED = [
-  'financeBook',
-  'includeDefaultBookEntries',
   'presentationCurrency',
   'groupByDimension',
 ] as const;
@@ -495,6 +502,7 @@ export async function balanceSheet(
     pcvEntries: 'keep',
     costCenters: scope.costCenters,
     dimensions: scope.dimensions,
+    book: scope.book,
   });
   const keys = [...periods.map((period) => period.key), OPENING];
   const columns = columnsOf(periods);
@@ -680,6 +688,7 @@ async function profitParts(
     pcvEntries: 'drop',
     costCenters: scope.costCenters,
     dimensions: scope.dimensions,
+    book: scope.book,
   });
   const keys = periods.map((period) => period.key);
   const columns = columnsOf(periods);
@@ -871,6 +880,7 @@ export async function cashFlow(
   if (scope.costCenters?.length)
     query.whereIn('cost_center', [...scope.costCenters]);
   applyDimensionFilters(query, scope.dimensions);
+  applyFinanceBook(query, scope.book);
   const byAccount = new Map<string, Record<string, number>>();
   for (const row of await rowsOf(query))
     if (ids.has(str(row.account)))
@@ -996,6 +1006,7 @@ export async function cashFlow(
     if (scope.costCenters?.length)
       open.whereIn('cost_center', [...scope.costCenters]);
     applyDimensionFilters(open, scope.dimensions);
+    applyFinanceBook(open, scope.book);
     const row = (await rowsOf(open))[0];
     const openingAmount = cash.length ? sumOf(row?.d) - sumOf(row?.c) : 0;
     const opening: Record<string, number | null> = {};

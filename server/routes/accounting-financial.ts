@@ -62,7 +62,7 @@ const Compare = z.object({ id, other: id }).strict();
 /**
  * What a statement may be asked: the period (ERPNext's `filter_based_on`, fiscal years or dates, `periodicity`, `accumulated_values`),
  * the cost centres, projects and dimensions, and the way to show it. The filters ERPNext has that this application does not
- * (`financeBook`, `includeDefaultBookEntries`, `presentationCurrency`, `groupByDimension`) are accepted and answered in `unsupported`.
+ * (`presentationCurrency`, `groupByDimension`) are accepted and answered in `unsupported`; the finance book filters (B17) are served.
  */
 const Filters = z
   .object({
@@ -90,8 +90,8 @@ const Filters = z
       .enum(['none', 'openingOfYear', 'priorYear', 'previousPeriod'])
       .optional(),
     showAccountDetails: z.enum(['summary', 'accountBreakdown']).optional(),
-    financeBook: z.unknown().optional(),
-    includeDefaultBookEntries: z.unknown().optional(),
+    financeBook: id.optional(),
+    includeDefaultBookEntries: z.boolean().optional(),
     presentationCurrency: z.unknown().optional(),
     groupByDimension: z.unknown().optional(),
   })
