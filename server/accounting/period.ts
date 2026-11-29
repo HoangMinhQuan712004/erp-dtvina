@@ -3,6 +3,7 @@ import type { DatabaseConnection } from '@nocobase/db';
 import type { DocumentRegistry } from '../documents/registry.js';
 import type { DocumentRules, DocumentRuleContext } from '../documents/rules.js';
 import type { DocumentSaveCheck } from '../documents/service.js';
+import { companyToday } from './company-today.js';
 import { AccountingError } from './errors.js';
 import type { GuardContext, PostingGuards } from './posting-types.js';
 import { NO_GUARDS } from './posting-types.js';
@@ -192,7 +193,7 @@ export async function exemptedRolesHeld(
   return held;
 }
 
-const todayText = (): string => new Date().toISOString().slice(0, 10);
+const todayText = (): string => companyToday();
 
 /** The rules of the accounting period catalog: `validate_dates`, `validate_overlap`, `before_insert`. */
 export function accountingPeriodRules(deps: {

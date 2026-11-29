@@ -3,6 +3,7 @@ import type { Knex } from 'knex';
 
 import type { AuditService } from '../audit/service.js';
 import type { DocumentRegistry } from '../documents/registry.js';
+import { companyToday } from './company-today.js';
 import {
   closeGap,
   lockTree,
@@ -220,7 +221,7 @@ export async function mergeAccountIn(
   const nextNode = (await readNode(sql, intoId))!;
   // `validate_balance_after_merge`: what the target would hold must agree with its `balance_must_be`.
   if (next.balanceMustBe) {
-    const today = now.toISOString().slice(0, 10);
+    const today = companyToday(now);
     const balance =
       oldNode.lft <= nextNode.lft && nextNode.rgt <= oldNode.rgt
         ? await balanceOn(tx, oldNode, today)

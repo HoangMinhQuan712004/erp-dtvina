@@ -785,6 +785,69 @@ test('the report sets the budget of each period against the actual, with the par
   }
 });
 
+test('a budget against dimension1 stops and warns on the lines that carry that dimension value, and not on another value', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  // The first dimension takes the slot `dimension1` (the `uom` catalog stands for any catalog); a dimension that is off has no budget.
+  const first = await create(w, 'accountingDimension', {
+    values: { name: `[e2e] Budget dimension ${randomUUID().slice(0, 6)}`, documentType: 'uom' },
+  });
+  expect(first.status).toBe(201);
+  expect(first.body.data.slot).toBe(1);
+  const value = async (name: string) => {
+    const made = await create(w, 'uom', { values: { name: `${name} ${randomUUID().slice(0, 6)}` } });
+    expect(made.status).toBe(201);
+    return made.body.data.id as string;
+  };
+  const north = await value('[e2e] North');
+  const south = await value('[e2e] South');
+  const cc = await centre(w, 'Dimension budget');
+  const lines = (date: string, dimension: string, amount: number) =>
+    create(w, 'journalEntry', {
+      values: { postingDate: date },
+      lines: {
+        accounts: [
+          { values: { account: w.acc['41'], costCenter: cc, dimension1: dimension, debitInAccountCurrency: amount, creditInAccountCurrency: 0 } },
+          { values: { account: w.acc['111'], costCenter: cc, dimension1: dimension, debitInAccountCurrency: 0, creditInAccountCurrency: amount } },
+        ],
+      },
+    });
+  const approved = async (date: string, dimension: string, amount: number) => {
+    const made = await lines(date, dimension, amount);
+    expect(made.status).toBe(201);
+    const done = await step(w.admin, 'journalEntry', made.body.data.id, 'submit');
+    return { ...done, body: { ...done.body, data: { id: made.body.data.id } } };
+  };
+  // 12,000,000 for the year at North, an even 1,000,000 a month; the account 41 is the same one the other tests budget.
+  const budget = await approvedBudget(w, {
+    account: w.acc['41']!,
+    costCenter: cc,
+    amount: 12_000_000,
+    extra: { budgetAgainst: 'dimension1', costCenter: null, dimension1: north },
+  });
+  try {
+    // 15 March: the accumulated budget is 3M (January to March). 3M passes, one more VND over the line is refused at Stop.
+    expect((await approved('2026-03-15', north, 3_000_000)).status).toBe(200);
+    const refused = await approved('2026-03-16', north, 1);
+    expect(refused.status).toBeGreaterThanOrEqual(400);
+    expect(reasonOf(refused)).toBe('ACCOUNTING_BUDGET_EXCEEDED');
+    expect(refused.body.error?.metadata).toMatchObject({ kind: 'monthly', budget, account: w.acc['41'], value: north, exceededBy: 1 });
+    // Another value of the dimension has no budget: the same amount posts.
+    expect((await approved('2026-03-16', south, 5_000_000)).status).toBe(200);
+    // Warn: the voucher posts and the warning names the dimension value.
+    expect((await setActions(w, budget, 'warn', 'warn')).status).toBe(200);
+    const warned = await approved('2026-03-17', north, 500_000);
+    expect(warned.status).toBe(200);
+    const warnings = await warningsOf(w, warned.body.data.id);
+    expect(warnings.body.data).toHaveLength(1);
+    expect(warnings.body.data[0]).toMatchObject({ kind: 'budget', data: { kind: 'monthly', action: 'warn', value: north } });
+  } finally {
+    await step(w.admin, 'budget', budget, 'cancel');
+  }
+});
+
 test('the routes need a session and their permission', async ({ app, testApp }) => {
   const w = await world(app, testApp);
   const report = `/accounting/budgetVariance?fromFiscalYear=${w.years[2026]}&toFiscalYear=${w.years[2026]}`;

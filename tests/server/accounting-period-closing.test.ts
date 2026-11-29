@@ -12,6 +12,7 @@ import { databaseManagerToken, type DatabaseConnection } from '@nocobase/db';
 import type { Knex } from 'knex';
 import { expect } from 'vitest';
 
+import { companyToday } from '../../server/accounting/company-today.js';
 import { periodClosingServiceToken } from '../../server/accounting/period-closing-type.js';
 import { clearResultCache } from '../../server/accounting/reports/result-cache.js';
 import { accountingServiceToken } from '../../server/accounting/service.js';
@@ -357,7 +358,7 @@ test('the immutable ledger reverses on the cancel date, which the periods guard,
     ['111', 300, 0],
     ['31', 0, 300],
   ]);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = companyToday();
   // The freezing date is checked on the cancel date (`when = today`): the entries are July, the books are frozen to July 31,
   // and the reversal is written today, so it passes. With the ledger mutable the same cancel is refused.
   expect(

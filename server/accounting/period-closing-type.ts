@@ -9,6 +9,7 @@ import type {
   DocumentTypeDefinition,
 } from '../documents/registry.js';
 import { defineDocumentType } from '../documents/registry.js';
+import { companyToday } from './company-today.js';
 import type { DocumentRuleContext, DocumentRules } from '../documents/rules.js';
 import { PCV_TYPE } from './period.js';
 import { validatePcv, type PeriodClosingService } from './period-closing.js';
@@ -135,7 +136,7 @@ export function periodClosingVoucherRules(deps: {
   readonly holdsRole: (userId: string, role: string) => Promise<boolean>;
   readonly today?: () => string;
 }): DocumentRules {
-  const today = deps.today ?? (() => new Date().toISOString().slice(0, 10));
+  const today = deps.today ?? (() => companyToday());
   const check = async (
     context: DocumentRuleContext,
     record: Readonly<Record<string, unknown>>,
