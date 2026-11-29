@@ -574,7 +574,7 @@ function PreviewStep({
   );
 }
 
-function PreviewList({
+export function PreviewList({
   taskId,
   outcome,
   titles,
@@ -777,7 +777,7 @@ function PreviewItem({
   );
 }
 
-function RunStep({
+export function RunStep({
   taskId,
   title,
   onAgain,

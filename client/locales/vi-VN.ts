@@ -9,6 +9,7 @@ import * as accountingDimension from './accounting-dimension/vi-VN.js';
 import * as accountingB12 from './accounting-b12/vi-VN.js';
 import * as accountingB13 from './accounting-b13/vi-VN.js';
 import * as accountingB14 from './accounting-b14/vi-VN.js';
+import * as accountingB15Ui from './accounting-b15-ui/vi-VN.js';
 import * as accountingB15 from './accounting-b15/vi-VN.js';
 import * as accountingB16 from './accounting-b16/vi-VN.js';
 import * as accountingPeriod from './accounting-period/vi-VN.js';
@@ -695,6 +696,7 @@ const viVN: AppResource = {
   accountingClosing: accountingClosing.messages,
   listToolbar: listToolbar.messages,
   accountingReconciliation: accountingPayment.reconciliation,
+  accountingBank: accountingB15Ui.messages,
   accountingReports: accountingReports.messages,
   catalogList: catalogList.messages,
   accountingDocument: {
@@ -3619,6 +3621,7 @@ const viVN: AppResource = {
         taxes: 'Thuế',
         credit: 'Hạn mức và quá hạn',
         reports: 'Sổ và báo cáo',
+        bank: 'Đối chiếu ngân hàng',
       },
       fields: {
         checkSupplierInvoiceUniqueness:
@@ -3644,6 +3647,10 @@ const viVN: AppResource = {
         enableAccountingDimensions: 'Bật các chiều kế toán trên chứng từ',
         disableIncludeDimensions: 'Ẩn cột chiều ở sổ cái chi tiết mặc định',
         pcvJobTimeout: 'Thời gian chờ việc kết chuyển',
+        enablePartyMatching: 'Khớp giao dịch ngân hàng theo đối tác',
+        enableFuzzyMatching: 'Khớp cả diễn giải gần giống',
+        automaticallyRunRulesOnUnreconciledTransactions: 'Chạy quy tắc cho mỗi giao dịch mới',
+        transferMatchDays: 'Số ngày tìm giao dịch chuyển khoản',
         roleAllowedToBypassOverdueBilling:
           'Vai trò được bỏ qua chặn nợ quá hạn',
         showBalanceInCoa: 'Hiện số dư trong cây tài khoản',

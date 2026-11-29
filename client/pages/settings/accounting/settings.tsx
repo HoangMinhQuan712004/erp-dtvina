@@ -67,6 +67,9 @@ const SWITCHES = new Set([
   'ignoreAccountClosingBalance',
   'enableAccountingDimensions',
   'disableIncludeDimensions',
+  'enablePartyMatching',
+  'enableFuzzyMatching',
+  'automaticallyRunRulesOnUnreconciledTransactions',
 ]);
 const ROLES = new Set([
   'creditController',
@@ -77,6 +80,7 @@ const REMARKS = new Map([
   ['generalLedgerRemarksLength', 'remarksUnit'],
   ['receivablePayableRemarksLength', 'remarksUnit'],
   ['pcvJobTimeout', 'secondsUnit'],
+  ['transferMatchDays', 'daysUnit'],
 ]);
 /** The tone of an ageing chip, from the youngest debt to the oldest: green to rose. */
 const AGE_TONES = [

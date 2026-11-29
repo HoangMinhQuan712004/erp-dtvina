@@ -129,6 +129,7 @@ export const company = {
 
 export const settings = {
   groupDescriptions: {
+    bank: 'Match bank transactions with ledger vouchers: party matching, rules and transfers.',
     invoicing:
       'Checks when an invoice is made or cancelled and when it is posted.',
     taxes: 'How tax is added to documents and how it is rounded.',
@@ -137,6 +138,7 @@ export const settings = {
     reports: 'How the ledger is written and how reports read it.',
   },
   groupShort: {
+    bank: 'Bank reconciliation',
     invoicing: 'Invoices, payments',
     taxes: 'Taxes',
     credit: 'Limit, overdue',
@@ -187,6 +189,7 @@ export const settings = {
     empty: 'Enter at least one limit.',
   },
   remarksUnit: 'characters',
+  daysUnit: 'days',
   secondsUnit: 'seconds',
   immutable: {
     title: 'Turn on the immutable ledger?',
@@ -220,6 +223,14 @@ export const settings = {
     disableIncludeDimensions: 'The general ledger opens without dimension columns; each person can turn them back on.',
     pcvJobTimeout:
       'A day that has not finished after this many seconds is taken again by another process.',
+    enablePartyMatching:
+      'When on, the suggestions of a bank transaction rank the vouchers of the party the bank names higher.',
+    enableFuzzyMatching:
+      'When on, the party named in the statement is also looked up by a similar name, not only the exact one.',
+    automaticallyRunRulesOnUnreconciledTransactions:
+      'When on, the transaction rules run by themselves on the unmatched transactions of an imported statement.',
+    transferMatchDays:
+      'A transfer between two of your bank accounts is matched when the other side is within this many days, from 0 to 365.',
     repostAllowedTypes:
       'Only these types can be chosen in a repost and have their dimensions changed after approval.',
     checkSupplierInvoiceUniqueness:
@@ -278,6 +289,11 @@ export const search = {
     enableAccountingDimensions: 'accounting dimensions, department, project, voucher',
     disableIncludeDimensions: 'accounting dimensions, ledger, columns',
     pcvJobTimeout: 'closing, background job, timeout, seconds',
+    enablePartyMatching: 'bank, party, match, suggest',
+    enableFuzzyMatching: 'bank, similar name, fuzzy',
+    automaticallyRunRulesOnUnreconciledTransactions:
+      'bank, rules, automatic, statement',
+    transferMatchDays: 'bank, transfer, days, match',
     repostAllowedTypes: 'repost, repost allowed types, document type, dimension, edit after approval',
     defaultAgeingRange: 'ageing, debt, overdue, report',
     accountsFrozenTillDate: 'lock period, close books, freeze',
@@ -569,6 +585,32 @@ export const explain = {
     use: 'Each day of the closing period is a background job. A job still running after this many seconds is taken to be dead and is taken again.',
     change: 'Applies to later runs only. Too small and a slow day is run twice.',
     example: 'Set 3600: a day running for over 1 hour is taken again by another process.',
+  },
+  enablePartyMatching: {
+    use: "The suggestions of a bank transaction put the vouchers of the same party first, so a payment from the bank's named customer is on top.",
+    change: 'Applies to the next suggestion. Nothing already matched changes.',
+    example:
+      "On: a deposit from a customer named in the statement shows that customer's receipts first.",
+  },
+  enableFuzzyMatching: {
+    use: 'The party the statement names is compared with the customers and suppliers by a similar name when no exact one is found.',
+    change:
+      'Applies to the next suggestion. More vouchers may be offered, so check the party.',
+    example: "On: 'CTY ABC' in the statement can bring up 'Cong ty ABC'.",
+  },
+  automaticallyRunRulesOnUnreconciledTransactions: {
+    use: 'Right after a statement is imported the rules run by themselves on its unmatched transactions.',
+    change:
+      'Applies to the next import. Turn it off to run the rules by hand with Chạy quy tắc.',
+    example:
+      "On: a statement line saying 'phi duy tri tai khoan' is matched to a bank charge without a click.",
+  },
+  transferMatchDays: {
+    use: 'A transfer is the same amount leaving one bank account and arriving at another. The other side is looked for within this many days.',
+    change:
+      'Applies to the next lookup. A larger number can offer a wrong pair.',
+    example:
+      'Set 3: a transfer out on the 1st finds the matching deposit up to the 4th.',
   },
   repostAllowedTypes: {
     use: 'The document types a repost may name. A type that is not listed cannot be reposted, and its dimensions cannot be changed after approval.',

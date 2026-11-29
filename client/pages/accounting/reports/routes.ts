@@ -11,6 +11,8 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
+import { BANK_REPORT_ROUTE } from '../bank/routes.js';
+
 type Loader = () => Promise<{ default: () => React.ReactElement }>;
 
 /**
@@ -184,6 +186,7 @@ export const ACCOUNTING_REPORTS_GROUP: AppClientRouteDefinition = {
     AGING_PAYABLE_ROUTE,
     PARTY_LEDGER_ROUTE,
     TAX_STATEMENT_ROUTE,
+    BANK_REPORT_ROUTE,
   ],
 };
 

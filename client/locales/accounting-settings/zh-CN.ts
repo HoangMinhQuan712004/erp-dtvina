@@ -113,12 +113,14 @@ export const company = {
 
 export const settings = {
   groupDescriptions: {
+    bank: '将银行交易与账簿凭证匹配：往来方匹配、规则和转账。',
     invoicing: '开具、作废发票和过账时的检查。',
     taxes: '税额如何加入单据，以及如何取整。',
     credit: '谁可以超出信用额度，以及是否拦截逾期客户。',
     reports: '总账如何记录，报表如何读取。',
   },
   groupShort: {
+    bank: '银行对账',
     invoicing: '发票、付款',
     taxes: '税',
     credit: '额度、逾期',
@@ -168,6 +170,7 @@ export const settings = {
     empty: '至少输入一个界限。',
   },
   remarksUnit: '字符',
+  daysUnit: '天',
   secondsUnit: '秒',
   immutable: {
     title: '开启不可变总账？',
@@ -196,6 +199,14 @@ export const settings = {
     disableIncludeDimensions: '总账打开时不带维度列；每个人仍可重新打开。',
     pcvJobTimeout:
       '某一天超过这么多秒仍未完成，就由其他进程接手。',
+    enablePartyMatching:
+      '开启后，银行交易的建议会把银行所记往来方的凭证排在前面。',
+    enableFuzzyMatching:
+      '开启后，对账单中的往来方还会按相似名称查找，不只是完全相同的名称。',
+    automaticallyRunRulesOnUnreconciledTransactions:
+      '开启后，导入对账单后规则会自动对其中未匹配的交易运行。',
+    transferMatchDays:
+      '你自己两个银行账户之间的转账，在对方交易位于此天数内时被匹配，范围 0 到 365。',
     repostAllowedTypes:
       '只有这些类型可以在重新过账单中选择，审批后也只能修改这些类型的维度。',
     checkSupplierInvoiceUniqueness: '拒绝同一供应商已有的采购发票号。',
@@ -248,6 +259,10 @@ export const search = {
     enableAccountingDimensions: '会计维度, 部门, 项目, 单据',
     disableIncludeDimensions: '会计维度, 总账, 列',
     pcvJobTimeout: '结转, 后台任务, 超时, 秒',
+    enablePartyMatching: '银行, 往来方, 匹配, 建议',
+    enableFuzzyMatching: '银行, 相似名称, 模糊',
+    automaticallyRunRulesOnUnreconciledTransactions: '银行, 规则, 自动, 对账单',
+    transferMatchDays: '银行, 转账, 天数, 匹配',
     repostAllowedTypes: '重新过账, 允许的类型, 单据类型, 维度, 审批后修改',
     defaultAgeingRange: '账龄, 往来, 逾期, 报表',
     accountsFrozenTillDate: '锁账, 关账, 冻结',
@@ -511,6 +526,26 @@ export const explain = {
     use: '结转期间的每一天是一个后台任务。超过这么多秒仍在运行的任务视为进程已死并被重新接手。',
     change: '只对之后的运行生效。设得太小，较慢的一天会被运行两次。',
     example: '设为 3600：运行超过 1 小时的一天会被其他进程接手。',
+  },
+  enablePartyMatching: {
+    use: '银行交易的建议把同一往来方的凭证排在最前，对账单中所记客户的来款凭证位于顶部。',
+    change: '从下一次建议起生效。已匹配的交易不变。',
+    example: '开启：对账单所记客户的存入交易优先显示该客户的收款单。',
+  },
+  enableFuzzyMatching: {
+    use: '找不到完全相同的名称时，对账单中的往来方按相似名称与客户和供应商比较。',
+    change: '从下一次建议起生效。可能出现更多凭证，需核对往来方。',
+    example: '开启：对账单中的“CTY ABC”可能找出“ABC 公司”。',
+  },
+  automaticallyRunRulesOnUnreconciledTransactions: {
+    use: '导入对账单后，规则会自动对其中未匹配的交易运行。',
+    change: '从下一次导入起生效。关闭后可手动点击“运行规则”。',
+    example: '开启：对账单中“账户维护费”一行无需点击即匹配到银行费用。',
+  },
+  transferMatchDays: {
+    use: '转账是同一金额从一个银行账户转出、到另一个账户转入。在此天数内查找对方交易。',
+    change: '从下一次查找起生效。数字过大可能提供错误的配对。',
+    example: '设为 3：1 日转出的款项可匹配到 4 日前的转入。',
   },
   repostAllowedTypes: {
     use: '重新过账单可以选择的单据类型。未列出的类型不能重新过账，其维度在审批后也不能修改。',

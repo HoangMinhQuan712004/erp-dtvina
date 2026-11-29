@@ -229,6 +229,8 @@ export interface Suggestion {
   readonly referenceDate: string | null;
   readonly party: string | null;
   readonly partyType: string | null;
+  /** The party's name (the screen shows it; ERPNext's dialog shows the party's name column). */
+  readonly partyName: string | null;
   readonly postingDate: string | null;
   readonly currency: string | null;
 }
@@ -243,9 +245,29 @@ const suggestionOf = (document: string, row: Row): Suggestion => ({
   referenceDate: dateText(row.reference_date),
   party: text(row.party),
   partyType: text(row.party_type),
+  partyName: null,
   postingDate: dateText(row.posting_date),
   currency: text(row.currency),
 });
+
+/** The names of the customers and suppliers the vouchers name (one query for each kind). */
+async function partyNames(knex: Knex, items: readonly Suggestion[]): Promise<Map<string, string>> {
+  const names = new Map<string, string>();
+  for (const [type, table] of [
+    ['customer', 'customers'],
+    ['supplier', 'suppliers'],
+  ] as const) {
+    const ids = [
+      ...new Set(
+        items.filter((item) => item.partyType === type && item.party).map((item) => item.party!),
+      ),
+    ];
+    if (!ids.length) continue;
+    for (const row of (await knex(table).select('id', 'name').whereIn('id', ids)) as Row[])
+      names.set(`${type}:${String(row.id)}`, String(row.name));
+  }
+  return names;
+}
 
 /** SQL for `case when <column> = ? and ? is not null then 1 else 0 end`: a null value never ranks (ERPNext compares with NULL). */
 const equalRank = (knex: Knex, column: string, value: unknown): Knex.Raw =>
@@ -476,9 +498,14 @@ export async function linkedPayments(
       .filter((item) => item.paymentDocument !== BANK_TRANSACTION)
       .map((item) => ({ type: item.paymentDocument, id: item.id })),
   );
+  const names = await partyNames(knex, ordered);
   return ordered.map((item) => {
     const amount = taken.get(refKey(item.paymentDocument, item.id))?.get(ledger)?.total;
-    return amount ? { ...item, paidAmount: item.paidAmount - amount } : item;
+    const named = {
+      ...item,
+      partyName: item.partyType ? (names.get(`${item.partyType}:${item.party}`) ?? null) : item.party,
+    };
+    return amount ? { ...named, paidAmount: item.paidAmount - amount } : named;
   });
 }
 

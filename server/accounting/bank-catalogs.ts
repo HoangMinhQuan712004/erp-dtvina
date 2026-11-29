@@ -71,7 +71,10 @@ const bankAccountBalance = catalog(
       searchable: true,
       filterable: true,
     }),
-    bankAccount: link(B, 'bankAccount', 'bankAccount', { required: true }),
+    bankAccount: link(B, 'bankAccount', 'bankAccount', {
+      required: true,
+      pickWhere: { isCompanyAccount: true },
+    }),
     date: make(B, 'date', { type: 'date', required: true, filterable: true }),
     balance: make(B, 'balance', { type: 'decimal', digits: [21, 9], required: true }),
   },

@@ -22,6 +22,8 @@ export const pagePermissionTitles: PagePermissionTitles = {
   accountingRepostPaymentLedgersRecord: 'accounting.repostPaymentLedger.title',
   accountingLedgerMergesNew: 'catalogs.types.ledgerMerge',
   accountingLedgerMergesRecord: 'catalogs.types.ledgerMerge',
+  // A bank transaction's drawer over the reconciliation shares its grant.
+  accountingBankReconciliationRecord: 'accountingBank.recon.title',
   // A payment entry's add form and drawer share their list's grant.
   accountingPaymentEntriesNew: 'accountingPayment.title',
   accountingPaymentEntriesRecord: 'accountingPayment.title',

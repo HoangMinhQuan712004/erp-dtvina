@@ -5,6 +5,7 @@ import {
   CreditCard,
   FileText,
   Hourglass,
+  Landmark,
   LineChart,
   Percent,
   ShieldAlert,
@@ -131,6 +132,17 @@ export const SETTINGS_GROUPS: readonly FieldGroup[] = [
       'defaultAgeingRange',
       'generalLedgerRemarksLength',
       'receivablePayableRemarksLength',
+    ],
+  },
+  {
+    id: 'bank',
+    tone: 'blue',
+    icon: Landmark,
+    rows: [
+      'enablePartyMatching',
+      'enableFuzzyMatching',
+      'automaticallyRunRulesOnUnreconciledTransactions',
+      'transferMatchDays',
     ],
   },
 ];

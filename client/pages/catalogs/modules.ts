@@ -200,6 +200,10 @@ export const CATALOG_MODULES: readonly CatalogModule[] = [
         places: [
           place('accounting', 'bank', 'Banks', 'banks'),
           place('accounting', 'bankAccount', 'BankAccounts', 'bank-accounts'),
+          place('accounting', 'bankAccountType', 'BankAccountTypes', 'bank-account-types'),
+          place('accounting', 'bankAccountSubtype', 'BankAccountSubtypes', 'bank-account-subtypes'),
+          place('accounting', 'bankAccountBalance', 'BankAccountBalances', 'bank-account-balances'),
+          place('accounting', 'bankTransactionRule', 'BankTransactionRules', 'bank-transaction-rules'),
           place(
             'accounting',
             'modeOfPayment',

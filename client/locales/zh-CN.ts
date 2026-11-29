@@ -7,6 +7,7 @@ import * as accountingDimension from './accounting-dimension/zh-CN.js';
 import * as accountingB12 from './accounting-b12/zh-CN.js';
 import * as accountingB13 from './accounting-b13/zh-CN.js';
 import * as accountingB14 from './accounting-b14/zh-CN.js';
+import * as accountingB15Ui from './accounting-b15-ui/zh-CN.js';
 import * as accountingB15 from './accounting-b15/zh-CN.js';
 import * as accountingB16 from './accounting-b16/zh-CN.js';
 import * as accountingPeriod from './accounting-period/zh-CN.js';
@@ -680,6 +681,7 @@ const zhCN: AppResource = {
   accountingClosing: accountingClosing.messages,
   listToolbar: listToolbar.messages,
   accountingReconciliation: accountingPayment.reconciliation,
+  accountingBank: accountingB15Ui.messages,
   accountingReports: accountingReports.messages,
   catalogList: catalogList.messages,
   accountingDocument: {
@@ -3370,6 +3372,10 @@ const zhCN: AppResource = {
         enableAccountingDimensions: '在单据上启用会计维度',
         disableIncludeDimensions: '总账默认隐藏维度列',
         pcvJobTimeout: '结转任务超时',
+        enablePartyMatching: '按往来方匹配银行交易',
+        enableFuzzyMatching: '匹配相似的摘要',
+        automaticallyRunRulesOnUnreconciledTransactions: '对每笔新交易运行规则',
+        transferMatchDays: '匹配转账的天数',
         defaultDiscountAccount: '默认付款折扣科目',
         writeOffAccount: '核销科目',
         bankChargesAccount: '银行手续费科目',
@@ -3395,6 +3401,7 @@ const zhCN: AppResource = {
         taxes: '税',
         credit: '额度和逾期',
         reports: '账簿和报表',
+        bank: '银行对账',
       },
       fields: {
         checkSupplierInvoiceUniqueness: '检查供应商发票号不重复',

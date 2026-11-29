@@ -193,6 +193,8 @@ test('suggestions rank as ERPNext, a match clears the voucher, an unmatch gives 
   expect(ids.indexOf(sameAmount)).toBeLessThan(ids.indexOf(other));
   expect(list.find((item) => item.id === exact)!.rank).toBe(4);
   expect(list.find((item) => item.id === sameAmount)!.rank).toBe(3);
+  // The screen names the party of each voucher (the suggestion row has no other way to say whose money it is).
+  expect(list.find((item) => item.id === exact)).toHaveProperty('partyName');
 
   const done = ok(await reconcile(w, id, [{ paymentName: exact }]));
   expect(done).toMatchObject({ status: 'reconciled', allocatedAmount: 2_000_000, unallocatedAmount: 0 });

@@ -62,7 +62,11 @@ export type CatalogKey =
   | 'accountingDimension'
   | 'accountingDimensionFilter'
   | 'taxCategory'
-  | 'taxRule';
+  | 'taxRule'
+  | 'bankAccountType'
+  | 'bankAccountSubtype'
+  | 'bankAccountBalance'
+  | 'bankTransactionRule';
 
 export type CatalogModuleKey = 'sales' | 'stock' | 'accounting' | 'purchasing';
 
@@ -828,6 +832,54 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     card: ['modeType'],
     form: [{ rows: ['code', 'name', 'modeType'] }],
   }),
+  // bank_account_type.json and bank_account_subtype.json: a name each (the bank account's kind, such as Current or Savings).
+  bankAccountType: simple('bankAccountType', Shapes, { noOwner: true }),
+  bankAccountSubtype: simple('bankAccountSubtype', Tags, { noOwner: true }),
+  // bank_account_balance.json: the closing balance a statement states for a bank account on a day. The record's name is made by the
+  // server from the two, so the form asks for the account, the day and the balance only.
+  bankAccountBalance: {
+    key: 'bankAccountBalance',
+    icon: Scale,
+    noOwner: true,
+    hideCode: true,
+    columns: [{ field: 'bankAccount' }, { field: 'date' }, { field: 'balance' }],
+    hidden: ['name'],
+    filters: ['bankAccount', 'date'],
+    card: ['bankAccount', 'date', 'balance'],
+    form: [{ rows: ['bankAccount', 'date', 'balance'] }],
+    createAs: 'drawer',
+    drawer: 'record',
+  },
+  // bank_transaction_rule.json: what a transaction looks like (type, amounts, description conditions) and what the rule makes of it
+  // (a payment for a party, or a bank entry on an account). The two tables are the description conditions and the entry's accounts.
+  bankTransactionRule: {
+    key: 'bankTransactionRule',
+    icon: ListFilter,
+    noOwner: true,
+    columns: [
+      { field: 'name' },
+      { field: 'classifyAs' },
+      { field: 'transactionType' },
+      { field: 'priority' },
+    ],
+    filters: ['classifyAs', 'transactionType'],
+    card: ['classifyAs', 'transactionType', 'priority'],
+    form: [
+      { rows: ['code', 'name', 'priority'] },
+      { rows: ['transactionType', 'minAmount', 'maxAmount', 'ruleDescription'] },
+      { rows: ['classifyAs', 'bankEntryType', 'account', 'partyType', 'party'] },
+    ],
+    defaults: { transactionType: 'any' },
+    // The party and the account follow what the rule makes: a payment names a party, a bank entry an account.
+    depends: {
+      party: { field: 'partyType', filled: true },
+      account: { field: 'classifyAs', oneOf: ['bankEntry'] },
+      bankEntryType: { field: 'classifyAs', oneOf: ['bankEntry'] },
+      partyType: { field: 'classifyAs', oneOf: ['payment'] },
+    },
+    createAs: 'drawer',
+    drawer: 'record',
+  },
   bankAccount: {
     key: 'bankAccount',
     noOwner: true,
@@ -850,6 +902,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
         title: 'catalogs.formGroups.ledger',
         rows: ['isCompanyAccount', 'companyAccount'],
       },
+      { rows: ['accountType', 'accountSubtype'] },
       { rows: ['isDefaultAccount', 'isCreditCard'] },
       {
         title: 'catalogs.formGroups.partyOfAccount',
@@ -988,6 +1041,10 @@ export const CATALOG_ICONS: Readonly<Record<CatalogKey, LucideIcon>> = {
   accountingDimensionFilter: ListFilter,
   taxCategory: BadgePercent,
   taxRule: Scale,
+  bankAccountType: Shapes,
+  bankAccountSubtype: Tags,
+  bankAccountBalance: Scale,
+  bankTransactionRule: ListFilter,
 };
 
 /** The subsystem a catalog's data belongs to (server/catalogs/types.ts). */
@@ -1020,4 +1077,8 @@ export const CATALOG_SUBSYSTEM: Readonly<Record<CatalogKey, CatalogModuleKey>> =
     accountingDimensionFilter: 'accounting',
     taxCategory: 'accounting',
     taxRule: 'accounting',
+    bankAccountType: 'accounting',
+    bankAccountSubtype: 'accounting',
+    bankAccountBalance: 'accounting',
+    bankTransactionRule: 'accounting',
   };

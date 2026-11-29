@@ -7,6 +7,7 @@ import * as accountingDimension from './accounting-dimension/en-US.js';
 import * as accountingB12 from './accounting-b12/en-US.js';
 import * as accountingB13 from './accounting-b13/en-US.js';
 import * as accountingB14 from './accounting-b14/en-US.js';
+import * as accountingB15Ui from './accounting-b15-ui/en-US.js';
 import * as accountingB15 from './accounting-b15/en-US.js';
 import * as accountingB16 from './accounting-b16/en-US.js';
 import * as accountingPeriod from './accounting-period/en-US.js';
@@ -693,6 +694,7 @@ const enUS = {
   accountingClosing: accountingClosing.messages,
   listToolbar: listToolbar.messages,
   accountingReconciliation: accountingPayment.reconciliation,
+  accountingBank: accountingB15Ui.messages,
   accountingReports: accountingReports.messages,
   catalogList: catalogList.messages,
   accountingDocument: {
@@ -3632,6 +3634,7 @@ const enUS = {
         taxes: 'Taxes',
         credit: 'Credit limits and overdue',
         reports: 'Ledgers and reports',
+        bank: 'Bank reconciliation',
       },
       fields: {
         checkSupplierInvoiceUniqueness:
@@ -3658,6 +3661,10 @@ const enUS = {
         enableAccountingDimensions: 'Show accounting dimensions on vouchers',
         disableIncludeDimensions: 'Hide dimension columns in the general ledger by default',
         pcvJobTimeout: 'Closing job timeout',
+        enablePartyMatching: 'Match bank transactions by party',
+        enableFuzzyMatching: 'Match similar descriptions',
+        automaticallyRunRulesOnUnreconciledTransactions: 'Run the rules on every new transaction',
+        transferMatchDays: 'Days to match a transfer',
         showBalanceInCoa: 'Show balances in the chart of accounts',
         mergeSimilarAccountHeads: 'Merge lines of the same account when posting',
         ignoreIsOpeningCheckForReporting:

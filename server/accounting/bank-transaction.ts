@@ -89,6 +89,8 @@ export function createBankTransactionType(
         type: 'catalog',
         catalog: 'bankAccount',
         filterable: true,
+        // bank_transaction.js: the box offers the company's own bank accounts only (`is_company_account = 1`).
+        pickWhere: { isCompanyAccount: true },
       }),
       currency: field('currency', { type: 'string', maxLength: 8 }),
       description: field('description', { type: 'text', searchable: true }),

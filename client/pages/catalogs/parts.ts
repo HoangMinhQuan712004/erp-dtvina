@@ -26,6 +26,8 @@ import {
   PURCHASE_TAXES_SPEC,
   SALES_TAXES_SPEC,
   TERMS_SPEC,
+  RULE_ACCOUNTS_SPEC,
+  RULE_CONDITIONS_SPEC,
   linesFor,
 } from './line-specs.js';
 import { PeriodClosedLines } from './period-lines.js';
@@ -109,6 +111,12 @@ export const CATALOG_PARTS: Partial<Record<CatalogKey, CatalogParts>> = {
   },
   paymentTermsTemplate: {
     Lines: linesFor('paymentTermsTemplate', TERMS_SPEC),
+  },
+  bankTransactionRule: {
+    Lines: linesFor('bankTransactionRule', {
+      descriptionRules: RULE_CONDITIONS_SPEC,
+      accounts: RULE_ACCOUNTS_SPEC,
+    }),
   },
   accountingPeriod: { Lines: PeriodClosedLines },
   accountingDimension: { Lines: DimensionDefaultsLines },

@@ -237,6 +237,32 @@ export const PERIOD_CLOSED_SPEC: LinesSpec = {
   ],
 };
 
+/** The description conditions of a bank transaction rule (bank_transaction_rule_description_conditions.json): any one true is a match. */
+export const RULE_CONDITIONS_SPEC: LinesSpec = {
+  tableFrom: 640,
+  collapse: true,
+  newLine: { check: 'contains' },
+  emptyIcon: Tags,
+  cells: [
+    { fields: ['check'], width: '10rem', need: 10, main: true },
+    { fields: ['value'], width: 'minmax(0,1fr)', need: 16, main: true },
+  ],
+};
+
+/** The accounts of a multiple account bank entry made by a rule (bank_transaction_rule_accounts.json). */
+export const RULE_ACCOUNTS_SPEC: LinesSpec = {
+  tableFrom: 880,
+  collapse: true,
+  emptyIcon: Wallet,
+  cells: [
+    { fields: ['account'], width: 'minmax(0,1fr)', need: 14, main: true },
+    { fields: ['partyType'], width: '8rem', need: 8, drop: 2 },
+    { fields: ['party'], width: 'minmax(0,1fr)', need: 12, drop: 2 },
+    { fields: ['debit'], width: '9rem', need: 9, main: true },
+    { fields: ['credit'], width: '9rem', need: 9, main: true },
+  ],
+};
+
 export const MODE_ACCOUNT_SPEC: LinesSpec = {
   tableFrom: 0,
   single: true,

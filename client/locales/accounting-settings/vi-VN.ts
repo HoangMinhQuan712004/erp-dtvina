@@ -132,12 +132,14 @@ export const company = {
 
 export const settings = {
   groupDescriptions: {
+    bank: 'Khớp giao dịch ngân hàng với chứng từ trong sổ: khớp đối tác, quy tắc và chuyển khoản.',
     invoicing: 'Kiểm tra khi lập, huỷ hoá đơn và khi ghi sổ.',
     taxes: 'Thuế được thêm vào chứng từ thế nào và làm tròn ra sao.',
     credit: 'Ai được vượt hạn mức công nợ và có chặn khách nợ quá hạn không.',
     reports: 'Cách ghi sổ cái và cách đọc báo cáo.',
   },
   groupShort: {
+    bank: 'Đối chiếu ngân hàng',
     invoicing: 'Hoá đơn, thanh toán',
     taxes: 'Thuế',
     credit: 'Hạn mức, quá hạn',
@@ -187,6 +189,7 @@ export const settings = {
     empty: 'Nhập ít nhất một mốc.',
   },
   remarksUnit: 'ký tự',
+  daysUnit: 'ngày',
   secondsUnit: 'giây',
   immutable: {
     title: 'Bật sổ bất biến?',
@@ -219,6 +222,14 @@ export const settings = {
     disableIncludeDimensions: 'Sổ cái chi tiết mở ra không kèm cột chiều; từng người vẫn bật lại được.',
     pcvJobTimeout:
       'Quá số giây này mà một ngày chưa xong thì việc kết chuyển được nhận lại.',
+    enablePartyMatching:
+      'Khi bật, gợi ý cho một giao dịch ngân hàng xếp chứng từ của đối tác mà ngân hàng ghi tên lên trước.',
+    enableFuzzyMatching:
+      'Khi bật, đối tác ghi trong sao kê còn được tìm theo tên gần giống, không chỉ tên đúng từng chữ.',
+    automaticallyRunRulesOnUnreconciledTransactions:
+      'Khi bật, các quy tắc tự chạy trên những giao dịch chưa khớp của sao kê vừa nhập.',
+    transferMatchDays:
+      'Chuyển khoản giữa hai tài khoản ngân hàng của bạn được ghép khi bên kia nằm trong khoảng số ngày này, từ 0 đến 365.',
     repostAllowedTypes:
       'Chỉ những loại này mới chọn được ở phiếu ghi lại sổ và mới sửa được chiều sau khi đã duyệt.',
     checkSupplierInvoiceUniqueness:
@@ -280,6 +291,11 @@ export const search = {
     enableAccountingDimensions: 'chiều kế toán, phòng ban, dự án, chứng từ',
     disableIncludeDimensions: 'chiều kế toán, sổ cái, cột',
     pcvJobTimeout: 'kết chuyển, việc nền, thời gian chờ, giây',
+    enablePartyMatching: 'ngân hàng, đối tác, khớp, gợi ý',
+    enableFuzzyMatching: 'ngân hàng, tên gần giống',
+    automaticallyRunRulesOnUnreconciledTransactions:
+      'ngân hàng, quy tắc, tự động, sao kê',
+    transferMatchDays: 'ngân hàng, chuyển khoản, số ngày, khớp',
     repostAllowedTypes: 'ghi lại sổ, repost, loại chứng từ, chiều, sửa sau duyệt',
     defaultAgeingRange: 'tuổi nợ, công nợ, quá hạn, báo cáo',
     accountsFrozenTillDate: 'khoá kỳ, đóng sổ, đóng kỳ, khoá sổ',
@@ -571,6 +587,30 @@ export const explain = {
     use: 'Mỗi ngày của kỳ kết chuyển là một việc nền. Việc nào chạy quá số giây này mà chưa xong thì coi như tiến trình đã chết và được nhận lại.',
     change: 'Chỉ áp cho các lần chạy sau. Đặt quá nhỏ thì ngày chạy lâu bị chạy lại hai lần.',
     example: 'Đặt 3600: một ngày đang chạy quá 1 giờ được tiến trình khác nhận lại.',
+  },
+  enablePartyMatching: {
+    use: 'Gợi ý của một giao dịch ngân hàng đặt chứng từ cùng đối tác lên đầu, nên khoản tiền khách hàng có tên trong sao kê chuyển vào hiện trên cùng.',
+    change: 'Có hiệu lực từ lần gợi ý sau. Giao dịch đã khớp không đổi.',
+    example:
+      'Bật: khoản nộp vào của khách hàng có tên trong sao kê hiện phiếu thu của khách đó trước.',
+  },
+  enableFuzzyMatching: {
+    use: 'Tên đối tác trong sao kê được so với khách hàng và nhà cung cấp theo tên gần giống khi không có tên khớp đúng.',
+    change:
+      'Có hiệu lực từ lần gợi ý sau. Có thể hiện thêm chứng từ, nên cần xem lại đối tác.',
+    example: "Bật: 'CTY ABC' trong sao kê có thể gợi ra 'Công ty ABC'.",
+  },
+  automaticallyRunRulesOnUnreconciledTransactions: {
+    use: 'Ngay sau khi nhập sao kê, các quy tắc tự chạy trên những giao dịch chưa khớp của nó.',
+    change: 'Có hiệu lực từ lần nhập sau. Tắt đi nếu muốn tự bấm Chạy quy tắc.',
+    example:
+      "Bật: dòng sao kê 'phí duy trì tài khoản' được khớp với phí ngân hàng mà không phải bấm.",
+  },
+  transferMatchDays: {
+    use: 'Chuyển khoản là cùng một số tiền rời tài khoản này và vào tài khoản kia. Bên kia được tìm trong khoảng số ngày này.',
+    change: 'Có hiệu lực từ lần tìm sau. Số lớn có thể gợi nhầm cặp.',
+    example:
+      'Đặt 3: khoản chuyển đi ngày 1 tìm thấy khoản nhận tương ứng đến hết ngày 4.',
   },
   repostAllowedTypes: {
     use: 'Danh sách loại chứng từ mà phiếu ghi lại sổ được phép chọn. Loại không có trong danh sách thì không ghi lại sổ được, và chiều của nó cũng không sửa được sau khi đã duyệt.',

@@ -20,6 +20,11 @@ import {
   REPOST_ACCOUNTING_ROUTE,
   REPOST_PAYMENT_ROUTE,
 } from '../accounting/repost/routes.js';
+import {
+  BANK_CLEARANCE_ROUTE,
+  BANK_RECONCILIATION_ROUTE,
+  BANK_STATEMENT_ROUTE,
+} from '../accounting/bank/routes.js';
 import { OPENING_ROUTE } from '../accounting/opening/routes.js';
 import { RECONCILIATION_ROUTE } from '../accounting/reconciliation/routes.js';
 import { ACCOUNTING_REPORTS_GROUP } from '../accounting/reports/routes.js';
@@ -155,6 +160,9 @@ function moduleRoute(module: CatalogModule): AppClientRouteDefinition {
                 CLOSING_ROUTE,
                 REPOST_ACCOUNTING_ROUTE,
                 REPOST_PAYMENT_ROUTE,
+                BANK_RECONCILIATION_ROUTE,
+                BANK_STATEMENT_ROUTE,
+                BANK_CLEARANCE_ROUTE,
               ],
             },
             // The reports of the module (docs/design/accounting-ui.md 8, 9): a heading of their own under the documents.
