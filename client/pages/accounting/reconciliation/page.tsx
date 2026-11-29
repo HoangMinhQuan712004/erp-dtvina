@@ -78,6 +78,8 @@ export function ReconciliationPage(): ReactElement {
   const [partyType, setPartyType] = useState<PartyType>('customer');
   const [party, setParty] = useState<CatalogOption | null>(null);
   const [account, setAccount] = useState<CatalogOption | null>(null);
+  // `default_advance_account`: where the advances booked apart from the party account sit; filled in with the party.
+  const [advance, setAdvance] = useState<CatalogOption | null>(null);
   // The conditions live on the URL: a reload, a link and the saved filters keep them.
   const [params, setParams] = usePageSearchParams();
   const search = params.toString();
@@ -133,7 +135,7 @@ export function ReconciliationPage(): ReactElement {
   /** Reads both tables for the party; the answer of a turn that is no longer the latest is dropped. */
   const load = useCallback(
     async (override: Record<string, string> = {}) => {
-      if (!party || !account) return;
+      if (!party || !account || !advance) return;
       const turn = (turnRef.current += 1);
       setLoading(true);
       setLoadFailure(undefined);
@@ -144,6 +146,7 @@ export function ReconciliationPage(): ReactElement {
             partyType,
             party: party.id,
             receivablePayableAccount: account.id,
+            defaultAdvanceAccount: advance.id,
             ...(JSON.parse(queryKey) as Record<string, string>),
             ...override,
           },
@@ -167,15 +170,15 @@ export function ReconciliationPage(): ReactElement {
         if (turn === turnRef.current) setLoading(false);
       }
     },
-    [account, api, party, partyType, queryKey],
+    [account, advance, api, party, partyType, queryKey],
   );
 
   // Choosing the party, the account or a condition is fetching the documents: nothing to press, nothing changes in the books.
   useEffect(() => {
-    if (!party || !account) return undefined;
+    if (!party || !account || !advance) return undefined;
     const timer = setTimeout(() => void load(), 300);
     return () => clearTimeout(timer);
-  }, [party, account, load]);
+  }, [party, account, advance, load]);
 
   /** Choosing a party brings its own receivable or payable account in. */
   async function pickParty(id: string | null, option?: CatalogOption) {
@@ -185,6 +188,7 @@ export function ReconciliationPage(): ReactElement {
     setPairs([]);
     setNotice(undefined);
     setLoadFailure(undefined);
+    setAdvance(null);
     if (!id) {
       setParty(null);
       return;
@@ -221,6 +225,28 @@ export function ReconciliationPage(): ReactElement {
     } catch {
       // The person picks the account by hand.
     }
+    // The advance account the party (or its group, or the company) names (`get_party_account` with `include_advance`).
+    try {
+      const found = await api.request<{ data: { account: string | null } }>({
+        path: 'accounting/reconciliation/advanceAccount',
+        query: { partyType, party: id },
+      });
+      const advanceId = found.data.account;
+      if (advanceId) {
+        const named = await api
+          .request<{ data: CatalogOption[] }>({
+            path: 'accounting/options/account',
+            query: { ids: advanceId },
+          })
+          .then((answer) => answer.data[0])
+          .catch(() => undefined);
+        setAdvance(
+          named ?? { id: advanceId, code: '', name: '', active: true },
+        );
+      }
+    } catch {
+      // The person picks the account by hand.
+    }
   }
 
   function changePartyType(next: PartyType): void {
@@ -229,6 +255,7 @@ export function ReconciliationPage(): ReactElement {
     setPartyType(next);
     setParty(null);
     setAccount(null);
+    setAdvance(null);
     setEntries(undefined);
     setLoading(false);
     setPairs([]);
@@ -328,7 +355,7 @@ export function ReconciliationPage(): ReactElement {
   }
 
   async function apply(): Promise<void> {
-    if (!party || !account || !pairs.length || applying) return;
+    if (!party || !account || !advance || !pairs.length || applying) return;
     const found = problemOf(pairs, payByKey, invByKey, controls);
     if (found) {
       setProblem(found);
@@ -354,6 +381,7 @@ export function ReconciliationPage(): ReactElement {
       partyType,
       party: party.id,
       receivablePayableAccount: account.id,
+      defaultAdvanceAccount: advance.id,
       allocations: usable.map((row) => ({
         referenceType: row.referenceType,
         referenceName: row.referenceName,
@@ -479,7 +507,7 @@ export function ReconciliationPage(): ReactElement {
     );
   }
 
-  const ready = Boolean(party && account);
+  const ready = Boolean(party && account && advance);
   const hasRows = payments.length > 0 || invoices.length > 0;
   const tabs = {
     label: t('accountingReconciliation.tabsLabel'),
@@ -539,6 +567,14 @@ export function ReconciliationPage(): ReactElement {
         account={account}
         onAccount={(id, option) => {
           setAccount(
+            id ? (option ?? { id, code: '', name: '', active: true }) : null,
+          );
+          setEntries(undefined);
+          setPairs([]);
+        }}
+        advance={advance}
+        onAdvance={(id, option) => {
+          setAdvance(
             id ? (option ?? { id, code: '', name: '', active: true }) : null,
           );
           setEntries(undefined);

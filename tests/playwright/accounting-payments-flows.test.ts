@@ -142,6 +142,10 @@ const field = (page: Page, name: string): Locator =>
   drawer(page).locator(`[data-doc-field=${name}]`).first();
 const total = (page: Page, name: string): Locator =>
   drawer(page).locator(`[data-total=${name}]`);
+// The totals card shows a secondary line only when it says something the head figure does not (R4 step 0): "Tổng đã phân bổ"
+// equal to the amount and "Chênh lệch 0" are left out, so "all allocated, nothing left" is the head figure and no such line.
+const totalsHead = (page: Page): Locator =>
+  drawer(page).locator('[data-slot=doc-totals-head]');
 const numberOf = async (page: Page, pattern: RegExp): Promise<string> => {
   const text = await drawer(page).getByText(pattern).first().innerText();
   return pattern.exec(text)![0];
@@ -344,9 +348,11 @@ for (const profile of profiles) {
       await expect(page.locator('[data-slot=from-note]')).toBeVisible({
         timeout: 15_000,
       });
-      await expect(total(page, 'allocated')).toContainText(
+      await expect(totalsHead(page)).toContainText(
         new Intl.NumberFormat('vi-VN').format(owed),
       );
+      await expect(total(page, 'allocated')).toHaveCount(0);
+      await expect(total(page, 'difference')).toHaveCount(0);
       await shot(page, 'flow1-prefilled');
       await page
         .locator('[data-slot=payment-allocation]')
@@ -372,7 +378,10 @@ for (const profile of profiles) {
           .first(),
         String(part),
       );
-      await expect(total(page, 'difference')).toHaveText('0');
+      await expect(totalsHead(page)).toContainText(
+        new Intl.NumberFormat('vi-VN').format(part),
+      );
+      await expect(total(page, 'difference')).toHaveCount(0);
       await bankReference(page, 'e2e-ref-1');
       await markRemarks(page, 'payments flow 1');
       await shot(page, 'flow1-form');
@@ -501,9 +510,15 @@ for (const profile of profiles) {
       await paymentRow.click();
       await page.locator('[data-action=pair]').click();
       await expect(page.locator('[data-slot=pair-row]')).toHaveCount(1);
-      await expect(
-        page.locator('[data-slot=pair-row] input').first(),
-      ).toHaveValue(String(owed));
+      // The amount box is the money box of every form: "100.000" when it is not being typed in (owner's review, 2026-11-29).
+      await expect
+        .poll(async () =>
+          (await page.locator('#pair-amount-0').inputValue()).replace(
+            /\D/gu,
+            '',
+          ),
+        )
+        .toBe(String(owed));
       await shot(page, 'flow2-pair');
       await page.locator('[data-action=apply]').click();
       await expect(page.getByText(/Đã đối trừ 1 dòng/u)).toBeVisible({
@@ -608,7 +623,7 @@ for (const profile of profiles) {
         field(page, 'paidAmount').locator('input'),
         String(owed + fee),
       );
-      await expect(total(page, 'difference')).toHaveText('0');
+      await expect(total(page, 'difference')).toHaveCount(0);
       await bankReference(page, 'e2e-ref-4');
       await markRemarks(page, 'payments flow 4');
       await shot(page, 'flow4-form');

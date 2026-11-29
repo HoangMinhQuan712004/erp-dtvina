@@ -33,6 +33,8 @@ export function ParamsRow({
   onParty,
   account,
   onAccount,
+  advance,
+  onAdvance,
   filters,
   onFilters,
 }: {
@@ -42,6 +44,8 @@ export function ParamsRow({
   readonly onParty: (id: string | null, option?: CatalogOption) => void;
   readonly account: CatalogOption | null;
   readonly onAccount: (id: string | null, option?: CatalogOption) => void;
+  readonly advance: CatalogOption | null;
+  readonly onAdvance: (id: string | null, option?: CatalogOption) => void;
   readonly filters: ReconFilters;
   readonly onFilters: (patch: Partial<ReconFilters>) => void;
 }): ReactElement {
@@ -267,7 +271,7 @@ export function ParamsRow({
       clearable
       clamp={1}
       emptyText={t(`accountingReconciliation.chooseParty.${partyType}`)}
-      className='min-w-0 sm:w-85'
+      className='min-w-0 sm:w-72'
       triggerClassName='w-full'
     />
   );
@@ -288,15 +292,40 @@ export function ParamsRow({
       icon={BookOpenText}
       tone='green'
       clamp={1}
-      className='min-w-0 sm:w-75'
+      className='min-w-0 sm:w-64'
       triggerClassName='w-full'
     />
   );
+  // `default_advance_account`: shown once the party is chosen and required (`depends_on: doc.party`, `mandatory_depends_on: doc.party_type`);
+  // a leaf receivable (customer, liability) or payable (supplier, asset) account, as the tool's `set_query` filters it.
+  const advanceBox = party ? (
+    <CatalogPicker
+      key={`${partyType}-advance`}
+      id='recon-advance'
+      label={`${t('accountingReconciliation.advanceAccount')} *`}
+      noun={t('accountingReconciliation.accountNoun')}
+      source='accounting/options/account'
+      query={{
+        accountType: partyType === 'customer' ? 'receivable' : 'payable',
+        rootType: partyType === 'customer' ? 'liability' : 'asset',
+      }}
+      value={advance?.id ?? null}
+      selected={advance ?? undefined}
+      onChange={onAdvance}
+      invalid={!advance}
+      icon={BookOpenText}
+      tone='green'
+      clamp={1}
+      className='min-w-0 sm:w-64'
+      triggerClassName='w-full'
+    />
+  ) : null;
   const boxes: ReactNode = (
     <>
       {kind}
       {partyBox}
       {accountBox}
+      {advanceBox}
     </>
   );
   return (

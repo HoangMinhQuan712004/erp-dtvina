@@ -256,6 +256,7 @@ export const reconciliation = {
   account: '应收或应付账户',
   accountNoun: '账户',
   chooseParty: { customer: '选择客户', supplier: '选择供应商' },
+  advanceAccount: '预收/预付科目',
   filters: {
     costCenter: '成本中心',
     costCenterNoun: '成本中心',

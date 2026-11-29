@@ -1835,6 +1835,7 @@ const zhCN: AppResource = {
       ACCOUNTING_RECON_PARTY_REQUIRED: '请选择要核销的往来单位。',
       ACCOUNTING_RECON_ACCOUNT_REQUIRED: '请选择应收或应付科目。',
       ACCOUNTING_RECON_ACCOUNT_INVALID: '该科目不是应收或应付科目。',
+      ACCOUNTING_RECON_ADVANCE_ACCOUNT_INVALID: '预收/预付科目必须是总账中的明细科目，不能是科目组。',
       ACCOUNTING_RECON_NO_ALLOCATIONS: '没有分配行。',
       ACCOUNTING_RECON_ALLOCATED_REQUIRED: '请填写大于 0 的分配金额。',
       ACCOUNTING_RECON_PAYMENT_TYPE_INVALID: '付款凭证类型无效。',

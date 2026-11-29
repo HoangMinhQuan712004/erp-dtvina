@@ -294,6 +294,7 @@ export const reconciliation = {
     customer: 'Choose a customer',
     supplier: 'Choose a supplier',
   },
+  advanceAccount: 'Advance account',
   filters: {
     costCenter: 'Cost centre',
     costCenterNoun: 'cost centre',

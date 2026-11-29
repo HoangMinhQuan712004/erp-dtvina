@@ -2861,8 +2861,9 @@ function HeaderCell<TData>({
           aria-hidden
           title={t('dataTable.columns.resize')}
           data-slot='data-table-resize'
-          // The last column's handle stays inside the row: sticking out 4px made a table that fits scroll sideways (R4 step 0).
-          className='absolute inset-y-1 -right-1 z-10 w-2 cursor-col-resize touch-none rounded-full in-[th:last-child]:right-0'
+          // The last column's handle stays inside the row: sticking out 4px made a table that fits scroll sideways (R4 step 0). The column
+          // before the filler cell is the last one too when the filler has no width left (the reconciliation tables, B10 step 0).
+          className='absolute inset-y-1 -right-1 z-10 w-2 cursor-col-resize touch-none rounded-full in-[th:last-child]:right-0 in-[th:has(+[data-slot=data-table-filler])]:right-0'
           onPointerDown={startResize}
           onClick={(event) => event.stopPropagation()}
         />

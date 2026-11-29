@@ -58,6 +58,7 @@ const EntriesQuery = z
     partyType: z.enum(['customer', 'supplier']),
     party: id,
     receivablePayableAccount: id,
+    defaultAdvanceAccount: id.optional(),
     bankCashAccount: id.optional(),
     costCenter: id.optional(),
     fromInvoiceDate: day.optional(),
@@ -141,6 +142,7 @@ const ReconcileBody = z
     partyType: z.enum(['customer', 'supplier']),
     party: id,
     receivablePayableAccount: id,
+    defaultAdvanceAccount: id.nullable().optional(),
     allocations: z.array(AllocationBody).min(1).max(500),
   })
   .strict();
@@ -223,7 +225,7 @@ export const reconciliationRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'Unreconciled payments and outstanding invoices of a party',
         description:
-          'The tool\'s "Lấy các khoản chưa đối trừ": the payments of the party that hold an unallocated amount (receipts or payments, journal entry lines on the party account that name no voucher, return invoices still holding a credit) and the invoices and journal entries it still owes, oldest first, each cut to its limit (default 50, at most 500); `paymentsPage` and `invoicesPage` say how many matched (counted up to 1 000, `totalCapped` when more) so the screen can say "showing 50 of N". Filters: dates, amounts, cost centre, bank or cash account, number. 400 `ACCOUNTING_RECON_*` when the party or account is missing or the account is not a receivable (customer) or payable (supplier) account. Needs `accounting.reconciliation` reconcile.',
+          'The tool\'s "Lấy các khoản chưa đối trừ": the payments of the party that hold an unallocated amount (receipts or payments, journal entry lines on the party account that name no voucher, return invoices still holding a credit) and the invoices and journal entries it still owes, oldest first, each cut to its limit (default 50, at most 500); `paymentsPage` and `invoicesPage` say how many matched (counted up to 1 000, `totalCapped` when more) so the screen can say "showing 50 of N". Filters: dates, amounts, cost centre, bank or cash account, number, `defaultAdvanceAccount` (the account advances booked apart sit in; payments paid into it are taken as well, 400 `ACCOUNTING_RECON_ADVANCE_ACCOUNT_INVALID` when it is not a leaf receivable (customer, liability) or payable (supplier, asset) account). 400 `ACCOUNTING_RECON_*` when the party or account is missing or the account is not a receivable (customer) or payable (supplier) account. Needs `accounting.reconciliation` reconcile.',
         operationId: 'listUnreconciledEntries',
         responses: { '200': dataResponse(EntriesSchema), ...errors },
       }),
@@ -233,6 +235,37 @@ export const reconciliationRoutes: AppApiRouteContribution<Application> =
         const query = context.req.valid('query');
         const data = await translate(() => service().unreconciled(query));
         return context.json({ data });
+      },
+    );
+
+    router.get(
+      '/accounting/reconciliation/advanceAccount',
+      auth.required(),
+      authz.middleware(),
+      describeRoute({
+        tags,
+        summary: 'The advance account the tool starts with for a party',
+        description:
+          'What "Tài khoản ứng trước mặc định" is filled with when a party is chosen (`get_party_account` with `include_advance`): the advance account of the party, else of its group, else the company\'s default for advances received (customer) or paid (supplier); `account` is null when none is set. Needs `accounting.reconciliation` reconcile.',
+        operationId: 'getReconciliationAdvanceAccount',
+        responses: {
+          '200': dataResponse(z.object({ account: z.string().nullable() })),
+          ...errors,
+        },
+      }),
+      apiValidator(
+        'query',
+        z
+          .object({ partyType: z.enum(['customer', 'supplier']), party: id })
+          .strict(),
+      ),
+      async (context) => {
+        await may(context, 'reconcile');
+        const { partyType, party } = context.req.valid('query');
+        const account = await translate(() =>
+          service().advanceAccountOf(partyType, party),
+        );
+        return context.json({ data: { account } });
       },
     );
 

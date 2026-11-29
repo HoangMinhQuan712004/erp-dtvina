@@ -8,10 +8,10 @@ import { FrozenDateNote } from '#components/accounting-document/frozen-date';
 import { PickField } from '#components/accounting-report/filters';
 import { DatePicker } from '#components/date-picker';
 import { Button } from '#components/ui/button';
-import { Input } from '#components/ui/input';
 import { usePhone } from '#components/list-toolbar';
 
 import { formatAmount } from '../../catalogs/form-model.js';
+import { MoneyInput } from '../../catalogs/money-input.js';
 import {
   capOf,
   invoiceKey,
@@ -334,23 +334,15 @@ export function PairList({
               />
             </span>
             <span className='flex flex-col items-end gap-1'>
-              <span className='relative block w-44'>
-                <Input
+              <span className='block w-44'>
+                {/* The same amount box as every money cell: grouped ("100.000") when not focused (owner's review 2026-11-29). */}
+                <MoneyInput
                   id={`pair-amount-${index}`}
-                  aria-label={t('accountingReconciliation.columns.allocated')}
-                  aria-invalid={over || undefined}
-                  inputMode='decimal'
-                  autoComplete='off'
-                  className='pr-8 text-right tabular-nums pointer-coarse:h-11'
-                  defaultValue={String(row.allocatedAmount)}
-                  onChange={(event) => onAmount(index, event.target.value)}
+                  label={t('accountingReconciliation.columns.allocated')}
+                  invalid={over}
+                  value={String(row.allocatedAmount)}
+                  onChange={(value) => onAmount(index, value)}
                 />
-                <span
-                  aria-hidden
-                  className='pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground'
-                >
-                  ₫
-                </span>
               </span>
               {over ? (
                 <span role='alert' className='text-xs text-destructive'>

@@ -291,6 +291,7 @@ export const reconciliation = {
     customer: 'Chọn khách hàng',
     supplier: 'Chọn nhà cung cấp',
   },
+  advanceAccount: 'Tài khoản ứng trước',
   filters: {
     costCenter: 'Trung tâm chi phí',
     costCenterNoun: 'trung tâm chi phí',

@@ -112,6 +112,8 @@ const api = vi.fn((call: ApiCall) => {
     return { data: [{ id: 'c1', code: 'KH1', name: 'An Phat', active: true }] };
   if (method === 'GET' && path === 'documents/customer/records/c1')
     return { data: { lines: { accounts: [{ account: 'acc131' }] } } };
+  if (method === 'GET' && path === 'accounting/reconciliation/advanceAccount')
+    return { data: { account: 'acc131' } };
   if (method === 'GET' && path === 'accounting/options/account')
     return {
       data: [{ id: 'acc131', code: '131', name: 'Receivable', active: true }],

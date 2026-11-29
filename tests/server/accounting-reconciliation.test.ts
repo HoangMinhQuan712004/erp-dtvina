@@ -890,3 +890,85 @@ test('a return invoice that cannot become a note stops the whole reconciliation 
   expect(await unallocatedOf(app, receipt)).toBe(0);
   expect(await outstandingOf(app, inv)).toBe(600_000);
 });
+
+test('default advance account: advances booked apart are listed and reconciled through it, a wrong kind of account is refused, and the party fills it in', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const connection = connectionOf(app);
+  const advanceAccount = await create(w.admin, 'account', {
+    name: 'Khách ứng trước (đối trừ)',
+    accountNumber: '26',
+    parentAccount: w.acc['2'],
+    accountType: 'receivable',
+  });
+  const setCompany = (on: boolean) =>
+    connection.query
+      .updateTable('companies')
+      .set({
+        bookAdvancePaymentsInSeparatePartyAccount: on,
+        defaultAdvanceReceivedAccount: on ? advanceAccount : null,
+      })
+      .where('id', '=', 'main')
+      .execute();
+  await setCompany(true);
+  try {
+    const fresh = await create(w.admin, 'customer', { name: 'Khách ứng riêng (đối trừ)' });
+    const receipt = await payment(w, {
+      paymentType: 'receive',
+      amount: 300_000,
+      values: { party: fresh },
+    });
+    expect((await row(app, 'paymentEntries', receipt)).paidFrom).toBe(advanceAccount);
+    const of = (extra: Record<string, string>) => entries(w, { party: fresh, ...extra });
+    const names = async (extra: Record<string, string>) => {
+      const reply = await of(extra);
+      ok(reply);
+      return openOf(reply).payments.map((payment) => String(payment.referenceName));
+    };
+    // The tool starts with the party's account, else the company's default.
+    const start = await call(
+      w.admin,
+      `/accounting/reconciliation/advanceAccount?partyType=customer&party=${fresh}`,
+    );
+    expect(start.body.data).toEqual({ account: advanceAccount });
+    // Naming the account lists what was paid into it; with the company no longer booking apart, the payment keeps the mark.
+    expect(await names({ defaultAdvanceAccount: advanceAccount })).toContain(receipt);
+    await setCompany(false);
+    expect(await names({})).not.toContain(receipt);
+    expect(await names({ defaultAdvanceAccount: advanceAccount })).toContain(receipt);
+    // A group, or an account that does not exist, is no advance account (the kind is the screen's filter, as in ERPNext).
+    for (const bad of [w.acc['2'], 'no-such-account']) {
+      const refused = await of({ defaultAdvanceAccount: bad! });
+      expect(refused.status).toBe(400);
+      expect(reasonOf(refused)).toBe('ACCOUNTING_RECON_ADVANCE_ACCOUNT_INVALID');
+    }
+    expect(
+      (
+        await call(
+          w.admin,
+          `/accounting/reconciliation/advanceAccount?partyType=customer&party=${fresh}`,
+        )
+      ).body.data,
+    ).toEqual({ account: null });
+    // Reconciling through it applies the advance to an invoice.
+    const inv = await invoice(w, 'salesInvoice', 500_000, { customer: fresh });
+    const applied = await call(
+      w.admin,
+      RECONCILE,
+      send({
+        partyType: 'customer',
+        party: fresh,
+        receivablePayableAccount: w.acc['113'],
+        defaultAdvanceAccount: advanceAccount,
+        allocations: [pair(receipt, inv, 300_000)],
+      }),
+    );
+    ok(applied);
+    expect(await outstandingOf(app, inv)).toBe(200_000);
+    expect(await unallocatedOf(app, receipt)).toBe(0);
+  } finally {
+    await setCompany(false);
+  }
+}, 120_000);

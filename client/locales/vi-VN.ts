@@ -1921,6 +1921,7 @@ const viVN: AppResource = {
       ACCOUNTING_RECON_PARTY_REQUIRED: 'Chọn đối tượng cần đối chiếu.',
       ACCOUNTING_RECON_ACCOUNT_REQUIRED: 'Chọn tài khoản công nợ.',
       ACCOUNTING_RECON_ACCOUNT_INVALID: 'Tài khoản này không phải tài khoản phải thu hoặc phải trả.',
+      ACCOUNTING_RECON_ADVANCE_ACCOUNT_INVALID: 'Tài khoản ứng trước phải là một tài khoản của sổ cái, không phải tài khoản nhóm.',
       ACCOUNTING_RECON_NO_ALLOCATIONS: 'Chưa có dòng phân bổ nào.',
       ACCOUNTING_RECON_ALLOCATED_REQUIRED: 'Nhập số tiền phân bổ lớn hơn 0.',
       ACCOUNTING_RECON_PAYMENT_TYPE_INVALID: 'Loại chứng từ thanh toán không hợp lệ.',

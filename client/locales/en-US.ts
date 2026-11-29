@@ -1930,6 +1930,7 @@ const enUS = {
       ACCOUNTING_RECON_PARTY_REQUIRED: 'Choose the party to reconcile.',
       ACCOUNTING_RECON_ACCOUNT_REQUIRED: 'Choose the receivable or payable account.',
       ACCOUNTING_RECON_ACCOUNT_INVALID: 'This account is not a receivable or payable account.',
+      ACCOUNTING_RECON_ADVANCE_ACCOUNT_INVALID: 'The advance account must be an account of the ledger, not a group.',
       ACCOUNTING_RECON_NO_ALLOCATIONS: 'There are no allocation rows.',
       ACCOUNTING_RECON_ALLOCATED_REQUIRED: 'Enter an allocated amount above 0.',
       ACCOUNTING_RECON_PAYMENT_TYPE_INVALID: 'The type of the payment voucher is not valid.',

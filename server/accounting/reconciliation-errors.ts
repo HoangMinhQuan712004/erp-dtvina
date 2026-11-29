@@ -12,6 +12,8 @@ const NAMES = {
   PARTY_REQUIRED: 'INVALID_ARGUMENT',
   ACCOUNT_REQUIRED: 'INVALID_ARGUMENT',
   ACCOUNT_INVALID: 'INVALID_ARGUMENT',
+  // `default_advance_account`: a leaf account of the advance kind.
+  ADVANCE_ACCOUNT_INVALID: 'INVALID_ARGUMENT',
   // The allocation rows (`validate_allocation`).
   NO_ALLOCATIONS: 'INVALID_ARGUMENT',
   ALLOCATED_REQUIRED: 'INVALID_ARGUMENT',

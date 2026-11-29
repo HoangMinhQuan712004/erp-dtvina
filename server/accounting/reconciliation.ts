@@ -18,6 +18,7 @@ import {
   type OpenJournalLine,
 } from './journal-advances.js';
 import { JOURNAL_COLLECTION, JOURNAL_TYPE } from './journal-types.js';
+import { readParty, readPartyAdvanceAccount } from './invoice-store.js';
 import { specOfType } from './invoice-types.js';
 import { allocateToReference, paymentAccountsOf } from './payments.js';
 import { PAYMENT_TYPE } from './payment-types.js';
@@ -61,6 +62,12 @@ export interface ReconcileQuery {
   readonly partyType: PartyType;
   readonly party: string;
   readonly receivablePayableAccount: string;
+  /**
+   * `default_advance_account`: the account advances of this party sit in when they are booked apart from the party account. Given,
+   * payments paid into it (marked as booked in a separate account) are taken as well as the ones on the party account; not given, the
+   * party's own or the company's advance account is used when the company books advances apart.
+   */
+  readonly defaultAdvanceAccount?: string | null;
   readonly bankCashAccount?: string | null;
   readonly costCenter?: string | null;
   readonly fromInvoiceDate?: string | null;
@@ -124,6 +131,8 @@ export interface ReconcileInput {
   readonly partyType: PartyType;
   readonly party: string;
   readonly receivablePayableAccount: string;
+  /** See {@link ReconcileQuery.defaultAdvanceAccount}. */
+  readonly defaultAdvanceAccount?: string | null;
   readonly allocations: readonly AllocationInput[];
 }
 
@@ -184,6 +193,75 @@ async function assertAccount(
     );
 }
 
+/**
+ * `default_advance_account`: a leaf account that exists. ERPNext filters the box (`set_query`: receivable or payable by party type,
+ * liability for a customer, asset for a supplier) but does not check the value on the server, because a chart may keep advances in
+ * the receivable account itself (the Vietnamese chart: 131). So the screen filters the choices as ERPNext does and the server only
+ * refuses what cannot be an account of the ledger.
+ */
+async function assertAdvanceAccount(
+  tx: DatabaseConnection,
+  _partyType: PartyType,
+  account: string,
+): Promise<void> {
+  const knex = await tx.client<Knex>();
+  const row = (await knex('accounts')
+    .select('is_group')
+    .where('id', account)
+    .first()) as Row | undefined;
+  if (!row || flag(row.is_group))
+    fail(
+      'ACCOUNTING_RECON_ADVANCE_ACCOUNT_INVALID',
+      'The advance account must be an account of the ledger, not a group.',
+      'defaultAdvanceAccount',
+    );
+}
+
+/** The accounts a payment may be paid from (or to), and the advance account it may also sit in when it is booked apart. */
+/**
+ * What the tool puts in "Default advance account" when a party is chosen (`get_party_account` with `include_advance`, party.py:483, and
+ * `get_party_advance_account`, :567): the advance account of the party's own row, else its group's, else the company's default
+ * (received for a customer, paid for a supplier). Null when none is set.
+ */
+export async function partyAdvanceAccount(
+  tx: DatabaseConnection,
+  partyType: PartyType,
+  party: string,
+): Promise<string | null> {
+  const customer = partyType === 'customer';
+  const spec = specOfType(customer ? 'salesInvoice' : 'purchaseInvoice')!;
+  const row = await readParty(tx, spec, party);
+  const own = row
+    ? await readPartyAdvanceAccount(tx, spec, party, row.groupId ?? null)
+    : null;
+  if (own) return own;
+  const company = await readCompany(tx);
+  return (
+    (customer
+      ? company.defaultAdvanceReceivedAccount
+      : company.defaultAdvancePaidAccount) ?? null
+  );
+}
+
+export async function paymentAccountFilter(
+  tx: DatabaseConnection,
+  partyType: PartyType,
+  party: string,
+  partyAccount: string,
+  advanceAccount: string | null | undefined,
+): Promise<{ accounts: string[]; advance: string | null }> {
+  if (advanceAccount) return { accounts: [partyAccount], advance: advanceAccount };
+  return {
+    accounts: await paymentAccountsOf(
+      tx,
+      specOfType(partyType === 'customer' ? 'salesInvoice' : 'purchaseInvoice')!,
+      party,
+      partyAccount,
+    ),
+    advance: null,
+  };
+}
+
 function assertParty(input: {
   readonly party?: string;
   readonly receivablePayableAccount?: string;
@@ -213,6 +291,8 @@ export async function unreconciled(
 }> {
   assertParty(query);
   await assertAccount(tx, query.partyType, query.receivablePayableAccount);
+  if (query.defaultAdvanceAccount)
+    await assertAdvanceAccount(tx, query.partyType, query.defaultAdvanceAccount);
   const payments = await unreconciledPaymentsPage(tx, query);
   const invoices = await outstandingInvoicesPage(tx, query);
   const { rows: paymentRows, ...paymentsPage } = payments;
@@ -254,6 +334,13 @@ async function unreconciledPaymentsPage(
   const read = TOTAL_CAP + 1;
   const customer = query.partyType === 'customer';
   const knex = await tx.client<Knex>();
+  const paid = await paymentAccountFilter(
+    tx,
+    query.partyType,
+    query.party,
+    query.receivablePayableAccount,
+    query.defaultAdvanceAccount,
+  );
   const entries = knex('payment_entries')
     .select(
       'id',
@@ -269,15 +356,18 @@ async function unreconciledPaymentsPage(
     .where('party_type', query.partyType)
     .where('party', query.party)
     .where('payment_type', customer ? 'receive' : 'pay')
-    .whereIn(
-      customer ? 'paid_from' : 'paid_to',
-      await paymentAccountsOf(
-        tx,
-        specOfType(customer ? 'salesInvoice' : 'purchaseInvoice')!,
-        query.party,
-        query.receivablePayableAccount,
-      ),
-    )
+    .where(function () {
+      const column = customer ? 'paid_from' : 'paid_to';
+      this.whereIn(column, paid.accounts);
+      // `get_common_query`: or paid into the default advance account while booked apart from the party's.
+      if (paid.advance)
+        this.orWhere(function () {
+          this.where(column, paid.advance).where(
+            'book_advance_payments_in_separate_party_account',
+            true,
+          );
+        });
+    })
     .where('unallocated_amount', '>', 0)
     .orderBy('posting_date')
     .orderBy('created_at')
@@ -437,7 +527,12 @@ async function outstandingInvoicesPage(
     .where('delinked', false)
     .where('party_type', query.partyType)
     .where('party', query.party)
-    .where('account', query.receivablePayableAccount)
+    .whereIn(
+      'account',
+      query.defaultAdvanceAccount
+        ? [query.receivablePayableAccount, query.defaultAdvanceAccount]
+        : [query.receivablePayableAccount],
+    )
     .groupBy('against_voucher_no')
     .havingRaw('SUM(amount_in_account_currency) > 0');
   if (query.costCenter) void sums.where('cost_center', query.costCenter);
@@ -760,6 +855,11 @@ export interface ReconciliationDeps {
 export class ReconciliationService {
   constructor(private readonly deps: ReconciliationDeps) {}
 
+  /** The advance account the tool starts with for a party. */
+  advanceAccountOf(partyType: PartyType, party: string) {
+    return partyAdvanceAccount(this.deps.database(), partyType, party);
+  }
+
   /** The payments and invoices of a party, with the filters of stage 1. */
   unreconciled(query: ReconcileQuery) {
     return unreconciled(this.deps.database(), query);
@@ -779,6 +879,8 @@ export class ReconciliationService {
     checkShape(input);
     const connection = this.deps.database();
     await assertAccount(connection, input.partyType, input.receivablePayableAccount);
+    if (input.defaultAdvanceAccount)
+      await assertAdvanceAccount(connection, input.partyType, input.defaultAdvanceAccount);
     const sources = input.allocations.filter(
       (row) => !specOfType(row.referenceType),
     );
@@ -933,16 +1035,21 @@ export class ReconciliationService {
             `The payment ${text(payment.number) ?? row.referenceName} is another party's.`,
             cell(index, 'referenceName'),
           );
+        const paidAccount = String(customer ? payment.paid_from : payment.paid_to);
+        const allowed = await paymentAccountFilter(
+          tx,
+          input.partyType,
+          input.party,
+          input.receivablePayableAccount,
+          input.defaultAdvanceAccount,
+        );
         if (
           text(payment.payment_type) !== (customer ? 'receive' : 'pay') ||
           !(
-            await paymentAccountsOf(
-              tx,
-              specOfType(customer ? 'salesInvoice' : 'purchaseInvoice')!,
-              input.party,
-              input.receivablePayableAccount,
-            )
-          ).includes(String(customer ? payment.paid_from : payment.paid_to))
+            allowed.accounts.includes(paidAccount) ||
+            (allowed.advance === paidAccount &&
+              flag(payment.book_advance_payments_in_separate_party_account))
+          )
         )
           return fail(
             'ACCOUNTING_RECON_SOURCE_DIRECTION',
