@@ -474,6 +474,7 @@ function VatReturnScreen(): ReactElement {
         to: shown.to,
         groups: row.drill.groups.join(','),
       });
+      if (row.drill.deductibleOnly) params.set('deductibleOnly', '1');
       return `${taxList}?${params}`;
     },
     [shown, taxList],
