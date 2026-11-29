@@ -280,6 +280,20 @@ const columnLabel = (
 };
 
 /**
+ * The cell of the screen a refusal belongs to, so the form shows the message at the line and the cell (documents.md, "A rule's
+ * refusal names its reason and its cell"). Only a journal entry's lines are its table's rows one for one; the other vouchers
+ * build their ledger lines from items, taxes and the party, so a line there names no row and the refusal stays on the voucher.
+ */
+const cellOf = (
+  context: GuardContext,
+  line: LedgerLine,
+  fieldname: string,
+): string | undefined =>
+  context.type === 'journalEntry' && line.sourceLine
+    ? `lines.accounts.${line.sourceLine - 1}.${fieldname}`
+    : undefined;
+
+/**
  * `validate_allowed_dimensions` then `validate_dimensions_for_pl_and_bs`, line by line as ERPNext meets them (`save_entries`, then
  * the entry's `on_update`): a line on an account named by a filter must have the dimension when the filter says mandatory, and its
  * value must be on the allowed list (`Allow`) or off the restricted one (`Restrict`); a line on a profit and loss (balance sheet)
@@ -330,7 +344,7 @@ export async function validateDimensionsOf(
         throw new AccountingError(
           'ACCOUNTING_DIMENSION_MANDATORY_ACCOUNT',
           `${label} is mandatory for account ${nameOf(line.account)}.`,
-          undefined,
+          cellOf(context, line, fieldname),
           {
             dimension: fieldname,
             account: line.account,
@@ -342,7 +356,7 @@ export async function validateDimensionsOf(
         throw new AccountingError(
           'ACCOUNTING_DIMENSION_VALUE_NOT_ALLOWED',
           `Invalid value ${value} for ${label} against account ${nameOf(line.account)}.`,
-          undefined,
+          cellOf(context, line, fieldname),
           {
             dimension: fieldname,
             account: line.account,
@@ -364,7 +378,7 @@ export async function validateDimensionsOf(
             ? 'ACCOUNTING_DIMENSION_REQUIRED_BS'
             : 'ACCOUNTING_DIMENSION_REQUIRED_PL',
           `Accounting Dimension ${dimension.label} is required for '${REPORT_LABEL[reportType]}' account ${nameOf(line.account)}.`,
-          undefined,
+          cellOf(context, line, dimension.fieldname),
           {
             dimension: dimension.fieldname,
             account: line.account,

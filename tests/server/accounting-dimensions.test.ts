@@ -35,7 +35,14 @@ const PASSWORD = 'Member-test-123!';
 type Session = Awaited<ReturnType<typeof signIn>>;
 interface Reply {
   status: number;
-  body: { data?: any; error?: { reason: string; message?: string } };
+  body: {
+    data?: any;
+    error?: {
+      reason: string;
+      message?: string;
+      metadata?: { location?: { field?: string; line?: string; row?: number } };
+    };
+  };
 }
 
 const send = (body: unknown, method = 'POST') => ({
@@ -63,6 +70,8 @@ const connectionOf = (app: Application): DatabaseConnection =>
   app.container.resolve(databaseManagerToken).connection();
 const knexOf = (app: Application) => connectionOf(app).client<Knex>();
 const reasonOf = (reply: Reply) => reply.body.error?.reason;
+/** The cell a refusal names (U11-P1): a journal entry's refusal lands on its line and cell, `row` counting from 1. */
+const cellOf = (reply: Reply) => reply.body.error?.metadata?.location;
 
 interface World {
   admin: Session;
@@ -368,13 +377,22 @@ test('a filter makes a dimension mandatory for an account and allows only some o
     ]);
   const without = await draft();
   expect(without.status).toBe(201);
-  expect(reasonOf(await submitJournal(w, without.body.data.id))).toBe(
-    'ACCOUNTING_DIMENSION_MANDATORY_ACCOUNT',
-  );
+  const missing = await submitJournal(w, without.body.data.id);
+  expect(reasonOf(missing)).toBe('ACCOUNTING_DIMENSION_MANDATORY_ACCOUNT');
+  // The account '31' is the second line: the message goes to that line and the dimension's cell.
+  expect(cellOf(missing)).toEqual({
+    field: 'dimension1',
+    line: 'accounts',
+    row: 2,
+  });
   const wrong = await draft({ dimension1: b });
-  expect(reasonOf(await submitJournal(w, wrong.body.data.id))).toBe(
-    'ACCOUNTING_DIMENSION_VALUE_NOT_ALLOWED',
-  );
+  const refused = await submitJournal(w, wrong.body.data.id);
+  expect(reasonOf(refused)).toBe('ACCOUNTING_DIMENSION_VALUE_NOT_ALLOWED');
+  expect(cellOf(refused)).toEqual({
+    field: 'dimension1',
+    line: 'accounts',
+    row: 2,
+  });
   const right = await draft({ dimension1: a });
   expect((await submitJournal(w, right.body.data.id)).status).toBe(200);
   // Disabled, the filter holds nothing back.
@@ -412,9 +430,13 @@ test('a mandatory dimension for profit and loss accounts is asked of every incom
     ['111', 50, 0, { dimension1: a }],
     ['31', 0, 50],
   ]);
-  expect(reasonOf(await submitJournal(w, made.body.data.id))).toBe(
-    'ACCOUNTING_DIMENSION_REQUIRED_PL',
-  );
+  const required = await submitJournal(w, made.body.data.id);
+  expect(reasonOf(required)).toBe('ACCOUNTING_DIMENSION_REQUIRED_PL');
+  expect(cellOf(required)).toEqual({
+    field: 'dimension1',
+    line: 'accounts',
+    row: 2,
+  });
   const fixed = await journal(w, '2026-05-13', [
     ['111', 50, 0],
     ['31', 0, 50, { dimension1: a }],
