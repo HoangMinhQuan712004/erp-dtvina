@@ -1,3 +1,4 @@
+import { applyDimensionFilters } from './dimension-filter.js';
 import type { Knex } from 'knex';
 
 import { numberOf, precisionOf } from '../posting-math.js';
@@ -50,6 +51,12 @@ export interface AgingFilters {
   readonly parties?: readonly string[] | undefined;
   readonly partyAccount?: string | undefined;
   readonly costCenters?: readonly string[] | undefined;
+  readonly projects?: readonly string[] | undefined;
+  readonly dimension1?: readonly string[] | undefined;
+  readonly dimension2?: readonly string[] | undefined;
+  readonly dimension3?: readonly string[] | undefined;
+  readonly dimension4?: readonly string[] | undefined;
+  readonly dimension5?: readonly string[] | undefined;
   readonly customerGroup?: string | undefined;
   readonly territory?: string | undefined;
   readonly supplierGroup?: string | undefined;
@@ -271,6 +278,7 @@ async function conditions(
       .where('posting_date', '<=', filters.reportDate);
     if (filters.parties?.length) query.whereIn('party', [...filters.parties]);
     if (costIds) query.whereIn('cost_center', costIds);
+    applyDimensionFilters(query, filters);
     if (groups)
       query.whereIn(
         'party',

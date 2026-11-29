@@ -1,3 +1,4 @@
+import { applyDimensionFilters } from './dimension-filter.js';
 import { numberOf } from '../posting-math.js';
 import {
   ReportError,
@@ -43,6 +44,12 @@ export interface TaxStatementFilters {
   readonly to: string;
   readonly parties?: readonly string[] | undefined;
   readonly costCenters?: readonly string[] | undefined;
+  readonly projects?: readonly string[] | undefined;
+  readonly dimension1?: readonly string[] | undefined;
+  readonly dimension2?: readonly string[] | undefined;
+  readonly dimension3?: readonly string[] | undefined;
+  readonly dimension4?: readonly string[] | undefined;
+  readonly dimension5?: readonly string[] | undefined;
   /**
    * List the cancelled invoices of the period too (docs/design/accounting-ui.md, "Đã huỷ" chip). They are rows, marked
    * `cancelled`, but they declare nothing: their amounts are left out of every group and of the total.
@@ -173,6 +180,7 @@ export async function taxStatement(
   if (filters.parties?.length)
     headers.whereIn(tables.party, [...filters.parties]);
   if (costIds) headers.whereIn('cost_center', costIds);
+  applyDimensionFilters(headers, filters);
   const invoices = await rowsOf(
     headers.limit(page.unlimited ? 2_000_000 : STATEMENT_ROWS_MAX + 1),
   );

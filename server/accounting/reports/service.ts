@@ -41,12 +41,16 @@ import {
   type TaxStatementFilters,
 } from './tax-statement.js';
 import {
+  dimensionFiltersOf,
+  type DimensionFilters,
+} from './dimension-filter.js';
+import {
   trialBalance,
   type TrialBalanceInput,
   type TrialBalanceResult,
 } from './trial-balance.js';
 
-export interface PartyLedgerFilters {
+export interface PartyLedgerFilters extends DimensionFilters {
   readonly partyType: 'customer' | 'supplier';
   readonly from: string;
   readonly to: string;
@@ -150,6 +154,7 @@ export class AccountingReportService {
         ? { costCenters: filters.costCenters }
         : {}),
       ...(filters.voucher ? { voucher: filters.voucher } : {}),
+      ...dimensionFiltersOf(filters),
       groupBy: 'party',
       showCancelled: filters.showCancelled === true,
       showOpeningEntries: filters.showOpeningEntries === true,

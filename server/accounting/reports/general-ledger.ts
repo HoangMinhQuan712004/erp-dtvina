@@ -1,6 +1,12 @@
 import type { Knex } from 'knex';
 
 import { numberOf } from '../posting-math.js';
+import { DIMENSION_COLUMNS } from '../posting-types.js';
+import {
+  applyDimensionFilters,
+  dimensionFiltersOf,
+  type DimensionFilters,
+} from './dimension-filter.js';
 import {
   GL,
   ReportError,
@@ -38,7 +44,7 @@ import {
  */
 export type LedgerGroupBy = 'none' | 'account' | 'party' | 'voucher';
 
-export interface LedgerFilters {
+export interface LedgerFilters extends DimensionFilters {
   readonly from: string;
   readonly to: string;
   /** Account ids; a group account means its whole branch. */
@@ -54,6 +60,8 @@ export interface LedgerFilters {
   readonly showOpeningEntries?: boolean;
   /** An immutable ledger only: false hides the reversal lines of cancelled vouchers. */
   readonly showReversals?: boolean;
+  /** Show the project and the dimensions of each line (the screen's `include_dimensions`); default: unless Accounts Settings disable it. */
+  readonly includeDimensions?: boolean;
 }
 
 /**
@@ -138,6 +146,9 @@ export interface LedgerRow {
   readonly group: string | null;
   /** How many ledger lines a consolidated row stands for. */
   readonly lines: number;
+  /** The project and the five dimensions of the line, when the report includes them (a consolidated row has none). */
+  readonly project?: string | null;
+  readonly dimensions?: readonly (string | null)[];
 }
 
 export interface LedgerGroup {
@@ -191,6 +202,10 @@ export interface Plan {
   readonly voucher: string | null;
   readonly againstVoucher: string | null;
   readonly costCenters: readonly string[] | null;
+  /** The project and dimension filters. */
+  readonly dimensions: DimensionFilters;
+  /** The lines carry `project` and `dimensions`. */
+  readonly includeDimensions: boolean;
   readonly groupBy: LedgerGroupBy;
   readonly showCancelled: boolean;
   readonly showOpening: boolean;
@@ -354,9 +369,12 @@ export async function planLedger(
   const parties = [...(filters.parties ?? [])];
   const year = await fiscalYearAt(ctx, filters.from);
   const settings = (await rowsOf(
-    ctx.knex('account_settings').select('enable_immutable_ledger').limit(1),
+    ctx.knex('account_settings').select('enable_immutable_ledger', 'disable_include_dimensions').limit(1),
   ))[0];
   const immutable = settings?.enable_immutable_ledger === true || settings?.enable_immutable_ledger === 1;
+  const dimensionsOff =
+    settings?.disable_include_dimensions === true ||
+    settings?.disable_include_dimensions === 1;
   return {
     ctx,
     from: filters.from,
@@ -367,6 +385,8 @@ export async function planLedger(
     voucher: filters.voucher?.trim() || null,
     againstVoucher: filters.againstVoucher?.trim() || null,
     costCenters,
+    dimensions: dimensionFiltersOf(filters),
+    includeDimensions: filters.includeDimensions ?? !dimensionsOff,
     groupBy,
     showCancelled: filters.showCancelled === true,
     showOpening: filters.showOpeningEntries === true,
@@ -401,6 +421,7 @@ function applyBase(query: Knex.QueryBuilder, plan: Plan): Knex.QueryBuilder {
   if (plan.partyType) query.where('party_type', plan.partyType);
   if (plan.parties.length) query.whereIn('party', [...plan.parties]);
   if (plan.costCenters) query.whereIn('cost_center', [...plan.costCenters]);
+  applyDimensionFilters(query, plan.dimensions);
   if (plan.voucher) {
     const value = plan.voucher;
     query.where(function () {
@@ -719,6 +740,12 @@ function lineOf(
     balance: money(balance),
     group,
     lines: numberOf(row.lines ?? 1),
+    ...(row.dimension1 !== undefined || row.project !== undefined
+      ? {
+          project: text(row.project),
+          dimensions: DIMENSION_COLUMNS.map((column) => text(row[column])),
+        }
+      : {}),
   };
 }
 
@@ -730,6 +757,7 @@ function lineSelect(plan: Plan): (string | Knex.Raw)[] {
     knex.raw(`${dateOf(plan.ctx, 'posting_date')} as posting_date`),
     knex.raw(`${dateOf(plan.ctx, 'due_date')} as due_date`),
     knex.raw(`${VSORT} as vsort`),
+    ...(plan.includeDimensions ? ['project', ...DIMENSION_COLUMNS] : []),
   ];
 }
 

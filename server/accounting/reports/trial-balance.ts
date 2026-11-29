@@ -1,3 +1,4 @@
+import { dimensionFiltersOf } from './dimension-filter.js';
 import { precisionOf } from '../posting-math.js';
 import { applyClosingOpening, closingOpening } from './closing-balances.js';
 import { emptySums, net, planLedger, sumsOf, split } from './general-ledger.js';
@@ -29,6 +30,12 @@ export interface TrialBalanceInput {
   readonly from?: string | undefined;
   readonly to?: string | undefined;
   readonly costCenters?: readonly string[] | undefined;
+  readonly projects?: readonly string[] | undefined;
+  readonly dimension1?: readonly string[] | undefined;
+  readonly dimension2?: readonly string[] | undefined;
+  readonly dimension3?: readonly string[] | undefined;
+  readonly dimension4?: readonly string[] | undefined;
+  readonly dimension5?: readonly string[] | undefined;
   readonly showZeroValues?: boolean | undefined;
   /** Default true, as ERPNext's `show_net_values`: one debit or one credit per balance; false shows both. */
   readonly showNetValues?: boolean | undefined;
@@ -140,6 +147,7 @@ export async function trialBalance(
       from,
       to,
       ...(input.costCenters?.length ? { costCenters: input.costCenters } : {}),
+      ...dimensionFiltersOf(input),
       showOpeningEntries: input.showOpeningEntries === true,
     },
     {
@@ -159,6 +167,7 @@ export async function trialBalance(
     from,
     yearStart: year.start,
     costCenters: input.costCenters?.length ? input.costCenters : null,
+    dimensions: dimensionFiltersOf(input),
     withClosingEntries: input.withPeriodClosingEntryForOpening !== false,
     keepEarlierProfitLoss: input.showUnclosedProfitLoss === true,
   });
