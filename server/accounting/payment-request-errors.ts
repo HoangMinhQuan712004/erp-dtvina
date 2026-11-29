@@ -1,0 +1,37 @@
+/**
+ * The refusals of the payment request (B13; docs/design/accounting-fields/gd2-nhac-no-lap-lai-bao-cao.md 2). The value is the
+ * category the API answers with, as in `errors.ts`. A reason is added here, to `accounting.errors.*` of the three locale files
+ * (`client/locales/accounting-b13/`), and to a test.
+ */
+
+type Category = 'INVALID_ARGUMENT' | 'FAILED_PRECONDITION';
+
+export const PAYMENT_REQUEST_ERRORS = {
+  // payment_request.py validate_reference_document, validate_party, validate_bank_account
+  ACCOUNTING_PAYREQ_REFERENCE: 'INVALID_ARGUMENT',
+  ACCOUNTING_PAYREQ_REFERENCE_TYPE: 'INVALID_ARGUMENT',
+  ACCOUNTING_PAYREQ_PARTY_TYPE: 'INVALID_ARGUMENT',
+  ACCOUNTING_PAYREQ_PARTY: 'INVALID_ARGUMENT',
+  ACCOUNTING_PAYREQ_BANK_ACCOUNT: 'INVALID_ARGUMENT',
+  ACCOUNTING_PAYREQ_BANK_ACCOUNT_PARTY: 'INVALID_ARGUMENT',
+  // validate_against_payment_reference
+  ACCOUNTING_PAYREQ_REFERENCE_TOTAL: 'INVALID_ARGUMENT',
+  ACCOUNTING_PAYREQ_SCHEDULE_DUPLICATE: 'INVALID_ARGUMENT',
+  ACCOUNTING_PAYREQ_SCHEDULE_OF_OTHER: 'INVALID_ARGUMENT',
+  // validate_payment_request_amount
+  ACCOUNTING_PAYREQ_AMOUNT_ZERO: 'INVALID_ARGUMENT',
+  ACCOUNTING_PAYREQ_ENTRY_CREATED: 'FAILED_PRECONDITION',
+  ACCOUNTING_PAYREQ_AMOUNT_TOO_HIGH: 'INVALID_ARGUMENT',
+  // make_payment_request
+  ACCOUNTING_PAYREQ_SCHEDULE_AFTER_ENTRY: 'FAILED_PRECONDITION',
+  ACCOUNTING_PAYREQ_SCHEDULE_REQUESTED: 'FAILED_PRECONDITION',
+  ACCOUNTING_PAYREQ_ALREADY_REQUESTED: 'FAILED_PRECONDITION',
+  // on_cancel, make_payment_entry
+  ACCOUNTING_PAYREQ_ENTRY_EXISTS: 'FAILED_PRECONDITION',
+  ACCOUNTING_PAYREQ_NOT_APPROVED: 'FAILED_PRECONDITION',
+  ACCOUNTING_PAYREQ_NOTHING_TO_PAY: 'FAILED_PRECONDITION',
+  // payment_entry.py validate_allocated_amount_as_per_payment_request, update_payment_requests_as_per_pe_references
+  ACCOUNTING_PAYREQ_UNKNOWN: 'INVALID_ARGUMENT',
+  ACCOUNTING_PAYREQ_ALLOCATION_TOO_HIGH: 'INVALID_ARGUMENT',
+  ACCOUNTING_PAYREQ_OUTSTANDING_NEGATIVE: 'FAILED_PRECONDITION',
+} as const satisfies Record<string, Category>;

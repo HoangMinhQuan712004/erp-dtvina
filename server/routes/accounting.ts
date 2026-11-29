@@ -117,6 +117,7 @@ const SettingsInput = z
     ignoreAccountClosingBalance: z.boolean(),
     enableAccountingDimensions: z.boolean(),
     disableIncludeDimensions: z.boolean(),
+    fetchPaymentScheduleInPaymentRequest: z.boolean(),
     pcvJobTimeout: z.number().int().min(1).max(86_400),
     repostAllowedTypes: z.string().max(1000),
     generalLedgerRemarksLength: z.number().int().min(0).max(10_000),

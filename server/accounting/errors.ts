@@ -5,6 +5,8 @@ import { INVOICE_ERRORS } from './invoice-errors.js';
 import { PAYMENT_ERRORS } from './payment-errors.js';
 import { PERIOD_ERRORS } from './period-errors.js';
 import { RECONCILIATION_ERRORS } from './reconciliation-errors.js';
+import { PAYMENT_REQUEST_ERRORS } from './payment-request-errors.js';
+import { DUNNING_ERRORS } from './dunning-errors.js';
 import { REPOST_ERRORS } from './repost-errors.js';
 import { TAX_ERRORS } from './tax-errors.js';
 
@@ -183,6 +185,9 @@ export const ACCOUNTING_ERRORS = {
   ...TAX_ERRORS,
   // The repost tools and the account merge (B12): `ACCOUNTING_REPOST_*`, `ACCOUNTING_MERGE_*`.
   ...REPOST_ERRORS,
+  // The dunning (B13): `ACCOUNTING_DUNNING_*`.
+  ...DUNNING_ERRORS,
+  ...PAYMENT_REQUEST_ERRORS,
 } as const;
 
 export type AccountingErrorReason = keyof typeof ACCOUNTING_ERRORS;

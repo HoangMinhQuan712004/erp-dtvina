@@ -170,6 +170,9 @@ export const PAYMENT_REFERENCE_FIELDS: Readonly<
   advanceVoucherType: str('advanceVoucherType', 32),
   advanceVoucherNo: str('advanceVoucherNo', 64),
   paymentTermDiscount: num('paymentTermDiscount'),
+  // B13 (payment_entry_reference.json): the payment request a row pays and what it still had to be paid.
+  paymentRequest: str('paymentRequest', 64),
+  paymentRequestOutstanding: num('paymentRequestOutstanding'),
 };
 
 export const PAYMENT_DEDUCTION_FIELDS: Readonly<
@@ -180,6 +183,8 @@ export const PAYMENT_DEDUCTION_FIELDS: Readonly<
   amount: num('amount'),
   description: txt('description'),
   isExchangeGainLoss: flag('isExchangeGainLoss'),
+  // B13: the dunning whose interest and fee this deduction collects (payment_entry_deduction.dunning).
+  dunning: str('dunning', 64),
 };
 
 export const PAYMENT_TAX_FIELDS: Readonly<

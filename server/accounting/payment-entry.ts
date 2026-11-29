@@ -10,6 +10,15 @@ import type { DocumentRules } from '../documents/rules.js';
 import { NUMBERING_TIME_ZONE } from '../numbering/service.js';
 import type { ProcessRule } from '../process/declaration.js';
 import { readCompany } from './company.js';
+import {
+  checkDunningDeductionsOfApproved,
+  updateDunningsLinkedToPayment,
+  validateDunningDeductions,
+} from './dunning.js';
+import {
+  checkAllocationsAgainstRequests,
+  updatePaymentRequestsOfPayment,
+} from './payment-request.js';
 import { forgetCancelledPayment } from './payments.js';
 import type { JournalReferences } from './journal-references.js';
 import {
@@ -195,6 +204,15 @@ export function paymentEntryRules(deps: {
         ...typedRow(context.type.fields, change.before ?? {}),
         ...change.values,
       };
+      // B13 (payment_entry.py:209): a deduction that collects a dunning's interest and fee.
+      await validateDunningDeductions(
+        context.tx,
+        header,
+        lines.deductions,
+        !change.before || change.before.status === 'draft',
+      );
+      // B13 (payment_entry.py:469): a row may not take more than its payment request still has to be paid.
+      await checkAllocationsAgainstRequests(context.tx, lines.references);
       const outcome = await checkPayment(
         {
           tx: context.tx,
@@ -498,6 +516,11 @@ export function createPaymentEntryType(
       // The invoices that took this payment as an advance forget it when it is cancelled.
       afterStep: async (tx, step) => {
         if (step.cancelling) await forgetCancelledPayment(tx, step.id);
+        else await checkDunningDeductionsOfApproved(tx, step.id);
+        // B13: the dunnings this payment settles are read again (payment_entry.py:275 and :388).
+        await updateDunningsLinkedToPayment(tx, step.id);
+        // B13 (payment_entry.py:271 and :384): the payment requests its rows name are paid, or given back.
+        await updatePaymentRequestsOfPayment(tx, step.id, step.cancelling);
       },
     },
   };

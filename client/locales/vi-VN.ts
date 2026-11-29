@@ -7,6 +7,7 @@ import * as accountingSettings from './accounting-settings/vi-VN.js';
 import * as accountingControls from './accounting-controls/vi-VN.js';
 import * as accountingDimension from './accounting-dimension/vi-VN.js';
 import * as accountingB12 from './accounting-b12/vi-VN.js';
+import * as accountingB13 from './accounting-b13/vi-VN.js';
 import * as accountingPeriod from './accounting-period/vi-VN.js';
 import * as accountingDoc from './accounting-doc/vi-VN.js';
 import * as accountingInvoice from './accounting-invoice/vi-VN.js';
@@ -1404,6 +1405,7 @@ const viVN: AppResource = {
       itemGroup: 'Nhóm hàng',
       ...accountingDimension.catalogTypes,
       ...accountingB12.catalogTypes,
+      ...accountingB13.catalogTypes,
       warehouse: 'Kho',
       customerGroup: 'Nhóm khách hàng',
       territory: 'Khu vực',
@@ -1967,6 +1969,7 @@ const viVN: AppResource = {
       ACCOUNTING_RECON_INVOICE_PARTY_MISMATCH: 'Hoá đơn thuộc đối tượng khác.',
       ACCOUNTING_RECON_INVOICE_IS_RETURN: 'Không đối chiếu vào hoá đơn trả hàng.',
       ...accountingB12.errors,
+      ...accountingB13.errors,
       ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED:
       ACCOUNTING_RECON_INVOICE_EXCEEDS: 'Số tiền phân bổ vượt số còn phải thu hoặc phải trả của hoá đơn.',
       ACCOUNTING_RECON_NOTE_OUTSTANDING: 'Hoá đơn đã được đối chiếu cùng lúc bởi người khác nên giấy báo vượt số còn nợ.',
@@ -3300,6 +3303,7 @@ const viVN: AppResource = {
         taxes: 'Thuế và phí',
       },
       fields: {
+        ...accountingB13.paymentEntryFields,
         paymentType: 'Loại thanh toán',
         postingDate: 'Ngày hạch toán',
         costCenter: 'Trung tâm chi phí',
@@ -3403,6 +3407,9 @@ const viVN: AppResource = {
           actual: 'Số tiền cố định',
     repostAccountingLedger: accountingB12.repostAccountingLedger,
     repostPaymentLedger: accountingB12.repostPaymentLedger,
+    dunningType: accountingB13.dunningType,
+    dunning: accountingB13.dunning,
+    paymentRequest: accountingB13.paymentRequest,
     journalEntry: {
           onPaidAmount: 'Trên số tiền chi ra',
           onPreviousRowAmount: 'Trên tiền thuế dòng trước',

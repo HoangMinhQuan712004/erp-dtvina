@@ -68,6 +68,21 @@ import {
   repostPaymentLedgerRules,
   repostServiceToken,
 } from '../accounting/repost.js';
+import {
+  DUNNING_TYPE,
+  DUNNING_TYPE_DECLARED,
+  DUNNING_TYPE_TYPE,
+  createDunningType,
+  dunningOnStep,
+  dunningRules,
+  dunningTypeRules,
+} from '../accounting/dunning.js';
+import {
+  PAYMENT_REQUEST,
+  createPaymentRequestType,
+  paymentRequestOnStep,
+  paymentRequestRules,
+} from '../accounting/payment-request.js';
 import { PostingService, postingServiceToken } from '../accounting/posting.js';
 import {
   accountingPeriodRules,
@@ -217,6 +232,11 @@ export default class AccountingProvider extends ServiceProvider<Application> {
     this.releases.push(registry.add(TAX_RULE_DECLARED));
     // B12: the ledger merge, a catalog (after the accounts it names).
     this.releases.push(registry.add(LEDGER_MERGE_DECLARED));
+    // B13: the dunning type (a catalog) and the dunning (a document; it posts nothing, a receipt's deduction collects its fee).
+    this.releases.push(registry.add(DUNNING_TYPE_DECLARED));
+    this.releases.push(registry.add(createDunningType(dunningOnStep)));
+    // B13: the payment request (a document; it posts nothing, the payment entry made from it does).
+    this.releases.push(registry.add(createPaymentRequestType(paymentRequestOnStep)));
     // The journal entry names catalogs registered above (accounts, cost centres, modes of payment, bank accounts).
     const references = () => container.resolve(journalReferencesToken);
     this.releases.push(registry.add(createJournalEntryType(references)));
@@ -295,6 +315,9 @@ export default class AccountingProvider extends ServiceProvider<Application> {
       documents.useRules(TAX_CATEGORY_TYPE, taxCategoryRules()),
       documents.useRules(TAX_RULE_TYPE, taxRuleRules()),
       documents.useRules(LEDGER_MERGE_TYPE, ledgerMergeRules()),
+      documents.useRules(DUNNING_TYPE_TYPE, dunningTypeRules()),
+      documents.useRules(DUNNING_TYPE, dunningRules()),
+      documents.useRules(PAYMENT_REQUEST, paymentRequestRules()),
       documents.useRules(REPOST_TYPE, repostAccountingLedgerRules({ registry })),
       documents.useRules(
         REPOST_PAYMENT_TYPE,

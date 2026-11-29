@@ -3,6 +3,7 @@ import type { DatabaseConnection } from '@nocobase/db';
 import { diffFields, type AuditService } from '../audit/service.js';
 import { readCompany } from './company.js';
 import { AccountingError, type AccountingErrorReason } from './errors.js';
+import { refreshDunningsOfInvoices } from './dunning.js';
 import { invoicePostingHooks, todayOf } from './invoice-build.js';
 import {
   invoiceStatus,
@@ -169,8 +170,11 @@ export async function refreshInvoices(
 /** `afterOutstanding` of the accounting definition: the ledger changed these invoices' outstanding amount. */
 export const afterOutstandingOf =
   (spec: InvoiceSpec) =>
-  (tx: DatabaseConnection, ids: readonly string[]): Promise<void> =>
-    refreshInvoices(tx, spec, ids);
+  async (tx: DatabaseConnection, ids: readonly string[]): Promise<void> => {
+    await refreshInvoices(tx, spec, ids);
+    // B13: a sales invoice's notices are read again (utils.py `update_voucher_outstanding` calls `update_linked_dunnings`).
+    if (spec.kind === 'sales') await refreshDunningsOfInvoices(tx, ids);
+  };
 
 /**
  * `afterStep` of the accounting definition: the invoice was approved or cancelled. Its own status is read back (also when it

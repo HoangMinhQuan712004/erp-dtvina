@@ -36,6 +36,8 @@ export const SETTINGS_CHECKS = [
   ['enableAccountingDimensions', false],
   // B11: the ledger report starts with its dimension columns off (`frappe.boot.sysdefaults.disable_include_dimensions`).
   ['disableIncludeDimensions', false],
+  // B13 (gd2-nhac-no-lap-lai-bao-cao.md 2.2): the invoice's screen offers its payment schedule when a payment request is made.
+  ['fetchPaymentScheduleInPaymentRequest', true],
 ] as const;
 
 export type SettingsCheck = (typeof SETTINGS_CHECKS)[number][0];

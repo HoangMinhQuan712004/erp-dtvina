@@ -5,6 +5,7 @@ import * as accountingSettings from './accounting-settings/zh-CN.js';
 import * as accountingControls from './accounting-controls/zh-CN.js';
 import * as accountingDimension from './accounting-dimension/zh-CN.js';
 import * as accountingB12 from './accounting-b12/zh-CN.js';
+import * as accountingB13 from './accounting-b13/zh-CN.js';
 import * as accountingPeriod from './accounting-period/zh-CN.js';
 import * as accountingDoc from './accounting-doc/zh-CN.js';
 import * as accountingInvoice from './accounting-invoice/zh-CN.js';
@@ -1354,6 +1355,7 @@ const zhCN: AppResource = {
       itemGroup: '物料组',
       ...accountingDimension.catalogTypes,
       ...accountingB12.catalogTypes,
+      ...accountingB13.catalogTypes,
       warehouse: '仓库',
       customerGroup: '客户组',
       territory: '区域',
@@ -1848,6 +1850,7 @@ const zhCN: AppResource = {
         '扣减科目必须是启用的明细科目。',
       ...accountingDimension.errors,
       ...accountingB12.errors,
+      ...accountingB13.errors,
       ACCOUNTING_PE_TAX_ACCOUNT_REQUIRED:
         '请选择税费科目。',
       ACCOUNTING_PE_TAX_ACCOUNT_INVALID:
@@ -3074,6 +3077,7 @@ const zhCN: AppResource = {
         taxes: '税费',
       },
       fields: {
+        ...accountingB13.paymentEntryFields,
         paymentType: '付款类型',
         postingDate: '记账日期',
         costCenter: '成本中心',
@@ -3140,6 +3144,9 @@ const zhCN: AppResource = {
     dimension: accountingDimension.dimension,
     repostAccountingLedger: accountingB12.repostAccountingLedger,
     repostPaymentLedger: accountingB12.repostPaymentLedger,
+    dunningType: accountingB13.dunningType,
+    dunning: accountingB13.dunning,
+    paymentRequest: accountingB13.paymentRequest,
         advanceVoucherType: '预付订单类型',
         advanceVoucherNo: '预付订单',
         paymentTermDiscount: '提前付款折扣',
