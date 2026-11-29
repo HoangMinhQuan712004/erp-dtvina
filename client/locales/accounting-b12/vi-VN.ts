@@ -232,6 +232,7 @@ export const ledgerMergeScreen = {
   save: 'Lưu',
   rootType: 'Loại gốc',
   accountNoun: 'tài khoản',
+  targetAccount: 'Tài khoản đích',
   targetNote: 'Chỉ tài khoản thuộc loại {{root}}',
   rowNote: 'Cùng loại, cùng nhóm hoặc chi tiết với tài khoản đích',
   kind: 'Loại tài khoản',

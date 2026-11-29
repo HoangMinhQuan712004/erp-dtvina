@@ -221,7 +221,7 @@ export function LedgerMergeFields(props: ScreenFieldsProps): ReactElement {
   const accountCell = (
     <DocField
       name='account'
-      label={label('account')}
+      label={t('accounting.ledgerMergeScreen.targetAccount')}
       required
       error={problems.account}
       span={2}
@@ -232,7 +232,7 @@ export function LedgerMergeFields(props: ScreenFieldsProps): ReactElement {
           // Another root type is another list.
           key={values.rootType}
           id={fieldId(idPrefix, 'account')}
-          label={label('account')}
+          label={t('accounting.ledgerMergeScreen.targetAccount')}
           noun={t('accounting.ledgerMergeScreen.accountNoun')}
           source='accounting/ledgerMerges/accountChoices'
           query={{ rootType: values.rootType ?? '' }}

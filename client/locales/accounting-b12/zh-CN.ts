@@ -219,6 +219,7 @@ export const ledgerMergeScreen = {
   save: '保存',
   rootType: '根类型',
   accountNoun: '科目',
+  targetAccount: '目标科目',
   targetNote: '仅限 {{root}} 类科目',
   rowNote: '与目标科目根类型相同，且同为组或明细',
   kind: '科目种类',

@@ -232,6 +232,7 @@ export const ledgerMergeScreen = {
   save: 'Save',
   rootType: 'Root type',
   accountNoun: 'account',
+  targetAccount: 'Target account',
   targetNote: 'Only accounts of type {{root}}',
   rowNote: 'Same root type and the same group or ledger kind as the target',
   kind: 'Account kind',
