@@ -229,6 +229,32 @@ function InfoTab({
               open={afterOpen}
               onOpenChange={onAfterOpen}
               onSaved={page.reload}
+              // `journal_entry_account.cost_center` is `allow_on_submit` in ERPNext: each line's cost centre may change after
+              // approval (the server takes `lines.accounts.<id>.costCenter` and writes the ledgers again).
+              rows={[
+                {
+                  table: 'accounts',
+                  title: t('accountingJournal.linesTitle'),
+                  columns: [
+                    {
+                      key: 'costCenter',
+                      label: t(
+                        'accountingInvoice.doc.afterApproval.costCenter',
+                      ),
+                      kind: 'costCenter',
+                    },
+                  ],
+                  rows: (draft.lines.accounts ?? []).map((row, index) => ({
+                    id: row.key,
+                    name: `${index + 1}. ${
+                      page.bundle.refs?.catalogs?.account?.[
+                        row.values.account ?? ''
+                      ]?.name ?? ''
+                    }`.trim(),
+                    values: row.values,
+                  })),
+                },
+              ]}
             />
           ) : undefined
         }

@@ -46,6 +46,11 @@ export interface DocLineColumn {
   readonly width?: string;
   /** The card of a narrow pane leaves this column out (the name's cell says it in words instead, given `layout`). */
   readonly cardHidden?: boolean;
+  /**
+   * How the column's cell sits in a card: `pair` shares a row with the next `pair` cell (Nợ and Có side by side, each a
+   * figure of at most 13 digits), `full` takes a row of its own. Without it the role decides (`CARD_CELL`).
+   */
+  readonly card?: 'pair' | 'full';
 }
 
 export interface DocLineRow {
@@ -421,6 +426,9 @@ export function DocLines<Row extends DocLineRow>({
         {rows.map((row, index) => {
           const name = columns.find((column) => column.role === 'name');
           const amount = columns.find((column) => column.role === 'amount');
+          const amountContent = amount
+            ? renderCell(row, amount, index, 'card')
+            : null;
           const others = columns.filter(
             (column) =>
               column !== name && column !== amount && !column.cardHidden,
@@ -460,7 +468,14 @@ export function DocLines<Row extends DocLineRow>({
                           key={column.key}
                           data-doc-cell
                           data-card-role={column.role}
-                          className={cn('min-w-0', CARD_CELL[column.role])}
+                          className={cn(
+                            'min-w-0',
+                            column.card === 'pair'
+                              ? 'grow basis-[9rem]'
+                              : column.card === 'full'
+                                ? 'basis-full'
+                                : CARD_CELL[column.role],
+                          )}
                         >
                           <div className='mb-1 text-xs text-muted-foreground'>
                             {column.header}
@@ -472,7 +487,9 @@ export function DocLines<Row extends DocLineRow>({
                   </div>
                 ) : null}
                 <div className='flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t pt-2'>
-                  {amount ? (
+                  {amount &&
+                  amountContent !== null &&
+                  amountContent !== false ? (
                     <div
                       data-doc-cell
                       className='flex min-w-[11.5rem] flex-1 items-baseline justify-between gap-3'
@@ -481,7 +498,7 @@ export function DocLines<Row extends DocLineRow>({
                         {amount.header}
                       </span>
                       <span className='text-sm font-semibold whitespace-nowrap tabular-nums'>
-                        {renderCell(row, amount, index, 'card')}
+                        {amountContent}
                       </span>
                     </div>
                   ) : null}
@@ -592,14 +609,17 @@ function HeaderCell({
   children,
   className,
   column,
+  title,
 }: {
   readonly children?: ReactNode;
   readonly className?: string;
   readonly column?: boolean;
+  readonly title?: string;
 }): ReactElement {
   return (
     <div
       role='columnheader'
+      title={title}
       className={cn(
         'flex min-h-8 min-w-0 items-center bg-muted px-3 py-1 text-xs leading-tight whitespace-nowrap font-medium text-muted-foreground first:justify-center first:rounded-tl-xl last:rounded-tr-xl',
         column && 'border-l border-(--column-line)',
@@ -607,17 +627,14 @@ function HeaderCell({
         className,
       )}
     >
-  title,
       {children}
     </div>
   );
 }
-  readonly title?: string;
 
 function Cell({
   children,
   className,
-      title={title}
   column,
   error,
   ...rest

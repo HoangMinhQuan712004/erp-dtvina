@@ -335,3 +335,68 @@ describe('"Sửa sau khi duyệt" on an approved journal entry', () => {
     expect(patch?.json).toEqual({ values: { payToRecdFrom: 'Công ty A' } });
   });
 });
+
+describe('an approved entry read without its form (step 0 of R2-D)', () => {
+  const approved = (lines: CatalogDraft['lines']['accounts']): CatalogDraft => {
+    const base = start(lines);
+    return {
+      ...base,
+      values: {
+        ...base.values,
+        voucherType: 'journalEntry',
+        isOpening: 'false',
+        isSystemGenerated: 'false',
+        customRemark: 'false',
+        userRemark: 'Rent',
+      },
+    };
+  };
+  const view = (draft: CatalogDraft) =>
+    show(
+      <JournalFields
+        description={description}
+        draft={draft}
+        problems={{}}
+        refs={refs}
+        idPrefix='v'
+        status='approved'
+      />,
+    );
+
+  it('never prints a raw true or false: a switch that is off says nothing, one that is on says "Yes"', async () => {
+    await view(
+      approved([
+        line('l1', { account: 'a111', debitInAccountCurrency: '1500000' }),
+        line('l2', { account: 'a111', creditInAccountCurrency: '1500000' }),
+      ]),
+    );
+    expect(document.body.textContent).not.toMatch(/\b(true|false)\b/u);
+    expect(screen.queryByText('Is opening entry')).toBeNull();
+  });
+
+  it('reads an account as its number and its name, and drops the party column when no line names a party', async () => {
+    await view(
+      approved([
+        line('l1', { account: 'a111', debitInAccountCurrency: '1500000' }),
+        line('l2', { account: 'a111', creditInAccountCurrency: '1500000' }),
+      ]),
+    );
+    expect(screen.getAllByText('111').length).toBeGreaterThan(0);
+    expect(screen.queryByRole('columnheader', { name: 'Party' })).toBeNull();
+  });
+
+  it('keeps the party column when a line names a party', async () => {
+    await view(
+      approved([
+        line('l1', {
+          account: 'a131',
+          partyType: 'customer',
+          party: 'c1',
+          debitInAccountCurrency: '1500000',
+        }),
+        line('l2', { account: 'a111', creditInAccountCurrency: '1500000' }),
+      ]),
+    );
+    expect(screen.getByRole('columnheader', { name: 'Party' })).toBeVisible();
+  });
+});

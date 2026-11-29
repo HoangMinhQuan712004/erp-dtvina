@@ -466,6 +466,10 @@ export function JournalFields({
   const layout: 'table' | 'card' =
     width === 0 || width >= 700 ? 'table' : 'card';
 
+  // A saved entry no line of which names a party (cash and bank lines) reads without that column at all.
+  const showParty =
+    editing ||
+    rows.some((row) => Boolean(row.values.party && row.values.partyType));
   const columns = useMemo<readonly DocLineColumn[]>(
     () => [
       {
@@ -474,26 +478,34 @@ export function JournalFields({
         role: 'name',
         width: 'minmax(13rem,2fr)',
       },
-      {
-        key: 'party',
-        header: t('accountingJournal.columns.party'),
-        role: 'amount',
-        width: 'minmax(8rem,1fr)',
-      },
+      ...(showParty
+        ? [
+            {
+              key: 'party',
+              header: t('accountingJournal.columns.party'),
+              role: 'text' as const,
+              width: 'minmax(8rem,1fr)',
+              // In a card the party has a row of its own, and only on a line whose account takes one.
+              card: 'full' as const,
+            },
+          ]
+        : []),
       {
         key: 'debit',
         header: t('accountingJournal.columns.debit'),
         role: 'rate',
         width: editing ? '9rem' : 'minmax(7.5rem,max-content)',
+        card: 'pair',
       },
       {
         key: 'credit',
         header: t('accountingJournal.columns.credit'),
         role: 'rate',
         width: editing ? '9rem' : 'minmax(7.5rem,max-content)',
+        card: 'pair',
       },
     ],
-    [t, editing],
+    [t, editing, showParty],
   );
 
   const accountName = (row: LineDraft): string => {
@@ -501,6 +513,10 @@ export function JournalFields({
     if (!id) return '';
     const known = refs?.account?.[id];
     return known?.name ?? '';
+  };
+  const accountNumber = (row: LineDraft): string => {
+    const id = row.values.account;
+    return id ? (refs?.account?.[id]?.number ?? '') : '';
   };
   const partyName = (row: LineDraft): string => {
     const type = row.values.partyType;
@@ -543,10 +559,13 @@ export function JournalFields({
       const field = lineField('account');
       if (!editing || !field)
         return (
-          <span className='grid min-w-0 gap-0.5'>
-            <span className='font-semibold break-words'>
-              {accountName(row) || '…'}
-            </span>
+          <span className='min-w-0 break-words'>
+            {accountNumber(row) ? (
+              <b className='font-semibold tabular-nums'>
+                {accountNumber(row)}{' '}
+              </b>
+            ) : null}
+            <span className='font-semibold'>{accountName(row) || '…'}</span>
           </span>
         );
       return (
@@ -723,28 +742,54 @@ export function JournalFields({
   );
 
   // ---- The head ----------------------------------------------------------------------------------------------------------
+  const allKinds = (
+    description.fields.find((field) => field.name === 'voucherType')?.options ??
+    []
+  ).map((option) => ({ ...option }));
   const picker = editing ? (
     <div className='grid min-w-0 gap-2.5'>
-      <DocKindPicker
-        label={label('voucherType')}
-        value={pickerValue}
-        options={[
-          ...MAIN_KINDS.map((value) => ({
-            value: value,
-            label: t(`accountingJournal.kinds.${value}`),
-          })),
-          { value: 'other', label: t('accountingJournal.kindsOther') },
-        ]}
-        onChange={(next) => {
-          if (next === 'other') setOtherOpen(true);
-          else {
-            setOtherOpen(false);
-            set('voucherType', next);
-          }
-        }}
-      />
+      {/* From 40rem of pane the five main kinds are a segmented control and the rest sit under "Khác"; under it all
+          eighteen are one select (as ERPNext's `voucher_type`), because the control is wider than a phone. */}
+      <div
+        data-slot='journal-kind-select'
+        className='max-w-sm @min-[40rem]/doc:hidden'
+      >
+        <DocControl
+          docType={JOURNAL_KEY}
+          field={{
+            ...(byName.get('voucherType') as DescribedField),
+            options: allKinds,
+          }}
+          id={fieldId(idPrefix, 'voucherType-select')}
+          label={label('voucherType')}
+          value={kind}
+          onChange={(next) => next && set('voucherType', next)}
+          head={values}
+          clearable={false}
+        />
+      </div>
+      <div className='hidden @min-[40rem]/doc:grid'>
+        <DocKindPicker
+          label={label('voucherType')}
+          value={pickerValue}
+          options={[
+            ...MAIN_KINDS.map((value) => ({
+              value: value,
+              label: t(`accountingJournal.kinds.${value}`),
+            })),
+            { value: 'other', label: t('accountingJournal.kindsOther') },
+          ]}
+          onChange={(next) => {
+            if (next === 'other') setOtherOpen(true);
+            else {
+              setOtherOpen(false);
+              set('voucherType', next);
+            }
+          }}
+        />
+      </div>
       {pickerValue === 'other' ? (
-        <div className='max-w-sm'>
+        <div className='hidden max-w-sm @min-[40rem]/doc:block'>
           <DocControl
             docType={JOURNAL_KEY}
             field={{
