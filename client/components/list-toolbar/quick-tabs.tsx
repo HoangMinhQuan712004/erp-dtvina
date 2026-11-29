@@ -120,14 +120,21 @@ export function ToggleChip({
 /** The toggle chips as one group, for the end of the tab row (or alone when a list has toggles but no tabs). */
 export function ToggleChips({
   toggles,
+  inline = false,
 }: {
   readonly toggles: readonly DataTableToggle[];
+  /** On the toolbar's own row (a list with no tabs), not at the end of the tab row. */
+  readonly inline?: boolean;
 }): ReactElement | null {
   if (!toggles.length) return null;
   return (
     <div
       data-slot='toggle-chips'
-      className='flex shrink-0 items-center gap-1.5 sm:mb-1 max-sm:self-end'
+      className={
+        inline
+          ? 'flex shrink-0 items-center gap-1.5'
+          : 'flex shrink-0 items-center gap-1.5 sm:mb-1 max-sm:self-end'
+      }
     >
       {toggles.map((toggle) => (
         <ToggleChip key={toggle.key} toggle={toggle} />

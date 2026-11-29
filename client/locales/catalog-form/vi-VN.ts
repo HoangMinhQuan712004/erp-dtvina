@@ -1,6 +1,7 @@
 /** Words of the catalog form's shared parts (docs/design/accounting-ui.md, "Làm lại 4"): folds, the dense line list, its pager. */
 export const messages = {
   groups: {
+    contact: 'Liên hệ và địa chỉ',
     notes: 'Ghi chú',
     hold: 'Tạm giữ giao dịch',
     international: 'Số quốc tế',
@@ -39,7 +40,8 @@ export const messages = {
   delete: {
     kind: 'Xoá {{noun}} {{code}}',
     checking: 'Đang kiểm tra nơi dùng',
-    usedBy: 'Đang dùng ở {{places}}, nên chưa xoá hẳn được.',
+    usedBy: 'Chưa xoá hẳn được vì đang dùng ở:',
+    openList: 'Mở danh sách đã lọc',
     deactivateHint:
       'Ngừng dùng thì {{noun}} ẩn khỏi ô chọn mới, chứng từ đã lập vẫn giữ nguyên.',
     cannotDeactivate: 'Còn bản ghi nhắc tới nên chưa xoá được.',

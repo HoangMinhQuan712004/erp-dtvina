@@ -155,7 +155,7 @@ export function ModuleAttention({
                 data-attention={key}
                 className='flex min-h-11 min-w-0 items-center gap-3 rounded-lg px-2 py-1.5 text-sm outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50'
               >
-                <span className='min-w-8 shrink-0 text-right font-medium tabular-nums'>
+                <span className='min-w-6 shrink-0 text-left font-medium tabular-nums'>
                   {format(figure.count, figure.capped)}
                 </span>
                 <span className='min-w-0 flex-1 truncate'>
@@ -191,7 +191,7 @@ export function ModuleQuickActions({
     <nav
       aria-label={t('catalogList.home.quickActions')}
       data-slot='module-home-actions'
-      className='flex min-w-0 flex-wrap gap-2'
+      className='grid min-w-0 grid-cols-1 gap-2 min-[30rem]:flex min-[30rem]:flex-wrap'
     >
       {actions.map((action) => (
         <Link
@@ -199,7 +199,7 @@ export function ModuleQuickActions({
           to={action.path}
           className={cn(
             buttonVariants({ variant: 'outline' }),
-            'pointer-coarse:min-h-11',
+            'justify-start pointer-coarse:min-h-11 min-[30rem]:justify-center',
           )}
         >
           <Plus aria-hidden />

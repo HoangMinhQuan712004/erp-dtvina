@@ -1,5 +1,6 @@
 export const messages = {
   groups: {
+    contact: 'Contact and address',
     notes: 'Notes',
     hold: 'Hold on transactions',
     international: 'International numbers',
@@ -38,7 +39,8 @@ export const messages = {
   delete: {
     kind: 'Delete {{noun}} {{code}}',
     checking: 'Checking where it is used',
-    usedBy: 'Used in {{places}}, so it cannot be deleted.',
+    usedBy: 'It cannot be deleted because it is used in:',
+    openList: 'Open the filtered list',
     deactivateHint:
       'Turned off, the {{noun}} leaves the pick lists for new records; documents already made keep it.',
     cannotDeactivate: 'It cannot be deleted while records name it.',

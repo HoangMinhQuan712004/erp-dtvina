@@ -25,7 +25,6 @@ import {
   TooltipTrigger,
 } from '#components/ui/tooltip';
 import { useDataChange } from '#hooks/use-data-changes';
-import { buildListPath, useListData } from '#hooks/use-list-data';
 
 import { todayKey, yearStart, type TrialResult } from '../reports/model.js';
 import type { AgingSummaryPage } from '../reports/aging-model.js';
@@ -33,7 +32,8 @@ import { useRoutePaths } from './use-route-paths.js';
 
 /**
  * The figures at the head of the Kế toán home (docs/design/accounting-ui.md 9): what customers owe, what is owed to suppliers,
- * the money on hand and the sales invoices past their due day. Each comes from the books through the report API (the same
+ * and the money on hand. The sales invoices past their due day are not a tile: "Cần chú ý" lists them once, and a figure
+ * stands once on a screen. Each comes from the books through the report API (the same
  * answer the report behind it gives), so a tile and its report always agree, and opens that report already filtered.
  * A tile whose report the viewer may not open is not drawn; with none left, nor is the strip.
  */
@@ -144,12 +144,10 @@ export function AccountingStats(): ReactElement | null {
     'accountingGeneralLedger',
     'accountingAgingReceivable',
     'accountingAgingPayable',
-    'salesInvoices',
   ]);
   const ledger = paths.get('accountingGeneralLedger');
   const receivablePath = paths.get('accountingAgingReceivable');
   const payablePath = paths.get('accountingAgingPayable');
-  const invoices = paths.get('salesInvoices');
   const today = todayKey();
   const money = useMemo(() => new Intl.NumberFormat(i18n.language), [i18n.language]);
 
@@ -176,20 +174,6 @@ export function AccountingStats(): ReactElement | null {
     { from: yearStart(), to: today },
     reports && Boolean(ledger),
   );
-  const overdueScopes = useMemo(() => ['documents/salesInvoice'], []);
-  const overdue = useListData<{ data: { total?: number; totalCapped?: boolean } }>(
-    invoices
-      ? buildListPath('documents/salesInvoice/records', {
-          filter: JSON.stringify([
-            { field: 'paymentStatus', op: 'in', value: ['overdue'] },
-          ]),
-          limit: 1,
-          count: 'true',
-        })
-      : '',
-    { active: Boolean(invoices && reports), scopes: overdueScopes },
-  );
-
   if (!reports) return null;
   // No book yet (nothing posted): no figures to show, so no strip (docs/design/accounting-ui.md 9).
   const noBooks =
@@ -223,14 +207,6 @@ export function AccountingStats(): ReactElement | null {
     read.state === 'ready' && read.data.total > 0
       ? t(key, { count: read.data.total })
       : undefined;
-  const overdueCount = overdue.data?.data;
-  const overdueText =
-    overdueCount?.total === undefined
-      ? overdue.error
-        ? <Failed />
-        : WAITING
-      : `${money.format(overdueCount.total)}${overdueCount.totalCapped ? '+' : ''}`;
-
   const tiles = [
     receivablePath ? (
       <Tile
@@ -267,21 +243,6 @@ export function AccountingStats(): ReactElement | null {
           trial.state === 'ready' ? money.format(cash) : trial.state === 'error' ? <Failed /> : WAITING
         }
         to={cashLink ?? ledger}
-      />
-    ) : null,
-    invoices ? (
-      <Tile
-        key='overdue'
-        name='overdue'
-        icon={AlarmClockIcon}
-        tone='rose'
-        label={t('accountingReports.home.stats.overdue')}
-        value={overdueText}
-        to={`${invoices}?${new URLSearchParams({
-          filter: JSON.stringify([
-            { field: 'paymentStatus', op: 'in', value: ['overdue'] },
-          ]),
-        })}`}
       />
     ) : null,
   ].filter(Boolean);

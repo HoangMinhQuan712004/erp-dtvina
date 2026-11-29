@@ -48,7 +48,7 @@ export const messages = {
     button: 'Bộ lọc đã lưu',
     title: 'Bộ lọc đã lưu (chỉ mình bạn thấy)',
     none: 'Mặc định, không lọc',
-    saveCurrent: 'Lưu bộ lọc hiện tại…',
+    saveCurrent: 'Lưu bộ lọc hiện tại',
     nameLabel: 'Tên',
     namePlaceholder: 'Ví dụ: Chưa trả của một khách',
     onlyYou: 'Chỉ mình bạn thấy bộ lọc này.',

@@ -453,6 +453,8 @@ function CatalogRecord({
         ]}
         comments={config.drawer === 'record'}
         summary={() => summary}
+        // Editing, the boxes are what the summary would say; it is not read twice on a phone (R4-4).
+        summaryFold={!editing}
         fieldLabel={(name) => {
           const field = description
             ? formFields(description).find((item) => item.name === name)

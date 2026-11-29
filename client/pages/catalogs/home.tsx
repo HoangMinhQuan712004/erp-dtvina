@@ -370,7 +370,7 @@ function Home({ module }: { readonly module: CatalogModule }): ReactElement {
                             {t(`${entry.key}.title`)}
                           </span>
                           <span
-                            className='truncate text-xs text-muted-foreground'
+                            className='text-xs text-muted-foreground sm:truncate'
                             title={t(`${entry.key}.description`)}
                           >
                             {t(`${entry.key}.description`)}
@@ -405,7 +405,7 @@ function Home({ module }: { readonly module: CatalogModule }): ReactElement {
                               {t(`accountingReports.${entry.key}.title`)}
                             </span>
                             <span
-                              className='truncate text-xs text-muted-foreground'
+                              className='text-xs text-muted-foreground sm:truncate'
                               title={t(
                                 `accountingReports.${entry.key}.description`,
                               )}
@@ -440,7 +440,7 @@ function Home({ module }: { readonly module: CatalogModule }): ReactElement {
                               {t(`catalogs.${place.key}.title`)}
                             </span>
                             <span
-                              className='truncate text-xs text-muted-foreground'
+                              className='text-xs text-muted-foreground sm:truncate'
                               title={t(`catalogs.${place.key}.description`)}
                             >
                               {t(`catalogs.${place.key}.description`)}

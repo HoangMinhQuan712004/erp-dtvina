@@ -137,7 +137,7 @@ function CardRow({
         <span className='flex min-w-0 flex-1 flex-col'>
           <span className='truncate font-medium'>{title}</span>
           <span
-            className='truncate text-xs text-muted-foreground'
+            className='text-xs text-muted-foreground sm:truncate'
             title={description}
           >
             {description}
@@ -411,7 +411,7 @@ export function AccountingHome({
                   className='flex min-w-0 flex-col gap-1'
                 >
                   <Heading>{t('catalogs.groups.accountingDocuments')}</Heading>
-                  <ul className='grid gap-x-4 @[560px]:grid-cols-2'>
+                  <ul className='grid grid-cols-1 gap-x-4 @[560px]:grid-cols-2'>
                     {documents.map((card) => (
                       <CardRow
                         key={card.route}
@@ -431,7 +431,7 @@ export function AccountingHome({
                   className='flex min-w-0 flex-col gap-1'
                 >
                   <Heading>{t('accountingReports.home.tools')}</Heading>
-                  <ul className='grid gap-x-4 @[560px]:grid-cols-2'>
+                  <ul className='grid grid-cols-1 gap-x-4 @[560px]:grid-cols-2'>
                     {tools.map((card) => (
                       <CardRow
                         key={card.route}
@@ -490,7 +490,7 @@ export function AccountingHome({
                           <h3 className='px-2 text-sm font-medium'>
                             {t(`accountingReports.home.groups.${group}`)}
                           </h3>
-                          <ul className='grid gap-x-4 @[560px]:grid-cols-2'>
+                          <ul className='grid grid-cols-1 gap-x-4 @[560px]:grid-cols-2'>
                             {rows.map((entry) => (
                               <CardRow
                                 key={entry.route}
@@ -515,7 +515,7 @@ export function AccountingHome({
               {groups.map(({ group, rows }) => (
                 <div key={group.name} className='flex min-w-0 flex-col gap-1'>
                   <Heading>{t(group.title)}</Heading>
-                  <ul className='grid gap-x-4 @[560px]:grid-cols-2'>
+                  <ul className='grid grid-cols-1 gap-x-4 @[560px]:grid-cols-2'>
                     {rows.map(({ place, path }) => (
                       <CardRow
                         key={place.name}

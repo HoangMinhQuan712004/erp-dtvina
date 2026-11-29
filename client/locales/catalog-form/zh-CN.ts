@@ -1,5 +1,6 @@
 export const messages = {
   groups: {
+    contact: '联系方式和地址',
     notes: '备注',
     hold: '暂停交易',
     international: '国际账号',
@@ -38,7 +39,8 @@ export const messages = {
   delete: {
     kind: '删除{{noun}} {{code}}',
     checking: '正在检查使用位置',
-    usedBy: '已在 {{places}} 中使用，暂时无法彻底删除。',
+    usedBy: '因已在以下位置使用而无法彻底删除：',
+    openList: '打开已筛选的列表',
     deactivateHint: '停用后，{{noun}}不再出现在新记录的选择列表中；已有单据保持不变。',
     cannotDeactivate: '仍有记录引用它，无法删除。',
     free: '删除后无法恢复。',

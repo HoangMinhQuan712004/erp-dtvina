@@ -98,6 +98,7 @@ describe('app client routes', () => {
       // The Sales and Stock modules and their catalogs (docs/design/catalogs.md). A module's home shows only what the
       // viewer reads; each list opens with view on its catalog, which its add form and record drawer inherit.
       { name: 'sales', authorizedAs: null },
+      ...catalogPages('salesInvoices', 'salesInvoice'),
       ...catalogPages('salesItems', 'item'),
       ...catalogPages('salesItemGroups', 'itemGroup'),
       ...catalogPages('salesPriceLists', 'priceList'),
@@ -109,6 +110,138 @@ describe('app client routes', () => {
       ...catalogPages('stockItemGroups', 'itemGroup'),
       ...catalogPages('stockWarehouses', 'warehouse'),
       ...catalogPages('stockUoms', 'uom'),
+      // The Accounting module (docs/design/accounting-ui.md): documents and catalogs open for whoever may view the
+      // record; the setup screens and reports each have one settings grant.
+      { name: 'accounting', authorizedAs: null },
+      ...catalogPages('accountingJournalEntries', 'journalEntry'),
+      ...catalogPages('accountingPaymentEntries', 'paymentEntry'),
+      {
+        name: 'accountingReconciliation',
+        authorizedAs: 'settings:accounting.reconciliation',
+      },
+      {
+        name: 'accountingOpeningInvoices',
+        authorizedAs: 'settings:accounting.openingInvoices',
+      },
+      {
+        name: 'accountingOpeningInvoicesSalesInvoice',
+        authorizedAs: 'settings:accounting.openingInvoices',
+      },
+      {
+        name: 'accountingOpeningInvoicesPurchaseInvoice',
+        authorizedAs: 'settings:accounting.openingInvoices',
+      },
+      ...catalogPages('accountingPeriodClosings', 'periodClosingVoucher'),
+      {
+        name: 'accountingGeneralLedger',
+        authorizedAs: 'settings:accounting.reports',
+      },
+      {
+        name: 'accountingGeneralLedgerSalesInvoice',
+        authorizedAs: 'settings:accounting.reports',
+      },
+      {
+        name: 'accountingGeneralLedgerPurchaseInvoice',
+        authorizedAs: 'settings:accounting.reports',
+      },
+      {
+        name: 'accountingGeneralLedgerJournalEntry',
+        authorizedAs: 'settings:accounting.reports',
+      },
+      {
+        name: 'accountingTrialBalance',
+        authorizedAs: 'settings:accounting.reports',
+      },
+      {
+        name: 'accountingAgingReceivable',
+        authorizedAs: 'settings:accounting.reports',
+      },
+      {
+        name: 'accountingAgingReceivableSalesInvoice',
+        authorizedAs: 'settings:accounting.reports',
+      },
+      {
+        name: 'accountingAgingReceivablePurchaseInvoice',
+        authorizedAs: 'settings:accounting.reports',
+      },
+      {
+        name: 'accountingAgingReceivableJournalEntry',
+        authorizedAs: 'settings:accounting.reports',
+      },
+      {
+        name: 'accountingAgingPayable',
+        authorizedAs: 'settings:accounting.reports',
+      },
+      {
+        name: 'accountingAgingPayableSalesInvoice',
+        authorizedAs: 'settings:accounting.reports',
+      },
+      {
+        name: 'accountingAgingPayablePurchaseInvoice',
+        authorizedAs: 'settings:accounting.reports',
+      },
+      {
+        name: 'accountingAgingPayableJournalEntry',
+        authorizedAs: 'settings:accounting.reports',
+      },
+      {
+        name: 'accountingPartyLedger',
+        authorizedAs: 'settings:accounting.reports',
+      },
+      {
+        name: 'accountingPartyLedgerSalesInvoice',
+        authorizedAs: 'settings:accounting.reports',
+      },
+      {
+        name: 'accountingPartyLedgerPurchaseInvoice',
+        authorizedAs: 'settings:accounting.reports',
+      },
+      {
+        name: 'accountingPartyLedgerJournalEntry',
+        authorizedAs: 'settings:accounting.reports',
+      },
+      {
+        name: 'accountingTaxStatement',
+        authorizedAs: 'settings:accounting.reports',
+      },
+      {
+        name: 'accountingTaxStatementSalesInvoice',
+        authorizedAs: 'settings:accounting.reports',
+      },
+      {
+        name: 'accountingTaxStatementPurchaseInvoice',
+        authorizedAs: 'settings:accounting.reports',
+      },
+      {
+        name: 'accountingTaxStatementJournalEntry',
+        authorizedAs: 'settings:accounting.reports',
+      },
+      ...catalogPages('accountingAccounts', 'account'),
+      ...catalogPages('accountingCostCenters', 'costCenter'),
+      ...catalogPages('accountingFiscalYears', 'fiscalYear'),
+      ...catalogPages('accountingAccountingPeriods', 'accountingPeriod'),
+      ...catalogPages(
+        'accountingPaymentTermsTemplates',
+        'paymentTermsTemplate',
+      ),
+      ...catalogPages('accountingPaymentTerms', 'paymentTerm'),
+      ...catalogPages('accountingBanks', 'bank'),
+      ...catalogPages('accountingBankAccounts', 'bankAccount'),
+      ...catalogPages('accountingModeOfPayments', 'modeOfPayment'),
+      ...catalogPages(
+        'accountingSalesTaxTemplates',
+        'salesTaxesAndChargesTemplate',
+      ),
+      ...catalogPages(
+        'accountingPurchaseTaxTemplates',
+        'purchaseTaxesAndChargesTemplate',
+      ),
+      ...catalogPages('accountingItemTaxTemplates', 'itemTaxTemplate'),
+      // Purchasing module: the purchase invoice, suppliers and their groups.
+      { name: 'purchasing', authorizedAs: null },
+      ...catalogPages('purchaseInvoices', 'purchaseInvoice'),
+      ...catalogPages('purchasingSuppliers', 'supplier'),
+      ...catalogPages('purchasingSupplierGroups', 'supplierGroup'),
       // Phase 12: the person's own Excel history, its task drawer and the import page; the server answers only the
       // caller's own tasks and checks the type's import action (.agents/rules/import-export.md).
       { name: 'excel', authorizedAs: null },
@@ -140,6 +273,23 @@ describe('app client routes', () => {
       },
       // A person's profile drawer over the page (owner, 2026-11-24), as under Người dùng and Vai trò.
       { name: 'settingsOrganizationUser', authorizedAs: 'user:*' },
+      // Accounting setup, one settings grant (.agents/rules/accounting.md).
+      {
+        name: 'accountingCompany',
+        authorizedAs: 'settings:accounting.settings',
+      },
+      {
+        name: 'accountingAccountsSettings',
+        authorizedAs: 'settings:accounting.settings',
+      },
+      {
+        name: 'accountingChartLoader',
+        authorizedAs: 'settings:accounting.settings',
+      },
+      {
+        name: 'accountingClosing',
+        authorizedAs: 'settings:accounting.settings',
+      },
       // Application change: System settings → Audit, one settings item per tab (docs/design/audit.md).
       { name: 'auditEvents', authorizedAs: 'settings:audit.events' },
       { name: 'auditEvent', authorizedAs: 'settings:audit.events' },
@@ -239,6 +389,10 @@ describe('app client routes', () => {
       '/settings/organization/units/:unitId',
       '/settings/organization/units/:unitId/edit',
       '/settings/organization/users/:userId',
+      '/settings/accounting/company',
+      '/settings/accounting/settings',
+      '/settings/accounting/chart',
+      '/settings/accounting/closing',
       '/settings/audit/events',
       '/settings/audit/events/:eventId',
       '/settings/audit/retention',
@@ -289,6 +443,7 @@ describe('app client routes', () => {
       // The Sales and Stock modules and their catalogs (docs/design/catalogs.md). A module's home shows only what the
       // viewer reads; each list opens with view on its catalog, which its add form and record drawer inherit.
       { name: 'sales', authorizedAs: null },
+      ...catalogPages('salesInvoices', 'salesInvoice'),
       ...catalogPages('salesItems', 'item'),
       ...catalogPages('salesItemGroups', 'itemGroup'),
       ...catalogPages('salesPriceLists', 'priceList'),
@@ -300,6 +455,138 @@ describe('app client routes', () => {
       ...catalogPages('stockItemGroups', 'itemGroup'),
       ...catalogPages('stockWarehouses', 'warehouse'),
       ...catalogPages('stockUoms', 'uom'),
+      // The Accounting module (docs/design/accounting-ui.md): documents and catalogs open for whoever may view the
+      // record; the setup screens and reports each have one settings grant.
+      { name: 'accounting', authorizedAs: null },
+      ...catalogPages('accountingJournalEntries', 'journalEntry'),
+      ...catalogPages('accountingPaymentEntries', 'paymentEntry'),
+      {
+        name: 'accountingReconciliation',
+        authorizedAs: 'settings:accounting.reconciliation',
+      },
+      {
+        name: 'accountingOpeningInvoices',
+        authorizedAs: 'settings:accounting.openingInvoices',
+      },
+      {
+        name: 'accountingOpeningInvoicesSalesInvoice',
+        authorizedAs: 'settings:accounting.openingInvoices',
+      },
+      {
+        name: 'accountingOpeningInvoicesPurchaseInvoice',
+        authorizedAs: 'settings:accounting.openingInvoices',
+      },
+      ...catalogPages('accountingPeriodClosings', 'periodClosingVoucher'),
+      {
+        name: 'accountingGeneralLedger',
+        authorizedAs: 'settings:accounting.reports',
+      },
+      {
+        name: 'accountingGeneralLedgerSalesInvoice',
+        authorizedAs: 'settings:accounting.reports',
+      },
+      {
+        name: 'accountingGeneralLedgerPurchaseInvoice',
+        authorizedAs: 'settings:accounting.reports',
+      },
+      {
+        name: 'accountingGeneralLedgerJournalEntry',
+        authorizedAs: 'settings:accounting.reports',
+      },
+      {
+        name: 'accountingTrialBalance',
+        authorizedAs: 'settings:accounting.reports',
+      },
+      {
+        name: 'accountingAgingReceivable',
+        authorizedAs: 'settings:accounting.reports',
+      },
+      {
+        name: 'accountingAgingReceivableSalesInvoice',
+        authorizedAs: 'settings:accounting.reports',
+      },
+      {
+        name: 'accountingAgingReceivablePurchaseInvoice',
+        authorizedAs: 'settings:accounting.reports',
+      },
+      {
+        name: 'accountingAgingReceivableJournalEntry',
+        authorizedAs: 'settings:accounting.reports',
+      },
+      {
+        name: 'accountingAgingPayable',
+        authorizedAs: 'settings:accounting.reports',
+      },
+      {
+        name: 'accountingAgingPayableSalesInvoice',
+        authorizedAs: 'settings:accounting.reports',
+      },
+      {
+        name: 'accountingAgingPayablePurchaseInvoice',
+        authorizedAs: 'settings:accounting.reports',
+      },
+      {
+        name: 'accountingAgingPayableJournalEntry',
+        authorizedAs: 'settings:accounting.reports',
+      },
+      {
+        name: 'accountingPartyLedger',
+        authorizedAs: 'settings:accounting.reports',
+      },
+      {
+        name: 'accountingPartyLedgerSalesInvoice',
+        authorizedAs: 'settings:accounting.reports',
+      },
+      {
+        name: 'accountingPartyLedgerPurchaseInvoice',
+        authorizedAs: 'settings:accounting.reports',
+      },
+      {
+        name: 'accountingPartyLedgerJournalEntry',
+        authorizedAs: 'settings:accounting.reports',
+      },
+      {
+        name: 'accountingTaxStatement',
+        authorizedAs: 'settings:accounting.reports',
+      },
+      {
+        name: 'accountingTaxStatementSalesInvoice',
+        authorizedAs: 'settings:accounting.reports',
+      },
+      {
+        name: 'accountingTaxStatementPurchaseInvoice',
+        authorizedAs: 'settings:accounting.reports',
+      },
+      {
+        name: 'accountingTaxStatementJournalEntry',
+        authorizedAs: 'settings:accounting.reports',
+      },
+      ...catalogPages('accountingAccounts', 'account'),
+      ...catalogPages('accountingCostCenters', 'costCenter'),
+      ...catalogPages('accountingFiscalYears', 'fiscalYear'),
+      ...catalogPages('accountingAccountingPeriods', 'accountingPeriod'),
+      ...catalogPages(
+        'accountingPaymentTermsTemplates',
+        'paymentTermsTemplate',
+      ),
+      ...catalogPages('accountingPaymentTerms', 'paymentTerm'),
+      ...catalogPages('accountingBanks', 'bank'),
+      ...catalogPages('accountingBankAccounts', 'bankAccount'),
+      ...catalogPages('accountingModeOfPayments', 'modeOfPayment'),
+      ...catalogPages(
+        'accountingSalesTaxTemplates',
+        'salesTaxesAndChargesTemplate',
+      ),
+      ...catalogPages(
+        'accountingPurchaseTaxTemplates',
+        'purchaseTaxesAndChargesTemplate',
+      ),
+      ...catalogPages('accountingItemTaxTemplates', 'itemTaxTemplate'),
+      // Purchasing module: the purchase invoice, suppliers and their groups.
+      { name: 'purchasing', authorizedAs: null },
+      ...catalogPages('purchaseInvoices', 'purchaseInvoice'),
+      ...catalogPages('purchasingSuppliers', 'supplier'),
+      ...catalogPages('purchasingSupplierGroups', 'supplierGroup'),
       // Phase 12: the person's own Excel history, its task drawer and the import page; the server answers only the
       // caller's own tasks and checks the type's import action (.agents/rules/import-export.md).
       { name: 'excel', authorizedAs: null },
@@ -331,6 +618,23 @@ describe('app client routes', () => {
       },
       // A person's profile drawer over the page (owner, 2026-11-24), as under Người dùng and Vai trò.
       { name: 'settingsOrganizationUser', authorizedAs: 'user:*' },
+      // Accounting setup, one settings grant (.agents/rules/accounting.md).
+      {
+        name: 'accountingCompany',
+        authorizedAs: 'settings:accounting.settings',
+      },
+      {
+        name: 'accountingAccountsSettings',
+        authorizedAs: 'settings:accounting.settings',
+      },
+      {
+        name: 'accountingChartLoader',
+        authorizedAs: 'settings:accounting.settings',
+      },
+      {
+        name: 'accountingClosing',
+        authorizedAs: 'settings:accounting.settings',
+      },
       // Application change: System settings → Audit, one settings item per tab (docs/design/audit.md).
       { name: 'auditEvents', authorizedAs: 'settings:audit.events' },
       { name: 'auditEvent', authorizedAs: 'settings:audit.events' },

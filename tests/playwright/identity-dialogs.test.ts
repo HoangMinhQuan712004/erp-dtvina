@@ -304,7 +304,7 @@ const scenarios: Scenario[] = [
     open: async (page) => {
       await rows(page);
       await select(page, 2);
-      await bulk(page, 'Xoá…');
+      await bulk(page, 'Xoá');
     },
   },
   // Tổ chức (step 3 of docs/design/dialogs.md). The unit is the dev data's Tổ bán lẻ, with five members.
@@ -433,14 +433,14 @@ const scenarios: Scenario[] = [
     name: 'matrix-copy',
     open: async (page) => {
       await editMatrix(page);
-      await page.getByRole('button', { name: 'Sao chép từ…' }).click();
+      await page.getByRole('button', { name: 'Sao chép từ' }).click();
     },
   },
   {
     name: 'matrix-bulk',
     open: async (page) => {
       await editMatrix(page);
-      await page.getByRole('button', { name: 'Bật/tắt theo cột…' }).click();
+      await page.getByRole('button', { name: 'Bật/tắt theo cột' }).click();
     },
   },
   {
@@ -586,7 +586,7 @@ test.describe('the footer', () => {
     await signIn(page);
     await rows(page);
     await select(page, 2);
-    await bulk(page, 'Xoá…');
+    await bulk(page, 'Xoá');
     await settle(page);
     const dialog = dialogOf(page);
     // The deletion check answers after the dialog opens; the choice appears with it.

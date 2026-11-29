@@ -49,7 +49,7 @@ export const messages = {
     button: 'Saved filters',
     title: 'Saved filters (only you see them)',
     none: 'Default, no filter',
-    saveCurrent: 'Save current filter…',
+    saveCurrent: 'Save current filter',
     nameLabel: 'Name',
     namePlaceholder: 'For example: Unpaid of one customer',
     onlyYou: 'Only you see this filter.',

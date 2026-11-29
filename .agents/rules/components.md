@@ -438,8 +438,8 @@ names.
    line of the "Chú giải" popover (`LegendButton`'s `note` prop), not a footer band (rule 10). The colour legend is a "Chú giải" popover button (`LegendButton`,
    `permissions/matrix/parts.tsx`), not a line above the content; reuse it for any legend longer than one short row.
 5. **Toolbars do not jump between modes.** Entering edit mode does not swap a button for a vaguer one in the same spot
-   ("Sửa quyền" becoming "Hàng loạt…"). Editing actions live in the `SaveBar`. A label says what happens, and an
-   ellipsis means a dialog opens, never a shortened word.
+   ("Sửa quyền" becoming "Hàng loạt"). Editing actions live in the `SaveBar`. A label says what happens, and no label
+   ends with an ellipsis (R4-4 rule 7 at the end of this file replaces the old "an ellipsis means a dialog opens").
    _Vai trò → Quyền:_ the toolbar's end runs "Chú giải", then the view-mode action, then the layout switch last.
    Entering edit mode only removes "Sửa quyền", so nothing to its right moves. "Sao chép từ…" and "Bật/tắt theo
    cột…" are SaveBar `start` extras, ghost buttons with an icon (rule 10). When the tab is narrower than 54rem they show only the icon,
@@ -1410,3 +1410,47 @@ The coordinator confirmed the six rules below ("Luật đề xuất", 2026-11-29
   records). The figures come from one request, `GET /api/accounting/homeSummary`; a figure the caller may not view is not in
   the answer and so has no row, a zero figure is not listed, and nothing needing attention gives no block. Tests:
   `tests/server/accounting-home.test.ts`, `tests/client/module-home.test.tsx`.
+
+## Round R4-4: what the coordinator saw left after jobs 2 and 3 (2026-11-29, `docs/design/accounting-ui.md` "Làm lại 4")
+
+Each rule is an owner-rejected defect. **States to open** after a change to it: the screen at 1440, 1024, 768 and 390, light and dark.
+
+1. **A catalog list fits its place, and a saved arrangement is the only thing that scrolls it.** With no saved columns the
+   width rule (`columnsLeftOut`, `fitColumns`, measured naturals) fits every catalog list at 1440 with the sidebar open
+   (1094px), 1024 (903px) and 768 (647px): no sideways scroll, no cut heading, no cut cell, and the name column is the one that
+   gives way (it wraps in two lines). Columns leave in the order of `autoHide` (last first, "Cập nhật" before all). The list
+   that "scrolled with Người… cut and Tên 357px wide" was read with a *saved* arrangement (`me/tableSettings/catalogs.item`
+   held `hidden` and four dragged `widths`); a saved `hidden` switches the rule off for that table by design ("Cấu hình cột" →
+   "Đặt lại" puts it back). Never judge a list's fit on an account that has saved columns: read it with the settings answered
+   "none" (`tests/playwright/catalog-list-fit.test.ts` does it for twenty lists at three widths). States to open: the same list
+   with saved columns, to see that "Đặt lại" restores the fit.
+2. **A figure stands once on a screen.** The Kế toán strip holds Phải thu, Phải trả and Tiền và ngân hàng; "Hoá đơn bán quá hạn"
+   is only a row of "Cần chú ý" (a link to the list on its tab). A new strip tile must not be a count that "Cần chú ý" can
+   say; Bán hàng and Mua hàng were checked and had no repeat ("Phải trả đến hạn" is an amount, the row is a count of drafts).
+3. **A module home on a phone.** The quick buttons are one equal-width column under 30rem (`ModuleQuickActions`), never 2+1
+   by the width of their words. The lists of cards are `grid-cols-1` (a grid whose only column is `auto` grows to the
+   longest `nowrap` text and pushes a description past the edge); a card's description wraps in two lines (`line-clamp-2`),
+   it is not cut with "…". The figure of a "Cần chú ý" row is left-aligned, flush with the heading above it
+   (`text-right` in a 32px box made it look indented).
+4. **A toggle chip with no tabs is on the toolbar's row** (`ToggleChips inline`, after "Lọc"), never alone on a row above it
+   (the account tree's "Ngừng dùng"). With tabs it stays at the end of the tab row.
+5. **The sidebar group says "6 mục" at the label's size** (`text-sm`, same line height) so its centre is the label's, and **a
+   group the person opened or closed stays so after a reload**: `erp2.navigation.groups` in `localStorage`, by the group's route
+   key, every read and write inside `try/catch`; a group holding the selected page opens anyway.
+6. **The tick of a phone card is in the code's row** (`card.select` placed inside the first row of the card) so its centre is the
+   code's; the 44px hit area grows outward from the 16px box (`SELECT_BOX_CLASS`).
+7. **Placeholders and labels carry no ellipsis** ("Tìm theo mã hoặc tên", "Chọn", "Thêm khách hàng", "Gán vai trò"). This
+   replaces the old line "an ellipsis means a dialog opens". Only a message of work in progress ("Đang lưu…") and a sentence that
+   has one inside keep it. `tests/project/locale-no-ellipsis.test.ts` reads the three locales for it.
+8. **A catalog form is at most 1.4 screens at 390 with every fold closed.** The phone's "Tóm tắt" fold is not drawn while the
+   page is a form (`RecordPage summaryFold`), the boxes already say it. The customer's phone, contact person, email and address
+   are the fold "Liên hệ và địa chỉ" (ERPNext keeps them in its own collapsible "Address and Contact" section); its closed line reads
+   the values. Measured at 390: customer 1.55 → 1.13, item 1.45 → 1.35, price list 1.47 → 1.38.
+9. **A price list is read with its count once, a figure per line, and in pages.** No "Số dòng giá" summary (the section heading
+   carries the count); a price line says "10.793.000", never "10.793.000 VND" (the column heading says VND:
+   `LineCell.noSuffix`); from 10 lines the search box is there, from 13 lines (more than a page of 12) the reading table is paged.
+10. **A place that names a record is a link.** In the delete dialog each place ("3 hoá đơn bán") is a row link, 44px under a
+    finger, to that type's list filtered to this record (`filter=[{field,op:'in',value:[id]}]`, a line field as `line.field`);
+    a place whose list the viewer may not open is words. ERPNext lists the documents of `LinkExistsError` the same way.
+11. **A table of people or invitations wraps its text columns before it cuts them.** Invitations: the address and the deadline
+    are `wrap` columns with a floor (`minWidth`), "Người mời" and "Ngày mời" leave first (`autoHide`).

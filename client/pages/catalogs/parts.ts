@@ -15,7 +15,6 @@ import type { LineDraft } from './form-model.js';
 import { ItemImage } from './item-image.js';
 import { useItemSummary } from './item-summary.js';
 import type { CatalogPlace } from './modules.js';
-import { usePriceListSummary } from './price-list-summary.js';
 import {
   ITEM_DEFAULTS_SPEC,
   ITEM_TAX_SPEC,
@@ -94,7 +93,8 @@ export const CATALOG_PARTS: Partial<Record<CatalogKey, CatalogParts>> = {
   supplierGroup: {
     Lines: linesFor('supplierGroup', { accounts: PAYABLE_ACCOUNTS_SPEC }),
   },
-  priceList: { Lines: PriceLinesEditor, useSummary: usePriceListSummary },
+  // No summary: the count of lines is the heading of its own section, so "Số dòng giá" would say it twice (R4-4).
+  priceList: { Lines: PriceLinesEditor },
   customer: {
     useSummary: useCustomerSummary,
     Lines: linesFor('customer', {

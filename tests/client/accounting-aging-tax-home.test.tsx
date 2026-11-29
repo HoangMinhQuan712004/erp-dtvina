@@ -621,6 +621,8 @@ describe('the module home', () => {
       document.querySelector('[data-stat=receivable]')?.getAttribute('href'),
     ).toMatch(/aging-receivable\?mode=summary$/u);
     expect(document.querySelector('[data-stat=payable]')).not.toBeNull();
+    // The overdue invoices are listed once, under "Cần chú ý" (R4-4): the strip carries no second figure of the same thing.
+    expect(document.querySelector('[data-stat=overdue]')).toBeNull();
   });
 
   it('leaves out the figures and the whole reports area for a viewer without the reports right', async () => {

@@ -560,7 +560,7 @@ it('moves members to another unit in one call, naming where they go', async () =
     within(table).getByRole('button', { name: 'Actions for Đạt' }),
   );
   await user.click(
-    await screen.findByRole('menuitem', { name: 'Move to another unit...' }),
+    await screen.findByRole('menuitem', { name: 'Move to another unit' }),
   );
   const dialog = await screen.findByRole('dialog', {
     name: /Move Đạt to another unit$/u,
@@ -602,7 +602,7 @@ it('says what archiving stops, in figures, before archiving', async () => {
   });
   await unitHeading('Unit p4');
   await user.click(screen.getByRole('button', { name: 'Actions for Unit p4' }));
-  await user.click(await screen.findByRole('menuitem', { name: 'Archive...' }));
+  await user.click(await screen.findByRole('menuitem', { name: 'Archive' }));
   const dialog = await screen.findByRole('alertdialog', {
     name: /Archive Unit p4\?$/u,
   });
@@ -952,7 +952,7 @@ it('lists the people in no unit from the tree foot and puts the selected ones in
   await within(table).findByText('Em');
   await user.click(within(table).getAllByRole('checkbox')[1]!);
   // The only bulk action is a button in the bar, not a menu item.
-  await user.click(screen.getByRole('button', { name: 'Add to a unit...' }));
+  await user.click(screen.getByRole('button', { name: 'Add to a unit' }));
   const dialog = await screen.findByRole('dialog', {
     name: /Add 1 person to a unit$/u,
   });

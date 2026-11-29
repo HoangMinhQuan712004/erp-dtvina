@@ -125,7 +125,7 @@ describe('home dashboard', () => {
     await rendered;
     expect(
       await figures().findByRole('link', {
-        name: /Users.*23.*2 locked accounts/u,
+        name: /Users.*23.*2 disabled accounts/u,
       }),
     ).toHaveAttribute('href', '/settings/users');
     // Inactive units are not asked for a head.

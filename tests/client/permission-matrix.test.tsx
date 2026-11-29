@@ -479,10 +479,10 @@ describe('the Quyền tab, editing', () => {
       name: 'Editing permissions',
     });
     expect(
-      within(bar).getByRole('button', { name: 'Set a column…' }),
+      within(bar).getByRole('button', { name: 'Set a column' }),
     ).toBeVisible();
     expect(
-      within(bar).getByRole('button', { name: 'Copy from…' }),
+      within(bar).getByRole('button', { name: 'Copy from' }),
     ).toBeVisible();
     expect(screen.getByText('7 modules changed')).toBeVisible();
   });

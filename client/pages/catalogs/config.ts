@@ -309,13 +309,17 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
           'customerGroup',
           'territory',
           'taxId',
-          'phone',
-          'contactName',
-          'email',
-          'address',
           'paymentTerms',
           'defaultPriceList',
         ],
+      },
+      // ERPNext keeps the address and contact in a collapsible section of its own: here the four boxes are a fold that reads
+      // "0984968232, ngo.tung@example.vn" while closed, so a phone's form is not four rows longer (R4-4). It opens at the start
+      // only while one of them has an error.
+      {
+        title: 'catalogForm.groups.contact',
+        fold: true,
+        rows: ['phone', 'contactName', 'email', 'address'],
       },
       {
         title: 'catalogForm.groups.hold',

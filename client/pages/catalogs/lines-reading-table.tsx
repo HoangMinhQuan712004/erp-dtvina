@@ -33,6 +33,8 @@ export interface LinesReadingTableProps {
   /** A click on a line, to read the rest of its cells; none means a line is not clickable. */
   readonly onOpen?: (row: ReadingRow) => void;
   readonly rowSlot: string;
+  /** Rows a page holds; the pager shows only when there are more rows than this. Left out, every row is drawn. */
+  readonly pageSize?: number;
 }
 
 /**
@@ -52,6 +54,7 @@ export function LinesReadingTable({
   total,
   onOpen,
   rowSlot,
+  pageSize,
 }: LinesReadingTableProps): ReactElement {
   const columns = useMemo<ColumnDef<ReadingRow>[]>(
     () =>
@@ -107,7 +110,8 @@ export function LinesReadingTable({
         tableId={tableId}
         columns={columns}
         data={rows}
-        pagination={false}
+        pagination={pageSize !== undefined && rows.length > pageSize}
+        {...(pageSize !== undefined ? { pageSize, pageSizeOptions: [pageSize] } : {})}
         getRowId={(row) => row.line.key}
         getColumnLabel={(column) => column.columnDef.meta?.label ?? column.id}
         actionsColumnId={null}

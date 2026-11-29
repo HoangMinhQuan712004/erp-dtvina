@@ -14,7 +14,7 @@ export const messages = {
       debitNote: 'New debit note',
     },
     partyColumn: 'Customer',
-    searchPlaceholder: 'Search by invoice number or customer…',
+    searchPlaceholder: 'Search by invoice number or customer',
     emptyTitle: 'No sales invoices yet',
     emptyText:
       'Make the first sales invoice: pick a customer, add item rows, save the draft, then approve it to post.',
@@ -41,7 +41,7 @@ export const messages = {
       debitNote: 'New debit note',
     },
     partyColumn: 'Supplier',
-    searchPlaceholder: 'Search by invoice number or supplier…',
+    searchPlaceholder: 'Search by invoice number or supplier',
     emptyTitle: 'No purchase invoices yet',
     emptyText:
       'Enter the first purchase invoice: pick a supplier, add item rows, save the draft, then approve it to post.',

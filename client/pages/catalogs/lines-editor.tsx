@@ -145,6 +145,9 @@ export interface AddManyProps {
   readonly onAdd: (options: readonly CatalogOption[]) => void;
 }
 
+/** The lines of a compact table a page of its reading view holds (the editing table pages by the same 12). */
+const READING_PAGE = 12;
+
 export interface LinesSpec {
   readonly cells: readonly LineCell[];
   /** The table is drawn from this width of its own (px); narrower, each line is a card. */
@@ -500,9 +503,14 @@ export function LinesEditor({
     }
   });
 
-  const searchFrom = spec.search ? (spec.compact ? 1 : spec.search.from) : 0;
-  const searchShown =
-    spec.search !== undefined && rows.length >= searchFrom && !viewing;
+  // Editing a compact table: the box is there from the first line. Reading a long one it is there from `search.from` (10),
+  // so a price list of 44 lines can be searched without being edited (R4-4).
+  const searchFrom = spec.search
+    ? spec.compact && !viewing
+      ? 1
+      : spec.search.from
+    : 0;
+  const searchShown = spec.search !== undefined && rows.length >= searchFrom;
   const searching =
     spec.search !== undefined &&
     rows.length >= searchFrom &&
@@ -1547,6 +1555,8 @@ export function LinesEditor({
       tableId={`${place.module}.${catalog}.view.${line.key}`}
       rowSlot={rowSlot}
       rows={visible.map(({ row, index }): ReadingRow => ({ line: row, index }))}
+      // A long table is paged from 12 lines, as the editing one is (R4-4).
+      {...(spec.compact ? { pageSize: READING_PAGE } : {})}
       cells={viewSpec.cells}
       headingOf={(cell) =>
         cell.heading ? t(cell.heading) : fieldLabel(cell.fields[0])

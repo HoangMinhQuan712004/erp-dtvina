@@ -329,9 +329,9 @@ describe('UnitChildren', () => {
       within(bar)
         .getAllByRole('button')
         .map((item) => item.textContent),
-    ).toEqual(['Move 2 units under…', 'Archive 2 units…']);
+    ).toEqual(['Move 2 units under', 'Archive 2 units']);
     await user.click(
-      within(bar).getByRole('button', { name: 'Move 2 units under…' }),
+      within(bar).getByRole('button', { name: 'Move 2 units under' }),
     );
     expect(handlers.onMove).toHaveBeenCalledWith(['north', 'south']);
 
@@ -340,7 +340,7 @@ describe('UnitChildren', () => {
     );
     const rowMenu = await screen.findByRole('menu');
     await user.click(
-      within(rowMenu).getByRole('menuitem', { name: 'Archive…' }),
+      within(rowMenu).getByRole('menuitem', { name: 'Archive' }),
     );
     expect(handlers.onArchive).toHaveBeenCalledWith(['north']);
 

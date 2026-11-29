@@ -599,6 +599,11 @@ function CatalogList({
             className='relative flex flex-col gap-1 rounded-lg border border-border bg-card py-2 pr-1 pl-3 text-sm'
           >
             <div className='flex min-h-11 items-center gap-2'>
+              {/* The tick sits in the code's own row, so its centre is the code's (R4-4); under a finger its 44px hit area
+                  grows outward from the 16px box. */}
+              {card.select ? (
+                <span className='relative z-10 flex'>{card.select}</span>
+              ) : null}
               {/* The link's overlay makes the whole card open the record; the menu stands above it. */}
               <RecordLink
                 to={{ pathname: recordHref(record), search: context.search }}

@@ -4,7 +4,9 @@ import {
   useSubmission,
 } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
+import { ChevronRight } from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
+import { Link } from 'react-router';
 
 import { DocDialog } from '#components/document-form';
 import { recordPath } from '#components/record-page/model';
@@ -15,6 +17,7 @@ import { settleSubmission } from '#hooks/use-submissions';
 
 import type { CatalogSubject } from './actions.js';
 import type { CatalogPlace } from './modules.js';
+import { useCatalogLinks } from './links.js';
 import { useCatalogNoun } from './noun.js';
 
 /** Where a record is named, from `GET …/usage` and from `RECORD_IN_USE` (`error.metadata`). */
@@ -72,6 +75,7 @@ export function DeleteDialog({
   const { t, i18n } = useTranslation();
   const api = useApiClient();
   const noun = useCatalogNoun()(place.key);
+  const links = useCatalogLinks(place.module);
   const submission = useSubmission();
   const [busy, setBusy] = useState(false);
   // `undefined` while the server is asked; `null` when it could not answer (the delete is then tried and may refuse).
@@ -175,9 +179,35 @@ export function DeleteDialog({
         <div className='grid gap-3 text-sm' data-slot='catalog-in-use'>
           <Alert variant='destructive'>
             <AlertDescription className='break-words'>
-              {t('catalogForm.delete.usedBy', { places })}
+              {t('catalogForm.delete.usedBy')}
             </AlertDescription>
           </Alert>
+          <ul data-slot='catalog-in-use-places' className='-mx-2 grid'>
+            {places.map((entry) => (
+              <li key={entry.key}>
+                {entry.to ? (
+                  <Link
+                    to={entry.to}
+                    onClick={onClose}
+                    title={t('catalogForm.delete.openList')}
+                    className='flex min-h-9 items-center gap-2 rounded-lg px-2 text-sm font-medium text-foreground outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11'
+                  >
+                    <span className='min-w-0 flex-1 break-words underline decoration-1 underline-offset-4'>
+                      {entry.text}
+                    </span>
+                    <ChevronRight
+                      aria-hidden
+                      className='size-4 shrink-0 text-muted-foreground'
+                    />
+                  </Link>
+                ) : (
+                  <span className='flex min-h-9 items-center px-2 text-sm'>
+                    {entry.text}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
           <p className='text-muted-foreground'>
             {canDeactivate
               ? t('catalogForm.delete.deactivateHint', { noun })

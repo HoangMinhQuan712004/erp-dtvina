@@ -1685,8 +1685,9 @@ export function DataTable<TData, TValue = unknown>({
             {bar ? (
               <ListToolbarTop
                 quickTabs={quickTabs}
-                // Under 640px the toggle chips are inside "Lọc": the tab row is not the place for a row of their own.
-                toggles={foldedBar ? undefined : toggles}
+                // Under 640px the toggle chips are inside "Lọc". Without tabs they stand on the toolbar's own row (below),
+                // never alone on a row above it (R4-4, the account tree's "Ngừng dùng").
+                toggles={foldedBar || !quickTabs ? undefined : toggles}
               />
             ) : null}
             <div
@@ -1717,6 +1718,9 @@ export function DataTable<TData, TValue = unknown>({
                   changed={foldedBar && toggles?.some((toggle) => toggle.on)}
                 />
               )}
+              {bar && !foldedBar && !quickTabs && toggles?.length ? (
+                <ToggleChips toggles={toggles} inline />
+              ) : null}
               {savedViews && viewsStore ? (
                 <SavedViewsMenu
                   store={viewsStore}

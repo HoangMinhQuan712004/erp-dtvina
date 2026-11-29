@@ -208,6 +208,8 @@ export interface RecordPageProps {
    * "Lưu" button nor the "Chưa lưu" label, so a page says it once. Default `true`.
    */
   readonly saveInHeader?: boolean;
+  /** The phone's "Tóm tắt" fold above the page; off while the page is a form, where the boxes already say it (R4-4). */
+  readonly summaryFold?: boolean;
   /**
    * `drawer` when the page is the body of a record's drawer over its list (`DocumentRecordDrawer`, docs/design/
    * drawer.md "Chứng từ và danh mục"): it leaves the shell's breadcrumb to the list. Either way it lays itself out by
@@ -582,6 +584,7 @@ function LoadedRecordPage({
   submitGate,
   cancelNote,
   saveInHeader = true,
+  summaryFold = true,
 }: RecordPageProps & {
   readonly data: RecordPageBundle;
   readonly reloadBundle: () => void;
@@ -1258,7 +1261,7 @@ function LoadedRecordPage({
                 documentFrame ? 'gap-4' : 'gap-6 p-4 @xl/record:p-6',
               )}
             >
-              {!wide && !documentFrame ? <RecordSummaryFold /> : null}
+              {!wide && !documentFrame && summaryFold ? <RecordSummaryFold /> : null}
               {isDocument &&
               !editable &&
               data.permissions.update &&

@@ -115,7 +115,7 @@ function Deadline({ row }: { readonly row: InvitationRow }): ReactElement {
   const relative = relativeTime(deadlineOf(row), i18n.language) ?? '';
   return (
     <span
-      className='whitespace-nowrap tabular-nums'
+      className='tabular-nums whitespace-normal'
       title={formatDate(deadlineOf(row), i18n.language, true)}
     >
       {t(`userAdmin.invitations.deadline.${row.status}`, { date, relative })}
@@ -333,15 +333,24 @@ export default function InvitationsPage(): ReactElement {
             title={t('userAdmin.invitations.columns.email')}
           />
         ),
-        meta: { label: t('userAdmin.invitations.columns.email') },
+        // The address wraps in two lines before the table scrolls or cuts it (components.md, R4-4): the place decides, not a fixed box.
+        meta: {
+          label: t('userAdmin.invitations.columns.email'),
+          wrap: true,
+          minWidth: 190,
+          fitWidth: 260,
+        },
         enableHiding: false,
         cell: ({ row }) => (
-          <span className='flex min-w-48 max-w-80 flex-col'>
-            <span className='truncate font-semibold' title={row.original.email}>
+          <span className='flex min-w-0 flex-col whitespace-normal'>
+            <span
+              className='line-clamp-2 font-semibold break-all'
+              title={row.original.email}
+            >
               {row.original.email}
             </span>
             {row.original.acceptedUser ? (
-              <span className='truncate text-xs text-muted-foreground'>
+              <span className='line-clamp-2 text-xs text-muted-foreground'>
                 {t('userAdmin.invitations.acceptedAs', {
                   name: row.original.acceptedUser.name,
                 })}
@@ -354,7 +363,7 @@ export default function InvitationsPage(): ReactElement {
         id: 'status',
         accessorFn: (row) => INVITATION_STATUSES.indexOf(row.status),
         header: t('userAdmin.invitations.columns.status'),
-        meta: { label: t('userAdmin.invitations.columns.status') },
+        meta: { label: t('userAdmin.invitations.columns.status'), fitWidth: 120 },
         cell: ({ row }) => (
           <InvitationStatusBadge status={row.original.status} />
         ),
@@ -364,7 +373,7 @@ export default function InvitationsPage(): ReactElement {
         accessorFn: (row) =>
           invitationRoles(row, roles.scope?.key).map(roles.title).join(', '),
         header: t('userAdmin.invitations.columns.roles'),
-        meta: { label: t('userAdmin.invitations.columns.roles') },
+        meta: { label: t('userAdmin.invitations.columns.roles'), fitWidth: 190 },
         cell: ({ row }) => {
           const keys = invitationRoles(row.original, roles.scope?.key);
           return keys.length ? (
@@ -393,14 +402,23 @@ export default function InvitationsPage(): ReactElement {
         id: 'deadline',
         accessorFn: deadlineOf,
         header: t('userAdmin.invitations.columns.deadline'),
-        meta: { label: t('userAdmin.invitations.columns.deadline') },
+        meta: {
+          label: t('userAdmin.invitations.columns.deadline'),
+          wrap: true,
+          minWidth: 130,
+          fitWidth: 220,
+        },
         cell: ({ row }) => <Deadline row={row.original} />,
       },
       {
         id: 'invitedBy',
         accessorFn: (row) => row.invitedBy.name,
         header: t('userAdmin.invitations.columns.invitedBy'),
-        meta: { label: t('userAdmin.invitations.columns.invitedBy') },
+        meta: {
+          label: t('userAdmin.invitations.columns.invitedBy'),
+          autoHide: 1,
+          fitWidth: 120,
+        },
         cell: ({ row }) => (
           <span className='whitespace-nowrap'>
             {row.original.invitedBy.id === selfId
@@ -413,7 +431,11 @@ export default function InvitationsPage(): ReactElement {
         id: 'createdAt',
         accessorFn: (row) => row.createdAt,
         header: t('userAdmin.invitations.columns.createdAt'),
-        meta: { label: t('userAdmin.invitations.columns.createdAt') },
+        meta: {
+          label: t('userAdmin.invitations.columns.createdAt'),
+          autoHide: 2,
+          fitWidth: 110,
+        },
         cell: ({ row }) => (
           <span className='whitespace-nowrap tabular-nums'>
             {formatDate(row.original.createdAt, i18n.language)}

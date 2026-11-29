@@ -229,5 +229,23 @@ describe('PriceLinesEditor', () => {
     expect(document.querySelector('[data-slot="data-table"]')).not.toBeNull();
     expect(screen.queryByRole('button', { name: copy.add })).toBeNull();
     expect(document.querySelector('[data-part="menu"]')).toBeNull();
+    // The column heading says the currency; no line repeats it (R4-4).
+    expect(lines()[0]!.textContent).not.toContain('VND');
+  });
+
+  it('reads a long price list a page of 12 at a time, with a search box from ten lines', async () => {
+    const many = Array.from({ length: 14 }, (_, index) => row('i1', String(index + 1)));
+    const user = await render(many, { readOnly: true });
+    expect(lines()).toHaveLength(12);
+    expect(screen.getByRole('searchbox', { name: copy.search })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /next page/iu }));
+    await waitFor(() => expect(lines()).toHaveLength(2));
+  });
+
+  it('reads a short price list whole, with neither pager nor search', async () => {
+    await render([row('i1', '3500'), row('i2', '10')], { readOnly: true });
+    expect(lines()).toHaveLength(2);
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: /next page/iu })).toBeNull();
   });
 });

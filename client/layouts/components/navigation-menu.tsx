@@ -530,10 +530,16 @@ function useDisclosure(
   selectedKey: string | undefined,
 ): { expanded: boolean; setExpanded: (expanded: boolean) => void } {
   const selected = containsSelection(item, selectedKey);
-  const [disclosure, setDisclosure] = useState({
+  // A module group that starts closed keeps what the person chose across a reload (R4-4), under the group's own route key.
+  const remembered = item.collapsedByDefault !== undefined;
+  const id = routeKey(item.route);
+  const [disclosure, setDisclosure] = useState(() => ({
     key: selectedKey,
-    expanded: selected || item.collapsedByDefault === false,
-  });
+    expanded:
+      selected ||
+      ((remembered ? readGroupState(id) : undefined) ??
+        item.collapsedByDefault === false),
+  }));
   if (disclosure.key !== selectedKey)
     setDisclosure({
       key: selectedKey,
@@ -541,8 +547,39 @@ function useDisclosure(
     });
   return {
     expanded: disclosure.expanded,
-    setExpanded: (expanded) => setDisclosure({ key: selectedKey, expanded }),
+    setExpanded: (expanded) => {
+      setDisclosure({ key: selectedKey, expanded });
+      if (remembered) writeGroupState(id, expanded);
+    },
   };
+}
+
+const GROUP_STATE_KEY = 'erp2.navigation.groups';
+
+/** Which groups the person opened or closed, by route key; storage can be absent or full, so every touch is guarded. */
+function readGroupState(id: string): boolean | undefined {
+  try {
+    const stored = JSON.parse(
+      window.localStorage.getItem(GROUP_STATE_KEY) ?? '{}',
+    ) as Record<string, unknown>;
+    return typeof stored[id] === 'boolean' ? stored[id] : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function writeGroupState(id: string, expanded: boolean): void {
+  try {
+    const stored = JSON.parse(
+      window.localStorage.getItem(GROUP_STATE_KEY) ?? '{}',
+    ) as Record<string, unknown>;
+    window.localStorage.setItem(
+      GROUP_STATE_KEY,
+      JSON.stringify({ ...stored, [id]: expanded }),
+    );
+  } catch {
+    // Nothing to remember it with: the group is closed again after a reload, as before.
+  }
 }
 
 function containsSelection(

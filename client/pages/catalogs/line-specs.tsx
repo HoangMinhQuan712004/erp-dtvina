@@ -262,6 +262,8 @@ export const PRICE_SPEC: LinesSpec = {
       width: '10rem',
       heading: 'catalogs.priceLines.priceColumn',
       unit: money,
+      // The heading already says "VND": a line says only the figure (R4-4).
+      noSuffix: true,
     },
   ],
 };

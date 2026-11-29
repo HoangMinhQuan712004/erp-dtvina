@@ -177,6 +177,38 @@ describe.each([
   });
 });
 
+describe('a module group that starts closed (R4-4)', () => {
+  const closed: RouteNavigationItem = {
+    route: { ...page('Group'), componentLoader: undefined },
+    collapsedByDefault: true,
+    children: [
+      { route: child, children: [] },
+      { route: sibling, children: [] },
+    ],
+  };
+  const open = () => screen.getByRole('button', { name: /Group/u });
+
+  it('stays as the person left it after the page is loaded again', async () => {
+    const user = userEvent.setup();
+    const first = render(shell([closed], 'elsewhere', false), { wrapper: I18n });
+    expect(open()).toHaveAttribute('aria-expanded', 'false');
+    await user.click(open());
+    expect(open()).toHaveAttribute('aria-expanded', 'true');
+    first.unmount();
+    render(shell([closed], 'elsewhere', false), { wrapper: I18n });
+    expect(open()).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('opens closed when nothing was chosen, and survives a store that refuses to answer', () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    render(shell([closed], 'elsewhere', false), { wrapper: I18n });
+    expect(open()).toHaveAttribute('aria-expanded', 'false');
+    vi.restoreAllMocks();
+  });
+});
+
 describe('sections', () => {
   const group: RouteNavigationItem = {
     route: { ...page('Group'), componentLoader: undefined },

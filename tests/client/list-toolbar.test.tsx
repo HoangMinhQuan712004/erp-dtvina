@@ -286,6 +286,14 @@ describe('the Đã huỷ chip', () => {
     expect(url().has('cancelled')).toBe(false);
   });
 
+  it('stands on the toolbar row, not on a row of its own above it, when the list has no tabs (R4-4)', async () => {
+    await renderAt('/orders', { ...options, quickTabs: undefined });
+    await ready();
+    expect(document.querySelector('[data-slot=toggle-row]')).toBeNull();
+    const row = document.querySelector('[data-slot=data-table-toolbar-main]')!;
+    expect(row.contains(toggle())).toBe(true);
+  });
+
   it('reads the URL', async () => {
     await renderAt('/orders?cancelled=1', options);
     await ready();

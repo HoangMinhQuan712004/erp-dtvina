@@ -48,7 +48,7 @@ export const messages = {
     button: '已保存的筛选',
     title: '已保存的筛选（仅自己可见）',
     none: '默认，不筛选',
-    saveCurrent: '保存当前筛选…',
+    saveCurrent: '保存当前筛选',
     nameLabel: '名称',
     namePlaceholder: '例如：某客户的未付款',
     onlyYou: '只有你能看到此筛选。',

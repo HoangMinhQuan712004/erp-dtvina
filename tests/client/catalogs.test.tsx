@@ -508,13 +508,22 @@ describe("a catalog record's drawer", () => {
       capped: false,
       usages: [
         { type: 'item', title: 'catalogs.types.item', field: 'uom', count: 2 },
+        { type: 'uom', title: 'catalogs.types.uom', field: 'baseUnit', count: 1 },
       ],
     };
     const { user } = await openDelete();
     const dialog = await screen.findByRole('dialog', { name: /Piece/u }, LOAD);
     expect(
-      await within(dialog).findByText(/Used in 2 item, so it cannot be deleted/u),
+      await within(dialog).findByText(/It cannot be deleted because it is used in/u),
     ).toBeInTheDocument();
+    // Where it is used is a link to that list already filtered to this record (R4-4), as ERPNext lists the documents.
+    const place = within(dialog).getByRole('link', { name: /1 .*unit/iu });
+    const filter = new URL(place.getAttribute('href') ?? '', 'http://x').searchParams.get('filter');
+    expect(JSON.parse(filter ?? '[]')).toEqual([
+      { field: 'baseUnit', op: 'in', value: ['u1'] },
+    ]);
+    // A place whose list this viewer cannot open is words, not a dead link.
+    expect(within(dialog).getByText(/2 item/u).closest('a')).toBeNull();
     expect(
       within(dialog).queryByRole('button', { name: enUS.catalogForm.delete.remove }),
     ).toBeNull();
@@ -584,8 +593,9 @@ describe("a catalog record's drawer", () => {
       }),
     );
     expect(
-      await within(dialog).findByText(/Used in 2 item/u),
+      await within(dialog).findByText(/It cannot be deleted because it is used in/u),
     ).toBeInTheDocument();
+    expect(within(dialog).getByText(/2 item/u)).toBeInTheDocument();
     expect(location()).toBe('/stock/uoms/u1');
     expect(
       within(dialog).queryByRole('button', { name: enUS.catalogForm.delete.remove }),
