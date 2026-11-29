@@ -1139,6 +1139,7 @@ Thứ tự theo kế hoạch ([accounting-completion-plan.md](../accounting-comp
 - migration thêm `dimension1..5` và `project` vào **mọi bảng chứng từ** (mục 2.6, danh sách bảng ở 11.1), có `down`;
 - guard `addDimensionOffsetEntries`, `validateRequiredDimensions`, `distributeByCostCenterAllocation`; bộ lọc chiều ở các báo cáo.
 - Phụ thuộc: sổ cái và sổ công nợ có sẵn cột; cần danh mục chiều trước (khe gán cho `documentType`).
+- **Đã build phần máy chủ (2026-11-29, B11 GĐ2):** mọi mục trên, kèm danh mục Dự án (quyết định 4), `GET /api/accounting/dimensions` và bộ lọc dự án, chiều ở Sổ cái, Sổ đối tượng, Bảng cân đối số phát sinh, Tuổi nợ, Bảng kê thuế (`.agents/rules/accounting.md`, mục "Chiều kế toán…"). Huỷ bản phân bổ (quyết định 7): đọc mã ERPNext, chỉ làm bút toán mới thôi chia. Chưa có giao diện (U11-B11).
 
 **B12: nhóm thuế và luật thuế, ghi lại sổ, gộp tài khoản** (mục 4, 5, 6). Ba phần độc lập nhau, có thể giao ba việc con.
 
