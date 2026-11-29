@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { AlertTriangleIcon, Layers3Icon } from 'lucide-react';
+import { Layers3Icon } from 'lucide-react';
 import { useMemo, type ReactElement } from 'react';
 import { Link, useResolvedPath } from 'react-router';
 
@@ -9,7 +9,6 @@ import { useReportFormat } from '#components/accounting-report/format';
 import { ReportTable, type ReportColumn } from '#components/accounting-report/report-table';
 import { ReportPage, ReportState } from '#components/accounting-report/report-frame';
 import { ReportToolbar } from '#components/accounting-report/report-toolbar';
-import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
 import { ledgerQuery } from '../financial/model.js';
 import { useFinancialRead, useFiscalYears } from '../financial/use-financial.js';
 
@@ -147,6 +146,14 @@ export function DimensionBalancePage(): ReactElement {
         />
       ) : null,
       on: values.length > 0,
+      // The server refuses more than 12 values: the refusal is said at the filter that holds them, once.
+      error: tooMany
+        ? t('analysis.dimensionBalance.tooMany.text', {
+            count: Number(read.failure?.metadata.values ?? 0),
+            max: Number(read.failure?.metadata.max ?? 12),
+            name: chosen?.label.toLocaleLowerCase() ?? '',
+          })
+        : undefined,
       chips: chosen ? (
         <ChipList
           label={t('analysis.filters.values')}
@@ -246,19 +253,7 @@ export function DimensionBalancePage(): ReactElement {
       }
     >
       <div data-slot='analysis-body' className='flex min-w-0 flex-col gap-3'>
-        {tooMany ? (
-          <Alert variant='destructive' data-slot='dimension-too-many'>
-            <AlertTriangleIcon aria-hidden />
-            <AlertTitle>{t('analysis.dimensionBalance.tooMany.title')}</AlertTitle>
-            <AlertDescription>
-              {t('analysis.dimensionBalance.tooMany.text', {
-                count: Number(read.failure?.metadata.values ?? 0),
-                max: Number(read.failure?.metadata.max ?? 12),
-                name: chosen?.label.toLocaleLowerCase() ?? '',
-              })}
-            </AlertDescription>
-          </Alert>
-        ) : (
+        {tooMany ? null : (
           <ReportState
             report={read}
             showing={Boolean(result)}

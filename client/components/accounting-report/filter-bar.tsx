@@ -9,6 +9,8 @@ export interface ReportFilter {
   readonly label: string;
   /** A line of help under the name, when the control alone is not clear. */
   readonly hint?: string;
+  /** What the server refused in this filter, in the person's words: shown under the toolbar line, where the filters are. */
+  readonly error?: string;
   /** The control in the panel, the panel's width (a switch is the whole row, with its own short label). */
   readonly control: ReactNode;
   /** A switch sits in the panel's second block, apart from the boxes. */

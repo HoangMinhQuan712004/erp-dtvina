@@ -344,6 +344,18 @@ export function ReportToolbar({
             />
           </div>
         ) : null}
+        {fields
+          .filter((filter) => filter.error)
+          .map((filter) => (
+            <p
+              key={filter.key}
+              role='alert'
+              data-slot='report-filter-error'
+              className='text-sm text-destructive'
+            >
+              {filter.error}
+            </p>
+          ))}
       </div>
     </PanelContext.Provider>
   );
