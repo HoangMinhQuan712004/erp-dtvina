@@ -348,6 +348,9 @@ export function LedgerResult(props: LedgerViewProps): ReactElement {
       meta: {
         label: head('voucher'),
         fitWidth: layout === 'wide' ? 150 : 170,
+        // The voucher number is short; its diễn giải line (mid) is cut, so the column gives its room to the account.
+        minWidth: 140,
+        wrap: true,
         plain: true,
       },
       cell: ({ row }) => (
@@ -385,8 +388,8 @@ export function LedgerResult(props: LedgerViewProps): ReactElement {
         meta: {
           label: head('account'),
           wrap: true,
-          fitWidth: layout === 'wide' ? 220 : 200,
-          minWidth: 150,
+          fitWidth: layout === 'wide' ? 240 : 230,
+          minWidth: 170,
           plain: true,
         },
         cell: ({ row }) => (
@@ -463,8 +466,8 @@ export function LedgerResult(props: LedgerViewProps): ReactElement {
         meta: {
           label: head('balance'),
           align: 'end',
-          fitWidth: 150,
-          minWidth: 132,
+          fitWidth: 164,
+          minWidth: 150,
         },
         cell: ({ row }) => (
           <Balance value={row.original.balance} format={format} />
