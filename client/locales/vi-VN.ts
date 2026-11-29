@@ -10,6 +10,7 @@ import * as accountingB12 from './accounting-b12/vi-VN.js';
 import * as accountingB13 from './accounting-b13/vi-VN.js';
 import * as accountingB14 from './accounting-b14/vi-VN.js';
 import * as accountingB15 from './accounting-b15/vi-VN.js';
+import * as accountingB16 from './accounting-b16/vi-VN.js';
 import * as accountingPeriod from './accounting-period/vi-VN.js';
 import * as accountingDoc from './accounting-doc/vi-VN.js';
 import * as accountingInvoice from './accounting-invoice/vi-VN.js';
@@ -1413,6 +1414,7 @@ const viVN: AppResource = {
       ...accountingB13.catalogTypes,
       ...accountingB14.catalogTypes,
       ...accountingB15.catalogTypes,
+      ...accountingB16.catalogTypes,
       warehouse: 'Kho',
       customerGroup: 'Nhóm khách hàng',
       territory: 'Khu vực',
@@ -1477,6 +1479,7 @@ const viVN: AppResource = {
       taxRate: 'Thuế suất (%)',
       freezeAccount: 'Đóng băng tài khoản',
       balanceMustBe: 'Số dư phải ở bên',
+      ...accountingB16.accountFields,
       parentAccount: 'Tài khoản cha',
       costCenterNumber: 'Số hiệu trung tâm chi phí',
       parentCostCenter: 'Trung tâm chi phí cha',
@@ -1982,6 +1985,7 @@ const viVN: AppResource = {
       ...accountingB13.errors,
       ...accountingB14.errors,
       ...accountingB15.errors,
+      ...accountingB16.errors,
       ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED:
       ACCOUNTING_RECON_INVOICE_EXCEEDS: 'Số tiền phân bổ vượt số còn phải thu hoặc phải trả của hoá đơn.',
       ACCOUNTING_RECON_NOTE_OUTSTANDING: 'Hoá đơn đã được đối chiếu cùng lúc bởi người khác nên giấy báo vượt số còn nợ.',
@@ -3436,6 +3440,7 @@ const viVN: AppResource = {
     bankTransaction: accountingB15.bankTransaction,
     bankTransactionRule: accountingB15.bankTransactionRule,
     bankAccountBalance: accountingB15.bankAccountBalance,
+    financialReport: accountingB16.financialReport,
     journalEntryTemplate: accountingB14.journalEntryTemplate,
     autoRepeat: accountingB14.autoRepeat,
     subscriptionPlan: accountingB14.subscriptionPlan,

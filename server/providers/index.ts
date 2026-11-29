@@ -15,6 +15,7 @@ import PaymentsProvider from './payments.js';
 import BankProvider from './bank.js';
 import AccountingControlsProvider from './accounting-controls.js';
 import AccountingReportsProvider from './accounting-reports.js';
+import AccountingFinancialProvider from './accounting-financial.js';
 import PurchasingProvider from './purchasing.js';
 import RecordAttachmentsProvider from './record-attachments.js';
 import RecordPageProvider from './record-page.js';
@@ -45,6 +46,8 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   BankProvider,
   // The reports read the ledgers the providers above write.
   AccountingReportsProvider,
+  // The financial statements, their report templates and saved runs (B16).
+  AccountingFinancialProvider,
   RecordAttachmentsProvider,
   ProcessProvider,
   ApprovalProvider,

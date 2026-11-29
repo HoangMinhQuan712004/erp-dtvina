@@ -8,6 +8,7 @@ import * as accountingB12 from './accounting-b12/zh-CN.js';
 import * as accountingB13 from './accounting-b13/zh-CN.js';
 import * as accountingB14 from './accounting-b14/zh-CN.js';
 import * as accountingB15 from './accounting-b15/zh-CN.js';
+import * as accountingB16 from './accounting-b16/zh-CN.js';
 import * as accountingPeriod from './accounting-period/zh-CN.js';
 import * as accountingDoc from './accounting-doc/zh-CN.js';
 import * as accountingInvoice from './accounting-invoice/zh-CN.js';
@@ -1363,6 +1364,7 @@ const zhCN: AppResource = {
       ...accountingB13.catalogTypes,
       ...accountingB14.catalogTypes,
       ...accountingB15.catalogTypes,
+      ...accountingB16.catalogTypes,
       warehouse: '仓库',
       customerGroup: '客户组',
       territory: '区域',
@@ -1427,6 +1429,7 @@ const zhCN: AppResource = {
       taxRate: '税率 (%)',
       freezeAccount: '冻结账户',
       balanceMustBe: '余额方向',
+      ...accountingB16.accountFields,
       parentAccount: '上级账户',
       costCenterNumber: '成本中心编号',
       parentCostCenter: '上级成本中心',
@@ -1863,6 +1866,7 @@ const zhCN: AppResource = {
       ...accountingB13.errors,
       ...accountingB14.errors,
       ...accountingB15.errors,
+      ...accountingB16.errors,
       ACCOUNTING_PE_TAX_ACCOUNT_REQUIRED:
         '请选择税费科目。',
       ACCOUNTING_PE_TAX_ACCOUNT_INVALID:
@@ -3173,6 +3177,7 @@ const zhCN: AppResource = {
     bankTransaction: accountingB15.bankTransaction,
     bankTransactionRule: accountingB15.bankTransactionRule,
     bankAccountBalance: accountingB15.bankAccountBalance,
+    financialReport: accountingB16.financialReport,
     journalEntryTemplate: accountingB14.journalEntryTemplate,
     autoRepeat: accountingB14.autoRepeat,
     subscriptionPlan: accountingB14.subscriptionPlan,

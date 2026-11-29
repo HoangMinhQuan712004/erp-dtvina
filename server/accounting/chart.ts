@@ -33,6 +33,8 @@ export interface ChartNode {
   readonly isGroup: boolean;
   readonly taxRate: number | null;
   readonly accountCurrency: string | null;
+  /** The report category (`account_category`, gd2-bao-cao.md 6.6) the file gives; the chart loader writes it on the account. */
+  readonly accountCategory?: string | null;
   readonly children: readonly ChartNode[];
 }
 
@@ -165,6 +167,7 @@ export function chartFromTree(tree: unknown): ChartNode[] {
             ? null
             : Number(rate),
         accountCurrency: cstr(child.account_currency) || null,
+        accountCategory: cstr(child.account_category) || null,
         children: kids,
       });
     }

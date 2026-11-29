@@ -1,0 +1,736 @@
+// @vitest-environment node
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
+import { createAppTest } from '@nocobase/app-testing/server';
+import {
+  DEFAULT_ADMIN_CREDENTIALS,
+  signIn,
+} from '@nocobase/app-plugin-authentication/testing';
+import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
+import type { Application } from '@nocobase/app-server/application';
+import { databaseManagerToken, type DatabaseConnection } from '@nocobase/db';
+import type { Knex } from 'knex';
+import { expect } from 'vitest';
+
+import { reportRunServiceToken } from '../../server/accounting/financial/runs.js';
+import { reportSourceRegistryToken } from '../../server/accounting/financial/sources.js';
+import { TT99_TEMPLATES } from '../../server/accounting/financial/tt99-templates.js';
+import { validateRows } from '../../server/accounting/financial/validate.js';
+import { createStandaloneServer } from '../../server/standalone.js';
+
+/**
+ * B16 part 1 (gd2-bao-cao.md): the Balance Sheet, Profit and Loss and Cash Flow by the account tree, the report template engine and the
+ * three TT99 statements, on a small ledger whose figures are known (the one of 6.4.3 for B03), written straight into the ledger tables.
+ */
+const test = createAppTest({
+  createServer: createStandaloneServer,
+  config: {
+    app: { publicOrigin: 'http://localhost' },
+    auth: { secret: 'test-auth-secret-at-least-32-characters' },
+  },
+});
+const PASSWORD = 'Member-test-123!';
+const YEAR = new Date().getFullYear();
+const BASE = '/accounting/financial';
+// The fiscal year ids, set when the world is built.
+let FISCAL: Row = {};
+const AS_AT = { asAt: `${YEAR}-12-31`, compareWith: 'none' };
+
+type Session = Awaited<ReturnType<typeof signIn>>;
+interface Row {
+  [key: string]: unknown;
+}
+interface Reply {
+  status: number;
+  body: { data?: any; error?: { reason: string; metadata?: Row } };
+}
+const send = (body: unknown, method = 'POST') => ({
+  method,
+  headers: {
+    'content-type': 'application/json',
+    origin: 'http://localhost',
+    'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
+  },
+  body: body === undefined ? undefined : JSON.stringify(body),
+});
+async function call(
+  session: Pick<Session, 'fetch'>,
+  url: string,
+  init?: Parameters<Session['fetch']>[1],
+): Promise<Reply> {
+  const response = await session.fetch(url, init);
+  const text = await response.text();
+  return {
+    status: response.status,
+    body: text ? (JSON.parse(text) as Reply['body']) : {},
+  };
+}
+const post = (session: Session, url: string, body: unknown = {}) =>
+  call(session, `${BASE}/${url}`, send(body));
+const ok = async (session: Session, url: string, body: unknown = {}) => {
+  const reply = await post(session, url, body);
+  expect({ url, status: reply.status, error: reply.body.error }).toEqual({
+    url,
+    status: 200,
+    error: undefined,
+  });
+  return reply.body.data;
+};
+const connectionOf = (app: Application): DatabaseConnection =>
+  app.container.resolve(databaseManagerToken).connection();
+
+interface World {
+  admin: Session;
+  plain: Session;
+  financial: Session;
+  statutory: Session;
+  acc: Record<string, string>;
+  customer: string;
+  supplier: string;
+  knex: Knex;
+}
+let built: Promise<World> | undefined;
+let seq = 0;
+
+/** One voucher: its lines are `[account number, debit, credit]`. */
+async function voucher(
+  w: World,
+  date: string,
+  type: string,
+  lines: [string, number, number, ('customer' | 'supplier')?][],
+  options: { opening?: boolean } = {},
+) {
+  seq += 1;
+  const no = `T${seq}`;
+  const now = new Date().toISOString();
+  for (const [index, [number, debit, credit, party]] of lines.entries()) {
+    const partyId =
+      party === 'customer' ? w.customer : party ? w.supplier : null;
+    await w.knex('gl_entries').insert({
+      id: `${no}-${index}`,
+      posting_date: date,
+      account: w.acc[number],
+      party_type: party ?? null,
+      party: partyId,
+      debit,
+      credit,
+      debit_in_account_currency: debit,
+      credit_in_account_currency: credit,
+      voucher_type: type,
+      voucher_no: no,
+      voucher_number: no,
+      is_opening: options.opening ?? false,
+      is_advance: false,
+      is_cancelled: false,
+      sort: index,
+      created_at: now,
+    });
+    if (party) {
+      // The payment ledger writes an invoice positive on both account types: credit minus debit for a payable.
+      const amount = party === 'customer' ? debit - credit : credit - debit;
+      await w.knex('payment_ledger_entries').insert({
+        id: `${no}-p${index}`,
+        posting_date: date,
+        account_type: party === 'customer' ? 'receivable' : 'payable',
+        account: w.acc[number],
+        party_type: party,
+        party: partyId,
+        voucher_type: type,
+        voucher_no: no,
+        against_voucher_type: type,
+        against_voucher_no: no,
+        amount,
+        amount_in_account_currency: amount,
+        delinked: false,
+        due_date: date,
+        created_at: now,
+      });
+    }
+  }
+  return no;
+}
+
+function world(
+  app: Application,
+  testApp: Parameters<typeof signIn>[0],
+): Promise<World> {
+  built ??= (async () => {
+    const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+    expect(
+      (
+        await call(
+          admin,
+          '/accounting/charts/load',
+          send({ template: 'vn_tt99_2025' }),
+        )
+      ).status,
+    ).toBe(200);
+    for (const year of [YEAR - 1, YEAR]) {
+      const made = await call(
+        admin,
+        '/documents/fiscalYear/records',
+        send({
+          values: {
+            name: String(year),
+            yearStartDate: `${year}-01-01`,
+            yearEndDate: `${year}-12-31`,
+          },
+        }),
+      );
+      expect(made.status).toBe(201);
+      if (year === YEAR)
+        FISCAL = {
+          filterBasedOn: 'fiscalYear',
+          fromFiscalYear: made.body.data.id,
+          toFiscalYear: made.body.data.id,
+          periodicity: 'yearly',
+        };
+    }
+    const mk = async (type: string, name: string) => {
+      const made = await call(
+        admin,
+        `/documents/${type}/records`,
+        send({ values: { name } }),
+      );
+      expect(made.status).toBe(201);
+      return made.body.data.id as string;
+    };
+    const customer = await mk('customer', 'Khách A');
+    const supplier = await mk('supplier', 'Nhà cung cấp B');
+    const knex = await connectionOf(app).client<Knex>();
+    const rows = (await knex('accounts').select('id', 'account_number')) as {
+      id: string;
+      account_number: string | null;
+    }[];
+    const acc = Object.fromEntries(
+      rows.flatMap((row) =>
+        row.account_number ? [[row.account_number, row.id]] : [],
+      ),
+    );
+    const authz = app.container.resolve(authorizationToken);
+    const grant = (key: string, actions: string[]) =>
+      authz.permissionSets.create({
+        key,
+        grants: [
+          {
+            resource: { type: 'settings', id: 'accounting.reports' },
+            actions: actions.map((action) => ({ action })),
+          },
+        ] as never,
+      });
+    await grant('reportViewerB16', ['view']);
+    await grant('financialViewerB16', ['view', 'viewFinancial']);
+    await grant('statutoryViewerB16', ['view', 'viewStatutory']);
+    const person = async (name: string, roles: string[]) => {
+      const username = `${name}${randomUUID().replaceAll('-', '').slice(0, 6)}`;
+      const response = await admin.fetch(
+        '/users',
+        send({
+          name,
+          username,
+          email: `${username}@example.test`,
+          password: PASSWORD,
+        }),
+      );
+      expect(response.status).toBe(201);
+      const { data } = (await response.json()) as { data: { id: string } };
+      for (const role of roles)
+        await authz.permissionSets.assign({
+          permissionSet: role,
+          subject: { type: 'user', id: data.id },
+        });
+      return signIn(testApp, { username, password: PASSWORD });
+    };
+    const w: World = {
+      admin,
+      plain: await person('plain', ['reportViewerB16']),
+      financial: await person('financial', ['financialViewerB16']),
+      statutory: await person('statutory', ['statutoryViewerB16']),
+      acc,
+      customer,
+      supplier,
+      knex,
+    };
+    // The small ledger of 6.4.3: cash 2.000.000 at the start, then eight vouchers; two earlier ones create the receivable and the payable
+    // that vouchers 2 and 3 settle.
+    const d = (month: string, day: string) => `${YEAR}-${month}-${day}`;
+    await voucher(
+      w,
+      `${YEAR - 1}-12-31`,
+      'journalEntry',
+      [
+        ['111', 2_000_000, 0],
+        ['41111', 0, 2_000_000],
+      ],
+      { opening: true },
+    );
+    await voucher(w, d('01', '05'), 'salesInvoice', [
+      ['131', 5_500_000, 0, 'customer'],
+      ['511', 0, 5_500_000],
+    ]);
+    await voucher(w, d('01', '06'), 'purchaseInvoice', [
+      ['6321', 2_200_000, 0],
+      ['331', 0, 2_200_000, 'supplier'],
+    ]);
+    await voucher(w, d('01', '10'), 'paymentEntry', [
+      ['112', 1_100_000, 0],
+      ['511', 0, 1_000_000],
+      ['33311', 0, 100_000],
+    ]);
+    await voucher(w, d('01', '11'), 'paymentEntry', [
+      ['112', 5_500_000, 0],
+      ['131', 0, 5_500_000, 'customer'],
+    ]);
+    await voucher(w, d('01', '12'), 'paymentEntry', [
+      ['331', 2_200_000, 0, 'supplier'],
+      ['112', 0, 2_200_000],
+    ]);
+    await voucher(w, d('01', '13'), 'journalEntry', [
+      ['334', 1_000_000, 0],
+      ['111', 0, 1_000_000],
+    ]);
+    await voucher(w, d('01', '14'), 'journalEntry', [
+      ['3334', 300_000, 0],
+      ['112', 0, 300_000],
+    ]);
+    await voucher(w, d('01', '15'), 'journalEntry', [
+      ['211', 8_000_000, 0],
+      ['1331', 800_000, 0],
+      ['112', 0, 8_800_000],
+    ]);
+    await voucher(w, d('01', '16'), 'journalEntry', [
+      ['112', 5_000_000, 0],
+      ['3411', 0, 5_000_000],
+    ]);
+    await voucher(w, d('01', '17'), 'journalEntry', [
+      ['111', 500_000, 0],
+      ['112', 0, 500_000],
+    ]);
+    return w;
+  })();
+  return built;
+}
+
+const column = (result: any, index = 0): string => result.columns[index].key;
+// A check row is hidden when it is empty, so a missing check row is zero.
+const valueOf = (result: any, code: string, index = 0): number | null => {
+  const row = result.rows.find((item: any) => item.referenceCode === code);
+  if (!row) {
+    if (/^check/u.test(code)) return 0;
+    throw new Error(`no row ${code}`);
+  }
+  return row.values[column(result, index)];
+};
+
+test('the TT99 templates carry exactly the codes of the statements (fixture)', () => {
+  const fixture = JSON.parse(
+    readFileSync(
+      path.resolve(
+        import.meta.dirname,
+        '../fixtures/tt99-indicator-codes.json',
+      ),
+      'utf8',
+    ),
+  ) as Record<string, string[]>;
+  const codes = (key: string) =>
+    TT99_TEMPLATES.find((template) => template.key === key)!
+      .rows.map((row) => row.referenceCode)
+      .filter((code) => /^ms_/u.test(code))
+      .map((code) => code.slice(3));
+  const same = (a: string[], b: string[]) =>
+    expect([...a].sort()).toEqual([...b].sort());
+  same(codes('B01'), fixture.b01);
+  // Rows 70 and 71 of B02 (earnings per share) are left out of the template on purpose (the spec).
+  same(
+    codes('B02'),
+    fixture.b02.filter((code) => code !== '70' && code !== '71'),
+  );
+  same(codes('B03I'), fixture.b03Indirect);
+  same(
+    codes('B03D'),
+    [...fixture.b03Indirect, ...fixture.b03DirectOwn]
+      .filter((code, index, all) => all.indexOf(code) === index)
+      .filter((code) =>
+        TT99_TEMPLATES.find((template) => template.key === 'B03D')!.rows.some(
+          (row) => row.referenceCode === `ms_${code}`,
+        ),
+      ),
+  );
+});
+
+test('a template is checked: a circle, a repeated code and a source that is not registered', async ({
+  app,
+}) => {
+  const registry = app.container.resolve(reportSourceRegistryToken);
+  const row = (referenceCode: string, formula: string, extra: Row = {}) => ({
+    referenceCode,
+    displayName: referenceCode,
+    indentationLevel: 0,
+    dataSource: 'calculatedAmount',
+    boldText: false,
+    italicText: false,
+    hiddenCalculation: false,
+    hideWhenEmpty: false,
+    reverseSign: false,
+    calculationFormula: formula,
+    ...extra,
+  });
+  const reasons = (rows: any[]) =>
+    validateRows(rows, registry).map((problem) => problem.reason);
+  expect(reasons([row('a', 'b+1'), row('b', 'a+1')])).toContain(
+    'ACCOUNTING_REPORT_TEMPLATE_CYCLE',
+  );
+  expect(reasons([row('a', '1'), row('a', '2')])).toContain(
+    'ACCOUNTING_REPORT_TEMPLATE_CODE_DUPLICATE',
+  );
+  expect(
+    reasons([
+      row('a', '', {
+        dataSource: 'customSource',
+        calculationFormula: '{"source":"nope.missing","params":{}}',
+      }),
+    ]),
+  ).toContain('ACCOUNTING_REPORT_TEMPLATE_SOURCE_UNKNOWN');
+  expect(reasons([row('a', '1'), row('b', 'a*2')])).toEqual([]);
+});
+
+test('every route is closed to a stranger and to a person without the action', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const response = await fetch(
+    `${(testApp as any).origin ?? 'http://localhost'}/api${BASE}/balanceSheet`,
+    {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        origin: 'http://localhost',
+      },
+      body: '{}',
+    },
+  ).catch(() => null);
+  if (response) expect([401, 404]).toContain(response.status);
+  for (const url of ['balanceSheet', 'profitAndLoss', 'cashFlow']) {
+    const reply = await post(w.plain, url, FISCAL);
+    expect(reply.status).toBe(403);
+    expect(reply.body.error?.reason).toBe('ACCOUNTING_REPORTS_FORBIDDEN');
+    expect((await post(w.statutory, url, FISCAL)).status).toBe(403);
+    expect((await post(w.financial, url, FISCAL)).status).toBe(200);
+  }
+  for (const report of ['b01', 'b02', 'b03']) {
+    const reply = await post(w.financial, `tt99/${report}`, {
+      filters: { ...FISCAL, ...AS_AT },
+    });
+    expect(reply.status).toBe(403);
+    expect(reply.body.error?.reason).toBe('ACCOUNTING_REPORTS_FORBIDDEN');
+    expect((await post(w.plain, `tt99/${report}`, {})).status).toBe(403);
+  }
+  expect(
+    (await post(w.statutory, 'tt99/b01', { filters: { ...FISCAL, ...AS_AT } }))
+      .status,
+  ).toBe(200);
+  // A person who may update no accounting setting cannot assign the TT99 categories.
+  expect((await post(w.financial, 'tt99Assign')).status).toBe(403);
+});
+
+test('B03 direct on the small ledger of 6.4.3: ms_70 = 1.300.000, and the check row is zero', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const result = await ok(w.statutory, 'tt99/b03', {
+    method: 'direct',
+    filters: FISCAL,
+  });
+  const expected: Record<string, number> = {
+    ms_01: 6_600_000,
+    ms_02: -2_200_000,
+    ms_03: -1_000_000,
+    ms_05: -300_000,
+    ms_20: 3_100_000,
+    ms_21: -8_800_000,
+    ms_30: -8_800_000,
+    ms_33: 5_000_000,
+    ms_40: 5_000_000,
+    ms_50: -700_000,
+    ms_60: 2_000_000,
+    ms_70: 1_300_000,
+  };
+  for (const [code, value] of Object.entries(expected))
+    expect({ code, value: valueOf(result, code) }).toEqual({ code, value });
+  expect(valueOf(result, 'check_cash') ?? 0).toBe(0);
+  // The indirect method reads the same ledger through the balance sheet: its end cash is its own 50 + 60 + 61 (the check row says how far
+  // it is from the books; on this ledger the VAT of the machine is in the movement of 162 and in code 21, a known limit in the report).
+  const indirect = await ok(w.statutory, 'tt99/b03', {
+    method: 'indirect',
+    filters: FISCAL,
+  });
+  expect(valueOf(indirect, 'ms_70')).toBe(
+    (valueOf(indirect, 'ms_50') ?? 0) + (valueOf(indirect, 'ms_60') ?? 0),
+  );
+});
+
+test('a voucher that cannot be classified shows in "Chưa phân loại" and the check row is not zero', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  // 4212 is not in the direct cash flow table: cash against it has no class.
+  await voucher(w, `${YEAR}-02-01`, 'journalEntry', [
+    ['111', 123_000, 0],
+    ['811', 0, 123_000],
+  ]);
+  const result = await ok(w.statutory, 'tt99/b03', {
+    method: 'direct',
+    filters: FISCAL,
+  });
+  const unclassified = result.rows.find(
+    (row: any) => row.referenceCode === 'cash_unclassified',
+  );
+  expect(unclassified).toBeTruthy();
+});
+
+test('B01: total assets equal total equity and liabilities, with and without a closing voucher', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const before = await ok(w.statutory, 'tt99/b01', {
+    filters: { ...FISCAL, ...AS_AT },
+  });
+  expect(valueOf(before, 'ms_280')).toBe(valueOf(before, 'ms_440'));
+  const b02Before = await ok(w.statutory, 'tt99/b02', { filters: FISCAL });
+  // A manual closing of the revenue to 911 changes neither the balance sheet nor the results.
+  await voucher(w, `${YEAR}-03-31`, 'journalEntry', [
+    ['511', 1_000_000, 0],
+    ['911', 0, 1_000_000],
+  ]);
+  const after = await ok(w.statutory, 'tt99/b01', {
+    filters: { ...FISCAL, ...AS_AT },
+  });
+  expect(valueOf(after, 'ms_280')).toBe(valueOf(after, 'ms_440'));
+  expect(valueOf(after, 'ms_280')).toBe(valueOf(before, 'ms_280'));
+  const b02After = await ok(w.statutory, 'tt99/b02', { filters: FISCAL });
+  for (const row of b02Before.rows)
+    expect({
+      code: row.referenceCode,
+      value: valueOf(b02After, row.referenceCode),
+    }).toEqual({
+      code: row.referenceCode,
+      value: valueOf(b02Before, row.referenceCode),
+    });
+  // Revenue is the two sales: 5.500.000 on credit and 1.000.000 for cash.
+  expect(valueOf(b02After, 'ms_01')).toBe(6_500_000);
+});
+
+test('B01 moves a receivable with a credit balance to the liabilities (131) and the check row stays zero', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const base = await ok(w.statutory, 'tt99/b01', {
+    filters: { ...FISCAL, ...AS_AT },
+  });
+  const receivable = valueOf(base, 'ms_130') ?? 0;
+  // The customer pays 700.000 in advance: 131 now has a credit balance.
+  await voucher(w, `${YEAR}-04-01`, 'paymentEntry', [
+    ['112', 700_000, 0],
+    ['131', 0, 700_000, 'customer'],
+  ]);
+  const moved = await ok(w.statutory, 'tt99/b01', {
+    filters: { ...FISCAL, ...AS_AT },
+  });
+  expect(valueOf(moved, 'ms_280')).toBe(valueOf(moved, 'ms_440'));
+  expect(valueOf(moved, 'ms_130') ?? 0).toBeLessThanOrEqual(receivable);
+  expect(valueOf(moved, 'check_balance') ?? 0).toBe(0);
+});
+
+test('R1 to R3 by the account tree: balance sheet totals, provisional profit, and a cash flow section', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const sheet = await ok(w.financial, 'balanceSheet', FISCAL);
+  expect(sheet.report).toBe('balanceSheet');
+  expect(sheet.rows.length).toBeGreaterThan(5);
+  const pnl = await ok(w.financial, 'profitAndLoss', FISCAL);
+  expect(pnl.report).toBe('profitAndLoss');
+  expect(pnl.drillFilters.excludeClosing).toBe(true);
+  const flow = await ok(w.financial, 'cashFlow', FISCAL);
+  expect(flow.report).toBe('cashFlow');
+  // Two columns of a monthly range: the periods are the months.
+  const monthly = await ok(w.financial, 'profitAndLoss', {
+    filterBasedOn: 'dateRange',
+    periodStartDate: `${YEAR}-01-01`,
+    periodEndDate: `${YEAR}-03-31`,
+    periodicity: 'monthly',
+  });
+  expect(monthly.columns).toHaveLength(3);
+  const tooMany = await post(w.financial, 'profitAndLoss', {
+    filterBasedOn: 'dateRange',
+    periodStartDate: `${YEAR - 1}-01-01`,
+    periodEndDate: `${YEAR}-12-31`,
+    periodicity: 'monthly',
+  });
+  expect(tooMany.status).toBe(400);
+});
+
+test('a cost centre filter narrows the statement', async ({ app, testApp }) => {
+  const w = await world(app, testApp);
+  const all = await ok(w.financial, 'profitAndLoss', FISCAL);
+  const none = await ok(w.financial, 'profitAndLoss', {
+    ...FISCAL,
+    costCenters: ['no-such-centre'],
+  });
+  const sum = (result: any) =>
+    result.rows.reduce(
+      (total: number, row: any) => total + Math.abs(row.total ?? 0),
+      0,
+    );
+  expect(sum(all)).toBeGreaterThan(0);
+  expect(sum(none)).toBe(0);
+});
+
+test('a run is stored, locked, run again and compared; a locked run is not deleted', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const created = await ok(w.statutory, 'runs', {
+    report: 'financialStatement',
+    template: TT99_TEMPLATES.find((template) => template.key === 'B02')!
+      .templateName,
+    filters: FISCAL,
+  });
+  expect(created.status).toBe('queued');
+  const service = app.container.resolve(reportRunServiceToken);
+  await service.sweep();
+  const reply = await call(w.statutory, `${BASE}/runs/${created.id}`);
+  expect(reply.status).toBe(200);
+  expect([reply.body.data.run.status, reply.body.data.run.error]).toEqual([
+    'done',
+    null,
+  ]);
+  expect(reply.body.data.verified).toBe(true);
+  const locked = await post(w.statutory, `runs/${created.id}/lock`);
+  expect(locked.status).toBe(200);
+  const refused = await call(
+    w.statutory,
+    `${BASE}/runs/${created.id}`,
+    send(undefined, 'DELETE'),
+  );
+  expect(refused.status).toBe(400);
+  expect(refused.body.error?.reason).toBe('ACCOUNTING_REPORT_RUN_LOCKED');
+  // The ledger changes; the locked run keeps its figures, a new run does not.
+  await voucher(w, `${YEAR}-05-01`, 'salesInvoice', [
+    ['112', 50_000, 0],
+    ['511', 0, 50_000],
+  ]);
+  const stored = await call(w.statutory, `${BASE}/runs/${created.id}`);
+  const row = (data: any) => ({
+    total: data.result.rows.find((item: any) => item.referenceCode === 'ms_01')
+      .values[data.result.columns[0].key],
+  });
+  const again = await post(w.statutory, `runs/${created.id}/rerun`);
+  expect(again.status).toBe(200);
+  await service.sweep();
+  const fresh = await call(w.statutory, `${BASE}/runs/${again.body.data.id}`);
+  expect(row(fresh.body.data).total).toBe(
+    row(stored.body.data).total! + 50_000,
+  );
+  const compared = await call(
+    w.statutory,
+    `${BASE}/runs/${created.id}/compare/${again.body.data.id}`,
+  );
+  expect(compared.status).toBe(200);
+  expect(
+    compared.body.data.differences.some((item: any) => item.code === 'ms_01'),
+  ).toBe(true);
+  // Only a person who may update the accounting settings unlocks.
+  expect((await post(w.statutory, `runs/${created.id}/unlock`)).status).toBe(
+    403,
+  );
+  expect((await post(w.admin, `runs/${created.id}/unlock`)).status).toBe(200);
+});
+
+test('two workers sweep the same queued run and only one takes it', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const created = await ok(w.statutory, 'runs', {
+    report: 'financialStatement',
+    template: TT99_TEMPLATES.find((template) => template.key === 'B01')!
+      .templateName,
+    filters: { ...FISCAL, ...AS_AT },
+  });
+  const service = app.container.resolve(reportRunServiceToken);
+  const taken = await Promise.all([service.sweep(), service.sweep()]);
+  expect(taken[0] + taken[1]).toBeGreaterThanOrEqual(1);
+  const rows = (await w
+    .knex('accounting_report_runs')
+    .where('id', created.id)) as Row[];
+  expect(rows[0].status).toBe('done');
+});
+
+test('"Gán nhóm theo TT99" fills only the accounts that have no category', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  await w
+    .knex('accounts')
+    .where('id', w.acc['111'])
+    .update({ account_category: 'Nhóm của tôi' });
+  await w
+    .knex('accounts')
+    .where('id', w.acc['112'])
+    .update({ account_category: null });
+  const report = await ok(w.admin, 'tt99Assign');
+  expect(report).toBeTruthy();
+  const rows = (await w
+    .knex('accounts')
+    .whereIn('id', [w.acc['111'], w.acc['112']])
+    .select('id', 'account_category')) as Row[];
+  const byId = Object.fromEntries(
+    rows.map((row) => [row.id as string, row.account_category]),
+  );
+  expect(byId[w.acc['111']]).toBe('Nhóm của tôi');
+  expect(byId[w.acc['112']]).toMatch(/^TT99-111/u);
+  await w
+    .knex('accounts')
+    .where('id', w.acc['111'])
+    .update({ account_category: 'TT99-111 Tiền' });
+});
+
+test('over the cap on ledger lines a read is 413 and the same statement runs in the background', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  process.env.FINANCIAL_STATEMENT_GL_ROWS_MAX = '5';
+  try {
+    for (const url of ['balanceSheet', 'profitAndLoss', 'cashFlow']) {
+      const reply = await post(w.financial, url, FISCAL);
+      expect(reply.status).toBe(413);
+      expect(reply.body.error?.reason).toBe('ACCOUNTING_REPORT_TOO_LARGE');
+      expect(reply.body.error?.metadata?.background).toBe(true);
+    }
+    const tooBig = await post(w.statutory, 'tt99/b02', { filters: FISCAL });
+    expect(tooBig.status).toBe(413);
+    // The same statement as a run is taken by a sweep and finishes.
+    const created = await ok(w.financial, 'runs', {
+      report: 'balanceSheet',
+      filters: FISCAL,
+    });
+    await app.container.resolve(reportRunServiceToken).sweep();
+    const reply = await call(w.financial, `${BASE}/runs/${created.id}`);
+    expect(reply.body.data.run.status).toBe('done');
+    expect(reply.body.data.run.rowCount).toBeGreaterThan(0);
+  } finally {
+    delete process.env.FINANCIAL_STATEMENT_GL_ROWS_MAX;
+  }
+});

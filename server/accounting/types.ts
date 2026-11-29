@@ -59,6 +59,11 @@ const account = catalog(
       required: false,
     }),
     balanceMustBe: optionalChoice('balanceMustBe', BALANCE_NAMES.map(camelKey)),
+    // The name of the report category (gd2-bao-cao.md 6.6); a ledger account without one inherits its parent's when a report reads it.
+    accountCategory: field('accountCategory', {
+      type: 'string',
+      maxLength: 255,
+    }),
   },
   undefined,
   treeOf('account', {

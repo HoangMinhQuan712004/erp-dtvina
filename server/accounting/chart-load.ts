@@ -147,6 +147,7 @@ export async function loadChart(
         reportType: reportTypeOf(node.rootType),
         accountCurrency: node.accountCurrency ?? currency,
         accountType: node.accountType,
+        accountCategory: node.accountCategory ?? null,
         taxRate: node.taxRate,
         freezeAccount: 'no',
         balanceMustBe: null,

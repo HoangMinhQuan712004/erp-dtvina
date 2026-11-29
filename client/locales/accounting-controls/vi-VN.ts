@@ -57,5 +57,11 @@ export const errors = {
 export const permissions = {
   openingInvoices: 'Công cụ hoá đơn đầu kỳ',
   reports: 'Báo cáo kế toán',
-  reportActions: { view: 'Xem' },
+  reportActions: {
+    view: 'Xem',
+    viewFinancial: 'Xem báo cáo tài chính',
+    viewStatutory: 'Xem báo cáo theo thông tư',
+    viewAudit: 'Xem báo cáo kiểm sổ',
+    finalizeTaxReturn: 'Chốt tờ khai thuế',
+  },
 };

@@ -1490,6 +1490,8 @@ B16 làm **sau B10** (kỳ kế toán, Phiếu kết chuyển, số dư đóng s
 | 10   | Quyền: thêm action `viewFinancial`, `viewStatutory`, `viewAudit`, `finalizeTaxReturn` vào `accounting.reports`                                                                                                                               | bước 3                     | không cấp cho ai; thông báo chủ app                                                                  |
 | 11   | Đo hiệu năng và test                                                                                                                                                                                                                         | tất cả                     | bên dưới                                                                                             |
 
+**Tiến độ (2026-11-29, B16 phần 1, phần máy chủ):** bước 1 đến 6 và bước 10 đã làm (migration `202611292200_accounting_financial_reports`; cột `vat_deductible` và giá trị `outOfScope` để lại cho phần 2), kèm test `accounting-financial` (12), `accounting-financial-performance` và `database/accounting-financial-migration`. Bước 7 đến 9 và phần đo hiệu năng của R8, R9 chưa làm. Chi tiết, chỗ lệch ERPNext và việc của giao diện ở `.agents/rules/accounting.md` mục B16 phần 1.
+
 **Đo hiệu năng** (`tests/server/accounting-reports-performance.test.ts`, kế thừa phần GĐ1; chạy một mình với khoá `flock /tmp/erp2-heavy.lock`):
 
 - sổ cái 100.000 dòng, 188 tài khoản: R1 một kỳ p95 dưới 300 ms, R2 dưới 300 ms, R5 (B01) và R6 (B02) dưới 500 ms cả hai cột, R7 trực tiếp dưới 1.500 ms, R8 dưới 400 ms (20.000 hoá đơn), R9 dưới 300 ms mỗi trang;

@@ -57,5 +57,11 @@ export const errors = {
 export const permissions = {
   openingInvoices: 'Opening invoices tool',
   reports: 'Accounting reports',
-  reportActions: { view: 'View' },
+  reportActions: {
+    view: 'View',
+    viewFinancial: 'View financial statements',
+    viewStatutory: 'View statutory statements',
+    viewAudit: 'View audit reports',
+    finalizeTaxReturn: 'Finalize a tax return',
+  },
 };

@@ -6,147 +6,182 @@
             "root_type": "Asset",
             "Tiền mặt": {
                 "account_number": "111",
-                "account_type": "Cash"
+                "account_type": "Cash",
+                "account_category": "TT99-111 Tiền"
             },
             "Tiền gửi không kỳ hạn": {
                 "account_number": "112",
-                "account_type": "Bank"
+                "account_type": "Bank",
+                "account_category": "TT99-111 Tiền"
             },
             "Tiền đang chuyển": {
-                "account_number": "113"
+                "account_number": "113",
+                "account_category": "TT99-111 Tiền"
             },
             "Chứng khoán kinh doanh": {
-                "account_number": "121"
+                "account_number": "121",
+                "account_category": "TT99-121 Chứng khoán kinh doanh"
             },
             "Đầu tư nắm giữ đến ngày đáo hạn": {
                 "account_number": "128",
                 "is_group": 1,
                 "Tiền gửi có kỳ hạn": {
-                    "account_number": "1281"
+                    "account_number": "1281",
+                    "account_category": "TT99-123 Đầu tư nắm giữ đến ngày đáo hạn ngắn hạn"
                 },
                 "Trái phiếu": {
-                    "account_number": "1282"
+                    "account_number": "1282",
+                    "account_category": "TT99-123 Đầu tư nắm giữ đến ngày đáo hạn ngắn hạn"
                 },
                 "Cho vay": {
-                    "account_number": "1283"
+                    "account_number": "1283",
+                    "account_category": "TT99-123 Đầu tư nắm giữ đến ngày đáo hạn ngắn hạn"
                 },
                 "Các khoản đầu tư khác nắm giữ đến ngày đáo hạn": {
-                    "account_number": "1288"
+                    "account_number": "1288",
+                    "account_category": "TT99-123 Đầu tư nắm giữ đến ngày đáo hạn ngắn hạn"
                 }
             },
             "Phải thu của khách hàng": {
                 "account_number": "131",
-                "account_type": "Receivable"
+                "account_type": "Receivable",
+                "account_category": "TT99-131 Phải thu của khách hàng"
             },
             "Thuế GTGT được khấu trừ": {
                 "account_number": "133",
                 "is_group": 1,
                 "Thuế GTGT được khấu trừ của hàng hóa, dịch vụ": {
                     "account_number": "1331",
-                    "account_type": "Tax"
+                    "account_type": "Tax",
+                    "account_category": "TT99-162 Thuế GTGT được khấu trừ"
                 },
                 "Thuế GTGT được khấu trừ của TSCĐ": {
                     "account_number": "1332",
-                    "account_type": "Tax"
+                    "account_type": "Tax",
+                    "account_category": "TT99-162 Thuế GTGT được khấu trừ"
                 }
             },
             "Phải thu nội bộ": {
                 "account_number": "136",
                 "is_group": 1,
                 "Vốn kinh doanh ở đơn vị trực thuộc": {
-                    "account_number": "1361"
+                    "account_number": "1361",
+                    "account_category": "TT99-213 Vốn kinh doanh ở đơn vị trực thuộc"
                 },
                 "Phải thu nội bộ về chênh lệch tỷ giá": {
-                    "account_number": "1362"
+                    "account_number": "1362",
+                    "account_category": "TT99-133 Phải thu nội bộ"
                 },
                 "Phải thu nội bộ về chi phí đi vay đủ điều kiện được vốn hoá": {
-                    "account_number": "1363"
+                    "account_number": "1363",
+                    "account_category": "TT99-133 Phải thu nội bộ"
                 },
                 "Phải thu nội bộ khác": {
-                    "account_number": "1368"
+                    "account_number": "1368",
+                    "account_category": "TT99-133 Phải thu nội bộ"
                 }
             },
             "Phải thu khác": {
                 "account_number": "138",
                 "is_group": 1,
                 "Tài sản thiếu chờ xử lý": {
-                    "account_number": "1381"
+                    "account_number": "1381",
+                    "account_category": "TT99-137 Tài sản thiếu chờ xử lý"
                 },
                 "Thuế TTĐB của hàng nhập khẩu": {
-                    "account_number": "1383"
+                    "account_number": "1383",
+                    "account_category": "TT99-163 Thuế và các khoản khác phải thu Nhà nước"
                 },
                 "Phải thu khác": {
-                    "account_number": "1388"
+                    "account_number": "1388",
+                    "account_category": "TT99-135 Phải thu khác"
                 }
             },
             "Tạm ứng": {
-                "account_number": "141"
+                "account_number": "141",
+                "account_category": "TT99-135 Phải thu khác"
             },
             "Hàng mua đang đi đường": {
                 "account_number": "151",
-                "account_type": "Stock"
+                "account_type": "Stock",
+                "account_category": "TT99-141 Hàng tồn kho"
             },
             "Nguyên liệu, vật liệu": {
                 "account_number": "152",
-                "account_type": "Stock"
+                "account_type": "Stock",
+                "account_category": "TT99-141 Hàng tồn kho"
             },
             "Công cụ, dụng cụ": {
                 "account_number": "153",
-                "account_type": "Stock"
+                "account_type": "Stock",
+                "account_category": "TT99-141 Hàng tồn kho"
             },
             "Chi phí sản xuất, kinh doanh dở dang": {
                 "account_number": "154",
-                "account_type": "Stock"
+                "account_type": "Stock",
+                "account_category": "TT99-141 Hàng tồn kho"
             },
             "Sản phẩm": {
                 "account_number": "155",
-                "account_type": "Stock"
+                "account_type": "Stock",
+                "account_category": "TT99-141 Hàng tồn kho"
             },
             "Hàng hóa": {
                 "account_number": "156",
-                "account_type": "Stock"
+                "account_type": "Stock",
+                "account_category": "TT99-141 Hàng tồn kho"
             },
             "Hàng gửi đi bán": {
                 "account_number": "157",
-                "account_type": "Stock"
+                "account_type": "Stock",
+                "account_category": "TT99-141 Hàng tồn kho"
             },
             "Nguyên liệu, vật tư tại kho bảo thuế": {
                 "account_number": "158",
-                "account_type": "Stock"
+                "account_type": "Stock",
+                "account_category": "TT99-141 Hàng tồn kho"
             },
             "Giao dịch mua, bán lại trái phiếu chính phủ": {
-                "account_number": "171"
+                "account_number": "171",
+                "account_category": "TT99-164 Giao dịch mua bán lại trái phiếu Chính phủ"
             },
             "Tài sản cố định hữu hình": {
                 "account_number": "211",
-                "account_type": "Fixed Asset"
+                "account_type": "Fixed Asset",
+                "account_category": "TT99-222 Tài sản cố định hữu hình, nguyên giá"
             },
             "Tài sản cố định thuê tài chính": {
                 "account_number": "212",
-                "account_type": "Fixed Asset"
+                "account_type": "Fixed Asset",
+                "account_category": "TT99-225 Tài sản cố định thuê tài chính, nguyên giá"
             },
             "Tài sản cố định vô hình": {
                 "account_number": "213",
-                "account_type": "Fixed Asset"
+                "account_type": "Fixed Asset",
+                "account_category": "TT99-228 Tài sản cố định vô hình, nguyên giá"
             },
             "Hao mòn tài sản cố định": {
                 "account_number": "214",
                 "is_group": 1,
                 "Hao mòn TSCĐ hữu hình": {
                     "account_number": "2141",
-                    "account_type": "Accumulated Depreciation"
+                    "account_type": "Accumulated Depreciation",
+                    "account_category": "TT99-223 Hao mòn TSCĐ hữu hình"
                 },
                 "Hao mòn TSCĐ thuê tài chính": {
                     "account_number": "2142",
-                    "account_type": "Accumulated Depreciation"
+                    "account_type": "Accumulated Depreciation",
+                    "account_category": "TT99-226 Hao mòn TSCĐ thuê tài chính"
                 },
                 "Hao mòn TSCĐ vô hình": {
                     "account_number": "2143",
-                    "account_type": "Accumulated Depreciation"
+                    "account_type": "Accumulated Depreciation",
+                    "account_category": "TT99-229 Hao mòn TSCĐ vô hình"
                 },
                 "Hao mòn BĐSĐT": {
                     "account_number": "2147",
-                    "account_type": "Accumulated Depreciation"
+                    "account_type": "Accumulated Depreciation",
+                    "account_category": "TT99-242 Bất động sản đầu tư, hao mòn lũy kế"
                 }
             },
             "Tài sản sinh học": {
@@ -156,65 +191,80 @@
                     "account_number": "2151",
                     "is_group": 1,
                     "Súc vật nuôi cho sản phẩm định kỳ chưa đạt đến giai đoạn trưởng thành": {
-                        "account_number": "21511"
+                        "account_number": "21511",
+                        "account_category": "TT99-232 Súc vật nuôi cho sản phẩm định kỳ chưa đến giai đoạn trưởng thành"
                     },
                     "Súc vật nuôi cho sản phẩm định kỳ đạt đến giai đoạn trưởng thành": {
                         "account_number": "21512",
                         "is_group": 1,
                         "Nguyên giá": {
                             "account_number": "215121",
-                            "account_type": "Fixed Asset"
+                            "account_type": "Fixed Asset",
+                            "account_category": "TT99-234 Súc vật nuôi cho sản phẩm định kỳ trưởng thành, nguyên giá"
                         },
                         "Giá trị khấu hao lũy kế": {
                             "account_number": "215122",
-                            "account_type": "Accumulated Depreciation"
+                            "account_type": "Accumulated Depreciation",
+                            "account_category": "TT99-235 Súc vật nuôi cho sản phẩm định kỳ trưởng thành, khấu hao lũy kế"
                         }
                     }
                 },
                 "Súc vật nuôi lấy sản phẩm một lần": {
-                    "account_number": "2152"
+                    "account_number": "2152",
+                    "account_category": "TT99-236 Súc vật nuôi lấy sản phẩm một lần dài hạn"
                 },
                 "Cây trồng theo mùa vụ hoặc lấy sản phẩm một lần": {
-                    "account_number": "2153"
+                    "account_number": "2153",
+                    "account_category": "TT99-237 Cây trồng theo mùa vụ hoặc lấy sản phẩm một lần dài hạn"
                 }
             },
             "Bất động sản đầu tư": {
                 "account_number": "217",
-                "account_type": "Fixed Asset"
+                "account_type": "Fixed Asset",
+                "account_category": "TT99-241 Bất động sản đầu tư, nguyên giá"
             },
             "Đầu tư vào công ty con": {
-                "account_number": "221"
+                "account_number": "221",
+                "account_category": "TT99-261 Đầu tư vào công ty con"
             },
             "Đầu tư vào công ty liên doanh, liên kết": {
-                "account_number": "222"
+                "account_number": "222",
+                "account_category": "TT99-262 Đầu tư vào công ty liên doanh, liên kết"
             },
             "Đầu tư khác": {
                 "account_number": "228",
                 "is_group": 1,
                 "Đầu tư góp vốn vào đơn vị khác": {
-                    "account_number": "2281"
+                    "account_number": "2281",
+                    "account_category": "TT99-263 Đầu tư góp vốn vào đơn vị khác"
                 },
                 "Đầu tư khác": {
-                    "account_number": "2288"
+                    "account_number": "2288",
+                    "account_category": "TT99-274 Tài sản dài hạn khác"
                 }
             },
             "Dự phòng tổn thất tài sản": {
                 "account_number": "229",
                 "is_group": 1,
                 "Dự phòng giảm giá chứng khoán kinh doanh": {
-                    "account_number": "2291"
+                    "account_number": "2291",
+                    "account_category": "TT99-122 Dự phòng giảm giá chứng khoán kinh doanh"
                 },
                 "Dự phòng tổn thất đầu tư vào đơn vị khác": {
-                    "account_number": "2292"
+                    "account_number": "2292",
+                    "account_category": "TT99-264 Dự phòng tổn thất đầu tư vào đơn vị khác dài hạn"
                 },
                 "Dự phòng phải thu khó đòi": {
-                    "account_number": "2293"
+                    "account_number": "2293",
+                    "account_category": "TT99-136 Dự phòng phải thu khó đòi"
                 },
                 "Dự phòng giảm giá hàng tồn kho": {
-                    "account_number": "2294"
+                    "account_number": "2294",
+                    "account_category": "TT99-142 Dự phòng giảm giá hàng tồn kho"
                 },
                 "Dự phòng tổn thất tài sản sinh học": {
-                    "account_number": "2295"
+                    "account_number": "2295",
+                    "account_category": "TT99-153 Dự phòng tổn thất tài sản sinh học ngắn hạn"
                 }
             },
             "Xây dựng cơ bản dở dang": {
@@ -222,37 +272,46 @@
                 "is_group": 1,
                 "Mua sắm TSCĐ": {
                     "account_number": "2411",
-                    "account_type": "Capital Work in Progress"
+                    "account_type": "Capital Work in Progress",
+                    "account_category": "TT99-252 Chi phí xây dựng cơ bản dở dang"
                 },
                 "Xây dựng cơ bản": {
                     "account_number": "2412",
-                    "account_type": "Capital Work in Progress"
+                    "account_type": "Capital Work in Progress",
+                    "account_category": "TT99-252 Chi phí xây dựng cơ bản dở dang"
                 },
                 "Sửa chữa, bảo dưỡng định kỳ TSCĐ": {
-                    "account_number": "2413"
+                    "account_number": "2413",
+                    "account_category": "TT99-252 Chi phí xây dựng cơ bản dở dang"
                 },
                 "Nâng cấp, cải tạo TSCĐ": {
-                    "account_number": "2414"
+                    "account_number": "2414",
+                    "account_category": "TT99-252 Chi phí xây dựng cơ bản dở dang"
                 }
             },
             "Chi phí chờ phân bổ": {
-                "account_number": "242"
+                "account_number": "242",
+                "account_category": "TT99-161 Chi phí chờ phân bổ"
             },
             "Tài sản thuế thu nhập hoãn lại": {
-                "account_number": "243"
+                "account_number": "243",
+                "account_category": "TT99-272 Tài sản thuế thu nhập hoãn lại"
             },
             "Ký quỹ, ký cược": {
-                "account_number": "244"
+                "account_number": "244",
+                "account_category": "TT99-135 Phải thu khác"
             }
         },
         "Nợ phải trả": {
             "root_type": "Liability",
             "Phải trả cho người bán": {
                 "account_number": "331",
-                "account_type": "Payable"
+                "account_type": "Payable",
+                "account_category": "TT99-311 Phải trả người bán"
             },
             "Phải trả cổ tức, lợi nhuận": {
-                "account_number": "332"
+                "account_number": "332",
+                "account_category": "TT99-313 Phải trả cổ tức, lợi nhuận"
             },
             "Thuế và các khoản phải nộp Nhà nước": {
                 "account_number": "333",
@@ -262,100 +321,125 @@
                     "is_group": 1,
                     "Thuế GTGT đầu ra": {
                         "account_number": "33311",
-                        "account_type": "Tax"
+                        "account_type": "Tax",
+                        "account_category": "TT99-314 Thuế và các khoản phải nộp Nhà nước"
                     },
                     "Thuế GTGT hàng nhập khẩu": {
                         "account_number": "33312",
-                        "account_type": "Tax"
+                        "account_type": "Tax",
+                        "account_category": "TT99-314 Thuế và các khoản phải nộp Nhà nước"
                     }
                 },
                 "Thuế tiêu thụ đặc biệt": {
                     "account_number": "3332",
-                    "account_type": "Tax"
+                    "account_type": "Tax",
+                    "account_category": "TT99-314 Thuế và các khoản phải nộp Nhà nước"
                 },
                 "Thuế xuất, nhập khẩu": {
                     "account_number": "3333",
-                    "account_type": "Tax"
+                    "account_type": "Tax",
+                    "account_category": "TT99-314 Thuế và các khoản phải nộp Nhà nước"
                 },
                 "Thuế thu nhập doanh nghiệp": {
-                    "account_number": "3334"
+                    "account_number": "3334",
+                    "account_category": "TT99-314 Thuế và các khoản phải nộp Nhà nước"
                 },
                 "Thuế thu nhập cá nhân": {
                     "account_number": "3335",
-                    "account_type": "Tax"
+                    "account_type": "Tax",
+                    "account_category": "TT99-314 Thuế và các khoản phải nộp Nhà nước"
                 },
                 "Thuế tài nguyên": {
-                    "account_number": "3336"
+                    "account_number": "3336",
+                    "account_category": "TT99-314 Thuế và các khoản phải nộp Nhà nước"
                 },
                 "Thuế nhà đất, tiền thuê đất": {
-                    "account_number": "3337"
+                    "account_number": "3337",
+                    "account_category": "TT99-314 Thuế và các khoản phải nộp Nhà nước"
                 },
                 "Thuế bảo vệ môi trường và các loại thuế khác": {
                     "account_number": "3338",
                     "is_group": 1,
                     "Thuế bảo vệ môi trường": {
                         "account_number": "33381",
-                        "account_type": "Tax"
+                        "account_type": "Tax",
+                        "account_category": "TT99-314 Thuế và các khoản phải nộp Nhà nước"
                     },
                     "Các loại thuế khác": {
-                        "account_number": "33382"
+                        "account_number": "33382",
+                        "account_category": "TT99-314 Thuế và các khoản phải nộp Nhà nước"
                     }
                 },
                 "Phí, lệ phí và các khoản phải nộp khác": {
-                    "account_number": "3339"
+                    "account_number": "3339",
+                    "account_category": "TT99-314 Thuế và các khoản phải nộp Nhà nước"
                 }
             },
             "Phải trả người lao động": {
-                "account_number": "334"
+                "account_number": "334",
+                "account_category": "TT99-315 Phải trả người lao động"
             },
             "Chi phí phải trả": {
-                "account_number": "335"
+                "account_number": "335",
+                "account_category": "TT99-316 Chi phí phải trả"
             },
             "Phải trả nội bộ": {
                 "account_number": "336",
                 "is_group": 1,
                 "Phải trả nội bộ về vốn kinh doanh": {
-                    "account_number": "3361"
+                    "account_number": "3361",
+                    "account_category": "TT99-335 Phải trả nội bộ về vốn kinh doanh"
                 },
                 "Phải trả nội bộ về chênh lệch tỷ giá": {
-                    "account_number": "3362"
+                    "account_number": "3362",
+                    "account_category": "TT99-317 Phải trả nội bộ"
                 },
                 "Phải trả nội bộ về chi phí đi vay đủ điều kiện được vốn hoá": {
-                    "account_number": "3363"
+                    "account_number": "3363",
+                    "account_category": "TT99-317 Phải trả nội bộ"
                 },
                 "Phải trả nội bộ khác": {
-                    "account_number": "3368"
+                    "account_number": "3368",
+                    "account_category": "TT99-317 Phải trả nội bộ"
                 }
             },
             "Thanh toán theo tiến độ hợp đồng xây dựng": {
-                "account_number": "337"
+                "account_number": "337",
+                "account_category": "TT99-318 Thanh toán theo tiến độ hợp đồng xây dựng"
             },
             "Phải trả, phải nộp khác": {
                 "account_number": "338",
                 "is_group": 1,
                 "Tài sản thừa chờ giải quyết": {
-                    "account_number": "3381"
+                    "account_number": "3381",
+                    "account_category": "TT99-320 Phải trả, phải nộp khác"
                 },
                 "Kinh phí công đoàn": {
-                    "account_number": "3382"
+                    "account_number": "3382",
+                    "account_category": "TT99-320 Phải trả, phải nộp khác"
                 },
                 "Bảo hiểm xã hội": {
-                    "account_number": "3383"
+                    "account_number": "3383",
+                    "account_category": "TT99-320 Phải trả, phải nộp khác"
                 },
                 "Bảo hiểm y tế": {
-                    "account_number": "3384"
+                    "account_number": "3384",
+                    "account_category": "TT99-320 Phải trả, phải nộp khác"
                 },
                 "Bảo hiểm thất nghiệp": {
-                    "account_number": "3386"
+                    "account_number": "3386",
+                    "account_category": "TT99-320 Phải trả, phải nộp khác"
                 },
                 "Doanh thu chờ phân bổ": {
-                    "account_number": "3387"
+                    "account_number": "3387",
+                    "account_category": "TT99-319 Doanh thu chờ phân bổ"
                 },
                 "Phải trả, phải nộp khác": {
                     "account_number": "3388",
                     "is_group": 1,
                     "Các khoản phải trả, phải nộp khác": {
-                        "account_number": "33881"
+                        "account_number": "33881",
+                        "account_category": "TT99-320 Phải trả, phải nộp khác"
                     },
                     "Tài khoản tạm đầu kỳ": {
                         "account_number": "33882",
@@ -367,72 +451,89 @@
                 "account_number": "341",
                 "is_group": 1,
                 "Các khoản đi vay": {
-                    "account_number": "3411"
+                    "account_number": "3411",
+                    "account_category": "TT99-321 Vay và nợ thuê tài chính, trái phiếu thường"
                 },
                 "Nợ thuê tài chính": {
-                    "account_number": "3412"
+                    "account_number": "3412",
+                    "account_category": "TT99-321 Vay và nợ thuê tài chính, trái phiếu thường"
                 }
             },
             "Trái phiếu phát hành": {
                 "account_number": "343",
                 "is_group": 1,
                 "Trái phiếu thường": {
-                    "account_number": "3431"
+                    "account_number": "3431",
+                    "account_category": "TT99-321 Vay và nợ thuê tài chính, trái phiếu thường"
                 },
                 "Trái phiếu chuyển đổi": {
-                    "account_number": "3432"
+                    "account_number": "3432",
+                    "account_category": "TT99-340 Trái phiếu chuyển đổi"
                 }
             },
             "Nhận ký quỹ, ký cược": {
-                "account_number": "344"
+                "account_number": "344",
+                "account_category": "TT99-320 Phải trả, phải nộp khác"
             },
             "Thuế thu nhập hoãn lại phải trả": {
-                "account_number": "347"
+                "account_number": "347",
+                "account_category": "TT99-342 Thuế thu nhập hoãn lại phải trả"
             },
             "Dự phòng phải trả": {
                 "account_number": "352",
                 "is_group": 1,
                 "Dự phòng bảo hành sản phẩm, hàng hóa": {
-                    "account_number": "3521"
+                    "account_number": "3521",
+                    "account_category": "TT99-322 Dự phòng phải trả"
                 },
                 "Dự phòng bảo hành công trình xây dựng": {
-                    "account_number": "3522"
+                    "account_number": "3522",
+                    "account_category": "TT99-322 Dự phòng phải trả"
                 },
                 "Dự phòng tái cơ cấu doanh nghiệp": {
-                    "account_number": "3523"
+                    "account_number": "3523",
+                    "account_category": "TT99-322 Dự phòng phải trả"
                 },
                 "Dự phòng phải trả khác": {
-                    "account_number": "3525"
+                    "account_number": "3525",
+                    "account_category": "TT99-322 Dự phòng phải trả"
                 }
             },
             "Quỹ khen thưởng, phúc lợi": {
                 "account_number": "353",
                 "is_group": 1,
                 "Quỹ khen thưởng": {
-                    "account_number": "3531"
+                    "account_number": "3531",
+                    "account_category": "TT99-323 Quỹ khen thưởng, phúc lợi"
                 },
                 "Quỹ phúc lợi": {
-                    "account_number": "3532"
+                    "account_number": "3532",
+                    "account_category": "TT99-323 Quỹ khen thưởng, phúc lợi"
                 },
                 "Quỹ phúc lợi đã hình thành TSCĐ": {
-                    "account_number": "3533"
+                    "account_number": "3533",
+                    "account_category": "TT99-323 Quỹ khen thưởng, phúc lợi"
                 },
                 "Quỹ thưởng ban quản lý điều hành công ty": {
-                    "account_number": "3534"
+                    "account_number": "3534",
+                    "account_category": "TT99-323 Quỹ khen thưởng, phúc lợi"
                 }
             },
             "Quỹ phát triển khoa học và công nghệ": {
                 "account_number": "356",
                 "is_group": 1,
                 "Quỹ phát triển khoa học và công nghệ": {
-                    "account_number": "3561"
+                    "account_number": "3561",
+                    "account_category": "TT99-344 Quỹ phát triển khoa học và công nghệ"
                 },
                 "Quỹ phát triển khoa học và công nghệ đã hình thành tài sản": {
-                    "account_number": "3562"
+                    "account_number": "3562",
+                    "account_category": "TT99-344 Quỹ phát triển khoa học và công nghệ"
                 }
             },
             "Quỹ bình ổn giá": {
-                "account_number": "357"
+                "account_number": "357",
+                "account_category": "TT99-324 Quỹ bình ổn giá"
             }
         },
         "Vốn chủ sở hữu": {
@@ -445,56 +546,68 @@
                     "is_group": 1,
                     "Cổ phiếu phổ thông có quyền biểu quyết": {
                         "account_number": "41111",
-                        "account_type": "Equity"
+                        "account_type": "Equity",
+                        "account_category": "TT99-411a Cổ phiếu phổ thông có quyền biểu quyết"
                     },
                     "Cổ phiếu ưu đãi": {
                         "account_number": "41112",
-                        "account_type": "Equity"
+                        "account_type": "Equity",
+                        "account_category": "TT99-411b Cổ phiếu ưu đãi"
                     }
                 },
                 "Thặng dư vốn": {
                     "account_number": "4112",
-                    "account_type": "Equity"
+                    "account_type": "Equity",
+                    "account_category": "TT99-412 Thặng dư vốn"
                 },
                 "Quyền chọn chuyển đổi trái phiếu": {
                     "account_number": "4113",
-                    "account_type": "Equity"
+                    "account_type": "Equity",
+                    "account_category": "TT99-413 Quyền chọn chuyển đổi trái phiếu"
                 },
                 "Vốn khác": {
                     "account_number": "4118",
-                    "account_type": "Equity"
+                    "account_type": "Equity",
+                    "account_category": "TT99-414 Vốn khác của chủ sở hữu"
                 }
             },
             "Chênh lệch đánh giá lại tài sản": {
                 "account_number": "412",
-                "account_type": "Equity"
+                "account_type": "Equity",
+                "account_category": "TT99-416 Chênh lệch đánh giá lại tài sản"
             },
             "Chênh lệch tỷ giá hối đoái": {
                 "account_number": "413",
-                "account_type": "Equity"
+                "account_type": "Equity",
+                "account_category": "TT99-417 Chênh lệch tỷ giá hối đoái"
             },
             "Quỹ đầu tư phát triển": {
                 "account_number": "414",
-                "account_type": "Equity"
+                "account_type": "Equity",
+                "account_category": "TT99-418 Quỹ đầu tư phát triển"
             },
             "Các quỹ khác thuộc vốn chủ sở hữu": {
                 "account_number": "418",
-                "account_type": "Equity"
+                "account_type": "Equity",
+                "account_category": "TT99-419 Quỹ khác thuộc vốn chủ sở hữu"
             },
             "Cổ phiếu mua lại của chính mình": {
                 "account_number": "419",
-                "account_type": "Equity"
+                "account_type": "Equity",
+                "account_category": "TT99-415 Cổ phiếu mua lại của chính mình"
             },
             "Lợi nhuận sau thuế chưa phân phối": {
                 "account_number": "421",
                 "is_group": 1,
                 "Lợi nhuận sau thuế chưa phân phối lũy kế đến cuối năm trước": {
                     "account_number": "4211",
-                    "account_type": "Equity"
+                    "account_type": "Equity",
+                    "account_category": "TT99-420a LNST chưa phân phối lũy kế đến cuối kỳ trước"
                 },
                 "Lợi nhuận sau thuế chưa phân phối năm nay": {
                     "account_number": "4212",
-                    "account_type": "Equity"
+                    "account_type": "Equity",
+                    "account_category": "TT99-420b LNST chưa phân phối kỳ này"
                 }
             },
             "Xác định kết quả kinh doanh": {
@@ -505,18 +618,22 @@
             "root_type": "Income",
             "Doanh thu bán hàng và cung cấp dịch vụ": {
                 "account_number": "511",
-                "account_type": "Income Account"
+                "account_type": "Income Account",
+                "account_category": "TT99-B02-01 Doanh thu bán hàng và cung cấp dịch vụ"
             },
             "Doanh thu hoạt động tài chính": {
                 "account_number": "515",
-                "account_type": "Income Account"
+                "account_type": "Income Account",
+                "account_category": "TT99-B02-22 Doanh thu hoạt động tài chính"
             },
             "Các khoản giảm trừ doanh thu": {
-                "account_number": "521"
+                "account_number": "521",
+                "account_category": "TT99-B02-02 Các khoản giảm trừ doanh thu"
             },
             "Thu nhập khác": {
                 "account_number": "711",
-                "account_type": "Income Account"
+                "account_type": "Income Account",
+                "account_category": "TT99-B02-31 Thu nhập khác"
             }
         },
         "Chi phí": {
@@ -594,47 +711,57 @@
                 "is_group": 1,
                 "Giá vốn hàng bán (chi tiết)": {
                     "account_number": "6321",
-                    "account_type": "Cost of Goods Sold"
+                    "account_type": "Cost of Goods Sold",
+                    "account_category": "TT99-B02-11 Giá vốn hàng bán"
                 },
                 "Chênh lệch giá trị kho": {
                     "account_number": "6322",
-                    "account_type": "Stock Adjustment"
+                    "account_type": "Stock Adjustment",
+                    "account_category": "TT99-B02-11 Giá vốn hàng bán"
                 }
             },
             "Chi phí tài chính": {
                 "account_number": "635",
-                "account_type": "Expense Account"
+                "account_type": "Expense Account",
+                "account_category": "TT99-B02-23 Chi phí tài chính"
             },
             "Chi phí bán hàng": {
                 "account_number": "641",
                 "is_group": 1,
                 "Chi phí nhân viên": {
                     "account_number": "6411",
-                    "account_type": "Expense Account"
+                    "account_type": "Expense Account",
+                    "account_category": "TT99-B02-25 Chi phí bán hàng"
                 },
                 "Chi phí vật liệu, bao bì": {
                     "account_number": "6412",
-                    "account_type": "Expense Account"
+                    "account_type": "Expense Account",
+                    "account_category": "TT99-B02-25 Chi phí bán hàng"
                 },
                 "Chi phí dụng cụ, đồ dùng": {
                     "account_number": "6413",
-                    "account_type": "Expense Account"
+                    "account_type": "Expense Account",
+                    "account_category": "TT99-B02-25 Chi phí bán hàng"
                 },
                 "Chi phí khấu hao TSCĐ": {
                     "account_number": "6414",
-                    "account_type": "Depreciation"
+                    "account_type": "Depreciation",
+                    "account_category": "TT99-B02-25 Chi phí bán hàng"
                 },
                 "Thuế, phí, lệ phí": {
                     "account_number": "6415",
-                    "account_type": "Expense Account"
+                    "account_type": "Expense Account",
+                    "account_category": "TT99-B02-25 Chi phí bán hàng"
                 },
                 "Chi phí dịch vụ mua ngoài": {
                     "account_number": "6417",
-                    "account_type": "Expense Account"
+                    "account_type": "Expense Account",
+                    "account_category": "TT99-B02-25 Chi phí bán hàng"
                 },
                 "Chi phí bằng tiền khác": {
                     "account_number": "6418",
-                    "account_type": "Expense Account"
+                    "account_type": "Expense Account",
+                    "account_category": "TT99-B02-25 Chi phí bán hàng"
                 }
             },
             "Chi phí quản lý doanh nghiệp": {
@@ -642,40 +769,49 @@
                 "is_group": 1,
                 "Chi phí nhân viên quản lý": {
                     "account_number": "6421",
-                    "account_type": "Expense Account"
+                    "account_type": "Expense Account",
+                    "account_category": "TT99-B02-26 Chi phí quản lý doanh nghiệp"
                 },
                 "Chi phí vật liệu quản lý": {
                     "account_number": "6422",
-                    "account_type": "Expense Account"
+                    "account_type": "Expense Account",
+                    "account_category": "TT99-B02-26 Chi phí quản lý doanh nghiệp"
                 },
                 "Chi phí đồ dùng văn phòng": {
                     "account_number": "6423",
-                    "account_type": "Expense Account"
+                    "account_type": "Expense Account",
+                    "account_category": "TT99-B02-26 Chi phí quản lý doanh nghiệp"
                 },
                 "Chi phí khấu hao TSCĐ": {
                     "account_number": "6424",
-                    "account_type": "Depreciation"
+                    "account_type": "Depreciation",
+                    "account_category": "TT99-B02-26 Chi phí quản lý doanh nghiệp"
                 },
                 "Thuế, phí và lệ phí": {
                     "account_number": "6425",
-                    "account_type": "Expense Account"
+                    "account_type": "Expense Account",
+                    "account_category": "TT99-B02-26 Chi phí quản lý doanh nghiệp"
                 },
                 "Chi phí dự phòng": {
                     "account_number": "6426",
-                    "account_type": "Expense Account"
+                    "account_type": "Expense Account",
+                    "account_category": "TT99-B02-26 Chi phí quản lý doanh nghiệp"
                 },
                 "Chi phí dịch vụ mua ngoài": {
                     "account_number": "6427",
-                    "account_type": "Expense Account"
+                    "account_type": "Expense Account",
+                    "account_category": "TT99-B02-26 Chi phí quản lý doanh nghiệp"
                 },
                 "Chi phí bằng tiền khác": {
                     "account_number": "6428",
-                    "account_type": "Expense Account"
+                    "account_type": "Expense Account",
+                    "account_category": "TT99-B02-26 Chi phí quản lý doanh nghiệp"
                 }
             },
             "Chi phí khác": {
                 "account_number": "811",
-                "account_type": "Expense Account"
+                "account_type": "Expense Account",
+                "account_category": "TT99-B02-32 Chi phí khác"
             },
             "Chi phí thuế thu nhập doanh nghiệp": {
                 "account_number": "821",
@@ -684,14 +820,17 @@
                     "account_number": "8211",
                     "is_group": 1,
                     "Chi phí thuế thu nhập doanh nghiệp hiện hành theo quy định của Luật thuế thu nhập doanh nghiệp": {
-                        "account_number": "82111"
+                        "account_number": "82111",
+                        "account_category": "TT99-B02-51 Chi phí thuế TNDN hiện hành"
                     },
                     "Chi phí thuế thu nhập doanh nghiệp bổ sung theo quy định về thuế tối thiểu toàn cầu": {
-                        "account_number": "82112"
+                        "account_number": "82112",
+                        "account_category": "TT99-B02-51 Chi phí thuế TNDN hiện hành"
                     }
                 },
                 "Chi phí thuế TNDN hoãn lại": {
-                    "account_number": "8212"
+                    "account_number": "8212",
+                    "account_category": "TT99-B02-52 Chi phí thuế TNDN hoãn lại"
                 }
             }
         }
