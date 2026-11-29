@@ -97,6 +97,7 @@ const DayBookBody = z
     withReversal: z.boolean().optional(),
     limit: z.number().int().min(1).max(500).optional(),
     cursor: z.string().max(500).optional(),
+    page: z.number().int().min(1).optional(),
   })
   .strict();
 const BalanceBody = z
@@ -342,7 +343,7 @@ export const accountingReportsB16Routes: AppApiRouteContribution<Application> =
     read(
       'dayBook',
       'Day Book (R9)',
-      'The ledger lines by voucher in the order of the day, a page of whole vouchers (`limit`, 100 by default) with the footer total of the whole filter; ask the next page with `nextCursor`. In an immutable ledger `withReversal` shows the reversal lines (marked `reversal`).',
+      'The ledger lines by voucher in the order of the day, a page of whole vouchers (`limit`, 100 by default) with the footer total of the whole filter; ask the page by number (`page`, with the `nextCursor` of the page before for a cheap read); `total.vouchers` counts the vouchers of the whole filter. In an immutable ledger `withReversal` shows the reversal lines (marked `reversal`).',
       'runDayBook',
       DayBookBody,
       async (body) => dayBook(await context(), clean(body)),

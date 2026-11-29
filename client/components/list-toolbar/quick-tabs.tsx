@@ -103,7 +103,7 @@ export function ToggleChip({
       data-toggle={toggle.key}
       data-state={toggle.on ? 'on' : 'off'}
       className={cn(
-        'relative inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-[13px] whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-2',
+        'inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-[13px] whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11 pointer-coarse:px-3',
         toggle.on
           ? 'bg-accent font-medium text-accent-foreground'
           : 'bg-muted text-muted-foreground hover:text-foreground',

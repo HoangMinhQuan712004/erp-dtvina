@@ -460,7 +460,7 @@ function VatReturnScreen(): ReactElement {
     if (!sealed && live.data) setKnown(indexOf(live.data.indicators));
   }, [sealed, live.data]);
 
-  const [adjusting, setAdjusting] = useState<string | null>(null);
+  const [adjusting, setAdjusting] = useState<readonly string[] | null>(null);
   const [finalizing, setFinalizing] = useState(false);
   const taxList = useSibling('tax-statement');
   const readOnly = sealed || !canFinalize;
@@ -506,15 +506,20 @@ function VatReturnScreen(): ReactElement {
           size='compact'
           icon={FileCheck2Icon}
           tone={key === '36' || key === '40' ? 'blue' : 'green'}
-          label={t(`vatReturn.strip.${key}`)}
+          label={`${t(`vatReturn.strip.${key}`)} [${key}]`}
           value={format.money(byKey.get(key)?.value ?? 0)}
-          hint={`[${key}]`}
         />
       ))}
     </StatStrip>
   ) : null;
 
-  const adjustingItem = adjusting ? byKey.get(adjusting) : undefined;
+  const adjustingItems = (adjusting ?? []).flatMap((key) => {
+    const indicator = byKey.get(key);
+    if (!indicator) return [];
+    // A row of two figures names each by its column; a row of one needs no name.
+    const caption = adjusting && adjusting.length > 1 ? t(key === adjusting[0] ? 'vatReturn.col.value' : 'vatReturn.col.tax') : null;
+    return [{ indicator, caption }];
+  });
   const warnings = shown?.warnings ?? [];
 
   return (
@@ -634,12 +639,12 @@ function VatReturnScreen(): ReactElement {
         </ReportState>
         <History filed={filed} current={{ period: screen.period, amendment: screen.amendment }} />
       </div>
-      {adjustingItem ? (
+      {adjustingItems.length ? (
         <AdjustDialog
-          indicator={adjustingItem}
+          items={adjustingItems}
           onClose={() => setAdjusting(null)}
-          onSave={(amount, reason) => {
-            screen.setAdjustment(adjustingItem.key, amount, reason);
+          onSave={(changes, reason) => {
+            for (const change of changes) screen.setAdjustment(change.key, change.amount, reason);
             setAdjusting(null);
           }}
         />

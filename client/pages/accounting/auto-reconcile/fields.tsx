@@ -343,7 +343,7 @@ export function AutoReconcileFields(props: ScreenFieldsProps): ReactElement {
         <p className='min-h-8 text-sm leading-8'>
           {values.partyType
             ? t(`accounting.processPaymentReconciliation.options.partyType.${values.partyType}`)
-            : '—'}
+            : ''}
         </p>
       )}
     </DocField>
@@ -374,7 +374,7 @@ export function AutoReconcileFields(props: ScreenFieldsProps): ReactElement {
         />
       ) : (
         <p className='min-h-8 text-sm leading-8 break-words'>
-          {refs?.[partyType]?.[values.party ?? '']?.name ?? partyRead.data?.data.name ?? (values.party ? '' : '—')}
+          {refs?.[partyType]?.[values.party ?? '']?.name ?? partyRead.data?.data.name ?? ''}
         </p>
       )}
     </DocField>

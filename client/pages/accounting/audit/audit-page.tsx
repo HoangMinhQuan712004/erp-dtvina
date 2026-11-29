@@ -7,7 +7,7 @@ import { cn } from 'cn';
 import { FilterChip, type ReportFilter } from '#components/accounting-report/filter-bar';
 import { SelectField, Segmented, useOptionNames } from '#components/accounting-report/filters';
 import { useReportFormat } from '#components/accounting-report/format';
-import { ReportGrid, type GridColumn } from '#components/accounting-report/report-grid';
+import { ReportTable, type ReportColumn } from '#components/accounting-report/report-table';
 import { ReportPage, ReportState } from '#components/accounting-report/report-frame';
 import { ReportToolbar } from '#components/accounting-report/report-toolbar';
 import { usePeriodPresets } from '#components/data-table';
@@ -108,10 +108,11 @@ function BalancePanel({
 }): ReactElement {
   const { t } = useTranslation();
   const format = useReportFormat();
-  const columns: GridColumn<VoucherImbalance>[] = [
+  const columns: ReportColumn<VoucherImbalance>[] = [
     {
       key: 'type',
       header: t('auditBooks.col.voucherType'),
+      sort: (row) => typeName(row.voucherType),
       cell: (row) => typeName(row.voucherType),
     },
     {
@@ -121,22 +122,23 @@ function BalancePanel({
         <VoucherLink type={row.voucherType} no={row.voucherNo} number={row.voucherNumber} opener={opener} typeName={typeName} />
       ),
     },
-    { key: 'debit', header: t('auditBooks.col.totalDebit'), align: 'end', cell: (row) => format.money(row.debit) },
-    { key: 'credit', header: t('auditBooks.col.totalCredit'), align: 'end', cell: (row) => format.money(row.credit) },
+    { key: 'debit', header: t('auditBooks.col.totalDebit'), align: 'end', sort: (row) => row.debit, cell: (row) => format.money(row.debit) },
+    { key: 'credit', header: t('auditBooks.col.totalCredit'), align: 'end', sort: (row) => row.credit, cell: (row) => format.money(row.credit) },
     {
       key: 'difference',
       header: t('auditBooks.col.difference'),
       align: 'end',
+      sort: (row) => row.difference,
       cell: (row) => <span className='font-semibold text-destructive'>{format.money(row.difference)}</span>,
     },
   ];
   return (
-    <ReportGrid
-      caption={t('auditBooks.tab.balance')}
+    <ReportTable
+      tableId='accounting.reports.audit.balance'
       columns={columns}
       rows={rows}
       rowKey={(row) => `${row.voucherType}:${row.voucherNo}`}
-      rowProps={() => ({ className: 'bg-destructive/5', data: { line: 'imbalance' } })}
+      rowData={() => ({ line: 'imbalance' })}
     />
   );
 }
@@ -164,8 +166,8 @@ function InvalidPanel({
     const option = accounts.get(id);
     return option ? [option.number, option.name].filter(Boolean).join(' ') : '';
   };
-  const columns: GridColumn<InvalidEntry>[] = [
-    { key: 'date', header: t('auditBooks.col.date'), cell: (row) => format.date(row.postingDate) },
+  const columns: ReportColumn<InvalidEntry>[] = [
+    { key: 'date', header: t('auditBooks.col.date'), sort: (row) => row.postingDate, cell: (row) => format.date(row.postingDate) },
     {
       key: 'number',
       header: t('auditBooks.col.voucher'),
@@ -189,8 +191,8 @@ function InvalidPanel({
         </Link>
       ),
     },
-    { key: 'debit', header: t('auditBooks.col.debit'), align: 'end', cell: (row) => (row.debit ? format.money(row.debit) : '') },
-    { key: 'credit', header: t('auditBooks.col.credit'), align: 'end', cell: (row) => (row.credit ? format.money(row.credit) : '') },
+    { key: 'debit', header: t('auditBooks.col.debit'), align: 'end', empty: (row) => !row.debit, sort: (row) => row.debit, cell: (row) => (row.debit ? format.money(row.debit) : '') },
+    { key: 'credit', header: t('auditBooks.col.credit'), align: 'end', empty: (row) => !row.credit, sort: (row) => row.credit, cell: (row) => (row.credit ? format.money(row.credit) : '') },
     {
       key: 'reason',
       header: t('auditBooks.col.reason'),
@@ -198,12 +200,13 @@ function InvalidPanel({
     },
   ];
   return (
-    <ReportGrid
-      caption={t('auditBooks.tab.invalid')}
+    <ReportTable
+      tableId='accounting.reports.audit.invalid'
       columns={columns}
       rows={rows}
       rowKey={(row, index) => `${row.ledger}:${row.voucherNo}:${row.account}:${index}`}
-      rowProps={() => ({ className: 'bg-destructive/5', data: { line: 'invalid' } })}
+      rowData={() => ({ line: 'invalid' })}
+      cardSkip={(row, column) => (column.key === 'debit' && !row.debit) || (column.key === 'credit' && !row.credit)}
     />
   );
 }

@@ -298,12 +298,15 @@ export function SelectField({
   options,
   onChange,
   className,
+  named = false,
 }: {
   readonly label: string;
   readonly value: string;
   readonly options: readonly ChoiceOption[];
   readonly onChange: (value: string) => void;
   readonly className?: string;
+  /** The name stands in the box before the value ("Từ năm  2026"), for a row of selects whose values alone do not say which is which. */
+  readonly named?: boolean;
 }): ReactElement {
   return (
     <Select
@@ -318,6 +321,7 @@ export function SelectField({
         className={cn('w-full data-[size=default]:pointer-coarse:h-11 sm:w-auto sm:min-w-40', className)}
         data-slot='report-select'
       >
+        {named ? <span className='me-1.5 shrink-0 text-muted-foreground'>{label}</span> : null}
         <SelectValue />
       </SelectTrigger>
       <SelectContent className='w-auto min-w-(--anchor-width)'>

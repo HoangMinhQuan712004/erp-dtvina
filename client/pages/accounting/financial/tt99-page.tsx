@@ -1,3 +1,4 @@
+import { PrintButton } from '#components/print/use-print';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   FileSpreadsheetIcon,
@@ -119,8 +120,9 @@ function Tt99Screen({
     </div>
   );
 
+  // R16: the lines of the table ARE the gross and the net profit; a strip above them would say the same figures twice.
   const strip =
-    result && result.summary.length ? (
+    result && result.summary.length && !template ? (
       <StatStrip label={t(template ? 'financial.grossNet.title' : `financial.tt99.${kind}.title`)}>
         {result.summary.map((card) => (
           <StatTile
@@ -142,15 +144,31 @@ function Tt99Screen({
       description={t(template ? 'financial.grossNet.description' : `financial.tt99.${kind}.description`)}
       icon={Icon}
       readings={[
-        { term: t('financial.tt99.code'), meaning: t('financial.tt99.codeMeaning') },
-        { term: t('financial.tt99.notes'), meaning: t('financial.tt99.notesMeaning') },
+        ...(template ? [] : [{ term: t('financial.tt99.code'), meaning: t('financial.tt99.codeMeaning') }]),
         { term: t('financial.tt99.checksTerm'), meaning: t('financial.tt99.checksMeaning') },
         {
           term: t('financial.tt99.costCenterTerm'),
           meaning: t('financial.tt99.costCenterMeaning'),
         },
       ]}
-      exporting={save}
+      exporting={
+        <>
+          {template ? null : (
+            <PrintButton
+              target={{
+                kind: 'report',
+                report: `tt99.${kind}`,
+                ...(kind === 'b03' ? { method } : {}),
+                filters: body,
+                fileName: `tt99-${kind}`,
+                title: t(`financial.tt99.${kind}.title`),
+              }}
+              title={t(`financial.tt99.${kind}.title`)}
+            />
+          )}
+          {save}
+        </>
+      }
       filterBar={
         <FinancialToolbar
           kind={kind}
@@ -196,6 +214,7 @@ function Tt99Screen({
                   kind={kind}
                   result={result}
                   years={years}
+                  plain={Boolean(template)}
                   tableId={template ? 'accounting.reports.grossNet' : `accounting.reports.tt99.${kind}${kind === 'b03' ? `.${method}` : ''}`}
                 />
                 {template ? null : <ReviewNote kind={kind} />}

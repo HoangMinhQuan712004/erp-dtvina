@@ -4,7 +4,7 @@ import { useMemo, type ReactElement } from 'react';
 
 import { SelectField } from '#components/accounting-report/filters';
 import { useReportFormat } from '#components/accounting-report/format';
-import { ReportGrid, type GridColumn } from '#components/accounting-report/report-grid';
+import { ReportTable, type ReportColumn } from '#components/accounting-report/report-table';
 import { ReportPage, ReportState } from '#components/accounting-report/report-frame';
 import { ReportToolbar } from '#components/accounting-report/report-toolbar';
 import { Alert, AlertDescription } from '#components/ui/alert';
@@ -43,8 +43,8 @@ export function RatiosPage(): ReactElement {
   const result = read.data;
   const options = years.map((year) => ({ value: year.id, label: year.name }));
 
-  const columns = useMemo<GridColumn<RatioRow>[]>(() => {
-    const out: GridColumn<RatioRow>[] = [
+  const columns = useMemo<ReportColumn<RatioRow>[]>(() => {
+    const out: ReportColumn<RatioRow>[] = [
       {
         key: 'ratio',
         header: t('analysis.ratios.ratio'),
@@ -56,7 +56,6 @@ export function RatiosPage(): ReactElement {
       out.push({
         key: `y:${year.id}`,
         header: year.name,
-        label: year.name,
         align: 'end',
         cell: (row) => {
           const value = row.values[year.id];
@@ -83,18 +82,20 @@ export function RatiosPage(): ReactElement {
           main={
             <div className='flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center'>
               <SelectField
+                named
                 label={t('analysis.ratios.fromYear')}
                 value={from}
                 options={options}
                 onChange={(id) => url.set({ fromFiscalYear: id })}
-                className='sm:w-44'
+                className='sm:w-56'
               />
               <SelectField
+                named
                 label={t('analysis.ratios.toYear')}
                 value={to}
                 options={options}
                 onChange={(id) => url.set({ toFiscalYear: id === current?.id ? '' : id })}
-                className='sm:w-44'
+                className='sm:w-56'
               />
             </div>
           }
@@ -119,8 +120,8 @@ export function RatiosPage(): ReactElement {
               return rows.length ? (
                 <section key={group} data-slot={`ratios-${group}`} className='flex min-w-0 flex-col gap-2'>
                   <h2 className='text-sm font-semibold'>{t(`analysis.ratios.group.${group}`)}</h2>
-                  <ReportGrid
-                    caption={t(`analysis.ratios.group.${group}`)}
+                  <ReportTable
+                    tableId={`accounting.reports.ratios.${group}`}
                     columns={columns}
                     rows={rows}
                     rowKey={(row) => row.key}

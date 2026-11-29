@@ -22,6 +22,7 @@ import {
 } from '../accounting/repost/routes.js';
 import {
   BANK_CLEARANCE_ROUTE,
+  BANK_REPORT_ROUTE,
   BANK_RECONCILIATION_ROUTE,
   BANK_STATEMENT_ROUTE,
 } from '../accounting/bank/routes.js';
@@ -31,7 +32,7 @@ import { REQUEST_ROUTE } from '../accounting/payment-request/routes.js';
 import { OPENING_ROUTE } from '../accounting/opening/routes.js';
 import { RECONCILIATION_ROUTE } from '../accounting/reconciliation/routes.js';
 import { SUBSCRIPTION_RUNS_ROUTE } from '../accounting/recurring/routes.js';
-import { ACCOUNTING_REPORTS_GROUP } from '../accounting/reports/routes.js';
+import { ACCOUNTING_REPORT_GROUPS } from '../accounting/reports/routes.js';
 
 import { CATALOG_CONFIGS, type CatalogConfig } from './config.js';
 import {
@@ -180,6 +181,8 @@ function moduleRoute(module: CatalogModule): AppClientRouteDefinition {
                 BANK_RECONCILIATION_ROUTE,
                 BANK_STATEMENT_ROUTE,
                 BANK_CLEARANCE_ROUTE,
+                // ERPNext's Banking card holds the bank reconciliation statement too.
+                BANK_REPORT_ROUTE,
               ],
             },
             {
@@ -205,7 +208,7 @@ function moduleRoute(module: CatalogModule): AppClientRouteDefinition {
               ],
             },
             // The reports of the module (docs/design/accounting-ui.md 8, 9): a heading of their own under the documents.
-            ACCOUNTING_REPORTS_GROUP,
+            ...ACCOUNTING_REPORT_GROUPS,
           ]
         : []),
       // The invoices of the sales and the purchasing modules (docs/design/accounting-ui.md 5, 9).

@@ -1493,3 +1493,16 @@ Ba đợt liền, các màn kế toán vẫn để lọt: ngày ISO thô, UUID t
 14. **Ngăn kéo menu của máy tính bảng vẽ nhóm như nhóm gập**, không như popup của chế độ biểu tượng (`ExpandedNavigation`, xem [shell.md](shell.md)); nếu không, trạng thái gập của nhóm không nhớ được.
 
 **Trạng thái cần mở thêm trước khi báo xong:** mở rộng một dòng bảng và xem chỗ giữ chữ của từng ô; lập chứng từ thiếu điều kiện máy chủ đòi (chiều bắt buộc, tài khoản bị khoá) rồi xem lỗi nằm ở dòng nào; bật rồi tắt công tắc cài đặt mà màn đọc, và xem màn có thật sự đổi.
+
+## Báo cáo kế toán: sáu luật chủ app đã chốt (U11-P2, 2026-11-30)
+
+Mỗi luật nằm ở một component gốc; màn báo cáo mới không phải nhớ.
+
+1. **Mọi báo cáo dài đọc từng trang theo SỐ, kể cả Sổ nhật ký.** Không "Tải thêm", không `IntersectionObserver`: `usePagedReport` (trang và cỡ trang nằm trên URL, `useReportPaging` và `backToFirstPage` khi đổi bộ lọc). Báo cáo trả cả bảng một lần (Số dư theo chiều) thì không có bộ chọn trang; báo cáo máy chủ cắt (Tổng hợp công nợ, Sổ nhật ký) đếm tổng của cả bộ lọc để vẽ số trang.
+2. **Bảng phẳng của báo cáo là `DataTable`, không dựng bảng tay.** `ReportGrid` đã gỡ; dùng `ReportTable` (`#components/accounting-report/report-table`): cột khai bằng `ReportColumn` (`header` là chuỗi, `align`, `cell`, `total`, `sort`, `hideRank`), dòng tổng thành `bottomLines` tông `grand`, thẻ điện thoại dựng sẵn. Bảng này có đường kẻ cột, đầu dính, kéo giãn và ẩn cột như mọi bảng khác.
+3. **Cột không có gì để nói thì không vẽ.** Cột rỗng ở mọi dòng của trang (Đối tượng, Diễn giải, Thuyết minh, Mã số của R16) bị bỏ, để chỗ cho cột có chữ. Cột chi tiết khai `hideRank` để tự rút khi chật; cột đáp án (số dư cuối, tổng) không bao giờ rút. Cùng luật ở thẻ điện thoại: ô trống không vẽ nhãn.
+4. **Mỗi dòng một hành động, một lý do.** Dòng tờ khai có hai số (giá trị và thuế) chỉ có MỘT nút "Chỉnh", hộp thoại có một ô cho mỗi số và MỘT lý do. Không đặt hai nút giống nhau cạnh nhau trong một dòng.
+5. **Hai ô chọn cạnh nhau cùng hình thì phải có nhãn.** Ô chọn của thanh lọc báo cáo truyền `named` (`SelectField`): nhãn hiện như tiền tố mờ trong ô ("Năm: 2026"), vì hai ô "2026" không phân biệt được. Dải số liệu (`StatStrip`) dùng 2 hoặc 4 thẻ, không 3 (hai cột dưới 56rem, thẻ lẻ cuối chiếm cả hàng).
+6. **Nút bật tắt trong thanh công cụ cao 44px trên màn cảm ứng** (`ToggleChip`: `pointer-coarse:h-11`), không dùng vùng bấm ẩn bằng `::after`, vì ô cao 28px hiện ra vẫn là ô nhỏ. Ô "Dự án" ở dòng chứng từ chỉ hiện khi công ty bật chiều kế toán (hoặc dòng đã có dự án), ở mọi màn nhập: tắt cài đặt thì ô biến mất cùng các chiều khác.
+
+**Trạng thái cần mở trước khi báo xong một báo cáo:** Sổ nhật ký trang 1, trang 2, đổi cỡ trang, đổi bộ lọc (về trang 1) ở 1440/1024/768/390; một trang mà Đối tượng và Diễn giải đều trống; Lãi gộp và lãi ròng, Tổng hợp công nợ, Số dư theo chiều ở bốn bề rộng, sáng và tối (không cuộn ngang ở 768); tờ khai GTGT: bấm "Chỉnh" ở một dòng hai số và ở một dòng một số, lưu với lý do rỗng (bị chặn) rồi có lý do; thanh bên ở 1440 và ngăn kéo 768 (nhóm báo cáo gập đúng, tối đa hai tầng); thanh công cụ báo cáo trên màn cảm ứng đo cao nút bật tắt bằng script.

@@ -6,7 +6,7 @@ import { Link, useResolvedPath } from 'react-router';
 import { FilterChip, type ReportFilter } from '#components/accounting-report/filter-bar';
 import { ChipList, ChipPicker, SelectField, SwitchFilter } from '#components/accounting-report/filters';
 import { useReportFormat } from '#components/accounting-report/format';
-import { ReportGrid, type GridColumn } from '#components/accounting-report/report-grid';
+import { ReportTable, type ReportColumn } from '#components/accounting-report/report-table';
 import { ReportPage, ReportState } from '#components/accounting-report/report-frame';
 import { ReportToolbar } from '#components/accounting-report/report-toolbar';
 import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
@@ -77,33 +77,28 @@ export function DimensionBalancePage(): ReactElement {
   const tooMany = read.failure?.reason === 'ACCOUNTING_REPORT_TOO_MANY_DIMENSION_VALUES';
   const raw = dimension.startsWith('dimension');
 
-  const columns = useMemo<GridColumn<Row>[]>(() => {
-    const out: GridColumn<Row>[] = [
+  const columns = useMemo<ReportColumn<Row>[]>(() => {
+    const out: ReportColumn<Row>[] = [
       {
         key: 'account',
         header: t('analysis.col.account'),
         title: true,
+        fit: 280,
+        min: 200,
         total: t('analysis.total'),
         cell: (row) => (
           <span style={{ paddingInlineStart: `${row.indent * 12}px` }} className={row.isGroup ? 'font-semibold' : undefined}>
-            <span className='me-1.5 tabular-nums'>{row.accountNumber}</span>
-            <span>{row.name}</span>
+            {[row.accountNumber, row.name].filter(Boolean).join(' ')}
           </span>
         ),
       },
     ];
-    for (const column of result?.columns ?? []) {
+    // The total and the account stay; the values of the dimension leave from the last when the place is narrow.
+    for (const [position, column] of (result?.columns ?? []).entries()) {
       out.push({
         key: `v:${column.key}`,
-        label: raw ? `${chosen?.label ?? ''} ${column.label}` : column.label,
-        header: raw ? (
-          <span className='flex flex-col items-end'>
-            <span className='font-normal'>{chosen?.label}</span>
-            <span>{column.label}</span>
-          </span>
-        ) : (
-          column.label
-        ),
+        hideRank: position + 1,
+        header: raw ? `${chosen?.label ?? ''} ${column.label}`.trim() : column.label,
         align: 'end',
         total: format.money(result?.total[column.key] ?? 0),
         cell: (row) => {
@@ -227,18 +222,20 @@ export function DimensionBalancePage(): ReactElement {
           main={
             <div className='flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center'>
               <SelectField
+                named
                 label={t('analysis.filters.fiscalYear')}
                 value={fiscalYear}
                 options={years.map((year) => ({ value: year.id, label: year.name }))}
                 onChange={(id) => url.set({ fiscalYear: id === current?.id ? '' : id })}
-                className='sm:w-44'
+                className='sm:w-56'
               />
               <SelectField
+                named
                 label={t('analysis.filters.dimension')}
                 value={dimension}
                 options={choices.map((choice) => ({ value: choice.value, label: choice.label }))}
                 onChange={(value) => url.set({ dimension: value === 'costCenter' ? '' : value, dimensionValues: [] })}
-                className='sm:w-48'
+                className='sm:w-64'
               />
             </div>
           }
@@ -271,12 +268,12 @@ export function DimensionBalancePage(): ReactElement {
             onClearFilters={url.clear}
           >
             {result ? (
-              <ReportGrid
-                caption={t('analysis.dimensionBalance.title')}
+              <ReportTable
+                tableId='accounting.reports.dimensionBalance'
                 columns={columns}
                 rows={result.rows}
                 rowKey={(row) => row.account}
-                rowProps={(row) => ({ className: row.isGroup ? 'bg-muted/30' : undefined, data: { account: row.accountNumber ?? '' } })}
+                rowData={(row) => ({ account: row.accountNumber ?? '' })}
                 cardSkip={(row, column) => column.key.startsWith('v:') && !row.values[column.key.slice(2)]}
               />
             ) : null}

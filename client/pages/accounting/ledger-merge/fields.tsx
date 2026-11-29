@@ -31,6 +31,7 @@ import type { ScreenFieldsProps } from '../doc-screen/types.js';
 import { useRunJob, useWhileRunning } from '../doc-screen/use-run.js';
 import { MERGE_KEY, MERGE_LINES, ROOT_TYPES } from './config.js';
 import {
+  mergeErrorText,
   mergeAction,
   mergeCounts,
   mergeTaskStatus,
@@ -354,7 +355,7 @@ export function LedgerMergeFields(props: ScreenFieldsProps): ReactElement {
             data-slot='merge-error'
             className='col-span-full max-h-48 overflow-auto rounded-lg bg-card p-3 text-xs break-words whitespace-pre-wrap'
           >
-            {row.values.error}
+            {mergeErrorText(row.values.error, t)}
           </pre>
         ) : null
       }

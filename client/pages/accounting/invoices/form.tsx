@@ -493,7 +493,7 @@ export function InvoiceForm({
             : undefined,
         });
       })}
-      {kit.lineField(table, 'project')
+      {kit.projectOn && kit.lineField(table, 'project')
         ? kit.stripCell(table, row, 'project', index)
         : null}
     </>

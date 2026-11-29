@@ -5,7 +5,7 @@ import { useMemo, type ReactElement } from 'react';
 import { FilterChip, type ReportFilter } from '#components/accounting-report/filter-bar';
 import { SelectField, SwitchFilter } from '#components/accounting-report/filters';
 import { useReportFormat } from '#components/accounting-report/format';
-import { ReportGrid, type GridColumn } from '#components/accounting-report/report-grid';
+import { ReportTable, type ReportColumn } from '#components/accounting-report/report-table';
 import { ReportPage, ReportState } from '#components/accounting-report/report-frame';
 import { ReportToolbar } from '#components/accounting-report/report-toolbar';
 import { useFinancialRead, useFiscalYears } from '../financial/use-financial.js';
@@ -54,7 +54,7 @@ export function ProfitabilityPage(): ReactElement {
   const read = useFinancialRead<Result>('accounting/reports/profitability', body);
   const result = read.data;
 
-  const columns: GridColumn<Row>[] = [
+  const columns: ReportColumn<Row>[] = [
     {
       key: 'label',
       header: choices.find((choice) => choice.value === basedOn)?.label ?? '',
@@ -73,6 +73,7 @@ export function ProfitabilityPage(): ReactElement {
       key: 'income',
       header: t('analysis.profitability.income'),
       align: 'end',
+      sort: (row) => row.income,
       total: result ? format.money(result.total.income) : '',
       cell: (row) => format.money(row.income),
     },
@@ -80,6 +81,7 @@ export function ProfitabilityPage(): ReactElement {
       key: 'expense',
       header: t('analysis.profitability.expense'),
       align: 'end',
+      sort: (row) => row.expense,
       total: result ? format.money(result.total.expense) : '',
       cell: (row) => format.money(row.expense),
     },
@@ -87,6 +89,7 @@ export function ProfitabilityPage(): ReactElement {
       key: 'profit',
       header: t('analysis.profitability.profit'),
       align: 'end',
+      sort: (row) => row.profit,
       total: result ? format.money(result.total.profit) : '',
       cell: (row) => (
         <span className={row.profit < 0 ? 'text-destructive' : undefined}>{format.money(row.profit)}</span>
@@ -96,6 +99,7 @@ export function ProfitabilityPage(): ReactElement {
       key: 'margin',
       header: t('analysis.profitability.margin'),
       align: 'end',
+      sort: (row) => row.margin,
       total: result && result.total.income ? `${format.money((result.total.profit / result.total.income) * 100)}%` : '',
       cell: (row) => (row.margin === null ? t('analysis.none') : `${format.money(row.margin)}%`),
     },
@@ -132,18 +136,20 @@ export function ProfitabilityPage(): ReactElement {
           main={
             <div className='flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center'>
               <SelectField
+                named
                 label={t('analysis.filters.fiscalYear')}
                 value={fiscalYear}
                 options={years.map((year) => ({ value: year.id, label: year.name }))}
                 onChange={(id) => url.set({ fiscalYear: id === current?.id ? '' : id })}
-                className='sm:w-44'
+                className='sm:w-56'
               />
               <SelectField
+                named
                 label={t('analysis.profitability.basedOn')}
                 value={basedOn}
                 options={choices.map((choice) => ({ value: choice.value, label: choice.label }))}
                 onChange={(value) => url.set({ basedOn: value === 'costCenter' ? '' : value })}
-                className='sm:w-48'
+                className='sm:w-64'
               />
             </div>
           }
@@ -166,8 +172,8 @@ export function ProfitabilityPage(): ReactElement {
         onClearFilters={url.clear}
       >
         {result ? (
-          <ReportGrid
-            caption={t('analysis.profitability.title')}
+          <ReportTable
+            tableId='accounting.reports.profitability'
             columns={columns}
             rows={result.rows}
             rowKey={(row, index) => `${row.key ?? 'none'}:${index}`}

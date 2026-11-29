@@ -359,8 +359,14 @@ export class LedgerMergeService {
       });
     } catch (error) {
       const knex = await this.connection.client<Knex>();
+      const text = error instanceof Error ? error.message : String(error);
+      // A refusal of the rules carries its reason code: the row keeps it in front of the English text ("CODE: message") so the
+      // screen can say the reason in the viewer's language (`docs.errors.<code>`) and fall back to the text.
+      const reason = (error as { reason?: unknown } | null)?.reason;
       const message =
-        error instanceof Error ? error.message : String(error);
+        typeof reason === 'string' && /^ACCOUNTING_[A-Z0-9_]+$/u.test(reason)
+          ? `${reason}: ${text}`
+          : text;
       await knex(ROWS_TABLE)
         .where({ id: claim.id, merged: false })
         .where('claimed_at', claim.claimedAt)

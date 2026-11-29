@@ -147,7 +147,7 @@ export function DeductionsTable(props: TableProps): ReactElement {
     DEDUCTION_RULES,
     props,
   );
-  const { active: dimensions } = useDimensions();
+  const { active: dimensions, enabled: dimensionsOn } = useDimensions();
   /** A dimension or project cell of a row's details, in the frame's field (a dimension is called by its own name). */
   const detail = (
     row: LineDraft,
@@ -228,18 +228,20 @@ export function DeductionsTable(props: TableProps): ReactElement {
       }
       renderExpansion={
         // The dimensions and the project of the row, in its details, not columns (ERPNext shows them in the row's form).
-        dimensions.length || fieldOf('project')
+        dimensions.length || (dimensionsOn && fieldOf('project'))
           ? (row, index) => (
               <>
                 {dimensions.map((item) =>
                   detail(row, index, `dimension${item.slot}`, item.label),
                 )}
-                {detail(
-                  row,
-                  index,
-                  'project',
-                  t('accounting.dimension.fields.project'),
-                )}
+                {dimensionsOn
+                  ? detail(
+                      row,
+                      index,
+                      'project',
+                      t('accounting.dimension.fields.project'),
+                    )
+                  : null}
               </>
             )
           : undefined
@@ -265,7 +267,7 @@ export function TaxesTable(props: TableProps): ReactElement {
     TAX_RULES,
     props,
   );
-  const { active: dimensions } = useDimensions();
+  const { active: dimensions, enabled: dimensionsOn } = useDimensions();
   const columns = useMemo<readonly DocLineColumn[]>(
     () => [
       {
@@ -356,7 +358,7 @@ export function TaxesTable(props: TableProps): ReactElement {
         {typed('description')}
         {typed('costCenter')}
         {dimensions.map((item) => typed(`dimension${item.slot}`))}
-        {typed('project')}
+        {dimensionsOn ? typed('project') : null}
         {included ? (
           <DocSwitchField
             label={t(included.title)}

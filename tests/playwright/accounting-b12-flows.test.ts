@@ -135,9 +135,18 @@ for (const profile of profiles)
 
       const pick = async (name: string, text: string) => {
         await page.getByRole('combobox', { name, exact: true }).click();
-        if (text) await page.keyboard.type(text);
-        await expect(page.getByRole('option').first()).toBeVisible({ timeout: 15_000 });
-        await page.getByRole('option').first().click();
+        if (text) {
+          // On touch the list opens in a sheet whose search box is not focused by itself; on the mouse the typing lands in the list.
+          const search = page.getByRole('combobox', { name: 'Gõ mã hoặc tên' });
+          if (await search.isVisible()) await search.fill(text);
+          else await page.keyboard.type(text);
+        }
+        // The list filters after the typing: wait for the option that carries the text, not for the first one (the unfiltered list's).
+        const option = text
+          ? page.getByRole('option', { name: text }).first()
+          : page.getByRole('option').first();
+        await expect(option).toBeVisible({ timeout: 15_000 });
+        await option.click();
       };
       const template = page.getByRole('combobox', { name: 'Mẫu thuế và phí', exact: true });
 

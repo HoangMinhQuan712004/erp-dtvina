@@ -156,7 +156,7 @@ export function JournalFields({
   related,
 }: JournalFieldsProps): ReactElement {
   const { t, i18n } = useTranslation();
-  const { active: dimensions } = useDimensions();
+  const { active: dimensions, enabled: dimensionsOn } = useDimensions();
   const api = useApiClient();
   const language = i18n.language;
   const accounts = useCompanyAccounts();
@@ -786,7 +786,8 @@ export function JournalFields({
         typed('partyType'),
         typed('costCenter'),
         ...dimensions.map((item) => typed(`dimension${item.slot}`)),
-        typed('project'),
+        // The project follows the company's setting for the dimensions beside it; a line that holds one still shows it.
+        dimensionsOn || v.project ? typed('project') : null,
         typed('bankAccount'),
         typed('referenceType'),
         typed('referenceName'),

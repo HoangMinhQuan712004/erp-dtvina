@@ -44,7 +44,7 @@ test('November 2026: the figures, an adjustment with a reason, the drill into th
   // 2
   await page.locator('[data-slot=vat-adjust]').first().click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Số điều chỉnh').fill('1000');
+  await dialog.getByLabel('Số điều chỉnh của [23]').fill('1000');
   await dialog.getByRole('button', { name: 'Lưu điều chỉnh' }).click();
   await expect(dialog.getByText('Hãy ghi lý do điều chỉnh.')).toBeVisible();
   await dialog.getByLabel('Lý do').fill('Hoá đơn nhận muộn');

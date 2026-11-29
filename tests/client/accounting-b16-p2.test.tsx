@@ -156,14 +156,19 @@ describe('the VAT return screen', () => {
     expect(screen.getAllByText(enUS.vatReturn.label['36']).length).toBeGreaterThan(0);
   });
 
-  it('adjusts an indicator only with a reason, and sends the adjustment in the next request', async () => {
+  it('adjusts a row of two figures with ONE button and ONE reason, and sends both adjustments in the next request', async () => {
     const user = userEvent.setup();
     await render('/accounting/reports/vat-return?period=2026-11');
     await screen.findAllByText('5,162,000');
-    const open = document.querySelector('[data-slot=vat-adjust]') as HTMLElement;
-    await user.click(open);
+    // One button for [23] and [24] together (the table and the phone card each draw it), never one for each.
+    const buttons = [...document.querySelectorAll<HTMLElement>('[data-slot=vat-adjust]')];
+    const pair = buttons.find((button) => button.getAttribute('aria-label')?.includes('[23]'));
+    expect(pair?.getAttribute('aria-label')).toContain('[24]');
+    expect(buttons.filter((button) => button.getAttribute('aria-label')?.includes('[24]')).every((button) => button.getAttribute('aria-label')?.includes('[23]'))).toBe(true);
+    await user.click(pair as HTMLElement);
     const dialog = await screen.findByRole('dialog');
-    await user.type(within(dialog).getByLabelText(enUS.vatReturn.adjust.amount), '1000');
+    await user.type(within(dialog).getByLabelText('Adjustment of [23]'), '1000');
+    await user.type(within(dialog).getByLabelText('Adjustment of [24]'), '80');
     await user.click(within(dialog).getByRole('button', { name: enUS.vatReturn.adjust.save }));
     // No reason: the dialog stays and says so.
     expect(await within(dialog).findByText(enUS.vatReturn.adjust.reasonRequired)).toBeInTheDocument();
@@ -171,7 +176,10 @@ describe('the VAT return screen', () => {
     await user.click(within(dialog).getByRole('button', { name: enUS.vatReturn.adjust.save }));
     await waitFor(() => {
       const last = sent.at(-1)?.body.manual as { adjustments: Record<string, { amount: number; reason: string }> } | undefined;
-      expect(Object.values(last?.adjustments ?? {})).toEqual([{ amount: 1000, reason: 'Late invoice' }]);
+      expect(last?.adjustments).toEqual({
+        '23': { amount: 1000, reason: 'Late invoice' },
+        '24': { amount: 80, reason: 'Late invoice' },
+      });
     });
   });
 
@@ -219,21 +227,37 @@ const voucher = (no: string, debit: number) => ({
 });
 
 describe('the Day Book', () => {
-  it('asks the next page by the cursor of the last and says the total of the whole period', async () => {
+  it('reads a page by number, asks the next page with the cursor of the last, and says the total of the whole period', async () => {
+    const total = { debit: 300, credit: 300, lines: 4, vouchers: 150 };
     dayBook = (body) =>
-      body.cursor
-        ? { vouchers: [voucher('2', 200)], total: { debit: 300, credit: 300, lines: 4 }, nextCursor: null, immutable: false }
-        : { vouchers: [voucher('1', 100)], total: { debit: 300, credit: 300, lines: 4 }, nextCursor: 'c1', immutable: false };
+      body.page === 2
+        ? { vouchers: [voucher('2', 200)], total, nextCursor: null, page: 2, immutable: false }
+        : { vouchers: [voucher('1', 100)], total, nextCursor: 'c1', page: 1, immutable: false };
     const user = userEvent.setup();
     await render('/accounting/reports/day-book?from=2026-11-01&to=2026-11-30');
     expect(await screen.findAllByText(/HD-1/u)).not.toHaveLength(0);
     expect(screen.queryByText(/HD-2/u)).toBeNull();
-    const more = await screen.findByRole('button', { name: /Load more/u });
-    await user.click(more);
+    // No "Load more" anywhere: the pages are numbered.
+    expect(screen.queryByRole('button', { name: /Load more/u })).toBeNull();
+    await user.click(await screen.findByRole('button', { name: 'Page 2' }));
     expect(await screen.findAllByText(/HD-2/u)).not.toHaveLength(0);
     const asked = sent.filter((row) => row.path.endsWith('/reports/dayBook'));
-    expect(asked.some((row) => row.body.cursor === 'c1')).toBe(true);
+    expect(asked.some((row) => row.body.page === 2 && row.body.cursor === 'c1')).toBe(true);
     expect(screen.getAllByText('300').length).toBeGreaterThan(0);
+  });
+
+  it('draws no column of the party or the description when no line of the page has one', async () => {
+    dayBook = () => ({
+      vouchers: [voucher('1', 100)],
+      total: { debit: 100, credit: 100, lines: 2, vouchers: 1 },
+      nextCursor: null,
+      page: 1,
+      immutable: false,
+    });
+    await render('/accounting/reports/day-book?from=2026-11-01&to=2026-11-30');
+    expect(await screen.findAllByText(/HD-1/u)).not.toHaveLength(0);
+    expect(screen.queryByRole('columnheader', { name: enUS.auditBooks.col.party })).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: enUS.auditBooks.col.remarks })).toBeNull();
   });
 });
 

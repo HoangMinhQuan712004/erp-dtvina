@@ -17,7 +17,6 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
-import { BANK_REPORT_ROUTE } from '../bank/routes.js';
 import { FINANCIAL_REPORT_GROUPS, GROSS_NET_ROUTE } from '../financial/routes.js';
 
 type Loader = () => Promise<{ default: () => React.ReactElement }>;
@@ -271,43 +270,42 @@ export const PARTY_SUMMARY_ROUTE = analysis(
   false,
 );
 
-/** The "Báo cáo" heading of the Kế toán module. */
-export const ACCOUNTING_REPORTS_GROUP: AppClientRouteDefinition = {
-  name: 'accountingReports',
-  navigation: { title: 'accountingReports.menu' },
-  // The order of the module's home: the books, then the debts, then the tax.
-  children: [
-    GENERAL_LEDGER_ROUTE,
-    TRIAL_BALANCE_ROUTE,
-    BANK_REPORT_ROUTE,
-    // Folds of their own (shell.md, "Nhóm Kế toán"): the debts, the tax, the statements, the profits, the checks of the books.
-    {
-      name: 'accountingPartyReports',
-      navigation: { title: 'analysis.groups.party' },
-      children: [AGING_RECEIVABLE_ROUTE, AGING_PAYABLE_ROUTE, PARTY_LEDGER_ROUTE, PARTY_SUMMARY_ROUTE],
-    },
-    {
-      name: 'accountingTaxReports',
-      navigation: { title: 'analysis.groups.tax' },
-      children: [TAX_STATEMENT_ROUTE, VAT_RETURN_ROUTE],
-    },
-    // The statements of the account tree take the gross and net profit (R16) and the ratios (R15), as ERPNext's "Financial Statements".
-    ...FINANCIAL_REPORT_GROUPS.map((group) =>
-      group.name === 'accountingFinancialReports'
-        ? { ...group, children: [...(group.children ?? []), GROSS_NET_ROUTE, RATIOS_ROUTE] }
-        : group,
-    ),
-    {
-      name: 'accountingAnalysisReports',
-      navigation: { title: 'analysis.groups.analysis' },
-      children: [PROFITABILITY_ROUTE, DIMENSION_BALANCE_ROUTE],
-    },
-    {
-      name: 'accountingBookChecks',
-      navigation: { title: 'analysis.groups.books' },
-      children: [DAY_BOOK_ROUTE, AUDIT_ROUTE],
-    },
-  ],
-};
+/**
+ * The reports of the Kế toán module: sibling groups of the module's menu, each one tier of entries (group, then entry), the way ERPNext's
+ * Accounting workspace sets its report cards side by side. They used to sit in a "Báo cáo" heading with folds inside it, three tiers
+ * deep and mixed (some entries straight under the heading, some inside a fold); `shell.md`, "Báo cáo: các nhóm ngang hàng".
+ */
+export const ACCOUNTING_REPORT_GROUPS: readonly AppClientRouteDefinition[] = [
+  // ERPNext "Financial Statements" card: the ledger and the trial balance with the checks of the books.
+  {
+    name: 'accountingBookReports',
+    navigation: { title: 'analysis.groups.books' },
+    children: [GENERAL_LEDGER_ROUTE, TRIAL_BALANCE_ROUTE, DAY_BOOK_ROUTE, AUDIT_ROUTE],
+  },
+  // "Receivables & Payables".
+  {
+    name: 'accountingPartyReports',
+    navigation: { title: 'analysis.groups.party' },
+    children: [AGING_RECEIVABLE_ROUTE, AGING_PAYABLE_ROUTE, PARTY_LEDGER_ROUTE, PARTY_SUMMARY_ROUTE],
+  },
+  // "Tax & Compliance".
+  {
+    name: 'accountingTaxReports',
+    navigation: { title: 'analysis.groups.tax' },
+    children: [TAX_STATEMENT_ROUTE, VAT_RETURN_ROUTE],
+  },
+  // The statements of the account tree, with the ratios (R15), as ERPNext's "Financial Statements".
+  ...FINANCIAL_REPORT_GROUPS.map((group) =>
+    group.name === 'accountingFinancialReports'
+      ? { ...group, children: [...(group.children ?? []), RATIOS_ROUTE] }
+      : group,
+  ),
+  // "Registers & Profitability": the gross and net profit (R16), the profitability (R14) and the balances by dimension (R13).
+  {
+    name: 'accountingAnalysisReports',
+    navigation: { title: 'analysis.groups.analysis' },
+    children: [GROSS_NET_ROUTE, PROFITABILITY_ROUTE, DIMENSION_BALANCE_ROUTE],
+  },
+];
 
 export type { AppClientRouteContribution };

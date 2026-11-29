@@ -5554,7 +5554,7 @@ const zhCN: AppResource = {
     retry: '重试',
     someone: '某人',
     backToList: '返回{{list}}',
-    stepDone: '{{step}}：已完成',
+    stepDone: '已完成：{{step}}',
     stepFailed: '无法执行此步骤，请刷新后重试。',
     duplicated: '已创建副本',
     duplicateFailed: '无法创建副本。',

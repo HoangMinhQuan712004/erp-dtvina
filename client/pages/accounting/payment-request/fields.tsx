@@ -22,6 +22,7 @@ import { Button } from '#components/ui/button';
 import { dayText } from '#lib/day-text';
 
 import { formatAmount, type LineDraft } from '../../catalogs/form-model.js';
+import { useDimensions } from '../dimensions/use-dimensions.js';
 import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { useScreenCells } from '../doc-screen/cells.js';
 import { textOf } from '../doc-screen/text.js';
@@ -69,6 +70,7 @@ export function PaymentRequestFields(props: ScreenFieldsProps): ReactElement {
     idPrefix,
   });
   const values = draft.values;
+  const { enabled: dimensionsOn } = useDimensions();
   const rows = draft.lines[REQUEST_LINES] ?? [];
   const [mailing, setMailing] = useState(false);
 
@@ -316,7 +318,7 @@ export function PaymentRequestFields(props: ScreenFieldsProps): ReactElement {
               : null}
             {cells.head('bankAccount', { span: 2 })}
             {cells.head('costCenter', { span: 2 })}
-            {cells.head('project', { span: 2 })}
+            {dimensionsOn || values.project ? cells.head('project', { span: 2 }) : null}
           </DocGrid>
           {sendOpen ? (
             <DocFold

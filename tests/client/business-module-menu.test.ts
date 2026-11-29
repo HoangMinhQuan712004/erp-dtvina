@@ -64,7 +64,12 @@ describe('business module menus', () => {
       'accountingBankWork',
       'accountingTools',
       'accountingAutomation',
-      'accountingReports',
+      'accountingBookReports',
+      'accountingPartyReports',
+      'accountingTaxReports',
+      'accountingFinancialReports',
+      'accountingTt99Reports',
+      'accountingAnalysisReports',
       'accountingCatalogs',
     ]);
     expect(groupNames('sales')).toEqual(['salesDocuments', 'salesCatalogs']);

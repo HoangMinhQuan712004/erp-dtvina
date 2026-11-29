@@ -73,3 +73,18 @@ export function rowQuery(
     exclude: taken.join(','),
   };
 }
+
+/**
+ * The reason a row of the merge was refused, in the viewer's language: the server keeps "CODE: message" for a refusal of the rules
+ * (`ledger-merge.ts`), and the code has its words under `docs.errors`; a text with no code (an old row, an unexpected failure) is shown as it is.
+ */
+export function mergeErrorText(
+  raw: string,
+  t: (key: string, options?: Record<string, unknown>) => string,
+): string {
+  const match = /^(ACCOUNTING_[A-Z0-9_]+): ([\s\S]*)$/u.exec(raw);
+  if (!match) return raw;
+  const key = `docs.errors.${match[1]}`;
+  const words = t(key, { defaultValue: match[2] });
+  return words === key ? (match[2] ?? raw) : words;
+}

@@ -92,15 +92,23 @@ const made: { type: string; id: string }[] = [];
 let customer = '';
 let invoice = '';
 let typeId = '';
+let typeName = '';
+let customerName = '';
 
 test.describe.configure({ mode: 'serial' });
 
 test.beforeAll(async ({ browser }) => {
   const page = await browser.newPage();
   await signIn(page);
-  const customers = (await allOf(page, 'customer')).filter((row) => row.active !== false && String(row.name).startsWith('[e2e]'));
-  expect(customers.length, 'an [e2e] customer must exist').toBeGreaterThan(0);
-  customer = customers[0]!.id as string;
+  // The flow makes its own customer and dunning type (a turned-off or missing sample record made the setup fail); both are turned off at the end.
+  const stamp = Date.now();
+  customerName = `[e2e] Khách nhắc nợ ${stamp}`;
+  typeName = `[e2e] Nhắc nợ ${stamp}`;
+  const made1 = await write(page, 'post', 'documents/customer/records', {
+    values: { name: customerName, customerType: 'company' },
+  });
+  customer = made1.id as string;
+  made.push({ type: 'customer', id: customer });
   const item = ((await get(page, 'documents/item/records?limit=1')).items as Row[])[0]!.id;
   const bill = await write(page, 'post', 'documents/salesInvoice/records', {
     values: { postingDate: '2026-09-01', dueDate: '2026-10-15', customer, remarks: '[e2e] b13 flows' },
@@ -109,16 +117,29 @@ test.beforeAll(async ({ browser }) => {
   invoice = bill.id as string;
   made.push({ type: 'salesInvoice', id: invoice });
   await write(page, 'post', `documents/salesInvoice/records/${invoice}/transitions/submit`, {});
-  const types = (await allOf(page, 'dunningType')).filter((row) => row.active !== false && String(row.name).startsWith('[e2e]'));
-  expect(types.length, 'an [e2e] dunning type must exist').toBeGreaterThan(0);
-  typeId = types[0]!.id as string;
+  // The fee and the interest are collected on an income account: a ledger account of the income root.
+  const income = (await allOf(page, 'account')).find((row) => row.rootType === 'income' && !row.isGroup && row.active !== false);
+  expect(income, 'an income ledger account must exist').toBeTruthy();
+  const type = await write(page, 'post', 'documents/dunningType/records', {
+    values: { name: typeName, dunningFee: 50_000, rateOfInterest: 10, incomeAccount: income!.id },
+  });
+  typeId = type.id as string;
+  made.push({ type: 'dunningType', id: typeId });
   await page.close();
 });
 
 test.afterAll(async ({ browser }) => {
   const page = await browser.newPage();
   await signIn(page);
-  for (const item of made.reverse()) await undo(page, item.type, item.id);
+  for (const item of made.reverse()) {
+    // A document is cancelled or removed; a catalog record is turned off (it cannot be removed once used).
+    if (item.type === 'customer' || item.type === 'dunningType')
+      await page.request.put(`${applicationUrl}/api/documents/${item.type}/records/${item.id}/active`, {
+        data: { active: false },
+        headers: writeHeaders(),
+      });
+    else await undo(page, item.type, item.id);
+  }
   await page.close();
 });
 
@@ -130,7 +151,7 @@ test('an overdue invoice becomes an approved dunning that collects its fee and i
   await expect(dialog(page).getByText('15/10/2026')).toBeVisible({ timeout: 20_000 });
   await expect(dialog(page).getByRole('link', { name: /HDB-/u })).toBeVisible();
   await dialog(page).getByText('Chọn loại nhắc nợ (dunning type)').click();
-  await page.getByRole('option', { name: /\[e2e\]/u }).first().click();
+  await page.getByRole('option', { name: typeName }).first().click();
   // The type's fee and rate fill the cells and the totals follow.
   const type = await get(page, `documents/dunningType/records/${typeId}`);
   await expect(dialog(page).locator('[data-doc-field=dunningFee] input')).not.toHaveValue('', { timeout: 10_000 });
@@ -139,8 +160,11 @@ test('an overdue invoice becomes an approved dunning that collects its fee and i
   await expect(page).toHaveURL(/dunnings\/[0-9a-f-]{36}/u, { timeout: 20_000 });
   const dunning = idOfUrl(page);
   made.push({ type: 'dunning', id: dunning });
+  // The approval is a step of its own after the save: wait for the record to say so.
+  await expect
+    .poll(async () => (await get(page, `documents/dunning/records/${dunning}`)).status, { timeout: 20_000 })
+    .toBe('approved');
   const record = await get(page, `documents/dunning/records/${dunning}`);
-  expect(record.status).toBe('approved');
   expect(Number(record.totalOutstanding)).toBe(2_000_000);
   // The approved notice offers the receipt (the mark and the letter sit in its menu when the width is short).
   await expect(page.getByRole('button', { name: 'Tạo phiếu thu' }).first()).toBeVisible();
@@ -177,8 +201,8 @@ test('an automatic reconciliation is saved and approved, and says it cannot run 
   await dialog(page).getByText('Chọn', { exact: true }).first().click();
   await page.getByRole('option', { name: /Khách hàng/u }).first().click();
   await dialog(page).getByText(/Chọn khách hàng/u).first().click();
-  await page.getByPlaceholder(/Gõ mã hoặc tên/u).fill('[e2e]');
-  await page.getByRole('option', { name: /\[e2e\]/u }).first().click();
+  await page.getByPlaceholder(/Gõ mã hoặc tên/u).fill(customerName);
+  await page.getByRole('option', { name: customerName }).first().click();
   // The party's own account fills the account cell.
   await expect(dialog(page).locator('[data-doc-field=receivablePayableAccount]')).not.toContainText('Chọn', { timeout: 10_000 });
   await saveAndApprove(page);

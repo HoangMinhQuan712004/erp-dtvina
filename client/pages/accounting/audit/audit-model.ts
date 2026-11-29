@@ -37,10 +37,13 @@ export interface DayBookPage {
   readonly to: string;
   readonly vouchers: readonly DayBookVoucher[];
   readonly nextCursor: string | null;
+  readonly page: number;
   readonly total: {
     readonly debit: number;
     readonly credit: number;
     readonly lines: number;
+    /** The vouchers of the whole filter. */
+    readonly vouchers: number;
   };
   readonly immutable: boolean;
 }

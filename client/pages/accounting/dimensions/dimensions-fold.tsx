@@ -3,7 +3,7 @@ import type { ReactElement, ReactNode } from 'react';
 
 import { DocFold, DocGrid } from '#components/document-form';
 
-import type { DimensionDefinition } from './use-dimensions.js';
+import { useDimensions, type DimensionDefinition } from './use-dimensions.js';
 
 /**
  * The "Chiều kế toán" fold at the head of a voucher: the dimensions in use, each by its own name, and the project (ERPNext's
@@ -37,10 +37,14 @@ export function DimensionsFold({
   readonly children?: ReactNode;
 }): ReactElement | null {
   const { t } = useTranslation();
-  if (!dimensions.length && !hasProject) return null;
+  const { enabled } = useDimensions();
+  // The project cell follows the company's setting "enable accounting dimensions" like the dimensions beside it (ERPNext shows the
+  // section's cells only when the feature is on); a voucher that already holds a project keeps showing it, so the value is never hidden.
+  const showProject = hasProject && (enabled || Boolean(values.project));
+  if (!dimensions.length && !showProject) return null;
   const names = [
     ...dimensions.map((item) => `dimension${item.slot}`),
-    ...(hasProject ? ['project'] : []),
+    ...(showProject ? ['project'] : []),
   ];
   const filled = names.filter((name) => values[name]);
   const summary = filled.length
@@ -48,7 +52,7 @@ export function DimensionsFold({
         ...dimensions
           .filter((item) => values[`dimension${item.slot}`])
           .map((item) => item.label),
-        ...(values.project ? [t('accounting.dimension.fields.project')] : []),
+        ...(showProject && values.project ? [t('accounting.dimension.fields.project')] : []),
       ].join(', ')
     : t('accounting.dimension.fold.none');
   return (
@@ -65,7 +69,7 @@ export function DimensionsFold({
         {dimensions.map((item) =>
           cell(`dimension${item.slot}`, { span: 2, label: item.label }),
         )}
-        {hasProject ? cell('project', { span: 2 }) : null}
+        {showProject ? cell('project', { span: 2 }) : null}
         {children}
       </DocGrid>
     </DocFold>

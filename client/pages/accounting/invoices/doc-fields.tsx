@@ -107,6 +107,8 @@ export interface FieldKitOptions {
 export interface FieldKit {
   /** The accounting dimensions in use (empty when the company has the feature off): the cells of the "Chiều kế toán" fold. */
   readonly dimensions: readonly DimensionDefinition[];
+  /** The company has the dimensions on: the project cell of a line shows with them (ERPNext's section of accounting dimensions). */
+  readonly projectOn: boolean;
   readonly values: Readonly<Record<string, string>>;
   readonly field: (name: string) => DescribedField | undefined;
   readonly lineField: (
@@ -195,7 +197,7 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
   } = options;
   const { t, i18n } = useTranslation();
   const noun = useCatalogNoun();
-  const { active: dimensions } = useDimensions();
+  const { active: dimensions, enabled: projectOn } = useDimensions();
   const values = draft.values;
   const config = checkConfigOf(kind);
   const head = kind.key === 'sales' ? SALES_HEAD : PURCHASE_HEAD;
@@ -494,6 +496,7 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
     setCell,
     headControl,
     dimensions,
+    projectOn,
     head: (name, extra = {}) => {
       const field = byName.get(name);
       if (!field || !shown(name)) return null;

@@ -40,6 +40,8 @@ export interface DayBookFilters {
   readonly withReversal?: boolean | undefined;
   readonly limit?: number | undefined;
   readonly cursor?: string | undefined;
+  /** The page by number, from 1. With `cursor` (the `nextCursor` of the page before) the page is one keyset statement; without, an OFFSET on the voucher keys. */
+  readonly page?: number | undefined;
 }
 
 export interface DayBookLine {
@@ -74,10 +76,14 @@ export interface DayBook {
   readonly to: string;
   readonly vouchers: readonly DayBookVoucher[];
   readonly nextCursor: string | null;
+  /** The page this is, from 1. */
+  readonly page: number;
   readonly total: {
     readonly debit: number;
     readonly credit: number;
     readonly lines: number;
+    /** How many vouchers the whole filter holds, for the page numbers. */
+    readonly vouchers: number;
   };
   readonly immutable: boolean;
 }
@@ -94,6 +100,8 @@ interface Cursor {
 
 const DAY_LIMIT_DEFAULT = 100;
 const DAY_LIMIT_MAX = 500;
+/** The deepest a page may start without a cursor: a page past it is `ACCOUNTING_REPORT_PAGE_TOO_DEEP`. */
+const DAY_SKIP_MAX = 20_000;
 
 async function immutableOf(ctx: ReportContext): Promise<boolean> {
   const settings = (
@@ -152,6 +160,16 @@ export async function dayBook(
   };
 
   const after = decodeCursor<Cursor>(filters.cursor);
+  const pageNumber = Math.max(1, Math.trunc(filters.page ?? 1));
+  const skip = after ? 0 : (pageNumber - 1) * limit;
+  if (skip > DAY_SKIP_MAX)
+    throw new ReportError(
+      'ACCOUNTING_REPORT_PAGE_TOO_DEEP',
+      'The page is too deep. Narrow the period or export the report.',
+      400,
+      'page',
+      { max: DAY_SKIP_MAX },
+    );
   const keys = knex(GL)
     .select(
       knex.raw(`${dateOf(ctx, 'posting_date')} as posting_date`),
@@ -165,6 +183,7 @@ export async function dayBook(
       { column: 'voucher_no' },
     ])
     .limit(limit + 1);
+  if (skip) keys.offset(skip);
   base(keys);
   if (after)
     keys.where(function () {
@@ -191,6 +210,14 @@ export async function dayBook(
     .count({ lines: 'id' });
   base(totalQuery);
   const [total] = await rowsOf(totalQuery);
+  const voucherKeys = knex(GL)
+    .select('posting_date', 'voucher_type', 'voucher_no')
+    .groupBy('posting_date', 'voucher_type', 'voucher_no');
+  base(voucherKeys);
+  const voucherCount = knex
+    .count({ vouchers: '*' })
+    .from(voucherKeys.as('keys'));
+  const [counted] = await rowsOf(voucherCount);
 
   const vouchers: DayBookMutable[] = [];
   if (page.length) {
@@ -287,6 +314,7 @@ export async function dayBook(
     from: filters.from,
     to: filters.to,
     vouchers,
+    page: pageNumber,
     nextCursor:
       more && last
         ? encodeCursor({
@@ -299,6 +327,7 @@ export async function dayBook(
       debit: sumOf(total?.debit),
       credit: sumOf(total?.credit),
       lines: Number(total?.lines ?? 0),
+      vouchers: Number(counted?.vouchers ?? 0),
     },
     immutable,
   };

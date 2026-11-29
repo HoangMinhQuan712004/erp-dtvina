@@ -741,6 +741,13 @@ test('the Day Book: whole vouchers a page, the footer of the whole filter, and t
   expect(second.vouchers[0].voucherNo).toBe('DB-PT7');
   expect(second.nextCursor).toBeNull();
   expect(second.total).toEqual(first.total);
+  // The page asked for by number (the numbered pager): page 2 of one voucher a page is the second voucher, with the same totals and
+  // the count of the vouchers of the whole filter.
+  const byNumber = await ok(w.viewer, 'dayBook', { ...filter, limit: 1, page: 2 });
+  expect(byNumber.page).toBe(2);
+  expect(byNumber.vouchers.map((item: { voucherNo: string }) => item.voucherNo)).toEqual(['DB-PT7']);
+  expect(byNumber.total).toMatchObject({ vouchers: 2, lines: 5 });
+  expect(first.total.vouchers).toBe(2);
   // Filters: one account keeps only its lines.
   const one = await ok(w.viewer, 'dayBook', {
     ...filter,

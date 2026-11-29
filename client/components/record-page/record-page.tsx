@@ -551,6 +551,11 @@ export function RecordPage(props: RecordPageProps): ReactElement {
 
 function LoadedRecordPage({
   type,
+/** The name of a step inside a sentence: Vietnamese puts it after "Đã", where it reads as a verb in lower case ("Đã huỷ"). */
+function stepWord(label: string, language: string): string {
+  return language.startsWith('vi') ? label.charAt(0).toLocaleLowerCase('vi') + label.slice(1) : label;
+}
+
   recordId,
   tabs: givenTabs,
   title: titleOf,
@@ -591,7 +596,7 @@ function LoadedRecordPage({
   readonly feed: FeedFirstPage<RecordComment>;
   readonly activity: FeedFirstPage<RecordActivity>;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
   const navigate = useNavigate();
@@ -835,7 +840,10 @@ function LoadedRecordPage({
       if (!sent) return;
       toaster.show({
         type: 'success',
-        title: t('recordPage.stepDone', { step: step?.label ?? name }),
+        title: t('recordPage.stepDone', {
+          // "Đã huỷ", not "Huỷ: xong": the Vietnamese sentence takes the step's name as a verb, in lower case.
+          step: stepWord(step?.label ?? name, i18n.language),
+        }),
       });
       setStep(null);
       reload();

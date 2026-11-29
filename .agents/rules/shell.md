@@ -134,16 +134,17 @@ no heading. The shell is unchanged apart from two additions:
   sổ cái, Ghi lại sổ công nợ, Công nợ đầu kỳ, Kết chuyển cuối kỳ), "Tự động" (`accountingAutomation`, U11-B14: Lặp lại tự động, Chạy thuê bao), then "Báo cáo", "Danh mục". Name a new group so it does
   not end in `Documents`, or it becomes an always-open section. A section stays at 5 entries or fewer: a sixth goes in the group
   it belongs to, or in a new collapsible one.
-- "Báo cáo" in two folds (U11-G, 2026-11-29): "Báo cáo" held 7 entries before the financial statements and a sixth entry goes in a group, so
-  the new pages follow ERPNext's "Financial Reports" workspace: "Báo cáo tài chính" (`accountingFinancialReports`: Bảng cân đối kế toán, Lãi
-  lỗ, Lưu chuyển tiền tệ) and "Thông tư 99" (`accountingTt99Reports`: B01, B02, B03, Lần chạy báo cáo, Gán nhóm theo TT99), nested inside
-  "Báo cáo" (`client/pages/accounting/financial/routes.ts`, spread into `ACCOUNTING_REPORTS_GROUP`). The paths stay `reports/<page>` whatever
-  the group, so a page finds its neighbours by replacing its last segment.
-- "Báo cáo" in six groups (U11-H, 2026-11-29): the second half of B16 brought "Báo cáo" to nine entries, so every report sits in a group that
-  follows ERPNext's "Financial Reports" workspace: "Công nợ" (`accountingPartyReports`: Tuổi nợ phải thu, Tuổi nợ phải trả, Sổ chi tiết công nợ,
-  Tổng hợp công nợ), "Báo cáo thuế" (`accountingTaxReports`: Bảng kê hoá đơn theo thuế suất, Tờ khai thuế GTGT), "Báo cáo tài chính" (adds Lãi gộp và
-  lãi ròng, Chỉ số tài chính), "Thông tư 99", "Phân tích" (`accountingAnalysisReports`: Khả năng sinh lời, Số dư theo chiều) and "Kiểm tra sổ"
-  (`accountingBookChecks`: Sổ nhật ký, Kiểm sổ); only Sổ cái, Bảng cân đối số phát sinh and Ngân hàng stay at the top (`client/pages/accounting/reports/routes.ts`).
+- Báo cáo: các nhóm ngang hàng (U11-P2, 2026-11-30; replaces "two folds" and "six groups"): "Báo cáo" is not a folder holding folders. Each
+  report group is a sibling of "Chứng từ" and "Danh mục" in the module (`ACCOUNTING_REPORT_GROUPS` in `client/pages/accounting/reports/routes.ts`,
+  spread by `catalogs/routes.ts`), so the sidebar is at most two tiers (group, then page) and a group holds one kind of report, as ERPNext's
+  Accounting workspace cards do: "Sổ sách" (`accountingBookReports`: Sổ cái, Bảng cân đối số phát sinh, Sổ nhật ký, Kiểm sổ), "Công nợ"
+  (`accountingPartyReports`), "Báo cáo thuế" (`accountingTaxReports`: Bảng kê theo thuế suất, Tờ khai GTGT), "Báo cáo tài chính"
+  (`accountingFinancialReports`: Bảng cân đối kế toán, Lãi lỗ, Lưu chuyển tiền tệ, Chỉ số tài chính), "Thông tư 99" (`accountingTt99Reports`)
+  and "Lãi lỗ và phân tích" (`accountingAnalysisReports`: Lãi gộp và lãi ròng, Khả năng sinh lời, Số dư theo chiều). The bank reconciliation
+  report sits in "Ngân hàng" (`accountingBankWork`) with the rest of the bank work. Reason: the old shape had a "Báo cáo" heading with some
+  entries straight under it and some inside a fold, which a person could not scan; two tiers of one kind each can. The paths stay
+  `reports/<page>` whatever the group, so a page finds its neighbours by replacing its last segment. A new report goes in the group of its
+  kind, never in a new fold inside a group. Test: `tests/client/business-module-menu.test.ts` holds the group names.
 - A menu label, page title and page-permission name is the short Vietnamese name ("Ghi lại sổ cái", "Phiếu nhắc nợ"); the
   English name lives in the en-US locale only, never in brackets in vi-VN.
 

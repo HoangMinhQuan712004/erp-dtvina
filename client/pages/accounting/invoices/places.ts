@@ -374,7 +374,7 @@ export const ROW_PLACES: Readonly<{
 /**
  * Fields the server keeps but no screen draws, because stage 1 is one currency (VND): the currency itself and its rates, and the
  * `base…` copy of every amount in the company's currency (equal to the amount, so showing both would say each figure twice). The
- * payment status is the status label, set by the server. `tests/client/accounting-invoice-places.test.ts` holds that nothing
+ * payment status is the status label, set by the server; the subscription and its period are set by the subscription that makes the invoice. `tests/client/accounting-invoice-places.test.ts` holds that nothing
  * else is missing.
  */
 export const CARRIED: readonly string[] = [
@@ -385,6 +385,10 @@ export const CARRIED: readonly string[] = [
   'partyAccountCurrency',
   'accountCurrency',
   'paymentStatus',
+  // Set by the subscription that makes the invoice (U11-B14) and read from the record; no cell of the form edits them.
+  'subscription',
+  'fromDate',
+  'toDate',
 ];
 
 /** A `base…` copy of an amount (`baseTotal`, `baseRate`). */

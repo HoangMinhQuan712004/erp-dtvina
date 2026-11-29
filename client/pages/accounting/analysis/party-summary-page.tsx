@@ -1,19 +1,19 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { ChevronLeftIcon, ChevronRightIcon, UsersRoundIcon } from 'lucide-react';
+import { UsersRoundIcon } from 'lucide-react';
 import { useMemo, type ReactElement } from 'react';
 import { Link, useResolvedPath } from 'react-router';
 
 import { FilterChip, type ReportFilter } from '#components/accounting-report/filter-bar';
 import { ChipList, ChipPicker, Segmented, SwitchFilter } from '#components/accounting-report/filters';
 import { useReportFormat } from '#components/accounting-report/format';
-import { ReportGrid, type GridColumn } from '#components/accounting-report/report-grid';
+import { ReportTable, type ReportColumn } from '#components/accounting-report/report-table';
 import { ReportPage, ReportState } from '#components/accounting-report/report-frame';
 import { ReportToolbar } from '#components/accounting-report/report-toolbar';
-import { Button } from '#components/ui/button';
 import { usePeriodPresets } from '#components/data-table';
 import { DateRangeField } from '#components/date-range-panel';
 import { useFinancialRead } from '../financial/use-financial.js';
 import { PARTY_SOURCE } from '../reports/model.js';
+import { useReportPaging } from '../reports/use-report-paging.js';
 
 import { thisMonth } from '../audit/audit-model.js';
 import { useUrlParams } from './use-url-params.js';
@@ -59,7 +59,8 @@ export function PartySummaryPage(): ReactElement {
   const partiesKey = parties.join(',');
   const centersKey = costCenters.join(',');
   const hideZero = url.flag('hideZero');
-  const page = Math.max(1, Number(url.text('page')) || 1);
+  const paging = useReportPaging();
+  const { page, pageSize } = paging;
   const here = useResolvedPath('.').pathname;
   const ledger = here.replace(/\/[^/]+\/?$/u, '/party-ledger');
   const body = useMemo(
@@ -68,22 +69,25 @@ export function PartySummaryPage(): ReactElement {
       from,
       to,
       page,
+      limit: pageSize,
       ...(partiesKey ? { parties: partiesKey.split(',') } : {}),
       ...(centersKey ? { costCenters: centersKey.split(',') } : {}),
       ...(hideZero ? { hideZero: true } : {}),
     }),
-    [partyType, from, to, page, partiesKey, centersKey, hideZero],
+    [partyType, from, to, page, pageSize, partiesKey, centersKey, hideZero],
   );
   const read = useFinancialRead<Result>('accounting/reports/partySummary', body);
   const result = read.data;
   const source = PARTY_SOURCE[partyType];
   const partyNoun = t(`analysis.partySummary.party.${partyType}`);
 
-  const columns: GridColumn<Row>[] = [
+  const columns: ReportColumn<Row>[] = [
     {
       key: 'party',
       header: partyNoun,
       title: true,
+      sort: (row) => row.name ?? row.party,
+      fit: 260,
       total: t('analysis.total'),
       cell: (row) => (
         <Link
@@ -96,10 +100,13 @@ export function PartySummaryPage(): ReactElement {
       ),
     },
     ...(['opening', 'invoiced', 'paid', 'returned', 'debit', 'credit', 'closing'] as const).map(
-      (key): GridColumn<Row> => ({
+      (key): ReportColumn<Row> => ({
         key,
         header: t(`analysis.partySummary.col.${key}`),
         align: 'end',
+        // The closing balance stays; the opening, the debit and the credit go last, the invoiced, paid and returned first.
+        ...(key === 'closing' ? {} : { hideRank: { opening: 1, debit: 2, credit: 3, invoiced: 4, paid: 5, returned: 6 }[key] }),
+        sort: (row) => row[key],
         total: result ? format.money(result.total[key]) : '',
         cell: (row) => (key === 'closing' ? <span className='font-semibold'>{format.money(row[key])}</span> : format.money(row[key])),
       }),
@@ -179,8 +186,6 @@ export function PartySummaryPage(): ReactElement {
     },
   ];
 
-  const go = (next: number) => url.set({ page: next <= 1 ? '' : String(next) });
-
   return (
     <ReportPage
       title={t('analysis.partySummary.title')}
@@ -240,44 +245,14 @@ export function PartySummaryPage(): ReactElement {
       >
         {result ? (
           <div className='flex min-w-0 flex-col gap-3'>
-            <ReportGrid
-              caption={t('analysis.partySummary.title')}
+            <ReportTable
+              tableId={`accounting.reports.partySummary.${partyType}`}
               columns={columns}
               rows={result.rows}
               rowKey={(row) => row.party}
               hasTotal
+              paging={{ page: result.page, pageSize, count: result.count, onChange: paging.setPaging }}
             />
-            {result.pageCount > 1 ? (
-              <nav
-                aria-label={t('analysis.partySummary.pages')}
-                data-slot='party-pages'
-                className='flex items-center justify-between gap-3'
-              >
-                <Button
-                  type='button'
-                  variant='outline'
-                  disabled={result.page <= 1}
-                  className='min-h-11 sm:min-h-9'
-                  onClick={() => go(result.page - 1)}
-                >
-                  <ChevronLeftIcon aria-hidden />
-                  {t('analysis.partySummary.previous')}
-                </Button>
-                <span className='text-sm text-muted-foreground tabular-nums'>
-                  {t('analysis.partySummary.pageOf', { page: result.page, count: result.pageCount, total: result.count })}
-                </span>
-                <Button
-                  type='button'
-                  variant='outline'
-                  disabled={result.page >= result.pageCount}
-                  className='min-h-11 sm:min-h-9'
-                  onClick={() => go(result.page + 1)}
-                >
-                  {t('analysis.partySummary.next')}
-                  <ChevronRightIcon aria-hidden />
-                </Button>
-              </nav>
-            ) : null}
           </div>
         ) : null}
       </ReportState>

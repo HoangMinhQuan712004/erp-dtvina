@@ -176,7 +176,12 @@ function ScreenRecord({
       icon={config.icon}
       list={{ label: t(config.titleKey), to: listTo }}
       recordHref={(other) => `${listPath}/${encodeURIComponent(other)}${search}`}
-      title={({ record }) => textOf(record.number) || textOf(record.title)}
+      title={({ record }) =>
+        textOf(record.number) ||
+        textOf(record.title) ||
+        textOf(record.name) ||
+        t(config.titleKey)
+      }
       blocks={['quickActions', 'approval', 'owner', 'attachments']}
       comments
       fieldLabel={(name) => {

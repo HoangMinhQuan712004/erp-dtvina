@@ -29,8 +29,8 @@ export interface FormTableProps {
   /** What is typed in the cells that take a number straight (the key's text). */
   readonly typed: Readonly<Record<string, string>>;
   readonly onType: (key: string, text: string) => void;
-  /** Opens the adjustment of a calculated indicator. */
-  readonly onAdjust: (key: string) => void;
+  /** Opens the adjustment of a row: its calculated figures (the value and the tax) in one box. */
+  readonly onAdjust: (keys: readonly string[]) => void;
   /** Where an indicator's figure leads (the invoice list by VAT rate), or nothing. */
   readonly drillOf: (row: FormRow) => string | null;
 }
@@ -113,7 +113,7 @@ function Figure({
     const problem = entryProblem(indicator.key, Number(text || 0), props.byKey);
     return (
       <span className='flex min-w-0 flex-col items-end gap-1'>
-        <span className='w-full min-w-36'>
+        <span className='w-full min-w-44'>
           <MoneyInput
             id={fieldId}
             label={compactLabel ?? indicator.code}
@@ -121,7 +121,7 @@ function Figure({
             invalid={problem !== null}
             describedBy={problem ? `${fieldId}-problem` : undefined}
             onChange={(next) => props.onType(indicator.key, next)}
-            suffixClassName='sr-only'
+            placeholder='0'
           />
         </span>
         {problem ? (
@@ -151,7 +151,10 @@ function Figure({
   );
 }
 
-/** The adjustment cell: what was added, and the button that opens the box. */
+/**
+ * The adjustment cell of a row: what was added to each of its figures and ONE button that opens the box for the whole row (the value
+ * and the tax together, with one reason). A pair of figures shows which is which by its code.
+ */
 function AdjustCell({
   keys,
   props,
@@ -165,34 +168,31 @@ function AdjustCell({
     .map((key) => props.byKey.get(key))
     .filter((item): item is VatIndicator => Boolean(item && ADJUSTABLE_KEYS.has(item.key)));
   if (!items.length) return null;
+  const codes = items.map((item) => item.code).join(', ');
+  const changed = items.filter((item) => item.adjustment !== 0);
   return (
     <span className='flex flex-col items-end gap-1'>
-      {items.map((item) => (
-        <span key={item.key} className='flex min-w-0 items-center justify-end gap-1.5'>
-          {item.adjustment !== 0 ? (
-            <span className='tabular-nums whitespace-nowrap'>
-              {item.adjustment > 0 ? '+' : ''}
-              {format.money(item.adjustment)}
-            </span>
-          ) : null}
-          {props.readOnly ? null : (
-            <button
-              type='button'
-              data-slot='vat-adjust'
-              aria-label={t('vatReturn.adjust.open', { code: item.code })}
-              title={item.reason ?? undefined}
-              className='inline-flex min-h-8 min-w-8 pointer-coarse:min-h-11 pointer-coarse:min-w-11 items-center justify-center gap-1 rounded-md border bg-background px-2 text-xs font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring'
-              onClick={() => props.onAdjust(item.key)}
-            >
-              <PencilLineIcon className='size-3.5' aria-hidden />
-              <span className='font-mono'>{item.code}</span>
-            </button>
-          )}
-          {props.readOnly && item.reason ? (
-            <span className='max-w-40 text-xs break-words text-muted-foreground'>{item.reason}</span>
-          ) : null}
+      {changed.map((item) => (
+        <span key={item.key} className='flex items-baseline justify-end gap-1.5 tabular-nums whitespace-nowrap'>
+          {items.length > 1 ? <span className='font-mono text-xs text-muted-foreground'>{item.code}</span> : null}
+          <span>
+            {item.adjustment > 0 ? '+' : ''}
+            {format.money(item.adjustment)}
+          </span>
         </span>
       ))}
+      {props.readOnly ? null : (
+        <button
+          type='button'
+          data-slot='vat-adjust'
+          aria-label={t('vatReturn.adjust.open', { code: codes })}
+          className='inline-flex min-h-8 min-w-8 pointer-coarse:min-h-11 pointer-coarse:min-w-11 items-center justify-center gap-1 rounded-md border bg-background px-2 text-xs font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring'
+          onClick={() => props.onAdjust(items.map((item) => item.key))}
+        >
+          <PencilLineIcon className='size-3.5' aria-hidden />
+          {t('vatReturn.adjust.button')}
+        </button>
+      )}
     </span>
   );
 }

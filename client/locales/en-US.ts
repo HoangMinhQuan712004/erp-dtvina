@@ -5967,7 +5967,7 @@ const enUS = {
     retry: 'Try again',
     someone: 'Someone',
     backToList: 'Back to {{list}}',
-    stepDone: '{{step}}: done',
+    stepDone: 'Done: {{step}}',
     stepFailed: 'This step could not be taken. Reload and try again.',
     duplicated: 'Copy created',
     duplicateFailed: 'The copy could not be created.',

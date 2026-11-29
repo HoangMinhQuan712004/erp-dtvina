@@ -71,11 +71,14 @@ interface Neighbours {
  */
 export function usePagedReport<P extends object>(
   path: string,
-  query: Readonly<Record<string, string>> | null,
+  query: Readonly<Record<string, unknown>> | null,
   page: number,
+  /** `post`: the query goes in a JSON body (a report whose filters are lists and flags), with `limit` the page size. */
+  options?: { readonly post?: { readonly limit: number } },
 ): PagedReport<P> {
   const api = useApiClient();
-  const key = query ? `${path}?${JSON.stringify(query)}` : '';
+  const postLimit = options?.post?.limit;
+  const key = query ? `${path}?${JSON.stringify(query)}|${postLimit ?? ''}` : '';
   const cursorsRef = useRef<{ key: string; byPage: Map<number, string> }>({
     key: '',
     byPage: new Map(),
@@ -117,11 +120,23 @@ export function usePagedReport<P extends object>(
     void api
       .request<{ data: P & Neighbours }>({
         path,
-        query: {
-          ...current,
-          ...(page > 1 ? { page: String(page) } : {}),
-          ...(known ? { cursor: known } : {}),
-        },
+        ...(postLimit !== undefined
+          ? {
+              method: 'POST' as const,
+              json: {
+                ...current,
+                limit: postLimit,
+                ...(page > 1 ? { page } : {}),
+                ...(known ? { cursor: known } : {}),
+              },
+            }
+          : {
+              query: {
+                ...(current as Readonly<Record<string, string>>),
+                ...(page > 1 ? { page: String(page) } : {}),
+                ...(known ? { cursor: known } : {}),
+              },
+            }),
         signal: controller.signal,
       })
       .then(
@@ -146,7 +161,7 @@ export function usePagedReport<P extends object>(
         },
       );
     return () => controller.abort();
-  }, [api, path, key, page, attempt]);
+  }, [api, path, key, page, attempt, postLimit]);
 
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
   const stop = useCallback(() => {

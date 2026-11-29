@@ -5943,7 +5943,7 @@ const viVN: AppResource = {
     retry: 'Thử lại',
     someone: 'Một người',
     backToList: 'Về {{list}}',
-    stepDone: '{{step}}: xong',
+    stepDone: 'Đã {{step}}',
     stepFailed: 'Không làm được bước này. Tải lại rồi thử lại.',
     duplicated: 'Đã tạo bản sao',
     duplicateFailed: 'Không tạo được bản sao.',

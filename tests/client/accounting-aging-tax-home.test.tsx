@@ -37,7 +37,7 @@ import {
   readTrialFilters,
   trialQuery,
 } from '../../client/pages/accounting/reports/model.js';
-import { ACCOUNTING_REPORTS_GROUP } from '../../client/pages/accounting/reports/routes.js';
+import { ACCOUNTING_REPORT_GROUPS } from '../../client/pages/accounting/reports/routes.js';
 import {
   readTaxFilters,
   sectionsOf,
@@ -576,7 +576,7 @@ const homeRoutes: AppClientRegisteredRoute[] = [
     componentLoader: async () => ({
       default: () => <AccountingHome module={catalogModule('accounting')} />,
     }),
-    children: [register(ACCOUNTING_REPORTS_GROUP, '/accounting')],
+    children: ACCOUNTING_REPORT_GROUPS.map((group) => register(group, '/accounting')),
   } as AppClientRegisteredRoute,
 ];
 
