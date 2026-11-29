@@ -59,7 +59,7 @@ export function dateParts(value: unknown): DateParts | undefined {
     day = Number(value.slice(8, 10));
     raw = value;
   } else {
-    const moment = value instanceof Date ? value : new Date(String(value));
+    const moment = value instanceof Date ? value : new Date(value as string | number);
     if (Number.isNaN(moment.getTime())) return undefined;
     const parts = new Intl.DateTimeFormat('en-CA', {
       timeZone: PRINT_TIMEZONE,
@@ -86,7 +86,7 @@ export function dateParts(value: unknown): DateParts | undefined {
 /** A moment as `29/11/2026 14:05` in the application's timezone. */
 export function dateTimeText(value: unknown): string {
   if (value === null || value === undefined || value === '') return '';
-  const moment = value instanceof Date ? value : new Date(String(value));
+  const moment = value instanceof Date ? value : new Date(value as string | number);
   if (Number.isNaN(moment.getTime())) return '';
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: PRINT_TIMEZONE,

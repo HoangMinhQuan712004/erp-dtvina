@@ -162,7 +162,7 @@ export class CarboneRenderer implements TemplateRenderer {
               reject(
                 new PrintError(
                   'TEMPLATE_RENDER_FAILED',
-                  error instanceof Error ? error.message : String(error),
+                  error instanceof Error ? error.message : JSON.stringify(error),
                 ),
               );
             else if (!Buffer.isBuffer(result))
@@ -232,7 +232,7 @@ export class CarboneRenderer implements TemplateRenderer {
   }
 
   async mergePdf(files: readonly Buffer[]): Promise<Buffer> {
-    if (files.length === 1) return files[0]!;
+    if (files.length === 1) return files[0];
     const directory = await this.directory();
     try {
       const names: string[] = [];
