@@ -231,7 +231,10 @@ export interface VatReconciliation {
   readonly report: number;
   readonly ledger: number;
   readonly difference: number;
+  /** The account numbers, for the words. */
   readonly accounts: readonly string[];
+  /** The account ids, for the link into the general ledger. */
+  readonly accountIds: readonly string[];
 }
 
 export interface VatWarning {
@@ -595,6 +598,7 @@ export async function computeVatReturn(
       ledger: book,
       difference: money(report - book),
       accounts: nameOf(ids),
+      accountIds: ids,
     };
   };
   const reconciliation = [

@@ -313,6 +313,8 @@ export interface VoucherImbalance {
   readonly credit: number;
   readonly difference: number;
 }
+  /** The number the voucher shows (null for a voucher with none). */
+  readonly voucherNumber: string | null;
 
 export const AUDIT_ROWS_MAX = 10_000;
 
@@ -336,6 +338,7 @@ export async function voucherBalance(
     .where('is_cancelled', false)
     .groupBy('voucher_type', 'voucher_no')
     .havingRaw('ABS(SUM(debit) - SUM(credit)) > ?', [cutoff])
+    .max({ voucher_number: 'voucher_number' })
     .orderBy([{ column: 'voucher_type' }, { column: 'voucher_no' }])
     .limit(AUDIT_ROWS_MAX + 1);
   if (filters.from) query.where('posting_date', '>=', filters.from);
@@ -360,6 +363,7 @@ export async function voucherBalance(
       credit,
       difference: money(debit - credit),
     };
+      voucherNumber: text(row.voucher_number),
   });
   return { rows: out, count: out.length };
 }
@@ -381,6 +385,8 @@ export interface InvalidEntry {
   readonly debit: number;
   readonly credit: number;
   readonly reason: 'cancelled' | 'missing';
+  /** The number the voucher shows, when the voucher still exists. */
+  readonly voucherNumber: string | null;
 }
 
 /** The types that write a ledger: their key is the `voucher_type` of the lines and `collection` holds the voucher. */
@@ -429,6 +435,7 @@ export async function invalidEntries(
             ? ['g.debit', 'g.credit']
             : [knex.raw('g.amount as debit'), knex.raw('0 as credit')]),
         )
+          'd.number as doc_number',
         .where('g.voucher_type', type.key)
         .where('g.posting_date', '>=', filters.from)
         .where('g.posting_date', '<=', filters.to)
@@ -452,6 +459,7 @@ export async function invalidEntries(
           debit: sumOf(row.debit),
           credit: sumOf(row.credit),
           reason: row.doc_id ? 'cancelled' : 'missing',
+          voucherNumber: text(row.doc_number),
         });
       }
       if (rows.length > AUDIT_ROWS_MAX)

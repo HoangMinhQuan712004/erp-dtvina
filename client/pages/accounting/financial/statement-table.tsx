@@ -93,6 +93,27 @@ function Figure({
  * period; the row, for the whole range. On a phone each row is a card whose first line is the account and whose figures are
  * the last period in bold and the earlier ones small under it.
  */
+/**
+ * An account's number and name as one run of text: the space between them is a margin, because inside the `inline-flex` link of a
+ * phone row a plain space between two elements is dropped ("111Tiền mặt", seen at 390px in U11-G).
+ */
+function AccountLabel({
+  number,
+  name,
+  plain,
+}: {
+  readonly number: string;
+  readonly name: string;
+  readonly plain?: boolean;
+}): ReactElement {
+  return (
+    <span className='min-w-0'>
+      <span className='me-1.5 tabular-nums'>{number}</span>
+      <span className={cn(plain && 'font-normal')}>{name}</span>
+    </span>
+  );
+}
+
 export function StatementTable({
   report,
   rows,
@@ -156,10 +177,11 @@ export function StatementTable({
         const strong = item.isGroup || isTotalRow(item);
         if (item.kind === 'account' && item.number) {
           const content = (
-            <>
-              <span className='tabular-nums'>{item.number}</span>{' '}
-              <span className={cn(!strong && 'font-normal')}>{item.name}</span>
-            </>
+            <AccountLabel
+              number={item.number}
+              name={item.name}
+              plain={!strong}
+            />
           );
           return href ? (
             <Link
@@ -340,21 +362,17 @@ export function StatementTable({
                     className='inline-flex min-h-11 items-center underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring'
                   >
                     {item.kind === 'account' && item.number ? (
-                      <>
-                        <span className='tabular-nums'>{item.number}</span>{' '}
-                        <span className={cn(!strong && 'font-normal')}>
-                          {item.name}
-                        </span>
-                      </>
+                      <AccountLabel
+                        number={item.number}
+                        name={item.name}
+                        plain={!strong}
+                      />
                     ) : (
                       name
                     )}
                   </Link>
                 ) : item.kind === 'account' && item.number ? (
-                  <>
-                    <span className='tabular-nums'>{item.number}</span>{' '}
-                    <span>{item.name}</span>
-                  </>
+                  <AccountLabel number={item.number} name={item.name} />
                 ) : (
                   name
                 )}

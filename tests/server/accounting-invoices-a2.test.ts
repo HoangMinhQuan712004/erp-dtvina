@@ -906,3 +906,48 @@ test('a root account is made by hand: no parent, a group, its root type; the rep
     createChartOfAccountsBasedOn: 'standardTemplate',
   });
 });
+
+test('a purchase invoice copies "vatDeductible" from the tax template row, and a template that says nothing means deductible', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const template = (mark: string, deductible?: boolean) =>
+    create(
+      w.admin,
+      'purchaseTaxesAndChargesTemplate',
+      { name: `VAT mua khấu trừ ${mark}` },
+      {
+        lines: {
+          taxes: [
+            {
+              values: {
+                chargeType: 'onNetTotal',
+                accountHead: w.acc['115'],
+                rate: 10,
+                description: 'VAT 10%',
+                category: 'total',
+                addDeductTax: 'add',
+                ...(deductible === undefined ? {} : { vatDeductible: deductible }),
+              },
+            },
+          ],
+        },
+      },
+    );
+  const flagOf = async (templateId: string): Promise<unknown> => {
+    const made = await save(w, 'purchaseInvoice', 100_000, {
+      taxesAndCharges: templateId,
+    });
+    ok(made);
+    const rows = await connectionOf(app)
+      .query.selectFrom('purchaseInvoiceTaxes')
+      .selectAll()
+      .where('documentId', '=', made.body.data!.id)
+      .execute<Row>();
+    expect(rows).toHaveLength(1);
+    return rows[0]!.vatDeductible;
+  };
+  expect(await flagOf(await template(randomUUID().slice(0, 6), false))).toBe(false);
+  expect(await flagOf(await template(randomUUID().slice(0, 6)))).toBe(true);
+});

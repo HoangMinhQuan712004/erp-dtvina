@@ -58,6 +58,6 @@ export function useBankCommand(): <T>(
   );
 }
 
-/** The reason the server gave a refusal, for `t('docs.errors.<reason>')`. */
+/** The reason the server gave a refusal: the last part of its message key in the `docs.errors` group. */
 export const refusalReason = (error: unknown): string | undefined =>
   (error as { reason?: string } | null)?.reason;

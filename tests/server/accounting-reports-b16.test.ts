@@ -827,6 +827,7 @@ test('the audit reports: an unbalanced voucher, lines of a cancelled and of a mi
     {
       voucherType: 'journalEntry',
       voucherNo: 'AU-BAD',
+      voucherNumber: 'AU-BAD',
       debit: 100,
       credit: 90,
       difference: 10,
@@ -1177,4 +1178,82 @@ test('permissions: 401 without a session, 403 without view, and the routes need 
     const allowed = await post(w.viewer, url, body);
     expect({ url, status: allowed.status }).toEqual({ url, status: 200 });
   }
+});
+
+test('the VAT return of a quarter adds its three months, and [22] of the next quarter is the [43] of the quarter locked before', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  // A year of its own, so the other tests' invoices do not count.
+  const year = YEAR - 3;
+  const on = (month: number) => `${year}-${String(month).padStart(2, '0')}-10`;
+  await invoice(w, 'purchase', on(1), [
+    { taxable: 300_000, tax: 30_000, rate: 10 },
+  ]);
+  await invoice(w, 'purchase', on(3), [
+    { taxable: 300_000, tax: 30_000, rate: 10 },
+  ]);
+  // The month before is a different return: [23] of March alone is 300.000, of the quarter 600.000.
+  const march = await ok(w.viewer, 'vatReturn', { year, period: 3 });
+  expect(figure(march, '23')).toBe(300_000);
+  const quarter = await ok(w.viewer, 'vatReturn', {
+    periodKind: 'quarter',
+    year,
+    period: 1,
+    manual: { entries: { '22': 0 } },
+  });
+  expect(quarter).toMatchObject({ periodKind: 'quarter', from: `${year}-01-01`, to: `${year}-03-31` });
+  expect(figure(quarter, '23')).toBe(600_000);
+  expect(figure(quarter, '25')).toBe(60_000);
+  expect(figure(quarter, '41')).toBe(60_000);
+  const body = {
+    periodKind: 'quarter',
+    year,
+    period: 1,
+    manual: { entries: { '22': 0 } },
+  };
+  const done = await ok(w.finalizer, 'vatReturn/finalize', body);
+  expect(figure(done.result, '43')).toBe(60_000);
+  const next = await ok(w.viewer, 'vatReturn', {
+    periodKind: 'quarter',
+    year,
+    period: 2,
+  });
+  expect(next.indicators.find((row: Row) => row.key === '22')).toMatchObject({
+    value: 60_000,
+    source: 'previous',
+  });
+});
+
+test('the tax statement keeps only the rate groups asked for, and the checks name the voucher by its number', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const year = YEAR - 4;
+  await invoice(w, 'sales', `${year}-02-03`, [
+    { taxable: 100_000, tax: 10_000, rate: 10 },
+  ]);
+  const url = (groups: string) =>
+    `${BASE}/taxStatement?kind=sales&from=${year}-02-01&to=${year}-02-28&groups=${groups}`;
+  const kept = await call(w.viewer, url('rate10'));
+  expect(kept.status).toBe(200);
+  expect(kept.body.data.rows).toHaveLength(1);
+  const left = await call(w.viewer, url('rate0,other'));
+  expect(left.status).toBe(200);
+  expect(left.body.data.rows).toHaveLength(0);
+  // An unbalanced voucher says its own number, and the ledger check of the form says the account ids it opens.
+  await voucher(w, `${year}-03-01`, 'journalEntry', [['111', 500, 0]], {
+    no: 'CHK-NUM-1',
+  });
+  const unbalanced = await ok(w.viewer, 'voucherBalance', {
+    from: `${year}-03-01`,
+    to: `${year}-03-31`,
+  });
+  expect(unbalanced.rows[0]).toMatchObject({ voucherNo: 'CHK-NUM-1' });
+  expect(unbalanced.rows[0]).toHaveProperty('voucherNumber');
+  const result = await ok(w.viewer, 'vatReturn', { year, period: 2 });
+  for (const row of result.reconciliation)
+    expect(row.accountIds.length).toBeGreaterThan(0);
 });

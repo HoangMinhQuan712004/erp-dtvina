@@ -1,4 +1,5 @@
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
+import { RATE_GROUPS, type RateGroup } from '../accounting/reports/tax-statement.js';
 import {
   authorizationToken,
   type AuthorizationContext,
@@ -223,6 +224,11 @@ const TaxQuery = z
 const CheckQuery = z
   .object({
     from: day.optional(),
+    // The rate groups to list (the 01/GTGT drills into the ones of an indicator); empty or absent lists every group.
+    groups: list
+      .refine((items) => items.every((item) => (RATE_GROUPS as readonly string[]).includes(item)))
+      .transform((items) => items as RateGroup[])
+      .optional(),
     to: day.optional(),
     partyType: z.enum(['customer', 'supplier']).optional(),
     parties: list.optional(),

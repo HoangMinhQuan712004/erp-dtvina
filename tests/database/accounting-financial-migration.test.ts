@@ -75,3 +75,14 @@ describeMigration('202611292340_accounting_vat_return', {
     await expectCollection('purchaseInvoices').not.toHaveField('isImport');
   },
 });
+
+// The trigram indexes of the periods are made on PostgreSQL only; elsewhere the migration is a no-op that must still run both ways.
+describeMigration('202611300020_accounting_period_trigram', {
+  sources,
+  up: async ({ expectCollection }) => {
+    await expectCollection('accountingPeriods').toExist();
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('accountingPeriods').toExist();
+  },
+});

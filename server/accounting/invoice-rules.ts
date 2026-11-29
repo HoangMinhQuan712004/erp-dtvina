@@ -561,6 +561,8 @@ export async function checkInvoice(
         cell('advances', index, 'referenceName'),
       );
 
+            // [25] of the 01/GTGT: the template's flag follows its row (ERPNext copies every column of the template row).
+            vatDeductible: row.vatDeductible === undefined ? true : flag(row.vatDeductible),
   const previousReturnDiscount =
     isReturn && original
       ? (await approvedReturns(tx, spec, String(original.id), ctx.id)).reduce(

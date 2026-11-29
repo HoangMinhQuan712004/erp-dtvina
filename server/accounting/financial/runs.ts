@@ -398,7 +398,7 @@ export class ReportRunService {
         404,
       );
     // A finalized VAT return is the filed record: it is never unlocked, deleted or run again through the generic endpoints.
-    if (!locked && run.report === 'vatReturn')
+    if (!locked && (run.report as string) === 'vatReturn')
       throw new ReportError(
         'ACCOUNTING_VAT_RETURN_FINAL',
         'A finalized VAT return cannot be changed here.',
@@ -424,7 +424,7 @@ export class ReportRunService {
         404,
       );
     // A finalized VAT return is the filed record: it is never unlocked, deleted or run again through the generic endpoints.
-    if (run.report === 'vatReturn')
+    if ((run.report as string) === 'vatReturn')
       throw new ReportError(
         'ACCOUNTING_VAT_RETURN_FINAL',
         'A finalized VAT return cannot be changed here.',
@@ -453,7 +453,7 @@ export class ReportRunService {
         404,
       );
     // A finalized VAT return is the filed record: it is never unlocked, deleted or run again through the generic endpoints.
-    if (run.report === 'vatReturn')
+    if ((run.report as string) === 'vatReturn')
       throw new ReportError(
         'ACCOUNTING_VAT_RETURN_FINAL',
         'A finalized VAT return cannot be changed here.',

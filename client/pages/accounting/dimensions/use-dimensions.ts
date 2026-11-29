@@ -56,7 +56,7 @@ export function useDimensions(): {
     void cache.view.then((next) => {
       // A dimension is called by its own name wherever its cell is named: the cell's title is rewritten to the label (ERPNext
       // titles the field of a voucher by the dimension's label).
-      for (const item of next.dimensions)
+      for (const item of next.dimensions ?? [])
         i18n.addResource(
           i18n.language,
           (i18n.options.defaultNS as string | undefined) ?? 'translation',
@@ -72,7 +72,9 @@ export function useDimensions(): {
   const current = view ?? NONE;
   return {
     enabled: current.enabled,
-    active: current.enabled ? current.dimensions.filter((item) => item.active) : [],
+    active: current.enabled
+      ? (current.dimensions ?? []).filter((item) => item.active)
+      : [],
     ready: view !== undefined,
   };
 }

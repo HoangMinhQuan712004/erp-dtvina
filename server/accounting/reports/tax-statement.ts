@@ -63,6 +63,8 @@ export interface TaxStatementFilters {
    * `cancelled`, but they declare nothing: their amounts are left out of every group and of the total.
    */
   readonly showCancelled?: boolean | undefined;
+  /** Only these rate groups are listed and counted (the 01/GTGT opens the groups of an indicator); absent or empty: all. */
+  readonly groups?: readonly RateGroup[] | undefined;
 }
 
 export interface TaxStatementRow {
@@ -295,6 +297,9 @@ export async function taxStatement(
       }
     }
   }
+  if (filters.groups?.length)
+    for (const group of RATE_GROUPS)
+      if (!filters.groups.includes(group)) byGroup.set(group, []);
   const groups: TaxStatementGroup[] = RATE_GROUPS.map((group) => {
     const rows = byGroup.get(group)!;
     return {
