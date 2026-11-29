@@ -9,6 +9,7 @@ import { addDays, lastDayOfMonth } from './date-math.js';
 import { EXCHANGE_RATE_REVALUATION, REVALUATION_ACCOUNTS } from './fx-types.js';
 import { text } from './records.js';
 import type { RevaluationService } from './revaluation.js';
+import { companyToday } from './company-today.js';
 
 /**
  * The automatic revaluation (B17, gd3-ngoai-te.md 3 "Việc nền"; ERPNext `auto_create_exchange_rate_revaluation_daily/weekly/monthly`,
@@ -37,7 +38,7 @@ export function periodEnd(frequency: string, today: string): string {
 
 export async function runAutoRevaluation(
   deps: AutoRevaluationDeps,
-  today: string = (deps.now?.() ?? new Date()).toISOString().slice(0, 10),
+  today: string = companyToday(deps.now?.()),
 ): Promise<{ id: string; status: string } | null> {
   const connection = deps.database();
   const company = await readCompany(connection);

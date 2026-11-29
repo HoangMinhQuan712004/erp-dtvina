@@ -9,3 +9,15 @@ export const companyToday = (now: Date = new Date()): string =>
   new Intl.DateTimeFormat('en-CA', { timeZone: NUMBERING_TIME_ZONE }).format(
     now,
   );
+
+/**
+ * Monday 00:00 of the week `now` falls in, in the company's calendar, as the instant it is (Vietnam has no daylight saving,
+ * so the offset is fixed at +07:00). A server in UTC would otherwise start the week at 07:00 Vietnam time.
+ */
+export const companyWeekStart = (now: Date = new Date()): Date => {
+  const day = companyToday(now);
+  const weekday = new Date(`${day}T00:00:00Z`).getUTCDay(); // 0 = Sunday
+  const monday = new Date(`${day}T00:00:00Z`);
+  monday.setUTCDate(monday.getUTCDate() - ((weekday + 6) % 7));
+  return new Date(`${monday.toISOString().slice(0, 10)}T00:00:00+07:00`);
+};

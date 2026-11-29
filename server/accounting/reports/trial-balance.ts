@@ -14,6 +14,7 @@ import {
   rowsOf,
   type Row,
 } from './shared.js';
+import { companyToday } from '../company-today.js';
 
 /**
  * The trial balance (`accounts/report/trial_balance/trial_balance.py`): every account with its opening, the period and the closing,
@@ -108,7 +109,7 @@ export async function trialBalance(
   ctx: ReportContext,
   input: TrialBalanceInput,
 ): Promise<TrialBalanceResult> {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = companyToday();
   let year: FiscalYear | null;
   if (input.fiscalYear) {
     year = await fiscalYearById(ctx, input.fiscalYear);

@@ -49,6 +49,7 @@ import {
   type TrialBalanceInput,
   type TrialBalanceResult,
 } from './trial-balance.js';
+import { companyToday } from '../company-today.js';
 
 export interface PartyLedgerFilters extends DimensionFilters {
   readonly partyType: 'customer' | 'supplier';
@@ -92,7 +93,7 @@ export class AccountingReportService {
     const company: Row | undefined = (
       await rowsOf(ctx.knex('companies').select('default_currency').limit(1))
     )[0];
-    const today = new Date().toISOString().slice(0, 10);
+    const today = companyToday();
     return {
       ageingRanges: parseAgeingRange(
         str(settings?.default_ageing_range ?? ''),

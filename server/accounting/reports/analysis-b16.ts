@@ -21,6 +21,7 @@ import {
   type ReportContext,
 } from './shared.js';
 import { applyFinanceBook, financeBookCondition } from './finance-book.js';
+import { companyToday } from '../company-today.js';
 
 /**
  * R13 balances by dimension, R14 profitability, R15 financial ratios and R20 the summary of the parties (B16 part 2,
@@ -45,7 +46,7 @@ async function yearOf(
 ): Promise<{ from: string; to: string; year: FiscalYear | null }> {
   const year = id
     ? await fiscalYearById(ctx, id)
-    : await fiscalYearAt(ctx, new Date().toISOString().slice(0, 10));
+    : await fiscalYearAt(ctx, companyToday());
   if (id && !year)
     throw new ReportError(
       'ACCOUNTING_REPORT_FISCAL_YEAR_NOT_FOUND',

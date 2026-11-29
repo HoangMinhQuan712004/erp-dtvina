@@ -19,6 +19,7 @@ import {
 import { AccountingError, type AccountingErrorReason } from './errors.js';
 import { dateText, flag, text } from './records.js';
 import { ACCOUNTING_SUBSYSTEM } from './types.js';
+import { companyToday } from './company-today.js';
 
 /**
  * Subscription (ERPNext `accounts/doctype/subscription`, `subscription_plan`, `subscription_settings`; docs/design/accounting-fields/
@@ -533,7 +534,7 @@ export function subscriptionRules(
       for (const key of DERIVED)
         if (key in values) values[key] = change.id ? before[key] ?? null : null;
       const merged: Row = { ...before, ...values };
-      const today = (deps.today ?? (() => new Date().toISOString().slice(0, 10)))();
+      const today = (deps.today ?? (() => companyToday()))();
       const start = dateText(merged.startDate);
       const end = dateText(merged.endDate);
       const trialStart = dateText(merged.trialPeriodStart);

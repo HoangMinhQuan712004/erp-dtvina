@@ -1,3 +1,4 @@
+import { companyToday } from '../company-today.js';
 import {
   applyFinanceBook,
   financeBookCondition,
@@ -135,10 +136,7 @@ export interface StatementResult {
   readonly unsupported: readonly string[];
 }
 
-const todayText = (): string =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(
-    new Date(),
-  );
+const todayText = (): string => companyToday();
 
 /** What a statement needs from the books before it reads any figure. */
 export interface StatementContext {

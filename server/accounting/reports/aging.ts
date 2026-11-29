@@ -30,6 +30,7 @@ import {
   type Row,
   pageByGroups,
 } from './shared.js';
+import { companyToday } from '../company-today.js';
 
 /**
  * Accounts receivable and payable, in detail and as a summary by party (`accounts_receivable.py`, `accounts_receivable_summary.py`,
@@ -241,7 +242,7 @@ async function settle(
       .where('account_type', filters.accountType)
       .where('is_group', false),
   );
-  const today = new Date().toISOString().slice(0, 10);
+  const today = companyToday();
   return {
     ctx,
     filters,

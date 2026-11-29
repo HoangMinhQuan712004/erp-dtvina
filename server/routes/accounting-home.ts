@@ -14,6 +14,8 @@ import { z } from 'zod';
 import { documentServiceToken } from '../documents/service.js';
 import type { DocumentFilterCondition } from '../documents/service.js';
 import { DocumentError } from '../documents/values.js';
+import { companyToday } from '../accounting/company-today.js';
+import { addDays } from '../accounting/date-math.js';
 import { callerOf } from './documents.js';
 
 const tags = ['Accounting'];
@@ -45,10 +47,6 @@ export const HomeSummarySchema = z.object({
 });
 export type HomeSummary = z.infer<typeof HomeSummarySchema>;
 
-/** A local date as `YYYY-MM-DD`. */
-const day = (date: Date): string =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-
 /**
  * `GET /api/accounting/homeSummary`: the counts behind "Cần chú ý" and the module homes, one request for the page
  * (architecture.md: one request for one page, counted up to the cap). Mounting authenticates nothing: the route installs
@@ -76,9 +74,8 @@ export const accountingHomeRoutes: AppApiRouteContribution<Application> =
       async (context) => {
         const caller = callerOf(context);
         const documents = app.container.resolve(documentServiceToken);
-        const today = new Date();
-        const soon = new Date(today);
-        soon.setDate(soon.getDate() + 7);
+        const today = companyToday();
+        const soon = addDays(today, 7);
         const eq = (field: string, value: string): DocumentFilterCondition => ({
           field,
           op: 'eq',
@@ -125,8 +122,8 @@ export const accountingHomeRoutes: AppApiRouteContribution<Application> =
           count('journalEntry', [eq('status', 'draft')]),
           count('purchaseInvoice', [
             inValues('paymentStatus', ['unpaid', 'partlyPaid']),
-            { field: 'dueDate', op: 'gte', value: day(today) },
-            { field: 'dueDate', op: 'lte', value: day(soon) },
+            { field: 'dueDate', op: 'gte', value: today },
+            { field: 'dueDate', op: 'lte', value: soon },
           ]),
           count('purchaseInvoice', [eq('status', 'draft')]),
         ]);

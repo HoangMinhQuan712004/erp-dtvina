@@ -2,7 +2,7 @@ import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 
 import { docKey } from '../documents/registry.js';
 import type { DocumentRules } from '../documents/rules.js';
-import { NUMBERING_TIME_ZONE } from '../numbering/service.js';
+import { companyToday } from './company-today.js';
 import { lockEntries } from '../process/progress.js';
 import { readCompany } from './company.js';
 import { dimensionCarrier } from './dimension-values.js';
@@ -26,10 +26,7 @@ import { dateText, flag, text } from './records.js';
 type Row = Record<string, unknown>;
 
 /** `YYYY-MM-DD` of today in the company's calendar. */
-export const today = (now: Date = new Date()): string =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: NUMBERING_TIME_ZONE }).format(
-    now,
-  );
+export const today = (now: Date = new Date()): string => companyToday(now);
 
 /** The advance doctypes (`get_advance_payment_doctypes`): a line naming one is booked against the entry itself. */
 const ADVANCE_ORDERS = new Set(['salesOrder', 'purchaseOrder']);

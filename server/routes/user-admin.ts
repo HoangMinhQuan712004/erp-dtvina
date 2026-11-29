@@ -39,6 +39,7 @@ import {
 import { guardError } from '../users/account-guard.js';
 import { organizationServiceToken } from '../organization/service.js';
 import { inNoUnit, neverSignedIn } from '../users/list-columns.js';
+import { companyWeekStart } from '../accounting/company-today.js';
 import { countUsers } from '../users/sorted-list.js';
 import {
   CLOSED_DAYS,
@@ -416,7 +417,7 @@ export const userAdminRoutes: AppApiRouteContribution<Application> =
         tags: ['Users'],
         summary: 'Counts for the Users page header',
         description:
-          'People (not service accounts, not deleted): `total`, `enabled`, `disabled`, `withoutUnit` (in no effective unit), `neverSignedIn` (no successful sign-in and no session), `createdThisWeek` (created since `weekStart`, default Monday 00:00 server time). Six counting queries, independent of the number of people. Requires `user` read.',
+          'People (not service accounts, not deleted): `total`, `enabled`, `disabled`, `withoutUnit` (in no effective unit), `neverSignedIn` (no successful sign-in and no session), `createdThisWeek` (created since `weekStart`, default Monday 00:00 company time). Six counting queries, independent of the number of people. Requires `user` read.',
         operationId: 'getErpUsersSummary',
         responses: {
           '200': dataResponse(
@@ -443,16 +444,7 @@ export const userAdminRoutes: AppApiRouteContribution<Application> =
         const query = context.req.valid('query');
         const weekStart = query.weekStart
           ? new Date(query.weekStart)
-          : (() => {
-              const now = new Date();
-              const start = new Date(
-                now.getFullYear(),
-                now.getMonth(),
-                now.getDate(),
-              );
-              start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
-              return start;
-            })();
+          : companyWeekStart();
         const connection = database.connection();
         const snapshot = await app.container
           .resolve(organizationServiceToken)

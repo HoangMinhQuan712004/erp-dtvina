@@ -10,7 +10,7 @@ import type { DocumentRegistry, DocumentType } from '../documents/registry.js';
 import { lockTree, treeSql } from '../documents/tree.js';
 import { searchWords } from '../documents/search.js';
 import type { NumberingService } from '../numbering/service.js';
-import { NUMBERING_TIME_ZONE } from '../numbering/service.js';
+import { companyToday } from './company-today.js';
 import type { OrganizationService } from '../organization/service.js';
 import { roleHolders } from '../approval/sources.js';
 import {
@@ -80,11 +80,6 @@ export interface ChartTemplateSummary {
   readonly accounts: number;
 }
 
-/** The date in the company's time zone, `YYYY-MM-DD`. */
-const todayIn = (at: Date): string =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: NUMBERING_TIME_ZONE }).format(
-    at,
-  );
 
 /** The lists the settings forms and the report filters pick from (`GET /api/accounting/options/:kind`). */
 export type AccountingOptionKind =
@@ -557,7 +552,7 @@ export class AccountingService {
     return autoCreateFiscalYears(
       this.connection,
       this.type('fiscalYear'),
-      todayIn(at),
+      companyToday(at),
     );
   }
 }
