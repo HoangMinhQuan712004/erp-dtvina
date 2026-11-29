@@ -38,6 +38,7 @@ import {
 } from '../accounting/payments/kinds.js';
 import { REPORT_ENTRIES } from '../accounting/reports/entries.js';
 import { useCatalogLinks } from './links.js';
+import { ModuleAttention, ModuleQuickActions } from './module-home.js';
 import {
   catalogModule,
   type CatalogModule,
@@ -330,6 +331,7 @@ function Home({ module }: { readonly module: CatalogModule }): ReactElement {
     <PageContainer>
       {header}
       <div className='@container flex min-w-0 flex-col gap-6'>
+        <ModuleQuickActions module={module.key} />
         {stats.length ? (
           <StatStrip label={t('catalogs.home.stats')}>
             {stats.map((stat) => (
@@ -345,51 +347,18 @@ function Home({ module }: { readonly module: CatalogModule }): ReactElement {
           </StatStrip>
         ) : null}
         <div className='grid min-w-0 gap-6 @[680px]:grid-cols-[minmax(0,1fr)_360px]'>
-          <section
-            aria-label={t('catalogs.home.catalogs')}
-            data-slot='catalog-home-catalogs'
-            className='flex min-w-0 flex-col gap-4'
-          >
-            {documents.map((entry) => (
-              <div key={entry.type} className='flex min-w-0 flex-col gap-1'>
-                <Heading>{t(entry.heading)}</Heading>
-                <ul className='flex flex-col'>
-                  <li>
-                    <Link to={entry.path} className={ROW}>
-                      <IconTile
-                        icon={entry.icon}
-                        tone={module.tone}
-                        size={24}
-                      />
-                      <span className='flex min-w-0 flex-1 flex-col'>
-                        <span className='truncate font-medium'>
-                          {t(`${entry.key}.title`)}
-                        </span>
-                        <span
-                          className='truncate text-xs text-muted-foreground'
-                          title={t(`${entry.key}.description`)}
-                        >
-                          {t(`${entry.key}.description`)}
-                        </span>
-                      </span>
-                      <ChevronRight
-                        aria-hidden
-                        className='size-4 shrink-0 text-muted-foreground'
-                      />
-                    </Link>
-                  </li>
-                </ul>
-              </div>
-            ))}
-            {reports.length ? (
-              <div
-                data-slot='catalog-home-reports'
-                className='flex min-w-0 flex-col gap-1'
-              >
-                <Heading>{t('accountingReports.menu')}</Heading>
-                <ul className='flex flex-col'>
-                  {reports.map((entry) => (
-                    <li key={entry.route}>
+          <div className='flex min-w-0 flex-col gap-6'>
+            <ModuleAttention module={module.key} />
+            <section
+              aria-label={t('catalogs.home.catalogs')}
+              data-slot='catalog-home-catalogs'
+              className='flex min-w-0 flex-col gap-4'
+            >
+              {documents.map((entry) => (
+                <div key={entry.type} className='flex min-w-0 flex-col gap-1'>
+                  <Heading>{t(entry.heading)}</Heading>
+                  <ul className='flex flex-col'>
+                    <li>
                       <Link to={entry.path} className={ROW}>
                         <IconTile
                           icon={entry.icon}
@@ -398,13 +367,13 @@ function Home({ module }: { readonly module: CatalogModule }): ReactElement {
                         />
                         <span className='flex min-w-0 flex-1 flex-col'>
                           <span className='truncate font-medium'>
-                            {t(`accountingReports.${entry.key}.title`)}
+                            {t(`${entry.key}.title`)}
                           </span>
                           <span
                             className='truncate text-xs text-muted-foreground'
-                            title={t(`accountingReports.${entry.key}.description`)}
+                            title={t(`${entry.key}.description`)}
                           >
-                            {t(`accountingReports.${entry.key}.description`)}
+                            {t(`${entry.key}.description`)}
                           </span>
                         </span>
                         <ChevronRight
@@ -413,44 +382,82 @@ function Home({ module }: { readonly module: CatalogModule }): ReactElement {
                         />
                       </Link>
                     </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-            {groups.map(({ group, rows }) => (
-              <div key={group.name} className='flex min-w-0 flex-col gap-1'>
-                <Heading>{t(group.title)}</Heading>
-                <ul className='flex flex-col'>
-                  {rows.map(({ place, path }) => (
-                    <li key={place.name}>
-                      <Link to={path} className={ROW}>
-                        <IconTile
-                          icon={CATALOG_CONFIGS[place.key]!.icon}
-                          tone={module.tone}
-                          size={24}
-                        />
-                        <span className='flex min-w-0 flex-1 flex-col'>
-                          <span className='truncate font-medium'>
-                            {t(`catalogs.${place.key}.title`)}
+                  </ul>
+                </div>
+              ))}
+              {reports.length ? (
+                <div
+                  data-slot='catalog-home-reports'
+                  className='flex min-w-0 flex-col gap-1'
+                >
+                  <Heading>{t('accountingReports.menu')}</Heading>
+                  <ul className='flex flex-col'>
+                    {reports.map((entry) => (
+                      <li key={entry.route}>
+                        <Link to={entry.path} className={ROW}>
+                          <IconTile
+                            icon={entry.icon}
+                            tone={module.tone}
+                            size={24}
+                          />
+                          <span className='flex min-w-0 flex-1 flex-col'>
+                            <span className='truncate font-medium'>
+                              {t(`accountingReports.${entry.key}.title`)}
+                            </span>
+                            <span
+                              className='truncate text-xs text-muted-foreground'
+                              title={t(
+                                `accountingReports.${entry.key}.description`,
+                              )}
+                            >
+                              {t(`accountingReports.${entry.key}.description`)}
+                            </span>
                           </span>
-                          <span
-                            className='truncate text-xs text-muted-foreground'
-                            title={t(`catalogs.${place.key}.description`)}
-                          >
-                            {t(`catalogs.${place.key}.description`)}
+                          <ChevronRight
+                            aria-hidden
+                            className='size-4 shrink-0 text-muted-foreground'
+                          />
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+              {groups.map(({ group, rows }) => (
+                <div key={group.name} className='flex min-w-0 flex-col gap-1'>
+                  <Heading>{t(group.title)}</Heading>
+                  <ul className='flex flex-col'>
+                    {rows.map(({ place, path }) => (
+                      <li key={place.name}>
+                        <Link to={path} className={ROW}>
+                          <IconTile
+                            icon={CATALOG_CONFIGS[place.key]!.icon}
+                            tone={module.tone}
+                            size={24}
+                          />
+                          <span className='flex min-w-0 flex-1 flex-col'>
+                            <span className='truncate font-medium'>
+                              {t(`catalogs.${place.key}.title`)}
+                            </span>
+                            <span
+                              className='truncate text-xs text-muted-foreground'
+                              title={t(`catalogs.${place.key}.description`)}
+                            >
+                              {t(`catalogs.${place.key}.description`)}
+                            </span>
                           </span>
-                        </span>
-                        <ChevronRight
-                          aria-hidden
-                          className='size-4 shrink-0 text-muted-foreground'
-                        />
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </section>
+                          <ChevronRight
+                            aria-hidden
+                            className='size-4 shrink-0 text-muted-foreground'
+                          />
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </section>
+          </div>
           <section
             aria-label={t('catalogs.home.recent')}
             data-slot='catalog-home-recent'

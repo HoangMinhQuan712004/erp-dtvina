@@ -46,6 +46,40 @@ describe('business module menus', () => {
     // U2's line editor made the payment terms template, the modes of payment and the tax templates enterable.
     expect(names).toContain('accountingSalesTaxTemplates');
     expect(names).toContain('accountingModeOfPayments');
-    expect(names).toContain('accountingTaxes');
+  });
+
+  // docs/design/accounting-ui.md, "Làm lại 4", "Thanh bên": Chứng từ, Báo cáo (if any) and Danh mục per module with
+  // documents; Kho (catalogs only) is a flat list with no heading; no heading ever holds a single entry besides Chứng từ.
+  it('groups a module as Chứng từ, Báo cáo and Danh mục, and leaves Kho flat', () => {
+    type Node = { name?: string; children?: Node[]; componentLoader?: unknown };
+    const modules = catalogModuleRoutes.routes as unknown as Node[];
+    const childrenOf = (key: string) =>
+      modules.find((route) => route.name === key)?.children ?? [];
+    const groupNames = (key: string) =>
+      childrenOf(key)
+        .filter((child) => !child.componentLoader)
+        .map((child) => child.name);
+    expect(groupNames('accounting')).toEqual([
+      'accountingDocuments',
+      'accountingReports',
+      'accountingCatalogs',
+    ]);
+    expect(groupNames('sales')).toEqual(['salesDocuments', 'salesCatalogs']);
+    expect(groupNames('purchasing')).toEqual([
+      'purchasingDocuments',
+      'purchasingCatalogs',
+    ]);
+    expect(groupNames('stock')).toEqual([]);
+    expect(childrenOf('stock').length).toBeGreaterThanOrEqual(4);
+    for (const key of ['accounting', 'sales', 'purchasing']) {
+      const catalogs = childrenOf(key).find(
+        (child) => child.name === `${key}Catalogs`,
+      );
+      expect(catalogs?.children?.length).toBeGreaterThan(1);
+    }
+    expect(
+      childrenOf('accounting').find((c) => c.name === 'accountingCatalogs')
+        ?.children?.length,
+    ).toBeGreaterThanOrEqual(8);
   });
 });

@@ -11,10 +11,15 @@ export const messages = {
     label: 'Chuyển trang',
     page: 'Trang {{page}}',
   },
+  selectMany: 'Chọn nhiều',
+  selectDone: 'Xong',
   more: 'Thêm thao tác',
   filterChanged: 'Có thay đổi so với mặc định',
   tabsLabel: 'Cách xem nhanh',
   toggles: {
+    inactiveLabel: 'Ngừng dùng',
+    inactiveTitle: 'Hiện cả bản ghi đã ngừng dùng',
+    inactiveHiddenTitle: 'Bản ghi ngừng dùng đang ẩn. Bật để hiện.',
     cancelledLabel: 'Đã huỷ',
     cancelledTitle: 'Hiện cả chứng từ đã huỷ',
     cancelledHiddenTitle: 'Chứng từ đã huỷ đang ẩn. Bật để hiện.',
@@ -63,6 +68,7 @@ export const messages = {
   },
   sheet: { close: 'Đóng' },
   noMatch: {
+    showInactive: 'Hiện bản ghi ngừng dùng',
     tab: 'Không có {{what}} nào khớp cách xem này.',
     showCancelled: 'Hiện chứng từ đã huỷ',
     dropCondition: 'Bỏ điều kiện {{field}}',

@@ -83,7 +83,14 @@ export function StatTile({
       </>
     ) : (
       <>
-        <IconTile icon={icon} tone={tone} size={32} />
+        {/* A tile narrower than 12rem (two to a row on a phone) drops its icon, and under 14rem the figure is 20px, so a
+            10-digit figure ("1.023.944.000") is never cut: the figure and its label are the tile, the icon decorates. */}
+        <IconTile
+          icon={icon}
+          tone={tone}
+          size={32}
+          className='hidden @min-[12rem]/stat:flex'
+        />
         <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
           <span className='flex items-center gap-1 text-sm text-muted-foreground'>
             <span className='min-w-0 text-pretty break-words'>{label}</span>
@@ -94,7 +101,7 @@ export function StatTile({
               />
             ) : null}
           </span>
-          <span className='font-heading text-xl leading-7 sm:text-2xl sm:leading-8 font-semibold tracking-tight text-foreground tabular-nums'>
+          <span className='font-heading text-xl leading-7 font-semibold tracking-tight text-foreground tabular-nums @min-[14rem]/stat:text-2xl @min-[14rem]/stat:leading-8'>
             {figure}
           </span>
           {hint ? (
@@ -108,7 +115,7 @@ export function StatTile({
   const frame =
     size === 'compact'
       ? '@container/stat flex min-w-0 items-center gap-2.5 rounded-xl border border-border bg-card px-3 py-2.5 text-left'
-      : 'flex min-w-0 items-start gap-2 rounded-xl border border-border bg-card p-3 text-left sm:flex-1 sm:gap-3';
+      : '@container/stat flex min-w-0 items-start gap-2 rounded-xl border border-border bg-card p-3 text-left sm:flex-1 sm:gap-3';
   if (!onPressedChange)
     return (
       <div data-slot='stat-tile' className={cn(frame, className)}>

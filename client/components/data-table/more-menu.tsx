@@ -1,6 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import type { Column, Table as TableInstance } from '@tanstack/react-table';
-import { BookmarkIcon, EllipsisIcon } from 'lucide-react';
+import { BookmarkIcon, EllipsisIcon, ListChecksIcon } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 
 import { Button } from '#components/ui/button';
@@ -26,6 +26,7 @@ export function ToolbarMoreMenu<TData>({
   getColumnLabel,
   onReset,
   onSaved,
+  onSelectMode,
 }: {
   readonly table: TableInstance<TData>;
   /** The host's menu items, before the sort. */
@@ -36,6 +37,8 @@ export function ToolbarMoreMenu<TData>({
   readonly onReset?: () => void;
   /** Opens "Bộ lọc đã lưu", which has no button of its own on a narrow toolbar. */
   readonly onSaved?: () => void;
+  /** "Chọn nhiều": turns on selecting on a list whose cards carry no checkbox until asked. */
+  readonly onSelectMode?: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   const canSort =
@@ -73,11 +76,17 @@ export function ToolbarMoreMenu<TData>({
             ) : null}
           </DropdownMenuGroup>
         ) : null}
-        {(onReset || onSaved) && (items || canSort) ? (
+        {(onReset || onSaved) && (items || onSelectMode || canSort) ? (
           <DropdownMenuSeparator />
         ) : null}
         {items}
-        {items && canSort ? <DropdownMenuSeparator /> : null}
+        {onSelectMode ? (
+          <DropdownMenuItem data-slot='select-mode' onClick={onSelectMode}>
+            <ListChecksIcon aria-hidden />
+            {t('listToolbar.selectMany')}
+          </DropdownMenuItem>
+        ) : null}
+        {(items || onSelectMode) && canSort ? <DropdownMenuSeparator /> : null}
         {canSort ? (
           <SortMenuItems table={table} getColumnLabel={getColumnLabel} />
         ) : null}

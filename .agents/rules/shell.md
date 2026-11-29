@@ -114,6 +114,21 @@ filtering, so the rail never shows it as a lone page, and marks the groups `sect
 open, not collapsible sub-menus. A group has no page but its path is the module's, so it matches the module's address:
 the module page tells its home apart with `useMatch`, not with an empty outlet.
 
+### Module menu groups: Chứng từ, Báo cáo, Danh mục (job 3 of "Làm lại 4", 2026-11-29)
+
+`docs/design/accounting-ui.md` "Làm lại 4", "Thanh bên". A module with documents has exactly the groups "Chứng từ" (a
+headed section, always open), "Báo cáo" (Kế toán only) and "Danh mục"; a module with only catalogs (Kho) is a flat list with
+no heading. The shell is unchanged apart from two additions:
+
+- `client/pages/catalogs/routes.ts` (`catalogMenu`) declares one `<module>Catalogs` group holding every catalog page of the
+  module in `modules.ts` order; Kho's pages sit directly under the module. The `groups` of `modules.ts` are no longer
+  menu groups: they remain the headings of the module home. A route whose name ends in `Documents` is a section; every
+  other group without a page is collapsible.
+- `RouteNavigationItem.collapsedByDefault` (set in `withCatalogModules`): `true` for Kế toán's "Báo cáo" and "Danh mục",
+  `false` elsewhere (open at first). The group holding the page on screen always opens (`useDisclosure`). A closed group shows
+  "N mục" beside its chevron (`catalogList.groups.count`). The state is kept for the session, not across reloads.
+- Never give a heading to a single entry other than "Chứng từ". Test: `tests/client/business-module-menu.test.ts`.
+
 ### Document view access
 
 Application change of 2026-11-25 (`docs/design/catalogs.md`, owner decision). `client.can()` reads the session's

@@ -12,6 +12,7 @@ import * as catalogForm from './catalog-form/en-US.js';
 import * as accountingJournal from './accounting-journal/en-US.js';
 import * as listToolbar from './list-toolbar/en-US.js';
 import * as accountingReports from './accounting-reports/en-US.js';
+import * as catalogList from './catalog-list/en-US.js';
 import notificationSettings from './notification-settings/en-US.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/en-US.js';
 import type { LocaleResource } from '@nocobase/i18n';
@@ -685,6 +686,7 @@ const enUS = {
   listToolbar: listToolbar.messages,
   accountingReconciliation: accountingPayment.reconciliation,
   accountingReports: accountingReports.messages,
+  catalogList: catalogList.messages,
   accountingDocument: {
     ledger: {
       tab: 'Entries',

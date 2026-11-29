@@ -23,6 +23,7 @@ import {
 import { DataTableSearch } from '#components/data-table/search';
 import type { DocumentTypeDescription } from '#components/document-list';
 import { EmptyState } from '#components/empty-state';
+import { useToolbarUrlState } from '#components/list-toolbar';
 import { useMediaQuery, PHONE_QUERY } from '#components/list-detail/layout';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
@@ -45,6 +46,7 @@ import {
   ROOT,
   flatten,
   levelOf,
+  matchRange,
   type RowFilter,
   type TreeItem,
   type TreeRow,
@@ -58,8 +60,9 @@ export type TreeConfig = CatalogConfig & {
 
 /** The five root types in the order of a chart of accounts; the chips show the ones the description lists. */
 const ROOT_ORDER = ['asset', 'liability', 'equity', 'income', 'expense'];
-/** The search lists at most this many results. */
+/** The search lists at most this many results: a phone's list of picks, and the matches a desktop tree opens its branches to. */
 const RESULTS = 8;
+const TREE_RESULTS = 20;
 
 /** A search of the catalog's records by number and name; the answer is a short list to pick from. */
 interface Hit {
@@ -68,6 +71,8 @@ interface Hit {
   readonly number: string;
   /** Names of the nodes above it, the root first (a phone's second line). */
   readonly path?: readonly string[];
+  /** Ids of the nodes above it, the root's child first: the branches a search of the tree opens. */
+  readonly chain: readonly string[];
 }
 
 function useSearchHits(
@@ -95,7 +100,7 @@ function useSearchHits(
             path: `documents/${config.key}/records`,
             query: {
               q: text,
-              limit: RESULTS,
+              limit: phone ? RESULTS : TREE_RESULTS,
               ...(config.tree.number ? { sort: config.tree.number } : {}),
               ...(inactive
                 ? {}
@@ -107,7 +112,7 @@ function useSearchHits(
             },
             signal: controller.signal,
           });
-          const base: Hit[] = data.items.map((row) => ({
+          const base: Omit<Hit, 'chain'>[] = data.items.map((row) => ({
             id: String(row.id),
             name: typeof row.name === 'string' ? row.name : '',
             number:
@@ -115,26 +120,28 @@ function useSearchHits(
                 ? (row[config.tree.number] as string)
                 : '',
           }));
-          const withPath = phone
-            ? await Promise.all(
-                base.map(async (hit) => {
-                  try {
-                    const { data: above } = await api.request<{
-                      data: TreeItem[];
-                    }>({
-                      path: `documents/${config.key}/records/${encodeURIComponent(hit.id)}/ancestors`,
-                      signal: controller.signal,
-                    });
-                    return {
-                      ...hit,
-                      path: above.map((node) => node.number ?? node.name),
-                    };
-                  } catch {
-                    return hit;
-                  }
-                }),
-              )
-            : base;
+          // Where each match stands: a phone names the way down, a desktop tree opens the branches above it.
+          const withPath: Hit[] = await Promise.all(
+            base.map(async (hit): Promise<Hit> => {
+              try {
+                const { data: above } = await api.request<{
+                  data: TreeItem[];
+                }>({
+                  path: `documents/${config.key}/records/${encodeURIComponent(hit.id)}/ancestors`,
+                  signal: controller.signal,
+                });
+                return {
+                  ...hit,
+                  chain: above.map((node) => node.id),
+                  path: phone
+                    ? above.map((node) => node.number ?? node.name)
+                    : undefined,
+                };
+              } catch {
+                return { ...hit, chain: [] };
+              }
+            }),
+          );
           setFound({ q: text, hits: withPath, failed: false });
         } catch {
           if (!controller.signal.aborted)
@@ -296,7 +303,25 @@ export function CatalogTreeView({
   const [active, setActive] = useState(-1);
   const [trail, setTrail] = useState<readonly string[]>([]);
   const [digit, setDigit] = useState<string>();
-  const filter = useMemo<RowFilter>(() => {
+  // The "Ngừng dùng" chip, as on the flat table: records out of use stay hidden until it is on (it also shows the status
+  // column). The Filter's own "Trạng thái" still works and wins.
+  const inactiveToggle = useMemo(
+    () => [
+      {
+        key: 'inactive',
+        param: 'inactive',
+        label: t('listToolbar.toggles.inactiveLabel'),
+        title: t('listToolbar.toggles.inactiveTitle'),
+      },
+    ],
+    [t],
+  );
+  const bar = useToolbarUrlState({
+    toggles: inactiveToggle,
+    fields: filterFields,
+  });
+  const showInactive = bar.toggles[0]?.on === true;
+  const baseFilter = useMemo<RowFilter>(() => {
     const valuesOf = (field: string): readonly string[] =>
       conditions.flatMap((condition) =>
         condition.field === field && Array.isArray(condition.value)
@@ -304,19 +329,46 @@ export function CatalogTreeView({
           : [],
       );
     return {
-      inactive: valuesOf('active').includes('false'),
+      inactive: valuesOf('active').includes('false') || showInactive,
       rootTypes: new Set(valuesOf('rootType')),
       rootOrder: config.tree.rootChips ? ROOT_ORDER : undefined,
     };
-  }, [conditions, config.tree.rootChips]);
-  const inactive = filter.inactive;
-  const rows = useMemo(() => flatten(state, filter), [state, filter]);
-  const tableRows = useMemo(
-    () => tableRowsOf(rows, tree.fresh),
-    [rows, tree.fresh],
-  );
+  }, [conditions, config.tree.rootChips, showInactive]);
+  const inactive = baseFilter.inactive;
   const { hits, failed } = useSearchHits(config, q, inactive, phone);
   const searching = q.trim().length > 0;
+  // A desktop tree answers a search by showing the matches and the nodes above them, those branches open; the phone lists
+  // the matches to pick from. The tree's own open set is left alone, so clearing the text gives the tree back as it was.
+  const match = useMemo<RowFilter['match']>(
+    () =>
+      !phone && searching && hits
+        ? {
+            visible: new Set(hits.flatMap((hit) => [hit.id, ...hit.chain])),
+            open: new Set(hits.flatMap((hit) => hit.chain)),
+          }
+        : undefined,
+    [phone, searching, hits],
+  );
+  const filter = useMemo<RowFilter>(
+    () => ({ ...baseFilter, match }),
+    [baseFilter, match],
+  );
+  const { ensure: ensureBranch } = tree;
+  useEffect(() => {
+    if (match) for (const id of match.open) ensureBranch(id);
+  }, [match, ensureBranch]);
+  const hitIds = useMemo(
+    () => new Set(match ? (hits ?? []).map((hit) => hit.id) : []),
+    [match, hits],
+  );
+  const highlight = match ? q.trim() : '';
+  // The match the arrow keys are on is tinted as a result just found is.
+  const lit = useMemo(() => {
+    const current = match && active >= 0 ? hits?.[active]?.id : undefined;
+    return current ? new Set([...tree.fresh, current]) : tree.fresh;
+  }, [match, active, hits, tree.fresh]);
+  const rows = useMemo(() => flatten(state, filter), [state, filter]);
+  const tableRows = useMemo(() => tableRowsOf(rows, lit), [rows, lit]);
 
   // A record opened from outside the loaded rows (a new one, a link) is found, its branches opened and the row tinted.
   const { pathname } = useLocation();
@@ -435,6 +487,8 @@ export function CatalogTreeView({
           if (!item) return null;
           const prefix = item.number ?? (hideCode ? null : item.code);
           const name = labelOf(prefix, item.name);
+          // A search of the tree marks what it matched, in the number and in the name.
+          const marked = hitIds.has(item.id) ? highlight : '';
           const top = record.depth === 0 && item.hasChildren;
           return (
             <span
@@ -445,7 +499,7 @@ export function CatalogTreeView({
             >
               {prefix ? (
                 <span className='shrink-0 tabular-nums text-muted-foreground'>
-                  {prefix}
+                  <Marked text={prefix} query={marked} />
                 </span>
               ) : null}
               {item.hasChildren ? (
@@ -457,7 +511,7 @@ export function CatalogTreeView({
                     top && 'font-semibold',
                   )}
                 >
-                  {item.name}
+                  <Marked text={item.name} query={marked} />
                 </span>
               ) : (
                 <Link
@@ -471,7 +525,7 @@ export function CatalogTreeView({
                     item.isGroup && 'font-medium',
                   )}
                 >
-                  {item.name}
+                  <Marked text={item.name} query={marked} />
                 </Link>
               )}
               <Marks item={item} />
@@ -479,42 +533,53 @@ export function CatalogTreeView({
           );
         },
       } satisfies ColumnDef<TreeTableRow>,
-      ...(used
+      // "Loại": what an account is for, and "Nhóm" (faint) for a group instead of an empty cell; a catalog with no such
+      // field says "Nhóm" or "Chi tiết" (ERPNext's `is_group`). Leaves first when the place is narrow (768): the
+      // record's own screen shows it.
+      {
+        id: 'use',
+        header: used
+          ? titleOf('accountType', 'catalogs.tree.use')
+          : t('catalogList.tree.kind'),
+        enableSorting: false,
+        meta: {
+          label: used
+            ? titleOf('accountType', 'catalogs.tree.use')
+            : t('catalogList.tree.kind'),
+          plain: true,
+          autoHide: 1,
+          wrap: true,
+          fitWidth: used ? 170 : 110,
+          minWidth: used ? 150 : 96,
+        },
+        cell: ({ row }) =>
+          row.original.item ? (
+            <KindCell
+              item={row.original.item}
+              options={options}
+              typed={used}
+            />
+          ) : null,
+      } satisfies ColumnDef<TreeTableRow>,
+      // Out of use is told by the "Ngừng dùng" chip, which brings this column with it: otherwise every row says "Đang dùng".
+      ...(showInactive
         ? [
             {
-              id: 'use',
-              header: titleOf('accountType', 'catalogs.tree.use'),
+              id: 'active',
+              header: t('catalogs.common.status'),
               enableSorting: false,
-              // Leaves first when the place is narrow (768): the record's own screen shows it.
               meta: {
-                label: titleOf('accountType', 'catalogs.tree.use'),
-                plain: true,
-                autoHide: 1,
-                wrap: true,
-                fitWidth: 170,
-                minWidth: 150,
+                label: t('catalogs.common.status'),
+                fitWidth: 112,
+                minWidth: 112,
               },
               cell: ({ row }) =>
                 row.original.item ? (
-                  <UseCell item={row.original.item} options={options} />
+                  <StateChip record={{ active: row.original.item.active }} />
                 ) : null,
             } satisfies ColumnDef<TreeTableRow>,
           ]
         : []),
-      {
-        id: 'active',
-        header: t('catalogs.common.status'),
-        enableSorting: false,
-        meta: {
-          label: t('catalogs.common.status'),
-          fitWidth: 112,
-          minWidth: 112,
-        },
-        cell: ({ row }) =>
-          row.original.item ? (
-            <StateChip record={{ active: row.original.item.active }} />
-          ) : null,
-      } satisfies ColumnDef<TreeTableRow>,
       {
         id: 'actions',
         enableHiding: false,
@@ -526,7 +591,20 @@ export function CatalogTreeView({
         cell: ({ row }) => (row.original.item ? menu(row.original.item) : null),
       } satisfies ColumnDef<TreeTableRow>,
     ],
-    [t, titleOf, hideCode, used, options, menu, load, listPath, search],
+    [
+      t,
+      titleOf,
+      hideCode,
+      used,
+      options,
+      menu,
+      load,
+      listPath,
+      search,
+      showInactive,
+      hitIds,
+      highlight,
+    ],
   );
 
   const treeProps = useMemo<DataTableTree<TreeTableRow>>(
@@ -703,25 +781,14 @@ export function CatalogTreeView({
             : 'catalogs.tree.searchNamed',
         )}
         combobox={{
-          expanded: searching && !phone,
-          controls: 'tree-hits',
-          activeId: showHits && active >= 0 ? hitId(active) : undefined,
+          expanded: searching,
+          // The phone's list of picks, or the tree itself, which a desktop search narrows to its matches.
+          controls: phone ? 'tree-hits' : 'catalog-tree-rows',
+          activeId:
+            phone && showHits && active >= 0 ? hitId(active) : undefined,
           onKeyDown: onSearchKey,
         }}
       />
-      {searching && !phone ? (
-        <HitList
-          config={config}
-          hits={hits}
-          failed={failed}
-          q={q.trim()}
-          noun={noun}
-          active={active}
-          hitId={hitId}
-          onChoose={(hit) => void choose(hit)}
-          floating
-        />
-      ) : null}
     </div>
   );
 
@@ -756,9 +823,11 @@ export function CatalogTreeView({
             : nothingShown && parent === ROOT
               ? 'no-results'
               : 'empty'
-    : roots?.status === 'error'
+    : roots?.status === 'error' || (searching && failed)
       ? 'failed'
-      : !roots || (roots.status === 'loading' && !roots.ids.length)
+      : !roots ||
+          (roots.status === 'loading' && !roots.ids.length) ||
+          (searching && hits === undefined)
         ? 'loading'
         : empty
           ? 'empty'
@@ -785,6 +854,7 @@ export function CatalogTreeView({
         </p>
       ) : null}
       <div
+        id='catalog-tree-rows'
         className='contents'
         onClickCapture={(event) => {
           lastClickRef.current = event.nativeEvent;
@@ -824,19 +894,31 @@ export function CatalogTreeView({
             )
           }
           noResultsState={
-            <EmptyState
-              variant='filtered'
-              icon={config.icon}
-              tone={tone}
-              description={t('catalogs.tree.nothingShown', { noun })}
-              actionLabel={t('catalogs.tree.showAll')}
-              onClearFilters={() =>
-                setConditions([
-                  { field: 'active', op: 'in', value: ['true', 'false'] },
-                ])
-              }
-            />
+            searching ? (
+              <EmptyState
+                variant='filtered'
+                icon={config.icon}
+                tone={tone}
+                description={t('catalogs.tree.noMatch', {
+                  noun,
+                  q: q.trim(),
+                })}
+                actionLabel={t('dataTable.clearSearchAndFilters')}
+                onClearFilters={() => setQ('')}
+              />
+            ) : (
+              <EmptyState
+                variant='filtered'
+                icon={config.icon}
+                tone={tone}
+                description={t('catalogs.tree.nothingShown', { noun })}
+                actionLabel={t('catalogs.tree.showAll')}
+                onClearFilters={bar.toggles[0]?.onChange.bind(null, true)}
+              />
+            )
           }
+          toggles={bar.toggles}
+          savedViews={bar.savedViews}
           conditions={{
             fields: filterFields,
             value: conditions,
@@ -1170,6 +1252,49 @@ function Marks({
           {t('catalogs.tree.frozen')}
         </StatusBadge>
       ) : null}
+    </span>
+  );
+}
+
+/** A label with the part a search matched marked, ignoring case and accents. */
+function Marked({
+  text,
+  query,
+}: {
+  readonly text: string;
+  readonly query: string;
+}): ReactElement {
+  const range = query ? matchRange(text, query) : undefined;
+  if (!range) return <>{text}</>;
+  const [from, to] = range;
+  return (
+    <>
+      {text.slice(0, from)}
+      <mark className='rounded-sm bg-accent px-0.5 text-accent-foreground'>
+        {text.slice(from, to)}
+      </mark>
+      {text.slice(to)}
+    </>
+  );
+}
+
+/** The "Loại" cell: the use of an account, or "Nhóm" in faint text for a group, or "Chi tiết" for any other node. */
+function KindCell({
+  item,
+  options,
+  typed,
+}: {
+  readonly item: TreeItem;
+  readonly options: ReadonlyMap<string, string>;
+  /** The catalog has a typed field (the account's use). */
+  readonly typed: boolean;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  if (typed && item.values.accountType)
+    return <UseCell item={item} options={options} />;
+  return (
+    <span className='text-muted-foreground'>
+      {item.isGroup ? t('catalogList.tree.group') : t('catalogList.tree.leaf')}
     </span>
   );
 }

@@ -13,6 +13,7 @@ import {
 } from '../accounting/invoices/routes.js';
 import { JOURNAL_ROUTE } from '../accounting/journal/routes.js';
 import { PAYMENT_ROUTE } from '../accounting/payments/routes.js';
+import { CLOSING_ROUTE } from '../accounting/closing/routes.js';
 import { OPENING_ROUTE } from '../accounting/opening/routes.js';
 import { RECONCILIATION_ROUTE } from '../accounting/reconciliation/routes.js';
 import { ACCOUNTING_REPORTS_GROUP } from '../accounting/reports/routes.js';
@@ -96,6 +97,25 @@ export function catalogRoutes(
 }
 
 /** A module: its home page, and its catalogs grouped under headings that need no grant of their own. */
+function catalogMenu(module: CatalogModule): AppClientRouteDefinition[] {
+  const pages = module.groups.flatMap((group) =>
+    group.places.flatMap((place) => {
+      const config = CATALOG_CONFIGS[place.key];
+      // A `pending` catalog has no page yet (see `CatalogConfig.pending`).
+      return config && !config.pending ? [catalogRoutes(place, config)] : [];
+    }),
+  );
+  if (!pages.length) return [];
+  if (module.key === 'stock') return pages;
+  return [
+    {
+      name: `${module.key}Catalogs`,
+      navigation: { title: 'catalogList.groups.catalogs' },
+      children: pages,
+    },
+  ];
+}
+
 function moduleRoute(module: CatalogModule): AppClientRouteDefinition {
   const title = `catalogs.modules.${module.key}.title`;
   return {
@@ -122,6 +142,7 @@ function moduleRoute(module: CatalogModule): AppClientRouteDefinition {
                 PAYMENT_ROUTE,
                 RECONCILIATION_ROUTE,
                 OPENING_ROUTE,
+                CLOSING_ROUTE,
               ],
             },
             // The reports of the module (docs/design/accounting-ui.md 8, 9): a heading of their own under the documents.
@@ -147,18 +168,10 @@ function moduleRoute(module: CatalogModule): AppClientRouteDefinition {
             },
           ]
         : []),
-      ...module.groups.flatMap((group) => {
-        const children = group.places.flatMap((place) => {
-          const config = CATALOG_CONFIGS[place.key];
-          // A `pending` catalog has no page yet (see `CatalogConfig.pending`).
-          return config && !config.pending
-            ? [catalogRoutes(place, config)]
-            : [];
-        });
-        return children.length
-          ? [{ name: group.name, navigation: { title: group.title }, children }]
-          : [];
-      }),
+      // The catalogs (docs/design/accounting-ui.md, "Làm lại 4", "Thanh bên"): one "Danh mục" group per module that has
+      // documents (the `modules.ts` groups remain the headings of the module home); a module with only catalogs (Kho)
+      // is a flat list with no heading. The shell keeps the group collapsible and opens it by `defaultOpen`.
+      ...catalogMenu(module),
     ],
   };
 }

@@ -278,7 +278,11 @@ describe('the tree view of the chart of accounts', () => {
       within(grid)
         .getAllByRole('columnheader')
         .map((th) => th.textContent),
-    ).toEqual(expect.arrayContaining(['Name', 'Status']));
+    ).toEqual(expect.arrayContaining(['Name', 'Account type']));
+    // Out of use accounts are hidden, so a column of "In use" is not drawn until the chip shows them (R4 job 3).
+    expect(
+      within(grid).queryByRole('columnheader', { name: 'Status' }),
+    ).toBeNull();
     // The number stands in the tree column ("1121 Bank deposit"), never in a column of its own (owner, 2026-11-28).
     expect(
       within(grid).queryByRole('columnheader', { name: /Account number/u }),
@@ -321,28 +325,26 @@ describe('the tree view of the chart of accounts', () => {
     expect(reads()).toBe(before);
   });
 
-  it('searches, opens the branches above the hit and picks it from the keyboard', async () => {
+  it('narrows the tree to the matches of a search, the branches above them open and the others hidden (R4 job 3)', async () => {
     const user = await renderAccounts();
     await screen.findByRole('treegrid', {}, LOAD);
+    await waitFor(() => expect(treeRow('l')).not.toBeNull(), LOAD);
     const box = screen.getByRole('combobox', { name: /Search/u });
     await user.type(box, '1121');
-    const list = await screen.findByRole('listbox', {}, LOAD);
-    const options = await within(list).findAllByRole('option', {}, LOAD);
-    expect(options).toHaveLength(2);
-    expect(searched).toContain('1121');
-    // The arrow keys move the active result; Enter picks it.
-    await user.keyboard('{ArrowDown}{ArrowDown}{ArrowUp}');
-    expect(box).toHaveAttribute('aria-activedescendant', options[0]!.id);
-    expect(options[0]).toHaveAttribute('aria-selected', 'true');
-    await user.keyboard('{Enter}');
+    // No pick list on a desktop: the tree itself shows the hit and the nodes above it, open.
     await waitFor(() => expect(treeRow('a1121')).not.toBeNull(), LOAD);
+    expect(searched).toContain('1121');
+    expect(screen.queryByRole('listbox')).toBeNull();
     expect(treeRow('a')).toHaveAttribute('aria-expanded', 'true');
     expect(treeRow('a11')).toHaveAttribute('aria-expanded', 'true');
     expect(treeRow('a1121')).toHaveAttribute('aria-level', '3');
-    expect(treeRow('a1121')).toHaveAttribute('data-fresh', 'true');
-    expect(screen.queryByRole('listbox')).toBeNull();
+    // What does not lead to a hit is hidden.
+    expect(treeRow('l')).toBeNull();
     // The use column draws the account's use as a chip.
     expect(within(treeRow('a1121')!).getByText('Bank')).toBeVisible();
+    // Clearing the search brings every root back.
+    await user.clear(box);
+    await waitFor(() => expect(treeRow('l')).not.toBeNull(), LOAD);
   });
 
   it("filters through the table's own Filter button and puts expand all and collapse all on the toolbar, not in a heading", async () => {

@@ -20,11 +20,12 @@ import {
 } from '../../client/pages/catalogs/form-model.js';
 import {
   activeConditions,
-  presetOf,
-  quickChoice,
   stateOf,
-  withQuickChoice,
 } from '../../client/pages/catalogs/list-model.js';
+import {
+  CATALOG_LIST_OPTIONS,
+  commonFieldsOf,
+} from '../../client/pages/catalogs/list-options.js';
 import { routeKey } from '../../client/routing/route-navigation.js';
 
 const description: DocumentTypeDescription = {
@@ -321,51 +322,29 @@ describe('the list controls of a catalog', () => {
     expect(stateOf({ active: false })).toBe('inactive');
   });
 
-  it("maps the sort to a preset: none is the server's newest first, another column matches none", () => {
-    expect(presetOf([])).toBe('created');
-    expect(presetOf([{ id: 'updatedAt', desc: true }])).toBe('updated');
-    expect(presetOf([{ id: 'name', desc: false }])).toBe('name');
-    expect(presetOf([{ id: 'name', desc: true }])).toBe('');
-    expect(presetOf([{ id: 'phone', desc: false }])).toBe('');
+  it('lists records in use unless the Ngừng dùng chip or a Trạng thái condition says otherwise', () => {
+    expect(activeConditions([])).toEqual([
+      { field: 'active', op: 'eq', value: true },
+    ]);
+    // The chip on: nothing is asked of "active".
+    expect(
+      activeConditions([{ field: 'itemType', op: 'in', value: ['goods'] }], true),
+    ).toEqual([{ field: 'itemType', op: 'in', value: ['goods'] }]);
+    // A condition on Trạng thái wins over the chip's absence.
+    expect(
+      activeConditions([{ field: 'active', op: 'in', value: ['false'] }], false),
+    ).toEqual([{ field: 'active', op: 'eq', value: false }]);
   });
 
-  it('keeps a quick filter and the Filter popover on the same condition', () => {
-    const none = [
-      { field: 'customerType', op: 'in' as const, value: ['company'] },
-    ];
-    expect(quickChoice(none, 'territory')).toEqual({ kind: 'none' });
-    const one = withQuickChoice(none, 'territory', 't1');
-    expect(one).toEqual([
-      ...none,
-      { field: 'territory', op: 'in', value: ['t1'] },
-    ]);
-    expect(quickChoice(one, 'territory')).toEqual({ kind: 'one', id: 't1' });
-    // Choosing another record replaces the condition; clearing removes it and leaves the others alone.
-    expect(
-      quickChoice(withQuickChoice(one, 'territory', 't2'), 'territory'),
-    ).toEqual({ kind: 'one', id: 't2' });
-    expect(withQuickChoice(one, 'territory', null)).toEqual(none);
-    // A condition the popover made that the box cannot show as one record.
-    expect(
-      quickChoice(
-        [{ field: 'territory', op: 'in', value: ['a', 'b'] }],
-        'territory',
-      ),
-    ).toEqual({ kind: 'other', count: 2 });
-    expect(
-      quickChoice(
-        [{ field: 'territory', op: 'notIn', value: ['a'] }],
-        'territory',
-      ),
-    ).toEqual({ kind: 'other', count: 1 });
-  });
-
-  it('gives the customer its two quick filters and no other catalog any', () => {
-    expect(CATALOG_CONFIGS.customer?.quickFilters).toEqual([
-      'customerGroup',
-      'territory',
-    ]);
-    expect(CATALOG_CONFIGS.item?.quickFilters).toBeUndefined();
+  it("keeps ERPNext's usual filters (in_standard_filter) as the Hay dùng fields, and a quick tab only where a field is read by", () => {
+    // customer.json: customer_group, territory; supplier.json: supplier_group; item.json: item_group; account.json: root_type, account_type.
+    expect(commonFieldsOf('customer')).toEqual(['customerGroup', 'territory']);
+    expect(commonFieldsOf('supplier')).toEqual(['supplierGroup']);
+    expect(commonFieldsOf('item')).toEqual(['itemGroup']);
+    expect(commonFieldsOf('account')).toEqual(['rootType', 'accountType']);
+    expect(Object.keys(CATALOG_LIST_OPTIONS).filter((key) => CATALOG_LIST_OPTIONS[key as keyof typeof CATALOG_LIST_OPTIONS]?.tabs).sort()).toEqual(
+      ['bankAccount', 'customer', 'item', 'supplier'],
+    );
   });
 });
 

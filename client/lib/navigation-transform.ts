@@ -47,9 +47,17 @@ function withCatalogModules(
     return [
       {
         ...item,
-        children: item.children.map((child) =>
-          child.route.componentLoader ? child : { ...child, section: true },
-        ),
+        children: item.children.map((child) => {
+          if (child.route.componentLoader) return child;
+          // "Chứng từ" is a headed section, always open; the other groups ("Báo cáo", "Danh mục") collapse
+          // (docs/design/accounting-ui.md, "Làm lại 4", "Thanh bên"). Kế toán's two start closed.
+          if (child.route.name.endsWith('Documents'))
+            return { ...child, section: true };
+          return {
+            ...child,
+            collapsedByDefault: item.route.name === 'accounting',
+          };
+        }),
       },
     ];
   });

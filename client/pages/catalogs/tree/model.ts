@@ -73,6 +73,15 @@ export interface RowFilter {
   readonly rootTypes?: ReadonlySet<string>;
   /** The roots in this order of `values.rootType` (a chart of accounts lists assets first), not by name. */
   readonly rootOrder?: readonly string[];
+  /**
+   * A search of the tree (docs/design/accounting-ui.md, "Làm lại 4", "Tìm trong cây"): only these nodes show (the matches
+   * and the nodes above them, so a match keeps its place), and the ones in `open` show open without being opened. Nothing is
+   * written to the tree's own open set, so clearing the search brings back the tree as the person left it.
+   */
+  readonly match?: {
+    readonly visible: ReadonlySet<string>;
+    readonly open: ReadonlySet<string>;
+  };
 }
 
 /** The ids of a branch as they show: the roots in the filter's order when it has one, else the server's. */
@@ -93,6 +102,7 @@ function orderOf(
 
 /** Whether a node is shown under the filter; a node out of use takes its branch with it, as ERPNext's tree does. */
 function visible(item: TreeItem, filter: RowFilter, depth: number): boolean {
+  if (filter.match && !filter.match.visible.has(item.id)) return false;
   if (!filter.inactive && !item.active) return false;
   if (
     depth === 0 &&
@@ -112,7 +122,8 @@ export function flatten(state: TreeState, filter: RowFilter): TreeRow[] {
     for (const id of orderOf(state, branch.ids, filter, depth)) {
       const item = state.items.get(id);
       if (!item || !visible(item, filter, depth)) continue;
-      const open = item.hasChildren && state.open.has(id);
+      const open =
+        item.hasChildren && (state.open.has(id) || !!filter.match?.open.has(id));
       const below = open ? state.branches.get(id) : undefined;
       rows.push({
         kind: 'node',
@@ -248,4 +259,44 @@ export function pathOf(state: TreeState, id: string): string[] {
 /** The text a row's number column holds: the type's number, nothing for a node with none. */
 export function numberOf(item: TreeItem): string {
   return item.number ?? '';
+}
+
+/** A letter without its accent, and "đ" as "d": what a search of a Vietnamese name compares. */
+function fold(char: string): string {
+  return char
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[đĐ]/g, 'd')
+    .toLowerCase();
+}
+
+/**
+ * Where a search text stands in a label, ignoring case and accents ("5111", "tien mat" finds "Tiền mặt"): `[from, to)` of the
+ * label, or undefined when it is not there. Each character folds to one, so the positions are the label's own.
+ */
+export function matchRange(
+  label: string,
+  query: string,
+): readonly [number, number] | undefined {
+  const needle = [...query.trim()].map(fold).join('');
+  if (!needle) return undefined;
+  let haystack = '';
+  const origin: number[] = [];
+  [...label].forEach((char, index) => {
+    const folded = fold(char);
+    for (const part of folded) {
+      haystack += part;
+      origin.push(index);
+    }
+  });
+  const at = haystack.indexOf(needle);
+  if (at < 0) return undefined;
+  const chars = [...label];
+  const first = origin[at];
+  const last = origin[at + needle.length - 1];
+  if (first === undefined || last === undefined) return undefined;
+  // Positions in code units of the original string.
+  const from = chars.slice(0, first).join('').length;
+  const to = chars.slice(0, last + 1).join('').length;
+  return [from, to];
 }

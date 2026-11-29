@@ -195,6 +195,8 @@ export interface DocumentListContext {
   readonly setConditions: (conditions: readonly FilterCondition[]) => void;
   /** The list hides cancelled documents and the "Đã huỷ" chip is off. */
   readonly cancelledHidden: boolean;
+  /** A catalog list hides the records out of use and the "Ngừng dùng" chip is off (R4 job 3). */
+  readonly inactiveHidden: boolean;
   /** Turns the "Đã huỷ" chip on. */
   readonly showCancelled: () => void;
 }
@@ -218,6 +220,8 @@ export interface DocumentListView {
   /** The conditions sent, from the applied ones, such as a default one the URL does not hold. */
   readonly serverConditions: (
     conditions: ServerCondition[],
+    /** The "Ngừng dùng" chip is on (or the list has none): records out of use are asked for too. */
+    inactiveShown: boolean,
   ) => ServerCondition[];
   /** Cards are memoised by what this returns: it must change only when what a card reads does. */
   readonly renderCard: (
@@ -236,15 +240,21 @@ export interface DocumentListView {
   readonly quickTabs?: QuickTabsDeclaration;
   /**
    * Cancelled documents are left out until a person turns on the "Đã huỷ" chip: a list setting, not a condition, so it
-   * never shows as a condition chip. Without it the list asks for every document, as before.
+   * never shows as a condition chip. Without it the list asks for every document, as before. `'inactive'` is the
+   * catalogs' counterpart, the "Ngừng dùng" chip: records out of use are left out until it is on, which also shows the
+   * status column (docs/design/accounting-ui.md, "Làm lại 4", luật 8).
    */
-  readonly hideByDefault?: 'cancelled';
+  readonly hideByDefault?: 'cancelled' | 'inactive';
   /** The fields "Lọc" lists first, in the order a reader thinks in; the rest stay under "Thêm N trường". */
   readonly common?: readonly string[];
   /** Up to three one-click conditions at the head of "Lọc". */
   readonly suggestions?: readonly ConditionSuggestion[];
   /** Saved filters (the person's own, kept with the column settings). On when the list has the list toolbar. */
   readonly savedViews?: boolean;
+  /** A control that stays on the toolbar's row on every width, such as a tree catalog's "Cây | Bảng" switch. */
+  readonly viewSwitch?: ReactNode;
+  /** Phone cards carry no checkbox until "Chọn nhiều" (docs/design/accounting-ui.md, "Làm lại 4"). */
+  readonly selectOnDemand?: boolean;
   /** Controls after the filter button, such as quick filters and a sort choice. */
   readonly toolbar?: (
     table: TableInstance<DocumentRecord>,
@@ -402,6 +412,7 @@ export function DocumentListPage({
   });
   // The list toolbar: the quick tab, the "Đã huỷ" chip and the saved filters, all on the URL beside the conditions.
   const hidesCancelled = toolbarOptions?.hideByDefault === 'cancelled';
+  const hidesInactive = toolbarOptions?.hideByDefault === 'inactive';
   const toggleDeclarations = useMemo<readonly ToggleDeclaration[]>(
     () =>
       hidesCancelled
@@ -413,8 +424,17 @@ export function DocumentListPage({
               title: t('listToolbar.toggles.cancelledTitle'),
             },
           ]
-        : [],
-    [hidesCancelled, t],
+        : hidesInactive
+          ? [
+              {
+                key: 'inactive',
+                param: 'inactive',
+                label: t('listToolbar.toggles.inactiveLabel'),
+                title: t('listToolbar.toggles.inactiveTitle'),
+              },
+            ]
+          : [],
+    [hidesCancelled, hidesInactive, t],
   );
   const bar = useToolbarUrlState({
     tabs: toolbarOptions?.quickTabs,
@@ -423,6 +443,8 @@ export function DocumentListPage({
   });
   const cancelledOn = !hidesCancelled || bar.toggles[0]?.on === true;
   const cancelledHidden = hidesCancelled && !cancelledOn;
+  const inactiveShown = !hidesInactive || bar.toggles[0]?.on === true;
+  const inactiveHidden = hidesInactive && !inactiveShown;
   // A stable function: the cards are memoised by the context, which must not change on every render.
   const { setToggle } = bar;
   const showCancelled = useCallback(() => {
@@ -471,7 +493,9 @@ export function DocumentListPage({
     [...tabConditions(bar.tab), ...filter.conditions],
     filterFields,
   );
-  const server = view ? view.serverConditions(converted) : converted;
+  const server = view
+    ? view.serverConditions(converted, inactiveShown)
+    : converted;
   const listQuery = {
     filter: server.length ? JSON.stringify(server) : undefined,
     q: filter.q,
@@ -616,6 +640,7 @@ export function DocumentListPage({
             clear,
             setConditions,
             cancelledHidden,
+            inactiveHidden,
             showCancelled,
           }
         : undefined,
@@ -629,6 +654,7 @@ export function DocumentListPage({
       clear,
       setConditions,
       cancelledHidden,
+      inactiveHidden,
       showCancelled,
     ],
   );
@@ -769,6 +795,7 @@ export function DocumentListPage({
             clear,
             setConditions,
             cancelledHidden,
+            inactiveHidden,
             showCancelled,
           })
         : undefined,
@@ -781,6 +808,7 @@ export function DocumentListPage({
       clear,
       setConditions,
       cancelledHidden,
+      inactiveHidden,
       showCancelled,
     ],
   );
@@ -820,14 +848,18 @@ export function DocumentListPage({
       onClearFilters={clear}
       actions={
         <>
-          {filter.q && cancelledHidden ? (
+          {filter.q && (cancelledHidden || inactiveHidden) ? (
             <Button
               type='button'
               variant='secondary'
               className='pointer-coarse:min-h-11'
               onClick={showCancelled}
             >
-              {t('listToolbar.noMatch.showCancelled')}
+              {t(
+                inactiveHidden
+                  ? 'listToolbar.noMatch.showInactive'
+                  : 'listToolbar.noMatch.showCancelled',
+              )}
             </Button>
           ) : null}
           {lastCondition && lastLabel ? (
@@ -1040,7 +1072,7 @@ export function DocumentListPage({
             emptyState={context ? view?.emptyState(context) : undefined}
             noResultsState={
               context
-                ? toolbarOptions?.quickTabs || hidesCancelled
+                ? toolbarOptions?.quickTabs || hidesCancelled || hidesInactive
                   ? noMatch
                   : view?.noResultsState(context)
                 : undefined
@@ -1056,7 +1088,7 @@ export function DocumentListPage({
               return field ? t(field.title) : column.id;
             }}
             moreMenu={
-              excelType?.export && !view?.toolbar
+              excelType?.export
                 ? (instance) => (
                     <ExcelExportMenu
                       asItems
@@ -1076,6 +1108,8 @@ export function DocumentListPage({
                   )
                 : undefined
             }
+            selectOnDemand={view?.selectOnDemand}
+            viewSwitch={view?.viewSwitch}
             toolbar={
               view?.toolbar || excelType?.export
                 ? (instance) => (

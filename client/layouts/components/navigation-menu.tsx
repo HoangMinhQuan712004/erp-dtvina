@@ -239,6 +239,7 @@ function NavigationItem({
   const { state, isMobile } = useSidebar();
   const closeSheet = useCloseOnNavigate();
   const navigate = onNavigate ?? closeSheet;
+  const { t } = useTranslation();
   const label = useItemLabel(item);
   const Icon = item.route.navigation?.icon;
   const isSelected = routeKey(item.route) === selectedKey;
@@ -346,7 +347,16 @@ function NavigationItem({
         <SidebarMenuButton render={<CollapsibleTrigger />} tooltip={tooltip}>
           {Icon ? <Icon /> : null}
           <span>{label}</span>
-          <ChevronRight className='ml-auto transition-transform group-data-panel-open/menu-button:rotate-90' />
+          {/* A closed module group says what is inside (docs/design/accounting-ui.md, "Làm lại 4", "Thanh bên"). The count
+              and the chevron are direct children of the button, as the chevron alone was, so the button keeps one row. */}
+          {!disclosure.expanded && item.collapsedByDefault !== undefined ? (
+            <span className='ml-auto shrink-0 text-xs text-sidebar-foreground/60'>
+              {t('catalogList.groups.count', { count: children.length })}
+            </span>
+          ) : null}
+          <ChevronRight
+            className={`transition-transform group-data-panel-open/menu-button:rotate-90 ${!disclosure.expanded && item.collapsedByDefault !== undefined ? '' : 'ml-auto'}`}
+          />
         </SidebarMenuButton>
       )}
       <CollapsibleContent>
@@ -415,6 +425,7 @@ function NavigationSubItem({
   selectedKey,
   onNavigate,
 }: ItemProps): ReactElement | null {
+  const { t } = useTranslation();
   const label = useItemLabel(item);
   const Icon = item.route.navigation?.icon;
   const isSelected = routeKey(item.route) === selectedKey;
@@ -484,7 +495,14 @@ function NavigationSubItem({
         <SidebarMenuSubButton render={<CollapsibleTrigger />}>
           {Icon ? <Icon /> : null}
           <span>{label}</span>
-          <ChevronRight className='ml-auto transition-transform in-data-panel-open:rotate-90' />
+          {!disclosure.expanded && item.collapsedByDefault !== undefined ? (
+            <span className='ml-auto shrink-0 text-xs text-sidebar-foreground/60'>
+              {t('catalogList.groups.count', { count: children.length })}
+            </span>
+          ) : null}
+          <ChevronRight
+            className={`transition-transform in-data-panel-open:rotate-90 ${!disclosure.expanded && item.collapsedByDefault !== undefined ? '' : 'ml-auto'}`}
+          />
         </SidebarMenuSubButton>
       )}
       <CollapsibleContent>
@@ -514,7 +532,7 @@ function useDisclosure(
   const selected = containsSelection(item, selectedKey);
   const [disclosure, setDisclosure] = useState({
     key: selectedKey,
-    expanded: selected,
+    expanded: selected || item.collapsedByDefault === false,
   });
   if (disclosure.key !== selectedKey)
     setDisclosure({

@@ -14,6 +14,7 @@ import * as catalogForm from './catalog-form/vi-VN.js';
 import * as accountingJournal from './accounting-journal/vi-VN.js';
 import * as listToolbar from './list-toolbar/vi-VN.js';
 import * as accountingReports from './accounting-reports/vi-VN.js';
+import * as catalogList from './catalog-list/vi-VN.js';
 import notificationSettings from './notification-settings/vi-VN.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/vi-VN.js';
 import type { AppResource } from './en-US.js';
@@ -687,6 +688,7 @@ const viVN: AppResource = {
   listToolbar: listToolbar.messages,
   accountingReconciliation: accountingPayment.reconciliation,
   accountingReports: accountingReports.messages,
+  catalogList: catalogList.messages,
   accountingDocument: {
     ledger: {
       tab: 'Bút toán',

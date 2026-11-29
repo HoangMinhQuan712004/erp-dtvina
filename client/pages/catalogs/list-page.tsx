@@ -45,22 +45,13 @@ import {
   useCatalogActions,
   useCatalogPermissions,
 } from './actions.js';
-import {
-  CATALOG_CONFIGS,
-  type CatalogConfig,
-  type CatalogKey,
-} from './config.js';
+import { CATALOG_CONFIGS, type CatalogConfig } from './config.js';
 import { useCatalogNoun } from './noun.js';
 import { formatAmount, textOf } from './form-model.js';
 import { useCatalogLinks } from './links.js';
-import {
-  CommentCount,
-  OwnerChangeDialog,
-  QuickFilter,
-  SortChoice,
-  StateChip,
-} from './list-controls.js';
+import { CommentCount, OwnerChangeDialog, StateChip } from './list-controls.js';
 import { ACTIVE, activeConditions, stateOf } from './list-model.js';
+import { commonFieldsOf, quickTabsOf } from './list-options.js';
 import { catalogModule, type CatalogPlace } from './modules.js';
 import { CatalogTreeView } from './tree/catalog-tree.js';
 
@@ -232,11 +223,8 @@ function EmptyList({
         title={t('catalogs.common.noneInUse', { noun })}
         description={t('catalogs.common.noneInUseText', { noun })}
         actionLabel={t('catalogs.common.showRetired', { noun })}
-        onClearFilters={() =>
-          context.setConditions([
-            { field: ACTIVE, op: 'in', value: ['true', 'false'] },
-          ])
-        }
+        // The "Ngừng dùng" chip is what shows them now, not a condition on Trạng thái.
+        onClearFilters={context.showCancelled}
       />
     );
   return (
@@ -492,15 +480,21 @@ function CatalogList({
                 }),
           }),
         ),
-        column(
-          'active',
-          config.hideStatus === true,
-          { fitWidth: 112, minWidth: 112 },
-          {
-            label: t('catalogs.common.status'),
-            cell: ({ row }) => <StateChip record={row.original} />,
-          },
-        ),
+        // No status column while records out of use are hidden: every row would say "Đang dùng". The "Ngừng dùng" chip
+        // brings the column with it (docs/design/accounting-ui.md, "Làm lại 4", luật 8).
+        ...(context.inactiveHidden
+          ? []
+          : [
+              column(
+                'active',
+                false,
+                { fitWidth: 112, minWidth: 112 },
+                {
+                  label: t('catalogs.common.status'),
+                  cell: ({ row }) => <StateChip record={row.original} />,
+                },
+              ),
+            ]),
         // A compact place (under 720px) shows the avatar alone under a short heading; the name is its tooltip.
         ...(config.noOwner
           ? []
@@ -741,27 +735,14 @@ function CatalogList({
     defaultSorting: config.defaultSort
       ? [{ id: config.defaultSort, desc: false }]
       : undefined,
-    toolbar: (table, context) => (
-      <>
-        {/* A tree catalog's switch stands right after "Lọc" in both views, so switching moves no button. */}
-        {switcher}
-        {(config.quickFilters ?? []).map((field) => {
-          const target = context.description.fields.find(
-            (item) => item.name === field,
-          )?.catalog;
-          return target ? (
-            <QuickFilter
-              key={field}
-              type={config.key}
-              field={field}
-              target={target as CatalogKey}
-              context={context}
-            />
-          ) : null;
-        })}
-        <SortChoice table={table} number={config.defaultSort} />
-      </>
-    ),
+    // A tree catalog's "Cây | Bảng" stays on the toolbar's row on every width.
+    viewSwitch: switcher,
+    selectOnDemand: true,
+    quickTabs: quickTabsOf(config.key, (path) => t(path)),
+    hideByDefault: 'inactive',
+    savedViews: true,
+    // ERPNext's "in_standard_filter" fields, first in the Filter popover (they were boxes on the toolbar).
+    common: commonFieldsOf(config.key),
     bulkActions:
       changeOwner && !config.noOwner
         ? [
@@ -781,7 +762,8 @@ function CatalogList({
         : undefined,
     columns,
     filterFields,
-    serverConditions: activeConditions,
+    serverConditions: (conditions, inactiveShown) =>
+      activeConditions(conditions, inactiveShown),
     renderCard,
     onRefs,
     emptyState: (context) => (

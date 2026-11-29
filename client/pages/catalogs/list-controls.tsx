@@ -1,14 +1,8 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import type { Table as TableInstance } from '@tanstack/react-table';
-import { MessageSquare, UserRoundPen, XIcon } from 'lucide-react';
+import { MessageSquare, UserRoundPen } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 
-import { CatalogPicker } from '#components/catalog-picker';
-import type {
-  DocumentListContext,
-  DocumentRecord,
-} from '#components/document-list';
 import {
   FormDialog,
   FormSection,
@@ -17,14 +11,6 @@ import {
   TileLead,
 } from '#components/overlay';
 import { StatusBadge } from '#components/status-badge';
-import { Button } from '#components/ui/button';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 import { announceDataChange } from '#hooks/use-data-changes';
 import {
   isPendingSubmission,
@@ -34,16 +20,8 @@ import {
 
 import { UserPicker } from '../settings/organization/user-picker.js';
 import type { OrgPerson } from '../settings/organization/model.js';
-import { CATALOG_ICONS, CATALOG_SUBSYSTEM, type CatalogKey } from './config.js';
-import {
-  presetOf,
-  quickChoice,
-  SORT_PRESETS,
-  STATE_TONES,
-  stateOf,
-  withQuickChoice,
-} from './list-model.js';
-import { catalogModule } from './modules.js';
+import type { CatalogKey } from './config.js';
+import { STATE_TONES, stateOf } from './list-model.js';
 import { useCatalogNoun } from './noun.js';
 
 /** "Trạng thái": a chip in the state's tone; a new state is one more entry of `STATE_TONES`. */
@@ -81,139 +59,6 @@ export function CommentCount({
       <span aria-hidden>{count}</span>
       <span className='sr-only'>{t('catalogs.comments', { count })}</span>
     </span>
-  );
-}
-
-/**
- * "Sắp xếp": a choice of the usual orders beside the column headers' own (docs/design/catalogs.md, "Đợt 2"). It writes
- * the same sort a header click does, so the address and the headers agree; a sort made from another column shows the
- * choice empty.
- */
-export function SortChoice({
-  table,
-  number,
-}: {
-  readonly table: TableInstance<DocumentRecord>;
-  /**
-   * A catalog that lists by its own number (an account number) puts "Số hiệu" first and starts in it: the list's default
-   * order is that field, so "Mới tạo" becomes an explicit sort and "Mã" (a code nobody reads) leaves.
-   */
-  readonly number?: string;
-}): ReactElement {
-  const { t } = useTranslation();
-  const sorting = table.getState().sorting;
-  const presets = number
-    ? [
-        { key: 'number', id: number, desc: false },
-        ...SORT_PRESETS.filter((preset) => preset.key !== 'code'),
-      ]
-    : SORT_PRESETS;
-  const value = number
-    ? (presets.find(
-        (preset) =>
-          sorting.length === 1 &&
-          sorting[0]?.id === preset.id &&
-          sorting[0].desc === preset.desc,
-      )?.key ?? '')
-    : presetOf(sorting);
-  const items = presets.map((preset) => ({
-    value: preset.key,
-    label: t(`catalogs.sort.${preset.key}`),
-  }));
-  return (
-    <Select
-      value={value || null}
-      items={items}
-      onValueChange={(next) => {
-        const preset = presets.find((item) => item.key === next);
-        if (!preset) return;
-        // The server's own order is newest first: "Mới tạo" is no sort at all, so the address stays clean. A list that
-        // starts in its number names every order, "Mới tạo" included.
-        table.setSorting(
-          !number && preset.key === SORT_PRESETS[0].key
-            ? []
-            : [{ id: preset.id, desc: preset.desc }],
-        );
-      }}
-    >
-      <SelectTrigger
-        aria-label={t('catalogs.sort.label')}
-        className='w-40 shrink-0 pointer-coarse:min-h-11'
-      >
-        <SelectValue placeholder={t('catalogs.sort.other')} />
-      </SelectTrigger>
-      <SelectContent>
-        {items.map((item) => (
-          <SelectItem key={item.value} value={item.value}>
-            {item.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
-
-/**
- * A filter on the toolbar for a field that names a catalog (customer group, territory). It reads and writes the same
- * conditions as the Filter popover, so a choice made in one shows as a chip and in the other.
- */
-export function QuickFilter({
-  type,
-  field,
-  target,
-  context,
-}: {
-  readonly type: CatalogKey;
-  readonly field: string;
-  /** The catalog the field names. */
-  readonly target: CatalogKey;
-  readonly context: DocumentListContext;
-}): ReactElement {
-  const { t } = useTranslation();
-  const noun = useCatalogNoun()(target);
-  const label = t(`catalogs.fields.${target}`);
-  const choice = quickChoice(context.conditions, field);
-  if (choice.kind === 'other')
-    return (
-      <span className='inline-flex items-center gap-1'>
-        <Button
-          variant='outline'
-          className='h-8 max-w-56 justify-between font-normal pointer-coarse:min-h-11'
-          title={label}
-          onClick={() =>
-            context.setConditions(
-              withQuickChoice(context.conditions, field, null),
-            )
-          }
-        >
-          <span className='truncate'>
-            {t('catalogs.quick.many', { label, count: choice.count })}
-          </span>
-          <XIcon aria-hidden className='size-4 shrink-0' />
-        </Button>
-      </span>
-    );
-  const id = choice.kind === 'one' ? choice.id : null;
-  const known =
-    id === null ? undefined : context.refs?.catalogs?.[target]?.[id];
-  return (
-    <CatalogPicker
-      label={label}
-      noun={noun}
-      source={`documents/${type}/options/${field}`}
-      // A list filter may pick any node of a tree catalog, a group too.
-      query={{ purpose: 'filter' }}
-      value={id}
-      selected={known}
-      onChange={(next) =>
-        context.setConditions(withQuickChoice(context.conditions, field, next))
-      }
-      icon={CATALOG_ICONS[target]}
-      tone={catalogModule(CATALOG_SUBSYSTEM[target]).tone}
-      clearable
-      className='w-44 shrink-0 sm:w-52'
-      triggerClassName='h-8'
-    />
   );
 }
 

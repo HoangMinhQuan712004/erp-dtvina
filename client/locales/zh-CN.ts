@@ -12,6 +12,7 @@ import * as catalogForm from './catalog-form/zh-CN.js';
 import * as accountingJournal from './accounting-journal/zh-CN.js';
 import * as listToolbar from './list-toolbar/zh-CN.js';
 import * as accountingReports from './accounting-reports/zh-CN.js';
+import * as catalogList from './catalog-list/zh-CN.js';
 import notificationSettings from './notification-settings/zh-CN.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/zh-CN.js';
 import type { AppResource } from './en-US.js';
@@ -672,6 +673,7 @@ const zhCN: AppResource = {
   listToolbar: listToolbar.messages,
   accountingReconciliation: accountingPayment.reconciliation,
   accountingReports: accountingReports.messages,
+  catalogList: catalogList.messages,
   accountingDocument: {
     ledger: {
       tab: '分录',

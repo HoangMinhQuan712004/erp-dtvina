@@ -283,6 +283,17 @@ export interface DataTableProps<TData, TValue = unknown> {
    * (docs/design/accounting-ui.md, "Làm lại 3"). With it, `toolbar` is not drawn on a narrow screen.
    */
   readonly moreMenu?: (table: TableInstance<TData>) => ReactNode;
+  /**
+   * With `bulkActions`, cards carry no checkbox and no "select all" row until a person asks: "Select several" in the
+   * toolbar's "⋯" turns selecting on, "Done" turns it off (docs/design/accounting-ui.md, "Làm lại 4", danh sách danh mục:
+   * a phone's cards are not a column of 44px boxes nobody ticked). The table keeps its checkbox column.
+   */
+  readonly selectOnDemand?: boolean;
+  /**
+   * A control that stays on the toolbar's row on every width, also where `moreMenu` replaces `toolbar` (a tree catalog's
+   * "Tree | Table" switch: it is not a menu item).
+   */
+  readonly viewSwitch?: ReactNode;
   /** Shown in the table body when no row survives filtering. */
   readonly emptyMessage?: ReactNode;
   /** Set to `false` to render every row and hide the pagination footer. */
@@ -517,6 +528,8 @@ export function DataTable<TData, TValue = unknown>({
   className,
   toolbar,
   moreMenu,
+  selectOnDemand = false,
+  viewSwitch,
   emptyMessage,
   pagination = true,
   pageSize = 10,
@@ -594,6 +607,9 @@ export function DataTable<TData, TValue = unknown>({
   const cards = (cardsBelow === 'xl' ? tablet : phone) && renderCard;
   const tableData = useMemo(() => [...data], [data]);
   const selectable = bulkActions !== undefined;
+  // Selecting on demand (cards only): the checkboxes and "select all" appear after "Select several" (R4 job 3).
+  const [selectMode, setSelectMode] = useState(false);
+  const cardsSelectable = !selectOnDemand || selectMode;
   // Compare by content: hosts usually pass a new array literal on every render.
   const sortableKey = sortableColumns?.join('\u0000');
   const tableColumns = useMemo(
@@ -1051,7 +1067,7 @@ export function DataTable<TData, TValue = unknown>({
   const [savedOpen, setSavedOpen] = useState(false);
   const phoneSort =
     cards && getColumnLabel !== undefined ? getColumnLabel : undefined;
-  const selectionHeader = cards
+  const selectionHeader = cards && cardsSelectable
     ? table
         .getHeaderGroups()
         .at(-1)
@@ -1717,6 +1733,11 @@ export function DataTable<TData, TValue = unknown>({
                   table={table}
                   items={moreMenu?.(table)}
                   getColumnLabel={getColumnLabel}
+                  onSelectMode={
+                    cards && selectable && selectOnDemand && !selectMode
+                      ? () => setSelectMode(true)
+                      : undefined
+                  }
                   onReset={
                     barModified && !chipsShownInRow
                       ? () => savedViews?.reset()
@@ -1734,6 +1755,22 @@ export function DataTable<TData, TValue = unknown>({
                   compact
                   getColumnLabel={phoneSort}
                 />
+              ) : null}
+              {viewSwitch}
+              {cards &&
+              selectable &&
+              selectOnDemand &&
+              !selectMode &&
+              !foldedBar ? (
+                <Button
+                  type='button'
+                  variant='secondary'
+                  data-slot='data-table-select-mode'
+                  className='pointer-coarse:min-h-11'
+                  onClick={() => setSelectMode(true)}
+                >
+                  {t('listToolbar.selectMany')}
+                </Button>
               ) : null}
               {foldedBar && moreMenu ? null : toolbar?.(table)}
               {bar && !foldedBar && !chipsShownInRow && barModified ? (
@@ -1831,22 +1868,38 @@ export function DataTable<TData, TValue = unknown>({
           ) : null}
           {showRows && selectionHeader ? (
             // Select all on this page stays available without the table header (mobile.md M3.2).
-            <label
+            <div
               data-slot='data-table-card-select-all'
               className='mb-2 flex items-center gap-3 rounded-lg border px-4 py-2 text-sm'
             >
-              {flexRender(
-                selectionHeader.column.columnDef.header,
-                selectionHeader.getContext(),
-              )}
-              {/* Visible and clickable, but not read out: the header checkbox carries its own name, and a label's text
-                  would be added to it (Base UI names a checkbox by its enclosing label), reading it twice. */}
-              <span aria-hidden='true'>
-                {t('dataTable.selectPage', {
-                  defaultValue: 'Select all on this page',
-                })}
-              </span>
-            </label>
+              <label className='flex min-w-0 flex-1 items-center gap-3'>
+                {flexRender(
+                  selectionHeader.column.columnDef.header,
+                  selectionHeader.getContext(),
+                )}
+                {/* Visible and clickable, but not read out: the header checkbox carries its own name, and a label's text
+                    would be added to it (Base UI names a checkbox by its enclosing label), reading it twice. */}
+                <span aria-hidden='true'>
+                  {t('dataTable.selectPage', {
+                    defaultValue: 'Select all on this page',
+                  })}
+                </span>
+              </label>
+              {selectOnDemand ? (
+                <Button
+                  type='button'
+                  variant='ghost'
+                  data-slot='data-table-select-done'
+                  className='shrink-0 pointer-coarse:min-h-11'
+                  onClick={() => {
+                    table.resetRowSelection();
+                    setSelectMode(false);
+                  }}
+                >
+                  {t('listToolbar.selectDone')}
+                </Button>
+              ) : null}
+            </div>
           ) : null}
           {showRows ? (
             <ul
@@ -1878,7 +1931,9 @@ export function DataTable<TData, TValue = unknown>({
                     selected={entry.row.getIsSelected()}
                     render={cards}
                     actionsColumnId={actionsColumnId}
-                    selectionColumnId={selectable ? selectionColumnId : null}
+                    selectionColumnId={
+                      selectable && cardsSelectable ? selectionColumnId : null
+                    }
                   />
                 ),
               )}

@@ -11,10 +11,15 @@ export const messages = {
     label: '分页',
     page: '第 {{page}} 页',
   },
+  selectMany: '多选',
+  selectDone: '完成',
   more: '更多操作',
   filterChanged: '与默认不同',
   tabsLabel: '快捷视图',
   toggles: {
+    inactiveLabel: '已停用',
+    inactiveTitle: '同时显示已停用的记录',
+    inactiveHiddenTitle: '已停用的记录已隐藏，打开即可显示。',
     cancelledLabel: '已作废',
     cancelledTitle: '同时显示已作废的单据',
     cancelledHiddenTitle: '已作废的单据已隐藏，打开即可显示。',
@@ -63,6 +68,7 @@ export const messages = {
   },
   sheet: { close: '关闭' },
   noMatch: {
+    showInactive: '显示已停用的记录',
     tab: '没有符合此视图的{{what}}。',
     showCancelled: '显示已作废的单据',
     dropCondition: '移除条件 {{field}}',

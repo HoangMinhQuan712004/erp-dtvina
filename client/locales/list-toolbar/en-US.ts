@@ -11,10 +11,15 @@ export const messages = {
     label: 'Pages',
     page: 'Page {{page}}',
   },
+  selectMany: 'Select several',
+  selectDone: 'Done',
   more: 'More actions',
   filterChanged: 'Differs from the default',
   tabsLabel: 'Quick views',
   toggles: {
+    inactiveLabel: 'Out of use',
+    inactiveTitle: 'Show records that are out of use too',
+    inactiveHiddenTitle: 'Records out of use are hidden. Turn on to show them.',
     cancelledLabel: 'Cancelled',
     cancelledTitle: 'Show cancelled documents too',
     cancelledHiddenTitle:
@@ -64,6 +69,7 @@ export const messages = {
   },
   sheet: { close: 'Close' },
   noMatch: {
+    showInactive: 'Show records out of use',
     tab: 'No {{what}} match this view.',
     showCancelled: 'Show cancelled documents',
     dropCondition: 'Remove condition {{field}}',

@@ -25,11 +25,18 @@ import { Skeleton } from '#components/ui/skeleton';
 import { useDataChange } from '#hooks/use-data-changes';
 import { relativeTime } from '#extensions/nocobase-inbox/model';
 import { matchesSearch } from '#lib/search-text';
-import { DOCUMENT_STATUSES, type DocumentStatus } from '#components/document-status';
+import {
+  DOCUMENT_STATUSES,
+  type DocumentStatus,
+} from '#components/document-status';
 
 import { CATALOG_CONFIGS } from '../../catalogs/config.js';
 import { textOf } from '../../catalogs/form-model.js';
 import { useCatalogLinks } from '../../catalogs/links.js';
+import {
+  ModuleAttention,
+  ModuleQuickActions,
+} from '../../catalogs/module-home.js';
 import type { CatalogModule } from '../../catalogs/modules.js';
 import { INVOICE_KINDS } from '../invoices/kinds.js';
 import { REPORT_ENTRIES, REPORT_GROUPS } from '../reports/entries.js';
@@ -129,11 +136,17 @@ function CardRow({
         <IconTile icon={icon} tone={module.tone} size={24} />
         <span className='flex min-w-0 flex-1 flex-col'>
           <span className='truncate font-medium'>{title}</span>
-          <span className='truncate text-xs text-muted-foreground' title={description}>
+          <span
+            className='truncate text-xs text-muted-foreground'
+            title={description}
+          >
             {description}
           </span>
         </span>
-        <ChevronRight aria-hidden className='size-4 shrink-0 text-muted-foreground' />
+        <ChevronRight
+          aria-hidden
+          className='size-4 shrink-0 text-muted-foreground'
+        />
       </Link>
     </li>
   );
@@ -185,9 +198,13 @@ function useRecentVouchers(types: readonly string[]) {
         items: broken
           ? undefined
           : answers
-              .flatMap((answer) => (answer.status === 'fulfilled' ? answer.value : []))
+              .flatMap((answer) =>
+                answer.status === 'fulfilled' ? answer.value : [],
+              )
               .sort((a, b) =>
-                textOf(b.record.updatedAt).localeCompare(textOf(a.record.updatedAt)),
+                textOf(b.record.updatedAt).localeCompare(
+                  textOf(a.record.updatedAt),
+                ),
               )
               .slice(0, RECENT),
       });
@@ -229,9 +246,17 @@ function Recent({
     >
       <Heading>{t('accountingReports.home.recent')}</Heading>
       {recent.failed ? (
-        <div role='alert' className='flex flex-wrap items-center gap-2 px-2 text-sm text-muted-foreground'>
+        <div
+          role='alert'
+          className='flex flex-wrap items-center gap-2 px-2 text-sm text-muted-foreground'
+        >
           {t('accountingReports.home.failed')}
-          <Button variant='link' size='sm' className='pointer-coarse:min-h-11' onClick={recent.retry}>
+          <Button
+            variant='link'
+            size='sm'
+            className='pointer-coarse:min-h-11'
+            onClick={recent.retry}
+          >
             {t('accountingReports.states.retry')}
           </Button>
         </div>
@@ -251,12 +276,20 @@ function Recent({
             const path = links.recordPath(type, record.id);
             const at = textOf(record.updatedAt);
             const status = record.status;
-            const isInvoice = type === 'salesInvoice' || type === 'purchaseInvoice';
+            const isInvoice =
+              type === 'salesInvoice' || type === 'purchaseInvoice';
             const body = (
               <>
-                <IconTile icon={icons[type] ?? BookOpenText} tone={module.tone} size={24} />
+                <IconTile
+                  icon={icons[type] ?? BookOpenText}
+                  tone={module.tone}
+                  size={24}
+                />
                 <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
-                  <span className='truncate font-medium' title={textOf(record.number)}>
+                  <span
+                    className='truncate font-medium'
+                    title={textOf(record.number)}
+                  >
                     {textOf(record.number) || record.id}
                   </span>
                   <span className='flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground'>
@@ -267,7 +300,10 @@ function Recent({
                         {t(`docs.statuses.${status as DocumentStatus}`)}
                       </StatusBadge>
                     ) : null}
-                    <time dateTime={at} title={new Date(at).toLocaleString(i18n.language)}>
+                    <time
+                      dateTime={at}
+                      title={new Date(at).toLocaleString(i18n.language)}
+                    >
                       {relativeTime(at, i18n.language)}
                     </time>
                   </span>
@@ -359,97 +395,142 @@ export function AccountingHome({
     <PageContainer>
       {header}
       <div className='@container flex min-w-0 flex-col gap-6'>
+        <ModuleQuickActions module={module.key} />
         <AccountingStats />
         <div className='grid min-w-0 gap-6 @[680px]:grid-cols-[minmax(0,1fr)_320px] @[1100px]:grid-cols-[minmax(0,1fr)_360px]'>
-          <section
-            aria-label={t('accountingReports.home.main')}
-            data-slot='catalog-home-catalogs'
-            className='flex min-w-0 flex-col gap-5'
-          >
-            {documents.length ? (
-              <div data-slot='home-documents' className='flex min-w-0 flex-col gap-1'>
-                <Heading>{t('catalogs.groups.accountingDocuments')}</Heading>
-                <ul className='grid gap-x-4 @[560px]:grid-cols-2'>
-                  {documents.map((card) => (
-                    <CardRow key={card.route} to={card.to} icon={card.icon} title={t(card.title)} description={t(card.description)} module={module} />
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-            {tools.length ? (
-              <div data-slot='home-tools' className='flex min-w-0 flex-col gap-1'>
-                <Heading>{t('accountingReports.home.tools')}</Heading>
-                <ul className='grid gap-x-4 @[560px]:grid-cols-2'>
-                  {tools.map((card) => (
-                    <CardRow key={card.route} to={card.to} icon={card.icon} title={t(card.title)} description={t(card.description)} module={module} />
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-            {reports.length ? (
-              <div data-slot='catalog-home-reports' className='flex min-w-0 flex-col gap-3'>
-                <div className='flex flex-wrap items-center justify-between gap-2'>
-                  <Heading>{t('accountingReports.menu')}</Heading>
-                  <div className='relative w-full sm:w-64'>
-                    <SearchIcon aria-hidden className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground' />
-                    <Input
-                      type='search'
-                      value={search}
-                      aria-label={t('accountingReports.home.searchReports')}
-                      placeholder={t('accountingReports.home.searchReports')}
-                      className='pl-8'
-                      onChange={(event) => setSearch(event.target.value)}
-                    />
-                  </div>
+          <div className='flex min-w-0 flex-col gap-6'>
+            <ModuleAttention module={module.key} />
+            <section
+              aria-label={t('accountingReports.home.main')}
+              data-slot='catalog-home-catalogs'
+              className='flex min-w-0 flex-col gap-5'
+            >
+              {documents.length ? (
+                <div
+                  data-slot='home-documents'
+                  className='flex min-w-0 flex-col gap-1'
+                >
+                  <Heading>{t('catalogs.groups.accountingDocuments')}</Heading>
+                  <ul className='grid gap-x-4 @[560px]:grid-cols-2'>
+                    {documents.map((card) => (
+                      <CardRow
+                        key={card.route}
+                        to={card.to}
+                        icon={card.icon}
+                        title={t(card.title)}
+                        description={t(card.description)}
+                        module={module}
+                      />
+                    ))}
+                  </ul>
                 </div>
-                {found.length === 0 ? (
-                  <p role='status' className='px-2 py-2 text-sm text-muted-foreground'>
-                    {t('accountingReports.home.noReport', { search: search.trim() })}
-                  </p>
-                ) : (
-                  REPORT_GROUPS.map((group) => {
-                    const rows = found.filter((entry) => entry.group === group);
-                    return rows.length ? (
-                      <div key={group} data-group={group} className='flex min-w-0 flex-col gap-1'>
-                        <h3 className='px-2 text-sm font-medium'>
-                          {t(`accountingReports.home.groups.${group}`)}
-                        </h3>
-                        <ul className='grid gap-x-4 @[560px]:grid-cols-2'>
-                          {rows.map((entry) => (
-                            <CardRow
-                              key={entry.route}
-                              to={entry.path}
-                              icon={entry.icon}
-                              title={t(`accountingReports.${entry.key}.title`)}
-                              description={t(`accountingReports.${entry.key}.description`)}
-                              module={module}
-                            />
-                          ))}
-                        </ul>
-                      </div>
-                    ) : null;
-                  })
-                )}
-              </div>
-            ) : null}
-            {groups.map(({ group, rows }) => (
-              <div key={group.name} className='flex min-w-0 flex-col gap-1'>
-                <Heading>{t(group.title)}</Heading>
-                <ul className='grid gap-x-4 @[560px]:grid-cols-2'>
-                  {rows.map(({ place, path }) => (
-                    <CardRow
-                      key={place.name}
-                      to={path}
-                      icon={CATALOG_CONFIGS[place.key]!.icon}
-                      title={t(`catalogs.${place.key}.title`)}
-                      description={t(`catalogs.${place.key}.description`)}
-                      module={module}
-                    />
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </section>
+              ) : null}
+              {tools.length ? (
+                <div
+                  data-slot='home-tools'
+                  className='flex min-w-0 flex-col gap-1'
+                >
+                  <Heading>{t('accountingReports.home.tools')}</Heading>
+                  <ul className='grid gap-x-4 @[560px]:grid-cols-2'>
+                    {tools.map((card) => (
+                      <CardRow
+                        key={card.route}
+                        to={card.to}
+                        icon={card.icon}
+                        title={t(card.title)}
+                        description={t(card.description)}
+                        module={module}
+                      />
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+              {reports.length ? (
+                <div
+                  data-slot='catalog-home-reports'
+                  className='flex min-w-0 flex-col gap-3'
+                >
+                  <div className='flex flex-wrap items-center justify-between gap-2'>
+                    <Heading>{t('accountingReports.menu')}</Heading>
+                    <div className='relative w-full sm:w-64'>
+                      <SearchIcon
+                        aria-hidden
+                        className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground'
+                      />
+                      <Input
+                        type='search'
+                        value={search}
+                        aria-label={t('accountingReports.home.searchReports')}
+                        placeholder={t('accountingReports.home.searchReports')}
+                        className='pl-8'
+                        onChange={(event) => setSearch(event.target.value)}
+                      />
+                    </div>
+                  </div>
+                  {found.length === 0 ? (
+                    <p
+                      role='status'
+                      className='px-2 py-2 text-sm text-muted-foreground'
+                    >
+                      {t('accountingReports.home.noReport', {
+                        search: search.trim(),
+                      })}
+                    </p>
+                  ) : (
+                    REPORT_GROUPS.map((group) => {
+                      const rows = found.filter(
+                        (entry) => entry.group === group,
+                      );
+                      return rows.length ? (
+                        <div
+                          key={group}
+                          data-group={group}
+                          className='flex min-w-0 flex-col gap-1'
+                        >
+                          <h3 className='px-2 text-sm font-medium'>
+                            {t(`accountingReports.home.groups.${group}`)}
+                          </h3>
+                          <ul className='grid gap-x-4 @[560px]:grid-cols-2'>
+                            {rows.map((entry) => (
+                              <CardRow
+                                key={entry.route}
+                                to={entry.path}
+                                icon={entry.icon}
+                                title={t(
+                                  `accountingReports.${entry.key}.title`,
+                                )}
+                                description={t(
+                                  `accountingReports.${entry.key}.description`,
+                                )}
+                                module={module}
+                              />
+                            ))}
+                          </ul>
+                        </div>
+                      ) : null;
+                    })
+                  )}
+                </div>
+              ) : null}
+              {groups.map(({ group, rows }) => (
+                <div key={group.name} className='flex min-w-0 flex-col gap-1'>
+                  <Heading>{t(group.title)}</Heading>
+                  <ul className='grid gap-x-4 @[560px]:grid-cols-2'>
+                    {rows.map(({ place, path }) => (
+                      <CardRow
+                        key={place.name}
+                        to={path}
+                        icon={CATALOG_CONFIGS[place.key]!.icon}
+                        title={t(`catalogs.${place.key}.title`)}
+                        description={t(`catalogs.${place.key}.description`)}
+                        module={module}
+                      />
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </section>
+          </div>
           {recentTypes.length ? (
             <Recent types={recentTypes} module={module} />
           ) : null}

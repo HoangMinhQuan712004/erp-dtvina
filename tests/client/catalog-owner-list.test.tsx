@@ -237,14 +237,18 @@ async function renderList(path = '/stock/uoms') {
 }
 
 describe('the catalog list columns', () => {
-  it('shows the state as a chip, the owner with a name, and the comment count only where there are comments', async () => {
-    await renderList();
+  it('shows the owner with a name and the comment count only where there are comments; the state shows with the "Out of use" chip', async () => {
+    const user = await renderList();
     const row = (await screen.findByRole('row', { name: /DVT-001/u }, LOAD))!;
-    expect(within(row).getByText(copy.state.active)).toBeInTheDocument();
     // The owner is a name beside an avatar, never an id.
     expect(within(row).getByText('Lan Tran')).toBeInTheDocument();
     expect(within(row).getByText('3 comments')).toBeInTheDocument();
-    const retired = screen.getByRole('row', { name: /DVT-002/u });
+    // Out of use records are hidden by default, so a column of "In use" says nothing: no state column until the chip is on.
+    expect(screen.queryByText(copy.state.active)).not.toBeInTheDocument();
+    await user.click(
+      screen.getByRole('button', { name: 'Out of use' }),
+    );
+    const retired = await screen.findByRole('row', { name: /DVT-002/u });
     expect(within(retired).getByText(copy.state.inactive)).toBeInTheDocument();
     expect(within(retired).queryByText(/comment/u)).not.toBeInTheDocument();
     // The list asks the server for the counts, in the same request as the rows.
@@ -253,19 +257,22 @@ describe('the catalog list columns', () => {
     );
   });
 
-  it('puts the sort choice on the toolbar and writes the sort to the request', async () => {
+  it('has no permanent sort choice or quick boxes, and the chip decides whether out of use records are asked for (R4 job 3)', async () => {
     const user = await renderList();
     await screen.findByRole('row', { name: /DVT-001/u }, LOAD);
-    const choice = screen.getByRole('combobox', { name: copy.sort.label });
-    expect(choice).toHaveTextContent(copy.sort.created);
-    await user.click(choice);
+    expect(
+      screen.queryByRole('combobox', { name: copy.sort.label }),
+    ).not.toBeInTheDocument();
+    expect(JSON.stringify(calls('GET', 'documents/uom/records').at(-1))).toMatch(
+      /active/u,
+    );
     await user.click(
-      await screen.findByRole('option', { name: copy.sort.name }),
+      screen.getByRole('button', { name: 'Out of use' }),
     );
     await waitFor(() =>
       expect(
         JSON.stringify(calls('GET', 'documents/uom/records').at(-1)),
-      ).toMatch(/"sort":"name"/u),
+      ).not.toMatch(/"field":"active"/u),
     );
   });
 });
