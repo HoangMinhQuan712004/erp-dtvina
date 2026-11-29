@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type ReactElement,
+  type ReactNode,
 } from 'react';
 import { Link } from 'react-router';
 
@@ -58,6 +59,25 @@ export type NavigationBadge =
 export type NavigationBadges = Readonly<Record<string, NavigationBadge>>;
 
 const NavigationBadgesContext = createContext<NavigationBadges>({});
+
+/**
+ * True inside a menu that is drawn open whatever the sidebar's state says: the tablet's module drawer. The sidebar provider
+ * reports `collapsed` there (the rail is in icon mode while the drawer is a sheet), and from 768px `isMobile` is false, so the
+ * drawer drew each group as the icon mode's hover popover: nothing to fold, so a folded group was never remembered
+ * (U11-P1: Kế toán at 1024 and 768). Application change: the drawer wraps its menu in `ExpandedNavigation`.
+ */
+const ExpandedNavigationContext = createContext(false);
+export function ExpandedNavigation({
+  children,
+}: {
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <ExpandedNavigationContext.Provider value>
+      {children}
+    </ExpandedNavigationContext.Provider>
+  );
+}
 
 function useNavigationBadge(item: RouteNavigationItem): {
   readonly count: number;
@@ -237,6 +257,9 @@ function NavigationItem({
   onNavigate,
 }: ItemProps): ReactElement | null {
   const { state, isMobile } = useSidebar();
+  const expandedMenu = useContext(ExpandedNavigationContext);
+  const iconMode =
+    state === 'collapsed' && !isMobile && !inPopover && !expandedMenu;
   const closeSheet = useCloseOnNavigate();
   const navigate = onNavigate ?? closeSheet;
   const { t } = useTranslation();
@@ -270,7 +293,7 @@ function NavigationItem({
       />
     );
 
-  if (children.length > 0 && state === 'collapsed' && !isMobile && !inPopover)
+  if (children.length > 0 && iconMode)
     return (
       <SidebarMenuItem>
         <NavigationPopover
@@ -312,7 +335,7 @@ function NavigationItem({
         {badge.count > 0 && (
           <EntryBadge
             {...badge}
-            dot={state === 'collapsed' && !isMobile && !inPopover}
+            dot={iconMode}
           />
         )}
       </SidebarMenuItem>

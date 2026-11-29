@@ -34,6 +34,7 @@ import {
   AppSidebarToggle,
 } from '../../client/layouts/components/app-sidebar.js';
 import {
+  ExpandedNavigation,
   NavigationMenu,
   type NavigationBadges,
 } from '../../client/layouts/components/navigation-menu.js';
@@ -190,7 +191,9 @@ describe('a module group that starts closed (R4-4)', () => {
 
   it('stays as the person left it after the page is loaded again', async () => {
     const user = userEvent.setup();
-    const first = render(shell([closed], 'elsewhere', false), { wrapper: I18n });
+    const first = render(shell([closed], 'elsewhere', false), {
+      wrapper: I18n,
+    });
     expect(open()).toHaveAttribute('aria-expanded', 'false');
     await user.click(open());
     expect(open()).toHaveAttribute('aria-expanded', 'true');
@@ -398,6 +401,28 @@ describe('collapsed navigation', () => {
       );
     },
   );
+
+  it('draws a group as a fold, not a popup, inside the tablet drawer', async () => {
+    const user = userEvent.setup();
+    const item = {
+      route: { ...page('Group'), componentLoader: undefined },
+      children: [{ route: child, children: [] }],
+    };
+    render(
+      <ExpandedNavigation>
+        {shell([item], routeKey(sibling), false)}
+      </ExpandedNavigation>,
+      {
+        wrapper: I18n,
+      },
+    );
+    const group = screen.getByRole('button', { name: /^Group/ });
+    expect(group).toHaveAttribute('aria-expanded', 'false');
+    await user.click(group);
+    expect(group).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'child' })).toBeVisible();
+  });
 
   it('opens on keyboard focus and closes with Escape', async () => {
     const user = userEvent.setup();

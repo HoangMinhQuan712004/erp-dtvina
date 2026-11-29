@@ -34,6 +34,7 @@ import {
 import { TooltipProvider } from '#components/ui/tooltip';
 
 import { useSidebarPreference } from '../use-sidebar-preference.js';
+import { ExpandedNavigation } from './navigation-menu.js';
 import {
   PhoneNavigationButton,
   type PhoneNavigationCurrent,
@@ -388,7 +389,9 @@ function ModuleDrawer({
               <X />
             </Button>
           </SidebarHeader>
-          <SidebarContent className='app-navigation'>{children}</SidebarContent>
+          <SidebarContent className='app-navigation'>
+            <ExpandedNavigation>{children}</ExpandedNavigation>
+          </SidebarContent>
         </div>
       </SheetContent>
     </Sheet>
