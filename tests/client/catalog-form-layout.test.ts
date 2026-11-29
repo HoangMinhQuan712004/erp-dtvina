@@ -42,7 +42,8 @@ const BEFORE: Record<string, string[]> = {
   accountingPeriod: ["code", "endDate", "exemptedRole", "name", "startDate"],
   bank: ["code", "name", "swiftNumber", "website"],
   modeOfPayment: ["code", "modeType", "name"],
-  bankAccount: ["bank", "bankAccountNo", "branchCode", "code", "companyAccount", "iban", "isCompanyAccount", "isCreditCard", "isDefaultAccount", "name", "party", "partyType"],
+  // B15 (2026-11-28) added the account type and subtype to the bank account form; the list is exact, so each addition is stated here.
+  bankAccount: ["accountSubtype", "accountType", "bank", "bankAccountNo", "branchCode", "code", "companyAccount", "iban", "isCompanyAccount", "isCreditCard", "isDefaultAccount", "name", "party", "partyType"],
   salesTaxesAndChargesTemplate: ["code", "isDefault", "name", "taxCategory"],
   purchaseTaxesAndChargesTemplate: ["code", "isDefault", "name", "taxCategory"],
   itemTaxTemplate: ["code", "name", "vatKind"],

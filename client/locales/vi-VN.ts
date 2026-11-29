@@ -24,6 +24,7 @@ import * as accountingJournal from './accounting-journal/vi-VN.js';
 import * as accountingClosing from './accounting-closing/vi-VN.js';
 import * as listToolbar from './list-toolbar/vi-VN.js';
 import * as catalogList from './catalog-list/vi-VN.js';
+import { catalogWords } from './catalog-words/vi-VN.js';
 import * as accountingReports from './accounting-reports/vi-VN.js';
 import notificationSettings from './notification-settings/vi-VN.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/vi-VN.js';
@@ -847,6 +848,7 @@ const viVN: AppResource = {
     },
   },
   catalogs: {
+    ...catalogWords,
     modules: {
       sales: {
         title: 'Bán hàng',

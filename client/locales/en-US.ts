@@ -22,6 +22,7 @@ import * as accountingJournal from './accounting-journal/en-US.js';
 import * as accountingClosing from './accounting-closing/en-US.js';
 import * as listToolbar from './list-toolbar/en-US.js';
 import * as catalogList from './catalog-list/en-US.js';
+import { catalogWords } from './catalog-words/en-US.js';
 import * as accountingReports from './accounting-reports/en-US.js';
 import notificationSettings from './notification-settings/en-US.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/en-US.js';
@@ -847,6 +848,7 @@ const enUS = {
     },
   },
   catalogs: {
+    ...catalogWords,
     modules: {
       sales: {
         title: 'Sales',

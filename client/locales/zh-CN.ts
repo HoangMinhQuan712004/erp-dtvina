@@ -22,6 +22,7 @@ import * as accountingJournal from './accounting-journal/zh-CN.js';
 import * as accountingClosing from './accounting-closing/zh-CN.js';
 import * as listToolbar from './list-toolbar/zh-CN.js';
 import * as catalogList from './catalog-list/zh-CN.js';
+import { catalogWords } from './catalog-words/zh-CN.js';
 import * as accountingReports from './accounting-reports/zh-CN.js';
 import notificationSettings from './notification-settings/zh-CN.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/zh-CN.js';
@@ -823,6 +824,7 @@ const zhCN: AppResource = {
     },
   },
   catalogs: {
+    ...catalogWords,
     modules: {
       sales: {
         title: '销售',
