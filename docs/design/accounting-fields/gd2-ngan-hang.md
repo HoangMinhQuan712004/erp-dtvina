@@ -1,6 +1,6 @@
 # Giai đoạn 2, phần 2a: ngân hàng (giao dịch, nhập sao kê, đối chiếu, ngày tiền về, luật tự khớp)
 
-Trạng thái: **tài liệu đặc tả trường, chưa có mã.** Việc S4b của [accounting-completion-plan.md](../accounting-completion-plan.md). Đọc cùng
+Trạng thái: **B15 phần máy chủ đã build 2026-11-29** (giao diện là U11-B15; không đọc PDF sao kê, không Payment Order; chi tiết và chỗ lệch ở `.agents/rules/accounting.md`, mục B15). Tài liệu đặc tả trường: Việc S4b của [accounting-completion-plan.md](../accounting-completion-plan.md). Đọc cùng
 [accounting.md](../accounting.md) (mục 4.9 ngân hàng, mục 10 quyền, mục 13 giai đoạn) và [báo cáo tìm hiểu](../../research/erpnext-ke-toan.md). Nguồn: mã ERPNext tại
 `erpnext/accounts/doctype/<tên>/<tên>.json` (mảng `fields`, đã bỏ trường bố cục Section Break, Column Break, Tab Break, HTML, Button, Heading, Fold), tệp `.py` và `.js`
 cạnh nó, và hai báo cáo `erpnext/accounts/report/bank_reconciliation_statement/` và `bank_clearance_summary/`. Đường dẫn `file:dòng` bên dưới tính từ
