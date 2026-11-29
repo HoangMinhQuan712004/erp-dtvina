@@ -1,3 +1,4 @@
+import { FINANCE_BOOK_NAMES, writeFinanceBook } from '../reports/finance-book-filters.js';
 import { useCallback, useMemo } from 'react';
 
 import { usePageSearchParams } from '#hooks/use-page-search';
@@ -40,6 +41,8 @@ export function useFinancialScreen(kind: StatementKind | 'template'): {
             const first = kind === 'template' ? false : ACCUMULATED_BY_DEFAULT[kind];
             if (Boolean(value) === first) next.delete(name);
             else next.set(name, value ? '1' : '0');
+          } else if ((FINANCE_BOOK_NAMES as readonly string[]).includes(name)) {
+            writeFinanceBook(next, { [name]: value });
           } else if (
             name === 'showZeroValues' ||
             name === 'showOpeningAndClosingBalance'

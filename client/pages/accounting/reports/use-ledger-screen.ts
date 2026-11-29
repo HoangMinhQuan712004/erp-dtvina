@@ -1,4 +1,5 @@
 import { DIMENSION_FILTER_NAMES } from './dimension-filters.js';
+import { FINANCE_BOOK_NAMES, writeFinanceBook } from './finance-book-filters.js';
 import { useCallback, useMemo, useState } from 'react';
 
 import { usePageSearchParams } from '#hooks/use-page-search';
@@ -76,6 +77,8 @@ export function useLedgerScreen(kind: LedgerScreenKind) {
           if (name === 'from' || name === 'to') {
             if (typeof value === 'string' && value) next.set(name, value);
             else next.delete(name);
+          } else if ((FINANCE_BOOK_NAMES as readonly string[]).includes(name)) {
+            writeFinanceBook(next, { [name]: value });
           } else if (name === 'includeDimensions') {
             // On unless the URL says otherwise, so only "off" is written.
             if (value) next.delete(name);

@@ -118,6 +118,12 @@ function LedgerScreen({ kind }: { readonly kind: LedgerKind }): ReactElement {
           filters={filters}
           onChange={screen.update}
           onClear={screen.clear}
+          bookError={
+            screen.read.failure?.reason ===
+            'ACCOUNTING_REPORT_FINANCE_BOOK_DEFAULT'
+              ? t('docs.errors.ACCOUNTING_REPORT_FINANCE_BOOK_DEFAULT')
+              : undefined
+          }
         />
       }
     >

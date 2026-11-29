@@ -27,6 +27,8 @@ import { ChoiceField, PercentInput } from '../../catalogs/inputs.js';
 import { LinkPicker } from '../../catalogs/link-picker.js';
 import { catalogModule } from '../../catalogs/modules.js';
 import { MoneyInput } from '../../catalogs/money-input.js';
+import { CurrencyField } from '../../catalogs/currency-field.js';
+import { NumberCell } from '../invoices/number-cell.js';
 import { useCatalogNoun } from '../../catalogs/noun.js';
 
 /** What a cell of a screen's head may be told beyond the field's own description. */
@@ -35,7 +37,10 @@ export interface CellOptions {
   readonly required?: boolean;
   /** The value is shown but not typed (a figure the server works out, or a field a rule locks). */
   readonly readOnly?: boolean;
-  readonly unit?: 'money' | 'percent';
+  /** `currency` is a choice among the switched-on currencies; `rate` a number with its decimals (B17). */
+  /** A problem the form knows that the server's list does not (the rate of a day that has none). */
+  readonly error?: string;
+  readonly unit?: 'money' | 'percent' | 'currency' | 'rate';
   readonly label?: string;
   readonly hint?: ReactNode;
   readonly sub?: ReactNode;
@@ -214,6 +219,32 @@ export function useScreenCells({
           onChange={(event) => put(event.target.value)}
         />
       );
+    if (options.unit === 'currency')
+      return (
+        <CurrencyField
+          id={id}
+          label={name2}
+          value={value}
+          invalid={invalid}
+          describedBy={describedBy}
+          disabled={readOnly}
+          clearable={false}
+          onChange={(next) => put(next)}
+        />
+      );
+    if (options.unit === 'rate')
+      return (
+        <NumberCell
+          id={id}
+          value={value}
+          onChange={(next) => put(next)}
+          unit='number'
+          label={name2}
+          invalid={invalid}
+          readOnly={readOnly}
+          className='pointer-coarse:h-11'
+        />
+      );
     if (options.unit === 'money')
       return (
         <MoneyInput
@@ -282,7 +313,7 @@ export function useScreenCells({
           sub={options.sub}
           hint={options.hint}
           info={options.info}
-          error={problems[name]}
+          error={problems[name] ?? options.error}
         >
           {control(name, options)}
         </DocField>

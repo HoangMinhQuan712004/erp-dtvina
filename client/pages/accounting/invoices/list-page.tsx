@@ -20,6 +20,13 @@ import { usePageSearch } from '#hooks/use-page-search';
 
 import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { formatAmount, textOf } from '../../catalogs/form-model.js';
+import { COMPANY_CURRENCY } from '../../../hooks/use-currencies.js';
+
+/** B17: the amounts of a foreign currency invoice carry the code of its currency (" USD"); the company's currency is not named. */
+const codeOf = (record: Record<string, unknown>): string => {
+  const code = textOf(record.currency);
+  return code && code !== COMPANY_CURRENCY ? ` ${code}` : '';
+};
 import { useCatalogLinks } from '../../catalogs/links.js';
 import { catalogModule } from '../../catalogs/modules.js';
 import { INVOICE_KINDS, type InvoiceKind } from './kinds.js';
@@ -97,6 +104,7 @@ export function InvoiceListPage({
                 )}
               >
                 {formatAmount(value, i18n.language)}
+                {codeOf(row.original)}
               </span>
             );
           },
@@ -241,12 +249,13 @@ export function InvoiceListPage({
                 )}
               >
                 {formatAmount(textOf(record.grandTotal), i18n.language)}
+                {codeOf(record)}
               </span>
             </span>
             {owed && Number(owed) !== 0 && record.status === 'approved' ? (
               <span className='pr-2 text-[13px] text-muted-foreground'>
                 {t('accountingInvoice.owedOn', {
-                  amount: formatAmount(owed, i18n.language),
+                  amount: `${formatAmount(owed, i18n.language)}${codeOf(record)}`,
                   date: date(textOf(record.dueDate)),
                 })}
               </span>

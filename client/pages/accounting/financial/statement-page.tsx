@@ -22,6 +22,7 @@ import {
   financialBody,
   ledgerQuery,
   openGroups,
+  rowTitle,
   SUMMARY_KEYS,
   visibleStatementRows,
   type StatementColumn,
@@ -243,6 +244,11 @@ function StatementScreen({ kind }: { readonly kind: StatementKind }): ReactEleme
           clear={clear}
           years={years}
           current={current}
+          bookError={
+            failure?.reason === 'ACCOUNTING_REPORT_FINANCE_BOOK_DEFAULT'
+              ? t('docs.errors.ACCOUNTING_REPORT_FINANCE_BOOK_DEFAULT')
+              : undefined
+          }
         />
       }
       strip={strip}

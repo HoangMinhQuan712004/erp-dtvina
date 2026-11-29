@@ -3,6 +3,10 @@ import {
   readDimensionFilters,
   type DimensionFilters,
 } from '../reports/dimension-filters.js';
+import {
+  readFinanceBook,
+  type FinanceBookFilters,
+} from '../reports/finance-book-filters.js';
 import { dayText } from '#lib/day-text';
 
 /**
@@ -173,7 +177,7 @@ export interface RunRow {
 }
 
 /** The screens' own filters. */
-export interface FinancialFilters extends DimensionFilters {
+export interface FinancialFilters extends DimensionFilters, FinanceBookFilters {
   readonly filterBasedOn: 'fiscalYear' | 'dateRange';
   readonly fromFiscalYear: string;
   readonly toFiscalYear: string;
@@ -223,6 +227,7 @@ export function readFinancialFilters(
   const accumulated = params.get('accumulatedValues');
   const fallback = kind === 'template' ? false : ACCUMULATED_BY_DEFAULT[kind];
   return {
+    ...readFinanceBook(params),
     ...readDimensionFilters(params),
     filterBasedOn:
       params.get('filterBasedOn') === 'dateRange' ? 'dateRange' : 'fiscalYear',
@@ -273,6 +278,10 @@ export function financialBody(
   if (filters.costCenters.length) body.costCenters = [...filters.costCenters];
   for (const name of DIMENSION_FILTER_NAMES)
     if (filters[name].length) body[name] = [...filters[name]];
+  if (filters.financeBook) {
+    body.financeBook = filters.financeBook;
+    if (!filters.includeDefaultBookEntries) body.includeDefaultBookEntries = false;
+  }
   if (filters.showZeroValues) body.showZeroValues = true;
   if (kind !== 'template') body.selectedView = filters.selectedView;
   if (kind === 'cashFlow' && filters.showOpeningAndClosingBalance)

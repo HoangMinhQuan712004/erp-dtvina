@@ -12,6 +12,7 @@ import { ReportToolbar } from '#components/accounting-report/report-toolbar';
 import { usePeriodPresets } from '#components/data-table';
 import { DateRangeField } from '#components/date-range-panel';
 import { useFinancialRead } from '../financial/use-financial.js';
+import { useFinanceBookFilters } from '../reports/finance-book-filters.js';
 import { PARTY_SOURCE } from '../reports/model.js';
 import { useReportPaging } from '../reports/use-report-paging.js';
 
@@ -59,6 +60,7 @@ export function PartySummaryPage(): ReactElement {
   const partiesKey = parties.join(',');
   const centersKey = costCenters.join(',');
   const hideZero = url.flag('hideZero');
+  const financeBook = url.text('financeBook');
   const paging = useReportPaging();
   const { page, pageSize } = paging;
   const here = useResolvedPath('.').pathname;
@@ -73,8 +75,9 @@ export function PartySummaryPage(): ReactElement {
       ...(partiesKey ? { parties: partiesKey.split(',') } : {}),
       ...(centersKey ? { costCenters: centersKey.split(',') } : {}),
       ...(hideZero ? { hideZero: true } : {}),
+      ...(financeBook ? { financeBook } : {}),
     }),
-    [partyType, from, to, page, pageSize, partiesKey, centersKey, hideZero],
+    [partyType, from, to, page, pageSize, partiesKey, centersKey, hideZero, financeBook],
   );
   const read = useFinancialRead<Result>('accounting/reports/partySummary', body);
   const result = read.data;
@@ -113,6 +116,14 @@ export function PartySummaryPage(): ReactElement {
     ),
   ];
 
+  const bookFilters = useFinanceBookFilters(
+    { financeBook, includeDefaultBookEntries: true },
+    (patch) => {
+      if ('financeBook' in patch) url.set({ financeBook: patch.financeBook ?? '', page: '' });
+    },
+    undefined,
+    false,
+  );
   const secondary: ReportFilter[] = [
     {
       key: 'parties',
@@ -184,6 +195,7 @@ export function PartySummaryPage(): ReactElement {
       on: hideZero,
       chips: <FilterChip label='' text={t('analysis.partySummary.hideZeroChip')} onRemove={() => url.set({ hideZero: false, page: '' })} />,
     },
+    ...bookFilters,
   ];
 
   return (
@@ -229,7 +241,8 @@ export function PartySummaryPage(): ReactElement {
             to !== month.to ||
             parties.length > 0 ||
             costCenters.length > 0 ||
-            hideZero
+            hideZero ||
+            Boolean(financeBook)
           }
           onClear={url.clear}
         />

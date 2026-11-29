@@ -75,6 +75,7 @@ export const fx = {
 /** Ô tiền tệ và tỷ giá của chứng từ. */
 export const invoiceFx = {
   rateSub: '1 {{from}} = ? {{to}}',
+  baseTotal: 'In company currency',
 };
 
 /** Foreign currency payments: the exchange gain or loss journals and the retry button. */
@@ -83,4 +84,43 @@ export const payFx = {
   notBooked: 'The exchange gain or loss journal of this voucher has not been made.',
   retry: 'Run again',
   retryFailed: 'The exchange gain or loss journal could not be made. Check the gain and loss accounts in the company settings and run again.',
+};
+
+/** The revaluation screen (`accounting.revaluation`). */
+export const revaluation = {
+  new: 'Add revaluation',
+  newTitle: 'New exchange rate revaluation',
+  created: 'Revaluation created',
+  createFailed: 'The revaluation could not be created',
+  infoTab: 'Details',
+  cancelNote: 'Cancelling a revaluation does not cancel the journals made from it.',
+  getEntries: 'Get entries',
+  noRows: 'Press Get entries to fetch the foreign currency accounts with an exchange difference up to this date.',
+  allowanceHint: 'The most rounding loss that is accepted, from 0 to under 1.',
+  makeJournals: 'Make journal entries',
+  reverse: 'Reverse',
+  journals: 'Journal entries',
+  failed: 'It could not be done. Try again later.',
+  save: 'Save draft',
+  saveApprove: 'Save and approve',
+  col: {
+    balance: 'Balance',
+    currentRate: 'Old rate',
+    newRate: 'New rate',
+    gainLoss: 'Gain or loss',
+  },
+};
+
+/** The bank guarantee screen (`accounting.guaranteeScreen`). */
+export const guaranteeScreen = {
+  new: 'Add guarantee',
+  newTitle: 'New bank guarantee',
+  created: 'Guarantee created',
+  createFailed: 'The guarantee could not be created',
+  infoTab: 'Details',
+  cancelNote: 'Cancelling a guarantee does not touch the books: a guarantee posts nothing.',
+  bank: 'Bank',
+  margin: 'Margin and charges',
+  save: 'Save draft',
+  saveApprove: 'Save and approve',
 };

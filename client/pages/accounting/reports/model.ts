@@ -9,6 +9,11 @@ import {
   readDimensionFilters,
   type DimensionFilters,
 } from './dimension-filters.js';
+import {
+  financeBookQuery,
+  readFinanceBook,
+  type FinanceBookFilters,
+} from './finance-book-filters.js';
 
 export interface DrCr {
   readonly debit: number;
@@ -200,7 +205,7 @@ export const yearStart = (now: Date = new Date()): string =>
 
 export type ReportKind = 'generalLedger' | 'partyLedger' | 'trialBalance';
 
-export interface LedgerFilters extends DimensionFilters {
+export interface LedgerFilters extends DimensionFilters, FinanceBookFilters {
   readonly from: string;
   readonly to: string;
   readonly accounts: readonly string[];
@@ -221,7 +226,7 @@ export interface LedgerFilters extends DimensionFilters {
   readonly excludeClosing: boolean;
 }
 
-export interface TrialFilters extends DimensionFilters {
+export interface TrialFilters extends DimensionFilters, FinanceBookFilters {
   readonly from: string;
   readonly to: string;
   readonly costCenters: readonly string[];
@@ -281,6 +286,7 @@ export function readLedgerFilters(
     showReversals: params.get('showReversals') !== '0',
     includeDimensions: params.get('includeDimensions') !== '0',
     excludeClosing: flag(params.get('excludeClosing')),
+    ...readFinanceBook(params),
     ...readDimensionFilters(params),
   };
 }
@@ -303,6 +309,7 @@ export function readTrialFilters(
       params.get('withPeriodClosingEntryForOpening') !== 'false',
     withPeriodClosingEntryForCurrentPeriod:
       params.get('withPeriodClosingEntryForCurrentPeriod') !== 'false',
+    ...readFinanceBook(params),
     ...readDimensionFilters(params),
   };
 }
@@ -337,6 +344,7 @@ export function ledgerQuery(
     ...(kind === 'generalLedger' && !filters.includeDimensions
       ? { includeDimensions: 'false' }
       : {}),
+    ...financeBookQuery(filters),
     ...dimensionQuery(filters),
   };
 }
@@ -361,6 +369,7 @@ export function trialQuery(filters: TrialFilters): Record<string, string> {
     ...(filters.withPeriodClosingEntryForCurrentPeriod
       ? {}
       : { withPeriodClosingEntryForCurrentPeriod: 'false' }),
+    ...financeBookQuery(filters),
     ...dimensionQuery(filters),
   };
 }

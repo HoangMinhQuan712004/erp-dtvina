@@ -20,6 +20,8 @@ import {
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import { Spinner } from '#components/ui/spinner';
+import { COMPANY_CURRENCY } from '#hooks/use-currencies';
+import { fetchRate } from '#hooks/use-exchange-rate';
 import { useLatest } from '#hooks/use-latest';
 import { dayText } from '#lib/day-text';
 
@@ -116,6 +118,37 @@ export function DunningFields(props: ScreenFieldsProps): ReactElement {
       // The type could not be read: the cells keep what they hold; the person types them.
     }
   }
+
+  // B17 (`dunning.js`, `currency`): a notice in another currency than the company's takes the selling rate of its day; the person may
+  // type over it. The company's currency has rate 1 and shows no cell.
+  const [rateMissing, setRateMissing] = useState(false);
+  async function fillRate(code: string, date: string): Promise<void> {
+    // The change that called this is written on the next render; read the draft after it.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const base = latest();
+    if (!code || code === COMPANY_CURRENCY) {
+      setRateMissing(false);
+      change?.({ ...base, values: { ...base.values, conversionRate: '1' } });
+      return;
+    }
+    const rate = await fetchRate(api, {
+      from: code,
+      to: COMPANY_CURRENCY,
+      date,
+      forType: DUNNING_KEY,
+      side: 'forSelling',
+    });
+    const now = latest();
+    if (now.values.currency !== code) return;
+    setRateMissing(rate === 0);
+    change?.({
+      ...now,
+      values: { ...now.values, conversionRate: rate ? String(rate) : '' },
+    });
+  }
+  const foreign = Boolean(
+    values.currency && values.currency !== COMPANY_CURRENCY,
+  );
 
   const status = textOf(record?.dunningStatus ?? values.dunningStatus, 'draft');
   const documentStatus = textOf(record?.status, 'draft');
@@ -416,7 +449,30 @@ export function DunningFields(props: ScreenFieldsProps): ReactElement {
                 }),
               readOnly: saved,
             })}
-            {cells.head('postingDate', { span: 1 })}
+            {cells.head('postingDate', {
+              span: 1,
+              after: (value) => {
+                if (foreign) void fillRate(values.currency ?? '', value);
+              },
+            })}
+            {cells.head('currency', {
+              unit: 'currency',
+              readOnly: saved,
+              after: (value) => void fillRate(value, values.postingDate ?? ''),
+            })}
+            {foreign
+              ? cells.head('conversionRate', {
+                  unit: 'rate',
+                  readOnly: saved,
+                  sub: t('accounting.invoiceFx.rateSub', {
+                    from: values.currency,
+                    to: COMPANY_CURRENCY,
+                  }),
+                  error: rateMissing
+                    ? t('docs.errors.ACCOUNTING_FX_RATE_MISSING')
+                    : undefined,
+                })
+              : null}
             {cells.head('dunningType', {
               span: 2,
               after: (value) => void fillFromType(value, values.language ?? ''),

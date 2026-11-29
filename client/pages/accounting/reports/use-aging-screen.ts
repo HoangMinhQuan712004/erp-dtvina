@@ -1,3 +1,4 @@
+import { FINANCE_BOOK_NAMES, writeFinanceBook } from './finance-book-filters.js';
 import { DIMENSION_FILTER_NAMES } from './dimension-filters.js';
 import { useCallback, useMemo } from 'react';
 
@@ -80,6 +81,8 @@ export function useAgingScreen(kind: AgingKind) {
           if (name === 'slice') {
             if (value === null || value === undefined) next.delete(name);
             else next.set(name, String(value));
+          } else if ((FINANCE_BOOK_NAMES as readonly string[]).includes(name)) {
+            writeFinanceBook(next, { [name]: value });
           } else if (name === 'mode') {
             if (value === 'summary') next.set(name, 'summary');
             else next.delete(name);

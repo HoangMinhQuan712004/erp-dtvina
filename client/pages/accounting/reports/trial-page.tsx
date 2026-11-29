@@ -2,6 +2,11 @@ import {
   dimensionFilterCount,
   useDimensionFilters,
 } from './dimension-filters.js';
+import {
+  FINANCE_BOOK_NAMES,
+  useFinanceBookFilters,
+  writeFinanceBook,
+} from './finance-book-filters.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   AlertTriangleIcon,
@@ -112,6 +117,8 @@ function useTrialScreen() {
             // On unless the URL says otherwise (ERPNext's default), so only "off" is written.
             if (value) next.delete(name);
             else next.set(name, 'false');
+          } else if ((FINANCE_BOOK_NAMES as readonly string[]).includes(name)) {
+            writeFinanceBook(next, { [name]: value });
           } else if ((FLAGS as readonly string[]).includes(name)) {
             if (value) next.set(name, '1');
             else next.delete(name);
@@ -628,6 +635,13 @@ export function TrialBalancePage(): ReactElement {
     chips: <FilterChip label='' text={title} onRemove={() => apply(off)} />,
   });
   const dimensionFilters = useDimensionFilters(filters, screen.update);
+  const bookFilters = useFinanceBookFilters(
+    filters,
+    screen.update,
+    screen.read.failure?.reason === 'ACCOUNTING_REPORT_FINANCE_BOOK_DEFAULT'
+      ? t('docs.errors.ACCOUNTING_REPORT_FINANCE_BOOK_DEFAULT')
+      : undefined,
+  );
   const secondary: ReportFilter[] = [
     {
       key: 'costCenters',
@@ -763,7 +777,7 @@ export function TrialBalancePage(): ReactElement {
     },
   ];
   const costAt = secondary.findIndex((item) => item.key === 'costCenters');
-  secondary.splice(costAt + 1, 0, ...dimensionFilters);
+  secondary.splice(costAt + 1, 0, ...dimensionFilters, ...bookFilters);
   return (
     <ReportPage
       title={t('accountingReports.trialBalance.title')}

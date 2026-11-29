@@ -794,24 +794,45 @@ export function InvoiceForm({
     </DocSection>
   );
 
+  // B17: an amount of a foreign currency invoice carries its code, and under the total stands what it is in the company's currency
+  // (`base_grand_total`, `base_rounded_total`; transaction.js shows both). A company currency invoice draws exactly as before.
+  const foreignCode =
+    values.currency && values.currency !== COMPANY_CURRENCY
+      ? values.currency
+      : undefined;
+  const inCurrency = (text: string): string =>
+    foreignCode ? `${text} ${foreignCode}` : text;
+  const baseTotal =
+    amountOf(values.baseRoundedTotal) || amountOf(values.baseGrandTotal);
   const totalsCard = (
     <DocTotals
       label={t(`accountingInvoice.doc.totalHead.${totals.head}`)}
-      total={money(totals.total)}
-      lines={totals.lines.map((line) => ({
-        key: line.key,
-        label: line.text
-          ? line.label
-          : t(`accountingInvoice.totals.${line.label}`),
-        value: money(shownValue(line)),
-        tone: line.tone,
-      }))}
+      total={inCurrency(money(totals.total))}
+      lines={[
+        ...(foreignCode && baseTotal
+          ? [
+              {
+                key: 'baseTotal',
+                label: t('accounting.invoiceFx.baseTotal'),
+                value: `${money(baseTotal)} ${COMPANY_CURRENCY}`,
+              },
+            ]
+          : []),
+        ...totals.lines.map((line) => ({
+          key: line.key,
+          label: line.text
+            ? line.label
+            : t(`accountingInvoice.totals.${line.label}`),
+          value: inCurrency(money(shownValue(line))),
+          tone: line.tone,
+        })),
+      ]}
       outstanding={
         totals.outstanding === undefined
           ? undefined
           : {
               label: t('accountingInvoice.totals.outstanding'),
-              value: money(totals.outstanding),
+              value: inCurrency(money(totals.outstanding)),
             }
       }
       extra={
@@ -1450,7 +1471,7 @@ export function InvoiceForm({
           <DocBar
             total={{
               label: t(`accountingInvoice.doc.totalHead.${totals.head}`),
-              value: money(totals.total),
+              value: inCurrency(money(totals.total)),
               onClick: () =>
                 document
                   .getElementById('doc-totals')

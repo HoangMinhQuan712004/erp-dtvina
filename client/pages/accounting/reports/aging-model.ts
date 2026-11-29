@@ -11,6 +11,11 @@ import {
   readDimensionFilters,
   type DimensionFilters,
 } from './dimension-filters.js';
+import {
+  financeBookQuery,
+  readFinanceBook,
+  type FinanceBookFilters,
+} from './finance-book-filters.js';
 
 import { todayKey } from './model.js';
 
@@ -189,7 +194,7 @@ export function totalsOf(
 
 // ---- Filters on the URL ----
 
-export interface AgingFilters extends DimensionFilters {
+export interface AgingFilters extends DimensionFilters, FinanceBookFilters {
   readonly kind: AgingKind;
   readonly mode: AgingMode;
   readonly reportDate: string;
@@ -281,6 +286,7 @@ export function readAgingFilters(
     showGlBalance: params.get('showGlBalance') === '1',
     via: params.get('via') === 'summary' ? 'summary' : '',
     was: list(params.get('was')),
+    ...readFinanceBook(params),
     ...readDimensionFilters(params),
   };
 }
@@ -313,6 +319,7 @@ export function agingQuery(filters: AgingFilters): Record<string, string> {
     ...(filters.groupByParty && filters.mode === 'detail'
       ? { groupBy: 'party' }
       : {}),
+    ...financeBookQuery(filters),
     ...dimensionQuery(filters),
   };
 }

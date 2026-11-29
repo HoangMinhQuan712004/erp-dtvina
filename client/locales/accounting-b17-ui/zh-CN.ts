@@ -75,6 +75,7 @@ export const fx = {
 /** Ô tiền tệ và tỷ giá của chứng từ. */
 export const invoiceFx = {
   rateSub: '1 {{from}} = ? {{to}}',
+  baseTotal: '折合本位币',
 };
 
 /** 外币收付款：汇兑损益凭证与重试按钮。 */
@@ -83,4 +84,43 @@ export const payFx = {
   notBooked: '此单据的汇兑损益凭证尚未生成。',
   retry: '重新运行',
   retryFailed: '无法生成汇兑损益凭证。请检查公司设置中的损益科目后重试。',
+};
+
+/** 汇率重估页面（`accounting.revaluation`）。 */
+export const revaluation = {
+  new: '添加重估单',
+  newTitle: '新建汇率重估单',
+  created: '已创建重估单',
+  createFailed: '无法创建重估单',
+  infoTab: '信息',
+  cancelNote: '作废重估单不会作废由它生成的凭证。',
+  getEntries: '获取明细',
+  noRows: '点击“获取明细”，取得截至该日有汇兑差额的外币科目。',
+  allowanceHint: '可接受的最大舍入损失，0 到小于 1。',
+  makeJournals: '生成凭证',
+  reverse: '冲回',
+  journals: '凭证',
+  failed: '操作未完成，请稍后再试。',
+  save: '保存草稿',
+  saveApprove: '保存并审核',
+  col: {
+    balance: '余额',
+    currentRate: '原汇率',
+    newRate: '新汇率',
+    gainLoss: '损益',
+  },
+};
+
+/** 银行保函页面（`accounting.guaranteeScreen`）。 */
+export const guaranteeScreen = {
+  new: '添加保函',
+  newTitle: '新建银行保函',
+  created: '已创建保函',
+  createFailed: '无法创建保函',
+  infoTab: '信息',
+  cancelNote: '作废保函不影响账簿，因为保函不记账。',
+  bank: '银行',
+  margin: '保证金与费用',
+  save: '保存草稿',
+  saveApprove: '保存并审核',
 };

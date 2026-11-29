@@ -85,6 +85,11 @@ function AgingScreen({ kind }: { readonly kind: AgingKind }): ReactElement {
           onChange={screen.update}
           onClear={screen.clear}
           onModeChange={screen.setMode}
+          bookError={
+            read.failure?.reason === 'ACCOUNTING_REPORT_FINANCE_BOOK_DEFAULT'
+              ? t('docs.errors.ACCOUNTING_REPORT_FINANCE_BOOK_DEFAULT')
+              : undefined
+          }
           {...(filters.via === 'summary' ? { onBack: screen.backToSummary } : {})}
         />
       }

@@ -1,5 +1,6 @@
 import { useDimensions } from '../dimensions/use-dimensions.js';
 import { useDimensionFilters } from './dimension-filters.js';
+import { useFinanceBookFilters } from './finance-book-filters.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import { BookOpenTextIcon, Landmark, UsersIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
@@ -42,15 +43,19 @@ export function LedgerFilterBar({
   filters,
   onChange,
   onClear,
+  bookError,
 }: {
   readonly kind: LedgerScreenKind;
   readonly filters: LedgerFilters;
   readonly onChange: (patch: LedgerPatch) => void;
   readonly onClear: () => void;
+  /** The server's refusal of a book picked while the default book's entries are on (shown at the filter). */
+  readonly bookError?: string;
 }): ReactElement {
   const { t } = useTranslation();
   const presets = usePeriodPresets({ periodGroups: ['past', 'current'] });
   const dimensionFilters = useDimensionFilters(filters, onChange);
+  const bookFilters = useFinanceBookFilters(filters, onChange, bookError);
   const { active: dimensionsInUse } = useDimensions();
   const party = filters.partyType || (kind === 'partyLedger' ? 'customer' : '');
   const partyNoun =
@@ -348,7 +353,7 @@ export function LedgerFilterBar({
     },
   );
   const costAt = secondary.findIndex((item) => item.key === 'costCenters');
-  secondary.splice(costAt + 1, 0, ...dimensionFilters);
+  secondary.splice(costAt + 1, 0, ...dimensionFilters, ...bookFilters);
   // `include_dimensions` of the general ledger: the project and dimension columns, on while the company has dimensions in use.
   if (kind === 'generalLedger' && dimensionsInUse.length)
     secondary.push({

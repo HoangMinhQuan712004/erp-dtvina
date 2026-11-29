@@ -75,6 +75,7 @@ export const fx = {
 /** Ô tiền tệ và tỷ giá của chứng từ. */
 export const invoiceFx = {
   rateSub: '1 {{from}} = ? {{to}}',
+  baseTotal: 'Quy đổi ra tiền công ty',
 };
 
 /** Chứng từ thanh toán ngoại tệ: phiếu lãi lỗ tỷ giá và nút chạy lại. */
@@ -83,4 +84,43 @@ export const payFx = {
   notBooked: 'Chưa lập được phiếu lãi lỗ tỷ giá cho chứng từ này.',
   retry: 'Chạy lại',
   retryFailed: 'Chưa lập được phiếu lãi lỗ tỷ giá. Kiểm tra tài khoản lãi lỗ tỷ giá ở cài đặt công ty rồi chạy lại.',
+};
+
+/** Màn Đánh giá lại tỷ giá (`accounting.revaluation`). */
+export const revaluation = {
+  new: 'Thêm phiếu đánh giá lại',
+  newTitle: 'Phiếu đánh giá lại tỷ giá mới',
+  created: 'Đã tạo phiếu đánh giá lại',
+  createFailed: 'Chưa tạo được phiếu đánh giá lại',
+  infoTab: 'Thông tin',
+  cancelNote: 'Huỷ phiếu đánh giá lại không huỷ các phiếu kế toán đã lập từ phiếu này.',
+  getEntries: 'Lấy dòng',
+  noRows: 'Bấm Lấy dòng để lấy các tài khoản ngoại tệ có chênh lệch tỷ giá đến ngày này.',
+  allowanceHint: 'Lỗ làm tròn tối đa chấp nhận được, từ 0 đến dưới 1.',
+  makeJournals: 'Tạo phiếu kế toán',
+  reverse: 'Đảo',
+  journals: 'Phiếu kế toán',
+  failed: 'Chưa làm được. Thử lại sau.',
+  save: 'Lưu nháp',
+  saveApprove: 'Lưu và duyệt',
+  col: {
+    balance: 'Số dư',
+    currentRate: 'Tỷ giá cũ',
+    newRate: 'Tỷ giá mới',
+    gainLoss: 'Lãi lỗ',
+  },
+};
+
+/** Màn Bảo lãnh ngân hàng (`accounting.guaranteeScreen`). */
+export const guaranteeScreen = {
+  new: 'Thêm bảo lãnh',
+  newTitle: 'Bảo lãnh ngân hàng mới',
+  created: 'Đã tạo bảo lãnh',
+  createFailed: 'Chưa tạo được bảo lãnh',
+  infoTab: 'Thông tin',
+  cancelNote: 'Huỷ bảo lãnh không ảnh hưởng sổ sách vì bảo lãnh không ghi sổ.',
+  bank: 'Ngân hàng',
+  margin: 'Ký quỹ và phí',
+  save: 'Lưu nháp',
+  saveApprove: 'Lưu và duyệt',
 };

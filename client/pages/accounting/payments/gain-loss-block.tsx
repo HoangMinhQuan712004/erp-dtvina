@@ -1,17 +1,13 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useCallback, useEffect, useState, type ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 
 import { RecordRefLink } from '#components/record-ref-link';
 import { Alert, AlertTitle } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
+import { useJournalsByRemark } from '#hooks/use-journals-by-remark';
 
-import { JOURNAL_ROUTE_PATH, filterOf } from './gain-loss-model.js';
-
-interface Journal {
-  readonly id: string;
-  readonly number: string;
-}
+import { JOURNAL_ROUTE_PATH } from './gain-loss-model.js';
 
 /**
  * B17: the exchange gain or loss of an approved foreign currency payment is booked as journals of their own (`exchange-gain-loss.ts`,
@@ -35,39 +31,15 @@ export function GainLossBlock({
 }): ReactElement | null {
   const { t } = useTranslation();
   const api = useApiClient();
-  const [journals, setJournals] = useState<readonly Journal[]>();
+  const { journals, reload } = useJournalsByRemark(
+    ['exchangeGainOrLoss'],
+    `Exchange gain or loss of ${number}`,
+    pending > 0,
+  );
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
 
-  const read = useCallback(async () => {
-    const answer = await api
-      .request<{ data: readonly Record<string, unknown>[] }>({
-        path: `documents/journalEntry/records?filter=${encodeURIComponent(filterOf())}&sort=-createdAt&limit=200`,
-      })
-      .then((got) => got.data)
-      .catch(() => []);
-    return answer
-      .filter(
-        (row) =>
-          row.status !== 'cancelled' &&
-          typeof row.remark === 'string' &&
-          row.remark.includes(number),
-      )
-      .map((row) => ({ id: String(row.id), number: typeof row.number === 'string' ? row.number : '' }));
-  }, [api, number]);
-
-  useEffect(() => {
-    if (!pending || !number) return undefined;
-    let live = true;
-    void read().then((found) => {
-      if (live) setJournals(found);
-    });
-    return () => {
-      live = false;
-    };
-  }, [pending, number, read]);
-
-  if (!pending) return null;
+  if (!pending || journals === undefined) return null;
   const run = async (): Promise<void> => {
     setBusy(true);
     setFailure(undefined);
@@ -76,7 +48,7 @@ export function GainLossBlock({
         path: `accounting/paymentEntries/${paymentId}/exchangeGainLoss`,
         method: 'POST',
       });
-      setJournals(await read());
+      await reload();
       onBooked?.();
     } catch (error) {
       const code = (
@@ -91,7 +63,6 @@ export function GainLossBlock({
       setBusy(false);
     }
   };
-  if (journals === undefined) return null;
   return (
     <div data-slot='gain-loss-block' className='grid gap-2'>
       {journals.length ? (

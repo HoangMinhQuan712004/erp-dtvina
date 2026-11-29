@@ -1,4 +1,5 @@
 import { useDimensionFilters } from './dimension-filters.js';
+import { useFinanceBookFilters } from './finance-book-filters.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ArrowLeftIcon, Landmark, MapPinIcon, UsersIcon, UsersRoundIcon } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
@@ -104,7 +105,9 @@ export function AgingFilterBar({
   onClear,
   onBack,
   onModeChange,
+  bookError,
 }: {
+  readonly bookError?: string;
   readonly filters: AgingFilters;
   readonly onChange: (patch: AgingPatch) => void;
   readonly onClear: () => void;
@@ -133,6 +136,12 @@ export function AgingFilterBar({
       : 'accountingReports.aging.filters.payableAccount',
   );
   const dimensionFilters = useDimensionFilters(filters, onChange);
+  const bookFilters = useFinanceBookFilters(
+    filters,
+    onChange,
+    bookError,
+    false,
+  );
   const costCenters = (
     <ChipPicker
       label={t('accountingReports.filters.costCenters')}
@@ -424,7 +433,7 @@ export function AgingFilterBar({
     },
   ];
   const costAt = secondary.findIndex((item) => item.key === 'costCenters');
-  secondary.splice(costAt + 1, 0, ...dimensionFilters);
+  secondary.splice(costAt + 1, 0, ...dimensionFilters, ...bookFilters);
   // What is applied counts as a filter only when it is not its first value.
   const filtered =
     foldedCount(filters) > 0 ||

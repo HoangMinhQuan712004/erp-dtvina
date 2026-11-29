@@ -1,3 +1,4 @@
+import { useFinanceBookFilters } from '../reports/finance-book-filters.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Landmark } from 'lucide-react';
 import { useMemo, type ReactElement } from 'react';
@@ -54,7 +55,9 @@ export function FinancialToolbar({
   current,
   method,
   onMethod,
+  bookError,
 }: {
+  readonly bookError?: string;
   readonly kind: FinancialScreenKind;
   readonly viewsId: string;
   readonly filters: FinancialFilters;
@@ -70,6 +73,7 @@ export function FinancialToolbar({
   const presets = usePeriodPresets({ periodGroups: ['past', 'current'] });
   const statement = kind === 'balanceSheet' || kind === 'profitAndLoss' || kind === 'cashFlow';
   const dimensionFilters = useDimensionFilters(filters, update);
+  const bookFilters = useFinanceBookFilters(filters, update, bookError);
   const yearOptions = useMemo(
     () => years.map((year) => ({ value: year.id, label: year.name })),
     [years],
@@ -282,6 +286,8 @@ export function FinancialToolbar({
     ),
   });
   secondary.push(...dimensionFilters);
+  // The B01 to B03 reports read the books without a book choice; the three statements of ERPNext have one.
+  if (statement) secondary.push(...bookFilters);
   if (statement) {
     secondary.push(
       toggle(

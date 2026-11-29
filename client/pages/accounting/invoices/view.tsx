@@ -21,6 +21,7 @@ import {
 
 import type { CatalogDraft, LineDraft } from '../../catalogs/form-model.js';
 import { useCatalogLinks } from '../../catalogs/links.js';
+import { COMPANY_CURRENCY } from '#hooks/use-currencies';
 import { amountOf } from './calc.js';
 import { useListData } from '#hooks/use-list-data';
 import { today } from './draft.js';
@@ -88,6 +89,13 @@ export function InvoiceView({
   const approved = status === 'approved';
   const money = (value: number): string =>
     new Intl.NumberFormat(language, { maximumFractionDigits: 6 }).format(value);
+  // B17: an amount of a foreign currency invoice carries its code; the company's amount stands under the total.
+  const foreignCode =
+    values.currency && values.currency !== COMPANY_CURRENCY
+      ? values.currency
+      : undefined;
+  const inCurrency = (text: string): string =>
+    foreignCode ? `${text} ${foreignCode}` : text;
   const field = (name: string) =>
     description.fields.find((item) => item.name === name);
   const lineField = (table: string, name: string) =>
@@ -199,6 +207,15 @@ export function InvoiceView({
             key: 'billDate',
             label: t(field('billDate')?.title ?? ''),
             value: text('billDate'),
+          },
+        ] satisfies DocMetaItem[])
+      : []),
+    ...(foreignCode && amountOf(values.conversionRate)
+      ? ([
+          {
+            key: 'conversionRate',
+            label: t(field('conversionRate')?.title ?? ''),
+            value: `1 ${foreignCode} = ${money(amountOf(values.conversionRate))} ${COMPANY_CURRENCY}`,
           },
         ] satisfies DocMetaItem[])
       : []),
@@ -376,15 +393,27 @@ export function InvoiceView({
   const totalsCard = (
     <DocTotals
       label={t(`accountingInvoice.doc.totalHead.${view.head}`)}
-      total={money(printed)}
-      lines={view.lines.map((line) => ({
-        key: line.key,
-        label: line.text
-          ? line.label
-          : t(`accountingInvoice.totals.${line.label}`),
-        value: money(shownValue(line)),
-        tone: line.tone,
-      }))}
+      total={inCurrency(money(printed))}
+      lines={[
+        ...(foreignCode &&
+        (amountOf(values.baseRoundedTotal) || amountOf(values.baseGrandTotal))
+          ? [
+              {
+                key: 'baseTotal',
+                label: t('accounting.invoiceFx.baseTotal'),
+                value: `${money(amountOf(values.baseRoundedTotal) || amountOf(values.baseGrandTotal))} ${COMPANY_CURRENCY}`,
+              },
+            ]
+          : []),
+        ...view.lines.map((line) => ({
+          key: line.key,
+          label: line.text
+            ? line.label
+            : t(`accountingInvoice.totals.${line.label}`),
+          value: inCurrency(money(shownValue(line))),
+          tone: line.tone,
+        })),
+      ]}
       progress={view.progress}
       progressLabel={
         view.progress === undefined
@@ -398,7 +427,7 @@ export function InvoiceView({
           ? undefined
           : {
               label: t('accountingInvoice.totals.outstanding'),
-              value: money(view.outstanding),
+              value: inCurrency(money(view.outstanding)),
             }
       }
       words={moneyInWords(Math.abs(printed), values.currency || 'VND')}

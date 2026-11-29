@@ -109,4 +109,7 @@ export const DUNNING_WRITTEN = [
   'closingText',
   'incomeAccount',
   'costCenter',
+  // B17: the notice's currency and the rate of its day.
+  'currency',
+  'conversionRate',
 ] as const;

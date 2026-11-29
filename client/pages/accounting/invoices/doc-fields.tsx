@@ -22,6 +22,7 @@ import {
   CATALOG_SUBSYSTEM,
   type CatalogKey,
 } from '../../catalogs/config.js';
+import { useRateLocked } from '#hooks/use-rate-lock';
 import { CurrencyField } from '../../catalogs/currency-field.js';
 import { ChoiceField, CountInput } from '../../catalogs/inputs.js';
 import {
@@ -187,6 +188,8 @@ export interface FieldKit {
  * values are read and written through `onChange`, which the invoice engine owns (the figures follow every change).
  */
 export function useFieldKit(options: FieldKitOptions): FieldKit {
+  // B17: while Accounts Settings does not allow stale rates, the rate cell is locked (`erpnext.stale_rate_allowed`).
+  const rateLocked = useRateLocked();
   const {
     kind,
     description,
@@ -325,7 +328,7 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
           unit='number'
           label={label}
           invalid={invalid}
-          readOnly={readOnly}
+          readOnly={readOnly || rateLocked}
           className='pointer-coarse:h-11'
         />
       );
