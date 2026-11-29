@@ -307,7 +307,7 @@ export function DocKindPicker<Value extends string>({
             disabled={disabled}
             onClick={() => onChange(option.value)}
             className={cn(
-              'inline-flex h-7 shrink-0 items-center rounded-md px-3 text-[13px] font-medium whitespace-nowrap text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:h-11',
+              'inline-flex h-7 shrink-0 items-center rounded-md px-3 text-[13px] font-medium whitespace-nowrap text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:h-11 pointer-coarse:min-w-11 pointer-coarse:justify-center',
               on && 'bg-card text-foreground shadow-xs',
             )}
           >

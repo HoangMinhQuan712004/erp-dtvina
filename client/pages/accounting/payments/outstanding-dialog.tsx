@@ -13,7 +13,24 @@ import { TouchSwitch } from '#components/touch-switch';
 import { formatAmount } from '../../catalogs/form-model.js';
 import { plain, type Outstanding } from './calc.js';
 import { FILTER_DELAY_MS, preselected } from './allocation.js';
-import { useOutstandingLoader, type OutstandingFilter } from './outstanding.js';
+import {
+  invoiceTypeOf,
+  useOutstandingLoader,
+  type OutstandingFilter,
+} from './outstanding.js';
+import { DocControl } from './doc-control.js';
+import type { DescribedField } from '#components/document-list';
+
+/** The cost centre filter is the head's own picker; ERPNext's dialog asks it as a dimension filter. */
+const COST_CENTER_FIELD: DescribedField = {
+  name: 'costCenter',
+  type: 'catalog',
+  catalog: 'costCenter',
+  title: 'accountingPayment.outstanding.costCenter',
+  common: false,
+  filterable: false,
+  searchable: false,
+};
 
 /** Today plus some days, as the day the person's own calendar shows. */
 function dayText(offset: number): string {
@@ -37,6 +54,8 @@ export interface TakenDocuments {
   readonly documents: readonly Outstanding[];
   /** Spread the amount over them, the oldest due first. */
   readonly spread: boolean;
+  /** The cost centre the person filtered by: ERPNext puts it on the payment too. */
+  readonly costCenter?: string;
 }
 
 /**
@@ -119,7 +138,8 @@ export function OutstandingDialog({
     setFilter((held) => ({ ...held, [name]: value }));
   const money = (value: number) => formatAmount(plain(value), i18n.language);
   const take = (): void => {
-    if (picked.length) onTake({ documents: picked, spread });
+    if (picked.length)
+      onTake({ documents: picked, spread, costCenter: filter.costCenter });
   };
 
   return (
@@ -154,7 +174,8 @@ export function OutstandingDialog({
             [
               ['from', 'postingFrom'],
               ['to', 'postingTo'],
-              ['dueTo', 'dueBefore'],
+              ['dueFrom', 'dueFrom'],
+              ['dueTo', 'dueTo'],
             ] as const
           ).map(([name, label]) => (
             <div key={name} className='grid min-w-0 content-start gap-1.5'>
@@ -172,20 +193,39 @@ export function OutstandingDialog({
               />
             </div>
           ))}
-          <div className='grid min-w-0 content-start gap-1.5'>
+          {(['above', 'below'] as const).map((name) => (
+            <div key={name} className='grid min-w-0 content-start gap-1.5'>
+              <label
+                htmlFor={`outstanding-${name}`}
+                className='text-[13px] font-medium text-secondary-foreground'
+              >
+                {t(`accountingPayment.outstanding.${name}`)}
+              </label>
+              <Input
+                id={`outstanding-${name}`}
+                {...numberInputProps('numeric')}
+                autoComplete='off'
+                className='text-right tabular-nums pointer-coarse:h-11'
+                value={filter[name] ?? ''}
+                onChange={(event) => set(name)(event.target.value)}
+              />
+            </div>
+          ))}
+          <div className='col-span-2 grid min-w-0 content-start gap-1.5'>
             <label
-              htmlFor='outstanding-above'
+              htmlFor='outstanding-costCenter'
               className='text-[13px] font-medium text-secondary-foreground'
             >
-              {t('accountingPayment.outstanding.above')}
+              {t('accountingPayment.outstanding.costCenter')}
             </label>
-            <Input
-              id='outstanding-above'
-              {...numberInputProps('numeric')}
-              autoComplete='off'
-              className='text-right tabular-nums pointer-coarse:h-11'
-              value={filter.above ?? ''}
-              onChange={(event) => set('above')(event.target.value)}
+            <DocControl
+              field={COST_CENTER_FIELD}
+              id='outstanding-costCenter'
+              label={t('accountingPayment.outstanding.costCenter')}
+              value={filter.costCenter ?? ''}
+              onChange={set('costCenter')}
+              head={{}}
+              docType={invoiceTypeOf(partyType)}
             />
           </div>
         </div>

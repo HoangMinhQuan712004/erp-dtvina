@@ -145,6 +145,7 @@ export function DocControl({
         value={value}
         disabled={disabled}
         clearable={clearable}
+        placeholder={t('datePicker.placeholder')}
         onChange={onChange}
         className={className}
       />
@@ -161,6 +162,8 @@ export function DocControl({
         autoFocus={autoFocus}
         readOnly={disabled}
         placeholder={placeholder}
+        // A cell of a line table: the column says the currency, and the room goes to the 12 digits of a figure.
+        suffixClassName={line ? 'hidden' : undefined}
       />
     );
   if (percent)

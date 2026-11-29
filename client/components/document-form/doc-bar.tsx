@@ -1,6 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { ChevronDown, Loader2 } from 'lucide-react';
-import { useEffect, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { cn } from 'cn';
 
 import { Button } from '#components/ui/button';
@@ -30,8 +30,45 @@ export interface DocBarMenuItem {
  * Shortcuts are written in the buttons on a screen with a keyboard and hidden under a finger. `Ctrl S` runs the main
  * action and `Ctrl Shift S` the first of `menu`.
  */
+/** The id `DocTotals` gives its card, which the bar watches. */
+const TOTALS_ID = 'doc-totals';
+
+/**
+ * Whether the totals card is inside the viewport. The bar draws a total only while the card is out of sight (rule "a total
+ * is drawn once"): a phone that has scrolled to the card does not see the same figure twice, a phone that has not gets it
+ * in the bar. Without an `IntersectionObserver`, or without a card, it is `false` and the bar keeps its figure.
+ */
+function useTotalsInView(watch: boolean): boolean {
+  const [inView, setInView] = useState(false);
+  useEffect(() => {
+    if (!watch || typeof IntersectionObserver === 'undefined') return;
+    let observer: IntersectionObserver | undefined;
+    let frame = 0;
+    // The card can mount after the bar (a form loads its lines first): look again until it is there.
+    const attach = (tries: number): void => {
+      const card = document.getElementById(TOTALS_ID);
+      if (!card) {
+        if (tries > 0) frame = requestAnimationFrame(() => attach(tries - 1));
+        return;
+      }
+      observer = new IntersectionObserver(
+        (entries) => setInView(entries.some((entry) => entry.isIntersecting)),
+        { threshold: 0.6 },
+      );
+      observer.observe(card);
+    };
+    attach(60);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer?.disconnect();
+    };
+  }, [watch]);
+  return watch && inView;
+}
+
 export function DocBar({
   summary,
+  figures,
   edited = 0,
   errors = 0,
   onNextError,
@@ -46,6 +83,13 @@ export function DocBar({
 }: {
   /** Untouched: the figure the person needs (the total, the unallocated amount, Nợ and Có). */
   readonly summary?: ReactNode;
+  /**
+   * Untouched: a figure that the totals card in the right column already holds from 64rem of pane (what is left to
+   * allocate). The bar draws it only under 64rem, where there is no column, never beside the card (rule "a total is
+   * drawn once": the save bar shows a figure only when no right column does). Also hidden under 40rem of pane, where the
+   * total button and the main button leave no room for a second figure.
+   */
+  readonly figures?: ReactNode;
   /** The number of cells edited since the last save. */
   readonly edited?: number;
   readonly errors?: number;
@@ -61,7 +105,10 @@ export function DocBar({
   };
   readonly menu?: readonly DocBarMenuItem[];
   readonly busy?: boolean;
-  /** Under 64rem the total stands in the bar: label small, figure 18px; a click scrolls to the totals. */
+  /**
+   * Under 64rem the total stands in the bar: label small, figure 18px; a click scrolls to the totals. It is drawn only while
+   * the totals card (`DocTotals`, id `doc-totals`) is out of the viewport, so the figure is never on a screen twice.
+   */
   readonly total?: {
     readonly label: ReactNode;
     readonly value: ReactNode;
@@ -72,6 +119,7 @@ export function DocBar({
   readonly className?: string;
 }): ReactElement {
   const { t } = useTranslation();
+  const totalsInView = useTotalsInView(Boolean(total || figures));
   // Ctrl S runs the main action, Ctrl Shift S the first of the menu. The handler is set again after every render, so
   // it always holds the latest handlers; nothing else on the page listens to these two keys.
   const firstOf = menu[0];
@@ -104,10 +152,19 @@ export function DocBar({
       className={cn(
         'text-sm text-muted-foreground',
         // With the total in the bar a phone has no room for it; the bar is the total and the button then.
-        total && 'hidden @min-[40rem]/doc:inline',
+        total && !totalsInView && 'hidden @min-[40rem]/doc:inline',
       )}
     >
       {t('doc.bar.edited', { count: edited })}
+    </span>
+  ) : figures && !totalsInView ? (
+    // Under 40rem the total button already fills the bar (12 digits and the main button leave no room for a second
+    // figure); the card under the lines carries it there.
+    <span
+      data-slot='doc-bar-figures'
+      className='@max-[40rem]/doc:hidden @min-[64rem]/doc:hidden'
+    >
+      {figures}
     </span>
   ) : (
     summary
@@ -121,7 +178,7 @@ export function DocBar({
         className,
       )}
     >
-      {total ? (
+      {total && !totalsInView ? (
         <button
           type='button'
           data-slot='doc-bar-total'

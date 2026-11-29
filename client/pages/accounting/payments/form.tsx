@@ -205,13 +205,18 @@ export function PaymentFields({
     };
   }, [missing, recordOf]);
 
-  function take({ documents, spread }: TakenDocuments): void {
+  function take({ documents, spread, costCenter }: TakenDocuments): void {
     const paid = amountOf(values.paidAmount);
     const owed = documents.reduce((sum, item) => sum + item.outstanding, 0);
     // With no amount typed yet the payment is what the documents owe.
     const amount = paid > 0 ? paid : Math.abs(owed);
     const share = spread
-      ? allocateOldestFirst(documents, amount)
+      ? allocateOldestFirst(
+          documents,
+          amount,
+          (value) => value,
+          deductions.reduce((sum, row) => sum + amountOf(row.values.amount), 0),
+        )
       : new Map(documents.map((item) => [item.id, 0] as const));
     const rows = documents.map((item, index) =>
       referenceRow(
@@ -227,7 +232,12 @@ export function PaymentFields({
     }));
     engine.commit({
       ...draft,
-      values: { ...draft.values, paidAmount: plain(amount) },
+      values: {
+        ...draft.values,
+        paidAmount: plain(amount),
+        // As ERPNext: the cost centre asked in "Get Outstanding Invoices" becomes the payment's own.
+        ...(costCenter ? { costCenter } : {}),
+      },
       lines: { ...draft.lines, references: rows },
     });
     setTaking(false);
@@ -1033,22 +1043,22 @@ export function PaymentFields({
             {cell('paidTo', { span: 2 })}
             {cell('paidAmount', { span: 2, big: true })}
             {cell('receivedAmount', { span: 2, big: true })}
-            {cell('postingDate')}
-            {cell('modeOfPayment')}
+            {cell('postingDate', { span: 2 })}
+            {cell('modeOfPayment', { span: 2 })}
             {cell('costCenter', { span: 2 })}
-            {cell('chequeNo', { always: true })}
-            {cell('chequeDate', { always: true })}
+            {cell('chequeNo', { always: true, span: 2 })}
+            {cell('chequeDate', { always: true, span: 2 })}
           </>
         ) : (
           <>
             {cell('party', { span: 2, trailing: partyToggle })}
-            {cell('postingDate')}
-            {cell('modeOfPayment')}
+            {cell('postingDate', { span: 2 })}
             {moneySide ? cell(moneySide, { span: 2, always: true }) : null}
             {cell('paidAmount', { span: 2, big: true })}
-            {cell('chequeNo', { always: true })}
-            {cell('chequeDate', { always: true })}
+            {cell('modeOfPayment', { span: 2 })}
             {cell('costCenter', { span: 2 })}
+            {cell('chequeNo', { always: true, span: 2 })}
+            {cell('chequeDate', { always: true, span: 2 })}
           </>
         )}
       </DocGrid>
@@ -1087,23 +1097,17 @@ export function PaymentFields({
       }}
       onDiscard={bar.onDiscard}
       busy={bar.busy}
-      summary={
-        <span
-          className={cn(
-            'grid',
-            // Under 64rem the bar's own total button already says it; the same figure twice is noise.
-            !(unallocated > 0 && !transfer) && '@max-[64rem]/doc:hidden',
-          )}
-        >
-          <span className='text-xs text-muted-foreground'>
-            {unallocated > 0 && !transfer
-              ? t('accountingPayment.summary.unallocated')
-              : totalLabel}
+      figures={
+        unallocated > 0 && !transfer ? (
+          <span className='grid'>
+            <span className='text-xs text-muted-foreground'>
+              {t('accountingPayment.summary.unallocated')}
+            </span>
+            <span className='text-lg leading-6 font-bold tabular-nums'>
+              {money(unallocated)}
+            </span>
           </span>
-          <span className='text-lg leading-6 font-bold tabular-nums'>
-            {money(unallocated > 0 && !transfer ? unallocated : paid)}
-          </span>
-        </span>
+        ) : undefined
       }
       total={{
         label: totalLabel,

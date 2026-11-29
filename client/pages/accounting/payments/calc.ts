@@ -224,23 +224,39 @@ export interface Outstanding {
 }
 
 /**
- * The amount to take for each of these documents, the oldest due first (`allocate_amount_to_references`): what is left of
- * `amount` goes to each in turn, never more than the document still owes; a return (a negative amount owed) takes what it owes
- * whole, since it gives money back.
+ * The amount to take for each of these documents, the oldest due first (`allocate_amount_to_references`, the branch of a
+ * customer who pays or a supplier who is paid). As ERPNext does: what is paid less the deductions is spread over the
+ * documents owed in turn, never more than each still owes; the returns (a negative amount owed) are taken only as far as
+ * they make room, so that what is taken from the documents owed, less what is given back, is what is paid. A return takes
+ * what it owes whole only when the documents owed are not enough to use the money.
  */
 export function allocateOldestFirst(
   documents: readonly Outstanding[],
   amount: number,
   round: (value: number) => number = (value) => value,
+  deductions = 0,
 ): Map<string, number> {
   const order = [...documents].sort((a, b) =>
     (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999'),
   );
-  let left = amount;
+  const paid = round(amount - deductions);
+  const owed = order.reduce(
+    (sum, item) => (item.outstanding > 0 ? sum + item.outstanding : sum),
+    0,
+  );
+  const returns = order.reduce(
+    (sum, item) => (item.outstanding < 0 ? sum - item.outstanding : sum),
+    0,
+  );
+  const giveBack = owed > paid ? Math.min(round(owed - paid), returns) : 0;
+  let left = round(paid + giveBack);
+  let leftBack = giveBack;
   const taken = new Map<string, number>();
   for (const document of order) {
     if (document.outstanding < 0) {
-      taken.set(document.id, document.outstanding);
+      const back = Math.min(leftBack, -document.outstanding);
+      taken.set(document.id, back > 0 ? round(-back) : 0);
+      leftBack = round(leftBack - back);
       continue;
     }
     const take = Math.max(0, Math.min(left, document.outstanding));

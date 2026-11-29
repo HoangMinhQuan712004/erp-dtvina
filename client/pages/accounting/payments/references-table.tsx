@@ -1,5 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMemo, useState, type ReactElement } from 'react';
+import { cn } from 'cn';
 
 import { DocControl } from './doc-control.js';
 import { overAllocated } from './allocation.js';
@@ -13,6 +14,7 @@ import type { CatalogRefs, DescribedField } from '#components/document-list';
 
 import { formatAmount, type LineDraft } from '../../catalogs/form-model.js';
 import { amountOf, plain } from './calc.js';
+import { OWED_NOW_CLASS, owedNowTone } from './owed-now.js';
 import { fieldId } from '../../catalogs/noun.js';
 import { REFERENCE_RULES } from './kinds.js';
 import { holds } from '../../catalogs/conditions.js';
@@ -76,17 +78,10 @@ export function ReferencesTable({
   const columns = useMemo<readonly DocLineColumn[]>(
     () => [
       {
-        key: 'referenceDoctype',
-        header: t('accountingPayment.columns.kind'),
-        role: 'text',
-        width: '5.5rem',
-        cardHidden: true,
-      },
-      {
         key: 'documentNumber',
         header: t('accountingPayment.columns.document'),
         role: 'name',
-        width: 'minmax(8rem,1fr)',
+        width: 'minmax(9.5rem,1fr)',
       },
       {
         key: 'dueDate',
@@ -105,6 +100,7 @@ export function ReferencesTable({
       {
         key: 'outstandingAmount',
         header: t('accountingPayment.columns.outstandingAtEntry'),
+        hint: t('accountingPayment.columns.outstandingAtEntryHint'),
         role: 'amount',
         width: 'minmax(7rem,max-content)',
         cardHidden: true,
@@ -113,7 +109,7 @@ export function ReferencesTable({
         key: 'allocatedAmount',
         header: t('accountingPayment.columns.allocated'),
         role: 'rate',
-        width: editing ? '9.5rem' : 'minmax(7rem,max-content)',
+        width: editing ? '10rem' : 'minmax(7rem,max-content)',
       },
     ],
     [t, editing],
@@ -160,23 +156,36 @@ export function ReferencesTable({
     layout: 'table' | 'card',
   ) => {
     const values = row.values;
-    const number = numbers[values.referenceName ?? ''] || '…';
-    if (column.key === 'referenceDoctype')
-      return (
-        <span className='text-[13px] leading-4'>
-          {t(`accountingPayment.unreconcile.types.${values.referenceDoctype}`, {
-            defaultValue: values.referenceDoctype ?? '',
-          })}
-        </span>
-      );
+    const known = numbers[values.referenceName ?? ''];
+    const kindText = t(
+      `accountingPayment.unreconcile.types.${values.referenceDoctype}`,
+      { defaultValue: values.referenceDoctype ?? '' },
+    );
     if (column.key === 'documentNumber') {
       const due = dateOf(values.dueDate);
       const now = owedNow(row);
       return (
         <span className='grid min-w-0 gap-0.5'>
-          <b className='font-semibold tabular-nums'>{number}</b>
-          {layout === 'card' ? (
+          <b
+            data-slot='document-number'
+            className='font-semibold whitespace-nowrap tabular-nums'
+          >
+            {known || (
+              // The number has not been read yet: a pulse of the right size, never an ellipsis.
+              <span
+                aria-hidden
+                className='inline-block h-4 w-28 animate-pulse rounded bg-muted align-middle'
+              />
+            )}
+          </b>
+          {layout === 'table' ? (
+            <span className='truncate text-xs font-normal text-muted-foreground'>
+              {kindText}
+            </span>
+          ) : (
             <span className='text-xs font-normal text-muted-foreground'>
+              {kindText}
+              {', '}
               {due
                 ? t('accountingPayment.references.dueLine', { date: due })
                 : ''}
@@ -185,10 +194,10 @@ export function ReferencesTable({
                 amount: money(values.outstandingAmount ?? ''),
               })}
               {now !== undefined
-                ? ` ${t('accountingPayment.references.nowLine', { amount: money(now) })}`
+                ? ` ${t(now === 0 ? 'accountingPayment.references.nowLinePaid' : 'accountingPayment.references.nowLine', { amount: money(now) })}`
                 : ''}
             </span>
-          ) : null}
+          )}
         </span>
       );
     }
@@ -210,9 +219,18 @@ export function ReferencesTable({
           {now !== undefined ? (
             <span
               data-slot='owed-now'
-              className='text-xs whitespace-nowrap text-tone-amber-foreground'
+              data-tone={owedNowTone(now, row.values.outstandingAmount)}
+              className={cn(
+                'text-xs whitespace-nowrap',
+                OWED_NOW_CLASS[owedNowTone(now, row.values.outstandingAmount)],
+              )}
             >
-              {t('accountingPayment.references.now', { amount: money(now) })}
+              {t(
+                now === 0
+                  ? 'accountingPayment.references.nowPaid'
+                  : 'accountingPayment.references.now',
+                { amount: money(now) },
+              )}
             </span>
           ) : null}
         </span>
@@ -232,7 +250,7 @@ export function ReferencesTable({
           field={field}
           line='references'
           id={fieldId(idPrefix, `references-${index}-allocatedAmount`)}
-          label={`${column.header} ${number}`}
+          label={`${column.header} ${known ?? ''}`}
           value={values.allocatedAmount ?? ''}
           onChange={(next) => update(row, 'allocatedAmount', next)}
           head={head}

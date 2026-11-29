@@ -202,13 +202,13 @@ describe('the allocation of "Lấy chứng từ còn nợ"', () => {
       );
   });
 
-  it('takes a return whole, since it gives money back', () => {
+  it('gives a return back as far as ERPNext does: the money paid, less what is given back, is what the invoices take', () => {
     const taken = allocateOldestFirst(
       [owed('a', '2026-12-01', 500), owed('ret', '2026-11-01', -200)],
       100,
     );
     expect(taken.get('ret')).toBe(-200);
-    expect(taken.get('a')).toBe(100);
+    expect(taken.get('a')).toBe(300);
   });
 });
 

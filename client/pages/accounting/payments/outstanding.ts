@@ -19,6 +19,8 @@ export interface OutstandingFilter {
   readonly above?: string;
   /** The amount owed is less than this. */
   readonly below?: string;
+  /** Only the documents of this cost centre (ERPNext's dimension filter of the same dialog). */
+  readonly costCenter?: string;
 }
 
 export const invoiceTypeOf = (
@@ -58,6 +60,12 @@ export function useOutstandingLoader(): (input: {
       add('postingDate', 'lte', filter.to);
       add('dueDate', 'gte', filter.dueFrom);
       add('dueDate', 'lte', filter.dueTo);
+      if (filter.costCenter)
+        conditions.push({
+          field: 'costCenter',
+          op: 'eq',
+          value: filter.costCenter,
+        });
       if (filter.above && Number.isFinite(Number(filter.above)))
         conditions.push({
           field: 'outstandingAmount',

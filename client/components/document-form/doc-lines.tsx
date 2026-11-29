@@ -39,6 +39,8 @@ export type DocLineRole =
 export interface DocLineColumn {
   readonly key: string;
   readonly header: string;
+  /** What a short header stands for; the header's tooltip ("Nợ lúc lập": "Còn nợ lúc lập phiếu"). */
+  readonly hint?: string;
   readonly role: DocLineRole;
   /** The CSS track of the column; a sensible default by role (spec: qty 128, rate 112, percent 64, amount 132). */
   readonly width?: string;
@@ -516,7 +518,12 @@ export function DocLines<Row extends DocLineRow>({
       <div role='row' className='contents'>
         <HeaderCell>{t('doc.lines.index')}</HeaderCell>
         {columns.map((column) => (
-          <HeaderCell key={column.key} className={ALIGN[column.role]} column>
+          <HeaderCell
+            key={column.key}
+            className={ALIGN[column.role]}
+            title={column.hint}
+            column
+          >
             {column.header}
           </HeaderCell>
         ))}
@@ -594,20 +601,23 @@ function HeaderCell({
     <div
       role='columnheader'
       className={cn(
-        'flex min-h-8 min-w-0 items-center bg-muted px-3 py-1 text-xs leading-tight font-medium text-muted-foreground first:justify-center first:rounded-tl-xl last:rounded-tr-xl',
+        'flex min-h-8 min-w-0 items-center bg-muted px-3 py-1 text-xs leading-tight whitespace-nowrap font-medium text-muted-foreground first:justify-center first:rounded-tl-xl last:rounded-tr-xl',
         column && 'border-l border-(--column-line)',
         className?.includes('text-right') && 'justify-end',
         className,
       )}
     >
+  title,
       {children}
     </div>
   );
 }
+  readonly title?: string;
 
 function Cell({
   children,
   className,
+      title={title}
   column,
   error,
   ...rest
