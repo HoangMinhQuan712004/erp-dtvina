@@ -119,8 +119,8 @@ export function planAllocation(
 export const differenceOf = (statement: number, books: number): number =>
   cents(statement - books);
 
-/** A day written `yyyy-mm-dd`, or `''` when it is not one. */
-export const dayText = (value: unknown): string =>
+/** A day written `yyyy-mm-dd`, or `''` when it is not one. The stored form only; a view writes a day through `dayText` (`#lib/day-text`). */
+export const isoDay = (value: unknown): string =>
   typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/u.test(value)
     ? value.slice(0, 10)
     : '';

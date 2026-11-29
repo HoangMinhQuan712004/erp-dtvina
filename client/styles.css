@@ -986,7 +986,9 @@ label:has(> .sr-only:focus-visible),
     [data-slot='radio-group-item'],
     [data-slot='switch']
   )::after {
-    inset: -0.875rem;
+    /* The area is measured from the padding box, which is 2px inside the 16px box's border: 15px each side gives 44, not 42
+       (U11-P1: the select-all box of the bank reconciliation measured 42). */
+    inset: -0.9375rem;
   }
   /* A record's name (`RecordLink`) in a table cell or a list card is one 17px text line. Under a finger it becomes a
      stretched link: its invisible ::after covers the whole cell, or the whole card, and the other controls there

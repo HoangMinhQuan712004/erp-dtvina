@@ -23,6 +23,7 @@ export const messages = {
     difference: 'Difference',
     differenceHint: 'Statement less books: transactions are still unmatched',
     differenceZero: 'The statement and the books agree',
+    differenceNeedsStatement: 'Enter the statement balance',
     older:
       '{{count}} transactions from before this range are still unmatched (oldest {{date}}).',
     olderOpen: 'Open from that day',
@@ -86,7 +87,11 @@ export const messages = {
     makeJournal: 'Create journal entry',
     makeTransfer: 'Internal transfer',
     makeByRule: 'Create by rule',
-    rank: 'Rank {{rank}}',
+    match: {
+      reference: 'Same reference',
+      amount: 'Same amount',
+      party: 'Same party',
+    },
   },
   voucher: {
     kind: 'Transaction {{number}}',
@@ -168,13 +173,26 @@ export const messages = {
     toReconciliation: 'Bank reconciliation',
     file: 'Statement file',
     fileHint: '.xlsx, .csv and MT940 are supported, up to the upload limit.',
-    password: 'File password (if any)',
-    importDuplicates: 'Import lines the account already has',
+    importDuplicates:
+      'Import lines the account already has too (duplicates included)',
+    chooseFile: 'Choose a file or drop it here',
+    replaceFile: 'Choose another file',
     read: 'Read file',
     readAgain: 'Read again with these choices',
     detected: 'Columns and formats detected',
     fromBank: 'Using the columns this bank used last time.',
     fromHeader: 'Columns were detected from the header row.',
+    needsMapping:
+      'The date and amount columns of the file were not recognised. Pick the header row, set each column below, then press "Read again with these choices".',
+    amountFormats: {
+      separateColumns: 'Withdrawal and deposit in separate columns',
+      amountCrDr: 'One amount column with Cr/Dr beside the number',
+      amountSigned: 'One signed amount column (negative is a withdrawal)',
+      typeCrDr: 'One amount column and a Cr/Dr type column',
+      typeDepositWithdrawal:
+        'One amount column and a Deposit/Withdrawal type column',
+      typeCD: 'One amount column and a C/D type column',
+    },
     headerRow: 'Header row',
     dateFormat: 'Date format',
     amountFormat: 'Amount format',

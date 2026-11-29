@@ -4,6 +4,7 @@ import {
   type ApiClient,
 } from '@nocobase/app-client';
 import { useQuery } from '@tanstack/react-query';
+import { dayText } from '#lib/day-text';
 
 /**
  * The client side of Excel export and import (`.agents/rules/import-export.md`; server/excel/service.ts): the task the
@@ -193,15 +194,16 @@ export function valueText(
   if (typeof value === 'boolean') return value ? words.yes : words.no;
   if (typeof value === 'number')
     return new Intl.NumberFormat(locale).format(value);
+  // A day is always written through the one formatter (dd/mm/yyyy), never the locale's short style ("1/11/26").
   if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(value))
-    return new Intl.DateTimeFormat(locale, {
-      dateStyle: 'short',
-      timeZone: 'UTC',
-    }).format(new Date(`${value}T00:00:00Z`));
+    return dayText(value);
   if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/u.test(value))
     return new Intl.DateTimeFormat(locale, {
-      dateStyle: 'short',
-      timeStyle: 'short',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
     }).format(new Date(value));
   if (typeof value === 'string') return value;
   return JSON.stringify(value);

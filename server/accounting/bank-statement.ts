@@ -270,21 +270,33 @@ const HEADER_KEYWORDS = [
   'deposit',
   'withdrawal',
   'balance',
+  // Vietnamese bank exports (erp2 beyond ERPNext, whose lists are English only): a statement headed "Ngày giao dịch / Diễn giải /
+  // Rút ra / Nộp vào" is read without a person choosing every column.
+  'ngày',
+  'số tiền',
+  'diễn giải',
+  'nội dung',
+  'tham chiếu',
+  'ghi nợ',
+  'ghi có',
+  'rút ra',
+  'nộp vào',
+  'số dư',
 ];
 
 /** `STANDARD_VARIABLES`, in the order ERPNext tries them. */
 const STANDARD_VARIABLES: readonly [ColumnTarget, readonly string[]][] = [
-  ['date', ['date', 'transaction date']],
+  ['date', ['date', 'transaction date', 'ngày']],
   [
     'debitCredit',
     ['transaction type', 'cr/dr', 'dr/cr', 'debit/credit', 'credit/debit', 'debit / credit', 'credit / debit'],
   ],
-  ['withdrawal', ['withdrawal', 'debit']],
-  ['deposit', ['deposit', 'credit']],
-  ['amount', ['amount']],
-  ['description', ['description', 'particulars', 'remarks', 'narration', 'detail', 'reference']],
-  ['reference', ['reference', 'ref', 'tran id', 'transaction id', 'cheque', 'check', 'id', 'chq']],
-  ['balance', ['balance']],
+  ['withdrawal', ['withdrawal', 'debit', 'rút ra', 'ghi nợ', 'phát sinh nợ']],
+  ['deposit', ['deposit', 'credit', 'nộp vào', 'ghi có', 'phát sinh có']],
+  ['amount', ['amount', 'số tiền']],
+  ['description', ['description', 'particulars', 'remarks', 'narration', 'detail', 'reference', 'diễn giải', 'nội dung', 'mô tả']],
+  ['reference', ['reference', 'ref', 'tran id', 'transaction id', 'cheque', 'check', 'id', 'chq', 'tham chiếu', 'mã giao dịch']],
+  ['balance', ['balance', 'số dư']],
 ];
 
 export interface ColumnGuess {

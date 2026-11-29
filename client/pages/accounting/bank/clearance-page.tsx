@@ -14,6 +14,7 @@ import { Checkbox } from '#components/ui/checkbox';
 import { Label } from '#components/ui/label';
 import { buildListPath, useListData } from '#hooks/use-list-data';
 import { usePageSearchParams } from '#hooks/use-page-search';
+import { dayText } from '#lib/day-text';
 
 import { formatAmount } from '../../catalogs/form-model.js';
 import { monthStartText, todayText } from './model.js';
@@ -207,7 +208,7 @@ export function BankClearancePage(): ReactElement {
                     {row.chequeNumber ? `, ${row.chequeNumber}` : ''}
                   </span>
                   <span className='text-xs text-muted-foreground tabular-nums'>
-                    {row.postingDate}
+                    {dayText(row.postingDate)}
                   </span>
                 </span>
                 <span className='font-semibold tabular-nums sm:text-end'>

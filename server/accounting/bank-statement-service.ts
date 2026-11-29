@@ -227,9 +227,21 @@ export class BankStatementService {
     const map: Partial<Record<ColumnTarget, number>> = {};
     for (const column of columns) if (column.mapsTo !== 'doNotImport') map[column.mapsTo] = column.index;
     if (map.date === undefined || (map.amount === undefined && map.withdrawal === undefined && map.deposit === undefined))
+      // The file cannot be read as it is, so the screen opens its mapping step instead of a dead end: the rows to choose the header
+      // from and the columns this header gives, as text in the error's metadata (a person then picks the header row and the columns).
       throw new AccountingError(
         'ACCOUNTING_BANK_STATEMENT_MAPPING',
         'Map the date and the amount columns of the statement.',
+        undefined,
+        {
+          headerIndex: String(headerIndex),
+          sample: JSON.stringify(
+            grid.slice(0, SAMPLE_ROWS).map((row) => row.map((cell) => cellText(cell))),
+          ),
+          columns: JSON.stringify(
+            columns.map(({ index, headerText, mapsTo }) => ({ index, headerText, mapsTo })),
+          ),
+        },
       );
 
     const extracted = extractTransactionRows(grid, map, headerIndex);

@@ -27,6 +27,7 @@ import { cn } from 'cn';
 import { CatalogPicker } from '#components/catalog-picker';
 import { DataTable } from '#components/data-table';
 import { DatePicker } from '#components/date-picker';
+import { dayText } from '#lib/day-text';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { PendingButton } from '#components/pending-button';
@@ -162,15 +163,24 @@ export function BankReconciliationPage(): ReactElement {
   const closing = balance.data?.data.closing.balance;
   const stateKey = `${account}|${to}`;
   const [typed, setTyped] = useState<{ key: string; value: string }>();
+  // No saved balance (no date on it) leaves the box empty, so a card never judges a figure nobody has typed (owner, 2026-11-29).
+  const saved = balance.data?.data.closing;
   const statement =
-    typed?.key === stateKey ? typed.value : String(closing ?? 0);
+    typed?.key === stateKey
+      ? typed.value
+      : saved?.date
+        ? String(saved.balance)
+        : '';
+  const statementGiven = statement.trim() !== '';
   const setStatement = (value: string): void =>
     setTyped({ key: stateKey, value });
   const statementValue = Number(parseAmount(statement, i18n.language) || 0);
   const books = balance.data?.data.balance ?? 0;
   const difference = differenceOf(statementValue, books);
   const statementChanged =
-    closing !== undefined && Math.abs(statementValue - closing) > 0.004;
+    statementGiven &&
+    (!saved?.date ||
+      (closing !== undefined && Math.abs(statementValue - closing) > 0.004));
   const [saving, setSaving] = useState(false);
   const saveStatement = async (): Promise<void> => {
     setSaving(true);
@@ -281,7 +291,7 @@ export function BankReconciliationPage(): ReactElement {
           plain: true,
         },
         cell: ({ row }) => (
-          <span className='tabular-nums'>{row.original.date}</span>
+          <span className='tabular-nums'>{dayText(row.original.date)}</span>
         ),
       },
       {
@@ -382,7 +392,7 @@ export function BankReconciliationPage(): ReactElement {
         <span className='flex min-w-0 flex-1 flex-col gap-1'>
           <span className='flex items-center justify-between gap-2'>
             <span className='text-xs text-muted-foreground tabular-nums'>
-              {row.date}
+              {dayText(row.date)}
             </span>
             <BankStatusBadge status={row.status} size='sm' />
           </span>
@@ -547,12 +557,20 @@ export function BankReconciliationPage(): ReactElement {
           <Figure
             label={t('accountingBank.recon.difference')}
             hint={t(
-              difference === 0
-                ? 'accountingBank.recon.differenceZero'
-                : 'accountingBank.recon.differenceHint',
+              !statementGiven
+                ? 'accountingBank.recon.differenceNeedsStatement'
+                : difference === 0
+                  ? 'accountingBank.recon.differenceZero'
+                  : 'accountingBank.recon.differenceHint',
             )}
-            value={money(difference)}
-            tone={difference === 0 ? 'success' : 'warning'}
+            value={statementGiven ? money(difference) : ''}
+            tone={
+              !statementGiven
+                ? undefined
+                : difference === 0
+                  ? 'success'
+                  : 'warning'
+            }
           />
         </section>
       ) : null}
@@ -718,15 +736,17 @@ function Figure({
       data-slot='bank-recon-figure'
     >
       <span className='text-xs text-muted-foreground'>{label}</span>
-      <span
-        className={cn(
-          'text-lg font-semibold tabular-nums',
-          tone === 'success' && 'text-(--status-success)',
-          tone === 'warning' && 'text-(--status-warning)',
-        )}
-      >
-        {value}
-      </span>
+      {value ? (
+        <span
+          className={cn(
+            'text-lg font-semibold tabular-nums',
+            tone === 'success' && 'text-(--status-success)',
+            tone === 'warning' && 'text-(--status-warning)',
+          )}
+        >
+          {value}
+        </span>
+      ) : null}
       {hint ? (
         <span className='text-xs text-muted-foreground'>{hint}</span>
       ) : null}

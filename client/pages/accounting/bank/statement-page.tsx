@@ -1,11 +1,14 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
+import { useQuery } from '@tanstack/react-query';
 import { CircleAlert, FileUp, Landmark } from 'lucide-react';
-import { useId, useMemo, useRef, useState, type ReactElement } from 'react';
+import { useId, useMemo, useState, type ReactElement } from 'react';
 import { Link } from 'react-router';
 
 import { CatalogPicker } from '#components/catalog-picker';
 import { refusalOf, useExcelTask } from '#components/excel/model';
+import type { DocumentTypeDescription } from '#components/document-list';
+import { FileDrop } from '#components/file-drop';
 import { Loading } from '#components/loading';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
@@ -26,6 +29,7 @@ import { announceDataChange } from '#hooks/use-data-changes';
 import { useListData } from '#hooks/use-list-data';
 import { useSubmissions } from '#hooks/use-submissions';
 import { usePageSearchParams } from '#hooks/use-page-search';
+import { dayText } from '#lib/day-text';
 
 import { PreviewList, RunStep } from '../../excel/import.js';
 import { mappingReady } from './model.js';
@@ -49,13 +53,34 @@ const TARGETS = [
   'partyAccountNumber',
   'partyIban',
 ] as const;
+/** The six ways a statement writes an amount (the server's `AMOUNT_FORMATS`); each is read with its own words. */
 const AMOUNT_FORMATS = [
-  '1,234.56',
-  '1.234,56',
-  '1 234,56',
-  '1234.56',
-  '1234,56',
+  'separateColumns',
+  'amountCrDr',
+  'amountSigned',
+  'typeCrDr',
+  'typeDepositWithdrawal',
+  'typeCD',
 ] as const;
+/** The day orders statements come in; a format the server detected that is not here is added to the list. */
+const DATE_FORMATS = [
+  '%d/%m/%Y',
+  '%m/%d/%Y',
+  '%Y-%m-%d',
+  '%d-%m-%Y',
+  '%d.%m.%Y',
+  '%d/%m/%y',
+  '%Y/%m/%d',
+  '%d-%b-%Y',
+] as const;
+/** A `strptime` format as people write a day: `%d/%m/%Y` is dd/mm/yyyy. */
+const dateFormatText = (format: string): string =>
+  format
+    .replace(/%d/gu, 'dd')
+    .replace(/%m/gu, 'mm')
+    .replace(/%Y/gu, 'yyyy')
+    .replace(/%y/gu, 'yy')
+    .replace(/%b/gu, 'mmm');
 
 interface Detected {
   readonly headerIndex: number;
@@ -76,7 +101,8 @@ interface Skipped {
 }
 interface Preview {
   readonly log: Record<string, unknown>;
-  readonly task: { readonly id: string };
+  /** Absent while the file still needs its header row and columns chosen (nothing was previewed yet). */
+  readonly task?: { readonly id: string };
   readonly detected: Detected;
   readonly sample: readonly (readonly unknown[])[];
   readonly rowOffset: number;
@@ -113,12 +139,10 @@ export function BankStatementPage(): ReactElement {
   const confirmSubmission = useSubmission();
   const uploads = useSubmissions();
   const inputId = useId();
-  const inputRef = useRef<HTMLInputElement>(null);
   const [params, setParams] = usePageSearchParams();
   const bankAccount = params.get('account') ?? '';
   const [step, setStep] = useState<Step>('file');
   const [file, setFile] = useState<File>();
-  const [password, setPassword] = useState('');
   const [importDuplicates, setImportDuplicates] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
@@ -158,7 +182,6 @@ export function BankStatementPage(): ReactElement {
           const body = new FormData();
           body.append('file', file);
           body.append('bankAccount', bankAccount);
-          if (password) body.append('password', password);
           if (importDuplicates) body.append('importDuplicates', 'true');
           if (again) {
             body.append('headerIndex', String(header));
@@ -202,10 +225,59 @@ export function BankStatementPage(): ReactElement {
       );
       setDateFormat(done.detected.dateFormat);
       setAmountFormat(done.detected.amountFormat);
-      setTaskId(done.task.id);
+      setTaskId(done.task?.id ?? '');
       setStep('preview');
     } catch (error) {
-      const { reason } = refusalOf(error);
+      const { reason, metadata } = refusalOf(error);
+      // The file's header or columns could not be worked out: open the mapping step on the file's own rows, so a person picks the
+      // header row and the columns instead of meeting a dead end. (A second refusal after they chose keeps what they chose.)
+      if (
+        reason === 'ACCOUNTING_BANK_STATEMENT_MAPPING' &&
+        metadata.sample &&
+        !again
+      ) {
+        try {
+          const sample = JSON.parse(metadata.sample) as string[][];
+          const headerIndex = Number(metadata.headerIndex ?? 0);
+          const guessed = JSON.parse(
+            metadata.columns ?? '[]',
+          ) as Detected['columns'][number][];
+          const width = Math.max(0, ...sample.map((row) => row.length));
+          const found = Array.from({ length: width }, (_, index) => {
+            const known = guessed.find((column) => column.index === index);
+            return (
+              known ?? {
+                index,
+                headerText: sample[headerIndex]?.[index] ?? '',
+                mapsTo: 'doNotImport',
+              }
+            );
+          });
+          setPreview({
+            log: {},
+            detected: {
+              headerIndex,
+              columns: found,
+              dateFormat: '',
+              amountFormat: '',
+              fromBankMapping: false,
+            },
+            sample,
+            rowOffset: 0,
+            skipped: [],
+            conflicts: [],
+          });
+          setHeader(headerIndex);
+          setColumns(found.map((column) => column.mapsTo));
+          setDateFormat('');
+          setAmountFormat('');
+          setTaskId('');
+          setStep('preview');
+          return;
+        } catch {
+          // Fall through to the plain refusal below.
+        }
+      }
       setProblem(
         t(`docs.errors.${reason}`, {
           defaultValue: t(`accountingBank.statement.errors.${reason}`, {
@@ -248,6 +320,28 @@ export function BankStatementPage(): ReactElement {
     }
   };
 
+  // The words of a bank transaction's fields, so the preview names "Ngày" and "Rút ra", not `date` and `withdrawal`.
+  const description = useQuery({
+    queryKey: ['documents-describe', 'bankTransaction'],
+    staleTime: 5 * 60_000,
+    queryFn: async ({ signal }) =>
+      (
+        await api.request<{ data: DocumentTypeDescription }>({
+          path: 'documents/bankTransaction',
+          signal,
+        })
+      ).data,
+  });
+  const fieldTitles = useMemo(
+    () =>
+      Object.fromEntries(
+        (description.data?.fields ?? []).map((field) => [
+          field.name,
+          t(field.title),
+        ]),
+      ),
+    [description.data, t],
+  );
   const targets = columns.filter((target) => target !== 'doNotImport');
   const ready = mappingReady(targets);
   const task = useExcelTask(step === 'preview' && taskId ? taskId : '');
@@ -320,30 +414,19 @@ export function BankStatementPage(): ReactElement {
             <Label htmlFor={inputId}>
               {t('accountingBank.statement.file')}
             </Label>
-            <input
+            <FileDrop
               id={inputId}
-              ref={inputRef}
-              type='file'
               accept='.xlsx,.csv,.sta,.mt940,.txt'
-              className='min-h-11 rounded-md border bg-card px-3 py-2 text-sm'
-              onChange={(event) => setFile(event.target.files?.[0])}
+              file={file}
+              onChange={setFile}
+              prompt={t('accountingBank.statement.chooseFile')}
+              replace={t('accountingBank.statement.replaceFile')}
             />
             <p className='text-xs text-muted-foreground'>
               {t('accountingBank.statement.fileHint')}
             </p>
           </div>
-          <div className='flex flex-col gap-1.5'>
-            <Label htmlFor='bank-statement-password'>
-              {t('accountingBank.statement.password')}
-            </Label>
-            <Input
-              id='bank-statement-password'
-              type='password'
-              autoComplete='off'
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-          </div>
+          {/* No password box: the server cannot read a protected file yet (`..._PASSWORD`), so asking for one promised more than it does. */}
           <Label className='flex min-h-11 items-center gap-2 text-sm font-normal'>
             <Checkbox
               checked={importDuplicates}
@@ -379,10 +462,18 @@ export function BankStatementPage(): ReactElement {
               {t('accountingBank.statement.detected')}
             </h2>
             <p className='text-sm text-muted-foreground'>
-              {preview.detected.fromBankMapping
-                ? t('accountingBank.statement.fromBank')
-                : t('accountingBank.statement.fromHeader')}
+              {!taskId
+                ? t('accountingBank.statement.needsMapping')
+                : preview.detected.fromBankMapping
+                  ? t('accountingBank.statement.fromBank')
+                  : t('accountingBank.statement.fromHeader')}
             </p>
+            {problem ? (
+              <Alert variant='destructive'>
+                <CircleAlert />
+                <AlertDescription>{problem}</AlertDescription>
+              </Alert>
+            ) : null}
             <div className='grid gap-3 sm:grid-cols-3'>
               <div className='flex flex-col gap-1.5'>
                 <Label htmlFor='bank-statement-header'>
@@ -402,11 +493,35 @@ export function BankStatementPage(): ReactElement {
                 <Label htmlFor='bank-statement-date-format'>
                   {t('accountingBank.statement.dateFormat')}
                 </Label>
-                <Input
-                  id='bank-statement-date-format'
+                <Select
                   value={dateFormat}
-                  onChange={(event) => setDateFormat(event.target.value)}
-                />
+                  onValueChange={(next) => setDateFormat(String(next ?? ''))}
+                >
+                  <SelectTrigger
+                    id='bank-statement-date-format'
+                    aria-label={t('accountingBank.statement.dateFormat')}
+                    className='w-full pointer-coarse:min-h-11'
+                  >
+                    <SelectValue>
+                      {(value: string | null) =>
+                        value ? dateFormatText(value) : ''
+                      }
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {[
+                      ...DATE_FORMATS,
+                      ...(dateFormat &&
+                      !(DATE_FORMATS as readonly string[]).includes(dateFormat)
+                        ? [dateFormat]
+                        : []),
+                    ].map((format) => (
+                      <SelectItem key={format} value={format}>
+                        {dateFormatText(format)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
               <div className='flex flex-col gap-1.5'>
                 <Label>{t('accountingBank.statement.amountFormat')}</Label>
@@ -416,13 +531,25 @@ export function BankStatementPage(): ReactElement {
                 >
                   <SelectTrigger
                     aria-label={t('accountingBank.statement.amountFormat')}
+                    className='w-full pointer-coarse:min-h-11'
                   >
-                    <SelectValue />
+                    <SelectValue>
+                      {(value: string | null) =>
+                        value
+                          ? t(
+                              `accountingBank.statement.amountFormats.${value}`,
+                              {
+                                defaultValue: value,
+                              },
+                            )
+                          : ''
+                      }
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     {AMOUNT_FORMATS.map((format) => (
                       <SelectItem key={format} value={format}>
-                        {format}
+                        {t(`accountingBank.statement.amountFormats.${format}`)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -439,7 +566,8 @@ export function BankStatementPage(): ReactElement {
                   className='flex min-w-0 flex-col gap-1.5 rounded-lg border bg-card p-3'
                 >
                   <span className='truncate text-sm font-medium'>
-                    {column.headerText ||
+                    {textOf(preview.sample[header]?.[column.index]) ||
+                      column.headerText ||
                       t('accountingBank.statement.noHeader', {
                         n: column.index + 1,
                       })}
@@ -458,7 +586,13 @@ export function BankStatementPage(): ReactElement {
                       aria-label={column.headerText}
                       className='w-full pointer-coarse:min-h-11'
                     >
-                      <SelectValue />
+                      <SelectValue>
+                        {(value: string | null) =>
+                          t(
+                            `accountingBank.statement.targets.${value || 'doNotImport'}`,
+                          )
+                        }
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       {TARGETS.map((target) => (
@@ -491,7 +625,7 @@ export function BankStatementPage(): ReactElement {
               </PendingButton>
             </div>
             {sampleRows.length > 0 ? (
-              <details className='text-sm'>
+              <details className='text-sm' open={!taskId}>
                 <summary className='min-h-11 cursor-pointer py-2'>
                   {t('accountingBank.statement.sample')}
                 </summary>
@@ -540,7 +674,7 @@ export function BankStatementPage(): ReactElement {
                       {t(`accountingBank.statement.skipReason.${line.reason}`)}
                     </span>
                     {line.date ? (
-                      <span className='tabular-nums'>{line.date}</span>
+                      <span className='tabular-nums'>{dayText(line.date)}</span>
                     ) : null}
                     {line.description ? (
                       <span className='min-w-0 break-words text-muted-foreground'>
@@ -582,39 +716,44 @@ export function BankStatementPage(): ReactElement {
             </section>
           ) : null}
 
-          <section
-            className='flex flex-col gap-3'
-            data-slot='bank-statement-rows'
-          >
-            <h2 className='text-base font-semibold'>
-              {t('accountingBank.statement.rows')}
-            </h2>
-            <div className='flex flex-wrap gap-2'>
-              {(['created', 'updated'] as const).map((name) => (
-                <Button
-                  key={name}
-                  size='sm'
-                  variant={outcome === name ? 'default' : 'outline'}
-                  className='pointer-coarse:min-h-11'
-                  onClick={() => setOutcome(name)}
-                >
-                  {t(`accountingBank.statement.outcome.${name}`, {
-                    count: counts[name] ?? 0,
-                  })}
-                </Button>
-              ))}
-            </div>
-            {task.data ? (
-              <PreviewList
-                taskId={taskId}
-                outcome={outcome}
-                titles={{}}
-                task={task.data}
-              />
-            ) : (
-              <Loading />
-            )}
-          </section>
+          {taskId ? (
+            <section
+              className='flex flex-col gap-3'
+              data-slot='bank-statement-rows'
+            >
+              <h2 className='text-base font-semibold'>
+                {t('accountingBank.statement.rows')}
+              </h2>
+              <div className='flex flex-wrap gap-2'>
+                {(['created', 'updated'] as const).map((name) => (
+                  <Button
+                    key={name}
+                    size='sm'
+                    variant={outcome === name ? 'default' : 'outline'}
+                    className='pointer-coarse:min-h-11'
+                    onClick={() => setOutcome(name)}
+                  >
+                    {t(`accountingBank.statement.outcome.${name}`, {
+                      count: counts[name] ?? 0,
+                    })}
+                  </Button>
+                ))}
+              </div>
+              {task.data ? (
+                <PreviewList
+                  taskId={taskId}
+                  outcome={outcome}
+                  titles={fieldTitles}
+                  task={task.data}
+                  // The account is chosen above for the whole file, and a line has no number of its own.
+                  hideFields={['bankAccount', 'currency']}
+                  keyless
+                />
+              ) : (
+                <Loading />
+              )}
+            </section>
+          ) : null}
 
           <div className='flex flex-wrap gap-2'>
             <Button
@@ -626,7 +765,7 @@ export function BankStatementPage(): ReactElement {
             </Button>
             <PendingButton
               busy={busy}
-              disabled={writes === 0}
+              disabled={!taskId || writes === 0}
               className='pointer-coarse:min-h-11'
               onClick={() => void confirm()}
             >
@@ -716,7 +855,7 @@ function StatementHistory({
             <span className='flex min-w-0 flex-col'>
               <span className='break-words font-medium'>{row.fileName}</span>
               <span className='text-xs text-muted-foreground tabular-nums'>
-                {row.startDate} - {row.endDate},{' '}
+                {dayText(row.startDate ?? '')} - {dayText(row.endDate ?? '')},{' '}
                 {t('accountingBank.statement.lines', {
                   count: row.numberOfTransactions,
                 })}

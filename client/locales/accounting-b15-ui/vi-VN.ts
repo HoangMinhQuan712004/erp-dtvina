@@ -23,6 +23,7 @@ export const messages = {
     difference: 'Chênh lệch',
     differenceHint: 'Sao kê trừ sổ: còn giao dịch chưa khớp',
     differenceZero: 'Sao kê và sổ đã khớp nhau',
+    differenceNeedsStatement: 'Nhập số dư theo sao kê',
     older:
       'Còn {{count}} giao dịch chưa khớp từ trước khoảng này (sớm nhất {{date}}).',
     olderOpen: 'Mở từ ngày đó',
@@ -86,7 +87,11 @@ export const messages = {
     makeJournal: 'Lập bút toán',
     makeTransfer: 'Chuyển khoản nội bộ',
     makeByRule: 'Lập theo quy tắc',
-    rank: 'Hạng {{rank}}',
+    match: {
+      reference: 'Khớp số tham chiếu',
+      amount: 'Khớp số tiền',
+      party: 'Khớp đối tượng',
+    },
   },
   voucher: {
     kind: 'Giao dịch {{number}}',
@@ -169,13 +174,26 @@ export const messages = {
     file: 'Tệp sao kê',
     fileHint:
       'Hỗ trợ .xlsx, .csv và MT940. Tệp tối đa theo giới hạn tải lên của hệ thống.',
-    password: 'Mật khẩu tệp (nếu có)',
-    importDuplicates: 'Vẫn nhập các dòng tài khoản đã có',
+    importDuplicates:
+      'Nhập cả các dòng đã có trong tài khoản (kể cả dòng trùng)',
+    chooseFile: 'Chọn tệp hoặc kéo thả vào đây',
+    replaceFile: 'Chọn tệp khác',
     read: 'Đọc tệp',
     readAgain: 'Đọc lại với lựa chọn này',
     detected: 'Cột và định dạng nhận ra',
     fromBank: 'Dùng cách chọn cột lần trước của ngân hàng này.',
     fromHeader: 'Nhận cột theo dòng tiêu đề của tệp.',
+    needsMapping:
+      'Chưa nhận ra cột ngày và cột số tiền của tệp. Chọn dòng tiêu đề, gán mỗi cột ở dưới rồi bấm "Đọc lại với lựa chọn này".',
+    amountFormats: {
+      separateColumns: 'Rút ra và nộp vào ở hai cột riêng',
+      amountCrDr: 'Một cột số tiền, kèm chữ Cr/Dr cạnh số',
+      amountSigned: 'Một cột số tiền có dấu (âm là rút ra)',
+      typeCrDr: 'Một cột số tiền và một cột loại Cr/Dr',
+      typeDepositWithdrawal:
+        'Một cột số tiền và một cột loại Deposit/Withdrawal',
+      typeCD: 'Một cột số tiền và một cột loại C/D',
+    },
     headerRow: 'Dòng tiêu đề',
     dateFormat: 'Định dạng ngày',
     amountFormat: 'Định dạng số tiền',

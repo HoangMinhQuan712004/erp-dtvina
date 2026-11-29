@@ -27,6 +27,11 @@ function textOf(root: ParentNode): string {
   return parts.join(' ');
 }
 
+/** The raw ids and stored days in a text. Shared by `scanView` and by a Playwright page that sends its own text here. */
+export function scanText(text: string): Pick<ViewScan, 'uuids' | 'isoDays'> {
+  return { uuids: text.match(UUID) ?? [], isoDays: text.match(ISO_DAY) ?? [] };
+}
+
 /** What a read-only screen must not show. `root` is the screen's element (a drawer, a page). */
 export function scanView(root: ParentNode): ViewScan {
   const text = textOf(root);
@@ -42,8 +47,7 @@ export function scanView(root: ParentNode): ViewScan {
     return parts.length > 0 && parts.every((part) => dash.has(part));
   }).length;
   return {
-    uuids: text.match(UUID) ?? [],
-    isoDays: text.match(ISO_DAY) ?? [],
+    ...scanText(text),
     stars: root.querySelectorAll('[data-slot="doc-required"]').length,
     emptyCells,
   };

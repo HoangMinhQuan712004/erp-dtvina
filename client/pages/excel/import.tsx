@@ -579,7 +579,13 @@ export function PreviewList({
   outcome,
   titles,
   task,
+  hideFields = [],
+  keyless = false,
 }: {
+  /** Fields the caller already shows elsewhere on its screen (the bank account a whole statement goes to): not repeated on every row. */
+  readonly hideFields?: readonly string[];
+  /** The rows have no key a person knows (a statement line): each reads as "Row N" of the file, not as its internal key. */
+  readonly keyless?: boolean;
   readonly taskId: string;
   readonly outcome: PlanOutcome;
   readonly titles: Readonly<Record<string, string>>;
@@ -626,6 +632,8 @@ export function PreviewList({
             item={item}
             columnTitle={columnTitle}
             lineKey={query.data.columns.find((c) => c.line)?.line}
+            hideFields={hideFields}
+            keyless={keyless}
           />
         ))}
       </ul>
@@ -662,7 +670,11 @@ function PreviewItem({
   item,
   columnTitle,
   lineKey,
+  hideFields,
+  keyless,
 }: {
+  readonly hideFields: readonly string[];
+  readonly keyless: boolean;
   readonly item: PlanItem;
   readonly columnTitle: (key?: string) => string;
   readonly lineKey?: string;
@@ -679,18 +691,24 @@ function PreviewItem({
       <span className='flex flex-wrap items-center justify-between gap-2'>
         <span className='flex min-w-0 items-center gap-2'>
           <span className='truncate font-medium'>
-            {item.label || item.key || t('excel.preview.noKey')}
+            {item.label ||
+              (keyless
+                ? t('excel.preview.row', { rows: rowsText(item.rows) })
+                : item.key) ||
+              t('excel.preview.noKey')}
           </span>
           <StatusBadge tone={OUTCOME_TONE[item.outcome]} size='sm'>
             {t(`excel.preview.badge.${item.outcome}`)}
           </StatusBadge>
         </span>
-        <span className='text-xs text-muted-foreground tabular-nums'>
-          {t(
-            item.rows.length > 1 ? 'excel.preview.rows' : 'excel.preview.row',
-            { rows: rowsText(item.rows) },
-          )}
-        </span>
+        {keyless && !item.label ? null : (
+          <span className='text-xs text-muted-foreground tabular-nums'>
+            {t(
+              item.rows.length > 1 ? 'excel.preview.rows' : 'excel.preview.row',
+              { rows: rowsText(item.rows) },
+            )}
+          </span>
+        )}
       </span>
       {item.errors.length ? (
         <ul className='flex flex-col gap-1 text-destructive'>
@@ -715,31 +733,33 @@ function PreviewItem({
           ))}
         </ul>
       ) : null}
-      {item.changes.length ? (
+      {item.changes.some((change) => !hideFields.includes(change.field)) ? (
         <dl className='grid gap-x-3 gap-y-1 sm:grid-cols-[minmax(8rem,auto)_1fr]'>
-          {item.changes.map((change) => (
-            <div key={change.field} className='contents'>
-              <dt className='text-muted-foreground'>
-                {columnTitle(change.field)}
-              </dt>
-              <dd className='flex min-w-0 flex-wrap items-center gap-1.5 max-sm:pb-1'>
-                {item.outcome === 'updated' ? (
-                  <>
-                    <span className='break-all text-muted-foreground line-through'>
-                      {show(change.before)}
-                    </span>
-                    <ArrowRightIcon
-                      className='size-3.5 shrink-0 text-muted-foreground'
-                      aria-label={t('excel.preview.becomes')}
-                    />
-                  </>
-                ) : null}
-                <span className='font-medium break-all'>
-                  {show(change.after)}
-                </span>
-              </dd>
-            </div>
-          ))}
+          {item.changes
+            .filter((change) => !hideFields.includes(change.field))
+            .map((change) => (
+              <div key={change.field} className='contents'>
+                <dt className='text-muted-foreground'>
+                  {columnTitle(change.field)}
+                </dt>
+                <dd className='flex min-w-0 flex-wrap items-center gap-1.5 max-sm:pb-1'>
+                  {item.outcome === 'updated' ? (
+                    <>
+                      <span className='break-all text-muted-foreground line-through'>
+                        {show(change.before)}
+                      </span>
+                      <ArrowRightIcon
+                        className='size-3.5 shrink-0 text-muted-foreground'
+                        aria-label={t('excel.preview.becomes')}
+                      />
+                    </>
+                  ) : null}
+                  <span className='font-medium break-all'>
+                    {show(change.after)}
+                  </span>
+                </dd>
+              </div>
+            ))}
         </dl>
       ) : null}
       {item.lines?.length ? (

@@ -1465,3 +1465,22 @@ Ngày hiển thị luôn qua `dayText()` (`client/lib/day-text.ts`): `dd/MM/yyyy
 - Khung chứng từ (`DocumentFrame`) có `flex-1` để thanh đáy dính đáy khi form ngắn.
 - Các bước vòng đời lấy từ loại: `process.submitLabel === 'confirm'` bỏ "Chờ duyệt", `process.hasExecution === false` bỏ "Đang thực hiện" và "Hoàn thành" (`statusSteps(..., road)`); bước chứng từ đã đi qua vẫn hiện.
 - Mục menu "Chọn nhiều" và các mục trong menu "⋯" của bảng cao tối thiểu 44px khi chạm (`pointer-coarse:min-h-11`).
+
+## Màn chỉ xem: năm luật chủ app đã chốt (U11-P1, 2026-11-29)
+
+Ba đợt liền, các màn kế toán vẫn để lọt: ngày ISO thô, UUID thô, ô "—", dấu `*`, chữ hướng dẫn nhập ở chế độ xem. Mỗi luật nay nằm ở **một component gốc**, màn mới không phải nhớ.
+
+1. **Ngày luôn qua `dayText()`** (`#lib/day-text`), kể cả trong bảng, thẻ điện thoại, ngăn và xem trước Excel (`valueText` của `components/excel/model.ts` dùng `dayText`, không dùng `dateStyle: 'short'` vì ra "1/11/26"). Hàm chuẩn hoá về dạng lưu `yyyy-mm-dd` đặt tên `isoDay` (`bank/model.ts`), không bao giờ tên `dayText`, để không ai tưởng nó là hàm hiển thị. Ngày kèm giờ ghi `dd/mm/yyyy hh:mm`.
+2. **Dấu `*` không hiện ở chế độ xem.** `DocField` có prop `view`: khi bật, không vẽ `*` và không vẽ hint, bất kể màn truyền gì. `useScreenCells.head` truyền `view={!onChange}`. Một bản ghi chỉ xem thì không còn gì để bắt buộc.
+3. **Chữ hướng dẫn nhập không hiện ở chế độ xem** ("Lãi suất % một năm, tính theo…"). Cùng chỗ: `DocField view` bỏ `hint`. Hint chỉ dành cho ô đang nhập.
+4. **Ô trống bị ẩn ở chế độ xem.** `cells.head` trả `null` khi xem mà ô không có giá trị (đừng vẽ nhãn trên một dấu "—"); `cells.headSwitch` bỏ công tắc đang tắt. Ô mà chính nó là đáp án (một tổng) truyền `keepEmpty`. Mỗi thông tin một lần: khi thẻ tổng đã hiện số tiền thì ô nhập số tiền không hiện lại ở chế độ xem; một dòng trạng thái không nhắc lại con số của thẻ tổng; thanh tiến độ chỉ hiện khi đã trả một phần.
+5. **Liên kết tới chứng từ khác hiện số, không bao giờ hiện id.** Dùng `RecordRefLink` (`#components/record-ref-link`): `number` là `undefined` thì giữ chỗ bằng thanh mờ (id không nháy lên), `''` (không đọc được) thì ghi loại chứng từ ("Hoá đơn bán"), còn lại là số. `useInvoiceNumbers` trả `''` khi lỗi, không trả id.
+6. **Thẻ số không báo "khớp" khi thiếu dữ liệu.** Ô số dư theo sao kê chưa từng nhập thì để trống (không điền "0"), thẻ "Chênh lệch" ghi "Nhập số dư theo sao kê" và không có số, màu trung tính; chỉ có số mới báo xanh "đã khớp nhau" hay vàng. Như `number_card.js` của ERPNext chỉ tính khi có số.
+7. **Một dãy chấm không có chú thích không phải thông tin.** Chứng từ gợi ý khi đối chiếu ngân hàng nêu lý do bằng chữ ("Khớp số tham chiếu", "Khớp số tiền", "Khớp đối tượng"), tính bằng đúng phép so sánh của máy chủ (`MatchReasons`); không khớp gì thì không vẽ gì.
+8. **Ô chọn tệp là của app**, không phải ô gốc của trình duyệt (chữ tiếng Anh "Choose File / No file chosen"): `FileDrop` (`#components/file-drop`), vùng nét đứt kiêm nút, hiện tên và cỡ tệp, `input` thật nằm `sr-only`. Màn nhập tệp không hỏi thứ máy chủ chưa làm được (mật khẩu tệp).
+9. **Danh sách chọn đi kèm nhãn của người đọc.** `SelectValue` của Base UI in giá trị thô (`date`, `separateColumns`) nếu không có hàm con: luôn truyền `{(value) => nhãn}`.
+10. **Dòng thanh dưới ngăn không lặp số đã có ở trên.** Ngăn đối chiếu chưa chọn gì thì không có dòng "Đã chọn 0 chứng từ 0"; số còn lại chưa phân bổ đã ở khối tóm tắt.
+
+**Kiểm tự động:** `tests/client/read-only-screens.test.tsx` giữ từng luật ở component gốc; `tests/fixtures/view-scan.ts` (`scanView`, `viewProblems`) quét một cây DOM tìm UUID, ngày `yyyy-mm-dd`, `*`, ô chỉ có "—" và dùng chung được cho jsdom và Playwright; `tests/playwright/accounting-read-screens.test.ts` quét các màn thật.
+
+**Trạng thái cần mở trước khi báo xong một màn chỉ xem:** bản ghi đã duyệt ở 1440/1024/768/390 sáng và tối; chạy `scanView` trên ngăn; một bản ghi có đủ ô và một bản ghi gần như trống (chỉ có các ô bắt buộc); liên kết sang chứng từ khi chứng từ kia không đọc được; bảng và ngăn đối chiếu ngân hàng với tài khoản mới chưa lưu số dư sao kê; màn nhập sao kê với một tệp tiêu đề tiếng Việt (nhận cột ngay) và một tệp không nhận ra cột (mở bước chọn dòng tiêu đề và cột).

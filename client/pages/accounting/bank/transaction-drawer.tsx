@@ -19,6 +19,7 @@ import { cn } from 'cn';
 import { Loading } from '#components/loading';
 import { PendingButton } from '#components/pending-button';
 import { RouteDrawer } from '#components/route-drawer';
+import { StatusBadge } from '#components/status-badge';
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
@@ -30,6 +31,7 @@ import {
 } from '#components/ui/dropdown-menu';
 import { Label } from '#components/ui/label';
 import { useListData } from '#hooks/use-list-data';
+import { dayText } from '#lib/day-text';
 
 import { formatAmount } from '../../catalogs/form-model.js';
 import {
@@ -251,7 +253,7 @@ function DrawerBody({
         <div className='flex flex-wrap items-start justify-between gap-3'>
           <div className='flex min-w-0 flex-col gap-1'>
             <span className='text-xs text-muted-foreground tabular-nums'>
-              {txn.date}
+              {dayText(txn.date)}
               {txn.transactionType ? ` ${txn.transactionType}` : ''}
             </span>
             <span className='break-words font-medium'>
@@ -342,7 +344,7 @@ function DrawerBody({
                   <span className='flex flex-wrap gap-x-3 text-xs text-muted-foreground tabular-nums'>
                     <span>
                       {item.clearanceDate
-                        ? `${t('accountingBank.drawer.clearedOn')} ${item.clearanceDate}`
+                        ? `${t('accountingBank.drawer.clearedOn')} ${dayText(item.clearanceDate)}`
                         : t('accountingBank.drawer.notCleared')}
                     </span>
                     <span>
@@ -451,23 +453,31 @@ function DrawerBody({
                       <Checkbox
                         checked={on}
                         onCheckedChange={() => toggle(item)}
-                        aria-label={item.number ?? item.id}
+                        aria-label={
+                          item.number ||
+                          t(
+                            `accounting.bankTransaction.options.paymentDocument.${item.paymentDocument}`,
+                          )
+                        }
                       />
                       <span className='flex min-w-0 flex-1 flex-col'>
                         <span className='flex flex-wrap items-center gap-x-2'>
                           <span className='font-medium tabular-nums'>
-                            {item.number ?? item.id}
+                            {item.number ||
+                              t(
+                                `accounting.bankTransaction.options.paymentDocument.${item.paymentDocument}`,
+                              )}
                           </span>
                           <span className='text-xs text-muted-foreground'>
                             {t(
                               `accounting.bankTransaction.options.paymentDocument.${item.paymentDocument}`,
                             )}
                           </span>
-                          <RankDots rank={item.rank} />
+                          <MatchReasons item={item} txn={txn} />
                         </span>
                         <span className='flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground'>
                           <span className='tabular-nums'>
-                            {item.postingDate ?? ''}
+                            {dayText(item.postingDate ?? '')}
                           </span>
                           {item.partyName ? (
                             <span>{item.partyName}</span>
@@ -506,27 +516,30 @@ function DrawerBody({
           className='sticky bottom-0 -mx-4 mt-auto flex flex-col gap-2 border-t bg-popover px-4 py-3 max-md:fixed max-md:inset-x-0 max-md:z-20 max-md:mx-0'
           data-slot='bank-allocation-bar'
         >
-          <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm'>
-            <span className='flex flex-wrap items-baseline gap-x-3 text-muted-foreground'>
-              <span>
-                {t('accountingBank.drawer.picked', { count: picked.length })}
+          {/* Nothing picked: the summary above already says what is left to allocate, so the bar adds no "0 chosen, 0" line. */}
+          {picked.length > 0 ? (
+            <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm'>
+              <span className='flex flex-wrap items-baseline gap-x-3 text-muted-foreground'>
+                <span>
+                  {t('accountingBank.drawer.picked', { count: picked.length })}
+                </span>
+                <span className='tabular-nums text-foreground'>
+                  {money(plan.allocated)}
+                </span>
               </span>
-              <span className='tabular-nums text-foreground'>
-                {money(plan.allocated)}
+              <span
+                className={cn(
+                  'tabular-nums',
+                  plan.remaining === 0
+                    ? 'text-(--status-success)'
+                    : 'text-foreground',
+                )}
+                data-slot='bank-remaining'
+              >
+                {t('accountingBank.drawer.remaining')}: {money(plan.remaining)}
               </span>
-            </span>
-            <span
-              className={cn(
-                'tabular-nums',
-                plan.remaining === 0 && picked.length > 0
-                  ? 'text-(--status-success)'
-                  : 'text-foreground',
-              )}
-              data-slot='bank-remaining'
-            >
-              {t('accountingBank.drawer.remaining')}: {money(plan.remaining)}
-            </span>
-          </div>
+            </div>
+          ) : null}
           {plan.over ? (
             <p className='text-xs text-(--status-warning)'>
               {t('accountingBank.drawer.over')}
@@ -626,24 +639,42 @@ function DrawerBody({
   );
 }
 
-/** The rank as one to four marks (1 plus a point for the same reference, amount and party); the number is the accessible name. */
-function RankDots({ rank }: { readonly rank: number }): ReactElement {
+/**
+ * Why a voucher is suggested, in words: the criteria the server ranks by (`get_linked_payments`: the same reference, the same
+ * amount, the same party), each one drawn only when this voucher meets it, worked out with the server's own comparisons. A row of
+ * unexplained dots said nothing (owner, 2026-11-29); a voucher that meets none shows nothing.
+ */
+function MatchReasons({
+  item,
+  txn,
+}: {
+  readonly item: Suggestion;
+  readonly txn: TransactionRecord;
+}): ReactElement | null {
   const { t } = useTranslation();
+  const reasons: string[] = [];
+  const reference = (txn.referenceNumber ?? '').trim();
+  if (reference && (item.referenceNo ?? '').trim() === reference)
+    reasons.push('reference');
+  if (Math.abs(item.paidAmount - num(txn.unallocatedAmount)) < 0.005)
+    reasons.push('amount');
+  if (
+    txn.partyType &&
+    txn.party &&
+    item.partyType === txn.partyType &&
+    item.party === txn.party
+  )
+    reasons.push('party');
+  if (!reasons.length) return null;
   return (
     <span
-      className='flex items-center gap-0.5'
-      role='img'
-      aria-label={t('accountingBank.drawer.rank', { rank })}
-      title={t('accountingBank.drawer.rank', { rank })}
+      className='flex flex-wrap items-center gap-1'
+      data-slot='bank-match-reasons'
     >
-      {[1, 2, 3, 4].map((step) => (
-        <span
-          key={step}
-          className={cn(
-            'size-1.5 rounded-full',
-            step <= rank ? 'bg-primary' : 'bg-border',
-          )}
-        />
+      {reasons.map((reason) => (
+        <StatusBadge key={reason} tone='success' size='sm'>
+          {t(`accountingBank.drawer.match.${reason}`)}
+        </StatusBadge>
       ))}
     </span>
   );
