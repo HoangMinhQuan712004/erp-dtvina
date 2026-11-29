@@ -57,6 +57,27 @@ export interface SettingsView extends Record<SettingsCheck, boolean> {
   roundingMethod: RoundingChoice;
   /** `pcv_job_timeout`: seconds a day of a period closing may run before another process takes it again. */
   pcvJobTimeout: number;
+  /**
+   * B12 (gd2-so-ky-chieu.md 5.3), Repost Accounting Ledger Settings' `allowed_types`: the document types a Repost Accounting Ledger
+   * may take, one type key per line. ERPNext keeps it in a child table of a single doctype; erp2 keeps the keys in one column.
+   */
+  repostAllowedTypes: string;
+}
+
+export const DEFAULT_REPOST_TYPES = [
+  'salesInvoice',
+  'purchaseInvoice',
+  'journalEntry',
+  'paymentEntry',
+] as const;
+
+/** The allowed types as a list (empty lines dropped, duplicates removed). */
+export function repostTypesOf(value: unknown): string[] {
+  const keys = (typeof value === 'string' ? value : '')
+    .split(/\r?\n/u)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  return [...new Set(keys)];
 }
 
 export type SettingsInput = Partial<SettingsView>;
@@ -70,6 +91,7 @@ export const SETTINGS_FIELDS: readonly string[] = [
   'defaultAgeingRange',
   'roundingMethod',
   'pcvJobTimeout',
+  'repostAllowedTypes',
 ];
 
 export function settingsView(row: Record<string, unknown>): SettingsView {
@@ -85,6 +107,9 @@ export function settingsView(row: Record<string, unknown>): SettingsView {
     defaultAgeingRange: asString(row.defaultAgeingRange, '30, 60, 90, 120'),
     roundingMethod: row.roundingMethod === 'commercial' ? 'commercial' : 'bankers',
     pcvJobTimeout: Number(row.pcvJobTimeout ?? 0) || 3600,
+    repostAllowedTypes: row.repostAllowedTypes
+      ? repostTypesOf(row.repostAllowedTypes).join('\n')
+      : DEFAULT_REPOST_TYPES.join('\n'),
   };
   for (const [name] of SETTINGS_CHECKS) view[name] = flag(row[name]);
   return view as unknown as SettingsView;
@@ -168,6 +193,7 @@ export async function updateSettings(
       'defaultAgeingRange',
     );
   after.defaultAgeingRange = range.join(', ');
+  after.repostAllowedTypes = repostTypesOf(after.repostAllowedTypes).join('\n');
   if (!(ROUNDING_METHODS as readonly string[]).includes(after.roundingMethod))
     throw new AccountingError(
       'ACCOUNTING_SETTINGS_ROUNDING_METHOD',

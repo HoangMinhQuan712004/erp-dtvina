@@ -63,6 +63,7 @@ import {
   type PostingPlan,
   type PostingSettings,
 } from './posting-types.js';
+import { assertCanDeleteCancelledEntries } from './immutable.js';
 import { exemptedRolesHeld } from './period.js';
 import { asString, dateText, flag, text } from './records.js';
 import { readSettings } from './settings.js';
@@ -419,7 +420,12 @@ export class PostingService implements PostingGate {
    */
   async rebuildPaymentLedger(
     tx: DatabaseConnection,
-    request: { readonly type: string; readonly id: string },
+    request: {
+      readonly type: string;
+      readonly id: string;
+      /** Repost Payment Ledger (`repost_payment_ledger`): the old rows are deleted, not delinked (a ledger that may be changed). */
+      readonly purge?: boolean;
+    },
   ): Promise<{ readonly paymentLedger: number }> {
     const type = this.deps.registry.get(request.type);
     if (!type?.accounting)
@@ -475,8 +481,18 @@ export class PostingService implements PostingGate {
       touched.map((key) => docKey(key.type, key.id)),
     );
     const createdAt = this.now();
-    await delinkPleOf(tx, type.key, request.id);
-    await delinkAdvanceOf(tx, type.key, request.id);
+    if (request.purge === true && !settings.enableImmutableLedger) {
+      const knex = await tx.client<Knex>();
+      await knex(PLE_TABLE)
+        .where({ voucher_type: type.key, voucher_no: request.id })
+        .delete();
+      await knex(ADVANCE_TABLE)
+        .where({ voucher_type: type.key, voucher_no: request.id })
+        .delete();
+    } else {
+      await delinkPleOf(tx, type.key, request.id);
+      await delinkAdvanceOf(tx, type.key, request.id);
+    }
     await insertPle(
       tx,
       ple.map((row) => ({ ...row, created_at: createdAt })),
@@ -783,6 +799,69 @@ export class PostingService implements PostingGate {
       { type: type.key, id: request.id, actorId: request.actorId ?? null },
       { force: true, fromRepost: true },
     );
+  }
+
+  /**
+   * One voucher of a Repost Accounting Ledger (`repost_accounting_ledger.py` `repost`): with `deleteCancelledEntries` every
+   * ledger row the voucher ever made (live or cancelled) is deleted and the voucher is posted again; without it the live rows are
+   * reversed (`make_gl_entries_on_cancel(from_repost=True)`) and posted again. An immutable ledger refuses the deleting form. The
+   * posting date, freezing date, closed periods and every check of a posting apply to the new entries.
+   */
+  async repostVoucher(
+    tx: DatabaseConnection,
+    request: {
+      readonly type: string;
+      readonly id: string;
+      readonly actorId?: string | null;
+      readonly deleteCancelledEntries: boolean;
+    },
+  ): Promise<PostingOutcome> {
+    const type = this.deps.registry.get(request.type);
+    if (!type?.accounting)
+      throw new Error(`The document type ${request.type} posts nothing.`);
+    await lockEntries(tx, [docKey(type.key, request.id)]);
+    const record = await this.readRecord(tx, type, request.id);
+    if (text(record.postingStatus) !== 'posted' || record.status !== 'approved')
+      return { status: 'unposted', entries: 0, paymentLedger: 0 };
+    const { settings } = await this.declarations(tx);
+    if (request.deleteCancelledEntries) {
+      assertCanDeleteCancelledEntries(settings);
+      // A refusal of the new posting (closed period, freezing date) rolls this whole transaction back, the deletion with it.
+      const oldPle = await livePleOf(tx, type.key, request.id);
+      const touched = outstandingKeys(this.deps.registry, oldPle);
+      await lockEntries(
+        tx,
+        touched.map((key) => docKey(key.type, key.id)),
+      );
+      const knex = await tx.client<Knex>();
+      await knex(GL_TABLE)
+        .where({ voucher_type: type.key, voucher_no: request.id })
+        .delete();
+      await knex(PLE_TABLE)
+        .where({ voucher_type: type.key, voucher_no: request.id })
+        .delete();
+      await knex(ADVANCE_TABLE)
+        .where({ voucher_type: type.key, voucher_no: request.id })
+        .delete();
+      await this.recomputeOutstanding(tx, touched);
+    } else {
+      await this.reverse(tx, {
+        type: type.key,
+        id: request.id,
+        actorId: request.actorId ?? null,
+      });
+    }
+    await this.setStatus(tx, type, request.id, 'pending');
+    return this.post(
+      tx,
+      { type: type.key, id: request.id, actorId: request.actorId ?? null },
+      { force: true, fromRepost: true },
+    );
+  }
+
+  /** The registry of document types the service reads (the after-approval checks use it). */
+  registryOf(): DocumentRegistry {
+    return this.deps.registry;
   }
 
   /** The preview of a draft (or any voucher): the lines the path would write and the reasons it would refuse. Writes nothing. */

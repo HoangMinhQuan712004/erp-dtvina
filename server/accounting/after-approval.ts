@@ -1,5 +1,20 @@
 import type { DocumentTypeDefinition } from '../documents/registry.js';
+import { assertDimensionCells } from './dimension-rules.js';
+import { AccountingError } from './errors.js';
 import { postingInUse } from './posting.js';
+import { readSettings, repostTypesOf } from './settings.js';
+
+/** The cells B11 puts on a voucher: the five dimensions and the project. */
+const DIMENSION_CELLS = [
+  'dimension1',
+  'dimension2',
+  'dimension3',
+  'dimension4',
+  'dimension5',
+] as const;
+const CELLS = [...DIMENSION_CELLS, 'project'] as const;
+const withCells = (prefix: string): string[] =>
+  CELLS.map((name) => `${prefix}${name}`);
 
 /**
  * What an approved voucher may still be edited in, as ERPNext's `allow_on_submit` fields say it
@@ -22,6 +37,50 @@ export function afterApprovalOf(
     fields: config.fields,
     ...(config.lines ? { lines: config.lines } : {}),
     onChange: async (tx, change) => {
+      // `accounting_dimensions_...` of accounts_controller.py: a dimension is `allow_on_submit` only when the voucher type is one
+      // the Repost Accounting Ledger Settings allow; the project always is. A cell that changed must name a real record.
+      if (
+        change.changed.some((name) =>
+          (DIMENSION_CELLS as readonly string[]).includes(
+            name.split('.').pop() ?? '',
+          ),
+        )
+      ) {
+        const allowed = repostTypesOf((await readSettings(tx)).repostAllowedTypes);
+        if (!allowed.includes(type))
+          throw new AccountingError(
+            'ACCOUNTING_REPOST_TYPE_NOT_ALLOWED',
+            `A dimension of an approved ${type} cannot be changed: the Repost Accounting Ledger Settings do not allow the type.`,
+            change.changed.find((name) => name.includes('dimension')),
+          );
+      }
+      if (change.changed.some((name) => CELLS.includes(name.split('.').pop() as never))) {
+        const registry = postingInUse().registryOf();
+        const definition = registry.get(type);
+        if (definition) {
+          const head = await tx.query
+            .selectFrom(definition.collection)
+            .selectAll()
+            .where('id', '=', change.id)
+            .executeTakeFirst<Record<string, unknown>>();
+          if (head) await assertDimensionCells(tx, registry, head, '');
+          for (const line of definition.lines) {
+            if (!CELLS.every((cell) => cell in line.fields)) continue;
+            const rows = await tx.query
+              .selectFrom(line.collection)
+              .selectAll()
+              .where('documentId', '=', change.id)
+              .execute<Record<string, unknown>>();
+            for (const [index, row] of rows.entries())
+              await assertDimensionCells(
+                tx,
+                registry,
+                row,
+                `lines.${line.key}.${index}.`,
+              );
+          }
+        }
+      }
       if (!change.changed.some((name) => config.repost.includes(name))) return;
       await postingInUse().repost(tx, {
         type,
@@ -35,10 +94,16 @@ export function afterApprovalOf(
 /** The `allow_on_submit` fields of the sales invoice, the purchase invoice, the payment entry and the journal entry. */
 export const AFTER_APPROVAL = {
   salesInvoice: {
-    fields: ['costCenter', 'poNo', 'poDate', 'additionalDiscountAccount'],
+    fields: [
+      'costCenter',
+      'poNo',
+      'poDate',
+      'additionalDiscountAccount',
+      ...CELLS,
+    ],
     lines: {
-      items: ['incomeAccount', 'costCenter', 'discountAccount'],
-      taxes: ['accountHead', 'costCenter'],
+      items: ['incomeAccount', 'costCenter', 'discountAccount', ...CELLS],
+      taxes: ['accountHead', 'costCenter', ...CELLS],
     },
     repost: [
       'costCenter',
@@ -48,13 +113,22 @@ export const AFTER_APPROVAL = {
       'lines.items.discountAccount',
       'lines.taxes.accountHead',
       'lines.taxes.costCenter',
+      ...CELLS,
+      ...withCells('lines.items.'),
+      ...withCells('lines.taxes.'),
     ],
   },
   purchaseInvoice: {
-    fields: ['costCenter', 'cashBankAccount', 'writeOffAccount', 'isOpening'],
+    fields: [
+      'costCenter',
+      'cashBankAccount',
+      'writeOffAccount',
+      'isOpening',
+      ...CELLS,
+    ],
     lines: {
-      items: ['expenseAccount', 'costCenter'],
-      taxes: ['accountHead', 'costCenter'],
+      items: ['expenseAccount', 'costCenter', ...CELLS],
+      taxes: ['accountHead', 'costCenter', ...CELLS],
     },
     repost: [
       'costCenter',
@@ -65,16 +139,24 @@ export const AFTER_APPROVAL = {
       'lines.items.costCenter',
       'lines.taxes.accountHead',
       'lines.taxes.costCenter',
+      ...CELLS,
+      ...withCells('lines.items.'),
+      ...withCells('lines.taxes.'),
     ],
   },
   paymentEntry: {
-    fields: ['costCenter', 'partyName'],
-    lines: { deductions: ['costCenter'] },
-    repost: ['costCenter', 'lines.deductions.costCenter'],
+    fields: ['costCenter', 'partyName', ...CELLS],
+    lines: { deductions: ['costCenter', ...CELLS] },
+    repost: [
+      'costCenter',
+      'lines.deductions.costCenter',
+      ...CELLS,
+      ...withCells('lines.deductions.'),
+    ],
   },
   journalEntry: {
     fields: ['title', 'payToRecdFrom'],
-    lines: { accounts: ['costCenter'] },
-    repost: ['lines.accounts.costCenter'],
+    lines: { accounts: ['costCenter', ...CELLS] },
+    repost: ['lines.accounts.costCenter', ...withCells('lines.accounts.')],
   },
 } as const;
