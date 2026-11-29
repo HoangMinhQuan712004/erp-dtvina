@@ -808,4 +808,28 @@ Mỗi điểm nêu các lựa chọn và lựa chọn mà ERPNext đang làm. Kh
 
 ### Quyết định của điều phối
 
-(để trống)
+Điều phối chốt ngày 2026-11-29. Không điểm nào là chủ app chọn. Nguyên tắc: làm như ERPNext; chỉ lệch khi luật kế toán Việt Nam (TT99) bắt buộc hoặc erp2 thiếu thứ ERPNext dựa vào.
+
+1. **Thanh lý, nhượng bán:** tách theo TT99.
+   - Giá trị còn lại Nợ 811.
+   - Tiền thu Có 711.
+   - Hao mòn Nợ 214.
+   - Nguyên giá Có 211.
+
+   ERPNext ghi lãi lỗ ròng vào một `disposal_account`. Đây là lệch có ghi, vì luật bắt buộc trình bày gộp.
+
+2. **Nhiều sổ khấu hao song song:** như ERPNext.
+3. **Đánh giá lại tài sản:** như ERPNext, người dùng chọn tài khoản đối ứng. Mặc định gợi ý 412.
+4. **Phương pháp khấu hao:** như ERPNext (bốn phương pháp). Không thêm khấu hao theo sản lượng.
+5. **Khấu hao theo ca:** như ERPNext.
+6. **Ngày bắt đầu khấu hao và tháng đầu:** như ERPNext.
+7. **Tự tạo thẻ từ hoá đơn mua:** như ERPNext.
+8. **Tách tài sản khi bán một phần:** như ERPNext.
+9. **Người giữ tài sản:** dùng người dùng của app, vì erp2 chưa có hồ sơ nhân viên. Lệch có ghi.
+10. **Tài sản gộp và vốn hoá:** như ERPNext.
+11. **Khấu hao rơi vào kỳ đã khoá:** như ERPNext.
+12. **Chuyển dở dang sang nguyên giá:** như ERPNext, lúc duyệt, kèm việc nền hằng ngày, đúng với hai tiến trình.
+13. **Sửa chữa lớn:** như ERPNext.
+14. **Thẻ có phiếu sửa chữa chưa xong:** như ERPNext.
+15. **Dở dang khi mua bằng hoá đơn không nhập kho:** như ERPNext.
+16. **Bảo trì tài sản:** không làm ở GĐ3, vì không sinh bút toán và trùng Hộp thư và giao việc. Đã báo chủ app; làm khi chủ app yêu cầu.

@@ -592,4 +592,21 @@ Mỗi điểm nêu các lựa chọn và lựa chọn mà ERPNext đang làm. Kh
 
 ### Quyết định của điều phối
 
-(Để trống. Điều phối điền sau khi đọc.)
+Điều phối chốt ngày 2026-11-29. Không điểm nào là chủ app chọn. Nguyên tắc: làm như ERPNext; chỉ lệch khi luật kế toán Việt Nam (TT99) bắt buộc.
+
+1. **Tài khoản lãi lỗ tỷ giá:**
+   - Chênh lệch đã thực hiện tách theo dấu: lãi vào 515, lỗ vào 635. TT99 bắt buộc, nên đây là lệch ERPNext có ghi.
+   - Đánh giá lại cuối kỳ dùng đúng một tài khoản "chưa thực hiện" như ERPNext, mặc định 4131.
+   - Kết chuyển số dư 4131 sang 515 hoặc 635 cuối năm là một phiếu kế toán tay. Màn đánh giá lại ghi rõ việc này.
+2. **Đảo bút toán đánh giá lại:** như ERPNext, người dùng bấm "Đảo".
+3. **Nguồn tỷ giá:** như ERPNext (các nguồn có sẵn và `Custom`). Mặc định nhập tay.
+4. **Tỷ giá mua và bán:** như ERPNext, hai cờ `for_buying` và `for_selling`.
+5. **Huỷ phiếu đánh giá lại:** như ERPNext.
+6. **Đánh giá lại theo đối tượng:** như ERPNext, gom theo tài khoản và đối tượng.
+7. **Tham chiếu của bảo lãnh:**
+   - như ERPNext, chỉ đơn hàng. erp2 chưa có đơn hàng nên ô tham chiếu chưa làm;
+   - không thay bằng hoá đơn.
+8. **Lọc theo sổ tài chính ở báo cáo:** như ERPNext. Phiên B17 đọc hết điều kiện lọc rồi làm đúng.
+9. **Nhắc hết hạn bảo lãnh:** ERPNext không có thì không thêm.
+10. **Tiền tệ báo cáo:** phiên B17 đọc nơi ERPNext dùng và làm đúng như vậy.
+11. **Số liệu ví dụ:** phiên B17 đối chiếu bằng test với số tính theo mã ERPNext; nếu được thì đối chiếu thêm trên ERPNext :8090, chỉ đọc.

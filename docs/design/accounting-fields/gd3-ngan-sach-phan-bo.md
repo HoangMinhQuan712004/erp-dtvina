@@ -482,4 +482,19 @@ Mỗi điểm nêu các lựa chọn và lựa chọn mà ERPNext đang làm.
 
 ### Quyết định của điều phối
 
-(Để trống. Điều phối điền sau khi đọc.)
+Điều phối chốt ngày 2026-11-29. Không điểm nào là chủ app chọn. Nguyên tắc: làm như ERPNext bản ở `/root/jobs/erpnext`; chỉ lệch khi luật Việt Nam bắt buộc hoặc khi chạy nhiều tiến trình đòi hỏi.
+
+1. **Ngân sách theo chiều:** như ERPNext, mọi chiều đang bật đều vào `budget_against`.
+2. **Chiều bị tắt khi còn ngân sách trỏ vào:** như ERPNext.
+3. **Phân bổ theo tháng:** như bản ERPNext cục bộ. Bản đó bỏ `monthly_distribution` thì erp2 cũng bỏ.
+4. **Ngân sách nhiều năm:** như ERPNext.
+5. **Kiểm ngân sách:**
+   - luật như ERPNext;
+   - truy vấn dùng chỉ mục và đạt ngưỡng của `architecture.md`;
+   - khoá hàng ngân sách khi ghi để đúng với hai tiến trình. Đây là lệch kỹ thuật, có ghi.
+6. **Báo cáo "Ngân sách và thực tế"** (Budget Variance Report): ERPNext có, nên làm trong B18.
+7. **Phân bổ nhiều kỳ:** như ERPNext. Có cài đặt `book_deferred_entries_via_journal_entry`, mặc định ghi thẳng sổ cái như ERPNext.
+8. **Huỷ chạy phân bổ:** như ERPNext.
+9. **Dừng dịch vụ giữa chừng, trả hàng:** như ERPNext.
+10. **Phân bổ trên hoá đơn ngoại tệ:** như ERPNext, làm sau khi B17 xong.
+11. **Số dòng trích dẫn:** giữ như đã ghi.
