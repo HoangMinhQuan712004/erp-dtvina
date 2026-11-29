@@ -17,6 +17,8 @@ import {
   overdueLimitError,
 } from '../accounting/credit-limit.js';
 import { createFrozenGuards } from '../accounting/frozen.js';
+import { createPeriodGuards } from '../accounting/period.js';
+import { createPeriodClosingGuards } from '../accounting/period-closing.js';
 import { useInvoicePostingHooks } from '../accounting/invoice-build.js';
 import { todayOf } from '../accounting/invoice-build.js';
 import {
@@ -99,8 +101,15 @@ export default class AccountingControlsProvider extends ServiceProvider<Applicat
     const posting = container.resolve(postingServiceToken);
     this.releases.push(
       posting.useGuards(
-        createFrozenGuards(
-          (type) => registry.get(type)?.accounting?.postingDate ?? 'postingDate',
+        // The frozen date, the closed accounting period (B10, `validate_accounting_period`) and the period closing voucher
+        // (`validate_against_pcv`): one guard set, each slot filled by its own module.
+        createPeriodGuards(
+          createPeriodClosingGuards(
+            createFrozenGuards(
+              (type) =>
+                registry.get(type)?.accounting?.postingDate ?? 'postingDate',
+            ),
+          ),
         ),
       ),
     );

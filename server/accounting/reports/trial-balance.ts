@@ -1,5 +1,6 @@
 import { precisionOf } from '../posting-math.js';
-import { net, planLedger, sumsOf, split } from './general-ledger.js';
+import { applyClosingOpening, closingOpening } from './closing-balances.js';
+import { emptySums, net, planLedger, sumsOf, split } from './general-ledger.js';
 import {
   ReportError,
   fiscalYearById,
@@ -36,6 +37,10 @@ export interface TrialBalanceInput {
   /** Keep the opening-flag lines in the period instead of in the opening. */
   readonly showOpeningEntries?: boolean | undefined;
   readonly showUnclosedProfitLoss?: boolean | undefined;
+  /** Default true, as ERPNext's `with_period_closing_entry_for_opening`: the closing entries stay in the opening. */
+  readonly withPeriodClosingEntryForOpening?: boolean | undefined;
+  /** Default true, as `with_period_closing_entry_for_current_period`: the closing entries stay in the period. */
+  readonly withPeriodClosingEntryForCurrentPeriod?: boolean | undefined;
 }
 
 export interface TrialBalanceRow {
@@ -141,9 +146,23 @@ export async function trialBalance(
       scope: true,
       yearStart: year.start,
       keepEarlierProfitLoss: input.showUnclosedProfitLoss === true,
+      excludeClosingInPeriod:
+        input.withPeriodClosingEntryForCurrentPeriod === false,
+      excludeClosingInOpening:
+        input.withPeriodClosingEntryForOpening === false,
     },
   );
   const sums = await sumsOf(plan, { group: ['account'] });
+  // The opening from the closing balances of the last closing voucher (none when there is no such voucher, or when Accounts
+  // Settings asks for the ledger itself).
+  const opening = await closingOpening(ctx, {
+    from,
+    yearStart: year.start,
+    costCenters: input.costCenters?.length ? input.costCenters : null,
+    withClosingEntries: input.withPeriodClosingEntryForOpening !== false,
+    keepEarlierProfitLoss: input.showUnclosedProfitLoss === true,
+  });
+  if (opening) applyClosingOpening(sums, opening, emptySums);
   const company: Row | undefined = (
     await rowsOf(ctx.knex('companies').select('default_currency').limit(1))
   )[0];

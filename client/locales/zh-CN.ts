@@ -3,6 +3,7 @@ import permissionMatrix from './permission-matrix/zh-CN.js';
 import orgChart from './org-chart/zh-CN.js';
 import * as accountingSettings from './accounting-settings/zh-CN.js';
 import * as accountingControls from './accounting-controls/zh-CN.js';
+import * as accountingPeriod from './accounting-period/zh-CN.js';
 import * as accountingDoc from './accounting-doc/zh-CN.js';
 import * as accountingInvoice from './accounting-invoice/zh-CN.js';
 import * as accountingOpening from './accounting-opening/zh-CN.js';
@@ -1334,6 +1335,7 @@ const zhCN: AppResource = {
       priceLists: '所在价格表',
     },
     types: {
+      accountingPeriod: accountingPeriod.catalogType,
       uom: '计量单位',
       itemGroup: '物料组',
       warehouse: '仓库',
@@ -1357,6 +1359,7 @@ const zhCN: AppResource = {
       itemTaxTemplate: '商品税模板',
     },
     fields: {
+      ...accountingPeriod.catalogFields,
       name: '名称',
       address: '地址',
       itemGroup: '物料组',
@@ -1471,6 +1474,7 @@ const zhCN: AppResource = {
       minimumNetRate: '最低净单价',
     },
     lines: {
+      ...accountingPeriod.catalogLines,
       items: '价格明细',
       accounts: '默认科目',
       creditLimits: '应收款',
@@ -1858,6 +1862,7 @@ const zhCN: AppResource = {
       ACCOUNTING_RECON_UNRECONCILE_FORBIDDEN: '您无权取消核销。',
       ACCOUNTING_RECON_UNRECONCILE_NO_CANCEL: '取消核销单不能作废。',
       ...accountingControls.errors,
+      ...accountingPeriod.errors,
       ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED: '付款单未分配金额不足。',
       ACCOUNTING_SI_PARTY_REQUIRED: '请选择客户。',
       ACCOUNTING_SI_PARTY_DISABLED: '该客户已停用。',
@@ -3150,6 +3155,7 @@ const zhCN: AppResource = {
         },
       },
     },
+    periodClosingVoucher: accountingPeriod.periodClosingVoucher,
     journalEntry: {
       title: '记账凭证',
       lines: { accounts: '分录行' },

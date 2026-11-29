@@ -2,6 +2,7 @@ import { DocumentError } from '../documents/values.js';
 import { CONTROL_ERRORS } from './control-errors.js';
 import { INVOICE_ERRORS } from './invoice-errors.js';
 import { PAYMENT_ERRORS } from './payment-errors.js';
+import { PERIOD_ERRORS } from './period-errors.js';
 import { RECONCILIATION_ERRORS } from './reconciliation-errors.js';
 
 /**
@@ -172,6 +173,7 @@ export const ACCOUNTING_ERRORS = {
   ...RECONCILIATION_ERRORS,
   // The frozen date, the credit and overdue limits and the opening invoice tool (B8): `ACCOUNTING_FROZEN_*`, `ACCOUNTING_CREDIT_*`, `ACCOUNTING_OPENING_*`.
   ...CONTROL_ERRORS,
+  ...PERIOD_ERRORS,
 } as const;
 
 export type AccountingErrorReason = keyof typeof ACCOUNTING_ERRORS;

@@ -52,6 +52,8 @@ export interface LedgerFilters {
   readonly groupBy?: LedgerGroupBy;
   readonly showCancelled?: boolean;
   readonly showOpeningEntries?: boolean;
+  /** An immutable ledger only: false hides the reversal lines of cancelled vouchers. */
+  readonly showReversals?: boolean;
 }
 
 /**
@@ -124,6 +126,8 @@ export interface LedgerRow {
   readonly billNo: string | null;
   readonly dueDate: string | null;
   readonly remarks: string | null;
+  /** A reversal written when a voucher was cancelled in an immutable ledger (the original line stays). */
+  readonly reversal: boolean;
   readonly isOpening: boolean;
   readonly isCancelled: boolean;
   readonly debit: number;
@@ -190,6 +194,15 @@ export interface Plan {
   readonly groupBy: LedgerGroupBy;
   readonly showCancelled: boolean;
   readonly showOpening: boolean;
+  /**
+   * The ledger is immutable (`enable_immutable_ledger`): a cancel leaves the entry and adds a reversal dated the day of the cancel,
+   * so the voucher-consolidated report must not add the two together (general_ledger.py:526, :621 add `creation` to the key).
+   */
+  readonly immutable: boolean;
+  readonly excludeClosingInPeriod: boolean;
+  readonly excludeClosingInOpening: boolean;
+  /** In an immutable ledger, show the reversal lines (default); false leaves them out. */
+  readonly showReversals: boolean;
   /** The opening is counted for every line before `from` (an account or a party is chosen, or grouped by one). */
   readonly scope: boolean;
   readonly yearStart: string | null;
@@ -205,6 +218,11 @@ const VSORT = 'COALESCE(voucher_number, voucher_no)';
  */
 const PDATE = 'gl_entries.posting_date';
 const LINE_KEY = [PDATE, VSORT, 'sort', 'id'] as const;
+/** What a reversal line's remarks begin with (posting.ts writes it on cancel). */
+export const REVERSAL_REMARKS = 'On cancellation of ';
+/** The key of a voucher-consolidated row; an immutable ledger adds the line's own `id`, which no two lines share (see `Plan.immutable`). */
+const voucherKey = (plan: Plan): readonly string[] =>
+  plan.immutable ? [...VOUCHER_KEY, 'id'] : VOUCHER_KEY;
 const VOUCHER_KEY = [
   PDATE,
   VSORT,
@@ -298,6 +316,10 @@ export interface PlanOverrides {
   readonly keepEarlierProfitLoss?: boolean;
   /** The start of the fiscal year the report is for, when it is not the one that holds `from`. */
   readonly yearStart?: string;
+  /** `with_period_closing_entry_for_current_period` off: the lines a period closing voucher wrote do not count in the period. */
+  readonly excludeClosingInPeriod?: boolean;
+  /** `with_period_closing_entry_for_opening` off: they do not count in the opening either. */
+  readonly excludeClosingInOpening?: boolean;
 }
 
 export async function planLedger(
@@ -331,6 +353,10 @@ export async function planLedger(
   const groupBy = filters.groupBy ?? 'none';
   const parties = [...(filters.parties ?? [])];
   const year = await fiscalYearAt(ctx, filters.from);
+  const settings = (await rowsOf(
+    ctx.knex('account_settings').select('enable_immutable_ledger').limit(1),
+  ))[0];
+  const immutable = settings?.enable_immutable_ledger === true || settings?.enable_immutable_ledger === 1;
   return {
     ctx,
     from: filters.from,
@@ -344,6 +370,10 @@ export async function planLedger(
     groupBy,
     showCancelled: filters.showCancelled === true,
     showOpening: filters.showOpeningEntries === true,
+    immutable,
+    excludeClosingInPeriod: overrides.excludeClosingInPeriod === true,
+    excludeClosingInOpening: overrides.excludeClosingInOpening === true,
+    showReversals: filters.showReversals !== false,
     scope:
       overrides.scope ??
       (accounts !== null ||
@@ -363,6 +393,10 @@ export async function planLedger(
 /** The filters of the report that hold for every line, before the date. */
 function applyBase(query: Knex.QueryBuilder, plan: Plan): Knex.QueryBuilder {
   if (!plan.showCancelled) query.where('is_cancelled', false);
+  if (plan.immutable && !plan.showReversals)
+    query.where(function () {
+      this.whereNull('remarks').orWhere('remarks', 'not like', `${REVERSAL_REMARKS}%`);
+    });
   if (plan.accounts) query.whereIn('account', [...plan.accounts]);
   if (plan.partyType) query.where('party_type', plan.partyType);
   if (plan.parties.length) query.whereIn('party', [...plan.parties]);
@@ -388,9 +422,12 @@ function applyBase(query: Knex.QueryBuilder, plan: Plan): Knex.QueryBuilder {
 
 /** The lines of the period, by the day (an opening-flag line is in it unless it moves to the opening). */
 function inPeriod(query: Knex.QueryBuilder, plan: Plan): Knex.QueryBuilder {
-  return query
+  query
     .where('posting_date', '>=', plan.from)
     .where('posting_date', '<=', plan.to);
+  if (plan.excludeClosingInPeriod)
+    query.whereNot('voucher_type', 'periodClosingVoucher');
+  return query;
 }
 
 export interface Sums {
@@ -403,7 +440,7 @@ export interface Sums {
   flC: number;
   flN: number;
 }
-const emptySums = (): Sums => ({
+export const emptySums = (): Sums => ({
   preD: 0,
   preC: 0,
   perD: 0,
@@ -473,6 +510,8 @@ export async function sumsOf(
     });
   }
   if (!plan.scope) pre.where('is_opening', true);
+  if (plan.excludeClosingInOpening)
+    pre.whereNot('voucher_type', 'periodClosingVoucher');
   // The opening is the same whatever page is on top, so the sum up to a key leaves it out.
   if (!options.upTo)
     for (const row of (await pre) as Record<string, unknown>[]) {
@@ -672,6 +711,7 @@ function lineOf(
       null,
     dueDate,
     remarks: row.remarks ? str(row.remarks).slice(0, 500) : null,
+    reversal: str(row.remarks).startsWith(REVERSAL_REMARKS),
     isOpening: Boolean(row.is_opening) && row.is_opening !== '0',
     isCancelled: Boolean(row.is_cancelled) && row.is_cancelled !== '0',
     debit: sumOf(row.debit),
@@ -935,6 +975,7 @@ function voucherQuery(
     knex.raw("COALESCE(party_type, '') as party_type"),
     knex.raw("COALESCE(party, '') as party"),
   );
+  if (plan.immutable) query.select('id').groupBy('id');
   if (!lean)
     query
       .min({ voucher_number: 'voucher_number' })
@@ -962,11 +1003,15 @@ function voucherQuery(
     .orderBy('account')
     .orderByRaw("COALESCE(party_type, '')")
     .orderByRaw("COALESCE(party, '')");
+  if (plan.immutable) query.orderBy('id');
   if (!plan.showOpening) query.where('is_opening', false);
   return { query, expression };
 }
 
-const voucherKeyOf = (row: Record<string, unknown>): unknown[] => [
+const voucherKeyOf = (
+  row: Record<string, unknown>,
+  plan: Plan,
+): unknown[] => [
   str(row.posting_date),
   str(row.vsort),
   str(row.voucher_type),
@@ -974,6 +1019,7 @@ const voucherKeyOf = (row: Record<string, unknown>): unknown[] => [
   str(row.account),
   str(row.party_type),
   str(row.party),
+  ...(plan.immutable ? [str(row.id)] : []),
 ];
 
 /**
@@ -1004,7 +1050,7 @@ async function locate(
     >[];
     return row
       ? encodeCursor({
-          k: voucherKeyOf(row),
+          k: voucherKeyOf(row, plan),
           ...(sort ? { s: sortValueOf(sort, row) } : {}),
         })
       : null;
@@ -1329,7 +1375,7 @@ async function consolidated(
     const upTo = (
       await sumsOf(plan, {
         group: [],
-        upTo: { columns: VOUCHER_KEY, values: cursor.k },
+        upTo: { columns: voucherKey(plan), values: cursor.k },
       })
     ).get('');
     if (upTo) {
@@ -1344,8 +1390,8 @@ async function consolidated(
   if (cursor) {
     const cond =
       sort && expression
-        ? afterSorted(expression, sort.dir, cursor.s, VOUCHER_KEY, cursor.k)
-        : lexical(VOUCHER_KEY, cursor.k, true);
+        ? afterSorted(expression, sort.dir, cursor.s, voucherKey(plan), cursor.k)
+        : lexical(voucherKey(plan), cursor.k, true);
     // A sum is a condition on the groups, not on the lines before they are summed.
     if (sort && NUMERIC_SORTS.includes(sort.by))
       query.havingRaw(cond.sql, cond.bindings as Knex.RawBinding[]);
@@ -1356,9 +1402,11 @@ async function consolidated(
   const page = fetched.slice(0, limit);
   const prepared: Record<string, unknown>[] = page.map((row) => ({
     ...row,
-    id: [row.voucher_no, row.account, row.party_type, row.party]
-      .map(str)
-      .join(':'),
+    id: plan.immutable
+      ? str(row.id)
+      : [row.voucher_no, row.account, row.party_type, row.party]
+          .map(str)
+          .join(':'),
     party_type: row.party_type || null,
     party: row.party || null,
     is_opening: false,
@@ -1382,7 +1430,7 @@ async function consolidated(
     nextCursor:
       more && last
         ? encodeCursor({
-            k: voucherKeyOf(last),
+            k: voucherKeyOf(last, plan),
             ...(sort ? { s: sortValueOf(sort, last) } : {}),
           })
         : null,

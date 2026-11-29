@@ -43,6 +43,11 @@ export interface PostingPlan {
   readonly bypassCredit?: boolean;
   /** The person holds `role_allowed_to_bypass_overdue_billing`: the overdue limit of a customer does not stop them. */
   readonly bypassOverdue?: boolean;
+  /**
+   * The roles the person holds among the `exemptedRole` of the accounting periods (B10): in a period closed to the type, a person
+   * who holds that period's role still posts (`validate_accounting_period`).
+   */
+  readonly exemptedRoles?: readonly string[];
 }
 
 /**
@@ -261,6 +266,8 @@ export interface GuardContext {
   readonly actorId: string | null;
   /** The actor may write to a frozen account or party (`role_allowed_for_frozen_entries`). */
   readonly bypassFrozen: boolean;
+  /** See {@link PostingPlan.exemptedRoles}. */
+  readonly exemptedRoles?: readonly string[];
   readonly company: PostingCompany;
   readonly settings: PostingSettings;
 }

@@ -124,6 +124,23 @@ export interface DocumentCaller {
   readonly userId: string;
 }
 
+/** A check that runs on every save of a document of any type (`DocumentService.useSaveCheck`). */
+export interface DocumentSaveCheck {
+  /** Read before the transaction opens, with the root connection; handed to `run` as `prepared`. */
+  readonly prepare?: (
+    type: DocumentType,
+    caller: DocumentCaller,
+  ) => Promise<unknown>;
+  /** `record` is the document as it will be saved: what was stored, with what the write sent laid over it. */
+  readonly run: (context: {
+    readonly tx: DatabaseConnection;
+    readonly type: DocumentType;
+    readonly caller: DocumentCaller;
+    readonly record: Readonly<Record<string, unknown>>;
+    readonly prepared: unknown;
+  }) => Promise<void>;
+}
+
 export interface DocumentFilterCondition {
   /** A field of the type, or `<line>.<field>` for a field of a line table (documents with a matching line). */
   readonly field: string;
@@ -503,6 +520,7 @@ export class DocumentService {
   }
 
   private readonly rules = new Map<string, DocumentRules>();
+  private readonly saveChecks = new Set<DocumentSaveCheck>();
 
   /**
    * Adds a feature's rules to a catalog type (`server/documents/rules.ts`); one set per type. Returns the removal.
@@ -514,6 +532,40 @@ export class DocumentService {
     return () => {
       if (this.rules.get(typeKey) === rules) this.rules.delete(typeKey);
     };
+  }
+
+  /**
+   * A check every save of a document runs after the type's own rules, whatever the type (ERPNext's `doc_events` of `"*"`: the
+   * closed accounting period stops a draft of any of its eighteen types, `validate_accounting_period_on_doc_save`). The type's
+   * rules are one set per type; this is the slot that is not. Returns the removal.
+   */
+  useSaveCheck(check: DocumentSaveCheck): () => void {
+    this.saveChecks.add(check);
+    return () => {
+      this.saveChecks.delete(check);
+    };
+  }
+
+  /** What each save check reads before the transaction. */
+  private async prepareSaveChecks(
+    type: DocumentType,
+    caller: DocumentCaller,
+  ): Promise<Map<DocumentSaveCheck, unknown>> {
+    const prepared = new Map<DocumentSaveCheck, unknown>();
+    for (const check of this.saveChecks)
+      prepared.set(check, await check.prepare?.(type, caller));
+    return prepared;
+  }
+
+  private async runSaveChecks(
+    tx: DatabaseConnection,
+    type: DocumentType,
+    caller: DocumentCaller,
+    prepared: Map<DocumentSaveCheck, unknown>,
+    record: Readonly<Record<string, unknown>>,
+  ): Promise<void> {
+    for (const check of this.saveChecks)
+      await check.run({ tx, type, caller, record, prepared: prepared.get(check) });
   }
 
   /** What a type's rules read before the transaction (see `DocumentRules.prepare`). */
@@ -2630,6 +2682,7 @@ export class DocumentService {
         );
 
     const ruleInput = await this.prepareRules(type, caller);
+    const checkInput = await this.prepareSaveChecks(type, caller);
     const engine = this.engine();
     // Work assignment: a source with work of this type is done by its assignee (assignment.md, "Ai lập được").
     const work =
@@ -2719,6 +2772,7 @@ export class DocumentService {
         // The type's own rules (accounts, cost centres), under the tree's lock and before the values are used.
         const own = await this.ruleContext(tx, type, caller, ruleInput);
         await own?.rules.beforeCreate?.(own.context, values);
+        await this.runSaveChecks(tx, type, caller, checkInput, values);
         // The rules see the lines before their required fields are checked (a row that fetches its fields from a record).
         const made = new Map<string, readonly Record<string, unknown>[]>();
         await own?.rules.lines?.(own.context, {
@@ -2952,6 +3006,7 @@ export class DocumentService {
     if (!Object.keys(values).length && !lines)
       throw new DocumentError('INVALID_VALUE', 'Nothing to change.');
     const ruleInput = await this.prepareRules(type, caller);
+    const checkInput = await this.prepareSaveChecks(type, caller);
     const levels = await this.groupLevels(caller, type);
     const scopes = await this.scopesFor(caller, type, 'update');
     return this.guarded(() =>
@@ -2979,6 +3034,10 @@ export class DocumentService {
         // The type's own rules (accounts, cost centres), which may derive values, then the tree's own.
         const own = await this.ruleContext(tx, type, caller, ruleInput);
         await own?.rules.beforeUpdate?.(own.context, { id, before, values });
+        await this.runSaveChecks(tx, type, caller, checkInput, {
+          ...before,
+          ...values,
+        });
         // A tree catalog whose parent or group flag changes: the tree's lock, the rules, and the move of the subtree.
         const moved = await this.reshapeTree(tx, type, id, values);
         let prepared: PreparedLines | undefined;

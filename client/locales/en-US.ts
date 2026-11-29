@@ -3,6 +3,7 @@ import permissionMatrix from './permission-matrix/en-US.js';
 import orgChart from './org-chart/en-US.js';
 import * as accountingSettings from './accounting-settings/en-US.js';
 import * as accountingControls from './accounting-controls/en-US.js';
+import * as accountingPeriod from './accounting-period/en-US.js';
 import * as accountingDoc from './accounting-doc/en-US.js';
 import * as accountingInvoice from './accounting-invoice/en-US.js';
 import * as accountingOpening from './accounting-opening/en-US.js';
@@ -1392,6 +1393,7 @@ const enUS = {
       priceLists: 'In price lists',
     },
     types: {
+      accountingPeriod: accountingPeriod.catalogType,
       uom: 'Unit of measure',
       itemGroup: 'Item group',
       warehouse: 'Warehouse',
@@ -1415,6 +1417,7 @@ const enUS = {
       itemTaxTemplate: 'Item tax template',
     },
     fields: {
+      ...accountingPeriod.catalogFields,
       name: 'Name',
       address: 'Address',
       itemGroup: 'Item group',
@@ -1529,6 +1532,7 @@ const enUS = {
       minimumNetRate: 'Minimum net rate',
     },
     lines: {
+      ...accountingPeriod.catalogLines,
       items: 'Item prices',
       accounts: 'Default accounts',
       creditLimits: 'Receivables',
@@ -1953,6 +1957,7 @@ const enUS = {
       ACCOUNTING_RECON_UNRECONCILE_FORBIDDEN: 'You are not allowed to unreconcile.',
       ACCOUNTING_RECON_UNRECONCILE_NO_CANCEL: 'An Unreconcile Payment cannot be cancelled.',
       ...accountingControls.errors,
+      ...accountingPeriod.errors,
       ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED:
         'The payment has less unallocated than the amount taken.',
       ACCOUNTING_SI_PARTY_REQUIRED: 'Choose the customer.',
@@ -3391,6 +3396,7 @@ const enUS = {
         },
       },
     },
+    periodClosingVoucher: accountingPeriod.periodClosingVoucher,
     journalEntry: {
       title: 'Journal entry',
       lines: { accounts: 'Entries' },

@@ -62,6 +62,7 @@ import {
   type PostingPlan,
   type PostingSettings,
 } from './posting-types.js';
+import { exemptedRolesHeld } from './period.js';
 import { asString, dateText, flag, text } from './records.js';
 import { readSettings } from './settings.js';
 
@@ -144,12 +145,21 @@ export interface PostingDeps {
 /** Splits `'2026-11-28'`-like date text; a `Date` goes through the company's calendar day. */
 const dayOf = (value: unknown): string | null => dateText(value);
 
+/** What a type that posts by its own path does at a step (see `PostingService.useStepHandler`). */
+export type PostingStepHandler = (
+  tx: DatabaseConnection,
+  step: Parameters<PostingGate['afterStep']>[1],
+  plan: PostingPlan | undefined,
+) => Promise<void>;
+
 export class PostingService implements PostingGate {
   private guards: PostingGuards = NO_GUARDS;
   private cached:
     | { at: number; company: PostingCompany; settings: PostingSettings }
     | undefined;
   private readonly tables = new Map<string, string>();
+  /** The types that reach the ledger by a path of their own (the period closing voucher, B10), see {@link useStepHandler}. */
+  private readonly stepHandlers = new Map<string, PostingStepHandler>();
   /** The clock of "today" for a reversal in an immutable ledger; the tests set it. */
   now: () => Date = () => new Date();
 
@@ -165,6 +175,18 @@ export class PostingService implements PostingGate {
     this.guards = guards;
     return () => {
       if (this.guards === guards) this.guards = previous;
+    };
+  }
+
+  /**
+   * A type that posts by its own path takes the step instead of the ten steps of docs/design/accounting.md 3.5: the period closing
+   * voucher writes its entries from a job over the days of its period (period-closing.ts). The handler runs where `afterStep`
+   * runs, in the step's transaction. Returns the way back.
+   */
+  useStepHandler(type: string, handler: PostingStepHandler): () => void {
+    this.stepHandlers.set(type, handler);
+    return () => {
+      if (this.stepHandlers.get(type) === handler) this.stepHandlers.delete(type);
     };
   }
 
@@ -230,7 +252,7 @@ export class PostingService implements PostingGate {
     readonly userId: string;
   }): Promise<Record<string, unknown> | undefined> {
     const type = this.deps.registry.get(input.type);
-    if (!type?.accounting) return undefined;
+    if (!type?.accounting && !this.stepHandlers.has(input.type)) return undefined;
     const { company, settings } = await this.declarations(this.connection);
     const holds = async (role: string | null): Promise<boolean> =>
       role ? this.deps.holdsRole(input.userId, role) : false;
@@ -240,6 +262,9 @@ export class PostingService implements PostingGate {
       bypassFrozen: await holds(company.roleAllowedForFrozenEntries),
       bypassCredit: await holds(settings.creditController),
       bypassOverdue: await holds(settings.roleAllowedToBypassOverdueBilling),
+      exemptedRoles: await exemptedRolesHeld(this.connection, (role) =>
+        holds(role),
+      ),
     };
     return { [POSTING_INPUT]: plan as unknown as JsonObject };
   }
@@ -248,6 +273,11 @@ export class PostingService implements PostingGate {
     tx: DatabaseConnection,
     step: Parameters<PostingGate['afterStep']>[1],
   ): Promise<void> {
+    const own = this.stepHandlers.get(step.type);
+    if (own) {
+      await own(tx, step, planOf(step.input[POSTING_INPUT]));
+      return;
+    }
     const type = this.deps.registry.get(step.type);
     if (!type?.accounting) return;
     const plan = planOf(step.input[POSTING_INPUT]);
@@ -521,6 +551,7 @@ export class PostingService implements PostingGate {
       cancelling: false,
       actorId: request.actorId ?? null,
       bypassFrozen: request.plan?.bypassFrozen ?? false,
+      exemptedRoles: request.plan?.exemptedRoles ?? [],
       company,
       settings,
     };
@@ -623,6 +654,7 @@ export class PostingService implements PostingGate {
       cancelling: true,
       actorId: request.actorId ?? null,
       bypassFrozen: request.plan?.bypassFrozen ?? false,
+      exemptedRoles: request.plan?.exemptedRoles ?? [],
       company,
       settings,
     };
@@ -825,6 +857,7 @@ export class PostingService implements PostingGate {
       cancelling: true,
       actorId: request.actorId,
       bypassFrozen,
+      exemptedRoles: request.plan?.exemptedRoles ?? [],
       company,
       settings,
     };
@@ -1008,6 +1041,7 @@ export class PostingService implements PostingGate {
       cancelling: false,
       actorId: input.actorId,
       bypassFrozen: input.plan?.bypassFrozen ?? false,
+      exemptedRoles: input.plan?.exemptedRoles ?? [],
       company,
       settings,
     };

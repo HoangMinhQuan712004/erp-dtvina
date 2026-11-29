@@ -111,6 +111,7 @@ const LedgerQuery = z
     groupBy: GroupBy.optional(),
     showCancelled: flag.optional(),
     showOpeningEntries: flag.optional(),
+    showReversals: flag.optional(),
     cursor: cursor.optional(),
     page: pageNumber.optional(),
     limit: limit.optional(),
@@ -147,6 +148,8 @@ const TrialBalanceQuery = z
     showGroupAccounts: flag.optional(),
     showOpeningEntries: flag.optional(),
     showUnclosedProfitLoss: flag.optional(),
+    withPeriodClosingEntryForOpening: flag.optional(),
+    withPeriodClosingEntryForCurrentPeriod: flag.optional(),
   })
   .strict();
 
@@ -213,6 +216,7 @@ const LedgerBody = z
     groupBy: GroupBy.optional(),
     showCancelled: z.boolean().optional(),
     showOpeningEntries: z.boolean().optional(),
+    showReversals: z.boolean().optional(),
   })
   .strict();
 const AgingBody = z
@@ -269,6 +273,8 @@ const ExportBody = z.discriminatedUnion('report', [
           showGroupAccounts: z.boolean().optional(),
           showOpeningEntries: z.boolean().optional(),
           showUnclosedProfitLoss: z.boolean().optional(),
+          withPeriodClosingEntryForOpening: z.boolean().optional(),
+          withPeriodClosingEntryForCurrentPeriod: z.boolean().optional(),
         })
         .strict(),
       locale,
@@ -440,7 +446,7 @@ export const accountingReportRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'General ledger',
         description:
-          'The lines of `gl_entries` for a period, paged by number: `page` (from 1; with `cursor`, the `nextCursor` of the page before, it is one indexed statement, without it the server finds that cursor itself, up to 20 000 lines deep, else 400 `ACCOUNTING_REPORT_PAGE_TOO_DEEP`); `limit` 1 to 1 000 (200). The answer has `page`, `prevCursor`, `nextCursor`, `total` (counted up to 5 000) and `totalCapped`. `accounts` (a group means its branch), `partyType`, `parties`, `voucher` (id or number), `againstVoucher`, `costCenters` (a group means its branch), `groupBy` (`none`, `account`, `party`, `voucher`), `showCancelled`, `showOpeningEntries`, `sortBy` (`date`, `voucher`, `remarks`, `account`, `party`, `against`, `due`, `debit`, `credit`) with `sortDir` (`asc`, `desc`; the cursor keeps the sort, a voucher grouping sorts by `date`, `voucher`, `account`, `debit` or `credit` only). Each line carries `voucherType` and `voucherId`; the running balance restarts for each group and is right across pages, in the date order; under another sort every `balance` is 0 and the `sort` of the answer says so. `summary` is of the whole report, on every page. Needs `accounting.reports` view.',
+          'The lines of `gl_entries` for a period, paged by number: `page` (from 1; with `cursor`, the `nextCursor` of the page before, it is one indexed statement, without it the server finds that cursor itself, up to 20 000 lines deep, else 400 `ACCOUNTING_REPORT_PAGE_TOO_DEEP`); `limit` 1 to 1 000 (200). The answer has `page`, `prevCursor`, `nextCursor`, `total` (counted up to 5 000) and `totalCapped`. `accounts` (a group means its branch), `partyType`, `parties`, `voucher` (id or number), `againstVoucher`, `costCenters` (a group means its branch), `groupBy` (`none`, `account`, `party`, `voucher`), `showCancelled`, `showOpeningEntries`, `showReversals` (default true; with the immutable ledger on, false leaves out the reversal lines of cancelled vouchers), `sortBy` (`date`, `voucher`, `remarks`, `account`, `party`, `against`, `due`, `debit`, `credit`) with `sortDir` (`asc`, `desc`; the cursor keeps the sort, a voucher grouping sorts by `date`, `voucher`, `account`, `debit` or `credit` only). Each line carries `voucherType` and `voucherId`; the running balance restarts for each group and is right across pages, in the date order; under another sort every `balance` is 0 and the `sort` of the answer says so. `summary` is of the whole report, on every page. Needs `accounting.reports` view.',
         operationId: 'getAccountingGeneralLedger',
         responses: { '200': dataResponse(anyData), ...errors },
       }),
@@ -493,7 +499,7 @@ export const accountingReportRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'Trial balance',
         description:
-          'The account tree with opening, period and closing debit and credit, group accounts summed from the accounts below them. The fiscal year is `fiscalYear`, or the one that holds `from`, or today; `from` and `to` are held inside it. `showZeroValues`, `showNetValues`, `showGroupAccounts`, `showOpeningEntries`, `showUnclosedProfitLoss`; `costCenters`. Needs `accounting.reports` view.',
+          'The account tree with opening, period and closing debit and credit, group accounts summed from the accounts below them. The fiscal year is `fiscalYear`, or the one that holds `from`, or today; `from` and `to` are held inside it. `showZeroValues`, `showNetValues`, `showGroupAccounts`, `showOpeningEntries`, `showUnclosedProfitLoss`, `withPeriodClosingEntryForOpening` and `withPeriodClosingEntryForCurrentPeriod` (both default true; false leaves the period closing entries out of the opening or of the period); `costCenters`. The opening reads the closing balances of the last period closing voucher that ended before `from` (plus the ledger after it) unless Accounts Settings `ignoreAccountClosingBalance` is on. Needs `accounting.reports` view.',
         operationId: 'getAccountingTrialBalance',
         responses: { '200': dataResponse(anyData), ...errors },
       }),

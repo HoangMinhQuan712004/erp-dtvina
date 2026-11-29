@@ -30,6 +30,8 @@ export const SETTINGS_CHECKS = [
   ['previewMode', false],
   // Not in the stage-1 field list: the ledger's cancel path reads it (accounts_settings.json `enable_immutable_ledger`).
   ['enableImmutableLedger', false],
+  // B10 (gd2-so-ky-chieu.md 8.1): the reports read the ledger itself, not the closing balances of the period closing vouchers.
+  ['ignoreAccountClosingBalance', false],
 ] as const;
 
 export type SettingsCheck = (typeof SETTINGS_CHECKS)[number][0];
@@ -49,6 +51,8 @@ export interface SettingsView extends Record<SettingsCheck, boolean> {
   receivablePayableRemarksLength: number;
   defaultAgeingRange: string;
   roundingMethod: RoundingChoice;
+  /** `pcv_job_timeout`: seconds a day of a period closing may run before another process takes it again. */
+  pcvJobTimeout: number;
 }
 
 export type SettingsInput = Partial<SettingsView>;
@@ -61,6 +65,7 @@ export const SETTINGS_FIELDS: readonly string[] = [
   'receivablePayableRemarksLength',
   'defaultAgeingRange',
   'roundingMethod',
+  'pcvJobTimeout',
 ];
 
 export function settingsView(row: Record<string, unknown>): SettingsView {
@@ -75,6 +80,7 @@ export function settingsView(row: Record<string, unknown>): SettingsView {
     ),
     defaultAgeingRange: asString(row.defaultAgeingRange, '30, 60, 90, 120'),
     roundingMethod: row.roundingMethod === 'commercial' ? 'commercial' : 'bankers',
+    pcvJobTimeout: Number(row.pcvJobTimeout ?? 0) || 3600,
   };
   for (const [name] of SETTINGS_CHECKS) view[name] = flag(row[name]);
   return view as unknown as SettingsView;

@@ -122,6 +122,35 @@ const fiscalYear = catalog(
   },
 );
 
+/**
+ * accounting_period.json and closed_document.json (docs/design/accounting-fields/gd2-so-ky-chieu.md 1.1, 1.2): `name` is
+ * `period_name`, `active` is `disabled` the other way round, the two dates and the exempted role are the fields, and the child table
+ * lists the document types the period closes. The rules (dates, overlap, the default list) are `period.ts`.
+ */
+const accountingPeriod = catalog(
+  'accountingPeriod',
+  'accountingPeriods',
+  ACCOUNTING_SUBSYSTEM,
+  'KKT',
+  {
+    startDate: field('startDate', { type: 'date', required: true, filterable: true }),
+    endDate: field('endDate', { type: 'date', required: true, filterable: true }),
+    // `exempted_role`: a role key of the permission system; the one role that still posts in a closed period.
+    exemptedRole: field('exemptedRole', { type: 'string', maxLength: 64 }),
+  },
+  [
+    {
+      key: 'closedDocuments',
+      collection: 'accountingPeriodClosedDocuments',
+      title: 'catalogs.lines.closedDocuments',
+      fields: {
+        documentType: field('documentType', { type: 'string', maxLength: 64, required: true }),
+        closed: field('closed', { type: 'boolean', default: false }),
+      },
+    },
+  ],
+);
+
 /** The three ways a term sets a date (payment_term.json `due_date_based_on` and `discount_validity_based_on`). */
 export const DUE_DATE_BASES = [
   'daysAfterInvoiceDate',
@@ -487,4 +516,5 @@ export const ACCOUNTING_TYPES: readonly DocumentType[] = [
   salesTaxesTemplate,
   purchaseTaxesTemplate,
   itemTaxTemplate,
+  accountingPeriod,
 ].map(defineDocumentType);

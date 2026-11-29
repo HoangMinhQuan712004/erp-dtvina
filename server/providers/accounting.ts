@@ -24,6 +24,17 @@ import {
   journalReferencesToken,
 } from '../accounting/journal-references.js';
 import { PostingService, postingServiceToken } from '../accounting/posting.js';
+import {
+  accountingPeriodRules,
+  createPeriodSaveCheck,
+  PCV_TYPE,
+} from '../accounting/period.js';
+import { PeriodClosingService } from '../accounting/period-closing.js';
+import {
+  createPeriodClosingVoucherType,
+  periodClosingServiceToken,
+  periodClosingVoucherRules,
+} from '../accounting/period-closing-type.js';
 import { postingGateToken } from '../process/posting.js';
 import {
   accountRules,
@@ -74,6 +85,7 @@ export default class AccountingProvider extends ServiceProvider<Application> {
   readonly name = 'erp2/accounting';
   private readonly releases: (() => void)[] = [];
   private fiscalYearJob?: ScheduleExecutor;
+  private closingJob?: ScheduleExecutor;
 
   override register(): void {
     const container = this.app.container;
@@ -106,6 +118,15 @@ export default class AccountingProvider extends ServiceProvider<Application> {
             container.resolve(accountingServiceToken).holdsRole(userId, role),
         }),
     );
+    // The period closing voucher's own path (B10): the days of the period, the entries and the closing balances.
+    container.singleton(
+      periodClosingServiceToken,
+      () =>
+        new PeriodClosingService({
+          database: container.resolve(databaseManagerToken),
+          registry: container.resolve(documentRegistryToken),
+        }),
+    );
     // Where B6 and later steps plug in the vouchers a journal entry line may refer to (journal_entry/services/reference_validator.py).
     container.singleton(journalReferencesToken, () => new JournalReferences());
     container.singleton(postingGateToken, () =>
@@ -123,11 +144,31 @@ export default class AccountingProvider extends ServiceProvider<Application> {
     // The journal entry names catalogs registered above (accounts, cost centres, modes of payment, bank accounts).
     const references = () => container.resolve(journalReferencesToken);
     this.releases.push(registry.add(createJournalEntryType(references)));
+    this.releases.push(registry.add(createPeriodClosingVoucherType()));
     const documents = container.resolve(documentServiceToken);
     const ledger = container.resolve(accountingLedgerToken);
     // The rules of accounts and cost centres read the real general ledger from here on.
     this.releases.push(ledger.use(GL_LEDGER));
     const service = container.resolve(accountingServiceToken);
+    // Approving a period closing voucher starts its process, cancelling it reverses what it wrote (period-closing.ts).
+    const closing = container.resolve(periodClosingServiceToken);
+    this.releases.push(
+      container
+        .resolve(postingServiceToken)
+        .useStepHandler(PCV_TYPE, async (tx, step, plan) => {
+          const checks = {
+            bypassFrozen: plan?.bypassFrozen ?? false,
+            exemptedRoles: plan?.exemptedRoles ?? [],
+          };
+          if (
+            step.to === 'approved' &&
+            (step.transition === 'submit' || step.transition === 'approve')
+          )
+            await closing.start(tx, step.id, checks);
+          else if (step.to === 'cancelled' && step.transition === 'cancel')
+            await closing.cancel(tx, step.id, checks);
+        }),
+    );
     const deps = {
       ledger: () => ledger.current,
       mayFreeze: (userId: string) => service.mayFreeze(userId),
@@ -141,6 +182,22 @@ export default class AccountingProvider extends ServiceProvider<Application> {
         createJournalEntryRules({
           database: container.resolve(databaseManagerToken),
           references,
+        }),
+      ),
+      documents.useRules('accountingPeriod', accountingPeriodRules({ registry })),
+      documents.useRules(
+        PCV_TYPE,
+        periodClosingVoucherRules({
+          connection: () => container.resolve(databaseManagerToken).connection(),
+          holdsRole: (userId, role) => service.holdsRole(userId, role),
+        }),
+      ),
+      // The closed period stops the save of a draft of every type it lists, not only the posting (accounting_period.py:105).
+      documents.useSaveCheck(
+        createPeriodSaveCheck({
+          registry,
+          connection: () => container.resolve(databaseManagerToken).connection(),
+          holdsRole: (userId, role) => service.holdsRole(userId, role),
         }),
       ),
       documents.useRules('bank', bankRules()),
@@ -216,10 +273,26 @@ export default class AccountingProvider extends ServiceProvider<Application> {
       },
     });
     await this.fiscalYearJob.setup();
+    // The sweep that carries a period closing voucher on when the process that began it died: it claims the days still queued, and
+    // the days a dead process left running past `pcvJobTimeout`. Any process may run it; a day is claimed by an atomic update.
+    const closing = this.app.container.resolve(periodClosingServiceToken);
+    this.closingJob = this.app.container
+      .resolve(jobExecutorServiceToken)
+      .getScheduleExecutor('erp2.accounting-pcv');
+    await this.closingJob.addJob({
+      name: 'sweep',
+      options: { every: 60_000 },
+      payload: {},
+      execute: async () => {
+        await closing.sweep();
+      },
+    });
+    await this.closingJob.setup();
   }
 
   override async shutdown(): Promise<void> {
     await this.fiscalYearJob?.shutdown();
+    await this.closingJob?.shutdown();
     // Newest first: a type goes before the ones it names.
     for (const release of this.releases.splice(0).reverse()) release();
   }

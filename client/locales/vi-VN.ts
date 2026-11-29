@@ -5,6 +5,7 @@ import permissionMatrix from './permission-matrix/vi-VN.js';
 import orgChart from './org-chart/vi-VN.js';
 import * as accountingSettings from './accounting-settings/vi-VN.js';
 import * as accountingControls from './accounting-controls/vi-VN.js';
+import * as accountingPeriod from './accounting-period/vi-VN.js';
 import * as accountingDoc from './accounting-doc/vi-VN.js';
 import * as accountingInvoice from './accounting-invoice/vi-VN.js';
 import * as accountingOpening from './accounting-opening/vi-VN.js';
@@ -1383,6 +1384,7 @@ const viVN: AppResource = {
       priceLists: 'Có trong bảng giá',
     },
     types: {
+      accountingPeriod: accountingPeriod.catalogType,
       uom: 'Đơn vị tính',
       itemGroup: 'Nhóm hàng',
       warehouse: 'Kho',
@@ -1406,6 +1408,7 @@ const viVN: AppResource = {
       itemTaxTemplate: 'Mẫu thuế theo mặt hàng',
     },
     fields: {
+      ...accountingPeriod.catalogFields,
       name: 'Tên',
       address: 'Địa chỉ',
       itemGroup: 'Nhóm hàng',
@@ -1521,6 +1524,7 @@ const viVN: AppResource = {
       minimumNetRate: 'Đơn giá thuần tối thiểu',
     },
     lines: {
+      ...accountingPeriod.catalogLines,
       items: 'Giá mặt hàng',
       accounts: 'Tài khoản mặc định',
       creditLimits: 'Công nợ',
@@ -1944,6 +1948,7 @@ const viVN: AppResource = {
       ACCOUNTING_RECON_UNRECONCILE_FORBIDDEN: 'Bạn không có quyền bỏ đối chiếu.',
       ACCOUNTING_RECON_UNRECONCILE_NO_CANCEL: 'Chứng từ bỏ đối chiếu không huỷ được.',
       ...accountingControls.errors,
+      ...accountingPeriod.errors,
       ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED:
         'Chứng từ thanh toán không còn đủ tiền chưa phân bổ.',
       ACCOUNTING_SI_PARTY_REQUIRED: 'Hãy chọn khách hàng.',
@@ -3375,6 +3380,7 @@ const viVN: AppResource = {
         },
       },
     },
+    periodClosingVoucher: accountingPeriod.periodClosingVoucher,
     journalEntry: {
       title: 'Phiếu kế toán',
       lines: { accounts: 'Dòng bút toán' },
