@@ -395,6 +395,6 @@ export const reconciliation = {
   done: '{{count}} pairs reconciled',
   partialTitle: 'Only {{count}} pairs were reconciled; the rest was not done.',
   partialText:
-  applyAmount: 'Reconcile {{amount}}',
     '{{reason}} Both tables were read again: check, then match what is left.',
+  applyAmount: 'Reconcile {{amount}}',
 };
