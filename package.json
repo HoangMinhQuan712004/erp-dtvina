@@ -197,9 +197,11 @@
     "@pydantic/logfire-node": "0.24.0",
     "better-auth": "1.7.21",
     "busboy": "1.6.0",
+    "carbone": "3.2.3",
     "exceljs": "^4.4.0",
     "hono": "^4.13.2",
     "import-in-the-middle": "3.6.0",
+    "jszip": "3.10.2",
     "zod": "^4.6.6"
   },
   "imports": {

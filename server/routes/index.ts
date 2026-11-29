@@ -30,6 +30,7 @@ import { codeRoutes } from './codes.js';
 import { documentRoutes } from './documents.js';
 import { excelRoutes } from './excel.js';
 import { notificationSettingsRoutes } from './notification-settings.js';
+import { printRoutes } from './print.js';
 import { numberingRoutes } from './numbering.js';
 import { organizationRoutes } from './organization.js';
 import { permissionModuleRoutes } from './permission-modules.js';
@@ -51,6 +52,7 @@ const routes: readonly AppRouteContribution<Application>[] = [
   documentRoutes,
   excelRoutes,
   recordAttachmentRoutes,
+  printRoutes,
   recordPageRoutes,
   searchRoutes,
   numberingRoutes,

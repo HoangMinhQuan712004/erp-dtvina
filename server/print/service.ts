@@ -1,0 +1,1751 @@
+import { createHash, randomUUID } from 'node:crypto';
+import path from 'node:path';
+
+import type { AuthorizationContext } from '@nocobase/app-plugin-authorization/server';
+import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+import { createServiceToken, type ServiceToken } from '@nocobase/service-provider';
+
+import { readCompanyRow } from '../accounting/records.js';
+import type { AuditService } from '../audit/service.js';
+import type { DocumentRegistry } from '../documents/registry.js';
+import type { DocumentService } from '../documents/service.js';
+import {
+  receiptCall,
+  replayReceipt,
+  transactionUnder,
+  type OperationReceipt,
+} from '../shared/operation-receipt.js';
+import { requestTelemetryStore } from '../telemetry/request-store.js';
+import {
+  documentData,
+  documentTags,
+  type PrintLabels,
+  type TagInfo,
+} from './dto.js';
+import { PrintError } from './errors.js';
+import { dateParts, dateTimeText } from './format.js';
+import {
+  REPORT_TARGETS,
+  reportTags,
+  reportTarget,
+  treeData,
+  tt99Data,
+} from './report-data.js';
+import type { PrintFormat, RenderedFile, TemplateRenderer } from './renderer.js';
+import { SEED_TEMPLATES, shippedTemplate } from './seeds.js';
+import { sampleData, tagPaths, COMMON_TAGS } from './tags.js';
+import { checkTemplate } from './template-check.js';
+
+/**
+ * Printing by template (`.agents/rules/print.md`): the store of templates and revisions, the print settings, one record
+ * or one report printed now, and many records (or a big report) printed in the background as a run.
+ *
+ * Two grants, `erp.print` `manage` (the templates and the settings) and `erp.print` `print` (printing); nobody has either
+ * by default. Printing is also bound by the person's view of the record: the data comes from the document service as them,
+ * so a record outside their scope is refused as a missing one and a field of a group they cannot see prints blank.
+ */
+
+export const PRINT_ACCESS = {
+  id: 'erp.print',
+  actions: ['manage', 'print'],
+} as const;
+
+/** The most records one print takes, the most a request names, and how long a run's file is kept. */
+export const MAX_RECORDS = 100;
+export const RUN_FILE_DAYS = 7;
+export const STUCK_RUN_MS = 15 * 60_000;
+
+const ID = /^[A-Za-z0-9_.:-]{1,64}$/u;
+
+export interface PrintActor {
+  readonly authz: AuthorizationContext;
+  readonly userId: string;
+  readonly userName?: string;
+  readonly account?: string;
+}
+
+export interface PrintDisk {
+  put(key: string, contents: string | Uint8Array): Promise<void>;
+  getBytes(key: string): Promise<Uint8Array>;
+  delete(key: string): Promise<void>;
+  exists(key: string): Promise<boolean>;
+}
+
+export interface PrintDeps {
+  readonly database: DatabaseManager;
+  readonly registry: DocumentRegistry;
+  readonly documents: () => DocumentService;
+  readonly audit: () => AuditService | undefined;
+  readonly renderer: TemplateRenderer;
+  readonly disk: () => PrintDisk;
+  readonly newId?: () => string;
+  /** The report engine, when the accounting reports are registered. */
+  readonly reports?: () => ReportEngine | undefined;
+  readonly authorization?: () => AuthorizationFor | undefined;
+  /** Hands a run to the jobs service; without it the run is made in this process. */
+  readonly dispatch?: (runId: string) => Promise<void>;
+  readonly logger?: {
+    warn(bindings: object, message: string): void;
+    error(bindings: object, message: string): void;
+  };
+}
+
+export interface AuthorizationFor {
+  for(identity: {
+    principal: { type: string; id: string };
+    subjects?: { type: string; id: string }[];
+  }): AuthorizationContext;
+}
+
+/** What a report print needs of the report engine (`ReportRunService`, `seedTt99`, the row labels of the tree). */
+export interface ReportEngine {
+  compute(
+    report: 'balanceSheet' | 'profitAndLoss' | 'cashFlow' | 'financialStatement',
+    template: string | undefined,
+    filters: Record<string, unknown>,
+  ): Promise<unknown>;
+  templateName(report: 'b01' | 'b02' | 'b03', method: 'indirect' | 'direct'): string;
+  ensureSeeded(): Promise<void>;
+}
+
+export type TemplateRow = Record<string, unknown>;
+
+export interface TemplateView {
+  readonly id: string;
+  readonly targetKind: 'document' | 'report';
+  readonly targetKey: string;
+  readonly name: string;
+  readonly format: PrintFormat;
+  readonly description: string | null;
+  readonly active: boolean;
+  readonly isDefault: boolean;
+  readonly whenField: string | null;
+  readonly whenValue: string | null;
+  readonly builtin: boolean;
+  readonly revision: number;
+  readonly revisionId: string | null;
+  readonly fileName: string | null;
+  readonly size: number | null;
+  readonly updatedAt: string;
+  readonly createdAt: string;
+}
+
+export interface RevisionView {
+  readonly id: string;
+  readonly revision: number;
+  readonly fileName: string;
+  readonly size: number;
+  readonly sha256: string;
+  readonly note: string | null;
+  readonly createdAt: string;
+  readonly createdById: string | null;
+  readonly current: boolean;
+}
+
+export interface RunView {
+  readonly id: string;
+  readonly status: 'queued' | 'running' | 'done' | 'failed';
+  readonly targetKind: 'document' | 'report';
+  readonly targetKey: string;
+  readonly total: number | null;
+  readonly processed: number;
+  readonly fileName: string | null;
+  readonly message: string | null;
+  readonly createdAt: string;
+  readonly finishedAt: string | null;
+}
+
+export interface PrintOptions {
+  readonly output: 'pdf' | 'native';
+  readonly letterhead: boolean;
+  readonly labels: PrintLabels;
+}
+
+export interface PrintedFile {
+  readonly bytes: Buffer;
+  readonly mimeType: string;
+  readonly fileName: string;
+  readonly extension: string;
+}
+
+export type PrintResult =
+  | { readonly kind: 'file'; readonly file: PrintedFile }
+  | { readonly kind: 'run'; readonly run: RunView };
+
+const text = (value: unknown): string =>
+  value === null || value === undefined ? '' : String(value);
+const flag = (value: unknown): boolean =>
+  value === true || value === 1 || value === '1';
+const iso = (value: unknown): string =>
+  value instanceof Date ? value.toISOString() : text(value);
+const json = <T>(value: unknown, fallback: T): T => {
+  if (value === null || value === undefined) return fallback;
+  if (typeof value === 'string') {
+    try {
+      return JSON.parse(value) as T;
+    } catch {
+      return fallback;
+    }
+  }
+  return value as T;
+};
+const ascii = (value: string): string =>
+  value
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/gu, '')
+    .replace(/đ/gu, 'd')
+    .replace(/Đ/gu, 'D')
+    .replace(/[^A-Za-z0-9._-]+/gu, '-')
+    .replace(/^-+|-+$/gu, '')
+    .slice(0, 80);
+
+const TYPE_TITLE_FALLBACK = 'Chung tu';
+
+export class PrintService {
+  private seeded?: Promise<void>;
+
+  constructor(private readonly deps: PrintDeps) {}
+
+  private connection(): DatabaseConnection {
+    return this.deps.database.connection();
+  }
+
+  private id(): string {
+    return (this.deps.newId ?? randomUUID)();
+  }
+
+  // ------------------------------------------------------------ access
+
+  async can(actor: PrintActor, action: 'manage' | 'print'): Promise<boolean> {
+    return actor.authz.can({
+      resource: { type: 'settings', id: PRINT_ACCESS.id },
+      action,
+    });
+  }
+
+  private async require(
+    actor: PrintActor,
+    action: 'manage' | 'print',
+  ): Promise<void> {
+    if (!(await this.can(actor, action)))
+      throw new PrintError(
+        action === 'manage' ? 'MANAGE_DENIED' : 'PRINT_DENIED',
+        `Needs ${PRINT_ACCESS.id} ${action}.`,
+      );
+  }
+
+  private as<T>(actor: PrintActor, work: () => Promise<T>): Promise<T> {
+    return requestTelemetryStore.run(
+      {
+        caller: () => ({
+          userId: actor.userId,
+          ...(actor.userName ? { userName: actor.userName } : {}),
+          ...(actor.account ? { account: actor.account } : {}),
+        }),
+        requestId: randomUUID(),
+      },
+      work,
+    );
+  }
+
+  // ----------------------------------------------------------- targets
+
+  /** The document types that can have a print (every registered document, not a catalog) and the reports. */
+  targets(): {
+    documents: readonly { key: string; titleKey: string; subsystem: string }[];
+    reports: readonly { key: string; titleKey: string }[];
+  } {
+    return {
+      documents: this.deps.registry
+        .list()
+        .filter((type) => type.kind === 'document')
+        .map((type) => ({
+          key: type.key,
+          titleKey: type.title,
+          subsystem: type.subsystem,
+        })),
+      reports: REPORT_TARGETS.map(({ key, titleKey }) => ({ key, titleKey })),
+    };
+  }
+
+  private assertTarget(kind: string, key: string): void {
+    if (kind === 'document') {
+      const type = this.deps.registry.get(key);
+      if (!type || type.kind !== 'document')
+        throw new PrintError('TARGET_UNKNOWN', `No document type ${key}.`);
+    } else if (kind === 'report') {
+      if (!reportTarget(key))
+        throw new PrintError('TARGET_UNKNOWN', `No report ${key}.`);
+    } else throw new PrintError('TARGET_UNKNOWN', `Unknown target ${kind}.`);
+  }
+
+  /** The tags a template of the target may name, with an example each (`GET /api/print/tags`). */
+  tags(kind: string, key: string): TagInfo[] {
+    this.assertTarget(kind, key);
+    const own =
+      kind === 'document'
+        ? documentTags(this.deps.registry.get(key)!)
+        : reportTags(key);
+    return [...COMMON_TAGS, ...own];
+  }
+
+  /**
+   * The translation keys of the words a print of the type shows: each choice option (`scope` is the field, or
+   * `<line>.<field>`), each status, and the type's name. The browser translates them and sends the result as `labels`,
+   * because the words live in the client's locale files.
+   */
+  labelKeys(typeKey: string): { scope: string; value: string; key: string }[] {
+    const type = this.deps.registry.get(typeKey);
+    if (!type) throw new PrintError('TARGET_UNKNOWN', `No document type ${typeKey}.`);
+    const out: { scope: string; value: string; key: string }[] = [
+      { scope: '$type', value: 'title', key: type.title },
+    ];
+    for (const status of [
+      'draft', 'review', 'returned', 'approved', 'active', 'paused', 'completed', 'closed', 'cancelled',
+    ])
+      out.push({ scope: 'status', value: status, key: `docs.statuses.${status}` });
+    const add = (scope: string, fields: Readonly<Record<string, { type: string; options?: readonly { value: string; title: string }[] }>>) => {
+      for (const [name, field] of Object.entries(fields))
+        if (field.type === 'choice')
+          for (const option of field.options ?? [])
+            out.push({ scope: `${scope}${name}`, value: option.value, key: option.title });
+    };
+    add('', type.fields);
+    for (const line of type.lines) add(`${line.key}.`, line.fields);
+    return out;
+  }
+
+  /** The choice fields of a document type, which a template may be tied to (`paymentType`). */
+  conditionFields(typeKey: string): { field: string; values: string[] }[] {
+    const type = this.deps.registry.get(typeKey);
+    if (!type) return [];
+    return Object.entries(type.fields)
+      .filter(([, field]) => field.type === 'choice')
+      .map(([field, definition]) => ({
+        field,
+        values: (definition.options ?? []).map((option) => option.value),
+      }));
+  }
+
+  /** An id that is the same for the same key, so a retried call finds what its first attempt made. */
+  private derived(receipt: OperationReceipt | undefined, part: string): string {
+    if (!receipt) return this.id();
+    return createHash('sha256')
+      .update(`${receipt.principal}:${receipt.key}:${part}`)
+      .digest('hex')
+      .slice(0, 32);
+  }
+
+  // --------------------------------------------------------- templates
+
+  /** Adds the templates the application ships whose `seedKey` no row has; once per process, safe in several. */
+  seed(): Promise<void> {
+    this.seeded ??= this.seedNow().catch((error: unknown) => {
+      this.seeded = undefined;
+      this.deps.logger?.error({ err: error }, 'print: seeding the templates failed');
+    });
+    return this.seeded;
+  }
+
+  private async seedNow(): Promise<void> {
+    const connection = this.connection();
+    for (const seed of SEED_TEMPLATES) {
+      if (
+        seed.targetKind === 'document' &&
+        !this.deps.registry.get(seed.targetKey)
+      )
+        continue;
+      const found = await connection.query
+        .selectFrom('printTemplates')
+        .select(['id'])
+        .where('seedKey', '=', seed.seedKey)
+        .executeTakeFirst<{ id: string }>();
+      if (found) continue;
+      const bytes = shippedTemplate(seed.file);
+      const id = `seed-${seed.seedKey}`;
+      const revisionId = `${id}-1`;
+      const fileKey = `print/templates/${id}/1.${seed.format}`;
+      const now = new Date();
+      const first = !(await this.hasDefault(
+        connection,
+        seed.targetKind,
+        seed.targetKey,
+        seed.whenField ?? null,
+        seed.whenValue ?? null,
+      ));
+      try {
+        await connection.transaction(async (tx) => {
+          await tx.query
+            .insertInto('printTemplates')
+            .values({
+              id,
+              targetKind: seed.targetKind,
+              targetKey: seed.targetKey,
+              name: seed.name,
+              format: seed.format,
+              description: seed.description,
+              active: true,
+              isDefault: first,
+              whenField: seed.whenField ?? null,
+              whenValue: seed.whenValue ?? null,
+              currentRevisionId: revisionId,
+              seedKey: seed.seedKey,
+              createdById: null,
+              createdAt: now,
+              updatedAt: now,
+            })
+            .execute();
+          await tx.query
+            .insertInto('printTemplateRevisions')
+            .values({
+              id: revisionId,
+              templateId: id,
+              revision: 1,
+              fileKey,
+              fileName: seed.file,
+              size: bytes.length,
+              sha256: createHash('sha256').update(bytes).digest('hex'),
+              tags: JSON.stringify([]),
+              note: null,
+              createdById: null,
+              createdAt: now,
+            })
+            .execute();
+        });
+      } catch {
+        // Another process added it first (the unique name): nothing to do.
+        continue;
+      }
+      await this.deps.disk().put(fileKey, bytes);
+    }
+  }
+
+  private async hasDefault(
+    connection: DatabaseConnection,
+    kind: string,
+    key: string,
+    whenField: string | null,
+    whenValue: string | null,
+  ): Promise<boolean> {
+    let query = connection.query
+      .selectFrom('printTemplates')
+      .select(['id'])
+      .where('targetKind', '=', kind)
+      .where('targetKey', '=', key)
+      .where('isDefault', '=', true);
+    query =
+      whenField === null
+        ? query.where('whenField', 'is', null)
+        : query.where('whenField', '=', whenField).where('whenValue', '=', whenValue!);
+    return Boolean(await query.executeTakeFirst());
+  }
+
+  private view(
+    row: TemplateRow,
+    revision: TemplateRow | undefined,
+  ): TemplateView {
+    return {
+      id: text(row.id),
+      targetKind: text(row.targetKind) as TemplateView['targetKind'],
+      targetKey: text(row.targetKey),
+      name: text(row.name),
+      format: text(row.format) as PrintFormat,
+      description: row.description ? text(row.description) : null,
+      active: flag(row.active),
+      isDefault: flag(row.isDefault),
+      whenField: row.whenField ? text(row.whenField) : null,
+      whenValue: row.whenValue ? text(row.whenValue) : null,
+      builtin: Boolean(row.seedKey),
+      revision: revision ? Number(revision.revision) : 0,
+      revisionId: row.currentRevisionId ? text(row.currentRevisionId) : null,
+      fileName: revision ? text(revision.fileName) : null,
+      size: revision ? Number(revision.size) : null,
+      updatedAt: iso(row.updatedAt),
+      createdAt: iso(row.createdAt),
+    };
+  }
+
+  private async rows(
+    where: { kind?: string; key?: string; activeOnly?: boolean; id?: string },
+  ): Promise<TemplateView[]> {
+    await this.seed();
+    const connection = this.connection();
+    let query = connection.query.selectFrom('printTemplates').selectAll();
+    if (where.id) query = query.where('id', '=', where.id);
+    if (where.kind) query = query.where('targetKind', '=', where.kind);
+    if (where.key) query = query.where('targetKey', '=', where.key);
+    if (where.activeOnly) query = query.where('active', '=', true);
+    const templates = (await query
+      .orderBy('targetKind')
+      .orderBy('targetKey')
+      .orderBy('name')
+      .execute()) as TemplateRow[];
+    if (!templates.length) return [];
+    const ids = templates
+      .map((row) => text(row.currentRevisionId))
+      .filter(Boolean);
+    const revisions = ids.length
+      ? ((await connection.query
+          .selectFrom('printTemplateRevisions')
+          .select(['id', 'revision', 'fileName', 'size'])
+          .where('id', 'in', ids)
+          .execute()) as TemplateRow[])
+      : [];
+    const byId = new Map(revisions.map((row) => [text(row.id), row]));
+    return templates.map((row) =>
+      this.view(row, byId.get(text(row.currentRevisionId))),
+    );
+  }
+
+  /** The templates a person sees: all to a manager, the turned-on ones to someone who may only print. */
+  async list(
+    actor: PrintActor,
+    filter: { kind?: string; key?: string } = {},
+  ): Promise<TemplateView[]> {
+    const manage = await this.can(actor, 'manage');
+    if (!manage) await this.require(actor, 'print');
+    return this.rows({ ...filter, activeOnly: !manage });
+  }
+
+  async get(actor: PrintActor, id: string): Promise<TemplateView> {
+    const manage = await this.can(actor, 'manage');
+    if (!manage) await this.require(actor, 'print');
+    const [found] = await this.rows({ id, activeOnly: !manage });
+    if (!found)
+      throw new PrintError('TEMPLATE_NOT_FOUND', `No template ${id}.`);
+    return found;
+  }
+
+  async revisions(actor: PrintActor, id: string): Promise<RevisionView[]> {
+    await this.require(actor, 'manage');
+    const [template] = await this.rows({ id });
+    if (!template)
+      throw new PrintError('TEMPLATE_NOT_FOUND', `No template ${id}.`);
+    const rows = (await this.connection()
+      .query.selectFrom('printTemplateRevisions')
+      .selectAll()
+      .where('templateId', '=', id)
+      .orderBy('revision', 'desc')
+      .execute()) as TemplateRow[];
+    return rows.map((row) => ({
+      id: text(row.id),
+      revision: Number(row.revision),
+      fileName: text(row.fileName),
+      size: Number(row.size),
+      sha256: text(row.sha256),
+      note: row.note ? text(row.note) : null,
+      createdAt: iso(row.createdAt),
+      createdById: row.createdById ? text(row.createdById) : null,
+      current: text(row.id) === template.revisionId,
+    }));
+  }
+
+  private async audit(
+    tx: DatabaseConnection,
+    action: string,
+    template: { id: string; name: string },
+    details: Record<string, unknown>,
+    fields?: Record<string, { from: unknown; to: unknown }>,
+  ): Promise<void> {
+    await this.deps.audit()?.record(tx, {
+      category: 'admin',
+      action,
+      objectType: 'print.template',
+      objectId: template.id,
+      objectLabel: template.name,
+      changes: { details, ...(fields ? { fields } : {}) },
+    });
+  }
+
+  /** The upload check against the tags the target offers, then a trial render with sample data. */
+  private async checkUpload(
+    kind: string,
+    key: string,
+    bytes: Uint8Array,
+    format: PrintFormat,
+  ) {
+    const tags = this.tags(kind, key);
+    const checked = await checkTemplate(bytes, format, tagPaths(tags));
+    // The engine itself must accept the file: a formatter it does not know fails here, by name, not on a customer's print.
+    try {
+      await this.deps.renderer.render({
+        format,
+        template: bytes,
+        data: sampleData(tags),
+        output: 'document',
+      });
+    } catch (error) {
+      if (error instanceof PrintError && error.reason === 'TEMPLATE_RENDER_FAILED')
+        throw error;
+      throw error;
+    }
+    return checked;
+  }
+
+  async create(
+    actor: PrintActor,
+    input: {
+      targetKind: string;
+      targetKey: string;
+      name: string;
+      description?: string | undefined;
+      whenField?: string | null | undefined;
+      whenValue?: string | null | undefined;
+      fileName: string;
+      bytes: Uint8Array;
+      note?: string | undefined;
+    },
+    receipt?: OperationReceipt,
+  ): Promise<TemplateView> {
+    await this.require(actor, 'manage');
+    const id = this.derived(receipt, 'template');
+    const call = receiptCall(receipt, {
+      operation: `print.templateCreate:${input.targetKind}:${input.targetKey}`,
+      input: {
+        name: input.name,
+        fileName: input.fileName,
+        size: input.bytes.length,
+        whenField: input.whenField ?? null,
+        whenValue: input.whenValue ?? null,
+      },
+    });
+    if (await replayReceipt(this.connection(), call)) return this.get(actor, id);
+    this.assertTarget(input.targetKind, input.targetKey);
+    const format = extensionOf(input.fileName);
+    const name = input.name.trim();
+    if (!name) throw new PrintError('FILE_REQUIRED', 'Give the template a name.');
+    this.assertCondition(input.targetKind, input.targetKey, input.whenField, input.whenValue);
+    const checked = await this.checkUpload(
+      input.targetKind,
+      input.targetKey,
+      input.bytes,
+      format,
+    );
+    await this.seed();
+    const connection = this.connection();
+    const taken = await connection.query
+      .selectFrom('printTemplates')
+      .select(['id'])
+      .where('targetKind', '=', input.targetKind)
+      .where('targetKey', '=', input.targetKey)
+      .where('name', '=', name)
+      .executeTakeFirst();
+    if (taken)
+      throw new PrintError('TEMPLATE_NAME_TAKEN', `${name} is already a template of this target.`);
+    const revisionId = `${id}-1`;
+    const fileKey = `print/templates/${id}/1.${format}`;
+    const now = new Date();
+    const first = !(await this.hasDefault(
+      connection,
+      input.targetKind,
+      input.targetKey,
+      input.whenField ?? null,
+      input.whenValue ?? null,
+    ));
+    await this.deps.disk().put(fileKey, input.bytes);
+    try {
+      await this.as(actor, () =>
+        transactionUnder(connection, call, async (tx) => {
+          await tx.query
+            .insertInto('printTemplates')
+            .values({
+              id,
+              targetKind: input.targetKind,
+              targetKey: input.targetKey,
+              name,
+              format,
+              description: input.description?.trim() || null,
+              active: true,
+              isDefault: first,
+              whenField: input.whenField || null,
+              whenValue: input.whenValue || null,
+              currentRevisionId: revisionId,
+              seedKey: null,
+              createdById: actor.userId,
+              createdAt: now,
+              updatedAt: now,
+            })
+            .execute();
+          await tx.query
+            .insertInto('printTemplateRevisions')
+            .values({
+              id: revisionId,
+              templateId: id,
+              revision: 1,
+              fileKey,
+              fileName: input.fileName,
+              size: checked.size,
+              sha256: checked.sha256,
+              tags: JSON.stringify(checked.tags),
+              note: input.note?.trim() || null,
+              createdById: actor.userId,
+              createdAt: now,
+            })
+            .execute();
+          await this.audit(tx, 'print.templateUpload', { id, name }, {
+            target: `${input.targetKind}:${input.targetKey}`,
+            format,
+            fileName: input.fileName,
+            size: checked.size,
+            revision: 1,
+            isDefault: first,
+          });
+        }),
+      );
+    } catch (error) {
+      await this.deps.disk().delete(fileKey).catch(() => undefined);
+      throw error;
+    }
+    return this.get(actor, id);
+  }
+
+  /** A new revision. The old one stays current until the new file is checked, stored and read back. */
+  async addRevision(
+    actor: PrintActor,
+    id: string,
+    input: { fileName: string; bytes: Uint8Array; note?: string | undefined },
+    receipt?: OperationReceipt,
+  ): Promise<TemplateView> {
+    await this.require(actor, 'manage');
+    const call = receiptCall(receipt, {
+      operation: `print.templateRevision:${id}`,
+      input: { fileName: input.fileName, size: input.bytes.length },
+    });
+    if (await replayReceipt(this.connection(), call)) return this.get(actor, id);
+    const [template] = await this.rows({ id });
+    if (!template)
+      throw new PrintError('TEMPLATE_NOT_FOUND', `No template ${id}.`);
+    const format = extensionOf(input.fileName);
+    if (format !== template.format)
+      throw new PrintError(
+        'FORMAT_MISMATCH',
+        `This template is a ${template.format.toUpperCase()}; a revision is the same format.`,
+        { expected: template.format, detected: format },
+      );
+    const checked = await this.checkUpload(
+      template.targetKind,
+      template.targetKey,
+      input.bytes,
+      format,
+    );
+    const connection = this.connection();
+    const last = await connection.query
+      .selectFrom('printTemplateRevisions')
+      .select(['revision'])
+      .where('templateId', '=', id)
+      .orderBy('revision', 'desc')
+      .executeTakeFirst<{ revision: number }>();
+    const revision = Number(last?.revision ?? 0) + 1;
+    const revisionId = this.derived(receipt, 'revision');
+    const fileKey = `print/templates/${id}/${revision}.${format}`;
+    await this.deps.disk().put(fileKey, input.bytes);
+    try {
+      // Read back what was stored: the identity of the bytes is what the revision names.
+      const stored = await this.deps.disk().getBytes(fileKey);
+      if (createHash('sha256').update(stored).digest('hex') !== checked.sha256)
+        throw new PrintError('FILE_CORRUPT', 'The stored file differs from the upload.');
+      const now = new Date();
+      await this.as(actor, () =>
+        transactionUnder(connection, call, async (tx) => {
+          await tx.query
+            .insertInto('printTemplateRevisions')
+            .values({
+              id: revisionId,
+              templateId: id,
+              revision,
+              fileKey,
+              fileName: input.fileName,
+              size: checked.size,
+              sha256: checked.sha256,
+              tags: JSON.stringify(checked.tags),
+              note: input.note?.trim() || null,
+              createdById: actor.userId,
+              createdAt: now,
+            })
+            .execute();
+          await tx.query
+            .updateTable('printTemplates')
+            .set({ currentRevisionId: revisionId, updatedAt: now })
+            .where('id', '=', id)
+            .execute();
+          await this.audit(
+            tx,
+            'print.templateRevision',
+            template,
+            { fileName: input.fileName, size: checked.size, note: input.note ?? null },
+            { revision: { from: template.revision, to: revision } },
+          );
+        }),
+      );
+    } catch (error) {
+      await this.deps.disk().delete(fileKey).catch(() => undefined);
+      throw error;
+    }
+    return this.get(actor, id);
+  }
+
+  /** Makes an older revision the current one again. Nothing is deleted. */
+  async useRevision(
+    actor: PrintActor,
+    id: string,
+    revisionId: string,
+    receipt?: OperationReceipt,
+  ): Promise<TemplateView> {
+    await this.require(actor, 'manage');
+    const call = receiptCall(receipt, {
+      operation: `print.templateUse:${id}`,
+      input: { revisionId },
+    });
+    if (await replayReceipt(this.connection(), call)) return this.get(actor, id);
+    const [template] = await this.rows({ id });
+    if (!template)
+      throw new PrintError('TEMPLATE_NOT_FOUND', `No template ${id}.`);
+    const revision = await this.connection()
+      .query.selectFrom('printTemplateRevisions')
+      .select(['id', 'revision'])
+      .where('id', '=', revisionId)
+      .where('templateId', '=', id)
+      .executeTakeFirst<{ id: string; revision: number }>();
+    if (!revision)
+      throw new PrintError('TEMPLATE_NOT_FOUND', `No revision ${revisionId}.`);
+    await this.as(actor, () =>
+      transactionUnder(this.connection(), call, async (tx) => {
+        await tx.query
+          .updateTable('printTemplates')
+          .set({ currentRevisionId: revisionId, updatedAt: new Date() })
+          .where('id', '=', id)
+          .execute();
+        await this.audit(
+          tx,
+          'print.templateRevision',
+          template,
+          { restored: true },
+          { revision: { from: template.revision, to: Number(revision.revision) } },
+        );
+      }),
+    );
+    return this.get(actor, id);
+  }
+
+  private assertCondition(
+    kind: string,
+    key: string,
+    field: string | null | undefined,
+    value: string | null | undefined,
+  ): void {
+    if (!field && !value) return;
+    if (!field || !value)
+      throw new PrintError('TARGET_MISMATCH', 'A condition names a field and a value.');
+    if (kind === 'report') {
+      if (key === 'tt99.b03' && field === 'method' && ['indirect', 'direct'].includes(value))
+        return;
+      throw new PrintError('TARGET_MISMATCH', 'This report has no such condition.');
+    }
+    const found = this.conditionFields(key).find((item) => item.field === field);
+    if (!found || !found.values.includes(value))
+      throw new PrintError('TARGET_MISMATCH', `${field} = ${value} is not a choice of ${key}.`);
+  }
+
+  async update(
+    actor: PrintActor,
+    id: string,
+    patch: {
+      name?: string | undefined;
+      description?: string | null | undefined;
+      active?: boolean | undefined;
+      isDefault?: boolean | undefined;
+      whenField?: string | null | undefined;
+      whenValue?: string | null | undefined;
+    },
+    receipt?: OperationReceipt,
+  ): Promise<TemplateView> {
+    await this.require(actor, 'manage');
+    const call = receiptCall(receipt, {
+      operation: `print.templateUpdate:${id}`,
+      input: patch,
+    });
+    if (await replayReceipt(this.connection(), call)) return this.get(actor, id);
+    const [template] = await this.rows({ id });
+    if (!template)
+      throw new PrintError('TEMPLATE_NOT_FOUND', `No template ${id}.`);
+    const connection = this.connection();
+    const set: Record<string, unknown> = { updatedAt: new Date() };
+    const fields: Record<string, { from: unknown; to: unknown }> = {};
+    const note = (name: string, from: unknown, to: unknown) => {
+      if (from !== to) fields[name] = { from, to };
+    };
+    if (patch.name !== undefined && patch.name.trim() !== template.name) {
+      const name = patch.name.trim();
+      if (!name) throw new PrintError('FILE_REQUIRED', 'Give the template a name.');
+      const taken = await connection.query
+        .selectFrom('printTemplates')
+        .select(['id'])
+        .where('targetKind', '=', template.targetKind)
+        .where('targetKey', '=', template.targetKey)
+        .where('name', '=', name)
+        .where('id', '<>', id)
+        .executeTakeFirst();
+      if (taken) throw new PrintError('TEMPLATE_NAME_TAKEN', `${name} is taken.`);
+      set.name = name;
+      note('name', template.name, name);
+    }
+    if (patch.description !== undefined) {
+      set.description = patch.description?.trim() || null;
+      note('description', template.description, set.description);
+    }
+    let whenField = template.whenField;
+    let whenValue = template.whenValue;
+    if (patch.whenField !== undefined || patch.whenValue !== undefined) {
+      whenField = patch.whenField ?? null;
+      whenValue = patch.whenValue ?? null;
+      this.assertCondition(template.targetKind, template.targetKey, whenField, whenValue);
+      set.whenField = whenField;
+      set.whenValue = whenValue;
+      note('when', `${template.whenField ?? ''}=${template.whenValue ?? ''}`, `${whenField ?? ''}=${whenValue ?? ''}`);
+    }
+    let makeDefault = patch.isDefault === true && !template.isDefault;
+    if (patch.active === false && template.active) {
+      if (template.isDefault)
+        throw new PrintError(
+          'TEMPLATE_IN_USE_AS_DEFAULT',
+          'Make another template the default before turning this one off.',
+        );
+      set.active = false;
+      note('active', true, false);
+    }
+    if (patch.active === true && !template.active) {
+      set.active = true;
+      note('active', false, true);
+    }
+    if (patch.isDefault === false && template.isDefault)
+      throw new PrintError(
+        'TEMPLATE_IN_USE_AS_DEFAULT',
+        'Choose the new default instead of removing this one.',
+      );
+    if (makeDefault) {
+      if (!(template.active || patch.active === true))
+        throw new PrintError('TEMPLATE_INACTIVE', 'A turned-off template cannot be the default.');
+      set.isDefault = true;
+      set.active = true;
+      note('isDefault', false, true);
+    }
+    // A change of condition moves the template to another group; it is the default there only if that group has none.
+    if (set.whenField !== undefined && !makeDefault) {
+      const empty = !(await this.hasDefault(
+        connection,
+        template.targetKind,
+        template.targetKey,
+        whenField,
+        whenValue,
+      ));
+      set.isDefault = empty && template.active;
+      makeDefault = false;
+      note('isDefault', template.isDefault, set.isDefault);
+    }
+    await this.as(actor, () =>
+      transactionUnder(connection, call, async (tx) => {
+        if (makeDefault) {
+          let clear = tx.query
+            .updateTable('printTemplates')
+            .set({ isDefault: false })
+            .where('targetKind', '=', template.targetKind)
+            .where('targetKey', '=', template.targetKey)
+            .where('id', '<>', id);
+          clear =
+            whenField === null
+              ? clear.where('whenField', 'is', null)
+              : clear.where('whenField', '=', whenField).where('whenValue', '=', whenValue!);
+          await clear.execute();
+        }
+        await tx.query.updateTable('printTemplates').set(set).where('id', '=', id).execute();
+        const action = fields.isDefault
+          ? 'print.templateDefault'
+          : fields.active
+            ? 'print.templateActive'
+            : 'print.templateUpdate';
+        await this.audit(tx, action, template, {}, fields);
+      }),
+    );
+    return this.get(actor, id);
+  }
+
+  async remove(
+    actor: PrintActor,
+    id: string,
+    receipt?: OperationReceipt,
+  ): Promise<void> {
+    await this.require(actor, 'manage');
+    const call = receiptCall(receipt, {
+      operation: `print.templateDelete:${id}`,
+      input: {},
+    });
+    if (await replayReceipt(this.connection(), call)) return;
+    const [template] = await this.rows({ id });
+    if (!template)
+      throw new PrintError('TEMPLATE_NOT_FOUND', `No template ${id}.`);
+    if (template.builtin)
+      throw new PrintError(
+        'TEMPLATE_BUILTIN',
+        'A template the application ships is turned off, not deleted.',
+      );
+    if (template.isDefault) {
+      // A default is one per condition (all receipts, only payments to pay...): it is kept while another template of the
+      // same condition could take over; the last one of its condition can go, and the other conditions are untouched.
+      let sameCondition = this.connection()
+        .query.selectFrom('printTemplates')
+        .select(['id'])
+        .where('targetKind', '=', template.targetKind)
+        .where('targetKey', '=', template.targetKey)
+        .where('id', '<>', id);
+      sameCondition =
+        template.whenField === null
+          ? sameCondition.where('whenField', 'is', null)
+          : sameCondition
+              .where('whenField', '=', template.whenField)
+              .where('whenValue', '=', template.whenValue!);
+      const others = await sameCondition.executeTakeFirst();
+      if (others)
+        throw new PrintError(
+          'TEMPLATE_IN_USE_AS_DEFAULT',
+          'Make another template the default before deleting this one.',
+        );
+    }
+    const revisions = (await this.connection()
+      .query.selectFrom('printTemplateRevisions')
+      .select(['fileKey'])
+      .where('templateId', '=', id)
+      .execute()) as { fileKey: string }[];
+    await this.as(actor, () =>
+      transactionUnder(this.connection(), call, async (tx) => {
+        await tx.query.deleteFrom('printTemplateRevisions').where('templateId', '=', id).execute();
+        await tx.query.deleteFrom('printTemplates').where('id', '=', id).execute();
+        await this.audit(tx, 'print.templateDelete', template, {
+          name: template.name,
+          revisions: revisions.length,
+        });
+      }),
+    );
+    for (const { fileKey } of revisions)
+      await this.deps.disk().delete(fileKey).catch(() => undefined);
+  }
+
+  /** The file of a revision (the current one by default), for "Tải mẫu gốc". */
+  async download(
+    actor: PrintActor,
+    id: string,
+    revisionId?: string,
+  ): Promise<{ key: string; fileName: string; version: string; format: PrintFormat }> {
+    await this.require(actor, 'manage');
+    const [template] = await this.rows({ id });
+    if (!template)
+      throw new PrintError('TEMPLATE_NOT_FOUND', `No template ${id}.`);
+    const row = await this.connection()
+      .query.selectFrom('printTemplateRevisions')
+      .selectAll()
+      .where('id', '=', revisionId ?? template.revisionId ?? '')
+      .where('templateId', '=', id)
+      .executeTakeFirst<TemplateRow>();
+    if (!row)
+      throw new PrintError('TEMPLATE_NOT_FOUND', 'The template has no such file.');
+    if (!(await this.deps.disk().exists(text(row.fileKey))))
+      throw new PrintError('TEMPLATE_NOT_FOUND', 'The stored file is missing.');
+    const ext = template.format;
+    return {
+      key: text(row.fileKey),
+      fileName: `${ascii(template.name) || 'mau-in'}-v${Number(row.revision)}.${ext}`,
+      version: text(row.sha256),
+      format: template.format,
+    };
+  }
+
+  // ---------------------------------------------------------- settings
+
+  async settings(actor: PrintActor): Promise<{
+    address: string;
+    phone: string;
+    email: string;
+    company: { name: string; taxId: string };
+  }> {
+    await this.require(actor, 'manage');
+    return this.settingsNow();
+  }
+
+  private async settingsNow() {
+    const row = await this.connection()
+      .query.selectFrom('printSettings')
+      .selectAll()
+      .where('id', '=', 'main')
+      .executeTakeFirst<TemplateRow>();
+    const company = await readCompanyRow(this.connection()).catch(
+      () => ({}) as Record<string, unknown>,
+    );
+    return {
+      address: text(row?.address),
+      phone: text(row?.phone),
+      email: text(row?.email),
+      company: { name: text(company.companyName), taxId: text(company.taxId) },
+    };
+  }
+
+  async updateSettings(
+    actor: PrintActor,
+    patch: { address?: string; phone?: string; email?: string },
+    receipt?: OperationReceipt,
+  ) {
+    await this.require(actor, 'manage');
+    const call = receiptCall(receipt, {
+      operation: 'print.settingsUpdate',
+      input: patch,
+    });
+    if (await replayReceipt(this.connection(), call)) return this.settingsNow();
+    const before = await this.settingsNow();
+    const next = {
+      address: (patch.address ?? before.address).trim(),
+      phone: (patch.phone ?? before.phone).trim(),
+      email: (patch.email ?? before.email).trim(),
+    };
+    if (next.address.length > 500 || next.phone.length > 64 || next.email.length > 255)
+      throw new PrintError('INVALID_SETTING', 'A value is too long.');
+    const fields: Record<string, { from: unknown; to: unknown }> = {};
+    for (const key of ['address', 'phone', 'email'] as const)
+      if (before[key] !== next[key]) fields[key] = { from: before[key], to: next[key] };
+    await this.as(actor, () =>
+      transactionUnder(this.connection(), call, async (tx) => {
+        const values = { ...next, updatedById: actor.userId, updatedAt: new Date() };
+        const updated = await tx.query
+          .updateTable('printSettings')
+          .set(values)
+          .where('id', '=', 'main')
+          .execute();
+        if (!updated.updatedCount)
+          await tx.query.insertInto('printSettings').values({ id: 'main', ...values }).execute();
+        if (Object.keys(fields).length)
+          await this.deps.audit()?.record(tx, {
+            category: 'admin',
+            action: 'print.settingsUpdate',
+            objectType: 'print.settings',
+            objectId: 'main',
+            changes: { fields },
+          });
+      }),
+    );
+    return this.settingsNow();
+  }
+
+  // ---------------------------------------------------------- printing
+
+  /** The lines every print has: the company, the header switch, who printed and when. */
+  private async common(
+    actor: PrintActor,
+    letterhead: boolean,
+  ): Promise<Record<string, unknown>> {
+    const settings = await this.settingsNow();
+    const now = new Date();
+    const parts = dateParts(now);
+    const company = letterhead
+      ? {
+          name: settings.company.name,
+          taxId: settings.company.taxId,
+          address: settings.address,
+          phone: settings.phone,
+          email: settings.email,
+        }
+      : { name: '', taxId: '', address: '', phone: '', email: '' };
+    return {
+      company,
+      letterhead,
+      printedAt: dateTimeText(now),
+      printedAtDay: parts?.day ?? '',
+      printedAtMonth: parts?.month ?? '',
+      printedAtYear: parts?.year ?? '',
+      printedBy: actor.userName ?? '',
+    };
+  }
+
+  /** The default for a record: the turned-on template whose condition matches, a conditional one before a general one. */
+  private pick(
+    templates: readonly TemplateView[],
+    data: Record<string, unknown>,
+  ): TemplateView | undefined {
+    const active = templates.filter((template) => template.active);
+    const applies = (template: TemplateView): boolean => {
+      if (!template.whenField) return true;
+      const value = data[template.whenField];
+      const held =
+        value && typeof value === 'object' ? (value as { value?: unknown }).value : value;
+      return text(held) === template.whenValue;
+    };
+    const fits = active.filter(applies);
+    return (
+      fits.find((template) => template.isDefault && template.whenField) ??
+      fits.find((template) => template.isDefault) ??
+      fits[0] ??
+      active[0]
+    );
+  }
+
+  private async templateBytes(template: TemplateView) {
+    if (!template.revisionId)
+      throw new PrintError('TEMPLATE_NOT_FOUND', 'The template has no file.');
+    const row = await this.connection()
+      .query.selectFrom('printTemplateRevisions')
+      .select(['fileKey'])
+      .where('id', '=', template.revisionId)
+      .executeTakeFirst<{ fileKey: string }>();
+    if (!row || !(await this.deps.disk().exists(row.fileKey)))
+      throw new PrintError('TEMPLATE_NOT_FOUND', 'The stored template file is missing.');
+    return this.deps.disk().getBytes(row.fileKey);
+  }
+
+  private async render(
+    template: TemplateView,
+    data: Record<string, unknown>,
+    output: 'pdf' | 'native',
+  ): Promise<RenderedFile> {
+    return this.deps.renderer.render({
+      format: template.format,
+      template: await this.templateBytes(template),
+      data,
+      output: output === 'pdf' ? 'pdf' : 'document',
+    });
+  }
+
+  private async loadDocument(
+    actor: PrintActor,
+    typeKey: string,
+    id: string,
+    labels: PrintLabels,
+  ): Promise<Record<string, unknown>> {
+    const documents = this.deps.documents();
+    const type = this.deps.registry.get(typeKey)!;
+    const record = await documents.get(
+      { authz: actor.authz, userId: actor.userId },
+      typeKey,
+      id,
+    );
+    const refs = await documents.refsFor(typeKey, [record]);
+    return documentData({ type, record, refs, labels });
+  }
+
+  /** Prints records now (one) or queues a run (several). `preview` is a manager trying a template on a real record. */
+  async printDocuments(
+    actor: PrintActor,
+    request: {
+      typeKey: string;
+      ids: readonly string[];
+      templateId?: string | undefined;
+      options: PrintOptions;
+      preview?: boolean | undefined;
+      runId?: string | undefined;
+    },
+  ): Promise<PrintResult> {
+    await this.require(actor, request.preview ? 'manage' : 'print');
+    const type = this.deps.registry.get(request.typeKey);
+    if (!type || type.kind !== 'document')
+      throw new PrintError('TARGET_UNKNOWN', `No document type ${request.typeKey}.`);
+    const ids = [...new Set(request.ids)];
+    if (!ids.length) throw new PrintError('NOTHING_TO_PRINT', 'Choose a record to print.');
+    if (ids.length > MAX_RECORDS)
+      throw new PrintError(
+        'TOO_MANY_RECORDS',
+        `A print takes at most ${MAX_RECORDS} records.`,
+        { max: MAX_RECORDS, count: ids.length },
+      );
+    const templates = await this.rows({
+      kind: 'document',
+      key: request.typeKey,
+      activeOnly: !request.preview,
+    });
+    let chosen: TemplateView | undefined;
+    if (request.templateId) {
+      chosen = templates.find((template) => template.id === request.templateId);
+      if (!chosen) {
+        const [any] = await this.rows({ id: request.templateId });
+        throw new PrintError(
+          any ? (any.active ? 'TARGET_MISMATCH' : 'TEMPLATE_INACTIVE') : 'TEMPLATE_NOT_FOUND',
+          'That template is not available for this type.',
+        );
+      }
+    }
+    if (ids.length > 1) {
+      if (request.options.output === 'native')
+        throw new PrintError('NOTHING_TO_PRINT', 'Several records are printed as one PDF.');
+      // A run: the first record is read now so a record out of the person's scope is refused before anything is queued.
+      await this.loadDocument(actor, request.typeKey, ids[0]!, request.options.labels);
+      if (!chosen && !templates.length)
+        throw new PrintError('TEMPLATE_NOT_FOUND', 'This type has no print template.');
+      return {
+        kind: 'run',
+        run: await this.queueRun(actor, {
+          runId: request.runId,
+          targetKind: 'document',
+          targetKey: request.typeKey,
+          templateId: chosen?.id ?? 'auto',
+          total: ids.length,
+          letterhead: request.options.letterhead,
+          request: { ids, labels: request.options.labels },
+        }),
+      };
+    }
+    const data = await this.loadDocument(actor, request.typeKey, ids[0]!, request.options.labels);
+    chosen ??= this.pick(templates, data);
+    if (!chosen)
+      throw new PrintError('TEMPLATE_NOT_FOUND', 'This type has no print template.');
+    const rendered = await this.render(
+      chosen,
+      { ...data, ...(await this.common(actor, request.options.letterhead)) },
+      request.options.output,
+    );
+    await this.deps.audit()?.recordStandalone({
+      category: 'export',
+      action: 'print.render',
+      objectType: request.typeKey,
+      objectId: ids[0]!,
+      objectLabel: text(data.number) || ids[0]!,
+      changes: {
+        details: {
+          template: chosen.name,
+          templateId: chosen.id,
+          revision: chosen.revision,
+          output: request.options.output,
+          letterhead: request.options.letterhead,
+          ...(request.preview ? { preview: true } : {}),
+        },
+      },
+    });
+    const name = ascii(text(data.number)) || ascii(ids[0]!) || TYPE_TITLE_FALLBACK;
+    return {
+      kind: 'file',
+      file: {
+        bytes: rendered.bytes,
+        mimeType: rendered.mimeType,
+        extension: rendered.extension,
+        fileName: `${name}.${rendered.extension}`,
+      },
+    };
+  }
+
+  // ----------------------------------------------------------- reports
+
+  private reportEngine(): ReportEngine {
+    const engine = this.deps.reports?.();
+    if (!engine)
+      throw new PrintError('TARGET_UNKNOWN', 'The accounting reports are not available.');
+    return engine;
+  }
+
+  /** The figures of a report as the person's filters ask for them: the same engine as the screen. */
+  private async reportData(
+    request: { report: string; method?: 'indirect' | 'direct' | undefined; filters: Record<string, unknown> },
+    labels: PrintLabels,
+  ): Promise<{ data: Record<string, unknown>; title: string }> {
+    const target = reportTarget(request.report);
+    if (!target) throw new PrintError('TARGET_UNKNOWN', `No report ${request.report}.`);
+    const engine = this.reportEngine();
+    const title = labels.$type?.title ?? target.key;
+    if (target.kind === 'tt99') {
+      const which = target.key.slice('tt99.'.length) as 'b01' | 'b02' | 'b03';
+      const method = request.method ?? 'indirect';
+      await engine.ensureSeeded();
+      const result = (await engine.compute(
+        'financialStatement',
+        engine.templateName(which, method),
+        request.filters,
+      )) as Parameters<typeof tt99Data>[0];
+      return {
+        data: { ...tt99Data(result, method, which === 'b01'), typeTitle: title },
+        title,
+      };
+    }
+    const result = (await engine.compute(
+      target.key as 'balanceSheet' | 'profitAndLoss' | 'cashFlow',
+      undefined,
+      request.filters,
+    )) as Parameters<typeof treeData>[0];
+    // The browser sends the screen's own words for the rows that are not accounts, by the server's English label.
+    const words = labels.rowLabel ?? {};
+    return {
+      data: {
+        ...treeData(result, (row) =>
+          row.kind === 'account'
+            ? [row.number, row.name].filter(Boolean).join(' ')
+            : (words[row.label] ?? row.label)),
+        typeTitle: title,
+      },
+      title,
+    };
+  }
+
+  /** Whether the person may read the accounting reports (the screens' own check). */
+  private async mayReadReports(actor: PrintActor): Promise<boolean> {
+    return actor.authz.can({
+      resource: { type: 'settings', id: 'accounting.reports' },
+      action: 'view',
+    });
+  }
+
+  async printReport(
+    actor: PrintActor,
+    request: {
+      report: string;
+      method?: 'indirect' | 'direct' | undefined;
+      filters: Record<string, unknown>;
+      templateId?: string | undefined;
+      options: PrintOptions;
+      preview?: boolean | undefined;
+      background?: boolean | undefined;
+      runId?: string | undefined;
+    },
+  ): Promise<PrintResult> {
+    await this.require(actor, request.preview ? 'manage' : 'print');
+    if (!(await this.mayReadReports(actor)))
+      throw new PrintError('PRINT_DENIED', 'Needs accounting.reports view.');
+    const target = reportTarget(request.report);
+    if (!target) throw new PrintError('TARGET_UNKNOWN', `No report ${request.report}.`);
+    const templates = await this.rows({
+      kind: 'report',
+      key: request.report,
+      activeOnly: !request.preview,
+    });
+    let chosen: TemplateView | undefined;
+    if (request.templateId) {
+      chosen = templates.find((template) => template.id === request.templateId);
+      if (!chosen)
+        throw new PrintError('TEMPLATE_NOT_FOUND', 'That template is not available for this report.');
+    }
+    if (request.background) {
+      if (request.options.output === 'native')
+        throw new PrintError('NOTHING_TO_PRINT', 'A background print is a PDF.');
+      return {
+        kind: 'run',
+        run: await this.queueRun(actor, {
+          runId: request.runId,
+          targetKind: 'report',
+          targetKey: request.report,
+          templateId: chosen?.id ?? 'auto',
+          total: 1,
+          letterhead: request.options.letterhead,
+          request: {
+            report: request.report,
+            method: request.method,
+            filters: request.filters,
+            labels: request.options.labels,
+          },
+        }),
+      };
+    }
+    const { data } = await this.reportData(request, request.options.labels);
+    chosen ??= this.pick(templates, data);
+    if (!chosen) throw new PrintError('TEMPLATE_NOT_FOUND', 'This report has no print template.');
+    const rendered = await this.render(
+      chosen,
+      { ...data, ...(await this.common(actor, request.options.letterhead)) },
+      request.options.output,
+    );
+    await this.deps.audit()?.recordStandalone({
+      category: 'export',
+      action: 'print.render',
+      objectType: 'print.report',
+      objectId: request.report,
+      objectLabel: chosen.name,
+      changes: {
+        details: {
+          template: chosen.name,
+          templateId: chosen.id,
+          revision: chosen.revision,
+          output: request.options.output,
+          letterhead: request.options.letterhead,
+          filters: request.filters,
+          ...(request.preview ? { preview: true } : {}),
+        },
+      },
+    });
+    return {
+      kind: 'file',
+      file: {
+        bytes: rendered.bytes,
+        mimeType: rendered.mimeType,
+        extension: rendered.extension,
+        fileName: `${ascii(request.report)}.${rendered.extension}`,
+      },
+    };
+  }
+
+  // -------------------------------------------------------------- runs
+
+  private runView(row: TemplateRow): RunView {
+    return {
+      id: text(row.id),
+      status: text(row.status) as RunView['status'],
+      targetKind: text(row.targetKind) as RunView['targetKind'],
+      targetKey: text(row.targetKey),
+      total: row.total === null || row.total === undefined ? null : Number(row.total),
+      processed: Number(row.processed ?? 0),
+      fileName: row.fileName ? text(row.fileName) : null,
+      message: row.message ? text(row.message) : null,
+      createdAt: iso(row.createdAt),
+      finishedAt: row.finishedAt ? iso(row.finishedAt) : null,
+    };
+  }
+
+  private identityOf(actor: PrintActor) {
+    const identity = actor.authz.identity;
+    if (identity.keyScope)
+      throw new PrintError(
+        'PRINT_DENIED',
+        'A print of many records runs in the background and needs a session or an unscoped key.',
+      );
+    return {
+      principal: { ...identity.principal },
+      ...(identity.subjects ? { subjects: [...identity.subjects] } : {}),
+    };
+  }
+
+  private async queueRun(
+    actor: PrintActor,
+    input: {
+      runId: string | undefined;
+      targetKind: 'document' | 'report';
+      targetKey: string;
+      templateId: string;
+      total: number;
+      letterhead: boolean;
+      request: Record<string, unknown>;
+    },
+  ): Promise<RunView> {
+    const connection = this.connection();
+    const id = input.runId ?? `run-${this.id()}`;
+    const existing = await connection.query
+      .selectFrom('printRuns')
+      .selectAll()
+      .where('id', '=', id)
+      .executeTakeFirst<TemplateRow>();
+    if (existing) {
+      if (text(existing.userId) !== actor.userId)
+        throw new PrintError('RUN_NOT_FOUND', 'No such run.');
+      await this.deps.dispatch?.(id);
+      return this.runView(existing);
+    }
+    await connection.query
+      .insertInto('printRuns')
+      .values({
+        id,
+        userId: actor.userId,
+        userName: actor.userName ?? null,
+        status: 'queued',
+        targetKind: input.targetKind,
+        targetKey: input.targetKey,
+        templateId: input.templateId,
+        revisionId: 'auto',
+        withLetterhead: input.letterhead,
+        request: JSON.stringify({
+          ...input.request,
+          identity: this.identityOf(actor),
+          account: actor.account ?? null,
+        }),
+        total: input.total,
+        processed: 0,
+        createdAt: new Date(),
+      })
+      .execute();
+    if (this.deps.dispatch) await this.deps.dispatch(id);
+    else void this.runNow(id);
+    return this.runView(
+      (await connection.query
+        .selectFrom('printRuns')
+        .selectAll()
+        .where('id', '=', id)
+        .executeTakeFirst<TemplateRow>())!,
+    );
+  }
+
+  /** A person's own run, for the screen that follows it. */
+  async run(actor: PrintActor, id: string): Promise<RunView> {
+    const row = await this.connection()
+      .query.selectFrom('printRuns')
+      .selectAll()
+      .where('id', '=', id)
+      .where('userId', '=', actor.userId)
+      .executeTakeFirst<TemplateRow>();
+    if (!row) throw new PrintError('RUN_NOT_FOUND', 'No such run.');
+    return this.runView(row);
+  }
+
+  async runFile(
+    actor: PrintActor,
+    id: string,
+  ): Promise<{ key: string; fileName: string; version: string }> {
+    const row = await this.connection()
+      .query.selectFrom('printRuns')
+      .selectAll()
+      .where('id', '=', id)
+      .where('userId', '=', actor.userId)
+      .executeTakeFirst<TemplateRow>();
+    if (!row) throw new PrintError('RUN_NOT_FOUND', 'No such run.');
+    if (text(row.status) !== 'done' || !row.fileKey)
+      throw new PrintError('RUN_NOT_READY', 'The file is not ready.');
+    if (!(await this.deps.disk().exists(text(row.fileKey))))
+      throw new PrintError('RUN_NOT_FOUND', 'The file has been removed.');
+    return {
+      key: text(row.fileKey),
+      fileName: text(row.fileName),
+      version: `${text(row.id)}-${iso(row.finishedAt)}`,
+    };
+  }
+
+  /** Runs a queued run in this process. Safe to call again: only the process that claims the row works on it. */
+  async runNow(id: string, report?: (percent: number) => void): Promise<void> {
+    const connection = this.connection();
+    const claimed = await connection.query
+      .updateTable('printRuns')
+      .set({ status: 'running', startedAt: new Date() })
+      .where('id', '=', id)
+      .where('status', '=', 'queued')
+      .execute();
+    if (!claimed.updatedCount) return;
+    const row = (await connection.query
+      .selectFrom('printRuns')
+      .selectAll()
+      .where('id', '=', id)
+      .executeTakeFirst<TemplateRow>())!;
+    const fail = async (message: string) => {
+      await connection.query
+        .updateTable('printRuns')
+        .set({ status: 'failed', message: message.slice(0, 900), finishedAt: new Date() })
+        .where('id', '=', id)
+        .execute();
+    };
+    try {
+      const request = json<{
+        ids?: string[];
+        report?: string;
+        method?: 'indirect' | 'direct';
+        filters?: Record<string, unknown>;
+        labels?: PrintLabels;
+        identity?: { principal: { type: string; id: string }; subjects?: { type: string; id: string }[] };
+        account?: string | null;
+      }>(row.request, {});
+      const authorization = this.deps.authorization?.();
+      if (!authorization || !request.identity) throw new Error('The run has no identity to run with.');
+      const actor: PrintActor = {
+        authz: authorization.for(request.identity),
+        userId: text(row.userId),
+        ...(row.userName ? { userName: text(row.userName) } : {}),
+        ...(request.account ? { account: request.account } : {}),
+      };
+      const options: PrintOptions = {
+        output: 'pdf',
+        letterhead: flag(row.withLetterhead),
+        labels: request.labels ?? {},
+      };
+      const parts: Buffer[] = [];
+      const total = Number(row.total ?? 1);
+      if (text(row.targetKind) === 'document') {
+        const ids = request.ids ?? [];
+        for (const [index, recordId] of ids.entries()) {
+          const result = await this.as(actor, () =>
+            this.printDocuments(actor, {
+              typeKey: text(row.targetKey),
+              ids: [recordId],
+              ...(text(row.templateId) !== 'auto' ? { templateId: text(row.templateId) } : {}),
+              options,
+            }),
+          );
+          if (result.kind === 'file') parts.push(result.file.bytes);
+          await connection.query
+            .updateTable('printRuns')
+            .set({ processed: index + 1 })
+            .where('id', '=', id)
+            .execute();
+          report?.(Math.round(((index + 1) / total) * 90));
+          // Another request gets in between two records (the converter is a child process, the data reads are not).
+          await new Promise<void>((resolve) => setImmediate(resolve));
+        }
+      } else {
+        const result = await this.as(actor, () =>
+          this.printReport(actor, {
+            report: request.report ?? text(row.targetKey),
+            method: request.method,
+            filters: request.filters ?? {},
+            ...(text(row.templateId) !== 'auto' ? { templateId: text(row.templateId) } : {}),
+            options,
+          }),
+        );
+        if (result.kind === 'file') parts.push(result.file.bytes);
+      }
+      if (!parts.length) throw new PrintError('NOTHING_TO_PRINT', 'Nothing was printed.');
+      const merged = await this.deps.renderer.mergePdf(parts);
+      const fileKey = `print/runs/${id}.pdf`;
+      await this.deps.disk().put(fileKey, merged);
+      await connection.query
+        .updateTable('printRuns')
+        .set({
+          status: 'done',
+          processed: total,
+          fileKey,
+          fileName: `${ascii(text(row.targetKey))}-${parts.length}-ban.pdf`,
+          finishedAt: new Date(),
+        })
+        .where('id', '=', id)
+        .execute();
+      report?.(100);
+    } catch (error) {
+      this.deps.logger?.warn({ err: error, runId: id }, 'print: a run failed');
+      await fail(
+        error instanceof PrintError
+          ? `${error.reason}: ${error.message}`
+          : error instanceof Error
+            ? error.message
+            : String(error),
+      );
+    }
+  }
+
+  /** The hourly sweep: runs a process left `running` go back to the queue, old runs lose their file. */
+  async sweep(): Promise<{ requeued: number; removed: number }> {
+    const connection = this.connection();
+    const stuck = (await connection.query
+      .selectFrom('printRuns')
+      .select(['id'])
+      .where('status', '=', 'running')
+      .where('startedAt', '<', new Date(Date.now() - STUCK_RUN_MS))
+      .execute()) as { id: string }[];
+    for (const { id } of stuck) {
+      await connection.query
+        .updateTable('printRuns')
+        .set({ status: 'queued', processed: 0 })
+        .where('id', '=', id)
+        .where('status', '=', 'running')
+        .execute();
+      await this.deps.dispatch?.(id);
+    }
+    const old = (await connection.query
+      .selectFrom('printRuns')
+      .select(['id', 'fileKey'])
+      .where('createdAt', '<', new Date(Date.now() - RUN_FILE_DAYS * 86_400_000))
+      .execute()) as { id: string; fileKey: string | null }[];
+    for (const run of old) {
+      if (run.fileKey) await this.deps.disk().delete(run.fileKey).catch(() => undefined);
+      await connection.query.deleteFrom('printRuns').where('id', '=', run.id).execute();
+    }
+    return { requeued: stuck.length, removed: old.length };
+  }
+
+  /** Whether an id is shaped like one the routes accept (a guard for the run id a client sends back). */
+  static validId(value: string): boolean {
+    return ID.test(value);
+  }
+}
+
+function extensionOf(fileName: string): PrintFormat {
+  const ext = path.extname(fileName).toLowerCase();
+  if (ext === '.docx') return 'docx';
+  if (ext === '.xlsx') return 'xlsx';
+  throw new PrintError(
+    'FILE_FORMAT_UNSUPPORTED',
+    'A template is a .docx (Word) or .xlsx (Excel) file.',
+  );
+}
+
+export const printServiceToken: ServiceToken<PrintService> =
+  createServiceToken<PrintService>('erp2.print');

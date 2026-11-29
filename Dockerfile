@@ -118,6 +118,14 @@ ENV NODE_ENV=production \
     APP_SERVER_PORT=13000 \
     APP_CONFIG_FILE=/app/config.yml
 
+# "In theo mẫu" turns Word and Excel templates into PDF with LibreOffice (Writer for .docx, Calc for .xlsx), joins several
+# PDFs with pdfunite (poppler-utils), and needs fonts with Vietnamese diacritics (Liberation stands in for Times New
+# Roman, Arial and Courier). Without them printing to PDF fails with CONVERTER_MISSING. See .agents/rules/print.md.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libreoffice-writer-nogui libreoffice-calc-nogui poppler-utils \
+        fonts-liberation fonts-dejavu-core \
+    && rm -rf /var/lib/apt/lists/*
+
 # The runtime takes the directory above `dist` as its deployment root, so storage resolves to /app/storage.
 WORKDIR /app
 COPY --from=dist --chown=node:node /src/${APP_DIR}/dist/ ./dist/

@@ -29,6 +29,8 @@ export const SETTINGS_MODULES = [
   'notifications',
   // The company, Accounts Settings and the chart loader (System settings › Kế toán).
   'accounting',
+  // Print templates and print settings (System settings › Mẫu in); a print of a record stays in that type's module.
+  'print',
 ] as const;
 export type SettingsModule = (typeof SETTINGS_MODULES)[number];
 
@@ -55,6 +57,7 @@ const ROUTE_MODULES: readonly (readonly [string, SettingsModule])[] = [
   ['/api/backgroundJobs', 'jobs'],
   ['/api/notificationSettings', 'notifications'],
   ['/api/accounting', 'accounting'],
+  ['/api/print', 'print'],
 ];
 
 const settings = (module: SettingsModule): AuditPlace => ({
