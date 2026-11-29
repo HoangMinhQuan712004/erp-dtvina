@@ -14,6 +14,7 @@ import * as accountingB15 from './accounting-b15/en-US.js';
 import * as accountingB16 from './accounting-b16/en-US.js';
 import * as accountingB16Ui from './accounting-b16-ui/en-US.js';
 import * as accountingPeriod from './accounting-period/en-US.js';
+import * as accountingB16P2 from './accounting-b16-p2/en-US.js';
 import * as accountingDoc from './accounting-doc/en-US.js';
 import * as accountingInvoice from './accounting-invoice/en-US.js';
 import * as accountingOpening from './accounting-opening/en-US.js';
@@ -700,7 +701,10 @@ const enUS = {
   catalogList: catalogList.messages,
   accountingReconciliation: accountingPayment.reconciliation,
   accountingBank: accountingB15Ui.messages,
-  financial: accountingB16Ui.financial,
+  financial: { ...accountingB16Ui.financial, ...accountingB16P2.financial },
+  vatReturn: accountingB16P2.vatReturn,
+  auditBooks: accountingB16P2.auditBooks,
+  analysis: accountingB16P2.analysis,
   accountingReports: accountingReports.messages,
   accountingDocument: {
     ledger: {
@@ -2005,6 +2009,7 @@ const enUS = {
       ...accountingB13.errors,
       ...accountingB14.errors,
       ...accountingB15.errors,
+      ...accountingB16P2.errors,
       ...accountingB16.errors,
       ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED:
         'The payment has less unallocated than the amount taken.',

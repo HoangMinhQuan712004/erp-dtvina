@@ -1,0 +1,286 @@
+import { useTranslation } from '@nocobase/i18n/client';
+import { ChevronLeftIcon, ChevronRightIcon, UsersRoundIcon } from 'lucide-react';
+import { useMemo, type ReactElement } from 'react';
+import { Link, useResolvedPath } from 'react-router';
+
+import { FilterChip, type ReportFilter } from '#components/accounting-report/filter-bar';
+import { ChipList, ChipPicker, Segmented, SwitchFilter } from '#components/accounting-report/filters';
+import { useReportFormat } from '#components/accounting-report/format';
+import { ReportGrid, type GridColumn } from '#components/accounting-report/report-grid';
+import { ReportPage, ReportState } from '#components/accounting-report/report-frame';
+import { ReportToolbar } from '#components/accounting-report/report-toolbar';
+import { Button } from '#components/ui/button';
+import { usePeriodPresets } from '#components/data-table';
+import { DateRangeField } from '#components/date-range-panel';
+import { useFinancialRead } from '../financial/use-financial.js';
+import { PARTY_SOURCE } from '../reports/model.js';
+
+import { thisMonth } from '../audit/audit-model.js';
+import { useUrlParams } from './use-url-params.js';
+
+interface Row {
+  readonly party: string;
+  readonly name: string | null;
+  readonly opening: number;
+  readonly debit: number;
+  readonly credit: number;
+  readonly closing: number;
+  readonly invoiced: number;
+  readonly paid: number;
+  readonly returned: number;
+}
+
+interface Result {
+  readonly rows: readonly Row[];
+  readonly total: Omit<Row, 'party' | 'name'>;
+  readonly count: number;
+  readonly page: number;
+  readonly pageCount: number;
+}
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/u;
+
+/**
+ * R20, "Tổng hợp công nợ theo đối tượng" (ERPNext `customer_ledger_summary`, `supplier_ledger_summary` and `trial_balance_for_party` in
+ * one): for each customer or supplier the opening balance, what was invoiced, paid and returned, the debit and credit and the closing
+ * balance. The server pages the parties (500 a page) and gives the total of all of them; a party opens its ledger.
+ */
+export function PartySummaryPage(): ReactElement {
+  const { t } = useTranslation();
+  const format = useReportFormat();
+  const url = useUrlParams();
+  const presets = usePeriodPresets({ periodGroups: ['past', 'current'] });
+  const month = thisMonth();
+  const partyType = url.text('partyType') === 'supplier' ? 'supplier' : 'customer';
+  const from = DAY.test(url.text('from')) ? url.text('from') : month.from;
+  const to = DAY.test(url.text('to')) ? url.text('to') : month.to;
+  const parties = url.list('parties');
+  const costCenters = url.list('costCenters');
+  const partiesKey = parties.join(',');
+  const centersKey = costCenters.join(',');
+  const hideZero = url.flag('hideZero');
+  const page = Math.max(1, Number(url.text('page')) || 1);
+  const here = useResolvedPath('.').pathname;
+  const ledger = here.replace(/\/[^/]+\/?$/u, '/party-ledger');
+  const body = useMemo(
+    () => ({
+      partyType,
+      from,
+      to,
+      page,
+      ...(partiesKey ? { parties: partiesKey.split(',') } : {}),
+      ...(centersKey ? { costCenters: centersKey.split(',') } : {}),
+      ...(hideZero ? { hideZero: true } : {}),
+    }),
+    [partyType, from, to, page, partiesKey, centersKey, hideZero],
+  );
+  const read = useFinancialRead<Result>('accounting/reports/partySummary', body);
+  const result = read.data;
+  const source = PARTY_SOURCE[partyType];
+  const partyNoun = t(`analysis.partySummary.party.${partyType}`);
+
+  const columns: GridColumn<Row>[] = [
+    {
+      key: 'party',
+      header: partyNoun,
+      title: true,
+      total: t('analysis.total'),
+      cell: (row) => (
+        <Link
+          to={`${ledger}?${new URLSearchParams({ from, to, partyType, parties: row.party })}`}
+          data-slot='party-link'
+          className='inline-flex pointer-coarse:min-h-11 items-center underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-ring'
+        >
+          {row.name ?? row.party}
+        </Link>
+      ),
+    },
+    ...(['opening', 'invoiced', 'paid', 'returned', 'debit', 'credit', 'closing'] as const).map(
+      (key): GridColumn<Row> => ({
+        key,
+        header: t(`analysis.partySummary.col.${key}`),
+        align: 'end',
+        total: result ? format.money(result.total[key]) : '',
+        cell: (row) => (key === 'closing' ? <span className='font-semibold'>{format.money(row[key])}</span> : format.money(row[key])),
+      }),
+    ),
+  ];
+
+  const secondary: ReportFilter[] = [
+    {
+      key: 'parties',
+      label: partyNoun,
+      control: (
+        <ChipPicker
+          label={partyNoun}
+          noun={partyNoun.toLocaleLowerCase()}
+          source={source}
+          ids={parties}
+          onChange={(ids) => url.set({ parties: ids, page: '' })}
+          icon={UsersRoundIcon}
+          fill
+          addText={t('analysis.partySummary.addParty', { name: partyNoun.toLocaleLowerCase() })}
+        />
+      ),
+      on: parties.length > 0,
+      chips: (
+        <ChipList
+          label={partyNoun}
+          named
+          source={source}
+          ids={parties}
+          onChange={(ids) => url.set({ parties: ids, page: '' })}
+          className='contents'
+        />
+      ),
+    },
+    {
+      key: 'costCenters',
+      label: t('analysis.dimension.costCenter'),
+      control: (
+        <ChipPicker
+          label={t('analysis.dimension.costCenter')}
+          noun={t('analysis.dimension.costCenter').toLocaleLowerCase()}
+          source='accounting/options/costCenter'
+          ids={costCenters}
+          onChange={(ids) => url.set({ costCenters: ids, page: '' })}
+          icon={UsersRoundIcon}
+          fill
+          addText={t('analysis.filters.addValue', { name: t('analysis.dimension.costCenter') })}
+        />
+      ),
+      on: costCenters.length > 0,
+      chips: (
+        <ChipList
+          label={t('analysis.dimension.costCenter')}
+          named
+          source='accounting/options/costCenter'
+          ids={costCenters}
+          onChange={(ids) => url.set({ costCenters: ids, page: '' })}
+          className='contents'
+        />
+      ),
+    },
+    {
+      key: 'hideZero',
+      kind: 'switch',
+      toggle: { label: t('analysis.partySummary.hideZeroChip'), set: (value) => url.set({ hideZero: value, page: '' }), value: hideZero },
+      label: t('analysis.partySummary.hideZero'),
+      hint: t('analysis.partySummary.hideZeroHint'),
+      control: (
+        <SwitchFilter
+          label={t('analysis.partySummary.hideZero')}
+          checked={hideZero}
+          onChange={(value) => url.set({ hideZero: value, page: '' })}
+        />
+      ),
+      on: hideZero,
+      chips: <FilterChip label='' text={t('analysis.partySummary.hideZeroChip')} onRemove={() => url.set({ hideZero: false, page: '' })} />,
+    },
+  ];
+
+  const go = (next: number) => url.set({ page: next <= 1 ? '' : String(next) });
+
+  return (
+    <ReportPage
+      title={t('analysis.partySummary.title')}
+      description={t('analysis.partySummary.description')}
+      icon={UsersRoundIcon}
+      readings={['opening', 'invoiced', 'closing'].map((term) => ({
+        term: t(`analysis.partySummary.reading.${term}`),
+        meaning: t(`analysis.partySummary.reading.${term}Meaning`),
+      }))}
+      exporting={null}
+      filterBar={
+        <ReportToolbar
+          viewsId='accounting.reports.partySummary.views'
+          main={
+            <div className='flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center'>
+              <Segmented
+                label={t('analysis.partySummary.partyType')}
+                value={partyType}
+                options={[
+                  { value: 'customer', label: t('analysis.partySummary.party.customer') },
+                  { value: 'supplier', label: t('analysis.partySummary.party.supplier') },
+                ]}
+                onChange={(value) => url.set({ partyType: value === 'customer' ? '' : value, parties: [], page: '' })}
+              />
+              <DateRangeField
+                className='w-full sm:w-72 max-sm:[&_button>svg:first-child]:hidden'
+                label={t('accountingReports.filters.range')}
+                from={from}
+                to={to}
+                presets={presets}
+                onChange={(start, end) => {
+                  if (start && end) url.set({ from: start, to: end, page: '' });
+                }}
+              />
+            </div>
+          }
+          filters={secondary}
+          filtered={
+            partyType !== 'customer' ||
+            from !== month.from ||
+            to !== month.to ||
+            parties.length > 0 ||
+            costCenters.length > 0 ||
+            hideZero
+          }
+          onClear={url.clear}
+        />
+      }
+    >
+      <ReportState
+        report={read}
+        showing={Boolean(result)}
+        empty={read.status === 'ready' && (result?.rows.length ?? 0) === 0}
+        emptyTitle={t('analysis.partySummary.emptyTitle')}
+        summary={t('analysis.partySummary.emptyText')}
+        onClearFilters={url.clear}
+      >
+        {result ? (
+          <div className='flex min-w-0 flex-col gap-3'>
+            <ReportGrid
+              caption={t('analysis.partySummary.title')}
+              columns={columns}
+              rows={result.rows}
+              rowKey={(row) => row.party}
+              hasTotal
+            />
+            {result.pageCount > 1 ? (
+              <nav
+                aria-label={t('analysis.partySummary.pages')}
+                data-slot='party-pages'
+                className='flex items-center justify-between gap-3'
+              >
+                <Button
+                  type='button'
+                  variant='outline'
+                  disabled={result.page <= 1}
+                  className='min-h-11 sm:min-h-9'
+                  onClick={() => go(result.page - 1)}
+                >
+                  <ChevronLeftIcon aria-hidden />
+                  {t('analysis.partySummary.previous')}
+                </Button>
+                <span className='text-sm text-muted-foreground tabular-nums'>
+                  {t('analysis.partySummary.pageOf', { page: result.page, count: result.pageCount, total: result.count })}
+                </span>
+                <Button
+                  type='button'
+                  variant='outline'
+                  disabled={result.page >= result.pageCount}
+                  className='min-h-11 sm:min-h-9'
+                  onClick={() => go(result.page + 1)}
+                >
+                  {t('analysis.partySummary.next')}
+                  <ChevronRightIcon aria-hidden />
+                </Button>
+              </nav>
+            ) : null}
+          </div>
+        ) : null}
+      </ReportState>
+    </ReportPage>
+  );
+}

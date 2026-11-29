@@ -68,6 +68,14 @@ export const CASH_FLOW_ROUTE = page(
   ArrowRightLeftIcon,
   () => import('./statement-page.js').then((m) => ({ default: m.CashFlowPage })),
 );
+/** R16, "Lãi gộp và lãi ròng": the seeded template of the profit and loss run on the form of B02 (it sits in the group of profits). */
+export const GROSS_NET_ROUTE = page(
+  'accountingGrossNet',
+  'reports/gross-net',
+  'grossNet',
+  TrendingUpIcon,
+  () => import('./tt99-page.js').then((m) => ({ default: m.GrossNetPage })),
+);
 export const TT99_B01_ROUTE = page(
   'accountingTt99B01',
   'reports/tt99-b01',

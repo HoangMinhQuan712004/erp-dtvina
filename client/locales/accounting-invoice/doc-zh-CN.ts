@@ -2,6 +2,7 @@
 
 export const doc = {
   chargesLine: '商品 {{item}}，税行 {{tax}}：{{taxable}} × {{rate}}% = {{amount}}',
+  notDeductible: '否',
   datePlaceholder: '选择日期',
   dueBeyond:
     '到期日比付款条款多出 {{days}} 天，条款允许到 {{date}}。可以保存草稿，但只有信用管控人员可保留此日期。',
@@ -28,6 +29,7 @@ export const doc = {
     percent: '折扣 %',
     amount: '金额',
     addDeduct: '加或减',
+    vatDeductible: '可抵扣',
     chargeType: '计算方式',
     account: '科目',
     taxAmount: '税额',

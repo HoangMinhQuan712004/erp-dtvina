@@ -5,6 +5,12 @@ import type {
 import {
   BookOpenText,
   Hourglass,
+  Layers3,
+  Percent,
+  ShieldAlert,
+  FileCheck2,
+  ListOrdered,
+  TrendingUp,
   ReceiptText,
   Scale,
   UsersRound,
@@ -12,7 +18,7 @@ import {
 } from 'lucide-react';
 
 import { BANK_REPORT_ROUTE } from '../bank/routes.js';
-import { FINANCIAL_REPORT_GROUPS } from '../financial/routes.js';
+import { FINANCIAL_REPORT_GROUPS, GROSS_NET_ROUTE } from '../financial/routes.js';
 
 type Loader = () => Promise<{ default: () => React.ReactElement }>;
 
@@ -41,7 +47,7 @@ export const REPORT_ROUTE_NAMES = {
   taxStatement: 'accountingTaxStatement',
 } as const;
 
-const vouchers = (
+export const vouchers = (
   name: string,
 ): readonly { name: string; path: string; titleKey: string; load: Loader }[] => [
   {
@@ -175,6 +181,96 @@ export const TAX_STATEMENT_ROUTE = report(
   true,
 );
 
+/**
+ * Pages of the second half of B16 (VAT return, day book, ledger check, dimension reports, ratios, party summary). The title of the
+ * menu is `<title>` itself; `withVouchers` gives the page the voucher drawers its figures open.
+ */
+function analysis(
+  name: string,
+  path: string,
+  title: string,
+  icon: LucideIcon,
+  load: Loader,
+  withVouchers: boolean,
+): AppClientRouteDefinition {
+  return {
+    name,
+    path,
+    auth: 'required',
+    authz: REPORTS_VIEW,
+    navigation: { title, icon },
+    breadcrumb: { title },
+    componentLoader: load,
+    ...(withVouchers
+      ? {
+          children: vouchers(name).map((voucher) => ({
+            name: voucher.name,
+            path: voucher.path,
+            presentation: { kind: 'drawer' as const, title: voucher.titleKey },
+            componentLoader: voucher.load,
+          })),
+        }
+      : {}),
+  };
+}
+
+export const VAT_RETURN_ROUTE = analysis(
+  'accountingVatReturn',
+  'reports/vat-return',
+  'vatReturn.menu',
+  FileCheck2,
+  () => import('../vat-return/vat-return-page.js').then((m) => ({ default: m.VatReturnPage })),
+  true,
+);
+export const DAY_BOOK_ROUTE = analysis(
+  'accountingDayBook',
+  'reports/day-book',
+  'auditBooks.dayBook.menu',
+  ListOrdered,
+  () => import('../audit/day-book-page.js').then((m) => ({ default: m.DayBookPage })),
+  true,
+);
+export const AUDIT_ROUTE = analysis(
+  'accountingAuditBooks',
+  'reports/audit-books',
+  'auditBooks.audit.menu',
+  ShieldAlert,
+  () => import('../audit/audit-page.js').then((m) => ({ default: m.AuditPage })),
+  true,
+);
+export const DIMENSION_BALANCE_ROUTE = analysis(
+  'accountingDimensionBalance',
+  'reports/dimension-balance',
+  'analysis.dimensionBalance.menu',
+  Layers3,
+  () => import('../analysis/dimension-balance-page.js').then((m) => ({ default: m.DimensionBalancePage })),
+  false,
+);
+export const PROFITABILITY_ROUTE = analysis(
+  'accountingProfitability',
+  'reports/profitability',
+  'analysis.profitability.menu',
+  TrendingUp,
+  () => import('../analysis/profitability-page.js').then((m) => ({ default: m.ProfitabilityPage })),
+  false,
+);
+export const RATIOS_ROUTE = analysis(
+  'accountingRatios',
+  'reports/ratios',
+  'analysis.ratios.menu',
+  Percent,
+  () => import('../analysis/ratios-page.js').then((m) => ({ default: m.RatiosPage })),
+  false,
+);
+export const PARTY_SUMMARY_ROUTE = analysis(
+  'accountingPartySummary',
+  'reports/party-summary',
+  'analysis.partySummary.menu',
+  UsersRound,
+  () => import('../analysis/party-summary-page.js').then((m) => ({ default: m.PartySummaryPage })),
+  false,
+);
+
 /** The "Báo cáo" heading of the Kế toán module. */
 export const ACCOUNTING_REPORTS_GROUP: AppClientRouteDefinition = {
   name: 'accountingReports',
@@ -183,13 +279,34 @@ export const ACCOUNTING_REPORTS_GROUP: AppClientRouteDefinition = {
   children: [
     GENERAL_LEDGER_ROUTE,
     TRIAL_BALANCE_ROUTE,
-    AGING_RECEIVABLE_ROUTE,
-    AGING_PAYABLE_ROUTE,
-    PARTY_LEDGER_ROUTE,
-    TAX_STATEMENT_ROUTE,
     BANK_REPORT_ROUTE,
-    // The statements of the account tree and the TT99 forms: two folds of their own (shell.md, "Nhóm Kế toán").
-    ...FINANCIAL_REPORT_GROUPS,
+    // Folds of their own (shell.md, "Nhóm Kế toán"): the debts, the tax, the statements, the profits, the checks of the books.
+    {
+      name: 'accountingPartyReports',
+      navigation: { title: 'analysis.groups.party' },
+      children: [AGING_RECEIVABLE_ROUTE, AGING_PAYABLE_ROUTE, PARTY_LEDGER_ROUTE, PARTY_SUMMARY_ROUTE],
+    },
+    {
+      name: 'accountingTaxReports',
+      navigation: { title: 'analysis.groups.tax' },
+      children: [TAX_STATEMENT_ROUTE, VAT_RETURN_ROUTE],
+    },
+    // The statements of the account tree take the gross and net profit (R16) and the ratios (R15), as ERPNext's "Financial Statements".
+    ...FINANCIAL_REPORT_GROUPS.map((group) =>
+      group.name === 'accountingFinancialReports'
+        ? { ...group, children: [...(group.children ?? []), GROSS_NET_ROUTE, RATIOS_ROUTE] }
+        : group,
+    ),
+    {
+      name: 'accountingAnalysisReports',
+      navigation: { title: 'analysis.groups.analysis' },
+      children: [PROFITABILITY_ROUTE, DIMENSION_BALANCE_ROUTE],
+    },
+    {
+      name: 'accountingBookChecks',
+      navigation: { title: 'analysis.groups.books' },
+      children: [DAY_BOOK_ROUTE, AUDIT_ROUTE],
+    },
   ],
 };
 

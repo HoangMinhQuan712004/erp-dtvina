@@ -444,8 +444,22 @@ export function InvoiceView({
               ? row.values.description || cellText('taxes', row, 'accountHead')
               : cellText('taxes', row, column.key)
           }
-          renderExpansion={(row) =>
-            readCells(
+          renderExpansion={(row) => (
+            <>
+              {row.values.vatDeductible === 'false' ? (
+                // A purchase tax that goes to the cost, not to [25]: said only when it departs from the default (on).
+                <DocMeta
+                  className='col-span-full'
+                  items={[
+                    {
+                      key: 'vatDeductible',
+                      label: t('accountingInvoice.doc.columns.vatDeductible'),
+                      value: t('accountingInvoice.doc.notDeductible'),
+                    },
+                  ]}
+                />
+              ) : null}
+              {readCells(
               'taxes',
               row,
               [
@@ -462,8 +476,9 @@ export function InvoiceView({
                   ].includes(name),
               ),
               (name, rowValues) => plainDiffShown(name, rowValues),
-            )
-          }
+              )}
+            </>
+          )}
         />
         {wise.length ? (
           <DocLines<LineDraft & { readonly id: string }>

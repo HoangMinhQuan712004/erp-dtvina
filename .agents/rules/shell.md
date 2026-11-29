@@ -139,6 +139,11 @@ no heading. The shell is unchanged apart from two additions:
   lỗ, Lưu chuyển tiền tệ) and "Thông tư 99" (`accountingTt99Reports`: B01, B02, B03, Lần chạy báo cáo, Gán nhóm theo TT99), nested inside
   "Báo cáo" (`client/pages/accounting/financial/routes.ts`, spread into `ACCOUNTING_REPORTS_GROUP`). The paths stay `reports/<page>` whatever
   the group, so a page finds its neighbours by replacing its last segment.
+- "Báo cáo" in six groups (U11-H, 2026-11-29): the second half of B16 brought "Báo cáo" to nine entries, so every report sits in a group that
+  follows ERPNext's "Financial Reports" workspace: "Công nợ" (`accountingPartyReports`: Tuổi nợ phải thu, Tuổi nợ phải trả, Sổ chi tiết công nợ,
+  Tổng hợp công nợ), "Báo cáo thuế" (`accountingTaxReports`: Bảng kê hoá đơn theo thuế suất, Tờ khai thuế GTGT), "Báo cáo tài chính" (adds Lãi gộp và
+  lãi ròng, Chỉ số tài chính), "Thông tư 99", "Phân tích" (`accountingAnalysisReports`: Khả năng sinh lời, Số dư theo chiều) and "Kiểm tra sổ"
+  (`accountingBookChecks`: Sổ nhật ký, Kiểm sổ); only Sổ cái, Bảng cân đối số phát sinh and Ngân hàng stay at the top (`client/pages/accounting/reports/routes.ts`).
 - A menu label, page title and page-permission name is the short Vietnamese name ("Ghi lại sổ cái", "Phiếu nhắc nợ"); the
   English name lives in the en-US locale only, never in brackets in vi-VN.
 

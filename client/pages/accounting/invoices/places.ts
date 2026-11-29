@@ -109,6 +109,7 @@ export const PURCHASE_PLACES: Readonly<
     ['taxId', 'r'],
     ['dueDate', 'f'],
     ['isReturn', 'f'],
+    ['isImport', 'f'],
     ['postingDate', 'f'],
     ['postingTime', 'f'],
     ['setPostingTime', 'f'],
@@ -309,6 +310,7 @@ export const ROW_PLACES: Readonly<{
     ],
     table: [
       ['addDeductTax', 'f'],
+      ['vatDeductible', 'f'],
       ['chargeType', 'f'],
       ['accountHead', 'f'],
       ['rate', 'f'],

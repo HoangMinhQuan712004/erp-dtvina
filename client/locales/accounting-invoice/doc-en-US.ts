@@ -3,6 +3,7 @@
 export const doc = {
   chargesLine:
     'Item {{item}}, tax row {{tax}}: {{taxable}} × {{rate}}% = {{amount}}',
+  notDeductible: 'No',
   datePlaceholder: 'Pick a date',
   dueBeyond:
     'The due date is {{days}} day(s) past the payment terms, which allow up to {{date}}. Saving a draft works; only the credit controller may keep this date.',
@@ -29,6 +30,7 @@ export const doc = {
     percent: 'Disc. %',
     amount: 'Amount',
     addDeduct: 'Add or deduct',
+    vatDeductible: 'Deductible',
     chargeType: 'Charge type',
     account: 'Account',
     taxAmount: 'Tax',

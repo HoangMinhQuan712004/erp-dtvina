@@ -3,6 +3,7 @@
 export const doc = {
   chargesLine:
     'Mặt hàng {{item}}, dòng thuế {{tax}}: {{taxable}} × {{rate}}% = {{amount}}',
+  notDeductible: 'Không',
   datePlaceholder: 'Chọn ngày',
   dueBeyond:
     'Hạn trả vượt mẫu điều khoản {{days}} ngày; mẫu cho phép đến {{date}}. Lưu nháp vẫn được, người kiểm soát công nợ mới được giữ ngày này.',
@@ -29,6 +30,7 @@ export const doc = {
     percent: 'CK %',
     amount: 'Thành tiền',
     addDeduct: 'Cộng hay trừ',
+    vatDeductible: 'Được khấu trừ',
     chargeType: 'Cách tính',
     account: 'Tài khoản',
     taxAmount: 'Tiền thuế',

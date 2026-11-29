@@ -246,6 +246,26 @@ function FilterBar({
         />
       ),
     },
+    // Opened from the 01/GTGT: only the groups of an indicator. No control, a chip that takes the narrowing off.
+    ...(filters.groups.length
+      ? [
+          {
+            key: 'groups',
+            label: t('vatReturn.groupsFilter'),
+            control: <></>,
+            on: true,
+            chips: (
+              <FilterChip
+                label={t('vatReturn.groupsFilter')}
+                text={filters.groups
+                  .map((group) => t(`accountingReports.tax.groups.${group}`))
+                  .join(', ')}
+                onRemove={() => onChange({ groups: [] })}
+              />
+            ),
+          } satisfies ReportFilter,
+        ]
+      : []),
     {
       key: 'showCancelled',
       kind: 'switch',
@@ -278,6 +298,7 @@ function FilterBar({
   const filtered =
     dimensionFilterCount(filters) > 0 ||
     filters.parties.length > 0 ||
+    filters.groups.length > 0 ||
     filters.costCenters.length > 0 ||
     filters.showCancelled ||
     filters.from !== monthStart.from ||

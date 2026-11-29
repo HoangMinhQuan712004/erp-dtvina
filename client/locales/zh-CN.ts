@@ -14,6 +14,7 @@ import * as accountingB15 from './accounting-b15/zh-CN.js';
 import * as accountingB16 from './accounting-b16/zh-CN.js';
 import * as accountingB16Ui from './accounting-b16-ui/zh-CN.js';
 import * as accountingPeriod from './accounting-period/zh-CN.js';
+import * as accountingB16P2 from './accounting-b16-p2/zh-CN.js';
 import * as accountingDoc from './accounting-doc/zh-CN.js';
 import * as accountingInvoice from './accounting-invoice/zh-CN.js';
 import * as accountingOpening from './accounting-opening/zh-CN.js';
@@ -687,7 +688,10 @@ const zhCN: AppResource = {
   catalogList: catalogList.messages,
   accountingReconciliation: accountingPayment.reconciliation,
   accountingBank: accountingB15Ui.messages,
-  financial: accountingB16Ui.financial,
+  financial: { ...accountingB16Ui.financial, ...accountingB16P2.financial },
+  vatReturn: accountingB16P2.vatReturn,
+  auditBooks: accountingB16P2.auditBooks,
+  analysis: accountingB16P2.analysis,
   accountingReports: accountingReports.messages,
   accountingDocument: {
     ledger: {
@@ -1879,6 +1883,7 @@ const zhCN: AppResource = {
       ...accountingB13.errors,
       ...accountingB14.errors,
       ...accountingB15.errors,
+      ...accountingB16P2.errors,
       ...accountingB16.errors,
       ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED: '付款单未分配金额不足。',
       ACCOUNTING_SI_PARTY_REQUIRED: '请选择客户。',

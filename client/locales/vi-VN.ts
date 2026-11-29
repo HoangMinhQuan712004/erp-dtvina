@@ -16,6 +16,7 @@ import * as accountingB15 from './accounting-b15/vi-VN.js';
 import * as accountingB16 from './accounting-b16/vi-VN.js';
 import * as accountingB16Ui from './accounting-b16-ui/vi-VN.js';
 import * as accountingPeriod from './accounting-period/vi-VN.js';
+import * as accountingB16P2 from './accounting-b16-p2/vi-VN.js';
 import * as accountingDoc from './accounting-doc/vi-VN.js';
 import * as accountingInvoice from './accounting-invoice/vi-VN.js';
 import * as accountingOpening from './accounting-opening/vi-VN.js';
@@ -702,7 +703,10 @@ const viVN: AppResource = {
   catalogList: catalogList.messages,
   accountingReconciliation: accountingPayment.reconciliation,
   accountingBank: accountingB15Ui.messages,
-  financial: accountingB16Ui.financial,
+  financial: { ...accountingB16Ui.financial, ...accountingB16P2.financial },
+  vatReturn: accountingB16P2.vatReturn,
+  auditBooks: accountingB16P2.auditBooks,
+  analysis: accountingB16P2.analysis,
   accountingReports: accountingReports.messages,
   accountingDocument: {
     ledger: {
@@ -1998,6 +2002,7 @@ const viVN: AppResource = {
       ...accountingB13.errors,
       ...accountingB14.errors,
       ...accountingB15.errors,
+      ...accountingB16P2.errors,
       ...accountingB16.errors,
       ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED:
         'Chứng từ thanh toán không còn đủ tiền chưa phân bổ.',

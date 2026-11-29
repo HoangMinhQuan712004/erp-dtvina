@@ -692,6 +692,7 @@ export function InvoiceForm({
           ? kit.headSwitch('updateOutstandingForSelf', { span: 2 })
           : null}
         {purchase ? kit.headSwitch('isPaid') : null}
+        {purchase ? kit.headSwitch('isImport') : null}
       </DocGrid>
       {purchase && values.isPaid === 'true' ? (
         <div
@@ -847,6 +848,13 @@ export function InvoiceForm({
           {
             key: 'addDeductTax',
             header: t('accountingInvoice.doc.columns.addDeduct'),
+            role: 'text' as const,
+            width: '7rem',
+          },
+          // B16 part 2 ([25] of the 01/GTGT): a purchase tax that may be deducted, on by default.
+          {
+            key: 'vatDeductible',
+            header: t('accountingInvoice.doc.columns.vatDeductible'),
             role: 'text' as const,
             width: '7rem',
           },

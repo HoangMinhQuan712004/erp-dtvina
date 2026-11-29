@@ -48,7 +48,7 @@ describe('the invoice head places every field once', () => {
     const sales = all(SALES_PLACES);
     const purchase = all(PURCHASE_PLACES);
     expect(sales).toHaveLength(58);
-    expect(purchase).toHaveLength(66);
+    expect(purchase).toHaveLength(67);
     expect(unique(sales)).toBe(true);
     expect(unique(purchase)).toBe(true);
   });
@@ -88,7 +88,7 @@ describe('the line tables place every column once', () => {
     expect(columns(ROW_PLACES.salesItems)).toHaveLength(27);
     expect(columns(ROW_PLACES.purchaseItems)).toHaveLength(26);
     expect(columns(ROW_PLACES.salesTaxes)).toHaveLength(13);
-    expect(columns(ROW_PLACES.purchaseTaxes)).toHaveLength(15);
+    expect(columns(ROW_PLACES.purchaseTaxes)).toHaveLength(16);
     expect(columns(ROW_PLACES.advances)).toHaveLength(6);
     expect(columns(ROW_PLACES.schedule)).toHaveLength(17);
     expect(columns(ROW_PLACES.itemWise)).toHaveLength(5);

@@ -23,6 +23,17 @@ export type RateGroup =
   | 'rate10'
   | 'other';
 
+export const RATE_GROUP_NAMES: readonly RateGroup[] = [
+  'exempt',
+  'notDeclared',
+  'outOfScope',
+  'rate0',
+  'rate5',
+  'rate8',
+  'rate10',
+  'other',
+];
+
 export interface TaxStatementRow {
   readonly group: RateGroup;
   readonly seq: number;
@@ -76,6 +87,8 @@ export interface TaxFilters extends DimensionFilters {
   readonly costCenters: readonly string[];
   /** List the cancelled invoices too (they are marked and counted in no figure). */
   readonly showCancelled: boolean;
+  /** Only these rate groups (the 01/GTGT opens the groups of an indicator); empty lists every group. */
+  readonly groups: readonly RateGroup[];
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/u;
@@ -132,6 +145,9 @@ export function readTaxFilters(
     parties: list(params.get('parties')),
     costCenters: list(params.get('costCenters')),
     showCancelled: params.get('showCancelled') === '1',
+    groups: list(params.get('groups')).filter((name): name is RateGroup =>
+      RATE_GROUP_NAMES.includes(name as RateGroup),
+    ),
     ...readDimensionFilters(params),
   };
 }
@@ -146,6 +162,7 @@ export function taxQuery(filters: TaxFilters): Record<string, string> {
       ? { costCenters: filters.costCenters.join(',') }
       : {}),
     ...(filters.showCancelled ? { showCancelled: 'true' } : {}),
+    ...(filters.groups.length ? { groups: filters.groups.join(',') } : {}),
     ...dimensionQuery(filters),
   };
 }
@@ -158,6 +175,7 @@ export function taxExportFilters(
     if (['limit', 'offset', 'page'].includes(name)) continue;
     if (
       name === 'parties' ||
+      name === 'groups' ||
       name === 'costCenters' ||
       isDimensionFilterName(name)
     )

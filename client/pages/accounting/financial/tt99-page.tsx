@@ -37,7 +37,14 @@ const ICONS: Readonly<Record<Tt99Kind, LucideIcon>> = {
  * above it, what the checks found. "Lưu thành lần chạy" keeps the figures as they stand, for filing and for comparing with
  * the next run.
  */
-function Tt99Screen({ kind }: { readonly kind: Tt99Kind }): ReactElement {
+function Tt99Screen({
+  kind,
+  template,
+}: {
+  readonly kind: Tt99Kind;
+  /** R16: the name of another template of the engine (laid out as the profit and loss form), run by `financial/statement`. */
+  readonly template?: string;
+}): ReactElement {
   const { t } = useTranslation();
   const format = useReportFormat();
   const { filters, update, clear } = useFinancialScreen('template');
@@ -47,11 +54,16 @@ function Tt99Screen({ kind }: { readonly kind: Tt99Kind }): ReactElement {
   const body = useMemo(() => tt99Body(filters, kind), [filters, kind]);
   // The body of a request is `{ method?, filters }`; the filters are the screen's.
   const wire = useMemo(
-    () => (kind === 'b03' ? { method, filters: body } : { filters: body }),
-    [body, kind, method],
+    () =>
+      template
+        ? { template, filters: body }
+        : kind === 'b03'
+          ? { method, filters: body }
+          : { filters: body },
+    [body, kind, method, template],
   );
   const read = useFinancialRead<TemplateResult>(
-    `accounting/financial/tt99/${kind}`,
+    template ? 'accounting/financial/statement' : `accounting/financial/tt99/${kind}`,
     wire,
   );
   const result = read.data;
@@ -109,7 +121,7 @@ function Tt99Screen({ kind }: { readonly kind: Tt99Kind }): ReactElement {
 
   const strip =
     result && result.summary.length ? (
-      <StatStrip label={t(`financial.tt99.${kind}.title`)}>
+      <StatStrip label={t(template ? 'financial.grossNet.title' : `financial.tt99.${kind}.title`)}>
         {result.summary.map((card) => (
           <StatTile
             key={card.code}
@@ -126,8 +138,8 @@ function Tt99Screen({ kind }: { readonly kind: Tt99Kind }): ReactElement {
   const empty = read.status === 'ready' && (result?.rows.length ?? 0) === 0;
   return (
     <ReportPage
-      title={t(`financial.tt99.${kind}.title`)}
-      description={t(`financial.tt99.${kind}.description`)}
+      title={t(template ? 'financial.grossNet.title' : `financial.tt99.${kind}.title`)}
+      description={t(template ? 'financial.grossNet.description' : `financial.tt99.${kind}.description`)}
       icon={Icon}
       readings={[
         { term: t('financial.tt99.code'), meaning: t('financial.tt99.codeMeaning') },
@@ -184,9 +196,9 @@ function Tt99Screen({ kind }: { readonly kind: Tt99Kind }): ReactElement {
                   kind={kind}
                   result={result}
                   years={years}
-                  tableId={`accounting.reports.tt99.${kind}${kind === 'b03' ? `.${method}` : ''}`}
+                  tableId={template ? 'accounting.reports.grossNet' : `accounting.reports.tt99.${kind}${kind === 'b03' ? `.${method}` : ''}`}
                 />
-                <ReviewNote kind={kind} />
+                {template ? null : <ReviewNote kind={kind} />}
               </div>
             ) : null}
           </ReportState>
@@ -214,4 +226,9 @@ export function Tt99B02Page(): ReactElement {
 }
 export function Tt99B03Page(): ReactElement {
   return <Tt99Screen kind='b03' />;
+}
+
+/** R16, "Lãi gộp và lãi ròng": the seeded template of the profit and loss, laid out as B02 and run by name. */
+export function GrossNetPage(): ReactElement {
+  return <Tt99Screen kind='b02' template='Lãi gộp và lãi ròng' />;
 }
