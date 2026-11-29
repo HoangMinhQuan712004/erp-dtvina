@@ -62,6 +62,7 @@ import {
 } from './outstanding-dialog.js';
 import { useReferenceFacts } from './outstanding.js';
 import { ReferencesTable } from './references-table.js';
+import { totalsShown } from './totals-shown.js';
 import { PAYMENT_KINDS } from './kinds.js';
 
 /**
@@ -865,6 +866,7 @@ export function PaymentFields({
             refs={refs}
             numbers={numbers}
             current={facts.current}
+            returns={facts.returns}
             problems={subset(problems, 'lines.references.')}
             language={language}
             idPrefix={idPrefix}
@@ -885,6 +887,7 @@ export function PaymentFields({
   );
 
   // ---- The totals --------------------------------------------------------------------------------------------------------
+  const shown = totalsShown({ transfer, paid, allocated, difference });
   const totalLines: DocTotalLine[] = [
     ...(transfer
       ? values.receivedAmount && amountOf(values.receivedAmount) !== paid
@@ -897,11 +900,15 @@ export function PaymentFields({
           ]
         : []
       : [
-          {
-            key: 'allocated',
-            label: t('accountingPayment.summary.allocated'),
-            value: money(allocated),
-          },
+          ...(shown.allocated
+            ? [
+                {
+                  key: 'allocated',
+                  label: t('accountingPayment.summary.allocated'),
+                  value: money(allocated),
+                },
+              ]
+            : []),
           ...(unallocated > 0
             ? [
                 {
@@ -924,26 +931,23 @@ export function PaymentFields({
               ]
             : []),
         ]),
-    {
-      key: 'difference',
-      label: (
-        <span
-          className={cn(
-            'grid',
-            difference !== 0 ? 'font-bold' : 'font-semibold',
-          )}
-        >
-          {t('accountingPayment.summary.difference')}
-          {difference !== 0 ? (
-            <span className='text-xs font-normal'>
-              {t('accountingPayment.summary.differenceShort')}
-            </span>
-          ) : null}
-        </span>
-      ),
-      value: money(difference),
-      tone: difference !== 0 ? ('danger' as const) : undefined,
-    },
+    ...(shown.difference
+      ? [
+          {
+            key: 'difference',
+            label: (
+              <span className='grid font-bold'>
+                {t('accountingPayment.summary.difference')}
+                <span className='text-xs font-normal'>
+                  {t('accountingPayment.summary.differenceShort')}
+                </span>
+              </span>
+            ),
+            value: money(difference),
+            tone: 'danger' as const,
+          },
+        ]
+      : []),
   ];
   const totalLabel = t(`accountingPayment.labels.paidAmount.${kind}`);
   const totals = (

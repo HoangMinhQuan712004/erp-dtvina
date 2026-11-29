@@ -5906,7 +5906,7 @@ const viVN: AppResource = {
     comments: {
       title: 'Bình luận',
       label: 'Viết bình luận',
-      placeholder: 'Viết bình luận…',
+      placeholder: 'Viết bình luận',
       hintShort: 'Gõ @ để nhắc tên',
       hint: 'Ctrl+Enter để gửi. Người được nhắc tên nhận thông báo nếu họ được xem bản ghi này.',
       send: 'Gửi',

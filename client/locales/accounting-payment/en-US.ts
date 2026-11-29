@@ -270,6 +270,10 @@ export const messages = {
       purchaseInvoice: 'Purchase invoice',
       journalEntry: 'Journal entry',
     },
+    returnTypes: {
+      salesInvoice: 'Sales return',
+      purchaseInvoice: 'Purchase return',
+    },
   },
 };
 

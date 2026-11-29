@@ -5937,7 +5937,7 @@ const enUS = {
     comments: {
       title: 'Comments',
       label: 'Write a comment',
-      placeholder: 'Write a comment…',
+      placeholder: 'Write a comment',
       hintShort: 'Type @ to mention',
       hint: 'Ctrl+Enter to send. A mentioned person who may view this record gets a notice.',
       send: 'Send',

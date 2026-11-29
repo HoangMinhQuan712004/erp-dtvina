@@ -10,6 +10,7 @@ import {
   DocLines,
   type DocLineColumn,
 } from '#components/document-form';
+import { documentKindKey } from '#components/accounting-document/kind-label';
 import type { CatalogRefs, DescribedField } from '#components/document-list';
 
 import { formatAmount, type LineDraft } from '../../catalogs/form-model.js';
@@ -38,6 +39,8 @@ export interface ReferencesTableProps {
   readonly numbers: Readonly<Record<string, string>>;
   /** What each document owes now, by id; a document missing from it is not known to differ. */
   readonly current: ReadonlyMap<string, number>;
+  /** The ids of the documents that are returns: they are named as returns, never as the plain invoice. */
+  readonly returns?: ReadonlySet<string>;
   /** Problems by field path (`lines.references.0.allocatedAmount`). */
   readonly problems: Readonly<Record<string, string>>;
   readonly language: string;
@@ -54,6 +57,7 @@ export function ReferencesTable({
   refs,
   numbers,
   current,
+  returns,
   problems,
   language,
   idPrefix,
@@ -157,8 +161,13 @@ export function ReferencesTable({
   ) => {
     const values = row.values;
     const known = numbers[values.referenceName ?? ''];
+    // A credit note owes a negative amount: its figure is right, so its name must say why it is negative.
     const kindText = t(
-      `accountingPayment.unreconcile.types.${values.referenceDoctype}`,
+      documentKindKey(
+        values.referenceDoctype ?? '',
+        Boolean(returns?.has(values.referenceName ?? '')) ||
+          amountOf(values.outstandingAmount) < 0,
+      ),
       { defaultValue: values.referenceDoctype ?? '' },
     );
     if (column.key === 'documentNumber') {

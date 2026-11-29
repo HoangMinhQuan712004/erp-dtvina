@@ -267,6 +267,10 @@ export const messages = {
       purchaseInvoice: 'Hoá đơn mua',
       journalEntry: 'Phiếu kế toán',
     },
+    returnTypes: {
+      salesInvoice: 'Hoá đơn bán trả hàng',
+      purchaseInvoice: 'Hoá đơn mua trả hàng',
+    },
   },
 };
 

@@ -576,12 +576,15 @@ export function CatalogPicker({
     <button
       type='button'
       data-slot='picker-clear'
-      className='absolute top-1.25 right-7.5 z-10 flex size-5.5 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:top-2 pointer-coarse:size-7 pointer-coarse:after:absolute pointer-coarse:after:-inset-2'
+      // Under a finger the button is 44px square and the visible chip inside it stays 28px.
+      className='group/clear absolute top-1.25 right-7.5 z-10 flex size-5.5 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:top-0 pointer-coarse:right-6 pointer-coarse:size-11 pointer-coarse:hover:bg-transparent'
       aria-label={t('catalogs.picker.clear', { noun })}
       title={t('catalogs.picker.clear', { noun })}
       onClick={() => onChange(null)}
     >
-      <XIcon aria-hidden className='size-3.5 pointer-coarse:size-4' />
+      <span className='flex size-full items-center justify-center rounded-sm pointer-coarse:size-7 pointer-coarse:group-hover/clear:bg-muted'>
+        <XIcon aria-hidden className='size-3.5 pointer-coarse:size-4' />
+      </span>
     </button>
   ) : null;
   const chevron = (

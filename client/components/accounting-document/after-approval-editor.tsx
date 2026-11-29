@@ -7,7 +7,7 @@ import { PickField, SwitchFilter } from '#components/accounting-report/filters';
 import { DatePicker } from '#components/date-picker';
 import { recordPath } from '#components/record-page/model';
 import { Button } from '#components/ui/button';
-import { Input } from '#components/ui/input';
+import { Textarea } from '#components/ui/textarea';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { settleSubmission } from '#hooks/use-submissions';
 
@@ -235,10 +235,18 @@ export function AfterApprovalEditor({
                 <>
                   <span className='text-xs text-muted-foreground'>{name}</span>
                   {field.kind === 'text' ? (
-                    <Input
+                    // A name can be long (a party's full name): the box grows with it instead of cutting it at the edge.
+                    <Textarea
                       aria-label={name}
+                      rows={1}
+                      className='min-h-9 resize-none py-1.5 break-words pointer-coarse:min-h-11'
                       value={String(value)}
-                      onChange={(event) => set(field.key, event.target.value)}
+                      onChange={(event) =>
+                        set(field.key, event.target.value.replace(/\n/g, ' '))
+                      }
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') event.preventDefault();
+                      }}
                     />
                   ) : field.kind === 'date' ? (
                     <DatePicker

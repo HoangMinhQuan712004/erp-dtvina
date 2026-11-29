@@ -11,6 +11,7 @@ import {
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 
 import { AfterApprovalEditor } from '#components/accounting-document/after-approval-editor';
+import { AfterApprovalTrigger } from '#components/accounting-document/after-approval-trigger';
 import { AccountingDocumentBadges } from '#components/accounting-document/document-badges';
 import { LedgerTab } from '#components/accounting-document/ledger-tab';
 import { PostingConfirmDialog } from '#components/accounting-document/posting-confirm';
@@ -73,11 +74,15 @@ function InfoTab({
   description,
   edits,
   onEdit,
+  afterOpen,
+  onAfterOpen,
 }: {
   readonly page: RecordPageContextValue;
   readonly description: DocumentTypeDescription | undefined;
   readonly edits: Edits | undefined;
   readonly onEdit: (edits: Edits | undefined) => void;
+  readonly afterOpen: boolean;
+  readonly onAfterOpen: (open: boolean) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -158,6 +163,8 @@ function InfoTab({
                 );
                 return field ? t(field.title) : key;
               }}
+              open={afterOpen}
+              onOpenChange={onAfterOpen}
               onSaved={page.reload}
             />
           ) : undefined
@@ -221,6 +228,8 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
   const status = bundle ? textOf(bundle.record.status) : '';
   const number = bundle ? textOf(bundle.record.number) : '';
   const [unreconciling, setUnreconciling] = useState(false);
+  // "Sửa sau khi duyệt" is opened from the header bar (a ghost button there), so the closed editor takes no row of its own.
+  const [afterOpen, setAfterOpen] = useState(false);
 
   // Started from an invoice ("Ghi nhận thanh toán"): once the payment is approved, the person goes back to that invoice, which
   // now shows what is still owed.
@@ -400,6 +409,8 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
                   description={description}
                   edits={edits}
                   onEdit={setEdits}
+                  afterOpen={afterOpen}
+                  onAfterOpen={setAfterOpen}
                 />
               );
             },
@@ -434,6 +445,11 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
                 },
               ]
             : []
+        }
+        stateActions={({ bundle: current }) =>
+          current.record.status === 'approved' && !afterOpen ? (
+            <AfterApprovalTrigger onOpen={() => setAfterOpen(true)} />
+          ) : null
         }
         submitGate={gate}
         cancelNote={({ record }) =>

@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactElement } from 'react';
 
 import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
 import { Checkbox } from '#components/ui/checkbox';
+import { documentKindKey } from './kind-label.js';
 import { Skeleton } from '#components/ui/skeleton';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { settleSubmission } from '#hooks/use-submissions';
@@ -318,7 +319,10 @@ function UnreconcileBody({
                           number: row.voucherNumber,
                         })
                       : t(
-                          `accountingPayment.unreconcile.types.${row.referenceDoctype}`,
+                          documentKindKey(
+                            row.referenceDoctype,
+                            Number(row.allocatedAmount) < 0,
+                          ),
                           { defaultValue: row.referenceDoctype },
                         )}
                   </span>

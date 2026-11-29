@@ -40,7 +40,7 @@ export function StatusPath({
       <PopoverTrigger
         data-slot='record-status'
         aria-label={t('recordPage.status.open', { status: label })}
-        className='inline-flex shrink-0 items-center rounded-(--radius-control) outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:relative pointer-coarse:after:absolute pointer-coarse:after:-inset-2.5'
+        className='inline-flex shrink-0 items-center rounded-(--radius-control) outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:-my-2 pointer-coarse:py-2'
       >
         <StatusBadge status={status} className='cursor-pointer gap-1'>
           {label}

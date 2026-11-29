@@ -5553,7 +5553,7 @@ const zhCN: AppResource = {
     comments: {
       title: '评论',
       label: '写评论',
-      placeholder: '写评论…',
+      placeholder: '写评论',
       hintShort: '输入 @ 提及某人',
       hint: 'Ctrl+Enter 发送。被提及且有权查看此记录的人会收到通知。',
       send: '发送',

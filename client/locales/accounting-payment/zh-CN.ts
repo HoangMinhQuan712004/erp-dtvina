@@ -235,6 +235,10 @@ export const messages = {
       purchaseInvoice: '采购发票',
       journalEntry: '记账凭证',
     },
+    returnTypes: {
+      salesInvoice: '销售退货发票',
+      purchaseInvoice: '采购退货发票',
+    },
   },
 };
 

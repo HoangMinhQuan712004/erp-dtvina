@@ -100,6 +100,7 @@ export function useOutstandingLoader(): (input: {
         outstanding: Number(text(record.outstandingAmount) || '0'),
         billNo: text(record.billNo),
         account: text(record.debitTo) || text(record.creditTo),
+        isReturn: record.isReturn === true,
       }));
     },
     [api],
@@ -114,9 +115,15 @@ export interface ReferenceFacts {
   readonly numbers: Readonly<Record<string, string>>;
   /** What each document owes now, by id; a document the read did not return is left out (not known to differ). */
   readonly current: ReadonlyMap<string, number>;
+  /** The ids of the documents that are returns (credit notes). */
+  readonly returns: ReadonlySet<string>;
 }
 
-const NONE: ReferenceFacts = { numbers: {}, current: new Map() };
+const NONE: ReferenceFacts = {
+  numbers: {},
+  current: new Map(),
+  returns: new Set(),
+};
 
 /**
  * One read for the whole payment: the approved documents of its party (one list call, whatever the number of rows), from which
@@ -166,14 +173,16 @@ export function useReferenceFacts({
         if (!live) return;
         const numbers: Record<string, string> = {};
         const current = new Map<string, number>();
+        const returns = new Set<string>();
         const asked = new Set(wanted.split(','));
         for (const record of answer.data.items) {
           const id = text(record.id);
           if (!asked.has(id)) continue;
           numbers[id] = text(record.number);
           current.set(id, Number(text(record.outstandingAmount) || '0'));
+          if (record.isReturn === true) returns.add(id);
         }
-        setFacts({ key, value: { numbers, current } });
+        setFacts({ key, value: { numbers, current, returns } });
       })
       .catch(() => {
         if (live) setFacts({ key, value: NONE });

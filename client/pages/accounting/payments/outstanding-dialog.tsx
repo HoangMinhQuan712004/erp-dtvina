@@ -300,7 +300,7 @@ export function OutstandingDialog({
                           date: dateOf(item.dueDate, i18n.language),
                         })}
                       </span>
-                      {item.outstanding < 0 ? (
+                      {item.isReturn || item.outstanding < 0 ? (
                         <span className='text-xs text-muted-foreground'>
                           {t('accountingPayment.outstanding.returnNote')}
                         </span>

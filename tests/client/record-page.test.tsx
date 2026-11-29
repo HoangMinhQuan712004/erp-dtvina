@@ -960,7 +960,7 @@ describe('RecordPage side column (record-side.md)', () => {
       name: 'Write a comment',
     });
     expect(box).toHaveAttribute('rows', '1');
-    expect(box).toHaveAttribute('placeholder', 'Write a comment…');
+    expect(box).toHaveAttribute('placeholder', 'Write a comment');
     expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
     expect(screen.queryByText('Type @ to mention')).toBeNull();
     await userEvent.click(box);
