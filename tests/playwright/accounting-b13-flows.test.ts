@@ -98,7 +98,7 @@ test.describe.configure({ mode: 'serial' });
 test.beforeAll(async ({ browser }) => {
   const page = await browser.newPage();
   await signIn(page);
-  const customers = (await allOf(page, 'customer')).filter((row) => String(row.name).startsWith('[e2e]'));
+  const customers = (await allOf(page, 'customer')).filter((row) => row.active !== false && String(row.name).startsWith('[e2e]'));
   expect(customers.length, 'an [e2e] customer must exist').toBeGreaterThan(0);
   customer = customers[0]!.id as string;
   const item = ((await get(page, 'documents/item/records?limit=1')).items as Row[])[0]!.id;
@@ -109,7 +109,7 @@ test.beforeAll(async ({ browser }) => {
   invoice = bill.id as string;
   made.push({ type: 'salesInvoice', id: invoice });
   await write(page, 'post', `documents/salesInvoice/records/${invoice}/transitions/submit`, {});
-  const types = (await allOf(page, 'dunningType')).filter((row) => String(row.name).startsWith('[e2e]'));
+  const types = (await allOf(page, 'dunningType')).filter((row) => row.active !== false && String(row.name).startsWith('[e2e]'));
   expect(types.length, 'an [e2e] dunning type must exist').toBeGreaterThan(0);
   typeId = types[0]!.id as string;
   await page.close();
