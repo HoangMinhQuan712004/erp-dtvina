@@ -4,6 +4,7 @@ import { screen } from '@testing-library/react';
 import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
 import { describe, expect, it } from 'vitest';
 
+import { ExtraCell } from '../../client/pages/accounting/dimensions/extra-cell.js';
 import { DimensionsFold } from '../../client/pages/accounting/dimensions/dimensions-fold.js';
 import {
   resetDimensionsCache,
@@ -89,5 +90,31 @@ describe('the "Chiều kế toán" fold', () => {
     expect(await screen.findByLabelText('Phòng ban')).toBeTruthy();
     expect(screen.getByLabelText('Khu vực')).toBeTruthy();
     expect(screen.getByLabelText('project')).toBeTruthy();
+  });
+});
+
+describe('a dimension cell in a row of the opening tool (U11-P1)', () => {
+  const show = (name: string) =>
+    renderWithApp(
+      <ExtraCell
+        id='cell'
+        name={name}
+        label='Phòng ban 1'
+        noun='Phòng ban'
+        voucherType='salesInvoice'
+        value=''
+        onChange={() => undefined}
+      />,
+      {
+        namespace: packageMetadata.name,
+        namespaces: { [packageMetadata.name]: viVN },
+        fetch: answerApi(() => ({ data: [] })),
+      },
+    );
+
+  it('asks for the dimension by its name, and keeps the row number to the accessible name only', async () => {
+    await show('dimension1');
+    expect(await screen.findByText('Chọn Phòng ban')).toBeTruthy();
+    expect(screen.queryByText('Chọn Phòng ban 1')).toBeNull();
   });
 });

@@ -12,6 +12,7 @@ import { DimensionPicker } from './dimension-picker.js';
 export function ExtraCell({
   name,
   label,
+  noun,
   voucherType,
   value,
   onChange,
@@ -22,6 +23,8 @@ export function ExtraCell({
   /** `dimension1` to `dimension5`, or `project`. */
   readonly name: string;
   readonly label: string;
+  /** The placeholder's noun when `label` carries a row number ("Dự án 1"): "Chọn dự án", never "Chọn dự án 1". */
+  readonly noun?: string;
   readonly voucherType: string;
   readonly value: string;
   readonly onChange: (next: string) => void;
@@ -35,6 +38,7 @@ export function ExtraCell({
       <DimensionPicker
         slot={Number(slot[1])}
         label={label}
+        noun={noun}
         voucherType={voucherType}
         id={id}
         value={value}
@@ -48,7 +52,7 @@ export function ExtraCell({
       target='project'
       id={id}
       label={label}
-      noun={label.toLocaleLowerCase()}
+      noun={(noun ?? label).toLocaleLowerCase()}
       source={`documents/${voucherType}/options/project`}
       noCreate
       value={value || null}

@@ -797,6 +797,7 @@ export function OpeningInvoicesPage(): ReactElement {
                 id={cellId(row, name)}
                 name={name}
                 label={`${label} ${index + 1}`}
+                noun={label}
                 voucherType={kindKey}
                 value={v[name] ?? ''}
                 onChange={(next) => setCell(row, name, next)}

@@ -14,6 +14,7 @@ import {
 export function DimensionPicker({
   slot,
   label,
+  noun,
   voucherType,
   value,
   selected,
@@ -29,6 +30,8 @@ export function DimensionPicker({
   readonly slot: number;
   /** The dimension's name ("Phòng ban"), which is also the field's name. */
   readonly label: string;
+  /** What the empty cell asks for ("Chọn Phòng ban"): the name without the row number the accessible label may carry. */
+  readonly noun?: string;
   /** The voucher type the form edits (`salesInvoice`): the caller's right to view it opens the list. */
   readonly voucherType: string;
   readonly value: string;
@@ -46,7 +49,7 @@ export function DimensionPicker({
   return (
     <CatalogPicker
       label={label}
-      noun={label}
+      noun={noun ?? label}
       source={`accounting/dimensions/${slot}/options`}
       query={{ forType: voucherType }}
       value={value || null}
