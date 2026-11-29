@@ -89,8 +89,6 @@ export interface TaxFilters extends DimensionFilters {
   readonly showCancelled: boolean;
   /** Only these rate groups (the 01/GTGT opens the groups of an indicator); empty lists every group. */
   readonly groups: readonly RateGroup[];
-  /** Purchase: only the lines whose tax may be deducted (the 01/GTGT opens [25] with it). */
-  readonly deductibleOnly: boolean;
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/u;
@@ -147,7 +145,6 @@ export function readTaxFilters(
     parties: list(params.get('parties')),
     costCenters: list(params.get('costCenters')),
     showCancelled: params.get('showCancelled') === '1',
-    deductibleOnly: params.get('deductibleOnly') === '1',
     groups: list(params.get('groups')).filter((name): name is RateGroup =>
       RATE_GROUP_NAMES.includes(name as RateGroup),
     ),
@@ -165,9 +162,6 @@ export function taxQuery(filters: TaxFilters): Record<string, string> {
       ? { costCenters: filters.costCenters.join(',') }
       : {}),
     ...(filters.showCancelled ? { showCancelled: 'true' } : {}),
-    ...(filters.deductibleOnly && filters.kind === 'purchase'
-      ? { deductibleOnly: 'true' }
-      : {}),
     ...(filters.groups.length ? { groups: filters.groups.join(',') } : {}),
     ...dimensionQuery(filters),
   };
@@ -186,8 +180,7 @@ export function taxExportFilters(
       isDimensionFilterName(name)
     )
       out[name] = value.split(',').filter(Boolean);
-    else if (name === 'showCancelled' || name === 'deductibleOnly')
-      out[name] = value === 'true';
+    else if (name === 'showCancelled') out[name] = value === 'true';
     else out[name] = value;
   }
   return out;

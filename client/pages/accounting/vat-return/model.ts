@@ -113,12 +113,7 @@ export interface FormRow {
   /** Under another row: "trong đó". */
   readonly nested?: boolean;
   /** The rate groups the row opens in the invoice list by VAT rate. */
-  readonly drill?: {
-    readonly kind: 'sales' | 'purchase';
-    readonly groups: readonly string[];
-    /** Only the lines whose tax may be deducted ([25]). */
-    readonly deductibleOnly?: boolean;
-  };
+  readonly drill?: { readonly kind: 'sales' | 'purchase'; readonly groups: readonly string[] };
 }
 
 const PURCHASE_TAXED = ['rate0', 'rate5', 'rate8', 'rate10', 'other'];
@@ -139,7 +134,7 @@ export const FORM_ROWS: readonly FormRow[] = [
     value: null,
     tax: '25',
     total: true,
-    drill: { kind: 'purchase', groups: PURCHASE_TAXED, deductibleOnly: true },
+    drill: { kind: 'purchase', groups: PURCHASE_TAXED },
   },
   {
     section: 'D',

@@ -65,11 +65,6 @@ export interface TaxStatementFilters {
   readonly showCancelled?: boolean | undefined;
   /** Only these rate groups are listed and counted (the 01/GTGT opens the groups of an indicator); absent or empty: all. */
   readonly groups?: readonly RateGroup[] | undefined;
-  /**
-   * Purchase only: list and count only the lines whose tax may be deducted (`vat_deductible` of the tax row), and only that
-   * tax: the invoices behind [25] of the 01/GTGT. A line with no deductible tax is left out; ignored for sales.
-   */
-  readonly deductibleOnly?: boolean | undefined;
 }
 
 export interface TaxStatementRow {
@@ -239,30 +234,6 @@ export async function taxStatement(
         .whereIn('document_id', ids)
         .groupBy('document_id', 'item_row'),
     );
-    // The tax of each line that may be deducted: the detail rows whose tax row of the invoice has `vat_deductible` on.
-    const deductibleOf =
-      filters.deductibleOnly && filters.kind === 'purchase'
-        ? new Map(
-            (
-              await rowsOf(
-                knex(`${tables.details} as k`)
-                  .join('purchase_invoice_taxes as x', function () {
-                    this.on('x.document_id', 'k.document_id').andOn(
-                      knex.raw('x.sort + 1 = CAST(k.tax_row AS INTEGER)'),
-                    );
-                  })
-                  .where('x.vat_deductible', true)
-                  .whereIn('k.document_id', ids)
-                  .select('k.document_id', 'k.item_row')
-                  .sum({ amount: 'k.amount' })
-                  .groupBy('k.document_id', 'k.item_row'),
-              )
-            ).map((row) => [
-              `${str(row.document_id)}:${str(row.item_row)}`,
-              sumOf(row.amount),
-            ]),
-          )
-        : null;
     const detailOf = new Map(
       details.map((row) => [
         `${str(row.document_id)}:${str(row.item_row)}`,
@@ -286,10 +257,6 @@ export async function taxStatement(
         const detail = detailOf.get(
           `${str(item.document_id)}:${Number(item.sort ?? 0) + 1}`,
         );
-        const deducted = deductibleOf?.get(
-          `${str(item.document_id)}:${Number(item.sort ?? 0) + 1}`,
-        );
-        if (deductibleOf && !deducted) continue;
         const kind = item.item_tax_template
           ? kinds.get(str(item.item_tax_template))
           : undefined;
@@ -303,7 +270,7 @@ export async function taxStatement(
                 : groupOf(detail?.rate ?? 0);
         const part = split.get(group) ?? { taxable: 0, tax: 0, rate };
         part.taxable += sumOf(item.base_net_amount);
-        part.tax += deductibleOf ? (deducted ?? 0) : (detail?.amount ?? 0);
+        part.tax += detail?.amount ?? 0;
         split.set(group, part);
       }
       for (const [group, part] of split) {

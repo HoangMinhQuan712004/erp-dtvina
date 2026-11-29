@@ -12,10 +12,7 @@ import {
 } from '@nocobase/jobs';
 import { ServiceProvider } from '@nocobase/service-provider';
 
-import {
-  reportRunServiceToken,
-  type RunReport,
-} from '../accounting/financial/runs.js';
+import { reportRunServiceToken } from '../accounting/financial/runs.js';
 import {
   seedTt99,
   statutoryTemplateName,
@@ -65,9 +62,9 @@ export default class PrintProvider extends ServiceProvider<Application> {
         return {
           compute: (report, template, filters) =>
             runs.compute(
-              report as RunReport,
+              report,
               template,
-              filters as Parameters<typeof runs.compute>[2],
+              filters,
             ),
           templateName: statutoryTemplateName,
           ensureSeeded: async () => {
@@ -200,9 +197,9 @@ function createRunJob(service: PrintService) {
     public async execute({
       reportProgress,
     }: JobExecutionContext): Promise<void> {
-      await service.runNow(this.payload.runId, (percent) =>
-        reportProgress(percent),
-      );
+      await service.runNow(this.payload.runId, (percent) => {
+        void reportProgress(percent);
+      });
     }
   };
 }

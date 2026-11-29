@@ -42,8 +42,6 @@ export const errors = {
     '账龄区间必须是递增的天数，例如 30、60、90、120。',
   ACCOUNTING_REPORT_TOO_LARGE:
     '报表行数过多无法显示。请缩小筛选范围或导出到 Excel。',
-  ACCOUNTING_REPORT_PAGE_TOO_DEEP:
-    '该页过深，无法直接打开。请按日期或科目缩小筛选范围，或导出到 Excel。',
 };
 
 export const permissions = {

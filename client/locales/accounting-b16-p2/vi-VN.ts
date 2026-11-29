@@ -34,8 +34,6 @@ export const vatReturn = {
     'Số liệu mẫu 01/GTGT của một kỳ, lấy từ hoá đơn đã ghi sổ. Chỉnh được từng chỉ tiêu kèm lý do, rồi chốt để khoá và chuyển số còn khấu trừ sang kỳ sau.',
   cancel: 'Huỷ',
   groupsFilter: 'Nhóm thuế suất',
-  deductibleFilter: 'Thuế khấu trừ',
-  deductibleFilterOn: 'Chỉ phần được khấu trừ',
   kind: { month: 'Tháng', quarter: 'Quý' },
   period: { month: 'Tháng {{period}}/{{year}}', quarter: 'Quý {{period}}/{{year}}' },
   amendment: { official: 'Chính thức', nth: 'Bổ sung lần {{n}}' },

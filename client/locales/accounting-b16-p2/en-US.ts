@@ -35,8 +35,6 @@ export const vatReturn = {
     'The figures of form 01/GTGT for one period, taken from posted invoices. Each indicator can be adjusted with a reason, then finalized to lock it and carry the remaining deduction to the next period.',
   cancel: 'Cancel',
   groupsFilter: 'Tax rate groups',
-  deductibleFilter: 'Deductible tax',
-  deductibleFilterOn: 'Deductible part only',
   kind: { month: 'Month', quarter: 'Quarter' },
   period: { month: 'Month {{period}}/{{year}}', quarter: 'Quarter {{period}}/{{year}}' },
   amendment: { official: 'Official', nth: 'Amendment {{n}}' },
