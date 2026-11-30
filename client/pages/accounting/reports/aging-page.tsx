@@ -35,6 +35,7 @@ function AgingScreen({ kind }: { readonly kind: AgingKind }): ReactElement {
     filters.mode === 'summary' ? 'agingSummary' : 'agingDetail',
     screen.exporting,
     title,
+    { refresh: read.retry },
   );
   const ranges = first?.ranges ?? filters.ranges;
   const labels = rangeLabels(ranges);

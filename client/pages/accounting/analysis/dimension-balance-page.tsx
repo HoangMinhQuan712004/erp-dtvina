@@ -219,7 +219,7 @@ export function DimensionBalancePage(): ReactElement {
     'dimensionBalance',
     read.status === 'ready' ? body : null,
     t('analysis.dimensionBalance.title'),
-    { tree: true },
+    { refresh: read.retry, tree: true },
   );
   return (
     <ReportPage

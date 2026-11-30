@@ -530,6 +530,7 @@ function VatReturnScreen(): ReactElement {
     read.status === 'ready' ? { ...screen.body, ...(finalizedId ? { returnId: finalizedId } : {}) } : null,
     t('vatReturn.title'),
     {
+      refresh: read.retry,
       labels: {
         ...Object.fromEntries(
           (shown?.indicators ?? []).map((item) => [`vatLabel:${item.key}`, t(`vatReturn.label.${item.key}`, { defaultValue: item.label })]),

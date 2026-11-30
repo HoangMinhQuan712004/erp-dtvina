@@ -10,6 +10,7 @@ export const messages = {
     print: '打印',
     export: '导出',
     refresh: '刷新',
+    reload: '重新加载报告',
     excel: 'Excel',
     csv: 'CSV',
     exportTitle: '导出报表：{{name}}',

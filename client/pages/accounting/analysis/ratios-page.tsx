@@ -73,6 +73,7 @@ export function RatiosPage(): ReactElement {
     read.status === 'ready' ? body : null,
     t('analysis.ratios.title'),
     {
+      refresh: read.retry,
       labels: {
         ...Object.fromEntries(GROUPS.map((group) => [`ratioGroup:${group}`, t(`analysis.ratios.group.${group}`)])),
         ...Object.fromEntries((result?.ratios ?? []).map((row) => [`ratio:${row.key}`, t(`analysis.ratios.key.${row.key}`)])),

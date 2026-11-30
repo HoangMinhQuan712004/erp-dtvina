@@ -99,6 +99,7 @@ function Tt99Screen({
     read.status === 'ready' ? body : null,
     t(template ? 'financial.grossNet.title' : `financial.tt99.${kind}.title`),
     {
+      refresh: read.retry,
       tree: true,
       ...(kind === 'b03' && !template ? { method } : {}),
       labels: Object.fromEntries(

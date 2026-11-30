@@ -10,6 +10,7 @@ export const messages = {
     print: 'In',
     export: 'Xuất',
     refresh: 'Làm mới',
+    reload: 'Tải lại báo cáo',
     excel: 'Excel',
     csv: 'CSV',
     exportTitle: 'Xuất báo cáo: {{name}}',

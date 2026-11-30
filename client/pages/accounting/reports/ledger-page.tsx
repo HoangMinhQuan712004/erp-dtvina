@@ -94,7 +94,9 @@ function LedgerScreen({ kind }: { readonly kind: LedgerKind }): ReactElement {
   const screen = useLedgerScreen(kind);
   const paging = useReportPaging();
   const { filters } = screen;
-  const exporter = useReportExport(kind, screen.exporting, t(`accountingReports.${kind}.title`));
+  const exporter = useReportExport(kind, screen.exporting, t(`accountingReports.${kind}.title`),
+  { refresh: screen.read.retry },
+  );
   const empty = screen.read.status === 'ready' && screen.view.rows === 0;
   const range = `${format.date(filters.from)} – ${format.date(filters.to)}`;
   return (

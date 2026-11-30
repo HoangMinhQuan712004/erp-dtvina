@@ -383,7 +383,7 @@ export function BudgetVariancePage(): ReactElement {
         }
       : null,
     t('accounting.budgetReport.title'),
-    { labels: { total: t('accounting.budgetReport.columns.total') } },
+    { refresh: read.retry, labels: { total: t('accounting.budgetReport.columns.total') } },
   );
 
   return (

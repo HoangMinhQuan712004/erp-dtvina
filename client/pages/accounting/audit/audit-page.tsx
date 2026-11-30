@@ -311,7 +311,7 @@ export function AuditPage(): ReactElement {
     screen.tab === 'balance' ? 'voucherBalance' : 'invalidEntries',
     read.status === 'ready' ? body : null,
     t(`auditBooks.tab.${screen.tab}`),
-    { labels: voucherTypeLabels(typeName) },
+    { refresh: read.retry, labels: voucherTypeLabels(typeName) },
   );
   return (
     <ReportPage

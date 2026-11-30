@@ -260,6 +260,7 @@ export function AssetBalancesPage(): ReactElement {
     'assetBalances',
     body && read.status === 'ready' ? { ...body, page: undefined, limit: undefined } : null,
     t('assetReports.balances.title'),
+    { refresh: read.retry },
   );
 
   return (

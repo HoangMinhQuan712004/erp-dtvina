@@ -716,7 +716,9 @@ function TaxStatementScreen(): ReactElement {
   const screen = useTaxScreen();
   const { filters, first, read } = screen;
   const title = t('accountingReports.taxStatement.title');
-  const exporter = useReportExport('taxStatement', screen.exporting, title);
+  const exporter = useReportExport('taxStatement', screen.exporting, title,
+  { refresh: read.retry },
+  );
   const paging = useReportPaging();
   const empty = read.status === 'ready' && (first?.count ?? 0) === 0;
   const range = `${format.date(filters.from)} – ${format.date(filters.to)}`;

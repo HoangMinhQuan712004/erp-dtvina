@@ -429,6 +429,7 @@ export function AssetRegisterPage(): ReactElement {
     'assetRegister',
     body && read.status === 'ready' ? { ...body, page: undefined, limit: undefined } : null,
     t('assetReports.register.title'),
+    { refresh: read.retry },
   );
 
   return (

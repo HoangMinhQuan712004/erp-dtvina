@@ -126,68 +126,102 @@ export function useReportExport(
   };
 
   const button = (
-    // The report page's one menu, a secondary icon button as the list toolbar's "⋯": 44px on a touch screen.
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button
-            type='button'
-            variant='secondary'
-            size='icon'
-            disabled={!filters}
-            data-slot='report-menu'
-            aria-label={t('accountingReports.output.menu')}
-            title={t('accountingReports.output.menu')}
-            className='shrink-0 pointer-coarse:size-11'
-          />
-        }
+    <>
+      {/* On a phone (under 640px) they are hidden, as ERPNext hides its icon group on small screens (page.html: "hidden-xs
+          hidden-sm") and shows "Refresh" in its menu there ("visible-xs"): "⋯" holds "Làm mới" and "In" then, and the head keeps
+          its room for the title and the page's own buttons (Gross/Net's title wrapped to five lines with two more icons).
+          The two icons ERPNext puts at the head of a report, outside "⋯" (query_report.js, set_default_secondary_action):
+          "Reload Report" always, "Print" when the person may print. "In" stays in the menu too, as in ERPNext. */}
+      {options.refresh ? (
+        <Button
+          type='button'
+          variant='secondary'
+          size='icon'
+          data-slot='report-reload'
+          aria-label={t('accountingReports.output.reload')}
+          title={t('accountingReports.output.reload')}
+          className='shrink-0 pointer-coarse:size-11 max-sm:hidden'
+          onClick={options.refresh}
+        >
+          <RefreshCwIcon aria-hidden />
+        </Button>
+      ) : null}
+      <Button
+        type='button'
+        variant='secondary'
+        size='icon'
+        disabled={!filters}
+        data-slot='report-print'
+        aria-label={t('accountingReports.output.print')}
+        title={t('accountingReports.output.print')}
+        className='shrink-0 pointer-coarse:size-11 max-sm:hidden'
+        onClick={() => setPrinting(true)}
       >
-        <EllipsisIcon aria-hidden />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align='end' className='w-auto min-w-44'>
-        {options.refresh ? (
-          <DropdownMenuItem
-            data-slot='report-menu-refresh'
-            className='sm:hidden pointer-coarse:min-h-11'
-            onClick={options.refresh}
-          >
-            <RefreshCwIcon aria-hidden />
-            {t('accountingReports.output.refresh')}
-          </DropdownMenuItem>
-        ) : null}
-        <DropdownMenuItem
-          data-slot='report-menu-print'
-          className='pointer-coarse:min-h-11'
-          onClick={() => setPrinting(true)}
+        <PrinterIcon aria-hidden />
+      </Button>
+      {/* The report page's menu, a secondary icon button as the list toolbar's "⋯": 44px on a touch screen. */}
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button
+              type='button'
+              variant='secondary'
+              size='icon'
+              disabled={!filters}
+              data-slot='report-menu'
+              aria-label={t('accountingReports.output.menu')}
+              title={t('accountingReports.output.menu')}
+              className='shrink-0 pointer-coarse:size-11'
+            />
+          }
         >
-          <PrinterIcon aria-hidden />
-          {t('accountingReports.output.print')}
-        </DropdownMenuItem>
-        {options.template && templatePrint.can ? (
+          <EllipsisIcon aria-hidden />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align='end' className='w-auto min-w-44'>
+          {options.refresh ? (
+            <DropdownMenuItem
+              data-slot='report-menu-refresh'
+              className='sm:hidden pointer-coarse:min-h-11'
+              onClick={options.refresh}
+            >
+              <RefreshCwIcon aria-hidden />
+              {t('accountingReports.output.refresh')}
+            </DropdownMenuItem>
+          ) : null}
           <DropdownMenuItem
-            data-slot='report-menu-template'
+            data-slot='report-menu-print'
             className='pointer-coarse:min-h-11'
-            onClick={() =>
-              templatePrint.start(
-                options.template!.target,
-                options.template!.title,
-              )
-            }
+            onClick={() => setPrinting(true)}
           >
-            <FileTextIcon aria-hidden />
-            {t('accountingReports.output.printTemplate')}
+            <PrinterIcon aria-hidden />
+            {t('accountingReports.output.print')}
           </DropdownMenuItem>
-        ) : null}
-        <DropdownMenuItem
-          data-slot='report-menu-export'
-          className='pointer-coarse:min-h-11'
-          onClick={() => setExporting(true)}
-        >
-          <FileDownIcon aria-hidden />
-          {t('accountingReports.output.export')}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+          {options.template && templatePrint.can ? (
+            <DropdownMenuItem
+              data-slot='report-menu-template'
+              className='pointer-coarse:min-h-11'
+              onClick={() =>
+                templatePrint.start(
+                  options.template!.target,
+                  options.template!.title,
+                )
+              }
+            >
+              <FileTextIcon aria-hidden />
+              {t('accountingReports.output.printTemplate')}
+            </DropdownMenuItem>
+          ) : null}
+          <DropdownMenuItem
+            data-slot='report-menu-export'
+            className='pointer-coarse:min-h-11'
+            onClick={() => setExporting(true)}
+          >
+            <FileDownIcon aria-hidden />
+            {t('accountingReports.output.export')}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
   );
   const dialog = (
     <>

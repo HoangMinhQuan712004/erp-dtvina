@@ -127,6 +127,7 @@ export function ProfitabilityPage(): ReactElement {
     read.status === 'ready' ? body : null,
     t('analysis.profitability.title'),
     {
+      refresh: read.retry,
       tree: true,
       labels: { dimension: choices.find((choice) => choice.value === basedOn)?.label ?? '' },
     },

@@ -275,6 +275,7 @@ export function AssetDepreciationLedgerPage(): ReactElement {
     'assetDepreciationLedger',
     body && read.status === 'ready' ? { ...body, page: undefined, limit: undefined } : null,
     t('assetReports.ledger.title'),
+    { refresh: read.retry },
   );
 
   return (

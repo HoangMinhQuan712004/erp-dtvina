@@ -197,6 +197,7 @@ export function BankReconciliationReportPage(): ReactElement {
     ledger && read.status === 'ready' ? { account: ledger, reportDate: date } : null,
     t('accountingBank.report.title'),
     {
+      refresh: read.retry,
       labels: {
         ...Object.fromEntries(
           Object.keys(PATHS).map((type) => [`paymentDocument:${type}`, t(`accountingBank.report.types.${type}`)]),

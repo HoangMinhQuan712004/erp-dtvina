@@ -180,6 +180,7 @@ function StatementScreen({ kind }: { readonly kind: StatementKind }): ReactEleme
   // The ⋯ menu: "In", "Xuất" and "In theo mẫu". The screen's own words for the rows that are not accounts and for the
   // period columns go with the request, since the server cannot read this screen's locale (`labels`).
   const exporter = useReportExport(kind, read.status === 'ready' ? body : null, t(`financial.${kind}.title`), {
+    refresh: read.retry,
     tree: true,
     labels: {
       ...Object.fromEntries(

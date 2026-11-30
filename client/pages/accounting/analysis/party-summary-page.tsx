@@ -204,6 +204,7 @@ export function PartySummaryPage(): ReactElement {
     'partySummary',
     read.status === 'ready' ? { ...body, page: undefined, limit: undefined } : null,
     t('analysis.partySummary.title'),
+    { refresh: read.retry },
   );
   return (
     <ReportPage

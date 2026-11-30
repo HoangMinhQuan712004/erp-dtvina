@@ -306,6 +306,7 @@ export function DayBookPage(): ReactElement {
   const typeName = useVoucherTypeName();
   // The ⋯ menu ("In", "Xuất"): the same filters as the screen, every voucher of them, not the page.
   const exporter = useReportExport('dayBook', read.status === 'ready' ? body : null, t('auditBooks.dayBook.title'), {
+    refresh: read.retry,
     labels: voucherTypeLabels(typeName),
   });
   const here = useResolvedPath('.').pathname;

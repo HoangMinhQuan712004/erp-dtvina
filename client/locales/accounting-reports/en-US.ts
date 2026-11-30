@@ -10,6 +10,7 @@ export const messages = {
     print: 'Print',
     export: 'Export',
     refresh: 'Refresh',
+    reload: 'Reload report',
     excel: 'Excel',
     csv: 'CSV',
     exportTitle: 'Export report: {{name}}',
