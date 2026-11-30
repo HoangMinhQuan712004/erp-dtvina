@@ -201,7 +201,6 @@ const enUS = {
       margin: 'Margin (%)',
       ratio: 'Ratio',
       value: 'Value',
-      adjustment: 'Adjustment',
       source: 'Source',
       total: 'Total',
       paymentDocument: 'Voucher type',

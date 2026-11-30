@@ -433,7 +433,7 @@ const FILTER_SCHEMAS: Readonly<Record<ReportKey, z.ZodType<Record<string, unknow
   profitability: ProfitBody,
   dimensionBalance: DimensionBody,
   ratios: RatioBody,
-  vatReturn: VatBody.extend({ returnId: id.optional() }),
+  vatReturn: VatBody,
   budgetVariance: BudgetBody,
   bankReconciliation: BankBody,
   assetRegister: AssetRegisterBody,

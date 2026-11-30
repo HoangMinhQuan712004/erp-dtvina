@@ -11,9 +11,10 @@ import { numberOf } from '../posting-math.js';
  */
 export const REPORT_ACCESS = {
   id: 'accounting.reports',
-  // `view` opens every report, stage 1 and stage 2 (decision 3 of the coordinator, gd2-bao-cao.md, 2026-11-29). The one new action is a
-  // write: finalizing a VAT return. No role is given it.
-  actions: ['view', 'finalizeTaxReturn'],
+  // `view` opens every report, stage 1 and stage 2 (decision 3 of the coordinator, gd2-bao-cao.md, 2026-11-29). It is the only action: a
+  // report is read, never filed (ERPNext keeps no filed report; `finalizeTaxReturn` was removed 2026-11-30, migration
+  // 202611302600).
+  actions: ['view'],
 } as const;
 
 export const GL = 'gl_entries';
@@ -100,6 +101,8 @@ export interface AccountNode {
   readonly parent: string | null;
   readonly lft: number;
   readonly rgt: number;
+  /** `include_in_gross` of an income or expense account: it counts in the gross profit (ERPNext `account.json`). */
+  readonly includeInGross: boolean;
 }
 
 /** The whole chart in tree order. A chart has hundreds of accounts, so it is read once per report. */
@@ -118,6 +121,7 @@ export async function loadAccounts(ctx: ReportContext): Promise<AccountNode[]> {
         'parent_account',
         'lft',
         'rgt',
+        'include_in_gross',
       )
       .orderBy('lft'),
   );
@@ -132,6 +136,7 @@ export async function loadAccounts(ctx: ReportContext): Promise<AccountNode[]> {
     parent: row.parent_account ? str(row.parent_account) : null,
     lft: Number(row.lft),
     rgt: Number(row.rgt),
+    includeInGross: Boolean(row.include_in_gross) && row.include_in_gross !== '0',
   }));
 }
 

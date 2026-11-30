@@ -1,6 +1,3 @@
-import { createHash, randomUUID } from 'node:crypto';
-import { gunzipSync, gzipSync } from 'node:zlib';
-
 import {
   ReportError,
   costCentersWithChildren,
@@ -17,17 +14,15 @@ import {
 } from './tax-statement.js';
 
 /**
- * R8, the VAT return 01/GTGT (docs/design/accounting-fields/gd2-bao-cao.md, section 7; B16 part 2). ERPNext has no such return; the
- * figures come from the approved invoices, split by VAT group as the invoice list by VAT rate (`taxStatement`) splits them, in ONE
- * `GROUP BY` statement for each side ({@link taxGroups}) so the cost does not grow with the invoices a month holds.
+ * R8, the VAT return 01/GTGT (docs/design/accounting-fields/gd2-bao-cao.md, section 7; B16 part 2). ERPNext has no such return (it is
+ * the Vietnamese form, group A of the audit); the figures come from the approved invoices, split by VAT group as the invoice list by VAT
+ * rate (`taxStatement`) splits them, in ONE `GROUP BY` statement for each side ({@link taxGroups}) so the cost does not grow with the
+ * invoices a month holds.
  *
- * A figure is "calculated" (from the invoices), "manual" (typed: no source), "previous" ([22], the [43] of the locked return of the
- * period before) or "derived" (a formula of the others). A calculated figure may carry an adjustment whose reason is required; the
- * final value is calculated + adjustment. Finalizing writes a locked `accounting_report_runs` row (`report = 'vatReturn'`, the result
- * with its hash, the `manual` entries) and is the only thing that needs `accounting.reports` `finalizeTaxReturn`.
+ * Nothing is stored (ERPNext keeps no filed report either; its reports are read and exported as the books stand): a figure is
+ * "calculated" (from the invoices), "manual" (typed: no source), "previous" ([22], the [43] of the period before, worked out again from
+ * the books, see {@link carriedForward}) or "derived" (a formula of the others).
  */
-export const VAT_REPORT = 'vatReturn';
-
 export type PeriodKind = 'month' | 'quarter';
 
 export interface VatPeriod {
@@ -38,17 +33,12 @@ export interface VatPeriod {
 }
 
 export interface VatManual {
-  /** Indicators with no source ([32b], [37], [38], [39a], [40b], [42]) and [22] when there is no previous return. */
+  /** Indicators with no source ([32b], [37], [38], [39a], [40b], [42]) and [22] when it is typed instead of carried. */
   readonly entries?: Readonly<Record<string, number>> | undefined;
-  /** An adjustment of a calculated indicator, with the reason. */
-  readonly adjustments?:
-    Readonly<Record<string, { amount: number; reason: string }>> | undefined;
 }
 
 export interface VatInput extends VatPeriod {
-  readonly amendment: number;
   readonly manual?: VatManual | undefined;
-  /** For viewing only: finalizing needs it empty (one tax code for the whole company). */
   readonly costCenters?: readonly string[] | undefined;
 }
 
@@ -67,21 +57,6 @@ export interface GroupFigures {
   readonly invoices: number;
 }
 
-const CALCULATED = [
-  '23',
-  '24',
-  '23a',
-  '24a',
-  '25',
-  '26',
-  '29',
-  '30',
-  '31',
-  '32',
-  '32a',
-  '33',
-  '34a',
-];
 const MANUAL_ONLY = ['32b', '37', '38', '39a', '40b', '42'];
 const ENTRY_KEYS = [...MANUAL_ONLY, '22'];
 
@@ -216,10 +191,6 @@ export interface VatIndicator {
   readonly code: string;
   readonly section: 'A' | 'B' | 'C' | 'D' | 'E';
   readonly label: string;
-  /** What the invoices give (null for a figure that has no source). */
-  readonly computed: number | null;
-  readonly adjustment: number;
-  readonly reason: string | null;
   readonly value: number;
   readonly source: 'computed' | 'manual' | 'previous' | 'derived';
 }
@@ -234,28 +205,12 @@ export interface VatReturnResult {
   readonly periodKind: PeriodKind;
   readonly year: number;
   readonly period: number;
-  readonly amendment: number;
   readonly from: string;
   readonly to: string;
   readonly indicators: readonly VatIndicator[];
   readonly sales: GroupFigures;
   readonly purchase: GroupFigures;
-  /** What stops finalizing. */
-  readonly blockers: readonly VatWarning[];
   readonly warnings: readonly VatWarning[];
-  /** The same period and amendment finalized already. */
-  readonly finalized: {
-    readonly id: string;
-    readonly at: string;
-    readonly by: string | null;
-  } | null;
-  /** The return of the amendment before, to show the change. */
-  readonly base: {
-    readonly id: string;
-    readonly amendment: number;
-    readonly indicators: Readonly<Record<string, number>>;
-    readonly delta43: number;
-  } | null;
 }
 
 const pad = (value: number): string => String(value).padStart(2, '0');
@@ -279,57 +234,10 @@ export function previousPeriod(period: VatPeriod): VatPeriod {
     : { ...period, period: period.period - 1 };
 }
 
-const keyOf = (period: VatPeriod): string =>
-  `${period.periodKind}:${period.year}-${pad(period.period)}`;
-
 export const validPeriod = (period: VatPeriod): boolean =>
   Number.isInteger(period.period) &&
   period.period >= 1 &&
   period.period <= (period.periodKind === 'month' ? 12 : 4);
-
-interface Stored {
-  readonly id: string;
-  readonly amendment: number;
-  readonly createdAt: string;
-  readonly createdBy: string | null;
-  readonly hash: string;
-  readonly result: VatReturnResult;
-}
-
-const unpack = (file: unknown): VatReturnResult =>
-  JSON.parse(
-    gunzipSync(Buffer.from(str(file), 'base64')).toString('utf8'),
-  ) as VatReturnResult;
-
-const hashOfResult = (result: unknown): string =>
-  createHash('sha256').update(JSON.stringify(result)).digest('hex');
-
-/** The finalized returns of one period, newest amendment first. */
-async function storedOf(
-  ctx: ReportContext,
-  period: VatPeriod,
-): Promise<Stored[]> {
-  const rows = await rowsOf(
-    ctx
-      .knex('accounting_report_runs')
-      .where('report', VAT_REPORT)
-      .where('locked', true)
-      .where('template', 'like', `${keyOf(period)}:%`),
-  );
-  return rows
-    .map((row) => {
-      const result = unpack(row.result_file);
-      return {
-        id: str(row.id),
-        amendment: result.amendment,
-        createdAt: new Date(row.created_at as string).toISOString(),
-        createdBy: row.created_by_id ? str(row.created_by_id) : null,
-        hash: str(row.result_hash),
-        result,
-      };
-    })
-    .sort((a, b) => b.amendment - a.amendment);
-}
 
 const LABELS: Readonly<Record<string, [string, VatIndicator['section']]>> = {
   '21': ['No purchases or sales in the period', 'A'],
@@ -374,22 +282,46 @@ function check(manual: VatManual | undefined): void {
         `manual.entries.${key}`,
       );
   }
-  for (const [key, item] of Object.entries(manual?.adjustments ?? {})) {
-    if (!CALCULATED.includes(key) || !Number.isFinite(item.amount))
-      throw new ReportError(
-        'ACCOUNTING_VAT_RETURN_BAD_ENTRY',
-        `[${key}] cannot be adjusted.`,
-        400,
-        `manual.adjustments.${key}`,
-      );
-    if (item.amount !== 0 && !item.reason.trim())
-      throw new ReportError(
-        'ACCOUNTING_VAT_RETURN_REASON_REQUIRED',
-        `The adjustment of [${key}] needs a reason.`,
-        400,
-        `manual.adjustments.${key}.reason`,
-      );
+}
+
+/** How many periods before the one asked the carried [22] is worked back from (a deductible balance older than that is typed in [22]). */
+const CARRY_LOOKBACK = { month: 12, quarter: 4 } as const;
+
+/**
+ * [22] without a typed figure: the [43] of the period before, worked out again from the books instead of read from a stored return.
+ * The chain starts {@link CARRY_LOOKBACK} periods back with nothing carried and, for each period, takes what the invoices give for
+ * [25] and [35] (the entries of [37], [38], [39a], [40b] and [42] of an earlier period are not kept, so they count as zero there).
+ * [43] of a period is what stays deductible after it: `max(0, [25] + [22] - [35])`.
+ */
+async function carriedForward(
+  ctx: ReportContext,
+  period: VatPeriod,
+  costCenters: readonly string[] | undefined,
+): Promise<number> {
+  const chain: VatPeriod[] = [];
+  let at = period;
+  for (let n = 0; n < CARRY_LOOKBACK[period.periodKind]; n += 1) {
+    at = previousPeriod(at);
+    chain.unshift(at);
   }
+  const figures = await Promise.all(
+    chain.map(async (item) => {
+      const { from, to } = periodRange(item);
+      const range = { from, to, costCenters };
+      const [sales, purchase] = await Promise.all([
+        taxGroups(ctx, { kind: 'sales', ...range }),
+        taxGroups(ctx, { kind: 'purchase', ...range }),
+      ]);
+      const output =
+        sales.groups.rate5.tax +
+        sales.groups.rate10.tax +
+        sales.groups.rate8.tax;
+      return output - purchase.deductibleTax;
+    }),
+  );
+  let carry = 0;
+  for (const net of figures) carry = Math.max(0, money(carry - net));
+  return money(carry);
 }
 
 export async function computeVatReturn(
@@ -406,16 +338,15 @@ export async function computeVatReturn(
   check(input.manual);
   const { from, to } = periodRange(input);
   const range = { from, to, costCenters: input.costCenters };
-  // Everything the return reads is asked at once: the two invoice sides and the returns already finalized.
-  const [sales, purchase, previousList, existing] = await Promise.all([
+  const entries = input.manual?.entries ?? {};
+  // Everything the return reads is asked at once: the two invoice sides and the carried balance.
+  const [sales, purchase, carried] = await Promise.all([
     taxGroups(ctx, { kind: 'sales', ...range }),
     taxGroups(ctx, { kind: 'purchase', ...range }),
-    storedOf(ctx, previousPeriod(input)),
-    storedOf(ctx, input),
+    entries['22'] === undefined
+      ? carriedForward(ctx, input, input.costCenters)
+      : Promise.resolve(0),
   ]);
-  const previous = previousList[0] ?? null;
-  const entries = input.manual?.entries ?? {};
-  const adjustments = input.manual?.adjustments ?? {};
 
   const taxed: RateGroup[] = ['rate0', 'rate5', 'rate8', 'rate10', 'other'];
   const sum = (
@@ -444,12 +375,8 @@ export async function computeVatReturn(
     key: string,
     amount: number,
     source: VatIndicator['source'],
-    calc: number | null = null,
   ): void => {
-    const adjust = adjustments[key];
-    const adjustment =
-      source === 'computed' && adjust ? money(adjust.amount) : 0;
-    const final = money(amount + adjustment);
+    const final = money(amount);
     value[key] = final;
     const [label, section] = LABELS[key];
     indicators.push({
@@ -457,28 +384,19 @@ export async function computeVatReturn(
       code: `[${key}]`,
       section,
       label,
-      computed: calc,
-      adjustment,
-      reason: adjustment ? adjust.reason.trim() : null,
       value: final,
       source,
     });
   };
   const noActivity = sales.invoices + purchase.invoices === 0;
   add('21', noActivity ? 1 : 0, 'derived');
-  if (previous)
-    add(
-      '22',
-      previous.result.indicators.find((i) => i.key === '43')!.value,
-      'previous',
-    );
-  else add('22', entries['22'] ?? 0, 'manual');
-  const calc = (key: string): void =>
-    add(key, computed[key], 'computed', computed[key]);
+  if (entries['22'] === undefined) add('22', carried, 'previous');
+  else add('22', entries['22'], 'manual');
+  const calc = (key: string): void => add(key, computed[key], 'computed');
   for (const key of ['23', '24', '23a', '24a', '25']) calc(key);
   for (const key of ['26', '29', '30', '31', '32', '32a', '33']) calc(key);
   add('32b', entries['32b'] ?? 0, 'manual');
-  add('34a', computed['34a'], 'computed', computed['34a']);
+  add('34a', computed['34a'], 'computed');
   add(
     '27',
     value['29'] + value['30'] + value['32'] + value['32a'] - value['32b'],
@@ -513,145 +431,19 @@ export async function computeVatReturn(
       'manual.entries.42',
     );
 
-  const blockers: VatWarning[] = [];
   const warnings: VatWarning[] = [];
-  const others = sales.groups.other.invoices + purchase.groups.other.invoices;
-  if (others)
-    blockers.push({
-      code: 'ACCOUNTING_VAT_RETURN_OTHER_RATE',
-      metadata: {
-        sales: sales.groups.other.invoices,
-        purchase: purchase.groups.other.invoices,
-      },
-    });
   if (sales.groups.rate8.invoices)
     warnings.push({ code: 'ACCOUNTING_VAT_RETURN_RATE_8' });
-  const same = existing.find((s) => s.amendment === input.amendment) ?? null;
-  const baseRow =
-    input.amendment > 0
-      ? (existing.find((s) => s.amendment === input.amendment - 1) ?? null)
-      : null;
-  const base = baseRow
-    ? {
-        id: baseRow.id,
-        amendment: baseRow.amendment,
-        indicators: Object.fromEntries(
-          baseRow.result.indicators.map((i) => [i.key, i.value]),
-        ),
-        delta43:
-          value['43'] -
-          (baseRow.result.indicators.find((i) => i.key === '43')?.value ?? 0),
-      }
-    : null;
   return {
     kind: 'vatReturn',
     periodKind: input.periodKind,
     year: input.year,
     period: input.period,
-    amendment: input.amendment,
     from,
     to,
     indicators,
     sales,
     purchase,
-    blockers,
     warnings,
-    finalized: same
-      ? { id: same.id, at: same.createdAt, by: same.createdBy }
-      : null,
-    base,
-  };
-}
-
-/** Writes the locked return. The caller has checked `finalizeTaxReturn`. */
-export async function finalizeVatReturn(
-  ctx: ReportContext,
-  input: VatInput,
-  userId: string | null,
-): Promise<{ id: string; hash: string; result: VatReturnResult }> {
-  if (input.costCenters?.length)
-    throw new ReportError(
-      'ACCOUNTING_VAT_RETURN_COST_CENTER',
-      'A return is finalized for the whole company: leave the cost centres empty.',
-      400,
-      'costCenters',
-    );
-  const result = await computeVatReturn(ctx, input);
-  if (result.finalized)
-    throw new ReportError(
-      'ACCOUNTING_VAT_RETURN_ALREADY_FINALIZED',
-      'This return is finalized already.',
-      400,
-    );
-  if (result.blockers.length)
-    throw new ReportError(
-      'ACCOUNTING_VAT_RETURN_BLOCKED',
-      'Invoices at a rate the return cannot declare (not 0, 5, 8 or 10 %). Fix the tax templates first.',
-      400,
-      undefined,
-      { blockers: result.blockers.map((b) => b.code) },
-    );
-  if (input.amendment > 0 && !result.base)
-    throw new ReportError(
-      'ACCOUNTING_VAT_RETURN_NO_BASE',
-      'An amendment needs the return before it to be finalized.',
-      400,
-      'amendment',
-    );
-  const hash = hashOfResult(result);
-  const id = randomUUID();
-  await ctx.knex('accounting_report_runs').insert({
-    id,
-    report: VAT_REPORT,
-    template: `${keyOf(input)}:${input.amendment}`,
-    parameters: JSON.stringify({
-      filters: { from: result.from, to: result.to },
-      template: undefined,
-    }),
-    status: 'done',
-    progress: 100,
-    result_file: gzipSync(Buffer.from(JSON.stringify(result), 'utf8')).toString(
-      'base64',
-    ),
-    result_hash: hash,
-    row_count: result.indicators.length,
-    locked: true,
-    manual: JSON.stringify(input.manual ?? {}),
-    created_by_id: userId,
-    created_at: new Date().toISOString(),
-    finished_at: new Date().toISOString(),
-  });
-  return { id, hash, result };
-}
-
-/** A finalized return as it was filed; `verified` is false when the stored hash no longer matches. */
-export async function readVatReturn(
-  ctx: ReportContext,
-  id: string,
-): Promise<{ result: VatReturnResult; verified: boolean; manual: unknown }> {
-  const row = (
-    await rowsOf(
-      ctx
-        .knex('accounting_report_runs')
-        .where('id', id)
-        .where('report', VAT_REPORT)
-        .limit(1),
-    )
-  )[0];
-  if (!row)
-    throw new ReportError(
-      'ACCOUNTING_REPORT_RUN_NOT_FOUND',
-      'The return was not found.',
-      404,
-    );
-  const result = unpack(row.result_file);
-  return {
-    result,
-    verified: hashOfResult(result) === str(row.result_hash),
-    manual: row.manual
-      ? typeof row.manual === 'string'
-        ? JSON.parse(row.manual)
-        : row.manual
-      : null,
   };
 }

@@ -3,16 +3,8 @@
 export const errors = {
   ACCOUNTING_REPORT_TOO_MANY_DIMENSION_VALUES:
     'Chiều này có quá nhiều giá trị để xếp thành cột. Hãy chọn tối đa 12 giá trị.',
-  ACCOUNTING_VAT_RETURN_BLOCKED:
-    'Còn hoá đơn có thuế suất tờ khai không khai được. Hãy sửa mẫu thuế của các hoá đơn đó rồi chốt lại.',
-  ACCOUNTING_VAT_RETURN_ALREADY_FINALIZED: 'Kỳ và lần khai này đã được chốt.',
   ACCOUNTING_VAT_RETURN_BAD_ENTRY: 'Một ô nhập tay không hợp lệ. Số phải từ 0 trở lên, [40b] không quá [40a], [42] không quá [41].',
-  ACCOUNTING_VAT_RETURN_COST_CENTER: 'Tờ khai lập cho cả công ty, không lọc theo bộ phận được khi chốt.',
-  ACCOUNTING_VAT_RETURN_FINAL: 'Tờ khai này đã chốt, không sửa được. Hãy lập bổ sung.',
-  ACCOUNTING_VAT_RETURN_NO_BASE: 'Chưa có tờ khai lần trước đã chốt để lập bổ sung.',
-  ACCOUNTING_VAT_RETURN_OTHER_RATE: 'Có hoá đơn thuế suất khác 0, 5, 8, 10%. Hãy sửa mẫu thuế.',
   ACCOUNTING_VAT_RETURN_PERIOD: 'Kỳ khai không hợp lệ.',
-  ACCOUNTING_VAT_RETURN_REASON_REQUIRED: 'Điều chỉnh một chỉ tiêu phải ghi lý do.',
   ACCOUNTING_VAT_RETURN_RATE_8: 'Có hoá đơn thuế suất 8%.',
 } as const;
 
@@ -26,18 +18,15 @@ export const financial = {
 export const vatReturn = {
   menu: 'Tờ khai thuế GTGT (01/GTGT)',
   title: 'Tờ khai thuế GTGT (01/GTGT)',
-  cancel: 'Huỷ',
   groupsFilter: 'Nhóm thuế suất',
   deductibleFilter: 'Thuế khấu trừ',
   deductibleFilterOn: 'Chỉ phần được khấu trừ',
   kind: { month: 'Tháng', quarter: 'Quý' },
   period: { month: 'Tháng {{period}}/{{year}}', quarter: 'Quý {{period}}/{{year}}' },
-  amendment: { official: 'Chính thức', nth: 'Bổ sung lần {{n}}' },
   filters: {
     kind: 'Kỳ khai',
     period: 'Kỳ',
-    amendment: 'Lần khai',
-    costCentersHint: 'Chỉ để xem. Tờ khai nộp lập cho cả công ty.',
+    costCentersHint: 'Chỉ để xem.',
   },
   strip: {
     '34': 'Doanh thu bán ra',
@@ -52,7 +41,6 @@ export const vatReturn = {
     value: 'Giá trị',
     tax: 'Thuế',
     amount: 'Số tiền',
-    adjustment: 'Điều chỉnh',
     source: 'Nguồn',
   },
   section: {
@@ -101,64 +89,9 @@ export const vatReturn = {
     above40a: 'Không được lớn hơn [40a].',
     above41: 'Không được lớn hơn [41].',
   },
-  adjust: {
-    open: 'Chỉnh {{code}}',
-    button: 'Chỉnh',
-    amountOf: 'Số điều chỉnh của {{code}}',
-    title: 'Chỉnh chỉ tiêu {{code}}',
-    computed: 'Số tính từ hoá đơn',
-    after: 'Giá trị sau khi chỉnh',
-    amount: 'Số điều chỉnh',
-    amountHint: 'Số dương cộng thêm, số âm trừ bớt.',
-    reason: 'Lý do',
-    reasonRequired: 'Hãy ghi lý do điều chỉnh.',
-    reasonLine: '{{code}}: {{reason}}',
-    remove: 'Gỡ điều chỉnh',
-    save: 'Lưu điều chỉnh',
-  },
   drill: { open: 'Mở bảng kê hoá đơn của {{code}}' },
   warning: {
     rate8: 'Có hàng thuế suất 8%: hãy lập phụ lục giảm thuế ngoài hệ thống. Giá trị vào [32], thuế vào [33] theo thuế thực tính.',
-  },
-  blocked: {
-    title: 'Chưa chốt được: còn hoá đơn thuế suất không khai được',
-    text: 'Các hoá đơn dưới đây có thuế suất khác 0, 5, 8, 10%. Hãy mở và sửa mẫu thuế.',
-  },
-  finalize: {
-    button: 'Chốt tờ khai',
-    title: 'Chốt tờ khai này?',
-    body: 'Số liệu hiện tại được lưu lại và khoá.',
-    lock: 'Sau khi chốt không sửa được kỳ này, chỉ lập bổ sung.',
-    carry: 'Chỉ tiêu [43] chuyển sang [22] của kỳ sau.',
-    amend: 'Nếu sổ có thêm chứng từ, hãy lập tờ khai bổ sung.',
-    confirm: 'Chốt',
-    keep: 'Chưa chốt',
-    done: 'Đã chốt tờ khai',
-    failed: 'Không chốt được tờ khai.',
-    hint: 'Chốt để khoá số liệu của kỳ này.',
-    needsAll: 'Sửa các ô nhập chưa hợp lệ trước khi chốt.',
-    blocked: 'Còn hoá đơn thuế suất không khai được.',
-    noBase: 'Chưa có tờ khai lần trước đã chốt.',
-  },
-  sealed: {
-    title: 'Tờ khai đã chốt',
-    text: 'Đã chốt ngày {{date}}. Màn này đang hiện số liệu đã lưu, không tính lại từ sổ.',
-    unverified: 'Dấu kiểm của bản lưu không khớp. Hãy báo quản trị.',
-    amend: 'Lập bổ sung',
-  },
-  amend: {
-    title: 'Chênh lệch với lần khai trước ({{n}})',
-    same: 'Không có chênh lệch về thuế còn được khấu trừ chuyển kỳ sau.',
-    suggest37: 'Đề xuất [37] điều chỉnh giảm: {{amount}}.',
-    suggest38: 'Đề xuất [38] điều chỉnh tăng: {{amount}}.',
-    apply: 'Điền vào {{code}}',
-  },
-  history: {
-    title: 'Các lần đã chốt',
-    filedOn: 'Chốt ngày {{date}}',
-    open: 'Mở',
-    openNamed: 'Mở tờ khai {{name}}',
-    amend: 'Lập bổ sung',
   },
 } as const;
 

@@ -1738,7 +1738,7 @@ test('the output of the VAT return, the two ledger checks, the budget and the ba
           report: 'vatReturn',
           format: 'xlsx',
           labels: { 'vatSection:C': 'C. Thuế đầu vào' },
-          filters: { periodKind: 'month', year: YEAR, period: 4, amendment: 0 },
+          filters: { periodKind: 'month', year: YEAR, period: 4 },
         })
       ).bytes,
     ),
@@ -1896,7 +1896,7 @@ test('every new report file needs the right to view the reports; a filter the re
     profitability: { basedOn: 'costCenter', ...wholeYear },
     dimensionBalance: { dimension: 'costCenter', ...wholeYear },
     ratios: { fromFiscalYear: year, toFiscalYear: year },
-    vatReturn: { periodKind: 'month', year: YEAR, period: 4, amendment: 0 },
+    vatReturn: { periodKind: 'month', year: YEAR, period: 4 },
     grossNet: statementYear,
     budgetVariance: {
       fromFiscalYear: year,

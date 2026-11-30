@@ -1,5 +1,5 @@
-// B16 part 2 screens (docs/design/accounting-fields/gd2-bao-cao.md 7 to 9): the 01/GTGT return (figures, an adjustment that needs a
-// reason, a typed cell refused at the cell, finalizing with an operation key, an amendment's change), the Day Book that loads
+// B16 part 2 screens (docs/design/accounting-fields/gd2-bao-cao.md 7 to 9): the 01/GTGT return (figures, a typed cell refused at the
+// cell, [22] typed over the carried figure, no filing and no adjustment), the Day Book that loads
 // more pages by cursor, and the ledger check with nothing to report.
 import { apiClientToken } from '@nocobase/app-client';
 import '@testing-library/jest-dom/vitest';
@@ -8,7 +8,7 @@ import {
   authorizationClientToken,
 } from '@nocobase/app-plugin-authorization/client';
 import { renderWithApp } from '@nocobase/app-testing/client';
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -37,9 +37,6 @@ function indicator(key: string, value: number, extra: Partial<VatIndicator> = {}
     code: `[${key}]`,
     section: 'D',
     label: key,
-    computed: value,
-    adjustment: 0,
-    reason: null,
     value,
     source: 'computed',
     ...extra,
@@ -52,16 +49,10 @@ const vatResult = (over: Record<string, unknown> = {}) => ({
   periodKind: 'month',
   year: 2026,
   period: 11,
-  amendment: 0,
   from: '2026-11-01',
   to: '2026-11-30',
   indicators: KEYS.map((key) => indicator(key, figures[key] ?? 0)),
-  reconciliation: [],
-  blockers: [],
   warnings: [],
-  review: { note: 'x', items: [] },
-  finalized: null,
-  base: null,
   sales: { groups: {} },
   ...over,
 });
@@ -92,8 +83,6 @@ async function render(route: string) {
         if (request.method === 'POST') {
           const body = (await request.clone().json()) as Record<string, unknown>;
           sent.push({ path: url.pathname, key: request.headers.get('Idempotency-Key'), body });
-          if (url.pathname.endsWith('/vatReturn/finalize'))
-            return Response.json({ data: { id: 'r1', result: vat } });
           if (url.pathname.endsWith('/reports/vatReturn')) return Response.json({ data: vat });
           if (url.pathname.endsWith('/reports/dayBook')) return Response.json({ data: dayBook(body) });
           if (url.pathname.endsWith('/reports/voucherBalance'))
@@ -129,11 +118,11 @@ describe('the 01/GTGT model', () => {
     expect(periodKey(quarter)).toBe('2026-Q3');
     const body = vatBody({
       period: quarter,
-      amendment: 1,
       costCenters: [],
-      manual: { entries: { '42': 5 }, adjustments: {} },
+      manual: { entries: { '42': 5 } },
     });
-    expect(body).toMatchObject({ periodKind: 'quarter', year: 2026, period: 3, amendment: 1 });
+    expect(body).toMatchObject({ periodKind: 'quarter', year: 2026, period: 3 });
+    expect(body).not.toHaveProperty('amendment');
   });
 
   it('refuses at the cell what the form refuses: a minus, [40b] above [40a], [42] above [41]', () => {
@@ -152,64 +141,34 @@ describe('the VAT return screen', () => {
   it('shows the figures of the period and keeps the codes with their words', async () => {
     await render('/accounting/reports/vat-return?period=2026-11');
     expect(await screen.findAllByText('5,162,000')).not.toHaveLength(0);
-    expect(sent[0]?.body).toMatchObject({ periodKind: 'month', year: 2026, period: 11, amendment: 0 });
+    expect(sent[0]?.body).toMatchObject({ periodKind: 'month', year: 2026, period: 11 });
     expect(screen.getAllByText(enUS.vatReturn.label['36']).length).toBeGreaterThan(0);
   });
 
-  it('adjusts a row of two figures with ONE button and ONE reason, and sends both adjustments in the next request', async () => {
-    const user = userEvent.setup();
+  it('has no adjustment button, no filing button and no amendment: the form is only read and typed into', async () => {
     await render('/accounting/reports/vat-return?period=2026-11');
     await screen.findAllByText('5,162,000');
-    // One button for [23] and [24] together (the table and the phone card each draw it), never one for each.
-    const buttons = [...document.querySelectorAll<HTMLElement>('[data-slot=vat-adjust]')];
-    const pair = buttons.find((button) => button.getAttribute('aria-label')?.includes('[23]'));
-    expect(pair?.getAttribute('aria-label')).toContain('[24]');
-    expect(buttons.filter((button) => button.getAttribute('aria-label')?.includes('[24]')).every((button) => button.getAttribute('aria-label')?.includes('[23]'))).toBe(true);
-    await user.click(pair as HTMLElement);
-    const dialog = await screen.findByRole('dialog');
-    await user.type(within(dialog).getByLabelText('Adjustment of [23]'), '1000');
-    await user.type(within(dialog).getByLabelText('Adjustment of [24]'), '80');
-    await user.click(within(dialog).getByRole('button', { name: enUS.vatReturn.adjust.save }));
-    // No reason: the dialog stays and says so.
-    expect(await within(dialog).findByText(enUS.vatReturn.adjust.reasonRequired)).toBeInTheDocument();
-    await user.type(within(dialog).getByLabelText(enUS.vatReturn.adjust.reason), 'Late invoice');
-    await user.click(within(dialog).getByRole('button', { name: enUS.vatReturn.adjust.save }));
-    await waitFor(() => {
-      const last = sent.at(-1)?.body.manual as { adjustments: Record<string, { amount: number; reason: string }> } | undefined;
-      expect(last?.adjustments).toEqual({
-        '23': { amount: 1000, reason: 'Late invoice' },
-        '24': { amount: 80, reason: 'Late invoice' },
-      });
-    });
+    expect(document.querySelector('[data-slot=vat-adjust]')).toBeNull();
+    expect(screen.queryByRole('button', { name: /finalize|chốt/iu })).toBeNull();
+    expect(screen.queryByText(/amendment/iu)).toBeNull();
   });
 
-  it('finalizes behind a confirmation, once, with one operation key', async () => {
+  it('types [22] over the carried figure and sends it as an entry', async () => {
     const user = userEvent.setup();
-    await render('/accounting/reports/vat-return?period=2026-11');
-    await screen.findAllByText('5,162,000');
-    await user.click(await screen.findByRole('button', { name: enUS.vatReturn.finalize.button }));
-    const box = await screen.findByRole('alertdialog');
-    await user.click(within(box).getByRole('button', { name: enUS.vatReturn.finalize.confirm }));
-    await waitFor(() => expect(sent.filter((row) => row.path.endsWith('/vatReturn/finalize'))).toHaveLength(1));
-    const call = sent.find((row) => row.path.endsWith('/vatReturn/finalize'));
-    expect(call?.key).toBeTruthy();
-    expect(call?.body).toMatchObject({ year: 2026, period: 11 });
-  });
-
-  it('does not offer to finalize while an invoice has a rate the form cannot declare', async () => {
-    vat = vatResult({ blockers: [{ code: 'ACCOUNTING_VAT_RETURN_OTHER_RATE' }] });
-    await render('/accounting/reports/vat-return?period=2026-11');
-    expect(await screen.findByText(enUS.vatReturn.blocked.title)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: enUS.vatReturn.finalize.button })).toBeDisabled();
-  });
-
-  it('says the change from the earlier filing and suggests [38] for a rise', async () => {
     vat = vatResult({
-      amendment: 1,
-      base: { id: 'b', amendment: 0, indicators: { '43': 100 }, delta43: 250 },
+      indicators: KEYS.map((key) =>
+        indicator(key, figures[key] ?? 0, key === '22' ? { source: 'previous' } : {}),
+      ),
     });
-    await render('/accounting/reports/vat-return?period=2026-11&amendment=1');
-    expect(await screen.findByText(/Suggested \[38\] increase: 250/u)).toBeInTheDocument();
+    await render('/accounting/reports/vat-return?period=2026-11');
+    await screen.findAllByText('5,162,000');
+    const box = (await screen.findAllByLabelText('[22]'))[0] as HTMLElement;
+    await user.clear(box);
+    await user.type(box, '7000');
+    await waitFor(() => {
+      const last = sent.at(-1)?.body.manual as { entries: Record<string, number> } | undefined;
+      expect(last?.entries).toEqual({ '22': 7000 });
+    });
   });
 });
 

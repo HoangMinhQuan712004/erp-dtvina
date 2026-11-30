@@ -3,17 +3,9 @@
 export const errors = {
   ACCOUNTING_REPORT_TOO_MANY_DIMENSION_VALUES:
     'This dimension has too many values to lay out as columns. Choose at most 12.',
-  ACCOUNTING_VAT_RETURN_BLOCKED:
-    'Some invoices have a tax rate the return cannot declare. Fix their tax template, then finalize again.',
-  ACCOUNTING_VAT_RETURN_ALREADY_FINALIZED: 'This period and filing are already finalized.',
   ACCOUNTING_VAT_RETURN_BAD_ENTRY:
     'A typed cell is not valid. A number must be 0 or more; [40b] may not exceed [40a], nor [42] exceed [41].',
-  ACCOUNTING_VAT_RETURN_COST_CENTER: 'The return is made for the whole company; it cannot be filtered by department when finalized.',
-  ACCOUNTING_VAT_RETURN_FINAL: 'This return is finalized and cannot be changed. Make an amendment.',
-  ACCOUNTING_VAT_RETURN_NO_BASE: 'There is no finalized earlier filing to amend.',
-  ACCOUNTING_VAT_RETURN_OTHER_RATE: 'Some invoices have a rate other than 0, 5, 8 or 10%. Fix the tax template.',
   ACCOUNTING_VAT_RETURN_PERIOD: 'The filing period is not valid.',
-  ACCOUNTING_VAT_RETURN_REASON_REQUIRED: 'Adjusting an indicator needs a reason.',
   ACCOUNTING_VAT_RETURN_RATE_8: 'Some invoices are at 8%.',
 } as const;
 
@@ -27,18 +19,15 @@ export const financial = {
 export const vatReturn = {
   menu: 'VAT return (01/GTGT)',
   title: 'VAT return (01/GTGT)',
-  cancel: 'Cancel',
   groupsFilter: 'Tax rate groups',
   deductibleFilter: 'Deductible tax',
   deductibleFilterOn: 'Deductible part only',
   kind: { month: 'Month', quarter: 'Quarter' },
   period: { month: 'Month {{period}}/{{year}}', quarter: 'Quarter {{period}}/{{year}}' },
-  amendment: { official: 'Official', nth: 'Amendment {{n}}' },
   filters: {
     kind: 'Filing period',
     period: 'Period',
-    amendment: 'Filing',
-    costCentersHint: 'For viewing only. The return that is filed covers the whole company.',
+    costCentersHint: 'For viewing only.',
   },
   strip: {
     '34': 'Total sales',
@@ -53,7 +42,6 @@ export const vatReturn = {
     value: 'Value',
     tax: 'Tax',
     amount: 'Amount',
-    adjustment: 'Adjustment',
     source: 'Source',
   },
   section: {
@@ -102,64 +90,9 @@ export const vatReturn = {
     above40a: 'It may not exceed [40a].',
     above41: 'It may not exceed [41].',
   },
-  adjust: {
-    open: 'Adjust {{code}}',
-    button: 'Adjust',
-    amountOf: 'Adjustment of {{code}}',
-    title: 'Adjust indicator {{code}}',
-    computed: 'Figure from invoices',
-    after: 'Value after adjusting',
-    amount: 'Adjustment',
-    amountHint: 'A positive number adds, a negative one takes away.',
-    reason: 'Reason',
-    reasonRequired: 'Write the reason for the adjustment.',
-    reasonLine: '{{code}}: {{reason}}',
-    remove: 'Remove adjustment',
-    save: 'Save adjustment',
-  },
   drill: { open: 'Open the invoice list of {{code}}' },
   warning: {
     rate8: 'Some sales are at 8%: make the tax reduction appendix outside the system. The value goes to [32], the tax to [33] as actually charged.',
-  },
-  blocked: {
-    title: 'Cannot finalize: some invoices have a rate that cannot be declared',
-    text: 'The invoices below have a rate other than 0, 5, 8 or 10%. Open them and fix the tax template.',
-  },
-  finalize: {
-    button: 'Finalize return',
-    title: 'Finalize this return?',
-    body: 'The figures as they stand now are saved and locked.',
-    lock: 'This period cannot be changed afterwards, only amended.',
-    carry: 'Indicator [43] becomes [22] of the next period.',
-    amend: 'If the books get more vouchers, make an amended return.',
-    confirm: 'Finalize',
-    keep: 'Not yet',
-    done: 'Return finalized',
-    failed: 'The return could not be finalized.',
-    hint: 'Finalize to lock the figures of this period.',
-    needsAll: 'Fix the cells that are not valid before finalizing.',
-    blocked: 'Some invoices have a rate that cannot be declared.',
-    noBase: 'There is no finalized earlier filing.',
-  },
-  sealed: {
-    title: 'Return finalized',
-    text: 'Finalized on {{date}}. This screen shows the saved figures, not a new calculation from the books.',
-    unverified: 'The check mark of the saved copy does not match. Tell an administrator.',
-    amend: 'Make an amendment',
-  },
-  amend: {
-    title: 'Change from the earlier filing ({{n}})',
-    same: 'The tax carried to the next period does not change.',
-    suggest37: 'Suggested [37] decrease: {{amount}}.',
-    suggest38: 'Suggested [38] increase: {{amount}}.',
-    apply: 'Fill in {{code}}',
-  },
-  history: {
-    title: 'Finalized filings',
-    filedOn: 'Finalized {{date}}',
-    open: 'Open',
-    openNamed: 'Open return {{name}}',
-    amend: 'Make an amendment',
   },
 } as const;
 

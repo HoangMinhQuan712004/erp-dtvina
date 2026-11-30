@@ -196,7 +196,6 @@ const viVN: AppServerResource = {
       margin: 'Biên lợi nhuận (%)',
       ratio: 'Chỉ số',
       value: 'Giá trị',
-      adjustment: 'Điều chỉnh',
       source: 'Nguồn',
       total: 'Tổng',
       paymentDocument: 'Loại chứng từ',

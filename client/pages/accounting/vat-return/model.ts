@@ -13,9 +13,6 @@ export interface VatIndicator {
   readonly code: string;
   readonly section: Section;
   readonly label: string;
-  readonly computed: number | null;
-  readonly adjustment: number;
-  readonly reason: string | null;
   readonly value: number;
   readonly source: Source;
 }
@@ -30,37 +27,23 @@ export interface VatReturnResult {
   readonly periodKind: PeriodKind;
   readonly year: number;
   readonly period: number;
-  readonly amendment: number;
   readonly from: string;
   readonly to: string;
   readonly indicators: readonly VatIndicator[];
-  readonly blockers: readonly VatWarning[];
   readonly warnings: readonly VatWarning[];
-  readonly finalized: {
-    readonly id: string;
-    readonly at: string;
-    readonly by: string | null;
-  } | null;
-  readonly base: {
-    readonly id: string;
-    readonly amendment: number;
-    readonly indicators: Readonly<Record<string, number>>;
-    readonly delta43: number;
-  } | null;
   /** The group figures the "not deducted" line and the 8 % reminder read. */
-  readonly sales: { readonly groups: Readonly<Record<string, { readonly invoices: number }>> };
+  readonly sales: {
+    readonly groups: Readonly<Record<string, { readonly invoices: number }>>;
+  };
 }
 
 export interface VatManual {
   readonly entries: Readonly<Record<string, number>>;
-  readonly adjustments: Readonly<
-    Record<string, { readonly amount: number; readonly reason: string }>
-  >;
 }
 
-export const NO_MANUAL: VatManual = { entries: {}, adjustments: {} };
+export const NO_MANUAL: VatManual = { entries: {} };
 
-/** The indicators the person types by hand, with no source behind them (22 only when there is no return before). */
+/** The indicators the person types by hand, with no source behind them ([22] is carried from the books unless it is typed). */
 export const ENTRY_KEYS: ReadonlySet<string> = new Set([
   '22',
   '32b',
@@ -69,23 +52,6 @@ export const ENTRY_KEYS: ReadonlySet<string> = new Set([
   '39a',
   '40b',
   '42',
-]);
-
-/** The indicators that come from the invoices and may be adjusted, with a reason. */
-export const ADJUSTABLE_KEYS: ReadonlySet<string> = new Set([
-  '23',
-  '24',
-  '23a',
-  '24a',
-  '25',
-  '26',
-  '29',
-  '30',
-  '31',
-  '32',
-  '32a',
-  '33',
-  '34a',
 ]);
 
 /** A row of the form: one indicator, or a pair (a value and its tax) the form puts side by side. */
@@ -210,10 +176,13 @@ export function readPeriod(
   params: URLSearchParams,
   now: Date = companyDate(),
 ): Period {
-  const kind: PeriodKind = params.get('periodKind') === 'quarter' ? 'quarter' : 'month';
+  const kind: PeriodKind =
+    params.get('periodKind') === 'quarter' ? 'quarter' : 'month';
   const raw = params.get('period') ?? '';
   const match =
-    kind === 'month' ? /^(\d{4})-(\d{2})$/u.exec(raw) : /^(\d{4})-Q([1-4])$/u.exec(raw);
+    kind === 'month'
+      ? /^(\d{4})-(\d{2})$/u.exec(raw)
+      : /^(\d{4})-Q([1-4])$/u.exec(raw);
   if (match) {
     const period = Number(match[2]);
     if (period >= 1 && period <= (kind === 'month' ? 12 : 4))
@@ -231,7 +200,10 @@ export function readPeriod(
 }
 
 /** The periods the select offers, the newest first: three years back from the year of today. */
-export function periodChoices(kind: PeriodKind, now: Date = companyDate()): readonly Period[] {
+export function periodChoices(
+  kind: PeriodKind,
+  now: Date = companyDate(),
+): readonly Period[] {
   const out: Period[] = [];
   for (let year = now.getFullYear(); year >= now.getFullYear() - 3; year -= 1)
     for (let period = kind === 'month' ? 12 : 4; period >= 1; period -= 1)
@@ -239,27 +211,18 @@ export function periodChoices(kind: PeriodKind, now: Date = companyDate()): read
   return out;
 }
 
-export function amendmentOf(params: URLSearchParams): number {
-  const value = Number(params.get('amendment'));
-  return Number.isInteger(value) && value >= 0 && value <= 20 ? value : 0;
-}
-
 export function vatBody(input: {
   readonly period: Period;
-  readonly amendment: number;
   readonly costCenters: readonly string[];
   readonly manual: VatManual;
 }): Record<string, unknown> {
-  const { entries, adjustments } = input.manual;
+  const { entries } = input.manual;
   return {
     periodKind: input.period.kind,
     year: input.period.year,
     period: input.period.period,
-    amendment: input.amendment,
     ...(input.costCenters.length ? { costCenters: input.costCenters } : {}),
-    ...(Object.keys(entries).length || Object.keys(adjustments).length
-      ? { manual: { entries, adjustments } }
-      : {}),
+    ...(Object.keys(entries).length ? { manual: { entries } } : {}),
   };
 }
 
@@ -275,7 +238,8 @@ export function entryProblem(
   byKey: ReadonlyMap<string, VatIndicator>,
 ): 'negative' | 'above40a' | 'above41' | null {
   if (!(amount >= 0)) return 'negative';
-  if (key === '40b' && amount > (byKey.get('40a')?.value ?? 0)) return 'above40a';
+  if (key === '40b' && amount > (byKey.get('40a')?.value ?? 0))
+    return 'above40a';
   if (key === '42' && amount > (byKey.get('41')?.value ?? 0)) return 'above41';
   return null;
 }

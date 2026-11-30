@@ -61,6 +61,5 @@ export const permissions = {
   reports: 'Báo cáo kế toán',
   reportActions: {
     view: 'Xem',
-    finalizeTaxReturn: 'Chốt tờ khai thuế',
   },
 };

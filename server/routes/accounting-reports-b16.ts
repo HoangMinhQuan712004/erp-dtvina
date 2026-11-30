@@ -17,7 +17,6 @@ import { databaseManagerToken } from '@nocobase/db';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
-import { auditServiceToken } from '../audit/service.js';
 import { reportRunServiceToken } from '../accounting/financial/runs.js';
 import {
   seedTt99,
@@ -43,11 +42,8 @@ import {
 } from '../accounting/reports/shared.js';
 import {
   computeVatReturn,
-  finalizeVatReturn,
-  readVatReturn,
   type VatInput,
 } from '../accounting/reports/vat-return.js';
-import { operationReceipt } from '../shared/operation-receipt.js';
 
 const tags = ['Accounting reports B16'];
 const DOMAIN = 'accounting';
@@ -66,12 +62,6 @@ const anyData = z.record(z.string(), z.unknown());
 const Manual = z
   .object({
     entries: z.record(z.string(), z.number()).optional(),
-    adjustments: z
-      .record(
-        z.string(),
-        z.object({ amount: z.number(), reason: z.string().max(500) }).strict(),
-      )
-      .optional(),
   })
   .strict();
 export const VatBody = z
@@ -79,7 +69,6 @@ export const VatBody = z
     periodKind: z.enum(['month', 'quarter']).default('month'),
     year: z.number().int().min(2000).max(2100),
     period: z.number().int().min(1).max(12),
-    amendment: z.number().int().min(0).max(20).default(0),
     costCenters: ids.optional(),
     manual: Manual.optional(),
   })
@@ -192,10 +181,7 @@ async function needs(context: Context, action: string): Promise<void> {
   )
     throw new ApiError({
       status: 'PERMISSION_DENIED',
-      reason:
-        action === 'view'
-          ? 'ACCOUNTING_REPORTS_FORBIDDEN'
-          : 'ACCOUNTING_TAX_RETURN_FORBIDDEN',
+      reason: 'ACCOUNTING_REPORTS_FORBIDDEN',
       domain: DOMAIN,
       message: `Needs ${REPORT_ACCESS.id} ${action}.`,
     });
@@ -209,8 +195,7 @@ const clean = <T extends Record<string, unknown>>(value: T): T =>
 /**
  * `/api/accounting/reports/*` of B16 part 2 (gd2-bao-cao.md 7 to 9): the VAT return 01/GTGT, the Day Book, the two audit reports,
  * the balances by dimension, profitability, the financial ratios and the summary of the parties. Every route installs
- * `auth.required()` and needs `accounting.reports` `view` (decision 3 of the coordinator); finalizing a return needs
- * `finalizeTaxReturn`. The reports are reads, sent as POST because their filters hold lists.
+ * `auth.required()` and needs `accounting.reports` `view` (decision 3 of the coordinator). The reports are reads, sent as POST because their filters hold lists.
  */
 export const accountingReportsB16Routes: AppApiRouteContribution<Application> =
   defineApiRoutes((app) => {
@@ -220,7 +205,6 @@ export const accountingReportsB16Routes: AppApiRouteContribution<Application> =
     const connection = () =>
       app.container.resolve(databaseManagerToken).connection();
     const context = () => reportContext(connection());
-    const userOf = (c: Context): string => authzOf(c).identity.principal.id;
 
     const read = <S extends z.ZodTypeAny>(
       path: string,
@@ -256,7 +240,6 @@ export const accountingReportsB16Routes: AppApiRouteContribution<Application> =
         periodKind: body.periodKind,
         year: body.year,
         period: body.period,
-        amendment: body.amendment,
         costCenters: body.costCenters,
         manual: body.manual,
       });
@@ -264,83 +247,10 @@ export const accountingReportsB16Routes: AppApiRouteContribution<Application> =
     read(
       'vatReturn',
       'VAT return 01/GTGT of a month or quarter (R8)',
-      'Calculates every indicator from the approved invoices (one statement a side) with the typed entries and adjustments of the body (each adjustment of a calculated figure needs a reason), the three ledger checks, and what stops finalizing (`blockers`). Nothing is stored.',
+      'Calculates every indicator from the approved invoices (one statement a side) with the typed entries of the body; [22] is the [43] of the period before, worked out again from the books unless it is typed. Nothing is stored.',
       'runVatReturn',
       VatBody,
       async (body) => computeVatReturn(await context(), vatInput(body)),
-    );
-
-    router.post(
-      '/accounting/reports/vatReturn/finalize',
-      auth.required(),
-      authz.middleware(),
-      describeRoute({
-        tags,
-        summary: 'Finalize the VAT return (Chốt tờ khai)',
-        description:
-          'Stores the return as a locked run (`report = vatReturn`) with its hash; its [43] is the [22] of the next period. 400 `ACCOUNTING_VAT_RETURN_BLOCKED` while invoices are at a rate the return cannot declare, `ACCOUNTING_VAT_RETURN_ALREADY_FINALIZED`, `ACCOUNTING_VAT_RETURN_COST_CENTER` (the cost centres must be empty), `ACCOUNTING_VAT_RETURN_NO_BASE` (an amendment needs the return before it). Needs `accounting.reports` finalizeTaxReturn. Requires an `Idempotency-Key`.',
-        operationId: 'finalizeVatReturn',
-        responses: { '200': dataResponse(anyData), ...errors },
-      }),
-      apiValidator('json', VatBody),
-      async (c) => {
-        operationReceipt(c, app.appName, userOf(c));
-        await needs(c, 'finalizeTaxReturn');
-        const body = c.req.valid('json');
-        const input = vatInput(body);
-        const done = await translate(async () =>
-          finalizeVatReturn(await context(), input, userOf(c)),
-        );
-        if (app.container.has(auditServiceToken))
-          await app.container.resolve(auditServiceToken).recordStandalone({
-            category: 'data',
-            action: 'accounting.vatReturn.finalize',
-            objectType: 'accounting.vatReturn',
-            objectId: done.id,
-            objectLabel: `01/GTGT ${body.year}-${String(body.period).padStart(2, '0')}${
-              body.periodKind === 'quarter' ? ' Q' : ''
-            } #${body.amendment}`,
-            changes: {
-              details: {
-                period: `${done.result.from}..${done.result.to}`,
-                amendment: body.amendment,
-                hash: done.hash,
-                entries: body.manual?.entries ?? {},
-                adjustments: body.manual?.adjustments ?? {},
-                payable: done.result.indicators.find((i) => i.key === '40')
-                  ?.value,
-                carried: done.result.indicators.find((i) => i.key === '43')
-                  ?.value,
-              },
-            },
-          });
-        return c.json({
-          data: { id: done.id, hash: done.hash, result: done.result },
-        });
-      },
-    );
-
-    router.get(
-      '/accounting/reports/vatReturn/:id',
-      auth.required(),
-      authz.middleware(),
-      describeRoute({
-        tags,
-        summary: 'A finalized VAT return as it was filed',
-        description:
-          'The stored result and the entries typed for it; `verified` is false when the stored hash no longer matches. Needs `accounting.reports` view.',
-        operationId: 'getVatReturn',
-        responses: { '200': dataResponse(anyData), ...errors },
-      }),
-      apiValidator('param', z.object({ id }).strict()),
-      async (c) => {
-        await needs(c, 'view');
-        const { id: given } = c.req.valid('param');
-        const data = await translate(async () =>
-          readVatReturn(await context(), given),
-        );
-        return c.json({ data });
-      },
     );
 
     read(

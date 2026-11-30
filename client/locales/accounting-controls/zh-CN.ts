@@ -51,6 +51,5 @@ export const permissions = {
   reports: '会计报表',
   reportActions: {
     view: '查看',
-    finalizeTaxReturn: '定稿纳税申报表',
   },
 };

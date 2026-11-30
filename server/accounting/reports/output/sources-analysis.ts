@@ -20,7 +20,6 @@ import {
 import { loadAccounts, partyNames, type ReportContext } from '../shared.js';
 import {
   computeVatReturn,
-  readVatReturn,
   type VatInput,
 } from '../vat-return.js';
 import {
@@ -454,13 +453,10 @@ export async function ratiosSource(
 
 export async function vatReturnSource(
   deps: AnalysisDeps,
-  input: VatInput & { readonly returnId?: string | undefined },
+  input: VatInput,
 ): Promise<OutSource> {
   const { ctx, t, labels } = deps;
-  // A return that is filed is written as it was filed, as the screen shows it.
-  const result = input.returnId
-    ? (await readVatReturn(ctx, input.returnId)).result
-    : await computeVatReturn(ctx, input);
+  const result = await computeVatReturn(ctx, input);
   return {
     title: t('accountingReports.reports.vatReturn'),
     tree: false,
@@ -469,9 +465,7 @@ export async function vatReturnSource(
       column(t, 'code', 'text', { width: 8 }),
       column(t, 'item', 'text', { width: 64 }),
       money(t, 'value'),
-      money(t, 'adjustment'),
       column(t, 'source', 'text', { width: 18 }),
-      column(t, 'reason', 'text', { width: 36 }),
     ],
     async *rows() {
       let section = '';
@@ -492,11 +486,9 @@ export async function vatReturnSource(
             code: indicator.code,
             item: labels[`vatLabel:${indicator.key}`] ?? indicator.label,
             value: indicator.value,
-            adjustment: indicator.adjustment || null,
             source:
               labels[`vatSource:${indicator.source}`] ??
               t(`accountingReports.vatSources.${indicator.source}`),
-            reason: indicator.reason ?? '',
           },
         };
       }

@@ -194,7 +194,6 @@ const zhCN: AppServerResource = {
       margin: '利润率 (%)',
       ratio: '指标',
       value: '金额',
-      adjustment: '调整',
       source: '来源',
       total: '合计',
       paymentDocument: '凭证类型',

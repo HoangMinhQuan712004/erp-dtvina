@@ -61,6 +61,5 @@ export const permissions = {
   reports: 'Accounting reports',
   reportActions: {
     view: 'View',
-    finalizeTaxReturn: 'Finalize a tax return',
   },
 };
