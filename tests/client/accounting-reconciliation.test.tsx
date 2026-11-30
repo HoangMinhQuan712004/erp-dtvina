@@ -303,20 +303,23 @@ describe('the reconciliation tool', () => {
     );
   });
 
-  it('does not read again when a condition changes; pressing the button reads with it', async () => {
+  it('reads again when the invoice name changes (payment_reconciliation.js:226), and for no other condition', async () => {
     const user = await choosePartyAndWait();
     const before = entriesCalls().length;
     await user.click(screen.getByRole('button', { name: 'Filter' }));
+    // A condition that is not a name waits for the button.
+    await user.type(
+      await screen.findByRole('textbox', { name: 'Most invoices to show' }),
+      '5{Enter}',
+    );
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(entriesCalls()).toHaveLength(before);
+    // The invoice name reads at once, with the name in the query.
     await user.type(
       await screen.findByRole('textbox', { name: 'Invoice number' }),
       'HDB-7{Enter}',
     );
-    await new Promise((resolve) => setTimeout(resolve, 600));
-    expect(entriesCalls()).toHaveLength(before);
-    await user.click(
-      screen.getByRole('button', { name: 'Get Unreconciled Entries' }),
-    );
-    await waitFor(() => expect(entriesCalls().length).toBeGreaterThan(before));
+    await waitFor(() => expect(entriesCalls().length).toBe(before + 1));
     expect(entriesCalls().at(-1)!.query).toMatchObject({
       invoiceName: 'HDB-7',
     });

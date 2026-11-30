@@ -131,7 +131,7 @@ export function ReconciliationPage(): ReactElement {
 
   /** Reads both tables for the party; the answer of a turn that is no longer the latest is dropped. */
   const load = useCallback(
-    async (override: Record<string, string> = {}) => {
+    async (override: Record<string, string> = {}, replace = false) => {
       if (!party || !account || !advance) return;
       const turn = (turnRef.current += 1);
       setLoading(true);
@@ -144,7 +144,9 @@ export function ReconciliationPage(): ReactElement {
             party: party.id,
             receivablePayableAccount: account.id,
             defaultAdvanceAccount: advance.id,
-            ...(JSON.parse(queryKey) as Record<string, string>),
+            ...(replace
+              ? {}
+              : (JSON.parse(queryKey) as Record<string, string>)),
             ...override,
           },
         });
@@ -169,6 +171,21 @@ export function ReconciliationPage(): ReactElement {
     },
     [account, advance, api, party, partyType, queryKey],
   );
+
+  /**
+   * ERPNext reads again when, and only when, "Invoice name" or "Payment name" changes (payment_reconciliation.js:226-232,
+   * `invoice_name()` and `payment_name()` trigger `get_unreconciled_entries`); every other filter waits for the button.
+   * The URL has not caught up with the patch yet, so the read carries the whole query it makes.
+   */
+  function changeFiltersAndRead(patch: Partial<ReconFilters>): void {
+    changeFilters(patch);
+    const named =
+      (patch.invoiceName !== undefined &&
+        patch.invoiceName !== filters.invoiceName) ||
+      (patch.paymentName !== undefined &&
+        patch.paymentName !== filters.paymentName);
+    if (named) void load(filtersQuery({ ...filters, ...patch }), true);
+  }
 
   /** Choosing a party brings its own receivable or payable account in. */
   async function pickParty(id: string | null, option?: CatalogOption) {
@@ -535,7 +552,7 @@ export function ReconciliationPage(): ReactElement {
           setPairs([]);
         }}
         filters={filters}
-        onFilters={changeFilters}
+        onFilters={changeFiltersAndRead}
       />
 
       {loadFailure ? (
