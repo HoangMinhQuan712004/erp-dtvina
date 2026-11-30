@@ -163,6 +163,10 @@ export const auditBooks = {
     reversalChip: '含冲销行',
     reversalOff: '已隐藏冲销行',
     reversalHint: '不可变账簿在作废凭证时会追加冲销行。开启后也显示它们。',
+    detailed: '明细',
+    detailedChip: '凭证的所有行',
+    showRemarks: '显示备注',
+    showRemarksChip: '含备注',
   },
   col: {
     date: '日期',

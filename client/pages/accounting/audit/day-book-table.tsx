@@ -26,6 +26,14 @@ const voucherKeyOf = (voucher: DayBookVoucher): string =>
  * its lines are the rows. The page is a page of whole vouchers; the numbered pager counts vouchers. A column that is empty on the
  * whole page (the party, the description) is not drawn, so a narrow place gives its width to the ones that say something.
  */
+/** `get_main_leg` of day_book.py: the line of the party, else the one with the largest amount. */
+function mainLeg(lines: readonly DayBookLine[]): readonly DayBookLine[] {
+  const main =
+    lines.find((line) => line.party) ??
+    [...lines].sort((a, b) => Math.abs(b.debit - b.credit) - Math.abs(a.debit - a.credit))[0];
+  return main ? [main] : [];
+}
+
 export function DayBookTable({
   vouchers,
   count,
@@ -57,11 +65,16 @@ export function DayBookTable({
   const { t } = useTranslation();
   const format = useReportFormat();
   const rows = useMemo<LineRow[]>(
-    () => vouchers.flatMap((voucher) => voucher.lines.map((line) => ({ ...line, voucher, key: voucherKeyOf(voucher) }))),
-    [vouchers],
+    () =>
+      vouchers.flatMap((voucher) =>
+        // day_book.py: without "Detailed" a voucher is one line, its main leg (`mainAccount`); with it, every leg.
+        (filters.detailed ? voucher.lines : mainLeg(voucher.lines)).map((line) => ({ ...line, voucher, key: voucherKeyOf(voucher) })),
+      ),
+    [vouchers, filters.detailed],
   );
   const hasParty = rows.some((row) => row.party && names.get(row.party));
-  const hasRemarks = rows.some((row) => row.remarks || row.reversal);
+  // day_book.js `show_remarks`: the column is the user's choice, not what the lines happen to hold.
+  const hasRemarks = filters.showRemarks;
   const accountText = (row: DayBookLine) => [row.accountNumber, row.accountName].filter(Boolean).join(' ');
   const accountLink = (row: DayBookLine): ReactNode => (
     <Link
@@ -72,14 +85,14 @@ export function DayBookTable({
       {accountText(row)}
     </Link>
   );
-  const remarksOf = (row: DayBookLine): ReactNode => (
+  const remarksOf = (row: DayBookLine, withText = true): ReactNode => (
     <span className='line-clamp-2 min-w-0 break-words whitespace-normal'>
       {row.reversal ? (
         <span data-slot='daybook-reversal' className='me-1.5 rounded-sm bg-muted px-1.5 text-xs font-medium'>
           {t('auditBooks.reversal')}
         </span>
       ) : null}
-      {row.remarks ?? ''}
+      {withText ? (row.remarks ?? '') : ''}
     </span>
   );
   const money = (value: number) =>
@@ -96,6 +109,11 @@ export function DayBookTable({
         cell: ({ row }) => (
           <span className={cn('min-w-0', row.original.credit && !row.original.debit && 'ps-5')}>
             {accountLink(row.original)}
+            {row.original.reversal && !hasRemarks ? (
+              <span data-slot='daybook-reversal' className='ms-1.5 rounded-sm bg-muted px-1.5 text-xs font-medium'>
+                {t('auditBooks.reversal')}
+              </span>
+            ) : null}
           </span>
         ),
       },
@@ -230,7 +248,9 @@ export function DayBookTable({
             </span>
           </span>
           {party ? <span className='text-xs text-muted-foreground'>{party}</span> : null}
-          {row.reversal || row.remarks ? <span className='text-xs text-muted-foreground'>{remarksOf(row)}</span> : null}
+          {row.reversal || (filters.showRemarks && row.remarks) ? (
+            <span className='text-xs text-muted-foreground'>{remarksOf(row, filters.showRemarks)}</span>
+          ) : null}
         </div>
       );
     },

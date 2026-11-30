@@ -182,6 +182,10 @@ export const auditBooks = {
     reversalChip: 'With reversing lines',
     reversalOff: 'Reversing lines hidden',
     reversalHint: 'An immutable ledger adds reversing lines when a voucher is cancelled. Turn on to see them too.',
+    detailed: 'Detailed',
+    detailedChip: 'Every line of a voucher',
+    showRemarks: 'Show remarks',
+    showRemarksChip: 'With remarks',
   },
   col: {
     date: 'Date',

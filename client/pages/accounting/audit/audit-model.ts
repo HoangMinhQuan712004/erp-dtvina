@@ -92,6 +92,10 @@ export interface DayFilters {
   readonly costCenters: readonly string[];
   /** `undefined` leaves it to the server (shown when the ledger is immutable). */
   readonly withReversal: boolean | undefined;
+  /** day_book.js `detailed`: off shows one line for each voucher (its main leg), on shows every leg. Only the screen reads it. */
+  readonly detailed: boolean;
+  /** day_book.js `show_remarks`: the Remarks column. Only the screen reads it. */
+  readonly showRemarks: boolean;
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/u;
@@ -116,6 +120,8 @@ export function readDayFilters(
     party: params.get('party') ?? '',
     costCenters: list(params.get('costCenters')),
     withReversal: reversal === '1' ? true : reversal === '0' ? false : undefined,
+    detailed: params.get('detailed') === '1',
+    showRemarks: params.get('showRemarks') === '1',
   };
 }
 

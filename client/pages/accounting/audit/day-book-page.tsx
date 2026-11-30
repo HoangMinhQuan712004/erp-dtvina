@@ -53,6 +53,9 @@ function useDayScreen() {
           if (name === 'withReversal') {
             if (value === undefined) next.delete(name);
             else next.set(name, value ? '1' : '0');
+          } else if (name === 'detailed' || name === 'showRemarks') {
+            if (value) next.set(name, '1');
+            else next.delete(name);
           } else if (Array.isArray(value)) {
             if (value.length) next.set(name, value.join(','));
             else next.delete(name);
@@ -265,6 +268,57 @@ function DayToolbar({
           } satisfies ReportFilter,
         ]
       : []),
+    // day_book.js: "Detailed" (every leg of a voucher, not its main leg only) and "Show Remarks" (the Remarks column).
+    {
+      key: 'detailed',
+      kind: 'switch',
+      toggle: {
+        label: t('auditBooks.filters.detailedChip'),
+        set: (value: boolean) => update({ detailed: value }),
+        value: filters.detailed,
+      },
+      label: t('auditBooks.filters.detailed'),
+      control: (
+        <SwitchFilter
+          label={t('auditBooks.filters.detailed')}
+          checked={filters.detailed}
+          onChange={(value) => update({ detailed: value })}
+        />
+      ),
+      on: filters.detailed,
+      chips: (
+        <FilterChip
+          label={t('auditBooks.filters.detailed')}
+          text={t('auditBooks.filters.detailedChip')}
+          onRemove={() => update({ detailed: false })}
+        />
+      ),
+    } satisfies ReportFilter,
+    {
+      key: 'showRemarks',
+      kind: 'switch',
+      toggle: {
+        label: t('auditBooks.filters.showRemarksChip'),
+        set: (value: boolean) => update({ showRemarks: value }),
+        value: filters.showRemarks,
+      },
+      label: t('auditBooks.filters.showRemarks'),
+      control: (
+        <SwitchFilter
+          label={t('auditBooks.filters.showRemarks')}
+          checked={filters.showRemarks}
+          onChange={(value) => update({ showRemarks: value })}
+        />
+      ),
+      on: filters.showRemarks,
+      chips: (
+        <FilterChip
+          label={t('auditBooks.filters.showRemarks')}
+          text={t('auditBooks.filters.showRemarksChip')}
+          onRemove={() => update({ showRemarks: false })}
+        />
+      ),
+    } satisfies ReportFilter,
   ];
   const filtered =
     filters.from !== month.from ||

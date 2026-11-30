@@ -181,6 +181,10 @@ export const auditBooks = {
     reversalChip: 'Có dòng đảo',
     reversalOff: 'Ẩn dòng đảo',
     reversalHint: 'Sổ bất biến ghi thêm dòng đảo khi huỷ chứng từ. Bật để thấy cả chúng.',
+    detailed: 'Chi tiết',
+    detailedChip: 'Mọi dòng của chứng từ',
+    showRemarks: 'Hiện ghi chú',
+    showRemarksChip: 'Có ghi chú',
   },
   col: {
     date: 'Ngày',
