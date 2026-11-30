@@ -32,7 +32,7 @@ export const messages = {
     landscape: 'Landscape',
     pickColumns: 'Pick columns',
     pdf: 'PDF',
-    preparing: 'Preparing the print…',
+    preparing: 'Working on the print…',
     printFailed: 'The print could not be made. Try again, or export the report to Excel.',
     quoting: {
       0: 'Minimal',
