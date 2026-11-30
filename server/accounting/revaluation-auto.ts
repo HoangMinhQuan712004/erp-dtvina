@@ -5,18 +5,19 @@ import type { Knex } from 'knex';
 
 import type { DocumentCaller, DocumentService } from '../documents/service.js';
 import { readCompany } from './company.js';
-import { addDays, lastDayOfMonth } from './date-math.js';
 import { EXCHANGE_RATE_REVALUATION, REVALUATION_ACCOUNTS } from './fx-types.js';
 import { text } from './records.js';
 import type { RevaluationService } from './revaluation.js';
 import { companyToday } from './company-today.js';
 
 /**
- * The automatic revaluation (B17, gd3-ngoai-te.md 3 "Việc nền"; ERPNext `auto_create_exchange_rate_revaluation_daily/weekly/monthly`,
- * `create_err_and_its_journals`, accounts/utils.py:2000-2060). A schedule asks every hour; the company that turned it on gets one
- * revaluation for each period, claimed by the unique row `revaluationRuns(frequency, periodEndDate)` so that two processes, or a late
- * run, make one. The date is the LAST DAY OF THE PERIOD THAT ENDED (ERPNext takes the day the job runs): a run made a day late gives the
- * same figures. A missing rate, a closed period or a missing caller marks the run `failed` with the reason; the next tick tries again.
+ * The automatic revaluation (B17; ERPNext `auto_create_exchange_rate_revaluation_daily/weekly/monthly`, hooks.py:566, 577, 582, and
+ * `create_err_and_its_journals`, accounts/utils.py:2000-2015). ERPNext's scheduler fires the daily job at midnight, the weekly one on
+ * Sunday and the monthly one on the 1st (frappe `scheduled_job_type.py` CRON_MAP), and each makes one revaluation dated TODAY
+ * (`nowdate()`) for every company that turned it on at that frequency. erp2 ticks every hour so that a run that failed, or that a
+ * stopped server missed, is taken again the same day; the unique row `revaluationRuns(frequency, periodEndDate)` (here the day of the
+ * run) makes it once across processes. A missing rate, a closed period or a missing caller marks the run `failed` with the reason.
+ * The person is the one who last edited the company: ERPNext runs as Administrator, erp2 has no such principal.
  */
 export interface AutoRevaluationDeps {
   readonly database: () => DatabaseConnection;
@@ -26,14 +27,12 @@ export interface AutoRevaluationDeps {
   readonly now?: () => Date;
 }
 
-/** The last day of the period that has ended: yesterday, the Sunday before, or the end of the month before. */
-export function periodEnd(frequency: string, today: string): string {
-  if (frequency === 'Daily') return addDays(today, -1);
-  if (frequency === 'Weekly') {
-    const weekday = new Date(`${today}T00:00:00Z`).getUTCDay(); // 0 = Sunday
-    return addDays(today, -(weekday === 0 ? 7 : weekday));
-  }
-  return lastDayOfMonth(addDays(`${today.slice(0, 8)}01`, -1));
+/** Whether the scheduler of ERPNext fires this frequency on `today`: every day, a Sunday, or the 1st of a month. */
+export function isDue(frequency: string, today: string): boolean {
+  if (frequency === 'Daily') return true;
+  if (frequency === 'Weekly') return new Date(`${today}T00:00:00Z`).getUTCDay() === 0;
+  if (frequency === 'Monthly') return today.endsWith('-01');
+  return false;
 }
 
 export async function runAutoRevaluation(
@@ -44,7 +43,9 @@ export async function runAutoRevaluation(
   const company = await readCompany(connection);
   const frequency = company.autoErrFrequency;
   if (!company.autoExchangeRateRevaluation || !frequency) return null;
-  const end = periodEnd(frequency, today);
+  if (!isDue(frequency, today)) return null;
+  // `err.posting_date = nowdate()`: the day the job runs.
+  const end = today;
   const now = new Date();
   const knex = await connection.client<Knex>();
   // The claim: the first process to insert wins; a failed run is taken again by an atomic update.

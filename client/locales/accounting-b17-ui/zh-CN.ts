@@ -100,8 +100,6 @@ export const revaluation = {
   infoTab: '信息',
   cancelNote: '作废重估单不会作废由它生成的凭证。',
   getEntries: '获取明细',
-  noRows: '点击“获取明细”，取得截至该日有汇兑差额的外币科目。',
-  allowanceHint: '可接受的最大舍入损失，0 到小于 1。',
   makeJournals: '生成凭证',
   reverse: '冲回',
   journals: '凭证',

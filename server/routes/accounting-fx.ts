@@ -250,7 +250,7 @@ export const accountingFxRoutes: AppApiRouteContribution<Application> = defineAp
         tags,
         summary: 'Fetch today\'s exchange rates now',
         description:
-          'Runs the daily fetch at once for the day: one rate for each enabled currency that is not the company\'s. A rate typed by hand is kept. Needs `accounting.settings` update. Nothing is called while the source is off.',
+          'Runs the fetch for the day, when a person asks (no schedule runs it): one rate for each enabled currency that is not the company\'s. A rate typed by hand is kept. Needs `accounting.settings` update. Nothing is called while the source is off.',
         operationId: 'fetchExchangeRates',
         responses: {
           '200': dataResponse(

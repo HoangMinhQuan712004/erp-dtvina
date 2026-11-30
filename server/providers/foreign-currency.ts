@@ -33,7 +33,6 @@ import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
 import type { ScheduleExecutor } from '@nocobase/jobs';
 import { FxFetchService, fxFetchServiceToken } from '../accounting/fx-source.js';
 import { runAutoRevaluation } from '../accounting/revaluation-auto.js';
-import { todayOf } from '../accounting/invoice-build.js';
 import { NUMBERING_TIME_ZONE } from '../numbering/service.js';
 import { loggingToken } from '@nocobase/app-server/logging';
 
@@ -45,7 +44,6 @@ import { loggingToken } from '@nocobase/app-server/logging';
 export default class ForeignCurrencyProvider extends ServiceProvider<Application> {
   readonly name = 'erp2/foreign-currency';
   private readonly releases: (() => void)[] = [];
-  private fetchJob: ScheduleExecutor | undefined;
   private revalueJob: ScheduleExecutor | undefined;
 
   override register(): void {
@@ -135,18 +133,8 @@ export default class ForeignCurrencyProvider extends ServiceProvider<Application
     const container = this.app.container;
     if (!container.has(jobExecutorServiceToken)) return;
     const executor = container.resolve(jobExecutorServiceToken);
-    // B17 2.4: once a day, one call to the source for each enabled currency (it does nothing while the source is off).
-    this.fetchJob = executor.getScheduleExecutor('erp2.accounting-fx-fetch');
-    await this.fetchJob.addJob({
-      name: 'fetch',
-      options: { cron: '5 0 * * *', tz: NUMBERING_TIME_ZONE },
-      payload: {},
-      execute: async () => {
-        await container.resolve(fxFetchServiceToken).fetchDay(todayOf());
-      },
-    });
-    await this.fetchJob.setup();
-    // B17 3: every hour, the revaluation of the period that ended, when the company turned it on; the claim row makes it once.
+    // B17 3: `auto_create_exchange_rate_revaluation_daily/weekly/monthly` (hooks.py:566, 577, 582). The tick is hourly so that a run
+    // that failed or was missed is taken again the same day; the claim row makes each day's run happen once across processes.
     this.revalueJob = executor.getScheduleExecutor('erp2.accounting-fx-revalue');
     await this.revalueJob.addJob({
       name: 'revalue',
@@ -174,7 +162,6 @@ export default class ForeignCurrencyProvider extends ServiceProvider<Application
   }
 
   override async shutdown(): Promise<void> {
-    await this.fetchJob?.shutdown();
     await this.revalueJob?.shutdown();
     for (const release of this.releases.splice(0).reverse()) release();
   }

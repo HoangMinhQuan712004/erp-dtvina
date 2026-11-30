@@ -100,8 +100,6 @@ export const revaluation = {
   infoTab: 'Thông tin',
   cancelNote: 'Huỷ phiếu đánh giá lại không huỷ các phiếu kế toán đã lập từ phiếu này.',
   getEntries: 'Lấy dòng',
-  noRows: 'Bấm Lấy dòng để lấy các tài khoản ngoại tệ có chênh lệch tỷ giá đến ngày này.',
-  allowanceHint: 'Lỗ làm tròn tối đa chấp nhận được, từ 0 đến dưới 1.',
   makeJournals: 'Tạo phiếu kế toán',
   reverse: 'Đảo',
   journals: 'Phiếu kế toán',

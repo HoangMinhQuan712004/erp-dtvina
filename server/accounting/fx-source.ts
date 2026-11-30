@@ -260,7 +260,8 @@ export interface FxFetchResult {
 }
 
 /**
- * The job `erp2.accounting-fx-fetch` (gd3-ngoai-te.md 2.4): for each enabled currency that is not the company's, once a day, one call
+ * The fetch of a day (gd3-ngoai-te.md 2.4), run by the person from System settings (no schedule: ERPNext has no job for the rates, it
+ * asks the source when a voucher needs a rate, which `getExchangeRate` does): for each enabled currency that is not the company's, one call
  * to the source and one record `for_buying = for_selling = 1` of today. A run of a day and a pair is claimed by an atomic update
  * (`status = 'pending'` or a claim that ran out), the network is called with no transaction open, the record is written with
  * `ON CONFLICT DO NOTHING` so a rate typed by hand always wins, and a failure is kept with its reason for the next tick.

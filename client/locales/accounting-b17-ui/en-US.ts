@@ -100,8 +100,6 @@ export const revaluation = {
   infoTab: 'Details',
   cancelNote: 'Cancelling a revaluation does not cancel the journals made from it.',
   getEntries: 'Get entries',
-  noRows: 'Press Get entries to fetch the foreign currency accounts with an exchange difference up to this date.',
-  allowanceHint: 'The most rounding loss that is accepted, from 0 to under 1.',
   makeJournals: 'Make journal entries',
   reverse: 'Reverse',
   journals: 'Journal entries',

@@ -371,7 +371,6 @@ export function RevaluationFields(props: ScreenFieldsProps): ReactElement {
               span: 2,
               unit: 'rate',
               readOnly: saved,
-              hint: t('accounting.revaluation.allowanceHint'),
             })}
           </DocGrid>
           {editing && !saved ? (
@@ -397,13 +396,7 @@ export function RevaluationFields(props: ScreenFieldsProps): ReactElement {
             title={t('accounting.exchangeRateRevaluation.lines.accounts')}
             count={rows.length}
           >
-            {rows.length ? (
-              table
-            ) : (
-              <p className='text-[13px] text-muted-foreground'>
-                {t('accounting.revaluation.noRows')}
-              </p>
-            )}
+            {rows.length ? table : null}
           </DocSection>
         ) : undefined
       }
