@@ -221,18 +221,6 @@ export function GuaranteeFields(props: ScreenFieldsProps): ReactElement {
               shortcut: 'Ctrl S',
               onSelect: bar.onSave,
             }}
-            menu={
-              bar.onSaveApprove
-                ? [
-                    {
-                      key: 'approve',
-                      label: t('accounting.guaranteeScreen.saveApprove'),
-                      shortcut: 'Ctrl Shift S',
-                      onSelect: bar.onSaveApprove,
-                    },
-                  ]
-                : []
-            }
           />
         ) : undefined
       }

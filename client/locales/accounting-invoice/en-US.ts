@@ -231,14 +231,6 @@ export const messages = {
     release: 'Release payment',
     changeRelease: 'Change release date',
   },
-  cancel: {
-    ledger: 'The invoice’s ledger entries will be reversed.',
-    paymentsUnlinked:
-      'Payments allocated to the invoice will be unlinked and stay with the party, free to allocate to another invoice.',
-    paymentsKept:
-      'An invoice with allocated payments cannot be cancelled: unreconcile those first.',
-    advances: 'The advances allocated go back to the party as advances.',
-  },
   shown: {
     addressDisplay: 'Address',
     contactDisplay: 'Contact',

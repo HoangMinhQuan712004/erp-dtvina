@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 // U11-B13 flows against the running application (docs/design/accounting-ui.md; ERPNext dunning.js, payment_request.js):
 //   1  An overdue sales invoice: its menu offers "Lập phiếu nhắc nợ"; the form opens with the overdue row (due date, 45 days
-//      worked from the dates), choosing a dunning type brings the fee and the rate and the totals follow; "Lưu và duyệt";
+//      worked from the dates), choosing a dunning type brings the fee and the rate and the totals follow; saved, then approved;
 //      the approved dunning offers "Tạo phiếu thu", which opens a receipt with the invoice row and the deduction of the
 //      unpaid fee and interest.
 //   2  The same invoice: "Yêu cầu thanh toán" opens the request, saved and approved; "Tạo phiếu thu" opens a receipt that
@@ -81,8 +81,8 @@ async function chooseFromInvoiceMenu(page: Page, invoice: string, entry: string)
   await page.getByRole('menuitem', { name: entry }).click();
 }
 async function saveAndApprove(page: Page): Promise<void> {
-  await dialog(page).getByRole('button').filter({ has: page.locator('svg') }).last().click();
-  await page.getByRole('menuitem', { name: /Lưu và duyệt/u }).click();
+  // Save the draft; there is no "Lưu và duyệt": the saved draft's own button approves it.
+  await page.getByRole('button', { name: /^Lưu nháp/u }).first().click();
   // The save opens the draft; the draft's "Xác nhận" approves it.
   await page.getByRole('button', { name: 'Xác nhận' }).first().click({ timeout: 30_000 });
   await expect(page.getByText('Đã duyệt').first()).toBeVisible({ timeout: 30_000 });

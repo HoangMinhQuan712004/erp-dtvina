@@ -184,10 +184,7 @@ export const repostScreen = {
   created: 'Đã lưu phiếu {{number}}.',
   createFailed: 'Chưa lưu được phiếu ghi lại sổ.',
   infoTab: 'Thông tin',
-  cancelNote:
-    'Huỷ phiếu chỉ dừng việc ghi lại. Các chứng từ đã được ghi lại vẫn giữ nguyên.',
   save: 'Lưu',
-  saveApprove: 'Lưu và duyệt',
   vouchers: 'Chứng từ',
   add: 'Thêm chứng từ',
   row: 'Chứng từ {{row}}',

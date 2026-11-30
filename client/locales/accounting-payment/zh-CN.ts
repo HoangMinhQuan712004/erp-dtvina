@@ -34,15 +34,12 @@ export const messages = {
     unallocatedTitle: '已审批且仍有未分配金额的凭证',
   },
   suggest: { thisMonth: '本月记账' },
-  afterApproval: {
-    title: '审批后修改',
-    hint: '已审批的单据只能修改这几项。修改成本中心或科目会重新记账；其余只改单据本身。',
-    none: '未选择',
-    save: '保存修改',
-    reset: '放弃修改',
-    close: '关闭',
-    saved: '已保存，必要时已更新总账。',
-    failed: '无法保存',
+  allowOnSubmit: {
+    none: '无',
+    update: '更新',
+    saved: '已更新。需要时已重记总账。',
+    failed: '无法更新',
+    deduction: '扣减项 {{row}}',
   },
   columns: {
     kind: '类型',
@@ -177,10 +174,6 @@ export const messages = {
     owedLine: '未付 {{amount}}',
   },
   menu: { unreconcile: '取消核销' },
-  cancel: {
-    ledger: '作废会冲回已记的分录。',
-    invoices: '此单已付的发票将重新欠这部分款。',
-  },
   outstanding: {
     eyebrow: '未结单据',
     title: '{{party}} 的未结单据',

@@ -15,7 +15,6 @@ export const BUDGET_STATIC: ScreenStatic = {
     created: 'accounting.budgetScreen.created',
     createFailed: 'accounting.budgetScreen.createFailed',
     infoTab: 'accounting.budgetScreen.infoTab',
-    cancelNote: 'accounting.budgetScreen.cancelNote',
   },
 };
 

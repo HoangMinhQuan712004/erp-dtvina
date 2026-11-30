@@ -2,7 +2,6 @@
 
 export const messages = {
   save: 'Lưu nháp',
-  saveApprove: 'Lưu và duyệt',
   kindsOther: 'Khác',
   kindsOtherLabel: 'Loại phiếu khác',
   kinds: {

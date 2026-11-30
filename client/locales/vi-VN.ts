@@ -803,8 +803,6 @@ const viVN: AppResource = {
       reversalOf: 'Đảo của phiếu',
       reversedBy: 'Đã được đảo bởi phiếu',
       reversalBadge: 'Phiếu đảo',
-      cancelNote:
-        'Huỷ phiếu đã ghi sổ sẽ ghi bút toán đảo vào sổ cái; phiếu không còn dùng được.',
       saveFirstFailed: 'Không lưu được các thay đổi nên chưa xác nhận.',
       moreActions: 'Thêm thao tác',
       quick: {
@@ -2389,6 +2387,7 @@ const viVN: AppResource = {
       SOURCE_NOT_FOUND:
         'Không tìm thấy chứng từ nguồn, hoặc bạn không có quyền xem.',
       SOURCE_NOT_READY: 'Chứng từ nguồn phải ở Đã duyệt hoặc Đang thực hiện.',
+      ALREADY_AMENDED: 'Chứng từ này đã được sửa đổi, không sửa đổi lại được.',
       CHAIN_TOO_DEEP: 'Chuỗi chứng từ đã quá dài.',
       UNIT_NOT_ALLOWED: 'Bạn không thuộc đơn vị này.',
       OWNER_NOT_FOUND: 'Không có người dùng này, hoặc họ đã bị tắt.',
@@ -6018,8 +6017,14 @@ const viVN: AppResource = {
     stepFailed: 'Không làm được bước này. Tải lại rồi thử lại.',
     duplicated: 'Đã tạo bản sao',
     duplicateFailed: 'Không tạo được bản sao.',
+    amend: 'Sửa đổi',
+    amended: 'Đã tạo bản sửa đổi (nháp).',
+    amendFailed: 'Không tạo được bản sửa đổi.',
+    amendedFrom: 'Sửa đổi từ',
+    amendedAs: 'Đã sửa đổi thành',
     deleted: 'Đã xoá',
     deleteFailed: 'Không xoá được bản ghi.',
+    cancelTitle: 'Huỷ {{title}}?',
     deleteTitle: 'Xoá {{title}}?',
     deleteDescription: 'Bản ghi bị xoá với mọi người và không lấy lại được.',
     status: {

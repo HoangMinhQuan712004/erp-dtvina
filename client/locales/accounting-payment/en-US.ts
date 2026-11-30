@@ -39,15 +39,12 @@ export const messages = {
     unallocatedTitle: 'Approved vouchers with money still unallocated',
   },
   suggest: { thisMonth: 'Posted this month' },
-  afterApproval: {
-    title: 'Edit after approval',
-    hint: 'An approved voucher can change only these fields. A cost centre or an account writes the ledger again; the others change the voucher only.',
+  allowOnSubmit: {
     none: 'None',
-    save: 'Save changes',
-    reset: 'Discard changes',
-    close: 'Close',
-    saved: 'Saved. The ledger was updated where needed.',
-    failed: 'Could not save',
+    update: 'Update',
+    saved: 'Updated',
+    failed: 'Could not update',
+    deduction: 'Deduction {{row}}',
   },
   columns: {
     kind: 'Kind',
@@ -208,10 +205,6 @@ export const messages = {
     owedLine: 'owes {{amount}}',
   },
   menu: { unreconcile: 'Unreconcile' },
-  cancel: {
-    ledger: 'Cancelling reverses the entries that were posted.',
-    invoices: 'The invoices this entry paid will owe that part again.',
-  },
   outstanding: {
     eyebrow: 'Outstanding documents',
     title: 'Outstanding documents of {{party}}',

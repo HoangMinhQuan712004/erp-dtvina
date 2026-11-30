@@ -357,7 +357,6 @@ export const assetRepair = {
   fields: {
     failureDate: 'Failure date',
     completionDate: 'Completion date',
-    postingDate: 'Posting date',
     repairStatus: 'Repair status',
     description: 'Description',
     actionsPerformed: 'Actions performed',

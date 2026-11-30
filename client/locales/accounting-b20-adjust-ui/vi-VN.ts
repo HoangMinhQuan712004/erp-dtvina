@@ -9,7 +9,6 @@ export const assetAdjust = {
 
 export const assetAdjustScreen = {
   save: 'Lưu',
-  saveApprove: 'Lưu và duyệt',
 };
 
 export const assetValueAdjustmentScreen = {
@@ -18,8 +17,6 @@ export const assetValueAdjustmentScreen = {
   created: 'Đã tạo phiếu đánh giá lại',
   createFailed: 'Chưa tạo được phiếu đánh giá lại',
   infoTab: 'Thông tin',
-  cancelNote:
-    'Huỷ phiếu đưa giá trị và lịch khấu hao của thẻ về như trước khi đánh giá lại.',
 };
 
 export const assetRepairScreen = {
@@ -28,8 +25,6 @@ export const assetRepairScreen = {
   created: 'Đã tạo phiếu sửa chữa',
   createFailed: 'Chưa tạo được phiếu sửa chữa',
   infoTab: 'Thông tin',
-  cancelNote:
-    'Huỷ phiếu trừ lại chi phí đã tính vào nguyên giá và tính lại lịch khấu hao.',
   hours: '{{hours}} giờ',
   what: 'Sự cố và việc đã làm',
   capitalize: 'Tính vào nguyên giá',
@@ -46,8 +41,6 @@ export const assetCapitalizationScreen = {
   created: 'Đã tạo phiếu vốn hoá',
   createFailed: 'Chưa tạo được phiếu vốn hoá',
   infoTab: 'Thông tin',
-  cancelNote:
-    'Huỷ phiếu trả lại các thẻ đã dùng và rút giá trị khỏi tài sản gộp.',
   addAsset: 'Thêm tài sản',
   addService: 'Thêm dịch vụ',
   assetRow: 'Tài sản {{index}}',

@@ -474,18 +474,6 @@ export function AutoReconcileFields(props: ScreenFieldsProps): ReactElement {
               shortcut: 'Ctrl S',
               onSelect: bar.onSave,
             }}
-            menu={
-              bar.onSaveApprove
-                ? [
-                    {
-                      key: 'approve',
-                      label: t('accounting.autoReconcileScreen.saveApprove'),
-                      shortcut: 'Ctrl Shift S',
-                      onSelect: bar.onSaveApprove,
-                    },
-                  ]
-                : []
-            }
           />
         ) : undefined
       }

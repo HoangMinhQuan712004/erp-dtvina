@@ -160,7 +160,7 @@ function CreateForm({
         ).length
       : 0;
   const dirty = typed !== undefined && edited > 0;
-  const submitRef = useRef<(approve?: boolean) => Promise<void>>(
+  const submitRef = useRef<() => Promise<void>>(
     async () => undefined,
   );
   // The question of luồng 8: "Còn N ô chưa lưu" with save and leave, discard and stay. A refused save keeps the person here,
@@ -173,8 +173,7 @@ function CreateForm({
     summary: t('doc.leave.title', { count: edited }),
   });
 
-  /** `approve`: "Lưu và duyệt" saves the draft and goes to its page, which approves it through the usual questions. */
-  async function submit(approve = false): Promise<void> {
+  async function submit(): Promise<void> {
     if (!description || !draft || busy) return;
     setFailure(undefined);
     savedRef.current = false;
@@ -223,11 +222,11 @@ function CreateForm({
     }
     setBusy(false);
     if (!created) return;
-    await finish(created, approve);
+    await finish(created);
   }
 
   /** The entry is saved: tell the lists, say so, and open it. */
-  async function finish(created: Created, approve = false): Promise<void> {
+  async function finish(created: Created): Promise<void> {
     announceDataChange({ scopes: [`documents/${config.key}`] });
     savedRef.current = true;
     leave.allow();
@@ -237,7 +236,7 @@ function CreateForm({
         number: created.number ?? '',
       }),
     });
-    await navigate(landingOf(listPath, created.id, search, approve), {
+    await navigate(landingOf(listPath, created.id, search), {
       replace: true,
     });
   }
@@ -312,9 +311,6 @@ function CreateForm({
               idPrefix={`${config.key}-new`}
               bar={{
                 onSave: () => void submit(),
-                onSaveApprove: config.approvable
-                  ? () => void submit(true)
-                  : undefined,
                 busy,
                 edited,
                 onDiscard: () => {

@@ -7,7 +7,6 @@ import {
 } from '@nocobase/app-client';
 import {
   ConfirmDialog,
-  DangerLead,
   FormDialog,
   FormField,
   FormSection,
@@ -25,6 +24,7 @@ import {
   Link2,
   Lock,
   MoreHorizontal,
+  Pencil,
   Plus,
   Printer,
   Save,
@@ -237,8 +237,6 @@ export interface RecordPageProps {
   readonly watch?: readonly string[];
   /** What the type does around the submit step: ask first, show a refusal at its cell (accounting documents). */
   readonly submitGate?: SubmitGate;
-  /** What Huỷ will do to this record, said in the confirmation (a posted document's entries are reversed). */
-  readonly cancelNote?: (bundle: RecordPageBundle) => ReactNode;
 }
 
 /** The common columns' names (`documents.columns.*`); a type passes `fieldLabel` for its own fields. */
@@ -366,7 +364,6 @@ function PageFoot({
 function ReasonDialog({
   step,
   busy,
-  note,
   onCancel,
   onConfirm,
 }: {
@@ -376,8 +373,6 @@ function ReasonDialog({
     readonly required: boolean;
   } | null;
   readonly busy: boolean;
-  /** What this step will do to the record, said above the reason. */
-  readonly note?: ReactNode;
   readonly onCancel: () => void;
   readonly onConfirm: (reason: string) => void;
 }): ReactElement {
@@ -391,13 +386,7 @@ function ReasonDialog({
       size='sm'
       header={
         <OverlayHeader
-          lead={
-            step?.name === 'cancel' ? (
-              <DangerLead />
-            ) : (
-              <TileLead icon={CircleHelp} tone='slate' />
-            )
-          }
+          lead={<TileLead icon={CircleHelp} tone='slate' />}
           title={step?.label ?? ''}
         />
       }
@@ -406,7 +395,6 @@ function ReasonDialog({
           cleanText=' '
           primary={{
             label: step?.label ?? '',
-            destructive: step?.name === 'cancel',
             busy,
             disabled: step?.required === true && !reason.trim(),
             onClick: () => onConfirm(reason.trim()),
@@ -415,7 +403,6 @@ function ReasonDialog({
       }
     >
       <FormSection description={t('recordPage.reason.description')}>
-        {note}
         <FormField
           id='record-step-reason'
           label={t(
@@ -590,7 +577,6 @@ function LoadedRecordPage({
   onDelete,
   watch,
   submitGate,
-  cancelNote,
   saveInHeader = true,
   summaryFold = true,
 }: RecordPageProps & {
@@ -638,6 +624,7 @@ function LoadedRecordPage({
   // version changes: the record moved on, so the outcome of an earlier step is known.
   const stepSubmissions = useSubmissions();
   const copySubmission = useSubmission();
+  const amendSubmission = useSubmission();
   const removeSubmission = useSubmission();
 
   const editable = isEditable(data);
@@ -807,8 +794,10 @@ function LoadedRecordPage({
   const menuSteps = (process?.transitions ?? []).filter(
     (item) => item.allowed && item.name in MENU_STEPS,
   );
+  // A draft has Xoá and no Huỷ (Frappe's draft form has Delete only); the step stays on the server for the API and the lists.
   const canCancel =
     data.permissions.cancel &&
+    record.status !== 'draft' &&
     (process?.transitions ?? []).some(
       (item) => item.name === 'cancel' && item.allowed,
     );
@@ -820,7 +809,7 @@ function LoadedRecordPage({
     try {
       const [path, json] =
         name === 'cancel'
-          ? [`${recordPath(type, recordId)}/cancel`, { reason }]
+          ? [`${recordPath(type, recordId)}/cancel`, {}]
           : [
               `${recordPath(type, recordId)}/transitions/${name}`,
               {
@@ -902,6 +891,39 @@ function LoadedRecordPage({
     }
   }
 
+  // Frappe's Amend (form.js amend_doc): a new draft that copies the cancelled document, named with -1 and pointing back.
+  async function amend(): Promise<void> {
+    try {
+      const path = `${recordPath(type, recordId)}/amend`;
+      const made = await amendSubmission.run({ path }, (key, signal) =>
+        api
+          .request<{ data: { id: string } }>({
+            path,
+            method: 'POST',
+            json: {},
+            headers: { 'Idempotency-Key': key },
+            signal,
+          })
+          .then(({ data }) => data),
+      );
+      if (!made) return;
+      announceDataChange({ scopes: [`documents/${type}`] });
+      toaster.show({ type: 'success', title: t('recordPage.amended') });
+      void navigate(recordHref(String(made.id)));
+    } catch (error) {
+      settleSubmission(amendSubmission, error);
+      const why = (error as { reason?: string } | null)?.reason;
+      toaster.show({
+        type: 'error',
+        title: why
+          ? t(`docs.errors.${why}`, {
+              defaultValue: t('recordPage.amendFailed'),
+            })
+          : t('recordPage.amendFailed'),
+      });
+    }
+  }
+
   async function remove(): Promise<void> {
     setDeleting(true);
     try {
@@ -969,6 +991,14 @@ function LoadedRecordPage({
       >
         <Save aria-hidden />
         {t('recordPage.save')}
+      </Button>
+    );
+  else if (data.permissions.amend)
+    // toolbar.js:860: a cancelled document's main button is Amend.
+    primary = (
+      <Button data-slot='record-amend' onClick={() => void amend()}>
+        <Pencil aria-hidden />
+        {t('recordPage.amend')}
       </Button>
     );
   else if (isDocument && process)
@@ -1062,7 +1092,7 @@ function LoadedRecordPage({
               setStep({
                 name: 'cancel',
                 label: t('docs.actions.cancel'),
-                required: true,
+                required: false,
               })
             }
           >
@@ -1172,6 +1202,35 @@ function LoadedRecordPage({
             <StatusPath status={status} process={process} />
           )}
           {context.badges}
+          {data.amendment?.from || data.amendment?.to ? (
+            <span
+              data-slot='record-amendment'
+              className='flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground'
+            >
+              {data.amendment.from ? (
+                <span>
+                  {t('recordPage.amendedFrom')}{' '}
+                  <Link
+                    to={recordHref(data.amendment.from.id)}
+                    className='tabular-nums underline underline-offset-4 hover:text-foreground'
+                  >
+                    {data.amendment.from.number}
+                  </Link>
+                </span>
+              ) : null}
+              {data.amendment.to ? (
+                <span>
+                  {t('recordPage.amendedAs')}{' '}
+                  <Link
+                    to={recordHref(data.amendment.to.id)}
+                    className='tabular-nums underline underline-offset-4 hover:text-foreground'
+                  >
+                    {data.amendment.to.number}
+                  </Link>
+                </span>
+              ) : null}
+            </span>
+          ) : null}
           {saveInHeader && dirty && editable ? (
             <StatusBadge tone='warning' size='sm' data-slot='record-unsaved'>
               {t('recordPage.unsaved')}
@@ -1409,11 +1468,19 @@ function LoadedRecordPage({
         </Tabs>
       </div>
       {leave.dialog}
+      {/* Frappe's "Permanently Cancel <number>?" (form.js:1340): the question and nothing else, no reason, no notes. */}
+      <ConfirmDialog
+        open={step?.name === 'cancel'}
+        onClose={() => !stepBusy && setStep(null)}
+        title={t('recordPage.cancelTitle', { title: defaultTitle(record) })}
+        confirmLabel={t('docs.actions.cancel')}
+        busy={stepBusy}
+        onConfirm={() => void runStep('cancel', '')}
+      />
       <ReasonDialog
         key={step?.name ?? 'none'}
-        step={step}
+        step={step?.name === 'cancel' ? null : step}
         busy={stepBusy}
-        note={step?.name === 'cancel' ? cancelNote?.(data) : undefined}
         onCancel={() => setStep(null)}
         onConfirm={(reason) => step && void runStep(step.name, reason)}
       />

@@ -66,6 +66,7 @@ const STATUS: Record<
   OWNER_LOCKED: 'FAILED_PRECONDITION',
   OWNER_CANNOT_VIEW: 'INVALID_ARGUMENT',
   SOURCE_NOT_READY: 'FAILED_PRECONDITION',
+  ALREADY_AMENDED: 'FAILED_PRECONDITION',
   CHAIN_TOO_DEEP: 'FAILED_PRECONDITION',
   NUMBER_TAKEN: 'ALREADY_EXISTS',
   CONFLICT: 'ABORTED',
@@ -354,7 +355,7 @@ const StepInput = z
   })
   .strict();
 const CancelInput = z
-  .object({ reason: z.string().trim().min(1).max(500) })
+  .object({ reason: z.string().trim().max(500).optional() })
   .strict();
 const ActiveInput = z.object({ active: z.boolean() }).strict();
 const OwnerInput = z.object({ ownerId: z.string().min(1).max(64) }).strict();
@@ -806,7 +807,7 @@ export const documentRoutes: AppApiRouteContribution<Application> =
       '/documents/:type/records/:id/cancel',
       describeRoute({
         tags: ['Documents'],
-        summary: 'Cancel a document with a reason',
+        summary: 'Cancel a document',
         description: `Refused while an effective document is below it.${RECEIPT_NOTE}`,
         operationId: 'cancelDocument',
         responses: {
@@ -822,7 +823,7 @@ export const documentRoutes: AppApiRouteContribution<Application> =
         const { reason } = context.req.valid('json');
         const { caller, receipt } = keyed(context);
         await translate(() =>
-          documents().cancel(caller, type, id, reason, receipt),
+          documents().cancel(caller, type, id, reason ?? '', receipt),
         );
         markReplayed(context, receipt);
         return context.body(null, 204);
@@ -1095,6 +1096,33 @@ export const documentRoutes: AppApiRouteContribution<Application> =
         const { caller, receipt } = keyed(context);
         const record = await translate(() =>
           documents().duplicate(caller, type, id, receipt),
+        );
+        markReplayed(context, receipt);
+        return context.json({ data: record }, 201);
+      },
+    );
+
+    router.post(
+      '/documents/:type/records/:id/amend',
+      describeRoute({
+        tags: ['Documents'],
+        summary: 'Amend a cancelled document',
+        description:
+          "Frappe's Amend: a new Nháp copy of a cancelled document that has not been amended, numbered like it with -1 (-2 for an amendment of an amendment) and pointing back at it. Needs duplicate on this record and create on the type." +
+          RECEIPT_NOTE,
+        operationId: 'amendDocument',
+        responses: {
+          '201': dataResponse(DocumentRecordSchema),
+          ...conflict,
+          ...errors,
+        },
+      }),
+      apiValidator('param', RecordParams),
+      async (context) => {
+        const { type, id } = context.req.valid('param');
+        const { caller, receipt } = keyed(context);
+        const record = await translate(() =>
+          documents().duplicate(caller, type, id, receipt, true),
         );
         markReplayed(context, receipt);
         return context.json({ data: record }, 201);

@@ -23,6 +23,7 @@ export type DocumentErrorReason =
   | 'SOURCE_NOT_ALLOWED'
   | 'SOURCE_NOT_FOUND'
   | 'SOURCE_NOT_READY'
+  | 'ALREADY_AMENDED'
   | 'CHAIN_TOO_DEEP'
   | 'UNIT_NOT_ALLOWED'
   | 'OWNER_NOT_FOUND'

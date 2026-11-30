@@ -189,7 +189,8 @@ export function buildProcessLifecycle(
           ...(version.execution ? ['paused'] : []),
         ],
         to: 'cancelled',
-        validate: reasonRequired,
+        // Frappe's "Cancel?" asks for nothing; a reason that arrives (an automatic cancel names its own) is kept.
+        validate: reasonOptional,
         // "Huỷ ... với điều kiện chứng từ chưa có chứng từ phía dưới nào còn hiệu lực" (process.md, "Huỷ, Đóng, Xoá").
         guard: async (context) => {
           const below = await hooks.effectiveBelow(

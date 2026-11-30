@@ -174,6 +174,8 @@ export function DunningFields(props: ScreenFieldsProps): ReactElement {
     if (!change) return;
     const added: LineDraft[] = [];
     let typeValues: Record<string, string> | undefined;
+    // The notice takes the customer of the first invoice when none was chosen (`get_mapped_doc` copies it from the source).
+    let first: OverdueInvoice | undefined;
     for (const invoice of invoices) {
       try {
         const made = await api.request<{
@@ -185,6 +187,7 @@ export function DunningFields(props: ScreenFieldsProps): ReactElement {
           path: `accounting/dunnings/fromInvoice?salesInvoice=${encodeURIComponent(invoice.id)}`,
         });
         const completed = await completeRows(api, made.data.lines[DUNNING_LINES] ?? []);
+        if (!first && completed.length) first = invoice;
         added.push(
           ...completed.map((row, index) => ({
             key: `fetched-${invoice.id}-${index}`,
@@ -212,10 +215,18 @@ export function DunningFields(props: ScreenFieldsProps): ReactElement {
         (row) => `${row.values.salesInvoice}|${row.values.paymentSchedule}`,
       ),
     );
-    change({
-      values: base.values.dunningType
+    const withCustomer =
+      base.values.customer || !first
         ? base.values
-        : { ...base.values, ...(typeValues ?? {}) },
+        : {
+            ...base.values,
+            customer: first.customer,
+            customerName: first.customerName,
+          };
+    change({
+      values: withCustomer.dunningType
+        ? withCustomer
+        : { ...withCustomer, ...(typeValues ?? {}) },
       lines: {
         ...base.lines,
         [DUNNING_LINES]: [
@@ -432,7 +443,6 @@ export function DunningFields(props: ScreenFieldsProps): ReactElement {
     ) : null;
 
   const letterFilled = Boolean(values.bodyText || values.closingText);
-  const fetchBlocked = !values.customer;
 
   return (
     <DocumentFrame
@@ -520,7 +530,6 @@ export function DunningFields(props: ScreenFieldsProps): ReactElement {
                     size='sm'
                     variant='outline'
                     className='pointer-coarse:min-h-11'
-                    disabled={fetchBlocked}
                     onClick={() => setFetching(true)}
                     data-action='fetch-overdue'
                   >
@@ -571,18 +580,6 @@ export function DunningFields(props: ScreenFieldsProps): ReactElement {
               shortcut: 'Ctrl S',
               onSelect: bar.onSave,
             }}
-            menu={
-              bar.onSaveApprove
-                ? [
-                    {
-                      key: 'approve',
-                      label: t('accounting.dunningScreen.saveApprove'),
-                      shortcut: 'Ctrl Shift S',
-                      onSelect: bar.onSaveApprove,
-                    },
-                  ]
-                : []
-            }
           />
         ) : undefined
       }

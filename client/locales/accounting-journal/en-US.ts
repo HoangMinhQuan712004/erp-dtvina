@@ -2,7 +2,6 @@
 
 export const messages = {
   save: 'Save draft',
-  saveApprove: 'Save and approve',
   kindsOther: 'Other',
   kindsOtherLabel: 'Other entry type',
   kinds: {

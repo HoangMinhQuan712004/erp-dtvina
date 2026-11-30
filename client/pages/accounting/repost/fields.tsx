@@ -485,18 +485,6 @@ export function RepostFields({
               shortcut: 'Ctrl S',
               onSelect: bar.onSave,
             }}
-            menu={
-              bar.onSaveApprove
-                ? [
-                    {
-                      key: 'approve',
-                      label: t('accounting.repostScreen.saveApprove'),
-                      shortcut: 'Ctrl Shift S',
-                      onSelect: bar.onSaveApprove,
-                    },
-                  ]
-                : []
-            }
           />
         ) : undefined
       }

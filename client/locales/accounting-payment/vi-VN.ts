@@ -36,15 +36,12 @@ export const messages = {
     unallocatedTitle: 'Chứng từ đã duyệt còn tiền chưa phân bổ',
   },
   suggest: { thisMonth: 'Hạch toán trong tháng này' },
-  afterApproval: {
-    title: 'Sửa sau khi duyệt',
-    hint: 'Chứng từ đã duyệt chỉ cho sửa vài ô này. Đổi bộ phận hay tài khoản sẽ ghi lại sổ cái; các ô còn lại chỉ đổi trên chứng từ.',
+  allowOnSubmit: {
     none: 'Chưa chọn',
-    save: 'Lưu thay đổi',
-    reset: 'Bỏ thay đổi',
-    close: 'Đóng',
-    saved: 'Đã lưu. Sổ cái đã cập nhật nếu cần.',
-    failed: 'Không lưu được',
+    update: 'Cập nhật',
+    saved: 'Đã cập nhật. Sổ cái đã ghi lại nếu cần.',
+    failed: 'Không cập nhật được',
+    deduction: 'Khoản khấu trừ {{row}}',
   },
   columns: {
     kind: 'Kiểu',
@@ -207,10 +204,6 @@ export const messages = {
     owedLine: 'còn nợ {{amount}}',
   },
   menu: { unreconcile: 'Gỡ đối trừ' },
-  cancel: {
-    ledger: 'Huỷ sẽ đảo các bút toán đã ghi.',
-    invoices: 'Các hoá đơn đã được chứng từ này trả sẽ nợ lại phần đó.',
-  },
   outstanding: {
     eyebrow: 'Chứng từ còn nợ',
     title: 'Chứng từ còn nợ của {{party}}',

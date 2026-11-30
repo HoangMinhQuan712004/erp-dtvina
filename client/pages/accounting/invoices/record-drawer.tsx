@@ -19,8 +19,7 @@ import {
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 
 import { AccountingDocumentBadges } from '#components/accounting-document/document-badges';
-import { AfterApprovalEditor } from '#components/accounting-document/after-approval-editor';
-import { AfterApprovalTrigger } from '#components/accounting-document/after-approval-trigger';
+import { AllowOnSubmitProvider } from '#components/accounting-document/allow-on-submit';
 import { LedgerTab } from '#components/accounting-document/ledger-tab';
 import { PostingConfirmDialog } from '#components/accounting-document/posting-confirm';
 import { UnreconcileDialog } from '#components/accounting-document/unreconcile-dialog';
@@ -65,7 +64,6 @@ import {
   problemsOf,
   textOf,
   type CatalogDraft,
-  type LineDraft,
 } from '../../catalogs/form-model.js';
 import {
   useDocumentCan,
@@ -75,7 +73,6 @@ import { useCatalogLinks } from '../../catalogs/links.js';
 import { PAYMENT_PATH, PAYMENT_TYPE } from '../payments/kinds.js';
 import { usePaymentRequestFlow } from '../payment-request/request-flow.js';
 import { today, withPseudo } from './draft.js';
-import { useInvoiceSettings } from './engine.js';
 import { CreditStrip, DueDateStrip } from './notices.js';
 import {
   isDueBeyond,
@@ -107,24 +104,17 @@ function dayText(value: string, language: string): string {
 
 function InfoTab({
   kind,
-  settings,
   page,
   description,
   edits,
   onEdit,
-  afterOpen,
-  onAfterOpen,
   strip,
 }: {
   readonly kind: InvoiceKind;
-  readonly settings: ReturnType<typeof useInvoiceSettings>['settings'];
   readonly page: RecordPageContextValue;
   readonly description: DocumentTypeDescription | undefined;
   readonly edits: Edits | undefined;
   readonly onEdit: (edits: Edits | undefined) => void;
-  /** "Sửa sau khi duyệt" is open: the trigger is in the header bar, the card is here. */
-  readonly afterOpen: boolean;
-  readonly onAfterOpen: (open: boolean) => void;
   readonly strip: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
@@ -195,80 +185,6 @@ function InfoTab({
     const field = description.fields.find((item) => item.name === key);
     return field ? t(field.title) : key;
   };
-  const rowName = (row: LineDraft, index: number) =>
-    `${index + 1}. ${row.values.itemName || row.values.itemCode || ''}`.trim();
-  const afterApproval =
-    status === 'approved' ? (
-      <AfterApprovalEditor
-        type={kind.type}
-        id={String(record.id)}
-        record={record}
-        label={label}
-        open={afterOpen}
-        onOpenChange={onAfterOpen}
-        rows={[
-          {
-            table: 'items',
-            title: t('accountingInvoice.doc.items.title'),
-            columns: [
-              {
-                key: kind.itemAccount,
-                label: t(
-                  description.lines
-                    .find((line) => line.key === 'items')
-                    ?.fields.find((item) => item.name === kind.itemAccount)
-                    ?.title ?? kind.itemAccount,
-                ),
-                kind: 'account',
-              },
-              {
-                key: 'costCenter',
-                label: t('accountingInvoice.doc.afterApproval.costCenter'),
-                kind: 'costCenter',
-              },
-              ...(kind.key === 'sales' && settings.enableDiscountAccounting
-                ? [
-                    {
-                      key: 'discountAccount',
-                      label: t(
-                        'accountingInvoice.doc.afterApproval.discountAccount',
-                      ),
-                      kind: 'account' as const,
-                    },
-                  ]
-                : []),
-            ],
-            rows: (draft.lines.items ?? []).map((row, index) => ({
-              id: row.key,
-              name: rowName(row, index),
-              values: row.values,
-            })),
-          },
-          {
-            table: 'taxes',
-            title: t('accountingInvoice.taxesTitle'),
-            columns: [
-              {
-                key: 'accountHead',
-                label: t('accountingInvoice.doc.columns.account'),
-                kind: 'account',
-              },
-              {
-                key: 'costCenter',
-                label: t('accountingInvoice.doc.afterApproval.costCenter'),
-                kind: 'costCenter',
-              },
-            ],
-            rows: (draft.lines.taxes ?? []).map((row, index) => ({
-              id: row.key,
-              name: `${index + 1}. ${row.values.description || ''}`.trim(),
-              values: row.values,
-            })),
-          },
-        ]}
-        onSaved={page.reload}
-      />
-    ) : undefined;
   const edited = editedCells(kept?.base ?? stored, draft);
   return (
     <div ref={rootRef} data-slot='invoice-info-tab'>
@@ -300,16 +216,35 @@ function InfoTab({
           }}
         />
       ) : (
-        <InvoiceView
-          kind={kind}
-          description={description}
-          draft={draft}
+        // Frappe's `allow_on_submit`: on an approved invoice the fields it marks are inputs in the view itself and the bar
+        // turns to "Update" once one changed (`AllowOnSubmitProvider`).
+        <AllowOnSubmitProvider
+          type={kind.type}
           record={record}
-          refs={page.bundle.refs?.catalogs}
-          status={status}
-          afterApproval={afterApproval}
-          strip={strip}
-        />
+          enabled={status === 'approved'}
+          label={label}
+          lines={{
+            items: (draft.lines.items ?? []).map((row) => ({
+              id: row.key,
+              values: row.values,
+            })),
+            taxes: (draft.lines.taxes ?? []).map((row) => ({
+              id: row.key,
+              values: row.values,
+            })),
+          }}
+          onSaved={page.reload}
+        >
+          <InvoiceView
+            kind={kind}
+            description={description}
+            draft={draft}
+            record={record}
+            refs={page.bundle.refs?.catalogs}
+            status={status}
+            strip={strip}
+          />
+        </AllowOnSubmitProvider>
       )}
     </div>
   );
@@ -482,7 +417,7 @@ function InvoiceRecord({
   const toaster = useToaster();
   const navigate = useNavigate();
   const search = usePageSearch();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [, setSearchParams] = useSearchParams();
   const described = useListData<{ data: DocumentTypeDescription }>(
     `documents/${kind.type}`,
   );
@@ -492,7 +427,6 @@ function InvoiceRecord({
   const listTo = `${listPath}${withoutRecordTab(search)}`;
   const problems = useFormProblems(description);
   const submission = useSubmission();
-  const { settings } = useInvoiceSettings();
   // The hold is its own write on an approved invoice, so it follows the type's update right, not the page's edit right.
   const canHold = useDocumentCan(kind.type, 'update').can;
   // "Ghi nhận thanh toán" makes a payment entry; "Gỡ đối trừ" is the reconciliation tool's own permission.
@@ -508,7 +442,6 @@ function InvoiceRecord({
   }).can;
   const [unreconciling, setUnreconciling] = useState(false);
   const [edits, setEdits] = useState<Edits>();
-  const [afterOpen, setAfterOpen] = useState(false);
   const [bundle, setBundle] = useState<RecordPageBundle>();
   const pageRef = useRef<RecordPageContextValue>(undefined);
   const dirty =
@@ -617,26 +550,7 @@ function InvoiceRecord({
     [bundle, description, edits, problems, setSearchParams],
   );
 
-  // "Lưu và duyệt" of the add form lands here with `?approve=1`: the draft is approved through the same questions as a click.
-  const wantsApprove = searchParams.get('approve') === '1';
-  const dropApprove = useCallback(
-    () =>
-      setSearchParams(
-        (current) => {
-          const next = new URLSearchParams(current);
-          next.delete('approve');
-          return next;
-        },
-        { replace: true },
-      ),
-    [setSearchParams],
-  );
-  useEffect(() => {
-    if (wantsApprove && bundle && !isDraft) dropApprove();
-  }, [wantsApprove, bundle, isDraft, dropApprove]);
   const gate: SubmitGate = {
-    autoStart: wantsApprove && isDraft,
-    onAutoStarted: dropApprove,
     before: (go) => {
       void (async () => {
         if (dirty) {
@@ -813,13 +727,10 @@ function InvoiceRecord({
               return (
                 <InfoTab
                   kind={kind}
-                  settings={settings}
                   page={page}
                   description={description}
                   edits={edits}
                   onEdit={setEdits}
-                  afterOpen={afterOpen}
-                  onAfterOpen={setAfterOpen}
                   strip={strip}
                 />
               );
@@ -928,10 +839,6 @@ function InvoiceRecord({
           const refund = record.isReturn === true || owed < 0;
           return (
             <>
-              {/* Third tier (ghost): the rare fix of an approved invoice sits with the buttons, not on a row of its own. */}
-              {afterOpen ? null : (
-                <AfterApprovalTrigger onOpen={() => setAfterOpen(true)} />
-              )}
               {/* Create > Payment (sales_invoice.js:96, purchase_invoice.js:121-127, hidden while the purchase invoice is on hold):
                   opens the full payment entry form prefilled from this invoice; the person looks, edits and saves it. */}
               {canPay && owed !== 0 && record.onHold !== true ? (
@@ -956,23 +863,6 @@ function InvoiceRecord({
           );
         }}
         submitGate={gate}
-        cancelNote={({ record }) =>
-          record.status === 'approved' ? (
-            <span className='flex flex-col gap-1.5'>
-              <span>{t('accountingInvoice.cancel.ledger')}</span>
-              <span>
-                {t(
-                  settings.unlinkPaymentOnCancellationOfInvoice === false
-                    ? 'accountingInvoice.cancel.paymentsKept'
-                    : 'accountingInvoice.cancel.paymentsUnlinked',
-                )}
-              </span>
-              {Number(record.totalAdvance) !== 0 ? (
-                <span>{t('accountingInvoice.cancel.advances')}</span>
-              ) : null}
-            </span>
-          ) : null
-        }
         frame='document'
         singleStatus={({ record }) => record.status === 'approved'}
         dirtyCount={

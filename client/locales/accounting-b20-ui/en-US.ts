@@ -65,10 +65,7 @@ export const assetScreen = {
   infoTab: 'Details',
   movementsTab: 'Movements',
   scheduleTab: 'Depreciation schedule',
-  cancelNote:
-    'Cancelling the card also cancels its approved movements. The ledger is not changed.',
   save: 'Save draft',
-  saveApprove: 'Save and approve',
 };
 
 export const assetMovementScreen = {
@@ -77,10 +74,7 @@ export const assetMovementScreen = {
   created: 'Movement created',
   createFailed: 'The movement could not be created',
   infoTab: 'Details',
-  cancelNote:
-    'Cancelling the movement puts the place and person of the cards back to those of the approved movement before it.',
   save: 'Save draft',
-  saveApprove: 'Save and approve',
   col: { number: 'Number', status: 'Status' },
   draft: 'Draft movement',
   tabEmptyTitle: 'The card has no movements',
@@ -176,12 +170,9 @@ export const assetShiftScreen = {
   created: 'Shift allocation created',
   createFailed: 'The shift allocation could not be created',
   infoTab: 'Details',
-  cancelNote:
-    'Cancelling brings back the earlier depreciation schedule, if nothing has changed since.',
   firstSave:
     'Pick the asset and the book, then save the draft. The schedule of the periods not yet booked appears for you to choose the shift of each.',
   save: 'Save draft',
-  saveApprove: 'Save and approve',
 };
 
 /** The fixed-asset cells of an invoice row (`accounting.invoice.fields`). */

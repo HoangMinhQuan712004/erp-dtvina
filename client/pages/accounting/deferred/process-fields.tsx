@@ -83,18 +83,6 @@ export function ProcessDeferredFields(props: ScreenFieldsProps): ReactElement {
               shortcut: 'Ctrl S',
               onSelect: bar.onSave,
             }}
-            menu={
-              bar.onSaveApprove
-                ? [
-                    {
-                      key: 'approve',
-                      label: t('accounting.deferred.process.saveApprove'),
-                      shortcut: 'Ctrl Shift S',
-                      onSelect: bar.onSaveApprove,
-                    },
-                  ]
-                : []
-            }
           />
         ) : undefined
       }

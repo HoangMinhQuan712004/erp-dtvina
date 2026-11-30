@@ -129,18 +129,11 @@ export function rebase(
   return { ...base, values, lines };
 }
 
-/**
- * Where the add form goes once it saved: the new invoice's page, over the same list view. "Lưu và duyệt" adds `approve=1`,
- * which the page reads once to start the approval through its usual questions (credit, posting).
- */
+/** Where the add form goes once it saved: the new invoice's page, over the same list view. */
 export function landingOf(
   listPath: string,
   id: string,
   search: string,
-  approve: boolean,
 ): { readonly pathname: string; readonly search: string } {
-  return {
-    pathname: `${listPath}/${encodeURIComponent(id)}`,
-    search: approve ? `${search ? `${search}&` : '?'}approve=1` : search,
-  };
+  return { pathname: `${listPath}/${encodeURIComponent(id)}`, search };
 }

@@ -39,6 +39,12 @@ import type {
 import { Alert, AlertTitle } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
 
+import {
+  AllowCells,
+  AllowUpdateBar,
+} from '#components/accounting-document/allow-on-submit';
+import { useAllowOnSubmit } from '#components/accounting-document/allow-on-submit-context';
+import { allowMeta } from '#components/accounting-document/allow-on-submit-meta';
 import { useAccountingControls } from '#components/accounting-document/frozen-controls';
 import { frozenNotes } from '#components/accounting-document/frozen-notes';
 import { holds } from '../../catalogs/conditions.js';
@@ -116,8 +122,6 @@ export interface PaymentFieldsProps {
   readonly bar?: PaymentBarProps;
   /** The record's status: a cancelled one says so at the head of the view. */
   readonly status?: string;
-  /** "Sửa sau khi duyệt", under the meta of an approved view. */
-  readonly afterApproval?: ReactNode;
   /** B17: the saved payment, so its view can name the journals of its exchange gain or loss. */
   readonly saved?: {
     readonly id: string;
@@ -141,11 +145,11 @@ export function PaymentFields({
   autoFocus,
   bar,
   status,
-  afterApproval,
   saved,
 }: PaymentFieldsProps): ReactElement {
   const { t, i18n } = useTranslation();
   const { active: dimensions } = useDimensions();
+  const allow = useAllowOnSubmit();
   const language = i18n.language;
   const { settings, company } = usePaymentSettings();
   const engine = usePaymentEngine({ draft, onChange, settings, company });
@@ -590,7 +594,12 @@ export function PaymentFields({
         },
         { key: 'cc', label: label('costCenter'), value: text('costCenter') },
       ];
-  const meta: DocMetaItem[] = [...baseMeta, ...rateMeta];
+  // On an approved payment the editable fields are inputs in the meta (Frappe's `allow_on_submit`): the cost centre's
+  // read-only cell gives way to its input.
+  const meta: DocMetaItem[] = allowMeta(
+    [...baseMeta, ...rateMeta].filter((item) => !(allow && item.key === 'cc')),
+    allow,
+  );
 
   // ---- The folds -------------------------------------------------------------------------------------------------------
   const failedIn = (names: readonly string[]): boolean =>
@@ -696,6 +705,22 @@ export function PaymentFields({
           language={language}
           idPrefix={idPrefix}
         />
+        {!editing && allow
+          ? deductions.map((row, index) => (
+              <div key={row.key} className='grid gap-1.5'>
+                <p className='text-xs font-medium text-muted-foreground'>
+                  {t('accountingPayment.allowOnSubmit.deduction', {
+                    row: index + 1,
+                  })}
+                </p>
+                <AllowCells
+                  table='deductions'
+                  row={{ id: row.key, values: row.values }}
+                  labels={() => label('costCenter')}
+                />
+              </div>
+            ))
+          : null}
         {editing && difference !== 0 ? (
           <div
             role='status'
@@ -1197,7 +1222,6 @@ export function PaymentFields({
                 }
               />
             ) : null}
-            {afterApproval}
           </>
         }
       />
@@ -1275,7 +1299,7 @@ export function PaymentFields({
         lines={allocationSection}
         totals={totals}
         after={after}
-        bar={barNode}
+        bar={barNode ?? <AllowUpdateBar />}
       />
       {taking ? (
         <OutstandingDialog

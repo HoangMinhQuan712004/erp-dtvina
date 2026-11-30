@@ -358,7 +358,6 @@ export const assetRepair = {
   fields: {
     failureDate: '故障日期',
     completionDate: '完成日期',
-    postingDate: '记账日期',
     repairStatus: '维修状态',
     description: '故障描述',
     actionsPerformed: '已执行的措施',

@@ -12,8 +12,5 @@ export const processSubscription = {
   created: 'Process subscription created',
   createFailed: 'The process subscription could not be created',
   infoTab: 'Details',
-  cancelNote:
-    'Cancelling a process subscription does not undo the invoices it made; cancel those invoices one by one.',
   save: 'Save draft',
-  saveApprove: 'Save and approve',
 };

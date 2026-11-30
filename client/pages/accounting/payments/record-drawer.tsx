@@ -10,8 +10,7 @@ import {
 } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 
-import { AfterApprovalEditor } from '#components/accounting-document/after-approval-editor';
-import { AfterApprovalTrigger } from '#components/accounting-document/after-approval-trigger';
+import { AllowOnSubmitProvider } from '#components/accounting-document/allow-on-submit';
 import { AccountingDocumentBadges } from '#components/accounting-document/document-badges';
 import { LedgerTab } from '#components/accounting-document/ledger-tab';
 import { PostingConfirmDialog } from '#components/accounting-document/posting-confirm';
@@ -75,15 +74,11 @@ function InfoTab({
   description,
   edits,
   onEdit,
-  afterOpen,
-  onAfterOpen,
 }: {
   readonly page: RecordPageContextValue;
   readonly description: DocumentTypeDescription | undefined;
   readonly edits: Edits | undefined;
   readonly onEdit: (edits: Edits | undefined) => void;
-  readonly afterOpen: boolean;
-  readonly onAfterOpen: (open: boolean) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -144,51 +139,51 @@ function InfoTab({
   const approved = record.status === 'approved';
   return (
     <div ref={rootRef} data-slot='payment-info-tab'>
-      <PaymentFields
-        description={description}
-        draft={draft}
-        onChange={page.editable ? edit : undefined}
-        problems={page.errors}
-        refs={page.bundle.refs?.catalogs}
-        idPrefix='payment'
-        status={textOf(record.status)}
-        saved={{
-          id: String(record.id),
-          number: textOf(record.number),
+      {/* Frappe's `allow_on_submit`: an approved payment's marked fields are inputs in its view; "Update" saves them. */}
+      <AllowOnSubmitProvider
+        type={PAYMENT_TYPE}
+        record={record}
+        enabled={approved}
+        label={(key) => {
+          const field = description.fields.find((item) => item.name === key);
+          return field ? t(field.title) : key;
         }}
-        afterApproval={
-          approved ? (
-            <AfterApprovalEditor
-              type={PAYMENT_TYPE}
-              id={String(record.id)}
-              record={record}
-              label={(key) => {
-                const field = description.fields.find(
-                  (item) => item.name === key,
-                );
-                return field ? t(field.title) : key;
-              }}
-              open={afterOpen}
-              onOpenChange={onAfterOpen}
-              onSaved={page.reload}
-            />
-          ) : undefined
-        }
-        bar={
-          page.editable
-            ? {
-                onSave: () => void page.save(),
-                busy: page.saving,
-                edited: editedCells(kept?.base ?? stored, draft),
-                pageSaves: true,
-                onDiscard: () => {
-                  onEdit(undefined);
-                  page.replaceErrors({});
-                },
-              }
-            : undefined
-        }
-      />
+        lines={{
+          deductions: (draft.lines.deductions ?? []).map((row) => ({
+            id: row.key,
+            values: row.values,
+          })),
+        }}
+        onSaved={page.reload}
+      >
+        <PaymentFields
+          description={description}
+          draft={draft}
+          onChange={page.editable ? edit : undefined}
+          problems={page.errors}
+          refs={page.bundle.refs?.catalogs}
+          idPrefix='payment'
+          status={textOf(record.status)}
+          saved={{
+            id: String(record.id),
+            number: textOf(record.number),
+          }}
+          bar={
+            page.editable
+              ? {
+                  onSave: () => void page.save(),
+                  busy: page.saving,
+                  edited: editedCells(kept?.base ?? stored, draft),
+                  pageSaves: true,
+                  onDiscard: () => {
+                    onEdit(undefined);
+                    page.replaceErrors({});
+                  },
+                }
+              : undefined
+          }
+        />
+      </AllowOnSubmitProvider>
     </div>
   );
 }
@@ -226,9 +221,7 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
   const [edits, setEdits] = useState<Edits>();
   const [bundle, setBundle] = useState<RecordPageBundle>();
   const pageRef = useRef<RecordPageContextValue>(undefined);
-  const repeat = useRepeatMenu('paymentEntry', () =>
-    pageRef.current?.reload(),
-  );
+  const repeat = useRepeatMenu('paymentEntry', () => pageRef.current?.reload());
   const dirty =
     description !== undefined &&
     edits !== undefined &&
@@ -237,7 +230,6 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
   const number = bundle ? textOf(bundle.record.number) : '';
   const [unreconciling, setUnreconciling] = useState(false);
   // "Sửa sau khi duyệt" is opened from the header bar (a ghost button there), so the closed editor takes no row of its own.
-  const [afterOpen, setAfterOpen] = useState(false);
 
   // Started from an invoice ("Ghi nhận thanh toán"): once the payment is approved, the person goes back to that invoice, which
   // now shows what is still owed.
@@ -417,8 +409,6 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
                   description={description}
                   edits={edits}
                   onEdit={setEdits}
-                  afterOpen={afterOpen}
-                  onAfterOpen={setAfterOpen}
                 />
               );
             },
@@ -455,22 +445,7 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
             : []),
           ...repeat.items(record),
         ]}
-        stateActions={({ bundle: current }) =>
-          current.record.status === 'approved' && !afterOpen ? (
-            <AfterApprovalTrigger onOpen={() => setAfterOpen(true)} />
-          ) : null
-        }
         submitGate={gate}
-        cancelNote={({ record }) =>
-          record.status === 'approved' ? (
-            <span className='flex flex-col gap-1.5'>
-              <span>{t('accountingPayment.cancel.ledger')}</span>
-              {Number(record.totalAllocatedAmount ?? 0) !== 0 ? (
-                <span>{t('accountingPayment.cancel.invoices')}</span>
-              ) : null}
-            </span>
-          ) : null
-        }
         frame='document'
         dirtyCount={
           description && edits ? editedCells(edits.base, edits.draft) : 0

@@ -13,9 +13,7 @@ export const deferred = {
     created: '已创建摊销运行',
     createFailed: '无法创建摊销运行',
     infoTab: '信息',
-    cancelNote: '取消摊销运行会冲回它已入账的期间，之后的运行会重新入账。',
     save: '保存草稿',
-    saveApprove: '保存并审核',
   },
   run: {
     failed: '无法读取运行结果，请重新打开。',

@@ -272,9 +272,6 @@ function ClosingRecord({ id }: { readonly id: string }): ReactElement {
             ),
         },
       ]}
-      cancelNote={({ record }) =>
-        record.status === 'approved' ? t('accountingClosing.cancelNote') : null
-      }
       frame='document'
       dirtyCount={description && edits ? countEdited(edits.base, edits.draft) : 0}
       dirty={dirty}

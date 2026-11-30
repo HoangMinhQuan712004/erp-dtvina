@@ -61,14 +61,12 @@ export const doc = {
   terms: {
     title: 'Điều khoản và tiền trả trước',
   },
-  saveApprove: 'Lưu và duyệt',
   progressPaid: 'Đã trả {{percent}}%',
   save: 'Lưu hoá đơn',
   yes: 'Có',
   cancelled: 'Hoá đơn đã huỷ: không còn ghi sổ. Nhân bản để lập lại.',
   afterApproval: {
     costCenter: 'Trung tâm chi phí',
-    discountAccount: 'Tài khoản chiết khấu',
   },
   totalHead: {
     payable: 'Phải trả',

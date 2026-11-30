@@ -61,7 +61,6 @@ export const doc = {
   terms: {
     title: 'Terms and advances',
   },
-  saveApprove: 'Save and approve',
   progressPaid: 'Paid {{percent}}%',
   save: 'Save invoice',
   yes: 'Yes',
@@ -69,7 +68,6 @@ export const doc = {
     'This invoice is cancelled and no longer posted. Duplicate it to make it again.',
   afterApproval: {
     costCenter: 'Cost centre',
-    discountAccount: 'Discount account',
   },
   totalHead: {
     payable: 'To pay',

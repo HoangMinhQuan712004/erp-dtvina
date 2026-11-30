@@ -1,7 +1,7 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Send, Undo2 } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 
 import {
   BudgetExcessLine,
@@ -50,13 +50,6 @@ export interface SubmitGate {
   readonly before?: (go: () => Promise<void>) => void;
   /** Gets the refusal first; true when it showed it, so no toast is made. */
   readonly onError?: (error: unknown) => boolean;
-  /**
-   * Starts the submit step on its own, once, as soon as it is allowed ("Lưu và duyệt": the form saved the draft and came here
-   * to approve it). It goes through `before` like a click, so the questions and cautions still come first.
-   */
-  readonly autoStart?: boolean;
-  /** The auto start happened (or the step is not allowed): the page drops what asked for it. */
-  readonly onAutoStarted?: () => void;
 }
 
 function reasonOf(error: unknown): string | undefined {
@@ -94,19 +87,6 @@ export function ApprovalSubmitActions({
   // (the record moved on) starts a new controller: the earlier step's outcome is known then.
   const submissions = useSubmissions();
   const view = process.data?.data;
-  const startedRef = useRef(false);
-  useEffect(() => {
-    if (!gate?.autoStart || startedRef.current || !view) return;
-    startedRef.current = true;
-    const allowed = view.transitions.some(
-      (item) => item.name === 'submit' && item.allowed,
-    );
-    if (allowed)
-      // `fire` is declared below (a function, so it is already here): the same call a click makes.
-      if (gate.before) gate.before(() => fire('submit'));
-      else void fire('submit');
-    gate.onAutoStarted?.();
-  });
   if (!view) return null;
   // A type with a gate (an accounting document) keeps the button while a rule blocks the step: pressing it brings the
   // server's refusal to the cell it names, which is how the person learns what to fix (ERPNext does the same on Submit).

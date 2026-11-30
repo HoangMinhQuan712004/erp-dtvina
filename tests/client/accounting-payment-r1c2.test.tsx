@@ -1,5 +1,5 @@
 // R1-C2: what the payment screen on the document frame still owed a test (docs/design/accounting-ui.md "Làm lại 2"):
-// "Sửa sau khi duyệt" on a payment, "Hiện còn" only when the balance moved and its colour, the allocation table's number
+// "Hiện còn" only when the balance moved and its colour, the allocation table's number
 // never wrapping, and a figure drawn once between the save bar and the totals card.
 import {
   renderWithApp,
@@ -11,7 +11,6 @@ import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { AfterApprovalEditor } from '../../client/components/accounting-document/after-approval-editor.js';
 import { DocBar } from '../../client/components/document-form/index.js';
 import enUS from '../../client/locales/en-US.js';
 import { allocateOldestFirst } from '../../client/pages/accounting/payments/calc.js';
@@ -24,43 +23,6 @@ const options = (fetch?: ReturnType<typeof answerApi>) => ({
   namespace: packageMetadata.name,
   namespaces: { [packageMetadata.name]: enUS },
   ...(fetch ? { fetch } : {}),
-});
-
-describe('"Sửa sau khi duyệt" on an approved payment', () => {
-  it('is closed until asked, then sends only the changed field of the payment', async () => {
-    const calls: ApiCall[] = [];
-    const api = vi.fn((call: ApiCall) => {
-      calls.push(call);
-      return { data: [] };
-    });
-    await renderWithApp(
-      <AfterApprovalEditor
-        type='paymentEntry'
-        id='pt1'
-        record={{ id: 'pt1', costCenter: '', partyName: 'Khách cũ' }}
-        label={(key) => key}
-      />,
-      options(answerApi(api)),
-    );
-    const user = userEvent.setup();
-    expect(screen.queryByRole('textbox', { name: 'partyName' })).toBeNull();
-    await user.click(
-      screen.getByRole('button', { name: 'Edit after approval' }),
-    );
-    const save = screen.getByRole('button', { name: 'Save changes' });
-    expect(save).toBeDisabled();
-    const name = screen.getByRole('textbox', { name: 'partyName' });
-    await user.clear(name);
-    await user.type(name, 'Khách mới');
-    expect(save).toBeEnabled();
-    await user.click(save);
-    await waitFor(() =>
-      expect(calls.some((call) => call.method === 'PATCH')).toBe(true),
-    );
-    const patch = calls.find((call) => call.method === 'PATCH');
-    expect(patch?.path).toBe('documents/paymentEntry/records/pt1');
-    expect(patch?.json).toEqual({ values: { partyName: 'Khách mới' } });
-  });
 });
 
 describe('the allocation table', () => {

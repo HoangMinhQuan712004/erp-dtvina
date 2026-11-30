@@ -3,6 +3,12 @@ import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router';
 
+import {
+  AllowCells,
+  AllowUpdateBar,
+} from '#components/accounting-document/allow-on-submit';
+import { useAllowOnSubmit } from '#components/accounting-document/allow-on-submit-context';
+import { allowMeta } from '#components/accounting-document/allow-on-submit-meta';
 import type {
   CatalogRefs,
   DocumentTypeDescription,
@@ -63,7 +69,6 @@ export function InvoiceView({
   record,
   refs,
   status,
-  afterApproval,
   strip,
   bar,
 }: {
@@ -73,8 +78,6 @@ export function InvoiceView({
   readonly record: Readonly<Record<string, unknown>>;
   readonly refs?: CatalogRefs;
   readonly status: string;
-  /** "Sửa sau khi duyệt", closed until asked. */
-  readonly afterApproval?: ReactNode;
   readonly strip?: ReactNode;
   readonly bar?: ReactNode;
 }): ReactElement {
@@ -86,6 +89,7 @@ export function InvoiceView({
     kind.key === 'sales' ? ROW_PLACES.salesItems : ROW_PLACES.purchaseItems;
   const taxPlaces =
     kind.key === 'sales' ? ROW_PLACES.salesTaxes : ROW_PLACES.purchaseTaxes;
+  const allow = useAllowOnSubmit();
   const cancelled = status === 'cancelled';
   const approved = status === 'approved';
   const money = (value: number): string =>
@@ -153,6 +157,8 @@ export function InvoiceView({
     skip: ReadonlySet<string> = new Set(),
   ): DocMetaItem[] =>
     names.flatMap(([name, surface]) => {
+      // An editable field of an approved invoice stands in the head meta, as an input (Frappe's `allow_on_submit`).
+      if (allow?.spec.head.some((item) => item.key === name)) return [];
       if (surface === 's' || skip.has(name) || FLAGS.has(name)) return [];
       const found = field(name);
       if (!found) return [];
@@ -269,6 +275,7 @@ export function InvoiceView({
     ...metaOf(places.head ?? [], taken),
     ...metaOf(places.paid ?? [], taken),
   ];
+  const headItems = allowMeta(headMeta, allow);
 
   // ---- The item table: seven things a person compares; the rest opens under the row.
   const columns: DocLineColumn[] = [
@@ -314,6 +321,14 @@ export function InvoiceView({
       t,
       refs,
     );
+  /** The heading of an editable column: the table's own, the cost centre's where the table does not name it. */
+  const columnLabel =
+    (table: 'items' | 'taxes') =>
+    (column: string): string =>
+      t(
+        lineField(table, column)?.title ??
+          'accountingInvoice.doc.afterApproval.costCenter',
+      );
   const stripNames = [
     ...(itemPlaces.strip ?? []),
     ...(itemPlaces.stripDiff ?? []),
@@ -402,6 +417,11 @@ export function InvoiceView({
               ),
               (name, rowValues) => itemDiffShown(name, rowValues),
             )}
+            <AllowCells
+              table='items'
+              row={{ id: row.id, values: row.values }}
+              labels={columnLabel('items')}
+            />
             <LineDimensionsRead
               values={row.values}
               voucherType={kind.type}
@@ -500,6 +520,11 @@ export function InvoiceView({
           }
           renderExpansion={(row) => (
             <>
+              <AllowCells
+                table='taxes'
+                row={{ id: row.id, values: row.values }}
+                labels={columnLabel('taxes')}
+              />
               {row.values.vatDeductible === 'false' ? (
                 // A purchase tax that goes to the cost, not to [25]: said only when it departs from the default (on).
                 <DocMeta
@@ -702,8 +727,7 @@ export function InvoiceView({
           cancelled={
             cancelled ? t('accountingInvoice.doc.cancelled') : undefined
           }
-          meta={headMeta}
-          afterApproval={afterApproval}
+          meta={headItems}
         />
       }
       lines={linesSection}
@@ -731,7 +755,7 @@ export function InvoiceView({
           {groupFold('more', t('accountingInvoice.moreTitle'), places.more)}
         </>
       }
-      bar={bar}
+      bar={bar ?? <AllowUpdateBar />}
     />
   );
 }

@@ -16,7 +16,6 @@ export const DUNNING_STATIC: ScreenStatic = {
     created: 'accounting.dunningScreen.created',
     createFailed: 'accounting.dunningScreen.createFailed',
     infoTab: 'accounting.dunningScreen.infoTab',
-    cancelNote: 'accounting.dunningScreen.cancelNote',
   },
 };
 

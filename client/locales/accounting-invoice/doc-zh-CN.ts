@@ -60,14 +60,12 @@ export const doc = {
   terms: {
     title: '条款与预付款',
   },
-  saveApprove: '保存并审核',
   progressPaid: '已付 {{percent}}%',
   save: '保存发票',
   yes: '是',
   cancelled: '此发票已作废，不再过账。可复制后重新开具。',
   afterApproval: {
     costCenter: '成本中心',
-    discountAccount: '折扣科目',
   },
   totalHead: {
     payable: '应付',

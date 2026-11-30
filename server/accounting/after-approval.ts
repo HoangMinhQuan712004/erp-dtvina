@@ -19,7 +19,7 @@ const withCells = (prefix: string): string[] =>
 
 /**
  * What an approved voucher may still be edited in, as ERPNext's `allow_on_submit` fields say it
- * (`accounts/doctype/*.json`, the fields of stage 1 that erp2 has), and what an edit of them does to the ledgers
+ * (`accounts/doctype/*.json`, read field by field: the ones erp2 has), and what an edit of them does to the ledgers
  * (`on_update_after_submit`: `check_if_fields_updated` then `repost_accounting_entries`, controllers/accounts_controller.py:1577):
  * the cost centre, the account heads and the other fields the entries are made from write the entries again; the others (the
  * title, the party's name, the customer's order number) change the row and nothing else.
@@ -123,9 +123,11 @@ export function afterApprovalOf(
 export const AFTER_APPROVAL = {
   salesInvoice: {
     fields: [
+      'title',
       'costCenter',
       'poNo',
       'poDate',
+      'writeOffAccount',
       'additionalDiscountAccount',
       ...CELLS,
     ],
@@ -142,6 +144,7 @@ export const AFTER_APPROVAL = {
     },
     repost: [
       'costCenter',
+      'writeOffAccount',
       'additionalDiscountAccount',
       'lines.items.incomeAccount',
       'lines.items.costCenter',
@@ -155,6 +158,7 @@ export const AFTER_APPROVAL = {
   },
   purchaseInvoice: {
     fields: [
+      'title',
       'costCenter',
       'cashBankAccount',
       'writeOffAccount',

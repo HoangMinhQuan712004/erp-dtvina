@@ -326,6 +326,9 @@ test('a purchase invoice of 3 units makes three draft cards and debits the fixed
       status: 'draft',
       purchaseInvoiceItem: items[0]!.id,
       assetQuantity: 1,
+      // ERPNext's `make_asset` fills no available-for-use date (`ignore_validate`, `ignore_mandatory`): the person sets it
+      // when they open the card, and the approval asks for it.
+      availableForUseDate: null,
     });
   expect(cards.map((card) => money(card.netPurchaseAmount))).toEqual([
     30_000_000, 30_000_000, 30_000_000,

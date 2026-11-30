@@ -81,10 +81,9 @@ async function typeDate(page: Page, label: string | RegExp, text: string) {
   await box.press('Enter');
 }
 
-/** The "Lưu và duyệt" of the bottom bar. */
+/** Saves the draft with the bottom bar's main button, then approves it from its own page. */
 async function saveAndApprove(page: Page) {
-  await page.getByRole('button', { name: 'Hiện thêm lựa chọn lưu' }).or(page.locator('[data-slot="doc-bar"] button[aria-haspopup="menu"]')).first().click();
-  await page.getByRole('menuitem', { name: /Lưu và duyệt/ }).click();
+  await page.locator('[data-slot="doc-bar-primary"]').first().click();
   // The save opens the draft; the draft's "Xác nhận" approves it.
   await page.getByRole('button', { name: 'Xác nhận' }).first().click({ timeout: 30_000 });
   await expect(page.getByText('Đã duyệt').first()).toBeVisible({ timeout: 30_000 });
@@ -338,8 +337,7 @@ test('the adjustment and the repair are typed by touch (390)', async ({ browser 
     await page.getByLabel('Giá trị mới').press('Tab');
     await chooseDifferenceAccount(page, true);
     await page.screenshot({ path: `${SHOTS}/touch-1-form.png` });
-    await page.locator('[data-slot="doc-bar"] button[aria-haspopup="menu"]').first().tap();
-    await page.getByRole('menuitem', { name: /Lưu và duyệt/ }).tap();
+    await page.locator('[data-slot="doc-bar-primary"]').first().tap();
     await page.waitForURL(/asset-value-adjustments\/[0-9a-f-]{36}/, { timeout: 30_000 });
     adjustmentId = page.url().match(/asset-value-adjustments\/([0-9a-f-]{36})/)![1]!;
     await page.waitForLoadState('networkidle');

@@ -285,18 +285,6 @@ export function ShiftFields(props: ScreenFieldsProps): ReactElement {
               shortcut: 'Ctrl S',
               onSelect: bar.onSave,
             }}
-            menu={
-              bar.onSaveApprove && saved
-                ? [
-                    {
-                      key: 'approve',
-                      label: t('accounting.assetShiftScreen.saveApprove'),
-                      shortcut: 'Ctrl Shift S',
-                      onSelect: bar.onSaveApprove,
-                    },
-                  ]
-                : []
-            }
           />
         ) : undefined
       }

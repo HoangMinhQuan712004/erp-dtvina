@@ -19,7 +19,6 @@ export const PROCESS_DEFERRED_STATIC: ScreenStatic = {
     created: 'accounting.deferred.process.created',
     createFailed: 'accounting.deferred.process.createFailed',
     infoTab: 'accounting.deferred.process.infoTab',
-    cancelNote: 'accounting.deferred.process.cancelNote',
   },
 };
 

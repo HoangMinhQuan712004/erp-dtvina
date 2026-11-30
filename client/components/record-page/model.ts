@@ -134,6 +134,8 @@ export interface RecordPermissions {
   readonly duplicate: boolean;
   readonly changeOwner: boolean;
   readonly cancel: boolean;
+  /** Frappe's Amend: a cancelled document not yet amended. */
+  readonly amend?: boolean;
   readonly comment: boolean;
 }
 
@@ -153,6 +155,11 @@ export interface RecordPageBundle {
     readonly subsystem?: string;
   };
   readonly permissions: RecordPermissions;
+  /** Frappe's `amended_from` and the document that amends this one. */
+  readonly amendment?: {
+    readonly from: { readonly id: string; readonly number: string } | null;
+    readonly to: { readonly id: string; readonly number: string } | null;
+  };
   readonly process: RecordProcess | null;
   readonly related: {
     readonly ancestors: readonly RelatedItem[];

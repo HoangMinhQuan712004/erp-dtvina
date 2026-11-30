@@ -56,9 +56,7 @@ export const assetScreen = {
   infoTab: '信息',
   movementsTab: '调拨',
   scheduleTab: '折旧计划',
-  cancelNote: '作废卡片时，其已审批的调拨单一并作废。总账不变。',
   save: '保存草稿',
-  saveApprove: '保存并审批',
 };
 
 export const assetMovementScreen = {
@@ -67,9 +65,7 @@ export const assetMovementScreen = {
   created: '已创建调拨单',
   createFailed: '无法创建调拨单',
   infoTab: '信息',
-  cancelNote: '作废调拨单后，卡片的位置和保管人恢复为此前已审批调拨单的内容。',
   save: '保存草稿',
-  saveApprove: '保存并审批',
   col: { number: '单号', status: '状态' },
   draft: '草稿调拨单',
   tabEmptyTitle: '卡片还没有调拨单',
@@ -159,11 +155,9 @@ export const assetShiftScreen = {
   created: '已创建班次分配',
   createFailed: '无法创建班次分配',
   infoTab: '信息',
-  cancelNote: '作废后恢复之前的折旧计划，前提是之后没有变化。',
   firstSave:
     '选择资产和账簿后保存草稿，未入账期次的计划会显示出来，供你为每期选择班次。',
   save: '保存草稿',
-  saveApprove: '保存并批准',
 };
 
 /** 发票行上的固定资产单元格（`accounting.invoice.fields`）。 */

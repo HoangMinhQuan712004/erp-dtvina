@@ -18,7 +18,6 @@ export const PROCESS_SUBSCRIPTION_STATIC: ScreenStatic = {
     created: 'accounting.processSubscription.created',
     createFailed: 'accounting.processSubscription.createFailed',
     infoTab: 'accounting.processSubscription.infoTab',
-    cancelNote: 'accounting.processSubscription.cancelNote',
   },
 };
 

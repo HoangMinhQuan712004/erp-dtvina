@@ -134,6 +134,7 @@ function world(
           update: unit,
           delete: unit,
           cancel: unit,
+          duplicate: unit,
         }),
         grant('X', { view: 'erp.all' }),
       ],
@@ -378,14 +379,45 @@ test('scenario 4: a cancelled document stays in the chain; a deleted draft leave
   const b13 = await create(as.hung!, 'B', { title: 'B-13' }, [
     { type: 'A', id: docs.a001! },
   ]);
+  // Frappe's "Permanently Cancel?" asks for no reason.
   const cancelled = await as.hung!.fetch(
     `/documents/B/records/${b13}/cancel`,
-    send({ reason: 'Lập nhầm' }),
+    send({}),
   );
   expect(cancelled.status).toBe(204);
   const seen = await read(as.lan!, 'B', b13);
   expect(seen.status).toBe(200);
   expect(seen.body.data?.status).toBe('cancelled');
+  // Frappe's Amend: only a cancelled document, once; the copy is a new draft that names the one it amends.
+  const draftAmend = await as.hung!.fetch(
+    `/documents/B/records/${b15}/amend`,
+    send({}),
+  );
+  expect(draftAmend.status).toBe(404);
+  const amended = await as.hung!.fetch(
+    `/documents/B/records/${b13}/amend`,
+    send({}),
+  );
+  expect(amended.status).toBe(201);
+  const amendedId = ((await amended.json()) as { data: { id: string } }).data.id;
+  expect((await read(as.hung!, 'B', amendedId)).body.data?.status).toBe(
+    'draft',
+  );
+  const registryRow = await connection.query
+    .selectFrom('docRegistry')
+    .select(['amendedFrom', 'number'])
+    .where('key', '=', `B:${amendedId}`)
+    .executeTakeFirst<{ amendedFrom: string | null; number: string | null }>();
+  expect(registryRow?.amendedFrom).toBe(`B:${b13}`);
+  expect(registryRow?.number).toMatch(/-1$/u);
+  const again = await as.hung!.fetch(
+    `/documents/B/records/${b13}/amend`,
+    send({}),
+  );
+  expect(again.status).toBe(400);
+  expect(
+    ((await again.json()) as { error: { reason: string } }).error.reason,
+  ).toBe('ALREADY_AMENDED');
   // A-001 still has B-12 below it, which is effective.
   const refused = await as.lan!.fetch(
     `/documents/A/records/${docs.a001!}/cancel`,

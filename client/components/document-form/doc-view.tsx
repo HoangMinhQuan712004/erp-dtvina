@@ -102,9 +102,9 @@ export function DocCancelledNote({
 }
 
 /**
- * The top of a document in view, in the order of a paper invoice: the cancelled note, the meta, the slot for "Sửa sau khi
- * duyệt" (closed until asked: `AfterApprovalEditor` goes here, in place under the meta), then what the type draws. The
- * lines and the totals come from `DocumentFrame`, whose slots hold them.
+ * The top of a document in view, in the order of a paper invoice: the cancelled note, the meta, a slot under the meta for what
+ * the type adds (an approved payment's exchange gain or loss), then what the type draws. The lines and the totals come from
+ * `DocumentFrame`, whose slots hold them.
  */
 export function DocView({
   cancelled,

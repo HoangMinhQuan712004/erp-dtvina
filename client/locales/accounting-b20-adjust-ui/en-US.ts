@@ -9,7 +9,6 @@ export const assetAdjust = {
 
 export const assetAdjustScreen = {
   save: 'Save',
-  saveApprove: 'Save and approve',
 };
 
 export const assetValueAdjustmentScreen = {
@@ -18,8 +17,6 @@ export const assetValueAdjustmentScreen = {
   created: 'Value adjustment created',
   createFailed: 'The value adjustment could not be created',
   infoTab: 'Information',
-  cancelNote:
-    "Cancelling puts the card's value and depreciation schedule back as they were before the adjustment.",
 };
 
 export const assetRepairScreen = {
@@ -28,8 +25,6 @@ export const assetRepairScreen = {
   created: 'Asset repair created',
   createFailed: 'The asset repair could not be created',
   infoTab: 'Information',
-  cancelNote:
-    'Cancelling takes back the cost added to the asset cost and recalculates the depreciation schedule.',
   hours: '{{hours}} hours',
   what: 'Fault and work done',
   capitalize: 'Add to the asset cost',
@@ -46,8 +41,6 @@ export const assetCapitalizationScreen = {
   created: 'Capitalization created',
   createFailed: 'The capitalization could not be created',
   infoTab: 'Information',
-  cancelNote:
-    'Cancelling gives the consumed cards back and takes their value out of the composite asset.',
   addAsset: 'Add asset',
   addService: 'Add service',
   assetRow: 'Asset {{index}}',

@@ -8,7 +8,6 @@ export const messages = {
   createFailed: 'The closing voucher was not created.',
   infoTab: 'Details',
   save: 'Save draft',
-  saveApprove: 'Save and approve',
   period: 'Closing period',
   periodRange: 'From {{from}} to {{to}}',
   pickYearFirst: 'Choose the fiscal year first',
@@ -16,8 +15,6 @@ export const messages = {
     'The first and last day of the period could not be read. Enter the two dates.',
   entriesDraft:
     'No entries yet. Once confirmed, the voucher writes the closing entries day by day; the progress shows on the Information tab.',
-  cancelNote:
-    'Cancelling posts reversing entries for the closing lines and deletes the closing balances of the period. A later voucher of the same year must be cancelled first.',
   progress: {
     title: 'Posting progress',
     count: '{{done}} of {{total}} days',

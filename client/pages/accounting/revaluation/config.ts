@@ -15,7 +15,6 @@ export const REVALUATION_STATIC: ScreenStatic = {
     created: 'accounting.revaluation.created',
     createFailed: 'accounting.revaluation.createFailed',
     infoTab: 'accounting.revaluation.infoTab',
-    cancelNote: 'accounting.revaluation.cancelNote',
   },
 };
 

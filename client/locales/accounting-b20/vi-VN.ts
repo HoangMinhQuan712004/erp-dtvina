@@ -357,7 +357,6 @@ export const assetRepair = {
   fields: {
     failureDate: 'Ngày hỏng',
     completionDate: 'Ngày hoàn thành',
-    postingDate: 'Ngày ghi sổ',
     repairStatus: 'Trạng thái sửa chữa',
     description: 'Mô tả sự cố',
     actionsPerformed: 'Việc đã làm',

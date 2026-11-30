@@ -9,8 +9,8 @@ import { expect, test, type Page } from '@playwright/test';
 //   2  Sổ cái chi tiết: "Lọc" holds "Số chứng từ đối ứng"; typed, it is a chip.
 //   3  Bảng cân đối số phát sinh: "Hiện tài khoản nhóm" off is a chip and its × turns it on again.
 //   4  Tuổi nợ phải thu: "Tính tuổi đến ngày" set to today is a chip.
-//   5  An approved sales invoice: its drawer holds "Sửa sau khi duyệt" closed; opened, the customer's order number is typed and
-//      saved (the card closes, the record has it), then put back as it was.
+//   5  An approved sales invoice: the customer's order number is an input in the view; typed, "Cập nhật" saves it (the record
+//      has it), then it is put back as it was.
 // Nothing is written. Run with APP_URL=http://127.0.0.1:13100/main E2E_EMAIL=… E2E_PASSWORD=… [SHOTS_DIR=…] [PROFILE=…]
 // pnpm exec playwright test tests/playwright/accounting-a1-filters.test.ts
 const applicationUrl = process.env.APP_URL?.replace(/\/$/, '');
@@ -185,7 +185,7 @@ for (const profile of profiles) {
       await shot(page, 'aging-chip');
     });
 
-    test('an approved sales invoice: the card "Sửa sau khi duyệt" is closed until asked, saves the order number, closes', async ({
+    test('an approved sales invoice: the order number is an input in the view and "Cập nhật" saves it', async ({
       page,
     }) => {
       const list = await page.request.get(
@@ -211,19 +211,16 @@ for (const profile of profiles) {
         );
       try {
         await page.goto(`${applicationUrl}/sales/sales-invoices/${target!.id}`);
-        const open = page.locator('[data-action=after-approval-open]');
-        await expect(open).toBeVisible({ timeout: 20_000 });
-        // Closed: the fields are not in the page twice.
-        await expect(page.locator('[data-slot=after-approval]')).toHaveCount(0);
-        await shot(page, 'drawer-closed');
-        await press(page, open);
-        const card = page.locator('[data-slot=after-approval]');
-        await expect(card).toBeVisible();
-        const box = card.getByRole('textbox').first();
+        // No card and no "Sửa" button: the marked field is an input of the view, and "Cập nhật" shows once it changed.
+        const update = page.getByRole('button', { name: 'Cập nhật' });
+        const box = page.getByRole('textbox', { name: 'Số đơn đặt hàng khách' });
+        await expect(box).toBeVisible({ timeout: 20_000 });
+        await expect(update).toHaveCount(0);
+        await shot(page, 'drawer-view');
         await box.fill('PO-A1-[e2e]');
-        await shot(page, 'drawer-card');
-        await press(page, card.getByRole('button', { name: 'Lưu thay đổi' }));
-        await expect(card).toHaveCount(0, { timeout: 15_000 });
+        await shot(page, 'drawer-typed');
+        await press(page, update);
+        await expect(update).toHaveCount(0, { timeout: 15_000 });
         const after = await page.request.get(
           `${applicationUrl}/api/documents/salesInvoice/records/${target!.id}`,
         );

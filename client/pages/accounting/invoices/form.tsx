@@ -32,7 +32,6 @@ import {
   DocTotals,
   DocumentFrame,
   LockedDate,
-  type DocBarMenuItem,
   type DocError,
   type DocLineColumn,
 } from '#components/document-form';
@@ -91,7 +90,6 @@ export interface InvoiceFormProps {
       readonly onSelect: () => void;
       readonly shortcut?: string;
     };
-    readonly menu?: readonly DocBarMenuItem[];
     readonly busy?: boolean;
     readonly edited: number;
     readonly onDiscard?: () => void;
@@ -1496,7 +1494,6 @@ export function InvoiceForm({
             onDiscard={save.onDiscard}
             shortcuts={!save.pageSaves}
             primary={save.primary}
-            menu={save.menu}
             busy={save.busy}
           />
         }

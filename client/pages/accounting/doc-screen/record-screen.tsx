@@ -257,11 +257,6 @@ function ScreenRecord({
         ...(config.extraTabs?.(tabContext) ?? []),
       ]}
       stateActions={config.stateActions}
-      cancelNote={({ record }) =>
-        record.status === 'approved' && config.text.cancelNote
-          ? t(config.text.cancelNote)
-          : null
-      }
       frame='document'
       dirtyCount={
         description && edits ? countEdited(edits.base, edits.draft) : 0

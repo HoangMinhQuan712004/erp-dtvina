@@ -110,7 +110,7 @@ describe('an approved budget', () => {
         record={record}
       />,
     );
-    const block = await screen.findByText((_, node) => node?.getAttribute('data-slot') === 'budget-after-approval');
+    const block = await screen.findByText((_, node) => node?.getAttribute('data-slot') === 'budget-allow-on-submit');
     // Each action is a control with its own id (`t-<cell>`): three groups, two each (the cumulative group is only read).
     const choices = block.querySelectorAll('[data-slot="budget-action-group"] [id^="t-actionIf"]');
     expect(choices).toHaveLength(6);
@@ -119,7 +119,8 @@ describe('an approved budget', () => {
       (control) => !(control as HTMLInputElement).disabled && !control.closest('[data-slot="budget-action-group"]'),
     );
     expect(stray).toHaveLength(0);
-    expect(block.querySelector('[data-action="budget-actions-save"]')).toBeDisabled();
+    // Frappe's "Update" shows once a select changed, not before.
+    expect(screen.queryByRole('button', { name: 'Update' })).toBeNull();
   });
 
   it('reads the account as its number and name', async () => {

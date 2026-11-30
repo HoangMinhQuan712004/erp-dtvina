@@ -16,7 +16,6 @@ const words = (scope: string): ScreenStatic['text'] => ({
   created: `accounting.${scope}.created`,
   createFailed: `accounting.${scope}.createFailed`,
   infoTab: `accounting.${scope}.infoTab`,
-  cancelNote: `accounting.${scope}.cancelNote`,
 });
 
 export const VALUE_ADJUSTMENT_STATIC: ScreenStatic = {

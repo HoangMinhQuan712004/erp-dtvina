@@ -2754,8 +2754,14 @@ export class DocumentService {
     caller: DocumentCaller,
     typeKey: string,
     input: CreateDocumentInput,
-    /** Kept on the audit row: the document this one duplicates. */
-    origin?: { readonly duplicateOf: string },
+    /**
+     * Kept on the audit row: the document this one duplicates. `amendedFrom` is Frappe's Amend: the registry keeps the
+     * cancelled document's key and `number` (its name with `-1`, `-2`…) is the new document's, taken without the numbering.
+     */
+    origin?: {
+      readonly duplicateOf: string;
+      readonly amendedFrom?: { readonly key: string; readonly number: string };
+    },
     hooks?: DocumentWriteHooks,
     /** The caller's operation key (a route), or the operation of a duplicate; none for the Excel import. */
     receipt?: OperationReceipt | ReceiptCall,
@@ -2813,8 +2819,11 @@ export class DocumentService {
     // The number is planned before the transaction (patterns, period, unit) and issued as its last step.
     const numbering = this.numbering();
     const numberField = type.kind === 'document' ? 'number' : 'code';
-    const typed =
-      (type.kind === 'document' ? input.number : input.code)?.trim() || null;
+    const amended = origin?.amendedFrom;
+    const typed = amended
+      ? amended.number
+      : (type.kind === 'document' ? input.number : input.code)?.trim() ||
+        null;
     if (typed && typed.length > (type.kind === 'document' ? 64 : 100))
       throw new DocumentError(
         'INVALID_VALUE',
@@ -2823,7 +2832,9 @@ export class DocumentService {
       );
     const plan = numbering
       ? typed
-        ? (await numbering.assertManualAllowed(type.key, numberField),
+        ? (amended
+            ? undefined
+            : await numbering.assertManualAllowed(type.key, numberField),
           undefined)
         : await numbering.plan(type.key, {
             ...values,
@@ -2973,7 +2984,9 @@ export class DocumentService {
           number: typed,
           seriesId: null,
         };
-        if (numbering && typed)
+        if (numbering && typed && amended)
+          await numbering.assertFree(tx, type.key, typed, numberField);
+        else if (numbering && typed)
           await numbering.useManual(tx, type.key, typed, numberField);
         else if (numbering && plan) issued = await numbering.issue(tx, plan);
         let record: DocumentRecord;
@@ -3014,6 +3027,7 @@ export class DocumentService {
               unitId,
               ownerId,
               createdById: caller.userId,
+              ...(amended ? { amendedFrom: amended.key } : {}),
             })
           ).key;
           const above = await this.chain.link(tx, key, [
@@ -3085,7 +3099,12 @@ export class DocumentService {
               ? {
                   details: {
                     ...(sources.length ? { sources } : {}),
-                    ...(origin ? { duplicateOf: origin.duplicateOf } : {}),
+                    ...(origin
+                      ? {
+                          duplicateOf: origin.duplicateOf,
+                          ...(amended ? { amendedFrom: amended.key } : {}),
+                        }
+                      : {}),
                   },
                 }
               : {}),
@@ -3866,10 +3885,8 @@ export class DocumentService {
       authorize: this.stillMay(caller, type, action),
     });
     if (transition === 'cancel') {
-      if (!options.reason?.trim())
-        throw new DocumentError('INVALID_VALUE', 'Give a reason.', 'reason');
       // Cancel writes under this operation; its answer is the step the document is at now, first time or replay.
-      await this.cancel(caller, typeKey, id, options.reason, call);
+      await this.cancel(caller, typeKey, id, options.reason ?? '', call);
       return this.stepOf(type, id);
     }
     const prior = await replayReceipt<DocumentStep>(
@@ -4275,12 +4292,17 @@ export class DocumentService {
     typeKey: string,
     id: string,
     receipt?: OperationReceipt,
+    /**
+     * Frappe's Amend (`form.js` amend_doc, `naming.py` _set_amended_name): the copy of a cancelled document that has not
+     * been amended yet, named like it with `-1` (`-2` after an amendment of an amendment), and pointing back at it.
+     */
+    amend = false,
   ): Promise<DocumentRecord> {
     const type = this.type(typeKey);
     // The copy is written under this operation: its input is the source, not the values read from it, so a retry
     // after the source changed still answers the first copy.
     const call = receiptCall(receipt, {
-      operation: `documents.duplicate:${type.key}:${id}`,
+      operation: `documents.${amend ? 'amend' : 'duplicate'}:${type.key}:${id}`,
       input: {},
       authorize: this.stillMay(caller, type, 'duplicate'),
     });
@@ -4295,10 +4317,50 @@ export class DocumentService {
     const source = await this.guarded(() =>
       this.forAction(connection, scopes, type, id, 'duplicate'),
     );
+    let amendedFrom: { key: string; number: string } | undefined;
+    if (amend) {
+      if (type.kind !== 'document' || source.status !== 'cancelled')
+        throw new DocumentError(
+          'ACTION_DENIED',
+          'Only a cancelled document can be amended.',
+        );
+      const key = docKey(type.key, id);
+      const own = await connection.query
+        .selectFrom('docRegistry')
+        .select(['number', 'amendedFrom'])
+        .where('key', '=', key)
+        .executeTakeFirst<{
+          number: string | null;
+          amendedFrom: string | null;
+        }>();
+      const done = await connection.query
+        .selectFrom('docRegistry')
+        .select(['key'])
+        .where('amendedFrom', '=', key)
+        .executeTakeFirst();
+      if (done)
+        throw new DocumentError(
+          'ALREADY_AMENDED',
+          'This document is already amended; it cannot be amended again.',
+        );
+      // _set_amended_name: an amendment of an amendment counts on (`-1` to `-2`), the first one adds `-1`.
+      const name = own?.number ??
+        (typeof source.number === 'string' ? source.number : '');
+      const counted = own?.amendedFrom
+        ? /^(.*)-(\d+)$/u.exec(name)
+        : null;
+      amendedFrom = {
+        key,
+        number: counted
+          ? `${counted[1]}-${Number(counted[2]) + 1}`
+          : `${name}-1`,
+      };
+    }
     const values: Record<string, unknown> = {};
     for (const [name, field] of Object.entries(type.fields)) {
       const group = type.groupOf.get(name);
       if (group && levels.get(group) !== 'edit') continue;
+      if (amend && name === 'number') continue;
       const value = source[name];
       if (value !== null && value !== undefined)
         values[name] = copiedValue(field, value);
@@ -4321,10 +4383,47 @@ export class DocumentService {
       caller,
       typeKey,
       { values, ...(type.lines.length ? { lines } : {}) },
-      { duplicateOf: id },
+      { duplicateOf: id, ...(amendedFrom ? { amendedFrom } : {}) },
       undefined,
       call,
     );
+  }
+
+  /**
+   * The amendment links of a document (Frappe's `amended_from` and `is_document_amended`): the cancelled document it amends
+   * and the document that amends it, each with its id and number; `null` for the side that does not exist.
+   */
+  async amendmentOf(
+    typeKey: string,
+    id: string,
+  ): Promise<{
+    readonly from: { readonly id: string; readonly number: string } | null;
+    readonly to: { readonly id: string; readonly number: string } | null;
+  }> {
+    const type = this.type(typeKey);
+    if (type.kind !== 'document') return { from: null, to: null };
+    const key = docKey(type.key, id);
+    const query = this.database.connection().query;
+    const side = (row: { recordId: string; number: string | null } | undefined) =>
+      row ? { id: row.recordId, number: row.number ?? '' } : null;
+    const own = await query
+      .selectFrom('docRegistry')
+      .select(['amendedFrom'])
+      .where('key', '=', key)
+      .executeTakeFirst<{ amendedFrom: string | null }>();
+    const from = own?.amendedFrom
+      ? await query
+          .selectFrom('docRegistry')
+          .select(['recordId', 'number'])
+          .where('key', '=', own.amendedFrom)
+          .executeTakeFirst<{ recordId: string; number: string | null }>()
+      : undefined;
+    const to = await query
+      .selectFrom('docRegistry')
+      .select(['recordId', 'number'])
+      .where('amendedFrom', '=', key)
+      .executeTakeFirst<{ recordId: string; number: string | null }>();
+    return { from: side(from), to: side(to) };
   }
 
   /**

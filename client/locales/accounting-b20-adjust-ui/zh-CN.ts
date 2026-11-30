@@ -9,7 +9,6 @@ export const assetAdjust = {
 
 export const assetAdjustScreen = {
   save: '保存',
-  saveApprove: '保存并审批',
 };
 
 export const assetValueAdjustmentScreen = {
@@ -18,7 +17,6 @@ export const assetValueAdjustmentScreen = {
   created: '已创建重估单',
   createFailed: '无法创建重估单',
   infoTab: '信息',
-  cancelNote: '取消后，卡片的价值和折旧计划恢复到重估之前。',
 };
 
 export const assetRepairScreen = {
@@ -27,7 +25,6 @@ export const assetRepairScreen = {
   created: '已创建维修单',
   createFailed: '无法创建维修单',
   infoTab: '信息',
-  cancelNote: '取消后，已计入原值的费用被扣回，并重新计算折旧计划。',
   hours: '{{hours}} 小时',
   what: '故障与已做的工作',
   capitalize: '计入原值',
@@ -44,7 +41,6 @@ export const assetCapitalizationScreen = {
   created: '已创建资本化单',
   createFailed: '无法创建资本化单',
   infoTab: '信息',
-  cancelNote: '取消后，已使用的卡片被归还，其价值从组合资产中转出。',
   addAsset: '添加资产',
   addService: '添加服务',
   assetRow: '资产 {{index}}',

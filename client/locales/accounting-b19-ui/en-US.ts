@@ -13,9 +13,7 @@ export const deferred = {
     created: 'Deferral run created',
     createFailed: 'The deferral run could not be created',
     infoTab: 'Details',
-    cancelNote: 'Cancelling a deferral run reverses the periods it booked; they are booked again by a later run.',
     save: 'Save draft',
-    saveApprove: 'Save and approve',
   },
   run: {
     failed: 'The result of the run could not be read. Open it again.',

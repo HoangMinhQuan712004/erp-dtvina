@@ -44,6 +44,8 @@ export interface RecordPagePermissions {
   readonly duplicate: boolean;
   readonly changeOwner: boolean;
   readonly cancel: boolean;
+  /** Frappe's Amend: a cancelled document not yet amended, to a person who may duplicate it. */
+  readonly amend: boolean;
   /** Whoever may view a record may comment on it. */
   readonly comment: boolean;
 }
@@ -90,6 +92,11 @@ export interface RecordPageBundle {
     readonly subsystem: string;
   };
   readonly permissions: RecordPagePermissions;
+  /** Frappe's `amended_from`, and the amendment of this document if there is one. */
+  readonly amendment: {
+    readonly from: { readonly id: string; readonly number: string } | null;
+    readonly to: { readonly id: string; readonly number: string } | null;
+  };
   readonly process: DocumentProcessView | null;
   readonly related: {
     readonly ancestors: readonly RelatedDocument[];
@@ -219,6 +226,7 @@ export class RecordPageService {
         })
       : null;
     const related = await documents.related(caller, typeKey, id);
+    const amendment = await documents.amendmentOf(typeKey, id);
     const status = record.status;
     const can = (action: string) => documents.canAct(caller, type, id, action);
     const permissions: RecordPagePermissions = {
@@ -240,6 +248,12 @@ export class RecordPageService {
         isStatus(status, CANCELLABLE_STATUSES) &&
         !related.effectiveBelow &&
         (await can('cancel')),
+      amend:
+        isDocument &&
+        status === 'cancelled' &&
+        amendment.to === null &&
+        (await documents.roleScope(caller, type, 'create')) !== false &&
+        (await can('duplicate')),
       comment: true,
     };
     const parts: Omit<PendingWork, 'work'>[] =
@@ -274,6 +288,7 @@ export class RecordPageService {
         subsystem: type.subsystem,
       },
       permissions,
+      amendment,
       process,
       related: {
         ancestors: related.ancestors,

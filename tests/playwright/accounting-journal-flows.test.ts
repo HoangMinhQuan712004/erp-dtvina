@@ -6,8 +6,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 //      adds the line that closes it (credit 1.500.000), the account 1121 is chosen, the block turns green; "Lưu nháp" opens the draft.
 //   F  A refused save and the question of leaving: a bank entry without its bank document is refused (the strip names the cell and
 //      the form is kept); a typed form asks "Còn N ô chưa lưu" with three ways out when the person goes to another page.
-//   G  "Lưu và duyệt": the draft is saved and approved on its page; the approved entry reads (Nợ and Có level, one status),
-//      "Sửa sau khi duyệt" changes who it was paid to, and the entry is cancelled at the end.
+//   G  the draft is saved, then approved on its page; the approved entry reads (Nợ and Có level, one status),
+//      its marked fields are edited in place and "Cập nhật" saves who it was paid to, and the entry is cancelled at the end.
 // Each flow runs at 1440 with the mouse (light) and at 390 with touch (dark). Everything made is marked "[e2e]" and removed at the
 // end. Run with APP_URL=http://127.0.0.1:13100/main E2E_EMAIL=… E2E_PASSWORD=… [SHOTS_DIR=…] [PROFILE=…] pnpm exec playwright test
 // tests/playwright/accounting-journal-flows.test.ts
@@ -220,7 +220,7 @@ for (const profile of profiles) {
       await expect(question).toBeHidden();
     });
 
-    test('flow G: "Lưu và duyệt" posts the draft; the approved entry reads and "Sửa sau khi duyệt" works', async ({
+    test('flow G: the saved draft is approved from its page; the approved entry reads and its marked fields are edited in place and "Cập nhật"', async ({
       page,
     }) => {
       await openNew(page);
@@ -234,19 +234,21 @@ for (const profile of profiles) {
         .fill('200000');
       await press(page.locator('[data-action=add-balancing-line]'));
       await pickAccount(page, rows.nth(1), '1121');
-      // The second action of the split button.
-      await press(page.getByRole('button', { name: 'Cách lưu khác' }));
-      await press(page.getByRole('menuitem', { name: 'Lưu và duyệt' }));
+      // Save the draft first (Ctrl S in the form); the approval is a second step on its own page.
+      await press(page.getByRole('button', { name: 'Lưu nháp' }));
       await expect(page).toHaveURL(/journal-entries\/[0-9a-f-]{36}/u, {
         timeout: 30_000,
       });
       const id = idOfUrl(page);
       made.push(id);
-      // The usual question before posting; the gate is answered.
-      await expect(
-        page.getByRole('button', { name: 'Ghi sổ', exact: true }),
-      ).toBeVisible({ timeout: 30_000 });
-      await page.getByRole('button', { name: 'Ghi sổ', exact: true }).click();
+      // The Submit button of the saved draft, then the usual question before posting.
+      await press(page.getByRole('button', { name: /^(Xác nhận|Duyệt)$/u }));
+      const permanently = page
+        .getByRole('dialog')
+        .last()
+        .getByRole('button', { name: 'Duyệt', exact: true });
+      await expect(permanently).toBeVisible({ timeout: 30_000 });
+      await permanently.click();
       await expect(page.getByText('Đã duyệt').first()).toBeVisible({
         timeout: 30_000,
       });
@@ -256,11 +258,13 @@ for (const profile of profiles) {
         drawer(page).locator('[data-slot=doc-balance]'),
       ).toHaveAttribute('data-level', 'true');
 
-      // "Sửa sau khi duyệt": the trigger sits with the buttons, the card changes only who the entry was paid to.
-      await press(page.getByRole('button', { name: 'Sửa sau khi duyệt' }));
+      // Frappe's allow_on_submit: the field is an input in the view itself, "Cập nhật" appears once it changed.
       const to = page.getByRole('textbox', { name: PAID_TO });
+      await expect(page.getByRole('button', { name: 'Cập nhật' })).toHaveCount(
+        0,
+      );
       await to.fill(`${E2E_MARK} đã sửa`);
-      await press(page.getByRole('button', { name: 'Lưu thay đổi' }));
+      await press(page.getByRole('button', { name: 'Cập nhật' }));
       await expect
         .poll(async () => {
           const record = await page.request.get(
@@ -273,7 +277,95 @@ for (const profile of profiles) {
           ).data.payToRecdFrom;
         })
         .toContain('đã sửa');
-      await shot(page, 'flowG-after-approval');
+      await shot(page, 'flowG-allow-on-submit');
+    });
+
+    test('flow H: Duyệt is pressable on an unbalanced draft and the refusal comes back; balanced, it posts; Huỷ asks nothing but "Huỷ?"', async ({
+      page,
+    }) => {
+      await openNew(page);
+      const rows = page.locator('[data-doc-row]');
+      await press(page.getByRole('button', { name: 'Thêm dòng' }));
+      await pickAccount(page, rows.first(), '111');
+      await rows
+        .first()
+        .getByRole('textbox', { name: /^Nợ 1/u })
+        .fill('300000');
+      await press(page.getByRole('button', { name: 'Lưu nháp' }));
+      await expect(page).toHaveURL(/journal-entries\/[0-9a-f-]{36}/u, {
+        timeout: 30_000,
+      });
+      made.push(idOfUrl(page));
+      await page.waitForTimeout(1500);
+      // A draft has Xoá in its menu and no Huỷ (Frappe: Delete only).
+      await press(page.getByRole('button', { name: 'Thao tác khác' }).first());
+      await expect(page.getByRole('menuitem', { name: 'Xoá' })).toBeVisible();
+      await expect(page.getByRole('menuitem', { name: 'Huỷ' })).toHaveCount(0);
+      await shot(page, 'flowH-draft-menu');
+      await page.keyboard.press('Escape');
+      // The Submit button is not disabled: pressing it brings the server's refusal.
+      const submit = page.getByRole('button', { name: /^(Xác nhận|Duyệt)$/u });
+      await expect(submit).toBeEnabled({ timeout: 20_000 });
+      await press(submit);
+      await expect(
+        page.getByText(/Nợ.*Có|cân|lệch|chênh/u).first(),
+      ).toBeVisible({ timeout: 20_000 });
+      await shot(page, 'flowH-refused');
+      // Balanced from the draft's own form, then approved through the usual question.
+      await press(page.locator('[data-action=add-balancing-line]'));
+      await pickAccount(page, rows.nth(1), '1121');
+      await press(page.getByRole('button', { name: 'Lưu nháp' }));
+      await page.waitForTimeout(1500);
+      await press(page.getByRole('button', { name: /^(Xác nhận|Duyệt)$/u }));
+      await press(
+        page
+          .getByRole('dialog')
+          .last()
+          .getByRole('button', { name: 'Duyệt', exact: true }),
+      );
+      await expect(page.getByText('Đã duyệt').first()).toBeVisible({
+        timeout: 30_000,
+      });
+      // Huỷ: Frappe's "Permanently Cancel?" with no reason box.
+      await press(page.getByRole('button', { name: 'Thao tác khác' }).first());
+      await press(page.getByRole('menuitem', { name: 'Huỷ', exact: true }));
+      const dialog = page.getByRole('alertdialog').last();
+      await expect(dialog).toContainText(/Huỷ PKT-/u);
+      await expect(dialog.getByRole('textbox')).toHaveCount(0);
+      await shot(page, 'flowH-cancel');
+      await press(
+        dialog.getByRole('button', { name: 'Huỷ', exact: true }).last(),
+      );
+      await expect(page.getByText('Đã huỷ').first()).toBeVisible({
+        timeout: 30_000,
+      });
+      // Frappe's Amend: the cancelled entry's main button; the copy is a draft named with -1 that points back.
+      const cancelledNumber = (
+        await page.getByRole('heading', { level: 1 }).first().innerText()
+      ).trim();
+      await shot(page, 'flowH-cancelled-amend');
+      await press(page.getByRole('button', { name: 'Sửa đổi', exact: true }));
+      await expect(page).toHaveURL(/journal-entries\/[0-9a-f-]{36}/u, {
+        timeout: 30_000,
+      });
+      await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText(
+        `${cancelledNumber}-1`,
+        { timeout: 30_000 },
+      );
+      made.push(idOfUrl(page));
+      await expect(page.getByText('Sửa đổi từ').first()).toBeVisible();
+      await expect(page.getByText('Nháp').first()).toBeVisible();
+      await shot(page, 'flowH-amended');
+      // The cancelled one now says where it went, and cannot be amended again.
+      await press(
+        page.getByRole('link', { name: cancelledNumber, exact: true }),
+      );
+      await expect(page.getByText('Đã sửa đổi thành').first()).toBeVisible({
+        timeout: 30_000,
+      });
+      await expect(
+        page.getByRole('button', { name: 'Sửa đổi', exact: true }),
+      ).toHaveCount(0);
     });
   });
 }

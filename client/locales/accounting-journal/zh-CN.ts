@@ -2,7 +2,6 @@
 
 export const messages = {
   save: '保存草稿',
-  saveApprove: '保存并审批',
   kindsOther: '其他',
   kindsOtherLabel: '其他凭证类型',
   kinds: {

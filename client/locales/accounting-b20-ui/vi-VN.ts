@@ -60,10 +60,7 @@ export const assetScreen = {
   infoTab: 'Thông tin',
   movementsTab: 'Điều chuyển',
   scheduleTab: 'Lịch khấu hao',
-  cancelNote:
-    'Huỷ thẻ thì các phiếu điều chuyển đã duyệt của thẻ cũng được huỷ. Sổ cái không đổi.',
   save: 'Lưu nháp',
-  saveApprove: 'Lưu và duyệt',
 };
 
 export const assetMovementScreen = {
@@ -72,10 +69,7 @@ export const assetMovementScreen = {
   created: 'Đã tạo phiếu điều chuyển',
   createFailed: 'Chưa tạo được phiếu điều chuyển',
   infoTab: 'Thông tin',
-  cancelNote:
-    'Huỷ phiếu thì vị trí và người giữ của các thẻ trở lại như phiếu đã duyệt trước đó.',
   save: 'Lưu nháp',
-  saveApprove: 'Lưu và duyệt',
   col: { number: 'Số phiếu', status: 'Trạng thái' },
   draft: 'Phiếu nháp',
   tabEmptyTitle: 'Thẻ chưa có phiếu điều chuyển',
@@ -169,12 +163,9 @@ export const assetShiftScreen = {
   created: 'Đã tạo phân ca',
   createFailed: 'Chưa tạo được phân ca',
   infoTab: 'Thông tin',
-  cancelNote:
-    'Huỷ phiếu thì lịch khấu hao trước đó được khôi phục, nếu chưa có gì thay đổi từ lúc đó.',
   firstSave:
     'Chọn tài sản và sổ rồi lưu nháp. Lịch các kỳ chưa ghi sẽ hiện ra để chọn ca cho từng kỳ.',
   save: 'Lưu nháp',
-  saveApprove: 'Lưu và duyệt',
 };
 
 /** Các ô tài sản trên dòng hoá đơn (`accounting.invoice.fields`). */

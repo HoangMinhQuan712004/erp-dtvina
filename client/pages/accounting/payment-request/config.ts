@@ -15,7 +15,6 @@ export const REQUEST_STATIC: ScreenStatic = {
     created: 'accounting.paymentRequestScreen.created',
     createFailed: 'accounting.paymentRequestScreen.createFailed',
     infoTab: 'accounting.paymentRequestScreen.infoTab',
-    cancelNote: 'accounting.paymentRequestScreen.cancelNote',
   },
 };
 

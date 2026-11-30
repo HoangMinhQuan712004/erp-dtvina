@@ -15,7 +15,6 @@ export const GUARANTEE_STATIC: ScreenStatic = {
     created: 'accounting.guaranteeScreen.created',
     createFailed: 'accounting.guaranteeScreen.createFailed',
     infoTab: 'accounting.guaranteeScreen.infoTab',
-    cancelNote: 'accounting.guaranteeScreen.cancelNote',
   },
 };
 

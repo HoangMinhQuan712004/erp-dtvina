@@ -8,7 +8,6 @@ export const messages = {
   createFailed: 'Chưa lập được phiếu kết chuyển.',
   infoTab: 'Thông tin',
   save: 'Lưu nháp',
-  saveApprove: 'Lưu và duyệt',
   period: 'Kỳ kết chuyển',
   periodRange: 'Từ {{from}} đến {{to}}',
   pickYearFirst: 'Chọn năm tài chính trước',
@@ -16,8 +15,6 @@ export const messages = {
     'Chưa lấy được ngày đầu và ngày cuối của kỳ. Nhập hai ngày này.',
   entriesDraft:
     'Chưa có bút toán. Sau khi xác nhận, phiếu ghi bút toán kết chuyển của từng ngày trong kỳ; tiến độ hiện ở tab Thông tin.',
-  cancelNote:
-    'Huỷ phiếu ghi bút toán đảo các dòng kết chuyển và xoá số dư đóng sổ của kỳ. Phiếu sau của cùng năm phải huỷ trước.',
   progress: {
     title: 'Tiến độ ghi sổ',
     count: '{{done}} trên {{total}} ngày',

@@ -11,11 +11,9 @@ import type { RecordTab } from '#components/record-page/record-page';
 
 import type { CatalogDraft, FormProblems } from '../../catalogs/form-model.js';
 
-/** The bottom bar a form screen draws (save, save and approve, discard). */
+/** The bottom bar a form screen draws (save, discard). */
 export interface ScreenBar {
   readonly onSave: () => void;
-  /** Left out, the type has no approval ("Lưu và duyệt" is not offered). */
-  readonly onSaveApprove?: () => void;
   readonly busy?: boolean;
   readonly edited: number;
   readonly onDiscard?: () => void;
@@ -62,9 +60,8 @@ export interface ScreenConfig {
     readonly created: string;
     readonly createFailed: string;
     readonly infoTab: string;
-    readonly cancelNote?: string;
   };
-  /** A document is approved before it works; a catalog type is not (no "Lưu và duyệt"). */
+  /** A document is approved before it works; a catalog type is not. */
   readonly approvable: boolean;
   /** The list has no "Thêm" button: the records are made from another screen (an invoice's Tạo menu). */
   readonly noCreateButton?: boolean;

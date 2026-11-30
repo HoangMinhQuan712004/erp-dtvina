@@ -15,7 +15,6 @@ export const AUTO_STATIC: ScreenStatic = {
     created: 'accounting.autoReconcileScreen.created',
     createFailed: 'accounting.autoReconcileScreen.createFailed',
     infoTab: 'accounting.autoReconcileScreen.infoTab',
-    cancelNote: 'accounting.autoReconcileScreen.cancelNote',
   },
 };
 

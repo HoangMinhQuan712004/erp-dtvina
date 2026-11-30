@@ -204,13 +204,6 @@ export const messages = {
     release: '解除暂挂',
     changeRelease: '更改解除日期',
   },
-  cancel: {
-    ledger: '发票的分录会在总账中冲回。',
-    paymentsUnlinked:
-      '已核销到发票的付款会被解除并保留在往来方名下，可重新核销到其他发票。',
-    paymentsKept: '仍有已核销付款的发票不能作废：请先取消这些核销。',
-    advances: '已核销的预付款会退回成该往来方的预付款。',
-  },
   shown: {
     addressDisplay: '地址',
     contactDisplay: '联系人',

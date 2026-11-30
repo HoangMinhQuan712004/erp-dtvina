@@ -230,15 +230,6 @@ export const messages = {
     release: 'Bỏ giữ thanh toán',
     changeRelease: 'Đổi ngày thả',
   },
-  cancel: {
-    ledger: 'Các bút toán của hoá đơn sẽ được đảo lại ở sổ cái.',
-    paymentsUnlinked:
-      'Các khoản thanh toán đã cấn vào hoá đơn sẽ được tách ra và còn nguyên ở đối tác, dùng cấn lại được cho hoá đơn khác.',
-    paymentsKept:
-      'Hoá đơn còn thanh toán đã cấn thì chưa huỷ được: hãy bỏ đối chiếu các khoản đó trước.',
-    advances:
-      'Phần tiền trả trước đã cấn cũng được trả lại thành tiền trả trước của đối tác.',
-  },
   shown: {
     addressDisplay: 'Địa chỉ',
     contactDisplay: 'Người liên hệ',

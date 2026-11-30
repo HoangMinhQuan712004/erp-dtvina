@@ -1,5 +1,5 @@
 // The journal entry on the shared document frame (docs/design/accounting-ui.md "Làm lại 2", job D): the balance block and its
-// tone, "Thêm dòng cân", the party cell that opens for a receivable account, the kind picker and "Sửa sau khi duyệt".
+// tone, "Thêm dòng cân", the party cell that opens for a receivable account and the kind picker.
 import {
   answerApi,
   renderWithApp,
@@ -11,7 +11,6 @@ import userEvent from '@testing-library/user-event';
 import { useState, type ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { AfterApprovalEditor } from '../../client/components/accounting-document/after-approval-editor.js';
 import type { DocumentTypeDescription } from '../../client/components/document-list.js';
 import enUS from '../../client/locales/en-US.js';
 import { JournalFields } from '../../client/pages/accounting/journal/form.js';
@@ -301,38 +300,6 @@ describe('the kind picker and the head', () => {
     expect(
       screen.queryByRole('textbox', { name: /^Cheque|Reference/u }),
     ).toBeNull();
-  });
-});
-
-describe('"Sửa sau khi duyệt" on an approved journal entry', () => {
-  it('sends only the changed field of the entry', async () => {
-    calls.length = 0;
-    await renderWithApp(
-      <AfterApprovalEditor
-        type='journalEntry'
-        id='je1'
-        record={{ id: 'je1', title: 'Cũ', payToRecdFrom: '' }}
-        label={(key) => key}
-      />,
-      {
-        namespace: packageMetadata.name,
-        namespaces: { [packageMetadata.name]: enUS },
-        fetch: answerApi(api),
-      },
-    );
-    const user = userEvent.setup();
-    await user.click(
-      screen.getByRole('button', { name: 'Edit after approval' }),
-    );
-    const name = screen.getByRole('textbox', { name: 'payToRecdFrom' });
-    await user.type(name, 'Công ty A');
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
-    await waitFor(() =>
-      expect(calls.some((call) => call.method === 'PATCH')).toBe(true),
-    );
-    const patch = calls.find((call) => call.method === 'PATCH');
-    expect(patch?.path).toBe('documents/journalEntry/records/je1');
-    expect(patch?.json).toEqual({ values: { payToRecdFrom: 'Công ty A' } });
   });
 });
 

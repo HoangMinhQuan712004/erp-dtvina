@@ -48,6 +48,8 @@ export interface RegistryEntry {
   readonly createdById: string | null;
   readonly scopeUserIds: readonly string[];
   readonly scopeUnitIds: readonly string[];
+  /** Frappe's `amended_from`: the key of the cancelled document this one amends; unique, so one document is amended once. */
+  readonly amendedFrom?: string | null;
 }
 
 function chunks<T>(items: readonly T[]): T[][] {

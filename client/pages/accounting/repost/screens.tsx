@@ -69,7 +69,6 @@ function configOf(kind: RepostKind): ScreenConfig {
       created: 'accounting.repostScreen.created',
       createFailed: 'accounting.repostScreen.createFailed',
       infoTab: 'accounting.repostScreen.infoTab',
-      cancelNote: 'accounting.repostScreen.cancelNote',
     },
     Fields: fieldsOf(kind),
     initial: (): Record<string, string> => kind.kind === 'payment' ? { postingDate: today() } : {},

@@ -1024,7 +1024,7 @@ Màu mỗi trạng thái tươi và riêng (token `--status-*` của app; không
 
 | Trạng thái | Nhãn, màu | Nút chính | Vào ⋯ |
 | --- | --- | --- | --- |
-| Nháp (mới hoặc đã lưu) | Nháp, `--status-draft` xanh da trời | trong form: **Lưu nháp** (tách đôi: Lưu và duyệt); trong xem nháp: **Duyệt** (ghi sổ) hoặc **Gửi duyệt** nếu loại có luồng | Sửa, Nhân bản, Xoá nháp |
+| Nháp (mới hoặc đã lưu) | Nháp, `--status-draft` xanh da trời | trong form: **Lưu nháp** (nút đơn; không còn Lưu và duyệt); trong xem nháp: **Duyệt** (ghi sổ) hoặc **Gửi duyệt** nếu loại có luồng | Sửa, Nhân bản, Xoá nháp |
 | Chờ duyệt (loại có luồng) | Đang duyệt, `--status-review` vàng | người duyệt: **Duyệt**; người lập: không có (nút "Thu hồi" vào ⋯) | Trả lại (người duyệt), Thu hồi, Nhân bản |
 | Bị trả lại | Bị trả lại, `--status-returned` cam | **Sửa rồi gửi lại** | Nhân bản, Xoá nháp |
 | Đã duyệt, hoá đơn chưa trả | Chưa trả, `--status-pay-unpaid` xanh dương; thêm Quá hạn đỏ hồng khi quá hạn | **Ghi nhận thanh toán** (hoá đơn trả hàng: **Hoàn tiền**) | Tạo hoá đơn trả hàng, Tạo điều chỉnh tăng (bán), Tạm giữ (mua), Gỡ đối trừ, Nhân bản, Sửa (huỷ rồi nhân bản), Huỷ |

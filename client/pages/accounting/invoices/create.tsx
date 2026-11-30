@@ -189,8 +189,7 @@ function CreateForm({
     );
   }
 
-  /** `approve`: "Lưu và duyệt" saves the draft and goes to its page, which approves it through the usual questions. */
-  async function submit(approve = false): Promise<void> {
+  async function submit(): Promise<void> {
     if (!description || !draft || busy) return;
     setFailure(undefined);
     savedRef.current = false;
@@ -249,7 +248,7 @@ function CreateForm({
       type: 'success',
       title: t(`${kind.copy}.created`, { number: created.number ?? '' }),
     });
-    await navigate(landingOf(listPath, created.id, search, approve), {
+    await navigate(landingOf(listPath, created.id, search), {
       replace: true,
     });
   }
@@ -321,15 +320,6 @@ function CreateForm({
                   onSelect: () => void submit(),
                   shortcut: 'Ctrl S',
                 },
-                // The second action of the split button: the draft is saved, then approved on its own page.
-                menu: [
-                  {
-                    key: 'approve',
-                    label: t('accountingInvoice.doc.saveApprove'),
-                    shortcut: 'Ctrl Shift S',
-                    onSelect: () => void submit(true),
-                  },
-                ],
                 busy,
                 edited,
                 onDiscard: () => {

@@ -26,7 +26,6 @@ import { CLOSING_FORM_FIELDS, CLOSING_KEY } from './config.js';
 
 export interface ClosingBarProps {
   readonly onSave: () => void;
-  readonly onSaveApprove?: () => void;
   readonly busy?: boolean;
   readonly edited: number;
   readonly onDiscard?: () => void;
@@ -199,18 +198,6 @@ export function ClosingFields({
               shortcut: 'Ctrl S',
               onSelect: bar.onSave,
             }}
-            menu={
-              bar.onSaveApprove
-                ? [
-                    {
-                      key: 'approve',
-                      label: t('accountingClosing.saveApprove'),
-                      shortcut: 'Ctrl Shift S',
-                      onSelect: bar.onSaveApprove,
-                    },
-                  ]
-                : []
-            }
           />
         ) : undefined
       }

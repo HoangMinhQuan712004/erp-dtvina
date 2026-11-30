@@ -1,3 +1,9 @@
+import {
+  AllowCells,
+  AllowUpdateBar,
+} from '#components/accounting-document/allow-on-submit';
+import { useAllowOnSubmit } from '#components/accounting-document/allow-on-submit-context';
+import { allowMeta } from '#components/accounting-document/allow-on-submit-meta';
 import { moneyInWords } from '@erp2/accounting-calc';
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -30,7 +36,6 @@ import {
   DocView,
   DocumentFrame,
   focusDocField,
-  type DocBarMenuItem,
   type DocError,
   type DocLineColumn,
   type DocMetaItem,
@@ -115,8 +120,6 @@ function useCompanyAccounts(): Record<string, string> {
 export interface JournalBarProps {
   /** "Lưu nháp" */
   readonly onSave: () => void;
-  /** "Lưu và duyệt": the draft is saved, then approved on its page. */
-  readonly onSaveApprove?: () => void;
   readonly busy?: boolean;
   readonly edited: number;
   readonly onDiscard?: () => void;
@@ -137,8 +140,6 @@ export interface JournalFieldsProps {
   readonly bar?: JournalBarProps;
   /** The record's status: a cancelled one says so at the head of the view. */
   readonly status?: string;
-  /** "Sửa sau khi duyệt", under the meta of an approved view. */
-  readonly afterApproval?: ReactNode;
   /** "Nhập nhanh" (a new entry only). */
   readonly onQuick?: () => void;
   /** What stands under the head of the view (the entries this one reverses or is reversed by). */
@@ -155,12 +156,12 @@ export function JournalFields({
   autoFocus,
   bar,
   status,
-  afterApproval,
   onQuick,
   related,
 }: JournalFieldsProps): ReactElement {
   const { t, i18n } = useTranslation();
   const { active: dimensions, enabled: dimensionsOn } = useDimensions();
+  const allow = useAllowOnSubmit();
   const api = useApiClient();
   const rateLocked = useRateLocked();
   const language = i18n.language;
@@ -956,8 +957,24 @@ export function JournalFields({
         'exchangeRate',
         `1 ${code} = ${money(v.exchangeRate ?? '')} ${COMPANY_CURRENCY}`,
       ]);
-    for (const [name, text] of pairs) readOnly(name, text);
-    return shown.length ? <>{shown}</> : null;
+    // On an approved entry the line's cost centre is an input (`journal_entry_account.cost_center` is `allow_on_submit`).
+    const editable = allow?.spec.lines.accounts?.some(
+      (item) => item.key === 'costCenter',
+    );
+    for (const [name, text] of pairs)
+      if (!(editable && name === 'costCenter')) readOnly(name, text);
+    return shown.length || editable ? (
+      <>
+        {editable ? (
+          <AllowCells
+            table='accounts'
+            row={{ id: row.key, values: row.values }}
+            labels={lineLabel}
+          />
+        ) : null}
+        {shown}
+      </>
+    ) : null;
   };
 
   const kindOptions = (
@@ -1066,8 +1083,10 @@ export function JournalFields({
             ? t('accountingJournal.view.cancelled')
             : undefined
         }
-        meta={viewMeta()}
-        afterApproval={afterApproval}
+        meta={allowMeta(
+          viewMeta().filter((item) => !(allow && item.key === 'paidTo')),
+          allow,
+        )}
       >
         {related}
       </DocView>
@@ -1349,16 +1368,6 @@ export function JournalFields({
   });
   const strip = editing ? <DocErrorStrip errors={errors} /> : null;
 
-  const menu: DocBarMenuItem[] = bar?.onSaveApprove
-    ? [
-        {
-          key: 'approve',
-          label: t('accountingJournal.saveApprove'),
-          shortcut: 'Ctrl Shift S',
-          onSelect: bar.onSaveApprove,
-        },
-      ]
-    : [];
   const difference = Math.round((debit - credit) * 1e6) / 1e6;
   const barNode = bar ? (
     <DocBar
@@ -1391,7 +1400,6 @@ export function JournalFields({
         shortcut: 'Ctrl S',
         onSelect: bar.onSave,
       }}
-      menu={menu}
     />
   ) : undefined;
 
@@ -1403,7 +1411,7 @@ export function JournalFields({
       totals={totals}
       totalsWide
       after={fold}
-      bar={barNode}
+      bar={barNode ?? <AllowUpdateBar />}
     />
   );
 }

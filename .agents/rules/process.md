@@ -66,3 +66,9 @@ The approval engine is the registered `ApprovalGate` (`server/process/approval.t
 straight to approved, `openRun` writes the run inside it, `guard` refuses Rút lại, and `afterStep` ends the run on Rút
 lại and Huỷ. The system fires `approve`, `return` and `reject` with `SYSTEM_ACTOR`. Without a flow on the type, Gửi
 duyệt approves at once and is labelled "Xác nhận".
+
+**Huỷ is Frappe's "Permanently Cancel <number>?"** (`form.js:1340`): the question and nothing else. No reason is asked or
+required (`cancel` validates with `reasonOptional`; the routes take `reason` as optional and a reason an automatic cancel
+sends is still kept in the log), and the dialog carries no per-type notes. A draft's page menu has Xoá and no Huỷ (the
+step itself stays allowed from Nháp on the server, as the table above says, for the API and the lists). The reasons kept in
+old logs stay as they are.

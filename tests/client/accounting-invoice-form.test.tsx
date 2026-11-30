@@ -1,5 +1,5 @@
 // The sales and the purchase invoice on the shared document frame (docs/design/accounting-ui.md "Làm lại 2", job B): the form's
-// cells and rules, the totals that follow a row, the discount account, the return's kind, the view and "Sửa sau khi duyệt".
+// cells and rules, the totals that follow a row, the discount account, the return's kind, the view and the view.
 import { apiClientToken } from '@nocobase/app-client';
 import {
   AuthorizationClient,

@@ -22,7 +22,6 @@ export const ASSET_STATIC: ScreenStatic = {
     created: 'accounting.assetScreen.created',
     createFailed: 'accounting.assetScreen.createFailed',
     infoTab: 'accounting.assetScreen.infoTab',
-    cancelNote: 'accounting.assetScreen.cancelNote',
   },
 };
 
@@ -56,7 +55,6 @@ export const MOVEMENT_STATIC: ScreenStatic = {
     created: 'accounting.assetMovementScreen.created',
     createFailed: 'accounting.assetMovementScreen.createFailed',
     infoTab: 'accounting.assetMovementScreen.infoTab',
-    cancelNote: 'accounting.assetMovementScreen.cancelNote',
   },
 };
 
@@ -85,7 +83,6 @@ export const SHIFT_STATIC: ScreenStatic = {
     created: 'accounting.assetShiftScreen.created',
     createFailed: 'accounting.assetShiftScreen.createFailed',
     infoTab: 'accounting.assetShiftScreen.infoTab',
-    cancelNote: 'accounting.assetShiftScreen.cancelNote',
   },
 };
 

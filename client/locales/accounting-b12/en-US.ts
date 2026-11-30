@@ -184,10 +184,7 @@ export const repostScreen = {
   created: 'Repost {{number}} saved.',
   createFailed: 'The repost could not be saved.',
   infoTab: 'Details',
-  cancelNote:
-    'Cancelling only stops the repost. Vouchers already reposted stay as they are.',
   save: 'Save',
-  saveApprove: 'Save and approve',
   vouchers: 'Vouchers',
   add: 'Add voucher',
   row: 'Voucher {{row}}',

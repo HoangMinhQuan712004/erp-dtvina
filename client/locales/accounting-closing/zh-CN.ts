@@ -8,15 +8,12 @@ export const messages = {
   createFailed: '未能创建结转凭证。',
   infoTab: '信息',
   save: '保存草稿',
-  saveApprove: '保存并审批',
   period: '结转期间',
   periodRange: '从 {{from}} 到 {{to}}',
   pickYearFirst: '请先选择会计年度',
   defaultsFailed: '未能读取期间的起止日期，请手动填写两个日期。',
   entriesDraft:
     '尚无分录。确认后，凭证会逐日写入结转分录；进度显示在“信息”标签页。',
-  cancelNote:
-    '取消凭证会为结转行记冲销分录，并删除该期间的期末余额。同年度后续凭证须先取消。',
   progress: {
     title: '记账进度',
     count: '{{done}} / {{total}} 天',

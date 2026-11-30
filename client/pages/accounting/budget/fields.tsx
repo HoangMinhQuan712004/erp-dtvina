@@ -14,7 +14,6 @@ import {
   type DocError,
 } from '#components/document-form';
 import { recordPath } from '#components/record-page/model';
-import { Button } from '#components/ui/button';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { settleSubmission } from '#hooks/use-submissions';
 
@@ -242,18 +241,6 @@ export function BudgetFields(props: ScreenFieldsProps): ReactElement {
               shortcut: 'Ctrl S',
               onSelect: bar.onSave,
             }}
-            menu={
-              bar.onSaveApprove
-                ? [
-                    {
-                      key: 'approve',
-                      label: t('accounting.budgetScreen.saveApprove'),
-                      shortcut: 'Ctrl Shift S',
-                      onSelect: bar.onSaveApprove,
-                    },
-                  ]
-                : []
-            }
           />
         ) : undefined
       }
@@ -287,15 +274,15 @@ function ControlSection({
   const groups = editing
     ? ACTION_GROUPS
     : ACTION_GROUPS.filter((group) => cells.values[group.flag] === 'true');
-  // `permissions.update` is false for any approved document, so it cannot gate this: like the journal's "Sửa sau khi duyệt", the
-  // block is offered on an approved budget and the server refuses a person without the right (the save shows that answer).
+  // `permissions.update` is false for any approved document, so it cannot gate this: the selects are offered on an approved
+  // budget and the server refuses a person without the right (the save shows that answer).
   const afterApproval = !editing && status === 'approved';
   if (!groups.length) return null;
   return (
     <section className='grid gap-3' data-slot='budget-control'>
       <h3 className='text-sm font-medium'>{t('accounting.budgetScreen.control')}</h3>
       {afterApproval && recordId && record ? (
-        <AfterApprovalActions
+        <ApprovedActions
           groups={groups}
           idPrefix={idPrefix}
           record={record}
@@ -375,7 +362,7 @@ function GroupBlock({
  * An approved budget: the three groups that can still change, the six actions as choices and their own save. The cells are read from
  * the record, so a save that is refused leaves them as typed and a save that works reads the budget again.
  */
-function AfterApprovalActions({
+function ApprovedActions({
   groups,
   idPrefix,
   record,
@@ -438,7 +425,7 @@ function AfterApprovalActions({
   }
 
   return (
-    <div className='grid gap-3' data-slot='budget-after-approval'>
+    <div className='grid gap-3' data-slot='budget-allow-on-submit'>
       <div className='grid gap-3 @min-[40rem]/doc:grid-cols-2'>
         {groups
           .filter((group) => group.key !== 'cumulative')
@@ -486,20 +473,20 @@ function AfterApprovalActions({
           <GroupBlock group={cumulative} cells={cells} editing={false} />
         ) : null}
       </div>
-      <div className='flex flex-wrap items-center justify-between gap-3'>
-        <p className='min-w-0 text-[13px] text-muted-foreground'>
-          {t('accounting.budgetScreen.afterApprovalHint')}
-        </p>
-        <Button
-          type='button'
-          className='pointer-coarse:min-h-11'
-          disabled={!changed.length || busy}
-          data-action='budget-actions-save'
-          onClick={() => void save()}
-        >
-          {t('accounting.budgetScreen.afterApprovalSave')}
-        </Button>
-      </div>
+      {/* Frappe's `allow_on_submit`: the six selects are ordinary inputs on the approved budget and the primary button reads "Update"
+          once one changed (budget.json marks exactly these six). */}
+      {changed.length ? (
+        <DocBar
+          edited={changed.length}
+          busy={busy}
+          onDiscard={() => setHeld({})}
+          primary={{
+            label: t('accounting.budgetScreen.update'),
+            shortcut: 'Ctrl S',
+            onSelect: () => void save(),
+          }}
+        />
+      ) : null}
     </div>
   );
 }

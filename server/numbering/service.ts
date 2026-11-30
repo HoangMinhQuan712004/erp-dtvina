@@ -548,6 +548,21 @@ export class NumberingService {
       );
   }
 
+  /** Inside the transaction: the number of an amended document (`-1`, `-2`…) must be free; nothing is remembered. */
+  async assertFree(
+    tx: DatabaseConnection,
+    typeKey: string,
+    number: string,
+    field: string,
+  ): Promise<void> {
+    if (await this.taken(tx, this.type(typeKey), number))
+      throw new NumberingError(
+        'NUMBER_TAKEN',
+        `${number} is already used by another ${typeKey}.`,
+        field,
+      );
+  }
+
   /** Inside the transaction: a typed number must be free; the type remembers that numbers were typed. */
   async useManual(
     tx: DatabaseConnection,

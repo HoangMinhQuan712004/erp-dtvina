@@ -801,8 +801,6 @@ const enUS = {
       reversalOf: 'Reverses entry',
       reversedBy: 'Reversed by entry',
       reversalBadge: 'Reversal',
-      cancelNote:
-        'Cancelling a posted entry writes its reversal into the ledger; the entry can no longer be used.',
       saveFirstFailed:
         'The changes could not be saved, so nothing was confirmed.',
       moreActions: 'More actions',
@@ -2404,6 +2402,7 @@ const enUS = {
       SOURCE_NOT_FOUND:
         'The source document was not found, or you may not view it.',
       SOURCE_NOT_READY: 'The source must be approved or in progress.',
+      ALREADY_AMENDED: 'This document is already amended; it cannot be amended again.',
       CHAIN_TOO_DEEP: 'The document chain is too long.',
       UNIT_NOT_ALLOWED: 'You are not a member of this unit.',
       OWNER_NOT_FOUND: 'There is no such user, or they are turned off.',
@@ -6040,8 +6039,14 @@ const enUS = {
     stepFailed: 'This step could not be taken. Reload and try again.',
     duplicated: 'Copy created',
     duplicateFailed: 'The copy could not be created.',
+    amend: 'Amend',
+    amended: 'Amended as a new draft.',
+    amendFailed: 'The amendment could not be created.',
+    amendedFrom: 'Amended from',
+    amendedAs: 'Amended as',
     deleted: 'Deleted',
     deleteFailed: 'The record could not be deleted.',
+    cancelTitle: 'Cancel {{title}}?',
     deleteTitle: 'Delete {{title}}?',
     deleteDescription:
       'The record is removed for everyone. This cannot be undone.',

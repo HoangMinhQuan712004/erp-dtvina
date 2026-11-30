@@ -31,7 +31,6 @@ import { percentTotal } from './total.js';
 
 export interface AllocationBarProps {
   readonly onSave: () => void;
-  readonly onSaveApprove?: () => void;
   readonly busy?: boolean;
   readonly edited: number;
   readonly onDiscard?: () => void;
@@ -308,18 +307,6 @@ export function AllocationFields({
               shortcut: 'Ctrl S',
               onSelect: bar.onSave,
             }}
-            menu={
-              bar.onSaveApprove
-                ? [
-                    {
-                      key: 'approve',
-                      label: t('accounting.costCenterAllocation.screen.saveApprove'),
-                      shortcut: 'Ctrl Shift S',
-                      onSelect: bar.onSaveApprove,
-                    },
-                  ]
-                : []
-            }
           />
         ) : undefined
       }
