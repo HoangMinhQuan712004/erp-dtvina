@@ -29,6 +29,7 @@ export const subscriptionHeatmap = {
   heatmap: {
     title: 'Billing history',
     aria: 'Billing history of twelve months, by day',
+    scrollHint: 'Swipe sideways to see the other months.',
     outside: 'Outside the subscription',
     invoice: 'Invoice {{number}}',
     draft: 'Draft invoice',

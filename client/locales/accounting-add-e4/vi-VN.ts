@@ -29,6 +29,7 @@ export const subscriptionHeatmap = {
   heatmap: {
     title: 'Lịch sử thanh toán',
     aria: 'Lịch sử thanh toán của mười hai tháng, theo ngày',
+    scrollHint: 'Vuốt ngang để xem các tháng còn lại.',
     outside: 'Ngoài thời hạn thuê bao',
     invoice: 'Hoá đơn {{number}}',
     draft: 'Hoá đơn nháp',

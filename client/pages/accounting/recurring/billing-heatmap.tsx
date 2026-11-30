@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { useMemo, type ReactElement } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 
 import { useListData } from '#hooks/use-list-data';
 import { dayText } from '#lib/day-text';
@@ -66,6 +66,34 @@ export function BillingHeatmap({
     { scopes: ['documents/subscription'] },
   );
   const cells = useMemo(() => read.data?.data ?? [], [read.data]);
+  // The calendar is about 800px wide, wider than a phone: the page never scrolls sideways for it, only this frame does, and it says so
+  // (a hint under it, the edge faded where more follows) while the calendar does not fit (docs: components.md, "Luật 390").
+  const frameRef = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState<{
+    readonly start: boolean;
+    readonly end: boolean;
+  }>({
+    start: false,
+    end: false,
+  });
+  const loaded = cells.length > 0;
+  useEffect(() => {
+    const node = frameRef.current;
+    if (!node) return undefined;
+    const measure = (): void =>
+      setMore({
+        start: node.scrollLeft > 1,
+        end: node.scrollLeft + node.clientWidth < node.scrollWidth - 1,
+      });
+    measure();
+    node.addEventListener('scroll', measure, { passive: true });
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => {
+      node.removeEventListener('scroll', measure);
+      observer.disconnect();
+    };
+  }, [loaded]);
   const painted = useMemo(
     () =>
       cells.map((cell) => {
@@ -110,12 +138,23 @@ export function BillingHeatmap({
     <section
       data-slot='billing-heatmap'
       aria-label={t('accounting.recurring.subscription.heatmap.title')}
-      className='flex flex-col gap-2 rounded-lg border bg-card p-3'
+      className='flex w-full max-w-full min-w-0 flex-col gap-2 rounded-lg border bg-card p-3'
     >
       <h3 className='text-sm font-medium'>
         {t('accounting.recurring.subscription.heatmap.title')}
       </h3>
-      <div className='overflow-x-auto pb-1'>
+      <div
+        ref={frameRef}
+        data-scroller
+        data-scroll-x={more.start || more.end ? 'true' : undefined}
+        className='max-w-full min-w-0 touch-pan-x overflow-x-auto overscroll-x-contain pb-1'
+        style={{
+          maskImage:
+            more.start || more.end
+              ? `linear-gradient(to right, ${more.start ? 'transparent, #000 24px' : '#000, #000'}, ${more.end ? '#000 calc(100% - 24px), transparent' : '#000, #000'})`
+              : undefined,
+        }}
+      >
         <div
           role='img'
           aria-label={`${t('accounting.recurring.subscription.heatmap.aria')}: ${counted
@@ -162,6 +201,11 @@ export function BillingHeatmap({
           })}
         </div>
       </div>
+      {more.start || more.end ? (
+        <p className='text-xs text-muted-foreground'>
+          {t('accounting.recurring.subscription.heatmap.scrollHint')}
+        </p>
+      ) : null}
       <ul className='flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground'>
         {STATUSES.map((status) => (
           <li key={status} className='inline-flex items-center gap-1.5'>

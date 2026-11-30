@@ -28,6 +28,7 @@ export const errors = {
 export const subscriptionHeatmap = {
   heatmap: {
     title: '账单历史',
+    scrollHint: '左右滑动查看其余月份。',
     aria: '十二个月的账单历史，按天显示',
     outside: '不在订阅期内',
     invoice: '发票 {{number}}',
