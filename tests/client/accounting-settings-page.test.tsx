@@ -282,15 +282,15 @@ describe('the rows and the search catalogue', () => {
   const tabRows = (tab: string) =>
     index.filter((entry) => entry.tab === tab).map((entry) => entry.id);
 
-  it('Công ty draws the 40 rows of the table in its ten groups, and each is in the catalogue', async () => {
+  it('Công ty draws the 49 rows of the table in its eleven groups, and each is in the catalogue', async () => {
     await render('company');
     await loaded();
     const drawn = rowIds();
     const declared = COMPANY_GROUPS.flatMap((group) => group.rows);
-    expect(declared).toHaveLength(40);
+    expect(declared).toHaveLength(49);
     expect(new Set(drawn)).toEqual(new Set(declared));
     expect(new Set(tabRows('accountingCompany'))).toEqual(new Set(declared));
-    expect(document.querySelectorAll('[data-settings-group]')).toHaveLength(10);
+    expect(document.querySelectorAll('[data-settings-group]')).toHaveLength(11);
     // The company has the three rows of a switch's band on, so all of them are drawn.
     expect(drawn).toContain('defaultAdvancePaidAccount');
   });

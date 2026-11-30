@@ -1074,7 +1074,7 @@ export class PrintService {
     address: string;
     phone: string;
     email: string;
-    company: { name: string; taxId: string };
+    company: { name: string; taxId: string; phone: string; email: string; website: string };
   }> {
     await this.require(actor, 'manage');
     return this.settingsNow();
@@ -1093,7 +1093,13 @@ export class PrintService {
       address: text(row?.address),
       phone: text(row?.phone),
       email: text(row?.email),
-      company: { name: text(company.companyName), taxId: text(company.taxId) },
+      company: {
+        name: text(company.companyName),
+        taxId: text(company.taxId),
+        phone: text(company.phoneNo),
+        email: text(company.email),
+        website: text(company.website),
+      },
     };
   }
 
@@ -1157,10 +1163,12 @@ export class PrintService {
           name: settings.company.name,
           taxId: settings.company.taxId,
           address: settings.address,
-          phone: settings.phone,
-          email: settings.email,
+          // The print settings' own phone and email win; the company's details (company.json) are the fallback.
+          phone: settings.phone || settings.company.phone,
+          email: settings.email || settings.company.email,
+          website: settings.company.website,
         }
-      : { name: '', taxId: '', address: '', phone: '', email: '' };
+      : { name: '', taxId: '', address: '', phone: '', email: '', website: '' };
     return {
       company,
       letterhead,

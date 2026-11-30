@@ -1760,6 +1760,7 @@ const zhCN: AppResource = {
       ACCOUNTING_COMPANY_CURRENCY_LOCKED: '公司已有交易，不能更改币种。',
       ACCOUNTING_COMPANY_CHART_SOURCE: '应用中没有此科目表。',
       ACCOUNTING_COMPANY_ROLE_NOT_FOUND: '该角色不存在。',
+      ACCOUNTING_COMPANY_INFO_INVALID: '公司信息无效。',
       ACCOUNTING_COMPANY_COST_CENTER_INVALID:
         '请选择一个启用且非分组的成本中心。',
       ACCOUNTING_SETTINGS_TAX_TEMPLATES_BOTH:
@@ -3407,6 +3408,15 @@ const zhCN: AppResource = {
       fields: {
         companyName: '公司名称',
         taxId: '税号',
+        country: '国家',
+        dateOfEstablishment: '成立日期',
+        phoneNo: '电话',
+        email: '电子邮件',
+        website: '网站',
+        registrationDetails: '注册信息',
+        companyDescription: '公司简介',
+        companyLogo: '公司标志',
+        reportingCurrency: '报告币种',
         defaultCurrency: '记账币种',
         costCenter: '默认成本中心',
         defaultReceivableAccount: '默认应收账款科目',

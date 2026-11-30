@@ -1836,6 +1836,7 @@ const enUS = {
       ACCOUNTING_COMPANY_CHART_SOURCE:
         'This chart of accounts is not in the application.',
       ACCOUNTING_COMPANY_ROLE_NOT_FOUND: 'This role does not exist.',
+      ACCOUNTING_COMPANY_INFO_INVALID: 'The company details are not valid.',
       ACCOUNTING_COMPANY_COST_CENTER_INVALID:
         'Choose an active cost center that is not a group.',
       ACCOUNTING_SETTINGS_TAX_TEMPLATES_BOTH:
@@ -3681,6 +3682,15 @@ const enUS = {
       fields: {
         companyName: 'Company name',
         taxId: 'Tax ID',
+        country: 'Country',
+        dateOfEstablishment: 'Date of establishment',
+        phoneNo: 'Phone',
+        email: 'Email',
+        website: 'Website',
+        registrationDetails: 'Registration details',
+        companyDescription: 'Company description',
+        companyLogo: 'Company logo',
+        reportingCurrency: 'Reporting currency',
         defaultCurrency: 'Accounting currency',
         costCenter: 'Default cost center',
         defaultReceivableAccount: 'Default receivable account',

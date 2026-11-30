@@ -36,6 +36,12 @@ export const company = {
       description:
         'Tên và mã số thuế in trên chứng từ; tiền tệ và trung tâm chi phí mặc định.',
     },
+    contact: {
+      title: 'Liên hệ và đăng ký',
+      short: 'Liên hệ',
+      description:
+        'Điện thoại, email, website và thông tin đăng ký của công ty.',
+    },
     credit: {
       title: 'Công nợ',
       short: 'Công nợ',
@@ -119,6 +125,15 @@ export const company = {
     submitErrJv: 'Bật thì phiếu kế toán của lần đánh giá lại tự lập được duyệt luôn.',
     companyName: 'In trên mọi chứng từ.',
     taxId: 'In trên hoá đơn và báo cáo thuế.',
+    country: 'Mã quốc gia hai chữ, ví dụ VN.',
+    dateOfEstablishment: 'Ngày công ty được thành lập.',
+    phoneNo: 'Số điện thoại của công ty.',
+    email: 'Địa chỉ email của công ty.',
+    website: 'Địa chỉ trang web của công ty.',
+    registrationDetails: 'Số giấy đăng ký kinh doanh, ngày cấp, nơi cấp.',
+    companyDescription: 'Vài dòng giới thiệu về công ty.',
+    companyLogo: 'Ảnh PNG, JPEG, WebP hoặc GIF, tối đa 300 KB.',
+    reportingCurrency: 'Luôn bằng tiền tệ của công ty; hệ thống tự đặt khi lưu.',
     defaultCurrency: 'Tiền tệ ghi sổ. Chứng từ bằng tiền khác được quy đổi về tiền này.',
     costCenter: 'Dùng khi chứng từ không chọn trung tâm chi phí.',
     defaultReceivableAccount: 'Tài khoản chi tiết loại Phải thu, gốc Tài sản.',
@@ -146,6 +161,11 @@ export const company = {
   },
   revealAdvance: 'Hiện vì đang bật “Ghi tiền trả trước vào tài khoản riêng”.',
   currencyName: 'Đồng Việt Nam',
+  logoTooBig: 'Ảnh quá lớn, tối đa 300 KB.',
+  logoSet: 'Đã có logo',
+  logoChange: 'Đổi ảnh',
+  logoPick: 'Chọn ảnh',
+  logoRemove: 'Bỏ logo',
   frequency: { daily: 'Hằng ngày', weekly: 'Hằng tuần', monthly: 'Hằng tháng' },
   financeBookNoun: 'sổ tài chính',
   unit: 'VND',
@@ -389,6 +409,15 @@ export const refusals = {
 
 export const search = {
   keywords: {
+    country: 'quốc gia, nước',
+    phoneNo: 'điện thoại, liên hệ',
+    email: 'thư điện tử, liên hệ',
+    website: 'trang web, liên hệ',
+    registrationDetails: 'đăng ký kinh doanh, giấy phép',
+    companyLogo: 'logo, ảnh, biểu tượng',
+    reportingCurrency: 'tiền tệ báo cáo, tiền tệ công ty',
+    dateOfEstablishment: 'thành lập, ngày',
+    companyDescription: 'mô tả, giới thiệu',
     fetchPaymentScheduleInPaymentRequest: 'yêu cầu thanh toán, lịch thanh toán, đợt thanh toán, điều khoản',
     createPrInDraftStatus: 'yêu cầu thanh toán, nháp, lưu',
     exchangeGainAccount: 'tỷ giá, lãi, 515, ngoại tệ',

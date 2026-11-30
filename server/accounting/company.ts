@@ -81,7 +81,21 @@ export interface CompanyView {
   roleAllowedForFrozenEntries: string | null;
   /** A person with this role is only warned by a budget set to `Stop` (company.json `exception_budget_approver_role`, B18). */
   exceptionBudgetApproverRole: string | null;
+  /** company.json: the country (two letters, `country` is required there), the founding date, how to reach the company, the registration text, a description and the logo (an image kept as a data URL). */
+  country: string;
+  dateOfEstablishment: string | null;
+  phoneNo: string | null;
+  email: string | null;
+  website: string | null;
+  registrationDetails: string | null;
+  companyDescription: string | null;
+  companyLogo: string | null;
+  /** company.py:732 `set_reporting_currency`: always the company's currency (there is no parent company). Read only. */
+  reportingCurrency: string;
 }
+
+/** The logo is a small image in the row (about 300 KB as an image, a third more as text). */
+export const COMPANY_LOGO_MAX_CHARS = 420_000;
 
 export type CompanyInput = Partial<CompanyView>;
 
@@ -109,7 +123,21 @@ export const COMPANY_FIELDS = [
   'accountsFrozenTillDate',
   'roleAllowedForFrozenEntries',
   'exceptionBudgetApproverRole',
+  'country',
+  'dateOfEstablishment',
+  'phoneNo',
+  'email',
+  'website',
+  'registrationDetails',
+  'companyDescription',
+  'companyLogo',
+  'reportingCurrency',
 ] as readonly string[];
+
+/** What a person may write: every field but `reportingCurrency`, which follows the currency. */
+export const COMPANY_WRITABLE_FIELDS = COMPANY_FIELDS.filter(
+  (name) => name !== 'reportingCurrency',
+);
 
 export function companyView(row: Record<string, unknown>): CompanyView {
   const view = {} as Record<string, unknown>;
@@ -141,6 +169,18 @@ export function companyView(row: Record<string, unknown>): CompanyView {
     roleAllowedForFrozenEntries: text(row.roleAllowedForFrozenEntries),
     exceptionBudgetApproverRole: text(row.exceptionBudgetApproverRole),
     seriesForDepreciationEntry: text(row.seriesForDepreciationEntry),
+    country: asString(row.country, 'VN'),
+    dateOfEstablishment: dateText(row.dateOfEstablishment),
+    phoneNo: text(row.phoneNo),
+    email: text(row.email),
+    website: text(row.website),
+    registrationDetails: text(row.registrationDetails),
+    companyDescription: text(row.companyDescription),
+    companyLogo: text(row.companyLogo),
+    reportingCurrency: asString(
+      row.reportingCurrency,
+      asString(row.defaultCurrency, 'VND'),
+    ),
   };
 }
 
@@ -199,6 +239,31 @@ async function check(
       `${next.chartOfAccounts} is not a chart of accounts of this application.`,
       'chartOfAccounts',
     );
+  if (!/^[A-Z]{2}$/.test(next.country))
+    throw new AccountingError(
+      'ACCOUNTING_COMPANY_INFO_INVALID',
+      'The country is a two-letter code such as VN.',
+      'country',
+    );
+  if (next.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(next.email))
+    throw new AccountingError(
+      'ACCOUNTING_COMPANY_INFO_INVALID',
+      `${next.email} is not a valid email address.`,
+      'email',
+    );
+  if (next.companyLogo) {
+    if (
+      !/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(
+        next.companyLogo,
+      ) ||
+      next.companyLogo.length > COMPANY_LOGO_MAX_CHARS
+    )
+      throw new AccountingError(
+        'ACCOUNTING_COMPANY_INFO_INVALID',
+        'The logo is a PNG, JPEG, WebP or GIF image of at most 300 KB.',
+        'companyLogo',
+      );
+  }
   for (const field of [
     'roleAllowedForFrozenEntries',
     'exceptionBudgetApproverRole',
@@ -317,13 +382,16 @@ export async function updateCompany(
 ): Promise<{ before: CompanyView; after: CompanyView }> {
   const before = await readCompany(tx);
   const next: CompanyView = { ...before };
-  for (const field of COMPANY_FIELDS) {
+  for (const field of COMPANY_WRITABLE_FIELDS) {
     if (!(field in input)) continue;
     const value = (input as Record<string, unknown>)[field];
     (next as unknown as Record<string, unknown>)[field] =
       typeof value === 'string' ? trimmed(value) : (value ?? null);
   }
   if (!next.defaultCurrency) next.defaultCurrency = before.defaultCurrency;
+  // company.py:732 `set_reporting_currency`: with no parent company the reporting currency is the company's currency.
+  next.reportingCurrency = next.defaultCurrency;
+  next.country = (next.country ?? '').trim().toUpperCase();
   next.companyName = (next.companyName ?? '').trim();
   // `validate_coa_input` (company.py 657 to 667): anything but "Existing Company" is "Standard Template". There is one company, so
   // "Existing Company" is not a choice (khai-bao.md) and the value is always the template one.

@@ -116,6 +116,14 @@ const CompanyInput = z
     accountsFrozenTillDate: date.nullable(),
     roleAllowedForFrozenEntries: text(64),
     exceptionBudgetApproverRole: text(64),
+    country: z.string().trim().min(2).max(2),
+    dateOfEstablishment: date.nullable(),
+    phoneNo: text(140),
+    email: text(255),
+    website: text(255),
+    registrationDetails: text(5000),
+    companyDescription: text(5000),
+    companyLogo: text(420_000),
   })
   .partial()
   .strict();

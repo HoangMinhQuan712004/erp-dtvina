@@ -1827,6 +1827,7 @@ const viVN: AppResource = {
       ACCOUNTING_COMPANY_CHART_SOURCE:
         'Sơ đồ tài khoản này không có trong ứng dụng.',
       ACCOUNTING_COMPANY_ROLE_NOT_FOUND: 'Vai trò này không tồn tại.',
+      ACCOUNTING_COMPANY_INFO_INVALID: 'Thông tin công ty chưa hợp lệ.',
       ACCOUNTING_COMPANY_COST_CENTER_INVALID:
         'Phải chọn một trung tâm chi phí chi tiết đang dùng.',
       ACCOUNTING_SETTINGS_TAX_TEMPLATES_BOTH:
@@ -3669,6 +3670,15 @@ const viVN: AppResource = {
       fields: {
         companyName: 'Tên công ty',
         taxId: 'Mã số thuế',
+        country: 'Quốc gia',
+        dateOfEstablishment: 'Ngày thành lập',
+        phoneNo: 'Điện thoại',
+        email: 'Email',
+        website: 'Website',
+        registrationDetails: 'Thông tin đăng ký',
+        companyDescription: 'Mô tả công ty',
+        companyLogo: 'Logo công ty',
+        reportingCurrency: 'Tiền tệ báo cáo',
         defaultCurrency: 'Tiền tệ hạch toán',
         costCenter: 'Trung tâm chi phí mặc định',
         defaultReceivableAccount: 'Tài khoản phải thu khách hàng mặc định',

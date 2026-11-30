@@ -13,6 +13,7 @@ export const COMMON_TAGS: readonly TagInfo[] = [
   { tag: '{d.company.address}', kind: 'text', titleKey: null, example: '12 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh' },
   { tag: '{d.company.phone}', kind: 'text', titleKey: null, example: '028 3822 0000' },
   { tag: '{d.company.email}', kind: 'text', titleKey: null, example: 'ketoan@anhduong.vn' },
+  { tag: '{d.company.website}', kind: 'text', titleKey: null, example: 'www.anhduong.vn' },
   { tag: '{d.letterhead}', kind: 'boolean', titleKey: null, example: 'true' },
   { tag: '{d.printedAt}', kind: 'date', titleKey: null, example: '29/11/2026 14:05' },
   { tag: '{d.printedAtDay}', kind: 'text', titleKey: null, example: '29' },

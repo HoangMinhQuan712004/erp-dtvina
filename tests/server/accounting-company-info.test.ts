@@ -1,0 +1,82 @@
+// @vitest-environment node
+import { expect } from 'vitest';
+
+import { call, send, test, world } from './accounting-b13-world.js';
+
+const PIXEL =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+
+// company.json: the details of the company are kept, `reporting_currency` follows the currency (company.py:732), and a bad value is refused.
+test('the company keeps its country, contact, registration, description and logo; the reporting currency is its currency', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const saved = await call(
+    w.admin,
+    '/accounting/company',
+    send(
+      {
+        country: 'VN',
+        dateOfEstablishment: '2015-03-02',
+        phoneNo: '028 3822 0000',
+        email: 'ketoan@example.test',
+        website: 'www.example.test',
+        registrationDetails: 'GPKD 0312345678, cấp 02/03/2015',
+        companyDescription: '[e2e] mô tả',
+        companyLogo: PIXEL,
+        reportingCurrency: 'USD',
+      },
+      'PUT',
+    ),
+  );
+  // The route is strict: the reporting currency is not a field a person writes.
+  expect(saved.status).toBe(400);
+  const ok = await call(
+    w.admin,
+    '/accounting/company',
+    send(
+      {
+        country: 'vn',
+        dateOfEstablishment: '2015-03-02',
+        phoneNo: '028 3822 0000',
+        email: 'ketoan@example.test',
+        website: 'www.example.test',
+        registrationDetails: 'GPKD 0312345678, cấp 02/03/2015',
+        companyDescription: '[e2e] mô tả',
+        companyLogo: PIXEL,
+      },
+      'PUT',
+    ),
+  );
+  expect(ok.status).toBe(200);
+  const read = await call(w.admin, '/accounting/company');
+  expect(read.body.data).toMatchObject({
+    country: 'VN',
+    dateOfEstablishment: '2015-03-02',
+    phoneNo: '028 3822 0000',
+    email: 'ketoan@example.test',
+    website: 'www.example.test',
+    companyDescription: '[e2e] mô tả',
+    companyLogo: PIXEL,
+    reportingCurrency: read.body.data.defaultCurrency,
+  });
+  for (const bad of [
+    { email: 'not-an-email' },
+    { country: 'Viet' },
+    { companyLogo: 'http://example.test/x.png' },
+  ]) {
+    const refused = await call(w.admin, '/accounting/company', send(bad, 'PUT'));
+    expect(refused.status).toBe(400);
+  }
+  // Clearing sends null and the fields go back to empty.
+  const cleared = await call(
+    w.admin,
+    '/accounting/company',
+    send({ phoneNo: null, email: null, companyLogo: null }, 'PUT'),
+  );
+  expect(cleared.status).toBe(200);
+  const after = await call(w.admin, '/accounting/company');
+  expect(after.body.data.phoneNo).toBeNull();
+  expect(after.body.data.companyLogo).toBeNull();
+});

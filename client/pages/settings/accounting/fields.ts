@@ -12,6 +12,7 @@ import {
   Hourglass,
   LineChart,
   Percent,
+  Phone,
   PiggyBank,
   Repeat,
   ShieldAlert,
@@ -39,7 +40,24 @@ export const COMPANY_GROUPS: readonly FieldGroup[] = [
     id: 'general',
     tone: 'blue',
     icon: Building2,
-    rows: ['companyName', 'taxId', 'defaultCurrency', 'costCenter'],
+    rows: [
+      'companyName',
+      'taxId',
+      'country',
+      'defaultCurrency',
+      'reportingCurrency',
+      'dateOfEstablishment',
+      'costCenter',
+      'companyDescription',
+      'companyLogo',
+    ],
+  },
+  // company.json "Company Info" and "Registration Info".
+  {
+    id: 'contact',
+    tone: 'cyan',
+    icon: Phone,
+    rows: ['phoneNo', 'email', 'website', 'registrationDetails'],
   },
   {
     id: 'credit',

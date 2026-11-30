@@ -4,6 +4,9 @@ import { useApiClient } from '@nocobase/app-client';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { Link, useLocation } from 'react-router';
 
+import { Button } from '#components/ui/button';
+import { Textarea } from '#components/ui/textarea';
+
 import { CatalogPicker, type CatalogOption } from '#components/catalog-picker';
 import {
   GroupIndex,
@@ -24,6 +27,7 @@ import {
 import {
   AccountPicker,
   ChoiceField,
+  DateField,
   MoneyField,
   RoleField,
   TextInput,
@@ -94,6 +98,39 @@ export const FILTERS: Readonly<Record<string, AccountFilter>> = {
 };
 
 const FREQUENCIES = ['daily', 'weekly', 'monthly'] as const;
+
+/** company.json `country` is a Link to Country; erp2 keeps the two-letter code and names it with the browser's own list. */
+const COUNTRY_CODES = (() => {
+  const codes: string[] = [];
+  for (let a = 65; a <= 90; a += 1)
+    for (let b = 65; b <= 90; b += 1)
+      codes.push(String.fromCharCode(a, b));
+  return codes;
+})();
+
+function countryOptions(language: string): { value: string; label: string }[] {
+  let names: Intl.DisplayNames | undefined;
+  try {
+    names = new Intl.DisplayNames([language], { type: 'region' });
+  } catch {
+    names = undefined;
+  }
+  const options: { value: string; label: string }[] = [];
+  for (const code of COUNTRY_CODES) {
+    let name: string | undefined;
+    try {
+      name = names?.of(code);
+    } catch {
+      name = undefined;
+    }
+    // An unassigned code comes back as itself.
+    if (name && name !== code) options.push({ value: code, label: `${name} (${code})` });
+  }
+  return options.sort((a, b) => a.label.localeCompare(b.label, language));
+}
+
+/** The logo is read as a data URL; the server keeps at most 300 KB of image. */
+const LOGO_MAX_BYTES = 300 * 1024;
 
 /** The name of the saved finance book, for a reader who may not change it. */
 function useFinanceBookName(id: string): string {
@@ -295,6 +332,7 @@ export default function AccountingCompanyPage(): ReactElement {
     },
   );
   const { current, canUpdate, value, set, error } = form;
+  const [logoError, setLogoError] = useState<string>();
   // Right after a chart load the Sơ đồ tab sends the names of the rows it filled in the route's state (`JustFilledState`).
   const routeState = useLocation().state as { justFilled?: unknown } | null;
   const justFilled: readonly string[] = Array.isArray(routeState?.justFilled)
@@ -372,8 +410,182 @@ export default function AccountingCompanyPage(): ReactElement {
     />
   );
 
+  const plainRow = (
+    name: string,
+    kind: 'text' | 'area' | 'country' | 'date',
+  ): ReactElement => {
+    const shown = (raw: string): string => {
+      if (!raw) return '';
+      if (kind === 'country')
+        return (
+          countryOptions(i18n.language).find((option) => option.value === raw)
+            ?.label ?? raw
+        );
+      if (kind === 'date') {
+        const [y, m, d] = raw.split('-').map(Number);
+        return y && m && d
+          ? new Intl.DateTimeFormat(i18n.language).format(new Date(y, m - 1, d))
+          : raw;
+      }
+      return raw;
+    };
+    return (
+      <SettingRow
+        key={name}
+        id={name}
+        controlId={`company-${name}`}
+        label={label(name)}
+        hint={companyHint(t, name)}
+        changed={form.changed(name)}
+        previous={shown(savedText(name)) || t('accounting.company.unset')}
+        error={error(name)}
+        control={
+          !canUpdate ? (
+            <ReadOnlyValue empty={t('accounting.company.unset')}>
+              {shown(savedText(name)) || undefined}
+            </ReadOnlyValue>
+          ) : kind === 'area' ? (
+            <Textarea
+              id={`company-${name}`}
+              rows={3}
+              value={text(name)}
+              aria-invalid={error(name) !== undefined || undefined}
+              onChange={(event) => set(name, event.target.value)}
+            />
+          ) : kind === 'country' ? (
+            <ChoiceField
+              id={`company-${name}`}
+              label={label(name)}
+              value={text(name)}
+              options={countryOptions(i18n.language)}
+              onChange={(next) => set(name, next)}
+            />
+          ) : kind === 'date' ? (
+            <DateField
+              id={`company-${name}`}
+              label={label(name)}
+              value={text(name)}
+              onChange={(next) => set(name, next)}
+            />
+          ) : (
+            <TextInput
+              id={`company-${name}`}
+              value={text(name)}
+              invalid={error(name) !== undefined}
+              onChange={(next) => set(name, next)}
+            />
+          )
+        }
+      />
+    );
+  };
+
+  const logoRow = (): ReactElement => {
+    const picked = text('companyLogo');
+    const change = (file: File | undefined): void => {
+      if (!file) return;
+      if (file.size > LOGO_MAX_BYTES) {
+        set('companyLogo', '');
+        setLogoError(t('accounting.company.logoTooBig'));
+        return;
+      }
+      setLogoError(undefined);
+      const reader = new FileReader();
+      reader.onload = () => set('companyLogo', typeof reader.result === 'string' ? reader.result : '');
+      reader.readAsDataURL(file);
+    };
+    return (
+      <SettingRow
+        key='companyLogo'
+        id='companyLogo'
+        controlId='company-companyLogo'
+        label={label('companyLogo')}
+        hint={companyHint(t, 'companyLogo')}
+        changed={form.changed('companyLogo')}
+        previous={
+          savedText('companyLogo')
+            ? t('accounting.company.logoSet')
+            : t('accounting.company.unset')
+        }
+        error={logoError ?? error('companyLogo')}
+        control={
+          <div className='flex flex-wrap items-center gap-3'>
+            {picked ? (
+              <img
+                data-slot='company-logo'
+                src={picked}
+                alt={label('companyLogo')}
+                className='h-14 max-w-40 rounded-md border border-border bg-background object-contain p-1'
+              />
+            ) : (
+              <ReadOnlyValue empty={t('accounting.company.unset')}>
+                {undefined}
+              </ReadOnlyValue>
+            )}
+            {canUpdate ? (
+              <>
+                <input
+                  id='company-companyLogo'
+                  type='file'
+                  accept='image/png,image/jpeg,image/webp,image/gif'
+                  className='sr-only'
+                  onChange={(event) => {
+                    change(event.target.files?.[0]);
+                    event.target.value = '';
+                  }}
+                />
+                <Button
+                  type='button'
+                  variant='outline'
+                  className='pointer-coarse:min-h-11'
+                  onClick={() => document.getElementById('company-companyLogo')?.click()}
+                >
+                  {t(picked ? 'accounting.company.logoChange' : 'accounting.company.logoPick')}
+                </Button>
+                {picked ? (
+                  <Button
+                    type='button'
+                    variant='ghost'
+                    className='pointer-coarse:min-h-11'
+                    onClick={() => set('companyLogo', '')}
+                  >
+                    {t('accounting.company.logoRemove')}
+                  </Button>
+                ) : null}
+              </>
+            ) : null}
+          </div>
+        }
+      />
+    );
+  };
+
   const rowFor = (name: string): ReactElement | null => {
     if (name === 'companyName' || name === 'taxId') return textRow(name);
+    if (name === 'phoneNo' || name === 'email' || name === 'website')
+      return plainRow(name, 'text');
+    if (name === 'registrationDetails' || name === 'companyDescription')
+      return plainRow(name, 'area');
+    if (name === 'country') return plainRow(name, 'country');
+    if (name === 'dateOfEstablishment') return plainRow(name, 'date');
+    if (name === 'companyLogo') return logoRow();
+    // company.py:732: the reporting currency is the company's currency, set when the company is saved.
+    if (name === 'reportingCurrency')
+      return (
+        <SettingRow
+          key={name}
+          id={name}
+          label={label(name)}
+          hint={companyHint(t, name)}
+          control={
+            <ReadOnlyValue empty={t('accounting.company.unset')}>
+              {asText(current?.reportingCurrency) ||
+                asText(current?.defaultCurrency) ||
+                undefined}
+            </ReadOnlyValue>
+          }
+        />
+      );
     // "Budget Detail": the role that may go over a budget set to Stop (a Link to Role in company.json).
     if (name === 'exceptionBudgetApproverRole')
       return (

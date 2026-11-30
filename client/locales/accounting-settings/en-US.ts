@@ -31,6 +31,12 @@ export const company = {
       description:
         'Name and tax code printed on documents; the currency and the default cost centre.',
     },
+    contact: {
+      title: 'Contact and registration',
+      short: 'Contact',
+      description:
+        'The company phone, email, website and registration details.',
+    },
     credit: {
       title: 'Credit',
       short: 'Credit',
@@ -113,6 +119,15 @@ export const company = {
     submitErrJv: 'When on, the journals of an automatic revaluation are approved at once.',
     companyName: 'Printed on every document.',
     taxId: 'Printed on invoices and tax reports.',
+    country: 'A two-letter country code, for example VN.',
+    dateOfEstablishment: 'The day the company was founded.',
+    phoneNo: 'The company phone number.',
+    email: 'The company email address.',
+    website: 'The company website.',
+    registrationDetails: 'Business registration number, date and place of issue.',
+    companyDescription: 'A few lines about the company.',
+    companyLogo: 'A PNG, JPEG, WebP or GIF image of at most 300 KB.',
+    reportingCurrency: 'Always the company currency; set when you save.',
     defaultCurrency: 'The currency of the books. Vouchers in another currency are converted to it.',
     costCenter: 'Used when a document names no cost centre.',
     defaultReceivableAccount:
@@ -144,6 +159,11 @@ export const company = {
   },
   revealAdvance: 'Shown because “Book advances in their own account” is on.',
   currencyName: 'Vietnamese dong',
+  logoTooBig: 'The image is too big: 300 KB at most.',
+  logoSet: 'A logo is set',
+  logoChange: 'Change image',
+  logoPick: 'Choose image',
+  logoRemove: 'Remove logo',
   frequency: { daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly' },
   financeBookNoun: 'finance book',
   unit: 'VND',
@@ -389,6 +409,15 @@ export const refusals = {
 
 export const search = {
   keywords: {
+    country: 'country, nation',
+    phoneNo: 'phone, contact',
+    email: 'email, contact',
+    website: 'website, web, contact',
+    registrationDetails: 'registration, licence',
+    companyLogo: 'logo, image',
+    reportingCurrency: 'reporting currency, company currency',
+    dateOfEstablishment: 'established, founded, date',
+    companyDescription: 'description, about',
     fetchPaymentScheduleInPaymentRequest: 'payment request, payment schedule, instalment, terms',
     createPrInDraftStatus: 'payment request, draft, save',
     exchangeGainAccount: 'exchange, gain, 515, foreign currency',
