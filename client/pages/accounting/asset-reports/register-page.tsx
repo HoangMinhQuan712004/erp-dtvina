@@ -14,6 +14,7 @@ import {
 } from '#components/accounting-report/filters';
 import { useReportFormat } from '#components/accounting-report/format';
 import { ReportPage, ReportState } from '#components/accounting-report/report-frame';
+import { useReportExport } from '#components/accounting-report/report-hooks';
 import { ReportTable, type ReportColumn } from '#components/accounting-report/report-table';
 import { ReportToolbar, type ReportOption } from '#components/accounting-report/report-toolbar';
 import { usePeriodPresets } from '#components/data-table';
@@ -423,13 +424,20 @@ export function AssetRegisterPage(): ReactElement {
     Boolean(financeBook) ||
     !includeDefault;
 
+  // The ⋯ menu ("In", "Xuất"): the screen's filters without its page; the file holds every row.
+  const exporter = useReportExport(
+    'assetRegister',
+    body && read.status === 'ready' ? { ...body, page: undefined, limit: undefined } : null,
+    t('assetReports.register.title'),
+  );
+
   return (
     <ReportPage
       title={t('assetReports.register.title')}
       description={t('assetReports.register.description')}
       icon={BoxesIcon}
       readings={[]}
-      exporting={null}
+      exporting={exporter.button}
       filterBar={
         <ReportToolbar
           viewsId='accounting.reports.assetRegister.views'
@@ -518,6 +526,7 @@ export function AssetRegisterPage(): ReactElement {
         ) : null}
       </ReportState>
       <Outlet />
+      {exporter.dialog}
     </ReportPage>
   );
 }

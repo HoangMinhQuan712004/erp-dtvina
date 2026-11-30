@@ -56,6 +56,14 @@ const LANDSCAPE = new Set([
   'agingDetail',
   'taxStatement',
   'ledgerCheck',
+  'invalidEntries',
+  'partySummary',
+  'dimensionBalance',
+  'budgetVariance',
+  'vatReturn',
+  'assetRegister',
+  'assetDepreciationLedger',
+  'assetBalances',
 ]);
 const LOCALES = ['vi-VN', 'en-US', 'zh-CN'] as const;
 

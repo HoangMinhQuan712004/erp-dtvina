@@ -9,6 +9,7 @@ import { SelectField, Segmented, useOptionNames } from '#components/accounting-r
 import { useReportFormat } from '#components/accounting-report/format';
 import { ReportTable, type ReportColumn } from '#components/accounting-report/report-table';
 import { ReportPage, ReportState } from '#components/accounting-report/report-frame';
+import { useReportExport } from '#components/accounting-report/report-hooks';
 import { ReportToolbar } from '#components/accounting-report/report-toolbar';
 import { usePeriodPresets } from '#components/data-table';
 import { DateRangeField } from '#components/date-range-panel';
@@ -24,6 +25,7 @@ import {
   type InvalidEntry,
   type VoucherImbalance,
 } from './audit-model.js';
+import { voucherTypeLabels } from './export-labels.js';
 import { useVoucherTypeName } from './use-voucher-type-name.js';
 
 function useAuditScreen() {
@@ -304,6 +306,13 @@ export function AuditPage(): ReactElement {
   const read = screen.tab === 'balance' ? balance : invalid;
   const rows = read.data?.rows ?? [];
   const clean = read.status === 'ready' && rows.length === 0;
+  // The ⋯ menu ("In", "Xuất"): the check of the tab on screen, with the screen's filters.
+  const exporter = useReportExport(
+    screen.tab === 'balance' ? 'voucherBalance' : 'invalidEntries',
+    read.status === 'ready' ? body : null,
+    t(`auditBooks.tab.${screen.tab}`),
+    { labels: voucherTypeLabels(typeName) },
+  );
   return (
     <ReportPage
       title={t('auditBooks.audit.title')}
@@ -313,7 +322,7 @@ export function AuditPage(): ReactElement {
         term: t(`auditBooks.reading.${term}`),
         meaning: t(`auditBooks.reading.${term}Meaning`),
       }))}
-      exporting={null}
+      exporting={exporter.button}
       filterBar={<AuditToolbar screen={screen} />}
     >
       <div data-slot='audit-body' className='flex min-w-0 flex-col gap-3'>
@@ -341,6 +350,7 @@ export function AuditPage(): ReactElement {
           )}
         </ReportState>
       </div>
+      {exporter.dialog}
       <Outlet />
     </ReportPage>
   );

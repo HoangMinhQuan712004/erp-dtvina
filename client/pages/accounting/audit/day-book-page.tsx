@@ -16,6 +16,7 @@ import {
 import { FilterChip, type ReportFilter } from '#components/accounting-report/filter-bar';
 import { useReportFormat } from '#components/accounting-report/format';
 import { ReportPage, ReportState } from '#components/accounting-report/report-frame';
+import { useReportExport } from '#components/accounting-report/report-hooks';
 import { ReportToolbar } from '#components/accounting-report/report-toolbar';
 import { StatStrip, StatTile } from '#components/stat-tile';
 import { usePeriodPresets } from '#components/data-table';
@@ -34,6 +35,7 @@ import {
 } from './audit-model.js';
 import { DayBookTable } from './day-book-table.js';
 import { useDayBook } from './use-day-book.js';
+import { voucherTypeLabels } from './export-labels.js';
 import { useVoucherTypeName } from './use-voucher-type-name.js';
 
 const PARTY_TYPES = ['customer', 'supplier'] as const;
@@ -302,6 +304,10 @@ export function DayBookPage(): ReactElement {
   const read = useDayBook(body, paging.page, paging.pageSize);
   const opener = useVoucherOpener();
   const typeName = useVoucherTypeName();
+  // The ⋯ menu ("In", "Xuất"): the same filters as the screen, every voucher of them, not the page.
+  const exporter = useReportExport('dayBook', read.status === 'ready' ? body : null, t('auditBooks.dayBook.title'), {
+    labels: voucherTypeLabels(typeName),
+  });
   const here = useResolvedPath('.').pathname;
   const ledger = here.replace(/\/[^/]+\/?$/u, '/general-ledger');
   // The names of the parties on the page, read once for each kind.
@@ -344,7 +350,7 @@ export function DayBookPage(): ReactElement {
         term: t(`auditBooks.reading.${term}`),
         meaning: t(`auditBooks.reading.${term}Meaning`),
       }))}
-      exporting={null}
+      exporting={exporter.button}
       filterBar={<DayToolbar filters={filters} update={update} clear={clear} immutable={read.immutable} />}
       strip={strip}
     >
@@ -373,6 +379,7 @@ export function DayBookPage(): ReactElement {
           />
         </ReportState>
       </div>
+      {exporter.dialog}
       <Outlet />
     </ReportPage>
   );

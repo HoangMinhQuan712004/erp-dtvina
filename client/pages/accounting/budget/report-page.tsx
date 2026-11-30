@@ -9,6 +9,7 @@ import { FilterChip, type ReportFilter } from '#components/accounting-report/fil
 import { ChipList, ChipPicker, SelectField, SwitchFilter } from '#components/accounting-report/filters';
 import { useReportFormat } from '#components/accounting-report/format';
 import { ReportPage, ReportState } from '#components/accounting-report/report-frame';
+import { useReportExport } from '#components/accounting-report/report-hooks';
 import { ReportTable, type ReportColumn } from '#components/accounting-report/report-table';
 import { ReportToolbar, type ReportOption } from '#components/accounting-report/report-toolbar';
 
@@ -368,6 +369,23 @@ export function BudgetVariancePage(): ReactElement {
     },
   ];
 
+  // The ⋯ menu ("In", "Xuất"): the report's own filters, every row (the screen cuts pages of rows).
+  const exporter = useReportExport(
+    'budgetVariance',
+    read.status === 'ready' && fromYear && toYear
+      ? {
+          fromFiscalYear: fromYear,
+          toFiscalYear: toYear,
+          period,
+          budgetAgainst: against,
+          ...(values.length ? { values } : {}),
+          ...(cumulative ? { cumulative: true } : {}),
+        }
+      : null,
+    t('accounting.budgetReport.title'),
+    { labels: { total: t('accounting.budgetReport.columns.total') } },
+  );
+
   return (
     <ReportPage
       title={t('accounting.budgetReport.title')}
@@ -377,7 +395,7 @@ export function BudgetVariancePage(): ReactElement {
         term: t(`accounting.budgetReport.readings.${term}`),
         meaning: t(`accounting.budgetReport.readings.${term}Meaning`),
       }))}
-      exporting={null}
+      exporting={exporter.button}
       filterBar={
         <ReportToolbar
           viewsId='accounting.reports.budgetVariance.views'
@@ -427,6 +445,7 @@ export function BudgetVariancePage(): ReactElement {
           ) : null}
         </ReportState>
       </div>
+      {exporter.dialog}
     </ReportPage>
   );
 }

@@ -7,6 +7,7 @@ import { SelectField, SwitchFilter } from '#components/accounting-report/filters
 import { useReportFormat } from '#components/accounting-report/format';
 import { ReportTable, type ReportColumn } from '#components/accounting-report/report-table';
 import { ReportPage, ReportState } from '#components/accounting-report/report-frame';
+import { useReportExport } from '#components/accounting-report/report-hooks';
 import { ReportToolbar } from '#components/accounting-report/report-toolbar';
 import { useFinancialRead, useFiscalYears } from '../financial/use-financial.js';
 
@@ -120,6 +121,16 @@ export function ProfitabilityPage(): ReactElement {
     },
   ];
 
+  // The ⋯ menu ("In", "Xuất"): the first column is headed by the dimension on screen; the tree is indented by "Include indentation".
+  const exporter = useReportExport(
+    'profitability',
+    read.status === 'ready' ? body : null,
+    t('analysis.profitability.title'),
+    {
+      tree: true,
+      labels: { dimension: choices.find((choice) => choice.value === basedOn)?.label ?? '' },
+    },
+  );
   return (
     <ReportPage
       title={t('analysis.profitability.title')}
@@ -129,7 +140,7 @@ export function ProfitabilityPage(): ReactElement {
         term: t(`analysis.profitability.reading.${term}`),
         meaning: t(`analysis.profitability.reading.${term}Meaning`),
       }))}
-      exporting={null}
+      exporting={exporter.button}
       filterBar={
         <ReportToolbar
           viewsId='accounting.reports.profitability.views'
@@ -180,6 +191,7 @@ export function ProfitabilityPage(): ReactElement {
           />
         ) : null}
       </ReportState>
+      {exporter.dialog}
     </ReportPage>
   );
 }

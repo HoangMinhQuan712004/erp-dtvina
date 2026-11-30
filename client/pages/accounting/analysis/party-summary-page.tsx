@@ -8,6 +8,7 @@ import { ChipList, ChipPicker, Segmented, SwitchFilter } from '#components/accou
 import { useReportFormat } from '#components/accounting-report/format';
 import { ReportTable, type ReportColumn } from '#components/accounting-report/report-table';
 import { ReportPage, ReportState } from '#components/accounting-report/report-frame';
+import { useReportExport } from '#components/accounting-report/report-hooks';
 import { ReportToolbar } from '#components/accounting-report/report-toolbar';
 import { usePeriodPresets } from '#components/data-table';
 import { DateRangeField } from '#components/date-range-panel';
@@ -198,6 +199,12 @@ export function PartySummaryPage(): ReactElement {
     ...bookFilters,
   ];
 
+  // The ⋯ menu ("In", "Xuất"): the filters of the screen without its page; the file holds every party.
+  const exporter = useReportExport(
+    'partySummary',
+    read.status === 'ready' ? { ...body, page: undefined, limit: undefined } : null,
+    t('analysis.partySummary.title'),
+  );
   return (
     <ReportPage
       title={t('analysis.partySummary.title')}
@@ -207,7 +214,7 @@ export function PartySummaryPage(): ReactElement {
         term: t(`analysis.partySummary.reading.${term}`),
         meaning: t(`analysis.partySummary.reading.${term}Meaning`),
       }))}
-      exporting={null}
+      exporting={exporter.button}
       filterBar={
         <ReportToolbar
           viewsId='accounting.reports.partySummary.views'
@@ -269,6 +276,7 @@ export function PartySummaryPage(): ReactElement {
           </div>
         ) : null}
       </ReportState>
+      {exporter.dialog}
     </ReportPage>
   );
 }

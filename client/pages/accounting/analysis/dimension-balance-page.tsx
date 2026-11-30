@@ -8,6 +8,7 @@ import { ChipList, ChipPicker, SelectField, SwitchFilter } from '#components/acc
 import { useReportFormat } from '#components/accounting-report/format';
 import { ReportTable, type ReportColumn } from '#components/accounting-report/report-table';
 import { ReportPage, ReportState } from '#components/accounting-report/report-frame';
+import { useReportExport } from '#components/accounting-report/report-hooks';
 import { ReportToolbar } from '#components/accounting-report/report-toolbar';
 import { ledgerQuery } from '../financial/model.js';
 import { useFinancialRead, useFiscalYears } from '../financial/use-financial.js';
@@ -213,6 +214,13 @@ export function DimensionBalancePage(): ReactElement {
     },
   ];
 
+  // The ⋯ menu ("In", "Xuất"): an account tree with a column for each value of the dimension.
+  const exporter = useReportExport(
+    'dimensionBalance',
+    read.status === 'ready' ? body : null,
+    t('analysis.dimensionBalance.title'),
+    { tree: true },
+  );
   return (
     <ReportPage
       title={t('analysis.dimensionBalance.title')}
@@ -222,7 +230,7 @@ export function DimensionBalancePage(): ReactElement {
         term: t(`analysis.dimensionBalance.reading.${term}`),
         meaning: t(`analysis.dimensionBalance.reading.${term}Meaning`),
       }))}
-      exporting={null}
+      exporting={exporter.button}
       filterBar={
         <ReportToolbar
           viewsId='accounting.reports.dimensionBalance.views'
@@ -275,6 +283,7 @@ export function DimensionBalancePage(): ReactElement {
           </ReportState>
         )}
       </div>
+      {exporter.dialog}
     </ReportPage>
   );
 }

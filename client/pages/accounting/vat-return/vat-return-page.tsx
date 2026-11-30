@@ -16,6 +16,7 @@ import {
   ReportPage,
   ReportState,
 } from '#components/accounting-report/report-frame';
+import { useReportExport } from '#components/accounting-report/report-hooks';
 import { ReportToolbar } from '#components/accounting-report/report-toolbar';
 import { StatStrip, StatTile } from '#components/stat-tile';
 import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
@@ -522,6 +523,24 @@ function VatReturnScreen(): ReactElement {
     return [{ indicator, caption }];
   });
   const warnings = shown?.warnings ?? [];
+  // The ⋯ menu ("In", "Xuất"): the return as shown (a filed return is read as it was filed, the others as the books give it now),
+  // with the screen's own words for the indicators.
+  const exporter = useReportExport(
+    'vatReturn',
+    read.status === 'ready' ? { ...screen.body, ...(finalizedId ? { returnId: finalizedId } : {}) } : null,
+    t('vatReturn.title'),
+    {
+      labels: {
+        ...Object.fromEntries(
+          (shown?.indicators ?? []).map((item) => [`vatLabel:${item.key}`, t(`vatReturn.label.${item.key}`, { defaultValue: item.label })]),
+        ),
+        ...Object.fromEntries(['A', 'B', 'C', 'D', 'E'].map((section) => [`vatSection:${section}`, t(`vatReturn.section.${section}`)])),
+        ...Object.fromEntries(
+          ['computed', 'manual', 'previous', 'derived'].map((source) => [`vatSource:${source}`, t(`vatReturn.source.${source}`)]),
+        ),
+      },
+    },
+  );
 
   return (
     <ReportPage
@@ -532,7 +551,7 @@ function VatReturnScreen(): ReactElement {
         term: t(`vatReturn.reading.${term}`),
         meaning: t(`vatReturn.reading.${term}Meaning`),
       }))}
-      exporting={null}
+      exporting={exporter.button}
       filterBar={<Parameters screen={screen} filed={filed} />}
       strip={strip}
     >
@@ -664,6 +683,7 @@ function VatReturnScreen(): ReactElement {
         />
       ) : null}
       <Outlet />
+      {exporter.dialog}
     </ReportPage>
   );
 }

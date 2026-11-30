@@ -7,6 +7,7 @@ import { FilterChip, type ReportFilter } from '#components/accounting-report/fil
 import { PickChip, PickField, SelectField } from '#components/accounting-report/filters';
 import { useReportFormat } from '#components/accounting-report/format';
 import { ReportPage, ReportState } from '#components/accounting-report/report-frame';
+import { useReportExport } from '#components/accounting-report/report-hooks';
 import { ReportTable, type ReportColumn } from '#components/accounting-report/report-table';
 import { ReportToolbar, type ReportOption } from '#components/accounting-report/report-toolbar';
 import { usePeriodPresets } from '#components/data-table';
@@ -254,13 +255,20 @@ export function AssetBalancesPage(): ReactElement {
     },
   ];
 
+  // The ⋯ menu ("In", "Xuất"): the screen's filters without its page; the file holds every row.
+  const exporter = useReportExport(
+    'assetBalances',
+    body && read.status === 'ready' ? { ...body, page: undefined, limit: undefined } : null,
+    t('assetReports.balances.title'),
+  );
+
   return (
     <ReportPage
       title={t('assetReports.balances.title')}
       description={t('assetReports.balances.description')}
       icon={ScaleIcon}
       readings={[]}
-      exporting={null}
+      exporting={exporter.button}
       filterBar={
         <ReportToolbar
           viewsId='accounting.reports.assetBalances.views'
@@ -311,6 +319,7 @@ export function AssetBalancesPage(): ReactElement {
         ) : null}
       </ReportState>
       <Outlet />
+      {exporter.dialog}
     </ReportPage>
   );
 }

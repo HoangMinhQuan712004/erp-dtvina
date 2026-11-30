@@ -7,6 +7,7 @@ import type { ReportFilter } from '#components/accounting-report/filter-bar';
 import { ChipList, ChipPicker, PickChip, PickField } from '#components/accounting-report/filters';
 import { useReportFormat } from '#components/accounting-report/format';
 import { ReportPage, ReportState } from '#components/accounting-report/report-frame';
+import { useReportExport } from '#components/accounting-report/report-hooks';
 import { ReportTable, type ReportColumn } from '#components/accounting-report/report-table';
 import { ReportToolbar } from '#components/accounting-report/report-toolbar';
 import { usePeriodPresets } from '#components/data-table';
@@ -269,13 +270,20 @@ export function AssetDepreciationLedgerPage(): ReactElement {
     ...bookFilters,
   ];
 
+  // The ⋯ menu ("In", "Xuất"): the screen's filters without its page; the file holds every row.
+  const exporter = useReportExport(
+    'assetDepreciationLedger',
+    body && read.status === 'ready' ? { ...body, page: undefined, limit: undefined } : null,
+    t('assetReports.ledger.title'),
+  );
+
   return (
     <ReportPage
       title={t('assetReports.ledger.title')}
       description={t('assetReports.ledger.description')}
       icon={ListOrderedIcon}
       readings={[]}
-      exporting={null}
+      exporting={exporter.button}
       filterBar={
         <ReportToolbar
           viewsId='accounting.reports.assetLedger.views'
@@ -325,6 +333,7 @@ export function AssetDepreciationLedgerPage(): ReactElement {
         ) : null}
       </ReportState>
       <Outlet />
+      {exporter.dialog}
     </ReportPage>
   );
 }

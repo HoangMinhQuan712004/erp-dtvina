@@ -10,6 +10,7 @@ import {
   ReportPage,
   ReportState,
 } from '#components/accounting-report/report-frame';
+import { useReportExport } from '#components/accounting-report/report-hooks';
 import { CatalogPicker } from '#components/catalog-picker';
 import { DataTable } from '#components/data-table';
 import { DatePicker } from '#components/date-picker';
@@ -190,6 +191,23 @@ export function BankReconciliationReportPage(): ReactElement {
       ]
     : [];
 
+  // The ⋯ menu ("In", "Xuất"): the bank account and the date on screen, every voucher not cleared (the screen reads 200).
+  const exporter = useReportExport(
+    'bankReconciliation',
+    ledger && read.status === 'ready' ? { account: ledger, reportDate: date } : null,
+    t('accountingBank.report.title'),
+    {
+      labels: {
+        ...Object.fromEntries(
+          Object.keys(PATHS).map((type) => [`paymentDocument:${type}`, t(`accountingBank.report.types.${type}`)]),
+        ),
+        ...Object.fromEntries(
+          ['system', 'unreflected', 'calculated'].map((key) => [`bankFigure:${key}`, t(`accountingBank.report.figures.${key}`)]),
+        ),
+      },
+    },
+  );
+
   return (
     <ReportPage
       title={t('accountingBank.report.title')}
@@ -199,7 +217,7 @@ export function BankReconciliationReportPage(): ReactElement {
         term: t(`accountingBank.report.reading.${term}`),
         meaning: t(`accountingBank.report.reading.${term}Meaning`),
       }))}
-      exporting={null}
+      exporting={exporter.button}
       filterBar={
         <ReportToolbar
           viewsId='accounting.reports.bankReconciliationStatement.views'
@@ -289,6 +307,7 @@ export function BankReconciliationReportPage(): ReactElement {
           )}
         />
       </ReportState>
+      {exporter.dialog}
     </ReportPage>
   );
 }

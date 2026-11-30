@@ -93,31 +93,35 @@ function Tt99Screen({
     [setParams],
   );
 
-  // The ⋯ menu ("In", "Xuất", "In theo mẫu"); the gross and net profit page has no file yet.
+  // The ⋯ menu ("In", "Xuất", "In theo mẫu"). The gross and net profit page has no print template: its file is the table of its own.
   const exporter = useReportExport(
-    `tt99${kind}`,
-    !template && read.status === 'ready' ? body : null,
-    t(`financial.tt99.${kind}.title`),
+    template ? 'grossNet' : `tt99${kind}`,
+    read.status === 'ready' ? body : null,
+    t(template ? 'financial.grossNet.title' : `financial.tt99.${kind}.title`),
     {
       tree: true,
-      ...(kind === 'b03' ? { method } : {}),
+      ...(kind === 'b03' && !template ? { method } : {}),
       labels: Object.fromEntries(
         (result?.columns ?? []).map((column) => [
           `column:${column.key}`,
           columnTitle(column, { kind: kind === 'b01' ? 'asAt' : 'template', t }),
         ]),
       ),
-      template: {
-        target: {
-          kind: 'report',
-          report: `tt99.${kind}`,
-          ...(kind === 'b03' ? { method } : {}),
-          filters: body,
-          fileName: `tt99-${kind}`,
-          title: t(`financial.tt99.${kind}.title`),
-        },
-        title: t(`financial.tt99.${kind}.title`),
-      },
+      ...(template
+        ? {}
+        : {
+            template: {
+              target: {
+                kind: 'report',
+                report: `tt99.${kind}`,
+                ...(kind === 'b03' ? { method } : {}),
+                filters: body,
+                fileName: `tt99-${kind}`,
+                title: t(`financial.tt99.${kind}.title`),
+              },
+              title: t(`financial.tt99.${kind}.title`),
+            },
+          }),
     },
   );
 

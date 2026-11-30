@@ -6,6 +6,7 @@ import { SelectField } from '#components/accounting-report/filters';
 import { useReportFormat } from '#components/accounting-report/format';
 import { ReportTable, type ReportColumn } from '#components/accounting-report/report-table';
 import { ReportPage, ReportState } from '#components/accounting-report/report-frame';
+import { useReportExport } from '#components/accounting-report/report-hooks';
 import { ReportToolbar } from '#components/accounting-report/report-toolbar';
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { useFinancialRead, useFiscalYears } from '../financial/use-financial.js';
@@ -66,6 +67,18 @@ export function RatiosPage(): ReactElement {
     return out;
   }, [result, t, format]);
 
+  // The ⋯ menu ("In", "Xuất"): the screen's own words for the ratios and their groups go with the request.
+  const exporter = useReportExport(
+    'ratios',
+    read.status === 'ready' ? body : null,
+    t('analysis.ratios.title'),
+    {
+      labels: {
+        ...Object.fromEntries(GROUPS.map((group) => [`ratioGroup:${group}`, t(`analysis.ratios.group.${group}`)])),
+        ...Object.fromEntries((result?.ratios ?? []).map((row) => [`ratio:${row.key}`, t(`analysis.ratios.key.${row.key}`)])),
+      },
+    },
+  );
   return (
     <ReportPage
       title={t('analysis.ratios.title')}
@@ -75,7 +88,7 @@ export function RatiosPage(): ReactElement {
         term: t(`analysis.ratios.reading.${term}`),
         meaning: t(`analysis.ratios.reading.${term}Meaning`),
       }))}
-      exporting={null}
+      exporting={exporter.button}
       filterBar={
         <ReportToolbar
           viewsId='accounting.reports.ratios.views'
@@ -135,6 +148,7 @@ export function RatiosPage(): ReactElement {
           </div>
         ) : null}
       </ReportState>
+      {exporter.dialog}
     </ReportPage>
   );
 }
