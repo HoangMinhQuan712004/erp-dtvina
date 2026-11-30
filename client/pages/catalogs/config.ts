@@ -256,7 +256,12 @@ const simple = (
 
 export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
   uom: simple('uom', Ruler, {
-    form: [{ rows: ['code', 'name', 'wholeNumber'] }],
+    // uom.json: the name, symbol, common code and description, then the whole-number flag (`enabled` is the status of the record).
+    form: [
+      {
+        rows: ['code', 'name', 'symbol', 'commonCode', 'description', 'wholeNumber'],
+      },
+    ],
   }),
   itemGroup: simple('itemGroup', Shapes, {
     tree: { parent: 'parentItemGroup', view: 'tree' },
@@ -639,7 +644,8 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       { field: 'customer' },
       { field: 'expectedEndDate' },
     ],
-    hidden: ['expectedStartDate', 'costCenter', 'notes'],
+    hidden: ['expectedStartDate', 'costCenter', 'notes', 'priority', 'estimatedCosting'],
+    money: ['estimatedCosting'],
     filters: ['status', 'customer', 'expectedStartDate', 'expectedEndDate'],
     card: ['status', 'customer'],
     form: [
@@ -648,6 +654,8 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
           'code',
           'name',
           'status',
+          'priority',
+          'estimatedCosting',
           'customer',
           'costCenter',
           'expectedStartDate',
@@ -837,8 +845,16 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
         fold: true,
         rows: ['freezeAccount', 'balanceMustBe'],
       },
+      // account.json `include_in_gross`, last in the field order: shown for a profit and loss account that is not a group.
+      { rows: ['includeInGross'] },
     ],
     depends: {
+      includeInGross: {
+        allOf: [
+          { field: 'reportType', oneOf: ['profitAndLoss'] },
+          { field: 'isGroup', filled: false },
+        ],
+      },
       rootType: { field: 'parentAccount', filled: false },
       reportType: { field: 'parentAccount', filled: false },
       taxRate: {
@@ -861,6 +877,8 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     percent: ['taxRate'],
     createAs: 'dialog',
     keepOnCreateMore: ['parentAccount'],
+    // account.js: the number, the name and the group flag are typed on a new account only; the Actions menu changes them after.
+    lockedOnEdit: ['accountNumber', 'name', 'isGroup'],
     drawer: 'record',
   },
   costCenter: {
@@ -1154,7 +1172,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       { field: 'symbol' },
       { field: 'precision' },
     ],
-    hidden: ['fraction', 'fractionUnits', 'smallestFractionValue', 'symbolOnRight'],
+    hidden: ['fraction', 'fractionUnits', 'smallestFractionValue', 'symbolOnRight', 'numberFormat'],
     card: ['currencyName', 'symbol'],
     lockedOnEdit: ['name'],
     form: [
@@ -1167,6 +1185,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
           'fraction',
           'fractionUnits',
           'smallestFractionValue',
+          'numberFormat',
         ],
       },
     ],
@@ -1203,13 +1222,18 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     ],
   }),
   financeBook: simple('financeBook', BookMarked, { noOwner: true }),
-  // location.json (B20-1): a tree of places, "Tất cả vị trí" at the root. ERPNext's other nine fields are map data and are not kept.
+  // location.json (B20-1): a tree of places, "Tất cả vị trí" at the root. The container flag and the coordinates are kept (add-e1); the drawn map and
+  // the `area` it gives (read only there) are not: the app has no map part.
   location: simple('location', MapPin, {
     noOwner: true,
     tree: { parent: 'parentLocation', view: 'tree' },
     columns: [{ field: 'name' }, { field: 'parentLocation' }],
     card: ['parentLocation'],
-    form: [{ rows: ['code', 'name', 'parentLocation', 'isGroup'] }],
+    form: [
+      {
+        rows: ['code', 'name', 'parentLocation', 'isContainer', 'isGroup', 'latitude', 'longitude'],
+      },
+    ],
   }),
   // asset_shift_factor.json: the name, the factor and the one default.
   assetShiftFactor: simple('assetShiftFactor', Timer, {

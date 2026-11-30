@@ -281,6 +281,10 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
   catalog('uom', 'uoms', 'stock', 'DVT', {
     // A unit that counts whole things only (cái, hộp): a quantity in it must be a whole number once orders exist.
     wholeNumber: field('wholeNumber', { type: 'boolean', default: false }),
+    // uom.json `symbol`, `common_code` (CEFACT code) and `description`; `enabled` is the catalog's own `active`.
+    symbol: field('symbol', { type: 'string', maxLength: 140 }),
+    commonCode: field('commonCode', { type: 'string', maxLength: 140 }),
+    description: field('description', { type: 'text', maxLength: 5000 }),
   }),
   catalog(
     'itemGroup',

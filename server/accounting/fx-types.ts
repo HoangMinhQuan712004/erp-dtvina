@@ -33,6 +33,23 @@ export const BG_TYPES = ['receiving', 'providing'] as const;
 
 const MONEY: readonly [number, number] = [21, 9];
 
+/**
+ * currency.json `number_format` options, in order (the first, blank, is "not set": the system default). The value is a name; the
+ * title of each is the format of Frappe it stands for (`#,###.##`), the same text in every language.
+ */
+export const NUMBER_FORMATS = [
+  'commaDot2',
+  'dotComma2',
+  'spaceDot2',
+  'spaceComma2',
+  'apostropheDot2',
+  'commaSpaceDot2',
+  'indian',
+  'commaDot3',
+  'dot0',
+  'comma0',
+] as const;
+
 const make = (
   prefix: string,
   name: string,
@@ -96,6 +113,14 @@ const currency = catalog(CURRENCY, 'currencies', ACCOUNTING_SUBSYSTEM, 'TT', {
   currencyName: make(C, 'currencyName', { type: 'string', maxLength: 140, searchable: true }),
   symbol: make(C, 'symbol', { type: 'string', maxLength: 16 }),
   symbolOnRight: make(C, 'symbolOnRight', { type: 'boolean', default: false }),
+  // currency.json `number_format`: the ten formats of Frappe (the option's title is the format itself).
+  numberFormat: make(C, 'numberFormat', {
+    type: 'choice',
+    options: NUMBER_FORMATS.map((value) => ({
+      value,
+      title: `${C}.options.numberFormat.${value}`,
+    })),
+  }),
   fraction: make(C, 'fraction', { type: 'string', maxLength: 32 }),
   fractionUnits: make(C, 'fractionUnits', { type: 'integer', min: 1 }),
   smallestFractionValue: money(C, 'smallestFractionValue', { filterable: false }),

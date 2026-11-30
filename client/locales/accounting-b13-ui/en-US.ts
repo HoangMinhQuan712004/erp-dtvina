@@ -133,3 +133,12 @@ export const b13Invoice = {
   paymentRequest: 'Payment request',
   dunning: 'Create dunning',
 };
+
+export const unreconcileScreen = {
+  new: 'New unreconcile',
+  newTitle: 'New unreconcile',
+  created: 'Unreconcile {{number}} created',
+  createFailed: 'The unreconcile could not be created.',
+  infoTab: 'Details',
+  done: 'Unreconciled',
+};

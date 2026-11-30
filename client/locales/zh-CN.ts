@@ -5,6 +5,8 @@ import * as accountingSettings from './accounting-settings/zh-CN.js';
 import * as accountingControls from './accounting-controls/zh-CN.js';
 import * as accountingDimension from './accounting-dimension/zh-CN.js';
 import * as accountingB12 from './accounting-b12/zh-CN.js';
+import * as accountingAddE1 from './accounting-add-e1/zh-CN.js';
+import * as accountingAddE3 from './accounting-add-e3/zh-CN.js';
 import * as accountingB13 from './accounting-b13/zh-CN.js';
 import * as accountingB13Ui from './accounting-b13-ui/zh-CN.js';
 import * as accountingB14 from './accounting-b14/zh-CN.js';
@@ -1397,6 +1399,7 @@ const zhCN: AppResource = {
       ...accountingB15.catalogFields,
       ...accountingB20.catalogFields,
       ...accountingB12.catalogFields,
+      ...accountingAddE1.catalogFields,
       name: '名称',
       address: '地址',
       itemGroup: '物料组',
@@ -1539,6 +1542,7 @@ const zhCN: AppResource = {
       ...accountingDimension.catalogOptions,
       ...accountingB15.catalogOptions,
       ...accountingB12.catalogOptions,
+      ...accountingAddE1.catalogOptions,
       modeType: {
         cash: '现金',
         bank: '银行',
@@ -3213,7 +3217,14 @@ const zhCN: AppResource = {
     autoRepeat: accountingB14.autoRepeat,
     subscriptionPlan: accountingB14.subscriptionPlan,
     subscription: accountingB14.subscription,
-    currency: accountingB17.currency,
+    currency: {
+      ...accountingB17.currency,
+      fields: {
+        ...accountingB17.currency.fields,
+        ...accountingAddE1.currencyFields,
+      },
+      options: accountingAddE1.currencyOptions,
+    },
     currencyField: accountingB17.currencyField,
     fx: accountingB17Ui.fx,
     invoiceFx: accountingB17Ui.invoiceFx,
@@ -3253,6 +3264,8 @@ const zhCN: AppResource = {
     assetFinanceBook: accountingB20.assetFinanceBook,
     processPaymentReconciliation: accountingB13.processPaymentReconciliation,
     dunningScreen: accountingB13Ui.dunningScreen,
+    unreconcileScreen: accountingB13Ui.unreconcileScreen,
+    accountActions: accountingAddE1.accountActions,
     paymentRequestScreen: accountingB13Ui.paymentRequestScreen,
     letterDialog: accountingB13Ui.letterDialog,
     autoReconcileScreen: accountingB13Ui.autoReconcileScreen,

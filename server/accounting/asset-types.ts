@@ -1,5 +1,5 @@
 import { ASSET_ACCOUNTING } from './asset-posting.js';
-import { catalog, treeOf } from '../catalogs/types.js';
+import { catalog, field, treeOf } from '../catalogs/types.js';
 import type {
   DocumentFieldDefinition,
   DocumentType,
@@ -261,7 +261,23 @@ const location = catalog(
   LOCATION_COLLECTION,
   ACCOUNTING_SUBSYSTEM,
   'VT',
-  {},
+  {
+    // location.json `is_container`, `latitude`, `longitude` (location.py `validate_coordinates`: within 90 and 180). The drawn map and
+    // the `area` it gives are not kept: the app has no map part.
+    isContainer: field('isContainer', { type: 'boolean', default: false }),
+    latitude: field('latitude', {
+      type: 'decimal',
+      digits: [10, 7],
+      min: -90,
+      max: 90,
+    }),
+    longitude: field('longitude', {
+      type: 'decimal',
+      digits: [10, 7],
+      min: -180,
+      max: 180,
+    }),
+  },
   undefined,
   treeOf(LOCATION),
 );

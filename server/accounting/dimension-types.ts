@@ -36,6 +36,8 @@ export const PROJECT_STATUSES = [
   'completed',
   'cancelled',
 ] as const;
+/** project.json `priority`. */
+export const PROJECT_PRIORITIES = ['low', 'medium', 'high'] as const;
 /** accounting_dimension_filter.json `allow_or_restrict`. */
 export const ALLOW_OR_RESTRICT = ['allow', 'restrict'] as const;
 
@@ -71,6 +73,18 @@ const project = catalog(PROJECT_TYPE, 'projects', ACCOUNTING_SUBSYSTEM, 'DA', {
   status: choice('status', PROJECT_STATUSES, {
     default: 'open',
     required: false,
+  }),
+  // project.json `priority` (Low, Medium, High; default Medium) and `estimated_costing`.
+  priority: {
+    ...choice('priority', PROJECT_PRIORITIES, {
+      default: 'medium',
+      required: false,
+    }),
+    filterable: false,
+  },
+  estimatedCosting: field('estimatedCosting', {
+    type: 'decimal',
+    digits: [21, 9],
   }),
   expectedStartDate: field('expectedStartDate', {
     type: 'date',

@@ -7,6 +7,8 @@ import * as accountingSettings from './accounting-settings/vi-VN.js';
 import * as accountingControls from './accounting-controls/vi-VN.js';
 import * as accountingDimension from './accounting-dimension/vi-VN.js';
 import * as accountingB12 from './accounting-b12/vi-VN.js';
+import * as accountingAddE1 from './accounting-add-e1/vi-VN.js';
+import * as accountingAddE3 from './accounting-add-e3/vi-VN.js';
 import * as accountingB13 from './accounting-b13/vi-VN.js';
 import * as accountingB13Ui from './accounting-b13-ui/vi-VN.js';
 import * as accountingB14 from './accounting-b14/vi-VN.js';
@@ -1445,6 +1447,7 @@ const viVN: AppResource = {
       ...accountingB15.catalogFields,
       ...accountingB20.catalogFields,
       ...accountingB12.catalogFields,
+      ...accountingAddE1.catalogFields,
       name: 'Tên',
       address: 'Địa chỉ',
       itemGroup: 'Nhóm hàng',
@@ -1588,6 +1591,7 @@ const viVN: AppResource = {
       ...accountingDimension.catalogOptions,
       ...accountingB15.catalogOptions,
       ...accountingB12.catalogOptions,
+      ...accountingAddE1.catalogOptions,
       modeType: {
         cash: 'Tiền mặt',
         bank: 'Ngân hàng',
@@ -3474,7 +3478,14 @@ const viVN: AppResource = {
     autoRepeat: accountingB14.autoRepeat,
     subscriptionPlan: accountingB14.subscriptionPlan,
     subscription: accountingB14.subscription,
-    currency: accountingB17.currency,
+    currency: {
+      ...accountingB17.currency,
+      fields: {
+        ...accountingB17.currency.fields,
+        ...accountingAddE1.currencyFields,
+      },
+      options: accountingAddE1.currencyOptions,
+    },
     currencyField: accountingB17.currencyField,
     fx: accountingB17Ui.fx,
     invoiceFx: accountingB17Ui.invoiceFx,
@@ -3514,6 +3525,8 @@ const viVN: AppResource = {
     assetFinanceBook: accountingB20.assetFinanceBook,
     processPaymentReconciliation: accountingB13.processPaymentReconciliation,
     dunningScreen: accountingB13Ui.dunningScreen,
+    unreconcileScreen: accountingB13Ui.unreconcileScreen,
+    accountActions: accountingAddE1.accountActions,
     paymentRequestScreen: accountingB13Ui.paymentRequestScreen,
     letterDialog: accountingB13Ui.letterDialog,
     autoReconcileScreen: accountingB13Ui.autoReconcileScreen,

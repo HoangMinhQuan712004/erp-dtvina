@@ -133,3 +133,12 @@ export const b13Invoice = {
   paymentRequest: 'Yêu cầu thanh toán',
   dunning: 'Lập phiếu nhắc nợ',
 };
+
+export const unreconcileScreen = {
+  new: 'Gỡ đối trừ mới',
+  newTitle: 'Gỡ đối trừ mới',
+  created: 'Đã tạo phiếu gỡ đối trừ {{number}}',
+  createFailed: 'Không tạo được phiếu gỡ đối trừ.',
+  infoTab: 'Chi tiết',
+  done: 'Đã gỡ',
+};

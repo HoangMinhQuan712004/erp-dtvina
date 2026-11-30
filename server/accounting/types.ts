@@ -60,6 +60,8 @@ const account = catalog(
     }),
     balanceMustBe: optionalChoice('balanceMustBe', BALANCE_NAMES.map(camelKey)),
     // The name of the report category (gd2-bao-cao.md 6.6); a ledger account without one inherits its parent's when a report reads it.
+    // account.json `include_in_gross`: a profit and loss ledger account (not a group) that the gross profit report counts.
+    includeInGross: field('includeInGross', { type: 'boolean', default: false }),
     accountCategory: field('accountCategory', {
       type: 'string',
       maxLength: 255,

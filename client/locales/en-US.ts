@@ -5,6 +5,8 @@ import * as accountingSettings from './accounting-settings/en-US.js';
 import * as accountingControls from './accounting-controls/en-US.js';
 import * as accountingDimension from './accounting-dimension/en-US.js';
 import * as accountingB12 from './accounting-b12/en-US.js';
+import * as accountingAddE1 from './accounting-add-e1/en-US.js';
+import * as accountingAddE3 from './accounting-add-e3/en-US.js';
 import * as accountingB13 from './accounting-b13/en-US.js';
 import * as accountingB13Ui from './accounting-b13-ui/en-US.js';
 import * as accountingB14 from './accounting-b14/en-US.js';
@@ -1452,6 +1454,7 @@ const enUS = {
       ...accountingB15.catalogFields,
       ...accountingB20.catalogFields,
       ...accountingB12.catalogFields,
+      ...accountingAddE1.catalogFields,
       name: 'Name',
       address: 'Address',
       itemGroup: 'Item group',
@@ -1594,6 +1597,7 @@ const enUS = {
       ...accountingDimension.catalogOptions,
       ...accountingB15.catalogOptions,
       ...accountingB12.catalogOptions,
+      ...accountingAddE1.catalogOptions,
       modeType: {
         cash: 'Cash',
         bank: 'Bank',
@@ -3487,7 +3491,14 @@ const enUS = {
     autoRepeat: accountingB14.autoRepeat,
     subscriptionPlan: accountingB14.subscriptionPlan,
     subscription: accountingB14.subscription,
-    currency: accountingB17.currency,
+    currency: {
+      ...accountingB17.currency,
+      fields: {
+        ...accountingB17.currency.fields,
+        ...accountingAddE1.currencyFields,
+      },
+      options: accountingAddE1.currencyOptions,
+    },
     currencyField: accountingB17.currencyField,
     fx: accountingB17Ui.fx,
     invoiceFx: accountingB17Ui.invoiceFx,
@@ -3527,6 +3538,8 @@ const enUS = {
     assetFinanceBook: accountingB20.assetFinanceBook,
     processPaymentReconciliation: accountingB13.processPaymentReconciliation,
     dunningScreen: accountingB13Ui.dunningScreen,
+    unreconcileScreen: accountingB13Ui.unreconcileScreen,
+    accountActions: accountingAddE1.accountActions,
     paymentRequestScreen: accountingB13Ui.paymentRequestScreen,
     letterDialog: accountingB13Ui.letterDialog,
     autoReconcileScreen: accountingB13Ui.autoReconcileScreen,

@@ -27,6 +27,7 @@ import {
   BANK_STATEMENT_ROUTE,
 } from '../accounting/bank/routes.js';
 import { AUTO_ROUTE } from '../accounting/auto-reconcile/routes.js';
+import { UNRECONCILE_ROUTE } from '../accounting/unreconcile/routes.js';
 import { DUNNING_ROUTE } from '../accounting/dunning/routes.js';
 import { REQUEST_ROUTE } from '../accounting/payment-request/routes.js';
 import { GUARANTEE_ROUTE } from '../accounting/bank-guarantee/routes.js';
@@ -212,6 +213,8 @@ function moduleRoute(module: CatalogModule): AppClientRouteDefinition {
               navigation: { title: 'catalogs.groups.accountingTools' },
               children: [
                 RECONCILIATION_ROUTE,
+                // ERPNext's Reconciliation card lists Unreconcile Payment beside the reconciliation tool.
+                UNRECONCILE_ROUTE,
                 AUTO_ROUTE,
                 REPOST_ACCOUNTING_ROUTE,
                 REPOST_PAYMENT_ROUTE,

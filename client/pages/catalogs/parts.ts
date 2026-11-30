@@ -194,6 +194,8 @@ export const CATALOG_PARTS: Partial<Record<CatalogKey, CatalogParts>> = {
     Lines: linesFor('purchaseTaxesAndChargesTemplate', PURCHASE_TAXES_SPEC),
   },
   itemTaxTemplate: { Lines: linesFor('itemTaxTemplate', ITEM_TAX_SPEC) },
+  // account.js: the Actions menu (merge, update name / number, convert to or from a group).
+  account: { Actions: AccountActions },
   accountCategory: {},
   // The rows of a report template, with "Kiểm trước" and "Xem trước" over them.
   financialReportTemplate: { Lines: TemplateRowLines },

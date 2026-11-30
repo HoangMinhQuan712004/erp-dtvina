@@ -133,3 +133,12 @@ export const b13Invoice = {
   paymentRequest: '付款请求',
   dunning: '创建催款单',
 };
+
+export const unreconcileScreen = {
+  new: '新建取消核销',
+  newTitle: '新建取消核销',
+  created: '已创建取消核销 {{number}}',
+  createFailed: '无法创建取消核销。',
+  infoTab: '详情',
+  done: '已取消核销',
+};
