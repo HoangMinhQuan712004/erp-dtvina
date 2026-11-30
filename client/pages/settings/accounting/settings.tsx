@@ -75,6 +75,9 @@ const SWITCHES = new Set([
   'subscriptionProrate',
   'allowStale',
   'allowMultiCurrencyInvoicesAgainstSinglePartyAccount',
+  'automaticallyProcessDeferredAccountingEntry',
+  'bookDeferredEntriesViaJournalEntry',
+  'submitJournalEntries',
 ]);
 const ROLES = new Set([
   'creditController',
@@ -415,6 +418,34 @@ export default function AccountingAccountsSettingsPage(): ReactElement {
         />
       );
     }
+    if (name === 'bookDeferredEntriesBasedOn') {
+      const keys = ['days', 'months'] as const;
+      const picked = keys.find((key) => key === asText(value(name))) ?? 'days';
+      const was = keys.find((key) => key === asText(current?.[name]));
+      return (
+        <ChoiceSettingRow<(typeof keys)[number]>
+          key={name}
+          id={name}
+          controlId='settings-bookDeferredEntriesBasedOn'
+          label={label(name)}
+          hint={settingsHint(t, name)}
+          value={picked}
+          readOnly={!canUpdate}
+          changed={form.changed(name)}
+          {...(was
+            ? { previous: t(`accounting.settings.deferredBasis.${was}.label`) }
+            : {})}
+          error={error(name)}
+          {...explainProps(name)}
+          choices={keys.map((key) => ({
+            value: key,
+            label: t(`accounting.settings.deferredBasis.${key}.label`),
+            description: t(`accounting.settings.deferredBasis.${key}.description`),
+          }))}
+          onChange={(next) => set(name, next)}
+        />
+      );
+    }
     if (name === 'exchangeGainLossPostingDate') {
       const keys = ['invoice', 'payment', 'reconciliationDate'] as const;
       const now = asText(value(name));
@@ -555,7 +586,11 @@ export default function AccountingAccountsSettingsPage(): ReactElement {
     // The role that bypasses the overdue block shows only while the block is on, in a band under its switch.
     const out: ReactElement[] = [];
     for (const name of group.rows) {
-      if (name === 'roleAllowedToBypassOverdueBilling' || name === 'staleDays')
+      if (
+        name === 'roleAllowedToBypassOverdueBilling' ||
+        name === 'staleDays' ||
+        name === 'submitJournalEntries'
+      )
         continue;
       const row = rowFor(name);
       if (row) out.push(row);
@@ -568,6 +603,17 @@ export default function AccountingAccountsSettingsPage(): ReactElement {
             open={value('allowStale') !== true}
           >
             {rowFor('staleDays')}
+          </RevealRows>,
+        );
+      // accounts_settings.json: `submit_journal_entries` depends on `book_deferred_entries_via_journal_entry`.
+      if (name === 'bookDeferredEntriesViaJournalEntry')
+        out.push(
+          <RevealRows
+            key='submitJournal'
+            caption={t('accounting.settings.revealSubmitJournal')}
+            open={value('bookDeferredEntriesViaJournalEntry') === true}
+          >
+            {rowFor('submitJournalEntries')}
           </RevealRows>,
         );
       if (name === 'enableOverdueBillingThreshold')

@@ -2,6 +2,8 @@ export const messages = {
   groups: {
     contact: 'Contact and address',
     notes: 'Notes',
+    fixedAsset: 'Fixed asset',
+    deferred: 'Deferral over periods',
     hold: 'Hold on transactions',
     international: 'International numbers',
   },

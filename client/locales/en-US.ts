@@ -1587,6 +1587,12 @@ const enUS = {
       notApplicable: 'Not applicable',
       isPurchaseItem: 'Allow purchase',
       isSalesItem: 'Allow sales',
+      enableDeferredRevenue: 'Defer revenue',
+      noOfMonths: 'Months to defer revenue',
+      enableDeferredExpense: 'Defer expense',
+      noOfMonthsExp: 'Months to defer expense',
+      deferredRevenueAccount: 'Deferred revenue account',
+      deferredExpenseAccount: 'Deferred expense account',
       defaultDiscountAccount: 'Default discount account',
       buyingCostCenter: 'Buying cost center',
       defaultSupplier: 'Default supplier',
@@ -3704,6 +3710,7 @@ const enUS = {
         reconcile: 'Automatic reconciliation',
         bank: 'Bank reconciliation',
         subscription: 'Subscriptions',
+        deferred: 'Deferral over periods',
       },
       fields: {
         checkSupplierInvoiceUniqueness:

@@ -3,6 +3,8 @@ export const messages = {
   groups: {
     contact: 'Liên hệ và địa chỉ',
     notes: 'Ghi chú',
+    fixedAsset: 'Tài sản cố định',
+    deferred: 'Phân bổ nhiều kỳ',
     hold: 'Tạm giữ giao dịch',
     international: 'Số quốc tế',
   },

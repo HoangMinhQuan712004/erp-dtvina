@@ -5,6 +5,11 @@ const accountChange =
 
 export const company = {
   groups: {
+    deferred: {
+      title: 'Deferral over periods',
+      short: 'Deferral',
+      description: 'The holding accounts used when the item and its group name none.',
+    },
     budget: {
       title: 'Budget',
       short: 'Budget',
@@ -53,6 +58,8 @@ export const company = {
     },
   },
   labels: {
+    defaultDeferredRevenueAccount: 'Deferred revenue account',
+    defaultDeferredExpenseAccount: 'Deferred expense account',
     exceptionBudgetApproverRole: 'Exception budget approver role',
     exchangeGainAccount: 'Exchange gain account',
     exchangeLossAccount: 'Exchange loss account',
@@ -75,6 +82,8 @@ export const company = {
     defaultAdvancePaidAccount: 'Advances paid to suppliers account',
   },
   hints: {
+    defaultDeferredRevenueAccount: 'Holds money taken before the service is given, until it is released to revenue.',
+    defaultDeferredExpenseAccount: 'Holds money paid before the service is used, until it is released to expense.',
     exceptionBudgetApproverRole: 'People with this role can still approve a voucher that goes over a budget set to Stop; they only get a warning.',
     exchangeGainAccount: 'Income or Expense root. Takes the gain when a payment settles at a different rate than the invoice.',
     exchangeLossAccount: 'Income or Expense root. Takes the loss when a payment settles at a different rate than the invoice.',
@@ -157,6 +166,7 @@ export const company = {
 
 export const settings = {
   groupDescriptions: {
+    deferred: 'How revenue and expense paid in advance are booked into their periods.',
     currency: 'Stale rates and the date of exchange gain or loss.',
     subscription:
       'When a subscription counts as unpaid and how a mid-period plan change is charged.',
@@ -170,6 +180,7 @@ export const settings = {
     reconcile: 'Match payments and invoices in the background.',
   },
   groupShort: {
+    deferred: 'Deferral',
     currency: 'Foreign currency',
     subscription: 'Subscriptions',
     bank: 'Bank reconciliation',
@@ -223,12 +234,17 @@ export const settings = {
       'The limits are days in increasing order, such as 30, 60, 90, 120. Limit {{n}} is not larger than the one before.',
     empty: 'Enter at least one limit.',
   },
+  deferredBasis: {
+    days: { label: 'Days', description: 'Each month takes the share of the service days that fall in it.' },
+    months: { label: 'Months', description: 'Each month takes an equal share by the months of the service.' },
+  },
   postingDate: {
     invoice: { label: 'Invoice date', description: 'The gain or loss journal takes the invoice date.' },
     payment: { label: 'Payment date', description: 'The gain or loss journal takes the payment date.' },
     reconciliationDate: { label: 'Reconciliation date', description: 'The gain or loss journal takes the reconciliation date.' },
   },
   revealStale: 'Shown because "Allow stale exchange rates" is off.',
+  revealSubmitJournal: 'Shown because “Book through a journal entry” is on.',
   remarksUnit: 'characters',
   secondsUnit: 'seconds',
   minutesUnit: 'minutes',
@@ -248,6 +264,10 @@ export const settings = {
     subscriptionGracePeriod: 'Grace days after the due date',
     subscriptionCancelAfterGrace:
       'Cancel a subscription after the grace period',
+    automaticallyProcessDeferredAccountingEntry: 'Book due periods on their own',
+    bookDeferredEntriesBasedOn: 'Split the amount by',
+    bookDeferredEntriesViaJournalEntry: 'Book through a journal entry',
+    submitJournalEntries: 'Approve deferral journal entries',
     subscriptionProrate: 'Prorate when the plan changes',
     previewMode: 'Check the entries when saving a draft',
   },
@@ -260,6 +280,10 @@ export const settings = {
       'A subscription becomes unpaid when its invoice is overdue by more than this many days, 0 to 365.',
     subscriptionCancelAfterGrace:
       'When on, an unpaid subscription past the grace period is cancelled instead of staying unpaid.',
+    automaticallyProcessDeferredAccountingEntry: 'On: at the end of each month the system books the month just ended. Off: an accountant makes a “Process deferral” document.',
+    bookDeferredEntriesBasedOn: 'How the amount of an invoice is split over the months of its service.',
+    bookDeferredEntriesViaJournalEntry: 'On: each period is a journal entry. Off: it goes straight to the ledger under the invoice.',
+    submitJournalEntries: 'On: the deferral journal entries are approved at once. Off: they stay drafts for review.',
     subscriptionProrate:
       'When a plan changes mid-period, the new plan is charged for the days left in the period.',
     previewMode:
@@ -339,6 +363,12 @@ export const search = {
     allowMultiCurrencyInvoicesAgainstSinglePartyAccount: 'foreign currency, party account, receivable',
     subscriptionGracePeriod: 'subscription, grace, unpaid, overdue, days',
     subscriptionCancelAfterGrace: 'subscription, auto cancel, grace, unpaid',
+    automaticallyProcessDeferredAccountingEntry: 'deferral, deferred revenue, prepaid expense, automatic',
+    bookDeferredEntriesBasedOn: 'deferral, days, months, split',
+    bookDeferredEntriesViaJournalEntry: 'deferral, journal entry',
+    submitJournalEntries: 'deferral, journal entry, approve',
+    defaultDeferredRevenueAccount: 'deferral, deferred revenue, 3387',
+    defaultDeferredExpenseAccount: 'deferral, prepaid expense, 242, 142',
     subscriptionProrate: 'subscription, plan change, prorate, mid-period',
     defaultReceivableAccount: 'debt, receivable, customer owes, 131',
     defaultPayableAccount: 'debt, payable, owed to supplier, 331',
@@ -784,6 +814,34 @@ export const explain = {
       'Takes effect at the next scan. A cancelled subscription can be restarted.',
     example:
       'On: a subscription unpaid beyond 3 grace days is cancelled and makes no invoice next period.',
+  },
+  defaultDeferredRevenueAccount: {
+    use: 'The liability account that holds money taken before the service is given, until it is released to revenue. A sales invoice row with deferral on takes it when its item and group name no account.',
+    example: 'A 12-month service sold for 36,000,000: Cr 3387 (deferred revenue) 36,000,000; each month Dr 3387, Cr 511 for 3,000,000.',
+  },
+  defaultDeferredExpenseAccount: {
+    use: 'The asset account that holds money paid before the service is used, until it is released to expense. A purchase invoice row with deferral on takes it when its item and group name no account.',
+    example: 'A 12-month insurance bought for 12,000,000: Dr 242 (prepaid expense) 12,000,000; each month Dr 642, Cr 242 for 1,000,000.',
+  },
+  automaticallyProcessDeferredAccountingEntry: {
+    use: 'On: at the end of each month the system makes a “Process deferral” document for the month just ended and books the periods that are due. Off: periods are booked only when an accountant makes that document or presses “Run now”.',
+    change: 'Applies from the next sweep. Periods already booked do not change.',
+    example: 'On: on 1 December the system books November for every invoice that still has an open period.',
+  },
+  bookDeferredEntriesBasedOn: {
+    use: 'How a row of an invoice is split over the months of its service: by the service days that fall in each month, or equally by months.',
+    change: 'Applies to periods booked from now on. Booked periods do not change.',
+    example: '36,000,000 from 1 Jan to 31 Dec: by days January takes 3,057,534 (31 of 365 days); by months each month takes 3,000,000.',
+  },
+  bookDeferredEntriesViaJournalEntry: {
+    use: 'On: each period becomes a journal entry listed with the others. Off: it goes straight to the ledger, linked to the invoice.',
+    change: 'Applies to periods booked from now on. Booked periods keep their way.',
+    example: 'On: January of an invoice is a journal entry Dr 3387, Cr 511 that an accountant can open.',
+  },
+  submitJournalEntries: {
+    use: 'Only there while “Book through a journal entry” is on. On: the journal entries are approved at once. Off: they stay drafts for an accountant to review and approve.',
+    change: 'Applies to entries made from now on. Entries already made do not change.',
+    example: 'Off: the January entry stays a draft and the revenue is not in reports until it is approved.',
   },
   subscriptionProrate: {
     use: 'When a subscription changes plan mid-period, the new plan is charged for the rest of the period, not the whole one.',

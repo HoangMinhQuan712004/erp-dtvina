@@ -5,6 +5,11 @@ const accountChange =
 
 export const company = {
   groups: {
+    deferred: {
+      title: '跨期摊销',
+      short: '跨期摊销',
+      description: '物料及其分组未设置科目时使用的递延科目。',
+    },
     budget: {
       title: '预算',
       short: '预算',
@@ -47,6 +52,8 @@ export const company = {
     },
   },
   labels: {
+    defaultDeferredRevenueAccount: '递延收入科目',
+    defaultDeferredExpenseAccount: '递延费用科目',
     exceptionBudgetApproverRole: '可超预算的角色',
     exchangeGainAccount: '汇兑收益科目',
     exchangeLossAccount: '汇兑损失科目',
@@ -69,6 +76,8 @@ export const company = {
     defaultAdvancePaidAccount: '预付账款科目',
   },
   hints: {
+    defaultDeferredRevenueAccount: '服务提供前已收的款项，在摊销转入收入前存放于此。',
+    defaultDeferredExpenseAccount: '服务使用前已付的款项，在摊销转入费用前存放于此。',
     exceptionBudgetApproverRole: '拥有此角色的人仍可审批超出“停止”预算的凭证，只会收到警告。',
     exchangeGainAccount: '收入或费用类。收付款汇率与发票汇率不同时记入收益。',
     exchangeLossAccount: '收入或费用类。收付款汇率与发票汇率不同时记入损失。',
@@ -141,6 +150,7 @@ export const company = {
 
 export const settings = {
   groupDescriptions: {
+    deferred: '预收收入和预付费用如何自动记入各期。',
     currency: '过期汇率与汇兑损益日期。',
     subscription: '订阅何时算未付，以及期中换方案如何计费。',
     bank: '将银行交易与账簿凭证匹配：往来方匹配、规则和转账。',
@@ -151,6 +161,7 @@ export const settings = {
     reconcile: '在后台自动核销付款和发票。',
   },
   groupShort: {
+    deferred: '跨期摊销',
     currency: '外币',
     subscription: '订阅',
     bank: '银行对账',
@@ -203,12 +214,17 @@ export const settings = {
       '界限必须是递增的天数，例如 30, 60, 90, 120。界限 {{n}} 没有大于前一个。',
     empty: '至少输入一个界限。',
   },
+  deferredBasis: {
+    days: { label: '按天数', description: '每月按服务天数落在该月的比例取得金额。' },
+    months: { label: '按月数', description: '每月按服务月数平均取得金额。' },
+  },
   postingDate: {
     invoice: { label: '发票日期', description: '汇兑损益分录取发票日期。' },
     payment: { label: '付款日期', description: '汇兑损益分录取付款日期。' },
     reconciliationDate: { label: '核销日期', description: '汇兑损益分录取核销日期。' },
   },
   revealStale: '因“允许使用过期汇率”已关闭而显示。',
+  revealSubmitJournal: '因“通过会计凭证入账”已开启而显示。',
   remarksUnit: '字符',
   secondsUnit: '秒',
   minutesUnit: '分钟',
@@ -227,6 +243,10 @@ export const settings = {
     allowMultiCurrencyInvoicesAgainstSinglePartyAccount: '允许多币种发票使用单一往来科目',
     subscriptionGracePeriod: '到期后宽限天数',
     subscriptionCancelAfterGrace: '宽限期过后取消订阅',
+    automaticallyProcessDeferredAccountingEntry: '自动入账到期的摊销期间',
+    bookDeferredEntriesBasedOn: '按以下方式分摊金额',
+    bookDeferredEntriesViaJournalEntry: '通过会计凭证入账',
+    submitJournalEntries: '自动审核摊销会计凭证',
     subscriptionProrate: '换方案时按比例计费',
     previewMode: '保存草稿时检查分录',
   },
@@ -239,6 +259,10 @@ export const settings = {
       '发票逾期超过此天数，订阅变为未付，范围 0 到 365。',
     subscriptionCancelAfterGrace:
       '开启后，未付超过宽限期的订阅会自动取消，而不是一直保持未付。',
+    automaticallyProcessDeferredAccountingEntry: '开启：每月结束时系统自动入账刚结束的月份；关闭：由会计创建“摊销运行”单据。',
+    bookDeferredEntriesBasedOn: '把发票金额分摊到服务期间各月的方式。',
+    bookDeferredEntriesViaJournalEntry: '开启：每期生成一张会计凭证；关闭：直接记入总账并关联发票。',
+    submitJournalEntries: '开启：摊销会计凭证立即审核；关闭：保留为草稿供复核。',
     subscriptionProrate: '期中换方案时，新方案按本期剩余天数计费。',
     previewMode: '保存草稿时试生成分录并立即报错，不会过账。',
     roundRowWiseTax: '先对每行的税取整，再相加。',
@@ -301,6 +325,12 @@ export const search = {
     allowMultiCurrencyInvoicesAgainstSinglePartyAccount: '外币,往来科目,应收',
     subscriptionGracePeriod: '订阅, 宽限, 未付, 逾期, 天数',
     subscriptionCancelAfterGrace: '订阅, 自动取消, 宽限, 未付',
+    automaticallyProcessDeferredAccountingEntry: '摊销, 递延收入, 预付费用, 自动',
+    bookDeferredEntriesBasedOn: '摊销, 天数, 月数, 分摊',
+    bookDeferredEntriesViaJournalEntry: '摊销, 会计凭证',
+    submitJournalEntries: '摊销, 会计凭证, 审核',
+    defaultDeferredRevenueAccount: '摊销, 递延收入, 3387',
+    defaultDeferredExpenseAccount: '摊销, 预付费用, 242, 142',
     subscriptionProrate: '订阅, 换方案, 按比例, 期中',
     defaultReceivableAccount: '往来, 应收, 客户欠款, 131',
     defaultPayableAccount: '往来, 应付, 欠供应商, 331',
@@ -698,6 +728,34 @@ export const explain = {
     use: '未付超过宽限期的订阅会自动取消，而不是保持未付。',
     change: '从下次扫描起生效。已取消的订阅可以重新启动。',
     example: '开启：未付超过 3 天宽限的订阅自动取消，下一周期不再开票。',
+  },
+  defaultDeferredRevenueAccount: {
+    use: '存放服务提供前已收款项的负债科目，直到摊销转入收入。物料及其分组未设置科目时，开启摊销的销售发票行使用此科目。',
+    example: '销售 12 个月服务 36,000,000：贷 3387（递延收入）36,000,000；每月借 3387、贷 511 共 3,000,000。',
+  },
+  defaultDeferredExpenseAccount: {
+    use: '存放服务使用前已付款项的资产科目，直到摊销转入费用。物料及其分组未设置科目时，开启摊销的采购发票行使用此科目。',
+    example: '采购 12 个月保险 12,000,000：借 242（预付费用）12,000,000；每月借 642、贷 242 共 1,000,000。',
+  },
+  automaticallyProcessDeferredAccountingEntry: {
+    use: '开启：每月结束时系统为刚结束的月份创建“摊销运行”并入账到期期间；关闭：仅在会计创建该单据或点击“立即运行”时入账。',
+    change: '从下一次扫描起生效，已入账的期间不变。',
+    example: '开启：12 月 1 日系统为所有仍有未入账期间的发票入账 11 月。',
+  },
+  bookDeferredEntriesBasedOn: {
+    use: '把发票行金额分摊到服务期间各月的方式：按落在各月的服务天数，或按月数平均。',
+    change: '对此后入账的期间生效，已入账期间不变。',
+    example: '36,000,000 自 1 月 1 日至 12 月 31 日：按天数，1 月为 3,057,534（365 天中的 31 天）；按月数，每月 3,000,000。',
+  },
+  bookDeferredEntriesViaJournalEntry: {
+    use: '开启：每期成为一张会计凭证，与其他凭证一同列出；关闭：直接记入总账并关联发票。',
+    change: '对此后入账的期间生效，已入账期间保持原方式。',
+    example: '开启：发票 1 月是一张借 3387、贷 511 的会计凭证，会计可打开查看。',
+  },
+  submitJournalEntries: {
+    use: '仅在“通过会计凭证入账”开启时出现。开启：凭证立即审核；关闭：保留为草稿，由会计复核后审核。',
+    change: '对此后创建的凭证生效，已创建的不变。',
+    example: '关闭：1 月凭证保持草稿，审核前收入不进入报表。',
   },
   subscriptionProrate: {
     use: '订阅期中换方案时，新方案只按本期剩余部分计费，而不是整期。',

@@ -86,6 +86,9 @@ export const FILTERS: Readonly<Record<string, AccountFilter>> = {
   exchangeGainAccount: { rootType: ['income', 'expense'] },
   exchangeLossAccount: { rootType: ['income', 'expense'] },
   unrealizedExchangeGainLossAccount: { rootType: ['income', 'expense'] },
+  // company.js 305 to 306: no filter but a ledger account (the holding account is a balance sheet one by use, not by rule).
+  defaultDeferredRevenueAccount: {},
+  defaultDeferredExpenseAccount: {},
 };
 
 const FREQUENCIES = ['daily', 'weekly', 'monthly'] as const;

@@ -2,6 +2,8 @@ export const messages = {
   groups: {
     contact: '联系方式和地址',
     notes: '备注',
+    fixedAsset: '固定资产',
+    deferred: '跨期摊销',
     hold: '暂停交易',
     international: '国际账号',
   },

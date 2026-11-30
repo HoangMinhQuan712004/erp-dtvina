@@ -1,6 +1,7 @@
 import {
   Building2,
   Calculator,
+  CalendarClock,
   Coins,
   CreditCard,
   FileText,
@@ -107,6 +108,13 @@ export const COMPANY_GROUPS: readonly FieldGroup[] = [
     icon: PiggyBank,
     rows: ['exceptionBudgetApproverRole'],
   },
+  // B19 (company.json "Deferred Accounting"): the holding accounts a deferred row takes when its item and group name none.
+  {
+    id: 'deferred',
+    tone: 'indigo',
+    icon: CalendarClock,
+    rows: ['defaultDeferredRevenueAccount', 'defaultDeferredExpenseAccount'],
+  },
 ];
 
 export const SETTINGS_GROUPS: readonly FieldGroup[] = [
@@ -202,6 +210,18 @@ export const SETTINGS_GROUPS: readonly FieldGroup[] = [
       'allowMultiCurrencyInvoicesAgainstSinglePartyAccount',
     ],
   },
+  // B19 (accounts_settings.json "Deferred Accounting Settings"): `submitJournalEntries` shows under its parent switch only.
+  {
+    id: 'deferred',
+    tone: 'indigo',
+    icon: CalendarClock,
+    rows: [
+      'automaticallyProcessDeferredAccountingEntry',
+      'bookDeferredEntriesBasedOn',
+      'bookDeferredEntriesViaJournalEntry',
+      'submitJournalEntries',
+    ],
+  },
 ];
 
 /** The rows that name an account, a cost centre or a payment terms template, by the catalog they pick from. */
@@ -227,6 +247,8 @@ export const LINK_KINDS: Readonly<
   exchangeGainAccount: 'account',
   exchangeLossAccount: 'account',
   unrealizedExchangeGainLossAccount: 'account',
+  defaultDeferredRevenueAccount: 'account',
+  defaultDeferredExpenseAccount: 'account',
 };
 
 /** The ledger accounts a company field takes; the others take any ledger account. */

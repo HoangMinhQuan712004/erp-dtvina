@@ -10,6 +10,11 @@ const accountChange =
 
 export const company = {
   groups: {
+    deferred: {
+      title: 'Phân bổ nhiều kỳ',
+      short: 'Phân bổ nhiều kỳ',
+      description: 'Tài khoản chờ phân bổ khi mặt hàng và nhóm hàng không đặt tài khoản riêng.',
+    },
     budget: {
       title: 'Ngân sách',
       short: 'Ngân sách',
@@ -59,6 +64,8 @@ export const company = {
   },
   /** The label of a row: the field's name without the word "mặc định" every row would repeat. */
   labels: {
+    defaultDeferredRevenueAccount: 'Tài khoản doanh thu chờ phân bổ',
+    defaultDeferredExpenseAccount: 'Tài khoản chi phí chờ phân bổ',
     exceptionBudgetApproverRole: 'Vai trò được vượt ngân sách',
     exchangeGainAccount: 'Tài khoản lãi tỷ giá',
     exchangeLossAccount: 'Tài khoản lỗ tỷ giá',
@@ -81,6 +88,8 @@ export const company = {
     defaultAdvancePaidAccount: 'Tài khoản trả trước cho người bán',
   },
   hints: {
+    defaultDeferredRevenueAccount: 'Giữ tiền đã thu trước cho dịch vụ chưa cung cấp, tới khi được phân bổ vào doanh thu.',
+    defaultDeferredExpenseAccount: 'Giữ tiền đã trả trước cho dịch vụ chưa dùng, tới khi được phân bổ vào chi phí.',
     exceptionBudgetApproverRole: 'Người giữ vai trò này vẫn duyệt được chứng từ làm vượt ngân sách đặt "Dừng"; họ chỉ nhận cảnh báo.',
     exchangeGainAccount: 'Gốc Doanh thu hoặc Chi phí. Ghi lãi khi thu, trả tiền ở tỷ giá khác tỷ giá hoá đơn.',
     exchangeLossAccount: 'Gốc Doanh thu hoặc Chi phí. Ghi lỗ khi thu, trả tiền ở tỷ giá khác tỷ giá hoá đơn.',
@@ -160,6 +169,7 @@ export const company = {
 
 export const settings = {
   groupDescriptions: {
+    deferred: 'Cách ghi tự động doanh thu, chi phí trả trước vào từng kỳ.',
     currency: 'Tỷ giá cũ và ngày ghi lãi lỗ tỷ giá.',
     subscription:
       'Khi nào thuê bao bị coi là chưa trả và cách tính tiền khi đổi gói giữa kỳ.',
@@ -171,6 +181,7 @@ export const settings = {
     reconcile: 'Tự đối trừ thanh toán và hoá đơn trong nền.',
   },
   groupShort: {
+    deferred: 'Phân bổ nhiều kỳ',
     currency: 'Ngoại tệ',
     subscription: 'Thuê bao',
     bank: 'Đối chiếu ngân hàng',
@@ -223,12 +234,17 @@ export const settings = {
       'Các mốc phải là số ngày tăng dần, ví dụ 30, 60, 90, 120. Mốc {{n}} chưa lớn hơn mốc trước.',
     empty: 'Nhập ít nhất một mốc.',
   },
+  deferredBasis: {
+    days: { label: 'Số ngày', description: 'Mỗi tháng nhận phần theo số ngày dịch vụ nằm trong tháng đó.' },
+    months: { label: 'Số tháng', description: 'Mỗi tháng nhận phần bằng nhau, tính theo số tháng của kỳ dịch vụ.' },
+  },
   postingDate: {
     invoice: { label: 'Ngày hoá đơn', description: 'Phiếu lãi lỗ lấy ngày của hoá đơn.' },
     payment: { label: 'Ngày thanh toán', description: 'Phiếu lãi lỗ lấy ngày của phiếu thanh toán.' },
     reconciliationDate: { label: 'Ngày đối trừ', description: 'Phiếu lãi lỗ lấy ngày đối trừ.' },
   },
   revealStale: 'Hiện vì đang tắt “Cho dùng tỷ giá cũ”.',
+  revealSubmitJournal: 'Hiện vì đang bật “Ghi qua phiếu kế toán”.',
   remarksUnit: 'ký tự',
   secondsUnit: 'giây',
   minutesUnit: 'phút',
@@ -247,6 +263,10 @@ export const settings = {
     allowMultiCurrencyInvoicesAgainstSinglePartyAccount: 'Cho hoá đơn nhiều tiền tệ trên một tài khoản đối tác',
     subscriptionGracePeriod: 'Số ngày gia hạn sau hạn thanh toán',
     subscriptionCancelAfterGrace: 'Huỷ thuê bao khi quá thời gian gia hạn',
+    automaticallyProcessDeferredAccountingEntry: 'Tự ghi các kỳ phân bổ đã đến hạn',
+    bookDeferredEntriesBasedOn: 'Chia số tiền các kỳ theo',
+    bookDeferredEntriesViaJournalEntry: 'Ghi qua phiếu kế toán',
+    submitJournalEntries: 'Tự duyệt phiếu kế toán phân bổ',
     subscriptionProrate: 'Tính tiền theo tỷ lệ khi đổi gói',
     previewMode: 'Kiểm bút toán ngay khi lưu nháp',
   },
@@ -260,6 +280,10 @@ export const settings = {
       'Thuê bao thành chưa trả khi hoá đơn quá hạn quá số ngày này, từ 0 đến 365.',
     subscriptionCancelAfterGrace:
       'Khi bật, thuê bao chưa trả quá thời gian gia hạn thì tự huỷ thay vì để chưa trả.',
+    automaticallyProcessDeferredAccountingEntry: 'Bật thì hết mỗi tháng hệ thống tự ghi kỳ vừa qua; tắt thì kế toán lập chứng từ “Chạy phân bổ”.',
+    bookDeferredEntriesBasedOn: 'Cách chia số tiền của hoá đơn ra từng tháng của kỳ dịch vụ.',
+    bookDeferredEntriesViaJournalEntry: 'Bật thì mỗi kỳ là một phiếu kế toán; tắt thì ghi thẳng vào sổ cái, dưới hoá đơn.',
+    submitJournalEntries: 'Bật thì phiếu kế toán phân bổ được duyệt luôn; tắt thì để nháp cho kế toán xem.',
     subscriptionProrate:
       'Khi đổi gói giữa kỳ, tiền của gói mới tính theo số ngày còn lại của kỳ.',
     previewMode: 'Lưu nháp là dựng thử bút toán và báo lỗi ngay, chưa ghi sổ.',
@@ -339,6 +363,12 @@ export const search = {
     allowMultiCurrencyInvoicesAgainstSinglePartyAccount: 'ngoại tệ, tài khoản đối tác, phải thu',
     subscriptionGracePeriod: 'thuê bao, gia hạn, chưa trả, quá hạn, số ngày',
     subscriptionCancelAfterGrace: 'thuê bao, huỷ tự động, gia hạn, chưa trả',
+    automaticallyProcessDeferredAccountingEntry: 'phân bổ, trả trước, doanh thu chờ phân bổ, tự động, chi phí trả trước',
+    bookDeferredEntriesBasedOn: 'phân bổ, ngày, tháng, chia kỳ',
+    bookDeferredEntriesViaJournalEntry: 'phân bổ, phiếu kế toán, bút toán',
+    submitJournalEntries: 'phân bổ, phiếu kế toán, duyệt',
+    defaultDeferredRevenueAccount: 'phân bổ, doanh thu chờ phân bổ, nhận trước, 3387',
+    defaultDeferredExpenseAccount: 'phân bổ, chi phí trả trước, 242, 142',
     subscriptionProrate: 'thuê bao, đổi gói, tỷ lệ, giữa kỳ',
     defaultReceivableAccount: 'công nợ, phải thu, khách nợ, 131',
     defaultPayableAccount: 'công nợ, phải trả, nợ người bán, 331',
@@ -780,6 +810,34 @@ export const explain = {
     change: 'Có hiệu lực từ lần quét sau. Thuê bao đã huỷ khởi động lại được.',
     example:
       'Bật: thuê bao chưa trả quá 3 ngày gia hạn tự huỷ, không lập hoá đơn kỳ sau.',
+  },
+  defaultDeferredRevenueAccount: {
+    use: 'Tài khoản nợ phải trả giữ khoản tiền đã thu trước cho dịch vụ chưa cung cấp, tới khi được phân bổ vào doanh thu. Dòng hoá đơn bán có bật phân bổ mà mặt hàng và nhóm hàng không đặt tài khoản riêng thì lấy tài khoản này.',
+    example: 'Hoá đơn bán dịch vụ 12 tháng giá 36.000.000: Có 3387 (doanh thu chờ phân bổ) 36.000.000; mỗi tháng chuyển Nợ 3387, Có 511 phần 3.000.000.',
+  },
+  defaultDeferredExpenseAccount: {
+    use: 'Tài khoản tài sản giữ khoản đã trả trước cho dịch vụ chưa dùng, tới khi được phân bổ vào chi phí. Dòng hoá đơn mua có bật phân bổ mà mặt hàng và nhóm hàng không đặt tài khoản riêng thì lấy tài khoản này.',
+    example: 'Hoá đơn mua bảo hiểm 12 tháng giá 12.000.000: Nợ 242 (chi phí trả trước) 12.000.000; mỗi tháng chuyển Nợ 642, Có 242 phần 1.000.000.',
+  },
+  automaticallyProcessDeferredAccountingEntry: {
+    use: 'Bật thì hết mỗi tháng hệ thống tự lập chứng từ “Chạy phân bổ” cho tháng vừa qua và ghi các kỳ đã đến hạn; tắt thì chỉ ghi khi kế toán lập chứng từ “Chạy phân bổ” hoặc bấm “Chạy ngay”.',
+    change: 'Áp dụng từ lần quét kế tiếp. Các kỳ đã ghi không đổi.',
+    example: 'Bật: sang ngày 1/12 hệ thống ghi kỳ tháng 11 của mọi hoá đơn còn kỳ chưa ghi.',
+  },
+  bookDeferredEntriesBasedOn: {
+    use: 'Cách chia số tiền của một dòng hoá đơn ra từng tháng của kỳ dịch vụ: theo số ngày dịch vụ nằm trong tháng, hoặc chia đều theo số tháng.',
+    change: 'Áp dụng cho các kỳ ghi từ giờ. Kỳ đã ghi không đổi.',
+    example: 'Dịch vụ 36.000.000 từ 1/1 đến 31/12: theo ngày, tháng 1 nhận 3.057.534 (31 ngày trên 365); theo tháng, mỗi tháng nhận 3.000.000.',
+  },
+  bookDeferredEntriesViaJournalEntry: {
+    use: 'Bật thì mỗi kỳ phân bổ thành một phiếu kế toán nằm trong danh sách phiếu; tắt thì ghi thẳng vào sổ cái, gắn với hoá đơn.',
+    change: 'Áp dụng cho các kỳ ghi từ giờ. Kỳ đã ghi giữ cách ghi cũ.',
+    example: 'Bật: kỳ tháng 1 của hoá đơn là phiếu kế toán Nợ 3387, Có 511 để kế toán mở xem.',
+  },
+  submitJournalEntries: {
+    use: 'Chỉ có khi “Ghi qua phiếu kế toán” đang bật. Bật thì phiếu phân bổ được duyệt luôn, tắt thì để nháp cho kế toán xem rồi duyệt.',
+    change: 'Áp dụng cho phiếu lập từ giờ. Phiếu đã lập không đổi.',
+    example: 'Tắt: phiếu kỳ tháng 1 nằm ở nháp, doanh thu chưa lên báo cáo tới khi kế toán duyệt.',
   },
   subscriptionProrate: {
     use: 'Khi thuê bao đổi gói giữa kỳ, tiền của gói mới tính theo phần kỳ còn lại thay vì cả kỳ.',

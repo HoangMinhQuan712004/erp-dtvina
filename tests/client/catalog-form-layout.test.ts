@@ -28,7 +28,8 @@ const BEFORE: Record<string, string[]> = {
   warehouse: ["address", "code", "name"],
   customerGroup: ["code", "defaultPriceList", "isGroup", "name", "parentCustomerGroup", "paymentTerms"],
   territory: ["code", "isGroup", "name", "parentTerritory"],
-  item: ["code", "defaultWarehouse", "description", "isPurchaseItem", "isSalesItem", "itemGroup", "itemType", "maxDiscount", "name", "note", "standardPrice", "uom"],
+  // B19 (2026-11-30) added the two deferral switches and their months (item.json `enable_deferred_revenue`, `no_of_months`, and the expense pair).
+  item: ["code", "defaultWarehouse", "description", "enableDeferredExpense", "enableDeferredRevenue", "isPurchaseItem", "isSalesItem", "itemGroup", "itemType", "maxDiscount", "name", "noOfMonths", "noOfMonthsExp", "note", "standardPrice", "uom"],
   priceList: ["code", "name"],
   customer: ["address", "code", "contactName", "customerGroup", "customerType", "defaultPriceList", "email", "holdReason", "isFrozen", "name", "onHold", "paymentTerms", "phone", "releaseDate", "taxCategory", "taxId", "territory"],
   supplierGroup: ["code", "isGroup", "name", "parentSupplierGroup", "paymentTerms"],
@@ -83,7 +84,8 @@ describe('Làm lại 4 leaves no box out of a catalog form', () => {
       PERIOD_CLOSED_SPEC,
     }).map(([name, spec]) => [name, spec.cells.length]);
     expect(Object.fromEntries(counts)).toEqual({
-      ITEM_DEFAULTS_SPEC: 7,
+      // B19 added the two holding accounts after the discount account.
+      ITEM_DEFAULTS_SPEC: 9,
       CREDIT_LIMIT_SPEC: 2,
       RECEIVABLE_ACCOUNTS_SPEC: 2,
       PAYABLE_ACCOUNTS_SPEC: 2,

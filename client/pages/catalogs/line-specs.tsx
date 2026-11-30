@@ -410,11 +410,11 @@ export const CREDIT_LIMIT_SPEC: LinesSpec = {
   ],
 };
 
-/** Item Default of an item or an item group: one row, the seven cells the books use, in the order of accounting-ui.md. */
+/** Item Default of an item or an item group: one row, the nine cells the books use, in the order of accounting-ui.md. */
 export const ITEM_DEFAULTS_SPEC: LinesSpec = {
   tableFrom: 0,
   single: true,
-  // Seven boxes of which a person fills one or two: closed behind "Doanh thu 511, Chi phí 6417, +2".
+  // Nine boxes of which a person fills one or two: closed behind "Doanh thu 511, Chi phí 6417, +2".
   fold: true,
   cells: [
     { fields: ['incomeAccount'], summaryLabel: 'catalogForm.short.income' },
@@ -424,6 +424,9 @@ export const ITEM_DEFAULTS_SPEC: LinesSpec = {
     { fields: ['defaultSupplier'] },
     { fields: ['defaultPriceList'] },
     { fields: ['defaultDiscountAccount'] },
+    // item_default.json (B19): the two holding accounts of a deferred row, found after the discount account as in ERPNext.
+    { fields: ['deferredRevenueAccount'] },
+    { fields: ['deferredExpenseAccount'] },
   ],
 };
 

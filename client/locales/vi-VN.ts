@@ -1579,6 +1579,12 @@ const viVN: AppResource = {
       notApplicable: 'Không áp dụng',
       isPurchaseItem: 'Được mua',
       isSalesItem: 'Được bán',
+      enableDeferredRevenue: 'Phân bổ doanh thu',
+      noOfMonths: 'Số tháng phân bổ doanh thu',
+      enableDeferredExpense: 'Phân bổ chi phí',
+      noOfMonthsExp: 'Số tháng phân bổ chi phí',
+      deferredRevenueAccount: 'Tài khoản doanh thu chờ phân bổ',
+      deferredExpenseAccount: 'Tài khoản chi phí chờ phân bổ',
       defaultDiscountAccount: 'Tài khoản chiết khấu mặc định',
       buyingCostCenter: 'Trung tâm chi phí khi mua',
       defaultSupplier: 'Nhà cung cấp mặc định',
@@ -3691,6 +3697,7 @@ const viVN: AppResource = {
         reconcile: 'Đối trừ tự động',
         bank: 'Đối chiếu ngân hàng',
         subscription: 'Thuê bao',
+        deferred: 'Phân bổ nhiều kỳ',
       },
       fields: {
         checkSupplierInvoiceUniqueness:

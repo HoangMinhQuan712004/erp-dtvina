@@ -320,8 +320,15 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
           'description',
         ],
       },
+      // item.json (B19): "Deferred Revenue" and "Deferred Expense" sections; the months show only while their switch is on.
+      {
+        title: 'catalogForm.groups.deferred',
+        fold: true,
+        rows: ['enableDeferredRevenue', 'noOfMonths', 'enableDeferredExpense', 'noOfMonthsExp'],
+      },
       { title: 'catalogForm.groups.notes', fold: true, rows: ['note'] },
     ],
+    showWhen: { noOfMonths: 'enableDeferredRevenue', noOfMonthsExp: 'enableDeferredExpense' },
     money: ['standardPrice'],
     percent: ['maxDiscount'],
     createAs: 'drawer',
