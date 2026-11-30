@@ -66,7 +66,6 @@ export const currency = {
     fraction: 'Đơn vị lẻ',
     fractionUnits: 'Số đơn vị lẻ',
     smallestFractionValue: 'Giá trị lẻ nhỏ nhất',
-    precision: 'Số chữ số thập phân',
   },
 };
 

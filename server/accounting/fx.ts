@@ -1,3 +1,4 @@
+import { numberFormatDecimals } from '@erp2/accounting-calc';
 import type { DatabaseConnection } from '@nocobase/db';
 
 import { addDays } from './date-math.js';
@@ -130,7 +131,7 @@ export async function readCurrency(
 ): Promise<CurrencyRow | undefined> {
   const row = await connection.query
     .selectFrom('currencies')
-    .select(['id', 'name', 'currencyName', 'active', 'symbol', 'precision'])
+    .select(['id', 'name', 'currencyName', 'active', 'symbol', 'numberFormat'])
     .where('name', '=', code)
     .executeTakeFirst<Record<string, unknown>>();
   if (!row) return undefined;
@@ -140,7 +141,7 @@ export async function readCurrency(
     currencyName: text(row.currencyName),
     active: flag(row.active),
     symbol: text(row.symbol),
-    precision: row.precision === null ? 2 : Number(row.precision),
+    precision: numberFormatDecimals(text(row.numberFormat)),
   };
 }
 
@@ -150,10 +151,16 @@ export async function loadCurrencyPrecisions(
 ): Promise<void> {
   const rows = await connection.query
     .selectFrom('currencies')
-    .select(['name', 'precision'])
+    .select(['name', 'numberFormat'])
     .execute<Record<string, unknown>>();
   setCurrencyPrecisions(
-    rows.map((row) => [String(row.name), Number(row.precision ?? 2)] as const),
+    rows.map(
+      (row) =>
+        [
+          String(row.name),
+          numberFormatDecimals(text(row.numberFormat)),
+        ] as const,
+    ),
   );
 }
 

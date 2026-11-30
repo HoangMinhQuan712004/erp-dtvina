@@ -65,7 +65,6 @@ export const currency = {
     fraction: 'Fraction',
     fractionUnits: 'Fraction units',
     smallestFractionValue: 'Smallest fraction value',
-    precision: 'Digits of an amount',
   },
 };
 

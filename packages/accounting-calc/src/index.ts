@@ -21,6 +21,11 @@ export {
   toNumber,
   type RoundingMethod,
 } from './rounding.ts';
+export {
+  DEFAULT_NUMBER_FORMAT_DECIMALS,
+  NUMBER_FORMAT_DECIMALS,
+  numberFormatDecimals,
+} from './number-format.ts';
 export { moneyInWords, wholeNumberInWords } from './money-words.ts';
 export { calculateInvoice, getItemTaxMap, VND_PRECISION } from './totals.ts';
 export {

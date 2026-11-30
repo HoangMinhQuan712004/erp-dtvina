@@ -100,7 +100,8 @@ const G = 'accounting.bankGuarantee';
 
 /**
  * The Currency of Frappe (the ERPNext folder does not hold it): the record's `name` is the ISO 4217 code, `active` is `enabled`.
- * `precision` is the digits of an amount in the currency (the number format of Frappe), which `precisionOf` reads.
+ * The digits of an amount in the currency come from its `numberFormat` (`get_precision_from_currency_format`), which `precisionOf` reads;
+ * the VND row carries `#.###`, which is none.
  */
 const currency = catalog(CURRENCY, 'currencies', ACCOUNTING_SUBSYSTEM, 'TT', {
   // The name is the ISO code, so the screens call it "Mã tiền tệ" (U-B17); the rule checks it is three capital letters.
@@ -124,7 +125,6 @@ const currency = catalog(CURRENCY, 'currencies', ACCOUNTING_SUBSYSTEM, 'TT', {
   fraction: make(C, 'fraction', { type: 'string', maxLength: 32 }),
   fractionUnits: make(C, 'fractionUnits', { type: 'integer', min: 1 }),
   smallestFractionValue: money(C, 'smallestFractionValue', { filterable: false }),
-  precision: make(C, 'precision', { type: 'integer', min: 0, max: 9 }),
 });
 
 /**

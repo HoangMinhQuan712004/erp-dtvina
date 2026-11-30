@@ -1,3 +1,4 @@
+import { numberFormatDecimals } from '@erp2/accounting-calc';
 import { useApiClient } from '@nocobase/app-client';
 import { useEffect, useState } from 'react';
 
@@ -56,7 +57,9 @@ function read(api: ReturnType<typeof useApiClient>): Promise<Currencies> {
             code: text(row.name),
             title: text(row.currencyName, text(row.name)),
             symbol: text(row.symbol),
-            precision: Number(row.precision ?? 2),
+            precision: numberFormatDecimals(
+              typeof row.numberFormat === 'string' ? row.numberFormat : null,
+            ),
             enabled: row.active !== false,
           }),
         )

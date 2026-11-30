@@ -63,7 +63,6 @@ export const currency = {
     fraction: '辅币单位',
     fractionUnits: '辅币单位数',
     smallestFractionValue: '最小辅币面值',
-    precision: '小数位数',
   },
 };
 

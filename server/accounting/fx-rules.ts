@@ -1,6 +1,7 @@
 import type { DocumentRules } from '../documents/rules.js';
 import { AccountingError } from './errors.js';
 import { isCurrencyCode, readCurrency } from './fx.js';
+import { numberFormatDecimals } from '@erp2/accounting-calc';
 import { numberOf, setCurrencyPrecision } from './posting-math.js';
 import { readCompanyRow, dateText, flag, text } from './records.js';
 import { todayOf } from './invoice-build.js';
@@ -34,9 +35,10 @@ export function currencyRules(): DocumentRules {
           'The code of a currency is three capital letters (ISO 4217).',
           'name',
         );
-      if (values.precision === undefined || values.precision === null)
-        values.precision = 2;
-      setCurrencyPrecision(code, numberOf(values.precision));
+      setCurrencyPrecision(
+        code,
+        numberFormatDecimals(text(values.numberFormat)),
+      );
       return Promise.resolve();
     },
     beforeUpdate: (_context, { before, values }) => {
@@ -46,8 +48,11 @@ export function currencyRules(): DocumentRules {
           'The code of a currency cannot change.',
           'name',
         );
-      if ('precision' in values && values.precision !== null)
-        setCurrencyPrecision(String(before.name), numberOf(values.precision));
+      if ('numberFormat' in values)
+        setCurrencyPrecision(
+          String(before.name),
+          numberFormatDecimals(text(values.numberFormat)),
+        );
       return Promise.resolve();
     },
     beforeActive: async ({ tx }, { before, active }) => {
