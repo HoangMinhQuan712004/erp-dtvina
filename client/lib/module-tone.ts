@@ -45,6 +45,8 @@ export const SHELL_PAGE_TONES = {
   pushDevices: 'rose',
   // Phase 12: "Nhập và xuất Excel", the person's own exports and imports.
   excel: 'teal',
+  // Assign To: "Việc của tôi", the person's own ToDo list.
+  todo: 'amber',
 } as const satisfies Readonly<Record<string, Tone>>;
 
 function isTone(value: unknown): value is Tone {

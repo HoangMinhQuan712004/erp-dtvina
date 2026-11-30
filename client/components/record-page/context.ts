@@ -26,6 +26,7 @@ export type RecordBlock =
   | 'progress'
   | 'approval'
   | 'related'
+  | 'assignments'
   | 'owner'
   | 'attachments';
 

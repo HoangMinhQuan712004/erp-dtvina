@@ -378,6 +378,7 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
           'quickActions',
           'progress',
           'approval',
+          'assignments',
           'related',
           'owner',
           'attachments',

@@ -106,6 +106,7 @@ import {
   type RecordPageBundle,
 } from './model.js';
 import { RecordLogTab } from './record-activity.js';
+import { AssignmentsBlock } from './record-assignments.js';
 import { RecordComments } from './record-comments.js';
 import {
   AttachmentsBlock,
@@ -1393,6 +1394,12 @@ function LoadedRecordPage({
               ))}
               {/* Narrow, the files and the comments close the fields; never under Nhật ký (owner, 2026-11-25). */}
               <PageFoot padded={documentFrame}>
+                {/* Assign To (Frappe's sidebar block): a narrow page and a document frame have no side column, so it closes the fields. */}
+                {!wide &&
+                activeTab !== LOG_TAB &&
+                (!blocks || blocks.includes('assignments')) ? (
+                  <AssignmentsBlock placement='main' />
+                ) : null}
                 {!wide &&
                 activeTab !== LOG_TAB &&
                 (!blocks || blocks.includes('attachments')) ? (

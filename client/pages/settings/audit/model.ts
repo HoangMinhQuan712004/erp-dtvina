@@ -256,6 +256,10 @@ export const AUDIT_ACTIONS = {
     // Phase 11 (docs/design/record-page.md): comments on the record page.
     'record.comment',
     'record.commentDelete',
+    // Assign To (docs/design/assign-to.md): a record given to a person, completed, taken back.
+    'record.assign',
+    'record.assignClose',
+    'record.assignCancel',
     // Phase 11: the record's attachments (server/documents/attachments.ts).
     'record.attach',
     'record.detach',

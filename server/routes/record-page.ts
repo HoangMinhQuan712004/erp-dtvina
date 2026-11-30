@@ -35,6 +35,7 @@ import {
 } from '../record-page/service.js';
 import { groupVisibility } from './audit.js';
 import { callerOf, translate as translateDocuments } from './documents.js';
+import { TodoSchema } from './todo.js';
 
 const STATUS: Record<
   RecordCommentErrorReason,
@@ -177,6 +178,7 @@ const RecordPageSchema = z.object({
   }),
   approval: z.object({ taskId: z.string().nullable(), hasRuns: z.boolean() }),
   commentCount: z.number(),
+  assignments: z.array(TodoSchema),
 });
 const ActivityDocument = z.object({
   type: z.string(),

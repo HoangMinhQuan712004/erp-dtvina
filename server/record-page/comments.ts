@@ -405,7 +405,7 @@ export class RecordCommentService {
    * Whether this person may view the record, judged with their own roles and automatic sources and without a denied
    * row. The one rule behind both who a mention notice reaches and who the @ suggestions offer.
    */
-  private async mayView(
+  async mayView(
     userId: string,
     type: string,
     recordId: string,
@@ -595,7 +595,7 @@ export class RecordCommentService {
   }
 
   /** Enabled people among `ids`, in one read per hundred. */
-  private async people(ids: readonly string[]): Promise<Set<string>> {
+  async people(ids: readonly string[]): Promise<Set<string>> {
     const found = new Set<string>();
     const users = this.deps.users();
     if (!users || !ids.length) return found;
@@ -612,7 +612,7 @@ export class RecordCommentService {
   }
 
   /** Names of people and service accounts, disabled ones too: an old comment keeps its author's name. */
-  private async names(ids: readonly string[]): Promise<Map<string, string>> {
+  async names(ids: readonly string[]): Promise<Map<string, string>> {
     const names = new Map<string, string>();
     const users = this.deps.users();
     const unique = [...new Set(ids)];

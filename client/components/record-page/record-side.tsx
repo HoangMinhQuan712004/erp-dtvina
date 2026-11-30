@@ -33,6 +33,7 @@ import {
   CollapsibleTrigger,
 } from '#components/ui/collapsible';
 
+import { AssignmentsBlock } from './record-assignments.js';
 import {
   hoverReveal,
   PropertyList,
@@ -528,6 +529,7 @@ const BLOCKS: readonly (readonly [RecordBlock, () => ReactElement | null])[] = [
   ['quickActions', QuickActionsBlock],
   ['progress', ProgressBlock],
   ['approval', ApprovalBlock],
+  ['assignments', AssignmentsBlock],
   ['related', RelatedBlock],
 ];
 

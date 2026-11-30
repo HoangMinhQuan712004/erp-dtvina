@@ -476,6 +476,8 @@ function CatalogRecord({
         // A catalog shows who is responsible, except the accounting set-up ones (`noOwner`, owner 2026-11-28); only the
         // larger ones also take files (docs/design/catalogs.md, "Đợt 2").
         blocks={[
+          // Assign To: Frappe's sidebar has it on every form; a catalog's assignee must already be able to view the record.
+          ...(config.drawer === 'simple' ? [] : (['assignments'] as const)),
           ...(config.noOwner ? [] : (['owner'] as const)),
           ...(config.drawer === 'simple' ? [] : (['attachments'] as const)),
         ]}

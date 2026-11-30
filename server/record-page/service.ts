@@ -3,6 +3,7 @@ import {
   type ServiceToken,
 } from '@nocobase/service-provider';
 
+import type { RecordTodo, TodoService } from '../todo/service.js';
 import type { ApprovalService } from '../approval/service.js';
 import type { AssignmentService } from '../assignment/service.js';
 import type {
@@ -109,6 +110,8 @@ export interface RecordPageBundle {
     readonly hasRuns: boolean;
   };
   readonly commentCount: number;
+  /** The record's open ToDo (Assign To): who it is given to, the note, the priority and the date. */
+  readonly assignments: readonly RecordTodo[];
 }
 
 /** A field change as the viewer may read it; `hidden` when it is in an information group the viewer lacks. */
@@ -185,6 +188,7 @@ export interface RecordPageDependencies {
   readonly documents: () => DocumentService;
   readonly registry: () => DocumentRegistry;
   readonly comments: () => RecordCommentService;
+  readonly todos: () => TodoService;
   readonly audit: () => AuditService | undefined;
   readonly approval: () => ApprovalService | undefined;
   /** Phase 11 (finish): the open work below a pending part, when the assignment session's service is registered. */
@@ -298,6 +302,7 @@ export class RecordPageService {
       },
       approval: { taskId: approval.taskId, hasRuns: approval.hasRuns },
       commentCount: await this.deps.comments().count(typeKey, id),
+      assignments: await this.deps.todos().openOf(typeKey, id, caller.userId),
     };
   }
 

@@ -48,6 +48,7 @@ import { permissionRoutes } from './permissions.js';
 import { processRoutes } from './process.js';
 import { recordAttachmentRoutes } from './record-attachments.js';
 import { recordPageRoutes } from './record-page.js';
+import { todoRoutes } from './todo.js';
 import { searchRoutes } from './search.js';
 import { tableSettingsRoutes } from './table-settings.js';
 import { userAdminRoutes } from './user-admin.js';
@@ -64,6 +65,7 @@ const routes: readonly AppRouteContribution<Application>[] = [
   printRoutes,
   recordAttachmentRoutes,
   recordPageRoutes,
+  todoRoutes,
   searchRoutes,
   numberingRoutes,
   processRoutes,

@@ -32,6 +32,7 @@ import type { ProcessPartDefinition } from '../process/declaration.js';
 import type { ProcessEngine } from '../process/engine.js';
 import type { WorkCreatePlan, WorkGate } from '../process/work.js';
 import type { WorkNotice, WorkNoticeKind, WorkNotifier } from './notify.js';
+import { viewerTokens } from './viewers.js';
 import {
   receiptCall,
   replayReceipt,
@@ -681,11 +682,8 @@ export class AssignmentService implements WorkGate {
       .where('sourceId', '=', id)
       .where('status', 'in', [...OPEN])
       .execute<Record<string, unknown>>();
-    const viewers = toTokens(
-      items
-        .filter((row) => row.status === 'assigned' && row.assigneeId)
-        .map((row) => String(row.assigneeId)),
-    );
+    // The people of its open ToDo (Assign To) may open it too: one list for both (viewers.ts).
+    const viewers = await viewerTokens(tx, typeKey, id);
     const units = toTokens(items.flatMap((row) => fromTokens(row.unitPath)));
     const current = await tx.query
       .selectFrom(type.collection)

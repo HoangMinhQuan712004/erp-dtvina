@@ -10,6 +10,7 @@ import * as accountingAddE3 from './accounting-add-e3/en-US.js';
 import * as accountingAddE4 from './accounting-add-e4/en-US.js';
 import * as accountingB13 from './accounting-b13/en-US.js';
 import * as accountingB13Ui from './accounting-b13-ui/en-US.js';
+import { todo as todoWords } from './todo/en-US.js';
 import * as accountingAer from './accounting-aer/en-US.js';
 import * as accountingB14 from './accounting-b14/en-US.js';
 import * as accountingB14Ui from './accounting-b14-ui/en-US.js';
@@ -550,6 +551,9 @@ const enUS = {
         export: 'Export',
         comment: 'Comment',
         commentDelete: 'Delete comment',
+        assign: 'Assign to a person',
+        assignClose: 'Complete an assignment',
+        assignCancel: 'Remove an assignment',
       },
     },
     objectTypes: {
@@ -6227,6 +6231,9 @@ const enUS = {
           export: 'exported the record',
           comment: 'commented',
           commentDelete: 'deleted a comment',
+          assign: 'assigned this record to someone',
+          assignClose: 'completed an assignment',
+          assignCancel: 'removed an assignment',
           attach: 'attached a file',
           detach: 'removed a file',
         },
@@ -6283,6 +6290,8 @@ const enUS = {
       },
     },
   },
+  // Assign To (docs/design/assign-to.md).
+  todo: todoWords,
   recordAttachments: {
     title: 'Attachments',
     add: 'Add files',

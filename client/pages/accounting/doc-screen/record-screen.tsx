@@ -226,7 +226,7 @@ function ScreenRecord({
         textOf(record.name) ||
         t(config.titleKey)
       }
-      blocks={['quickActions', 'approval', 'related', 'owner', 'attachments']}
+      blocks={['quickActions', 'approval', 'assignments', 'related', 'owner', 'attachments']}
       comments
       fieldLabel={(name) => {
         const field = description

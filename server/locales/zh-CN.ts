@@ -77,6 +77,18 @@ const zhCN: AppServerResource = {
       },
     },
   },
+  todo: {
+    notices: {
+      assigned: {
+        title: '{{author}} 给你分配了任务:{{type}} {{number}}',
+        body: '{{author}} 把 {{type}} {{number}} 分配给了你。{{note}}',
+      },
+      removed: {
+        title: '{{author}} 取消了你在 {{type}} {{number}} 上的分配',
+        body: '你在 {{type}} {{number}} 上的分配已被 {{author}} 取消或关闭。',
+      },
+    },
+  },
   recordComments: {
     notices: {
       mention: {

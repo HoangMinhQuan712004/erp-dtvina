@@ -35,6 +35,8 @@ import {
   RecordPageService,
   recordPageServiceToken,
 } from '../record-page/service.js';
+import { todoTemplateDefinitions, TodoNotifier } from '../todo/notify.js';
+import { TodoService, todoServiceToken } from '../todo/service.js';
 
 /**
  * The record page (build-plan.md, phase 11; docs/design/record-page.md): its one-call bundle, its activity read from
@@ -87,6 +89,37 @@ export default class RecordPageProvider extends ServiceProvider<Application> {
         outbox: () => optional(noticeOutboxToken),
       });
     });
+    // Assign To (docs/design/assign-to.md): its notices ride the comment notifier's channels and translator.
+    container.singleton(todoServiceToken, () => {
+      const app = config.get<AppIdentityConfig>('app');
+      const logger = container.has(loggingToken)
+        ? container.resolve(loggingToken).getLogger('todos')
+        : undefined;
+      return new TodoService({
+        database: container.resolve(databaseManagerToken),
+        documents: () => container.resolve(documentServiceToken),
+        comments: () => container.resolve(recordCommentServiceToken),
+        users: () => optional(userAdministrationServiceToken),
+        audit: () => optional(auditServiceToken),
+        appName: this.app.appName,
+        outbox: () => optional(noticeOutboxToken),
+        notifier: new TodoNotifier({
+          notifications: () => optional(notificationServiceToken),
+          webPush: () => optional(webPushServiceToken),
+          base: container.resolve(recordCommentServiceToken).notifier,
+          settings: () => optional(notificationSettingsToken),
+          basePath: app?.publicBasePath ?? '',
+          ...(logger
+            ? {
+                logger: {
+                  warn: (bindings: object, message: string) =>
+                    logger.warn(bindings, message),
+                },
+              }
+            : {}),
+        }),
+      });
+    });
     container.singleton(
       recordPageServiceToken,
       () =>
@@ -94,6 +127,7 @@ export default class RecordPageProvider extends ServiceProvider<Application> {
           documents: () => container.resolve(documentServiceToken),
           registry: () => container.resolve(documentRegistryToken),
           comments: () => container.resolve(recordCommentServiceToken),
+          todos: () => container.resolve(todoServiceToken),
           audit: () => optional(auditServiceToken),
           approval: () => optional(approvalServiceToken),
           work: () => optional(assignmentServiceToken),
@@ -129,6 +163,28 @@ export default class RecordPageProvider extends ServiceProvider<Application> {
           ),
       );
     }
+    // A deleted record takes its ToDo with it (`delete_references("ToDo", …)`).
+    this.releases.push(
+      container
+        .resolve(documentServiceToken)
+        .onRemoved((tx, record) =>
+          container
+            .resolve(todoServiceToken)
+            .removeAllOf(tx, record.type, record.id),
+        ),
+    );
+    if (container.has(noticeOutboxToken)) {
+      const todos = container.resolve(todoServiceToken).notifier;
+      this.releases.push(
+        container
+          .resolve(noticeOutboxToken)
+          .register('todo', (notices) =>
+            todos.deliver(
+              notices as unknown as Parameters<typeof todos.deliver>[0],
+            ),
+          ),
+      );
+    }
     if (!container.has(notificationTemplateRegistryToken)) return;
     const notifier = container.resolve(recordCommentServiceToken).notifier;
     const notification =
@@ -143,6 +199,11 @@ export default class RecordPageProvider extends ServiceProvider<Application> {
         .resolve(notificationTemplateRegistryToken)
         .register(mentionTemplateDefinition(notifier, channels)),
     );
+    const todoNotifier = container.resolve(todoServiceToken).notifier;
+    for (const definition of todoTemplateDefinitions(todoNotifier, channels))
+      this.releases.push(
+        container.resolve(notificationTemplateRegistryToken).register(definition),
+      );
   }
 
   override async shutdown(): Promise<void> {

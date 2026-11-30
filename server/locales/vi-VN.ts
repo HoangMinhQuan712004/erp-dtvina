@@ -77,6 +77,18 @@ const viVN: AppServerResource = {
       },
     },
   },
+  todo: {
+    notices: {
+      assigned: {
+        title: '{{author}} giao việc cho bạn: {{type}} {{number}}',
+        body: '{{author}} đã giao việc {{type}} {{number}} cho bạn. {{note}}',
+      },
+      removed: {
+        title: '{{author}} đã bỏ việc giao cho bạn: {{type}} {{number}}',
+        body: 'Việc được giao của bạn trên {{type}} {{number}} đã được {{author}} bỏ giao hay đóng.',
+      },
+    },
+  },
   recordComments: {
     notices: {
       mention: {

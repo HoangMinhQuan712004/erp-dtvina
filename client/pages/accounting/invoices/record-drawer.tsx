@@ -699,6 +699,7 @@ function InvoiceRecord({
           'quickActions',
           'progress',
           'approval',
+          'assignments',
           'related',
           'owner',
           'attachments',

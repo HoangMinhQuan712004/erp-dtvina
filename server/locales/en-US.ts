@@ -83,6 +83,18 @@ const enUS = {
     },
   },
   // The mention notice (server/record-page/notify.ts): who wrote and on which record, never the comment's text.
+  todo: {
+    notices: {
+      assigned: {
+        title: '{{author}} assigned you a task: {{type}} {{number}}',
+        body: '{{author}} assigned a new task {{type}} {{number}} to you. {{note}}',
+      },
+      removed: {
+        title: 'Your assignment on {{type}} {{number}} was removed by {{author}}',
+        body: 'Your assignment on {{type}} {{number}} has been removed by {{author}}.',
+      },
+    },
+  },
   recordComments: {
     notices: {
       mention: {

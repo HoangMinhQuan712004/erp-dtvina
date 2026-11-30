@@ -10,6 +10,7 @@ import * as accountingAddE3 from './accounting-add-e3/zh-CN.js';
 import * as accountingAddE4 from './accounting-add-e4/zh-CN.js';
 import * as accountingB13 from './accounting-b13/zh-CN.js';
 import * as accountingB13Ui from './accounting-b13-ui/zh-CN.js';
+import { todo as todoWords } from './todo/zh-CN.js';
 import * as accountingAer from './accounting-aer/zh-CN.js';
 import * as accountingB14 from './accounting-b14/zh-CN.js';
 import * as accountingB14Ui from './accounting-b14-ui/zh-CN.js';
@@ -538,6 +539,9 @@ const zhCN: AppResource = {
         export: '导出',
         comment: '评论',
         commentDelete: '删除评论',
+        assign: '分配给某人',
+        assignClose: '完成分配',
+        assignCancel: '取消分配',
       },
     },
     objectTypes: {
@@ -5807,6 +5811,9 @@ const zhCN: AppResource = {
           export: '导出了记录',
           comment: '发表了评论',
           commentDelete: '删除了评论',
+          assign: '将此记录分配给了某人',
+          assignClose: '完成了分配',
+          assignCancel: '取消了一项分配',
           attach: '添加了附件',
           detach: '移除了附件',
         },
@@ -5859,6 +5866,8 @@ const zhCN: AppResource = {
       },
     },
   },
+  // Assign To (docs/design/assign-to.md).
+  todo: todoWords,
   recordAttachments: {
     title: '附件',
     add: '添加文件',

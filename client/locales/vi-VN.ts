@@ -12,6 +12,7 @@ import * as accountingAddE3 from './accounting-add-e3/vi-VN.js';
 import * as accountingAddE4 from './accounting-add-e4/vi-VN.js';
 import * as accountingB13 from './accounting-b13/vi-VN.js';
 import * as accountingB13Ui from './accounting-b13-ui/vi-VN.js';
+import { todo as todoWords } from './todo/vi-VN.js';
 import * as accountingAer from './accounting-aer/vi-VN.js';
 import * as accountingB14 from './accounting-b14/vi-VN.js';
 import * as accountingB14Ui from './accounting-b14-ui/vi-VN.js';
@@ -551,6 +552,9 @@ const viVN: AppResource = {
         export: 'Xuất',
         comment: 'Bình luận',
         commentDelete: 'Xoá bình luận',
+        assign: 'Giao cho một người',
+        assignClose: 'Hoàn thành việc được giao',
+        assignCancel: 'Bỏ giao việc',
       },
     },
     objectTypes: {
@@ -6198,6 +6202,9 @@ const viVN: AppResource = {
           export: 'đã xuất bản ghi',
           comment: 'đã bình luận',
           commentDelete: 'đã xoá một bình luận',
+          assign: 'đã giao chứng từ này cho một người',
+          assignClose: 'đã hoàn thành việc được giao',
+          assignCancel: 'đã bỏ giao việc của một người',
           attach: 'đã đính kèm một tệp',
           detach: 'đã gỡ một tệp',
         },
@@ -6253,6 +6260,8 @@ const viVN: AppResource = {
       },
     },
   },
+  // Assign To (docs/design/assign-to.md).
+  todo: todoWords,
   recordAttachments: {
     title: 'Tệp đính kèm',
     add: 'Thêm tệp',

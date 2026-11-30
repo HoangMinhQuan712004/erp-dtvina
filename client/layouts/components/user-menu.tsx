@@ -16,6 +16,7 @@ import {
   BellRing,
   ChevronLeft,
   FileSpreadsheet,
+  ListChecks,
   LogOut,
   UserRound,
 } from 'lucide-react';
@@ -162,6 +163,11 @@ export function UserMenu(): ReactElement {
             </DropdownMenuItem>
             {/* Application change (phase 12): the person's own Excel exports and imports, a personal page like the
             device page. See .agents/rules/import-export.md. */}
+            {/* Application change (Assign To): the person's own ToDo list. See docs/design/assign-to.md. */}
+            <DropdownMenuItem render={<Link to='/todos' />} className='gap-2'>
+              <ListChecks className='size-4' />
+              {t('todo.page.menu')}
+            </DropdownMenuItem>
             <DropdownMenuItem render={<Link to='/excel' />} className='gap-2'>
               <FileSpreadsheet className='size-4' />
               {t('excel.page.menu')}

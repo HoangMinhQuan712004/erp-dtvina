@@ -173,6 +173,21 @@ export interface RecordPageBundle {
     readonly hasRuns: boolean;
   };
   readonly commentCount: number;
+  /** The record's open ToDo (Assign To), oldest first. */
+  readonly assignments: readonly RecordTodo[];
+}
+
+/** One ToDo of a record (docs/design/assign-to.md). */
+export interface RecordTodo {
+  readonly id: string;
+  readonly assignee: PersonRef;
+  readonly assignedBy: PersonRef | null;
+  readonly description: string;
+  readonly priority: 'high' | 'medium' | 'low';
+  readonly dueDate: string | null;
+  readonly createdAt: string;
+  /** The viewer is the assignee. */
+  readonly mine: boolean;
 }
 
 export interface RecordComment {

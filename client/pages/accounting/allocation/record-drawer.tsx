@@ -163,7 +163,7 @@ function AllocationRecord({ id }: { readonly id: string }): ReactElement {
       list={{ label: t('accounting.costCenterAllocation.title'), to: listTo }}
       recordHref={(other) => `${listPath}/${encodeURIComponent(other)}${search}`}
       title={({ record }) => textOf(record.number) || textOf(record.title)}
-      blocks={['quickActions', 'approval', 'owner', 'attachments']}
+      blocks={['quickActions', 'approval', 'assignments', 'owner', 'attachments']}
       comments
       fieldLabel={(name) => {
         const field = description

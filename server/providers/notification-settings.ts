@@ -31,6 +31,7 @@ import {
   type ScenarioSpec,
 } from '../notification-settings/service.js';
 import { mentionScenario } from '../record-page/notify.js';
+import { todoScenarios } from '../todo/notify.js';
 import { appText } from './audit.js';
 
 const INVITATION = 'users.invitation';
@@ -100,6 +101,7 @@ export default class NotificationSettingsProvider extends ServiceProvider<Applic
       ...approvalScenarios(),
       ...workScenarios(),
       mentionScenario(),
+      ...todoScenarios(),
       ...excelScenarios(),
       ...accountingScenarios(),
     ])
