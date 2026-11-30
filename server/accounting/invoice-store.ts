@@ -64,6 +64,8 @@ export interface PartyRow {
   readonly territory: string | null;
   readonly defaultPriceList: string | null;
   readonly paymentTerms: string | null;
+  /** add-e4: the billing currency of the party (`default_currency`). */
+  readonly defaultCurrency: string | null;
 }
 
 /** The customer or supplier, with the group it belongs to. */
@@ -97,6 +99,7 @@ export async function readParty(
     territory: text(row.territory),
     defaultPriceList: text(row.defaultPriceList),
     paymentTerms: text(row.paymentTerms),
+    defaultCurrency: text(row.defaultCurrency),
   };
 }
 

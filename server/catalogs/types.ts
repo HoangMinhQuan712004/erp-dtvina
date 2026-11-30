@@ -298,9 +298,19 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
     ],
     treeOf('itemGroup'),
   ),
-  catalog('warehouse', 'warehouses', 'stock', 'KHO', {
-    address: field('address', { type: 'text', maxLength: 1000 }),
-  }),
+  // warehouse.json: a tree (`parent_warehouse`, `is_group`), "Tất cả kho" at the root. A warehouse an item names as its default cannot become a
+  // group (warehouse.py 159, `Item Default`); stage 1 has no stock ledger or bin, the other two uses that block it.
+  catalog(
+    'warehouse',
+    'warehouses',
+    'stock',
+    'KHO',
+    {
+      address: field('address', { type: 'text', maxLength: 1000 }),
+    },
+    undefined,
+    treeOf('warehouse', { blockGroupWhenUsed: true }),
+  ),
   catalog(
     'territory',
     'territories',
@@ -331,7 +341,11 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
         max: 100,
         digits: [5, 2],
       }),
-      defaultWarehouse: link('warehouse', { key: 'defaultWarehouse' }),
+      // item.js: the default warehouse is a warehouse that holds stock, never a group.
+      defaultWarehouse: link('warehouse', {
+        key: 'defaultWarehouse',
+        pickWhere: { isGroup: false },
+      }),
       description: field('description', { type: 'text' }),
       note: field('note', { type: 'text' }),
       // item.json `is_purchase_item` and `is_sales_item` (both start on). `is_stock_item` is `itemType` here: goods are kept in
@@ -489,6 +503,21 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
         searchable: true,
       }),
       email: field('email', { type: 'string', searchable: true }),
+      // add-e4 (customer.json): the person who looks after the account, the currency its invoices are made in, the company bank account
+      // a payment from it starts with (a company account only: customer.py 271), its website and the notes about it.
+      accountManager: field('accountManager', {
+        type: 'string',
+        maxLength: 64,
+        ref: 'user',
+      }),
+      defaultCurrency: field('defaultCurrency', { type: 'string', maxLength: 8 }),
+      defaultBankAccount: link('bankAccount', {
+        key: 'defaultBankAccount',
+        pickWhere: { isCompanyAccount: true },
+        late: true,
+      }),
+      website: field('website', { type: 'string', maxLength: 255 }),
+      customerDetails: field('customerDetails', { type: 'text', maxLength: 5000 }),
     },
     [
       ...partyAccountLines('customerAccounts', 'receivable'),

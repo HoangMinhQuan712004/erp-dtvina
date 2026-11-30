@@ -7,6 +7,7 @@ import * as accountingDimension from './accounting-dimension/zh-CN.js';
 import * as accountingB12 from './accounting-b12/zh-CN.js';
 import * as accountingAddE1 from './accounting-add-e1/zh-CN.js';
 import * as accountingAddE3 from './accounting-add-e3/zh-CN.js';
+import * as accountingAddE4 from './accounting-add-e4/zh-CN.js';
 import * as accountingB13 from './accounting-b13/zh-CN.js';
 import * as accountingB13Ui from './accounting-b13-ui/zh-CN.js';
 import * as accountingB14 from './accounting-b14/zh-CN.js';
@@ -1400,6 +1401,7 @@ const zhCN: AppResource = {
       ...accountingB20.catalogFields,
       ...accountingB12.catalogFields,
       ...accountingAddE1.catalogFields,
+      ...accountingAddE4.catalogFields,
       name: '名称',
       address: '地址',
       itemGroup: '物料组',
@@ -2072,6 +2074,7 @@ const zhCN: AppResource = {
       ACCOUNTING_PARTY_ACCOUNT_INVALID: '科目必须是启用的明细科目。',
       ACCOUNTING_PARTY_ACCOUNT_TYPE:
         '科目类型不对：客户用应收科目，供应商用应付科目。',
+      ...accountingAddE4.errors,
       ACCOUNTING_PARTY_ACCOUNT_CURRENCY: '科目必须与公司同币种。',
       ACCOUNTING_CREDIT_LIMIT_DUPLICATE: '公司的信用额度已存在。',
       ACCOUNTING_PRICE_LIST_NO_SIDE: '价目表必须用于采购或销售。',

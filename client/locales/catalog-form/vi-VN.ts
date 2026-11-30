@@ -6,6 +6,7 @@ export const messages = {
     fixedAsset: 'Tài sản cố định',
     deferred: 'Phân bổ nhiều kỳ',
     hold: 'Tạm giữ giao dịch',
+    moreInfo: 'Thông tin thêm',
     international: 'Số quốc tế',
   },
   foldNone: 'Chưa có',

@@ -455,6 +455,9 @@ const taxLineFields = (purchase: boolean, accountTypes: readonly string[]) => ({
     pickWhere: { accountType: accountTypes },
   }),
   costCenter: link('costCenter'),
+  // sales_taxes_and_charges.json `project`: copied to the invoice's tax row with the rest of the row (the entry of a tax takes the
+  // invoice's own project, not this one: `get_gl_dict` reads `doc.project`).
+  project: link('project', { late: true }),
   description: field('chargeDescription', {
     type: 'text',
     maxLength: 1000,

@@ -7,6 +7,7 @@ import * as accountingDimension from './accounting-dimension/en-US.js';
 import * as accountingB12 from './accounting-b12/en-US.js';
 import * as accountingAddE1 from './accounting-add-e1/en-US.js';
 import * as accountingAddE3 from './accounting-add-e3/en-US.js';
+import * as accountingAddE4 from './accounting-add-e4/en-US.js';
 import * as accountingB13 from './accounting-b13/en-US.js';
 import * as accountingB13Ui from './accounting-b13-ui/en-US.js';
 import * as accountingB14 from './accounting-b14/en-US.js';
@@ -1455,6 +1456,7 @@ const enUS = {
       ...accountingB20.catalogFields,
       ...accountingB12.catalogFields,
       ...accountingAddE1.catalogFields,
+      ...accountingAddE4.catalogFields,
       name: 'Name',
       address: 'Address',
       itemGroup: 'Item group',
@@ -2280,6 +2282,7 @@ const enUS = {
         'The account must be an active ledger account.',
       ACCOUNTING_PARTY_ACCOUNT_TYPE:
         'The account is of the wrong type: customers use a receivable account, suppliers a payable one.',
+      ...accountingAddE4.errors,
       ACCOUNTING_PARTY_ACCOUNT_CURRENCY:
         'The account must be in the company currency.',
       ACCOUNTING_CREDIT_LIMIT_DUPLICATE:

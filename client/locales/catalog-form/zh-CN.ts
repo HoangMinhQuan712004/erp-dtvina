@@ -5,6 +5,7 @@ export const messages = {
     fixedAsset: '固定资产',
     deferred: '跨期摊销',
     hold: '暂停交易',
+    moreInfo: '更多信息',
     international: '国际账号',
   },
   foldNone: '暂无',

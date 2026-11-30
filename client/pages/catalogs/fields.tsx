@@ -67,6 +67,7 @@ import { capitalized, fieldId, useCatalogNoun } from './noun.js';
 import { CATALOG_PARTS } from './parts.js';
 import { useInheritedHints } from './inherited.js';
 import { RoleField } from '../settings/accounting/form.js';
+import { PersonCell } from '../accounting/assets/people.js';
 import { afterSet } from './form-derive.js';
 import { SourceField, SourceText } from './source-field.js';
 
@@ -234,6 +235,16 @@ export function CatalogFields({
           type={config.key}
           field={field.name}
           target={draft.values[field.dynamicLink.typeField] ?? ''}
+          value={value}
+        />
+      );
+    // A person (ERPNext's Link to User: the account manager): read as the name, never the id.
+    if (field.ref === 'user')
+      return (
+        <PersonCell
+          source={`documents/${config.key}/options/${field.name}`}
+          id={fieldId(idPrefix, field.name)}
+          label={t(field.title)}
           value={value}
         />
       );
@@ -451,7 +462,18 @@ export function CatalogFields({
           describedBy={describedBy}
         />
       );
-    } else if (field.type === 'boolean')
+    } else if (field.ref === 'user')
+      input = (
+        <PersonCell
+          source={`documents/${config.key}/options/${name}`}
+          id={id}
+          label={label}
+          value={value}
+          invalid={Boolean(error)}
+          onChange={(next) => set(name, next)}
+        />
+      );
+    else if (field.type === 'boolean')
       input = (
         <YesNoField
           id={id}
@@ -708,6 +730,8 @@ export function CatalogFields({
         ? t(field.title)
         : '';
     }
+    // A person's name needs a read of its own: the summary of a fold leaves it out.
+    if (field.ref === 'user') return '';
     if (field.type === 'catalog' && field.catalog) {
       const known = refs?.[field.catalog]?.[value];
       return known

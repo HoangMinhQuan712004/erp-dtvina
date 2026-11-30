@@ -4,6 +4,7 @@ import type { DocumentRuleContext, DocumentRules } from '../documents/rules.js';
 import { assertNoBankAccountOf } from './banking.js';
 import { customerOutstanding } from './credit-limit.js';
 import { AccountingError } from './errors.js';
+import { assertCurrency } from './fx.js';
 import { DISCOUNT_TYPES } from './types.js';
 import { flag, readAccount, readCompanyRow, text } from './records.js';
 
@@ -125,6 +126,23 @@ async function checkHeader(
           ? 'A customer group has the same name; change the customer name.'
           : 'A customer has the same name; change the group name.',
         'name',
+      );
+  }
+  // add-e4: the billing currency is a currency that exists (a Link to Currency), and the company bank account a customer pays into
+  // is one of the company's own (customer.py 271 to 279; supplier.py has no check, its picker only lists company accounts).
+  if (kind.type === 'customer' || kind.type === 'supplier') {
+    const currency = text(all.defaultCurrency);
+    if (currency && (!before || 'defaultCurrency' in values))
+      await assertCurrency(tx, currency, 'defaultCurrency');
+  }
+  const bankAccount = kind.type === 'customer' ? text(all.defaultBankAccount) : null;
+  if (bankAccount) {
+    const bank = await rowOf(tx, 'bankAccounts', bankAccount, ['isCompanyAccount']);
+    if (bank && !flag(bank.isCompanyAccount))
+      throw new AccountingError(
+        'ACCOUNTING_PARTY_BANK_ACCOUNT_NOT_COMPANY',
+        'The bank account is not a company bank account.',
+        'defaultBankAccount',
       );
   }
   const priceList = text(all.defaultPriceList);
@@ -257,6 +275,47 @@ async function checkLimitAgainstOutstanding(
   }
 }
 
+/**
+ * party.py 674 to 690, `validate_party_accounts`: the billing currency is the company's or the currency of the party's account.
+ * It reads the account rows being saved, or the stored ones when the write sent none (a change of the currency alone).
+ */
+async function checkBillingCurrency(
+  tx: DatabaseConnection,
+  kind: PartyKind,
+  change: {
+    readonly id?: string;
+    readonly before?: Record<string, unknown>;
+    readonly values: Record<string, unknown>;
+    readonly lines: Record<string, Record<string, unknown>[]> | undefined;
+  },
+): Promise<void> {
+  if (kind.type !== 'customer' && kind.type !== 'supplier') return;
+  const billing = text(merged(change.before, change.values).defaultCurrency);
+  if (!billing) return;
+  const rows =
+    change.lines?.accounts ??
+    (change.id
+      ? await tx.query
+          .selectFrom(`${kind.type}Accounts`)
+          .select(['account', 'advanceAccount'])
+          .where('documentId', '=', change.id)
+          .execute<Record<string, unknown>>()
+      : []);
+  const company = await companyCurrency(tx);
+  for (const row of rows) {
+    const account = text(row.account);
+    const found = account ? await readAccount(tx, account) : undefined;
+    if (!found) continue;
+    const own = found.accountCurrency ?? company;
+    if (billing !== own && billing !== company)
+      throw new AccountingError(
+        'ACCOUNTING_PARTY_BILLING_CURRENCY',
+        "The billing currency must be the company's currency or the currency of the party account.",
+        'defaultCurrency',
+      );
+  }
+}
+
 /** The rules of a customer, customer group, supplier or supplier group. */
 export function partyRules(type: PartyType): DocumentRules {
   const kind = KINDS[type];
@@ -267,7 +326,9 @@ export function partyRules(type: PartyType): DocumentRules {
     beforeUpdate: async ({ tx }: DocumentRuleContext, { before, values }) => {
       await checkHeader(tx, kind, before, values);
     },
-    lines: async ({ tx }: DocumentRuleContext, { id, lines }) => {
+    lines: async ({ tx }: DocumentRuleContext, change) => {
+      const { id, lines } = change;
+      await checkBillingCurrency(tx, kind, change);
       if (lines?.accounts) await checkAccounts(tx, kind, lines.accounts);
       if (kind.creditLimits && lines?.creditLimits) {
         checkCreditLimits(lines.creditLimits);

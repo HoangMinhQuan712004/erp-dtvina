@@ -224,6 +224,24 @@ export function usePaymentEngine({
     [record, finish, withValues, fillAccountTypes],
   );
 
+  const fillBank = useCallback(
+    async (id: string) => {
+      if (!id) return finish(withValues({ bank: '', bankAccountNo: '' }));
+      const found = await record('bankAccount', id);
+      if (!found || draftRef.current.values.bankAccount !== id) return;
+      const side = sidesOf(draftRef.current.values.paymentType).money[0];
+      const values: Record<string, string> = {
+        bankAccountNo: text(found.bankAccountNo),
+        bank: text(found.bank),
+      };
+      if (side && text(found.companyAccount))
+        values[side] = text(found.companyAccount);
+      finish(withValues(values));
+      if (side) void fillAccountTypes([side]);
+    },
+    [record, finish, withValues, fillAccountTypes],
+  );
+
   const fillParty = useCallback(
     async (id: string) => {
       const type = draftRef.current.values.partyType;
@@ -248,6 +266,11 @@ export function usePaymentEngine({
       const money = sides.money[0];
       if (money && !draftRef.current.values[money])
         values[money] = text(company.defaultBankAccount);
+      // add-e4 (`get_default_company_bank_account`, bank_account.py 122): the company bank account the party names starts the payment
+      // when it is still in use; its own account of the books follows below, through `fillBank`.
+      const bankId = text(found.defaultBankAccount);
+      const bank = bankId ? await record('bankAccount', bankId) : undefined;
+      if (bank && bank.active !== false) values.bankAccount = bankId;
       const touched: ('paidFrom' | 'paidTo')[] = [
         ...(sides.party ? [sides.party] : []),
         ...(money && values[money] ? [money] : []),
@@ -257,26 +280,9 @@ export function usePaymentEngine({
         lines: { ...draftRef.current.lines, references: [] },
       });
       void fillAccountTypes(touched);
+      if (values.bankAccount) void fillBank(values.bankAccount);
     },
-    [record, company, finish, withValues, fillAccountTypes],
-  );
-
-  const fillBank = useCallback(
-    async (id: string) => {
-      if (!id) return finish(withValues({ bank: '', bankAccountNo: '' }));
-      const found = await record('bankAccount', id);
-      if (!found || draftRef.current.values.bankAccount !== id) return;
-      const side = sidesOf(draftRef.current.values.paymentType).money[0];
-      const values: Record<string, string> = {
-        bankAccountNo: text(found.bankAccountNo),
-        bank: text(found.bank),
-      };
-      if (side && text(found.companyAccount))
-        values[side] = text(found.companyAccount);
-      finish(withValues(values));
-      if (side) void fillAccountTypes([side]);
-    },
-    [record, finish, withValues, fillAccountTypes],
+    [record, company, finish, withValues, fillAccountTypes, fillBank],
   );
 
   const fillTaxes = useCallback(

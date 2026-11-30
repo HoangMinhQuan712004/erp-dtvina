@@ -354,9 +354,11 @@ export async function checkInvoice(
   let returned: Row | undefined;
   if (isReturn && !text(header.currency) && text(header.returnAgainst))
     returned = (await storedInvoice(tx, spec, String(header.returnAgainst))) ?? undefined;
+  // `get_party_details`: the party's billing currency (party.py 147) comes before the party account's.
   currency =
     text(header.currency) ??
     text(returned?.currency) ??
+    party.defaultCurrency ??
     (partyAccountCurrency !== companyCurrency ? partyAccountCurrency : companyCurrency);
   await assertCurrency(tx, currency, 'currency');
   precision = precisionOf(currency);
@@ -604,6 +606,7 @@ export async function checkInvoice(
       rowId: row.rowId ?? null,
       accountHead: row.accountHead,
       costCenter: row.costCenter,
+      project: row.project ?? null,
       description: row.description,
       includedInPrintRate: flag(row.includedInPrintRate),
       rate: row.rate ?? null,

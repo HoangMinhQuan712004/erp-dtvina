@@ -5,6 +5,7 @@ export const messages = {
     fixedAsset: 'Fixed asset',
     deferred: 'Deferral over periods',
     hold: 'Hold on transactions',
+    moreInfo: 'More information',
     international: 'International numbers',
   },
   foldNone: 'None',

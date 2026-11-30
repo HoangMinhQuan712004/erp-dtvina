@@ -9,6 +9,7 @@ import * as accountingDimension from './accounting-dimension/vi-VN.js';
 import * as accountingB12 from './accounting-b12/vi-VN.js';
 import * as accountingAddE1 from './accounting-add-e1/vi-VN.js';
 import * as accountingAddE3 from './accounting-add-e3/vi-VN.js';
+import * as accountingAddE4 from './accounting-add-e4/vi-VN.js';
 import * as accountingB13 from './accounting-b13/vi-VN.js';
 import * as accountingB13Ui from './accounting-b13-ui/vi-VN.js';
 import * as accountingB14 from './accounting-b14/vi-VN.js';
@@ -1448,6 +1449,7 @@ const viVN: AppResource = {
       ...accountingB20.catalogFields,
       ...accountingB12.catalogFields,
       ...accountingAddE1.catalogFields,
+      ...accountingAddE4.catalogFields,
       name: 'Tên',
       address: 'Địa chỉ',
       itemGroup: 'Nhóm hàng',
@@ -2276,6 +2278,7 @@ const viVN: AppResource = {
         'Tài khoản phải là tài khoản chi tiết đang dùng.',
       ACCOUNTING_PARTY_ACCOUNT_TYPE:
         'Tài khoản không đúng loại: khách dùng tài khoản phải thu, nhà cung cấp dùng tài khoản phải trả.',
+      ...accountingAddE4.errors,
       ACCOUNTING_PARTY_ACCOUNT_CURRENCY:
         'Tài khoản phải cùng tiền tệ với công ty.',
       ACCOUNTING_CREDIT_LIMIT_DUPLICATE: 'Hạn mức công nợ của công ty đã có.',
