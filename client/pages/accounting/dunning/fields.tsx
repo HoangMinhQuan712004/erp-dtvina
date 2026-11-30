@@ -478,10 +478,7 @@ export function DunningFields(props: ScreenFieldsProps): ReactElement {
               after: (value) => void fillFromType(value, values.language ?? ''),
             })}
             {cells.head('dunningFee', { unit: 'money' })}
-            {cells.head('rateOfInterest', {
-              unit: 'percent',
-              hint: t('accounting.dunningScreen.rateHint'),
-            })}
+            {cells.head('rateOfInterest', { unit: 'percent' })}
             {cells.head('language', {
               after: (value) =>
                 void fillFromType(values.dunningType ?? '', value),
@@ -517,11 +514,6 @@ export function DunningFields(props: ScreenFieldsProps): ReactElement {
                     variant='outline'
                     className='pointer-coarse:min-h-11'
                     disabled={fetchBlocked}
-                    title={
-                      fetchBlocked
-                        ? t('accounting.dunningScreen.pickCustomerFirst')
-                        : undefined
-                    }
                     onClick={() => setFetching(true)}
                     data-action='fetch-overdue'
                   >
