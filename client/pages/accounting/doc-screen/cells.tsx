@@ -28,6 +28,8 @@ import { LinkPicker } from '../../catalogs/link-picker.js';
 import { catalogModule } from '../../catalogs/modules.js';
 import { MoneyInput } from '../../catalogs/money-input.js';
 import { CurrencyField } from '../../catalogs/currency-field.js';
+import { DimensionPicker } from '../dimensions/dimension-picker.js';
+import { DimensionValueName } from '../dimensions/dimension-value-name.js';
 import { NumberCell } from '../invoices/number-cell.js';
 import { useCatalogNoun } from '../../catalogs/noun.js';
 
@@ -120,6 +122,34 @@ export function useScreenCells({
     const invalid = Boolean(problems[name]);
     const describedBy = invalid ? `${id}-error` : undefined;
     const name2 = options.label ?? t(found.title);
+    // An accounting dimension (`dimension1` to `dimension5`): the values come from the catalog the dimension in that slot names, and a
+    // saved value reads as that record's name, never as its id.
+    const dimension = /^dimension([1-5])$/u.exec(name);
+    if (dimension && !onChange)
+      return (
+        <p id={id} className='min-h-8 text-sm leading-8 break-words'>
+          <DimensionValueName
+            slot={Number(dimension[1])}
+            voucherType={typeKey}
+            value={value}
+          />
+        </p>
+      );
+    if (dimension)
+      return (
+        <DimensionPicker
+          slot={Number(dimension[1])}
+          label={name2}
+          voucherType={typeKey}
+          id={id}
+          value={value}
+          onChange={(next) => put(next)}
+          disabled={readOnly}
+          invalid={invalid}
+          clearable={options.clearable ?? true}
+          describedBy={describedBy}
+        />
+      );
     if (!onChange) {
       // Reading: the value as words, not a disabled box.
       const target = found.catalog as CatalogKey | undefined;

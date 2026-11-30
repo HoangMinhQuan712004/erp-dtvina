@@ -1,7 +1,14 @@
-import { ArrowLeftRight, Factory } from 'lucide-react';
+import { ArrowLeftRight, Factory, Sun } from 'lucide-react';
 
 import type { ScreenStatic } from '../doc-screen/routes.js';
-import { ASSET_KEY, ASSET_PATH, MOVEMENT_KEY, MOVEMENT_PATH } from './model.js';
+import {
+  ASSET_KEY,
+  ASSET_PATH,
+  MOVEMENT_KEY,
+  MOVEMENT_PATH,
+  SHIFT_KEY,
+  SHIFT_PATH,
+} from './model.js';
 
 export const ASSET_STATIC: ScreenStatic = {
   key: ASSET_KEY,
@@ -30,7 +37,12 @@ export const ASSET_COLUMNS = [
   'totalAssetCost',
   'valueAfterDepreciation',
 ] as const;
-export const ASSET_COMMON = ['assetCategory', 'location', 'assetStatus', 'ownerId'] as const;
+export const ASSET_COMMON = [
+  'assetCategory',
+  'location',
+  'assetStatus',
+  'ownerId',
+] as const;
 
 export const MOVEMENT_STATIC: ScreenStatic = {
   key: MOVEMENT_KEY,
@@ -55,4 +67,33 @@ export const MOVEMENT_COLUMNS = [
   'createdAt',
   'status',
 ] as const;
-export const MOVEMENT_COMMON = ['purpose', 'transactionDate', 'ownerId'] as const;
+export const MOVEMENT_COMMON = [
+  'purpose',
+  'transactionDate',
+  'ownerId',
+] as const;
+
+export const SHIFT_STATIC: ScreenStatic = {
+  key: SHIFT_KEY,
+  icon: Sun,
+  path: SHIFT_PATH,
+  routeName: 'accountingAssetShifts',
+  titleKey: 'accounting.assetShiftAllocation.title',
+  text: {
+    new: 'accounting.assetShiftScreen.new',
+    newTitle: 'accounting.assetShiftScreen.newTitle',
+    created: 'accounting.assetShiftScreen.created',
+    createFailed: 'accounting.assetShiftScreen.createFailed',
+    infoTab: 'accounting.assetShiftScreen.infoTab',
+    cancelNote: 'accounting.assetShiftScreen.cancelNote',
+  },
+};
+
+export const SHIFT_COLUMNS = [
+  'number',
+  'asset',
+  'financeBook',
+  'status',
+  'createdAt',
+] as const;
+export const SHIFT_COMMON = ['asset', 'financeBook', 'ownerId'] as const;

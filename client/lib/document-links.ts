@@ -70,6 +70,28 @@ export const DOCUMENT_TYPE_ROUTES: readonly DocumentTypeRoutes[] = [
     create: 'accountingProcessDeferredNew',
     record: 'accountingProcessDeferredRecord',
   },
+  // B20: the fixed-asset card, its movement and the shift allocation; the journal entries, the invoices and the schedule link to them.
+  {
+    type: 'asset',
+    title: 'accounting.assetScreen.new',
+    list: 'accountingAssets',
+    create: 'accountingAssetsNew',
+    record: 'accountingAssetsRecord',
+  },
+  {
+    type: 'assetMovement',
+    title: 'accounting.assetMovementScreen.new',
+    list: 'accountingAssetMovements',
+    create: 'accountingAssetMovementsNew',
+    record: 'accountingAssetMovementsRecord',
+  },
+  {
+    type: 'assetShiftAllocation',
+    title: 'accounting.assetShiftScreen.new',
+    list: 'accountingAssetShifts',
+    create: 'accountingAssetShiftsNew',
+    record: 'accountingAssetShiftsRecord',
+  },
 ];
 
 export interface DocumentLinks {

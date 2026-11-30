@@ -1,10 +1,14 @@
 import { changesOf, createBody } from '../../catalogs/form-model.js';
 import type { ScreenConfig } from '../doc-screen/types.js';
 import { ASSET_COLUMNS_FOR_LIST } from './list-cells.js';
-import { ASSET_STATIC, MOVEMENT_STATIC } from './config.js';
+import { AssetActions } from './asset-actions.js';
+import { ASSET_STATIC, MOVEMENT_STATIC, SHIFT_STATIC } from './config.js';
 import { AssetFields } from './fields.js';
 import { MovementFields, companyNow } from './movement-fields.js';
+import { ShiftFields } from './shift-fields.js';
+import { ASSET_SHIFT_COLUMNS_FOR_LIST } from './list-cells.js';
 import { MovementsTab } from './movements.js';
+import { ScheduleTab } from './schedule-tab.js';
 import {
   ASSET_BOOKS,
   ASSET_WRITTEN,
@@ -12,6 +16,9 @@ import {
   MOVEMENT_LINES,
   MOVEMENT_LINE_WRITTEN,
   MOVEMENT_WRITTEN,
+  SHIFT_LINES,
+  SHIFT_LINE_WRITTEN,
+  SHIFT_WRITTEN,
 } from './model.js';
 
 type Body = {
@@ -47,15 +54,19 @@ const written = (
     ...(body.values ? { values } : {}),
     ...(Object.keys(lines).length ? { lines } : {}),
   };
-  return Object.keys(values).length || Object.keys(lines).length ? out : undefined;
+  return Object.keys(values).length || Object.keys(lines).length
+    ? out
+    : undefined;
 };
 
 const ASSET_TABLES = { [ASSET_BOOKS]: BOOK_WRITTEN } as const;
 const MOVEMENT_TABLES = { [MOVEMENT_LINES]: MOVEMENT_LINE_WRITTEN } as const;
+const SHIFT_TABLES = { [SHIFT_LINES]: SHIFT_LINE_WRITTEN } as const;
 
 /**
- * Thẻ tài sản (Asset): a document that is approved and cancelled. The depreciation books are the card's table; the next tab is the
- * movements of the card. The Lịch khấu hao tab (the schedule, B20-2) goes between the two: add it to `extraTabs` before "movements".
+ * Thẻ tài sản (Asset): a document that is approved and cancelled. The depreciation books are the card's table; the next tabs are the
+ * schedule of each book (B20-2, "Lịch khấu hao") and the movements of the card. The buttons of the card by its state (Split, Scrap,
+ * Sell, Restore: asset.js `refresh`) sit beside its state in the header.
  */
 export const ASSET_SCREEN: ScreenConfig = {
   ...ASSET_STATIC,
@@ -64,12 +75,22 @@ export const ASSET_SCREEN: ScreenConfig = {
   initial: () => ({ assetQuantity: '1' }),
   listCells: ASSET_COLUMNS_FOR_LIST,
   body: (description, draft) =>
-    written(createBody(description, draft), ASSET_WRITTEN, ASSET_TABLES) as ReturnType<
-      NonNullable<ScreenConfig['body']>
-    >,
+    written(
+      createBody(description, draft),
+      ASSET_WRITTEN,
+      ASSET_TABLES,
+    ) as ReturnType<NonNullable<ScreenConfig['body']>>,
   changes: (description, base, draft) =>
     written(changesOf(description, base, draft), ASSET_WRITTEN, ASSET_TABLES),
+  stateActions: (page) => <AssetActions page={page} />,
   extraTabs: (context) => [
+    {
+      value: 'schedule',
+      label: context.t('accounting.assetScreen.scheduleTab'),
+      content: (page) => (
+        <ScheduleTab page={page} canEdit={context.mayEdit(page)} />
+      ),
+    },
     {
       value: 'movements',
       label: context.t('accounting.assetScreen.movementsTab'),
@@ -109,9 +130,34 @@ export const MOVEMENT_SCREEN: ScreenConfig = {
     },
   },
   body: (description, draft) =>
-    written(createBody(description, draft), MOVEMENT_WRITTEN, MOVEMENT_TABLES) as ReturnType<
-      NonNullable<ScreenConfig['body']>
-    >,
+    written(
+      createBody(description, draft),
+      MOVEMENT_WRITTEN,
+      MOVEMENT_TABLES,
+    ) as ReturnType<NonNullable<ScreenConfig['body']>>,
   changes: (description, base, draft) =>
-    written(changesOf(description, base, draft), MOVEMENT_WRITTEN, MOVEMENT_TABLES),
+    written(
+      changesOf(description, base, draft),
+      MOVEMENT_WRITTEN,
+      MOVEMENT_TABLES,
+    ),
+};
+
+/**
+ * Phân bổ ca (Asset Shift Allocation): a document that is approved and cancelled. The first save fills the schedule of the card's book;
+ * the next saves change the shift of each period; approving it replaces the schedule, cancelling it puts the old one back.
+ */
+export const SHIFT_SCREEN: ScreenConfig = {
+  ...SHIFT_STATIC,
+  approvable: true,
+  Fields: ShiftFields,
+  listCells: ASSET_SHIFT_COLUMNS_FOR_LIST,
+  body: (description, draft) =>
+    written(
+      createBody(description, draft),
+      SHIFT_WRITTEN,
+      SHIFT_TABLES,
+    ) as ReturnType<NonNullable<ScreenConfig['body']>>,
+  changes: (description, base, draft) =>
+    written(changesOf(description, base, draft), SHIFT_WRITTEN, SHIFT_TABLES),
 };

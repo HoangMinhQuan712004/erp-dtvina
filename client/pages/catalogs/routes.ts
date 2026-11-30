@@ -36,7 +36,9 @@ import {
 } from '../accounting/budget/routes.js';
 import {
   ASSET_ROUTE,
+  DEPRECIATION_RUNS_ROUTE,
   MOVEMENT_ROUTE,
+  SHIFT_ROUTE,
 } from '../accounting/assets/routes.js';
 import { REVALUATION_ROUTE } from '../accounting/revaluation/routes.js';
 import { OPENING_ROUTE } from '../accounting/opening/routes.js';
@@ -238,7 +240,13 @@ function moduleRoute(module: CatalogModule): AppClientRouteDefinition {
             {
               name: 'accountingFixedAssets',
               navigation: { title: 'catalogs.groups.accountingAssets' },
-              children: [ASSET_ROUTE, MOVEMENT_ROUTE],
+              children: [
+                ASSET_ROUTE,
+                MOVEMENT_ROUTE,
+                // U-B20-2: the shift allocation and the log of the depreciation job (the failure notice leads there).
+                SHIFT_ROUTE,
+                DEPRECIATION_RUNS_ROUTE,
+              ],
             },
             // The reports of the module (docs/design/accounting-ui.md 8, 9): a heading of their own under the documents.
             ...ACCOUNTING_REPORT_GROUPS,

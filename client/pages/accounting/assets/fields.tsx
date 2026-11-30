@@ -17,6 +17,8 @@ import {
 
 import type { CatalogDraft, LineDraft } from '../../catalogs/form-model.js';
 import { LinesEditor } from '../../catalogs/lines-editor.js';
+import { DimensionsFold } from '../dimensions/dimensions-fold.js';
+import { useDimensions } from '../dimensions/use-dimensions.js';
 import { useScreenCells } from '../doc-screen/cells.js';
 import { textOf } from '../doc-screen/text.js';
 import type { ScreenFieldsProps } from '../doc-screen/types.js';
@@ -102,6 +104,7 @@ export function AssetFields(props: ScreenFieldsProps): ReactElement {
     latest.current = draft;
   });
 
+  const { active: dimensions } = useDimensions();
   const saved = Boolean(recordId);
   const documentStatus = textOf(record?.status, 'draft');
   const assetStatus = textOf(record?.assetStatus);
@@ -109,10 +112,12 @@ export function AssetFields(props: ScreenFieldsProps): ReactElement {
   const calculates = values.calculateDepreciation === 'true';
   const hasItem = Boolean(values.itemCode);
 
-  const errors: DocError[] = Object.entries(problems).map(([path, message]) => ({
-    field: path,
-    label: `${cells.field(path) ? cells.label(path) : path}: ${message}`,
-  }));
+  const errors: DocError[] = Object.entries(problems).map(
+    ([path, message]) => ({
+      field: path,
+      label: `${cells.field(path) ? cells.label(path) : path}: ${message}`,
+    }),
+  );
 
   /** Writes a change on top of the newest draft (an answer that comes late must not undo what was typed meanwhile). */
   const apply = (
@@ -168,11 +173,17 @@ export function AssetFields(props: ScreenFieldsProps): ReactElement {
     apply(
       {
         itemCode: item,
-        ...(item === '' ? { assetName: '', itemName: '', assetCategory: '' } : {}),
+        ...(item === ''
+          ? { assetName: '', itemName: '', assetCategory: '' }
+          : {}),
       },
       wantBooks ? undefined : [],
     );
-    if (item) void fetchDefaults(item, current.netPurchaseAmount ?? '', { name: true, books: wantBooks });
+    if (item)
+      void fetchDefaults(item, current.netPurchaseAmount ?? '', {
+        name: true,
+        books: wantBooks,
+      });
   };
 
   const onNet = (net: string): void => {
@@ -184,7 +195,10 @@ export function AssetFields(props: ScreenFieldsProps): ReactElement {
       current.values.calculateDepreciation === 'true' &&
       isFilled(net)
     )
-      void fetchDefaults(current.values.itemCode, net, { name: false, books: true });
+      void fetchDefaults(current.values.itemCode, net, {
+        name: false,
+        books: true,
+      });
   };
 
   const onCalculate = (on: boolean): void => {
@@ -281,10 +295,24 @@ export function AssetFields(props: ScreenFieldsProps): ReactElement {
                 after: (value) => onNet(value),
               })}
               {cells.head('assetQuantity', { span: 1, unit: 'rate' })}
-              {costView ? cells.head('additionalAssetCost', { span: 1, unit: 'money' }) : null}
-              {costView ? cells.head('valueAdjustmentAmount', { span: 1, unit: 'money' }) : null}
-              {costView ? cells.head('totalAssetCost', { span: 1, unit: 'money' }) : null}
-              {costView ? cells.head('valueAfterDepreciation', { span: 1, unit: 'money' }) : null}
+              {costView
+                ? cells.head('additionalAssetCost', { span: 1, unit: 'money' })
+                : null}
+              {costView
+                ? cells.head('valueAdjustmentAmount', {
+                    span: 1,
+                    unit: 'money',
+                  })
+                : null}
+              {costView
+                ? cells.head('totalAssetCost', { span: 1, unit: 'money' })
+                : null}
+              {costView
+                ? cells.head('valueAfterDepreciation', {
+                    span: 1,
+                    unit: 'money',
+                  })
+                : null}
               {costView ? cells.head('disposalDate', { span: 1 }) : null}
             </DocGrid>
           </DocSection>
@@ -333,6 +361,17 @@ export function AssetFields(props: ScreenFieldsProps): ReactElement {
               ) : null}
             </DocSection>
           ) : null}
+          {/* The accounting dimensions of the card (U-B20-2): its depreciation entries carry them, like every voucher's. */}
+          <DimensionsFold
+            dimensions={dimensions}
+            hasProject={false}
+            values={values}
+            view={!editing}
+            failed={(names) => names.some((name) => Boolean(problems[name]))}
+            cell={(name, options) =>
+              cells.head(name, { span: options.span, label: options.label })
+            }
+          />
           <MoreFold
             cells={cells}
             editing={editing}
@@ -407,9 +446,7 @@ function MoreFold({
     'insuranceEndDate',
     'comprehensiveInsurance',
   ].some((name) => (values[name] ?? '').trim());
-  const held = [values.custodian, values.department].some(
-    Boolean,
-  );
+  const held = [values.custodian, values.department].some(Boolean);
   const person = (name: 'custodian'): ReactElement | null => {
     if (!editing && !values[name]) return null;
     return (

@@ -5,6 +5,10 @@ export const ASSET_PATH = '/assets';
 export const MOVEMENT_KEY = 'assetMovement';
 export const MOVEMENT_LINES = 'assets';
 export const MOVEMENT_PATH = '/asset-movements';
+/** The shift allocation (asset_shift_allocation.json): the document and its table of schedule rows. */
+export const SHIFT_KEY = 'assetShiftAllocation';
+export const SHIFT_LINES = 'depreciationSchedule';
+export const SHIFT_PATH = '/asset-shifts';
 
 /** The cells a person writes on a card; the rest (status, cost, current value, the books' own figures) are the server's. */
 export const ASSET_WRITTEN = [
@@ -29,6 +33,11 @@ export const ASSET_WRITTEN = [
   'insuranceStartDate',
   'insuranceEndDate',
   'comprehensiveInsurance',
+  'dimension1',
+  'dimension2',
+  'dimension3',
+  'dimension4',
+  'dimension5',
 ] as const;
 
 /** What a person writes on a card's depreciation book row; the figures the books keep themselves are left to the server. */
@@ -109,7 +118,9 @@ export const ASSET_OWN_TONES: Readonly<Record<string, string>> = {
   scrapped: 'scrapped',
 };
 /** The document colour a card's own state shares with the document (a card that is only saved, approved or cancelled). */
-export const ASSET_DOCUMENT_TONES: Readonly<Record<string, 'draft' | 'approved' | 'cancelled'>> = {
+export const ASSET_DOCUMENT_TONES: Readonly<
+  Record<string, 'draft' | 'approved' | 'cancelled'>
+> = {
   draft: 'draft',
   submitted: 'approved',
   cancelled: 'cancelled',
@@ -121,3 +132,22 @@ export const APPROVED_STATUSES: readonly string[] = [
   'partiallyDepreciated',
   'fullyDepreciated',
 ];
+
+/** The cells a person writes on a shift allocation: the card and its book; the rows are the schedule's, only the shift of each is typed. */
+export const SHIFT_WRITTEN = ['asset', 'financeBook'] as const;
+export const SHIFT_LINE_WRITTEN = [
+  'scheduleDate',
+  'depreciationAmount',
+  'accumulatedDepreciationAmount',
+  'journalEntry',
+  'shift',
+] as const;
+
+/** The query the new sales invoice reads: which card is sold and how many of it (asset.js `sell_asset`). */
+export const SELL_PARAMS = { asset: 'fromAsset', quantity: 'sellQty' } as const;
+
+/** A whole number from the text of a box, or `undefined` when it is not one (a quantity is an `Int` in ERPNext). */
+export const wholeNumber = (text: string): number | undefined => {
+  const value = Number(text);
+  return text.trim() !== '' && Number.isInteger(value) ? value : undefined;
+};

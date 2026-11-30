@@ -1,0 +1,501 @@
+import { useToaster } from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import { ChevronDown, RotateCcw } from 'lucide-react';
+import { useCallback, useMemo, useState, type ReactElement } from 'react';
+import { useNavigate } from 'react-router';
+
+import { DatePicker } from '#components/date-picker';
+import { DocDialog } from '#components/document-form';
+import { useLinkTo } from '#components/record-page/record-page';
+import type { RecordPageContextValue } from '#components/record-page/context';
+import { Alert, AlertDescription } from '#components/ui/alert';
+import { Button } from '#components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '#components/ui/dropdown-menu';
+import { Input } from '#components/ui/input';
+import { Label } from '#components/ui/label';
+import { companyToday } from '#lib/company-day';
+import { resolveDocumentLinks } from '#lib/document-links';
+
+import {
+  useRouteAccess,
+  useRouteTree,
+} from '../../../routing/route-context.js';
+import { routeKey } from '../../../routing/route-navigation.js';
+import { useDocumentCan } from '../../../routing/document-view-access.js';
+import { textOf } from '../doc-screen/text.js';
+import { reasonOf, useAssetWrites } from './depreciation.js';
+import {
+  APPROVED_STATUSES,
+  ASSET_KEY,
+  SELL_PARAMS,
+  wholeNumber,
+} from './model.js';
+import { newMovementTo } from './movements.js';
+
+type Dialog = 'scrap' | 'split' | 'sell' | 'restore';
+
+/** The address of the "new" page of a document type, when the person may open it. */
+function useCreatePath(): (type: string) => string | undefined {
+  const routes = useRouteTree();
+  const { denied } = useRouteAccess();
+  const links = useMemo(
+    () => resolveDocumentLinks(routes, denied, routeKey),
+    [routes, denied],
+  );
+  return useCallback(
+    (type) => links.creates.find((entry) => entry.type === type)?.path,
+    [links],
+  );
+}
+
+/** The words of a refused write: the reason's own sentence when the app has one. */
+function useReasonText(): (error: unknown, fallback: string) => string {
+  const { t } = useTranslation();
+  return (error, fallback) => {
+    const reason = reasonOf(error);
+    if (!reason) return fallback;
+    const key = `docs.errors.${reason}`;
+    const said = t(key);
+    return said !== key ? said : fallback;
+  };
+}
+
+/**
+ * The buttons of a card by its state (asset.js `refresh`): an approved, partly or fully depreciated card has the menu "Thao tác" with
+ * Split, Transfer, Scrap and Sell; a scrapped card has the main button Restore; a sold one has none. The value adjustment and the
+ * repair of the same menu are B20-4's. Each button asks what the server needs (the date of the scrap, the quantity of the split, the
+ * quantity sold) and sends one Idempotency-Key per operation.
+ */
+export function AssetActions({
+  page,
+}: {
+  readonly page: RecordPageContextValue;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  const record = page.bundle.record;
+  const id = String(record.id);
+  const approved = record.status === 'approved';
+  const assetStatus = textOf(record.assetStatus);
+  const canScrap = useDocumentCan(ASSET_KEY, 'scrap').can;
+  const canRestore = useDocumentCan(ASSET_KEY, 'restore').can;
+  const canUpdate = useDocumentCan(ASSET_KEY, 'update').can;
+  const canMove = useDocumentCan('assetMovement', 'create').can;
+  const canSell = useDocumentCan('salesInvoice', 'create').can;
+  const createPath = useCreatePath();
+  const salesPath = createPath('salesInvoice');
+  const [dialog, setDialog] = useState<Dialog | null>(null);
+  if (!approved) return null;
+  const live = APPROVED_STATUSES.includes(assetStatus);
+  const quantity = Number(record.assetQuantity ?? 1);
+  const items = [
+    ...(live && canUpdate && quantity > 1
+      ? [{ key: 'split' as const, label: t('accounting.assetActions.split') }]
+      : []),
+    ...(live && canMove
+      ? [{ key: 'move' as const, label: t('accounting.assetActions.move') }]
+      : []),
+    ...(live && canScrap
+      ? [{ key: 'scrap' as const, label: t('accounting.assetActions.scrap') }]
+      : []),
+    ...(live && canSell && salesPath
+      ? [{ key: 'sell' as const, label: t('accounting.assetActions.sell') }]
+      : []),
+  ];
+  return (
+    <>
+      {items.length ? (
+        <MenuOfActions
+          items={items}
+          assetId={id}
+          onOpen={(key) => setDialog(key)}
+        />
+      ) : null}
+      {assetStatus === 'scrapped' && canRestore ? (
+        <Button
+          type='button'
+          className='pointer-coarse:min-h-11'
+          data-action='asset-restore'
+          onClick={() => setDialog('restore')}
+        >
+          <RotateCcw data-icon='inline-start' aria-hidden />
+          {t('accounting.assetActions.restore')}
+        </Button>
+      ) : null}
+      {dialog === 'scrap' ? (
+        <ScrapDialog page={page} onClose={() => setDialog(null)} />
+      ) : null}
+      {dialog === 'restore' ? (
+        <RestoreDialog page={page} onClose={() => setDialog(null)} />
+      ) : null}
+      {dialog === 'split' ? (
+        <SplitDialog page={page} onClose={() => setDialog(null)} />
+      ) : null}
+      {dialog === 'sell' && salesPath ? (
+        <SellDialog
+          page={page}
+          salesPath={salesPath}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function MenuOfActions({
+  items,
+  assetId,
+  onOpen,
+}: {
+  readonly items: readonly {
+    readonly key: Dialog | 'move';
+    readonly label: string;
+  }[];
+  readonly assetId: string;
+  readonly onOpen: (key: Dialog) => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            variant='outline'
+            className='pointer-coarse:min-h-11'
+            data-action='asset-actions'
+          />
+        }
+      >
+        {t('accounting.assetActions.menu')}
+        <ChevronDown data-icon='inline-end' aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align='end' className='w-auto min-w-44'>
+        {items.map((item) => (
+          <DropdownMenuItem
+            key={item.key}
+            className='pointer-coarse:min-h-11'
+            data-action={`asset-${item.key}`}
+            onClick={() =>
+              item.key === 'move'
+                ? void navigate(newMovementTo(assetId))
+                : onOpen(item.key)
+            }
+          >
+            {item.label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** asset.js `erpnext.asset.scrap_asset`: "Enter date to scrap asset", the date is required. */
+function ScrapDialog({
+  page,
+  onClose,
+}: {
+  readonly page: RecordPageContextValue;
+  readonly onClose: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const toaster = useToaster();
+  const writes = useAssetWrites();
+  const reasonText = useReasonText();
+  const [date, setDate] = useState(() => companyToday());
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  async function run(): Promise<void> {
+    if (!date) {
+      setProblem(t('accounting.assetActions.scrapDateRequired'));
+      return;
+    }
+    setBusy(true);
+    setProblem(null);
+    try {
+      await writes.scrap(String(page.bundle.record.id), date);
+      toaster.show({
+        type: 'success',
+        title: t('accounting.assetActions.scrapped'),
+      });
+      page.reload();
+      onClose();
+    } catch (error) {
+      setProblem(reasonText(error, t('accounting.assetActions.scrapFailed')));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <DocDialog
+      open
+      onClose={onClose}
+      size='sm'
+      busy={busy}
+      kind={t('accounting.asset.title')}
+      title={t('accounting.assetActions.scrap')}
+      note={t('accounting.assetActions.scrapNote')}
+      primary={{
+        label: t('accounting.assetActions.scrapConfirm'),
+        destructive: true,
+        disabled: busy,
+        onSelect: () => void run(),
+      }}
+    >
+      <div
+        className='grid gap-3 p-4 sm:px-(--overlay-pad)'
+        data-slot='asset-scrap-dialog'
+      >
+        <p className='text-sm'>{t('accounting.assetActions.scrapText')}</p>
+        <div className='grid gap-1.5'>
+          <Label htmlFor='asset-scrap-date'>
+            {t('accounting.assetActions.scrapDate')}
+          </Label>
+          <DatePicker
+            id='asset-scrap-date'
+            label={t('accounting.assetActions.scrapDate')}
+            value={date}
+            clearable={false}
+            onChange={setDate}
+          />
+        </div>
+        {problem ? (
+          <Alert variant='destructive' role='alert'>
+            <AlertDescription>{problem}</AlertDescription>
+          </Alert>
+        ) : null}
+      </div>
+    </DocDialog>
+  );
+}
+
+/** asset.js `erpnext.asset.restore_asset`: "Do you really want to restore this scrapped asset?" */
+function RestoreDialog({
+  page,
+  onClose,
+}: {
+  readonly page: RecordPageContextValue;
+  readonly onClose: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const toaster = useToaster();
+  const writes = useAssetWrites();
+  const reasonText = useReasonText();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  async function run(): Promise<void> {
+    setBusy(true);
+    setProblem(null);
+    try {
+      await writes.restore(String(page.bundle.record.id));
+      toaster.show({
+        type: 'success',
+        title: t('accounting.assetActions.restored'),
+      });
+      page.reload();
+      onClose();
+    } catch (error) {
+      setProblem(reasonText(error, t('accounting.assetActions.restoreFailed')));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <DocDialog
+      open
+      onClose={onClose}
+      size='sm'
+      busy={busy}
+      kind={t('accounting.asset.title')}
+      title={t('accounting.assetActions.restore')}
+      primary={{
+        label: t('accounting.assetActions.restoreConfirm'),
+        disabled: busy,
+        onSelect: () => void run(),
+      }}
+    >
+      <div
+        className='grid gap-3 p-4 sm:px-(--overlay-pad)'
+        data-slot='asset-restore-dialog'
+      >
+        <p className='text-sm'>{t('accounting.assetActions.restoreText')}</p>
+        {problem ? (
+          <Alert variant='destructive' role='alert'>
+            <AlertDescription>{problem}</AlertDescription>
+          </Alert>
+        ) : null}
+      </div>
+    </DocDialog>
+  );
+}
+
+/** asset.js `split_asset`: asks "Split Qty"; the new card takes that many and the card keeps the rest. */
+function SplitDialog({
+  page,
+  onClose,
+}: {
+  readonly page: RecordPageContextValue;
+  readonly onClose: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const toaster = useToaster();
+  const navigate = useNavigate();
+  const linkTo = useLinkTo();
+  const writes = useAssetWrites();
+  const reasonText = useReasonText();
+  const total = Number(page.bundle.record.assetQuantity ?? 1);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const quantity = wholeNumber(text);
+  async function run(): Promise<void> {
+    if (quantity === undefined || quantity < 1 || quantity >= total) {
+      setProblem(t('accounting.assetActions.splitRange', { total }));
+      return;
+    }
+    setBusy(true);
+    setProblem(null);
+    try {
+      const done = await writes.split(String(page.bundle.record.id), quantity);
+      toaster.show({
+        type: 'success',
+        title: t('accounting.assetActions.splitDone', {
+          number: done.number ?? '',
+        }),
+      });
+      onClose();
+      void navigate(linkTo(ASSET_KEY, done.id, done.number));
+    } catch (error) {
+      setProblem(reasonText(error, t('accounting.assetActions.splitFailed')));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <DocDialog
+      open
+      onClose={onClose}
+      size='sm'
+      busy={busy}
+      kind={t('accounting.asset.title')}
+      title={t('accounting.assetActions.split')}
+      primary={{
+        label: t('accounting.assetActions.splitConfirm'),
+        disabled: busy,
+        onSelect: () => void run(),
+      }}
+    >
+      <div
+        className='grid gap-3 p-4 sm:px-(--overlay-pad)'
+        data-slot='asset-split-dialog'
+      >
+        <p className='text-sm'>
+          {t('accounting.assetActions.splitText', { total })}
+        </p>
+        <div className='grid gap-1.5'>
+          <Label htmlFor='asset-split-qty'>
+            {t('accounting.assetActions.splitQuantity')}
+          </Label>
+          <Input
+            id='asset-split-qty'
+            inputMode='numeric'
+            className='h-10 pointer-coarse:h-11'
+            value={text}
+            aria-invalid={problem ? true : undefined}
+            onChange={(event) => setText(event.target.value)}
+          />
+        </div>
+        {problem ? (
+          <Alert variant='destructive' role='alert'>
+            <AlertDescription>{problem}</AlertDescription>
+          </Alert>
+        ) : null}
+      </div>
+    </DocDialog>
+  );
+}
+
+/**
+ * asset.js `sell_asset`: asks "Sell Qty" (required, above zero, not above the card's quantity) and, when it is less than the quantity,
+ * says the rest will be split into a new card; then opens a new sales invoice with the card in its first row. The new invoice reads
+ * `?fromAsset=<id>&sellQty=<n>`.
+ */
+function SellDialog({
+  page,
+  salesPath,
+  onClose,
+}: {
+  readonly page: RecordPageContextValue;
+  readonly salesPath: string;
+  readonly onClose: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const total = Number(page.bundle.record.assetQuantity ?? 1);
+  const [text, setText] = useState(String(total));
+  const [problem, setProblem] = useState<string | null>(null);
+  const quantity = wholeNumber(text);
+  function go(): void {
+    if (quantity === undefined || quantity < 1 || quantity > total) {
+      setProblem(t('accounting.assetActions.sellRange', { total }));
+      return;
+    }
+    onClose();
+    void navigate(
+      `${salesPath}?${SELL_PARAMS.asset}=${encodeURIComponent(String(page.bundle.record.id))}&${SELL_PARAMS.quantity}=${quantity}`,
+    );
+  }
+  return (
+    <DocDialog
+      open
+      onClose={onClose}
+      size='sm'
+      kind={t('accounting.asset.title')}
+      title={t('accounting.assetActions.sell')}
+      primary={{
+        label: t('accounting.assetActions.sellConfirm'),
+        onSelect: go,
+      }}
+    >
+      <div
+        className='grid gap-3 p-4 sm:px-(--overlay-pad)'
+        data-slot='asset-sell-dialog'
+      >
+        <div className='grid gap-1.5'>
+          <Label htmlFor='asset-sell-qty'>
+            {t('accounting.assetActions.sellQuantity')}
+          </Label>
+          <Input
+            id='asset-sell-qty'
+            inputMode='numeric'
+            className='h-10 pointer-coarse:h-11'
+            value={text}
+            aria-invalid={problem ? true : undefined}
+            onChange={(event) => {
+              setText(event.target.value);
+              setProblem(null);
+            }}
+          />
+        </div>
+        {quantity !== undefined && quantity >= 1 && quantity < total ? (
+          <Alert data-slot='asset-sell-split-note'>
+            <AlertDescription>
+              {t('accounting.assetActions.sellSplitNote', {
+                rest: total - quantity,
+              })}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+        {problem ? (
+          <Alert variant='destructive' role='alert'>
+            <AlertDescription>{problem}</AlertDescription>
+          </Alert>
+        ) : null}
+      </div>
+    </DocDialog>
+  );
+}
