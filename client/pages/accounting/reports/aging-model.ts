@@ -45,6 +45,9 @@ export interface AgingRow {
   readonly age: number;
   readonly notDue: number;
   readonly buckets: readonly number[];
+  readonly futureRef?: string | null;
+  readonly futureAmount?: number;
+  readonly remainingBalance?: number;
 }
 
 export interface AgingSummaryRow {
@@ -65,6 +68,8 @@ export interface AgingSummaryRow {
   readonly buckets: readonly number[];
   readonly glBalance: number;
   readonly difference: number;
+  readonly futureAmount?: number;
+  readonly remainingBalance?: number;
 }
 
 export interface AgingTotals {
@@ -216,6 +221,12 @@ export interface AgingFilters extends DimensionFilters, FinanceBookFilters {
   readonly groupByParty: boolean;
   readonly showRemarks: boolean;
   readonly showGlBalance: boolean;
+  /** "Group By Voucher" (`ignore_accounts`), detail only. */
+  readonly ignoreAccounts: boolean;
+  /** "Show Future Payments" (`show_future_payments`). */
+  readonly showFuturePayments: boolean;
+  /** "Show exchange rate revaluation journals" (`for_revaluation_journals`). */
+  readonly forRevaluationJournals: boolean;
   /** Set when the detail was opened from the summary, so there is a way back to it. */
   readonly via: 'summary' | '';
   /** The parties the summary was filtered to before one was opened. */
@@ -285,6 +296,9 @@ export function readAgingFilters(
     groupByParty: params.get('groupByParty') === '1',
     showRemarks: params.get('showRemarks') === '1',
     showGlBalance: params.get('showGlBalance') === '1',
+    ignoreAccounts: params.get('ignoreAccounts') === '1',
+    showFuturePayments: params.get('showFuturePayments') === '1',
+    forRevaluationJournals: params.get('forRevaluationJournals') === '1',
     via: params.get('via') === 'summary' ? 'summary' : '',
     was: list(params.get('was')),
     ...readFinanceBook(params),
@@ -319,6 +333,13 @@ export function agingQuery(filters: AgingFilters): Record<string, string> {
     ...(filters.slice !== null ? { slice: String(filters.slice) } : {}),
     ...(filters.groupByParty && filters.mode === 'detail'
       ? { groupBy: 'party' }
+      : {}),
+    ...(filters.ignoreAccounts && filters.mode === 'detail'
+      ? { ignoreAccounts: 'true' }
+      : {}),
+    ...(filters.showFuturePayments ? { showFuturePayments: 'true' } : {}),
+    ...(filters.forRevaluationJournals
+      ? { forRevaluationJournals: 'true' }
       : {}),
     ...financeBookQuery(filters),
     ...dimensionQuery(filters),
@@ -358,6 +379,9 @@ export function foldedCount(filters: AgingFilters): number {
     filters.groupByParty,
     filters.showRemarks,
     filters.showGlBalance,
+    filters.ignoreAccounts,
+    filters.showFuturePayments,
+    filters.forRevaluationJournals,
   ].filter(Boolean).length;
 }
 

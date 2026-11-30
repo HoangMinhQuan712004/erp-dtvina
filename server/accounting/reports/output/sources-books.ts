@@ -297,6 +297,9 @@ export async function agingSource(
         column(t, 'age', 'number'),
         ...bucketColumns(t, result.ranges),
         column(t, 'costCenter'),
+        ...(filters.showFuturePayments
+          ? [column(t, 'futureRef'), money(t, 'futureAmount'), money(t, 'remainingBalance')]
+          : []),
       ],
       async *rows() {
         for (const row of result.rows)
@@ -314,6 +317,13 @@ export async function agingSource(
               age: row.age,
               ...bucketCells(row.notDue, row.buckets),
               costCenter: dash(row.costCenter),
+              ...(filters.showFuturePayments
+                ? {
+                    futureRef: dash(row.futureRef),
+                    futureAmount: row.futureAmount,
+                    remainingBalance: row.remainingBalance,
+                  }
+                : {}),
             },
           };
         const totals = result.totals;
@@ -349,6 +359,9 @@ export async function agingSource(
       column(t, 'territory'),
       money(t, 'glBalance'),
       money(t, 'difference'),
+      ...(filters.showFuturePayments
+        ? [money(t, 'futureAmount'), money(t, 'remainingBalance')]
+        : []),
     ],
     async *rows() {
       for (const row of result.rows)
@@ -366,6 +379,9 @@ export async function agingSource(
             territory: dash(row.territoryName),
             glBalance: row.glBalance,
             difference: row.difference,
+            ...(filters.showFuturePayments
+              ? { futureAmount: row.futureAmount, remainingBalance: row.remainingBalance }
+              : {}),
           },
         };
       const totals = result.totals;

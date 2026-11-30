@@ -390,6 +390,13 @@ export function AgingFilterBar({
             filters.showRemarks,
             (showRemarks) => onChange({ showRemarks }),
           ),
+          switchFilter(
+            'ignoreAccounts',
+            t('addE2.aging.groupByVoucherTitle'),
+            t('addE2.aging.groupByVoucher'),
+            filters.ignoreAccounts,
+            (ignoreAccounts) => onChange({ ignoreAccounts }),
+          ),
         ]
       : [
           switchFilter(
@@ -400,6 +407,20 @@ export function AgingFilterBar({
             (showGlBalance) => onChange({ showGlBalance }),
           ),
         ]),
+    switchFilter(
+      'showFuturePayments',
+      t('addE2.aging.futureTitle'),
+      t('addE2.aging.future'),
+      filters.showFuturePayments,
+      (showFuturePayments) => onChange({ showFuturePayments }),
+    ),
+    switchFilter(
+      'forRevaluationJournals',
+      t('addE2.aging.revaluationTitle'),
+      t('addE2.aging.revaluation'),
+      filters.forRevaluationJournals,
+      (forRevaluationJournals) => onChange({ forRevaluationJournals }),
+    ),
   ];
   const options: ReportOption[] = [
     {

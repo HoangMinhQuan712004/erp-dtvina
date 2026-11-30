@@ -164,6 +164,33 @@ for (const profile of profiles) {
       }
     });
 
+    test('ageing: the switches Group by voucher, Show future payments and Include revaluation journals reach the API and the columns', async ({ page }) => {
+      await signIn(page);
+      for (const kind of ['receivable', 'payable'] as const) {
+        const route = `${applicationUrl}/accounting/reports/aging-${kind}`;
+        await page.goto(route);
+        // The switches are in the folded part of the bar.
+        await page.getByRole('button', { name: /^Lọc/u }).first().click();
+        for (const name of [/Thanh toán tương lai/u, /Bút toán đánh giá lại/u, /Nhóm theo chứng từ/u])
+          await expect(page.getByText(name).first()).toBeVisible({ timeout: 30_000 });
+        await page.screenshot({ path: `${shots}/aging-${kind}-filters-${slug}.png` });
+        await page.keyboard.press('Escape');
+        const asked = page.waitForResponse(
+          (reply) => reply.url().includes('/api/accounting/reports/aging') && reply.request().method() === 'GET',
+        );
+        await page.goto(`${route}?showFuturePayments=1&ignoreAccounts=1&forRevaluationJournals=1`);
+        const reply = await asked;
+        expect(reply.status()).toBe(200);
+        const url = new URL(reply.url());
+        expect(url.searchParams.get('showFuturePayments')).toBe('true');
+        expect(url.searchParams.get('ignoreAccounts')).toBe('true');
+        expect(url.searchParams.get('forRevaluationJournals')).toBe('true');
+        await page.waitForLoadState('networkidle');
+        await page.screenshot({ path: `${shots}/aging-${kind}-future-${slug}.png` });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+      }
+    });
+
     test('profitability and balance by dimension: the days are on the line and change the figures', async ({
       page,
     }) => {

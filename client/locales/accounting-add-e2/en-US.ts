@@ -7,6 +7,18 @@ export const addE2 = {
     detail: 'Account detail level',
     detailLevel: { summary: 'Summary', accountBreakdown: 'Account breakdown' },
   },
+  aging: {
+    groupByVoucherTitle: 'Group by voucher',
+    groupByVoucher: 'Show a voucher as one row, whatever party account it is on',
+    futureTitle: 'Future payments',
+    future: 'Show the payments dated after the report day, set against each row',
+    revaluationTitle: 'Revaluation journals',
+    revaluation: 'Include the exchange rate revaluation journals',
+    futureRef: 'Future payment ref',
+    futureAmount: 'Future payment amount',
+    remainingBalance: 'Remaining balance',
+    futureCard: 'Payments after the report day: {{ref}}, {{amount}}; {{left}} left',
+  },
   chart: {
     summary: 'Chart of {{series}} for {{count}} periods.',
     series: {

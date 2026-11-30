@@ -7,6 +7,18 @@ export const addE2 = {
     detail: '科目明细级别',
     detailLevel: { summary: '汇总', accountBreakdown: '按科目明细' },
   },
+  aging: {
+    groupByVoucherTitle: '按凭证分组',
+    groupByVoucher: '每张凭证一行，无论在哪个往来科目上',
+    futureTitle: '未来付款',
+    future: '显示报告日之后的付款，并冲减各行',
+    revaluationTitle: '重估分录',
+    revaluation: '包含汇率重估分录',
+    futureRef: '未来付款参考',
+    futureAmount: '未来付款金额',
+    remainingBalance: '剩余余额',
+    futureCard: '报告日之后的付款：{{ref}}，{{amount}}；剩余 {{left}}',
+  },
   chart: {
     summary: '{{series}}在 {{count}} 个期间的图表。',
     series: {

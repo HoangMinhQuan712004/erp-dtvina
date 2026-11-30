@@ -44,6 +44,8 @@ export interface AgingViewProps {
   readonly totals: AgingTotals | undefined;
   readonly showRemarks: boolean;
   readonly showGlBalance: boolean;
+  /** "Show Future Payments": the columns of what payments dated after the report day settle. */
+  readonly showFuturePayments: boolean;
   /** Detail rows grouped under their party (`groupByParty`). */
   readonly groupByParty: boolean;
   /** The page of the report on the URL, the rows the range has and the pages there are. */
@@ -403,6 +405,31 @@ export function AgingDetail({
           </span>
         ),
       },
+      ...(props.showFuturePayments
+        ? ([
+            {
+              id: 'futureRef',
+              accessorFn: (row) => row.futureRef ?? '',
+              header: t('addE2.aging.futureRef'),
+              meta: { label: t('addE2.aging.futureRef'), wrap: true, autoHide: 8, fitWidth: 160, minWidth: 110, plain: true },
+              cell: ({ row }) => <span className='break-words whitespace-normal'>{row.original.futureRef ?? ''}</span>,
+            },
+            {
+              id: 'futureAmount',
+              accessorFn: (row) => row.futureAmount ?? 0,
+              header: t('addE2.aging.futureAmount'),
+              meta: { label: t('addE2.aging.futureAmount'), align: 'end', autoHide: 8, fitWidth: 130, minWidth: 100 },
+              cell: ({ row }) => <Money value={row.original.futureAmount ?? 0} format={format} />,
+            },
+            {
+              id: 'remainingBalance',
+              accessorFn: (row) => row.remainingBalance ?? 0,
+              header: t('addE2.aging.remainingBalance'),
+              meta: { label: t('addE2.aging.remainingBalance'), align: 'end', autoHide: 8, fitWidth: 130, minWidth: 100 },
+              cell: ({ row }) => <Money value={row.original.remainingBalance ?? 0} format={format} />,
+            },
+          ] satisfies ColumnDef<AgingRow>[])
+        : []),
       {
         id: 'costCenter',
         accessorFn: (row) => row.costCenter ?? '',
@@ -412,7 +439,7 @@ export function AgingDetail({
       },
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `head` only reads `t`
-  }, [t, format, opener, props.ranges, props.slice, props.showRemarks]);
+  }, [t, format, opener, props.ranges, props.slice, props.showRemarks, props.showFuturePayments]);
 
   const bottom = useMemo<DataTableLine[]>(
     () =>
@@ -514,6 +541,15 @@ export function AgingDetail({
               ) : null}
             </span>
             <Remarks row={row} show={props.showRemarks} />
+            {props.showFuturePayments && row.futureAmount ? (
+              <span className='text-xs text-muted-foreground'>
+                {t('addE2.aging.futureCard', {
+                  ref: row.futureRef ?? '',
+                  amount: format.money(row.futureAmount),
+                  left: format.money(row.remainingBalance ?? 0),
+                })}
+              </span>
+            ) : null}
           </span>
           <span className='flex min-w-28 flex-col items-end gap-0.5'>
             <span className='font-medium tabular-nums'>{format.money(row.outstanding)}</span>
@@ -525,7 +561,7 @@ export function AgingDetail({
         </div>
       );
     },
-    [opener, format, t, labels, props.showRemarks],
+    [opener, format, t, labels, props.showRemarks, props.showFuturePayments],
   );
 
   return (
@@ -632,6 +668,24 @@ export function AgingSummary({
         cell: ({ row }) => <Money value={row.original.outstanding} format={format} strong />,
       },
       ...sliceColumns<AgingSummaryRow>(props, t, format, (key) => key),
+      ...(props.showFuturePayments
+        ? ([
+            {
+              id: 'futureAmount',
+              accessorFn: (row) => row.futureAmount ?? 0,
+              header: t('addE2.aging.futureAmount'),
+              meta: { label: t('addE2.aging.futureAmount'), align: 'end', autoHide: 6, fitWidth: 130, minWidth: 100 },
+              cell: ({ row }) => <Money value={row.original.futureAmount ?? 0} format={format} />,
+            },
+            {
+              id: 'remainingBalance',
+              accessorFn: (row) => row.remainingBalance ?? 0,
+              header: t('addE2.aging.remainingBalance'),
+              meta: { label: t('addE2.aging.remainingBalance'), align: 'end', autoHide: 6, fitWidth: 130, minWidth: 100 },
+              cell: ({ row }) => <Money value={row.original.remainingBalance ?? 0} format={format} />,
+            },
+          ] satisfies ColumnDef<AgingSummaryRow>[])
+        : []),
     ];
     if (receivable)
       list.push({
@@ -687,7 +741,7 @@ export function AgingSummary({
       );
     return list;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `head` only reads `t`
-  }, [t, format, onOpen, props.ranges, props.slice, props.showGlBalance, receivable]);
+  }, [t, format, onOpen, props.ranges, props.slice, props.showGlBalance, props.showFuturePayments, receivable]);
 
   const bottom = useMemo<DataTableLine[]>(
     () =>

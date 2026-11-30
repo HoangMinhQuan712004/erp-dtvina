@@ -1927,3 +1927,100 @@ test('every new report file needs the right to view the reports; a filter the re
     expect({ report, status: unknown.status }).toEqual({ report, status: 400 });
   }
 }, 120_000);
+
+test('the ageing shows future payments, groups by voucher and includes revaluation journals (add-e2, accounts_receivable.py; last in the file because the payment after the day stays in the shared database)', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  // A payment dated after the report day: 200 000 against S4 (owed 300 000), with a reference and its day.
+  const future = await create(
+    w.admin,
+    'paymentEntry',
+    {
+      paymentType: 'receive',
+      postingDate: at('05', '10'),
+      paidAmount: 200_000,
+      chequeNo: 'UNC-E2',
+      partyType: 'customer',
+      party: w.customer,
+      paidTo: w.acc['111'],
+    },
+    {
+      lines: {
+        references: [
+          {
+            values: {
+              referenceDoctype: 'salesInvoice',
+              referenceName: w.ids.s4,
+              allocatedAmount: 200_000,
+            },
+          },
+        ],
+        deductions: [],
+      },
+    },
+  );
+  await step(w.admin, 'paymentEntry', future, 'submit');
+  const detail = (extra: Row) =>
+    get(w.viewer, `${BASE}/aging`, {
+      accountType: 'receivable',
+      mode: 'detail',
+      reportDate: REPORT,
+      ...extra,
+    });
+  const rowOf = (result: Row & { rows: Row[] }, id: string) =>
+    result.rows.find((row) => row.voucherNo === id)!;
+  // Off: the report is what it was, with no future columns; the payment after the day changes nothing.
+  const plain = await detail({});
+  expect(plain.totals.outstanding).toBe(2_400_000);
+  expect(rowOf(plain, w.ids.s4).futureAmount).toBeUndefined();
+  // On: the payment is set against S4 only, up to what S4 owes.
+  const shown = await detail({ showFuturePayments: true });
+  expect(shown.totals.outstanding).toBe(2_400_000);
+  const s4 = rowOf(shown, w.ids.s4);
+  expect(s4).toMatchObject({
+    outstanding: 300_000,
+    futureAmount: 200_000,
+    remainingBalance: 100_000,
+    futureRef: `UNC-E2/${at('05', '10')}`,
+  });
+  expect(rowOf(shown, w.ids.s2)).toMatchObject({
+    futureAmount: 0,
+    remainingBalance: 2_000_000,
+    futureRef: null,
+  });
+  const summary = await get(w.viewer, `${BASE}/aging`, {
+    accountType: 'receivable',
+    mode: 'summary',
+    reportDate: REPORT,
+    showFuturePayments: true,
+  });
+  expect(summary.rows[0]).toMatchObject({
+    outstanding: 2_400_000,
+    futureAmount: 200_000,
+    remainingBalance: 2_200_000,
+  });
+  // A payment that falls on or before the day is no future payment: moving the day past it empties the column.
+  const later = await get(w.viewer, `${BASE}/aging`, {
+    accountType: 'receivable',
+    mode: 'detail',
+    reportDate: at('05', '31'),
+    showFuturePayments: true,
+  });
+  expect(rowOf(later, w.ids.s4).futureAmount).toBe(0);
+  // The export carries the columns of the filter.
+  const exported = await outputOf(w.viewer, {
+    report: 'agingDetail',
+    format: 'csv',
+    filters: { accountType: 'receivable', reportDate: REPORT, showFuturePayments: true },
+  });
+  expect(exported.bytes.toString('utf8')).toContain(`UNC-E2/${at('05', '10')}`);
+  // Group by voucher and the revaluation switch keep every row of a one-account ledger.
+  const grouped = await detail({ ignoreAccounts: true });
+  expect(grouped.rows).toHaveLength(plain.rows.length);
+  expect(grouped.totals.outstanding).toBe(2_400_000);
+  const revalued = await detail({ forRevaluationJournals: true });
+  expect(revalued.rows).toHaveLength(plain.rows.length);
+  expect(revalued.totals.outstanding).toBe(2_400_000);
+});

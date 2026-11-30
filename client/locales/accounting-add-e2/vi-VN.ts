@@ -7,6 +7,18 @@ export const addE2 = {
     detail: 'Mức chi tiết tài khoản',
     detailLevel: { summary: 'Tóm tắt', accountBreakdown: 'Chi tiết từng tài khoản' },
   },
+  aging: {
+    groupByVoucherTitle: 'Nhóm theo chứng từ',
+    groupByVoucher: 'Mỗi chứng từ một dòng, dù nằm trên tài khoản công nợ nào',
+    futureTitle: 'Thanh toán tương lai',
+    future: 'Hiện các khoản thanh toán ghi sau ngày báo cáo, trừ vào từng dòng',
+    revaluationTitle: 'Bút toán đánh giá lại',
+    revaluation: 'Gồm các bút toán đánh giá lại tỷ giá',
+    futureRef: 'Tham chiếu thanh toán tương lai',
+    futureAmount: 'Số tiền thanh toán tương lai',
+    remainingBalance: 'Số dư còn lại',
+    futureCard: 'Thanh toán sau ngày báo cáo: {{ref}}, {{amount}}; còn lại {{left}}',
+  },
   chart: {
     summary: 'Biểu đồ {{series}} qua {{count}} kỳ.',
     series: {

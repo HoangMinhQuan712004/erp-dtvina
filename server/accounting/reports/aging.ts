@@ -69,6 +69,12 @@ export interface AgingFilters extends FinanceBookFilters {
   readonly paymentTermsTemplate?: string | undefined;
   /** Only for the export: the age range the screen had chosen. */
   readonly slice?: AgingSlice | undefined;
+  /** "Group By Voucher" (`ignore_accounts`): a voucher is one row whatever party account its lines are on. */
+  readonly ignoreAccounts?: boolean | undefined;
+  /** "Show Future Payments": the payments dated after the report day, set against each row (`show_future_payments`). */
+  readonly showFuturePayments?: boolean | undefined;
+  /** "Show Exchange Rate Revaluation Journals" (`for_revaluation_journals`): rows whose only balance is in the account's currency. */
+  readonly forRevaluationJournals?: boolean | undefined;
 }
 
 export type AgingSlice = 'notDue' | number;
@@ -109,6 +115,10 @@ export interface AgingRow {
   readonly notDue: number;
   /** One amount for each range, then the last open one: `ranges.length + 1` of them. */
   readonly buckets: readonly number[];
+  /** With "Show Future Payments": the references and days of the payments dated after the report day, and what they settle. */
+  readonly futureRef?: string | null | undefined;
+  readonly futureAmount?: number | undefined;
+  readonly remainingBalance?: number | undefined;
 }
 
 export interface AgingTotals {
@@ -176,6 +186,9 @@ export interface AgingSummaryRow {
   /** What the general ledger says the party owes, and the difference. */
   readonly glBalance: number;
   readonly difference: number;
+  /** With "Show Future Payments": what payments dated after the report day settle, and what is left of the outstanding. */
+  readonly futureAmount?: number | undefined;
+  readonly remainingBalance?: number | undefined;
 }
 
 export interface AgingSummary {
@@ -357,14 +370,29 @@ interface Voucher {
 async function openVouchers(plan: Settled): Promise<Voucher[]> {
   const { knex } = plan.ctx;
   const apply = await conditions(plan);
-  // The vouchers with something outstanding: the net of the lines against each is not zero.
+  // "Group By Voucher" drops the account from every key, so a voucher on two party accounts is one row.
+  const ignore = plan.filters.ignoreAccounts === true;
+  const accountKeys = ignore ? [] : ['account'];
+  const revaluation = plan.filters.forRevaluationJournals === true;
+  // The vouchers with something outstanding: the net of the lines against each is not zero. With `for_revaluation_journals` off the
+  // amount in the account's currency must be open as well, unless the voucher is a revaluation journal (`accounts_receivable.py:364`).
   const open = apply(knex(PLE))
-    .select('account', 'against_voucher_type', 'against_voucher_no', 'party')
-    .groupBy('account', 'against_voucher_type', 'against_voucher_no', 'party')
-    .havingRaw('ABS(SUM(amount)) >= ?', [plan.cutoff]);
+    .select(...accountKeys, 'against_voucher_type', 'against_voucher_no', 'party')
+    .groupBy(...accountKeys, 'against_voucher_type', 'against_voucher_no', 'party');
+  if (revaluation)
+    open.havingRaw(
+      '(ABS(SUM(amount)) >= ? OR ABS(SUM(amount_in_account_currency)) >= ?)',
+      [plan.cutoff, plan.cutoff],
+    );
+  else
+    open.havingRaw(
+      `ABS(SUM(amount)) >= ? AND (ABS(SUM(amount_in_account_currency)) >= ? OR against_voucher_no IN (
+        SELECT id FROM journal_entries WHERE voucher_type IN ('exchangeRateRevaluation', 'exchangeGainOrLoss') AND posting_date <= ?))`,
+      [plan.cutoff, plan.cutoff, plan.filters.reportDate],
+    );
   const query = apply(knex(PLE))
     .select(
-      'account',
+      ...accountKeys,
       'party',
       'voucher_type',
       'voucher_no',
@@ -377,12 +405,15 @@ async function openVouchers(plan: Settled): Promise<Voucher[]> {
     )
     .min({ cost_center: 'cost_center' })
     .min({ remarks: 'remarks' })
+    .modify((builder) => {
+      if (ignore) builder.min({ account: 'account' });
+    })
     .select(
       knex.raw('SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END) as positive'),
       knex.raw('SUM(CASE WHEN amount > 0 THEN 0 ELSE amount END) as negative'),
     )
     .groupBy(
-      'account',
+      ...accountKeys,
       'party',
       'voucher_type',
       'voucher_no',
@@ -390,7 +421,9 @@ async function openVouchers(plan: Settled): Promise<Voucher[]> {
       'against_voucher_no',
     );
   query.whereRaw(
-    '(account, against_voucher_type, against_voucher_no, party) IN ?',
+    ignore
+      ? '(against_voucher_type, against_voucher_no, party) IN ?'
+      : '(account, against_voucher_type, against_voucher_no, party) IN ?',
     [open],
   );
   const entries: Entry[] = ((await query) as Record<string, unknown>[]).map(
@@ -441,7 +474,7 @@ async function openVouchers(plan: Settled): Promise<Voucher[]> {
   const byTarget = new Map<string, Entry[]>();
   for (const entry of entries) {
     const key = [
-      entry.account,
+      ignore ? '' : entry.account,
       entry.party,
       entry.againstType,
       entry.againstNo,
@@ -756,7 +789,12 @@ async function buildDetailRows(
       ...voucher,
       outstanding: money(voucher.invoiced - voucher.paid - voucher.creditNote),
     }))
-    .filter((voucher) => Math.abs(voucher.outstanding) >= plan.cutoff);
+    // A revaluation row can hold nothing in the company's currency and still be open in the account's.
+    .filter(
+      (voucher) =>
+        plan.filters.forRevaluationJournals === true ||
+        Math.abs(voucher.outstanding) >= plan.cutoff,
+    );
   const names = await partyNames(
     ctx,
     vouchers.map((voucher) => ({
@@ -837,7 +875,7 @@ async function buildDetailRows(
       buckets: aged.buckets.map(money),
     };
   });
-  return rows.sort(
+  const sorted = rows.sort(
     (a, b) =>
       str(a.postingDate).localeCompare(str(b.postingDate)) ||
       str(a.partyName ?? a.party).localeCompare(
@@ -848,6 +886,132 @@ async function buildDetailRows(
         str(b.voucherNumber ?? b.voucherNo),
       ),
   );
+  return plan.filters.showFuturePayments ? withFuturePayments(plan, sorted) : sorted;
+}
+
+
+interface Future {
+  readonly ref: string;
+  readonly date: string;
+  amount: number;
+}
+
+/**
+ * `get_future_payments` (accounts_receivable.py:673): the payments approved after the report day, from the references of the payment
+ * entries and from the journal lines that name an invoice (kept when their net is positive), each a list under (invoice, party).
+ */
+async function futurePayments(plan: Settled): Promise<Map<string, Future[]>> {
+  const { knex } = plan.ctx;
+  const { filters } = plan;
+  const payable = plan.partyType === 'supplier';
+  const found = new Map<string, Future[]>();
+  const add = (invoice: unknown, party: unknown, future: Future) => {
+    if (!invoice || !future.amount) return;
+    const key = `${str(invoice)}\u0001${str(party)}`;
+    const list = found.get(key);
+    if (list) list.push(future);
+    else found.set(key, [future]);
+  };
+  const payments = await rowsOf(
+    knex('payment_entry_references as r')
+      .join('payment_entries as p', 'p.id', 'r.document_id')
+      .select(
+        'r.reference_name',
+        'p.party',
+        'p.cheque_no',
+        knex.raw(`${dateOf(plan.ctx, 'p.posting_date')} as posting_date`),
+        'r.allocated_amount',
+        'p.payment_type',
+        'p.source_exchange_rate',
+        'p.target_exchange_rate',
+      )
+      .where('p.status', 'approved')
+      .where('p.posting_date', '>', filters.reportDate)
+      .where('p.party_type', plan.partyType)
+      .orderBy('p.posting_date')
+      .orderBy('p.id'),
+  );
+  for (const row of payments) {
+    const rate = numberOf(
+      row.payment_type === 'receive'
+        ? row.source_exchange_rate
+        : row.target_exchange_rate,
+    );
+    add(row.reference_name, row.party, {
+      ref: str(row.cheque_no ?? ''),
+      date: str(row.posting_date),
+      amount: money(numberOf(row.allocated_amount) * (rate || 1)),
+    });
+  }
+  // With a party picked the journal lines net against each other, as `get_future_payments_from_journal_entry` does.
+  const net = Boolean(filters.parties?.length);
+  const side = payable ? 'debit' : 'credit';
+  const other = payable ? 'credit' : 'debit';
+  const sum = net
+    ? `SUM(a.${side} - a.${other})`
+    : `SUM(a.${side})`;
+  const journals = await rowsOf(
+    knex('journal_entry_accounts as a')
+      .join('journal_entries as j', 'j.id', 'a.document_id')
+      .select(
+        'a.reference_name',
+        'a.party',
+        'j.cheque_no',
+        knex.raw(`${dateOf(plan.ctx, 'j.posting_date')} as posting_date`),
+        knex.raw(`${sum} as amount`),
+      )
+      .where('j.status', 'approved')
+      .where('j.posting_date', '>', filters.reportDate)
+      .where('a.party_type', plan.partyType)
+      .whereNotNull('a.reference_name')
+      .where('a.reference_name', '!=', '')
+      .groupBy(
+        'j.id',
+        'a.reference_name',
+        'a.party',
+        'a.party_type',
+        'j.posting_date',
+        'j.cheque_no',
+      )
+      .havingRaw(`${sum} > 0`)
+      .orderBy('j.posting_date')
+      .orderBy('j.id'),
+  );
+  for (const row of journals)
+    add(row.reference_name, row.party, {
+      ref: str(row.cheque_no ?? ''),
+      date: str(row.posting_date),
+      amount: money(numberOf(row.amount)),
+    });
+  return found;
+}
+
+/** `allocate_future_payments` (:768): each row takes what it still owes from the payments of its invoice, the oldest first. */
+async function withFuturePayments(
+  plan: Settled,
+  rows: AgingRow[],
+): Promise<AgingRow[]> {
+  const future = await futurePayments(plan);
+  return rows.map((row) => {
+    let remaining = row.outstanding;
+    let taken = 0;
+    const refs: string[] = [];
+    for (const payment of future.get(`${row.voucherNo}\u0001${row.party}`) ??
+      []) {
+      if (remaining === 0 || !payment.amount) continue;
+      const amount = Math.min(payment.amount, remaining);
+      taken = money(taken + amount);
+      payment.amount = money(payment.amount - amount);
+      remaining = money(row.outstanding - taken);
+      refs.push(`${payment.ref}/${payment.date}`);
+    }
+    return {
+      ...row,
+      futureRef: refs.length ? refs.join(', ') : null,
+      futureAmount: taken,
+      remainingBalance: remaining,
+    };
+  });
 }
 
 /** The summary by party: the detail added up for each party, without the parties that owe nothing. */
@@ -889,6 +1053,7 @@ export async function agingSummary(
         buckets: plan.ranges.map(() => 0).concat(0),
         glBalance: 0,
         difference: 0,
+        ...(filters.showFuturePayments ? { futureAmount: 0, remainingBalance: 0 } : {}),
       };
       parties.set(row.party, party);
     }
@@ -898,6 +1063,8 @@ export async function agingSummary(
     target.creditNote = money(target.creditNote + row.creditNote);
     target.outstanding = money(target.outstanding + row.outstanding);
     target.notDue = money(target.notDue + row.notDue);
+    if (filters.showFuturePayments)
+      target.futureAmount = money((target.futureAmount ?? 0) + (row.futureAmount ?? 0));
     row.buckets.forEach(
       (value, index) =>
         (party.buckets[index] = money(party.buckets[index] + value)),
@@ -1016,6 +1183,9 @@ export async function agingSummary(
         paid: money(party.paid - given),
         glBalance,
         difference: money(party.outstanding - glBalance),
+        ...(filters.showFuturePayments
+          ? { remainingBalance: money(party.outstanding - (party.futureAmount ?? 0)) }
+          : {}),
       };
     })
     .sort((a, b) =>

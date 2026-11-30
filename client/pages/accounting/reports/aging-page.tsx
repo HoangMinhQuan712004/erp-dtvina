@@ -53,6 +53,7 @@ function AgingScreen({ kind }: { readonly kind: AgingKind }): ReactElement {
     totals: screen.totals,
     showRemarks: filters.showRemarks,
     showGlBalance: filters.showGlBalance,
+    showFuturePayments: filters.showFuturePayments,
     paging: {
       page: screen.page,
       pageSize: screen.pageSize,

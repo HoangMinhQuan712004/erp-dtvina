@@ -227,6 +227,9 @@ const AgingQuery = z
     slice: AgeSlice.optional(),
     groupBy: z.enum(['party']).optional(),
     limit: limit.optional(),
+    ignoreAccounts: flag.optional(),
+    showFuturePayments: flag.optional(),
+    forRevaluationJournals: flag.optional(),
   })
   .strict();
 
@@ -315,6 +318,11 @@ const AgingBody = z
     supplierGroup: id.optional(),
     paymentTermsTemplate: id.optional(),
     slice: AgeSlice.optional(),
+    financeBook: id.optional(),
+    includeDefaultBookEntries: flag.optional(),
+    ignoreAccounts: flag.optional(),
+    showFuturePayments: flag.optional(),
+    forRevaluationJournals: flag.optional(),
   })
   .strict();
 const PartyBody = z

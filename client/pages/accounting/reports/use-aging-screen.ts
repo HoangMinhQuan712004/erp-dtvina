@@ -23,7 +23,14 @@ import { backToFirstPage, readPaging } from './use-report-paging.js';
 /** What a change of the filters says; `slice: null` clears the choice of an age range. */
 export type AgingPatch = Partial<AgingFilters>;
 
-const FLAGS = ['groupByParty', 'showRemarks', 'showGlBalance'] as const;
+const FLAGS = [
+  'groupByParty',
+  'showRemarks',
+  'showGlBalance',
+  'ignoreAccounts',
+  'showFuturePayments',
+  'forRevaluationJournals',
+] as const;
 const LISTS = [
   'parties',
   'costCenters',

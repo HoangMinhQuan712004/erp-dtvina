@@ -57,6 +57,9 @@ const ORDER = [
   'showUnclosedProfitLoss',
   'showOpeningAndClosingBalance',
   'includeDefaultBookEntries',
+  'ignoreAccounts',
+  'showFuturePayments',
+  'forRevaluationJournals',
 ] as const;
 
 const DAYS = new Set([
