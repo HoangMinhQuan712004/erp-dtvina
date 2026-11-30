@@ -392,7 +392,7 @@ const FILTER_SCHEMAS: Readonly<Record<ReportKey, z.ZodType<Record<string, unknow
 };
 
 const word = z.string().min(1).max(200);
-const ExportBody = z
+const exportShape = z
   .object({
     report: z.enum(REPORT_KEYS),
     filters: z.record(z.string(), z.unknown()),
@@ -418,17 +418,31 @@ const ExportBody = z
     method: z.enum(['indirect', 'direct']).optional(),
     locale,
   })
+  .strict();
+const checkFilters = (
+  body: { report: ReportKey; filters: Record<string, unknown> },
+  ctx: z.RefinementCtx,
+): void => {
+  const parsed = FILTER_SCHEMAS[body.report].safeParse(body.filters);
+  if (!parsed.success)
+    for (const issue of parsed.error.issues)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['filters', ...issue.path],
+        message: issue.message,
+      });
+};
+const ExportBody = exportShape.superRefine(checkFilters);
+const ColumnsBody = z
+  .object({
+    report: z.enum(REPORT_KEYS),
+    filters: z.record(z.string(), z.unknown()),
+    method: z.enum(['indirect', 'direct']).optional(),
+    labels: z.record(z.string().max(200), z.string().max(300)).optional(),
+    locale,
+  })
   .strict()
-  .superRefine((body, ctx) => {
-    const parsed = FILTER_SCHEMAS[body.report].safeParse(body.filters);
-    if (!parsed.success)
-      for (const issue of parsed.error.issues)
-        ctx.addIssue({
-          code: 'custom',
-          path: ['filters', ...issue.path],
-          message: issue.message,
-        });
-  });
+  .superRefine(checkFilters);
 
 const errors = {
   '400': apiErrorResponse(400),
@@ -719,6 +733,29 @@ export const accountingReportRoutes: AppApiRouteContribution<Application> =
         );
         markReplayed(context, receipt);
         return context.json({ data: task }, 202);
+      },
+    );
+
+    router.post(
+      '/accounting/reports/columns',
+      describeRoute({
+        tags,
+        summary: 'The columns of a report as a file or a print shows them',
+        description:
+          'The titles and keys of the columns of the table a report gives for these filters (`report`, `filters`), for "Pick columns" of the print view (`pick` of the export). Builds the table as an export does; writes nothing. Needs `accounting.reports` view.',
+        operationId: 'getAccountingReportColumns',
+        responses: { '200': dataResponse(anyData), ...errors },
+      }),
+      apiValidator('json', ColumnsBody),
+      async (context) => {
+        const input = context.req.valid('json');
+        const data = await translate(() =>
+          app.container.resolve(excelServiceToken).reportColumns(
+            actorOf(context),
+            { ...clean(input), format: 'pdf' } as unknown as ReportExportRequest,
+          ),
+        );
+        return context.json({ data });
       },
     );
 

@@ -569,14 +569,27 @@ describe('the general ledger screen', () => {
       '/accounting/reports/general-ledger?from=2026-11-01&to=2026-11-30&accounts=acc131',
     );
     await screen.findAllByText('HDB-2026-00001');
+    // ERPNext's menu: ⋯ → Export → the dialog's "Download".
     await user.click(
-      screen.getByRole('button', { name: enUS.accountingReports.export }),
+      screen.getByRole('button', { name: enUS.accountingReports.output.menu }),
+    );
+    await user.click(
+      await screen.findByRole('menuitem', {
+        name: enUS.accountingReports.output.export,
+      }),
+    );
+    await user.click(
+      await screen.findByRole('button', {
+        name: enUS.accountingReports.output.download,
+      }),
     );
     await waitFor(() => expect(posted).toHaveLength(1));
     expect(posted[0]!.path).toMatch(/accounting\/reports\/export$/u);
     expect(posted[0]!.key).toBeTruthy();
     expect(posted[0]!.body).toMatchObject({
       report: 'generalLedger',
+      format: 'xlsx',
+      includeFilters: false,
       filters: {
         from: '2026-11-01',
         to: '2026-11-30',

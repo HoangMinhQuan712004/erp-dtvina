@@ -1021,6 +1021,35 @@ export class ExcelService {
     );
   }
 
+  /**
+   * The columns of an accounting report's table for the filters of a screen ("Pick columns" of ERPNext's print view). Builds
+   * the table the way an export does and gives its titles; no row is written.
+   */
+  async reportColumns(
+    actor: ExcelActor,
+    request: ReportExportRequest,
+  ): Promise<{
+    readonly title: string;
+    readonly tree: boolean;
+    readonly columns: readonly { key: string; label: string }[];
+  }> {
+    await actor.authz.require({
+      resource: { type: 'settings', id: 'accounting.reports' },
+      action: 'view',
+    });
+    const exporter = this.deps.reports?.();
+    if (!exporter) throw new Error('The accounting reports are not available.');
+    const { t } = await this.words(this.locale(request.locale));
+    const source = await exporter.source(request, t);
+    return {
+      title: source.title,
+      tree: source.tree,
+      columns: source.columns
+        .filter((column) => !column.hidden)
+        .map((column) => ({ key: column.key, label: column.label })),
+    };
+  }
+
   private async assertAction(
     actor: ExcelActor,
     type: DocumentType,

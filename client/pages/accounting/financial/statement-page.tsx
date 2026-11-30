@@ -1,4 +1,3 @@
-import { PrintButton } from '#components/print/print-button';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   ArrowRightLeftIcon,
@@ -11,6 +10,7 @@ import {
 import { useCallback, useMemo, useState, type ReactElement } from 'react';
 import { Outlet, useResolvedPath } from 'react-router';
 
+import { useReportExport } from '#components/accounting-report/report-hooks';
 import { ReportPage, ReportState } from '#components/accounting-report/report-frame';
 import { StatStrip, StatTile } from '#components/stat-tile';
 import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
@@ -22,6 +22,7 @@ import {
   financialBody,
   ledgerQuery,
   openGroups,
+  columnTitle,
   rowTitle,
   SUMMARY_KEYS,
   visibleStatementRows,
@@ -176,6 +177,41 @@ function StatementScreen({ kind }: { readonly kind: StatementKind }): ReactEleme
       </StatStrip>
     ) : null;
 
+  // The ⋯ menu: "In", "Xuất" and "In theo mẫu". The screen's own words for the rows that are not accounts and for the
+  // period columns go with the request, since the server cannot read this screen's locale (`labels`).
+  const exporter = useReportExport(kind, read.status === 'ready' ? body : null, t(`financial.${kind}.title`), {
+    tree: true,
+    labels: {
+      ...Object.fromEntries(
+        (result?.rows ?? [])
+          .filter((row) => row.kind !== 'account')
+          .map((row) => [row.label, rowTitle(row, kind, t)]),
+      ),
+      ...Object.fromEntries(
+        (result?.columns ?? []).map((column) => [
+          `column:${column.key}`,
+          columnTitle(column, { kind, t }),
+        ]),
+      ),
+    },
+    template: {
+      target: {
+        kind: 'report',
+        report: kind,
+        filters: body,
+        fileName: kind,
+        title: t(`financial.${kind}.title`),
+        labels: {
+          rowLabel: Object.fromEntries(
+            (result?.rows ?? [])
+              .filter((row) => row.kind !== 'account')
+              .map((row) => [row.label, rowTitle(row, kind, t)]),
+          ),
+        },
+      },
+      title: t(`financial.${kind}.title`),
+    },
+  });
   return (
     <ReportPage
       title={t(`financial.${kind}.title`)}
@@ -215,26 +251,7 @@ function StatementScreen({ kind }: { readonly kind: StatementKind }): ReactEleme
             ]
           : []),
       ]}
-      // "In" (.agents/rules/print.md): the figures on screen, from a template; it replaced "no Excel and no print" (B16).
-      exporting={
-        <PrintButton
-          target={{
-            kind: 'report',
-            report: kind,
-            filters: body,
-            fileName: kind,
-            title: t(`financial.${kind}.title`),
-            labels: {
-              rowLabel: Object.fromEntries(
-                (result?.rows ?? [])
-                  .filter((row) => row.kind !== 'account')
-                  .map((row) => [row.label, rowTitle(row, kind, t)]),
-              ),
-            },
-          }}
-          title={t(`financial.${kind}.title`)}
-        />
-      }
+      exporting={exporter.button}
       filterBar={
         <FinancialToolbar
           kind={kind}
@@ -305,6 +322,7 @@ function StatementScreen({ kind }: { readonly kind: StatementKind }): ReactEleme
           </ReportState>
         )}
       </div>
+      {exporter.dialog}
       <Outlet />
     </ReportPage>
   );

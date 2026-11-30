@@ -565,6 +565,7 @@ export function TrialBalancePage(): ReactElement {
     'trialBalance',
     screen.exporting,
     t('accountingReports.trialBalance.title'),
+    { tree: true },
   );
   const result = screen.read.pages[0];
   const [chosen, setChosen] = useState<ReadonlySet<string> | undefined>();

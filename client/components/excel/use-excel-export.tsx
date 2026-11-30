@@ -32,6 +32,8 @@ export function useExcelExport(): {
     path: string,
     body: ExcelExportBody,
     label: string,
+    /** "Export in the background" (ERPNext's checkbox): no dialog, this message says where the file will be. */
+    background?: string,
   ) => Promise<void>;
   readonly dialog: ReactElement;
 } {
@@ -69,7 +71,12 @@ export function useExcelExport(): {
       );
   }, [api, open, t, task, toaster]);
 
-  const start = async (path: string, body: ExcelExportBody, name: string) => {
+  const start = async (
+    path: string,
+    body: ExcelExportBody,
+    name: string,
+    background?: string,
+  ) => {
     try {
       const request = { path, body };
       const queued = await submissions.run(
@@ -89,6 +96,10 @@ export function useExcelExport(): {
       );
       if (!queued) return;
       downloadedRef.current = undefined;
+      if (background) {
+        toaster.show({ type: 'success', title: background });
+        return;
+      }
       setLabel(name);
       setTaskId(queued.id);
       setOpen(true);

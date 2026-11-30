@@ -1,6 +1,13 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { FileSpreadsheetIcon } from 'lucide-react';
 import {
+  EllipsisIcon,
+  FileDownIcon,
+  FileTextIcon,
+  PrinterIcon,
+  RefreshCwIcon,
+} from 'lucide-react';
+import {
+  Suspense,
   useLayoutEffect,
   useRef,
   useState,
@@ -9,47 +16,179 @@ import {
 } from 'react';
 
 import { useExcelExport } from '#components/excel/use-excel-export';
+import type { PrintTarget } from '#components/print/model';
+import { usePrint } from '#components/print/use-print';
 import { Button } from '#components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '#components/ui/dropdown-menu';
 
-/** "Xuất Excel" for a report: the filters and grouping on screen go to the shared export, which runs in the background. */
+import { LazyReportPrintDialog } from './lazy-report-print.js';
+import { ReportExportDialog, type ExportChoices } from './report-export-dialog.js';
+
+/** What a report tells the output about itself. */
+export interface ReportOutputOptions {
+  /** A tree report (accounts under accounts): the export asks for "Include indentation". */
+  readonly tree?: boolean;
+  /** The screen's own words for a statement's rows and period columns (`labels` of the request). */
+  readonly labels?: Readonly<Record<string, string>>;
+  /** The Thông tư 99 statement's method. */
+  readonly method?: 'indirect' | 'direct';
+  /**
+   * "In theo mẫu" (`.agents/rules/print.md`): the same figures on a Word or Excel template an accountant owns, for the
+   * reports that have templates. It sits in this menu beside "In" so a report has one place for output.
+   */
+  readonly template?: { readonly target: PrintTarget; readonly title: string };
+  /** Reads the report again; ERPNext shows "Refresh" in this menu on a phone only. */
+  readonly refresh?: () => void;
+}
+
+const LOCALES = ['vi-VN', 'en-US', 'zh-CN'] as const;
+
+/**
+ * The ⋯ menu of a report, the one ERPNext's report page has: "In" (the print view) and "Xuất" (the export dialog), each
+ * shown when the person may print or export, and "Làm mới" on a phone. Both read the same filters as the screen and the server
+ * reads every row, not the page on screen. `start` opens the export dialog, as the "Xuất" entry does.
+ */
 export function useReportExport(
   report: string,
   filters: Readonly<Record<string, unknown>> | null,
   name: string,
+  options: ReportOutputOptions = {},
 ): {
   readonly button: ReactElement;
   readonly dialog: ReactElement;
-  /** Starts the export, as the button does. */
+  /** Opens the export dialog, as the menu's "Xuất" does. */
   readonly start: () => void;
 } {
   const { t, i18n } = useTranslation();
   const exporter = useExcelExport();
-  const locale = (['vi-VN', 'en-US', 'zh-CN'] as const).find(
-    (item) => item === i18n.language,
-  );
-  const start = () => {
-    if (filters)
-      void exporter.start(
-        'accounting/reports/export',
-        { report, filters, ...(locale ? { locale } : {}) },
-        name,
-      );
+  const templatePrint = usePrint();
+  const [exporting, setExporting] = useState(false);
+  const [printing, setPrinting] = useState(false);
+  const locale = LOCALES.find((item) => item === i18n.language);
+  const base = {
+    report,
+    filters: filters ?? {},
+    ...(locale ? { locale } : {}),
+    ...(options.labels ? { labels: options.labels } : {}),
+    ...(options.method ? { method: options.method } : {}),
   };
+
+  const run = (choices: ExportChoices): void => {
+    setExporting(false);
+    void exporter.start(
+      'accounting/reports/export',
+      {
+        ...base,
+        format: choices.format,
+        includeFilters: choices.includeFilters,
+        ...(options.tree ? { includeIndentation: choices.includeIndentation } : {}),
+        ...(choices.format === 'csv'
+          ? {
+              csv: {
+                delimiter: choices.delimiter || ',',
+                quoting: choices.quoting,
+                decimalSep: choices.decimalSep || '.',
+              },
+            }
+          : {}),
+      },
+      name,
+      choices.background ? t('accountingReports.output.backgroundStarted') : undefined,
+    );
+  };
+
   const button = (
-    // A secondary button (no blue outline); on a phone only the icon, named for a screen reader, so the head stays one row.
-    <Button
-      type='button'
-      variant='secondary'
-      disabled={!filters}
-      className='max-sm:size-11 max-sm:px-0'
-      aria-label={t('accountingReports.export')}
-      onClick={start}
-    >
-      <FileSpreadsheetIcon aria-hidden />
-      <span className='max-sm:sr-only'>{t('accountingReports.export')}</span>
-    </Button>
+    // The report page's one menu, a secondary icon button as the list toolbar's "⋯": 44px on a touch screen.
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            type='button'
+            variant='secondary'
+            size='icon'
+            disabled={!filters}
+            data-slot='report-menu'
+            aria-label={t('accountingReports.output.menu')}
+            title={t('accountingReports.output.menu')}
+            className='shrink-0 pointer-coarse:size-11'
+          />
+        }
+      >
+        <EllipsisIcon aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align='end' className='w-auto min-w-44'>
+        {options.refresh ? (
+          <DropdownMenuItem
+            data-slot='report-menu-refresh'
+            className='sm:hidden pointer-coarse:min-h-11'
+            onClick={options.refresh}
+          >
+            <RefreshCwIcon aria-hidden />
+            {t('accountingReports.output.refresh')}
+          </DropdownMenuItem>
+        ) : null}
+        <DropdownMenuItem
+          data-slot='report-menu-print'
+          className='pointer-coarse:min-h-11'
+          onClick={() => setPrinting(true)}
+        >
+          <PrinterIcon aria-hidden />
+          {t('accountingReports.output.print')}
+        </DropdownMenuItem>
+        {options.template && templatePrint.can ? (
+          <DropdownMenuItem
+            data-slot='report-menu-template'
+            className='pointer-coarse:min-h-11'
+            onClick={() =>
+              templatePrint.start(options.template!.target, options.template!.title)
+            }
+          >
+            <FileTextIcon aria-hidden />
+            {t('accountingReports.output.printTemplate')}
+          </DropdownMenuItem>
+        ) : null}
+        <DropdownMenuItem
+          data-slot='report-menu-export'
+          className='pointer-coarse:min-h-11'
+          onClick={() => setExporting(true)}
+        >
+          <FileDownIcon aria-hidden />
+          {t('accountingReports.output.export')}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
-  return { button, dialog: exporter.dialog, start };
+  const dialog = (
+    <>
+      {exporting ? (
+        <ReportExportDialog
+          open
+          title={name}
+          tree={Boolean(options.tree)}
+          onClose={() => setExporting(false)}
+          onRun={run}
+        />
+      ) : null}
+      {printing ? (
+        <Suspense fallback={null}>
+          <LazyReportPrintDialog
+            open
+            title={name}
+            request={base}
+            onClose={() => setPrinting(false)}
+          />
+        </Suspense>
+      ) : null}
+      {exporter.dialog}
+      {templatePrint.dialog}
+    </>
+  );
+  return { button, dialog, start: () => setExporting(true) };
 }
 
 /**

@@ -1,4 +1,3 @@
-import { PrintButton } from '#components/print/print-button';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   FileSpreadsheetIcon,
@@ -12,13 +11,14 @@ import { useCallback, useMemo, useState, type ReactElement } from 'react';
 import { Link, Outlet, useResolvedPath } from 'react-router';
 
 import { useReportFormat } from '#components/accounting-report/format';
+import { useReportExport } from '#components/accounting-report/report-hooks';
 import { ReportPage, ReportState } from '#components/accounting-report/report-frame';
 import { StatStrip, StatTile } from '#components/stat-tile';
 import { Button } from '#components/ui/button';
 import { usePageSearchParams } from '#hooks/use-page-search';
 
 import { FinancialToolbar } from './financial-toolbar.js';
-import { tt99Body } from './model.js';
+import { columnTitle, tt99Body } from './model.js';
 import { TooLargeBox } from './run-queue.js';
 import { useQueueRun } from './use-queue-run.js';
 import { Tt99Checks, Tt99Table, ReviewNote, type Tt99Kind } from './tt99-view.js';
@@ -93,6 +93,34 @@ function Tt99Screen({
     [setParams],
   );
 
+  // The ⋯ menu ("In", "Xuất", "In theo mẫu"); the gross and net profit page has no file yet.
+  const exporter = useReportExport(
+    `tt99${kind}`,
+    !template && read.status === 'ready' ? body : null,
+    t(`financial.tt99.${kind}.title`),
+    {
+      tree: true,
+      ...(kind === 'b03' ? { method } : {}),
+      labels: Object.fromEntries(
+        (result?.columns ?? []).map((column) => [
+          `column:${column.key}`,
+          columnTitle(column, { kind: kind === 'b01' ? 'asAt' : 'template', t }),
+        ]),
+      ),
+      template: {
+        target: {
+          kind: 'report',
+          report: `tt99.${kind}`,
+          ...(kind === 'b03' ? { method } : {}),
+          filters: body,
+          fileName: `tt99-${kind}`,
+          title: t(`financial.tt99.${kind}.title`),
+        },
+        title: t(`financial.tt99.${kind}.title`),
+      },
+    },
+  );
+
   const save = (
     <div className='flex items-center gap-2'>
       <Button
@@ -153,19 +181,7 @@ function Tt99Screen({
       ]}
       exporting={
         <>
-          {template ? null : (
-            <PrintButton
-              target={{
-                kind: 'report',
-                report: `tt99.${kind}`,
-                ...(kind === 'b03' ? { method } : {}),
-                filters: body,
-                fileName: `tt99-${kind}`,
-                title: t(`financial.tt99.${kind}.title`),
-              }}
-              title={t(`financial.tt99.${kind}.title`)}
-            />
-          )}
+          {template ? null : exporter.button}
           {save}
         </>
       }
@@ -223,6 +239,7 @@ function Tt99Screen({
           </ReportState>
         )}
       </div>
+      {template ? null : exporter.dialog}
       <Outlet />
     </ReportPage>
   );

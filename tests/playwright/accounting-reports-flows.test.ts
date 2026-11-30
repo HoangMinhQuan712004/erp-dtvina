@@ -256,7 +256,10 @@ for (const profile of profiles) {
           response.url().includes('/accounting/reports/export') &&
           response.request().method() === 'POST',
       );
-      await press(page.getByRole('button', { name: 'Xuất Excel' }));
+      // ERPNext's menu: ⋯ → Xuất → Tải xuống.
+      await press(page.getByRole('button', { name: 'Thêm thao tác' }));
+      await press(page.getByRole('menuitem', { name: 'Xuất' }));
+      await press(page.getByRole('button', { name: 'Tải xuống' }));
       const response = await created;
       expect(response.status()).toBe(202);
       expect(response.request().headers()['idempotency-key']).toBeTruthy();
