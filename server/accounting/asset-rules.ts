@@ -291,7 +291,7 @@ export function assetRules(): DocumentRules {
         set('openingAccumulatedDepreciation', opening);
 
       // set_purchase_doc_row_item (:542): with no purchase document the purchase amount is the net amount.
-      if (!existing && !composite) set('purchaseAmount', net);
+      if (!existing && !composite && !text(header.purchaseInvoice)) set('purchaseAmount', net);
 
       // set_missing_values (:411) with the form's `get_item_details` (:1281): a card with no rows takes its category's. ERPNext runs this
       // after validate_asset_values and leaves the fill to the form; erp2 has no such form step on the server, so it comes first.
@@ -304,12 +304,34 @@ export function assetRules(): DocumentRules {
           'Net Purchase Amount is mandatory.',
           'netPurchaseAmount',
         );
-      if (category.enableCwipAccounting && !existing && !composite)
+      const invoiceId = text(header.purchaseInvoice);
+      if (category.enableCwipAccounting && !existing && !composite && !invoiceId)
         refuse(
           'ACCOUNTING_ASSET_PURCHASE_DOCUMENT_REQUIRED',
           `Please create purchase receipt or purchase invoice for the item ${item.name}.`,
           'itemCode',
         );
+      // validate_asset_values / validate_purchase_document: an existing asset names no purchase document; a card made from one names a
+      // submitted invoice of the company.
+      if (existing && invoiceId)
+        refuse(
+          'ACCOUNTING_ASSET_PURCHASE_EXISTING',
+          'An existing asset cannot be linked to a purchase invoice.',
+          'purchaseInvoice',
+        );
+      if (invoiceId) {
+        const invoice = await tx.query
+          .selectFrom('purchaseInvoices')
+          .select(['status', 'isReturn'])
+          .where('id', '=', invoiceId)
+          .executeTakeFirst<Row>();
+        if (!invoice || invoice.status !== 'approved')
+          refuse(
+            'ACCOUNTING_ASSET_PURCHASE_DOCUMENT_DRAFT',
+            `Purchase Invoice ${invoiceId} must be submitted.`,
+            'purchaseInvoice',
+          );
+      }
       const available = dateText(header.availableForUseDate);
       if (!available && !composite && !component)
         refuse(

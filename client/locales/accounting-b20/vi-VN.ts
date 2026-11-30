@@ -86,6 +86,33 @@ export const errors = {
   ACCOUNTING_ASSET_SHIFT_ALLOCATION_NO_MATCH: 'Không tìm được ca phù hợp để bù phần chênh lệch hệ số.',
   ACCOUNTING_ASSET_SHIFT_ALLOCATION_RESTORE: 'Không huỷ được: lịch khấu hao đã đổi hoặc đã ghi khấu hao sau khi phiếu phân ca được duyệt.',
   ACCOUNTING_ASSET_SHIFT_ALLOCATION_BOOK_REQUIRED: 'Thẻ có nhiều sổ khấu hao: chọn sổ tài chính.',
+  ACCOUNTING_ASSET_CWIP_ACCOUNT_MISSING: 'Chưa đặt tài khoản xây dựng cơ bản dở dang cho nhóm tài sản hoặc công ty.',
+  ACCOUNTING_ASSET_AUTO_NAMING_SERIES_REQUIRED: 'Mặt hàng tự tạo tài sản phải có mẫu số thẻ.',
+  ACCOUNTING_ASSET_AUTO_LOCATION_REQUIRED: 'Dòng hoá đơn tự tạo tài sản phải có vị trí tài sản.',
+  ACCOUNTING_ASSET_PURCHASE_CANCEL_LINKED: 'Không huỷ được hoá đơn: thẻ tài sản đã duyệt gắn với nó. Huỷ thẻ trước.',
+  ACCOUNTING_ASSET_PURCHASE_RETURN_LINKED: 'Không trả hàng được: thẻ tài sản đã duyệt gắn với hoá đơn gốc. Huỷ thẻ trước.',
+  ACCOUNTING_ASSET_PURCHASE_DOCUMENT_DRAFT: 'Hoá đơn mua của thẻ phải đã được duyệt.',
+  ACCOUNTING_ASSET_PURCHASE_DOCUMENT_QTY: 'Số thẻ tài sản vượt số lượng trên hoá đơn mua.',
+  ACCOUNTING_ASSET_PURCHASE_EXISTING: 'Tài sản có sẵn không gắn với hoá đơn mua.',
+  ACCOUNTING_ASSET_SALE_ASSET_REQUIRED: 'Dòng bán mặt hàng tài sản phải chọn thẻ tài sản.',
+  ACCOUNTING_ASSET_SALE_RETURN_AGAINST_REQUIRED: 'Hoá đơn trả hàng tài sản phải ghi hoá đơn gốc.',
+  ACCOUNTING_ASSET_SALE_NOT_APPROVED: 'Thẻ tài sản bán phải đã được duyệt.',
+  ACCOUNTING_ASSET_SALE_STATUS: 'Thẻ tài sản không bán được ở trạng thái hiện tại.',
+  ACCOUNTING_ASSET_SALE_ALREADY_SOLD: 'Thẻ tài sản này đã bán.',
+  ACCOUNTING_ASSET_SALE_BEFORE_DEPRECIATION: 'Ngày bán không được trước kỳ khấu hao đã ghi gần nhất.',
+  ACCOUNTING_ASSET_SALE_QTY: 'Số lượng bán vượt số lượng của thẻ tài sản.',
+  ACCOUNTING_ASSET_SALE_SPLIT_FIRST: 'Bán một phần số lượng của thẻ: tách thẻ trước, rồi bán thẻ có đúng số lượng đó.',
+  ACCOUNTING_ASSET_DISPOSAL_ACCOUNTS_MISSING: 'Chưa đặt tài khoản lãi, lỗ thanh lý tài sản và bộ phận chi phí khấu hao ở công ty.',
+  ACCOUNTING_ASSET_DISPOSAL_DATE_BEFORE_AVAILABLE: 'Ngày thanh lý không được trước ngày sẵn sàng sử dụng.',
+  ACCOUNTING_ASSET_SCRAP_STATUS: 'Thẻ tài sản phải đã duyệt và chưa bán, huỷ bỏ hay vốn hoá.',
+  ACCOUNTING_ASSET_SCRAP_FUTURE: 'Không huỷ bỏ tài sản vào ngày trong tương lai.',
+  ACCOUNTING_ASSET_SCRAP_BEFORE_PURCHASE: 'Ngày huỷ bỏ không được trước ngày mua.',
+  ACCOUNTING_ASSET_SCRAP_BEFORE_DEPRECIATION: 'Ngày huỷ bỏ không được trước kỳ khấu hao đã ghi gần nhất.',
+  ACCOUNTING_ASSET_RESTORE_NOT_SCRAPPED: 'Tài sản chưa bị huỷ bỏ nên không khôi phục được.',
+  ACCOUNTING_ASSET_SPLIT_STATUS: 'Thẻ tài sản không tách được ở trạng thái hiện tại.',
+  ACCOUNTING_ASSET_SPLIT_QTY: 'Số lượng tách phải lớn hơn 0 và nhỏ hơn số lượng của thẻ.',
+  ACCOUNTING_ASSET_SPLIT_BOOKED: 'Thẻ đã ghi khấu hao chưa tách được.',
+  ACCOUNTING_ASSET_NOT_FOUND: 'Không tìm thấy thẻ tài sản.',
 };
 
 /** Tên loại danh mục (`catalogs.types`). */
@@ -156,6 +183,10 @@ export const assetFinanceBook = {
 };
 
 export const asset = {
+  actions: {
+    scrap: 'Huỷ bỏ tài sản',
+    restore: 'Khôi phục tài sản',
+  },
   title: 'Tài sản cố định',
   fields: {
     assetName: 'Tên tài sản',

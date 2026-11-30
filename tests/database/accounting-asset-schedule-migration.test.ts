@@ -66,3 +66,44 @@ describeMigration('202611301110_accounting_asset_schedule_indexes', {
     await expectCollection('assetShiftAllocationRows').toExist();
   },
 });
+
+// B20-3: the asset columns of the invoice rows, the link of a card to its purchase invoice and the vouchers a schedule row is booked by.
+describeMigration('202611301200_accounting_asset_invoices', {
+  sources,
+  up: async ({ expectCollection }) => {
+    for (const field of ['isFixedAsset', 'assetLocation', 'assetCategory'])
+      await expectCollection('purchaseInvoiceItems').toHaveField(field);
+    for (const field of [
+      'isFixedAsset',
+      'asset',
+      'assetGrossValue',
+      'assetValueAfterDepreciation',
+    ])
+      await expectCollection('salesInvoiceItems').toHaveField(field);
+    for (const field of ['purchaseInvoice', 'purchaseInvoiceItem'])
+      await expectCollection('assets').toHaveField(field);
+    await expectCollection('depreciationScheduleRows').toHaveField('bookedVoucherType');
+    await expectCollection('assets').toHaveIndex(['purchaseInvoice']);
+    await expectCollection('salesInvoiceItems').toHaveIndex(['asset']);
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('purchaseInvoiceItems').not.toHaveField('isFixedAsset');
+    await expectCollection('salesInvoiceItems').not.toHaveField('asset');
+    await expectCollection('assets').not.toHaveField('purchaseInvoice');
+    await expectCollection('depreciationScheduleRows').not.toHaveField('bookedVoucherType');
+    await expectCollection('assets').toExist();
+  },
+});
+
+// B20-3: the column a posting document keeps, for the move of capital work in progress.
+describeMigration('202611301210_accounting_asset_posting', {
+  sources,
+  up: async ({ expectCollection }) => {
+    await expectCollection('assets').toHaveField('postingStatus');
+    await expectCollection('assets').toHaveIndex(['postingStatus']);
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('assets').not.toHaveField('postingStatus');
+    await expectCollection('assets').toExist();
+  },
+});

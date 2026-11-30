@@ -17,6 +17,11 @@ import {
   assetShiftAllocationRules,
 } from '../accounting/asset-shift-allocation.js';
 import { accountingServiceToken } from '../accounting/service.js';
+import { postDueAssets } from '../accounting/asset-posting.js';
+import { assetPurchaseHooks } from '../accounting/asset-purchase.js';
+import { assetSaleHooks } from '../accounting/asset-sale.js';
+import { useInvoicePostingHooks } from '../accounting/invoice-build.js';
+import { postingServiceToken } from '../accounting/posting.js';
 import { assetMovementRules, movementOnStep } from '../accounting/asset-movement-rules.js';
 import { assetOnStep, assetRules } from '../accounting/asset-rules.js';
 import {
@@ -99,6 +104,18 @@ export default class AssetsProvider extends ServiceProvider<Application> {
       documents.useRules(ASSET_SHIFT_FACTOR, assetShiftFactorRules()),
       documents.useRules(ASSET, assetRules()),
       documents.useRules(ASSET_MOVEMENT, assetMovementRules()),
+      // B20-3: the purchase invoice makes the cards, the sales invoice sells them (docs/design/accounting-fields/gd3-tai-san.md 2.3, 10.1).
+      useInvoicePostingHooks(
+        assetPurchaseHooks({
+          database: () => container.resolve(databaseManagerToken).connection(),
+          documents: () => container.resolve(documentServiceToken),
+          callerFor: (userId) => this.callerFor(userId),
+          log,
+        }),
+      ),
+      useInvoicePostingHooks(
+        assetSaleHooks({ posting: () => container.resolve(postingServiceToken) }),
+      ),
     );
     return Promise.resolve();
   }
@@ -125,6 +142,17 @@ export default class AssetsProvider extends ServiceProvider<Application> {
               : undefined,
           holdersOf: (role) =>
             container.resolve(accountingServiceToken).holdersOf(role),
+          log: (message, error) => {
+            if (!container.has(loggingToken)) return;
+            container
+              .resolve(loggingToken)
+              .getLogger('accounting-assets')
+              .warn({ error: String(error) }, message);
+          },
+        });
+        await postDueAssets({
+          database: () => container.resolve(databaseManagerToken).connection(),
+          posting: () => container.resolve(postingServiceToken),
           log: (message, error) => {
             if (!container.has(loggingToken)) return;
             container

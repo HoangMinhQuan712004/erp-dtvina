@@ -86,6 +86,33 @@ export const errors = {
   ACCOUNTING_ASSET_SHIFT_ALLOCATION_NO_MATCH: 'No shift matches the difference of the factors.',
   ACCOUNTING_ASSET_SHIFT_ALLOCATION_RESTORE: 'Cannot cancel: the depreciation schedule has changed or depreciation has been posted after this allocation was approved.',
   ACCOUNTING_ASSET_SHIFT_ALLOCATION_BOOK_REQUIRED: 'The asset has several depreciation books: choose the finance book.',
+  ACCOUNTING_ASSET_CWIP_ACCOUNT_MISSING: 'Set the capital work in progress account in the asset category or the company.',
+  ACCOUNTING_ASSET_AUTO_NAMING_SERIES_REQUIRED: 'An item that creates assets automatically needs an asset naming series.',
+  ACCOUNTING_ASSET_AUTO_LOCATION_REQUIRED: 'A row that creates assets automatically needs an asset location.',
+  ACCOUNTING_ASSET_PURCHASE_CANCEL_LINKED: 'Cannot cancel the invoice: a submitted asset is linked to it. Cancel the asset first.',
+  ACCOUNTING_ASSET_PURCHASE_RETURN_LINKED: 'Cannot return: a submitted asset is linked to the original invoice. Cancel the asset first.',
+  ACCOUNTING_ASSET_PURCHASE_DOCUMENT_DRAFT: 'The purchase invoice of the asset must be submitted.',
+  ACCOUNTING_ASSET_PURCHASE_DOCUMENT_QTY: 'More assets than the quantity of the purchase invoice.',
+  ACCOUNTING_ASSET_PURCHASE_EXISTING: 'An existing asset cannot be linked to a purchase invoice.',
+  ACCOUNTING_ASSET_SALE_ASSET_REQUIRED: 'A row selling an asset item must name the asset.',
+  ACCOUNTING_ASSET_SALE_RETURN_AGAINST_REQUIRED: 'A return of an asset sale must name the original invoice.',
+  ACCOUNTING_ASSET_SALE_NOT_APPROVED: 'The asset sold must be submitted.',
+  ACCOUNTING_ASSET_SALE_STATUS: 'The asset cannot be sold in its current status.',
+  ACCOUNTING_ASSET_SALE_ALREADY_SOLD: 'This asset is already sold.',
+  ACCOUNTING_ASSET_SALE_BEFORE_DEPRECIATION: 'The sale date cannot be before the last depreciation entry.',
+  ACCOUNTING_ASSET_SALE_QTY: 'The sell quantity exceeds the quantity of the asset.',
+  ACCOUNTING_ASSET_SALE_SPLIT_FIRST: 'Selling part of the quantity: split the asset first, then sell the asset with that quantity.',
+  ACCOUNTING_ASSET_DISPOSAL_ACCOUNTS_MISSING: 'Set the gain and loss accounts on asset disposal and the depreciation cost center in the company.',
+  ACCOUNTING_ASSET_DISPOSAL_DATE_BEFORE_AVAILABLE: 'The disposal date cannot be before the available-for-use date.',
+  ACCOUNTING_ASSET_SCRAP_STATUS: 'The asset must be submitted and not sold, scrapped or capitalized.',
+  ACCOUNTING_ASSET_SCRAP_FUTURE: 'An asset cannot be scrapped on a future date.',
+  ACCOUNTING_ASSET_SCRAP_BEFORE_PURCHASE: 'The scrap date cannot be before the purchase date.',
+  ACCOUNTING_ASSET_SCRAP_BEFORE_DEPRECIATION: 'The scrap date cannot be before the last depreciation entry.',
+  ACCOUNTING_ASSET_RESTORE_NOT_SCRAPPED: 'The asset is not scrapped, so it cannot be restored.',
+  ACCOUNTING_ASSET_SPLIT_STATUS: 'The asset cannot be split in its current status.',
+  ACCOUNTING_ASSET_SPLIT_QTY: 'The split quantity must be above 0 and below the quantity of the asset.',
+  ACCOUNTING_ASSET_SPLIT_BOOKED: 'An asset with booked depreciation cannot be split yet.',
+  ACCOUNTING_ASSET_NOT_FOUND: 'The asset does not exist.',
 };
 
 /** Names of catalog types (`catalogs.types`). */
@@ -156,6 +183,10 @@ export const assetFinanceBook = {
 };
 
 export const asset = {
+  actions: {
+    scrap: 'Scrap asset',
+    restore: 'Restore asset',
+  },
   title: 'Fixed asset',
   fields: {
     assetName: 'Asset name',

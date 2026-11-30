@@ -86,6 +86,33 @@ export const errors = {
   ACCOUNTING_ASSET_SHIFT_ALLOCATION_NO_MATCH: '找不到能抵消系数差的班次。',
   ACCOUNTING_ASSET_SHIFT_ALLOCATION_RESTORE: '无法取消：班次分配审批后折旧计划已变化或已计提折旧。',
   ACCOUNTING_ASSET_SHIFT_ALLOCATION_BOOK_REQUIRED: '该资产有多个折旧账簿：请选择账簿。',
+  ACCOUNTING_ASSET_CWIP_ACCOUNT_MISSING: '请在资产类别或公司中设置在建工程科目。',
+  ACCOUNTING_ASSET_AUTO_NAMING_SERIES_REQUIRED: '自动创建资产的物料需要资产编号规则。',
+  ACCOUNTING_ASSET_AUTO_LOCATION_REQUIRED: '自动创建资产的行需要资产位置。',
+  ACCOUNTING_ASSET_PURCHASE_CANCEL_LINKED: '无法作废发票:已有提交的资产与其关联。请先作废资产。',
+  ACCOUNTING_ASSET_PURCHASE_RETURN_LINKED: '无法退货:已有提交的资产与原发票关联。请先作废资产。',
+  ACCOUNTING_ASSET_PURCHASE_DOCUMENT_DRAFT: '资产的采购发票必须已提交。',
+  ACCOUNTING_ASSET_PURCHASE_DOCUMENT_QTY: '资产数量超过采购发票的数量。',
+  ACCOUNTING_ASSET_PURCHASE_EXISTING: '现有资产不能关联采购发票。',
+  ACCOUNTING_ASSET_SALE_ASSET_REQUIRED: '销售资产物料的行必须选择资产。',
+  ACCOUNTING_ASSET_SALE_RETURN_AGAINST_REQUIRED: '资产销售的退货必须填写原发票。',
+  ACCOUNTING_ASSET_SALE_NOT_APPROVED: '出售的资产必须已提交。',
+  ACCOUNTING_ASSET_SALE_STATUS: '资产当前状态不能出售。',
+  ACCOUNTING_ASSET_SALE_ALREADY_SOLD: '该资产已出售。',
+  ACCOUNTING_ASSET_SALE_BEFORE_DEPRECIATION: '出售日期不能早于最近一次折旧分录。',
+  ACCOUNTING_ASSET_SALE_QTY: '出售数量超过资产数量。',
+  ACCOUNTING_ASSET_SALE_SPLIT_FIRST: '只出售部分数量:请先拆分资产,再出售该数量的资产。',
+  ACCOUNTING_ASSET_DISPOSAL_ACCOUNTS_MISSING: '请在公司中设置资产处置的收益、损失科目和折旧成本中心。',
+  ACCOUNTING_ASSET_DISPOSAL_DATE_BEFORE_AVAILABLE: '处置日期不能早于可使用日期。',
+  ACCOUNTING_ASSET_SCRAP_STATUS: '资产必须已提交,且未出售、报废或资本化。',
+  ACCOUNTING_ASSET_SCRAP_FUTURE: '不能在未来日期报废资产。',
+  ACCOUNTING_ASSET_SCRAP_BEFORE_PURCHASE: '报废日期不能早于购买日期。',
+  ACCOUNTING_ASSET_SCRAP_BEFORE_DEPRECIATION: '报废日期不能早于最近一次折旧分录。',
+  ACCOUNTING_ASSET_RESTORE_NOT_SCRAPPED: '资产未报废,无法恢复。',
+  ACCOUNTING_ASSET_SPLIT_STATUS: '资产当前状态不能拆分。',
+  ACCOUNTING_ASSET_SPLIT_QTY: '拆分数量必须大于0且小于资产数量。',
+  ACCOUNTING_ASSET_SPLIT_BOOKED: '已计提折旧的资产暂不能拆分。',
+  ACCOUNTING_ASSET_NOT_FOUND: '找不到该资产。',
 };
 
 /** 目录类型名称(`catalogs.types`)。 */
@@ -156,6 +183,10 @@ export const assetFinanceBook = {
 };
 
 export const asset = {
+  actions: {
+    scrap: '报废资产',
+    restore: '恢复资产',
+  },
   title: '固定资产',
   fields: {
     assetName: '资产名称',

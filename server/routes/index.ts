@@ -6,6 +6,7 @@ import { accountingFxRoutes } from './accounting-fx.js';
 import { accountingBudgetRoutes } from './accounting-budget.js';
 import { accountingDeferredRoutes } from './accounting-deferred.js';
 import { accountingAssetRoutes } from './accounting-assets.js';
+import { accountingAssetActionRoutes } from './accounting-asset-actions.js';
 import { accountingDepreciationRoutes } from './accounting-depreciation.js';
 import { accountingHintRoutes } from './accounting-hints.js';
 import { accountingHomeRoutes } from './accounting-home.js';
@@ -82,6 +83,7 @@ const routes: readonly AppRouteContribution<Application>[] = [
   accountingDeferredRoutes,
   accountingAssetRoutes,
   accountingDepreciationRoutes,
+  accountingAssetActionRoutes,
   accountingFinancialRoutes,
   accountingReportsB16Routes,
   accountingRepostRoutes,

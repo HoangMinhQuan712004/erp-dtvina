@@ -1,3 +1,4 @@
+import { ASSET_ACCOUNTING } from './asset-posting.js';
 import { catalog, treeOf } from '../catalogs/types.js';
 import type {
   DocumentFieldDefinition,
@@ -310,6 +311,11 @@ export function createAssetType(
     key: ASSET,
     collection: ASSET_COLLECTION,
     kind: 'document',
+    // asset.js: the buttons "Scrap Asset" and "Restore Asset" (depreciation.py scrap_asset, restore_asset).
+    actions: [
+      { name: 'scrap', title: `${A}.actions.scrap`, highRisk: true },
+      { name: 'restore', title: `${A}.actions.restore`, highRisk: true },
+    ],
     title: `${A}.title`,
     subsystem: ACCOUNTING_SUBSYSTEM,
     // naming_series ACC-ASS-.YYYY.-
@@ -405,6 +411,12 @@ export function createAssetType(
         type: 'boolean',
         default: false,
       }),
+      // asset.json `purchase_invoice` and `purchase_invoice_item` (B20-3): the invoice, and its row, that bought the card.
+      purchaseInvoice: am('purchaseInvoice', { type: 'string', maxLength: 64, filterable: true }),
+      purchaseInvoiceItem: am('purchaseInvoiceItem', {
+        type: 'string',
+        maxLength: 64,
+      }),
       splitFrom: am('splitFrom', { type: 'string', maxLength: 64 }),
       assetQuantity: am('assetQuantity', { type: 'integer', min: 1 }),
       policyNumber: am('policyNumber', { type: 'string', maxLength: 140 }),
@@ -427,6 +439,8 @@ export function createAssetType(
     ],
     ...(onStep ? { onStep } : {}),
     ...(afterApproval ? { afterApproval } : {}),
+    // B20-3: the move of a purchase invoice's capital work in progress to the fixed-asset account.
+    accounting: ASSET_ACCOUNTING,
   });
 }
 

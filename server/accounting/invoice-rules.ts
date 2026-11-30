@@ -47,6 +47,8 @@ import {
   deferredSideOf,
   readStoredDeferredRows,
 } from './deferred-invoice-rules.js';
+import { applySalesAssetRow } from './asset-sale.js';
+import { applyPurchaseAssetRow, checkPurchaseReturn } from './asset-purchase.js';
 import { moneyInWords } from './money-words.js';
 import { openJournalLines } from './journal-advances.js';
 import { advanceEntries, unallocatedOf } from './payments.js';
@@ -467,6 +469,22 @@ export async function checkInvoice(
         `Row ${index + 1}: the quantity must be a whole number in ${uom}.`,
         cell('items', index, 'qty'),
       );
+    // B20-3: a fixed-asset row. A purchase row books to the account of the category (capital work in progress or the fixed asset);
+    // a sales row names the card it sells and books to the company's disposal account.
+    if (spec.kind === 'purchase') {
+      const assetAccount = await applyPurchaseAssetRow({ tx, row, item });
+      if (assetAccount) row[spec.itemAccountField] = assetAccount;
+    } else
+      await applySalesAssetRow({
+        tx,
+        row,
+        index,
+        item,
+        isReturn,
+        returnAgainst: text(header.returnAgainst),
+        postingDate,
+        updateOwn: false,
+      });
     // The account of the row: income (sales) or expense (purchase), the item's, its group's, the company's.
     let accountId = text(row[spec.itemAccountField]);
     if (!accountId && itemId) {
@@ -619,6 +637,9 @@ export async function checkInvoice(
   const original = isReturn
     ? await checkReturn(ctx, header, items, partyAccountId, memo)
     : null;
+  // B20-3 `validate_asset_return`: a purchase return of an invoice whose cards are approved is refused.
+  if (isReturn && spec.kind === 'purchase')
+    await checkPurchaseReturn(tx, text(header.returnAgainst));
 
   // ---- 2.1 step 7: the money ----------------------------------------------------------------------------------------------
   const advances = isReturn

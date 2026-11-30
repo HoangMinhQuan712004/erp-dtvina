@@ -338,6 +338,25 @@ export async function liveSchedule(
   return found ? readSchedule(tx, found.id) : undefined;
 }
 
+/** `is_sold` (asset.py:915): a disposal date and an approved sale (not a return) that names the card. */
+export async function isSold(
+  tx: DatabaseConnection,
+  assetId: string,
+  disposalDate: string | null,
+): Promise<boolean> {
+  if (!disposalDate) return false;
+  const found = await tx.query
+    .selectFrom('salesInvoiceItems')
+    .innerJoin('salesInvoices', 'salesInvoices.id', 'salesInvoiceItems.documentId')
+    .select(['salesInvoiceItems.id as id'])
+    .where('salesInvoiceItems.asset', '=', assetId)
+    .where('salesInvoices.status', '=', 'approved')
+    .where('salesInvoices.isReturn', '=', false)
+    .limit(1)
+    .executeTakeFirst<Row>();
+  return !!found;
+}
+
 /** The place of the book of a finance book in a card (`get_default_finance_book_idx`'s search); the first book when none matches. */
 export function bookIndexOf(
   books: readonly { readonly financeBook: string | null }[],
@@ -731,8 +750,12 @@ export async function refreshAsset(
       )
     : asset.valueAfterDepreciation;
   const approved = asset.status === 'approved' || asset.status === 'cancelled';
+  // `is_sold` (asset.py:915): B20-3, an approved sale of the card with a disposal date.
+  const sold = approved
+    ? await isSold(tx, assetId, dateText(asset.row.disposalDate))
+    : false;
   const status = approved
-    ? statusOf(asset, defaultBook, header)
+    ? statusOf(asset, defaultBook, header, sold)
     : asset.assetStatus;
   await tx.query
     .updateTable(ASSET_COLLECTION)
@@ -749,13 +772,14 @@ function statusOf(
   asset: AssetFacts,
   book: BookRow | undefined,
   value: number,
+  sold: boolean,
 ): AssetStatus {
   if (asset.status === 'cancelled') return 'cancelled';
   return assetStatusOf({
     docstatus: 1,
     assetType: asset.assetType,
     journalEntryForScrap: asset.journalEntryForScrap,
-    sold: false,
+    sold,
     calculateDepreciation: asset.calculateDepreciation,
     isFullyDepreciated: asset.isFullyDepreciated,
     netPurchaseAmount: asset.netPurchaseAmount,

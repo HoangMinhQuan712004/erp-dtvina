@@ -25,6 +25,7 @@ import { withTransaction } from './fx-lines.js';
 import { dimensionCarrier } from './dimension-values.js';
 import { dateText, flag, text } from './records.js';
 import { deferredSideOf, rowBooksDeferred } from './deferred-invoice-rules.js';
+import { assetSaleLines } from './asset-sale.js';
 import { readSettings } from './settings.js';
 
 /** `YYYY-MM-DD` of today in the company's calendar. */
@@ -230,6 +231,14 @@ async function postingContext(
  * it is cancelled are the payment entry's (`payments.ts`, registered by `providers/payments.ts`).
  */
 export interface InvoicePostingHooks {
+  /**
+   * Before the lines are read: the hook may change the rows of the invoice in place, and what it stores on them (B20-3: the cost and the
+   * value left of a card that is sold, after its schedule was planned again up to the day of the sale).
+   */
+  prepareLines?(
+    context: PostingBuildContext,
+    spec: InvoiceSpec,
+  ): Promise<void> | void;
   /** Before the entries are built: refuse by throwing an `AccountingError` (the credit limit of a sales invoice, accounting.md 2.7). */
   beforePost?(
     context: PostingBuildContext,
@@ -286,6 +295,7 @@ export async function buildInvoiceLines(
   type: DocumentType,
   context: PostingBuildContext,
 ): Promise<PostingLine[]> {
+  for (const hook of hooks) await hook.prepareLines?.(context, spec);
   const { header, lines, company, settings } = await postingContext(
     context,
     spec,
@@ -415,6 +425,22 @@ export async function buildInvoiceLines(
         : row[spec.itemAccountField],
     );
   for (const row of lines.items) {
+    // B20-3: a row that sells (or takes back) a card books the card's own entries, not income (sales_invoice gl_composer.py:368).
+    if (sales && flag(row.isFixedAsset) && text(row.asset)) {
+      itemLines.push(
+        ...(await assetSaleLines({
+          tx: context.connection,
+          row,
+          isReturn,
+          remarks,
+          dimensions: (item) => {
+            const picked = carry(item, 'rowOrHead');
+            return { project: picked.project, dimensions: picked.dimensions };
+          },
+        })),
+      );
+      continue;
+    }
     const amount = bookDiscount
       ? distributed
         ? money(

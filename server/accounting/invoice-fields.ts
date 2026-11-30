@@ -196,6 +196,11 @@ export const SALES_ITEM_FIELDS: Readonly<
   serviceStartDate: date('serviceStartDate'),
   serviceEndDate: date('serviceEndDate'),
   serviceStopDate: date('serviceStopDate'),
+  // B20-3 (sales_invoice_item.json): a row that sells a card; the two values are stored at approval so a repost gives the same entries.
+  isFixedAsset: flag('isFixedAsset'),
+  asset: str('asset', 64, { filterable: true }),
+  assetGrossValue: num('assetGrossValue'),
+  assetValueAfterDepreciation: num('assetValueAfterDepreciation'),
 };
 
 export const SALES_TAX_FIELDS: Readonly<
@@ -408,6 +413,10 @@ export const PURCHASE_ITEM_FIELDS: Readonly<
   serviceStartDate: date('serviceStartDate'),
   serviceEndDate: date('serviceEndDate'),
   serviceStopDate: date('serviceStopDate'),
+  // B20-3 (purchase_invoice_item.json): a row that buys an asset; `wipCompositeAsset` waits for B20-4.
+  isFixedAsset: flag('isFixedAsset'),
+  assetLocation: cat('assetLocation', 'location'),
+  assetCategory: cat('assetCategory', 'assetCategory'),
 };
 
 export const PURCHASE_TAX_FIELDS: Readonly<
