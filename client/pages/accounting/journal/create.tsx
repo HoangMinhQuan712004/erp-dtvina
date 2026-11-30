@@ -85,6 +85,7 @@ function CreateForm({
   const [search] = useState(() => {
     const kept = new URLSearchParams(params);
     kept.delete('reverse');
+    kept.delete('fromAsset');
     return kept.size ? `?${kept}` : '';
   });
   const links = useCatalogLinks('accounting');
@@ -100,14 +101,21 @@ function CreateForm({
   const savedRef = useRef(false);
 
   // "Đảo bút toán" opens this form with the lines of the entry swapped and nothing saved (`reverse_journal_entry`,
-  // journal_entry.js:326-331): `?reverse=<id>`. The date is today, the form's own default.
+  // journal_entry.js:326-331): `?reverse=<id>`. "Phiếu khấu hao" of an asset card opens it with the two lines of a depreciation entry
+  // (`make_journal_entry`, asset/mapper.py:120): `?fromAsset=<id>`. The date is today, the form's own default, in both.
   const reverseId = params.get('reverse');
+  const assetId = reverseId ? null : params.get('fromAsset');
+  const sourcePath = reverseId
+    ? `accounting/journalEntries/${encodeURIComponent(reverseId)}/reversalDraft`
+    : assetId
+      ? `accounting/journalEntries/depreciationDraft?asset=${encodeURIComponent(assetId)}`
+      : null;
   const [reversal, setReversal] = useState<
     Record<string, unknown> | undefined
   >();
   const [reversalFailure, setReversalFailure] = useState<string>();
   useEffect(() => {
-    if (!reverseId) return;
+    if (!sourcePath) return;
     let live = true;
     void api
       .request<{
@@ -115,9 +123,7 @@ function CreateForm({
           values: Record<string, unknown>;
           lines: Record<string, { values: Record<string, unknown> }[]>;
         };
-      }>({
-        path: `accounting/journalEntries/${encodeURIComponent(reverseId)}/reversalDraft`,
-      })
+      }>({ path: sourcePath })
       .then(({ data }) => {
         if (!live) return;
         setReversal({
@@ -136,18 +142,22 @@ function CreateForm({
         const reason = (error as { reason?: string } | null)?.reason;
         setReversalFailure(
           t(`docs.errors.${reason}`, {
-            defaultValue: t('accountingDocument.reverse.failed'),
+            defaultValue: t(
+              reverseId
+                ? 'accountingDocument.reverse.failed'
+                : 'accounting.assetActions.depreciationEntryFailed',
+            ),
           }),
         );
       });
     return () => {
       live = false;
     };
-  }, [api, reverseId, t]);
+  }, [api, reverseId, sourcePath, t]);
 
   // The date starts as today; a form nobody has typed in is not "edited" for that.
   const initial = description
-    ? reverseId
+    ? sourcePath
       ? reversal
         ? draftOf(description, reversal)
         : undefined

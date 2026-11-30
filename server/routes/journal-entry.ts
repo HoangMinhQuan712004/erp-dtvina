@@ -17,6 +17,8 @@ import {
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
+import { depreciationEntryDraft } from '../accounting/asset-depreciation-draft.js';
+import { ASSET } from '../accounting/asset-types.js';
 import { readCompany } from '../accounting/company.js';
 import { assertReversible, reversalInput } from '../accounting/journal-build.js';
 import { outstandingForWriteOff } from '../accounting/journal-fill.js';
@@ -44,6 +46,9 @@ import { callerOf, translate } from './documents.js';
 const tags = ['Accounting'];
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/u);
 const Params = z.object({ id: z.string().min(1).max(64) }).strict();
+const DepreciationDraftQuery = z
+  .object({ asset: z.string().min(1).max(64) })
+  .strict();
 const ReverseBody = z.object({ postingDate: day.optional() }).strict();
 const errors = {
   '400': apiErrorResponse(400),
@@ -229,6 +234,38 @@ export const journalEntryRoutes: AppApiRouteContribution<Application> =
           assertReversible(database().connection(), id, false),
         );
         return context.json({ data: reversalInput(header, rows) });
+      },
+    );
+
+    router.get(
+      '/accounting/journalEntries/depreciationDraft',
+      auth.required(),
+      authz.middleware(),
+      describeRoute({
+        tags,
+        summary: 'The unsaved depreciation entry of an asset',
+        description:
+          "What `Create > Depreciation Entry` of an asset opens (asset `mapper.make_journal_entry`): the values and two lines of a new journal entry of type Depreciation Entry, the depreciation expense account (the asset's cost centre, else the company's depreciation cost centre) and the accumulated depreciation account, both naming the asset, no amount. Nothing is saved; the person types the figure and saves the form. 400 `ACCOUNTING_ASSET_DEPRECIATION_ACCOUNTS_MISSING` when neither the asset category nor the company has the accounts. Needs create on the journal entry type and view of the asset.",
+        operationId: 'getJournalDepreciationDraft',
+        responses: {
+          '200': dataResponse(z.object({}).passthrough()),
+          ...errors,
+        },
+      }),
+      apiValidator('query', DepreciationDraftQuery),
+      async (context) => {
+        const { asset } = context.req.valid('query');
+        await may(context, 'create');
+        await translate(() =>
+          app.container
+            .resolve(documentServiceToken)
+            .get(callerOf(context), ASSET, asset),
+        );
+        return context.json({
+          data: await translate(() =>
+            depreciationEntryDraft(database().connection(), asset),
+          ),
+        });
       },
     );
 

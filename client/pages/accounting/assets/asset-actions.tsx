@@ -26,9 +26,16 @@ import {
 } from '../../../routing/route-context.js';
 import { routeKey } from '../../../routing/route-navigation.js';
 import { useDocumentCan } from '../../../routing/document-view-access.js';
+import { useListData } from '#hooks/use-list-data';
 import { textOf } from '../doc-screen/text.js';
 import { reasonOf, useAssetWrites } from './depreciation.js';
 import { adjustButtons } from './adjust-model.js';
+import {
+  assetLedgerTo,
+  depreciationEntryTo,
+  showsAccountingLedger,
+  showsDepreciationEntry,
+} from './entry-links.js';
 import {
   APPROVED_STATUSES,
   ASSET_KEY,
@@ -51,6 +58,28 @@ function useCreatePath(): (type: string) => string | undefined {
     (type) => links.creates.find((entry) => entry.type === type)?.path,
     [links],
   );
+}
+
+/** The address of the general ledger, when the person may open the reports (`accounting.reports`). */
+function useLedgerPath(): string | undefined {
+  const routes = useRouteTree();
+  const { denied } = useRouteAccess();
+  return useMemo(() => {
+    const find = (
+      list: readonly (typeof routes)[number][],
+    ): (typeof routes)[number] | undefined => {
+      for (const route of list) {
+        if (route.name === 'accountingGeneralLedger') return route;
+        const inner = route.children ? find(route.children) : undefined;
+        if (inner) return inner;
+      }
+      return undefined;
+    };
+    const route = find(routes);
+    return route && !denied.has(routeKey(route))
+      ? '/accounting/reports/general-ledger'
+      : undefined;
+  }, [routes, denied]);
 }
 
 /** The words of a refused write: the reason's own sentence when the app has one. */
@@ -92,6 +121,15 @@ export function AssetActions({
   const salesPath = createPath('salesInvoice');
   const adjustPath = createPath('assetValueAdjustment');
   const repairPath = createPath('assetRepair');
+  const canEntry = useDocumentCan('journalEntry', 'create').can;
+  const journalPath = createPath('journalEntry');
+  const ledgerPath = useLedgerPath();
+  const categoryId = textOf(record.assetCategory);
+  // `should_show_accounting_ledger` asks the category whether it keeps capital work in progress.
+  const category = useListData<{ data: Record<string, unknown> }>(
+    `documents/assetCategory/records/${encodeURIComponent(categoryId)}`,
+    { active: approved && Boolean(categoryId) && Boolean(ledgerPath) },
+  );
   const [dialog, setDialog] = useState<Dialog | null>(null);
   if (!approved) return null;
   const live = APPROVED_STATUSES.includes(assetStatus);
@@ -103,12 +141,34 @@ export function AssetActions({
     canAdjust: canAdjust && Boolean(adjustPath),
     canRepair: canRepair && Boolean(repairPath),
   });
+  const entry = showsDepreciationEntry({
+    approved,
+    assetStatus,
+    calculateDepreciation: record.calculateDepreciation,
+    canCreateEntry: canEntry && Boolean(journalPath),
+  });
+  const ledger = showsAccountingLedger({
+    approved,
+    assetStatus,
+    assetType: textOf(record.assetType),
+    hasPurchaseInvoice: Boolean(textOf(record.purchaseInvoice)),
+    enableCwipAccounting: category.data?.data.enableCwipAccounting === true,
+    canOpenLedger: Boolean(ledgerPath),
+  });
   const items = [
     ...(buttons.adjust
       ? [{ key: 'adjust' as const, label: t('accounting.assetAdjustActions.adjust') }]
       : []),
     ...(buttons.repair
       ? [{ key: 'repair' as const, label: t('accounting.assetAdjustActions.repair') }]
+      : []),
+    ...(entry
+      ? [
+          {
+            key: 'entry' as const,
+            label: t('accounting.assetActions.depreciationEntry'),
+          },
+        ]
       : []),
     ...(live && canUpdate
       ? [{ key: 'split' as const, label: t('accounting.assetActions.split') }]
@@ -122,6 +182,14 @@ export function AssetActions({
     ...(live && canSell && salesPath
       ? [{ key: 'sell' as const, label: t('accounting.assetActions.sell') }]
       : []),
+    ...(ledger
+      ? [
+          {
+            key: 'ledger' as const,
+            label: t('accounting.assetActions.accountingLedger'),
+          },
+        ]
+      : []),
   ];
   return (
     <>
@@ -129,7 +197,13 @@ export function AssetActions({
         <MenuOfActions
           items={items}
           assetId={id}
-          paths={{ adjust: adjustPath, repair: repairPath }}
+          paths={{
+            adjust: adjustPath,
+            repair: repairPath,
+            entry: journalPath,
+            ledger: ledgerPath,
+          }}
+          availableForUseDate={textOf(record.availableForUseDate) || null}
           onOpen={(key) => setDialog(key)}
         />
       ) : null}
@@ -168,10 +242,11 @@ function MenuOfActions({
   items,
   assetId,
   paths,
+  availableForUseDate,
   onOpen,
 }: {
   readonly items: readonly {
-    readonly key: Dialog | 'move' | 'adjust' | 'repair';
+    readonly key: Dialog | 'move' | 'adjust' | 'repair' | 'entry' | 'ledger';
     readonly label: string;
   }[];
   readonly assetId: string;
@@ -179,7 +254,11 @@ function MenuOfActions({
   readonly paths: Readonly<{
     adjust: string | undefined;
     repair: string | undefined;
+    /** The journal entry's form (Depreciation Entry) and the general ledger (Accounting Ledger). */
+    entry: string | undefined;
+    ledger: string | undefined;
   }>;
+  readonly availableForUseDate: string | null;
   readonly onOpen: (key: Dialog) => void;
 }): ReactElement {
   const { t } = useTranslation();
@@ -206,7 +285,18 @@ function MenuOfActions({
             data-action={`asset-${item.key}`}
             onClick={() => {
               if (item.key === 'move') void navigate(newMovementTo(assetId));
-              else if (item.key === 'adjust' || item.key === 'repair') {
+              else if (item.key === 'entry') {
+                if (paths.entry)
+                  void navigate(depreciationEntryTo(paths.entry, assetId));
+              } else if (item.key === 'ledger') {
+                if (paths.ledger)
+                  void navigate(
+                    assetLedgerTo(paths.ledger, {
+                      id: assetId,
+                      availableForUseDate,
+                    }),
+                  );
+              } else if (item.key === 'adjust' || item.key === 'repair') {
                 const path = paths[item.key];
                 if (path)
                   void navigate(`${path}?fromAsset=${encodeURIComponent(assetId)}`);

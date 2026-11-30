@@ -794,3 +794,60 @@ test('who may read and book what: anonymous 401, a person with no role 403, the 
   // An unknown card is a 404, and so is the schedule of one the caller cannot see.
   expect((await call(w.admin, '/accounting/assetSchedule?asset=none')).status).toBe(404);
 });
+
+// add-e3: "Create > Depreciation Entry" of a card that does not work its depreciation out (asset/mapper.py `make_journal_entry`).
+test('the depreciation entry of a card: two lines naming it, nothing saved, and who may open it', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const a = await setup(w, app);
+  const id = await approvedCard(w, a, { calculateDepreciation: false });
+  const url = `/accounting/journalEntries/depreciationDraft?asset=${id}`;
+  const draft = await call(w.admin, url);
+  expect({ status: draft.status, error: draft.body.error }).toEqual({
+    status: 200,
+    error: undefined,
+  });
+  const { values, lines } = draft.body.data as {
+    values: Row;
+    lines: { accounts: { values: Row }[] };
+  };
+  expect(values).toMatchObject({ voucherType: 'depreciationEntry', customRemark: true });
+  expect(String(values.remark)).toContain('Depreciation Entry against asset');
+  expect(lines.accounts).toHaveLength(2);
+  // The expense account takes the card's cost centre; the accumulated one has none; both name the card; no amount.
+  expect(lines.accounts[0]!.values).toMatchObject({
+    account: a.expense,
+    costCenter: a.cost,
+    referenceType: 'asset',
+    referenceName: id,
+  });
+  expect(lines.accounts[1]!.values).toMatchObject({
+    account: a.accumulated,
+    referenceType: 'asset',
+    referenceName: id,
+  });
+  expect(lines.accounts[1]!.values.costCenter).toBeUndefined();
+  expect(lines.accounts.some((line) => 'debit' in line.values || 'credit' in line.values)).toBe(false);
+  // Nothing is saved, and the draft saves as an ordinary depreciation entry once the figure is typed.
+  expect(await linesOf(app, 'journalEntryAccounts', id)).toEqual([]);
+  const saved = await save(w, 'journalEntry', {
+    values: { ...values, postingDate: TODAY },
+    lines: {
+      accounts: [
+        { values: { ...lines.accounts[0]!.values, debitInAccountCurrency: 1_000_000 } },
+        { values: { ...lines.accounts[1]!.values, creditInAccountCurrency: 1_000_000 } },
+      ],
+    },
+  });
+  expect({ status: saved.status, error: saved.body.error }).toEqual({
+    status: 201,
+    error: undefined,
+  });
+  // 401 without a sign-in, 403 without the right to make a journal entry, 404 for a card that is not there.
+  expect((await anonymous(testApp, url)).status).toBe(401);
+  const denied = await call(w.stranger, url);
+  expect(denied.status).toBe(403);
+  expect((await call(w.admin, '/accounting/journalEntries/depreciationDraft?asset=missing')).status).toBe(404);
+});
