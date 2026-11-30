@@ -1,5 +1,5 @@
-// U5 of the Kế toán module, what `journal_entry.js` does beyond the form (docs/design/accounting-ui.md 7.1): "Lấy tài khoản bảng
-// cân đối" on an opening entry, "Lấy hoá đơn còn nợ" on a write-off entry, and the "Nhập nhanh" box that makes a two-line draft.
+// U5 of the Kế toán module, what `journal_entry.js` does beyond the form (docs/design/accounting-ui.md 7.1): "Lấy hoá đơn còn nợ"
+// on a write-off entry (replaces the table at once, as get_outstanding_invoices), and the "Nhập nhanh" box that makes a two-line draft.
 import { apiClientToken } from '@nocobase/app-client';
 import {
   AuthorizationClient,
@@ -10,19 +10,15 @@ import {
   renderWithApp,
   type ApiCall,
 } from '@nocobase/app-testing/client';
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
 import type { LineDraft } from '../../client/pages/catalogs/form-model.js';
-import { JournalFillBar } from '../../client/pages/accounting/journal/fill-bar.js';
-import {
-  afterFill,
-  balanceSheetLines,
-  writeOffLines,
-} from '../../client/pages/accounting/journal/fill-lines.js';
+import { useJournalFill } from '../../client/pages/accounting/journal/fill-bar.js';
+import { writeOffLines } from '../../client/pages/accounting/journal/fill-lines.js';
 import { QuickEntryDialog } from '../../client/pages/accounting/journal/quick-entry.js';
 import packageMetadata from '../../package.json' with { type: 'json' };
 
@@ -36,30 +32,6 @@ const api = vi.fn((call: ApiCall) => {
   const { method, path } = call;
   if (path === 'authorization/permissions')
     return { data: { unrestricted: true, permissions: [] } };
-  if (
-    method === 'GET' &&
-    path === 'accounting/journalEntries/balanceSheetAccounts'
-  )
-    return {
-      data: {
-        accounts: [
-          {
-            id: 'a-cash',
-            name: 'Cash',
-            accountNumber: '111',
-            accountType: 'cash',
-            rootType: 'asset',
-          },
-          {
-            id: 'a-recv',
-            name: 'Receivables',
-            accountNumber: '131',
-            accountType: 'receivable',
-            rootType: 'asset',
-          },
-        ],
-      },
-    };
   if (
     method === 'GET' &&
     path === 'accounting/journalEntries/outstandingInvoices'
@@ -125,42 +97,9 @@ beforeEach(() => {
   createAnswer = () => ({ data: { id: 'je-1', number: 'PKT-1' } });
 });
 
-const typed = (key: string, account: string): LineDraft => ({
-  key,
-  values: { account, debitInAccountCurrency: '5' },
-});
-
 // ---- What the buttons put in the table ----
 
 describe('the lines a fill makes', () => {
-  it('makes one empty line for each balance sheet account, a receivable asking for its customer', () => {
-    const lines = balanceSheetLines([
-      {
-        id: 'a1',
-        name: 'Cash',
-        accountNumber: '111',
-        accountType: 'cash',
-        rootType: 'asset',
-      },
-      {
-        id: 'a2',
-        name: 'Receivables',
-        accountNumber: '131',
-        accountType: 'receivable',
-        rootType: 'asset',
-      },
-    ]);
-    expect(lines.map((line) => line.values.account)).toEqual(['a1', 'a2']);
-    expect(lines[0]?.values.partyType).toBeUndefined();
-    expect(lines[1]?.values).toMatchObject({
-      partyType: 'customer',
-      party: '',
-    });
-    expect(
-      lines.every((line) => line.values.debitInAccountCurrency === ''),
-    ).toBe(true);
-  });
-
   it('credits each sales invoice and debits the balancing line with the total; the reverse for purchases', () => {
     const invoices = [
       {
@@ -205,50 +144,24 @@ describe('the lines a fill makes', () => {
     });
     expect(bought[2]?.values.creditInAccountCurrency).toBe('150.5');
   });
-
-  it('adds without repeating what is there, or replaces everything', () => {
-    const fresh = balanceSheetLines([
-      {
-        id: 'a1',
-        name: 'Cash',
-        accountNumber: '111',
-        accountType: 'cash',
-        rootType: 'asset',
-      },
-      {
-        id: 'a2',
-        name: 'Bank',
-        accountNumber: '112',
-        accountType: 'bank',
-        rootType: 'asset',
-      },
-    ]);
-    const held: LineDraft[] = [
-      typed('mine', 'a1'),
-      { key: 'blank', values: { account: '', debitInAccountCurrency: '' } },
-    ];
-    expect(
-      afterFill(held, fresh, 'append').map((line) => line.values.account),
-    ).toEqual(['a1', 'a2']);
-    expect(afterFill(held, fresh, 'append')[0]?.key).toBe('mine');
-    expect(afterFill(held, fresh, 'replace')).toHaveLength(2);
-    expect(afterFill(held, fresh, 'replace')[0]?.key).toBe(fresh[0]?.key);
-  });
 });
 
 // ---- The buttons ----
 
+function Bar(props: Parameters<typeof useJournalFill>[0]) {
+  return useJournalFill(props).button;
+}
+
 describe('the fill bar', () => {
   const bar = async (
-    over: Partial<Parameters<typeof JournalFillBar>[0]> = {},
+    over: Partial<Parameters<typeof useJournalFill>[0]> = {},
   ) => {
     const onRows = vi.fn();
     await options(
-      <JournalFillBar
-        voucherType='openingEntry'
+      <Bar
+        voucherType='writeOffEntry'
         writeOffBasedOn=''
         writeOffAmount=''
-        rows={[]}
         onRows={onRows}
         {...over}
       />,
@@ -256,73 +169,30 @@ describe('the fill bar', () => {
     return onRows;
   };
 
-  it('shows nothing for an ordinary entry', async () => {
+  it('shows nothing for an ordinary entry or an opening entry', async () => {
     await bar({ voucherType: 'journalEntry' });
-    expect(document.querySelector('[data-slot="journal-fill"]')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Fill outstanding invoices' }),
+    ).toBeNull();
+    cleanup();
+    await bar({ voucherType: 'openingEntry' });
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it('fills an empty opening entry with the balance sheet accounts at once', async () => {
+  it('reads nothing and says nothing before a basis is chosen, as ERPNext', async () => {
     const user = userEvent.setup();
     const onRows = await bar();
     await user.click(
-      screen.getByRole('button', { name: 'Fill balance sheet accounts' }),
-    );
-    await waitFor(() => expect(onRows).toHaveBeenCalledTimes(1));
-    const rows = onRows.mock.calls[0]?.[0] as LineDraft[];
-    expect(rows.map((row) => row.values.account)).toEqual(['a-cash', 'a-recv']);
-  });
-
-  it('asks whether to add or replace when the table has lines, and keeps them when adding', async () => {
-    const user = userEvent.setup();
-    const onRows = await bar({ rows: [typed('mine', 'a-cash')] });
-    await user.click(
-      screen.getByRole('button', { name: 'Fill balance sheet accounts' }),
-    );
-    const dialog = await screen.findByRole('alertdialog');
-    expect(within(dialog).getByText(/Add to the lines/u)).toBeVisible();
-    expect(onRows).not.toHaveBeenCalled();
-    await user.click(within(dialog).getByRole('button', { name: 'Add' }));
-    await waitFor(() => expect(onRows).toHaveBeenCalledTimes(1));
-    const rows = onRows.mock.calls[0]?.[0] as LineDraft[];
-    // The cash line is the person's own, so the fetched cash account is skipped; the receivable is added.
-    expect(rows.map((row) => row.key)).toEqual(['mine', 'fill-account-a-recv']);
-  });
-
-  it('replaces the lines when asked to', async () => {
-    const user = userEvent.setup();
-    const onRows = await bar({ rows: [typed('mine', 'a-cash')] });
-    await user.click(
-      screen.getByRole('button', { name: 'Fill balance sheet accounts' }),
-    );
-    const dialog = await screen.findByRole('alertdialog');
-    await user.click(
-      within(dialog).getByRole('radio', { name: /Replace the lines/u }),
-    );
-    await user.click(
-      within(dialog).getByRole('button', { name: 'Replace the lines' }),
-    );
-    await waitFor(() => expect(onRows).toHaveBeenCalledTimes(1));
-    expect(
-      (onRows.mock.calls[0]?.[0] as LineDraft[]).map((row) => row.key),
-    ).toEqual(['fill-account-a-cash', 'fill-account-a-recv']);
-  });
-
-  it('asks for the basis of a write-off before it reads any invoice', async () => {
-    const user = userEvent.setup();
-    const onRows = await bar({ voucherType: 'writeOffEntry' });
-    await user.click(
       screen.getByRole('button', { name: 'Fill outstanding invoices' }),
     );
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      /Choose “Write off by”/u,
-    );
     expect(onRows).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(
       calls.some((call) => call.path.endsWith('outstandingInvoices')),
     ).toBe(false);
   });
 
-  it('reads the invoices of the basis with the amount limit and makes a line for each and a balancing line', async () => {
+  it('reads the invoices of the basis with the amount limit and replaces the table at once, with no question', async () => {
     const user = userEvent.setup();
     outstanding = {
       truncated: false,
@@ -339,7 +209,6 @@ describe('the fill bar', () => {
       ],
     };
     const onRows = await bar({
-      voucherType: 'writeOffEntry',
       writeOffBasedOn: 'receivable',
       writeOffAmount: '100',
     });
@@ -355,21 +224,17 @@ describe('the fill bar', () => {
       writeOffAmount: '100',
     });
     expect((onRows.mock.calls[0]?.[0] as LineDraft[]).length).toBe(2);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
-  it('says so when no invoice is outstanding, and changes nothing', async () => {
+  it('empties the table when no invoice is outstanding, with no message', async () => {
     const user = userEvent.setup();
-    const onRows = await bar({
-      voucherType: 'writeOffEntry',
-      writeOffBasedOn: 'payable',
-    });
+    const onRows = await bar({ writeOffBasedOn: 'payable' });
     await user.click(
       screen.getByRole('button', { name: 'Fill outstanding invoices' }),
     );
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      'No approved invoice is outstanding.',
-    );
-    expect(onRows).not.toHaveBeenCalled();
+    await waitFor(() => expect(onRows).toHaveBeenCalledWith([]));
+    expect(screen.queryByRole('status')).toBeNull();
   });
 });
 

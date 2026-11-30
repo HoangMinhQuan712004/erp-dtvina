@@ -8,11 +8,11 @@
  *
  * - `openingEntry` forces `isOpening` (journal_entry.py:142).
  * - `bankEntry` needs the number and date of the bank document (`validate_cheque_info`, :548).
- * - `exchangeGainOrLoss` of a multi-currency entry skips the zero-amount and balance checks (:684, :690); no stage-1 entry can be
- *   multi-currency, so this is dormant until phase 3.
+ * - `exchangeGainOrLoss` of a multi-currency entry skips the zero-amount and balance checks (:684, :690). It can be chosen and made by
+ *   hand like any other type, as in ERPNext (`journal_entry.json` `voucher_type` options); the reconciliation also makes it.
  * - `debitNote` and `creditNote` skip the check of a referenced invoice's outstanding amount (reference_validator.py:`_validate_invoices`).
- * - `writeOffEntry` has the fields `writeOffBasedOn` and `writeOffAmount`; the button that fills the lines from outstanding
- *   invoices waits for the invoices (B6).
+ * - `writeOffEntry` has the fields `writeOffBasedOn` and `writeOffAmount`; the button "Lấy hoá đơn còn nợ" fills the lines from the
+ *   outstanding invoices (`get_outstanding_invoices`).
  * - `depreciationEntry` (B20-2) is made for the schedule of an asset: its lines name the asset, and approving or cancelling it moves the
  *   value of the asset and the row of the schedule (`asset-depreciation.ts`); a line on a depreciation account needs this type.
  * - Every other type is a label: disposal needs assets (B20-3), the deferred ones the deferral tool (phase 3), the

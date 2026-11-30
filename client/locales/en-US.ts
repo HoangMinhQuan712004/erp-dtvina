@@ -777,12 +777,6 @@ const enUS = {
     },
     reverse: {
       menu: 'Reverse entry',
-      eyebrow: 'Reverse entry',
-      title: 'Reverse {{number}}?',
-      description:
-        'Makes a new draft with debit and credit swapped on every line. The original stays as it is; the reversal posts only when confirmed.',
-      postingDate: 'Posting date of the reversal',
-      action: 'Make reversal',
       done: 'The reversal was made as a draft',
       failed: 'Could not make the reversal',
     },
@@ -831,39 +825,7 @@ const enUS = {
         failed: 'Could not make the entry',
       },
       fill: {
-        balanceSheet: 'Fill balance sheet accounts',
-        balanceSheetHint:
-          'Puts every detail account of assets, liabilities and equity in the table so you can type their opening balances. Delete the lines of accounts with no balance.',
         outstanding: 'Fill outstanding invoices',
-        outstandingHint:
-          'Puts each approved invoice that is still owed on a line, and one balancing line at the end where you choose the account that takes the write-off. “Write off by” and the amount limit above narrow the list.',
-        needBasis:
-          'Choose “Write off by” (receivable or payable) above first, then fill the invoices.',
-        failed:
-          'Could not read the data. Check the connection and press the button again.',
-        noAccounts: 'The company has no balance sheet accounts yet.',
-        noInvoices: 'No approved invoice is outstanding.',
-        noInvoicesUpTo:
-          'No approved invoice has {{amount}} or less outstanding. Clear the write-off amount to see all.',
-        truncated:
-          'There are more outstanding invoices than fit: the first {{count}} were taken. Set a write-off amount to narrow the list.',
-        doneAccounts: '{{count}} accounts added to the table',
-        nextAccounts:
-          'Type the opening balance in Debit or Credit of each account, and delete the ones with none.',
-        doneInvoices: '{{count}} invoices added to the table',
-        nextInvoices:
-          'Choose the account of the last line, which takes the total of the write-off.',
-        undo: 'Undo',
-        askTitle: 'The table already has lines. Add to them or replace them?',
-        askFound: 'Found {{count}}; the table holds {{held}} lines.',
-        append: 'Add to the lines',
-        appendHint: 'Keeps your lines and skips what is already there.',
-        appendAction: 'Add',
-        replace: 'Replace the lines',
-        replaceHint: 'Removes the lines you typed and puts the fetched ones.',
-        replaceAction: 'Replace the lines',
-        replaceNote:
-          'Press Undo in the message that follows to bring them back',
       },
     },
   },

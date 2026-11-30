@@ -70,15 +70,7 @@ export const recurring = {
   listLabel: 'List',
   template: {
     button: 'From template',
-    kind: 'Journal entry template',
-    title: 'Fill the entry from a template',
-    pick: 'Template',
     noun: 'template',
-    use: 'Use template',
-    replace: 'Replace with template',
-    held: 'This entry already has {{count}} account rows. Using a template replaces them with the template rows. You can undo it right after.',
-    done: 'Filled {{count}} rows from the template',
-    undo: 'Undo',
     failed: 'Could not fill from this template.',
   },
   repeatMenu: {

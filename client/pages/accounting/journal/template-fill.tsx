@@ -1,19 +1,12 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { CircleAlert, LayoutTemplate } from 'lucide-react';
+import { LayoutTemplate } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 
 import { CatalogPicker } from '#components/catalog-picker';
-import { DocDialog, DocField } from '#components/document-form';
-import { Alert, AlertDescription } from '#components/ui/alert';
-import { Button } from '#components/ui/button';
 import { useLatest } from '#hooks/use-latest';
 
-import {
-  isBlankLine,
-  type CatalogDraft,
-  type LineDraft,
-} from '../../catalogs/form-model.js';
+import type { CatalogDraft, LineDraft } from '../../catalogs/form-model.js';
 import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { catalogModule } from '../../catalogs/modules.js';
 import { JOURNAL_LINES_SPEC } from './lines-spec.js';
@@ -90,10 +83,9 @@ async function toDraft(
 }
 
 /**
- * "Từ mẫu" (ERPNext's `from_template` of the journal entry): the button and its dialog. The dialog picks a template; the
- * entry then takes the template's kind, its opening flag and its account rows, the old rows replaced. When the entry already
- * holds lines the dialog says so and its button reads "Thay bằng mẫu": nothing is replaced before that press, and the toast that
- * follows has "Hoàn tác" that puts the old entry back. Nothing is saved here; the entry is saved as any entry.
+ * "Từ mẫu" (ERPNext's `from_template` of the journal entry, journal_entry.js:109-123): choosing a template loads it at once. The
+ * entry takes the template's kind, its opening flag and its account rows, the old rows cleared; nothing is asked first and
+ * nothing offers to undo it. Nothing is saved here; the entry is saved as any entry.
  */
 export function useTemplateFill({
   draft,
@@ -103,130 +95,53 @@ export function useTemplateFill({
   readonly onApply: (next: CatalogDraft) => void;
 }): {
   readonly button: ReactElement | null;
-  readonly dialog: ReactElement | null;
 } {
   const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
-  // A person who may not read templates has no button (the server asks the same).
+  // A person who may not read templates has no field (the server asks the same).
   const canView = useDocumentCan('journalEntryTemplate', 'view').can;
-  const [open, setOpen] = useState(false);
-  const [chosen, setChosen] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState('');
   const latest = useLatest(draft);
-  const held = (draft.lines.accounts ?? []).filter(
-    (row) => !isBlankLine(row),
-  ).length;
 
-  function close(): void {
-    setOpen(false);
-    setChosen(null);
-    setProblem('');
-  }
-
-  async function apply(): Promise<void> {
-    if (!chosen || busy) return;
+  async function apply(chosen: string): Promise<void> {
+    if (busy) return;
     setBusy(true);
-    setProblem('');
     try {
       const { data } = await api.request<{ data: Filled }>({
         path: `accounting/journalEntryTemplates/${encodeURIComponent(chosen)}/fill`,
       });
-      const before = latest();
-      const next = await toDraft(api, before, data);
-      onApply(next);
-      close();
-      toaster.show({
-        type: 'success',
-        title: t('accounting.recurring.template.done', {
-          count: next.lines.accounts?.length ?? 0,
-        }),
-        action: {
-          label: t('accounting.recurring.template.undo'),
-          onClick: () => onApply(before),
-        },
-      });
+      onApply(await toDraft(api, latest(), data));
     } catch (error) {
       const reason = (error as { reason?: string } | null)?.reason;
-      setProblem(
-        t(`docs.errors.${reason}`, {
+      toaster.show({
+        type: 'error',
+        title: t(`docs.errors.${reason}`, {
           defaultValue: t('accounting.recurring.template.failed'),
         }),
-      );
+      });
     } finally {
       setBusy(false);
     }
   }
 
   const button = !canView ? null : (
-    <Button
-      type='button'
-      variant='secondary'
-      size='sm'
-      data-action='journal-from-template'
-      className='pointer-coarse:h-11'
-      onClick={() => setOpen(true)}
-    >
-      <LayoutTemplate data-icon='inline-start' aria-hidden />
-      {t('accounting.recurring.template.button')}
-    </Button>
+    <div data-action='journal-from-template' className='w-56 max-w-full'>
+      <CatalogPicker
+        id='journal-template-pick'
+        label={t('accounting.recurring.template.button')}
+        noun={t('accounting.recurring.template.noun')}
+        source='documents/journalEntry/options/fromTemplate'
+        value={null}
+        disabled={busy}
+        onChange={(id) => {
+          if (id) void apply(id);
+        }}
+        icon={LayoutTemplate}
+        tone={catalogModule('accounting').tone}
+      />
+    </div>
   );
 
-  const dialog = open ? (
-    <DocDialog
-      open
-      onClose={close}
-      size='md'
-      kind={t('accounting.recurring.template.kind')}
-      title={t('accounting.recurring.template.title')}
-      busy={busy}
-      dirty={false}
-      primary={{
-        label: t(
-          held > 0
-            ? 'accounting.recurring.template.replace'
-            : 'accounting.recurring.template.use',
-        ),
-        onSelect: () => void apply(),
-        disabled: !chosen || busy,
-      }}
-    >
-      <div className='grid gap-4' data-slot='journal-template-dialog'>
-        <DocField
-          name='fromTemplate'
-          label={t('accounting.recurring.template.pick')}
-          htmlFor='journal-template-pick'
-        >
-          <CatalogPicker
-            id='journal-template-pick'
-            label={t('accounting.recurring.template.pick')}
-            noun={t('accounting.recurring.template.noun')}
-            source='documents/journalEntry/options/fromTemplate'
-            value={chosen}
-            onChange={(id) => setChosen(id)}
-            icon={LayoutTemplate}
-            tone={catalogModule('accounting').tone}
-            defaultOpen
-          />
-        </DocField>
-        {held > 0 ? (
-          <Alert data-slot='journal-template-replace'>
-            <CircleAlert />
-            <AlertDescription>
-              {t('accounting.recurring.template.held', { count: held })}
-            </AlertDescription>
-          </Alert>
-        ) : null}
-        {problem ? (
-          <Alert variant='destructive' data-slot='journal-template-problem'>
-            <CircleAlert />
-            <AlertDescription>{problem}</AlertDescription>
-          </Alert>
-        ) : null}
-      </div>
-    </DocDialog>
-  ) : null;
-
-  return { button, dialog };
+  return { button };
 }

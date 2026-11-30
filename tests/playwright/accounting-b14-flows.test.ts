@@ -2,8 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 // U11-B14 flows against the running application (ERPNext journal_entry_template, auto_repeat.js, subscription.js):
-//   1  A journal entry form: "Từ mẫu" picks a template and fills the account rows; asked again with rows held, the dialog
-//      warns and its button reads "Thay bằng mẫu". Then an approved journal entry's menu offers "Lặp định kỳ", which opens the
+//   1  A journal entry form: "Từ mẫu" picks a template and fills the account rows at once (no dialog, no warning). Then an approved journal entry's menu offers "Lặp định kỳ", which opens the
 //      auto repeat form with the entry as its source; saved, the record shows "Tạo ngay" and its tabs.
 //   2  A subscription: its "Thao tác" menu cancels it after a confirmation, and the status reads "Đã huỷ".
 // Everything it makes is marked "[e2e]" and removed or cancelled at the end. Run with APP_URL=http://127.0.0.1:13100/main
@@ -161,7 +160,7 @@ test.afterAll(async ({ browser }) => {
   await page.close();
 });
 
-test('"Từ mẫu" fills the rows, warns before replacing them, and an approved entry offers "Lặp định kỳ"', async ({
+test('"Từ mẫu" fills the rows at once, and an approved entry offers "Lặp định kỳ"', async ({
   page,
 }) => {
   await signIn(page);
@@ -169,29 +168,16 @@ test('"Từ mẫu" fills the rows, warns before replacing them, and an approved 
   await page
     .locator('[data-action=journal-from-template]')
     .click({ timeout: 40_000 });
-  await expect(dialog(page)).toBeVisible();
-  // Nothing is held yet: no warning, and the button says "Dùng mẫu".
-  await expect(
-    page.locator('[data-slot=journal-template-replace]'),
-  ).toHaveCount(0);
+  // As the `from_template` field of ERPNext: picking a template loads its rows at once, with no dialog, no warning and no undo.
   await page.getByRole('option', { name: /\[e2e\] Mẫu b14 flows/u }).click();
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await expect(page.getByText('Hoàn tác')).toHaveCount(0);
+  await page.waitForTimeout(1500);
   await page.screenshot({ path: '/tmp/erp2-u11f/flow-template-picked.png' });
-  await page.getByRole('button', { name: 'Dùng mẫu' }).click();
-  await expect(page.getByText(/Đã điền 2 dòng từ mẫu/u)).toBeVisible({
-    timeout: 20_000,
-  });
-  // The rows are held now: asking again warns first.
+  // Picking again replaces the rows at once, the same way.
   await page.locator('[data-action=journal-from-template]').click();
   await page.getByRole('option', { name: /\[e2e\] Mẫu b14 flows/u }).click();
-  await expect(
-    page.locator('[data-slot=journal-template-replace]'),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'Thay bằng mẫu' }),
-  ).toBeVisible();
-  await page.screenshot({ path: '/tmp/erp2-u11f/flow-template-replace.png' });
-  await page.keyboard.press('Escape');
-  await page.keyboard.press('Escape');
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
 
   // The approved entry's menu: "Lặp định kỳ" opens the form with the entry as the source.
   await page.goto(`${applicationUrl}/accounting/journal-entries/${source}`);

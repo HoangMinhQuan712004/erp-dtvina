@@ -61,15 +61,7 @@ export const recurring = {
   listLabel: '列表',
   template: {
     button: '从模板',
-    kind: '日记账凭证模板',
-    title: '用模板填写凭证',
-    pick: '模板',
     noun: '模板',
-    use: '使用模板',
-    replace: '用模板替换',
-    held: '此凭证已有 {{count}} 行科目。使用模板会用模板的行替换它们，之后仍可立即撤销。',
-    done: '已从模板填入 {{count}} 行',
-    undo: '撤销',
     failed: '无法用此模板填写。',
   },
   repeatMenu: {

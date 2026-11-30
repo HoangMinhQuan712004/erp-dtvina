@@ -66,15 +66,7 @@ export const recurring = {
   listLabel: 'Danh sách',
   template: {
     button: 'Từ mẫu',
-    kind: 'Mẫu bút toán',
-    title: 'Điền bút toán từ mẫu',
-    pick: 'Mẫu',
     noun: 'mẫu',
-    use: 'Dùng mẫu',
-    replace: 'Thay bằng mẫu',
-    held: 'Phiếu đang có {{count}} dòng tài khoản. Dùng mẫu sẽ thay các dòng này bằng dòng của mẫu. Bạn vẫn hoàn tác được ngay sau đó.',
-    done: 'Đã điền {{count}} dòng từ mẫu',
-    undo: 'Hoàn tác',
     failed: 'Chưa điền được từ mẫu này.',
   },
   repeatMenu: {

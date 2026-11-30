@@ -19,10 +19,7 @@ import { z } from 'zod';
 
 import { readCompany } from '../accounting/company.js';
 import { reversalInput } from '../accounting/journal-build.js';
-import {
-  balanceSheetAccounts,
-  outstandingForWriteOff,
-} from '../accounting/journal-fill.js';
+import { outstandingForWriteOff } from '../accounting/journal-fill.js';
 import {
   referenceChoices,
   referenceOutstanding,
@@ -57,17 +54,6 @@ const errors = {
 const LinkSchema = z
   .object({ id: z.string(), number: z.string().nullable(), status: z.string() })
   .nullable();
-const BalanceSheetSchema = z.object({
-  accounts: z.array(
-    z.object({
-      id: z.string(),
-      name: z.string(),
-      accountNumber: z.string().nullable(),
-      accountType: z.string().nullable(),
-      rootType: z.string().nullable(),
-    }),
-  ),
-});
 const OutstandingQuery = z
   .object({
     basedOn: z.enum(['receivable', 'payable']),
@@ -261,28 +247,6 @@ export const journalEntryRoutes: AppApiRouteContribution<Application> =
         );
         markReplayed(context, receipt);
         return context.json({ data: created }, 201);
-      },
-    );
-
-    router.get(
-      '/accounting/journalEntries/balanceSheetAccounts',
-      auth.required(),
-      authz.middleware(),
-      describeRoute({
-        tags,
-        summary: 'The balance sheet accounts for an opening entry',
-        description:
-          'Every leaf account in use whose root type is asset, liability or equity, by account number: what the journal entry\'s "Lấy tài khoản bảng cân đối" puts in an opening entry so the opening balances can be typed. Needs create on the journal entry type.',
-        operationId: 'listJournalBalanceSheetAccounts',
-        responses: { '200': dataResponse(BalanceSheetSchema), ...errors },
-      }),
-      async (context) => {
-        await may(context, 'create');
-        return context.json({
-          data: {
-            accounts: await balanceSheetAccounts(database().connection()),
-          },
-        });
       },
     );
 

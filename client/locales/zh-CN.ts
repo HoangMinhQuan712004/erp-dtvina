@@ -760,12 +760,6 @@ const zhCN: AppResource = {
     },
     reverse: {
       menu: '冲销分录',
-      eyebrow: '冲销分录',
-      title: '冲销 {{number}}？',
-      description:
-        '生成一张新的草稿，各行借贷互换。原凭证不变；冲销凭证确认后才过账。',
-      postingDate: '冲销凭证的记账日期',
-      action: '生成冲销凭证',
       done: '已生成草稿冲销凭证',
       failed: '无法生成冲销凭证',
     },
@@ -811,35 +805,7 @@ const zhCN: AppResource = {
         failed: '无法生成凭证',
       },
       fill: {
-        balanceSheet: '获取资产负债表科目',
-        balanceSheetHint:
-          '把资产、负债和所有者权益的所有明细科目填入表格，方便录入期初余额。没有余额的科目请删除该行。',
         outstanding: '获取未结清发票',
-        outstandingHint:
-          '把每张已审批且仍有欠款的发票填成一行，末尾再加一行平衡行，由您选择记入核销的科目。上方的“核销依据”和金额上限可缩小范围。',
-        needBasis: '请先在上方选择“核销依据”（应收或应付），再获取发票。',
-        failed: '无法读取数据。请检查网络后再点一次按钮。',
-        noAccounts: '公司还没有资产负债表科目。',
-        noInvoices: '没有未结清的已审批发票。',
-        noInvoicesUpTo:
-          '没有欠款不超过 {{amount}} 的已审批发票。清空核销金额可查看全部。',
-        truncated:
-          '未结清发票多于一次可取的数量，已取前 {{count}} 张。请填写核销金额以缩小范围。',
-        doneAccounts: '已向表格添加 {{count}} 个科目',
-        nextAccounts:
-          '在每个科目的借方或贷方录入期初余额，没有余额的删除该行。',
-        doneInvoices: '已向表格添加 {{count}} 张发票',
-        nextInvoices: '请为最后一行选择科目，核销总额记在这一行。',
-        undo: '撤销',
-        askTitle: '表格里已有明细行。追加还是替换？',
-        askFound: '找到 {{count}} 项；表格中有 {{held}} 行。',
-        append: '追加到现有行',
-        appendHint: '保留您的行，跳过已有的内容。',
-        appendAction: '追加',
-        replace: '替换现有行',
-        replaceHint: '删除您录入的行，换成刚获取的行。',
-        replaceAction: '替换现有行',
-        replaceNote: '之后点消息里的“撤销”可找回原来的行',
       },
     },
   },

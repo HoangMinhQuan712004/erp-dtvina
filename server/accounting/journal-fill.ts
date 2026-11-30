@@ -3,45 +3,9 @@ import type { DatabaseConnection } from '@nocobase/db';
 import { INVOICE_SPECS } from './invoice-types.js';
 
 /**
- * What the journal entry's two "fill the table" buttons read (docs/design/accounting-ui.md 7.1; `journal_entry.js` and
- * `journal_entry.py`): the balance sheet accounts of an opening entry, and the invoices a write-off entry settles
- * (`get_outstanding_invoices`). Both only read; the person still checks the lines and saves them like any other.
+ * What "Lấy hoá đơn còn nợ" of a write-off entry reads (`journal_entry.py` `get_outstanding_invoices`): the invoices it settles.
+ * It only reads; the person still checks the lines and saves them like any other.
  */
-
-/** Balance sheet = assets, liabilities, equity (`report_type` "Balance Sheet"). */
-const BALANCE_SHEET_ROOTS = ['asset', 'liability', 'equity'];
-
-export interface BalanceSheetAccount {
-  readonly id: string;
-  readonly name: string;
-  readonly accountNumber: string | null;
-  readonly accountType: string | null;
-  readonly rootType: string | null;
-}
-
-/** Every leaf account of the balance sheet that is in use, by account number: the lines of an opening entry. */
-export async function balanceSheetAccounts(
-  tx: DatabaseConnection,
-): Promise<BalanceSheetAccount[]> {
-  const rows = await tx.query
-    .selectFrom('accounts')
-    .select(['id', 'name', 'accountNumber', 'accountType', 'rootType'])
-    .where('isGroup', '=', false)
-    .where('active', '=', true)
-    .where('rootType', 'in', BALANCE_SHEET_ROOTS)
-    .orderBy('accountNumber')
-    .orderBy('name')
-    .execute<Record<string, unknown>>();
-  const text = (value: unknown) =>
-    typeof value === 'string' && value ? value : null;
-  return rows.map((row) => ({
-    id: String(row.id),
-    name: String(row.name),
-    accountNumber: text(row.accountNumber),
-    accountType: text(row.accountType),
-    rootType: text(row.rootType),
-  }));
-}
 
 export type WriteOffBasis = 'receivable' | 'payable';
 

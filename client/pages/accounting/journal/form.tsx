@@ -544,10 +544,9 @@ export function JournalFields({
     voucherType: kind,
     writeOffBasedOn: values.writeOffBasedOn ?? '',
     writeOffAmount: values.writeOffAmount ?? '',
-    rows,
     onRows: setRows,
   });
-  // "Từ mẫu": a template's kind, flag and rows, over what the entry holds (asked first when it holds lines).
+  // "Từ mẫu": a template's kind, flag and rows, over what the entry holds (taken at once, as ERPNext does).
   const template = useTemplateFill({ draft, onApply: commit });
   const [column, setColumn] = useState<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
@@ -1272,8 +1271,6 @@ export function JournalFields({
         ) : undefined
       }
     >
-      {editing ? fill.notes : null}
-      {editing ? template.dialog : null}
       <div ref={setColumn} data-slot='journal-lines' className='min-w-0'>
         <DocLines<LineDraft & { readonly id: string }>
           mode={editing ? 'edit' : 'view'}

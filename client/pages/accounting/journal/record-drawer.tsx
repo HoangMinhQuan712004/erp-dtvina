@@ -19,15 +19,7 @@ import { LedgerTab } from '#components/accounting-document/ledger-tab';
 import { BudgetNotices, useBudgetPreviewWarnings } from '#components/accounting-document/budget-notice';
 import { PostingConfirmDialog } from '#components/accounting-document/posting-confirm';
 import { AccountingDocumentBadges } from '#components/accounting-document/document-badges';
-import { DatePicker } from '#components/date-picker';
 import { DRAWER_WIDTH } from '#components/drawer-widths';
-import {
-  FormDialog,
-  FormSection,
-  OverlayFooter,
-  OverlayHeader,
-  TileLead,
-} from '#components/overlay';
 import type { RecordPageContextValue } from '#components/record-page/context';
 import {
   fieldErrorsOf,
@@ -286,69 +278,6 @@ function InfoTab({
   );
 }
 
-function ReverseDialog({
-  open,
-  number,
-  onClose,
-  onReverse,
-}: {
-  readonly open: boolean;
-  readonly number: string;
-  readonly onClose: () => void;
-  readonly onReverse: (postingDate: string) => Promise<void>;
-}): ReactElement {
-  const { t } = useTranslation();
-  const [date, setDate] = useState(() => companyToday());
-  const [busy, setBusy] = useState(false);
-  async function go(): Promise<void> {
-    setBusy(true);
-    try {
-      await onReverse(date);
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <FormDialog
-      open={open}
-      onClose={onClose}
-      busy={busy}
-      size='sm'
-      header={
-        <OverlayHeader
-          lead={<TileLead icon={Undo2} tone='amber' />}
-          eyebrow={t('accountingDocument.reverse.eyebrow')}
-          title={t('accountingDocument.reverse.title', { number })}
-        />
-      }
-      footer={
-        <OverlayFooter
-          primary={{
-            label: t('accountingDocument.reverse.action'),
-            busy,
-            disabled: !date,
-            onClick: () => void go(),
-          }}
-        />
-      }
-    >
-      <FormSection description={t('accountingDocument.reverse.description')}>
-        <div className='flex flex-col gap-1.5'>
-          <label htmlFor='journal-reverse-date' className='text-sm font-medium'>
-            {t('accountingDocument.reverse.postingDate')}
-          </label>
-          <DatePicker
-            id='journal-reverse-date'
-            value={date}
-            onChange={setDate}
-            label={t('accountingDocument.reverse.postingDate')}
-          />
-        </div>
-      </FormSection>
-    </FormDialog>
-  );
-}
-
 function JournalRecord({ id }: { readonly id: string }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -522,10 +451,11 @@ function JournalRecord({ id }: { readonly id: string }): ReactElement {
   }
 
   // ---- "Đảo bút toán"
-  const [reversing, setReversing] = useState(false);
-  async function reverse(postingDate: string): Promise<void> {
+  // reverse_journal_entry opens the mapped draft at once, with the form's own default date, today
+  // (journal_entry.js:326-331, mapper.py `make_reverse_journal_entry`): no question comes first.
+  async function reverse(): Promise<void> {
     const path = `accounting/journalEntries/${encodeURIComponent(id)}/reverse`;
-    const body = { postingDate };
+    const body = { postingDate: companyToday() };
     try {
       // The operation key comes from the submission provider (a retried click makes one reversal, not two).
       const data = await submission.run({ path, body }, (key, signal) =>
@@ -541,7 +471,6 @@ function JournalRecord({ id }: { readonly id: string }): ReactElement {
       );
       if (!data) return;
       announceDataChange({ scopes: [`documents/${JOURNAL_KEY}`] });
-      setReversing(false);
       toaster.show({
         type: 'success',
         title: t('accountingDocument.reverse.done'),
@@ -563,8 +492,6 @@ function JournalRecord({ id }: { readonly id: string }): ReactElement {
   }
 
   const number = bundle ? textOf(bundle.record.number) : '';
-  const isDraft = status === 'draft' || status === 'returned';
-
   return (
     <>
       <DocumentRecordDrawer
@@ -663,7 +590,7 @@ function JournalRecord({ id }: { readonly id: string }): ReactElement {
                   icon: Undo2,
                   disabled:
                     Boolean(relation?.reversedBy) || Boolean(record.reversalOf),
-                  onSelect: () => setReversing(true),
+                  onSelect: () => void reverse(),
                 },
               ]
             : []),
@@ -704,12 +631,6 @@ function JournalRecord({ id }: { readonly id: string }): ReactElement {
           await pending?.go();
         }}
         onClose={() => setConfirm(undefined)}
-      />
-      <ReverseDialog
-        open={reversing && !isDraft}
-        number={number}
-        onClose={() => setReversing(false)}
-        onReverse={reverse}
       />
     </>
   );

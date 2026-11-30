@@ -1039,20 +1039,16 @@ test('the screen reads the posted entries with their names, the reversal link an
   ).toBe(true);
 });
 
-test('the two fill-the-table reads: balance sheet accounts and outstanding invoices', async ({
+test('the fill-the-table read: the outstanding invoices of a write-off entry', async ({
   app,
   testApp,
   request,
 }) => {
   const w = await world(app, testApp);
   const anonymous = await request(
-    '/accounting/journalEntries/balanceSheetAccounts',
+    '/accounting/journalEntries/outstandingInvoices?basedOn=receivable',
   );
   expect(anonymous.status).toBe(401);
-  expect(
-    (await call(w.stranger, '/accounting/journalEntries/balanceSheetAccounts'))
-      .status,
-  ).toBe(403);
   expect(
     (
       await call(
@@ -1061,29 +1057,6 @@ test('the two fill-the-table reads: balance sheet accounts and outstanding invoi
       )
     ).status,
   ).toBe(403);
-
-  const sheet = await call(
-    w.admin,
-    '/accounting/journalEntries/balanceSheetAccounts',
-  );
-  expect(sheet.status).toBe(200);
-  const accounts = (
-    sheet.body.data as unknown as {
-      accounts: { id: string; rootType: string }[];
-    }
-  ).accounts;
-  expect(accounts.length).toBeGreaterThan(0);
-  // Only the balance sheet's roots, never a profit-and-loss account or a group.
-  expect(
-    accounts.every((account) =>
-      ['asset', 'liability', 'equity'].includes(account.rootType),
-    ),
-  ).toBe(true);
-  expect(accounts.some((account) => account.id === w.acc['111'])).toBe(true);
-  expect(accounts.some((account) => account.id === w.acc['51'])).toBe(true);
-  // Neither a profit-and-loss account (sales, 31) nor a group (the root, 1).
-  expect(accounts.some((account) => account.id === w.acc['31'])).toBe(false);
-  expect(accounts.some((account) => account.id === w.acc['1'])).toBe(false);
 
   const owed = await call(
     w.admin,
