@@ -401,7 +401,13 @@ export const accountingRecurringRoutes: AppApiRouteContribution<Application> =
           .selectAll()
           .where('id', '=', id)
           .executeTakeFirst<Record<string, unknown>>();
-        if (!sub) throw new ApiError(404, 'NOT_FOUND', 'The subscription was not found.');
+        if (!sub)
+          throw new ApiError({
+            status: 'NOT_FOUND',
+            reason: 'NOT_FOUND',
+            domain: 'accounting',
+            message: 'The subscription was not found.',
+          });
         const plans = await connection()
           .query.selectFrom('subscriptionPlanDetails')
           .select(['plan'])
