@@ -323,6 +323,8 @@ const CreateInput = z
     /** The work item this document does ("Lập B" in the Inbox); found from the sources when left out. */
     workItemId: recordId.optional(),
   })
+    /** Sửa đổi: the id of the cancelled document this one amends. */
+    amendedFrom: recordId.optional(),
   .strict();
 const UpdateInput = z
   .object({ values: values.optional(), lines: LinesInput.optional() })
@@ -1102,30 +1104,26 @@ export const documentRoutes: AppApiRouteContribution<Application> =
       },
     );
 
-    router.post(
-      '/documents/:type/records/:id/amend',
+    router.get(
+      '/documents/:type/records/:id/amendDraft',
       describeRoute({
         tags: ['Documents'],
-        summary: 'Amend a cancelled document',
+        summary: 'What the form of Sửa đổi opens with',
         description:
-          "Frappe's Amend: a new Nháp copy of a cancelled document that has not been amended, numbered like it with -1 (-2 for an amendment of an amendment) and pointing back at it. Needs duplicate on this record and create on the type." +
-          RECEIPT_NOTE,
-        operationId: 'amendDocument',
+          "Frappe's Amend (`form.js` amend_doc) opens a new form that copies a cancelled document and saves nothing. This is that copy: the values and lines without the number, the cancelled document's number and the name the amendment will take (the same with -1, -2 for an amendment of an amendment). Saving is a create with `amendedFrom` set to the cancelled document's id. Needs duplicate on this record and create on the type; 403 for a document that is not cancelled, 409 `ALREADY_AMENDED`.",
+        operationId: 'amendDraftDocument',
         responses: {
-          '201': dataResponse(DocumentRecordSchema),
-          ...conflict,
+          '200': dataResponse(z.record(z.string(), z.unknown())),
           ...errors,
         },
       }),
       apiValidator('param', RecordParams),
       async (context) => {
         const { type, id } = context.req.valid('param');
-        const { caller, receipt } = keyed(context);
-        const record = await translate(() =>
-          documents().duplicate(caller, type, id, receipt, true),
+        const draft = await translate(() =>
+          documents().amendDraft(callerOf(context), type, id),
         );
-        markReplayed(context, receipt);
-        return context.json({ data: record }, 201);
+        return context.json({ data: draft });
       },
     );
 

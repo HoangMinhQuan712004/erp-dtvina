@@ -317,9 +317,11 @@ export async function splitAsset(
     });
   } catch (error) {
     // The new card goes (cancelled when it was approved) and nothing else was changed: the old card's changes were in the transaction.
+    // A card still in Nháp is deleted (Frappe refuses docstatus 0 to 2); an approved one is cancelled.
     await deps
       .documents()
       .transition(deps.caller, ASSET, newId, 'cancel', { reason: 'The split of the asset did not complete.' })
+      .catch(() => deps.documents().remove(deps.caller, ASSET, newId))
       .catch(() => undefined);
     throw error;
   }

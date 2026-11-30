@@ -371,6 +371,8 @@ export interface CreateDocumentInput {
   /** The work item this document does ("Lập B" in the Inbox, assignment.md); found from the sources when left out. */
   readonly workItemId?: string;
   /**
+  /** Sửa đổi: the id of the cancelled document this one amends (`amended_from`); its number is the cancelled one's with `-1`. */
+  readonly amendedFrom?: string;
    * The lines by line key (phase 8). Created from a source whose lines the type tracks, a line names the source line
    * it takes from; left out, the lines are what the sources still have room for.
    */
@@ -2783,6 +2785,12 @@ export class DocumentService {
     );
     if (prior) return prior.data;
     const sources = input.sources ?? [];
+    // Sửa đổi: the form of `amendDraft` is saved; the document it amends is checked again as a duplicate would be.
+    const amendedByInput = input.amendedFrom
+      ? await this.guarded(() =>
+          this.amendOrigin(caller, type, input.amendedFrom as string),
+        )
+      : undefined;
     if (type.kind === 'catalog' && sources.length)
       throw new DocumentError(
         'SOURCE_NOT_ALLOWED',
@@ -2819,7 +2827,7 @@ export class DocumentService {
     // The number is planned before the transaction (patterns, period, unit) and issued as its last step.
     const numbering = this.numbering();
     const numberField = type.kind === 'document' ? 'number' : 'code';
-    const amended = origin?.amendedFrom;
+    const amended = origin?.amendedFrom ?? amendedByInput?.origin;
     const typed = amended
       ? amended.number
       : (type.kind === 'document' ? input.number : input.code)?.trim() ||
@@ -4283,84 +4291,26 @@ export class DocumentService {
     };
   }
 
-  /**
-   * "Nhân bản" (process.md, "Huỷ, Đóng, Xoá"): a new document with what the person may write of this one and its
-   * lines; a new number, Nháp, the person's unit and ownership, the current parameters, and no link to any source.
-   */
-  async duplicate(
+  /** What a copy of record `id` starts with: the fields the caller may write and the lines (Nhân bản and Sửa đổi). */
+  private async copyOf(
     caller: DocumentCaller,
     typeKey: string,
     id: string,
-    receipt?: OperationReceipt,
-    /**
-     * Frappe's Amend (`form.js` amend_doc, `naming.py` _set_amended_name): the copy of a cancelled document that has not
-     * been amended yet, named like it with `-1` (`-2` after an amendment of an amendment), and pointing back at it.
-     */
-    amend = false,
-  ): Promise<DocumentRecord> {
-    const type = this.type(typeKey);
-    // The copy is written under this operation: its input is the source, not the values read from it, so a retry
-    // after the source changed still answers the first copy.
-    const call = receiptCall(receipt, {
-      operation: `documents.${amend ? 'amend' : 'duplicate'}:${type.key}:${id}`,
-      input: {},
-      authorize: this.stillMay(caller, type, 'duplicate'),
-    });
-    const prior = await replayReceipt<DocumentRecord>(
-      this.database.connection(),
-      call,
-    );
-    if (prior) return prior.data;
+  ): Promise<{
+    readonly source: Record<string, unknown>;
+    readonly values: Record<string, unknown>;
+    readonly lines: Record<string, DocumentLineInput[]>;
+  }> {
     const scopes = await this.scopesFor(caller, type, 'duplicate');
     const levels = await this.groupLevels(caller, type);
     const connection = this.database.connection();
     const source = await this.guarded(() =>
       this.forAction(connection, scopes, type, id, 'duplicate'),
     );
-    let amendedFrom: { key: string; number: string } | undefined;
-    if (amend) {
-      if (type.kind !== 'document' || source.status !== 'cancelled')
-        throw new DocumentError(
-          'ACTION_DENIED',
-          'Only a cancelled document can be amended.',
-        );
-      const key = docKey(type.key, id);
-      const own = await connection.query
-        .selectFrom('docRegistry')
-        .select(['number', 'amendedFrom'])
-        .where('key', '=', key)
-        .executeTakeFirst<{
-          number: string | null;
-          amendedFrom: string | null;
-        }>();
-      const done = await connection.query
-        .selectFrom('docRegistry')
-        .select(['key'])
-        .where('amendedFrom', '=', key)
-        .executeTakeFirst();
-      if (done)
-        throw new DocumentError(
-          'ALREADY_AMENDED',
-          'This document is already amended; it cannot be amended again.',
-        );
-      // _set_amended_name: an amendment of an amendment counts on (`-1` to `-2`), the first one adds `-1`.
-      const name = own?.number ??
-        (typeof source.number === 'string' ? source.number : '');
-      const counted = own?.amendedFrom
-        ? /^(.*)-(\d+)$/u.exec(name)
-        : null;
-      amendedFrom = {
-        key,
-        number: counted
-          ? `${counted[1]}-${Number(counted[2]) + 1}`
-          : `${name}-1`,
-      };
-    }
     const values: Record<string, unknown> = {};
     for (const [name, field] of Object.entries(type.fields)) {
       const group = type.groupOf.get(name);
       if (group && levels.get(group) !== 'edit') continue;
-      if (amend && name === 'number') continue;
       const value = source[name];
       if (value !== null && value !== undefined)
         values[name] = copiedValue(field, value);
@@ -4383,7 +4333,7 @@ export class DocumentService {
       caller,
       typeKey,
       { values, ...(type.lines.length ? { lines } : {}) },
-      { duplicateOf: id, ...(amendedFrom ? { amendedFrom } : {}) },
+      { duplicateOf: id },
       undefined,
       call,
     );
@@ -4394,7 +4344,7 @@ export class DocumentService {
    * and the document that amends it, each with its id and number; `null` for the side that does not exist.
    */
   async amendmentOf(
-    typeKey: string,
+    type: DocumentType,
     id: string,
   ): Promise<{
     readonly from: { readonly id: string; readonly number: string } | null;
@@ -4497,6 +4447,123 @@ export class DocumentService {
     const only =
       workItemId && sources.length === 1
         ? await this.engine()
+    return { source, values, lines };
+  }
+
+  /**
+   * Frappe's Amend (`form.js` amend_doc, `naming.py` _set_amended_name): the cancelled document `id` that has not been amended
+   * yet, and the name its amendment takes: like it with `-1` (`-2` after an amendment of an amendment).
+   */
+  private async amendOrigin(
+    caller: DocumentCaller,
+    type: DocumentType,
+    id: string,
+  ): Promise<{
+    readonly origin: { readonly key: string; readonly number: string };
+    readonly copy: Awaited<ReturnType<DocumentService['copyOf']>>;
+  }> {
+    const connection = this.database.connection();
+    const copy = await this.copyOf(caller, type, id);
+    const { source } = copy;
+    if (type.kind !== 'document' || source.status !== 'cancelled')
+      throw new DocumentError(
+        'ACTION_DENIED',
+        'Only a cancelled document can be amended.',
+      );
+    const key = docKey(type.key, id);
+    const own = await connection.query
+      .selectFrom('docRegistry')
+      .select(['number', 'amendedFrom'])
+      .where('key', '=', key)
+      .executeTakeFirst<{
+        number: string | null;
+        amendedFrom: string | null;
+      }>();
+    const done = await connection.query
+      .selectFrom('docRegistry')
+      .select(['key'])
+      .where('amendedFrom', '=', key)
+      .executeTakeFirst();
+    if (done)
+      throw new DocumentError(
+        'ALREADY_AMENDED',
+        'This document is already amended; it cannot be amended again.',
+      );
+    const name =
+      own?.number ?? (typeof source.number === 'string' ? source.number : '');
+    const counted = own?.amendedFrom ? /^(.*)-(\d+)$/u.exec(name) : null;
+    return {
+      origin: {
+        key,
+        number: counted
+          ? `${counted[1]}-${Number(counted[2]) + 1}`
+          : `${name}-1`,
+      },
+      copy,
+    };
+  }
+
+  /**
+   * What the form of Sửa đổi opens with (`amend_doc` opens a new form and saves nothing): the cancelled document's values and
+   * lines without its number, and the name the amendment takes when it is saved. Saving sends `amendedFrom` to `create`.
+   */
+  async amendDraft(
+    caller: DocumentCaller,
+    typeKey: string,
+    id: string,
+  ): Promise<{
+    readonly values: Record<string, unknown>;
+    readonly lines: Record<string, DocumentLineInput[]>;
+    readonly amendedFrom: { readonly id: string; readonly number: string };
+    readonly number: string;
+  }> {
+    const type = this.type(typeKey);
+    if ((await this.roleScope(caller, type, 'create')) === false)
+      throw new DocumentError(
+        'ACTION_DENIED',
+        `You may not create ${type.key}.`,
+      );
+    const { origin, copy } = await this.guarded(() =>
+      this.amendOrigin(caller, type, id),
+    );
+    const values = { ...copy.values };
+    delete values.number;
+    return {
+      values,
+      lines: copy.lines,
+      amendedFrom: {
+        id,
+        number:
+          typeof copy.source.number === 'string' ? copy.source.number : '',
+      },
+      number: origin.number,
+    };
+  }
+
+  /**
+   * "Nhân bản" (process.md, "Huỷ, Đóng, Xoá"): a new document with what the person may write of this one and its
+   * lines; a new number, Nháp, the person's unit and ownership, the current parameters, and no link to any source.
+   */
+  async duplicate(
+    caller: DocumentCaller,
+    typeKey: string,
+    id: string,
+    receipt?: OperationReceipt,
+  ): Promise<DocumentRecord> {
+    const type = this.type(typeKey);
+    // The copy is written under this operation: its input is the source, not the values read from it, so a retry
+    // after the source changed still answers the first copy.
+    const call = receiptCall(receipt, {
+      operation: `documents.duplicate:${type.key}:${id}`,
+      input: {},
+      authorize: this.stillMay(caller, type, 'duplicate'),
+    });
+    const prior = await replayReceipt<DocumentRecord>(
+      this.database.connection(),
+      call,
+    );
+    if (prior) return prior.data;
+    const { values, lines } = await this.copyOf(caller, type, id);
             ?.workGate()
             ?.itemLines(caller.userId, workItemId, sources[0])
         : undefined;

@@ -17,7 +17,9 @@ import { IconTile } from '#components/icon-tile';
 import { RouteDrawer } from '#components/route-drawer';
 import { Alert, AlertTitle } from '#components/ui/alert';
 import { Skeleton } from '#components/ui/skeleton';
+import { AmendNote } from '#components/amend-note';
 import { announceDataChange } from '#hooks/use-data-changes';
+import { AMEND_PARAM, useAmendDraft } from '#hooks/use-amend-draft';
 import { useListData } from '#hooks/use-list-data';
 import {
   isPendingSubmission,
@@ -85,6 +87,7 @@ function CreateForm({
   const [search] = useState(() => {
     const kept = new URLSearchParams(params);
     if (config.from) kept.delete(config.from.param);
+    kept.delete(AMEND_PARAM);
     return kept.size ? `?${kept}` : '';
   });
   // The record the form starts from (`config.from`): the values and rows the server answers, read once.
@@ -120,7 +123,9 @@ function CreateForm({
       live = false;
     };
   }, [api, config, fromId, params, t, toaster]);
-  const seeding = Boolean(fromId) && seed?.id !== fromId;
+  // Sửa đổi: the form opens on the copy of the cancelled document, saves nothing until it is saved (form.js amend_doc).
+  const amend = useAmendDraft(config.key);
+  const seeding = (Boolean(fromId) && seed?.id !== fromId) || amend.pending;
   const links = useCatalogLinks('accounting');
   const listPath = links.listPath(config.key) ?? `/accounting${config.path}`;
   const problemsText = useFormProblems(description);
@@ -135,9 +140,11 @@ function CreateForm({
   // The date starts as today; a form nobody has typed in is not "edited" for that.
   const initial =
     description && !seeding
-      ? seed?.record
-        ? draftOf(description, seed.record)
-        : draftOf(description, undefined, config.initial?.() ?? {})
+      ? amend.draft
+        ? draftOf(description, amend.draft.record)
+        : seed?.record
+          ? draftOf(description, seed.record)
+          : draftOf(description, undefined, config.initial?.() ?? {})
       : undefined;
   const draft = typed ?? initial;
 
@@ -186,9 +193,10 @@ function CreateForm({
       return;
     }
     const path = `documents/${config.key}/records`;
-    const body = config.body
+    const made = config.body
       ? config.body(description, draft)
       : createBody(description, draft);
+    const body = amend.draft ? { ...made, amendedFrom: amend.draft.id } : made;
     setBusy(true);
     let created: Created | undefined;
     try {
@@ -286,6 +294,7 @@ function CreateForm({
             </Alert>
           </div>
         ) : null}
+        <AmendNote draft={amend.draft} />
         <fieldset
           ref={rootRef}
           disabled={busy}

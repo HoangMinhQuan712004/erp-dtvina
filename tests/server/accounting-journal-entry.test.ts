@@ -1113,6 +1113,8 @@ test('the fill-the-table read: the outstanding invoices of a write-off entry', a
   testApp,
   request,
 }) => {
+  // A draft cannot be cancelled (document.py:1809): the reversal is approved first.
+  expect((await step(w, reversal, 'submit')).status).toBe(200);
   const w = await world(app, testApp);
   const anonymous = await request(
     '/accounting/journalEntries/outstandingInvoices?basedOn=receivable',

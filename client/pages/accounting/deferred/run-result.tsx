@@ -2,7 +2,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { CalendarCheck } from 'lucide-react';
 import { useMemo, type ReactElement } from 'react';
 
-import { useLinkTo } from '#components/record-page/record-page';
+import { useLinkTo } from '#components/record-page/use-link-to';
 import { RecordLink } from '#components/record-link';
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Skeleton } from '#components/ui/skeleton';

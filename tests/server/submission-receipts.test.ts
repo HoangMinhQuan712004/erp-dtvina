@@ -223,6 +223,8 @@ test('a step and a cancellation run once per key; the step keeps the key as its 
 
   // Huỷ through its own route and through the cancel step: each key cancels once and answers again.
   const cancelled = await created('S2');
+  // A draft cannot be cancelled (document.py:1809): it is sent for approval first.
+  expect((await keyed(admin, `/documents/A/records/${cancelled}/transitions/submit`, {}, operationKey())).status).toBe(200);
   const cancel = `/documents/A/records/${cancelled}/cancel`;
   const reason = { reason: 'Nhập nhầm' };
   const once = operationKey();
@@ -232,6 +234,7 @@ test('a step and a cancellation run once per key; the step keeps the key as its 
   expect((await titled(connection, 'S2'))[0]!.status).toBe('cancelled');
   expect((await keyed(admin, cancel, reason, operationKey())).status).toBe(400);
   const stepped = await created('S3');
+  expect((await keyed(admin, `/documents/A/records/${stepped}/transitions/submit`, {}, operationKey())).status).toBe(200);
   const step = `/documents/A/records/${stepped}/transitions/cancel`;
   const stepKey = operationKey();
   const stepFirst = await keyed(admin, step, reason, stepKey);

@@ -5629,7 +5629,7 @@ const zhCN: AppResource = {
     duplicated: '已创建副本',
     duplicateFailed: '无法创建副本。',
     amend: '修订',
-    amended: '已创建修订草稿。',
+    amendingFrom: '修订自 {{from}}。保存后编号为 {{name}}。',
     amendFailed: '无法创建修订。',
     amendedFrom: '修订自',
     amendedAs: '已修订为',

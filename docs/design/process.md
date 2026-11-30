@@ -86,7 +86,7 @@ Ba thao tác kết thúc chứng từ, theo cùng một luật cho mọi loại.
 thực hiện và là thao tác riêng của loại đó:
 
 - **Xoá:** chỉ khi chứng từ ở Nháp hoặc Bị trả lại. Chứng từ mất hẳn, số đã cấp không dùng lại.
-- **Huỷ:** dùng được ở Nháp, Đang duyệt, Bị trả lại, Đã duyệt và Tạm dừng, bắt ghi lý do, với điều kiện chứng từ chưa có chứng từ phía dưới nào **còn hiệu lực**. Đang thực hiện thì luôn có chứng từ phía dưới nên không huỷ được; muốn huỷ thì huỷ các chứng từ phía dưới trước, chứng từ tự về Đã duyệt rồi mới huỷ. Còn hiệu lực nghĩa là chưa bị huỷ, kể cả
+- **Huỷ:** dùng được ở Đang duyệt, Bị trả lại, Đã duyệt và Tạm dừng (không ở Nháp: Frappe không cho chuyển Nháp sang Đã huỷ, bản nháp chỉ Xoá), không bắt ghi lý do, với điều kiện chứng từ chưa có chứng từ phía dưới nào **còn hiệu lực**. Đang thực hiện thì luôn có chứng từ phía dưới nên không huỷ được; muốn huỷ thì huỷ các chứng từ phía dưới trước, chứng từ tự về Đã duyệt rồi mới huỷ. Còn hiệu lực nghĩa là chưa bị huỷ, kể cả
   khi còn Nháp. Huỷ trong lúc Đang duyệt thì lần duyệt kết thúc, các việc duyệt còn chờ cũng huỷ.
   Chứng từ sang Đã huỷ, giữ số và lịch sử, chỉ đọc.
 - **Đóng:** dùng khi chứng từ có ít nhất một chứng từ phía dưới còn hiệu lực mà phần còn lại không làm nữa. Chỉ có ở loại chứng từ có phần

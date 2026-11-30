@@ -6038,7 +6038,7 @@ const enUS = {
     duplicated: 'Copy created',
     duplicateFailed: 'The copy could not be created.',
     amend: 'Amend',
-    amended: 'Amended as a new draft.',
+    amendingFrom: 'Amends {{from}}. It is saved as {{name}}.',
     amendFailed: 'The amendment could not be created.',
     amendedFrom: 'Amended from',
     amendedAs: 'Amended as',

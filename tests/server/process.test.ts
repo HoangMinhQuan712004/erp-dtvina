@@ -296,10 +296,13 @@ test('the state and action table of process.md, cell by cell', async ({
           lines: { items: [{ values: { product: 'P1', qty: 10 } }] },
         }),
       );
-      if (state === 'cancelled')
+      if (state === 'cancelled') {
+        // Frappe refuses docstatus 0 to 2: a draft is deleted, so it is approved before it is cancelled.
+        expect((await step(admin, 'A', id, 'submit')).status).toBe(200);
         expect(
           (await step(admin, 'A', id, 'cancel', { reason: 'r' })).status,
         ).toBe(200);
+      }
       // Đang duyệt and Bị trả lại belong to the approval flows of phase 9.
       else if (state !== 'draft') await setStatus(connection, typeA, id, state);
       return id;
@@ -337,7 +340,7 @@ test('the state and action table of process.md, cell by cell', async ({
   const table: Record<State, Record<keyof typeof actions, boolean>> = {
     draft: {
       delete: true,
-      cancel: true,
+      cancel: false,
       close: false,
       update: true,
       createFrom: false,
@@ -422,8 +425,9 @@ test('the state and action table of process.md, cell by cell', async ({
     .where('sourceLineId', 'is', null)
     .executeTakeFirst<{ targetKey: string }>())!.targetKey.slice(2);
   expect(
-    (await step(admin, 'B', below, 'cancel', { reason: 'r' })).status,
-  ).toBe(200);
+    (await api(admin, `/documents/B/records/${below}`, undefined, 'DELETE'))
+      .status,
+  ).toBe(204);
   expect((await statusOf(connection, 'testDocA', paused)).status).toBe(
     'paused',
   );
@@ -611,6 +615,11 @@ test('the first B starts A, cancelling every B returns it to Đã duyệt, and t
     progress: 0,
   });
   const b2 = await created(await createB(admin, a, line, 20));
+  // A draft cannot be cancelled (Frappe, document.py:1809): b1 is approved first, then cancelled.
+  expect((await step(admin, 'B', b1, 'cancel', { reason: 'nhầm' })).status).toBe(
+    400,
+  );
+  expect((await step(admin, 'B', b1, 'submit')).status).toBe(200);
   expect(
     (await step(admin, 'B', b1, 'cancel', { reason: 'nhầm' })).status,
   ).toBe(200);
@@ -642,7 +651,7 @@ test('the first B starts A, cancelling every B returns it to Đã duyệt, and t
   )!;
   expect(cancel).toMatchObject({ actorType: 'user', reason: 'nhầm' });
   expect(json(cancel.changes).fields).toEqual({
-    status: { from: 'draft', to: 'cancelled' },
+    status: { from: 'approved', to: 'cancelled' },
   });
 });
 
@@ -752,6 +761,7 @@ test('Tạm dừng blocks new Bs, and Tiếp tục returns to the step that fits
   const a = await approvedA(admin, 100);
   const line = await lineOf(admin, a);
   const b1 = await created(await createB(admin, a, line, 30));
+  expect((await step(admin, 'B', b1, 'submit')).status).toBe(200);
   expect(
     (await step(admin, 'A', a, 'pause', { reason: 'chờ hàng' })).status,
   ).toBe(200);
@@ -873,6 +883,7 @@ test('duplicating a cancelled A gives a new number in Nháp, and a duplicated B 
       lines: { items: [{ values: { product: 'P9', qty: 7 } }] },
     }),
   );
+  expect((await step(admin, 'A', a, 'submit')).status).toBe(200);
   expect((await step(admin, 'A', a, 'cancel', { reason: 'r' })).status).toBe(
     200,
   );
@@ -890,6 +901,7 @@ test('duplicating a cancelled A gives a new number in Nháp, and a duplicated B 
   // A B created from an A, cancelled, duplicated: no link to the A.
   const source = await approvedA(admin, 10);
   const b = await created(await createB(admin, source));
+  expect((await step(admin, 'B', b, 'submit')).status).toBe(200);
   expect((await step(admin, 'B', b, 'cancel', { reason: 'r' })).status).toBe(
     200,
   );

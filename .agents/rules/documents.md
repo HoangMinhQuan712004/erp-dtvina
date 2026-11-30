@@ -277,3 +277,7 @@ receipt inside the service's own transaction: the same key answers the first res
   and Xoá) and Gửi duyệt/Thu hồi (`client/components/approval/submit-actions.tsx`) send the key from
   `useSubmission`. No screen calls create or update yet; a record form must do the same.
 - Tests: `tests/server/submission-receipts.test.ts`.
+
+## Cancel and Amend (khung-1b, 2026-12-01)
+
+A draft is never cancelled: `draft` is not in `CANCELLABLE_STATUSES` (`registry.ts`), as Frappe refuses docstatus 0 to 2 (`document.py:1809`); a draft is deleted. Amend opens a new unsaved form: `GET /documents/:type/records/:id/amendDraft` returns the cancelled record's values and lines without its number, `?amend=<id>` opens the create form on them, and only Save posts `amendedFrom` to `POST /documents/:type/records`, which names the record `name-1` (then `-2`). `docRegistry.amendedFrom` is unique, so a cancelled record is amended once. Closing the form leaves nothing behind. Each create screen reads the param through `useAmendDraft` and shows `AmendNote`.

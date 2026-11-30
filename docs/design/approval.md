@@ -29,7 +29,7 @@ Liên quan: [record-page.md](record-page.md) (tiến trình duyệt hiện ở c
     └───── Rút lại ──────┘    │  │ từ chối, trả về người gửi
                     Gửi duyệt │  ▼
                              [Bị trả lại]   sửa thẳng ở đây, không về Nháp
-  Nháp, Đang duyệt, Bị trả lại, Đã duyệt (và Tạm dừng ở phần thực hiện) → Huỷ → [Đã huỷ]
+  Đang duyệt, Bị trả lại, Đã duyệt (và Tạm dừng ở phần thực hiện) → Huỷ → [Đã huỷ]; Nháp chỉ Xoá
   Huỷ chỉ khi chưa có chứng từ phía dưới còn hiệu lực (process.md, mục Huỷ, Đóng, Xoá)
   Đang duyệt → Từ chối ở cấp đặt "kết thúc luôn" → [Đã huỷ]
 ```

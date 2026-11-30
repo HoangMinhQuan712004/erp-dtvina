@@ -6016,7 +6016,7 @@ const viVN: AppResource = {
     duplicated: 'Đã tạo bản sao',
     duplicateFailed: 'Không tạo được bản sao.',
     amend: 'Sửa đổi',
-    amended: 'Đã tạo bản sửa đổi (nháp).',
+    amendingFrom: 'Sửa đổi từ {{from}}. Khi lưu sẽ có số {{name}}.',
     amendFailed: 'Không tạo được bản sửa đổi.',
     amendedFrom: 'Sửa đổi từ',
     amendedAs: 'Đã sửa đổi thành',

@@ -79,11 +79,12 @@ import {
   useSubmissions,
 } from '#hooks/use-submissions';
 import { useIsMobile } from '#hooks/use-mobile';
-import { resolveDocumentLinks, searchPagePath } from '#lib/document-links';
+import { resolveDocumentLinks } from '#lib/document-links';
 
 import { useRouteAccess, useRouteTree } from '../../routing/route-context.js';
 import { usePageLeave } from '../../routing/route-leave-boundary.js';
 import { routeKey } from '../../routing/route-navigation.js';
+import { useLinkTo } from './use-link-to.js';
 import {
   RecordPageContext,
   type RecordBlock,
@@ -258,25 +259,6 @@ function defaultTitle(record: RecordPageBundle['record']): string {
   for (const key of ['number', 'code', 'name', 'title'])
     if (typeof record[key] === 'string' && record[key]) return record[key];
   return String(record.id);
-}
-
-/** The links of other records, through the routes the viewer may open (`#lib/document-links`). */
-export function useLinkTo(): (
-  type: string,
-  id: string,
-  number?: string | null,
-) => string {
-  const routes = useRouteTree();
-  const { denied } = useRouteAccess();
-  const links = useMemo(
-    () => resolveDocumentLinks(routes, denied, routeKey),
-    [routes, denied],
-  );
-  return useCallback(
-    (type, id, number) =>
-      links.recordPath(type, id) ?? searchPagePath(number ?? id, type),
-    [links],
-  );
 }
 
 function useCreateLinks(): (type: string) => string | undefined {
@@ -624,7 +606,6 @@ function LoadedRecordPage({
   // version changes: the record moved on, so the outcome of an earlier step is known.
   const stepSubmissions = useSubmissions();
   const copySubmission = useSubmission();
-  const amendSubmission = useSubmission();
   const removeSubmission = useSubmission();
 
   const editable = isEditable(data);
@@ -891,37 +872,17 @@ function LoadedRecordPage({
     }
   }
 
-  // Frappe's Amend (form.js amend_doc): a new draft that copies the cancelled document, named with -1 and pointing back.
-  async function amend(): Promise<void> {
-    try {
-      const path = `${recordPath(type, recordId)}/amend`;
-      const made = await amendSubmission.run({ path }, (key, signal) =>
-        api
-          .request<{ data: { id: string } }>({
-            path,
-            method: 'POST',
-            json: {},
-            headers: { 'Idempotency-Key': key },
-            signal,
-          })
-          .then(({ data }) => data),
-      );
-      if (!made) return;
-      announceDataChange({ scopes: [`documents/${type}`] });
-      toaster.show({ type: 'success', title: t('recordPage.amended') });
-      void navigate(recordHref(String(made.id)));
-    } catch (error) {
-      settleSubmission(amendSubmission, error);
-      const why = (error as { reason?: string } | null)?.reason;
-      toaster.show({
-        type: 'error',
-        title: why
-          ? t(`docs.errors.${why}`, {
-              defaultValue: t('recordPage.amendFailed'),
-            })
-          : t('recordPage.amendFailed'),
-      });
+  // Frappe's Amend (form.js amend_doc): opens a new form that copies the cancelled document and saves nothing. The amendment exists
+  // when that form is saved (`amended_from` is set, the name takes -1); closing the form leaves nothing behind.
+  function amend(): void {
+    // Types without a registered create entry (payments, closings…) keep their create page beside the list: `<list>/new`.
+    const path =
+      createPath(type) ?? (list ? `${list.to.split('?')[0]}/new` : undefined);
+    if (!path) {
+      toaster.show({ type: 'error', title: t('recordPage.amendFailed') });
+      return;
     }
+    void navigate(`${path}?${new URLSearchParams({ amend: recordId })}`);
   }
 
   async function remove(): Promise<void> {
@@ -996,7 +957,7 @@ function LoadedRecordPage({
   else if (data.permissions.amend)
     // toolbar.js:860: a cancelled document's main button is Amend.
     primary = (
-      <Button data-slot='record-amend' onClick={() => void amend()}>
+      <Button data-slot='record-amend' onClick={amend}>
         <Pencil aria-hidden />
         {t('recordPage.amend')}
       </Button>

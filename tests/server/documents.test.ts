@@ -379,6 +379,16 @@ test('scenario 4: a cancelled document stays in the chain; a deleted draft leave
   const b13 = await create(as.hung!, 'B', { title: 'B-13' }, [
     { type: 'A', id: docs.a001! },
   ]);
+  // Frappe refuses a draft's way to Đã huỷ (document.py:1809): the draft is deleted, an approved document is cancelled.
+  const draftCancel = await as.hung!.fetch(
+    `/documents/B/records/${b13}/cancel`,
+    send({}),
+  );
+  expect(draftCancel.status).toBe(400);
+  expect(
+    ((await draftCancel.json()) as { error: { reason: string } }).error.reason,
+  ).toBe('NOT_CANCELLABLE');
+  await setStatus(connection, typeB, b13, 'approved');
   // Frappe's "Permanently Cancel?" asks for no reason.
   const cancelled = await as.hung!.fetch(
     `/documents/B/records/${b13}/cancel`,
@@ -388,15 +398,21 @@ test('scenario 4: a cancelled document stays in the chain; a deleted draft leave
   const seen = await read(as.lan!, 'B', b13);
   expect(seen.status).toBe(200);
   expect(seen.body.data?.status).toBe('cancelled');
-  // Frappe's Amend: only a cancelled document, once; the copy is a new draft that names the one it amends.
-  const draftAmend = await as.hung!.fetch(
-    `/documents/B/records/${b15}/amend`,
-    send({}),
-  );
-  expect(draftAmend.status).toBe(404);
+  // Frappe's Amend opens a form and saves nothing: only a cancelled document, once.
+  const notCancelled = await as.hung!.fetch(`/documents/B/records/${docs.b12!}/amendDraft`);
+  expect(notCancelled.status).toBeGreaterThanOrEqual(400);
+  const draft = (await (await as.hung!.fetch(`/documents/B/records/${b13}/amendDraft`)).json()) as {
+    data: { values: Record<string, unknown>; amendedFrom: { id: string; number: string }; number: string };
+  };
+  expect(draft.data.values).toMatchObject({ title: 'B-13' });
+  expect(draft.data.values).not.toHaveProperty('number');
+  expect(draft.data.number).toMatch(/-1$/u);
+  const countBefore = (await list(as.lan!, 'B')).ids.length;
+  expect((await list(as.lan!, 'B')).ids.length).toBe(countBefore);
+  // Saving it is a create that names the cancelled document; only then is there a record.
   const amended = await as.hung!.fetch(
-    `/documents/B/records/${b13}/amend`,
-    send({}),
+    '/documents/B/records',
+    send({ values: draft.data.values, amendedFrom: b13 }),
   );
   expect(amended.status).toBe(201);
   const amendedId = ((await amended.json()) as { data: { id: string } }).data.id;
@@ -409,10 +425,10 @@ test('scenario 4: a cancelled document stays in the chain; a deleted draft leave
     .where('key', '=', `B:${amendedId}`)
     .executeTakeFirst<{ amendedFrom: string | null; number: string | null }>();
   expect(registryRow?.amendedFrom).toBe(`B:${b13}`);
-  expect(registryRow?.number).toMatch(/-1$/u);
+  expect(registryRow?.number).toBe(draft.data.number);
   const again = await as.hung!.fetch(
-    `/documents/B/records/${b13}/amend`,
-    send({}),
+    '/documents/B/records',
+    send({ values: draft.data.values, amendedFrom: b13 }),
   );
   expect(again.status).toBe(400);
   expect(

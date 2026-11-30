@@ -17,6 +17,8 @@ import { IconTile } from '#components/icon-tile';
 import { RouteDrawer } from '#components/route-drawer';
 import { Alert, AlertTitle } from '#components/ui/alert';
 import { Skeleton } from '#components/ui/skeleton';
+import { AmendNote } from '#components/amend-note';
+import { AMEND_PARAM, useAmendDraft } from '#hooks/use-amend-draft';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { useListData } from '#hooks/use-list-data';
 import {
@@ -85,6 +87,7 @@ function CreateForm({
   const [search] = useState(() => {
     const kept = new URLSearchParams(params);
     kept.delete('reverse');
+    kept.delete(AMEND_PARAM);
     kept.delete('fromAsset');
     return kept.size ? `?${kept}` : '';
   });
@@ -156,13 +159,18 @@ function CreateForm({
   }, [api, reverseId, sourcePath, t]);
 
   // The date starts as today; a form nobody has typed in is not "edited" for that.
-  const initial = description
-    ? sourcePath
-      ? reversal
-        ? draftOf(description, reversal)
-        : undefined
-      : draftOf(description, undefined, { postingDate: today() })
-    : undefined;
+  // Sửa đổi: the form opens on the copy of the cancelled entry and saves nothing until it is saved (form.js amend_doc).
+  const amend = useAmendDraft(JOURNAL_KEY);
+  const initial =
+    description && !amend.pending
+      ? amend.draft
+        ? draftOf(description, amend.draft.record)
+        : sourcePath
+          ? reversal
+            ? draftOf(description, reversal)
+            : undefined
+          : draftOf(description, undefined, { postingDate: today() })
+      : undefined;
   const draft = typed ?? initial;
 
   function edit(next: CatalogDraft): void {
@@ -200,7 +208,8 @@ function CreateForm({
       return;
     }
     const path = `documents/${JOURNAL_KEY}/records`;
-    const body = createBody(description, draft);
+    const made = createBody(description, draft);
+    const body = amend.draft ? { ...made, amendedFrom: amend.draft.id } : made;
     setBusy(true);
     let created: Created | undefined;
     try {
@@ -296,6 +305,7 @@ function CreateForm({
             </Alert>
           </div>
         ) : null}
+        <AmendNote draft={amend.draft} />
         <fieldset
           ref={rootRef}
           disabled={busy}

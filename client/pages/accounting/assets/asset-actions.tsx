@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router';
 
 import { DatePicker } from '#components/date-picker';
 import { DocDialog } from '#components/document-form';
-import { useLinkTo } from '#components/record-page/record-page';
+import { useLinkTo } from '#components/record-page/use-link-to';
 import type { RecordPageContextValue } from '#components/record-page/context';
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';

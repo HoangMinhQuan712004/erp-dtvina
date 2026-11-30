@@ -39,9 +39,11 @@ export const EDITABLE_STATUSES: readonly DocumentStatus[] = [
   'draft',
   'returned',
 ];
-/** Cancel from these, when no effective document below remains (process.md, "Huỷ, đóng, xoá"). */
+/**
+ * Cancel from these, when no effective document below remains (process.md, "Huỷ, đóng, xoá"). A draft is not here: Frappe
+ * refuses docstatus 0 to 2 ("Cannot change docstatus from 0 (Draft) to 2 (Cancelled)", `document.py:1809`); a draft is deleted.
+ */
 export const CANCELLABLE_STATUSES: readonly DocumentStatus[] = [
-  'draft',
   'review',
   'returned',
   'approved',

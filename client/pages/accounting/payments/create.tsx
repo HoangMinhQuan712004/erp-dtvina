@@ -17,6 +17,8 @@ import { IconTile } from '#components/icon-tile';
 import { RouteDrawer } from '#components/route-drawer';
 import { Alert, AlertTitle } from '#components/ui/alert';
 import { Skeleton } from '#components/ui/skeleton';
+import { AmendNote } from '#components/amend-note';
+import { AMEND_PARAM, useAmendDraft } from '#hooks/use-amend-draft';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { useListData } from '#hooks/use-list-data';
 import {
@@ -98,6 +100,7 @@ function CreateForm({
   const [search] = useState(() => {
     const kept = new URLSearchParams(params);
     kept.delete('fromInvoice');
+    kept.delete(AMEND_PARAM);
     kept.delete('fromDunning');
     kept.delete('fromRequest');
     return kept.size ? `?${kept}` : '';
@@ -132,7 +135,17 @@ function CreateForm({
         paidTo: company.defaultBankAccount ?? '',
       })
     : undefined;
-  const initial = from ? prefill.draft : serverPath ? seeded.draft : fresh;
+  // Sửa đổi: the form opens on the copy of the cancelled payment and saves nothing until it is saved (form.js amend_doc).
+  const amend = useAmendDraft(PAYMENT_TYPE);
+  const amended =
+    description && amend.draft ? draftOf(description, amend.draft.record) : undefined;
+  const initial = amend.id
+    ? amended
+    : from
+      ? prefill.draft
+      : serverPath
+        ? seeded.draft
+        : fresh;
   const draft = typed ?? initial;
 
   function edit(next: CatalogDraft): void {
@@ -177,7 +190,8 @@ function CreateForm({
       return;
     }
     const path = `documents/${PAYMENT_TYPE}/records`;
-    const body = createBody(description, draft);
+    const made = createBody(description, draft);
+    const body = amend.draft ? { ...made, amendedFrom: amend.draft.id } : made;
     setBusy(true);
     let created: Created | undefined;
     try {
@@ -261,6 +275,7 @@ function CreateForm({
       >
         {leave.dialog}
         <CreateHead eyebrow={t('accountingPayment.new')} title={title} />
+        <AmendNote draft={amend.draft} />
         <fieldset
           ref={rootRef}
           disabled={busy}

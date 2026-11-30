@@ -181,8 +181,8 @@ export function buildProcessLifecycle(
     cancel: step(
       {
         title: 'process.transitions.cancel',
+        // Not from 'draft': Frappe refuses docstatus 0 to 2 (`document.py:1809`); a draft is deleted.
         from: [
-          'draft',
           'review',
           'returned',
           'approved',

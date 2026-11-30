@@ -69,6 +69,7 @@ duyệt approves at once and is labelled "Xác nhận".
 
 **Huỷ is Frappe's "Permanently Cancel <number>?"** (`form.js:1340`): the question and nothing else. No reason is asked or
 required (`cancel` validates with `reasonOptional`; the routes take `reason` as optional and a reason an automatic cancel
-sends is still kept in the log), and the dialog carries no per-type notes. A draft's page menu has Xoá and no Huỷ (the
-step itself stays allowed from Nháp on the server, as the table above says, for the API and the lists). The reasons kept in
-old logs stay as they are.
+sends is still kept in the log), and the dialog carries no per-type notes. A draft has Xoá and no Huỷ, on the server too: Frappe
+refuses docstatus 0 to 2 (`document.py:1809`), so `cancel` is not a step from Nháp (`CANCELLABLE_STATUSES`, the `from` of the step
+in `lifecycle.ts`) and a call on a draft answers `NOT_CANCELLABLE`. Code that must undo a draft it made deletes it (`remove`). The
+reasons kept in old logs stay as they are.

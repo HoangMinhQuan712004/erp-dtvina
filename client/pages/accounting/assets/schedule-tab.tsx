@@ -5,7 +5,7 @@ import { useMemo, useState, type ReactElement } from 'react';
 
 import { DatePicker } from '#components/date-picker';
 import { RecordLink } from '#components/record-link';
-import { useLinkTo } from '#components/record-page/record-page';
+import { useLinkTo } from '#components/record-page/use-link-to';
 import type { RecordPageContextValue } from '#components/record-page/context';
 import { StatusBadge } from '#components/status-badge';
 import { Alert, AlertDescription } from '#components/ui/alert';
