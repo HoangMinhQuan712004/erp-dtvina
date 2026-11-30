@@ -20,6 +20,7 @@ import { journalEntryRoutes } from './journal-entry.js';
 import { accountingReportRoutes } from './accounting-reports.js';
 import { accountingFinancialRoutes } from './accounting-financial.js';
 import { accountingReportsB16Routes } from './accounting-reports-b16.js';
+import { accountingReportsAssetsRoutes } from './accounting-reports-assets.js';
 import { accountingAutoReconcileRoutes } from './accounting-auto-reconcile.js';
 import { accountingBankRoutes } from './accounting-bank.js';
 import { accountingRepostRoutes } from './accounting-repost.js';
@@ -88,6 +89,7 @@ const routes: readonly AppRouteContribution<Application>[] = [
   accountingReportRoutes,
   accountingFinancialRoutes,
   accountingReportsB16Routes,
+  accountingReportsAssetsRoutes,
   accountingRepostRoutes,
   accountingRequestRoutes,
   accountingLetterRoutes,

@@ -107,3 +107,17 @@ describeMigration('202611301210_accounting_asset_posting', {
     await expectCollection('assets').toExist();
   },
 });
+
+// B20-R: the partial index of the ledger lines that name a card. It is a raw index (a condition on two columns), so what the test can see
+// is that the migration runs both ways and leaves the ledger as it was.
+describeMigration('202611302100_accounting_asset_reports_indexes', {
+  sources,
+  up: async ({ expectCollection }) => {
+    await expectCollection('glEntries').toExist();
+    await expectCollection('glEntries').toHaveIndex(['againstVoucher']);
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('glEntries').toExist();
+    await expectCollection('glEntries').toHaveIndex(['againstVoucher']);
+  },
+});
