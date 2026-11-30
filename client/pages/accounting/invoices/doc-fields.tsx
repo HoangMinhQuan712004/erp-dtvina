@@ -616,6 +616,21 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
           parent: { ...values, ...parent },
         });
       void i18n;
+      // A yes/no cell of a row (the deferral switch) is a switch with its own label, not a box that says "true".
+      if (field.type === 'boolean')
+        return (
+          <DocSwitchField
+            key={name}
+            name={`${table}.${index}.${name}`}
+            span={extra.span}
+            label={extra.label ?? t(field.title)}
+            checked={row.values[name] === 'true'}
+            disabled={readOnly}
+            onCheckedChange={(next) =>
+              setCell(table, row.key, name, next ? 'true' : 'false')
+            }
+          />
+        );
       return (
         <DocField
           key={name}

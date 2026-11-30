@@ -1559,6 +1559,28 @@ function ItemDiffs({
 }): ReactElement | null {
   const { t, i18n } = useTranslation();
   const shown = names.filter((name) => itemDiffShown(name, row.values));
+  // A catalog value the page holds no name for (a new draft's item group) is read once; the cell is empty until then, never the id.
+  const unknown = shown.flatMap((name) => {
+    const field = kit.lineField('items', name);
+    const value = row.values[name] ?? '';
+    return field?.type === 'catalog' && field.catalog && value && !refs?.[field.catalog]?.[value]
+      ? [{ type: field.catalog, id: value }]
+      : [];
+  });
+  const found = useRecordTexts(unknown);
+  const named: CatalogRefs = Object.fromEntries(
+    [...new Set([...Object.keys(refs ?? {}), ...unknown.map((item) => item.type)])].map((type) => [
+      type,
+      {
+        ...(refs?.[type] ?? {}),
+        ...Object.fromEntries(
+          unknown
+            .filter((item) => item.type === type)
+            .map((item) => [item.id, { name: found.get(`${type}:${item.id}`) ?? '' }]),
+        ),
+      },
+    ]),
+  ) as CatalogRefs;
   if (!shown.length) return null;
   return (
     <>
@@ -1581,7 +1603,7 @@ function ItemDiffs({
                 cellUnit('items', name, row.values),
                 i18n.language,
                 t,
-                refs,
+                named,
               )}
             </p>
           </DocField>
@@ -1591,6 +1613,7 @@ function ItemDiffs({
   );
 }
 
+import { useRecordTexts } from '../deferred/use-schedule.js';
 import {
   itemDiffShown,
   plainDiffShown,
