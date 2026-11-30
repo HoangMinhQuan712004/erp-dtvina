@@ -556,15 +556,15 @@ export function InvoiceForm({
             span: name === kind.itemAccount ? 2 : 1,
           }),
         )}
+        {assetNames.map((name) =>
+          kit.stripCell('items', row, name, index, {
+            span: 2,
+            readOnly: name === 'assetCategory',
+          }),
+        )}
         {deferredNames.map((name) =>
           kit.stripCell('items', row, name, index, {
             span: name === deferred[1] ? 2 : 1,
-          }),
-        )}
-        {assetNames.map((name) =>
-          kit.stripCell('items', row, name, index, {
-            span: name === 'assetCategory' ? 1 : 2,
-            readOnly: name === 'assetCategory',
           }),
         )}
         {dimensionStrip('items', row, index)}

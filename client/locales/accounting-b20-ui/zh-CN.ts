@@ -230,5 +230,6 @@ export const assetInvoice = {
   cardsMade_one: '已生成 {{count}} 张资产卡片',
   cardsMade_other: '已生成 {{count}} 张资产卡片',
   cardsNone: '每一行都已有资产卡片。',
+  cardsOf: '本发票生成的资产卡片：',
   cardsFailed: '无法生成资产卡片。',
 };

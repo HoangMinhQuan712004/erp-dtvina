@@ -78,6 +78,7 @@ import {
 } from '../../../routing/document-view-access.js';
 import { useCatalogLinks } from '../../catalogs/links.js';
 import { useAssetWrites } from '../assets/depreciation.js';
+import { AssetLink } from '../assets/asset-link.js';
 import { rowsWithoutCard, useInvoiceCards } from '../assets/purchase-cards.js';
 import { useRoutePaths } from '../home/use-route-paths.js';
 import { PAYMENT_TYPE } from '../payments/kinds.js';
@@ -783,6 +784,27 @@ function InvoiceRecord({
   const cardless = invoiceCards.cards
     ? rowsWithoutCard(assetRows, invoiceCards.cards)
     : [];
+  // The cards of an invoice just approved can be made a moment after the page was read: while a row still lacks its card, read the cards
+  // again (at most 5 times, 1.5 s apart) and, once the count grows, read the page again so "Liên quan" lists them.
+  const cardCount = invoiceCards.cards?.length ?? -1;
+  const knownCountRef = useRef(cardCount);
+  const reloadCards = invoiceCards.reload;
+  useEffect(() => {
+    if (cardCount < 0) return;
+    if (cardCount > knownCountRef.current && knownCountRef.current >= 0)
+      pageRef.current?.reload();
+    knownCountRef.current = cardCount;
+  }, [cardCount]);
+  useEffect(() => {
+    if (cardless.length === 0) return;
+    let tries = 0;
+    const timer = setInterval(() => {
+      tries += 1;
+      reloadCards();
+      if (tries >= 5) clearInterval(timer);
+    }, 1500);
+    return () => clearInterval(timer);
+  }, [cardless.length, reloadCards]);
   const makeCards = async (): Promise<void> => {
     try {
       const made = await assetWrites.makeAssets(id);
@@ -885,7 +907,24 @@ function InvoiceRecord({
                   onEdit={setEdits}
                   afterOpen={afterOpen}
                   onAfterOpen={setAfterOpen}
-                  strip={strip}
+                  strip={
+                    <>
+                      {strip}
+                      {invoiceCards.cards?.length ? (
+                        <p
+                          data-slot='invoice-asset-cards'
+                          className='mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm'
+                        >
+                          <span className='text-muted-foreground'>
+                            {t('accounting.assetInvoice.cardsOf')}
+                          </span>
+                          {invoiceCards.cards.map((card) => (
+                            <AssetLink key={card.id} id={card.id} />
+                          ))}
+                        </p>
+                      ) : null}
+                    </>
+                  }
                 />
               );
             },

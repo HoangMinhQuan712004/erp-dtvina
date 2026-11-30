@@ -361,6 +361,7 @@ function ScheduleSection({
       align: 'end',
       cell: bookButton,
       fit: 150,
+      min: 150,
     },
   ];
 

@@ -243,5 +243,6 @@ export const assetInvoice = {
   cardsMade_one: 'Đã tạo {{count}} thẻ tài sản',
   cardsMade_other: 'Đã tạo {{count}} thẻ tài sản',
   cardsNone: 'Mọi dòng đã có thẻ tài sản.',
+  cardsOf: 'Thẻ tài sản tạo từ hoá đơn này:',
   cardsFailed: 'Chưa tạo được thẻ tài sản.',
 };

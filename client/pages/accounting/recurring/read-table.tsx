@@ -23,6 +23,8 @@ export interface ReadColumn<T> {
   readonly align?: 'end';
   /** The width the column asks for, in px. */
   readonly fit?: number;
+  /** The narrowest the column may be squeezed to (default: 96 or its `fit`, whichever is smaller): a button column must not be cut. */
+  readonly min?: number;
   /** The columns with the larger number leave first while the table is too narrow. */
   readonly autoHide?: number;
 }
@@ -86,7 +88,7 @@ export function ReadTable<T>({
           wrap: true,
           align: column.align,
           fitWidth: column.fit ?? 140,
-          minWidth: Math.min(column.fit ?? 140, 96),
+          minWidth: column.min ?? Math.min(column.fit ?? 140, 96),
           ...(column.autoHide ? { autoHide: column.autoHide } : {}),
         },
         cell: ({ row }) => column.cell(row.original),

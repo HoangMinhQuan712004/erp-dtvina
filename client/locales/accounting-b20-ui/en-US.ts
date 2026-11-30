@@ -252,5 +252,6 @@ export const assetInvoice = {
   cardsMade_one: '{{count}} asset card made',
   cardsMade_other: '{{count}} asset cards made',
   cardsNone: 'Every row already has its asset card.',
+  cardsOf: 'Asset cards made from this invoice:',
   cardsFailed: 'The asset cards could not be made.',
 };
