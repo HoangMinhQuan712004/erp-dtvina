@@ -20,7 +20,11 @@ import {
   type FiscalYear,
   type ReportContext,
 } from './shared.js';
-import { applyFinanceBook, financeBookCondition } from './finance-book.js';
+import {
+  applyFinanceBook,
+  financeBookCondition,
+  type FinanceBookFilters,
+} from './finance-book.js';
 import { companyToday } from '../company-today.js';
 
 /**
@@ -70,13 +74,7 @@ async function yearOf(
       400,
       'from',
     );
-  if (year && (start < year.start || end > year.end))
-    throw new ReportError(
-      'ACCOUNTING_REPORT_OUTSIDE_FISCAL_YEAR',
-      'The dates must be inside the fiscal year.',
-      400,
-      'from',
-    );
+  // ERPNext lets the dates leave the fiscal year (the year only fills them in); so does this.
   return { from: start, to: end, year };
 }
 
@@ -101,6 +99,8 @@ async function labelsOf(
 }
 
 export interface DimensionBalanceFilters {
+  /** The book picked: the lines of that book and of no book are read (`dimension_wise_accounts_balance_report.py:115`). */
+  readonly financeBook?: string | undefined;
   readonly fiscalYear?: string | undefined;
   readonly from?: string | undefined;
   readonly to?: string | undefined;
@@ -148,6 +148,15 @@ export async function dimensionBalance(
     .where('posting_date', '<=', range.to)
     .whereNotNull(column)
     .groupBy('account', column);
+  // ERPNext reads the book picked and the lines of no book, with no default-book switch and no refusal.
+  applyFinanceBook(
+    query,
+    await financeBookCondition(
+      ctx,
+      { financeBook: filters.financeBook, includeDefaultBookEntries: false },
+      'statement',
+    ),
+  );
   if (filters.dimensionValues?.length)
     query.whereIn(column, [...filters.dimensionValues]);
   const lines = await rowsOf(query);
@@ -233,7 +242,7 @@ export async function dimensionBalance(
   };
 }
 
-export interface ProfitabilityFilters {
+export interface ProfitabilityFilters extends FinanceBookFilters {
   readonly fiscalYear?: string | undefined;
   readonly from?: string | undefined;
   readonly to?: string | undefined;
@@ -286,6 +295,7 @@ export async function profitability(
     .where('g.posting_date', '>=', range.from)
     .where('g.posting_date', '<=', range.to)
     .groupBy(`g.${column}`, 'a.root_type');
+  applyFinanceBook(query, await financeBookCondition(ctx, filters, 'statement'), 'g');
   if (closing.length)
     query.whereNotExists(function () {
       this.select(ctx.knex.raw('1'))

@@ -373,6 +373,7 @@ const zhCN: AppServerResource = {
     },
     reports: {
       grossNet: '毛利与净利润',
+      financialStatement: '财务报表',
       dayBook: '日记账',
       voucherBalance: '账簿核对：借贷不平凭证',
       invalidEntries: '账簿核对：无效分录',

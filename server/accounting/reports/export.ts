@@ -72,6 +72,7 @@ export const REPORT_KEYS = [
   'tt99b02',
   'tt99b03',
   'grossNet',
+  'financialStatement',
   'dayBook',
   'voucherBalance',
   'invalidEntries',
@@ -232,6 +233,14 @@ export class AccountingReportExporter implements ReportExporter {
           request.labels ?? {},
           t,
         );
+      }
+      case 'financialStatement': {
+        // A statement run on a template of the engine (`report_template`): the template is named in the filters.
+        const { template, ...rest } = filters as { template: string } & Record<string, unknown>;
+        const result = await this.deps.compute('financialStatement', template, rest);
+        if (!isTemplate(result))
+          throw new Error('A template statement was expected.');
+        return templateSource(result, result.template.name, request.labels ?? {}, t);
       }
       case 'dayBook':
         return dayBookSource(

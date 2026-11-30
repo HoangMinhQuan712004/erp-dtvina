@@ -125,6 +125,8 @@ export const DimensionBody = z
     dimension: dimension.default('costCenter'),
     dimensionValues: ids.optional(),
     accountLevel: z.number().int().min(1).max(10).optional(),
+    // `dimension_wise_accounts_balance_report.py:115`: the book picked and the lines with no book.
+    financeBook: id.optional(),
   })
   .strict();
 export const ProfitBody = z
@@ -134,6 +136,9 @@ export const ProfitBody = z
     to: day.optional(),
     basedOn: dimension.default('costCenter'),
     showZeroValues: z.boolean().optional(),
+    // `profitability_analysis.py:280` (`get_finance_books`).
+    financeBook: id.optional(),
+    includeDefaultBookEntries: z.boolean().optional(),
   })
   .strict();
 export const RatioBody = z.object({ fromFiscalYear: id, toFiscalYear: id }).strict();

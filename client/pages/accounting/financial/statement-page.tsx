@@ -11,7 +11,10 @@ import { useCallback, useMemo, useState, type ReactElement } from 'react';
 import { Outlet, useResolvedPath } from 'react-router';
 
 import { useReportExport } from '#components/accounting-report/report-hooks';
-import { ReportPage, ReportState } from '#components/accounting-report/report-frame';
+import {
+  ReportPage,
+  ReportState,
+} from '#components/accounting-report/report-frame';
 import { StatStrip, StatTile } from '#components/stat-tile';
 import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
 import { useReportFormat } from '#components/accounting-report/format';
@@ -22,16 +25,21 @@ import {
   financialBody,
   ledgerQuery,
   openGroups,
+  chartSeriesName,
   columnTitle,
   rowTitle,
   SUMMARY_KEYS,
   visibleStatementRows,
+  templateStatementBody,
   type StatementColumn,
   type StatementKind,
   type StatementResult,
   type StatementRow,
+  type TemplateResult,
 } from './model.js';
+import { Tt99Table } from './tt99-view.js';
 import { TooLargeBox } from './run-queue.js';
+import { StatementChart } from './statement-chart.js';
 import { StatementTable, type StatementLink } from './statement-table.js';
 import { useFinancialRead, useFiscalYears } from './use-financial.js';
 import { useFinancialScreen } from './use-financial-screen.js';
@@ -59,20 +67,41 @@ const MAX_LEDGER_ACCOUNTS = 120;
  * each period. One component for the three, told which by `kind`; the differences are the default of "Cộng dồn", the
  * views (growth, margin) and what the cash flow adds.
  */
-function StatementScreen({ kind }: { readonly kind: StatementKind }): ReactElement {
+function StatementScreen({
+  kind,
+}: {
+  readonly kind: StatementKind;
+}): ReactElement {
   const { t } = useTranslation();
   const format = useReportFormat();
   const { filters, update, clear } = useFinancialScreen(kind);
   const { years, current } = useFiscalYears();
-  const body = useMemo(() => financialBody(filters, kind), [filters, kind]);
-  const read = useFinancialRead<StatementResult>(
-    `accounting/financial/${kind}`,
-    body,
+  // ERPNext hands the report to the template engine when "Report Template" is chosen (`balance_sheet.py:31`).
+  const templateId = filters.reportTemplate;
+  const body = useMemo(
+    () =>
+      templateId
+        ? { template: templateId, ...templateStatementBody(filters, kind) }
+        : financialBody(filters, kind),
+    [filters, kind, templateId],
   );
-  const result = read.data;
+  const treeRead = useFinancialRead<StatementResult>(
+    `accounting/financial/${kind}`,
+    templateId ? null : body,
+  );
+  const templateRead = useFinancialRead<TemplateResult>(
+    'accounting/financial/statement',
+    templateId
+      ? { template: templateId, filters: templateStatementBody(filters, kind) }
+      : null,
+  );
+  const read = templateId ? templateRead : treeRead;
+  const result = treeRead.data;
+  const templated = templateRead.data;
   const here = useResolvedPath('.').pathname;
   const sibling = useCallback(
-    (name: string) => here.replace(/\/[^/]+\/?$/u, `/${SIBLINGS[name] ?? name}`),
+    (name: string) =>
+      here.replace(/\/[^/]+\/?$/u, `/${SIBLINGS[name] ?? name}`),
     [here],
   );
   const [chosen, setChosen] = useState<ReadonlySet<string> | undefined>();
@@ -132,7 +161,10 @@ function StatementScreen({ kind }: { readonly kind: StatementKind }): ReactEleme
         params.delete('selectedView');
         return `${sibling('profitAndLoss')}?${params}`;
       }
-      if (drill.accounts.length === 0 || drill.accounts.length > MAX_LEDGER_ACCOUNTS)
+      if (
+        drill.accounts.length === 0 ||
+        drill.accounts.length > MAX_LEDGER_ACCOUNTS
+      )
         return null;
       // ERPNext's profit and loss drills into a ledger without the period closing vouchers (R2's `excludeClosing`): the
       // figure in the report and the total of the ledger then agree.
@@ -147,14 +179,23 @@ function StatementScreen({ kind }: { readonly kind: StatementKind }): ReactEleme
   );
 
   const request = useMemo(
-    () => ({ report: kind, filters: body }),
-    [kind, body],
+    () =>
+      templateId
+        ? {
+            report: 'financialStatement' as const,
+            template: templated?.template.name ?? templateId,
+            filters: templateStatementBody(filters, kind),
+          }
+        : { report: kind, filters: body },
+    [kind, body, templateId, templated, filters],
   );
   const [boxOpen, setBoxOpen] = useState(true);
 
   const failure = read.status === 'error' ? read.failure : undefined;
   const tooLarge = failure?.status === 413;
-  const empty = read.status === 'ready' && (result?.rows.length ?? 0) === 0;
+  const empty =
+    read.status === 'ready' &&
+    ((templateId ? templated?.rows.length : result?.rows.length) ?? 0) === 0;
   const Icon = ICONS[kind];
 
   const cards = (result?.summary ?? []).map((card) => ({
@@ -170,7 +211,9 @@ function StatementScreen({ kind }: { readonly kind: StatementKind }): ReactEleme
             size='compact'
             icon={index === cards.length - 1 ? CoinsIcon : Icon}
             tone='green'
-            label={t(`financial.summary.${card.key}`, { defaultValue: card.key })}
+            label={t(`financial.summary.${card.key}`, {
+              defaultValue: card.key,
+            })}
             value={format.money(card.value)}
           />
         ))}
@@ -179,40 +222,62 @@ function StatementScreen({ kind }: { readonly kind: StatementKind }): ReactEleme
 
   // The ⋯ menu: "In", "Xuất" and "In theo mẫu". The screen's own words for the rows that are not accounts and for the
   // period columns go with the request, since the server cannot read this screen's locale (`labels`).
-  const exporter = useReportExport(kind, read.status === 'ready' ? body : null, t(`financial.${kind}.title`), {
-    refresh: read.retry,
-    tree: true,
-    labels: {
-      ...Object.fromEntries(
-        (result?.rows ?? [])
-          .filter((row) => row.kind !== 'account')
-          .map((row) => [row.label, rowTitle(row, kind, t)]),
-      ),
-      ...Object.fromEntries(
-        (result?.columns ?? []).map((column) => [
-          `column:${column.key}`,
-          columnTitle(column, { kind, t }),
-        ]),
-      ),
-    },
-    template: {
-      target: {
-        kind: 'report',
-        report: kind,
-        filters: body,
-        fileName: kind,
-        title: t(`financial.${kind}.title`),
-        labels: {
-          rowLabel: Object.fromEntries(
-            (result?.rows ?? [])
-              .filter((row) => row.kind !== 'account')
-              .map((row) => [row.label, rowTitle(row, kind, t)]),
+  const exporter = useReportExport(
+    templateId ? 'financialStatement' : kind,
+    read.status === 'ready' ? body : null,
+    t(`financial.${kind}.title`),
+    templateId
+      ? {
+          refresh: read.retry,
+          tree: true,
+          labels: Object.fromEntries(
+            (templated?.columns ?? []).map((column) => [
+              `column:${column.key}`,
+              columnTitle(column, {
+                kind:
+                  templated?.template.columnLayout === 'asAt'
+                    ? 'asAt'
+                    : 'template',
+                t,
+              }),
+            ]),
           ),
+        }
+      : {
+          refresh: read.retry,
+          tree: true,
+          labels: {
+            ...Object.fromEntries(
+              (result?.rows ?? [])
+                .filter((row) => row.kind !== 'account')
+                .map((row) => [row.label, rowTitle(row, kind, t)]),
+            ),
+            ...Object.fromEntries(
+              (result?.columns ?? []).map((column) => [
+                `column:${column.key}`,
+                columnTitle(column, { kind, t }),
+              ]),
+            ),
+          },
+          template: {
+            target: {
+              kind: 'report',
+              report: kind,
+              filters: body,
+              fileName: kind,
+              title: t(`financial.${kind}.title`),
+              labels: {
+                rowLabel: Object.fromEntries(
+                  (result?.rows ?? [])
+                    .filter((row) => row.kind !== 'account')
+                    .map((row) => [row.label, rowTitle(row, kind, t)]),
+                ),
+              },
+            },
+            title: t(`financial.${kind}.title`),
+          },
         },
-      },
-      title: t(`financial.${kind}.title`),
-    },
-  });
+  );
   return (
     <ReportPage
       title={t(`financial.${kind}.title`)}
@@ -268,23 +333,52 @@ function StatementScreen({ kind }: { readonly kind: StatementKind }): ReactEleme
             emptyTitle={t('financial.states.emptyTitle')}
             summary={t('financial.states.emptyText')}
             onClearFilters={clear}
-            showing={Boolean(result)}
+            showing={Boolean(result || templated)}
           >
-            {result ? (
-              <StatementTable
-                report={kind}
-                tableId={`accounting.reports.${kind}`}
-                rows={shown}
-                columns={result.columns}
-                view={filters.selectedView}
-                accumulated={result.accumulated}
-                open={open}
-                onToggle={toggle}
-                onOpenAll={() => setChosen(new Set(groups))}
-                onCloseAll={() => setChosen(new Set())}
-                linkOf={linkOf}
-              />
-            ) : null}
+            <div className='flex min-w-0 flex-col gap-4'>
+              {result?.chart ? (
+                <StatementChart
+                  chart={{
+                    labels: result.columns.map((column) =>
+                      columnTitle(column, { kind, t }),
+                    ),
+                    datasets: result.chart.datasets,
+                  }}
+                  // ERPNext draws bars for a report that is not accumulated and lines for an accumulated one; the cash flow is bars.
+                  type={
+                    kind !== 'cashFlow' && result.accumulated ? 'line' : 'bar'
+                  }
+                  names={result.chart.datasets.map((dataset) =>
+                    chartSeriesName(dataset.name, t),
+                  )}
+                />
+              ) : null}
+              {templateId && templated ? (
+                <Tt99Table
+                  kind={
+                    templated.template.columnLayout === 'asAt' ? 'b01' : 'b02'
+                  }
+                  result={templated}
+                  years={years}
+                  tableId={`accounting.reports.${kind}.template`}
+                />
+              ) : null}
+              {result ? (
+                <StatementTable
+                  report={kind}
+                  tableId={`accounting.reports.${kind}`}
+                  rows={shown}
+                  columns={result.columns}
+                  view={filters.selectedView}
+                  accumulated={result.accumulated}
+                  open={open}
+                  onToggle={toggle}
+                  onOpenAll={() => setChosen(new Set(groups))}
+                  onCloseAll={() => setChosen(new Set())}
+                  linkOf={linkOf}
+                />
+              ) : null}
+            </div>
           </ReportState>
         )}
       </div>

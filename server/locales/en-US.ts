@@ -381,6 +381,7 @@ const enUS = {
     },
     reports: {
       grossNet: 'Gross and net profit',
+      financialStatement: 'Financial report',
       dayBook: 'Day book',
       voucherBalance: 'Ledger check: unbalanced vouchers',
       invalidEntries: 'Ledger check: invalid entries',

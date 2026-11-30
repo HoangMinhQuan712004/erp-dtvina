@@ -1,7 +1,8 @@
 import { useFinanceBookFilters } from '../reports/finance-book-filters.js';
+import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Landmark } from 'lucide-react';
-import { useMemo, type ReactElement } from 'react';
+import { useEffect, useMemo, useState, type ReactElement } from 'react';
 
 import {
   ChipList,
@@ -39,6 +40,42 @@ import type { FiscalYear } from './use-financial.js';
 
 export type FinancialScreenKind = StatementKind | 'b01' | 'b02' | 'b03';
 
+interface TemplateChoice {
+  readonly id: string;
+  readonly name: string;
+  readonly reportType: string;
+}
+
+/** The templates of the catalog "Khuôn báo cáo", read once: ERPNext's `report_template` offers those of the report's own type. */
+function useTemplateChoices(enabled: boolean): readonly TemplateChoice[] {
+  const api = useApiClient();
+  const [choices, setChoices] = useState<readonly TemplateChoice[]>([]);
+  useEffect(() => {
+    if (!enabled) return;
+    let live = true;
+    void api
+      .request<{ data: { items: readonly Record<string, unknown>[] } }>({
+        path: 'documents/financialReportTemplate/records?limit=200',
+      })
+      .then((answer) => {
+        if (live)
+          setChoices(
+            answer.data.items.map((row) => ({
+              id: String(row.id),
+              name: typeof row.name === 'string' ? row.name : '',
+              reportType:
+                typeof row.reportType === 'string' ? row.reportType : '',
+            })),
+          );
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [api, enabled]);
+  return choices;
+}
+
 /**
  * The parameters of a financial report, laid out as ERPNext's `financial_statements.js` offers them (Filter Based On, the
  * years or the days, Periodicity, Accumulated Values, Cost Center, Project, the dimensions, Show Zero Values, Select View)
@@ -71,9 +108,15 @@ export function FinancialToolbar({
 }): ReactElement {
   const { t } = useTranslation();
   const presets = usePeriodPresets({ periodGroups: ['past', 'current'] });
-  const statement = kind === 'balanceSheet' || kind === 'profitAndLoss' || kind === 'cashFlow';
+  const statement =
+    kind === 'balanceSheet' || kind === 'profitAndLoss' || kind === 'cashFlow';
   const dimensionFilters = useDimensionFilters(filters, update);
   const bookFilters = useFinanceBookFilters(filters, update, bookError);
+  const templates = useTemplateChoices(statement);
+  const ofKind = useMemo(
+    () => templates.filter((choice) => choice.reportType === kind),
+    [templates, kind],
+  );
   const yearOptions = useMemo(
     () => years.map((year) => ({ value: year.id, label: year.name })),
     [years],
@@ -129,8 +172,8 @@ export function FinancialToolbar({
         // The last year may not come before the first: it follows.
         toFiscalYear:
           filters.toFiscalYear &&
-          (years.find((year) => year.id === filters.toFiscalYear)?.start ?? '') <
-            (years.find((year) => year.id === id)?.start ?? '')
+          (years.find((year) => year.id === filters.toFiscalYear)?.start ??
+            '') < (years.find((year) => year.id === id)?.start ?? '')
             ? ''
             : filters.toFiscalYear,
       }),
@@ -155,11 +198,7 @@ export function FinancialToolbar({
     // "On" is away from the first value: the chip shows then, and its × puts the first value back.
     on: checked !== first,
     chips: (
-      <FilterChip
-        label=''
-        text={chipLabel}
-        onRemove={() => apply(first)}
-      />
+      <FilterChip label='' text={chipLabel} onRemove={() => apply(first)} />
     ),
   });
 
@@ -182,7 +221,8 @@ export function FinancialToolbar({
               ? update({
                   filterBasedOn: 'dateRange',
                   periodStartDate:
-                    years.find((year) => year.id === fromYear)?.start ?? defaultFrom,
+                    years.find((year) => year.id === fromYear)?.start ??
+                    defaultFrom,
                   periodEndDate:
                     years.find((year) => year.id === toYear)?.end ?? defaultTo,
                   fromFiscalYear: '',
@@ -202,7 +242,11 @@ export function FinancialToolbar({
           label=''
           text={t('financial.filters.byDates')}
           onRemove={() =>
-            update({ filterBasedOn: 'fiscalYear', periodStartDate: '', periodEndDate: '' })
+            update({
+              filterBasedOn: 'fiscalYear',
+              periodStartDate: '',
+              periodEndDate: '',
+            })
           }
         />
       ),
@@ -240,10 +284,16 @@ export function FinancialToolbar({
           value={filters.compareWith || first}
           options={compareOptions.map((value) => ({
             value,
-            label: t(`financial.compare.${kind === 'b01' ? 'asAt' : 'period'}.${value}`),
+            label: t(
+              `financial.compare.${kind === 'b01' ? 'asAt' : 'period'}.${value}`,
+            ),
           }))}
           className='sm:w-full'
-          onChange={(value) => update({ compareWith: value === first ? '' : (value as CompareWith) })}
+          onChange={(value) =>
+            update({
+              compareWith: value === first ? '' : (value as CompareWith),
+            })
+          }
         />
       ),
       on: Boolean(filters.compareWith) && filters.compareWith !== first,
@@ -288,6 +338,73 @@ export function FinancialToolbar({
   secondary.push(...dimensionFilters);
   // The B01 to B03 reports read the books without a book choice; the three statements of ERPNext have one.
   if (statement) secondary.push(...bookFilters);
+  // ERPNext's "Report Template" (the templates of the report's own type) and, once one is chosen, "Account Detail Level".
+  const template = ofKind.find(
+    (choice) => choice.id === filters.reportTemplate,
+  );
+  if (statement && (ofKind.length > 0 || filters.reportTemplate)) {
+    secondary.push({
+      key: 'reportTemplate',
+      label: t('addE2.filters.template'),
+      control: (
+        <SelectField
+          label={t('addE2.filters.template')}
+          value={template ? filters.reportTemplate : ''}
+          options={[
+            { value: '', label: t('addE2.filters.noTemplate') },
+            ...ofKind.map((choice) => ({
+              value: choice.id,
+              label: choice.name,
+            })),
+          ]}
+          className='sm:w-full'
+          onChange={(id) => update({ reportTemplate: id })}
+        />
+      ),
+      on: Boolean(filters.reportTemplate),
+      chips: (
+        <FilterChip
+          label={t('addE2.filters.template')}
+          text={template?.name ?? ''}
+          onRemove={() =>
+            update({ reportTemplate: '', showAccountDetails: 'summary' })
+          }
+        />
+      ),
+    });
+    if (filters.reportTemplate)
+      secondary.push({
+        key: 'showAccountDetails',
+        label: t('addE2.filters.detail'),
+        control: (
+          <SelectField
+            label={t('addE2.filters.detail')}
+            value={filters.showAccountDetails}
+            options={(['summary', 'accountBreakdown'] as const).map(
+              (value) => ({
+                value,
+                label: t(`addE2.filters.detailLevel.${value}`),
+              }),
+            )}
+            className='sm:w-full'
+            onChange={(value) =>
+              update({
+                showAccountDetails:
+                  value as FinancialFilters['showAccountDetails'],
+              })
+            }
+          />
+        ),
+        on: filters.showAccountDetails !== 'summary',
+        chips: (
+          <FilterChip
+            label={t('addE2.filters.detail')}
+            text={t(`addE2.filters.detailLevel.${filters.showAccountDetails}`)}
+            onRemove={() => update({ showAccountDetails: 'summary' })}
+          />
+        ),
+      });
+  }
   if (statement) {
     secondary.push(
       toggle(
@@ -312,7 +429,7 @@ export function FinancialToolbar({
       t('financial.filters.zeroChip'),
     ),
   );
-  if (kind === 'cashFlow')
+  if (kind === 'cashFlow' && !filters.reportTemplate)
     secondary.push(
       toggle(
         'cash',
@@ -326,7 +443,8 @@ export function FinancialToolbar({
     );
 
   const options: ReportOption[] = [];
-  if (statement)
+  // The template engine lays out its own columns, so the periodicity and the views of the account tree are not offered with one.
+  if (statement && !filters.reportTemplate)
     options.push({
       key: 'periodicity',
       label: t('financial.filters.periodicity'),
@@ -334,12 +452,12 @@ export function FinancialToolbar({
         <SelectField
           label={t('financial.filters.periodicity')}
           value={filters.periodicity}
-          options={(['yearly', 'halfYearly', 'quarterly', 'monthly'] as const).map(
-            (value) => ({
-              value,
-              label: t(`financial.periodicity.${value}`),
-            }),
-          )}
+          options={(
+            ['yearly', 'halfYearly', 'quarterly', 'monthly'] as const
+          ).map((value) => ({
+            value,
+            label: t(`financial.periodicity.${value}`),
+          }))}
           onChange={(value) => update({ periodicity: value as Periodicity })}
           className='sm:w-40'
         />
@@ -353,9 +471,14 @@ export function FinancialToolbar({
         />
       ),
     });
-  if (kind === 'balanceSheet' || kind === 'profitAndLoss') {
+  if (
+    (kind === 'balanceSheet' || kind === 'profitAndLoss') &&
+    !filters.reportTemplate
+  ) {
     const views: SelectedView[] =
-      kind === 'profitAndLoss' ? ['report', 'growth', 'margin'] : ['report', 'growth'];
+      kind === 'profitAndLoss'
+        ? ['report', 'growth', 'margin']
+        : ['report', 'growth'];
     options.push({
       key: 'view',
       label: t('financial.filters.view'),
@@ -407,11 +530,14 @@ export function FinancialToolbar({
 
   const changed =
     dateMode ||
-    Boolean(filters.toFiscalYear && filters.toFiscalYear !== filters.fromFiscalYear) ||
+    Boolean(
+      filters.toFiscalYear && filters.toFiscalYear !== filters.fromFiscalYear,
+    ) ||
     filters.periodicity !== 'yearly' ||
     (statement && filters.accumulatedValues !== ACCUMULATED_BY_DEFAULT[kind]) ||
     filters.showZeroValues ||
     filters.showOpeningAndClosingBalance ||
+    Boolean(filters.reportTemplate) ||
     filters.selectedView !== 'report' ||
     Boolean(filters.compareWith) ||
     Boolean(filters.asAt) ||

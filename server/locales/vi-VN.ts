@@ -375,6 +375,7 @@ const viVN: AppServerResource = {
     },
     reports: {
       grossNet: 'Lãi gộp và lãi ròng',
+      financialStatement: 'Báo cáo tài chính',
       dayBook: 'Sổ nhật ký',
       voucherBalance: 'Kiểm sổ: chứng từ lệch Nợ Có',
       invalidEntries: 'Kiểm sổ: bút toán không hợp lệ',

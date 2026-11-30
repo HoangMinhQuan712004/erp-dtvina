@@ -416,6 +416,8 @@ const FILTER_SCHEMAS: Readonly<Record<ReportKey, z.ZodType<Record<string, unknow
   tt99b02: StatementFilters,
   tt99b03: StatementFilters,
   grossNet: StatementFilters,
+  // ERPNext's `report_template` on a statement: any template of the engine, by id or name, with the statement's filters.
+  financialStatement: StatementFilters.extend({ template: z.string().min(1).max(255) }),
   dayBook: DayBookBody,
   voucherBalance: VoucherBalanceBody,
   invalidEntries: InvalidBody,

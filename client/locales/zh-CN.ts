@@ -24,6 +24,7 @@ import * as accountingB20Adjust from './accounting-b20-adjust-ui/zh-CN.js';
 import * as accountingB20R from './accounting-b20r/zh-CN.js';
 import * as accountingB16Ui from './accounting-b16-ui/zh-CN.js';
 import * as accountingB16P2 from './accounting-b16-p2/zh-CN.js';
+import * as accountingAddE2 from './accounting-add-e2/zh-CN.js';
 import * as accountingPeriod from './accounting-period/zh-CN.js';
 import * as accountingDoc from './accounting-doc/zh-CN.js';
 import * as accountingInvoice from './accounting-invoice/zh-CN.js';
@@ -707,6 +708,7 @@ const zhCN: AppResource = {
   auditBooks: accountingB16P2.auditBooks,
   analysis: accountingB16P2.analysis,
   accountingReports: accountingReports.messages,
+  addE2: accountingAddE2.addE2,
   accountingDocument: {
     ledger: {
       tab: '分录',

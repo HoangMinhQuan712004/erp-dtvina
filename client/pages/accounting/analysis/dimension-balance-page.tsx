@@ -3,17 +3,40 @@ import { Layers3Icon } from 'lucide-react';
 import { useMemo, type ReactElement } from 'react';
 import { Link, useResolvedPath } from 'react-router';
 
-import { FilterChip, type ReportFilter } from '#components/accounting-report/filter-bar';
-import { ChipList, ChipPicker, SelectField } from '#components/accounting-report/filters';
+import {
+  FilterChip,
+  type ReportFilter,
+} from '#components/accounting-report/filter-bar';
+import {
+  ChipList,
+  ChipPicker,
+  SelectField,
+} from '#components/accounting-report/filters';
 import { useReportFormat } from '#components/accounting-report/format';
-import { ReportTable, type ReportColumn } from '#components/accounting-report/report-table';
-import { ReportPage, ReportState } from '#components/accounting-report/report-frame';
+import {
+  ReportTable,
+  type ReportColumn,
+} from '#components/accounting-report/report-table';
+import {
+  ReportPage,
+  ReportState,
+} from '#components/accounting-report/report-frame';
 import { useReportExport } from '#components/accounting-report/report-hooks';
 import { ReportToolbar } from '#components/accounting-report/report-toolbar';
 import { ledgerQuery } from '../financial/model.js';
-import { useFinancialRead, useFiscalYears } from '../financial/use-financial.js';
+import {
+  useFinancialRead,
+  useFiscalYears,
+} from '../financial/use-financial.js';
 
-import { ledgerFilterOf, useDimensionChoices, withFilters } from './analysis-shared.js';
+import {
+  analysisBookBody,
+  ledgerFilterOf,
+  useAnalysisBook,
+  useAnalysisPeriod,
+  useDimensionChoices,
+  withFilters,
+} from './analysis-shared.js';
 import { useUrlParams } from './use-url-params.js';
 
 interface Row {
@@ -50,12 +73,16 @@ export function DimensionBalancePage(): ReactElement {
   const here = useResolvedPath('.').pathname;
   const ledger = here.replace(/\/[^/]+\/?$/u, '/general-ledger');
 
-  const fiscalYear = url.text('fiscalYear') || current?.id || '';
+  const period = useAnalysisPeriod(url, years, current);
+  const fiscalYear = period.fiscalYear;
   const dimension = url.text('dimension') || 'costCenter';
   const values = url.list('dimensionValues');
   const valuesKey = values.join(',');
   const level = url.text('accountLevel');
-  const chosen = choices.find((choice) => choice.value === dimension) ?? choices[0];
+  const chosen =
+    choices.find((choice) => choice.value === dimension) ?? choices[0];
+  const periodKey = JSON.stringify(period.body);
+  const bookKey = JSON.stringify(analysisBookBody(url, false));
   const body = useMemo(
     () =>
       fiscalYear
@@ -64,13 +91,20 @@ export function DimensionBalancePage(): ReactElement {
             dimension,
             ...(valuesKey ? { dimensionValues: valuesKey.split(',') } : {}),
             ...(level ? { accountLevel: Number(level) } : {}),
+            ...(JSON.parse(periodKey) as Record<string, string>),
+            ...(JSON.parse(bookKey) as Record<string, string>),
           }
         : null,
-    [fiscalYear, dimension, valuesKey, level],
+    [fiscalYear, dimension, valuesKey, level, periodKey, bookKey],
   );
-  const read = useFinancialRead<Result>('accounting/reports/dimensionBalance', body);
+  const read = useFinancialRead<Result>(
+    'accounting/reports/dimensionBalance',
+    body,
+  );
+  const book = useAnalysisBook(url, read.failure?.reason, false);
   const result = read.data;
-  const tooMany = read.failure?.reason === 'ACCOUNTING_REPORT_TOO_MANY_DIMENSION_VALUES';
+  const tooMany =
+    read.failure?.reason === 'ACCOUNTING_REPORT_TOO_MANY_DIMENSION_VALUES';
   const raw = dimension.startsWith('dimension');
 
   const columns = useMemo<ReportColumn<Row>[]>(() => {
@@ -83,7 +117,10 @@ export function DimensionBalancePage(): ReactElement {
         min: 200,
         total: t('analysis.total'),
         cell: (row) => (
-          <span style={{ paddingInlineStart: `${row.indent * 12}px` }} className={row.isGroup ? 'font-semibold' : undefined}>
+          <span
+            style={{ paddingInlineStart: `${row.indent * 12}px` }}
+            className={row.isGroup ? 'font-semibold' : undefined}
+          >
             {[row.accountNumber, row.name].filter(Boolean).join(' ')}
           </span>
         ),
@@ -94,7 +131,9 @@ export function DimensionBalancePage(): ReactElement {
       out.push({
         key: `v:${column.key}`,
         hideRank: position + 1,
-        header: raw ? `${chosen?.label ?? ''} ${column.label}`.trim() : column.label,
+        header: raw
+          ? `${chosen?.label ?? ''} ${column.label}`.trim()
+          : column.label,
         align: 'end',
         total: format.money(result?.total[column.key] ?? 0),
         cell: (row) => {
@@ -105,7 +144,11 @@ export function DimensionBalancePage(): ReactElement {
           return (
             <Link
               to={`${ledger}?${withFilters(
-                ledgerQuery({ accounts: [row.account], from: result!.from, to: result!.to }),
+                ledgerQuery({
+                  accounts: [row.account],
+                  from: result!.from,
+                  to: result!.to,
+                }),
                 ledgerFilterOf(dimension, column.key),
               )}`}
               className='inline-flex pointer-coarse:min-h-11 items-center underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-ring'
@@ -120,8 +163,14 @@ export function DimensionBalancePage(): ReactElement {
       key: 'total',
       header: t('analysis.col.total'),
       align: 'end',
-      total: format.money(Object.values(result?.total ?? {}).reduce((sum, n) => sum + n, 0)),
-      cell: (row) => <span className='font-semibold'>{row.total ? format.money(row.total) : ''}</span>,
+      total: format.money(
+        Object.values(result?.total ?? {}).reduce((sum, n) => sum + n, 0),
+      ),
+      cell: (row) => (
+        <span className='font-semibold'>
+          {row.total ? format.money(row.total) : ''}
+        </span>
+      ),
     });
     return out;
   }, [result, t, format, raw, chosen, ledger, dimension]);
@@ -172,9 +221,14 @@ export function DimensionBalancePage(): ReactElement {
           className='sm:w-full'
           options={[
             { value: 'all', label: t('analysis.filters.levelAll') },
-            ...LEVELS.map((n) => ({ value: n, label: t('analysis.filters.levelN', { n }) })),
+            ...LEVELS.map((n) => ({
+              value: n,
+              label: t('analysis.filters.levelN', { n }),
+            })),
           ]}
-          onChange={(value) => url.set({ accountLevel: value === 'all' ? '' : value })}
+          onChange={(value) =>
+            url.set({ accountLevel: value === 'all' ? '' : value })
+          }
         />
       ),
       on: Boolean(level),
@@ -186,6 +240,7 @@ export function DimensionBalancePage(): ReactElement {
         />
       ),
     },
+    ...book.filters,
   ];
 
   // The ⋯ menu ("In", "Xuất"): an account tree with a column for each value of the dimension.
@@ -205,26 +260,33 @@ export function DimensionBalancePage(): ReactElement {
           viewsId='accounting.reports.dimensionBalance.views'
           main={
             <div className='flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center'>
-              <SelectField
-                named
-                label={t('analysis.filters.fiscalYear')}
-                value={fiscalYear}
-                options={years.map((year) => ({ value: year.id, label: year.name }))}
-                onChange={(id) => url.set({ fiscalYear: id === current?.id ? '' : id })}
-                className='sm:w-56'
-              />
+              {period.main}
               <SelectField
                 named
                 label={t('analysis.filters.dimension')}
                 value={dimension}
-                options={choices.map((choice) => ({ value: choice.value, label: choice.label }))}
-                onChange={(value) => url.set({ dimension: value === 'costCenter' ? '' : value, dimensionValues: [] })}
+                options={choices.map((choice) => ({
+                  value: choice.value,
+                  label: choice.label,
+                }))}
+                onChange={(value) =>
+                  url.set({
+                    dimension: value === 'costCenter' ? '' : value,
+                    dimensionValues: [],
+                  })
+                }
                 className='sm:w-64'
               />
             </div>
           }
           filters={secondary}
-          filtered={Boolean(url.text('fiscalYear')) && url.text('fiscalYear') !== current?.id || dimension !== 'costCenter' || values.length > 0 || Boolean(level)}
+          filtered={
+            period.changed ||
+            dimension !== 'costCenter' ||
+            values.length > 0 ||
+            Boolean(level) ||
+            book.on
+          }
           onClear={url.clear}
         />
       }
@@ -246,7 +308,10 @@ export function DimensionBalancePage(): ReactElement {
                 rows={result.rows}
                 rowKey={(row) => row.account}
                 rowData={(row) => ({ account: row.accountNumber ?? '' })}
-                cardSkip={(row, column) => column.key.startsWith('v:') && !row.values[column.key.slice(2)]}
+                cardSkip={(row, column) =>
+                  column.key.startsWith('v:') &&
+                  !row.values[column.key.slice(2)]
+                }
               />
             ) : null}
           </ReportState>

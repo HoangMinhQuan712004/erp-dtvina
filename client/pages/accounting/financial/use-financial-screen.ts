@@ -1,4 +1,7 @@
-import { FINANCE_BOOK_NAMES, writeFinanceBook } from '../reports/finance-book-filters.js';
+import {
+  FINANCE_BOOK_NAMES,
+  writeFinanceBook,
+} from '../reports/finance-book-filters.js';
 import { useCallback, useMemo } from 'react';
 
 import { usePageSearchParams } from '#hooks/use-page-search';
@@ -38,7 +41,8 @@ export function useFinancialScreen(kind: StatementKind | 'template'): {
         const next = new URLSearchParams(current);
         for (const [name, value] of Object.entries(patch)) {
           if (name === 'accumulatedValues') {
-            const first = kind === 'template' ? false : ACCUMULATED_BY_DEFAULT[kind];
+            const first =
+              kind === 'template' ? false : ACCUMULATED_BY_DEFAULT[kind];
             if (Boolean(value) === first) next.delete(name);
             else next.set(name, value ? '1' : '0');
           } else if ((FINANCE_BOOK_NAMES as readonly string[]).includes(name)) {
@@ -57,6 +61,7 @@ export function useFinancialScreen(kind: StatementKind | 'template'): {
             value === '' ||
             value === 'yearly' ||
             value === 'report' ||
+            value === 'summary' ||
             (name === 'filterBasedOn' && value === 'fiscalYear')
           ) {
             next.delete(name);

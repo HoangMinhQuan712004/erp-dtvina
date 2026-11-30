@@ -26,6 +26,7 @@ import * as accountingB20Adjust from './accounting-b20-adjust-ui/vi-VN.js';
 import * as accountingB20R from './accounting-b20r/vi-VN.js';
 import * as accountingB16Ui from './accounting-b16-ui/vi-VN.js';
 import * as accountingB16P2 from './accounting-b16-p2/vi-VN.js';
+import * as accountingAddE2 from './accounting-add-e2/vi-VN.js';
 import * as accountingPeriod from './accounting-period/vi-VN.js';
 import * as accountingDoc from './accounting-doc/vi-VN.js';
 import * as accountingInvoice from './accounting-invoice/vi-VN.js';
@@ -722,6 +723,7 @@ const viVN: AppResource = {
   auditBooks: accountingB16P2.auditBooks,
   analysis: accountingB16P2.analysis,
   accountingReports: accountingReports.messages,
+  addE2: accountingAddE2.addE2,
   accountingDocument: {
     ledger: {
       tab: 'Bút toán',

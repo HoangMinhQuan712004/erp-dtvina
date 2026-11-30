@@ -24,6 +24,7 @@ import * as accountingB20Adjust from './accounting-b20-adjust-ui/en-US.js';
 import * as accountingB20R from './accounting-b20r/en-US.js';
 import * as accountingB16Ui from './accounting-b16-ui/en-US.js';
 import * as accountingB16P2 from './accounting-b16-p2/en-US.js';
+import * as accountingAddE2 from './accounting-add-e2/en-US.js';
 import * as accountingPeriod from './accounting-period/en-US.js';
 import * as accountingDoc from './accounting-doc/en-US.js';
 import * as accountingInvoice from './accounting-invoice/en-US.js';
@@ -720,6 +721,7 @@ const enUS = {
   auditBooks: accountingB16P2.auditBooks,
   analysis: accountingB16P2.analysis,
   accountingReports: accountingReports.messages,
+  addE2: accountingAddE2.addE2,
   accountingDocument: {
     ledger: {
       tab: 'Entries',

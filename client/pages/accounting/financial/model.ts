@@ -19,10 +19,7 @@ export type StatementKind = 'balanceSheet' | 'profitAndLoss' | 'cashFlow';
 export type Periodicity = 'yearly' | 'halfYearly' | 'quarterly' | 'monthly';
 export type SelectedView = 'report' | 'growth' | 'margin';
 export type CompareWith =
-  | 'none'
-  | 'openingOfYear'
-  | 'priorYear'
-  | 'previousPeriod';
+  'none' | 'openingOfYear' | 'priorYear' | 'previousPeriod';
 
 export interface StatementColumn {
   readonly key: string;
@@ -67,6 +64,15 @@ export interface StatementRow {
   readonly drill: StatementDrill | null;
 }
 
+/** The series of the chart over a statement (`get_chart_data` of ERPNext): a total for each period column. */
+export interface StatementChart {
+  readonly labels: readonly string[];
+  readonly datasets: readonly {
+    readonly name: string;
+    readonly values: readonly (number | null)[];
+  }[];
+}
+
 export interface StatementResult {
   readonly report: StatementKind;
   readonly currency: string;
@@ -75,6 +81,7 @@ export interface StatementResult {
   readonly rows: readonly StatementRow[];
   readonly message: string | null;
   readonly summary: readonly { label: string; value: number }[];
+  readonly chart?: StatementChart;
   readonly drillFilters: {
     readonly costCenters?: readonly string[];
     readonly excludeClosing: boolean;
@@ -163,7 +170,10 @@ export interface RunRow {
   readonly id: string;
   readonly report: RunReport;
   readonly template: string | null;
-  readonly parameters: { readonly template?: string; readonly filters: Record<string, unknown> };
+  readonly parameters: {
+    readonly template?: string;
+    readonly filters: Record<string, unknown>;
+  };
   readonly status: RunStatus;
   readonly progress: number;
   readonly resultHash: string | null;
@@ -191,14 +201,19 @@ export interface FinancialFilters extends DimensionFilters, FinanceBookFilters {
   readonly showOpeningAndClosingBalance: boolean;
   readonly asAt: string;
   readonly compareWith: '' | CompareWith;
+  /** ERPNext's `report_template`: the id of a template of the report's own type, or empty. */
+  readonly reportTemplate: string;
+  /** ERPNext's `show_account_details`, only with a template: the lines, or the lines with the accounts under them. */
+  readonly showAccountDetails: 'summary' | 'accountBreakdown';
 }
 
 /** Whether a report opens with the values accumulated (the balance sheet and the cash flow do, ERPNext's defaults). */
-export const ACCUMULATED_BY_DEFAULT: Readonly<Record<StatementKind, boolean>> = {
-  balanceSheet: true,
-  profitAndLoss: false,
-  cashFlow: true,
-};
+export const ACCUMULATED_BY_DEFAULT: Readonly<Record<StatementKind, boolean>> =
+  {
+    balanceSheet: true,
+    profitAndLoss: false,
+    cashFlow: true,
+  };
 
 const PERIODICITIES: readonly Periodicity[] = [
   'yearly',
@@ -239,20 +254,26 @@ export function readFinancialFilters(
     periodEndDate: isDay(params.get('periodEndDate'))
       ? params.get('periodEndDate')!
       : '',
-    periodicity: (PERIODICITIES as readonly string[]).includes(periodicity ?? '')
+    periodicity: (PERIODICITIES as readonly string[]).includes(
+      periodicity ?? '',
+    )
       ? (periodicity as Periodicity)
       : 'yearly',
     accumulatedValues: accumulated === null ? fallback : accumulated === '1',
     costCenters: list(params.get('costCenters')),
     showZeroValues: params.get('showZeroValues') === '1',
-    selectedView:
-      view === 'growth' || view === 'margin' ? (view) : 'report',
+    selectedView: view === 'growth' || view === 'margin' ? view : 'report',
     showOpeningAndClosingBalance:
       params.get('showOpeningAndClosingBalance') === '1',
     asAt: isDay(params.get('asAt')) ? params.get('asAt')! : '',
     compareWith: (COMPARES as readonly string[]).includes(compare ?? '')
       ? (compare as CompareWith)
       : '',
+    reportTemplate: params.get('reportTemplate') ?? '',
+    showAccountDetails:
+      params.get('showAccountDetails') === 'accountBreakdown'
+        ? 'accountBreakdown'
+        : 'summary',
   };
 }
 
@@ -280,12 +301,29 @@ export function financialBody(
     if (filters[name].length) body[name] = [...filters[name]];
   if (filters.financeBook) {
     body.financeBook = filters.financeBook;
-    if (!filters.includeDefaultBookEntries) body.includeDefaultBookEntries = false;
+    if (!filters.includeDefaultBookEntries)
+      body.includeDefaultBookEntries = false;
   }
   if (filters.showZeroValues) body.showZeroValues = true;
   if (kind !== 'template') body.selectedView = filters.selectedView;
   if (kind === 'cashFlow' && filters.showOpeningAndClosingBalance)
     body.showOpeningAndClosingBalance = true;
+  return body;
+}
+
+/**
+ * The body of a statement run on a template (ERPNext's `report_template`, which hands the report to the template engine): the same
+ * filters, without the views of the account tree, and the account detail level.
+ */
+export function templateStatementBody(
+  filters: FinancialFilters,
+  kind: StatementKind,
+): Record<string, unknown> {
+  const body = financialBody(filters, 'template');
+  if (kind === 'cashFlow' && filters.showOpeningAndClosingBalance)
+    delete body.showOpeningAndClosingBalance;
+  if (filters.showAccountDetails === 'accountBreakdown')
+    body.showAccountDetails = 'accountBreakdown';
   return body;
 }
 
@@ -348,16 +386,26 @@ export function columnTitle(
   const lastDay = new Date(
     Date.UTC(Number(year), Number(to.slice(5, 7)), 0),
   ).getUTCDate();
-  const wholeMonths = from.slice(8, 10) === '01' && Number(to.slice(8, 10)) === lastDay;
+  const wholeMonths =
+    from.slice(8, 10) === '01' && Number(to.slice(8, 10)) === lastDay;
   if (wholeMonths && sameYear) {
     const first = Number(from.slice(5, 7));
     if (span === 12 && first === 1) return t('financial.column.year', { year });
     if (span === 6 && (first === 1 || first === 7))
-      return t(first === 1 ? 'financial.column.half1' : 'financial.column.half2', { year });
+      return t(
+        first === 1 ? 'financial.column.half1' : 'financial.column.half2',
+        { year },
+      );
     if (span === 3 && (first - 1) % 3 === 0)
-      return t('financial.column.quarter', { quarter: (first - 1) / 3 + 1, year });
+      return t('financial.column.quarter', {
+        quarter: (first - 1) / 3 + 1,
+        year,
+      });
     if (span === 1)
-      return t('financial.column.month', { month: String(first).padStart(2, '0'), year });
+      return t('financial.column.month', {
+        month: String(first).padStart(2, '0'),
+        year,
+      });
     if (first === 1)
       return t('financial.column.untilMonth', {
         month: String(Number(to.slice(5, 7))).padStart(2, '0'),
@@ -402,6 +450,26 @@ export function rowTitle(
       return known ? t(`financial.cash.${known}`) : row.label;
     }
   }
+}
+
+const CHART_SERIES: Readonly<Record<string, string>> = {
+  Assets: 'assets',
+  Liabilities: 'liabilities',
+  Equity: 'equity',
+  Income: 'income',
+  Expense: 'expense',
+  'Net Profit/Loss': 'netProfit',
+};
+
+/** The words a chart series is shown under: the cash flow sections have their own, the others are the three totals of a statement. */
+export function chartSeriesName(
+  name: string,
+  t: (key: string, values?: Record<string, unknown>) => string,
+): string {
+  const own = CHART_SERIES[name];
+  if (own) return t(`addE2.chart.series.${own}`);
+  const cash = CASH_LABELS[name];
+  return cash ? t(`financial.cash.${cash}`) : name;
 }
 
 const CASH_LABELS: Readonly<Record<string, string>> = {
@@ -463,7 +531,12 @@ export function visibleStatementRows(
       continue;
     }
     out.push(row);
-    if (row.kind === 'account' && row.isGroup && row.account && !open.has(row.account))
+    if (
+      row.kind === 'account' &&
+      row.isGroup &&
+      row.account &&
+      !open.has(row.account)
+    )
       closed.add(row.account);
   }
   return out;
