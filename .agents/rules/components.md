@@ -1551,6 +1551,9 @@ Mỗi luật nằm ở một component gốc; màn báo cáo mới không phải
 2. **Vùng chạm 44px đặt trên chính phần tử, không chỉ trên `::after`.** Mã thẻ, liên kết ghi chú và ô tìm kiếm trong thẻ (`data-slot='record-link'`, `'note-link'`) phải cao ≥ 44px ở màn cảm ứng: đặt `min-height` trên phần tử (khối `@media (pointer: coarse)` của `client/styles.css`); một ô nhập nằm trong khung cao thì `h-full`, không để nó cao 20px bên trong khung 44px.
 3. **Gợi ý tìm kiếm phải vừa ô, tính cả tiền tố, không dùng "…".** `searchHint(fields, prefix)` của danh sách chứng từ cắt theo số chữ còn chỗ sau khi đã tính "Tìm theo "; bớt tên trường chứ không cắt giữa chữ.
 4. **Không đặt state trong thân effect đồng bộ.** Hook đọc dữ liệu tách `read` và `reload`, đặt state trong `.then` của lời gọi với cờ `live` (`use-journals-by-remark.ts`), không `setState` thẳng trong `useEffect`.
+5. **Nội dung một ngăn của trang bản ghi mang lề của chính nó.** Ngăn thêm vào (`Lịch phân bổ`) bọc nội dung trong `px-3 pb-4 @xl/record:px-6` như khối thông tin của `record-page.tsx`; bảng đặt trần thì dính sát mép ngăn kéo.
+6. **Ô có/không của một dòng là công tắc có nhãn, ô danh mục của dòng nháp hiện tên, không bao giờ "true" hay id.** `stripCell` của hoá đơn dùng `DocSwitchField` cho trường boolean; `ItemDiffs` đọc tên bản ghi chưa có trên trang bằng `useRecordTexts` và để ô trống tới khi đọc xong.
+7. **Ô chữ trong bảng chỉ đọc (`ReadTable`) tự xuống dòng, và cột không có dữ liệu nào thì không vẽ.** Ô bảng thừa `white-space: nowrap`, nên chữ dài đè sang cột bên cạnh; ô chữ dùng `whitespace-normal break-words` (số tiền vẫn `whitespace-nowrap`). Cột chỉ rỗng (dòng chưa ghi của nhật ký phân bổ) làm các cột còn lại bị co, nên chỉ vẽ khi có dòng nào dùng đến.
 
 ## U-B20-1: bốn loại lỗi giao diện đã gặp ở thẻ tài sản và điều chuyển (2026-11-30)
 

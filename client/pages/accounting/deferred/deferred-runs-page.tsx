@@ -92,7 +92,9 @@ export function DeferredRunsPage(): ReactElement {
       </RecordLink>
     ) : null;
 
-  const columns: readonly ReadColumn<Run>[] = [
+  // The column of unbooked rows is drawn only when some run has one: an empty column squeezes the ones that matter.
+  const anyErrors = (read.runs ?? []).some((run) => run.errors.length > 0);
+  const allColumns: readonly ReadColumn<Run>[] = [
     {
       id: 'startedAt',
       header: t('accounting.deferred.runs.startedAt'),
@@ -104,52 +106,59 @@ export function DeferredRunsPage(): ReactElement {
     {
       id: 'type',
       header: t('accounting.deferred.runs.type'),
-      cell: (run) => t(`accounting.processDeferred.options.type.${run.type}`),
-      fit: 170,
+      cell: (run) => (
+        <span className='whitespace-normal break-words'>
+          {t(`accounting.processDeferred.options.type.${run.type}`)}
+        </span>
+      ),
+      fit: 185,
     },
     {
       id: 'stretch',
       header: t('accounting.deferred.runs.stretch'),
       cell: (run) => (
-        <span className='tabular-nums whitespace-nowrap'>{stretch(run)}</span>
+        <span className='tabular-nums whitespace-normal break-words'>{stretch(run)}</span>
       ),
-      fit: 190,
+      fit: 150,
     },
     {
       id: 'how',
       header: t('accounting.deferred.runs.how'),
       cell: how,
-      fit: 110,
+      fit: 100,
       autoHide: 3,
     },
     {
       id: 'status',
       header: t('accounting.deferred.runs.status'),
       cell: state,
-      fit: 130,
+      fit: 120,
     },
     {
       id: 'booked',
       header: t('accounting.deferred.runs.booked'),
       align: 'end',
       cell: (run) => <span className='tabular-nums'>{run.booked}</span>,
-      fit: 100,
+      fit: 90,
     },
     {
       id: 'errors',
       header: t('accounting.deferred.runs.errors'),
       cell: failures,
-      fit: 320,
+      fit: 190,
       autoHide: 1,
     },
     {
       id: 'document',
       header: t('accounting.deferred.runs.document'),
       cell: document,
-      fit: 120,
+      fit: 110,
       autoHide: 2,
     },
   ];
+  const columns = allColumns.filter(
+    (column) => column.id !== 'errors' || anyErrors,
+  );
 
   return (
     <PageContainer data-slot='deferred-runs-page'>

@@ -45,13 +45,19 @@ export function DeferredScheduleTab({
     );
   if (!schedule)
     return (
-      <div className='flex flex-col gap-3' aria-busy={loading}>
+      <div
+        className='flex flex-col gap-3 px-3 pb-4 @xl/record:px-6'
+        aria-busy={loading}
+      >
         <Skeleton className='h-6 w-48' />
         <Skeleton className='h-32 w-full' />
       </div>
     );
   return (
-    <div data-slot='deferred-schedule' className='flex flex-col gap-8'>
+    <div
+      data-slot='deferred-schedule'
+      className='flex min-w-0 flex-col gap-8 px-3 pb-4 @xl/record:px-6'
+    >
       {schedule.rows.map((row, index) => (
         <ScheduleSection
           key={row.lineId}

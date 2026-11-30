@@ -105,11 +105,11 @@ export function RunResult({
       id: 'period',
       header: t('accounting.deferred.schedule.period'),
       cell: (booking) => (
-        <span className='tabular-nums whitespace-nowrap'>
+        <span className='tabular-nums whitespace-normal break-words'>
           {dayText(booking.periodStart)} – {dayText(booking.periodEnd)}
         </span>
       ),
-      fit: 190,
+      fit: 230,
     },
     {
       id: 'amount',
@@ -151,11 +151,11 @@ export function RunResult({
       id: 'period',
       header: t('accounting.deferred.schedule.period'),
       cell: (error) => (
-        <span className='tabular-nums whitespace-nowrap'>
+        <span className='tabular-nums whitespace-normal break-words'>
           {periodOf(error.period)}
         </span>
       ),
-      fit: 190,
+      fit: 230,
     },
     {
       id: 'reason',
