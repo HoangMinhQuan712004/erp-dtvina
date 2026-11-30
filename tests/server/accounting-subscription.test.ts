@@ -472,14 +472,20 @@ test('a payment request for the invoice of a subscription names its plans', asyn
 
 // ---- Settings and routes ----------------------------------------------------------------------------------------------
 
+// The rounding method is read through `GET /accounting/settings` but written in System Settings: a form that sends the fields back leaves it out.
+const accountsFields = (data: Record<string, unknown> | undefined) => {
+  const { roundingMethod: _method, ...rest } = data ?? {};
+  return rest;
+};
+
 test('the subscription settings are saved with the accounts settings', async ({ app, testApp }) => {
   const w = await world(app, testApp);
   const current = await call(w.admin, '/accounting/settings');
   expect(current.body.data).toMatchObject({ subscriptionGracePeriod: 1, subscriptionCancelAfterGrace: false, subscriptionProrate: true });
-  const good = await call(w.admin, '/accounting/settings', send({ ...current.body.data, subscriptionGracePeriod: 5, subscriptionProrate: false }, 'PUT'));
+  const good = await call(w.admin, '/accounting/settings', send({ ...accountsFields(current.body.data), subscriptionGracePeriod: 5, subscriptionProrate: false }, 'PUT'));
   expect(good.status).toBe(200);
   expect(good.body.data).toMatchObject({ subscriptionGracePeriod: 5, subscriptionProrate: false });
-  await call(w.admin, '/accounting/settings', send(current.body.data, 'PUT'));
+  await call(w.admin, '/accounting/settings', send(accountsFields(current.body.data), 'PUT'));
 });
 
 test('the subscription routes: cancel, restart, force fetch, process and the invoices; each is guarded', async ({ app, testApp }) => {

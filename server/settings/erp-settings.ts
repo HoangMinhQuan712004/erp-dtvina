@@ -1,0 +1,295 @@
+import type { DatabaseConnection } from '@nocobase/db';
+
+import { ROUNDING_METHODS } from '../accounting/settings.js';
+import {
+  setSystemPrecision,
+  type SystemPrecision,
+} from '../accounting/posting-math.js';
+import { AccountingError, type AccountingErrorReason } from '../accounting/errors.js';
+import type { AuditService } from '../audit/service.js';
+import { diffFields } from '../audit/service.js';
+import { NUMBER_FORMAT_DECIMALS } from '@erp2/accounting-calc';
+
+/**
+ * The four settings pages of ERPNext/Frappe that erp2 has a feature for (docs/design/catalogs.md, "Cài đặt"): System Settings,
+ * Selling Settings, Buying Settings and Stock Settings. Each is one row `main` of its own table
+ * (`202611302900_erp_settings_tables`). A field is here only when a screen or a rule of erp2 reads it; the rest of each doctype needs
+ * modules the app does not have (orders, delivery notes, stock entries) and is not added.
+ */
+
+export const SETTING_GROUPS = ['system', 'selling', 'buying', 'stock'] as const;
+export type SettingGroup = (typeof SETTING_GROUPS)[number];
+
+type Kind = 'choice' | 'link' | 'int';
+
+interface FieldDefinition {
+  readonly kind: Kind;
+  /** `choice`: the values. */
+  readonly options?: readonly string[];
+  /** `link`: the table the id is in and a check on the row. */
+  readonly table?: string;
+  readonly where?: Readonly<Record<string, unknown>>;
+  /** `int`: the range; an empty value is allowed. */
+  readonly min?: number;
+  readonly max?: number;
+  readonly nullable?: boolean;
+  readonly boolean?: boolean;
+  readonly default?: unknown;
+}
+
+interface GroupDefinition {
+  readonly table: string;
+  readonly title: string;
+  readonly fields: Readonly<Record<string, FieldDefinition>>;
+}
+
+export const NUMBER_FORMATS = Object.keys(NUMBER_FORMAT_DECIMALS);
+
+const DEFINITIONS: Readonly<Record<SettingGroup, GroupDefinition>> = {
+  // frappe/core/doctype/system_settings/system_settings.json.
+  system: {
+    table: 'systemSettings',
+    title: 'System Settings',
+    fields: {
+      roundingMethod: {
+        kind: 'choice',
+        options: ROUNDING_METHODS,
+        default: 'bankers',
+      },
+      currencyPrecision: { kind: 'int', min: 0, max: 9, nullable: true },
+      floatPrecision: { kind: 'int', min: 2, max: 9, nullable: true },
+      numberFormat: {
+        kind: 'choice',
+        options: NUMBER_FORMATS,
+        default: 'commaDot2',
+      },
+      useNumberFormatFromCurrency: { kind: 'choice', boolean: true },
+    },
+  },
+  // selling/doctype/selling_settings/selling_settings.json.
+  selling: {
+    table: 'sellingSettings',
+    title: 'Selling Settings',
+    fields: {
+      custMasterName: { kind: 'choice', options: ['name', 'series'] },
+      customerGroup: {
+        kind: 'link',
+        table: 'customerGroups',
+        where: { isGroup: false },
+        nullable: true,
+      },
+      territory: {
+        kind: 'link',
+        table: 'territories',
+        where: { isGroup: false },
+        nullable: true,
+      },
+      sellingPriceList: {
+        kind: 'link',
+        table: 'priceLists',
+        where: { selling: true },
+        nullable: true,
+      },
+    },
+  },
+  // buying/doctype/buying_settings/buying_settings.json.
+  buying: {
+    table: 'buyingSettings',
+    title: 'Buying Settings',
+    fields: {
+      suppMasterName: { kind: 'choice', options: ['name', 'series'] },
+      supplierGroup: {
+        kind: 'link',
+        table: 'supplierGroups',
+        where: { isGroup: false },
+        nullable: true,
+      },
+      buyingPriceList: {
+        kind: 'link',
+        table: 'priceLists',
+        where: { buying: true },
+        nullable: true,
+      },
+    },
+  },
+  // stock/doctype/stock_settings/stock_settings.json.
+  stock: {
+    table: 'stockSettings',
+    title: 'Stock Settings',
+    fields: {
+      itemNamingBy: { kind: 'choice', options: ['code', 'series'] },
+      itemGroup: {
+        kind: 'link',
+        table: 'itemGroups',
+        where: { isGroup: false },
+        nullable: true,
+      },
+      stockUom: { kind: 'link', table: 'uoms', nullable: true },
+    },
+  },
+};
+
+export type SettingsValues = Record<string, string | number | boolean | null>;
+
+export const isSettingGroup = (value: string): value is SettingGroup =>
+  (SETTING_GROUPS as readonly string[]).includes(value);
+
+export const settingFields = (group: SettingGroup): string[] =>
+  Object.keys(DEFINITIONS[group].fields);
+
+function viewOf(group: SettingGroup, row: Record<string, unknown>): SettingsValues {
+  const view: SettingsValues = {};
+  for (const [name, field] of Object.entries(DEFINITIONS[group].fields)) {
+    const value = row[name];
+    if (field.boolean) view[name] = value === true || value === 1 || value === 't';
+    else if (field.kind === 'int')
+      view[name] = value === null || value === undefined ? null : Number(value);
+    else view[name] = value === undefined || value === '' ? null : (value as string);
+  }
+  return view;
+}
+
+export async function readSettingsGroup(
+  connection: DatabaseConnection,
+  group: SettingGroup,
+): Promise<SettingsValues> {
+  const row = await connection.query
+    .selectFrom(DEFINITIONS[group].table)
+    .selectAll()
+    .where('id', '=', 'main')
+    .executeTakeFirst<Record<string, unknown>>();
+  if (!row) throw new Error(`The ${DEFINITIONS[group].title} row is missing.`);
+  return viewOf(group, row);
+}
+
+/** `get_field_precision` and the rounding of the books read these. */
+export function precisionOfSystem(values: SettingsValues): SystemPrecision {
+  return {
+    currencyPrecision:
+      typeof values.currencyPrecision === 'number'
+        ? values.currencyPrecision
+        : null,
+    numberFormat: String(values.numberFormat ?? 'commaDot2'),
+    useNumberFormatFromCurrency: values.useNumberFormatFromCurrency === true,
+    floatPrecision:
+      typeof values.floatPrecision === 'number' ? values.floatPrecision : 3,
+  };
+}
+
+/** The system's precision settings, given to `precisionOf` (start-up and every save of System Settings). */
+export async function loadSystemPrecision(
+  connection: DatabaseConnection,
+): Promise<void> {
+  setSystemPrecision(
+    precisionOfSystem(await readSettingsGroup(connection, 'system')),
+  );
+}
+
+export interface SettingsWriteContext {
+  readonly userId: string;
+  readonly audit: AuditService | undefined;
+}
+
+const invalid = (code: AccountingErrorReason, message: string, field: string): AccountingError =>
+  new AccountingError(code, message, field);
+
+/** Saves the fields sent; the rest stay. Every value is checked as ERPNext's Select or Link would: a choice from its options, a link to a record. */
+export async function updateSettingsGroup(
+  tx: DatabaseConnection,
+  group: SettingGroup,
+  input: Readonly<Record<string, unknown>>,
+  context: SettingsWriteContext,
+): Promise<{ before: SettingsValues; after: SettingsValues }> {
+  const definition = DEFINITIONS[group];
+  const before = await readSettingsGroup(tx, group);
+  const after: SettingsValues = { ...before };
+  for (const [name, field] of Object.entries(definition.fields)) {
+    if (!(name in input)) continue;
+    const raw = input[name] as string | number | boolean | null | undefined;
+    const empty = raw === null || raw === undefined || raw === '';
+    if (field.boolean) {
+      if (typeof raw !== 'boolean')
+        throw invalid('ACCOUNTING_ERP_SETTINGS_INVALID', `${name} is on or off.`, name);
+      after[name] = raw;
+    } else if (empty) {
+      if (!field.nullable)
+        throw invalid('ACCOUNTING_ERP_SETTINGS_REQUIRED', `${name} is required.`, name);
+      after[name] = null;
+    } else if (field.kind === 'choice') {
+      if (!field.options?.includes(String(raw)))
+        throw invalid(
+          'ACCOUNTING_ERP_SETTINGS_INVALID',
+          `${name} must be one of ${field.options?.join(', ')}.`,
+          name,
+        );
+      after[name] = String(raw);
+    } else if (field.kind === 'int') {
+      const number = Number(raw);
+      if (
+        !Number.isInteger(number) ||
+        number < (field.min ?? 0) ||
+        number > (field.max ?? 9)
+      )
+        throw invalid(
+          'ACCOUNTING_ERP_SETTINGS_INVALID',
+          `${name} is a whole number from ${field.min} to ${field.max}.`,
+          name,
+        );
+      after[name] = number;
+    } else {
+      const id = String(raw);
+      const row = await tx.query
+        .selectFrom(field.table as string)
+        .select(['id', 'active'])
+        .where('id', '=', id)
+        .executeTakeFirst<{ id: string; active: unknown }>();
+      if (!row || row.active === false)
+        throw invalid(
+          'ACCOUNTING_ERP_SETTINGS_LINK_NOT_FOUND',
+          `${name} names a record that does not exist or is turned off.`,
+          name,
+        );
+      for (const [column, wanted] of Object.entries(field.where ?? {})) {
+        const found = await tx.query
+          .selectFrom(field.table as string)
+          .select(['id'])
+          .where('id', '=', id)
+          .where(column, '=', wanted as never)
+          .executeTakeFirst();
+        if (!found)
+          throw invalid(
+            'ACCOUNTING_ERP_SETTINGS_LINK_NOT_ALLOWED',
+            `${name} cannot name this record.`,
+            name,
+          );
+      }
+      after[name] = id;
+    }
+  }
+  const changed = diffFields(
+    before,
+    after,
+    Object.keys(definition.fields),
+  );
+  const names = Object.keys(changed);
+  if (!names.length) return { before, after: before };
+  const values: Record<string, unknown> = {
+    updatedById: context.userId,
+    updatedAt: new Date(),
+  };
+  for (const name of names) values[name] = after[name];
+  await tx.query
+    .updateTable(definition.table)
+    .set(values)
+    .where('id', '=', 'main')
+    .execute();
+  await context.audit?.record(tx, {
+    category: 'admin',
+    action: `settings.${group}Update`,
+    objectType: `settings.${group}`,
+    objectId: 'main',
+    objectLabel: definition.title,
+    changes: { fields: changed },
+  });
+  return { before, after };
+}

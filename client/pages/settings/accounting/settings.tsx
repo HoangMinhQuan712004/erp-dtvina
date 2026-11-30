@@ -379,33 +379,6 @@ export default function AccountingAccountsSettingsPage(): ReactElement {
         />
       );
     }
-    if (name === 'roundingMethod') {
-      const current_ = asText(value(name)) || 'bankers';
-      return (
-        <ChoiceSettingRow<'bankers' | 'commercial'>
-          key={name}
-          id={name}
-          controlId='settings-roundingMethod'
-          label={label(name)}
-          hint={settingsHint(t, name)}
-          value={current_ === 'commercial' ? 'commercial' : 'bankers'}
-          readOnly={!canUpdate}
-          changed={form.changed(name)}
-          previous={t(
-            `accounting.settings.roundingMethod.${asText(current?.[name]) === 'commercial' ? 'commercial' : 'bankers'}.label`,
-          )}
-          error={error(name)}
-          choices={(['bankers', 'commercial'] as const).map((key) => ({
-            value: key,
-            label: t(`accounting.settings.roundingMethod.${key}.label`),
-            description: t(
-              `accounting.settings.roundingMethod.${key}.description`,
-            ),
-          }))}
-          onChange={(next) => set(name, next)}
-        />
-      );
-    }
     if (name === 'bookDeferredEntriesBasedOn') {
       const keys = ['days', 'months'] as const;
       const picked = keys.find((key) => key === asText(value(name))) ?? 'days';

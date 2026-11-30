@@ -254,23 +254,11 @@ export const settings = {
       description: 'The person making the document enters the tax lines.',
     },
   },
-  roundingMethod: {
-    label: 'How amounts are rounded',
-    hint: 'How tax, discounts and odd amounts are rounded.',
-    bankers: {
-      label: 'To the nearest even number',
-      description: 'An exact half rounds to the even digit: 2.5 becomes 2.',
-    },
-    commercial: {
-      label: 'Commercial rounding',
-      description: 'An exact half always rounds up: 2.5 becomes 3.',
-    },
-  },
   revealOverdue:
     'Shown because “Block sales invoices for overdue customers” is on.',
   ageing: {
     label: 'Default ageing ranges',
-    hint: 'Day limits in increasing order, used in the ageing reports.',
+    hint: 'Day limits that split the age groups, used in the ageing reports.',
     mark: 'Limit {{n}}',
     add: '+ Limit',
     remove: 'Remove limit {{n}}',
@@ -472,7 +460,6 @@ export const search = {
     taxSource: 'tax, VAT, tax template',
     roundRowWiseTax: 'rounding, tax, VAT',
     bookTaxDiscountLoss: 'tax, discount, early payment',
-    roundingMethod: 'rounding, bankers, commercial',
     creditController: 'debt, credit limit, override',
     enableOverdueBillingThreshold: 'debt, overdue, block sales',
     roleAllowedToBypassOverdueBilling: 'debt, overdue, block sales',

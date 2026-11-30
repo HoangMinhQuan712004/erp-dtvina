@@ -54,6 +54,13 @@ import { autoCreateFiscalYears, type AutoCreated } from './fiscal-year.js';
 import type { AccountingLedger } from './ledger.js';
 import { asString } from './records.js';
 import {
+  loadSystemPrecision,
+  readSettingsGroup,
+  updateSettingsGroup,
+  type SettingGroup,
+  type SettingsValues,
+} from '../settings/erp-settings.js';
+import {
   readSettings,
   updateSettings,
   type SettingsInput,
@@ -186,6 +193,28 @@ export class AccountingService {
       enabled: settings.enableAccountingDimensions,
       dimensions: await readDimensions(this.connection),
     };
+  }
+
+  /** System, Selling, Buying or Stock Settings (server/settings/erp-settings.ts). */
+  erpSettings(group: SettingGroup): Promise<SettingsValues> {
+    return readSettingsGroup(this.connection, group);
+  }
+
+  async updateErpSettings(
+    group: SettingGroup,
+    userId: string,
+    input: Readonly<Record<string, unknown>>,
+  ): Promise<SettingsValues> {
+    const result = await this.connection.transaction((tx) =>
+      updateSettingsGroup(tx, group, input, {
+        userId,
+        audit: this.deps.audit(),
+      }),
+    );
+    // The digits and the rounding of the books are read from System Settings: this process takes them at once.
+    if (group === 'system') await loadSystemPrecision(this.connection);
+    this.deps.changed?.();
+    return result.after;
   }
 
   async updateSettings(

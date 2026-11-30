@@ -1,36 +1,64 @@
-import { rounded } from '@erp2/accounting-calc';
+import { numberFormatDecimals, rounded } from '@erp2/accounting-calc';
 
 /**
  * Money arithmetic of the posting path. Stage 1 has one currency, the company's, so the number of decimals is that of the
  * currency (ERPNext reads it from the currency's number format: `#.###` for VND, which is none).
  */
 
-/** The decimals of a currency's smallest unit; the ones the app knows by name, two for the rest. */
+/** The decimals of a currency's smallest unit; the ones the application knows by name, until the catalog is loaded. */
 const PRECISION: Readonly<Record<string, number>> = { VND: 0, JPY: 0, KRW: 0 };
 
 /**
- * The precision of the catalog of currencies (`currencies.precision`), set when the application starts and when a currency is saved
- * (`loadCurrencyPrecisions`, fx.ts). A code the catalog does not hold keeps the built-in one above.
+ * System Settings of Frappe that decide the digits of an amount (`frappe/model/meta.py` `get_field_precision`): `currency_precision`
+ * first when it is set; else the number format, the currency's own when `use_number_format_from_currency` is on and the currency has
+ * one, the system's otherwise. `floatPrecision` is the digits of a number that is not money (3 when empty).
  */
-const CATALOG_PRECISION = new Map<string, number>();
+export interface SystemPrecision {
+  readonly currencyPrecision: number | null;
+  readonly numberFormat: string;
+  readonly useNumberFormatFromCurrency: boolean;
+  readonly floatPrecision: number;
+}
+let SYSTEM: SystemPrecision = {
+  currencyPrecision: null,
+  numberFormat: 'commaDot2',
+  useNumberFormatFromCurrency: true,
+  floatPrecision: 3,
+};
+export function setSystemPrecision(value: SystemPrecision): void {
+  SYSTEM = value;
+}
+export const floatPrecision = (): number => SYSTEM.floatPrecision;
+
+/**
+ * The digits of the number format of each currency of the catalog (`currencies.numberFormat`), set when the application starts and
+ * when a currency is saved (`loadCurrencyPrecisions`, fx.ts). `null` is a currency with no format of its own, which takes the system's.
+ */
+const CATALOG_PRECISION = new Map<string, number | null>();
 export function setCurrencyPrecisions(
-  rows: readonly (readonly [string, number])[],
+  rows: readonly (readonly [string, number | null])[],
 ): void {
   CATALOG_PRECISION.clear();
   for (const [code, precision] of rows)
-    if (Number.isInteger(precision) && precision >= 0 && precision <= 9)
+    if (precision === null || (Number.isInteger(precision) && precision >= 0 && precision <= 9))
       CATALOG_PRECISION.set(code.toUpperCase(), precision);
 }
 
 /** One currency of the catalog, when it is saved. */
-export function setCurrencyPrecision(code: string, precision: number): void {
-  if (Number.isInteger(precision) && precision >= 0 && precision <= 9)
+export function setCurrencyPrecision(code: string, precision: number | null): void {
+  if (precision === null || (Number.isInteger(precision) && precision >= 0 && precision <= 9))
     CATALOG_PRECISION.set(code.toUpperCase(), precision);
 }
 
 export const precisionOf = (currency: string | null | undefined): number => {
+  if (SYSTEM.currencyPrecision !== null) return SYSTEM.currencyPrecision;
+  const system = numberFormatDecimals(SYSTEM.numberFormat);
+  if (!SYSTEM.useNumberFormatFromCurrency) return system;
   const code = (currency ?? '').toUpperCase();
-  return CATALOG_PRECISION.get(code) ?? PRECISION[code] ?? 2;
+  const own = CATALOG_PRECISION.has(code)
+    ? CATALOG_PRECISION.get(code)
+    : PRECISION[code];
+  return own ?? system;
 };
 
 /** How the path rounds an amount: the setting `roundingMethod` of Accounts Settings (`bankers` or `commercial`). */

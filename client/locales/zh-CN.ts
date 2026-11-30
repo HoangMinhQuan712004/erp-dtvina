@@ -30,6 +30,7 @@ import * as accountingB16Ui from './accounting-b16-ui/zh-CN.js';
 import * as accountingB16P2 from './accounting-b16-p2/zh-CN.js';
 import * as accountingAddE2 from './accounting-add-e2/zh-CN.js';
 import * as accountingPeriod from './accounting-period/zh-CN.js';
+import { generalSettings } from './general-settings/zh-CN.js';
 import * as accountingDoc from './accounting-doc/zh-CN.js';
 import * as accountingInvoice from './accounting-invoice/zh-CN.js';
 import * as accountingOpening from './accounting-opening/zh-CN.js';
@@ -815,6 +816,7 @@ const zhCN: AppResource = {
       },
     },
   },
+  generalSettings,
   catalogs: {
     ...catalogWords,
     ...accountingB16Ui.catalogWords,
@@ -1797,8 +1799,10 @@ const zhCN: AppResource = {
       ACCOUNTING_JE_ADVANCE_SUPPLIER_CREDIT: '预付供应商的款项必须记借方。',
       ACCOUNTING_JE_MULTI_CURRENCY: '此阶段暂不能使用外币科目。',
       ACCOUNTING_JE_BOTH_SIDES: '一行不能同时有借方和贷方。',
-      ACCOUNTING_SETTINGS_ROUNDING_METHOD:
-        '舍入方式必须是 bankers 或 commercial。',
+      ACCOUNTING_ERP_SETTINGS_INVALID: '取值不合法。',
+      ACCOUNTING_ERP_SETTINGS_REQUIRED: '此设置为必填项。',
+      ACCOUNTING_ERP_SETTINGS_LINK_NOT_FOUND: '该记录不存在或已停用。',
+      ACCOUNTING_ERP_SETTINGS_LINK_NOT_ALLOWED: '该记录不能用于此设置。',
       ACCOUNTING_PE_PAYMENT_TYPE_INVALID:
         '付款类型必须是收款、付款或内部转账。',
       ACCOUNTING_PE_PARTY_REQUIRED: '请选择往来方。',

@@ -72,9 +72,10 @@ export type DeferredBasis = (typeof DEFERRED_BASES)[number];
 export type SettingsCheck = (typeof SETTINGS_CHECKS)[number][0];
 
 /**
- * System Settings `rounding_method` of ERPNext, kept here because erp2 has no System Settings page (B6b): Banker's Rounding (the
- * half goes to the even digit, ERPNext's default) or Commercial (the half goes up, away from zero). Only these two: ERPNext's
- * third ("Banker's Rounding (legacy)") is its own default only for sites made before the setting existed.
+ * System Settings `rounding_method` of Frappe: Banker's Rounding (the half goes to the even digit, ERPNext's default) or Commercial
+ * (the half goes up, away from zero). It lives in `systemSettings` (server/settings/erp-settings.ts) and is read with these settings
+ * (`readSettings`), because the invoices round by it. Only these two: Frappe's third ("Banker's Rounding (legacy)") is its own default only for
+ * sites made before the setting existed.
  */
 export const ROUNDING_METHODS = ['bankers', 'commercial'] as const;
 export type RoundingChoice = (typeof ROUNDING_METHODS)[number];
@@ -145,7 +146,6 @@ export const SETTINGS_FIELDS: readonly string[] = [
   'generalLedgerRemarksLength',
   'receivablePayableRemarksLength',
   'defaultAgeingRange',
-  'roundingMethod',
   'pcvJobTimeout',
   'repostAllowedTypes',
   'autoReconciliationJobTrigger',
@@ -209,7 +209,13 @@ export async function readSettings(
     .where('id', '=', 'main')
     .executeTakeFirst<Record<string, unknown>>();
   if (!row) throw new Error('The accounts settings row is missing.');
-  return settingsView(row);
+  // `rounding_method` is System Settings' (202611302900): read from its row.
+  const system = await connection.query
+    .selectFrom('systemSettings')
+    .select(['roundingMethod'])
+    .where('id', '=', 'main')
+    .executeTakeFirst<{ roundingMethod: string | null }>();
+  return settingsView({ ...row, roundingMethod: system?.roundingMethod });
 }
 
 export interface SettingsContext {
@@ -309,12 +315,6 @@ export async function updateSettings(
       'bookDeferredEntriesBasedOn',
     );
   after.repostAllowedTypes = repostTypesOf(after.repostAllowedTypes).join('\n');
-  if (!(ROUNDING_METHODS as readonly string[]).includes(after.roundingMethod))
-    throw new AccountingError(
-      'ACCOUNTING_SETTINGS_ROUNDING_METHOD',
-      "The rounding method is Banker's Rounding or Commercial.",
-      'roundingMethod',
-    );
   const changed = diffFields(
     before as unknown as Record<string, unknown>,
     after as unknown as Record<string, unknown>,

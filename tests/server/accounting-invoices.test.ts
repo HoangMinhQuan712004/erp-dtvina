@@ -18,6 +18,7 @@ import {
 import { accountingServiceToken } from '../../server/accounting/service.js';
 import { journalReferencesToken } from '../../server/accounting/journal-references.js';
 import { createStandaloneServer } from '../../server/standalone.js';
+import { withItemCode } from './item-code';
 
 /**
  * The sales and the purchase invoice (accounting-plan.md, B6b) on the real types: saved with their derived fields, approved into
@@ -111,7 +112,7 @@ const create = async (
   const reply = await call(
     admin,
     `/documents/${type}/records`,
-    send({ values, ...extra }),
+    send({ values, ...withItemCode(type, extra) }),
   );
   if (reply.status !== 201)
     throw new Error(
@@ -865,7 +866,7 @@ test('a debit note may have no quantity, an opening invoice has no schedule, a c
   expect(amount(cancelled.outstandingAmount)).toBe(0);
 });
 
-test('the money follows the rounding method of Accounts Settings', async ({
+test('the money follows the rounding method of System Settings', async ({
   app,
   testApp,
 }) => {
@@ -885,13 +886,14 @@ test('the money follows the rounding method of Accounts Settings', async ({
       (await header(app, 'salesInvoice', made.body.data!.id)).grandTotal,
     );
   };
-  expect((await settings(w, { roundingMethod: 'commercial' })).status).toBe(
-    200,
-  );
+  // System Settings.rounding_method, saved on `/settings/system`.
+  const rounding = (roundingMethod: string) =>
+    call(w.admin, '/settings/system', send({ roundingMethod }, 'PUT'));
+  expect((await rounding('commercial')).status).toBe(200);
   expect(await grand()).toBe(116);
-  expect((await settings(w, { roundingMethod: 'bankers' })).status).toBe(200);
+  expect((await rounding('bankers')).status).toBe(200);
   expect(await grand()).toBe(115);
-  expect(reasonOf(await settings(w, { roundingMethod: 'floor' }))).toBeTruthy();
+  expect(reasonOf(await rounding('floor'))).toBeTruthy();
 });
 
 test('a purchase invoice posts expense and tax to the payable account, pays at once, and can be put on hold', async ({

@@ -2,6 +2,7 @@ import type { Application } from '@nocobase/app-server/application';
 import type { AppRouteContribution } from '@nocobase/app-server/router';
 
 import { accountingRoutes } from './accounting.js';
+import { erpSettingsRoutes } from './erp-settings.js';
 import { accountingFxRoutes } from './accounting-fx.js';
 import { accountingBudgetRoutes } from './accounting-budget.js';
 import { accountingDeferredRoutes } from './accounting-deferred.js';
@@ -75,6 +76,7 @@ const routes: readonly AppRouteContribution<Application>[] = [
   backgroundJobsRoutes,
   notificationSettingsRoutes,
   accountingRoutes,
+  erpSettingsRoutes,
   accountingHintRoutes,
   accountingHomeRoutes,
   accountingPeriodRoutes,

@@ -103,7 +103,7 @@ const G = 'accounting.bankGuarantee';
  * The digits of an amount in the currency come from its `numberFormat` (`get_precision_from_currency_format`), which `precisionOf` reads;
  * the VND row carries `#.###`, which is none.
  */
-const currency = catalog(CURRENCY, 'currencies', ACCOUNTING_SUBSYSTEM, 'TT', {
+const currency = catalog(CURRENCY, 'currencies', ACCOUNTING_SUBSYSTEM, null, {
   // The name is the ISO code, so the screens call it "Mã tiền tệ" (U-B17); the rule checks it is three capital letters.
   name: make(C, 'name', {
     type: 'string',
@@ -164,7 +164,7 @@ const currencyExchange = catalog(
 );
 
 /** finance_book.json: one field, the name (`finance_book_name`). */
-const financeBook = catalog(FINANCE_BOOK, 'financeBooks', ACCOUNTING_SUBSYSTEM, 'SOTC', {});
+const financeBook = catalog(FINANCE_BOOK, 'financeBooks', ACCOUNTING_SUBSYSTEM, null, {});
 
 export const FX_CATALOGS: readonly DocumentType[] = [
   currency,

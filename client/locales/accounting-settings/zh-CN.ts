@@ -235,18 +235,6 @@ export const settings = {
       description: '由制单人自己填税行。',
     },
   },
-  roundingMethod: {
-    label: '金额取整方式',
-    hint: '计算税、折扣和零头时的取整方式。',
-    bankers: {
-      label: '取最近的偶数',
-      description: '恰好一半时取偶数：2.5 变成 2。',
-    },
-    commercial: {
-      label: '商业取整',
-      description: '恰好一半时总是进位：2.5 变成 3。',
-    },
-  },
   revealOverdue: '因为开启了“客户逾期时拦截销售发票”才显示。',
   ageing: {
     label: '默认账龄区间',
@@ -434,7 +422,6 @@ export const search = {
     taxSource: '税, 增值税, 税模板',
     roundRowWiseTax: '取整, 税, 增值税',
     bookTaxDiscountLoss: '税, 折扣, 提前付款',
-    roundingMethod: '取整, 银行家, 商业',
     creditController: '往来, 信用额度, 超额',
     enableOverdueBillingThreshold: '往来, 逾期, 拦截销售',
     roleAllowedToBypassOverdueBilling: '往来, 逾期, 拦截销售',

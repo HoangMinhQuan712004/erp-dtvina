@@ -255,22 +255,10 @@ export const settings = {
       description: 'Người lập tự nhập dòng thuế.',
     },
   },
-  roundingMethod: {
-    label: 'Cách làm tròn số tiền',
-    hint: 'Cách làm tròn khi tính thuế, chiết khấu và các số lẻ.',
-    bankers: {
-      label: 'Làm tròn về số chẵn gần nhất',
-      description: 'Số lẻ đúng một nửa làm tròn về chữ số chẵn: 2,5 thành 2.',
-    },
-    commercial: {
-      label: 'Làm tròn thương mại',
-      description: 'Số lẻ đúng một nửa luôn làm tròn lên: 2,5 thành 3.',
-    },
-  },
   revealOverdue: 'Hiện vì đang bật “Chặn hoá đơn bán khi khách nợ quá hạn”.',
   ageing: {
     label: 'Khoảng tuổi nợ mặc định',
-    hint: 'Các mốc ngày tăng dần, dùng ở báo cáo tuổi nợ.',
+    hint: 'Các mốc ngày chia nhóm tuổi nợ, dùng ở báo cáo tuổi nợ.',
     mark: 'Mốc {{n}}',
     add: '+ Mốc',
     remove: 'Bỏ mốc {{n}}',
@@ -473,7 +461,6 @@ export const search = {
     taxSource: 'thuế, VAT, GTGT, mẫu thuế',
     roundRowWiseTax: 'làm tròn, thuế, VAT',
     bookTaxDiscountLoss: 'thuế, chiết khấu, trả sớm',
-    roundingMethod: 'làm tròn, bankers, thương mại',
     creditController: 'công nợ, hạn mức, vượt hạn mức',
     enableOverdueBillingThreshold: 'công nợ, quá hạn, chặn bán, nợ xấu',
     roleAllowedToBypassOverdueBilling: 'công nợ, quá hạn, chặn bán',

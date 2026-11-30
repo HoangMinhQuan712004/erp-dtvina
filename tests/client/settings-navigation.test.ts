@@ -211,7 +211,11 @@ describe('System settings navigation', () => {
       ],
       [
         'settingsBusiness',
-        [['accountingSettings', '/settings/accounting/company']],
+        [
+          ['accountingSettings', '/settings/accounting/company'],
+          // danhmuc: System, Selling, Buying and Stock Settings.
+          ['generalSettings', '/settings/general/system'],
+        ],
       ],
       [
         'settingsSystem',
@@ -224,6 +228,7 @@ describe('System settings navigation', () => {
           // Application change: Thông báo opens on its first tab (docs/design/notification-settings.md).
           ['notificationManagement', '/settings/notifications/types'],
           ['excelAdmin', '/settings/excel'],
+          ['printAdmin', '/settings/print/templates'],
           ['backgroundJobs', '/settings/background-jobs'],
           ['databaseExplorer', '/settings/database-explorer'],
         ],
@@ -284,7 +289,11 @@ it('places database browsing in System and hides its card when access is denied'
   const backgroundJobs = ['backgroundJobs', '/settings/background-jobs'];
   const accounting = [
     'settingsBusiness',
-    [['accountingSettings', '/settings/accounting/company']],
+    [
+          ['accountingSettings', '/settings/accounting/company'],
+          // danhmuc: System, Selling, Buying and Stock Settings.
+          ['generalSettings', '/settings/general/system'],
+        ],
   ];
   expect(catalog(routes)).toEqual([
     account,
@@ -297,6 +306,7 @@ it('places database browsing in System and hides its card when access is denied'
         processModule,
         notifications,
         excel,
+        ['printAdmin', '/settings/print/templates'],
         backgroundJobs,
         ['databaseExplorer', '/settings/database-explorer'],
       ],
@@ -307,7 +317,15 @@ it('places database browsing in System and hides its card when access is denied'
     accounting,
     [
       'settingsSystem',
-      [audit, numbering, processModule, notifications, excel, backgroundJobs],
+      [
+        audit,
+        numbering,
+        processModule,
+        notifications,
+        excel,
+        ['printAdmin', '/settings/print/templates'],
+        backgroundJobs,
+      ],
     ],
   ]);
 });

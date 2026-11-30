@@ -1,6 +1,8 @@
-import { numberFormatDecimals } from '@erp2/accounting-calc';
+import { currencyPrecision } from '@erp2/accounting-calc';
 import { useApiClient } from '@nocobase/app-client';
 import { useEffect, useState } from 'react';
+
+import { readErpSettings } from './use-erp-settings';
 
 /** A currency of the books as `GET /api/documents/currency/records` lists it (the code is the record's `name`). */
 export interface CurrencyInfo {
@@ -49,15 +51,29 @@ function read(api: ReturnType<typeof useApiClient>): Promise<Currencies> {
     api
       .request<{ data: Raw }>({ path: 'accounting/company' })
       .catch(() => undefined),
+    readErpSettings(api, 'system'),
   ])
-    .then(([records, company]) => ({
+    .then(([records, company, system]) => ({
       list: records.data.items
         .map(
           (row): CurrencyInfo => ({
             code: text(row.name),
             title: text(row.currencyName, text(row.name)),
             symbol: text(row.symbol),
-            precision: numberFormatDecimals(
+            // `get_field_precision` of a Currency field: System Settings first, then the currency's own format.
+            precision: currencyPrecision(
+              {
+                currencyPrecision:
+                  typeof system.currencyPrecision === 'number'
+                    ? system.currencyPrecision
+                    : null,
+                numberFormat:
+                  typeof system.numberFormat === 'string'
+                    ? system.numberFormat
+                    : 'commaDot2',
+                useNumberFormatFromCurrency:
+                  system.useNumberFormatFromCurrency !== false,
+              },
               typeof row.numberFormat === 'string' ? row.numberFormat : null,
             ),
             enabled: row.active !== false,

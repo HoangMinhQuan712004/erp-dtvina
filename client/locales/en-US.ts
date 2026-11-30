@@ -30,6 +30,7 @@ import * as accountingB16Ui from './accounting-b16-ui/en-US.js';
 import * as accountingB16P2 from './accounting-b16-p2/en-US.js';
 import * as accountingAddE2 from './accounting-add-e2/en-US.js';
 import * as accountingPeriod from './accounting-period/en-US.js';
+import { generalSettings } from './general-settings/en-US.js';
 import * as accountingDoc from './accounting-doc/en-US.js';
 import * as accountingInvoice from './accounting-invoice/en-US.js';
 import * as accountingOpening from './accounting-opening/en-US.js';
@@ -834,6 +835,7 @@ const enUS = {
       },
     },
   },
+  generalSettings,
   catalogs: {
     ...catalogWords,
     ...accountingB16Ui.catalogWords,
@@ -1891,8 +1893,10 @@ const enUS = {
       ACCOUNTING_JE_MULTI_CURRENCY:
         'Accounts in another currency cannot be used at this stage.',
       ACCOUNTING_JE_BOTH_SIDES: 'A line cannot be both a debit and a credit.',
-      ACCOUNTING_SETTINGS_ROUNDING_METHOD:
-        'The rounding method must be bankers or commercial.',
+      ACCOUNTING_ERP_SETTINGS_INVALID: 'The value is not allowed.',
+      ACCOUNTING_ERP_SETTINGS_REQUIRED: 'This setting is required.',
+      ACCOUNTING_ERP_SETTINGS_LINK_NOT_FOUND: 'The record does not exist or is turned off.',
+      ACCOUNTING_ERP_SETTINGS_LINK_NOT_ALLOWED: 'This record cannot be used for this setting.',
       ACCOUNTING_PE_PAYMENT_TYPE_INVALID:
         'The payment type must be receipt, payment or internal transfer.',
       ACCOUNTING_PE_PARTY_REQUIRED: 'Choose the party.',

@@ -158,7 +158,7 @@ export async function loadCurrencyPrecisions(
       (row) =>
         [
           String(row.name),
-          numberFormatDecimals(text(row.numberFormat)),
+          text(row.numberFormat) ? numberFormatDecimals(text(row.numberFormat)) : null,
         ] as const,
     ),
   );

@@ -24,8 +24,6 @@ export function settingsLabel(
   name: string,
 ): string {
   if (name === 'taxSource') return t('accounting.settings.taxSource.label');
-  if (name === 'roundingMethod')
-    return t('accounting.settings.roundingMethod.label');
   if (name === 'defaultAgeingRange')
     return t('accounting.settings.ageing.label');
   return exists(`accounting.settings.labels.${name}`)
@@ -35,7 +33,5 @@ export function settingsLabel(
 
 export function settingsHint(t: Translate, name: string): string {
   if (name === 'taxSource') return t('accounting.settings.taxSource.hint');
-  if (name === 'roundingMethod')
-    return t('accounting.settings.roundingMethod.hint');
   return t(`accounting.settings.rowHints.${name}`);
 }

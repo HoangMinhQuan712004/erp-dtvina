@@ -28,7 +28,6 @@ import {
 import {
   DEFERRED_BASES,
   EXCHANGE_GAIN_LOSS_POSTING_DATES,
-  ROUNDING_METHODS,
 } from '../accounting/settings.js';
 import { REPORT_ACCESS } from '../accounting/reports/shared.js';
 import { ACCOUNTING_SETTINGS } from '../providers/accounting.js';
@@ -175,7 +174,6 @@ const SettingsInput = z
     generalLedgerRemarksLength: z.number().int().min(0).max(10_000),
     receivablePayableRemarksLength: z.number().int().min(0).max(10_000),
     defaultAgeingRange: z.string().min(1).max(100),
-    roundingMethod: z.enum(ROUNDING_METHODS),
     // B19 (gd3-ngan-sach-phan-bo.md 3.4).
     automaticallyProcessDeferredAccountingEntry: z.boolean(),
     bookDeferredEntriesViaJournalEntry: z.boolean(),

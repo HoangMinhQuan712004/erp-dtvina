@@ -37,7 +37,7 @@ export function currencyRules(): DocumentRules {
         );
       setCurrencyPrecision(
         code,
-        numberFormatDecimals(text(values.numberFormat)),
+        text(values.numberFormat) ? numberFormatDecimals(text(values.numberFormat)) : null,
       );
       return Promise.resolve();
     },
@@ -51,7 +51,7 @@ export function currencyRules(): DocumentRules {
       if ('numberFormat' in values)
         setCurrencyPrecision(
           String(before.name),
-          numberFormatDecimals(text(values.numberFormat)),
+          text(values.numberFormat) ? numberFormatDecimals(text(values.numberFormat)) : null,
         );
       return Promise.resolve();
     },

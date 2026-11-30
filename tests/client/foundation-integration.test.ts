@@ -77,6 +77,13 @@ describe('default Foundation integration', () => {
         ],
       ],
       [
+        'settingsBusiness',
+        [
+          ['accountingSettings', '/settings/accounting/company'],
+          ['generalSettings', '/settings/general/system'],
+        ],
+      ],
+      [
         'settingsSystem',
         [
           ['auditManagement', '/settings/audit/events'],
@@ -84,6 +91,7 @@ describe('default Foundation integration', () => {
           ['processManagement', '/settings/process/definitions'],
           ['notificationManagement', '/settings/notifications/types'],
           ['excelAdmin', '/settings/excel'],
+          ['printAdmin', '/settings/print/templates'],
           ['backgroundJobs', '/settings/background-jobs'],
           ['databaseExplorer', '/settings/database-explorer'],
           ['capabilityGuide', '/settings/capabilities'],

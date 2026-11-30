@@ -30,3 +30,29 @@ export function numberFormatDecimals(
     DEFAULT_NUMBER_FORMAT_DECIMALS
   );
 }
+
+/** The System Settings of Frappe that decide the digits of an amount (`frappe/core/doctype/system_settings`). */
+export interface PrecisionSettings {
+  /** `currency_precision`: when set it decides every currency. */
+  readonly currencyPrecision: number | null;
+  /** `number_format` of the system, a key of {@link NUMBER_FORMAT_DECIMALS}. */
+  readonly numberFormat: string;
+  /** `use_number_format_from_currency`: a currency's own number format comes before the system's. */
+  readonly useNumberFormatFromCurrency: boolean;
+}
+
+/**
+ * `get_field_precision` of a Currency field (`frappe/model/meta.py:983-1010`): `currency_precision` when it is set; else the number
+ * format, the currency's own when the setting asks for it and the currency has one, the system's otherwise.
+ */
+export function currencyPrecision(
+  settings: PrecisionSettings,
+  currencyFormat: string | null | undefined,
+): number {
+  if (settings.currencyPrecision !== null) return settings.currencyPrecision;
+  const format =
+    settings.useNumberFormatFromCurrency && currencyFormat
+      ? currencyFormat
+      : settings.numberFormat;
+  return numberFormatDecimals(format);
+}

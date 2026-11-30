@@ -104,7 +104,7 @@ async function checkFixedAsset(
  * item.py 188 to 212 and 331 to 359, `after_insert` and `add_price`: "Standard Selling Rate" is typed when an item is added and makes the
  * Item Price (a line of the price list: the item and its price). The list is the item's own default price list, else its group's
  * (`get_item_defaults`, `get_item_group_defaults`), when it is a selling list (`get_selling_price_list`), else "Standard Selling", the
- * list ERPNext's Selling Settings names out of the box; with none of them there is no price made (`add_price` returns false). The
+ * list ERPNext ships; before it the list Selling Settings names (`selling_price_list`); with none of them there is no price made (`add_price` returns false). The
  * rate is not kept on the item: it is the price of the line, which is where the invoice reads it.
  */
 const STANDARD_SELLING = 'Standard Selling';
@@ -142,6 +142,17 @@ async function addItemPrice(tx: DatabaseConnection, id: string): Promise<void> {
     (text(item.itemGroup)
       ? await sellingListOf(tx, 'itemGroupDefaultRows', text(item.itemGroup)!)
       : undefined);
+  if (!list) {
+    // `get_selling_price_list` (item.py:322-329): `Selling Settings.selling_price_list`, then "Standard Selling".
+    const named = await tx.query
+      .selectFrom('sellingSettings')
+      .select(['sellingPriceList'])
+      .where('id', '=', 'main')
+      .executeTakeFirst<Record<string, unknown>>();
+    const setting = text(named?.sellingPriceList) ?? '';
+    const found = setting ? await rowOf(tx, 'priceLists', setting, ['selling']) : undefined;
+    if (found && flag(found.selling)) list = setting;
+  }
   if (!list) {
     const standard = await tx.query
       .selectFrom('priceLists')

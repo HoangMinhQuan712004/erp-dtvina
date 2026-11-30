@@ -5,6 +5,7 @@ import numberingRoutes from './pages/settings/numbering/routes.js';
 import organizationRoutes from './pages/settings/organization/routes.js';
 import processRoutes from './pages/settings/process/routes.js';
 import accountingSettingsRoutes from './pages/settings/accounting/routes.js';
+import generalSettingsRoutes from './pages/settings/general/routes.js';
 import excelRoutes from './pages/excel/routes.js';
 import printRoutes from './pages/print/routes.js';
 import backgroundJobsRoutes from './pages/settings/background-jobs/routes.js';
@@ -147,6 +148,7 @@ export function createApplicationRoutes(
     // Application change: System settings → Kế toán, the company, Accounts Settings and the chart loader
     // (.agents/rules/accounting.md).
     accountingSettingsRoutes,
+    generalSettingsRoutes,
     // Development only: the shared document frame on made-up data (pages/dev/document-frame.tsx, no menu entry). The
     // whole branch, dynamic import included, is behind `import.meta.env.DEV`: Vite replaces it with `false` in a
     // production build, so the page's module is not bundled and the route is not registered. Not served under Vitest, so

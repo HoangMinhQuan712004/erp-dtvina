@@ -1,0 +1,184 @@
+import { authenticationToken } from '@nocobase/app-plugin-authentication';
+import {
+  authorizationToken,
+  type AuthorizationContext,
+} from '@nocobase/app-plugin-authorization/server';
+import type { Application } from '@nocobase/app-server/application';
+import {
+  ApiError,
+  apiErrorResponse,
+  dataResponse,
+  defineApiRoutes,
+  describeRoute,
+  type AppApiRouteContribution,
+} from '@nocobase/app-server/router';
+import { Hono, type Context } from 'hono';
+import { createMiddleware } from 'hono/factory';
+import { z } from 'zod';
+
+import {
+  accountingServiceToken,
+  type AccountingService,
+} from '../accounting/service.js';
+import { ROUNDING_METHODS } from '../accounting/settings.js';
+import { ACCOUNTING_SETTINGS } from '../providers/accounting.js';
+import {
+  isSettingGroup,
+  NUMBER_FORMATS,
+  type SettingGroup,
+} from '../settings/erp-settings.js';
+import { translate } from './documents.js';
+
+const SETTINGS = { type: 'settings', id: ACCOUNTING_SETTINGS.id } as const;
+const tags = ['Settings'];
+const errors = {
+  '400': apiErrorResponse(400),
+  '401': apiErrorResponse(401),
+  '403': apiErrorResponse(403),
+};
+
+const id = z.string().min(1).max(64).nullable();
+const digits = (min: number) => z.number().int().min(min).max(9).nullable();
+
+/** One body per group: the fields of server/settings/erp-settings.ts, as Frappe's Select and Link give them. */
+const INPUTS: Readonly<Record<SettingGroup, z.ZodType>> = {
+  system: z
+    .object({
+      roundingMethod: z.enum(ROUNDING_METHODS),
+      currencyPrecision: digits(0),
+      floatPrecision: digits(2),
+      numberFormat: z.enum(NUMBER_FORMATS as [string, ...string[]]),
+      useNumberFormatFromCurrency: z.boolean(),
+    })
+    .partial()
+    .strict(),
+  selling: z
+    .object({
+      custMasterName: z.enum(['name', 'series']),
+      customerGroup: id,
+      territory: id,
+      sellingPriceList: id,
+    })
+    .partial()
+    .strict(),
+  buying: z
+    .object({
+      suppMasterName: z.enum(['name', 'series']),
+      supplierGroup: id,
+      buyingPriceList: id,
+    })
+    .partial()
+    .strict(),
+  stock: z
+    .object({
+      itemNamingBy: z.enum(['code', 'series']),
+      itemGroup: id,
+      stockUom: id,
+    })
+    .partial()
+    .strict(),
+};
+
+const authzOf = (context: Context) =>
+  (context.var as unknown as { authz: AuthorizationContext }).authz;
+
+/**
+ * `/api/settings/:group`: System, Selling, Buying and Stock Settings (`system`, `selling`, `buying`, `stock`) of System settings. Read by
+ * any signed-in person, because a form needs them (the group a new customer starts in, the digits of an amount); saved by whoever may
+ * update the settings item `accounting.settings`, the same as Accounts Settings. Mounting authenticates nothing: every route installs
+ * `auth.required()` and its own check.
+ */
+export const erpSettingsRoutes: AppApiRouteContribution<Application> =
+  defineApiRoutes((app) => {
+    const router = new Hono();
+    const auth = app.container.resolve(authenticationToken);
+    const authz = app.container.resolve(authorizationToken);
+    const accounting = (): AccountingService =>
+      app.container.resolve(accountingServiceToken);
+    const groupOf = (context: Context): SettingGroup => {
+      const group = context.req.param('group') ?? '';
+      if (!isSettingGroup(group))
+        throw new ApiError({
+          status: 'NOT_FOUND',
+          reason: 'SETTINGS_GROUP_NOT_FOUND',
+          domain: 'settings',
+          message: `There are no ${group} settings.`,
+        });
+      return group;
+    };
+
+    router.use('/settings/:group', auth.required(), authz.middleware());
+
+    router.get(
+      '/settings/:group',
+      describeRoute({
+        tags,
+        summary: 'System, Selling, Buying or Stock Settings',
+        description:
+          '`group` is `system`, `selling`, `buying` or `stock`. Any signed-in person may read it.',
+        operationId: 'getErpSettings',
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.unknown())),
+          ...errors,
+        },
+      }),
+      async (context) =>
+        context.json({ data: await accounting().erpSettings(groupOf(context)) }),
+    );
+
+    router.put(
+      '/settings/:group',
+      createMiddleware(async (context, next) => {
+        if (
+          !(await authzOf(context).can({ resource: SETTINGS, action: 'update' }))
+        )
+          throw new ApiError({
+            status: 'PERMISSION_DENIED',
+            reason: 'ACCOUNTING_SETTINGS_FORBIDDEN',
+            domain: 'accounting',
+            message: `Needs ${ACCOUNTING_SETTINGS.id} update.`,
+          });
+        await next();
+      }),
+      describeRoute({
+        tags,
+        summary: 'Save System, Selling, Buying or Stock Settings',
+        description:
+          'The fields sent change, the rest stay. A choice must be one of its options and a link must name a record that is on (400 `ACCOUNTING_ERP_SETTINGS_*`). Written to the audit trail. Needs `accounting.settings` update.',
+        operationId: 'updateErpSettings',
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.unknown())),
+          ...errors,
+        },
+      }),
+      async (context) => {
+        const group = groupOf(context);
+        const parsed = INPUTS[group].safeParse(await context.req.json());
+        if (!parsed.success)
+          throw new ApiError({
+            status: 'INVALID_ARGUMENT',
+            reason: 'INVALID_BODY',
+            domain: 'settings',
+            message: parsed.error.issues[0]?.message ?? 'The body is not valid.',
+          });
+        const principal = authzOf(context).identity.principal;
+        if (principal.type !== 'user')
+          throw new ApiError({
+            status: 'PERMISSION_DENIED',
+            reason: 'USER_REQUIRED',
+            domain: 'settings',
+            message: 'Settings are changed by people.',
+          });
+        const saved = await translate(() =>
+          accounting().updateErpSettings(
+            group,
+            principal.id,
+            parsed.data as Record<string, unknown>,
+          ),
+        );
+        return context.json({ data: saved });
+      },
+    );
+
+    return router;
+  });

@@ -32,6 +32,7 @@ import * as accountingB16Ui from './accounting-b16-ui/vi-VN.js';
 import * as accountingB16P2 from './accounting-b16-p2/vi-VN.js';
 import * as accountingAddE2 from './accounting-add-e2/vi-VN.js';
 import * as accountingPeriod from './accounting-period/vi-VN.js';
+import { generalSettings } from './general-settings/vi-VN.js';
 import * as accountingDoc from './accounting-doc/vi-VN.js';
 import * as accountingInvoice from './accounting-invoice/vi-VN.js';
 import * as accountingOpening from './accounting-opening/vi-VN.js';
@@ -836,6 +837,7 @@ const viVN: AppResource = {
       },
     },
   },
+  generalSettings,
   catalogs: {
     ...catalogWords,
     ...accountingB16Ui.catalogWords,
@@ -1884,8 +1886,10 @@ const viVN: AppResource = {
       ACCOUNTING_JE_MULTI_CURRENCY:
         'Tài khoản ngoại tệ chưa dùng được ở giai đoạn này.',
       ACCOUNTING_JE_BOTH_SIDES: 'Một dòng không được vừa Nợ vừa Có.',
-      ACCOUNTING_SETTINGS_ROUNDING_METHOD:
-        'Cách làm tròn phải là bankers hoặc commercial.',
+      ACCOUNTING_ERP_SETTINGS_INVALID: 'Giá trị không hợp lệ.',
+      ACCOUNTING_ERP_SETTINGS_REQUIRED: 'Cài đặt này bắt buộc.',
+      ACCOUNTING_ERP_SETTINGS_LINK_NOT_FOUND: 'Bản ghi không tồn tại hoặc đã bị tắt.',
+      ACCOUNTING_ERP_SETTINGS_LINK_NOT_ALLOWED: 'Không dùng được bản ghi này cho cài đặt này.',
       ACCOUNTING_PE_PAYMENT_TYPE_INVALID:
         'Loại thanh toán phải là thu tiền, chi tiền hoặc chuyển tiền nội bộ.',
       ACCOUNTING_PE_PARTY_REQUIRED:

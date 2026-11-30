@@ -24,7 +24,9 @@ export {
 export {
   DEFAULT_NUMBER_FORMAT_DECIMALS,
   NUMBER_FORMAT_DECIMALS,
+  currencyPrecision,
   numberFormatDecimals,
+  type PrecisionSettings,
 } from './number-format.ts';
 export { moneyInWords, wholeNumberInWords } from './money-words.ts';
 export { calculateInvoice, getItemTaxMap, VND_PRECISION } from './totals.ts';

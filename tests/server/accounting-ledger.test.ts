@@ -351,10 +351,13 @@ const dayText = (value: unknown) =>
     : String(value).slice(0, 10);
 const flag = (value: unknown) => value === true || value === 1;
 
-async function setting(app: Application, name: string, value: boolean) {
-  await app.container
-    .resolve(accountingServiceToken)
-    .updateSettings((await world2(app)).adminId, { [name]: value } as never);
+async function setting(app: Application, name: string, value: boolean | string) {
+  const service = app.container.resolve(accountingServiceToken);
+  const userId = (await world2(app)).adminId;
+  // The rounding method is a field of System Settings (ERPNext `System Settings.rounding_method`), the rest of Accounts Settings.
+  if (name === 'roundingMethod')
+    await service.updateErpSettings('system', userId, { [name]: value });
+  else await service.updateSettings(userId, { [name]: value } as never);
 }
 let lastWorld: World | undefined;
 const world2 = async (_app: Application): Promise<World> => lastWorld!;
@@ -464,7 +467,7 @@ test('with the immutable ledger on, cancel keeps the entries live and adds rever
   }
 });
 
-test('the rounding method of Accounts Settings decides how a half unit is posted', async ({
+test('the rounding method of System Settings decides how a half unit is posted', async ({
   app,
   testApp,
 }) => {
