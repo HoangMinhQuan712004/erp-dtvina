@@ -223,7 +223,12 @@ export function RunResult({
         <ReadTable
           tableId='accounting.deferred.run.bookings'
           rows={run.bookings}
-          columns={bookingColumns}
+          columns={
+            // Booked straight to the ledger there is no journal entry: the column would be empty on every row.
+            run.bookings.some((booking) => booking.journalEntryId)
+              ? bookingColumns
+              : bookingColumns.filter((column) => column.id !== 'journal')
+          }
           rowId={(booking, index) =>
             `${booking.voucherId}-${booking.periodStart}-${index}`
           }

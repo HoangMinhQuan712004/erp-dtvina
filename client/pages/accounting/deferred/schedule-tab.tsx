@@ -112,7 +112,7 @@ function ScheduleSection({
   const textOf = (type: string, id: string | null): string =>
     id ? (texts.get(`${type}:${id}`) ?? '') : '';
 
-  const columns: readonly ReadColumn<PeriodLine>[] = [
+  const allColumns: readonly ReadColumn<PeriodLine>[] = [
     {
       id: 'period',
       header: t('accounting.deferred.schedule.period'),
@@ -178,6 +178,10 @@ function ScheduleSection({
       autoHide: 3,
     },
   ];
+  // A period booked straight to the ledger has no journal entry: when no period has one the column would be empty on every row.
+  const columns = lines.some((line) => line.journalEntryId)
+    ? allColumns
+    : allColumns.filter((column) => column.id !== 'journal');
   const account = textOf('account', row.holdingAccount);
   const heading = row.itemName || t('accounting.deferred.schedule.row', { number: index + 1 });
   const stopped = Boolean(row.serviceStopDate);

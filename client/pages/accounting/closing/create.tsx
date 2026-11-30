@@ -221,7 +221,7 @@ function CreateForm({
       className={DRAWER_WIDTH.invoice}
     >
       <div
-        className='flex min-h-full flex-col'
+        className='@container/overlay flex min-h-full flex-col'
         data-slot='closing-create-drawer'
       >
         {leave.dialog}
@@ -229,20 +229,21 @@ function CreateForm({
           eyebrow={t('accountingClosing.new')}
           title={title}
         />
+        {/* Outside the fieldset: a sibling above the document frame inside a `<fieldset>` flex column left the frame no height. */}
+        {failure ? (
+          <div className='px-3 pt-3 @min-[40rem]/overlay:px-6'>
+            <Alert variant='destructive'>
+              <CircleAlert />
+              <AlertTitle>{failure}</AlertTitle>
+            </Alert>
+          </div>
+        ) : null}
         <fieldset
           ref={rootRef}
           disabled={busy}
           onKeyDown={onKeyDown}
           className='@container/overlay flex min-h-0 min-w-0 flex-1 flex-col'
         >
-          {failure ? (
-            <div className='px-3 pt-3 @min-[40rem]/overlay:px-6'>
-              <Alert variant='destructive'>
-                <CircleAlert />
-                <AlertTitle>{failure}</AlertTitle>
-              </Alert>
-            </div>
-          ) : null}
           {description && draft ? (
             <ClosingFields
               description={description}

@@ -407,10 +407,15 @@ describe("a document's record drawer", () => {
         within(head).getByRole('button', { name: enUS.drawer.expand }),
       ),
     ).toBe(true);
-    expect(
+    // The × has its own column after the actions (`record-header-close`), so the actions can drop to their own row on a phone.
+    const closeColumn = head.querySelector('[data-slot="record-header-close"]');
+    expect(closeColumn).toBe(
       head.querySelector('[data-slot="record-header-actions"]')
-        ?.lastElementChild,
-    ).toHaveAccessibleName(close);
+        ?.nextElementSibling,
+    );
+    expect(within(closeColumn as HTMLElement).getByRole('button')).toHaveAccessibleName(
+      close,
+    );
     // The drawer's own head is only read out.
     expect(
       drawer.querySelector('[data-slot="route-overlay-header"]'),
