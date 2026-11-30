@@ -67,8 +67,8 @@ async function validateScrap(
  * `scrap_asset` (depreciation.py:375). The schedule is planned again up to the day, the depreciation up to it is booked (the entries of
  * B20-2, in the name of the caller), then one Asset Disposal journal entry: Có the fixed-asset account (the cost), Nợ the accumulated
  * depreciation, Nợ the loss account (the value left; decision 1 of the coordinator splits what ERPNext nets into one disposal account).
- * ERPNext runs it in one transaction; the entries here are made by the document service in their own, so a failure after the
- * schedule moved puts the schedule back.
+ * It all runs in ONE transaction, as ERPNext's does: the entries are made by the document service joined to it
+ * (`DocumentService.join`), so a failure anywhere puts the card, its schedule and the entries back together and nothing is undone by hand.
  */
 export async function scrapAsset(
   deps: ScrapDeps,
@@ -84,19 +84,18 @@ export async function scrapAsset(
       'ACCOUNTING_ASSET_DISPOSAL_ACCOUNTS_MISSING',
       'Please set the loss account on asset disposal in the company.',
     );
-  await connection.transaction(async (tx: DatabaseConnection) => {
-    await tx.query.updateTable('assets').set({ disposalDate: date }).where('id', '=', assetId).execute();
-    if (asset.calculateDepreciation)
-      await rescheduleDepreciation(
-        tx,
-        assetId,
-        `This schedule was created when Asset ${asset.number ?? assetId} was scrapped.`,
-        date,
-      );
-  });
-  try {
-    if (asset.calculateDepreciation) await bookByHand(deps, { asset: assetId, date });
-    const entry = await connection.transaction(async (tx: DatabaseConnection) => {
+  const journalEntry = await connection.transaction((tx: DatabaseConnection) =>
+    deps.documents().join(tx, async () => {
+      await tx.query.updateTable('assets').set({ disposalDate: date }).where('id', '=', assetId).execute();
+      if (asset.calculateDepreciation) {
+        await rescheduleDepreciation(
+          tx,
+          assetId,
+          `This schedule was created when Asset ${asset.number ?? assetId} was scrapped.`,
+          date,
+        );
+        await bookByHand(deps, { asset: assetId, date });
+      }
       const fresh = (await readAsset(tx, assetId))!;
       const { gross, value } = await disposalValues(tx, fresh, fresh.defaultFinanceBook, 0);
       const precision = precisionOf(company.defaultCurrency);
@@ -133,30 +132,17 @@ export async function scrapAsset(
             debitInAccountCurrency: value,
           },
         });
-      return { lines, number: fresh.number ?? assetId };
-    });
-    {
-      // The entry is made by the document service in its own transaction, so it is made after the one that read the card.
-      const journalEntry = await created(deps, entry.number, date, entry.lines);
-      await connection.transaction(async (tx: DatabaseConnection) => {
-        await tx.query
-          .updateTable('assets')
-          .set({ journalEntryForScrap: journalEntry })
-          .where('id', '=', assetId)
-          .execute();
-        await refreshAsset(tx, assetId);
-      });
-      return { journalEntry };
-    }
-  } catch (error) {
-    await connection.transaction(async (tx: DatabaseConnection) => {
-      await tx.query.updateTable('assets').set({ disposalDate: null }).where('id', '=', assetId).execute();
-      if (asset.calculateDepreciation)
-        await rescheduleDepreciation(tx, assetId, 'The scrap of the asset did not complete.', null);
+      const entry = await created(deps, fresh.number ?? assetId, date, lines);
+      await tx.query
+        .updateTable('assets')
+        .set({ journalEntryForScrap: entry })
+        .where('id', '=', assetId)
+        .execute();
       await refreshAsset(tx, assetId);
-    });
-    throw error;
-  }
+      return entry;
+    }),
+  );
+  return { journalEntry };
 }
 
 /** Makes and approves the Asset Disposal entry, in the caller's name. */

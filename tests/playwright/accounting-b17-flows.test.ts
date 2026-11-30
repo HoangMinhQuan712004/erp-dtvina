@@ -126,6 +126,8 @@ async function approve(page: Page): Promise<void> {
     .waitFor({ state: 'detached', timeout: 12_000 })
     .catch(() => undefined);
   await page.getByRole('button', { name: 'Xác nhận', exact: true }).first().click();
+  // Approving is permanent, so a confirm box ("Duyệt vĩnh viễn …?") asks once more (khung-1b).
+  await page.getByRole('alertdialog').getByRole('button', { name: /^Duyệt/u }).click({ timeout: 8000 });
   // A revaluation posts nothing itself (its journals come from "Tạo phiếu"), so it has no "Ghi sổ" step.
   const post = page.getByRole('button', { name: 'Ghi sổ', exact: true });
   if (await post.waitFor({ timeout: 4000 }).then(() => true, () => false)) await post.click();

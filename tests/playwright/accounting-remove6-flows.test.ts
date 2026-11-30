@@ -115,8 +115,6 @@ interface Made {
   readonly id: string;
 }
 const made: Made[] = [];
-const idOfUrl = (page: Page): string =>
-  new URL(page.url()).pathname.split('/').filter(Boolean).pop()!;
 async function statusOf(page: Page, { type, id }: Made): Promise<string> {
   const response = await page.request.get(
     `${applicationUrl}/api/documents/${type}/records/${id}/process`,
@@ -142,54 +140,6 @@ async function press(target: Locator, touch: boolean): Promise<void> {
   if (touch) await target.tap();
   else await target.click();
 }
-async function typeInto(
-  page: Page,
-  text: string,
-  touch: boolean,
-): Promise<void> {
-  if (!touch) {
-    await page.keyboard.type(text);
-    return;
-  }
-  const handle = await page.evaluateHandle(() => {
-    const boxes = [
-      ...document.querySelectorAll<HTMLInputElement>('input'),
-    ].filter((input) => {
-      const rect = input.getBoundingClientRect();
-      if (
-        rect.width === 0 ||
-        rect.height === 0 ||
-        input.closest('[data-doc-field]') !== null ||
-        input.type === 'hidden'
-      )
-        return false;
-      const top = document.elementFromPoint(
-        rect.x + rect.width / 2,
-        rect.y + rect.height / 2,
-      );
-      return top === input || input.contains(top);
-    });
-    return boxes.at(-1) ?? null;
-  });
-  const box = handle.asElement();
-  if (!box) throw new Error('The picker has no search box');
-  await box.tap();
-  await box.fill(text);
-}
-async function pickFrom(
-  page: Page,
-  opener: Locator,
-  searchText: string,
-  option: RegExp | string,
-  touch: boolean,
-) {
-  await press(opener, touch);
-  await typeInto(page, searchText, touch);
-  await press(page.getByRole('option', { name: option }).first(), touch);
-  await page.waitForTimeout(1200);
-}
-const escaped = (text: string): RegExp =>
-  new RegExp(text.replace(/[[\]().*+?^${}|\\]/gu, '\\$&'), 'u');
 
 const MARK = `[e2e] TSCĐ UB20-2 ${Date.now().toString(36).slice(-4)}`;
 let setup: {
@@ -355,8 +305,6 @@ async function makeCard(page: Page): Promise<Made> {
   return card;
 }
 
-const tabOf = (page: Page, name: RegExp): Locator =>
-  page.getByRole('tab', { name }).first();
 
 
 for (const phone of [false, true]) {
