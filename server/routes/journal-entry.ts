@@ -18,7 +18,7 @@ import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
 import { readCompany } from '../accounting/company.js';
-import { reversalInput } from '../accounting/journal-build.js';
+import { assertReversible, reversalInput } from '../accounting/journal-build.js';
 import { outstandingForWriteOff } from '../accounting/journal-fill.js';
 import {
   referenceChoices,
@@ -204,6 +204,33 @@ export const journalEntryRoutes: AppApiRouteContribution<Application> =
           message: `You may not ${action} ${JOURNAL_TYPE}.`,
         });
     };
+
+    router.get(
+      '/accounting/journalEntries/:id/reversalDraft',
+      auth.required(),
+      authz.middleware(),
+      describeRoute({
+        tags,
+        summary: 'The unsaved reversal of a journal entry',
+        description:
+          'What `reverse_journal_entry` opens (`make_reverse_journal_entry`): the values and lines of a new journal entry that reverses an approved one, Nợ and Có of every line swapped, `reversalOf` pointing back at it. Nothing is saved; the person saves the form. 400 `ACCOUNTING_JE_REVERSAL_*` when the entry is not approved, is itself a reversal, or already has one. Needs create on the journal entry type and view of this entry.',
+        operationId: 'getJournalReversalDraft',
+        responses: {
+          '200': dataResponse(z.object({}).passthrough()),
+          ...errors,
+        },
+      }),
+      apiValidator('param', Params),
+      async (context) => {
+        const { id } = context.req.valid('param');
+        await may(context, 'create');
+        const { header, rows } = await read(context, id);
+        await translate(() =>
+          assertReversible(database().connection(), id, false),
+        );
+        return context.json({ data: reversalInput(header, rows) });
+      },
+    );
 
     router.post(
       '/accounting/journalEntries/:id/reverse',

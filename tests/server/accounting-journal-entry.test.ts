@@ -857,6 +857,75 @@ test('an approved entry has one reversal, and a reversal is not reversed again',
   expect(reasonOf(forged)).toBe('ACCOUNTING_JE_REVERSAL_EXISTS');
 });
 
+test('the reversal draft is read and saved nothing; the saved form is the entry\'s one reversal', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const original = await approved(w, [
+    { account: w.acc['111'], debit: 321 },
+    { account: w.acc['51'], credit: 321 },
+  ]);
+  const draft = await make(w, pair(w, 4));
+  const refused = await call(
+    w.admin,
+    `/accounting/journalEntries/${draft.body.data!.id}/reversalDraft`,
+  );
+  expect(reasonOf(refused)).toBe('ACCOUNTING_JE_REVERSAL_SOURCE_NOT_APPROVED');
+  const before = (
+    await connectionOf(app)
+      .query.selectFrom('journalEntries')
+      .select('id')
+      .execute<Record<string, unknown>>()
+  ).length;
+  const read = await call(
+    w.admin,
+    `/accounting/journalEntries/${original}/reversalDraft`,
+  );
+  expect(read.status).toBe(200);
+  const data = read.body.data as unknown as {
+    values: Record<string, unknown>;
+    lines: { accounts: { values: Record<string, unknown> }[] };
+  };
+  expect(data.values.reversalOf).toBe(original);
+  expect(
+    data.lines.accounts.map((l) => [
+      amount(l.values.debitInAccountCurrency),
+      amount(l.values.creditInAccountCurrency),
+    ]),
+  ).toEqual([
+    [0, 321],
+    [321, 0],
+  ]);
+  // Nothing was saved by reading it.
+  expect(
+    (
+      await connectionOf(app)
+        .query.selectFrom('journalEntries')
+        .select('id')
+        .execute<Record<string, unknown>>()
+    ).length,
+  ).toBe(before);
+  // The person saves the form: the one reversal exists, and a second draft is refused.
+  const saved = await call(
+    w.admin,
+    '/documents/journalEntry/records',
+    send({
+      values: { ...data.values, postingDate: '2026-06-20' },
+      lines: { accounts: data.lines.accounts },
+    }),
+  );
+  expect(saved.status).toBe(201);
+  expect(
+    reasonOf(
+      await call(
+        w.admin,
+        `/accounting/journalEntries/${original}/reversalDraft`,
+      ),
+    ),
+  ).toBe('ACCOUNTING_JE_REVERSAL_EXISTS');
+});
+
 test('an entry of more than 100 lines waits as pending and the background follow-up posts it once', async ({
   app,
   testApp,

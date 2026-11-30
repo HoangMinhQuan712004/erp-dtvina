@@ -120,11 +120,13 @@ async function storedRows(tx: DatabaseConnection, id: string): Promise<Row[]> {
  * original is itself a reversal (cancel it instead) or already has a reversal. The original's row is locked (through the
  * document registry, in key order) so two reversals made at once meet here, and the second finds the first.
  */
-async function assertReversible(
+export async function assertReversible(
   tx: DatabaseConnection,
   sourceId: string,
+  lock = true,
 ): Promise<void> {
-  await lockEntries(tx, [docKey(JOURNAL_TYPE, sourceId)]);
+  // The draft that opens before it is saved only looks (`lock` false); the save checks again, locked.
+  if (lock) await lockEntries(tx, [docKey(JOURNAL_TYPE, sourceId)]);
   const source = await tx.query
     .selectFrom(JOURNAL_COLLECTION)
     .select(['id', 'status', 'reversalOf', 'number'])

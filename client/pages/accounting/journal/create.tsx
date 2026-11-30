@@ -84,6 +84,7 @@ function CreateForm({
   const [params] = useSearchParams();
   const [search] = useState(() => {
     const kept = new URLSearchParams(params);
+    kept.delete('reverse');
     return kept.size ? `?${kept}` : '';
   });
   const links = useCatalogLinks('accounting');
@@ -98,9 +99,59 @@ function CreateForm({
   const [quick, setQuick] = useState(false);
   const savedRef = useRef(false);
 
+  // "Đảo bút toán" opens this form with the lines of the entry swapped and nothing saved (`reverse_journal_entry`,
+  // journal_entry.js:326-331): `?reverse=<id>`. The date is today, the form's own default.
+  const reverseId = params.get('reverse');
+  const [reversal, setReversal] = useState<
+    Record<string, unknown> | undefined
+  >();
+  const [reversalFailure, setReversalFailure] = useState<string>();
+  useEffect(() => {
+    if (!reverseId) return;
+    let live = true;
+    void api
+      .request<{
+        data: {
+          values: Record<string, unknown>;
+          lines: Record<string, { values: Record<string, unknown> }[]>;
+        };
+      }>({
+        path: `accounting/journalEntries/${encodeURIComponent(reverseId)}/reversalDraft`,
+      })
+      .then(({ data }) => {
+        if (!live) return;
+        setReversal({
+          ...data.values,
+          postingDate: today(),
+          lines: Object.fromEntries(
+            Object.entries(data.lines).map(([key, rows]) => [
+              key,
+              rows.map((row) => row.values),
+            ]),
+          ),
+        });
+      })
+      .catch((error: unknown) => {
+        if (!live) return;
+        const reason = (error as { reason?: string } | null)?.reason;
+        setReversalFailure(
+          t(`docs.errors.${reason}`, {
+            defaultValue: t('accountingDocument.reverse.failed'),
+          }),
+        );
+      });
+    return () => {
+      live = false;
+    };
+  }, [api, reverseId, t]);
+
   // The date starts as today; a form nobody has typed in is not "edited" for that.
   const initial = description
-    ? draftOf(description, undefined, { postingDate: today() })
+    ? reverseId
+      ? reversal
+        ? draftOf(description, reversal)
+        : undefined
+      : draftOf(description, undefined, { postingDate: today() })
     : undefined;
   const draft = typed ?? initial;
 
@@ -228,11 +279,11 @@ function CreateForm({
           title={title}
         />
         {/* Outside the fieldset: a sibling above the document frame inside a `<fieldset>` flex column left the frame no height. */}
-        {failure ? (
+        {failure || reversalFailure ? (
           <div className='px-3 pt-3 @min-[40rem]/overlay:px-6'>
             <Alert variant='destructive'>
               <CircleAlert />
-              <AlertTitle>{failure}</AlertTitle>
+              <AlertTitle>{failure ?? reversalFailure}</AlertTitle>
             </Alert>
           </div>
         ) : null}

@@ -1,4 +1,3 @@
-import { companyToday } from '#lib/company-day';
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { BookOpenText, Undo2 } from 'lucide-react';
@@ -298,7 +297,9 @@ function JournalRecord({ id }: { readonly id: string }): ReactElement {
   const [afterOpen, setAfterOpen] = useState(false);
   const [bundle, setBundle] = useState<RecordPageBundle>();
   const pageRef = useRef<RecordPageContextValue>(undefined);
-  const repeatItems = useRepeatMenu('journalEntry');
+  const repeat = useRepeatMenu('journalEntry', () =>
+    pageRef.current?.reload(),
+  );
   const dirty =
     description !== undefined &&
     edits !== undefined &&
@@ -451,44 +452,12 @@ function JournalRecord({ id }: { readonly id: string }): ReactElement {
   }
 
   // ---- "Đảo bút toán"
-  // reverse_journal_entry opens the mapped draft at once, with the form's own default date, today
-  // (journal_entry.js:326-331, mapper.py `make_reverse_journal_entry`): no question comes first.
-  async function reverse(): Promise<void> {
-    const path = `accounting/journalEntries/${encodeURIComponent(id)}/reverse`;
-    const body = { postingDate: companyToday() };
-    try {
-      // The operation key comes from the submission provider (a retried click makes one reversal, not two).
-      const data = await submission.run({ path, body }, (key, signal) =>
-        api
-          .request<{ data: { id: string } }>({
-            path,
-            method: 'POST',
-            json: body,
-            headers: { 'Idempotency-Key': key },
-            signal,
-          })
-          .then((answer) => answer.data),
-      );
-      if (!data) return;
-      announceDataChange({ scopes: [`documents/${JOURNAL_KEY}`] });
-      toaster.show({
-        type: 'success',
-        title: t('accountingDocument.reverse.done'),
-      });
-      await navigate({
-        pathname: `${listPath}/${encodeURIComponent(data.id)}`,
-        search: withoutRecordTab(search),
-      });
-    } catch (error) {
-      settleSubmission(submission, error);
-      const reason = (error as { reason?: string } | null)?.reason;
-      toaster.show({
-        type: 'error',
-        title: t(`docs.errors.${reason}`, {
-          defaultValue: t('accountingDocument.reverse.failed'),
-        }),
-      });
-    }
+  // reverse_journal_entry opens a new form already filled and not saved (journal_entry.js:326-331, mapper.py
+  // `make_reverse_journal_entry`): no question comes first, and the person saves it.
+  function reverse(): void {
+    const kept = new URLSearchParams(withoutRecordTab(search));
+    kept.set('reverse', id);
+    void navigate({ pathname: `${listPath}/new`, search: `?${kept}` });
   }
 
   const number = bundle ? textOf(bundle.record.number) : '';
@@ -594,7 +563,7 @@ function JournalRecord({ id }: { readonly id: string }): ReactElement {
                 },
               ]
             : []),
-          ...repeatItems(record),
+          ...repeat.items(record),
         ]}
         stateActions={({ bundle: current }) =>
           current.record.status === 'approved' && !afterOpen ? (
@@ -617,6 +586,7 @@ function JournalRecord({ id }: { readonly id: string }): ReactElement {
         onDiscard={() => setEdits(undefined)}
         watch={[`documents/${JOURNAL_KEY}`]}
       />
+      {repeat.dialog}
       <PostingConfirmDialog
         open={confirm !== undefined}
         number={number}
