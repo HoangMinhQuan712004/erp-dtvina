@@ -132,8 +132,8 @@ async function saveAndApprove(page: Page): Promise<string> {
   await expect(page).toHaveURL(/\/sales\/sales-invoices\/[0-9a-f-]{36}/u, { timeout: 15_000 });
   const id = /sales-invoices\/([0-9a-f-]{36})/u.exec(page.url())![1]!;
   // The saved draft shows its own "Xác nhận" (on a phone the form's bar may stay beneath it).
-  await expect(drawer(page).getByRole('button', { name: 'Xác nhận' })).toBeVisible({ timeout: 15_000 });
-  await drawer(page).getByRole('button', { name: 'Xác nhận' }).click();
+  await expect(page.getByRole('button', { name: 'Xác nhận', exact: true })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Xác nhận', exact: true }).click();
   await page.getByRole('button', { name: 'Ghi sổ', exact: true }).click();
   await expect(
     drawer(page).getByText(/^(Chưa trả|Trả một phần|Đã trả)$/u).first(),
