@@ -27,6 +27,8 @@ export interface StatementColumn {
   readonly label: string;
   readonly from: string;
   readonly to: string;
+  /** Grouped by a dimension: the name of the value this column is for (ERPNext `dimension_value`). */
+  readonly dimension?: string;
 }
 
 export type StatementRowKind =
@@ -412,6 +414,18 @@ const months = (from: string, to: string): number =>
  * balance sheet (it is a balance at that day), and the two days otherwise.
  */
 export function columnTitle(
+  column: StatementColumn | EngineColumn,
+  options: {
+    readonly kind: StatementKind | 'asAt' | 'template';
+    readonly t: (key: string, values?: Record<string, unknown>) => string;
+  },
+): string {
+  const title = periodTitle(column, options);
+  const dimension = 'dimension' in column ? column.dimension : undefined;
+  return dimension ? `${dimension} - ${title}` : title;
+}
+
+function periodTitle(
   column: StatementColumn | EngineColumn,
   options: {
     readonly kind: StatementKind | 'asAt' | 'template';

@@ -77,7 +77,7 @@ async function yearOf(
 }
 
 /** The label of a value of a dimension: cost centres and projects have names; the other dimensions show the value. */
-async function labelsOf(
+export async function labelsOf(
   ctx: ReportContext,
   dimension: DimensionKey,
   values: readonly string[],
