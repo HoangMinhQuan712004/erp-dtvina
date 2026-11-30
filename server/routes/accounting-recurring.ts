@@ -20,7 +20,11 @@ import {
   fillFromTemplate,
   JOURNAL_TEMPLATE_TYPE,
 } from '../accounting/journal-template.js';
+import { todayOf } from '../accounting/invoice-build.js';
+import { dateText, flag, text } from '../accounting/records.js';
+import { billingHeatmap } from '../accounting/subscription-heatmap.js';
 import { subscriptionServiceToken } from '../accounting/subscription-service.js';
+import { cycleOf, type GenerateAt } from '../accounting/subscription.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
 import { callerOf, translate } from './documents.js';
@@ -331,6 +335,57 @@ export const accountingRecurringRoutes: AppApiRouteContribution<Application> =
       },
     );
 
+    /**
+     * The invoices of a subscription the caller may see (their own scope on the invoice type): the rows the "Hoá đơn" tab lists and the
+     * heatmap colours. An empty list when the caller has no view of the invoice type.
+     */
+    const subscriptionInvoices = async (
+      context: Context,
+      id: string,
+    ): Promise<Record<string, unknown>[]> => {
+      const caller = callerOf(context);
+      const documents = app.container.resolve(documentServiceToken);
+      const registry = app.container.resolve(documentRegistryToken);
+      const sub = await connection()
+        .query.selectFrom('subscriptions')
+        .select(['partyType'])
+        .where('id', '=', id)
+        .executeTakeFirst<Record<string, unknown>>();
+      const typeKey = sub?.partyType === 'supplier' ? 'purchaseInvoice' : 'salesInvoice';
+      const type = registry.get(typeKey);
+      if (!type || (await documents.roleScope(caller, type, 'view')) === false)
+        return [];
+      const found = await connection()
+        .query.selectFrom(type.collection)
+        .select([
+          'id',
+          'number',
+          'status',
+          'paymentStatus',
+          'postingDate',
+          'dueDate',
+          'fromDate',
+          'toDate',
+          'grandTotal',
+          'outstandingAmount',
+          'isReturn',
+          'returnAgainst',
+        ])
+        .where('subscription', '=', id)
+        .orderBy('fromDate', 'asc')
+        .execute<Record<string, unknown>>();
+      // Only what the caller's own scope on the invoice lets them see.
+      const rows: Record<string, unknown>[] = [];
+      for (const row of found)
+        try {
+          await documents.get(caller, typeKey, String(row.id));
+          rows.push(row);
+        } catch {
+          /* outside the caller's scope */
+        }
+      return rows;
+    };
+
     router.get(
       '/accounting/subscriptions/runs',
       auth.required(),
@@ -371,46 +426,75 @@ export const accountingRecurringRoutes: AppApiRouteContribution<Application> =
       async (context) => {
         const { id } = context.req.valid('param');
         await may(context, 'subscription', 'view', id);
-        const caller = callerOf(context);
-        const documents = app.container.resolve(documentServiceToken);
-        const registry = app.container.resolve(documentRegistryToken);
+        return context.json({ data: await subscriptionInvoices(context, id) });
+      },
+    );
+
+    router.get(
+      '/accounting/subscriptions/:id/heatmap',
+      auth.required(),
+      authz.middleware(),
+      describeRoute({
+        tags,
+        summary: 'The billing heatmap of a subscription',
+        description:
+          '`get_billing_heatmap`: one cell for each day of twelve months from the first day of the month the subscription starts in, with the state of the billing period the day falls in (`paid`, `unpaid`, `overdue`, `cancelled`, `refunded` or `planned`), the invoice and its amount. Needs view of the subscription and of the invoice type.',
+        operationId: 'subscriptionHeatmap',
+        responses: { '200': dataResponse(z.array(Row)), ...errors },
+      }),
+      apiValidator('param', Id),
+      async (context) => {
+        const { id } = context.req.valid('param');
+        await may(context, 'subscription', 'view', id);
         const sub = await connection()
           .query.selectFrom('subscriptions')
-          .select(['partyType'])
+          .selectAll()
           .where('id', '=', id)
           .executeTakeFirst<Record<string, unknown>>();
-        const typeKey = sub?.partyType === 'supplier' ? 'purchaseInvoice' : 'salesInvoice';
-        const type = registry.get(typeKey);
-        if (!type || (await documents.roleScope(caller, type, 'view')) === false)
-          return context.json({ data: [] });
-        const found = await connection()
-          .query.selectFrom(type.collection)
-          .select([
-            'id',
-            'number',
-            'status',
-            'paymentStatus',
-            'postingDate',
-            'dueDate',
-            'fromDate',
-            'toDate',
-            'grandTotal',
-            'outstandingAmount',
-            'isReturn',
-          ])
-          .where('subscription', '=', id)
-          .orderBy('fromDate', 'asc')
+        if (!sub) throw new ApiError(404, 'NOT_FOUND', 'The subscription was not found.');
+        const plans = await connection()
+          .query.selectFrom('subscriptionPlanDetails')
+          .select(['plan'])
+          .where('documentId', '=', id)
           .execute<Record<string, unknown>>();
-        // Only what the caller's own scope on the invoice lets them see.
-        const rows: Record<string, unknown>[] = [];
-        for (const row of found)
-          try {
-            await documents.get(caller, typeKey, String(row.id));
-            rows.push(row);
-          } catch {
-            /* outside the caller's scope */
-          }
-        return context.json({ data: rows });
+        const planRows = plans.length
+          ? await connection()
+              .query.selectFrom('subscriptionPlans')
+              .select(['billingInterval', 'billingIntervalCount'])
+              .where('id', 'in', plans.map((line) => String(line.plan)))
+              .execute<Record<string, unknown>>()
+          : [];
+        const invoices = (await subscriptionInvoices(context, id)).map(
+          (row) => ({
+            id: String(row.id),
+            fromDate: dateText(row.fromDate) ?? null,
+            toDate: dateText(row.toDate) ?? null,
+            lifecycle: text(row.status) ?? '',
+            paymentStatus: text(row.paymentStatus) ?? null,
+            dueDate: dateText(row.dueDate) ?? null,
+            grandTotal: Number(row.grandTotal ?? 0),
+            isReturn: flag(row.isReturn),
+            returnAgainst: text(row.returnAgainst) ?? null,
+          }),
+        );
+        const today = todayOf();
+        const cells = billingHeatmap(
+          {
+            startDate: dateText(sub.startDate) ?? '',
+            endDate: dateText(sub.endDate) ?? null,
+            trialPeriodStart: dateText(sub.trialPeriodStart) ?? null,
+            trialPeriodEnd: dateText(sub.trialPeriodEnd) ?? null,
+            nextBillingPeriodStart: dateText(sub.nextBillingPeriodStart) ?? null,
+            nextBillingPeriodEnd: dateText(sub.nextBillingPeriodEnd) ?? null,
+            followCalendarMonths: flag(sub.followCalendarMonths),
+            generateInvoiceAt: String(sub.generateInvoiceAt) as GenerateAt,
+            numberOfDays: Number(sub.numberOfDays ?? 0),
+          },
+          cycleOf(planRows as never),
+          invoices,
+          today,
+        );
+        return context.json({ data: cells });
       },
     );
 

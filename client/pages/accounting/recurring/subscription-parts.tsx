@@ -36,6 +36,7 @@ import { dayText } from '#lib/day-text';
 
 import { formatAmount } from '../../catalogs/form-model.js';
 import { useCatalogLinks } from '../../catalogs/links.js';
+import { BillingHeatmap } from './billing-heatmap.js';
 import { ReadTable, type ReadColumn } from './read-table.js';
 
 const str = (value: unknown): string =>
@@ -377,7 +378,13 @@ function InvoicesTab({
     },
   ];
   return (
-    <div data-slot='subscription-invoices'>
+    <div data-slot='subscription-invoices' className='flex flex-col gap-4'>
+      <BillingHeatmap
+        subscriptionId={String(record.id)}
+        startDate={str(record.startDate)}
+        endDate={str(record.endDate)}
+        invoiceNumbers={new Map((rows ?? []).map((row) => [row.id, row.number]))}
+      />
       <ReadTable
         tableId='accounting.subscription.invoices'
         rows={rows}

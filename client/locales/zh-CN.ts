@@ -3216,7 +3216,13 @@ const zhCN: AppResource = {
     bankTransactionRule: accountingB15.bankTransactionRule,
     bankAccountBalance: accountingB15.bankAccountBalance,
     financialReport: accountingB16.financialReport,
-    recurring: accountingB14Ui.recurring,
+    recurring: {
+      ...accountingB14Ui.recurring,
+      subscription: {
+        ...accountingB14Ui.recurring.subscription,
+        ...accountingAddE4.subscriptionHeatmap,
+      },
+    },
     journalEntryTemplate: accountingB14.journalEntryTemplate,
     autoRepeat: accountingB14.autoRepeat,
     subscriptionPlan: accountingB14.subscriptionPlan,
