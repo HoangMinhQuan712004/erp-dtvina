@@ -23,8 +23,6 @@ export const errors = {
     '账簿已由期末结转凭证关闭至该日期，不能添加或修改该日期及以前的分录。',
   ACCOUNTING_PERIOD_CLOSING_OPENING: '已结转期间后，不能再添加期初分录。',
   ACCOUNTING_IMMUTABLE_DELETE: '启用不可变总账后，不能删除已作废单据的分录。',
-  ACCOUNTING_IMMUTABLE_REPOST_DELETE:
-    '启用不可变总账后，重新过账不能删除已作废的分录。',
 };
 
 export const catalogType = '会计期间';

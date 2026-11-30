@@ -33,8 +33,6 @@ export const errors = {
     'Opening entries cannot be added once a period has been closed.',
   ACCOUNTING_IMMUTABLE_DELETE:
     'With the immutable ledger on, entries of a cancelled document cannot be deleted.',
-  ACCOUNTING_IMMUTABLE_REPOST_DELETE:
-    'With the immutable ledger on, cancelled entries cannot be deleted by a repost.',
 };
 
 export const catalogType = 'Accounting period';

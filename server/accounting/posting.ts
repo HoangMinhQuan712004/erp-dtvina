@@ -66,7 +66,6 @@ import {
   type PostingWarning,
 } from './posting-types.js';
 import { noticeStep } from '../documents/step-notices.js';
-import { assertCanDeleteCancelledEntries } from './immutable.js';
 import { exemptedRolesHeld } from './period.js';
 import { asString, dateText, flag, text } from './records.js';
 import { readSettings } from './settings.js';
@@ -1059,7 +1058,7 @@ export class PostingService implements PostingGate {
   /**
    * One voucher of a Repost Accounting Ledger (`repost_accounting_ledger.py` `repost`): with `deleteCancelledEntries` every
    * ledger row the voucher ever made (live or cancelled) is deleted and the voucher is posted again; without it the live rows are
-   * reversed (`make_gl_entries_on_cancel(from_repost=True)`) and posted again. An immutable ledger refuses the deleting form. The
+   * reversed (`make_gl_entries_on_cancel(from_repost=True)`) and posted again. The
    * posting date, freezing date, closed periods and every check of a posting apply to the new entries.
    */
   async repostVoucher(
@@ -1079,9 +1078,7 @@ export class PostingService implements PostingGate {
     if (text(record.postingStatus) !== 'posted' || record.status !== 'approved')
       return { status: 'unposted', entries: 0, paymentLedger: 0 };
     await assertNotDeferredInvoice(tx, type.key, request.id);
-    const { settings } = await this.declarations(tx);
     if (request.deleteCancelledEntries) {
-      assertCanDeleteCancelledEntries(settings);
       // A refusal of the new posting (closed period, freezing date) rolls this whole transaction back, the deletion with it.
       const oldPle = await livePleOf(tx, type.key, request.id);
       const touched = outstandingKeys(this.deps.registry, oldPle);

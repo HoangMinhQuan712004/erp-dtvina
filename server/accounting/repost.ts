@@ -14,7 +14,6 @@ import { defineDocumentType, docKey } from '../documents/registry.js';
 import type { DocumentRules } from '../documents/rules.js';
 import { lockEntries } from '../process/progress.js';
 import { AccountingError, type AccountingErrorReason } from './errors.js';
-import { assertCanDeleteCancelledEntries } from './immutable.js';
 import { lastClosedDate } from './period-closing.js';
 import type { PostingService } from './posting.js';
 import { dateText, text } from './records.js';
@@ -309,7 +308,6 @@ async function readVoucher(
 export async function validateAccountingRepost(
   tx: DatabaseConnection,
   registry: DocumentRegistry,
-  header: { readonly deleteCancelledEntries: boolean },
   rows: readonly VoucherRef[],
 ): Promise<Map<string, Found>> {
   if (!rows.length)
@@ -326,7 +324,6 @@ export async function validateAccountingRepost(
       { limit: MAX_VOUCHERS_PER_REPOST },
     );
   const settings = await readSettings(tx);
-  if (header.deleteCancelledEntries) assertCanDeleteCancelledEntries(settings);
   const allowed = new Set(repostTypesOf(settings.repostAllowedTypes));
   const found = new Map<string, Found>();
   const dates = new Map<string, string>();
@@ -401,11 +398,9 @@ export function repostAccountingLedgerRules(deps: {
     lines: async (context, change) => {
       const rows = change.lines?.vouchers;
       if (!rows) return;
-      const header = { ...(change.before ?? {}), ...change.values };
       const found = await validateAccountingRepost(
         context.tx,
         deps.registry,
-        { deleteCancelledEntries: header.deleteCancelledEntries === true },
         rows.map(refOf),
       );
       for (const row of rows) {
@@ -583,7 +578,6 @@ export class RepostService {
       (step.transition !== 'submit' && step.transition !== 'approve')
     )
       return;
-    const header = await oneRow(knex(kind.table).where('id', step.id).first());
     const rows = (
       await manyRows(
         knex(kind.rowsTable)
@@ -599,7 +593,6 @@ export class RepostService {
       await validateAccountingRepost(
         tx,
         this.deps.registry,
-        { deleteCancelledEntries: header?.delete_cancelled_entries === true || header?.delete_cancelled_entries === 1 },
         rows,
       );
     else if (!rows.length)

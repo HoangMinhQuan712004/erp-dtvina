@@ -155,20 +155,16 @@ test('deleting the cancelled entries leaves only the new ones; an immutable ledg
   await transition(w, 'repostAccountingLedger', keep.body.data.id, 'submit');
   await finish(app, 'repostAccountingLedger', keep.body.data.id);
   expect(await ledgerAll(app, id)).toHaveLength(6);
-  // Immutable ledger: deleting is refused when the draft is saved, reposting is not.
+  // Immutable ledger on: ERPNext (`repost_accounting_ledger.py:327`) does not look at it, so the deleting form still works.
   await setImmutable(app, true);
   try {
-    const refused = await draft(w, [['journalEntry', id]], {
+    const again = await draft(w, [['journalEntry', id]], {
       deleteCancelledEntries: true,
     });
-    expect(reasonOf(refused)).toBe('ACCOUNTING_IMMUTABLE_REPOST_DELETE');
-    const plain = await draft(w, [['journalEntry', id]]);
-    expect(plain.status).toBe(201);
-    await transition(w, 'repostAccountingLedger', plain.body.data.id, 'submit');
-    expect(await finish(app, 'repostAccountingLedger', plain.body.data.id)).toBe('completed');
-    expect(
-      (await ledgerAll(app, id)).filter((row) => !row.is_cancelled),
-    ).toHaveLength(2);
+    expect(again.status).toBe(201);
+    await transition(w, 'repostAccountingLedger', again.body.data.id, 'submit');
+    expect(await finish(app, 'repostAccountingLedger', again.body.data.id)).toBe('completed');
+    expect(await ledgerAll(app, id)).toHaveLength(2);
   } finally {
     await setImmutable(app, false);
   }

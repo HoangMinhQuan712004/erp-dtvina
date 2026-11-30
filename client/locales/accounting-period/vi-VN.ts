@@ -33,8 +33,6 @@ export const errors = {
     'Đã kết chuyển một kỳ thì không thêm được bút toán số dư đầu kỳ.',
   ACCOUNTING_IMMUTABLE_DELETE:
     'Khi bật sổ bất biến, không xoá được bút toán của chứng từ đã huỷ.',
-  ACCOUNTING_IMMUTABLE_REPOST_DELETE:
-    'Khi bật sổ bất biến, ghi sổ lại không được xoá các bút toán đã huỷ.',
 };
 
 export const catalogType = 'Kỳ kế toán';
