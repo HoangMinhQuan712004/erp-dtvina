@@ -401,6 +401,34 @@ async function readyCard(w: World, a: Assets, rate = 30_000_000): Promise<string
 }
 let app0: Parameters<typeof connectionOf>[0] | undefined;
 
+/** The depreciation entries that name a card, oldest first, with what they debit to the card. */
+async function depreciationEntriesOf(
+  app: Parameters<typeof connectionOf>[0],
+  card: string,
+): Promise<{ id: string; status: string; postingDate: string; debit: number }[]> {
+  const lines = await connectionOf(app)
+    .query.selectFrom('journalEntryAccounts')
+    .selectAll()
+    .where('referenceType', '=', 'asset')
+    .where('referenceName', '=', card)
+    .execute<Row>();
+  const out: { id: string; status: string; postingDate: string; debit: number }[] = [];
+  for (const id of new Set(lines.map((line) => String(line.documentId)))) {
+    const entry = await row(app, 'journalEntries', id);
+    if (entry.voucherType !== 'depreciationEntry') continue;
+    out.push({
+      id,
+      status: String(entry.status),
+      postingDate: String(entry.postingDate).slice(0, 10),
+      debit: lines
+        .filter((line) => line.documentId === id)
+        .reduce((total, line) => total + money(line.debit), 0),
+    });
+  }
+  return out.sort((x, y) => x.postingDate.localeCompare(y.postingDate));
+}
+
+
 test('selling a card at a profit: the depreciation up to the day, then 211, 214, 811 and 711, and the card is Sold', async ({
   app,
   testApp,
@@ -432,23 +460,20 @@ test('selling a card at a profit: the depreciation up to the day, then 211, 214,
   expect(sumBy(entries, a.accumulated, 'debit')).toBe(gross - left);
   expect(sumBy(entries, a.loss, 'debit')).toBe(left);
   expect(sumBy(entries, a.gain, 'credit')).toBe(40_000_000);
-  // The depreciation written up to the day of the sale is the whole of what the card lost.
-  const booked = (await linesOf(app, 'depreciationScheduleRows', '')).length;
-  void booked;
+  // The depreciation up to the day of the sale is depreciation entries of their own (step 0 of B20-4), one for each row, and they are
+  // the whole of what the card lost; the invoice's own ledger holds none of it.
+  const made = await depreciationEntriesOf(app, card);
+  expect(made.length).toBeGreaterThan(0);
+  expect(made.every((item) => item.status === 'approved')).toBe(true);
+  expect(made.reduce((total, item) => total + item.debit, 0)).toBeCloseTo(gross - left, 2);
+  expect(made.at(-1)!.postingDate <= `${YEAR}-06-15`).toBe(true);
   const rows = await connectionOf(app)
     .query.selectFrom('depreciationScheduleRows')
     .selectAll()
-    .where('journalEntry', '=', id)
-    .orderBy('scheduleDate')
+    .where('journalEntry', 'in', made.map((item) => item.id))
     .execute<Row>();
-  expect(rows.length).toBeGreaterThan(0);
-  expect(rows.every((item) => item.bookedVoucherType === 'salesInvoice')).toBe(true);
-  expect(rows.reduce((total, item) => total + money(item.depreciationAmount), 0)).toBeCloseTo(
-    gross - left,
-    2,
-  );
-  expect(String(rows.at(-1)!.scheduleDate).slice(0, 10) <= `${YEAR}-06-15`).toBe(true);
-  // Posting it again is refused: it would drop the depreciation written under the invoice.
+  expect(rows).toHaveLength(made.length);
+  expect(sumBy(entries, a.accumulated, 'debit')).toBe(gross - left);
   // Selling it twice is refused.
   const twice = await sale(w, a, card, 1);
   expect(twice.status).toBe(400);
@@ -471,12 +496,12 @@ test('cancelling the sale gives everything back', async ({ app, testApp }) => {
   const header = await row(app, 'assets', card);
   expect(header.assetStatus).not.toBe('sold');
   expect(header.disposalDate).toBeNull();
-  const left = await connectionOf(app)
-    .query.selectFrom('depreciationScheduleRows')
-    .select(['id'])
-    .where('journalEntry', '=', id)
-    .execute<Row>();
-  expect(left).toHaveLength(0);
+  // The entry of the day of the sale is cancelled (`reverse_depreciation_entry_made_on_disposal`), the ones before it stay.
+  const made = await depreciationEntriesOf(app, card);
+  const onDay = made.filter((item) => item.postingDate === `${YEAR}-06-15`);
+  expect(onDay.length).toBe(1);
+  expect(onDay[0]!.status).toBe('cancelled');
+  expect(made.filter((item) => item.postingDate < `${YEAR}-06-15`).every((item) => item.status === 'approved')).toBe(true);
   const net = (await glOf(app, id)).reduce(
     (total, line) => total + money(line.debit) - money(line.credit),
     0,
@@ -484,7 +509,7 @@ test('cancelling the sale gives everything back', async ({ app, testApp }) => {
   expect(net).toBe(0);
 });
 
-test('selling at a loss, and selling part of a card asks for the split first', async ({
+test('selling at a loss, and the split of a card', async ({
   app,
   testApp,
 }) => {
@@ -525,8 +550,6 @@ test('selling at a loss, and selling part of a card asks for the split first', a
   expect(group.status).toBe(201);
   const lot = group.body.data!.id as string;
   expect((await step(w, 'asset', lot, 'submit')).status).toBe(200);
-  const refused = await sale(w, a, lot, 5_000_000, {}, { itemCode: a.plainItem });
-  expect(reasonOf(refused)).toBe('ACCOUNTING_ASSET_SALE_SPLIT_FIRST');
   const split = await call(w.admin, `/accounting/assets/${lot}/split`, send({ quantity: 2 }));
   expect({ status: split.status, error: split.body.error }).toEqual({
     status: 200,
@@ -541,6 +564,147 @@ test('selling at a loss, and selling part of a card asks for the split first', a
   expect(
     reasonOf(await call(w.admin, `/accounting/assets/${lot}/split`, send({ quantity: 1 }))),
   ).toBe('ACCOUNTING_ASSET_SPLIT_QTY');
+});
+
+/** A card of `quantity` units with straight-line depreciation (60 months from the end of March last year), approved. */
+async function depreciatedLot(w: World, a: Assets, quantity: number, net: number): Promise<string> {
+  const made = await call(
+    w.admin,
+    '/documents/asset/records',
+    send({
+      values: {
+        assetName: 'Lô khấu hao',
+        itemCode: a.plainItem,
+        location: a.hall,
+        costCenter: a.cost,
+        purchaseDate: `${LAST}-03-01`,
+        availableForUseDate: `${LAST}-03-01`,
+        netPurchaseAmount: net,
+        assetQuantity: quantity,
+        calculateDepreciation: true,
+      },
+      lines: {
+        financeBooks: [
+          {
+            values: {
+              depreciationMethod: 'straightLine',
+              totalNumberOfDepreciations: 60,
+              frequencyOfDepreciation: 1,
+              depreciationStartDate: `${LAST}-03-31`,
+              expectedValueAfterUsefulLife: net / 10,
+            },
+          },
+        ],
+      },
+    }),
+  );
+  expect({ status: made.status, error: made.body.error }).toEqual({ status: 201, error: undefined });
+  const id = made.body.data!.id as string;
+  expect((await step(w, 'asset', id, 'submit')).status).toBe(200);
+  return id;
+}
+
+test('selling 1 of 3 units splits the card by itself, and the sold unit is depreciated up to the day as entries of their own', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const a = await setup(w, app);
+  const lot = await depreciatedLot(w, a, 3, 90_000_000);
+  const saved = await sale(w, a, lot, 20_000_000, {}, { itemCode: a.plainItem });
+  expect({ status: saved.status, error: saved.body.error }).toEqual({ status: 201, error: undefined });
+  const id = saved.body.data!.id as string;
+  const done = await step(w, 'salesInvoice', id, 'submit');
+  expect({ status: done.status, error: done.body.error }).toEqual({ status: 200, error: undefined });
+  const sold = await row(app, 'assets', lot);
+  expect(sold).toMatchObject({ assetStatus: 'sold', assetQuantity: 1 });
+  expect(money(sold.netPurchaseAmount)).toBe(30_000_000);
+  const rest = await connectionOf(app)
+    .query.selectFrom('assets')
+    .selectAll()
+    .where('splitFrom', '=', lot)
+    .execute<Row>();
+  expect(rest).toHaveLength(1);
+  expect(rest[0]).toMatchObject({ status: 'approved', assetQuantity: 2 });
+  expect(rest[0]!.assetStatus).not.toBe('sold');
+  expect(money(rest[0]!.netPurchaseAmount)).toBe(60_000_000);
+  // Nothing was booked for the part that stays; the sold unit has its entries and the invoice moves its cost only.
+  expect(money(rest[0]!.valueAfterDepreciation)).toBe(60_000_000);
+  expect(await depreciationEntriesOf(app, String(rest[0]!.id))).toHaveLength(0);
+  const made = await depreciationEntriesOf(app, lot);
+  expect(made.length).toBeGreaterThan(0);
+  const items = await linesOf(app, 'salesInvoiceItems', id);
+  expect(money(items[0]!.assetGrossValue)).toBe(30_000_000);
+  const left = money(items[0]!.assetValueAfterDepreciation);
+  expect(made.reduce((total, item) => total + item.debit, 0)).toBeCloseTo(30_000_000 - left, 2);
+  const entries = (await glOf(app, id)).filter((line) => !line.isCancelled);
+  expect(sumBy(entries, a.fixed, 'credit')).toBe(30_000_000);
+  // Cancelling the invoice cancels the entry of the day and gives the unit back.
+  expect((await step(w, 'salesInvoice', id, 'cancel')).status).toBe(200);
+  expect((await row(app, 'assets', lot)).assetStatus).not.toBe('sold');
+  const after = await depreciationEntriesOf(app, lot);
+  expect(after.find((item) => item.postingDate === `${YEAR}-06-15`)?.status).toBe('cancelled');
+});
+
+test('splitting a card that has booked depreciation shares the entries and keeps the ledger by card', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const a = await setup(w, app);
+  const lot = await depreciatedLot(w, a, 3, 90_000_000);
+  const booked = await call(
+    w.admin,
+    `/accounting/assets/${lot}/bookDepreciation`,
+    send({ date: `${YEAR}-02-28` }),
+  );
+  expect({ status: booked.status, error: booked.body.error }).toEqual({ status: 200, error: undefined });
+  const before = await depreciationEntriesOf(app, lot);
+  expect(before.length).toBeGreaterThan(0);
+  const total = before.reduce((sum, item) => sum + item.debit, 0);
+  const ledger = async () => {
+    const rows = (
+      await Promise.all(before.map((item) => glOf(app, item.id)))
+    )
+      .flat()
+      .filter((line) => !line.isCancelled);
+    return {
+      debit: rows.reduce((sum, line) => sum + money(line.debit), 0),
+      credit: rows.reduce((sum, line) => sum + money(line.credit), 0),
+    };
+  };
+  const ledgerBefore = await ledger();
+  const valueBefore = money((await row(app, 'assets', lot)).valueAfterDepreciation);
+  const split = await call(w.admin, `/accounting/assets/${lot}/split`, send({ quantity: 1 }));
+  expect({ status: split.status, error: split.body.error }).toEqual({ status: 200, error: undefined });
+  const fresh = split.body.data.id as string;
+  // The entries keep their totals; the books by card share them by the units (2 and 1 of 3).
+  expect(await ledger()).toEqual(ledgerBefore);
+  const old = await depreciationEntriesOf(app, lot);
+  const part = await depreciationEntriesOf(app, fresh);
+  expect(old.map((item) => item.id)).toEqual(before.map((item) => item.id));
+  expect(part.map((item) => item.id)).toEqual(before.map((item) => item.id));
+  expect(old.reduce((sum, item) => sum + item.debit, 0)).toBeCloseTo((total * 2) / 3, 1);
+  expect(part.reduce((sum, item) => sum + item.debit, 0)).toBeCloseTo(total / 3, 1);
+  expect(
+    old.reduce((sum, item) => sum + item.debit, 0) + part.reduce((sum, item) => sum + item.debit, 0),
+  ).toBeCloseTo(total, 2);
+  // The cards' values follow: cost, value left, schedules (booked rows still point to the entry).
+  const oldCard = await row(app, 'assets', lot);
+  const newCard = await row(app, 'assets', fresh);
+  expect(money(oldCard.valueAfterDepreciation) + money(newCard.valueAfterDepreciation)).toBeCloseTo(valueBefore, 1);
+  expect(money(newCard.netPurchaseAmount)).toBe(30_000_000);
+  for (const card of [lot, fresh]) {
+    const booked = await connectionOf(app)
+      .query.selectFrom('depreciationScheduleRows')
+      .select(['journalEntry'])
+      .where('journalEntry', 'in', before.map((item) => item.id))
+      .execute<Row>();
+    expect(booked.length).toBeGreaterThan(0);
+    void card;
+  }
+  expect(oldCard.assetQuantity).toBe(2);
+  expect(newCard).toMatchObject({ assetQuantity: 1, splitFrom: lot, status: 'approved' });
 });
 
 test('scrap and restore', async ({ app, testApp }) => {

@@ -112,6 +112,12 @@ export type { DocumentErrorReason, DocumentLineInput, DocumentLinesInput };
 /** What a person may see of one information group (data-scope.md: Ẩn, Xem, Xem và sửa). */
 export type GroupLevel = 'hidden' | 'view' | 'edit';
 
+/** What `DocumentService.useBeforeApproval` runs; the function it returns undoes its work. */
+export type BeforeApprovalHook = (
+  caller: DocumentCaller,
+  step: { readonly id: string },
+) => Promise<(() => Promise<void>) | void>;
+
 /** Told inside the deleting transaction that a document is gone (`DocumentService.onRemoved`). */
 export type DocumentRemovedHook = (
   tx: DatabaseConnection,
@@ -528,6 +534,24 @@ export class DocumentService {
   onRemoved(hook: DocumentRemovedHook): () => void {
     this.removedHooks.add(hook);
     return () => this.removedHooks.delete(hook);
+  }
+
+  private readonly beforeApprovals = new Map<string, BeforeApprovalHook[]>();
+
+  /**
+   * Runs `hook` before the step "Gửi duyệt" of a document of `typeKey` when that step approves it at once (no approval flow in the
+   * way), outside the step's transaction, in the caller's name. Documents the document service makes cannot be made inside another
+   * transaction (it opens its own and reads through the root connection first), so what a type must make before it is approved is
+   * made here. May return a function that undoes it, called when the step then fails. Returns the removal.
+   */
+  useBeforeApproval(typeKey: string, hook: BeforeApprovalHook): () => void {
+    const list = this.beforeApprovals.get(typeKey) ?? [];
+    list.push(hook);
+    this.beforeApprovals.set(typeKey, list);
+    return () => {
+      const at = list.indexOf(hook);
+      if (at >= 0) list.splice(at, 1);
+    };
   }
 
   private readonly rules = new Map<string, DocumentRules>();
@@ -3799,7 +3823,15 @@ export class DocumentService {
     // The lifecycle's own request id is the operation key when the caller gave none (submission.md: a lifecycle
     // action passes `requestId: key`), so its transition history agrees with the receipt.
     const requestId = options.requestId ?? call?.receipt.key;
-    return this.guarded(() =>
+    // What a type does before the step that approves it (`useBeforeApproval`), outside the step's transaction: a document made by the
+    // document service cannot join another transaction. A hook that changed something hands back how to undo it should the step fail.
+    const undo: (() => Promise<void>)[] = [];
+    if (transition === 'submit' && (target ?? 'approved') === 'approved')
+      for (const hook of this.beforeApprovals.get(type.key) ?? []) {
+        const back = await hook(caller, { id });
+        if (back) undo.push(back);
+      }
+    const fire = () =>
       transactionUnder(this.database.connection(), call, async (tx) => {
         const before = await this.forAction(tx, scopes, type, id, action);
         const record = await this.process.fire(tx, type, before, transition, {
@@ -3826,8 +3858,15 @@ export class DocumentService {
           status: String(record.status),
           lifecycleVersion: Number(record.lifecycleVersion ?? 0),
         };
-      }),
-    );
+      });
+    return this.guarded(async () => {
+      try {
+        return await fire();
+      } catch (error) {
+        for (const back of undo.reverse()) await back().catch(() => undefined);
+        throw error;
+      }
+    });
   }
 
   /** Current access to an action on a type, for a replay: the role must still give it (403 otherwise). */

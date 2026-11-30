@@ -101,7 +101,7 @@ export const errors = {
   ACCOUNTING_ASSET_SALE_ALREADY_SOLD: '该资产已出售。',
   ACCOUNTING_ASSET_SALE_BEFORE_DEPRECIATION: '出售日期不能早于最近一次折旧分录。',
   ACCOUNTING_ASSET_SALE_QTY: '出售数量超过资产数量。',
-  ACCOUNTING_ASSET_SALE_SPLIT_FIRST: '只出售部分数量:请先拆分资产,再出售该数量的资产。',
+  ACCOUNTING_ASSET_SALE_NOT_PREPARED: '出售前资产还有未计提的折旧或未拆分的部分:请直接从草稿审批发票,或先计提到出售日的折旧。',
   ACCOUNTING_ASSET_DISPOSAL_ACCOUNTS_MISSING: '请在公司中设置资产处置的收益、损失科目和折旧成本中心。',
   ACCOUNTING_ASSET_DISPOSAL_DATE_BEFORE_AVAILABLE: '处置日期不能早于可使用日期。',
   ACCOUNTING_ASSET_SCRAP_STATUS: '资产必须已提交,且未出售、报废或资本化。',
@@ -111,7 +111,6 @@ export const errors = {
   ACCOUNTING_ASSET_RESTORE_NOT_SCRAPPED: '资产未报废,无法恢复。',
   ACCOUNTING_ASSET_SPLIT_STATUS: '资产当前状态不能拆分。',
   ACCOUNTING_ASSET_SPLIT_QTY: '拆分数量必须大于0且小于资产数量。',
-  ACCOUNTING_ASSET_SPLIT_BOOKED: '已计提折旧的资产暂不能拆分。',
   ACCOUNTING_ASSET_NOT_FOUND: '找不到该资产。',
 };
 

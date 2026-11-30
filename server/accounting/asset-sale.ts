@@ -1,6 +1,14 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
-import { depreciationAccounts } from './asset-depreciation.js';
+import { bookByHand, depreciationAccounts, type DepreciationDeps } from './asset-depreciation.js';
+import { splitAsset } from './asset-split.js';
+import { lastDayOfMonth } from './asset-math.js';
+import { addMonths } from './date-math.js';
+import { companyToday } from './company-today.js';
+import { JOURNAL_COLLECTION, JOURNAL_TYPE } from './journal-types.js';
+import type { DocumentType } from '../documents/registry.js';
+import type { BeforeApprovalHook } from '../documents/service.js';
+import type { ProcessEngine } from '../process/engine.js';
 import {
   assetFactsOf,
   bookIndexOf,
@@ -31,10 +39,9 @@ import { dateText, flag, text } from './records.js';
  * - The entries of the disposal follow TT99 (coordinator's decision 1): the card's cost is credited to the fixed-asset account, the
  *   depreciation so far is debited to the accumulated-depreciation account, the value left is debited to 811 and the price (net of
  *   tax) is credited to 711. ERPNext books only the difference (`get_profit_gl_entries`) to one `disposal_account`.
- * - The depreciation up to the day of the sale is not a journal entry of its own (erp2 cannot make a document inside the invoice's
- *   transaction): its entries are written under the invoice's voucher the way the deferral runs of B19 are (`postDeferredEntries`),
- *   each on the date of its schedule row, and are reversed with the invoice. The schedule row's `journalEntry` holds the invoice and
- *   `bookedVoucherType` says so.
+ * - The depreciation up to the day of the sale is booked, as in ERPNext, as depreciation entries of their own (each row of the schedule
+ *   points to its entry; cancelling the invoice cancels the entry of the day of the sale). erp2 cannot make a document inside the
+ *   invoice's transaction, so they are made just before the step (`saleBeforeApproval`, `DocumentService.useBeforeApproval`).
  */
 
 type Row = Record<string, unknown>;
@@ -47,8 +54,6 @@ const fail = (
 ): never => {
   throw new AccountingError(reason, message, field, metadata);
 };
-
-export const SALES_BOOKED = 'salesInvoice';
 
 // ------------------------------------------------------------------------------------------------------------------ helpers
 
@@ -189,9 +194,8 @@ export async function applySalesAssetRow(input: {
       `Row #${index + 1}: Asset ${asset.number ?? assetId} is already sold.`,
       at,
     );
-  // `split_asset_based_on_sale_qty` (fixed_assets.py:105): more than the card holds is refused. Fewer is split by ERPNext inside the
-  // submit; erp2 cannot make a card inside the invoice's transaction, so the part that stays is split off first
-  // (`POST /accounting/assets/:id/split`) and the sale then takes the whole card.
+  // `split_asset_based_on_sale_qty` (fixed_assets.py:105): more than the card holds is refused; fewer is split when the invoice is
+  // approved (`saleBeforeApproval`).
   const sold = numberOf(row.qty ?? 1);
   const held = numberOf(asset.row.assetQuantity ?? 1) || 1;
   if (sold > held)
@@ -199,13 +203,6 @@ export async function applySalesAssetRow(input: {
       'ACCOUNTING_ASSET_SALE_QTY',
       `Sell quantity cannot exceed the asset quantity. Asset ${asset.number ?? assetId} has only ${held} item(s).`,
       `lines.items.${index}.qty`,
-    );
-  if (sold < held)
-    fail(
-      'ACCOUNTING_ASSET_SALE_SPLIT_FIRST',
-      `Row #${index + 1}: Asset ${asset.number ?? assetId} holds ${held} item(s) and ${sold} are sold: split the asset first.`,
-      `lines.items.${index}.qty`,
-      { held, sold },
     );
   // `_validate_sale_date`: not before the last depreciation entry.
   const last = await lastDepreciationDate(tx, assetId!);
@@ -307,10 +304,6 @@ export async function assetSaleLines(input: {
 
 // ----------------------------------------------------------------------------------------------------------------- the hooks
 
-export interface AssetSaleDeps {
-  readonly posting: () => PostingService;
-}
-
 async function saleRows(
   conn: DatabaseConnection,
   invoiceId: string,
@@ -343,9 +336,9 @@ async function disposalDateOf(
 }
 
 /**
- * Before the entries of a sale are built (`process_asset_depreciation` then `set_asset_disposal_values`, sales_invoice.py:476): the
- * schedule of each card is planned again up to the day of the sale (`depreciate_asset`), and the cost and the value left, after the
- * depreciation the sale books, are stored on the row. The depreciation itself is booked after the entries (`afterPost`).
+ * Before the entries of a sale are built (`set_asset_disposal_values`, sales_invoice.py:476): the cost and the value left, after the
+ * depreciation up to the sale, are stored on the row. The part that stays and the depreciation up to the day were made before the step
+ * (`saleBeforeApproval`); an invoice that reaches here without them (approved by another path than "Gửi duyệt") is refused.
  */
 export async function prepareSale(
   tx: DatabaseConnection,
@@ -353,37 +346,26 @@ export async function prepareSale(
   rows: readonly Row[],
 ): Promise<void> {
   const date = await disposalDateOf(tx, header);
-  const done = new Set<string>();
+  const isReturn = flag(header.isReturn);
   for (const row of rows) {
     if (!flag(row.isFixedAsset) || !text(row.asset)) continue;
     const assetId = String(row.asset);
     const asset = await readAsset(tx, assetId);
     if (!asset) continue;
-    // Several rows of one card: the card is planned once.
-    if (!flag(header.isReturn) && asset.calculateDepreciation && asset.assetStatus !== 'fullyDepreciated' && !done.has(assetId)) {
-      await rescheduleDepreciation(
-        tx,
-        assetId,
-        `This schedule was created when Asset ${asset.number ?? assetId} was sold through Sales Invoice ${text(header.number) ?? String(header.id)}.`,
-        date,
-      );
-      done.add(assetId);
+    if (!isReturn) {
+      const held = numberOf(asset.row.assetQuantity ?? 1) || 1;
+      const pending = asset.calculateDepreciation && asset.assetStatus !== 'fullyDepreciated'
+        ? await pendingRows(tx, assetId, date)
+        : [];
+      if (numberOf(row.qty ?? 1) < held || pending.length)
+        fail(
+          'ACCOUNTING_ASSET_SALE_NOT_PREPARED',
+          `Asset ${asset.number ?? assetId} must be split and depreciated up to ${date} before the sale.`,
+          undefined,
+          { held, pending: pending.length },
+        );
     }
-    const fresh = (await readAsset(tx, assetId))!;
-    const book = fresh.calculateDepreciation
-      ? await bookOf(tx, fresh, text(row.financeBook))
-      : undefined;
-    const bookStub = book
-      ? (await pendingRows(tx, assetId, date))
-          .filter((item) => item.bookId === book.id)
-          .reduce((sum, item) => sum + item.amount, 0)
-      : 0;
-    const values = await disposalValues(
-      tx,
-      fresh,
-      text(row.financeBook),
-      flag(header.isReturn) ? 0 : bookStub,
-    );
+    const values = await disposalValues(tx, asset, text(row.financeBook), 0);
     await tx.query
       .updateTable('salesInvoiceItems')
       .set({
@@ -397,100 +379,156 @@ export async function prepareSale(
   }
 }
 
+export interface AssetSaleDeps {
+  readonly engine: () => ProcessEngine;
+  readonly journalType: () => DocumentType;
+}
+
+export interface SaleApprovalDeps extends DepreciationDeps {
+  readonly posting: () => Pick<PostingService, 'repostVoucher'>;
+}
+
 /**
- * After the entries of a sale (`_depreciate_asset_on_sale`, `_update_asset`): the depreciation up to the day of the sale is written under
- * the invoice's voucher, one entry of each schedule row on its own date; the rows and the books take it; the card gets its disposal
- * date and, from it, the status Sold.
+ * What approving an invoice that sells a card needs before its step (`split_asset_based_on_sale_qty`, fixed_assets.py:105, and
+ * `depreciate_asset` calling `make_depreciation_entry`, depreciation.py:~230), in the name of the person who approves:
+ *
+ * - a card sold in part is split: the part that stays becomes a new approved card, the sold part is the card of the invoice;
+ * - the schedule is planned again up to the day of the sale and the depreciation up to it is booked as depreciation entries of their
+ *   own (each row of the schedule points to its entry), exactly as scrapping does.
+ *
+ * ERPNext does it inside the invoice's transaction. erp2's document service cannot make a document inside another transaction (it opens
+ * its own and reads through the root connection first: the entry made inside waits for the connection the invoice holds, and a
+ * pool of one stalls for the connection timeout), so it is made before the step. The function returned undoes the schedule and the
+ * entries when the step then fails; the split of a card is not undone (the card stays split, as after "Tách tài sản").
  */
-async function bookStub(
+export function saleBeforeApproval(deps: SaleApprovalDeps): BeforeApprovalHook {
+  return async (caller, step) => {
+    const connection = deps.database();
+    const invoice = await connection.query
+      .selectFrom('salesInvoices')
+      .selectAll()
+      .where('id', '=', step.id)
+      .executeTakeFirst<Row>();
+    if (!invoice || flag(invoice.isReturn)) return;
+    const rows = await saleRows(connection, step.id);
+    if (!rows.length) return;
+    const date = dateText(invoice.postingDate) ?? '';
+    const undo: (() => Promise<void>)[] = [];
+    const back = async (): Promise<void> => {
+      for (const action of undo.splice(0).reverse()) await action().catch(() => undefined);
+    };
+    const own = { ...deps, asCaller: caller };
+    const reason = `Sales Invoice ${text(invoice.number) ?? step.id} did not complete.`;
+    try {
+      const seen = new Set<string>();
+      for (const row of rows) {
+        const assetId = text(row.asset);
+        if (!assetId || seen.has(assetId)) continue;
+        seen.add(assetId);
+        let asset = await readAsset(connection, assetId);
+        if (!asset || asset.status !== 'approved' || asset.assetStatus === 'sold') continue;
+        const sold = rows
+          .filter((item) => text(item.asset) === assetId)
+          .reduce((sum, item) => sum + numberOf(item.qty ?? 1), 0);
+        const held = numberOf(asset.row.assetQuantity ?? 1) || 1;
+        if (sold > held) continue;
+        if (sold < held)
+          await splitAsset(
+            { database: deps.database, documents: deps.documents, posting: deps.posting, caller },
+            assetId,
+            held - sold,
+          );
+        asset = (await readAsset(connection, assetId))!;
+        if (!asset.calculateDepreciation || asset.assetStatus === 'fullyDepreciated') continue;
+        await connection.transaction((tx: DatabaseConnection) =>
+          rescheduleDepreciation(
+            tx,
+            assetId,
+            `This schedule was created when Asset ${asset.number ?? assetId} was sold through Sales Invoice ${text(invoice.number) ?? step.id}.`,
+            date,
+          ),
+        );
+        undo.push(() =>
+          connection.transaction((tx: DatabaseConnection) =>
+            rescheduleDepreciation(tx, assetId, reason, null),
+          ),
+        );
+        const { booked } = await bookByHand(own, { asset: assetId, date });
+        for (const entry of booked)
+          undo.push(() =>
+            deps
+              .documents()
+              .transition(caller, JOURNAL_TYPE, entry.journalEntry, 'cancel', { reason })
+              .then(() => undefined),
+          );
+      }
+    } catch (error) {
+      await back();
+      throw error;
+    }
+    return back;
+  };
+}
+
+/**
+ * `reverse_depreciation_entry_made_on_disposal` (depreciation.py:~500): the depreciation entry of the schedule row that falls on the day
+ * of the disposal goes (unless the disposal was made on that row's own date and it is not in the future), then the schedule is planned
+ * again as the card is. ERPNext makes a reversing entry; cancelling the entry gives the same ledger and hands the row back.
+ */
+async function giveBackDepreciation(
   deps: AssetSaleDeps,
   tx: DatabaseConnection,
-  invoice: Row,
-  step: { readonly actorId: string | null; readonly plan?: unknown } | undefined,
   assetId: string,
-  date: string,
+  disposal: string | null,
+  actorId: string | null,
+  reason: string,
 ): Promise<void> {
   const asset = await readAsset(tx, assetId);
-  if (!asset || !asset.calculateDepreciation) return;
-  const pending = await pendingRows(tx, assetId, date);
-  if (!pending.length) return;
-  const accounts = await depreciationAccounts(tx, asset);
-  const company = await readCompany(tx);
-  const centre = asset.costCenter ?? company.depreciationCostCenter;
-  const dimensions = ['dimension1', 'dimension2', 'dimension3', 'dimension4', 'dimension5'].map(
-    (name) => text(asset.row[name]),
-  );
-  const invoiceId = String(invoice.id);
-  for (const item of pending) {
-    const line = { costCenter: centre, voucherDetailNo: item.rowId, dimensions, remarks: `Depreciation up to the sale of ${asset.number ?? assetId}` };
-    await deps.posting().postDeferredEntries(tx, {
-      type: 'salesInvoice',
-      id: invoiceId,
-      bookingDate: item.scheduleDate,
-      lines: [
-        { account: accounts.debit, debit: item.amount, ...line },
-        { account: accounts.credit, credit: item.amount, ...line },
-      ],
-      actorId: step?.actorId ?? null,
-      plan: step?.plan as never,
-    });
-    await tx.query
-      .updateTable('depreciationScheduleRows')
-      .set({ journalEntry: invoiceId, bookedVoucherType: SALES_BOOKED })
-      .where('id', '=', item.rowId)
-      .execute();
-    const book = (await readBooks(tx, assetId)).find((candidate) => candidate.id === item.bookId);
-    if (book)
-      await tx.query
-        .updateTable('assetFinanceBooks')
-        .set({ valueAfterDepreciation: roundTo(numberOf(book.raw.valueAfterDepreciation) - item.amount, precisionOf(company.defaultCurrency)) })
-        .where('id', '=', item.bookId)
-        .execute();
+  if (!asset || !disposal || !asset.calculateDepreciation) return;
+  const books = await readBooks(tx, assetId);
+  for (const schedule of await readSchedules(tx, assetId, ['active'])) {
+    const book = books.find((item) => item.idx === schedule.financeBookId) ?? books[0];
+    const frequency = numberOf(book?.raw.frequencyOfDepreciation) || 1;
+    for (const [index, row] of schedule.rows.entries()) {
+      if (row.scheduleDate !== disposal || !row.journalEntry) continue;
+      if (
+        onOriginalDate(index, dateText(book?.raw.depreciationStartDate), frequency, disposal) &&
+        disposal <= companyToday()
+      )
+        continue;
+      const journal = await tx.query
+        .selectFrom(JOURNAL_COLLECTION)
+        .selectAll()
+        .where('id', '=', String(row.journalEntry))
+        .executeTakeFirst<Row>();
+      if (!journal || journal.status !== 'approved') continue;
+      await deps.engine().fire(tx, deps.journalType(), journal, 'cancel', {
+        actor: { id: actorId ?? '', system: true },
+        input: { reason },
+      });
+    }
   }
 }
 
-/** The rows a sale booked, given back (`reverse_depreciation_entry_made_on_disposal`): the entries went with the invoice's own reversal. */
-async function giveBackStub(
-  tx: DatabaseConnection,
-  invoiceId: string,
-  assetId: string,
-): Promise<void> {
-  const books = await readBooks(tx, assetId);
-  const company = await readCompany(tx);
-  const precision = precisionOf(company.defaultCurrency);
-  for (const schedule of await readSchedules(tx, assetId, ['active'])) {
-    const book = books.find((item) => item.idx === schedule.financeBookId);
-    for (const row of schedule.rows) {
-      if (row.journalEntry !== invoiceId) continue;
-      await tx.query
-        .updateTable('depreciationScheduleRows')
-        .set({ journalEntry: null, bookedVoucherType: null })
-        .where('id', '=', String(row.id))
-        .execute();
-      if (book)
-        await tx.query
-          .updateTable('assetFinanceBooks')
-          .set({
-            valueAfterDepreciation: roundTo(
-              numberOf(
-                (await readBooks(tx, assetId)).find((item) => item.id === book.id)?.raw.valueAfterDepreciation,
-              ) + numberOf(row.depreciationAmount),
-              precision,
-            ),
-          })
-          .where('id', '=', book.id)
-          .execute();
-    }
-  }
+/** `disposal_was_made_on_original_schedule_date` (depreciation.py:539). */
+export function onOriginalDate(
+  index: number,
+  start: string | null,
+  frequency: number,
+  disposal: string,
+): boolean {
+  if (!start) return false;
+  let original = addMonths(start, index * frequency);
+  if (lastDayOfMonth(start) === start) original = lastDayOfMonth(original);
+  return original === disposal;
 }
 
 /**
  * What approving and cancelling an invoice that sells a card do to the card.
  *
- * - Approved sale: the depreciation up to the sale is booked, the card gets its disposal date, so its status is Sold.
- * - Cancelled sale (`_restore_asset`, `_update_asset`): the rows the sale booked are given back, the schedule is planned again as it
- *   was (`reset_depreciation_schedule`), the disposal date goes, and the status is worked out again. The invoice's own reversal took the
- *   entries.
+ * - Approved sale: the card gets its disposal date, so its status is Sold (the depreciation up to the sale was booked before the step).
+ * - Cancelled sale (`_restore_asset`, `_update_asset`): the depreciation entry of the day of the sale is cancelled, the schedule is
+ *   planned again as it was (`reset_depreciation_schedule`), the disposal date goes, and the status is worked out again.
  * - A return of a sale is the same restoration, on its approval; cancelling a return is not supported.
  */
 export function assetSaleHooks(deps: AssetSaleDeps): InvoicePostingHooks {
@@ -520,15 +558,16 @@ export function assetSaleHooks(deps: AssetSaleDeps): InvoicePostingHooks {
         if (!assetId || seen.has(assetId)) continue;
         seen.add(assetId);
         if (isReturn) {
-          await restore(tx, assetId, date, `Asset ${assetId} was returned through Sales Invoice ${text(invoice.number) ?? String(invoice.id)}.`);
+          const number = text(invoice.number) ?? String(invoice.id);
+          await giveBackDepreciation(deps, tx, assetId, date, step?.actorId ?? null, `Return of Sales Invoice ${number}`);
+          await restore(tx, assetId, `Asset ${assetId} was returned through Sales Invoice ${number}.`);
           continue;
         }
-        await bookStub(deps, tx, invoice, step ?? undefined, assetId, date);
         await tx.query.updateTable('assets').set({ disposalDate: date }).where('id', '=', assetId).execute();
         await refreshAsset(tx, assetId);
       }
     },
-    async afterCancel(tx, invoice, spec) {
+    async afterCancel(tx, invoice, spec, step) {
       if (spec.kind !== 'sales') return;
       const rows = await saleRows(tx, String(invoice.id));
       if (!rows.length) return;
@@ -537,17 +576,25 @@ export function assetSaleHooks(deps: AssetSaleDeps): InvoicePostingHooks {
           'ACCOUNTING_ASSET_SALE_STATUS',
           'A return invoice of a sold asset cannot be cancelled.',
         );
+      const number = text(invoice.number) ?? String(invoice.id);
       const seen = new Set<string>();
       for (const row of rows) {
         const assetId = text(row.asset);
         if (!assetId || seen.has(assetId)) continue;
         seen.add(assetId);
-        await giveBackStub(tx, String(invoice.id), assetId);
+        const asset = await readAsset(tx, assetId);
+        await giveBackDepreciation(
+          deps,
+          tx,
+          assetId,
+          dateText(asset?.row.disposalDate),
+          step?.actorId ?? null,
+          `Cancellation of Sales Invoice ${number}`,
+        );
         await restore(
           tx,
           assetId,
-          null,
-          `This schedule was created when Asset ${assetId} was restored due to Sales Invoice ${text(invoice.number) ?? String(invoice.id)} cancellation.`,
+          `This schedule was created when Asset ${assetId} was restored due to Sales Invoice ${number} cancellation.`,
         );
       }
     },
@@ -558,7 +605,6 @@ export function assetSaleHooks(deps: AssetSaleDeps): InvoicePostingHooks {
 async function restore(
   tx: DatabaseConnection,
   assetId: string,
-  _date: string | null,
   note: string,
 ): Promise<void> {
   const asset = await readAsset(tx, assetId);
@@ -569,27 +615,3 @@ async function restore(
 }
 
 export { assetFactsOf, bookIndexOf, isSold };
-
-/**
- * `validate_docs_for_deferred_accounting` for the sale of a card: an invoice that booked the depreciation of a card up to the day of
- * the sale is not posted again, because the posting again would drop those entries (they are written under the invoice's voucher).
- */
-export async function assertNotAssetSaleInvoice(
-  tx: DatabaseConnection,
-  type: string,
-  id: string,
-): Promise<void> {
-  if (type !== 'salesInvoice') return;
-  const booked = await tx.query
-    .selectFrom('depreciationScheduleRows')
-    .select(['id'])
-    .where('journalEntry', '=', id)
-    .where('bookedVoucherType', '=', SALES_BOOKED)
-    .limit(1)
-    .executeTakeFirst<Row>();
-  if (booked)
-    throw new AccountingError(
-      'ACCOUNTING_DEFERRED_REPOST_BLOCKED',
-      'An invoice that sold an asset cannot be posted again.',
-    );
-}

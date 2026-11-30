@@ -20,6 +20,7 @@ import { makeAssets } from '../accounting/asset-purchase.js';
 import { restoreAsset, scrapAsset } from '../accounting/asset-scrap.js';
 import { splitAsset } from '../accounting/asset-split.js';
 import { ASSET } from '../accounting/asset-types.js';
+import { postingServiceToken } from '../accounting/posting.js';
 import { accountingServiceToken } from '../accounting/service.js';
 import { auditServiceToken } from '../audit/service.js';
 import { documentRegistryToken } from '../documents/registry.js';
@@ -247,7 +248,7 @@ export const accountingAssetActionRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'Split an asset',
         description:
-          'The "Tách tài sản" button (`split_asset`, mapper.py:195): `quantity` is the part that is left, it becomes a new approved card (`splitFrom` names this one) and this card keeps the rest; every amount is scaled by the share and both schedules are planned again. The card must be approved and not Sold, Scrapped or Capitalized; `quantity` is above 0 and below the quantity of the card; a card with booked depreciation is refused (`ACCOUNTING_ASSET_SPLIT_BOOKED`). Selling part of a card is done by splitting first. Needs update of the asset and create of the asset.' +
+          'The "Tách tài sản" button (`split_asset`, mapper.py:195): `quantity` is the part that is left, it becomes a new approved card (`splitFrom` names this one) and this card keeps the rest; every amount is scaled by the share and both schedules are the rows of the old one scaled by the share, and a depreciation entry already booked is shared by both cards. The card must be approved and not Sold, Scrapped or Capitalized; `quantity` is above 0 and below the quantity of the card. Approving a sales invoice that sells part of a card splits it by itself. Needs update of the asset and create of the asset.' +
           RECEIPT_NOTE,
         operationId: 'splitAsset',
         responses: {
@@ -273,7 +274,12 @@ export const accountingAssetActionRoutes: AppApiRouteContribution<Application> =
           async () => {
             const result = await translate(() =>
               splitAsset(
-                { database: connection, documents, caller },
+                {
+                  database: connection,
+                  documents,
+                  posting: () => app.container.resolve(postingServiceToken),
+                  caller,
+                },
                 assetId,
                 body.quantity,
               ),

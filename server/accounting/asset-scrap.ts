@@ -3,10 +3,8 @@ import type { DatabaseConnection } from '@nocobase/db';
 import type { DocumentCaller } from '../documents/service.js';
 import { bookByHand, depreciationAccounts, type DepreciationDeps } from './asset-depreciation.js';
 import { readAsset, readSchedules, refreshAsset, rescheduleDepreciation } from './asset-schedule.js';
-import { lastDepreciationDate, disposalValues } from './asset-sale.js';
+import { lastDepreciationDate, disposalValues, onOriginalDate } from './asset-sale.js';
 import { fixedAssetAccountOf } from './asset-purchase.js';
-import { lastDayOfMonth } from './asset-math.js';
-import { addMonths } from './date-math.js';
 import { readCompany } from './company.js';
 import { companyToday } from './company-today.js';
 import { AccountingError } from './errors.js';
@@ -187,19 +185,6 @@ async function created(
     throw error;
   }
   return id;
-}
-
-/** `disposal_was_made_on_original_schedule_date` (depreciation.py:539). */
-function onOriginalDate(
-  index: number,
-  start: string | null,
-  frequency: number,
-  disposal: string,
-): boolean {
-  if (!start) return false;
-  let original = addMonths(start, index * frequency);
-  if (lastDayOfMonth(start) === start) original = lastDayOfMonth(original);
-  return original === disposal;
 }
 
 /**

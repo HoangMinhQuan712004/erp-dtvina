@@ -101,7 +101,7 @@ export const errors = {
   ACCOUNTING_ASSET_SALE_ALREADY_SOLD: 'Thẻ tài sản này đã bán.',
   ACCOUNTING_ASSET_SALE_BEFORE_DEPRECIATION: 'Ngày bán không được trước kỳ khấu hao đã ghi gần nhất.',
   ACCOUNTING_ASSET_SALE_QTY: 'Số lượng bán vượt số lượng của thẻ tài sản.',
-  ACCOUNTING_ASSET_SALE_SPLIT_FIRST: 'Bán một phần số lượng của thẻ: tách thẻ trước, rồi bán thẻ có đúng số lượng đó.',
+  ACCOUNTING_ASSET_SALE_NOT_PREPARED: 'Thẻ còn khấu hao chưa ghi hoặc phần chưa tách trước khi bán: duyệt hoá đơn trực tiếp từ bản nháp, hoặc ghi khấu hao đến ngày bán trước.',
   ACCOUNTING_ASSET_DISPOSAL_ACCOUNTS_MISSING: 'Chưa đặt tài khoản lãi, lỗ thanh lý tài sản và bộ phận chi phí khấu hao ở công ty.',
   ACCOUNTING_ASSET_DISPOSAL_DATE_BEFORE_AVAILABLE: 'Ngày thanh lý không được trước ngày sẵn sàng sử dụng.',
   ACCOUNTING_ASSET_SCRAP_STATUS: 'Thẻ tài sản phải đã duyệt và chưa bán, huỷ bỏ hay vốn hoá.',
@@ -111,7 +111,6 @@ export const errors = {
   ACCOUNTING_ASSET_RESTORE_NOT_SCRAPPED: 'Tài sản chưa bị huỷ bỏ nên không khôi phục được.',
   ACCOUNTING_ASSET_SPLIT_STATUS: 'Thẻ tài sản không tách được ở trạng thái hiện tại.',
   ACCOUNTING_ASSET_SPLIT_QTY: 'Số lượng tách phải lớn hơn 0 và nhỏ hơn số lượng của thẻ.',
-  ACCOUNTING_ASSET_SPLIT_BOOKED: 'Thẻ đã ghi khấu hao chưa tách được.',
   ACCOUNTING_ASSET_NOT_FOUND: 'Không tìm thấy thẻ tài sản.',
 };
 

@@ -19,7 +19,7 @@ import {
 import { accountingServiceToken } from '../accounting/service.js';
 import { postDueAssets } from '../accounting/asset-posting.js';
 import { assetPurchaseHooks } from '../accounting/asset-purchase.js';
-import { assetSaleHooks } from '../accounting/asset-sale.js';
+import { assetSaleHooks, saleBeforeApproval } from '../accounting/asset-sale.js';
 import { useInvoicePostingHooks } from '../accounting/invoice-build.js';
 import { postingServiceToken } from '../accounting/posting.js';
 import { assetMovementRules, movementOnStep } from '../accounting/asset-movement-rules.js';
@@ -114,7 +114,25 @@ export default class AssetsProvider extends ServiceProvider<Application> {
         }),
       ),
       useInvoicePostingHooks(
-        assetSaleHooks({ posting: () => container.resolve(postingServiceToken) }),
+        assetSaleHooks({
+          engine: () => container.resolve(processEngineToken),
+          journalType: () => {
+            const type = registry.get(JOURNAL_TYPE);
+            if (!type) throw new Error('The journal entry type is not registered.');
+            return type;
+          },
+        }),
+      ),
+      // B20-4 step 0: the part of a card that stays and the depreciation up to the sale are made before the invoice's approval step.
+      documents.useBeforeApproval(
+        'salesInvoice',
+        saleBeforeApproval({
+          database: () => container.resolve(databaseManagerToken).connection(),
+          documents: () => container.resolve(documentServiceToken),
+          posting: () => container.resolve(postingServiceToken),
+          callerFor: (userId) => this.callerFor(userId),
+          log,
+        }),
       ),
     );
     return Promise.resolve();

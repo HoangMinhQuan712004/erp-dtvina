@@ -450,6 +450,18 @@ async function insertSchedule(
   return id;
 }
 
+/**
+ * A live schedule for a card that has none yet, from a head and rows that are given (B20-4 `split_asset`: the new card's schedule is the
+ * old one's rows, scaled; `create_new_depr_schedule` copies the active schedule). Returns its id.
+ */
+export function insertActiveSchedule(
+  tx: DatabaseConnection,
+  head: Record<string, unknown>,
+  rows: readonly ScheduleRow[],
+): Promise<string> {
+  return insertSchedule(tx, head, 'active', rows);
+}
+
 async function updateHead(
   tx: DatabaseConnection,
   id: string,

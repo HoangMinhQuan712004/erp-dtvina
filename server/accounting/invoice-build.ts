@@ -261,6 +261,7 @@ export interface InvoicePostingHooks {
     tx: DatabaseConnection,
     invoice: Row,
     spec: InvoiceSpec,
+    step?: InvoiceStepContext,
   ): Promise<void> | void;
 }
 

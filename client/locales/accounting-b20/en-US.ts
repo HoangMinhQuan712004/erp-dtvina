@@ -101,7 +101,7 @@ export const errors = {
   ACCOUNTING_ASSET_SALE_ALREADY_SOLD: 'This asset is already sold.',
   ACCOUNTING_ASSET_SALE_BEFORE_DEPRECIATION: 'The sale date cannot be before the last depreciation entry.',
   ACCOUNTING_ASSET_SALE_QTY: 'The sell quantity exceeds the quantity of the asset.',
-  ACCOUNTING_ASSET_SALE_SPLIT_FIRST: 'Selling part of the quantity: split the asset first, then sell the asset with that quantity.',
+  ACCOUNTING_ASSET_SALE_NOT_PREPARED: 'The asset still has depreciation to book or a part to split before the sale: approve the invoice straight from the draft, or book the depreciation up to the sale date first.',
   ACCOUNTING_ASSET_DISPOSAL_ACCOUNTS_MISSING: 'Set the gain and loss accounts on asset disposal and the depreciation cost center in the company.',
   ACCOUNTING_ASSET_DISPOSAL_DATE_BEFORE_AVAILABLE: 'The disposal date cannot be before the available-for-use date.',
   ACCOUNTING_ASSET_SCRAP_STATUS: 'The asset must be submitted and not sold, scrapped or capitalized.',
@@ -111,7 +111,6 @@ export const errors = {
   ACCOUNTING_ASSET_RESTORE_NOT_SCRAPPED: 'The asset is not scrapped, so it cannot be restored.',
   ACCOUNTING_ASSET_SPLIT_STATUS: 'The asset cannot be split in its current status.',
   ACCOUNTING_ASSET_SPLIT_QTY: 'The split quantity must be above 0 and below the quantity of the asset.',
-  ACCOUNTING_ASSET_SPLIT_BOOKED: 'An asset with booked depreciation cannot be split yet.',
   ACCOUNTING_ASSET_NOT_FOUND: 'The asset does not exist.',
 };
 

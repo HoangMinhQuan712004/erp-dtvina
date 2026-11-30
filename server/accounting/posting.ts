@@ -17,7 +17,6 @@ import { lockEntries } from '../process/progress.js';
 import { readCompany } from './company.js';
 import { roundOffDimensions } from './dimensions.js';
 import { assertNotDeferredInvoice } from './deferred-invoice-rules.js';
-import { assertNotAssetSaleInvoice } from './asset-sale.js';
 import { AccountingError, type AccountingErrorReason } from './errors.js';
 import {
   anyGl,
@@ -1040,7 +1039,6 @@ export class PostingService implements PostingGate {
     if (text(record.postingStatus) !== 'posted' || record.status !== 'approved')
       return { status: 'unposted', entries: 0, paymentLedger: 0 };
     await assertNotDeferredInvoice(tx, type.key, request.id);
-    await assertNotAssetSaleInvoice(tx, type.key, request.id);
     const { settings } = await this.declarations(tx);
     if (settings.enableImmutableLedger) {
       await this.reverse(tx, {
@@ -1101,7 +1099,6 @@ export class PostingService implements PostingGate {
     if (text(record.postingStatus) !== 'posted' || record.status !== 'approved')
       return { status: 'unposted', entries: 0, paymentLedger: 0 };
     await assertNotDeferredInvoice(tx, type.key, request.id);
-    await assertNotAssetSaleInvoice(tx, type.key, request.id);
     const { settings } = await this.declarations(tx);
     if (request.deleteCancelledEntries) {
       assertCanDeleteCancelledEntries(settings);

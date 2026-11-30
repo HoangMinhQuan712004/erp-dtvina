@@ -211,7 +211,11 @@ export const afterStepOf =
     if (!record) return;
     // The payments the invoice takes or lets go of (B7a): before its status is read, so the status sees them.
     for (const hook of invoicePostingHooks())
-      if (step.cancelling) await hook.afterCancel?.(tx, record, spec);
+      if (step.cancelling)
+        await hook.afterCancel?.(tx, record, spec, {
+          actorId: step.actorId ?? null,
+          plan: step.plan,
+        });
       else
         await hook.afterPost?.(tx, record, spec, {
           actorId: step.actorId ?? null,
