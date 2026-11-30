@@ -3,9 +3,10 @@ import { expect, test, type Page } from '@playwright/test';
 
 // U-B18 flow against the running application (ERPNext Budget):
 //   1  A budget "[e2e]" of 12.000.000 for an "[e2e]" cost centre, account 6427, 2026, annual action Cảnh báo, is typed in the form and saved.
-//   2  It is approved; a journal entry of 12.500.000 on 6427 for that cost centre is approved and its screen shows the warning strip.
+//   2  It is approved; a journal entry of 12.500.000 on 6427 for that cost centre is approved by the button: the question is the plain "Permanently Submit" one and
+//      the Warn notice comes once, after the step, as a toast (nothing is kept: the screen has no strip).
 //   3  The budget's annual action is changed to Dừng (the six actions that stay editable after approval).
-//   4  A second entry is refused: the screen says so in Vietnamese and links to the budget.
+//   4  A second entry is refused: a toast says so in Vietnamese, naming the budget and the excess.
 //   5  The report "Ngân sách và thực tế" shows the variance of the cost centre.
 //   6  The entries are cancelled, the budget is cancelled and the cost centre turned off.
 // Run with APP_URL=http://127.0.0.1:13100/main E2E_EMAIL=… E2E_PASSWORD=… pnpm exec playwright test tests/playwright/accounting-b18-flows.test.ts
@@ -113,12 +114,25 @@ test('a budget warns, then stops, and the report shows the variance (1440 mouse,
       return entry.body.data.id as string;
     };
     const first = await spend(12_500_000);
-    expect((await step(page, 'journalEntry', first, 'submit')).status).toBe(200);
     await page.goto(`${applicationUrl}/accounting/journal-entries/${first}`, { waitUntil: 'networkidle' });
-    const strip = page.locator('[data-slot="budget-warning-strip"]');
-    await expect(strip).toBeVisible();
-    await expect(strip).toContainText('500.000');
+    await page.getByRole('button', { name: /Xác nhận|Gửi duyệt|Duyệt/ }).first().click();
+    const ask = page.getByRole('alertdialog').or(page.getByRole('dialog')).last();
+    await expect(ask).toContainText(/Duyệt vĩnh viễn/);
+    // The question lists no budget: what the budget says comes after the step.
+    await expect(ask).not.toContainText('500.000');
+    await page.screenshot({ path: `${SHOTS}/flow-2-question.png` });
+    await ask.getByRole('button', { name: /Duyệt/ }).last().click();
+    // The Warn notice is a toast of the person who pressed (ERPNext msgprint): it names the budget and the excess.
+    const notice = page.getByRole('region', { name: 'Notifications' }).getByRole('dialog').filter({ hasText: /Ngân sách NS-/ }).first();
+    await expect(notice).toBeVisible({ timeout: 20_000 });
+    await expect(notice).toContainText('500.000');
+    await page.waitForTimeout(600);
     await page.screenshot({ path: `${SHOTS}/flow-2-warning.png` });
+    // Nothing is kept: the screen has no strip, and a reload shows none.
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(page.locator('[data-slot="budget-warning-strip"]')).toHaveCount(0);
+    // The step went through: the entry is no longer a draft.
+    await expect(page.getByRole('button', { name: /Trạng thái Nháp/ })).toHaveCount(0);
 
     // 3: after approval only the six actions change
     await page.goto(`${applicationUrl}/accounting/budgets/${budgetId}`, { waitUntil: 'networkidle' });
@@ -133,13 +147,12 @@ test('a budget warns, then stops, and the report shows the variance (1440 mouse,
     const second = await spend(1_000_000);
     await page.goto(`${applicationUrl}/accounting/journal-entries/${second}`, { waitUntil: 'networkidle' });
     await page.screenshot({ path: `${SHOTS}/flow-4-draft.png` });
-    await page.getByRole('button', { name: /Xác nhận|Ghi sổ|Duyệt/ }).first().click();
-    const confirm = page.getByRole('dialog').getByRole('button', { name: /Duyệt|Ghi sổ|Xác nhận/ }).last();
-    if (await confirm.isVisible().catch(() => false)) await confirm.click();
-    const block = page.locator('[data-slot="budget-block-strip"]');
+    await page.getByRole('button', { name: /Xác nhận|Gửi duyệt|Duyệt/ }).first().click();
+    const confirm = page.getByRole('alertdialog').or(page.getByRole('dialog')).last().getByRole('button', { name: /Duyệt/ }).last();
+    await confirm.click();
+    const block = page.getByText(/ngân sách/i).first();
     await expect(block).toBeVisible({ timeout: 20_000 });
-    await expect(block).toContainText('ngân sách');
-    await expect(block.getByRole('link').first()).toBeVisible();
+    await expect(page.getByRole('dialog', { name: /Chưa duyệt được vì vượt ngân sách/ })).toContainText('Chứng từ làm vượt 1.500.000');
     await page.screenshot({ path: `${SHOTS}/flow-4-blocked.png` });
 
     // 5: the report

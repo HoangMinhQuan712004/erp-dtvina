@@ -757,13 +757,11 @@ const viVN: AppResource = {
         'Phiếu đã huỷ: các dòng mờ là bút toán đảo được ghi khi huỷ.',
     },
     confirm: {
-      eyebrow: 'Ghi sổ',
-      title: 'Ghi sổ {{number}}?',
-      description:
-        'Xác nhận là ghi phiếu vào sổ cái. Phiếu đã ghi sổ không sửa được; muốn đổi thì huỷ rồi nhân bản.',
-      irreversible: 'Không sửa được sau khi ghi sổ',
-      action: 'Ghi sổ',
-      warnings: 'Lưu ý, không chặn việc ghi sổ',
+      eyebrow: 'Duyệt',
+      title: 'Duyệt vĩnh viễn {{number}}?',
+      irreversible: 'Không sửa được sau khi duyệt',
+      action: 'Duyệt',
+      warnings: 'Lưu ý, không chặn việc duyệt',
     },
     posting: {
       pending: 'Đang ghi sổ',

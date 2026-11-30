@@ -738,13 +738,11 @@ const zhCN: AppResource = {
       reversedHint: '单据已作废：灰色的行是作废时写入的冲销分录。',
     },
     confirm: {
-      eyebrow: '过账',
-      title: '过账 {{number}}？',
-      description:
-        '确认后单据写入总账。已过账的单据不能修改；要更改请作废后复制。',
-      irreversible: '过账后不能修改',
-      action: '过账',
-      warnings: '提示，不影响过账',
+      eyebrow: '提交',
+      title: '永久提交 {{number}}？',
+      irreversible: '提交后不能修改',
+      action: '提交',
+      warnings: '提示，不影响提交',
     },
     posting: {
       pending: '过账中',

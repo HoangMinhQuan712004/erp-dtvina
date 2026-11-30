@@ -1,7 +1,7 @@
 // U-B18: the budget screens' logic and the notices a voucher shows (budget.js, budget.py, budget_variance_report.js):
 //   - the periods' amount and percent follow each other, and a total that is off is named on the cell that is wrong;
-//   - an approved voucher that went over shows the strip built from `GET postingWarnings`, never the server's English sentence;
-//   - a refused approval (`ACCOUNTING_BUDGET_EXCEEDED`) shows its metadata as a sentence of the person's language;
+//   - a budget set to `Warn` (the notice of a step's answer) and a refused approval (`ACCOUNTING_BUDGET_EXCEEDED`) show their record as a
+//     sentence of the person's language, never the server's English one; nothing of it is kept or read back;
 //   - the report reads the page the person asked for, by `limit` and `offset`.
 import {
   answerApi,
@@ -14,10 +14,8 @@ import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
-  BudgetBlockStrip,
-  BudgetWarningStrip,
-  clearBudgetBlock,
-  reportBudgetBlock,
+  BudgetExcessLine,
+  excessOf,
 } from '../../client/components/accounting-document/budget-notice.js';
 import enUS from '../../client/locales/en-US.js';
 import { budgetValidate } from '../../client/pages/accounting/budget/distribution.js';
@@ -48,16 +46,6 @@ const EXCESS = {
 const api = vi.fn(({ path }: ApiCall) => {
   if (path === 'authorization/permissions')
     return { data: { unrestricted: true, permissions: [] } };
-  if (path === 'accounting/postingWarnings')
-    return {
-      data: [
-        {
-          kind: 'budget',
-          message: 'SERVER ENGLISH SENTENCE',
-          data: EXCESS,
-        },
-      ],
-    };
   if (path === 'accounting/budgetVariance')
     return {
       data: {
@@ -140,44 +128,28 @@ describe('the periods of a budget', () => {
   });
 });
 
-describe('the notices of a voucher', () => {
-  it('shows an approved voucher that went over as a strip built from the warning, with the budget, the account, the value and the excess', async () => {
-    await show(<BudgetWarningStrip voucherType='journalEntry' voucherId='v1' approved />);
-    const strip = await screen.findByRole('status');
-    await waitFor(() => expect(strip.textContent).toContain('NS-00000007'));
-    expect(strip.textContent).toContain('6427 Chi phí dịch vụ mua ngoài');
-    expect(strip.textContent).toContain('Phòng Kế toán');
-    expect(strip.textContent).toContain('500,000');
-    expect(strip.textContent).not.toContain('SERVER ENGLISH SENTENCE');
-    expect(api).toHaveBeenCalledWith(
-      expect.objectContaining({
-        path: 'accounting/postingWarnings',
-        query: { voucherType: 'journalEntry', voucherId: 'v1' },
-      }),
-    );
-  });
-
-  it('reads nothing for a voucher that is not approved', async () => {
-    await show(<BudgetWarningStrip voucherType='journalEntry' voucherId='v2' approved={false} />);
-    expect(screen.queryByRole('status')).toBeNull();
+describe('the notice of a budget', () => {
+  it('words the record of a step notice from the budget, the account, the value and the excess, with a link to the budget', async () => {
+    await show(<BudgetExcessLine data={EXCESS} note />);
+    const line = await screen.findByText(/NS-00000007/u);
+    await waitFor(() => expect(line.textContent).toContain('6427 Chi phí dịch vụ mua ngoài'));
+    expect(line.textContent).toContain('Phòng Kế toán');
+    expect(line.textContent).toContain('500,000');
+    // Nothing is read back from the server: a notice is told once, in the answer of the step.
     expect(api).not.toHaveBeenCalledWith(
       expect.objectContaining({ path: 'accounting/postingWarnings' }),
     );
   });
 
-  it('shows the refusal of an approval as a sentence from its metadata, and nothing once it is cleared', async () => {
-    reportBudgetBlock('journalEntry', 'v3', { ...EXCESS, action: 'stop' });
-    await show(<BudgetBlockStrip voucherType='journalEntry' voucherId='v3' />);
-    const strip = await screen.findByRole('alert');
-    expect(strip.textContent).toContain('Not approved: over budget');
-    expect(strip.textContent).toContain('NS-00000007');
-    expect(strip.textContent).toContain('500,000');
-    clearBudgetBlock('journalEntry', 'v3');
-    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  it('words a refusal at Stop from its metadata and says the exception role can approve it', async () => {
+    await show(<BudgetExcessLine data={{ ...EXCESS, action: 'stop' }} note />);
+    const line = await screen.findByText(/NS-00000007/u);
+    expect(line.textContent).toContain('500,000');
+    expect(screen.getByText(/exception role/u)).toBeInTheDocument();
   });
 
-  it('ignores a refusal whose metadata names no budget', () => {
-    expect(reportBudgetBlock('journalEntry', 'v4', { reason: 'other' })).toBe(false);
+  it('ignores a record that names no budget', () => {
+    expect(excessOf({ reason: 'other' })).toBeUndefined();
   });
 });
 

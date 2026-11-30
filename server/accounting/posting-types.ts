@@ -263,7 +263,7 @@ export interface PostingIssue {
   readonly metadata?: Readonly<Record<string, unknown>>;
 }
 
-/** What a posting says and lets through (see `postingWarnings`). */
+/** What a posting says and lets through: told to the person who pressed the step, not kept (budget_controller.py:299,377). */
 export interface PostingWarning {
   readonly kind: 'budget';
   readonly message: string;
@@ -289,7 +289,7 @@ export interface GuardContext {
   readonly fromRepost?: boolean;
   /** See {@link PostingPlan.bypassBudget}. */
   readonly bypassBudget?: boolean;
-  /** Says something the posting lets through (a budget set to `Warn`): kept with the voucher and shown by the screens (B18). */
+  /** Says something the posting lets through (a budget set to `Warn`): told to the person who pressed the step, not kept (B18). */
   readonly warn?: (warning: PostingWarning) => void;
   readonly company: PostingCompany;
   readonly settings: PostingSettings;

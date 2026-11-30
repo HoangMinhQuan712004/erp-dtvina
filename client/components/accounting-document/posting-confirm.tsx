@@ -17,21 +17,22 @@ export interface PostingConfirmProps {
   /** The document's number, named in the question. */
   readonly number: string;
   /** What the server cautions about (it refuses nothing): `null` while they are being read. */
-  readonly warnings: readonly ReactNode[] | null;
+  readonly warnings?: readonly ReactNode[] | null;
   /** Sends the step; resolves when it is done, throws nothing (a refusal is shown by the page). */
   readonly onConfirm: () => Promise<void>;
   readonly onClose: () => void;
 }
 
 /**
- * "Ghi sổ <số>?" before the submit step of an accounting document (docs/design/accounting-ui.md, section 4): the step to
- * Đã duyệt posts the entries, and a posted document is changed only by cancelling it and copying it again, so the person is
- * asked once, with the server's cautions in front of them. The cautions do not block the button.
+ * "Permanently Submit <số>?" before the submit step of an accounting document (frappe's `frappe.confirm` of the form's Submit): the
+ * person is asked once. Whatever else the document cautions about (the credit limit of an invoice, the advance account of a
+ * journal entry) is listed and does not block the button. A budget is not here: it is told after the step, to the person who
+ * pressed it, and is not kept (budget_controller.py:293-299,377).
  */
 export function PostingConfirmDialog({
   open,
   number,
-  warnings,
+  warnings = [],
   onConfirm,
   onClose,
 }: PostingConfirmProps): ReactElement {
@@ -70,7 +71,7 @@ export function PostingConfirmDialog({
         />
       }
     >
-      <FormSection description={t('accountingDocument.confirm.description')}>
+      <FormSection>
         {warnings === null ? (
           <div aria-busy='true' className='flex flex-col gap-2'>
             <Skeleton className='h-5 w-full' />

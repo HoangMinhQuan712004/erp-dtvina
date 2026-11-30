@@ -65,6 +65,7 @@ import {
   type PostingSettings,
   type PostingWarning,
 } from './posting-types.js';
+import { noticeStep } from '../documents/step-notices.js';
 import { assertCanDeleteCancelledEntries } from './immutable.js';
 import { exemptedRolesHeld } from './period.js';
 import { asString, dateText, flag, text } from './records.js';
@@ -134,8 +135,6 @@ export interface PostingRequest {
   readonly actorId: string | null;
   readonly plan?: PostingPlan | undefined;
 }
-
-const WARNINGS_TABLE = 'posting_warnings';
 
 export interface PostingOutcome {
   readonly status: 'posted' | 'pending' | 'empty' | 'reversed' | 'unposted';
@@ -441,7 +440,7 @@ export class PostingService implements PostingGate {
     );
     await this.recomputeOutstanding(tx, touched);
     await this.setStatus(tx, type, request.id, 'posted');
-    await this.keepWarnings(tx, type.key, request.id, prepared.warnings, createdAt);
+    this.tellWarnings(prepared.warnings);
     return {
       status: 'posted',
       entries: prepared.lines.length,
@@ -450,32 +449,13 @@ export class PostingService implements PostingGate {
   }
 
   /**
-   * What the posting said and let through (a budget set to `Warn`, or a budget a person with the exception role went over), kept with
-   * the voucher: the rows of an earlier posting of the same voucher go, then these are written. Nothing here is a ledger fact.
+   * What the posting said and let through (a budget set to `Warn`, or one a person with the exception role went over) goes to the
+   * person who pressed the step, in the answer of the step, and is not kept (ERPNext's `msgprint`, budget_controller.py:299,377).
+   * A background posting has nobody to tell.
    */
-  private async keepWarnings(
-    tx: DatabaseConnection,
-    voucherType: string,
-    voucherId: string,
-    warnings: readonly PostingWarning[],
-    createdAt: unknown,
-  ): Promise<void> {
-    const knex = await tx.client<Knex>();
-    await knex(WARNINGS_TABLE)
-      .where({ voucher_type: voucherType, voucher_id: voucherId })
-      .del();
-    if (!warnings.length) return;
-    await knex(WARNINGS_TABLE).insert(
-      warnings.map((warning) => ({
-        id: newId(),
-        voucher_type: voucherType,
-        voucher_id: voucherId,
-        kind: warning.kind,
-        message: warning.message,
-        data: JSON.stringify(warning.data),
-        created_at: createdAt,
-      })),
-    );
+  private tellWarnings(warnings: readonly PostingWarning[]): void {
+    for (const warning of warnings)
+      noticeStep({ kind: warning.kind, data: warning.data });
   }
 
   /** The background job of a deferred voucher: posts it now, as one transaction (accounting.md 3.4). */
@@ -1199,8 +1179,6 @@ export class PostingService implements PostingGate {
     }
     if (status !== 'posted')
       return { status: 'unposted', entries: 0, paymentLedger: 0 };
-    // What the posting said goes with it.
-    await this.keepWarnings(tx, type.key, request.id, [], this.now());
     const { company, settings } = request.plan ?? (await this.declarations(tx));
     const bypassFrozen = request.plan?.bypassFrozen ?? false;
     const immutable = settings.enableImmutableLedger;

@@ -19,6 +19,7 @@ import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
 import { ChainError } from '../documents/chain.js';
+import { collectStepNotices } from '../documents/step-notices.js';
 import {
   markReplayed,
   operationReceipt,
@@ -1041,7 +1042,16 @@ export const documentRoutes: AppApiRouteContribution<Application> =
         operationId: 'fireDocumentTransition',
         responses: {
           '200': dataResponse(
-            z.object({ status: z.string(), lifecycleVersion: z.number() }),
+            z.object({
+              status: z.string(),
+              lifecycleVersion: z.number(),
+              notices: z.array(
+                z.object({
+                  kind: z.literal('budget'),
+                  data: z.record(z.string(), z.unknown()),
+                }),
+              ),
+            }),
           ),
           ...conflict,
           ...errors,
@@ -1053,11 +1063,14 @@ export const documentRoutes: AppApiRouteContribution<Application> =
         const { type, id, transition } = context.req.valid('param');
         const input = context.req.valid('json');
         const { caller, receipt } = keyed(context);
-        const step = await translate(() =>
-          documents().transition(caller, type, id, transition, input, receipt),
+        // What the step says and does not keep (a budget set to `Warn`, as ERPNext's msgprint) goes back in this answer only.
+        const { result: step, notices } = await translate(() =>
+          collectStepNotices(() =>
+            documents().transition(caller, type, id, transition, input, receipt),
+          ),
         );
         markReplayed(context, receipt);
-        return context.json({ data: step });
+        return context.json({ data: { ...step, notices } });
       },
     );
 

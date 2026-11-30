@@ -4,8 +4,8 @@ import { Send, Undo2 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 
 import {
-  clearBudgetBlock,
-  reportBudgetBlock,
+  BudgetExcessLine,
+  excessOf,
 } from '#components/accounting-document/budget-notice';
 import { Button } from '#components/ui/button';
 import { useListData } from '#hooks/use-list-data';
@@ -17,6 +17,12 @@ import {
 import { cn } from '#lib/utils';
 
 import { failureOf } from '../../pages/accounting/reports/use-report.js';
+
+/** What a step says to the person who pressed it and does not keep (a budget set to `Warn`: ERPNext's msgprint). */
+interface StepNotice {
+  readonly kind: string;
+  readonly data: Record<string, unknown>;
+}
 
 interface ProcessTransition {
   readonly name: string;
@@ -118,7 +124,6 @@ export function ApprovalSubmitActions({
   async function fire(name: string): Promise<void> {
     if (!view) return;
     setBusy(name);
-    clearBudgetBlock(type, recordId);
     try {
       const path = `documents/${encodeURIComponent(type)}/records/${encodeURIComponent(recordId)}/transitions/${name}`;
       const json = { expectVersion: view.version };
@@ -128,14 +133,14 @@ export function ApprovalSubmitActions({
         { path, json },
         (key, signal) =>
           api
-            .request({
+            .request<{ data?: { notices?: StepNotice[] } }>({
               path,
               method: 'POST',
               json,
               headers: { 'Idempotency-Key': key },
               signal,
             })
-            .then(() => true),
+            .then((answer) => answer.data?.notices ?? []),
       );
       if (!sent) return;
       toaster.show({
@@ -148,6 +153,18 @@ export function ApprovalSubmitActions({
               : 'approval.submit.submitted',
         ),
       });
+      // A budget set to `Warn` lets the step through and tells the person who pressed it, once (ERPNext's msgprint); nothing is kept.
+      for (const [index, notice] of sent.entries()) {
+        const found = notice.kind === 'budget' ? excessOf(notice.data) : undefined;
+        if (found)
+          toaster.show({
+            id: `budget-notice-${recordId}-${index}`,
+            type: 'warning',
+            title: t('accounting.budgetNotice.warningTitle'),
+            description: <BudgetExcessLine data={found} note />,
+            duration: 0,
+          });
+      }
       process.reload();
       onChanged?.();
     } catch (error) {
@@ -156,15 +173,17 @@ export function ApprovalSubmitActions({
         return;
       }
       const reason = reasonOf(error);
-      // A budget the voucher would go over (B18): the drawer shows which budget and by how much, with a link to it, in a strip that
-      // stays; the toast only says the step did not happen.
-      if (
-        reason === 'ACCOUNTING_BUDGET_EXCEEDED' &&
-        reportBudgetBlock(type, recordId, failureOf(error).metadata)
-      ) {
+      // A budget set to `Stop` is a throw in ERPNext (budget_controller.py:293-297): the refusal names the budget and by how much, once.
+      const budget =
+        reason === 'ACCOUNTING_BUDGET_EXCEEDED'
+          ? excessOf(failureOf(error).metadata)
+          : undefined;
+      if (budget) {
         toaster.show({
           type: 'error',
           title: t('accounting.budgetNotice.blockedTitle'),
+          description: <BudgetExcessLine data={budget} />,
+          duration: 0,
         });
         process.reload();
         return;

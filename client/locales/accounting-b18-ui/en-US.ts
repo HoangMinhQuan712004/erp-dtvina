@@ -107,11 +107,8 @@ export const budgetReport = {
 /** The strip and the error on a voucher when a budget is exceeded (`accounting.budgetNotice`). */
 export const budgetNotice = {
   warningTitle: 'This voucher goes over a budget',
-  warningTitleMany: 'This voucher goes over {{count}} budgets',
   blockedTitle: 'Not approved: over budget',
-  previewTitle: 'Approving would go over a budget',
   openBudget: 'Open budget {{number}}',
-  open: 'Open budget',
   exceptionRole: 'The budget says Stop, but your exception role lets you approve.',
   sentence: {
     annual:

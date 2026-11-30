@@ -1,28 +1,23 @@
 /* eslint-disable react-refresh/only-export-components -- the hooks and the strips that use them are one piece */
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { CircleAlert, TriangleAlert } from 'lucide-react';
 import {
   useCallback,
   useEffect,
-  useMemo,
   useState,
-  useSyncExternalStore,
   type ReactElement,
-  type ReactNode,
 } from 'react';
 import { Link } from 'react-router';
-
-import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
 
 import { formatAmount } from '../../pages/catalogs/form-model.js';
 import { useDimensions } from '../../pages/accounting/dimensions/use-dimensions.js';
 import { useRoutePaths } from '../../pages/accounting/home/use-route-paths.js';
 
 /**
- * What the server says of a budget a voucher goes over (B18): the `data` of a posting warning and the `metadata` of the refusal
- * `ACCOUNTING_BUDGET_EXCEEDED` are the same record. The sentences are built here from it, in the person's language; the server's own
- * English sentence is never shown.
+ * What the server says of a budget a voucher goes over (B18): the `data` of a notice in the answer of a step (a budget set to `Warn`,
+ * told to the person who pressed it and not kept, as ERPNext's msgprint) and the `metadata` of the refusal `ACCOUNTING_BUDGET_EXCEEDED`
+ * (a budget set to `Stop`, a throw) are the same record. The sentences are built here from it, in the person's language; the server's
+ * own English sentence is never shown.
  */
 export interface BudgetExcess {
   readonly kind?: string;
@@ -187,200 +182,5 @@ export function BudgetExcessLine({
         />
       ) : null}
     </span>
-  );
-}
-
-/** The warnings the posting of a voucher kept (`GET accounting/postingWarnings`): the budgets it went over and let through. */
-export function usePostingBudgetWarnings(
-  voucherType: string,
-  voucherId: string,
-  enabled: boolean,
-  version?: unknown,
-): readonly BudgetExcess[] {
-  const api = useApiClient();
-  const [list, setList] = useState<readonly BudgetExcess[]>([]);
-  useEffect(() => {
-    let live = true;
-    if (!enabled) return undefined;
-    void api
-      .request<{
-        data: { kind: string; data: Record<string, unknown> | null }[];
-      }>({
-        path: 'accounting/postingWarnings',
-        query: { voucherType, voucherId },
-      })
-      .then(({ data }) => {
-        if (!live) return;
-        setList(
-          data.flatMap((row) => {
-            const found = row.kind === 'budget' ? excessOf(row.data) : undefined;
-            return found ? [found] : [];
-          }),
-        );
-      })
-      // The strip is advice: a voucher whose warnings cannot be read is shown without it.
-      .catch(() => live && setList([]));
-    return () => {
-      live = false;
-    };
-  }, [api, voucherType, voucherId, enabled, version]);
-  return enabled ? list : [];
-}
-
-/** The dải (strip) of an approved voucher that went over a budget: it did not block, and says which budget, by how much. */
-export function BudgetWarningStrip({
-  voucherType,
-  voucherId,
-  approved,
-  version,
-}: {
-  readonly voucherType: string;
-  readonly voucherId: string;
-  readonly approved: boolean;
-  /** Changes when the record is read again (an approval, a cancel). */
-  readonly version?: unknown;
-}): ReactElement | null {
-  const { t } = useTranslation();
-  const warnings = usePostingBudgetWarnings(voucherType, voucherId, approved, version);
-  if (!warnings.length) return null;
-  return (
-    <Alert data-slot='budget-warning-strip' role='status'>
-      <TriangleAlert />
-      <AlertTitle>
-        {warnings.length === 1
-          ? t('accounting.budgetNotice.warningTitle')
-          : t('accounting.budgetNotice.warningTitleMany', { count: warnings.length })}
-      </AlertTitle>
-      <AlertDescription>
-        <ul className='mt-1 flex flex-col gap-2'>
-          {warnings.map((item, index) => (
-            <li key={`${item.budget ?? ''}-${item.kind ?? ''}-${index}`}>
-              <BudgetExcessLine data={item} note />
-            </li>
-          ))}
-        </ul>
-      </AlertDescription>
-    </Alert>
-  );
-}
-
-/** What approving would let through (`preview` → `warnings`), as lines for the question before posting. */
-export function useBudgetPreviewWarnings(): (
-  voucherType: string,
-  voucherId: string,
-) => Promise<readonly ReactNode[]> {
-  const api = useApiClient();
-  return useCallback(
-    async (voucherType, voucherId) => {
-      try {
-        const { data } = await api.request<{
-          data: { warnings?: { kind: string; data: Record<string, unknown> }[] };
-        }>({
-          path: `accounting/ledger/preview/${encodeURIComponent(voucherType)}/${encodeURIComponent(voucherId)}`,
-        });
-        return (data.warnings ?? []).flatMap((row, index) => {
-          const found = row.kind === 'budget' ? excessOf(row.data) : undefined;
-          return found ? [<BudgetExcessLine key={index} data={found} note />] : [];
-        });
-      } catch {
-        // The cautions are only advice: the question is asked without them.
-        return [];
-      }
-    },
-    [api],
-  );
-}
-
-// ---- The refusal of an approval, kept where the voucher's drawer can draw it.
-
-type Block = { readonly key: string; readonly data: BudgetExcess };
-let blocks: readonly Block[] = [];
-const listeners = new Set<() => void>();
-const emit = (): void => listeners.forEach((listener) => listener());
-const subscribe = (listener: () => void): (() => void) => {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-};
-
-/** The refusal `ACCOUNTING_BUDGET_EXCEEDED` of a step on a voucher: its drawer shows it until the voucher changes. */
-export function reportBudgetBlock(
-  voucherType: string,
-  voucherId: string,
-  metadata: unknown,
-): boolean {
-  const data = excessOf(metadata);
-  if (!data) return false;
-  blocks = [
-    ...blocks.filter((item) => item.key !== `${voucherType}:${voucherId}`),
-    { key: `${voucherType}:${voucherId}`, data },
-  ];
-  emit();
-  return true;
-}
-
-export function clearBudgetBlock(voucherType: string, voucherId: string): void {
-  if (!blocks.some((item) => item.key === `${voucherType}:${voucherId}`)) return;
-  blocks = blocks.filter((item) => item.key !== `${voucherType}:${voucherId}`);
-  emit();
-}
-
-/** The strip of an approval the budget refused: the sentence from the server's record, and the link to the budget. */
-export function BudgetBlockStrip({
-  voucherType,
-  voucherId,
-}: {
-  readonly voucherType: string;
-  readonly voucherId: string;
-}): ReactElement | null {
-  const { t } = useTranslation();
-  const all = useSyncExternalStore(subscribe, () => blocks);
-  const found = useMemo(
-    () => all.find((item) => item.key === `${voucherType}:${voucherId}`),
-    [all, voucherType, voucherId],
-  );
-  if (!found) return null;
-  return (
-    <Alert variant='destructive' data-slot='budget-block-strip' role='alert'>
-      <CircleAlert />
-      <AlertTitle>{t('accounting.budgetNotice.blockedTitle')}</AlertTitle>
-      <AlertDescription>
-        <BudgetExcessLine data={found.data} />
-      </AlertDescription>
-    </Alert>
-  );
-}
-
-/** The two strips a voucher can carry for a budget: the refusal of its approval, and what an approved one let through. */
-export function BudgetNotices({
-  voucherType,
-  voucherId,
-  approved,
-  version,
-  bare,
-}: {
-  readonly voucherType: string;
-  readonly voucherId: string;
-  readonly approved: boolean;
-  readonly version?: unknown;
-  /** The strips go into a grid the screen already has (the invoice's), not into a box of their own. */
-  readonly bare?: boolean;
-}): ReactElement {
-  const strips = (
-    <>
-      <BudgetBlockStrip voucherType={voucherType} voucherId={voucherId} />
-      <BudgetWarningStrip
-        voucherType={voucherType}
-        voucherId={voucherId}
-        approved={approved}
-        version={version}
-      />
-    </>
-  );
-  return bare ? (
-    strips
-  ) : (
-    <div className='mb-4 grid gap-3 empty:hidden' data-slot='budget-notices'>
-      {strips}
-    </div>
   );
 }

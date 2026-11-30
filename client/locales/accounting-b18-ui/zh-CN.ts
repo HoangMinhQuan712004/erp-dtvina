@@ -107,11 +107,8 @@ export const budgetReport = {
 /** 凭证上的预算超出提示与错误 (`accounting.budgetNotice`)。 */
 export const budgetNotice = {
   warningTitle: '此凭证使预算超支',
-  warningTitleMany: '此凭证使 {{count}} 项预算超支',
   blockedTitle: '无法审批：超出预算',
-  previewTitle: '审批将使预算超支',
   openBudget: '打开预算 {{number}}',
-  open: '打开预算',
   exceptionRole: '预算设为停止，但您的例外角色允许审批。',
   sentence: {
     annual:

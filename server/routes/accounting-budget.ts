@@ -75,23 +75,11 @@ const ReportView = z.object({
   chart: z.array(Amounts),
 });
 const Id = z.object({ id }).strict();
-const Voucher = z
-  .object({ voucherType: z.string().min(1).max(64), voucherId: id })
-  .strict();
-const Warnings = z.array(
-  z.object({
-    id: z.string(),
-    kind: z.string(),
-    message: z.string(),
-    data: z.record(z.string(), z.unknown()).nullable(),
-    createdAt: z.string(),
-  }),
-);
 
 /**
  * What the budget screens need beyond `/api/documents` (B18, gd3-ngan-sach-phan-bo.md): the report "Ngân sách và thực tế" (ERPNext
- * Budget Variance Report), the "Revise" button of an approved budget (`revise_budget`), and what a posting said and let through (a
- * budget set to `Warn`). Mounting authenticates nothing: each route installs `auth.required()` and asks for its own permission.
+ * Budget Variance Report) and the "Revise" button of an approved budget (`revise_budget`). Mounting authenticates nothing: each
+ * route installs `auth.required()` and asks for its own permission.
  */
 export const accountingBudgetRoutes: AppApiRouteContribution<Application> =
   defineApiRoutes((app) => {
@@ -199,57 +187,5 @@ export const accountingBudgetRoutes: AppApiRouteContribution<Application> =
       },
     );
 
-    router.get(
-      '/accounting/postingWarnings',
-      auth.required(),
-      authz.middleware(),
-      describeRoute({
-        tags,
-        summary: 'What the posting of a voucher let through',
-        description:
-          'The warnings the posting of a voucher kept: a budget set to `Warn` that the voucher went over, or a budget set to `Stop` that a person with the company exception role went over (`data` has the budget, the account, the dimension value, the budget amount and the excess). Empty for a voucher that was cancelled or never exceeded a budget. Needs view of the voucher type.',
-        operationId: 'listPostingWarnings',
-        responses: { '200': dataResponse(Warnings), ...errors },
-      }),
-      apiValidator('query', Voucher),
-      async (context) => {
-        const query = context.req.valid('query');
-        await translate(() => documents().assertCanView(callerOf(context), query.voucherType));
-        // The voucher itself must be visible to the caller (data scope).
-        await translate(() =>
-          documents().get(callerOf(context), query.voucherType, query.voucherId),
-        );
-        const rows = await connection()
-          .query.selectFrom('postingWarnings')
-          .selectAll()
-          .where('voucherType', '=', query.voucherType)
-          .where('voucherId', '=', query.voucherId)
-          .orderBy('createdAt')
-          .orderBy('id')
-          .execute<Record<string, unknown>>();
-        return context.json({
-          data: rows.map((row) => ({
-            id: String(row.id),
-            kind: String(row.kind),
-            message: String(row.message),
-            data: parse(row.data),
-            createdAt: new Date(row.createdAt as string).toISOString(),
-          })),
-        });
-      },
-    );
-
     return router;
   });
-
-function parse(value: unknown): Record<string, unknown> | null {
-  if (typeof value !== 'string' || !value) return null;
-  try {
-    const found = JSON.parse(value) as unknown;
-    return found && typeof found === 'object' && !Array.isArray(found)
-      ? (found as Record<string, unknown>)
-      : null;
-  } catch {
-    return null;
-  }
-}

@@ -15,7 +15,6 @@ import type { DocumentTypeDescription } from '#components/document-list';
 import { AfterApprovalEditor } from '#components/accounting-document/after-approval-editor';
 import { AfterApprovalTrigger } from '#components/accounting-document/after-approval-trigger';
 import { LedgerTab } from '#components/accounting-document/ledger-tab';
-import { BudgetNotices, useBudgetPreviewWarnings } from '#components/accounting-document/budget-notice';
 import { PostingConfirmDialog } from '#components/accounting-document/posting-confirm';
 import { AccountingDocumentBadges } from '#components/accounting-document/document-badges';
 import { DRAWER_WIDTH } from '#components/drawer-widths';
@@ -199,12 +198,6 @@ function InfoTab({
   const approved = record.status === 'approved';
   return (
     <div ref={rootRef} data-slot='journal-info-tab'>
-      <BudgetNotices
-        voucherType={JOURNAL_KEY}
-        voucherId={String(record.id)}
-        approved={approved}
-        version={page.refreshKey}
-      />
       <JournalFields
         description={description}
         draft={draft}
@@ -353,9 +346,6 @@ function JournalRecord({ id }: { readonly id: string }): ReactElement {
     readonly go: () => Promise<void>;
   }>();
   const [warnings, setWarnings] = useState<readonly Warning[] | null>(null);
-  // What approving would let through of a budget (`preview` → `warnings`), asked with the cautions.
-  const previewBudget = useBudgetPreviewWarnings();
-  const [budgetNotes, setBudgetNotes] = useState<readonly ReactNode[]>([]);
 
   /** Shows a refusal at its cell: the errors go to the form, and the person is taken to the tab that holds it. */
   const showErrors = useCallback(
@@ -419,9 +409,7 @@ function JournalRecord({ id }: { readonly id: string }): ReactElement {
           }
         }
         setWarnings(null);
-        setBudgetNotes([]);
         setConfirm({ go });
-        void previewBudget(JOURNAL_KEY, id).then(setBudgetNotes);
         try {
           const { data } = await api.request<{
             data: { warnings: Warning[] };
@@ -591,9 +579,7 @@ function JournalRecord({ id }: { readonly id: string }): ReactElement {
         open={confirm !== undefined}
         number={number}
         warnings={
-          warnings === null
-            ? null
-            : [...warnings.map(warningText), ...budgetNotes]
+          warnings === null ? null : warnings.map(warningText)
         }
         onConfirm={async () => {
           const pending = confirm;

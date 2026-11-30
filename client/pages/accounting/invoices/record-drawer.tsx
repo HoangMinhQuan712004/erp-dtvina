@@ -76,10 +76,6 @@ import { PAYMENT_PATH, PAYMENT_TYPE } from '../payments/kinds.js';
 import { usePaymentRequestFlow } from '../payment-request/request-flow.js';
 import { today, withPseudo } from './draft.js';
 import { useInvoiceSettings } from './engine.js';
-import {
-  BudgetNotices,
-  useBudgetPreviewWarnings,
-} from '#components/accounting-document/budget-notice';
 import { CreditStrip, DueDateStrip } from './notices.js';
 import {
   isDueBeyond,
@@ -638,10 +634,6 @@ function InvoiceRecord({
   useEffect(() => {
     if (wantsApprove && bundle && !isDraft) dropApprove();
   }, [wantsApprove, bundle, isDraft, dropApprove]);
-  const previewBudget = useBudgetPreviewWarnings();
-  const [budgetNotes, setBudgetNotes] = useState<readonly ReactNode[] | null>(
-    [],
-  );
   const gate: SubmitGate = {
     autoStart: wantsApprove && isDraft,
     onAutoStarted: dropApprove,
@@ -661,9 +653,7 @@ function InvoiceRecord({
         }
         setRefused(undefined);
         // Credit limit (customer.py:644-685): the server decides on approving, the credit controller passes, anyone else is refused.
-        setBudgetNotes(null);
         setConfirm({ go });
-        setBudgetNotes(await previewBudget(kind.type, id));
       })();
     },
     onError: showErrors,
@@ -693,13 +683,6 @@ function InvoiceRecord({
   const creditOnly = creditWarnings.filter((item) => !isDueBeyond(item.reason));
   const strip: ReactNode = (
     <div className='mb-4 grid gap-3 empty:hidden'>
-      <BudgetNotices
-        bare
-        voucherType={kind.type}
-        voucherId={id}
-        approved={heldRecord?.status === 'approved'}
-        version={bundle?.record.updatedAt}
-      />
       {creditOnly.length ? (
         <CreditStrip warnings={creditOnly} refused={Boolean(refused)} />
       ) : (
@@ -1003,11 +986,7 @@ function InvoiceRecord({
       <PostingConfirmDialog
         open={confirm !== undefined}
         number={number}
-        warnings={
-          budgetNotes === null
-            ? null
-            : [...creditOnly.map(creditText), ...budgetNotes]
-        }
+        warnings={creditOnly.map(creditText)}
         onConfirm={async () => {
           const pending = confirm;
           setConfirm(undefined);

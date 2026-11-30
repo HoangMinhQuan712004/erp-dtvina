@@ -755,13 +755,11 @@ const enUS = {
         'The document is cancelled: the dimmed lines are the reversal written when it was cancelled.',
     },
     confirm: {
-      eyebrow: 'Post',
-      title: 'Post {{number}}?',
-      description:
-        'Confirming writes the document to the general ledger. A posted document cannot be edited; to change it, cancel it and copy it.',
-      irreversible: 'It cannot be edited once posted',
-      action: 'Post',
-      warnings: 'Cautions, they do not block posting',
+      eyebrow: 'Submit',
+      title: 'Permanently Submit {{number}}?',
+      irreversible: 'It cannot be edited once submitted',
+      action: 'Submit',
+      warnings: 'Cautions, they do not block submitting',
     },
     posting: {
       pending: 'Posting',

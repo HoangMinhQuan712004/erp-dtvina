@@ -107,11 +107,8 @@ export const budgetReport = {
 /** Dải cảnh báo và lỗi vượt ngân sách trên chứng từ (`accounting.budgetNotice`). */
 export const budgetNotice = {
   warningTitle: 'Chứng từ này làm vượt ngân sách',
-  warningTitleMany: 'Chứng từ này làm vượt {{count}} ngân sách',
   blockedTitle: 'Chưa duyệt được vì vượt ngân sách',
-  previewTitle: 'Duyệt sẽ làm vượt ngân sách',
   openBudget: 'Mở ngân sách {{number}}',
-  open: 'Mở ngân sách',
   exceptionRole: 'Ngân sách đặt Dừng, bạn vẫn duyệt được nhờ vai trò được vượt ngân sách.',
   sentence: {
     annual:

@@ -296,15 +296,16 @@ async function approvedSpend(
   const made = await spend(w, date, account, costCenter, amount);
   expect(made.status).toBe(201);
   const done = await step(session, 'journalEntry', made.body.data.id, 'submit');
-  return { ...done, body: { ...done.body, data: { id: made.body.data.id } } };
+  return {
+    ...done,
+    body: {
+      ...done.body,
+      data: { id: made.body.data.id, notices: done.body.data?.notices },
+    },
+  };
 }
 const company = (w: World, body: Record<string, unknown>) =>
   call(w.admin, '/accounting/company', send(body, 'PUT'));
-const warningsOf = (w: World, id: string) =>
-  call(
-    w.admin,
-    `/accounting/postingWarnings?voucherType=journalEntry&voucherId=${id}`,
-  );
 const ledgerOf = async (app: Application, voucher: string) => {
   const knex = await connectionOf(app).client<Knex>();
   return (await knex('gl_entries')
@@ -456,24 +457,21 @@ test('the spec example: the accumulated month refuses at Stop, warns at Warn, an
     // 2,000,000 more in the same month is exactly the accumulated budget: it passes.
     const fits = await approvedSpend(w, '2026-03-15', '41', cc, 2_000_000);
     expect(fits.status).toBe(200);
-    expect((await warningsOf(w, fits.body.data.id)).body.data).toEqual([]);
+    expect(fits.body.data.notices).toEqual([]);
 
-    // Warn: the same voucher posts and says so; the warning stays with the voucher until it is cancelled.
+    // Warn: the same voucher posts and says so; the answer of the step carries the notice, and nothing is kept (ERPNext msgprint).
     expect((await setActions(w, budget, 'warn', 'warn')).status).toBe(200);
     const warned = await approvedSpend(w, '2026-03-16', '41', cc, 4_000_000);
     expect(warned.status).toBe(200);
     expect(await ledgerOf(app, warned.body.data.id)).toHaveLength(2);
-    const warnings = await warningsOf(w, warned.body.data.id);
-    expect(warnings.status).toBe(200);
-    expect(warnings.body.data).toHaveLength(1);
-    expect(warnings.body.data[0]).toMatchObject({
+    expect(warned.body.data.notices).toHaveLength(1);
+    expect(warned.body.data.notices[0]).toMatchObject({
       kind: 'budget',
       data: { kind: 'monthly', exceededBy: 4_000_000, action: 'warn' },
     });
     expect(
       (await step(w.admin, 'journalEntry', warned.body.data.id, 'cancel')).status,
     ).toBe(200);
-    expect((await warningsOf(w, warned.body.data.id)).body.data).toEqual([]);
 
     // Stop again, and the person who holds the exception role posts the same voucher with a warning.
     expect((await setActions(w, budget, 'stop', 'stop')).status).toBe(200);
@@ -487,7 +485,7 @@ test('the spec example: the accumulated month refuses at Stop, warns at Warn, an
         status: 200,
         error: undefined,
       });
-      expect((await warningsOf(w, made.body.data.id)).body.data).toHaveLength(1);
+      expect(passed.body.data.notices).toHaveLength(1);
       // The administrator without the role is still refused.
       const again = await spend(w, '2026-03-18', '41', cc, 4_000_000);
       expect(
@@ -504,7 +502,7 @@ test('the spec example: the accumulated month refuses at Stop, warns at Warn, an
     expect((await setActions(w, budget, 'ignore', 'ignore')).status).toBe(200);
     const ignored = await approvedSpend(w, '2026-03-19', '41', cc, 4_000_000);
     expect(ignored.status).toBe(200);
-    expect((await warningsOf(w, ignored.body.data.id)).body.data).toEqual([]);
+    expect(ignored.body.data.notices).toEqual([]);
   } finally {
     await step(w.admin, 'budget', budget, 'cancel');
   }
@@ -827,7 +825,13 @@ test('a budget against dimension1 stops and warns on the lines that carry that d
     const made = await lines(date, dimension, amount);
     expect(made.status).toBe(201);
     const done = await step(w.admin, 'journalEntry', made.body.data.id, 'submit');
-    return { ...done, body: { ...done.body, data: { id: made.body.data.id } } };
+    return {
+      ...done,
+      body: {
+        ...done.body,
+        data: { id: made.body.data.id, notices: done.body.data?.notices },
+      },
+    };
   };
   // 12,000,000 for the year at North, an even 1,000,000 a month; the account 41 is the same one the other tests budget.
   const budget = await approvedBudget(w, {
@@ -849,9 +853,8 @@ test('a budget against dimension1 stops and warns on the lines that carry that d
     expect((await setActions(w, budget, 'warn', 'warn')).status).toBe(200);
     const warned = await approved('2026-03-17', north, 500_000);
     expect(warned.status).toBe(200);
-    const warnings = await warningsOf(w, warned.body.data.id);
-    expect(warnings.body.data).toHaveLength(1);
-    expect(warnings.body.data[0]).toMatchObject({ kind: 'budget', data: { kind: 'monthly', action: 'warn', value: north } });
+    expect(warned.body.data.notices).toHaveLength(1);
+    expect(warned.body.data.notices[0]).toMatchObject({ kind: 'budget', data: { kind: 'monthly', action: 'warn', value: north } });
   } finally {
     await step(w.admin, 'budget', budget, 'cancel');
   }
@@ -866,15 +869,6 @@ test('the routes need a session and their permission', async ({ app, testApp }) 
   expect(anonymous.status).toBe(401);
   expect((await call(w.stranger, report)).status).toBe(403);
   expect((await call(w.admin, report)).status).toBe(200);
-  const warnings = '/accounting/postingWarnings?voucherType=journalEntry&voucherId=none';
-  expect(
-    (
-      await testApp.fetch(
-        new Request(`http://localhost${testApp.publicBasePath}/api${warnings}`),
-      )
-    ).status,
-  ).toBe(401);
-  expect((await call(w.stranger, warnings)).status).toBe(403);
   const revise = await testApp.fetch(
     new Request(
       `http://localhost${testApp.publicBasePath}/api/accounting/budgets/none/revise`,
