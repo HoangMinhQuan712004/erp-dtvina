@@ -143,7 +143,11 @@ export function useScreenCells({
           voucherType={typeKey}
           id={id}
           value={value}
-          onChange={(next) => put(next)}
+          // Not `put`: that is declared below this early return, and the picker would call it before it exists.
+          onChange={(next) => {
+            write({ [name]: next });
+            options.after?.(next);
+          }}
           disabled={readOnly}
           invalid={invalid}
           clearable={options.clearable ?? true}
