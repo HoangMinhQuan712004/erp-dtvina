@@ -852,6 +852,11 @@ export const explain = {
     example:
       'Bật: thuê bao chưa trả quá 3 ngày gia hạn tự huỷ, không lập hoá đơn kỳ sau.',
   },
+  exceptionBudgetApproverRole: {
+    use: 'Người giữ vai trò này vẫn duyệt được chứng từ làm vượt ngân sách đặt "Dừng"; những người khác bị chặn.',
+    change: 'Áp dụng ngay cho chứng từ duyệt từ giờ. Chứng từ đã duyệt không đổi.',
+    example: 'Chọn vai trò Kế toán trưởng: ngân sách chi phí văn phòng đặt "Dừng" còn 5.000.000, hoá đơn 6.000.000 vẫn được kế toán trưởng duyệt, kèm cảnh báo.',
+  },
   defaultDeferredRevenueAccount: {
     use: 'Tài khoản nợ phải trả giữ khoản tiền đã thu trước cho dịch vụ chưa cung cấp, tới khi được phân bổ vào doanh thu. Dòng hoá đơn bán có bật phân bổ mà mặt hàng và nhóm hàng không đặt tài khoản riêng thì lấy tài khoản này.',
     example: 'Hoá đơn bán dịch vụ 12 tháng giá 36.000.000: Có 3387 (doanh thu chờ phân bổ) 36.000.000; mỗi tháng chuyển Nợ 3387, Có 511 phần 3.000.000.',

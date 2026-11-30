@@ -856,6 +856,11 @@ export const explain = {
     example:
       'On: a subscription unpaid beyond 3 grace days is cancelled and makes no invoice next period.',
   },
+  exceptionBudgetApproverRole: {
+    use: 'People with this role can still approve a voucher that goes over a budget set to Stop; everyone else is blocked.',
+    change: 'Applies at once to vouchers approved from now on. Approved vouchers do not change.',
+    example: 'Choose Chief accountant: an office-cost budget set to Stop has 5,000,000 left, and a 6,000,000 invoice can still be approved by the chief accountant, with a warning.',
+  },
   defaultDeferredRevenueAccount: {
     use: 'The liability account that holds money taken before the service is given, until it is released to revenue. A sales invoice row with deferral on takes it when its item and group name no account.',
     example: 'A 12-month service sold for 36,000,000: Cr 3387 (deferred revenue) 36,000,000; each month Dr 3387, Cr 511 for 3,000,000.',
