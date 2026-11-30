@@ -368,7 +368,14 @@ test('a revaluation down and up changes the cost account, plans the schedule aga
   expect(money(draft.currentAssetValue)).toBe(30_000_000);
   expect(money(draft.differenceAmount)).toBe(-5_000_000);
   ok(await step(w, 'assetValueAdjustment', id, 'submit'));
-  const entries = await glOf(app, id);
+  // `make_asset_revaluation_entry`: the ledger lines are a journal entry's, made and approved in the adjustment's own transaction.
+  const revaluation = String((await row(app, 'assetValueAdjustments', id)).journalEntry);
+  expect(revaluation).not.toBe('null');
+  expect(await glOf(app, id)).toHaveLength(0);
+  const journal = await row(app, 'journalEntries', revaluation);
+  expect(journal).toMatchObject({ status: 'approved' });
+  expect(String(journal.remark)).toContain('Revaluation Entry against');
+  const entries = await glOf(app, revaluation);
   expect(sumBy(entries, a.fixed, 'credit')).toBe(5_000_000);
   expect(sumBy(entries, a.loss, 'debit')).toBe(5_000_000);
   const down = await row(app, 'assets', card);
@@ -386,13 +393,17 @@ test('a revaluation down and up changes the cost account, plans the schedule aga
   const up = await adjust(w, card, 28_000_000, a, { date: `${LAST}-07-31` });
   const upId = up.body.data!.id as string;
   ok(await step(w, 'assetValueAdjustment', upId, 'submit'));
-  expect(sumBy(await glOf(app, upId), a.fixed, 'debit')).toBe(3_000_000);
+  expect(
+    sumBy(await glOf(app, String((await row(app, 'assetValueAdjustments', upId)).journalEntry)), a.fixed, 'debit'),
+  ).toBe(3_000_000);
   expect(money((await row(app, 'assets', card)).valueAfterDepreciation)).toBe(28_000_000);
 
   // Cancelling both, newest first, gives the first state back.
   ok(await step(w, 'assetValueAdjustment', upId, 'cancel'));
   expect(money((await row(app, 'assets', card)).valueAfterDepreciation)).toBe(25_000_000);
   ok(await step(w, 'assetValueAdjustment', id, 'cancel'));
+  // Cancelling the adjustment cancels its entry (`cancel_asset_revaluation_entry`).
+  expect((await row(app, 'journalEntries', revaluation)).status).toBe('cancelled');
   expect(money((await row(app, 'assets', card)).valueAfterDepreciation)).toBe(30_000_000);
   const restored = await scheduleOf(app, card);
   expect(Math.round(total(restored))).toBe(Math.round(total(before)));
@@ -492,6 +503,9 @@ test('a repair: pending puts the card out of order and cannot be approved; compl
   const entries = await glOf(app, id);
   expect(sumBy(entries, a.fixed, 'debit')).toBe(4_000_000);
   expect(sumBy(entries, w.acc['42'], 'credit')).toBe(4_000_000);
+  // `asset_repair.py:337`: the entries are dated the completion date; the repair has no posting date column.
+  expect(entries.every((line) => String(line.postingDate).slice(0, 10) === `${YEAR}-02-03`)).toBe(true);
+  expect(await row(app, 'assetRepairs', id)).not.toHaveProperty('postingDate');
   expect(money((await row(app, 'assetRepairs', id)).downtime)).toBe(48);
   const card1 = await row(app, 'assets', card);
   expect(money(card1.additionalAssetCost)).toBe(4_000_000);

@@ -665,7 +665,8 @@ export function defineDocumentType(
     if (definition.kind !== 'document')
       fail('a catalog posts nothing to the ledger');
     const date = definition.fields[definition.accounting.postingDate];
-    if (date?.type !== 'date')
+    // A datetime field is allowed: ERPNext posts an Asset Repair on its completion date (`asset_repair.py:337`), a datetime.
+    if (date?.type !== 'date' && date?.type !== 'datetime')
       fail(
         `accounting.postingDate ${definition.accounting.postingDate} is not a date field`,
       );

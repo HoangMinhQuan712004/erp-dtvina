@@ -72,7 +72,8 @@ export async function buildRepairLines(
 }
 
 export const REPAIR_ACCOUNTING: DocumentAccountingDefinition = {
-  postingDate: 'postingDate',
+  // `asset_repair.py:337`: the entries are dated the completion date; the repair has no posting date of its own (`asset_repair.json`).
+  postingDate: 'completionDate',
   build: buildRepairLines,
 };
 

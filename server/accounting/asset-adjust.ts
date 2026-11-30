@@ -532,7 +532,6 @@ export async function deriveRepair(
     increaseInAssetLife: increase,
     repairCost: cost,
     totalRepairCost: cost,
-    postingDate: completion ? dateText(completion) : null,
     downtime,
     costCenter: text(header.costCenter) ?? company.costCenter ?? company.depreciationCostCenter,
   };

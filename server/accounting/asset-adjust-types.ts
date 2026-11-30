@@ -121,8 +121,6 @@ export function createAssetRepairType(
         filterable: true,
       }),
       completionDate: rf('completionDate', { type: 'datetime', filterable: true }),
-      // The day the completion date falls on: the day the cost is posted (the posting date of the ledger needs a date field).
-      postingDate: rf('postingDate', { type: 'date' }),
       repairStatus: make(R, 'repairStatus', {
         type: 'choice',
         options: REPAIR_STATUSES.map((value) => ({
