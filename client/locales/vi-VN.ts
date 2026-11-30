@@ -16,15 +16,15 @@ import * as accountingB15 from './accounting-b15/vi-VN.js';
 import * as accountingB16 from './accounting-b16/vi-VN.js';
 import * as accountingB17 from './accounting-b17/vi-VN.js';
 import * as accountingB17Ui from './accounting-b17-ui/vi-VN.js';
-import * as accountingB18Ui from './accounting-b18-ui/vi-VN.js';
-import * as accountingB16Ui from './accounting-b16-ui/vi-VN.js';
 import * as accountingB18 from './accounting-b18/vi-VN.js';
+import * as accountingB18Ui from './accounting-b18-ui/vi-VN.js';
 import * as accountingB19 from './accounting-b19/vi-VN.js';
 import * as accountingB19Ui from './accounting-b19-ui/vi-VN.js';
 import * as accountingB20 from './accounting-b20/vi-VN.js';
 import * as accountingB20Ui from './accounting-b20-ui/vi-VN.js';
-import * as accountingPeriod from './accounting-period/vi-VN.js';
+import * as accountingB16Ui from './accounting-b16-ui/vi-VN.js';
 import * as accountingB16P2 from './accounting-b16-p2/vi-VN.js';
+import * as accountingPeriod from './accounting-period/vi-VN.js';
 import * as accountingDoc from './accounting-doc/vi-VN.js';
 import * as accountingInvoice from './accounting-invoice/vi-VN.js';
 import * as accountingOpening from './accounting-opening/vi-VN.js';
@@ -36,9 +36,9 @@ import * as listToolbar from './list-toolbar/vi-VN.js';
 import * as catalogList from './catalog-list/vi-VN.js';
 import { catalogWords } from './catalog-words/vi-VN.js';
 import * as accountingReports from './accounting-reports/vi-VN.js';
+import * as printWords from './print/vi-VN.js';
 import notificationSettings from './notification-settings/vi-VN.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/vi-VN.js';
-import * as printWords from './print/vi-VN.js';
 import type { AppResource } from './en-US.js';
 import foundationUiViVN from './foundation-guide/plugin-overrides-vi-VN.json' with { type: 'json' };
 import foundationGuideViVN from './foundation-guide/vi-VN.json' with { type: 'json' };
@@ -315,9 +315,9 @@ const viVN: AppResource = {
       audit: 'Nhật ký',
       numbering: 'Đánh số chứng từ',
       process: 'Quy trình chứng từ',
+      print: printWords.auditModule,
       excel: 'Nhập và xuất Excel',
       jobs: 'Việc nền',
-      print: printWords.auditModule,
       notifications: 'Thông báo',
       accounting: 'Kế toán',
     },
@@ -435,9 +435,9 @@ const viVN: AppResource = {
         purge: 'Xoá nhật ký quá hạn',
         export: 'Xuất nhật ký',
       },
+      print: printWords.auditActions,
       excel: {
         export: 'Xuất Excel',
-      print: printWords.auditActions,
         import: 'Nhập Excel',
         importUndo: 'Hoàn tác lần nhập',
         settingsUpdate: 'Đổi cài đặt nhập và xuất Excel',
@@ -564,9 +564,9 @@ const viVN: AppResource = {
         retention: 'Thời hạn lưu nhật ký',
         events: 'Nhật ký',
       },
+      print: printWords.auditObjectTypes,
       excel: {
         settings: 'Cài đặt nhập và xuất Excel',
-      print: printWords.auditObjectTypes,
       },
       jobs: { backend: 'Backend việc nền' },
       notification: { settings: 'Cài đặt thông báo' },
@@ -1447,12 +1447,12 @@ const viVN: AppResource = {
       ...accountingB14.catalogTypes,
       ...accountingB15.catalogTypes,
       ...accountingB16.catalogTypes,
+      ...accountingB17.catalogTypes,
+      ...accountingB20.catalogTypes,
       uom: 'Đơn vị tính',
       itemGroup: 'Nhóm hàng',
       warehouse: 'Kho',
       customerGroup: 'Nhóm khách hàng',
-      ...accountingB17.catalogTypes,
-      ...accountingB20.catalogTypes,
       territory: 'Khu vực',
       item: 'Mặt hàng',
       priceList: 'Bảng giá',
@@ -2026,18 +2026,18 @@ const viVN: AppResource = {
       ...accountingDimension.errors,
       ...accountingB12.errors,
       ...accountingB13.errors,
+      ...accountingB16P2.errors,
       ...accountingB14.errors,
       ...accountingB15.errors,
-      ...accountingB16P2.errors,
       ...accountingB16.errors,
-      ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED:
-        'Chứng từ thanh toán không còn đủ tiền chưa phân bổ.',
-      ACCOUNTING_SI_PARTY_REQUIRED: 'Hãy chọn khách hàng.',
-      ACCOUNTING_SI_PARTY_DISABLED: 'Khách hàng này đã bị tắt.',
       ...accountingB17.errors,
       ...accountingB18.errors,
       ...accountingB19.errors,
       ...accountingB20.errors,
+      ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED:
+        'Chứng từ thanh toán không còn đủ tiền chưa phân bổ.',
+      ACCOUNTING_SI_PARTY_REQUIRED: 'Hãy chọn khách hàng.',
+      ACCOUNTING_SI_PARTY_DISABLED: 'Khách hàng này đã bị tắt.',
       ACCOUNTING_SI_PARTY_BLOCKED:
         'Khách hàng này đang bị chặn lập hoá đơn bán.',
       ACCOUNTING_SI_NO_FISCAL_YEAR:
@@ -3073,20 +3073,20 @@ const viVN: AppResource = {
     notices: {
       ...accountingB14.notices,
       ...accountingB19.notices,
+      ...accountingB20.notices,
       variables: {
         ...accountingB14.notices.variables,
         ...accountingB19.notices.variables,
+        ...accountingB20.notices.variables,
       },
     },
     explain: accountingSettings.explain,
     refusals: accountingSettings.refusals,
     search: accountingSettings.search,
     title: 'Kế toán',
-      ...accountingB20.notices,
     description: 'Công ty, thiết lập kế toán và sơ đồ tài khoản.',
     saved: 'Đã lưu',
     save: 'Lưu',
-        ...accountingB20.notices.variables,
     cancel: 'Huỷ',
     discard: 'Huỷ thay đổi',
     module: {
@@ -3518,6 +3518,9 @@ const viVN: AppResource = {
     exchangeRateRevaluation: accountingB17.exchangeRateRevaluation,
     bankGuarantee: accountingB17.bankGuarantee,
     budget: accountingB18.budget,
+    budgetScreen: accountingB18Ui.budgetScreen,
+    budgetReport: accountingB18Ui.budgetReport,
+    budgetNotice: accountingB18Ui.budgetNotice,
     processDeferred: accountingB19.processDeferred,
     deferred: accountingB19Ui.deferred,
     asset: accountingB20.asset,
@@ -3525,12 +3528,10 @@ const viVN: AppResource = {
     assetScreen: accountingB20Ui.assetScreen,
     assetMovementScreen: accountingB20Ui.assetMovementScreen,
     assetMovement: accountingB20.assetMovement,
+    assetShiftAllocation: accountingB20.assetShiftAllocation,
     assetCategory: accountingB20.assetCategory,
     assetShiftFactor: accountingB20.assetShiftFactor,
     assetFinanceBook: accountingB20.assetFinanceBook,
-    budgetScreen: accountingB18Ui.budgetScreen,
-    budgetReport: accountingB18Ui.budgetReport,
-    budgetNotice: accountingB18Ui.budgetNotice,
     processPaymentReconciliation: accountingB13.processPaymentReconciliation,
     dunningScreen: accountingB13Ui.dunningScreen,
     paymentRequestScreen: accountingB13Ui.paymentRequestScreen,
@@ -3540,7 +3541,6 @@ const viVN: AppResource = {
     journalEntry: {
       title: 'Phiếu kế toán',
       lines: { accounts: 'Dòng bút toán' },
-    assetShiftAllocation: accountingB20.assetShiftAllocation,
       followUps: { postPending: 'Ghi sổ phiếu lớn' },
       fields: {
         title: 'Tiêu đề',
@@ -3569,11 +3569,11 @@ const viVN: AppResource = {
         reversalOf: 'Đảo của phiếu',
         isSystemGenerated: 'Do máy sinh',
         ...accountingB14.journalEntryFields,
+        ...accountingB17.journalEntryFields,
         account: 'Tài khoản',
         accountType: 'Loại tài khoản',
         costCenter: 'Trung tâm chi phí',
         partyType: 'Loại đối tượng',
-        ...accountingB17.journalEntryFields,
         party: 'Đối tượng',
         accountCurrency: 'Tiền tệ tài khoản',
         exchangeRate: 'Tỷ giá',
@@ -6256,6 +6256,8 @@ const viVN: AppResource = {
     },
   },
   // Phase 12 (.agents/rules/import-export.md): xuất, nhập Excel, lịch sử và cài đặt.
+  // Printing by template (.agents/rules/print.md): the print screen and System settings → Mẫu in.
+  print: printWords.print,
   excel: {
     auditTrail: 'Nhật ký',
     cancel: 'Huỷ',
@@ -6266,8 +6268,6 @@ const viVN: AppResource = {
         'Các lần xuất và nhập của bạn trong những ngày gần đây: tải lại file, theo dõi lần nhập đang chạy, hoàn tác một lần nhập.',
       open: 'Mở lịch sử',
       menu: 'Nhập và xuất Excel',
-  // Printing by template (.agents/rules/print.md): the print screen and System settings → Mẫu in.
-  print: printWords.print,
     },
     status: {
       queued: 'Đang chờ',

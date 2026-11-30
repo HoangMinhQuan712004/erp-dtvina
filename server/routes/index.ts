@@ -34,8 +34,8 @@ import { clientErrorRoutes } from './client-errors.js';
 import { codeRoutes } from './codes.js';
 import { documentRoutes } from './documents.js';
 import { excelRoutes } from './excel.js';
-import { notificationSettingsRoutes } from './notification-settings.js';
 import { printRoutes } from './print.js';
+import { notificationSettingsRoutes } from './notification-settings.js';
 import { numberingRoutes } from './numbering.js';
 import { organizationRoutes } from './organization.js';
 import { permissionModuleRoutes } from './permission-modules.js';
@@ -56,8 +56,8 @@ const routes: readonly AppRouteContribution<Application>[] = [
   organizationRoutes,
   documentRoutes,
   excelRoutes,
-  recordAttachmentRoutes,
   printRoutes,
+  recordAttachmentRoutes,
   recordPageRoutes,
   searchRoutes,
   numberingRoutes,
@@ -76,14 +76,14 @@ const routes: readonly AppRouteContribution<Application>[] = [
   accountingHomeRoutes,
   accountingPeriodRoutes,
   accountingDimensionRoutes,
-  ledgerRoutes,
-  accountingReportRoutes,
   accountingFxRoutes,
   accountingBudgetRoutes,
   accountingDeferredRoutes,
   accountingAssetRoutes,
   accountingDepreciationRoutes,
   accountingAssetActionRoutes,
+  ledgerRoutes,
+  accountingReportRoutes,
   accountingFinancialRoutes,
   accountingReportsB16Routes,
   accountingRepostRoutes,

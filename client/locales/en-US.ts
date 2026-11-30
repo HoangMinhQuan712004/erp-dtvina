@@ -14,15 +14,15 @@ import * as accountingB15 from './accounting-b15/en-US.js';
 import * as accountingB16 from './accounting-b16/en-US.js';
 import * as accountingB17 from './accounting-b17/en-US.js';
 import * as accountingB17Ui from './accounting-b17-ui/en-US.js';
-import * as accountingB18Ui from './accounting-b18-ui/en-US.js';
-import * as accountingB16Ui from './accounting-b16-ui/en-US.js';
 import * as accountingB18 from './accounting-b18/en-US.js';
+import * as accountingB18Ui from './accounting-b18-ui/en-US.js';
 import * as accountingB19 from './accounting-b19/en-US.js';
 import * as accountingB19Ui from './accounting-b19-ui/en-US.js';
 import * as accountingB20 from './accounting-b20/en-US.js';
 import * as accountingB20Ui from './accounting-b20-ui/en-US.js';
-import * as accountingPeriod from './accounting-period/en-US.js';
+import * as accountingB16Ui from './accounting-b16-ui/en-US.js';
 import * as accountingB16P2 from './accounting-b16-p2/en-US.js';
+import * as accountingPeriod from './accounting-period/en-US.js';
 import * as accountingDoc from './accounting-doc/en-US.js';
 import * as accountingInvoice from './accounting-invoice/en-US.js';
 import * as accountingOpening from './accounting-opening/en-US.js';
@@ -34,9 +34,9 @@ import * as listToolbar from './list-toolbar/en-US.js';
 import * as catalogList from './catalog-list/en-US.js';
 import { catalogWords } from './catalog-words/en-US.js';
 import * as accountingReports from './accounting-reports/en-US.js';
+import * as printWords from './print/en-US.js';
 import notificationSettings from './notification-settings/en-US.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/en-US.js';
-import * as printWords from './print/en-US.js';
 import type { LocaleResource } from '@nocobase/i18n';
 
 import systemEnUS from './system/en-US.js';
@@ -314,9 +314,9 @@ const enUS = {
       audit: 'Audit',
       numbering: 'Document numbering',
       process: 'Document process',
+      print: printWords.auditModule,
       excel: 'Excel import and export',
       jobs: 'Background jobs',
-      print: printWords.auditModule,
       notifications: 'Notifications',
       accounting: 'Accounting',
     },
@@ -434,9 +434,9 @@ const enUS = {
         purge: 'Delete expired audit rows',
         export: 'Export the audit trail',
       },
+      print: printWords.auditActions,
       excel: {
         export: 'Export to Excel',
-      print: printWords.auditActions,
         import: 'Import from Excel',
         importUndo: 'Undo an import',
         settingsUpdate: 'Change Excel settings',
@@ -563,9 +563,9 @@ const enUS = {
         retention: 'Audit retention',
         events: 'Audit trail',
       },
+      print: printWords.auditObjectTypes,
       excel: {
         settings: 'Excel settings',
-      print: printWords.auditObjectTypes,
       },
       jobs: { backend: 'Background jobs backend' },
       notification: { settings: 'Notification settings' },
@@ -1456,12 +1456,12 @@ const enUS = {
       ...accountingB14.catalogTypes,
       ...accountingB15.catalogTypes,
       ...accountingB16.catalogTypes,
+      ...accountingB17.catalogTypes,
+      ...accountingB20.catalogTypes,
       uom: 'Unit of measure',
       itemGroup: 'Item group',
       warehouse: 'Warehouse',
       customerGroup: 'Customer group',
-      ...accountingB17.catalogTypes,
-      ...accountingB20.catalogTypes,
       territory: 'Territory',
       item: 'Item',
       priceList: 'Price list',
@@ -2033,18 +2033,18 @@ const enUS = {
       ...accountingDimension.errors,
       ...accountingB12.errors,
       ...accountingB13.errors,
+      ...accountingB16P2.errors,
       ...accountingB14.errors,
       ...accountingB15.errors,
-      ...accountingB16P2.errors,
       ...accountingB16.errors,
-      ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED:
-        'The payment has less unallocated than the amount taken.',
-      ACCOUNTING_SI_PARTY_REQUIRED: 'Choose the customer.',
-      ACCOUNTING_SI_PARTY_DISABLED: 'This customer is disabled.',
       ...accountingB17.errors,
       ...accountingB18.errors,
       ...accountingB19.errors,
       ...accountingB20.errors,
+      ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED:
+        'The payment has less unallocated than the amount taken.',
+      ACCOUNTING_SI_PARTY_REQUIRED: 'Choose the customer.',
+      ACCOUNTING_SI_PARTY_DISABLED: 'This customer is disabled.',
       ACCOUNTING_SI_PARTY_BLOCKED:
         'This customer is blocked from sales invoices.',
       ACCOUNTING_SI_NO_FISCAL_YEAR: 'The posting date is in no fiscal year.',
@@ -3087,20 +3087,20 @@ const enUS = {
     notices: {
       ...accountingB14.notices,
       ...accountingB19.notices,
+      ...accountingB20.notices,
       variables: {
         ...accountingB14.notices.variables,
         ...accountingB19.notices.variables,
+        ...accountingB20.notices.variables,
       },
     },
     explain: accountingSettings.explain,
     refusals: accountingSettings.refusals,
     search: accountingSettings.search,
     title: 'Accounting',
-      ...accountingB20.notices,
     description: 'The company, accounting settings and the chart of accounts.',
     saved: 'Saved',
     save: 'Save',
-        ...accountingB20.notices.variables,
     cancel: 'Cancel',
     discard: 'Discard changes',
     module: {
@@ -3533,6 +3533,9 @@ const enUS = {
     exchangeRateRevaluation: accountingB17.exchangeRateRevaluation,
     bankGuarantee: accountingB17.bankGuarantee,
     budget: accountingB18.budget,
+    budgetScreen: accountingB18Ui.budgetScreen,
+    budgetReport: accountingB18Ui.budgetReport,
+    budgetNotice: accountingB18Ui.budgetNotice,
     processDeferred: accountingB19.processDeferred,
     deferred: accountingB19Ui.deferred,
     asset: accountingB20.asset,
@@ -3540,12 +3543,10 @@ const enUS = {
     assetScreen: accountingB20Ui.assetScreen,
     assetMovementScreen: accountingB20Ui.assetMovementScreen,
     assetMovement: accountingB20.assetMovement,
+    assetShiftAllocation: accountingB20.assetShiftAllocation,
     assetCategory: accountingB20.assetCategory,
     assetShiftFactor: accountingB20.assetShiftFactor,
     assetFinanceBook: accountingB20.assetFinanceBook,
-    budgetScreen: accountingB18Ui.budgetScreen,
-    budgetReport: accountingB18Ui.budgetReport,
-    budgetNotice: accountingB18Ui.budgetNotice,
     processPaymentReconciliation: accountingB13.processPaymentReconciliation,
     dunningScreen: accountingB13Ui.dunningScreen,
     paymentRequestScreen: accountingB13Ui.paymentRequestScreen,
@@ -3555,7 +3556,6 @@ const enUS = {
     journalEntry: {
       title: 'Journal entry',
       lines: { accounts: 'Entries' },
-    assetShiftAllocation: accountingB20.assetShiftAllocation,
       followUps: { postPending: 'Post a large entry' },
       fields: {
         title: 'Title',
@@ -3584,11 +3584,11 @@ const enUS = {
         reversalOf: 'Reversal of',
         isSystemGenerated: 'System generated',
         ...accountingB14.journalEntryFields,
+        ...accountingB17.journalEntryFields,
         account: 'Account',
         accountType: 'Account type',
         costCenter: 'Cost center',
         partyType: 'Party type',
-        ...accountingB17.journalEntryFields,
         party: 'Party',
         accountCurrency: 'Account currency',
         exchangeRate: 'Exchange rate',
@@ -6288,6 +6288,8 @@ const enUS = {
     },
   },
   // Phase 12 (.agents/rules/import-export.md): Excel export, import, their history and settings.
+  // Printing by template (.agents/rules/print.md): the print screen and System settings → Mẫu in.
+  print: printWords.print,
   excel: {
     auditTrail: 'Audit trail',
     cancel: 'Cancel',
@@ -6298,8 +6300,6 @@ const enUS = {
         'Your exports and imports of the last days: download the files again, follow a running import, undo one.',
       open: 'Open history',
       menu: 'Excel import and export',
-  // Printing by template (.agents/rules/print.md): the print screen and System settings → Mẫu in.
-  print: printWords.print,
     },
     status: {
       queued: 'Waiting',

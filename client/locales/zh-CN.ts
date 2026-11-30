@@ -14,15 +14,15 @@ import * as accountingB15 from './accounting-b15/zh-CN.js';
 import * as accountingB16 from './accounting-b16/zh-CN.js';
 import * as accountingB17 from './accounting-b17/zh-CN.js';
 import * as accountingB17Ui from './accounting-b17-ui/zh-CN.js';
-import * as accountingB18Ui from './accounting-b18-ui/zh-CN.js';
-import * as accountingB16Ui from './accounting-b16-ui/zh-CN.js';
 import * as accountingB18 from './accounting-b18/zh-CN.js';
+import * as accountingB18Ui from './accounting-b18-ui/zh-CN.js';
 import * as accountingB19 from './accounting-b19/zh-CN.js';
 import * as accountingB19Ui from './accounting-b19-ui/zh-CN.js';
 import * as accountingB20 from './accounting-b20/zh-CN.js';
 import * as accountingB20Ui from './accounting-b20-ui/zh-CN.js';
-import * as accountingPeriod from './accounting-period/zh-CN.js';
+import * as accountingB16Ui from './accounting-b16-ui/zh-CN.js';
 import * as accountingB16P2 from './accounting-b16-p2/zh-CN.js';
+import * as accountingPeriod from './accounting-period/zh-CN.js';
 import * as accountingDoc from './accounting-doc/zh-CN.js';
 import * as accountingInvoice from './accounting-invoice/zh-CN.js';
 import * as accountingOpening from './accounting-opening/zh-CN.js';
@@ -34,9 +34,9 @@ import * as listToolbar from './list-toolbar/zh-CN.js';
 import * as catalogList from './catalog-list/zh-CN.js';
 import { catalogWords } from './catalog-words/zh-CN.js';
 import * as accountingReports from './accounting-reports/zh-CN.js';
+import * as printWords from './print/zh-CN.js';
 import notificationSettings from './notification-settings/zh-CN.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/zh-CN.js';
-import * as printWords from './print/zh-CN.js';
 import type { AppResource } from './en-US.js';
 import systemZhCN from './system/zh-CN.js';
 import { registerUnlistedGuideEntries } from './foundation-guide/unlisted-entries.js';
@@ -304,9 +304,9 @@ const zhCN: AppResource = {
       audit: '审计日志',
       numbering: '单据编号',
       process: '单据流程',
+      print: printWords.auditModule,
       excel: 'Excel 导入导出',
       jobs: '后台任务',
-      print: printWords.auditModule,
       notifications: '通知',
       accounting: '会计',
     },
@@ -422,9 +422,9 @@ const zhCN: AppResource = {
         purge: '删除过期日志',
         export: '导出日志',
       },
+      print: printWords.auditActions,
       excel: {
         export: '导出 Excel',
-      print: printWords.auditActions,
         import: '导入 Excel',
         importUndo: '撤销导入',
         settingsUpdate: '修改 Excel 导入导出设置',
@@ -551,9 +551,9 @@ const zhCN: AppResource = {
         retention: '日志保留期限',
         events: '日志',
       },
+      print: printWords.auditObjectTypes,
       excel: {
         settings: 'Excel 导入导出设置',
-      print: printWords.auditObjectTypes,
       },
       jobs: { backend: '后台任务后端' },
       notification: { settings: '通知设置' },
@@ -1397,12 +1397,12 @@ const zhCN: AppResource = {
       ...accountingB14.catalogTypes,
       ...accountingB15.catalogTypes,
       ...accountingB16.catalogTypes,
+      ...accountingB17.catalogTypes,
+      ...accountingB20.catalogTypes,
       uom: '计量单位',
       itemGroup: '物料组',
       warehouse: '仓库',
       customerGroup: '客户组',
-      ...accountingB17.catalogTypes,
-      ...accountingB20.catalogTypes,
       territory: '区域',
       item: '物料',
       priceList: '价格表',
@@ -1907,18 +1907,18 @@ const zhCN: AppResource = {
       ...accountingDimension.errors,
       ...accountingB12.errors,
       ...accountingB13.errors,
+      ...accountingB16P2.errors,
       ...accountingB14.errors,
       ...accountingB15.errors,
-      ...accountingB16P2.errors,
       ...accountingB16.errors,
-      ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED: '付款单未分配金额不足。',
-      ACCOUNTING_SI_PARTY_REQUIRED: '请选择客户。',
-      ACCOUNTING_SI_PARTY_DISABLED: '该客户已停用。',
-      ACCOUNTING_SI_PARTY_BLOCKED: '该客户已被禁止开具销售发票。',
       ...accountingB17.errors,
       ...accountingB18.errors,
       ...accountingB19.errors,
       ...accountingB20.errors,
+      ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED: '付款单未分配金额不足。',
+      ACCOUNTING_SI_PARTY_REQUIRED: '请选择客户。',
+      ACCOUNTING_SI_PARTY_DISABLED: '该客户已停用。',
+      ACCOUNTING_SI_PARTY_BLOCKED: '该客户已被禁止开具销售发票。',
       ACCOUNTING_SI_NO_FISCAL_YEAR: '记账日期不在任何会计年度内。',
       ACCOUNTING_SI_DEBIT_NOTE_AND_RETURN:
         '一张销售发票不能同时是退货和借项通知单。',
@@ -2816,20 +2816,20 @@ const zhCN: AppResource = {
     notices: {
       ...accountingB14.notices,
       ...accountingB19.notices,
+      ...accountingB20.notices,
       variables: {
         ...accountingB14.notices.variables,
         ...accountingB19.notices.variables,
+        ...accountingB20.notices.variables,
       },
     },
     explain: accountingSettings.explain,
     refusals: accountingSettings.refusals,
     search: accountingSettings.search,
     title: '会计',
-      ...accountingB20.notices,
     description: '公司、会计设置和科目表。',
     saved: '已保存',
     save: '保存',
-        ...accountingB20.notices.variables,
     cancel: '取消',
     discard: '放弃修改',
     module: {
@@ -3255,6 +3255,9 @@ const zhCN: AppResource = {
     exchangeRateRevaluation: accountingB17.exchangeRateRevaluation,
     bankGuarantee: accountingB17.bankGuarantee,
     budget: accountingB18.budget,
+    budgetScreen: accountingB18Ui.budgetScreen,
+    budgetReport: accountingB18Ui.budgetReport,
+    budgetNotice: accountingB18Ui.budgetNotice,
     processDeferred: accountingB19.processDeferred,
     deferred: accountingB19Ui.deferred,
     asset: accountingB20.asset,
@@ -3262,12 +3265,10 @@ const zhCN: AppResource = {
     assetScreen: accountingB20Ui.assetScreen,
     assetMovementScreen: accountingB20Ui.assetMovementScreen,
     assetMovement: accountingB20.assetMovement,
+    assetShiftAllocation: accountingB20.assetShiftAllocation,
     assetCategory: accountingB20.assetCategory,
     assetShiftFactor: accountingB20.assetShiftFactor,
     assetFinanceBook: accountingB20.assetFinanceBook,
-    budgetScreen: accountingB18Ui.budgetScreen,
-    budgetReport: accountingB18Ui.budgetReport,
-    budgetNotice: accountingB18Ui.budgetNotice,
     processPaymentReconciliation: accountingB13.processPaymentReconciliation,
     dunningScreen: accountingB13Ui.dunningScreen,
     paymentRequestScreen: accountingB13Ui.paymentRequestScreen,
@@ -3277,7 +3278,6 @@ const zhCN: AppResource = {
     journalEntry: {
       title: '记账凭证',
       lines: { accounts: '分录行' },
-    assetShiftAllocation: accountingB20.assetShiftAllocation,
       followUps: { postPending: '过账大额凭证' },
       fields: {
         title: '标题',
@@ -3306,11 +3306,11 @@ const zhCN: AppResource = {
         reversalOf: '冲销自',
         isSystemGenerated: '系统生成',
         ...accountingB14.journalEntryFields,
+        ...accountingB17.journalEntryFields,
         account: '科目',
         accountType: '科目类型',
         costCenter: '成本中心',
         partyType: '往来类型',
-        ...accountingB17.journalEntryFields,
         party: '往来单位',
         accountCurrency: '科目币种',
         exchangeRate: '汇率',
@@ -5859,6 +5859,8 @@ const zhCN: AppResource = {
     },
   },
   // Phase 12 (.agents/rules/import-export.md): Excel export, import, their history and settings.
+  // Printing by template (.agents/rules/print.md): the print screen and System settings → Mẫu in.
+  print: printWords.print,
   excel: {
     auditTrail: '日志',
     cancel: '取消',
@@ -5869,8 +5871,6 @@ const zhCN: AppResource = {
         '你最近的导出和导入：重新下载文件、跟踪正在运行的导入、撤销某次导入。',
       open: '打开历史',
       menu: 'Excel 导入导出',
-  // Printing by template (.agents/rules/print.md): the print screen and System settings → Mẫu in.
-  print: printWords.print,
     },
     status: {
       queued: '等待中',

@@ -552,13 +552,13 @@ export function RecordPage(props: RecordPageProps): ReactElement {
   );
 }
 
-function LoadedRecordPage({
-  type,
 /** The name of a step inside a sentence: Vietnamese puts it after "Đã", where it reads as a verb in lower case ("Đã huỷ"). */
 function stepWord(label: string, language: string): string {
   return language.startsWith('vi') ? label.charAt(0).toLocaleLowerCase('vi') + label.slice(1) : label;
 }
 
+function LoadedRecordPage({
+  type,
   recordId,
   tabs: givenTabs,
   title: titleOf,
@@ -585,10 +585,10 @@ function stepWord(label: string, language: string): string {
   comments = true,
   sideFromPx = WIDE_PX,
   frame = 'record',
+  dirtyCount,
   stateActions,
   onDelete,
   watch,
-  dirtyCount,
   submitGate,
   cancelNote,
   saveInHeader = true,
@@ -720,9 +720,6 @@ function stepWord(label: string, language: string): string {
       setSaving(false);
     }
   }, [onSave, saving, toaster, t, reload, tabs, activeTab, showTab]);
-  // Ctrl+S (⌘S) saves while there is something to save.
-  useEffect(() => {
-    if (!onSave || !editable) return;
   // "Lưu rồi đi": true when the save went through, so the page can be left.
   useLayoutEffect(() => {
     saveForLeaveRef.current = async () => {
@@ -738,6 +735,9 @@ function stepWord(label: string, language: string): string {
       }
     };
   }, [onSave, reload]);
+  // Ctrl+S (⌘S) saves while there is something to save.
+  useEffect(() => {
+    if (!onSave || !editable) return;
     const handler = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
         event.preventDefault();
@@ -773,12 +773,12 @@ function stepWord(label: string, language: string): string {
     editable,
     errors,
     replaceErrors: setErrors,
+    save,
+    saving,
     reload,
     refreshKey,
     linkTo,
     fieldLabel,
-    save,
-    saving,
   };
 
   const status = record.status;

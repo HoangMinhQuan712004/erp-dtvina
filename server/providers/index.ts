@@ -14,11 +14,11 @@ import ProcessProvider from './process.js';
 import InvoicesProvider from './invoices.js';
 import PaymentsProvider from './payments.js';
 import BankProvider from './bank.js';
-import AccountingControlsProvider from './accounting-controls.js';
 import ForeignCurrencyProvider from './foreign-currency.js';
+import BudgetProvider from './budget.js';
 import AccountingDeferredProvider from './accounting-deferred.js';
 import AssetsProvider from './assets.js';
-import BudgetProvider from './budget.js';
+import AccountingControlsProvider from './accounting-controls.js';
 import AccountingReportsProvider from './accounting-reports.js';
 import AccountingFinancialProvider from './accounting-financial.js';
 import PurchasingProvider from './purchasing.js';
@@ -47,13 +47,13 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   PaymentsProvider,
   // The frozen date, the credit limit and the opening invoice tool plug into the posting path and the invoices above.
   AccountingControlsProvider,
-  // The bank transactions match the vouchers above and the bank accounts of the accounting catalogs (B15).
   // The exchange gain or loss journals of the payments above, and the currency catalogs' rules (B17).
   ForeignCurrencyProvider,
   BudgetProvider,
   AccountingDeferredProvider,
   // The fixed assets: the card and the movement name items, locations and categories declared above (B20-1).
   AssetsProvider,
+  // The bank transactions match the vouchers above and the bank accounts of the accounting catalogs (B15).
   BankProvider,
   // The reports read the ledgers the providers above write.
   AccountingReportsProvider,
@@ -65,9 +65,9 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   AssignmentProvider,
   RecordPageProvider,
   ExcelProvider,
+  PrintProvider,
   PermissionsProvider,
   UserAdminProvider,
-  PrintProvider,
   NotificationManagementProvider,
   NotificationSettingsProvider,
   BackgroundJobsProvider,
