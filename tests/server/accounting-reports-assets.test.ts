@@ -536,3 +536,15 @@ test('the routes: 401 without a session, 403 without the reports view, 200 with 
   expect((await post(w, 'register', { nothing: true })).status).toBe(400);
   void anonymous;
 });
+
+// On PostgreSQL the migration `202611302100_accounting_asset_reports_indexes` makes the partial index the three reports read the ledger by.
+test('on PostgreSQL the ledger lines of a card are read through the partial index of the migration', async ({ app }) => {
+  const connection = connectionOf(app);
+  if (connection.dialect !== 'postgres') return;
+  const knex = await connection.client<import('knex').Knex>();
+  const found = await knex.raw<{ rows: { indexdef: string }[] }>(
+    "SELECT indexdef FROM pg_indexes WHERE tablename = 'gl_entries' AND indexname = 'gle_asset_card'",
+  );
+  expect(found.rows).toHaveLength(1);
+  expect(found.rows[0]!.indexdef).toContain("against_voucher_type)::text = 'asset'");
+});
