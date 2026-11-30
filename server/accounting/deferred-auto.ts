@@ -13,6 +13,7 @@ import {
 } from './date-math.js';
 import type { DeferredBooking, DeferredRun } from './deferred-booking.js';
 import { monthOf } from './deferred-booking.js';
+import { asSystemDeferredRun } from './deferred-rules.js';
 import { PROCESS_DEFERRED, type DeferredType } from './deferred-types.js';
 import { dateText, text } from './records.js';
 import { readSettings } from './settings.js';
@@ -177,14 +178,18 @@ async function runMonth(
       return { status: 'done', booked: 0 };
     }
     const documents = deps.documents();
-    const made = await documents.create(caller, PROCESS_DEFERRED, {
-      values: { type, startDate, endDate, postingDate: today },
-    });
+    const made = await asSystemDeferredRun(() =>
+      documents.create(caller, PROCESS_DEFERRED, {
+        values: { type, startDate, endDate, postingDate: today },
+      }),
+    );
     const id = String(made.id);
     await knex('deferred_runs')
       .where({ id: row.id })
       .update({ process_id: id });
-    await documents.transition(caller, PROCESS_DEFERRED, id, 'submit');
+    await asSystemDeferredRun(() =>
+      documents.transition(caller, PROCESS_DEFERRED, id, 'submit'),
+    );
     const after = (await knex('deferred_runs')
       .where({ id: row.id })
       .first()) as {

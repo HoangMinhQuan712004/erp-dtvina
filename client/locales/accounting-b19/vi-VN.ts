@@ -11,6 +11,7 @@ export const errors = {
   ACCOUNTING_DEFERRED_STOP_CHANGED: 'Ngày dừng dịch vụ đã đặt thì không đổi được nữa.',
   ACCOUNTING_DEFERRED_REPOST_BLOCKED: 'Hoá đơn có dòng phân bổ không ghi sổ lại được.',
   ACCOUNTING_DEFERRED_PROCESS_DATES: 'Ngày kết thúc không được trước ngày bắt đầu.',
+  ACCOUNTING_DEFERRED_PROCESS_MANUAL: 'Không lập tay được chạy phân bổ khi đang bật tự ghi kỳ đến hạn. Hãy tắt “Tự ghi các kỳ phân bổ đã đến hạn” ở Thiết lập kế toán rồi thử lại.',
   ACCOUNTING_DEFERRED_PROCESS_FAILED: 'Lần chạy phân bổ chưa ghi được một số dòng; xem danh sách lỗi của lần chạy.',
   ACCOUNTING_DEFERRED_CALLER: 'Không có người để thực hiện lần chạy phân bổ.',
   ACCOUNTING_DEFERRED_SCHEDULE_TYPE: 'Hoá đơn này không có dòng phân bổ.',

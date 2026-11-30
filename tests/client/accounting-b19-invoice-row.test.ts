@@ -147,18 +147,12 @@ describe('what an item brings to its row', () => {
     expect(patch.serviceEndDate).toBe('2026-12-31');
   });
 
-  it('fills a row switched on by hand even when the item does not defer, leaving the end empty without months', () => {
+  it('brings nothing for an item that does not defer: a switch turned on by hand is not filled (ERPNext fills only on the item pick)', () => {
     const patch = deferredFromItem({
       ...base,
       item: { enableDeferredRevenue: false },
-      force: true,
     });
-    expect(patch).toMatchObject({
-      enableDeferredRevenue: 'true',
-      deferredRevenueAccount: 'ACC-COMPANY',
-      serviceStartDate: '2026-01-15',
-      serviceEndDate: '',
-    });
+    expect(patch).toEqual({});
   });
 
   it('works the end out again from a typed start, only for an item with months', () => {

@@ -465,50 +465,28 @@ export function useInvoiceEngine({
   );
 
   /**
-   * The deferred cells of a row from its item once the row's switch was turned on by hand (`turnedOn`: the account, the start and
-   * the end, as the item's pick brings them) or its start was typed (the end follows: `service_start_date` of transaction.js).
+   * The end of a row once its start was typed (`service_start_date` handler of transaction.js: start plus the item's months).
+   * Turning the switch on by hand fills nothing: ERPNext fills the deferred cells only when the item is picked
+   * (`get_item_details`), so a row switched on by hand is filled by the person and the server asks for what is missing.
    */
   const fillDeferred = useCallback(
-    async (rowKey: string, turnedOn: boolean) => {
+    async (rowKey: string) => {
       const side = deferredSideOf(kind.key);
       const code = rowsOf(draftRef.current, 'items').find(
         (row) => row.key === rowKey,
       )?.values.itemCode;
       const found = code ? await record('item', code) : undefined;
       if (!found) return;
-      const itemDefaults = firstLine(found, 'itemDefaults');
-      const itemGroup = text(found.itemGroup);
-      const group =
-        itemGroup && !text(itemDefaults?.[side.account])
-          ? await record('itemGroup', itemGroup)
-          : undefined;
       const rows = rowsOf(draftRef.current, 'items');
       const current = rows.find((row) => row.key === rowKey);
       if (!current || current.values.itemCode !== code) return;
-      let patch: Record<string, string> = {};
-      if (turnedOn) {
-        if (current.values[side.flag] !== 'true') return;
-        patch = deferredFromItem({
-          side,
-          row: current.values,
-          item: found,
-          itemAccount: text(itemDefaults?.[side.account]),
-          groupAccount: text(
-            firstLine(group ?? {}, 'itemGroupDefaults')?.[side.account],
-          ),
-          companyAccount: text(company[side.companyAccount]),
-          postingDate: text(draftRef.current.values.postingDate) || today(),
-          force: true,
-        });
-      } else {
-        const end = endFromStart(
-          side,
-          found,
-          text(current.values.serviceStartDate),
-        );
-        if (end) patch = { serviceEndDate: end };
-      }
-      if (!Object.keys(patch).length) return;
+      const end = endFromStart(
+        side,
+        found,
+        text(current.values.serviceStartDate),
+      );
+      if (!end) return;
+      const patch = { serviceEndDate: end };
       finish(
         {
           ...draftRef.current,
@@ -525,7 +503,7 @@ export function useInvoiceEngine({
         true,
       );
     },
-    [kind, company, record, finish],
+    [kind, record, finish],
   );
 
   /** What a tax template brings: its rows, as the invoice's own. */
@@ -790,19 +768,12 @@ export function useInvoiceEngine({
         const earlier = had.get(row.key);
         if (row.values.itemCode && row.values.itemCode !== earlier?.itemCode)
           void fillItem(row.key, row.values.itemCode);
-        else if (row.values.itemCode) {
-          const side = deferredSideOf(kind.key);
-          if (
-            row.values[side.flag] === 'true' &&
-            earlier?.[side.flag] !== 'true'
-          )
-            void fillDeferred(row.key, true);
-          else if (
-            row.values.serviceStartDate &&
-            row.values.serviceStartDate !== earlier?.serviceStartDate
-          )
-            void fillDeferred(row.key, false);
-        }
+        else if (
+          row.values.itemCode &&
+          row.values.serviceStartDate &&
+          row.values.serviceStartDate !== earlier?.serviceStartDate
+        )
+          void fillDeferred(row.key);
       }
     },
     [

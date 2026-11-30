@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 
 import type { DatabaseConnection } from '@nocobase/db';
@@ -17,8 +18,31 @@ import {
   type DeferredType,
 } from './deferred-types.js';
 import { dateText, text } from './records.js';
+import { readSettings } from './settings.js';
 
 type Row = Record<string, unknown>;
+
+/**
+ * Marks the runs the system makes itself (the hourly job and "Chạy ngay", `deferred-auto.ts`): they use a Process Deferred Accounting
+ * document as their vehicle, which ERPNext's job does not (it converts the entries directly). The refusal below is for a person.
+ */
+const systemRun = new AsyncLocalStorage<true>();
+export const asSystemDeferredRun = <T>(work: () => Promise<T>): Promise<T> =>
+  systemRun.run(true, work);
+
+/**
+ * process_deferred_accounting.js `validate`: "Manual entry cannot be created! Disable automatic entry for deferred accounting in
+ * accounts settings and try again". ERPNext throws it whenever the document is saved or approved by hand while the setting is on.
+ */
+async function refuseManualWhenAutomatic(tx: DatabaseConnection): Promise<void> {
+  if (systemRun.getStore()) return;
+  const settings = await readSettings(tx);
+  if (!settings.automaticallyProcessDeferredAccountingEntry) return;
+  throw new AccountingError(
+    'ACCOUNTING_DEFERRED_PROCESS_MANUAL',
+    'Manual entry cannot be created! Disable automatic entry for deferred accounting in accounts settings and try again.',
+  );
+}
 
 /** process_deferred_accounting.py `validate`: the end date is not before the start date; the posting date is the day it is made. */
 export function processDeferredRules(): DocumentRules {
@@ -27,7 +51,8 @@ export function processDeferredRules(): DocumentRules {
       if (!dateText(values.postingDate)) values.postingDate = companyToday();
       return Promise.resolve();
     },
-    lines: (_context, change) => {
+    lines: async (context, change) => {
+      await refuseManualWhenAutomatic(context.tx);
       const pick = (name: string): unknown =>
         name in change.values ? change.values[name] : change.before?.[name];
       const start = dateText(pick('startDate'));
@@ -38,7 +63,6 @@ export function processDeferredRules(): DocumentRules {
           'End date cannot be before start date.',
           'endDate',
         );
-      return Promise.resolve();
     },
   };
 }
@@ -104,6 +128,7 @@ export function processDeferredOnStep(deps: ProcessDeferredDeps): (
       return;
     }
     if (step.to !== 'approved') return;
+    await refuseManualWhenAutomatic(tx);
     const row = await tx.query
       .selectFrom(PROCESS_DEFERRED_COLLECTION)
       .selectAll()

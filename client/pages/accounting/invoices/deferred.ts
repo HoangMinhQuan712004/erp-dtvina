@@ -3,8 +3,8 @@ import type { InvoiceKindKey } from './kinds.js';
 /**
  * The deferred part of an invoice row on the screen (docs/design/accounting-fields/gd3-ngan-sach-phan-bo.md 3.1; ERPNext
  * `get_item_details.calculate_service_end_date` and `get_default_deferred_account`). The server applies the same defaults when the
- * invoice is saved (`server/accounting/deferred-invoice-rules.ts`); the screen applies them as soon as the item is picked or the
- * switch is turned on, so the person sees the dates and the account before saving. Pure, so the tests hold it.
+ * invoice is saved (`server/accounting/deferred-invoice-rules.ts`); the screen applies them as soon as the item is picked (not when
+ * the switch is turned on by hand: ERPNext fills only on the item pick), so the person sees the dates and the account before saving. Pure, so the tests hold it.
  */
 
 export interface DeferredSide {
@@ -80,11 +80,9 @@ export function deferredFromItem(input: {
   readonly groupAccount: string;
   readonly companyAccount: string;
   readonly postingDate: string;
-  /** The switch was turned on by hand: fill even when the item itself does not defer. */
-  readonly force?: boolean;
 }): Record<string, string> {
   const { side, row, item } = input;
-  if (!input.force && !itemDefers(side, item)) return {};
+  if (!itemDefers(side, item)) return {};
   const months = itemMonths(side, item);
   const start = text(row.serviceStartDate) || input.postingDate;
   const end =

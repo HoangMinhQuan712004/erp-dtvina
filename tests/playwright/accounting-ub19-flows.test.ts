@@ -158,6 +158,7 @@ test.afterAll(async ({ browser }) => {
 test('a year of deferred revenue: the row, the schedule tab and a January run (1440 mouse)', async ({ browser }) => {
   test.setTimeout(480_000);
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  let automatic = false;
   const page = await context.newPage();
   try {
     await signIn(page);
@@ -173,7 +174,11 @@ test('a year of deferred revenue: the row, the schedule tab and a January run (1
     await expect(drawer(page).getByText('36.000.000').first()).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/1440-schedule.png` });
 
-    // 5: the run for January
+    // 5: the run for January. ERPNext refuses a hand-made run while the automatic setting is on, so it goes off for the step and back after.
+    const before = await get(page, 'accounting/settings');
+    automatic = before.automaticallyProcessDeferredAccountingEntry === true;
+    if (automatic)
+      expect((await send(page, 'put', 'accounting/settings', { automaticallyProcessDeferredAccountingEntry: false })).status).toBe(200);
     await page.goto(`${applicationUrl}/accounting/process-deferred/new`, { waitUntil: 'networkidle' });
     const dlg = drawer(page);
     await dlg.getByRole('combobox', { name: /Loại/u }).first().click();
@@ -206,6 +211,8 @@ test('a year of deferred revenue: the row, the schedule tab and a January run (1
     expect((await step(page, 'processDeferredAccounting', runId, 'cancel')).status).toBe(200);
     expect((await step(page, 'salesInvoice', id, 'cancel')).status).toBe(200);
   } finally {
+    if (automatic)
+      await send(page, 'put', 'accounting/settings', { automaticallyProcessDeferredAccountingEntry: true });
     await context.close();
   }
 });

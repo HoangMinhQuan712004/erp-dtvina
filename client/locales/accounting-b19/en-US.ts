@@ -11,6 +11,7 @@ export const errors = {
   ACCOUNTING_DEFERRED_STOP_CHANGED: 'The service stop date cannot be changed once it is set.',
   ACCOUNTING_DEFERRED_REPOST_BLOCKED: 'An invoice with deferred revenue or expense cannot be posted again.',
   ACCOUNTING_DEFERRED_PROCESS_DATES: 'The end date cannot be before the start date.',
+  ACCOUNTING_DEFERRED_PROCESS_MANUAL: 'A deferral run cannot be made by hand while automatic booking is on. Turn off “Book due periods on their own” in the accounting setup and try again.',
   ACCOUNTING_DEFERRED_PROCESS_FAILED: 'The deferral run could not book some rows; see the list of errors of the run.',
   ACCOUNTING_DEFERRED_CALLER: 'There is no person to make the deferral run for.',
   ACCOUNTING_DEFERRED_SCHEDULE_TYPE: 'The invoice has no deferred rows.',

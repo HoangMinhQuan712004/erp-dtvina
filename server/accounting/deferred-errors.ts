@@ -22,6 +22,8 @@ export const DEFERRED_ERRORS = {
   ACCOUNTING_DEFERRED_REPOST_BLOCKED: 'FAILED_PRECONDITION',
   // process_deferred_accounting.py:35
   ACCOUNTING_DEFERRED_PROCESS_DATES: 'INVALID_ARGUMENT',
+  // process_deferred_accounting.js `validate`: no hand-made run while the automatic booking is on.
+  ACCOUNTING_DEFERRED_PROCESS_MANUAL: 'FAILED_PRECONDITION',
   // The run itself (the booking of the rows, the approved run, the reversal).
   ACCOUNTING_DEFERRED_PROCESS_FAILED: 'FAILED_PRECONDITION',
   // The routes.

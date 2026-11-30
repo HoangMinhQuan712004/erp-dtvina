@@ -155,26 +155,34 @@ const lineOf = async (
   id: string,
 ) => String((await linesOf(app, table, id))[0]!.id);
 
-const run = (
-  w: World,
+/** The body of a hand-made run. */
+const runBody = (
   type: 'income' | 'expense',
   startDate: string,
   endDate: string,
   extra: Record<string, unknown> = {},
 ) =>
-  call(
+  send({
+    values: { type, startDate, endDate, postingDate: `${YEAR}-01-05`, ...extra },
+  });
+/**
+ * A run made by hand. ERPNext refuses one while the automatic setting is on (process_deferred_accounting.js `validate`), so the
+ * setting goes off first; the test of that refusal calls the route itself.
+ */
+const run = async (
+  w: World,
+  type: 'income' | 'expense',
+  startDate: string,
+  endDate: string,
+  extra: Record<string, unknown> = {},
+) => {
+  await settings(w, { automaticallyProcessDeferredAccountingEntry: false });
+  return call(
     w.admin,
     '/documents/processDeferredAccounting/records',
-    send({
-      values: {
-        type,
-        startDate,
-        endDate,
-        postingDate: `${YEAR}-01-05`,
-        ...extra,
-      },
-    }),
+    runBody(type, startDate, endDate, extra),
   );
+};
 const approve = (w: World, id: string) =>
   step(w, 'processDeferredAccounting', id, 'submit');
 
@@ -857,4 +865,43 @@ test('the schedule plans the periods still to come and the run lists what it boo
     amount: Math.round((36_000_000 * 31) / 365),
   });
   expect(detail.body.data.bookings[0].voucherNumber).toBeTruthy();
+});
+
+test('a run cannot be made or approved by hand while the automatic setting is on (process_deferred_accounting.js validate)', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const d = await deferred(w);
+  await approved(w, d, 'sales', `${LAST}-01-01`, {
+    amount: 12_000_000,
+    start: `${LAST}-01-01`,
+    end: `${LAST}-12-31`,
+  });
+  try {
+    expect(
+      (await settings(w, { automaticallyProcessDeferredAccountingEntry: true }))
+        .status,
+    ).toBe(200);
+    const refused = await call(
+      w.admin,
+      '/documents/processDeferredAccounting/records',
+      runBody('income', `${LAST}-01-01`, `${LAST}-03-31`),
+    );
+    expect(refused.status).toBeGreaterThanOrEqual(400);
+    expect(JSON.stringify(refused.body)).toContain(
+      'ACCOUNTING_DEFERRED_PROCESS_MANUAL',
+    );
+    // A draft made while it was off is refused at approval once it is on again.
+    const draft = await run(w, 'income', `${LAST}-01-01`, `${LAST}-03-31`);
+    expect(draft.status).toBe(201);
+    await settings(w, { automaticallyProcessDeferredAccountingEntry: true });
+    const approval = await approve(w, draft.body.data!.id);
+    expect(approval.status).toBeGreaterThanOrEqual(400);
+    expect(JSON.stringify(approval.body)).toContain(
+      'ACCOUNTING_DEFERRED_PROCESS_MANUAL',
+    );
+  } finally {
+    await settings(w, { automaticallyProcessDeferredAccountingEntry: true });
+  }
 });

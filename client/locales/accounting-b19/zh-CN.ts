@@ -11,6 +11,7 @@ export const errors = {
   ACCOUNTING_DEFERRED_STOP_CHANGED: '服务停止日期一经设置不能更改。',
   ACCOUNTING_DEFERRED_REPOST_BLOCKED: '含递延收入或费用的发票不能重新记账。',
   ACCOUNTING_DEFERRED_PROCESS_DATES: '结束日期不能早于开始日期。',
+  ACCOUNTING_DEFERRED_PROCESS_MANUAL: '自动入账开启时不能手工创建摊销运行。请先在会计设置中关闭“自动入账到期的摊销期间”后重试。',
   ACCOUNTING_DEFERRED_PROCESS_FAILED: '摊销运行有部分行未能记账；请查看该运行的错误列表。',
   ACCOUNTING_DEFERRED_CALLER: '没有可执行摊销运行的人员。',
   ACCOUNTING_DEFERRED_SCHEDULE_TYPE: '该发票没有递延行。',
