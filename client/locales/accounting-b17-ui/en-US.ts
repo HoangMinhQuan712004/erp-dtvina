@@ -78,7 +78,7 @@ export const invoiceFx = {
   baseTotal: 'In company currency',
 };
 
-/** Foreign currency payments: the exchange gain or loss journals and the retry button. */
+/** Foreign currency payments: the exchange gain or loss journals. */
 export const payFx = {
   baseAmount: {
     receive: 'Amount received (company currency)',
@@ -86,9 +86,6 @@ export const payFx = {
     internalTransfer: 'Amount transferred (company currency)',
   },
   journals: 'Exchange gain or loss',
-  notBooked: 'The exchange gain or loss journal of this voucher has not been made.',
-  retry: 'Run again',
-  retryFailed: 'The exchange gain or loss journal could not be made. Check the gain and loss accounts in the company settings and run again.',
 };
 
 /** The revaluation screen (`accounting.revaluation`). */

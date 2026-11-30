@@ -233,7 +233,6 @@ test('who may do what: no sign-in is 401, no role is 403', async ({ app, testApp
     ['GET', `/accounting/exchangeRateRevaluation/entries?postingDate=${YEAR}-12-31`],
     ['POST', '/accounting/exchangeRateRevaluation/x/journals'],
     ['POST', '/accounting/exchangeRateRevaluation/x/reverse'],
-    ['POST', '/accounting/paymentEntries/x/exchangeGainLoss'],
   ] as const) {
     const noSession = await testApp.fetch(
       new Request(`http://localhost${testApp.publicBasePath}/api${url}`, {

@@ -78,9 +78,9 @@ export interface DocumentRules {
     },
   ) => Promise<void>;
   /**
-   * A new record is written (its row and lines), inside the transaction, before the audit row (ERPNext's `after_insert`). What must
-   * wait for the commit, because it makes other documents through `DocumentService` (which opens its own transaction), is put in
-   * `context.tx.afterCommit(...)`. Optional: a type without it is saved as before. Added for the subscription's first invoice.
+   * A new record is written (its row and lines), inside the transaction, before the audit row (ERPNext's `after_insert`). A document it
+   * makes through `DocumentService` is made joined to `context.tx` (`documents.join(tx, ...)`) and commits or rolls back with this
+   * one. Optional: a type without it is saved as before. Added for the subscription's first invoice.
    */
   readonly afterCreate?: (
     context: DocumentRuleContext,

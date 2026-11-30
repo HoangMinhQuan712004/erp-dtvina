@@ -9,8 +9,6 @@ import { lockEntries } from '../process/progress.js';
 import { transactionUnder, type ReceiptCall } from '../shared/operation-receipt.js';
 import { readCompany } from './company.js';
 import { AccountingError } from './errors.js';
-import { frozenDateError } from './frozen.js';
-import { DocumentError } from '../documents/values.js';
 import { today } from './journal-build.js';
 import {
   openJournalLines,
@@ -866,14 +864,7 @@ export interface ReconciliationDeps {
   readonly posting: () => PostingService;
   readonly documents: () => DocumentService;
   readonly audit: () => AuditService | undefined;
-  /**
-   * The company's frozen date and whether the person may write on or before it (holds the role allowed for frozen entries), for the
-   * check made before a return invoice's note is applied. Left out, nothing is frozen.
-   */
-  readonly frozen?: (
-    userId: string,
-  ) => Promise<{ readonly till: string | null; readonly bypass: boolean }>;
-  /** B17: books the exchange gain or loss of a payment whose allocations changed (`make_exchange_gain_loss_journal`), after the commit. */
+  /** B17: books the exchange gain or loss of a payment whose allocations changed (`make_exchange_gain_loss_journal`), in the reconciliation's transaction. */
   readonly exchangeGainLoss?: (paymentId: string, actorId: string) => Promise<void>;
 }
 
@@ -892,9 +883,9 @@ export class ReconciliationService {
 
   /**
    * `reconcile` (payment_reconciliation.py:603). First everything that can be refused is refused, reading the amounts as they are;
-   * then the payments and the journal entries are applied in one transaction (under the lock of every voucher, the amounts read
-   * again), as `reconcile_against_document` does; then each return invoice is turned into a credit or debit note, one by one, as
-   * `reconcile_dr_cr_note` does (the note is a document of its own, made and approved through the document service).
+   * then the payments, the journal entries and the credit or debit notes the return invoices become are made in one transaction
+   * (under the lock of every voucher, the amounts read again), as `reconcile_against_document` and `reconcile_dr_cr_note` do in the
+   * request's transaction; a note that is refused undoes the payments applied before it.
    */
   async reconcile(
     caller: DocumentCaller,
@@ -914,82 +905,29 @@ export class ReconciliationService {
     );
     // Look first: nothing is written until every pair is known to be right.
     await this.check(connection, input, input.allocations);
-    // The notes the return invoices become are made after the payments are applied, in transactions of their own, so what can stop
-    // them is looked for now: the payments must not be left applied with the notes refused (B8).
-    await this.checkNotes(caller, input, returns);
     const vouchers = new Map<string, { type: string; id: string; number: string | null }>();
-    if (sources.length) {
-      const sub: ReconcileInput = { ...input, allocations: sources };
-      const applied = await transactionUnder(connection, call, (tx) =>
-        this.applySources(tx, sub, input.allocations, caller.userId),
-      );
-      for (const item of applied) vouchers.set(`${item.type}:${item.id}`, item);
-    }
     const notes: { id: string; number: string | null }[] = [];
-    for (const [position, row] of returns.entries()) {
-      try {
-        const made = await this.makeNote(caller, input, row);
-        notes.push(made.note);
-        for (const item of made.vouchers)
-          vouchers.set(`${item.type}:${item.id}`, item);
-      } catch (error) {
-        // The payments and entries before this one are applied and committed: say so, the person reads the list again.
-        if (error instanceof DocumentError && (sources.length || position))
-          throw new DocumentError(
-            error.reason,
-            error.message,
-            error.field,
-            error.denied,
-            {
-              ...error.metadata,
-              applied: sources.length + position,
-              notes: notes.map((note) => note.id),
-            },
-          );
-        throw error;
+    // `reconcile_allocations` of ERPNext runs in the request's one transaction: the payments, the entries, the exchange gain or loss
+    // journals and the notes the return invoices become commit or roll back together. The notes are made joined to it.
+    await transactionUnder(connection, call, async (tx) => {
+      if (sources.length) {
+        const sub: ReconcileInput = { ...input, allocations: sources };
+        const applied = await this.applySources(tx, sub, input.allocations, caller.userId);
+        for (const item of applied) vouchers.set(`${item.type}:${item.id}`, item);
       }
-    }
+      for (const row of returns) {
+        const made = await this.deps
+          .documents()
+          .join(tx, () => this.makeNote(caller, input, row));
+        notes.push(made.note);
+        for (const item of made.vouchers) vouchers.set(`${item.type}:${item.id}`, item);
+      }
+    });
     return {
       allocations: input.allocations.length,
       notes,
       vouchers: [...vouchers.values()],
     };
-  }
-
-  /**
-   * What would stop the credit or debit notes of the return invoices, read before anything is applied: the person must hold create
-   * and approve on the journal entry type, and the date of each note must not fall in the frozen period the person cannot write
-   * to (the posting path refuses it too, at the approval; this is the same test made early).
-   */
-  private async checkNotes(
-    caller: DocumentCaller,
-    input: ReconcileInput,
-    returns: readonly AllocationInput[],
-  ): Promise<void> {
-    if (!returns.length) return;
-    const documents = this.deps.documents();
-    const type = documents.type(JOURNAL_TYPE);
-    const first = input.allocations.indexOf(returns[0]);
-    for (const action of ['create', 'submit'] as const)
-      if ((await documents.roleScope(caller, type, action)) === false)
-        fail(
-          'ACCOUNTING_RECON_NOTE_FORBIDDEN',
-          `A return invoice becomes a journal entry that needs ${action} on it, which you do not hold.`,
-          cell(first, 'referenceName'),
-          { action },
-        );
-    const frozen = await this.deps.frozen?.(caller.userId);
-    if (!frozen?.till || frozen.bypass) return;
-    for (const row of returns) {
-      const date = row.debitOrCreditNotePostingDate || today();
-      if (date <= frozen.till)
-        throw frozenDateError(
-          { cancelling: false, type: JOURNAL_TYPE },
-          frozen.till,
-          date,
-          cell(input.allocations.indexOf(row), 'debitOrCreditNotePostingDate'),
-        );
-    }
   }
 
   /**
@@ -1237,9 +1175,8 @@ export class ReconciliationService {
         const book = this.deps.exchangeGainLoss;
         if (book && !booked.has(paymentId)) {
           booked.add(paymentId);
-          tx.afterCommit(async () => {
-            await book(paymentId, actorId).catch(() => undefined);
-          });
+          // `reconcile_against_document` (utils.py:550) makes the exchange gain or loss journal in the same transaction.
+          await this.deps.documents().join(tx, () => book(paymentId, actorId));
         }
       } else {
         const key = `${row.referenceName}:${row.referenceRow}`;

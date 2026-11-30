@@ -9,6 +9,7 @@ import {
   ExchangeGainLossService,
   exchangeGainLossServiceToken,
 } from '../accounting/exchange-gain-loss.js';
+import { loadSystemPrecision } from '../settings/erp-settings.js';
 import { loadCurrencyPrecisions } from '../accounting/fx.js';
 import { currencyExchangeRules, currencyRules } from '../accounting/fx-rules.js';
 import { CURRENCY, CURRENCY_EXCHANGE } from '../accounting/fx-types.js';
@@ -101,30 +102,30 @@ export default class ForeignCurrencyProvider extends ServiceProvider<Application
       documents.useRules(BANK_GUARANTEE, bankGuaranteeRules()),
       documents.useRules(CURRENCY, currencyRules()),
       documents.useRules(CURRENCY_EXCHANGE, currencyExchangeRules()),
-      // `make_exchange_gain_loss_journal` (payment_entry.py:1521): booked once the approval has committed.
-      posting.usePostListener((tx, voucher) => {
-        if (voucher.type !== PAYMENT_TYPE) return Promise.resolve();
-        tx.afterCommit(async () => {
-          await gainLoss()
-            .bookForPayment(voucher.id, voucher.actorId)
-            .catch((error: unknown) => this.warn(error, voucher.id));
-        });
-        return Promise.resolve();
+      // `make_exchange_gain_loss_journal` (payment_entry.py:1521, called by `make_gl_entries` in the approval): the journals are made and
+      // approved in the voucher's own transaction, so a journal that cannot be made fails the approval and nothing stays.
+      posting.usePostListener(async (tx, voucher) => {
+        if (voucher.type !== PAYMENT_TYPE) return;
+        await documents.join(tx, () =>
+          gainLoss().bookForPayment(voucher.id, voucher.actorId),
+        );
       }),
-      // `cancel_exchange_gain_loss_journal` (payment_entry.py:1519): the journals of a cancelled voucher go with it.
-      posting.useCancelListener((tx, voucher) => {
+      // `cancel_exchange_gain_loss_journal` (payment_entry.py:1519, in `make_gl_entries(cancel=1)`): the journals of a cancelled voucher
+      // are cancelled in the cancellation's transaction.
+      posting.useCancelListener(async (tx, voucher) => {
         if (!['paymentEntry', 'salesInvoice', 'purchaseInvoice', 'journalEntry'].includes(voucher.type))
-          return Promise.resolve();
-        tx.afterCommit(async () => {
-          await gainLoss()
-            .cancelFor(voucher, voucher.actorId ?? '')
-            .catch((error: unknown) => this.warn(error, voucher.id));
-        });
-        return Promise.resolve();
+          return;
+        await documents.join(tx, () =>
+          gainLoss().cancelFor(voucher, voucher.actorId ?? ''),
+        );
       }),
     );
     // The digits of every currency of the catalog (`precisionOf` reads them); a table that is not there yet leaves the built-in ones.
     await loadCurrencyPrecisions(container.resolve(databaseManagerToken).connection()).catch(
+      () => undefined,
+    );
+    // The digits and the rounding the books read are System Settings' (server/settings/erp-settings.ts).
+    await loadSystemPrecision(container.resolve(databaseManagerToken).connection()).catch(
       () => undefined,
     );
   }
@@ -150,15 +151,6 @@ export default class ForeignCurrencyProvider extends ServiceProvider<Application
       },
     });
     await this.revalueJob.setup();
-  }
-
-  private warn(error: unknown, id: string): void {
-    const container = this.app.container;
-    if (!container.has(loggingToken)) return;
-    container
-      .resolve(loggingToken)
-      .getLogger('accounting-fx')
-      .warn({ id, error: String(error) }, 'The exchange gain or loss journal was not made; run it again');
   }
 
   override async shutdown(): Promise<void> {

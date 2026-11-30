@@ -61,8 +61,8 @@ export interface DeferredError {
   readonly message: string;
 }
 
-/** A journal entry still to be made after the run's transaction has committed (the marker of its period is already written). */
-export interface JournalTask {
+/** The journal entry of one period, made in the run's transaction right after the marker of its period. */
+interface JournalTask {
   readonly markerId: string;
   readonly type: DeferredType;
   readonly invoiceType: 'salesInvoice' | 'purchaseInvoice';
@@ -83,7 +83,6 @@ export interface DeferredResult {
   /** Periods booked (a period of a row is one). */
   readonly booked: number;
   readonly errors: readonly DeferredError[];
-  readonly journals: readonly JournalTask[];
 }
 
 interface Candidate {
@@ -221,7 +220,7 @@ export class DeferredBooking {
 
   /**
    * `get_already_booked_amount`: what moved out of the holding account for the row, from the ledger and the journal entries that are
-   * not cancelled, and the periods a journal is still being made for (their marker is there, the journal is not).
+   * not cancelled.
    */
   private async alreadyBooked(
     tx: DatabaseConnection,
@@ -253,25 +252,9 @@ export class DeferredBooking {
       .where('line.reference_detail_no', row.lineId)
       .whereNot('head.status', 'cancelled')
       .first()) as { base: unknown; document: unknown } | undefined;
-    const pending = (await knex('deferred_bookings')
-      .sum({ base: 'amount' })
-      .where({
-        voucher_type: kind.invoiceType,
-        voucher_id: row.invoiceId,
-        line_id: row.lineId,
-        mode: 'journal',
-      })
-      .whereNull('journal_entry_id')
-      .first()) as { base: unknown } | undefined;
     return {
-      base:
-        numberOf(ledger?.base) +
-        numberOf(journal?.base) +
-        numberOf(pending?.base),
-      document:
-        numberOf(ledger?.document) +
-        numberOf(journal?.document) +
-        numberOf(pending?.base),
+      base: numberOf(ledger?.base) + numberOf(journal?.base),
+      document: numberOf(ledger?.document) + numberOf(journal?.document),
     };
   }
 
@@ -294,8 +277,9 @@ export class DeferredBooking {
   }
 
   /**
-   * Books every deferred row the run reaches, inside `tx` (the transaction of the step that approves the run). Journal entries are
-   * not made here: the markers of their periods are written and the tasks returned, for the caller to make once `tx` has committed.
+   * Books every deferred row the run reaches, inside `tx` (the transaction of the step that approves the run). In journal mode the
+   * journal entry of a period is made and approved here too, joined to `tx` (`book_revenue_via_journal_entry`): a period that fails
+   * is undone with its savepoint and reported, the others stay.
    */
   async book(
     tx: DatabaseConnection,
@@ -312,7 +296,6 @@ export class DeferredBooking {
     };
     const viaJournal = settings.bookDeferredEntriesViaJournalEntry;
     const errors: DeferredError[] = [];
-    const journals: JournalTask[] = [];
     let booked = 0;
     const rows = await this.candidates(tx, run);
     let lockedInvoice = '';
@@ -376,7 +359,7 @@ export class DeferredBooking {
                 accountCurrency,
                 viaJournal,
                 kind,
-                journals,
+                submit: settings.submitJournalEntries,
                 remark: `Deferred ${run.type === INCOME ? 'revenue' : 'expense'} ${row.invoiceNumber ?? row.invoiceId} ${period.start} to ${period.end}`,
               }),
             );
@@ -402,7 +385,7 @@ export class DeferredBooking {
         if (period.last || period.end >= run.endDate) break;
       }
     }
-    return { booked, errors, journals };
+    return { booked, errors };
   }
 
   private async bookPeriod(
@@ -418,7 +401,7 @@ export class DeferredBooking {
       readonly accountCurrency: string;
       readonly viaJournal: boolean;
       readonly kind: (typeof KIND)[DeferredType];
-      readonly journals: JournalTask[];
+      readonly submit: boolean;
       readonly remark: string;
     },
   ): Promise<boolean> {
@@ -458,22 +441,27 @@ export class DeferredBooking {
     const debitAccount = run.type === INCOME ? row.holding : row.pnl;
     const creditAccount = run.type === INCOME ? row.pnl : row.holding;
     if (period.viaJournal) {
-      period.journals.push({
-        markerId,
-        type: run.type,
-        invoiceType: kind.invoiceType,
-        invoiceId: row.invoiceId,
-        lineId: row.lineId,
-        postingDate: period.postingDate,
-        debitAccount,
-        creditAccount,
-        amount: period.amount,
-        baseAmount: period.base,
-        accountCurrency: period.accountCurrency,
-        costCenter: row.costCenter,
-        project: row.project,
-        remark: period.remark,
-      });
+      await this.makeJournal(
+        tx,
+        run,
+        {
+          markerId,
+          type: run.type,
+          invoiceType: kind.invoiceType,
+          invoiceId: row.invoiceId,
+          lineId: row.lineId,
+          postingDate: period.postingDate,
+          debitAccount,
+          creditAccount,
+          amount: period.amount,
+          baseAmount: period.base,
+          accountCurrency: period.accountCurrency,
+          costCenter: row.costCenter,
+          project: row.project,
+          remark: period.remark,
+        },
+        period.submit,
+      );
       return true;
     }
     const sameCurrency = period.amount === period.base;
@@ -511,101 +499,72 @@ export class DeferredBooking {
   }
 
   /**
-   * The journal entries of a run made in journal mode, once the run's transaction has committed (the document service opens its own
-   * transactions). A period whose journal cannot be made gives its marker back, so the next run books it; the failure is returned.
+   * `book_revenue_via_journal_entry` (deferred_revenue.py:604): the journal entry of one period, saved and approved (when Accounts
+   * Settings says so) inside the run's transaction, in the name of the person who approved the run. Its marker takes the entry's id.
    */
-  async makeJournals(
-    connection: DatabaseConnection,
+  private async makeJournal(
+    tx: DatabaseConnection,
     run: DeferredRun,
-    tasks: readonly JournalTask[],
-  ): Promise<DeferredError[]> {
+    task: JournalTask,
+    submit: boolean,
+  ): Promise<void> {
     const documents = this.deps.documents?.();
     const caller = this.deps.callerFor?.(run.actorId);
-    const errors: DeferredError[] = [];
-    if (!tasks.length) return errors;
-    const knex = await connection.client<Knex>();
-    const give = (task: JournalTask) =>
-      knex('deferred_bookings').where({ id: task.markerId }).del();
-    const settings = await readSettings(connection);
-    for (const task of tasks) {
-      try {
-        if (!documents || !caller)
-          throw new Error('No person to make the journal for.');
-        const kind = KIND[task.type];
-        const sameCurrency = task.amount === task.baseAmount;
-        const side = (debit: boolean) => ({
-          [debit ? 'debit' : 'credit']: task.baseAmount,
-          [debit ? 'debitInAccountCurrency' : 'creditInAccountCurrency']:
-            task.amount,
-        });
-        const common = {
-          costCenter: task.costCenter,
-          project: task.project,
-          referenceType: task.invoiceType,
-          referenceName: task.invoiceId,
-          referenceDetailNo: task.lineId,
-          exchangeRate: sameCurrency ? 1 : task.baseAmount / task.amount,
-          accountCurrency: task.accountCurrency,
-        };
-        const created = await documents.create(caller, 'journalEntry', {
-          values: {
-            voucherType: kind.journal,
-            postingDate: task.postingDate,
-            multiCurrency: !sameCurrency,
-            customRemark: true,
-            remark: task.remark,
-          },
-          lines: {
-            accounts: [
-              {
-                values: {
-                  account: task.debitAccount,
-                  ...common,
-                  ...side(true),
-                },
+    if (!documents || !caller)
+      throw new Error('No person to make the journal for.');
+    await documents.join(tx, async () => {
+      const kind = KIND[task.type];
+      const sameCurrency = task.amount === task.baseAmount;
+      const side = (debit: boolean) => ({
+        [debit ? 'debit' : 'credit']: task.baseAmount,
+        [debit ? 'debitInAccountCurrency' : 'creditInAccountCurrency']:
+          task.amount,
+      });
+      const common = {
+        costCenter: task.costCenter,
+        project: task.project,
+        referenceType: task.invoiceType,
+        referenceName: task.invoiceId,
+        referenceDetailNo: task.lineId,
+        exchangeRate: sameCurrency ? 1 : task.baseAmount / task.amount,
+        accountCurrency: task.accountCurrency,
+      };
+      const created = await documents.create(caller, 'journalEntry', {
+        values: {
+          voucherType: kind.journal,
+          postingDate: task.postingDate,
+          multiCurrency: !sameCurrency,
+          customRemark: true,
+          remark: task.remark,
+        },
+        lines: {
+          accounts: [
+            {
+              values: { account: task.debitAccount, ...common, ...side(true) },
+            },
+            {
+              values: {
+                account: task.creditAccount,
+                ...common,
+                ...side(false),
               },
-              {
-                values: {
-                  account: task.creditAccount,
-                  ...common,
-                  ...side(false),
-                },
-              },
-            ],
-          },
-        });
-        const id = String(created.id);
-        // `process_deferred_accounting`: the document service never takes it from a client, so it is set here, before the approval.
-        await connection.query
-          .updateTable('journalEntries')
-          .set({ processDeferredAccounting: run.id })
-          .where('id', '=', id)
-          .execute();
-        if (settings.submitJournalEntries) {
-          try {
-            await documents.transition(caller, 'journalEntry', id, 'submit');
-          } catch (error) {
-            await documents
-              .remove(caller, 'journalEntry', id)
-              .catch(() => undefined);
-            throw error;
-          }
-        }
-        await knex('deferred_bookings')
-          .where({ id: task.markerId })
-          .update({ journal_entry_id: id });
-      } catch (error) {
-        await give(task);
-        errors.push({
-          voucher: task.invoiceId,
-          lineId: task.lineId,
-          period: task.postingDate,
-          reason: (error as { reason?: string }).reason ?? 'ERROR',
-          message: error instanceof Error ? error.message : String(error),
-        });
-      }
-    }
-    return errors;
+            },
+          ],
+        },
+      });
+      const id = String(created.id);
+      // `process_deferred_accounting`: the document service never takes it from a client, so it is set here, before the approval.
+      await tx.query
+        .updateTable('journalEntries')
+        .set({ processDeferredAccounting: run.id })
+        .where('id', '=', id)
+        .execute();
+      if (submit) await documents.transition(caller, 'journalEntry', id, 'submit');
+      const knex = await tx.client<Knex>();
+      await knex('deferred_bookings')
+        .where({ id: task.markerId })
+        .update({ journal_entry_id: id });
+    });
   }
 
   /**

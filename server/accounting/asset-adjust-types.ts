@@ -22,7 +22,6 @@ import {
 import {
   CAPITALIZATION_ACCOUNTING,
   REPAIR_ACCOUNTING,
-  VALUE_ADJUSTMENT_ACCOUNTING,
 } from './asset-adjust-posting.js';
 import { ACCOUNTING_SUBSYSTEM } from './types.js';
 
@@ -90,9 +89,10 @@ export function createAssetValueAdjustmentType(
         required: true,
         pickWhere: { isGroup: false },
       }),
+      // `journal_entry` (asset_value_adjustment.json): the revaluation entry made when the adjustment is approved.
+      journalEntry: vf('journalEntry', { type: 'string', maxLength: 64 }),
     },
     ...(onStep ? { onStep } : {}),
-    accounting: VALUE_ADJUSTMENT_ACCOUNTING,
   });
 }
 

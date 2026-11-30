@@ -89,7 +89,6 @@ export const errors = {
   ACCOUNTING_ASSET_CWIP_ACCOUNT_MISSING: '请在资产类别或公司中设置在建工程科目。',
   ACCOUNTING_ASSET_AUTO_NAMING_SERIES_REQUIRED: '自动创建资产的物料需要资产编号规则。',
   ACCOUNTING_ASSET_AUTO_LOCATION_REQUIRED: '自动创建资产的行需要资产位置。',
-  ACCOUNTING_ASSET_AUTO_QTY_TOO_MANY: '每个单位创建一张资产卡的物料，每行最多 500 个单位。要整批创建一张资产卡，请在物料中开启“按批创建合并资产”。',
   ACCOUNTING_ASSET_PURCHASE_CANCEL_LINKED: '无法作废发票:已有提交的资产与其关联。请先作废资产。',
   ACCOUNTING_ASSET_PURCHASE_RETURN_LINKED: '无法退货:已有提交的资产与原发票关联。请先作废资产。',
   ACCOUNTING_ASSET_PURCHASE_DOCUMENT_DRAFT: '资产的采购发票必须已提交。',
@@ -351,6 +350,7 @@ export const assetValueAdjustment = {
     differenceAmount: '差额',
     costCenter: '成本中心',
     differenceAccount: '差额科目',
+    journalEntry: '重估凭证',
   },
 };
 export const assetRepair = {

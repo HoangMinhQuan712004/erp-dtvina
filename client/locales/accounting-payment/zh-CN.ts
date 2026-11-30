@@ -338,6 +338,4 @@ export const reconciliation = {
   apply: '核销',
   applyFailed: '核销失败。',
   done: '已核销 {{count}} 行',
-  partialTitle: '只核销了 {{count}} 行，其余未处理。',
-  partialText: '{{reason}} 两张表已重新加载：请检查后继续配对剩余部分。',
 };

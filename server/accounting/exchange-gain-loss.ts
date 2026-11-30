@@ -21,9 +21,9 @@ type Row = Record<string, unknown>;
  * - the gain account (credit) or the loss account (debit): `exchangeGainAccount` / `exchangeLossAccount` of the company, else the one
  *   `exchangeGainLossAccount` (company.json). The coordinator's decision 1 splits them (515 gain, 635 loss) where ERPNext has one.
  *
- * It is booked after the payment's own transaction commits: the document service owns its transaction, so a journal cannot be made
- * inside the payment's. The booking is idempotent (a line of the payment's reference row already booked is left alone), so a failure
- * is repaired by running it again (`POST /accounting/exchangeGainLoss/book`, or the next approval).
+ * It is made in the payment's own transaction (`make_gl_entries` calls `make_exchange_gain_loss_journal`; `reconcile_against_document`
+ * and the unreconcile do the same), joined to it through `DocumentService.join`: a journal that cannot be made fails the approval and
+ * nothing stays. The booking skips a reference row that already has its journal (`booked`), as ERPNext does.
  */
 
 export interface GainLossDeps {

@@ -11,8 +11,6 @@ export const errors = {
   ACCOUNTING_CREDIT_LIMIT_BELOW_OUTSTANDING: '信用额度不能低于客户现有的欠款。',
   ACCOUNTING_OVERDUE_LIMIT_EXCEEDED:
     '该客户的逾期发票超过允许金额。请先催收，或申请批准。',
-  ACCOUNTING_RECON_NOTE_FORBIDDEN:
-    '您无权创建并批准该通知单所需的记账凭证，因此未做任何核销。',
   ACCOUNTING_OPENING_NO_ROWS: '请至少添加一张发票。',
   ACCOUNTING_OPENING_TOO_MANY_ROWS: '一次提交的行数过多，请拆分。',
   ACCOUNTING_OPENING_KEY_SCOPE: '该请求键已用于另一个请求。',

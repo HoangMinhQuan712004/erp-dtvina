@@ -488,30 +488,6 @@ describe('the reconciliation tool', () => {
     );
   });
 
-  it('says what went through when the server refuses after applying part of the pairs', async () => {
-    reconcileAnswer = () =>
-      Response.json(
-        {
-          error: {
-            code: 'ACCOUNTING_RECON_SAME_VOUCHER',
-            reason: 'ACCOUNTING_RECON_SAME_VOUCHER',
-            message: 'refused',
-            metadata: { applied: 1, notes: ['second pair: invoice is paid'] },
-          },
-        },
-        { status: 409 },
-      );
-    const readsBefore = entriesCalls().length;
-    const user = await choosePartyAndWait();
-    await pairAndApply(user);
-    expect(
-      await screen.findByText(
-        /Only 1 pairs were reconciled; the rest was not done/u,
-      ),
-    ).toBeVisible();
-    expect(entriesCalls().length).toBeGreaterThan(readsBefore + 1);
-  });
-
   it('refuses a pair above what is left, in words beside the pair, and sends nothing', async () => {
     const user = await choosePartyAndWait();
     await tickBothSides(user);

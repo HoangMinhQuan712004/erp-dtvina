@@ -86,9 +86,6 @@ export const payFx = {
     internalTransfer: 'Số tiền chuyển (tiền công ty)',
   },
   journals: 'Lãi lỗ tỷ giá',
-  notBooked: 'Chưa lập được phiếu lãi lỗ tỷ giá cho chứng từ này.',
-  retry: 'Chạy lại',
-  retryFailed: 'Chưa lập được phiếu lãi lỗ tỷ giá. Kiểm tra tài khoản lãi lỗ tỷ giá ở cài đặt công ty rồi chạy lại.',
 };
 
 /** Màn Đánh giá lại tỷ giá (`accounting.revaluation`). */

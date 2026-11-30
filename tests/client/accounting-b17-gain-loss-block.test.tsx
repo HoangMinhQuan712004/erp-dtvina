@@ -1,6 +1,6 @@
 // U-B17: the exchange gain or loss block of an approved foreign currency payment. The journals the server made are found by their remark
 // among the answer of the journal list (`{ data: { items } }`), shown as links by number; a payment with no difference shows nothing;
-// a difference with no journal says so.
+// a difference with no journal shows nothing (the journals are made in the approval's own transaction, so there is nothing to retry).
 import {
   answerApi,
   renderWithApp,
@@ -24,12 +24,7 @@ const api = vi.fn(({ path }: ApiCall) => {
 
 const show = (pending: number) =>
   renderWithApp(
-    <GainLossBlock
-      paymentId='pay1'
-      number='CTT-2026-00001'
-      pending={pending}
-      canRetry
-    />,
+    <GainLossBlock number='CTT-2026-00001' pending={pending} />,
     {
       namespace: packageMetadata.name,
       namespaces: { [packageMetadata.name]: enUS },
@@ -70,19 +65,18 @@ describe('the exchange gain or loss block of a payment', () => {
     expect(screen.queryByRole('link', { name: 'PKT-2026-00008' })).toBeNull();
   });
 
-  it('shows nothing for a payment with no difference, and a warning when a difference has no journal', async () => {
+  it('shows nothing for a payment with no difference, nor for one whose journals are not found', async () => {
     const none = await show(0);
     await waitFor(() => expect(api).not.toHaveBeenCalled());
     expect(
       none.container.querySelector('[data-slot=gain-loss-block]'),
     ).toBeNull();
     none.unmount();
-    await show(1);
-    await waitFor(() =>
-      expect(
-        document.querySelector('[data-slot=gain-loss-block]'),
-      ).not.toBeNull(),
-    );
+    const empty = await show(1);
+    await waitFor(() => expect(api).toHaveBeenCalled());
+    expect(
+      empty.container.querySelector('[data-slot=gain-loss-block]'),
+    ).toBeNull();
     expect(screen.queryByRole('link')).toBeNull();
   });
 });

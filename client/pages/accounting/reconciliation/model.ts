@@ -86,17 +86,9 @@ export const dateOf = (value: string | null, language: string): string => {
 /** A message the server sent with its refusal, if any. */
 export function reasonOf(error: unknown): {
   readonly reason?: string;
-  readonly metadata?: { applied?: number; notes?: unknown[] };
 } {
   const reason = (error as { reason?: string } | null)?.reason;
-  const metadata = (
-    error as {
-      payload?: {
-        error?: { metadata?: { applied?: number; notes?: unknown[] } };
-      };
-    } | null
-  )?.payload?.error?.metadata;
-  return { reason, metadata };
+  return { reason };
 }
 
 /** The most a pair can carry: what is left of the payment and what the invoice still owes. */

@@ -2,7 +2,7 @@ import type { DatabaseConnection } from '@nocobase/db';
 
 import type { DocumentType } from '../documents/registry.js';
 import type { DocumentRules } from '../documents/rules.js';
-import type { BeforeApprovalHook } from '../documents/service.js';
+import type { BeforeApprovalHook, DocumentCaller, DocumentService } from '../documents/service.js';
 import {
   ASSET_CAPITALIZATION,
   ASSET_CAPITALIZATION_ASSET_ITEMS,
@@ -34,6 +34,7 @@ import {
   type AssetFacts,
 } from './asset-schedule.js';
 import { ASSET_COLLECTION } from './asset-types.js';
+import { JOURNAL_COLLECTION, JOURNAL_TYPE } from './journal-types.js';
 import { readCompany } from './company.js';
 import { AccountingError } from './errors.js';
 import { GL_TABLE } from './ledger-sql.js';
@@ -255,11 +256,109 @@ async function applyAdjustment(
   await refreshAsset(tx, asset.id);
 }
 
-/** `on_submit` and `on_cancel` of the value adjustment (the ledger lines were posted or reversed by the step already). */
-export function assetValueAdjustmentOnStep() {
+export interface ValueAdjustmentDeps {
+  readonly documents: () => DocumentService;
+  readonly callerFor: (userId: string) => DocumentCaller | undefined;
+}
+
+/**
+ * `make_asset_revaluation_entry` (asset_value_adjustment.py:170): the journal entry that moves the difference between the card's
+ * fixed-asset account and the difference account, dated the adjustment's date and made and approved in the adjustment's own transaction;
+ * the adjustment keeps its id (`journal_entry`).
+ */
+async function makeRevaluationEntry(
+  deps: ValueAdjustmentDeps,
+  tx: DatabaseConnection,
+  record: Row,
+  asset: AssetFacts,
+  actorId: string,
+): Promise<void> {
+  const caller = deps.callerFor(actorId);
+  if (!caller) throw new Error('No person to make the revaluation entry for.');
+  const difference = numberOf(record.differenceAmount);
+  if (!difference || !asset.assetCategory) return;
+  const fixed = await fixedAssetAccountOf(tx, asset.assetCategory);
+  const company = await readCompany(tx);
+  const amount = Math.abs(difference);
+  const common = {
+    costCenter: text(record.costCenter) ?? company.depreciationCostCenter,
+    referenceType: 'asset',
+    referenceName: asset.id,
+    exchangeRate: 1,
+    accountCurrency: company.defaultCurrency,
+  };
+  const line = (account: string, debit: boolean) => ({
+    values: {
+      account,
+      ...common,
+      [debit ? 'debit' : 'credit']: amount,
+      [debit ? 'debitInAccountCurrency' : 'creditInAccountCurrency']: amount,
+    },
+  });
+  const decrease = difference < 0;
+  const documents = deps.documents();
+  await documents.join(tx, async () => {
+    const created = await documents.create(caller, JOURNAL_TYPE, {
+      values: {
+        voucherType: 'journalEntry',
+        postingDate: dateText(record.date),
+        financeBook: text(record.financeBook),
+        multiCurrency: false,
+        customRemark: true,
+        remark: `Revaluation Entry against ${asset.number ?? asset.id} worth ${difference}`,
+      },
+      lines: {
+        accounts: [
+          // The credit entry first, as ERPNext appends it.
+          decrease
+            ? line(fixed, false)
+            : line(String(record.differenceAccount), false),
+          decrease
+            ? line(String(record.differenceAccount), true)
+            : line(fixed, true),
+        ],
+      },
+    });
+    const id = String(created.id);
+    await documents.transition(caller, JOURNAL_TYPE, id, 'submit');
+    await tx.query
+      .updateTable(ASSET_VALUE_ADJUSTMENT_COLLECTION)
+      .set({ journalEntry: id })
+      .where('id', '=', String(record.id))
+      .execute();
+  });
+}
+
+/** `cancel_asset_revaluation_entry` (asset_value_adjustment.py:257): the entry goes with the adjustment, in its transaction. */
+async function cancelRevaluationEntry(
+  deps: ValueAdjustmentDeps,
+  tx: DatabaseConnection,
+  record: Row,
+  actorId: string,
+): Promise<void> {
+  const id = text(record.journalEntry);
+  if (!id) return;
+  const caller = deps.callerFor(actorId);
+  if (!caller) throw new Error('No person to cancel the revaluation entry for.');
+  const entry = await tx.query
+    .selectFrom(JOURNAL_COLLECTION)
+    .select(['status'])
+    .where('id', '=', id)
+    .executeTakeFirst<Row>();
+  if (entry?.status !== 'approved') return;
+  const documents = deps.documents();
+  await documents.join(tx, () =>
+    documents.transition(caller, JOURNAL_TYPE, id, 'cancel', {
+      reason: `Asset Value Adjustment ${text(record.number) ?? String(record.id)} was cancelled.`,
+    }),
+  );
+}
+
+/** `on_submit` and `on_cancel` of the value adjustment: the revaluation entry, then the card (`update_asset`). */
+export function assetValueAdjustmentOnStep(deps: ValueAdjustmentDeps) {
   return async (
     tx: DatabaseConnection,
-    step: { readonly id: string; readonly to: string },
+    step: { readonly id: string; readonly to: string; readonly actorId: string },
   ): Promise<void> => {
     if (step.to !== 'approved' && step.to !== 'cancelled') return;
     const record = await readDocument(tx, ASSET_VALUE_ADJUSTMENT_COLLECTION, step.id);
@@ -268,6 +367,7 @@ export function assetValueAdjustmentOnStep() {
     if (!asset) return;
     const number = text(record.number) ?? step.id;
     if (step.to === 'approved') {
+      await makeRevaluationEntry(deps, tx, record, asset, step.actorId);
       await applyAdjustment(
         tx,
         record,
@@ -287,6 +387,7 @@ export function assetValueAdjustmentOnStep() {
       .executeTakeFirst<Row>();
     if (split)
       refuse('ACCOUNTING_ASSET_ADJUST_SPLIT_AFTER', `Asset ${asset.number ?? asset.id} was split after this adjustment, so it cannot be cancelled.`);
+    await cancelRevaluationEntry(deps, tx, record, step.actorId);
     await applyAdjustment(
       tx,
       record,
@@ -721,9 +822,9 @@ export type CapitalizationDeps = SaleApprovalDeps;
 
 /**
  * Before the step (`dispose_consumed_assets`, asset_capitalization.py:528, and `set_asset_values`): every consumed card that is not a
- * composite component is depreciated up to the posting day with depreciation entries of their own (they cannot be made inside the step),
- * then the cost and the value left of each card are stored on its row, so that the ledger lines and a repost read what was credited. The
- * function returned undoes the depreciation if the step then fails.
+ * composite component is depreciated up to the posting day with depreciation entries of their own, made in the step's transaction (as
+ * `depreciate_asset` is in ERPNext), then the cost and the value left of each card are stored on its row, so that the ledger lines and a
+ * repost read what was credited. A step that fails undoes all of it.
  */
 export function assetCapitalizationBefore(deps: CapitalizationDeps): BeforeApprovalHook {
   return async (caller, step) => {
@@ -736,25 +837,17 @@ export function assetCapitalizationBefore(deps: CapitalizationDeps): BeforeAppro
       refuse('ACCOUNTING_ASSET_CAP_SOURCE_REQUIRED', 'Consumed Asset Items or Consumed Service Items is mandatory for Capitalization');
     const date = dateText(record.postingDate) ?? '';
     const own = { ...deps, asCaller: caller };
-    const undo: (() => Promise<void>)[] = [];
-    const back = async (): Promise<void> => {
-      for (const action of undo.splice(0).reverse()) await action().catch(() => undefined);
-    };
-    try {
+    {
       // The checks of `validate` again, on the cards as they are now (it also puts the values left of the rows in).
       await deriveCapitalization(connection, record, rows, services, step.id);
       for (const row of rows) {
         const asset = await readAsset(connection, String(row.asset));
         if (!asset || asset.assetType === 'compositeComponent') continue;
-        undo.push(
-          ...(await depreciateUpTo(
-            own,
-            caller,
-            asset.id,
-            date,
-            `This schedule was created when Asset ${asset.number ?? asset.id} was consumed through Asset Capitalization ${text(record.number) ?? step.id}.`,
-            `Asset Capitalization ${text(record.number) ?? step.id} did not complete.`,
-          )),
+        await depreciateUpTo(
+          own,
+          asset.id,
+          date,
+          `This schedule was created when Asset ${asset.number ?? asset.id} was consumed through Asset Capitalization ${text(record.number) ?? step.id}.`,
         );
       }
       await connection.transaction(async (tx: DatabaseConnection) => {
@@ -794,11 +887,7 @@ export function assetCapitalizationBefore(deps: CapitalizationDeps): BeforeAppro
           .where('id', '=', step.id)
           .execute();
       });
-    } catch (error) {
-      await back();
-      throw error;
     }
-    return back;
   };
 }
 

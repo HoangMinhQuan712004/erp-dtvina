@@ -155,8 +155,6 @@ function InfoTab({
         saved={{
           id: String(record.id),
           number: textOf(record.number),
-          canRetry: page.editable || approved,
-          reload: page.reload,
         }}
         afterApproval={
           approved ? (

@@ -133,7 +133,10 @@ export default class AssetsProvider extends ServiceProvider<Application> {
     );
     const repair = createAssetRepairType(assetRepairOnStep());
     const adjustment = createAssetValueAdjustmentType(
-      assetValueAdjustmentOnStep(),
+      assetValueAdjustmentOnStep({
+        documents: () => container.resolve(documentServiceToken),
+        callerFor: (userId) => this.callerFor(userId),
+      }),
     );
     const asset: ReturnType<typeof createAssetType> = createAssetType(
       assetOnStep({

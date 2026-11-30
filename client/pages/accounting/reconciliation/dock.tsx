@@ -66,9 +66,9 @@ export function ReconDock({
   readonly controls: AccountingControls;
   readonly pairing: boolean;
   readonly applying: boolean;
-  /** What the server said about the last try (a refusal, or how far it got). */
+  /** What the server said about the last try (a refusal: nothing was applied). */
   readonly notice?: {
-    readonly tone: 'error' | 'partial';
+    readonly tone: 'error';
     readonly text: string;
   };
   readonly problem?: PairProblem;
@@ -190,9 +190,7 @@ export function ReconDock({
       {notice ? (
         <p
           role='alert'
-          data-slot={
-            notice.tone === 'partial' ? 'partial-note' : 'reconcile-failure'
-          }
+          data-slot='reconcile-failure'
           className='flex items-start gap-2 text-[13px] text-destructive'
         >
           <CircleAlert aria-hidden className='mt-0.5 size-4 shrink-0' />

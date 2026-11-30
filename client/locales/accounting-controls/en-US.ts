@@ -15,8 +15,6 @@ export const errors = {
     'The credit limit cannot be lower than what the customer already owes.',
   ACCOUNTING_OVERDUE_LIMIT_EXCEEDED:
     'This customer has overdue invoices above the allowed amount. Collect them first, or ask for approval.',
-  ACCOUNTING_RECON_NOTE_FORBIDDEN:
-    'You may not create and approve the journal entry that this credit or debit note needs, so nothing was reconciled.',
   ACCOUNTING_OPENING_NO_ROWS: 'Add at least one invoice.',
   ACCOUNTING_OPENING_TOO_MANY_ROWS:
     'There are too many rows in one request. Split the list.',

@@ -13,7 +13,6 @@ import {
   send,
   step,
   test,
-  until,
   usdInvoice,
   world,
 } from './accounting-fx-world.js';
@@ -99,7 +98,7 @@ test('a receipt at a higher rate books the gain to the gain account; cancelling 
   expect(amount(party.creditInAccountCurrency)).toBe(100);
   // The invoice is paid in dollars though 100 000 đồng remain on it until the journal comes.
   expect(amount((await rowOf(app, 'salesInvoices', inv)).outstandingAmount)).toBe(0);
-  const journals = await until(() => gainLossJournals(app, id), (rows) => rows.length > 0);
+  const journals = await gainLossJournals(app, id);
   expect(journals).toHaveLength(1);
   const journal = journals[0];
   expect(journal.voucherType).toBe('exchangeGainOrLoss');
@@ -125,11 +124,8 @@ test('a receipt at a higher rate books the gain to the gain account; cancelling 
   expect(ledger.reduce((sum, line) => sum + amount(line.amountInAccountCurrency), 0)).toBe(0);
   // Cancelling the payment cancels the journal.
   expect((await step(w.admin, 'paymentEntry', id, 'cancel')).status).toBe(200);
-  const after = await until(
-    () => gainLossJournals(app, id),
-    (rows) => rows.every((row) => row.status === 'cancelled'),
-  );
-  expect(after.map((row) => row.status)).toEqual(['cancelled']);
+  // The journal is cancelled in the cancellation's own transaction: it is already cancelled when the answer comes.
+  expect((await gainLossJournals(app, id)).map((row) => row.status)).toEqual(['cancelled']);
 });
 
 test('a receipt at a lower rate books the loss to the loss account', async ({ app, testApp }) => {
@@ -159,7 +155,7 @@ test('a receipt at a lower rate books the loss to the loss account', async ({ ap
   expect({ status: paid.status, error: paid.body.error }).toEqual({ status: 201, error: undefined });
   const id = paid.body.data!.id;
   expect((await step(w.admin, 'paymentEntry', id, 'submit')).status).toBe(200);
-  const journals = await until(() => gainLossJournals(app, id), (rows) => rows.length > 0);
+  const journals = await gainLossJournals(app, id);
   expect(journals).toHaveLength(1);
   const lines = await glOf(app, String(journals[0].id));
   const partyLine = lines.find((line) => line.account === w.receivable)!;
@@ -199,4 +195,52 @@ test('the company settings route takes the exchange accounts, the revaluation sw
     send({ autoExchangeRateRevaluation: false, autoErrFrequency: null }, 'PUT'),
   );
   expect(off.status).toBe(200);
+});
+
+test('a payment whose gain or loss journal cannot be made is not approved at all: the journal is made in the approval\'s transaction', async ({ app, testApp }) => {
+  const w = await world(app, testApp);
+  await saveRate(w, `${YEAR}-09-01`, 25_000, { forBuying: false });
+  const inv = await usdInvoice(w, `${YEAR}-09-02`, 100);
+  const company = (body: Record<string, unknown>) => call(w.admin, '/accounting/company', send(body, 'PUT'));
+  const paid = await call(
+    w.admin,
+    '/documents/paymentEntry/records',
+    send({
+      values: {
+        paymentType: 'receive',
+        postingDate: `${YEAR}-09-10`,
+        partyType: 'customer',
+        party: w.customer,
+        paidFrom: w.receivable,
+        paidTo: w.cash,
+        paidAmount: 100,
+        sourceExchangeRate: 26_000,
+        targetExchangeRate: 26_000,
+      },
+      lines: {
+        references: [{ values: { referenceDoctype: 'salesInvoice', referenceName: inv, allocatedAmount: 100 } }],
+      },
+    }),
+  );
+  expect(paid.status).toBe(201);
+  const id = paid.body.data!.id;
+  const gain = (await connectionOf(app).query.selectFrom('companies').select(['exchangeGainAccount', 'exchangeLossAccount', 'exchangeGainLossAccount']).executeTakeFirstOrThrow()) as Record<string, unknown>;
+  expect((await company({ exchangeGainAccount: null, exchangeLossAccount: null, exchangeGainLossAccount: null })).status).toBe(200);
+  try {
+    const refused = await step(w.admin, 'paymentEntry', id, 'submit');
+    expect(refused.status).toBeGreaterThanOrEqual(400);
+    // Nothing of the approval stays: the payment is a draft, it posted no ledger line and no journal was left behind.
+    expect((await rowOf(app, 'paymentEntries', id)).status).toBe('draft');
+    expect(await glOf(app, id)).toHaveLength(0);
+    expect(await gainLossJournals(app, id)).toHaveLength(0);
+  } finally {
+    await company({
+      exchangeGainAccount: gain.exchangeGainAccount,
+      exchangeLossAccount: gain.exchangeLossAccount,
+      exchangeGainLossAccount: gain.exchangeGainLossAccount,
+    });
+  }
+  // With the accounts back the same payment is approved, with its journal.
+  expect((await step(w.admin, 'paymentEntry', id, 'submit')).status).toBe(200);
+  expect(await gainLossJournals(app, id)).toHaveLength(1);
 });

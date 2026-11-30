@@ -31,30 +31,6 @@ const fail = (
   throw new AccountingError(reason, message, field, metadata);
 };
 
-/**
- * The most cards one purchase row makes by itself when its item is not grouped. ERPNext has no such limit (`auto_make_assets` loops
- * `cint(d.qty)` times), but its worker dies slowly on a typing slip; erp2 made ten million cards from a row of 10,000,000 and the server
- * hung at 2.6 GB. Each card is a document with its finance books and schedule, 500 is far above any real purchase of single units,
- * and a bigger lot is what the item's "Create Grouped Asset" (`is_grouped_asset`) is for.
- */
-export const MAX_AUTO_ASSET_CARDS = 500;
-
-/**
- * The quantity a row of a non-grouped, auto-creating item may have, as `cint(d.qty)` of ERPNext reads it (a fraction counts as its whole
- * part): no more than `MAX_AUTO_ASSET_CARDS`. Refused before anything is made, naming the quantity cell of the row. The only refusal here
- * that ERPNext does not have; it is there so that a typing slip cannot hang the server.
- */
-export function checkAutoCardQuantity(qty: number, index: number): void {
-  const cards = Math.trunc(qty);
-  if (cards > MAX_AUTO_ASSET_CARDS)
-    fail(
-      'ACCOUNTING_ASSET_AUTO_QTY_TOO_MANY',
-      `Row ${index + 1}: ${cards} units would make ${cards} assets, more than ${MAX_AUTO_ASSET_CARDS}; turn on "Create Grouped Asset" in the item to make one asset for the lot.`,
-      `lines.items.${index}.qty`,
-      { max: MAX_AUTO_ASSET_CARDS },
-    );
-}
-
 // ------------------------------------------------------------------------------------------------------------------ the row
 
 /**
@@ -104,10 +80,8 @@ export async function applyPurchaseAssetRow(input: {
   readonly tx: DatabaseConnection;
   readonly row: Row;
   readonly item: Row | undefined;
-  readonly index: number;
-  readonly isReturn: boolean;
 }): Promise<string | null> {
-  const { tx, row, item, index, isReturn } = input;
+  const { tx, row, item } = input;
   const fixed = !!item && flag(item.isFixedAsset);
   row.isFixedAsset = fixed;
   if (!fixed) {
@@ -123,9 +97,6 @@ export async function applyPurchaseAssetRow(input: {
       `Item ${text(item.name) ?? ''} has no asset category.`,
       'itemCode',
     );
-  // The cap is checked when the row is saved, not when the cards are made: the person sees it on the cell, nothing is half made.
-  if (!isReturn && flag(item.autoCreateAssets) && !flag(item.isGroupedAsset))
-    checkAutoCardQuantity(numberOf(row.qty), index);
   const category = await readCategory(tx, categoryId);
   return category?.enableCwipAccounting
     ? cwipAccountOf(tx, categoryId)
@@ -211,7 +182,6 @@ export async function planAssets(
       );
     const grouped = flag(item.isGroupedAsset);
     const qty = numberOf(row.qty);
-    if (!grouped) checkAutoCardQuantity(qty, index);
     const wanted = grouped ? 1 : Math.trunc(qty);
     const made = await conn.query
       .selectFrom('assets')
@@ -231,9 +201,6 @@ export async function planAssets(
         itemCode: text(row.itemCode),
         location: text(row.assetLocation),
         purchaseDate: head.postingDate,
-        // The draft of ERPNext has no such date and is not checked; erp2 checks a draft, and the date of the purchase is where a
-        // person starts from (they change it before approving).
-        availableForUseDate: head.postingDate,
         calculateDepreciation: false,
         netPurchaseAmount: amount,
         purchaseAmount: amount,
@@ -252,7 +219,7 @@ export async function planAssets(
   return planned;
 }
 
-/** Makes the planned draft cards in the name of `actorId`; a card that cannot be made is logged and the rest go on. */
+/** Makes the planned draft cards in the name of `actorId` (`make_asset`); a card that cannot be made fails the call. */
 export async function makeAssets(
   deps: AssetPurchaseDeps,
   invoiceId: string,
@@ -262,14 +229,10 @@ export async function makeAssets(
   if (!caller) return [];
   const ids: string[] = [];
   for (const card of await planAssets(deps.database(), invoiceId)) {
-    try {
-      const made = await deps.documents().create(caller, ASSET, {
-        values: card.values,
-      });
-      ids.push(String(made.id));
-    } catch (error) {
-      deps.log(`A card of purchase invoice ${invoiceId} was not made.`, error);
-    }
+    const made = await deps.documents().create(caller, ASSET, {
+      values: card.values,
+    });
+    ids.push(String(made.id));
   }
   return ids;
 }
@@ -301,10 +264,9 @@ export async function checkPurchaseReturn(
  * What approving and cancelling a purchase invoice do to the cards:
  *
  * - Approved: a row whose item makes its cards must have the naming series and the location (refused here, in the step), and the
- *   cards are made as drafts after the commit, in the name of the person who approved (the document service makes a document in its
- *   own transaction, so it cannot be made inside the invoice's; a card that failed is made by `POST /accounting/purchaseInvoices/:id/makeAssets`).
+ *   cards are made as drafts in the invoice's own transaction, in the name of the person who approved (`auto_make_assets`).
  * - Cancelled (`update_fixed_asset(delete_asset=True)`, buying_controller.py:1551): an approved card linked to the invoice stops the
- *   cancellation. A draft card is let go of (`purchase_invoice` emptied), and, when the item makes its cards by itself, removed after the commit.
+ *   cancellation. A draft card is let go of (`purchase_invoice` emptied), and, when the item makes its cards by itself, removed in the same transaction.
  */
 export function assetPurchaseHooks(deps: AssetPurchaseDeps): InvoicePostingHooks {
   return {
@@ -315,13 +277,9 @@ export function assetPurchaseHooks(deps: AssetPurchaseDeps): InvoicePostingHooks
       await planAssets(tx, invoiceId);
       const actor = step?.actorId ?? text(invoice.updatedById);
       if (!actor) return;
-      tx.afterCommit(async () => {
-        try {
-          await makeAssets(deps, invoiceId, actor);
-        } catch (error) {
-          deps.log(`The cards of purchase invoice ${invoiceId} were not made.`, error);
-        }
-      });
+      // `auto_make_assets` (buying_controller.py:1437, in `on_submit`): the cards are made in the invoice's transaction; a card that
+      // cannot be made fails the approval.
+      await deps.documents().join(tx, () => makeAssets(deps, invoiceId, actor));
     },
     async afterCancel(tx, invoice, spec) {
       if (spec.kind !== 'purchase') return;
@@ -362,13 +320,9 @@ export function assetPurchaseHooks(deps: AssetPurchaseDeps): InvoicePostingHooks
       const actor = text(invoice.updatedById);
       const caller = actor ? deps.callerFor(actor) : undefined;
       if (!caller) return;
-      tx.afterCommit(async () => {
-        for (const id of removable)
-          try {
-            await deps.documents().remove(caller, ASSET, id);
-          } catch (error) {
-            deps.log(`The draft card ${id} of a cancelled purchase invoice was not removed.`, error);
-          }
+      // `delete_doc("Asset")` (buying_controller.py:1569): in the cancellation's own transaction.
+      await deps.documents().join(tx, async () => {
+        for (const id of removable) await deps.documents().remove(caller, ASSET, id);
       });
     },
   };

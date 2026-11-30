@@ -89,7 +89,6 @@ export const errors = {
   ACCOUNTING_ASSET_CWIP_ACCOUNT_MISSING: 'Chưa đặt tài khoản xây dựng cơ bản dở dang cho nhóm tài sản hoặc công ty.',
   ACCOUNTING_ASSET_AUTO_NAMING_SERIES_REQUIRED: 'Mặt hàng tự tạo tài sản phải có mẫu số thẻ.',
   ACCOUNTING_ASSET_AUTO_LOCATION_REQUIRED: 'Dòng hoá đơn tự tạo tài sản phải có vị trí tài sản.',
-  ACCOUNTING_ASSET_AUTO_QTY_TOO_MANY: 'Mặt hàng tạo mỗi đơn vị một thẻ tài sản chỉ nhận tối đa 500 đơn vị trên một dòng. Muốn mua cả lô thì bật "Gộp thành một thẻ" ở mặt hàng để tạo một thẻ cho cả lô.',
   ACCOUNTING_ASSET_PURCHASE_CANCEL_LINKED: 'Không huỷ được hoá đơn: thẻ tài sản đã duyệt gắn với nó. Huỷ thẻ trước.',
   ACCOUNTING_ASSET_PURCHASE_RETURN_LINKED: 'Không trả hàng được: thẻ tài sản đã duyệt gắn với hoá đơn gốc. Huỷ thẻ trước.',
   ACCOUNTING_ASSET_PURCHASE_DOCUMENT_DRAFT: 'Hoá đơn mua của thẻ phải đã được duyệt.',
@@ -350,6 +349,7 @@ export const assetValueAdjustment = {
     differenceAmount: 'Chênh lệch',
     costCenter: 'Trung tâm chi phí',
     differenceAccount: 'Tài khoản chênh lệch (đánh giá lại)',
+    journalEntry: 'Phiếu kế toán đánh giá lại',
   },
 };
 export const assetRepair = {

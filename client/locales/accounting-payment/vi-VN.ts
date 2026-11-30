@@ -377,7 +377,4 @@ export const reconciliation = {
   apply: 'Đối trừ',
   applyFailed: 'Chưa đối trừ được.',
   done: 'Đã đối trừ {{count}} dòng',
-  partialTitle: 'Mới đối trừ được {{count}} dòng, phần còn lại chưa làm.',
-  partialText:
-    '{{reason}} Hai bảng đã được tải lại: kiểm rồi ghép tiếp phần còn lại.',
 };

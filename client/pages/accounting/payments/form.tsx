@@ -122,8 +122,6 @@ export interface PaymentFieldsProps {
   readonly saved?: {
     readonly id: string;
     readonly number: string;
-    readonly canRetry: boolean;
-    readonly reload?: () => void;
   };
 }
 
@@ -1191,15 +1189,12 @@ export function PaymentFields({
           <>
             {status === 'approved' && saved ? (
               <GainLossBlock
-                paymentId={saved.id}
                 number={saved.number}
                 pending={
                   references.filter(
                     (row) => amountOf(row.values.exchangeGainLoss) !== 0,
                   ).length
                 }
-                canRetry={saved.canRetry}
-                onBooked={saved.reload}
               />
             ) : null}
             {afterApproval}

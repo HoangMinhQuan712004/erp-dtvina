@@ -41,6 +41,10 @@ import {
   type ReceiptCall,
 } from '../shared/operation-receipt.js';
 import {
+  installJoinedTransaction,
+  joinTransaction,
+} from '../shared/joined-transaction.js';
+import {
   EXECUTION_ACTIONS,
   progressColumnOf,
   TRANSITION_ACTIONS,
@@ -121,11 +125,11 @@ export type RelatedHook = (
   readonly descendants?: readonly { type: string; id: string }[];
 }>;
 
-/** What `DocumentService.useBeforeApproval` runs; the function it returns undoes its work. */
+/** What `DocumentService.useBeforeApproval` runs, inside the step's transaction (joined to it), before the step. */
 export type BeforeApprovalHook = (
   caller: DocumentCaller,
   step: { readonly id: string },
-) => Promise<(() => Promise<void>) | void>;
+) => Promise<void>;
 
 /** Told inside the deleting transaction that a document is gone (`DocumentService.onRemoved`). */
 export type DocumentRemovedHook = (
@@ -529,7 +533,17 @@ export class DocumentService {
     private readonly directory: () => UserDirectory | undefined = () =>
       undefined,
   ) {
+    installJoinedTransaction(database);
     this.process = new DocumentProcess(database, registry, chain, engine);
+  }
+
+  /**
+   * Runs `work` joined to the open transaction `tx` of another document: `create`, `transition`, `cancel` and every read they
+   * make use `tx`, so what they write commits or rolls back with it (`shared/joined-transaction.ts`; ERPNext makes the child
+   * document in the parent's transaction). Permissions are checked as for any call.
+   */
+  join<T>(tx: DatabaseConnection, work: () => Promise<T>): Promise<T> {
+    return joinTransaction(tx, work);
   }
 
   /** Lines, sources and steps of documents (phase 8, server/process/documents.ts). */
@@ -567,9 +581,9 @@ export class DocumentService {
 
   /**
    * Runs `hook` before the step "Gửi duyệt" of a document of `typeKey` when that step approves it at once (no approval flow in the
-   * way), outside the step's transaction, in the caller's name. Documents the document service makes cannot be made inside another
-   * transaction (it opens its own and reads through the root connection first), so what a type must make before it is approved is
-   * made here. May return a function that undoes it, called when the step then fails. Returns the removal.
+   * way), in the caller's name, inside the step's own transaction and joined to it (`join`): what it makes or changes (ERPNext's
+   * `validate` and `before_submit`, and the documents `on_submit` makes first, such as the split and the depreciation of a sold
+   * card) commits or rolls back with the step. Returns the removal.
    */
   useBeforeApproval(typeKey: string, hook: BeforeApprovalHook): () => void {
     const list = this.beforeApprovals.get(typeKey) ?? [];
@@ -3888,16 +3902,14 @@ export class DocumentService {
     // The lifecycle's own request id is the operation key when the caller gave none (submission.md: a lifecycle
     // action passes `requestId: key`), so its transition history agrees with the receipt.
     const requestId = options.requestId ?? call?.receipt.key;
-    // What a type does before the step that approves it (`useBeforeApproval`), outside the step's transaction: a document made by the
-    // document service cannot join another transaction. A hook that changed something hands back how to undo it should the step fail.
-    const undo: (() => Promise<void>)[] = [];
-    if (transition === 'submit' && (target ?? 'approved') === 'approved')
-      for (const hook of this.beforeApprovals.get(type.key) ?? []) {
-        const back = await hook(caller, { id });
-        if (back) undo.push(back);
-      }
     const fire = () =>
       transactionUnder(this.database.connection(), call, async (tx) => {
+        // What a type does before the step that approves it (`useBeforeApproval`), in this transaction.
+        if (transition === 'submit' && (target ?? 'approved') === 'approved')
+          await this.join(tx, async () => {
+            for (const hook of this.beforeApprovals.get(type.key) ?? [])
+              await hook(caller, { id });
+          });
         const before = await this.forAction(tx, scopes, type, id, action);
         const record = await this.process.fire(tx, type, before, transition, {
           userId: caller.userId,
@@ -3924,14 +3936,7 @@ export class DocumentService {
           lifecycleVersion: Number(record.lifecycleVersion ?? 0),
         };
       });
-    return this.guarded(async () => {
-      try {
-        return await fire();
-      } catch (error) {
-        for (const back of undo.reverse()) await back().catch(() => undefined);
-        throw error;
-      }
-    });
+    return this.guarded(fire);
   }
 
   /** Current access to an action on a type, for a replay: the role must still give it (403 otherwise). */

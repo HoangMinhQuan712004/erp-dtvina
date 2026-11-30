@@ -15,8 +15,6 @@ export const errors = {
     'Hạn mức công nợ không được thấp hơn số khách đang nợ.',
   ACCOUNTING_OVERDUE_LIMIT_EXCEEDED:
     'Khách này đang có hoá đơn quá hạn vượt mức cho phép. Thu các khoản đó trước, hoặc nhờ duyệt.',
-  ACCOUNTING_RECON_NOTE_FORBIDDEN:
-    'Bạn không có quyền tạo và duyệt bút toán mà giấy báo này cần, nên chưa đối chiếu gì cả.',
   ACCOUNTING_OPENING_NO_ROWS: 'Thêm ít nhất một hoá đơn.',
   ACCOUNTING_OPENING_TOO_MANY_ROWS:
     'Một lần gửi có quá nhiều dòng. Hãy chia nhỏ danh sách.',

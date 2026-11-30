@@ -16,9 +16,8 @@ import type {
 import { text } from './records.js';
 
 /**
- * The ledger lines of the three documents of B20-4. Each document is its own voucher (ERPNext posts the repair and the capitalisation the
- * same way, `make_gl_entries`; the value adjustment it posts through a journal entry it makes, which erp2 does not: the entry is the
- * voucher of the adjustment, so the person needs no journal-entry permission, accounting.md B20-4).
+ * The ledger lines of the repair and the capitalisation of B20-4. Each document is its own voucher (ERPNext posts them so,
+ * `make_gl_entries`). The value adjustment posts nothing itself: it makes a journal entry when approved (`asset-adjust.ts`).
  */
 
 const fail = (
@@ -27,43 +26,6 @@ const fail = (
   field?: string,
 ): never => {
   throw new AccountingError(reason, message, field);
-};
-
-/** `get_entry_for_asset_value_decrease`, `get_entry_for_asset_value_increase` (asset_value_adjustment.py:213, :225). */
-export async function buildValueAdjustmentLines(
-  context: PostingBuildContext,
-): Promise<readonly PostingLine[]> {
-  const { record, connection } = context;
-  const difference = numberOf(record.differenceAmount);
-  if (!difference) return [];
-  const asset = await readAsset(connection, String(record.asset));
-  if (!asset || !asset.assetCategory)
-    return fail('ACCOUNTING_ASSET_NOT_FOUND', 'The asset does not exist.', 'asset');
-  const fixed = await fixedAssetAccountOf(connection, asset.assetCategory);
-  const company = await readCompany(connection);
-  const costCenter = text(record.costCenter) ?? company.depreciationCostCenter;
-  const remarks = `Revaluation Entry against ${asset.number ?? asset.id} worth ${difference}`;
-  const common = {
-    costCenter,
-    financeBook: text(record.financeBook),
-    remarks,
-  };
-  const amount = Math.abs(difference);
-  const account = String(record.differenceAccount);
-  return difference < 0
-    ? [
-        { account: fixed, credit: amount, creditInAccountCurrency: amount, againstVoucherType: 'asset', againstVoucher: asset.id, ...common },
-        { account, debit: amount, debitInAccountCurrency: amount, ...common },
-      ]
-    : [
-        { account: fixed, debit: amount, debitInAccountCurrency: amount, againstVoucherType: 'asset', againstVoucher: asset.id, ...common },
-        { account, credit: amount, creditInAccountCurrency: amount, ...common },
-      ];
-}
-
-export const VALUE_ADJUSTMENT_ACCOUNTING: DocumentAccountingDefinition = {
-  postingDate: 'date',
-  build: buildValueAdjustmentLines,
 };
 
 /**

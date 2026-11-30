@@ -528,8 +528,10 @@ export default class AccountingProvider extends ServiceProvider<Application> {
         subscriptionRules({
           companyCurrency: async (tx) =>
             (await readCompany(tx)).defaultCurrency,
-          afterInsert: (id) =>
-            container.resolve(subscriptionServiceToken).afterInsert(id),
+          afterInsert: (tx, id) =>
+            documents.join(tx, () =>
+              container.resolve(subscriptionServiceToken).afterInsert(id),
+            ),
         }),
       ),
       documents.useRules(

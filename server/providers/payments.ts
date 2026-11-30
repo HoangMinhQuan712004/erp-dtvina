@@ -63,20 +63,6 @@ export default class PaymentsProvider extends ServiceProvider<Application> {
               .resolve(exchangeGainLossServiceToken)
               .bookForPayment(paymentId, actorId);
           },
-          frozen: async (userId) => {
-            const company = await readCompany(
-              container.resolve(databaseManagerToken).connection(),
-            );
-            const role = company.roleAllowedForFrozenEntries;
-            return {
-              till: company.accountsFrozenTillDate,
-              bypass: role
-                ? await container
-                    .resolve(accountingServiceToken)
-                    .holdsRole(userId, role)
-                : false,
-            };
-          },
         }),
     );
   }
@@ -110,10 +96,14 @@ export default class PaymentsProvider extends ServiceProvider<Application> {
               posting: posting(),
               audit: audit(),
               actorId: step.actorId,
-              cancelGainLoss: async (parent, only, actorId) => {
+              cancelGainLoss: async (inner, parent, only, actorId) => {
                 await container
-                  .resolve(exchangeGainLossServiceToken)
-                  .cancelFor(parent, actorId, only);
+                  .resolve(documentServiceToken)
+                  .join(inner, () =>
+                    container
+                      .resolve(exchangeGainLossServiceToken)
+                      .cancelFor(parent, actorId, only),
+                  );
               },
             },
             step.id,

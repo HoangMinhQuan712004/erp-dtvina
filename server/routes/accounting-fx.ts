@@ -17,7 +17,6 @@ import { z } from 'zod';
 import type { AuthorizationContext } from '@nocobase/app-plugin-authorization/server';
 
 import { auditServiceToken } from '../audit/service.js';
-import { exchangeGainLossServiceToken } from '../accounting/exchange-gain-loss.js';
 import { getExchangeRate } from '../accounting/fx.js';
 import { fxFetchServiceToken, readSourceView, updateSource } from '../accounting/fx-source.js';
 import { todayOf } from '../accounting/invoice-build.js';
@@ -357,36 +356,6 @@ export const accountingFxRoutes: AppApiRouteContribution<Application> = defineAp
             .reverse(caller, documentId, postingDate),
         );
         return context.json({ data: { journals } });
-      },
-    );
-
-    router.post(
-      '/accounting/paymentEntries/:id/exchangeGainLoss',
-      auth.required(),
-      authz.middleware(),
-      describeRoute({
-        tags,
-        summary: 'Book the exchange gain or loss of a payment again',
-        description:
-          'The journals of a payment are made right after it is approved; when one could not be made the payment shows it and this runs it again. Pairs that already have a journal are left alone. Needs update of payment entries and create of journal entries.',
-        operationId: 'bookPaymentExchangeGainLoss',
-        responses: { '200': dataResponse(z.object({ journals: z.array(z.string()) })), ...errors },
-      }),
-      apiValidator('param', Id),
-      async (context) => {
-        const { id: documentId } = context.req.valid('param');
-        const caller = callerOf(context);
-        await need(context, 'paymentEntry', 'update');
-        await need(context, 'journalEntry', 'create');
-        await translate(() => documents().get(caller, 'paymentEntry', documentId));
-        const booked = await translate(() =>
-          app.container
-            .resolve(exchangeGainLossServiceToken)
-            .bookForPayment(documentId, caller.userId),
-        );
-        return context.json({
-          data: { journals: booked.map((item) => item.id) },
-        });
       },
     );
 

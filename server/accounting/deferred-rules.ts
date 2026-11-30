@@ -104,23 +104,17 @@ export function processDeferredOnStep(deps: ProcessDeferredDeps): (
     };
     const result = await deps.booking().book(tx, run);
     const owner = text(row.createdById) ?? step.actorId;
-    tx.afterCommit(async () => {
-      const errors = [...result.errors];
-      if (result.journals.length)
-        errors.push(
-          ...(await deps
-            .booking()
-            .makeJournals(deps.connection(), run, result.journals)),
+    // The mail is the only thing left for after the commit (`send_mail(deferred_process)`): the entries and the journals are made above.
+    if (result.errors.length)
+      tx.afterCommit(async () => {
+        await settleAfterCommit(
+          deps,
+          run,
+          text(row.number) ?? run.id,
+          owner,
+          result.errors,
         );
-      if (!errors.length) return;
-      await settleAfterCommit(
-        deps,
-        run,
-        text(row.number) ?? run.id,
-        owner,
-        errors,
-      );
-    });
+      });
   };
 }
 

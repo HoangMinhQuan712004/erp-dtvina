@@ -351,7 +351,11 @@ export function assetRules(): DocumentRules {
         if (!existing) set('purchaseAmount', linkedRow.purchaseAmount);
       }
       const available = dateText(header.availableForUseDate);
-      if (!available && !composite && !component)
+      // `validate_in_use_date` is `on_submit` in ERPNext (asset.py:261, :414) and `mandatory_depends_on` is a form rule the server
+      // does not enforce: a draft that does not depreciate (the card a purchase invoice makes has no such date, `ignore_mandatory`)
+      // is saved without it and the approval asks for it. The depreciation schedule of a draft is worked from the date, so a
+      // card that calculates depreciation needs it to be saved.
+      if (calculate && !available && !composite && !component)
         refuse(
           'ACCOUNTING_ASSET_AVAILABLE_DATE_REQUIRED',
           'Available for use date is required.',
@@ -752,39 +756,31 @@ async function approve(
     .execute();
   // on_submit (:260): the draft schedules become the live ones (`make_depreciation_schedule` before, `submit` of each schedule).
   await activateSchedules(tx, step.id);
-  // make_asset_movement (:619): the first movement is a Receipt dated the purchase date; it sets the location and the custodian.
-  tx.afterCommit(async () => {
-    const caller = deps.callerFor(step.actorId);
-    if (!caller) return;
-    try {
-      const documents = deps.documents();
-      const created = await documents.create(caller, ASSET_MOVEMENT, {
-        values: {
-          purpose: 'receipt',
-          transactionDate: `${dateText(row.purchaseDate)}T00:00:00.000Z`,
-        },
-        lines: {
-          assets: [
-            {
-              values: {
-                asset: step.id,
-                assetName: text(row.assetName),
-                targetLocation: text(row.location),
-                toEmployee: text(row.custodian),
-              },
+  // make_asset_movement (:619, called by `on_submit`:262): the first movement is a Receipt dated the purchase date; it sets the location
+  // and the custodian. It is made and approved in the card's own transaction, as ERPNext does.
+  const caller = deps.callerFor(step.actorId);
+  if (!caller) return;
+  const documents = deps.documents();
+  await documents.join(tx, async () => {
+    const created = await documents.create(caller, ASSET_MOVEMENT, {
+      values: {
+        purpose: 'receipt',
+        transactionDate: `${dateText(row.purchaseDate)}T00:00:00.000Z`,
+      },
+      lines: {
+        assets: [
+          {
+            values: {
+              asset: step.id,
+              assetName: text(row.assetName),
+              targetLocation: text(row.location),
+              toEmployee: text(row.custodian),
             },
-          ],
-        },
-      });
-      await documents.transition(
-        caller,
-        ASSET_MOVEMENT,
-        String(created.id),
-        'submit',
-      );
-    } catch (error) {
-      deps.log(`The first movement of asset ${step.id} was not made.`, error);
-    }
+          },
+        ],
+      },
+    });
+    await documents.transition(caller, ASSET_MOVEMENT, String(created.id), 'submit');
   });
 }
 

@@ -146,6 +146,18 @@ nestedset.py lines it ports.
 - `tree: { multiRoot: true }` (`treeOf(key, { multiRoot: true })`): a tree may have many roots, as ERPNext's chart of accounts has
   one per root type. A new record then has no default root parent, and `assertOneRoot` is skipped. Only the chart loader makes
   roots; the type's own rules say who may add one. Every other tree keeps one root.
+- **A document made, approved or cancelled inside another document's transaction** (ERPNext does the child in the parent's
+  database transaction, e.g. `make_exchange_gain_loss_journal`, `reconcile_dr_cr_note`, `book_deferred_income_or_expense`,
+  `depreciate_asset`; erp2 until 2026-11-30 made it before or after the parent's transaction and a failure left the two out of step).
+  Inside `DocumentService.join(tx, work)` the application's default root connection answers `tx` (`server/shared/joined-transaction.ts`,
+  an `AsyncLocalStorage` per call chain): `create`, `transition`, `cancel`, `remove` and every read they make (scopes, organisation,
+  numbering plan, the caller's permissions) use that one connection and their own transaction becomes a savepoint. Without it a call
+  made from inside a transaction waited 60 s for a second pool connection (SQLite has one) or, on PostgreSQL, could not see what the
+  parent wrote. Use it in a `DocumentRules.afterCreate`, an `onStep` hook, a posting listener or `useBeforeApproval`; `tx` is the
+  transaction you were given. A child that fails throws and takes the parent with it, unless the parent catches the error: the child's
+  own savepoint has gone back and the parent goes on (`tests/server/documents-nested-transaction.test.ts`). Permissions are checked as
+  for any call, so the person who takes the parent's step needs the child's permission too. Do not use `tx.afterCommit` to make a
+  document unless ERPNext itself enqueues it after the commit (a Process Subscription's run, Frappe Auto Repeat's job).
 - `DocumentService.useRules(typeKey, rules)` (`server/documents/rules.ts`) gives a type its own checks: `prepare(caller)` reads
   before the transaction, then `beforeCreate`, `beforeUpdate`, `afterUpdate`, `beforeRemove`, `beforeActive` run inside it with
   the write's `tx` (and `lockTree` already taken for a tree type). A rule throws `DocumentError`; accounting's are

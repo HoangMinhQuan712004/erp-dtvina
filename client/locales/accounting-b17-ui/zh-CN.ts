@@ -86,9 +86,6 @@ export const payFx = {
     internalTransfer: '转账金额（公司本位币）',
   },
   journals: '汇兑损益',
-  notBooked: '此单据的汇兑损益凭证尚未生成。',
-  retry: '重新运行',
-  retryFailed: '无法生成汇兑损益凭证。请检查公司设置中的损益科目后重试。',
 };
 
 /** 汇率重估页面（`accounting.revaluation`）。 */

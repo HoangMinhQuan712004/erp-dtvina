@@ -288,7 +288,7 @@ export function unreconcileRules(deps: {
 /**
  * `on_submit` (unreconcile_payment.py): lets go of every row, in the transaction of the approval. The voucher and the invoices it
  * names are locked in key order first; a row the voucher no longer pays is refused (`ACCOUNTING_RECON_UNRECONCILE_NOT_LINKED`).
- * B17: the exchange gain or loss journal of each pair let go is cancelled once the step has committed (`cancel_exchange_gain_loss_journal`,
+ * B17: the exchange gain or loss journal of each pair let go is cancelled in the same transaction (`cancel_exchange_gain_loss_journal`,
  * unreconcile_payment.py `on_submit`).
  */
 export async function unreconcileApproved(
@@ -297,6 +297,7 @@ export async function unreconcileApproved(
     readonly posting: PostingService;
     readonly audit: AuditService | undefined;
     readonly cancelGainLoss?: (
+      tx: DatabaseConnection,
       parent: { readonly type: string; readonly id: string },
       only: { readonly type: string; readonly id: string },
       actorId: string,
@@ -376,14 +377,14 @@ export async function unreconcileApproved(
       .update({ unlinked: true });
     done += 1;
     const cancelGainLoss = deps.cancelGainLoss;
+    // `cancel_exchange_gain_loss_journal` (unreconcile_payment.py `on_submit`): in the approval's own transaction.
     if (cancelGainLoss && deps.actorId)
-      tx.afterCommit(async () => {
-        await cancelGainLoss(
-          { type: voucherType, id: voucherId },
-          { type, id: name },
-          deps.actorId ?? '',
-        ).catch(() => undefined);
-      });
+      await cancelGainLoss(
+        tx,
+        { type: voucherType, id: voucherId },
+        { type, id: name },
+        deps.actorId,
+      );
     const label = text(voucher.number);
     for (const side of [
       {

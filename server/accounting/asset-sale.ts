@@ -5,7 +5,7 @@ import { splitAsset } from './asset-split.js';
 import { lastDayOfMonth } from './asset-math.js';
 import { addMonths } from './date-math.js';
 import { companyToday } from './company-today.js';
-import { JOURNAL_COLLECTION, JOURNAL_TYPE } from './journal-types.js';
+import { JOURNAL_COLLECTION } from './journal-types.js';
 import type { DocumentType } from '../documents/registry.js';
 import type { BeforeApprovalHook, DocumentCaller } from '../documents/service.js';
 import type { ProcessEngine } from '../process/engine.js';
@@ -40,8 +40,8 @@ import { dateText, flag, text } from './records.js';
  *   depreciation so far is debited to the accumulated-depreciation account, the value left is debited to 811 and the price (net of
  *   tax) is credited to 711. ERPNext books only the difference (`get_profit_gl_entries`) to one `disposal_account`.
  * - The depreciation up to the day of the sale is booked, as in ERPNext, as depreciation entries of their own (each row of the schedule
- *   points to its entry; cancelling the invoice cancels the entry of the day of the sale). erp2 cannot make a document inside the
- *   invoice's transaction, so they are made just before the step (`saleBeforeApproval`, `DocumentService.useBeforeApproval`).
+ *   points to its entry; cancelling the invoice cancels the entry of the day of the sale), made in the invoice's own transaction just
+ *   before its step (`saleBeforeApproval`, `DocumentService.useBeforeApproval`).
  */
 
 type Row = Record<string, unknown>;
@@ -390,43 +390,22 @@ export interface SaleApprovalDeps extends DepreciationDeps {
 
 /**
  * `depreciate_asset` (depreciation.py, called by a sale and by a capitalisation): the schedule is planned again up to `date`, then the
- * depreciation up to it is booked as depreciation entries of their own in the name of `caller` (`bookByHand`). Returns what undoes it
- * (the entries cancelled, the schedule planned as the card is), for a step that fails afterwards.
+ * depreciation up to it is booked as depreciation entries of their own in the name of the caller (`bookByHand`). It runs in the
+ * transaction of the step that calls it (joined to it), so a step that fails undoes the schedule and the entries with it.
  */
 export async function depreciateUpTo(
   deps: SaleApprovalDeps & { readonly asCaller: DocumentCaller },
-  caller: DocumentCaller,
   assetId: string,
   date: string,
   note: string,
-  reason: string,
-): Promise<(() => Promise<void>)[]> {
+): Promise<void> {
   const connection = deps.database();
   const asset = await readAsset(connection, assetId);
-  if (!asset?.calculateDepreciation || asset.assetStatus === 'fullyDepreciated') return [];
-  const undo: (() => Promise<void>)[] = [];
+  if (!asset?.calculateDepreciation || asset.assetStatus === 'fullyDepreciated') return;
   await connection.transaction((tx: DatabaseConnection) =>
     rescheduleDepreciation(tx, assetId, note, date),
   );
-  undo.push(() =>
-    connection.transaction((tx: DatabaseConnection) =>
-      rescheduleDepreciation(tx, assetId, reason, null),
-    ),
-  );
-  try {
-    const { booked } = await bookByHand(deps, { asset: assetId, date });
-    for (const entry of booked)
-      undo.push(() =>
-        deps
-          .documents()
-          .transition(caller, JOURNAL_TYPE, entry.journalEntry, 'cancel', { reason })
-          .then(() => undefined),
-      );
-  } catch (error) {
-    for (const action of undo.splice(0).reverse()) await action().catch(() => undefined);
-    throw error;
-  }
-  return undo;
+  await bookByHand(deps, { asset: assetId, date });
 }
 
 /**
@@ -437,10 +416,8 @@ export async function depreciateUpTo(
  * - the schedule is planned again up to the day of the sale and the depreciation up to it is booked as depreciation entries of their
  *   own (each row of the schedule points to its entry), exactly as scrapping does.
  *
- * ERPNext does it inside the invoice's transaction. erp2's document service cannot make a document inside another transaction (it opens
- * its own and reads through the root connection first: the entry made inside waits for the connection the invoice holds, and a
- * pool of one stalls for the connection timeout), so it is made before the step. The function returned undoes the schedule and the
- * entries when the step then fails; the split of a card is not undone (the card stays split, as after "Tách tài sản").
+ * ERPNext does it in the invoice's transaction (`on_submit`); so does erp2: the hook runs inside the step's transaction, joined to it,
+ * so a step that fails afterwards leaves the card whole and the schedule as it was.
  */
 export function saleBeforeApproval(deps: SaleApprovalDeps): BeforeApprovalHook {
   return async (caller, step) => {
@@ -454,49 +431,34 @@ export function saleBeforeApproval(deps: SaleApprovalDeps): BeforeApprovalHook {
     const rows = await saleRows(connection, step.id);
     if (!rows.length) return;
     const date = dateText(invoice.postingDate) ?? '';
-    const undo: (() => Promise<void>)[] = [];
-    const back = async (): Promise<void> => {
-      for (const action of undo.splice(0).reverse()) await action().catch(() => undefined);
-    };
     const own = { ...deps, asCaller: caller };
-    const reason = `Sales Invoice ${text(invoice.number) ?? step.id} did not complete.`;
-    try {
-      const seen = new Set<string>();
-      for (const row of rows) {
-        const assetId = text(row.asset);
-        if (!assetId || seen.has(assetId)) continue;
-        seen.add(assetId);
-        let asset = await readAsset(connection, assetId);
-        if (!asset || asset.status !== 'approved' || asset.assetStatus === 'sold') continue;
-        const sold = rows
-          .filter((item) => text(item.asset) === assetId)
-          .reduce((sum, item) => sum + numberOf(item.qty ?? 1), 0);
-        const held = numberOf(asset.row.assetQuantity ?? 1) || 1;
-        if (sold > held) continue;
-        if (sold < held)
-          await splitAsset(
-            { database: deps.database, documents: deps.documents, posting: deps.posting, caller },
-            assetId,
-            held - sold,
-          );
-        asset = (await readAsset(connection, assetId))!;
-        if (!asset.calculateDepreciation || asset.assetStatus === 'fullyDepreciated') continue;
-        undo.push(
-          ...(await depreciateUpTo(
-            own,
-            caller,
-            assetId,
-            date,
-            `This schedule was created when Asset ${asset.number ?? assetId} was sold through Sales Invoice ${text(invoice.number) ?? step.id}.`,
-            reason,
-          )),
+    const seen = new Set<string>();
+    for (const row of rows) {
+      const assetId = text(row.asset);
+      if (!assetId || seen.has(assetId)) continue;
+      seen.add(assetId);
+      let asset = await readAsset(connection, assetId);
+      if (!asset || asset.status !== 'approved' || asset.assetStatus === 'sold') continue;
+      const sold = rows
+        .filter((item) => text(item.asset) === assetId)
+        .reduce((sum, item) => sum + numberOf(item.qty ?? 1), 0);
+      const held = numberOf(asset.row.assetQuantity ?? 1) || 1;
+      if (sold > held) continue;
+      if (sold < held)
+        await splitAsset(
+          { database: deps.database, documents: deps.documents, posting: deps.posting, caller },
+          assetId,
+          held - sold,
         );
-      }
-    } catch (error) {
-      await back();
-      throw error;
+      asset = (await readAsset(connection, assetId))!;
+      if (!asset.calculateDepreciation || asset.assetStatus === 'fullyDepreciated') continue;
+      await depreciateUpTo(
+        own,
+        assetId,
+        date,
+        `This schedule was created when Asset ${asset.number ?? assetId} was sold through Sales Invoice ${text(invoice.number) ?? step.id}.`,
+      );
     }
-    return back;
   };
 }
 

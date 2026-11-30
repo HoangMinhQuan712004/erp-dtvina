@@ -115,7 +115,7 @@ export function ReconciliationPage(): ReactElement {
   const [pairing, setPairing] = useState(false);
   const [applying, setApplying] = useState(false);
   const [notice, setNotice] = useState<{
-    tone: 'error' | 'partial';
+    tone: 'error';
     text: string;
   }>();
   const [problem, setProblem] = useState<PairProblem>();
@@ -436,20 +436,11 @@ export function ReconciliationPage(): ReactElement {
       await load();
     } catch (error) {
       settleSubmission(submission, error);
-      const { reason, metadata } = reasonOf(error);
+      const { reason } = reasonOf(error);
       const text = t(`docs.errors.${reason}`, {
         defaultValue: t('accountingReconciliation.applyFailed'),
       });
-      if (metadata?.applied) {
-        // Part of the pairs went through before the refusal: say what was and what was not, and read both tables again.
-        await load();
-        setNotice({
-          tone: 'partial',
-          text: `${t('accountingReconciliation.partialTitle', { count: metadata.applied })} ${t('accountingReconciliation.partialText', { reason: text })}`,
-        });
-      } else {
-        setNotice({ tone: 'error', text });
-      }
+      setNotice({ tone: 'error', text });
     } finally {
       setApplying(false);
     }
