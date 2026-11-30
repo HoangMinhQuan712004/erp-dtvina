@@ -248,14 +248,12 @@ const list = (value: string | null): readonly string[] =>
         .filter(Boolean)
     : [];
 
-/** `30,60, 90` as [30, 60, 90]; nothing when it is not days that grow (the server would refuse it). */
+/** `30,60, 90` as [30, 60, 90], in the order written (ERPNext does not sort or check them); nothing when a part is not a whole number of days. */
 export function parseRanges(text: string | null): readonly number[] {
   const numbers = list(text).map(Number);
   if (!numbers.length || numbers.length > 10) return [];
-  if (numbers.some((n) => !Number.isInteger(n) || n < 1 || n > 100_000))
+  if (numbers.some((n) => !Number.isInteger(n) || n < 0 || n > 100_000))
     return [];
-  for (let at = 1; at < numbers.length; at += 1)
-    if (!(numbers[at] > numbers[at - 1])) return [];
   return numbers;
 }
 

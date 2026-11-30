@@ -258,7 +258,7 @@ export const settings = {
     between: '{{from}} to {{to}}',
     over: 'over {{from}} days',
     invalid:
-      'The limits are days in increasing order, such as 30, 60, 90, 120. Limit {{n}} is not larger than the one before.',
+      'The limits are whole numbers of days, such as 30, 60, 90, 120. Limit {{n}} is not a whole number.',
     empty: 'Enter at least one limit.',
   },
   deferredBasis: {
@@ -337,7 +337,7 @@ export const settings = {
     showBalanceInCoa: 'The chart of accounts gets a balance column.',
     mergeSimilarAccountHeads: 'Applies to journal entries and payments only.',
     defaultAgeingRange:
-      'Day limits in increasing order, used in the ageing reports.',
+      'Day limits that split the age groups, used in the ageing reports.',
     generalLedgerRemarksLength: '0 means no limit.',
     receivablePayableRemarksLength: '0 means no limit.',
     ignoreAccountClosingBalance:

@@ -20,6 +20,7 @@ import {
 } from '../../server/accounting/ledger.js';
 import { accountingServiceToken } from '../../server/accounting/service.js';
 import { createStandaloneServer } from '../../server/standalone.js';
+import { withItemCode } from './item-code';
 
 /**
  * Kế toán, stage 1 setup (accounting-plan.md, B2): the routes of System settings › Kế toán, the chart loader (from a template
@@ -418,7 +419,7 @@ const create = (
   admin: Session,
   type: string,
   values: Record<string, unknown>,
-) => call(admin, `/documents/${type}/records`, send({ values }));
+) => call(admin, `/documents/${type}/records`, send({ values, ...withItemCode(type) }));
 const patch = (
   admin: Session,
   type: string,
@@ -926,16 +927,17 @@ test('accounts settings: both tax templates are refused, roles must exist, the a
   expect(reasonOf(await put({ creditController: 'ghost' }))).toBe(
     'ACCOUNTING_SETTINGS_ROLE_NOT_FOUND',
   );
-  expect(reasonOf(await put({ defaultAgeingRange: '90, 30' }))).toBe(
-    'ACCOUNTING_SETTINGS_AGEING_RANGE',
-  );
+  // ERPNext checks nothing about the ranges (`accounts_settings.py`): a text that does not grow is kept as it is typed.
+  const backwards = await put({ defaultAgeingRange: '90, 30' });
+  expect(backwards.status).toBe(200);
+  expect(backwards.body.data).toMatchObject({ defaultAgeingRange: '90, 30' });
   const saved = await put({
     defaultAgeingRange: '15,45,75',
     creditController: 'accountingReader',
   });
   expect(saved.status).toBe(200);
   expect(saved.body.data).toMatchObject({
-    defaultAgeingRange: '15, 45, 75',
+    defaultAgeingRange: '15,45,75',
     creditController: 'accountingReader',
   });
   // Restore the defaults the other tests rely on.

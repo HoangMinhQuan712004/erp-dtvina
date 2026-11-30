@@ -218,25 +218,22 @@ export interface SettingsContext {
   readonly audit: AuditService | undefined;
 }
 
-/** "30, 60, 90, 120": whole numbers, each larger than the one before, at most ten of them. */
-export function parseAgeingRange(value: string): number[] | undefined {
-  const parts = value
+/**
+ * "30, 60, 90, 120" as `accounts_receivable.py:63-65` reads it: an empty text is "30, 60, 90, 120", else the parts that are all digits
+ * (`isdigit`), in the order written, whatever that order is. ERPNext checks nothing about them, neither in the settings nor in the report.
+ */
+export function parseAgeingRange(value: string): number[] {
+  if (!value.trim()) return [30, 60, 90, 120];
+  return value
     .split(',')
     .map((part) => part.trim())
-    .filter(Boolean);
-  if (!parts.length || parts.length > 10) return undefined;
-  const numbers = parts.map((part) =>
-    /^\d{1,5}$/u.test(part) ? Number(part) : NaN,
-  );
-  if (numbers.some((n) => !Number.isInteger(n) || n < 1)) return undefined;
-  for (let index = 1; index < numbers.length; index += 1)
-    if (numbers[index] <= numbers[index - 1]) return undefined;
-  return numbers;
+    .filter((part) => /^\d{1,6}$/u.test(part))
+    .map(Number);
 }
 
 /**
  * `validate` (accounts_settings.py 203 to 211): taxes cannot come from both the item tax template and the taxes and
- * charges template; the two roles must exist; the ageing range is a rising list of days.
+ * charges template; the two roles must exist.
  */
 export async function updateSettings(
   tx: DatabaseConnection,
@@ -271,13 +268,6 @@ export async function updateSettings(
         `The role ${after[name]} does not exist.`,
         name,
       );
-  const range = parseAgeingRange(String(after.defaultAgeingRange ?? ''));
-  if (!range)
-    throw new AccountingError(
-      'ACCOUNTING_SETTINGS_AGEING_RANGE',
-      'The ageing range is whole numbers of days that grow, such as 30, 60, 90, 120.',
-      'defaultAgeingRange',
-    );
   // accounts_settings.py:189-200: the trigger is a minute of the hour, the queue holds 5 to 100 filters.
   if (
     !Number.isInteger(after.autoReconciliationJobTrigger) ||
@@ -318,7 +308,6 @@ export async function updateSettings(
       'The deferred entries are cut by days or by months.',
       'bookDeferredEntriesBasedOn',
     );
-  after.defaultAgeingRange = range.join(', ');
   after.repostAllowedTypes = repostTypesOf(after.repostAllowedTypes).join('\n');
   if (!(ROUNDING_METHODS as readonly string[]).includes(after.roundingMethod))
     throw new AccountingError(

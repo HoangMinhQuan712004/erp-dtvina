@@ -238,7 +238,7 @@ export const settings = {
     between: '{{from}} 到 {{to}}',
     over: '超过 {{from}} 天',
     invalid:
-      '界限必须是递增的天数，例如 30, 60, 90, 120。界限 {{n}} 没有大于前一个。',
+      '界限必须是整数天数，例如 30, 60, 90, 120。界限 {{n}} 不是整数。',
     empty: '至少输入一个界限。',
   },
   deferredBasis: {
@@ -310,7 +310,7 @@ export const settings = {
     roleAllowedToBypassOverdueBilling: '拥有此角色的人仍可开发票。',
     showBalanceInCoa: '科目表多一列余额。',
     mergeSimilarAccountHeads: '只适用于记账凭证和付款单据。',
-    defaultAgeingRange: '递增的天数界限，用于账龄报表。',
+    defaultAgeingRange: '划分账龄区间的天数界限，用于账龄报表。',
     generalLedgerRemarksLength: '0 表示不限。',
     receivablePayableRemarksLength: '0 表示不限。',
     ignoreAccountClosingBalance: '报表读取整个总账，而不是结转凭证的关账余额。',

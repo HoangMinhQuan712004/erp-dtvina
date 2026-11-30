@@ -235,17 +235,7 @@ async function settle(
   const ranges =
     filters.ranges && filters.ranges.length
       ? [...filters.ranges]
-      : (parseAgeingRange(str(row?.default_ageing_range ?? '')) ?? [
-          30, 60, 90, 120,
-        ]);
-  for (let at = 1; at < ranges.length; at += 1)
-    if (!(ranges[at] > ranges[at - 1]) || !(ranges[0] >= 1))
-      throw new ReportError(
-        'ACCOUNTING_REPORT_AGEING_RANGE',
-        'The ageing ranges are days that grow, such as 30, 60, 90, 120.',
-        400,
-        'ranges',
-      );
+      : parseAgeingRange(str(row?.default_ageing_range ?? ''));
   const accounts = await rowsOf(
     ctx
       .knex('accounts')

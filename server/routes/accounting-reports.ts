@@ -303,7 +303,7 @@ const AgingBody = z
     reportDate: day,
     ageingBasedOn: AgeBasis.optional(),
     ageAsOn: z.enum(['reportDate', 'today']).optional(),
-    ranges: z.array(z.number().int().min(1).max(100_000)).max(10).optional(),
+    ranges: z.array(z.number().int().min(0).max(100_000)).max(10).optional(),
     parties: arr.optional(),
     partyAccount: id.optional(),
     costCenters: arr.optional(),

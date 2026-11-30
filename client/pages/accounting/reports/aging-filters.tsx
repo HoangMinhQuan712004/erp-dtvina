@@ -30,7 +30,7 @@ import { foldedCount, parseRanges, type AgingFilters } from './aging-model.js';
 import { PARTY_SOURCE } from './model.js';
 import type { AgingPatch } from './use-aging-screen.js';
 
-/** "30, 60, 90, 120" as typed, applied on Enter and when the box is left; a text that is not days that grow says so. */
+/** "30, 60, 90, 120" as typed, applied on Enter and when the box is left; a text that is not whole days says so. */
 function RangesField({
   ranges,
   onCommit,

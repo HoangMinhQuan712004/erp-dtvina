@@ -1765,8 +1765,6 @@ const zhCN: AppResource = {
       ACCOUNTING_SETTINGS_TAX_TEMPLATES_BOTH:
         '不能同时从商品税模板和税费模板取税。',
       ACCOUNTING_SETTINGS_ROLE_NOT_FOUND: '该角色不存在。',
-      ACCOUNTING_SETTINGS_AGEING_RANGE:
-        '账龄区间应为递增的天数，如 30, 60, 90, 120。',
       ACCOUNTING_GL_POSTING_DATE: '单据没有记账日期。',
       ACCOUNTING_GL_NO_FISCAL_YEAR: '没有包含记账日期的会计年度。',
       ACCOUNTING_GL_ACCOUNT_NOT_FOUND: '分录的科目已不存在。',

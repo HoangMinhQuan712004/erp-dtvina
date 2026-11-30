@@ -1841,8 +1841,6 @@ const enUS = {
       ACCOUNTING_SETTINGS_TAX_TEMPLATES_BOTH:
         'Taxes cannot come from both the item tax template and the taxes and charges template.',
       ACCOUNTING_SETTINGS_ROLE_NOT_FOUND: 'This role does not exist.',
-      ACCOUNTING_SETTINGS_AGEING_RANGE:
-        'The ageing range is days that grow, such as 30, 60, 90, 120.',
       ACCOUNTING_GL_POSTING_DATE: 'The document has no posting date.',
       ACCOUNTING_GL_NO_FISCAL_YEAR: 'No fiscal year contains the posting date.',
       ACCOUNTING_GL_ACCOUNT_NOT_FOUND:

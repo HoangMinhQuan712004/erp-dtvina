@@ -258,7 +258,7 @@ export const settings = {
     between: '{{from}} đến {{to}}',
     over: 'trên {{from}} ngày',
     invalid:
-      'Các mốc phải là số ngày tăng dần, ví dụ 30, 60, 90, 120. Mốc {{n}} chưa lớn hơn mốc trước.',
+      'Các mốc phải là số ngày nguyên, ví dụ 30, 60, 90, 120. Mốc {{n}} chưa phải số nguyên.',
     empty: 'Nhập ít nhất một mốc.',
   },
   deferredBasis: {
@@ -335,7 +335,7 @@ export const settings = {
     showBalanceInCoa: 'Cây tài khoản có thêm cột số dư.',
     mergeSimilarAccountHeads:
       'Chỉ áp cho phiếu kế toán và chứng từ thanh toán.',
-    defaultAgeingRange: 'Các mốc ngày tăng dần, dùng ở báo cáo tuổi nợ.',
+    defaultAgeingRange: 'Các mốc ngày chia nhóm tuổi nợ, dùng ở báo cáo tuổi nợ.',
     generalLedgerRemarksLength: '0 là không giới hạn.',
     receivablePayableRemarksLength: '0 là không giới hạn.',
     ignoreAccountClosingBalance:

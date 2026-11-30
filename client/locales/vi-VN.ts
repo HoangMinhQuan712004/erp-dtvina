@@ -1832,8 +1832,6 @@ const viVN: AppResource = {
       ACCOUNTING_SETTINGS_TAX_TEMPLATES_BOTH:
         'Không thể cùng lấy thuế từ mẫu thuế mặt hàng và mẫu thuế và phí.',
       ACCOUNTING_SETTINGS_ROLE_NOT_FOUND: 'Vai trò này không tồn tại.',
-      ACCOUNTING_SETTINGS_AGEING_RANGE:
-        'Khoảng tuổi nợ là các số ngày tăng dần, ví dụ 30, 60, 90, 120.',
       ACCOUNTING_GL_POSTING_DATE: 'Chứng từ chưa có ngày hạch toán.',
       ACCOUNTING_GL_NO_FISCAL_YEAR:
         'Không có năm tài chính nào chứa ngày hạch toán.',

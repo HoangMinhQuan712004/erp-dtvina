@@ -107,15 +107,10 @@ const AGE_TONES = [
   'bg-tone-rose-surface text-tone-rose-foreground',
 ] as const;
 
-/** The first limit that is not a whole number above zero or not larger than the one before (1-based), else 0. */
+/** The first limit that is not a whole number of days (1-based), else 0. */
 function firstBadLimit(parts: readonly string[]): number {
-  let before = 0;
-  for (const [index, part] of parts.entries()) {
-    const n = /^[1-9]\d{0,5}$/u.test(part.trim()) ? Number(part) : NaN;
-    if (!(n > before)) return index + 1;
-    before = n;
-  }
-  return 0;
+  const at = parts.findIndex((part) => !/^\d{1,6}$/u.test(part.trim()));
+  return at < 0 ? 0 : at + 1;
 }
 
 /**

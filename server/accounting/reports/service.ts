@@ -98,9 +98,7 @@ export class AccountingReportService {
     )[0];
     const today = companyToday();
     return {
-      ageingRanges: parseAgeingRange(
-        str(settings?.default_ageing_range ?? ''),
-      ) ?? [30, 60, 90, 120],
+      ageingRanges: parseAgeingRange(str(settings?.default_ageing_range ?? '')),
       fiscalYear: await fiscalYearAt(ctx, today),
       currency: str(company?.default_currency ?? 'VND'),
     };
