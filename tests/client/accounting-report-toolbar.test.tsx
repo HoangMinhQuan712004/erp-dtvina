@@ -96,6 +96,49 @@ describe('the report toolbar', () => {
   });
 });
 
+describe('a report with many yes/no filters (the receivable aging has five)', () => {
+  const toggle = (key: string, on = false) => ({
+    key,
+    label: key,
+    kind: 'switch' as const,
+    control: <button type='button' role='switch' aria-checked={on} aria-label={key} />,
+    on,
+    toggle: { label: key, set: () => undefined },
+    chips: <FilterChip label={key} text='On' onRemove={() => undefined} />,
+  });
+
+  it('holds two chips on the row and leaves the others to the switches of the panel', async () => {
+    await render(
+      <ReportToolbar
+        main={<span>the day</span>}
+        filters={['a', 'b', 'c', 'd'].map((key) => toggle(key))}
+        filtered={false}
+        onClear={() => undefined}
+      />,
+    );
+    await screen.findByText('the day');
+    const chips = [...document.querySelectorAll('[data-slot=toggle-chip]')].map((node) => node.textContent);
+    expect(chips).toEqual(['a', 'b']);
+    await userEvent.click(document.querySelector('[data-slot=report-filter-button]') as HTMLElement);
+    const panel = await screen.findByRole('switch', { name: 'c' });
+    expect(panel).toBeTruthy();
+    expect(screen.getByRole('switch', { name: 'd' })).toBeTruthy();
+  });
+
+  it('shows a folded filter that is on as a chip of the applied line', async () => {
+    await render(
+      <ReportToolbar
+        main={<span>the day</span>}
+        filters={[toggle('a'), toggle('b'), toggle('c', true)]}
+        filtered
+        onClear={() => undefined}
+      />,
+    );
+    await screen.findByText('the day');
+    expect(document.querySelectorAll('[data-slot=report-applied-row] [data-slot=report-chip]')).toHaveLength(1);
+  });
+});
+
 describe('page numbers', () => {
   it('lists every page of a short report, and nothing for one page', () => {
     expect(pageSlots(1, 1, true, false)).toEqual([1]);

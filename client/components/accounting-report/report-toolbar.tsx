@@ -31,7 +31,7 @@ import type { ReportFilter } from './filter-bar.js';
 /**
  * The toolbar every accounting report stands on (docs/design/accounting-ui.md, "Làm lại 3", "Khung báo cáo"), the list
  * toolbar's language for a report. One row: the parameters (the day or the period, a box like any input), "Lọc", "Báo cáo
- * đã lưu" (ERPNext's Save and Related Reports: site-wide Custom Reports, not a person's own filters), and at the right the presentation options and the toggle chips ("Đã huỷ", "Đầu kỳ"). Under 640px that row is
+ * đã lưu" (ERPNext's Save and Related Reports: site-wide Custom Reports, not a person's own filters), and at the right the presentation options and at most `ROW_TOGGLES` toggle chips ("Đầu kỳ", "Diễn giải"). Under 640px that row is
  * the day, "Lọc" and "⋯" only: the toggles, the options and the saved reports move into the panel and the menu, so a
  * phone has one row of controls before the figures. What is applied shows as chips in a second line that appears only
  * then, with "Về mặc định"; a press on a chip opens the panel and its × lets go of that filter.
@@ -47,6 +47,13 @@ export interface ReportOption {
   readonly on?: boolean;
   readonly chips?: ReactNode;
 }
+
+/**
+ * How many yes or no chips the wide row holds. A report with more (the receivable aging has five) took a second and a third line
+ * of chips under the day (owner rule: one row of controls, two at most on a wide window); the ones past this number are switches
+ * of the panel and, while on, chips of the applied line, as on a phone.
+ */
+const ROW_TOGGLES = 2;
 
 const REPORT_KEEP = ['page', 'pageSize', 'sortBy', 'sortDir'] as const;
 
@@ -112,17 +119,22 @@ export function ReportToolbar({
     [openPanel],
   );
 
-  const toggles = filters.filter((filter) => filter.toggle);
-  // On a wide row a toggle is its own chip; folded, it is a switch in the panel and, while on, a chip on the applied line.
+  const allToggles = filters.filter((filter) => filter.toggle);
+  const toggles = narrow ? [] : allToggles.slice(0, ROW_TOGGLES);
+  const folded = new Set(
+    narrow ? allToggles : allToggles.slice(ROW_TOGGLES),
+  );
+  // On a wide row a toggle is its own chip (the first few); folded, it is a switch in the panel and, while on, a chip on the applied line.
   const fields = filters.filter(
     (filter) => !filter.toggle && filter.kind !== 'switch',
   );
-  const switches = narrow
-    ? filters.filter((filter) => filter.toggle || filter.kind === 'switch')
-    : filters.filter((filter) => !filter.toggle && filter.kind === 'switch');
+  const switches = filters.filter(
+    (filter) =>
+      folded.has(filter) || (!filter.toggle && filter.kind === 'switch'),
+  );
   const chipFilters = filters.filter(
     (filter) =>
-      Boolean(filter.on && filter.chips) && (narrow || !filter.toggle),
+      Boolean(filter.on && filter.chips) && (!filter.toggle || folded.has(filter)),
   );
   const optionChips = narrow
     ? options.filter((option) => Boolean(option.on && option.chips))

@@ -1217,7 +1217,7 @@ The six accounting reports (general ledger, party ledger, trial balance, receiva
 
 ## The report toolbar (R2-B, 2026-11-29)
 
-`ReportToolbar` replaces the parameter row of every report and of the reconciliation tool. Before the figures there is ONE row of controls: the day or period, "Lọc" (a popover; a bottom sheet under 768), "Bộ lọc đã lưu", and at the right the presentation options and the yes/no toggle chips ("Đã huỷ", "Đầu kỳ", "Diễn giải"…). Under 640 the row is the day, "Lọc" and "⋯" (reset and saved filters) and nothing else: conditions, options and toggles live in the panel, so a phone reaches the figures with one row of controls above them.
+`ReportToolbar` replaces the parameter row of every report and of the reconciliation tool. Before the figures there is ONE row of controls: the day or period, "Lọc" (a popover; a bottom sheet under 768), "Báo cáo đã lưu" (ERPNext's Save and Related Reports, see `accounting.md`), and at the right the presentation options and at most two yes/no toggle chips (`ROW_TOGGLES` in `report-toolbar.tsx`; the rest are switches of the panel and, while on, chips of the applied line, as on a phone). A report with five toggles (the receivable aging) took three rows of controls at 1440 until this limit (2026-12-01, found by `accounting-reports-filters.test.ts`: wide at most 2 rows, 390 one). Under 640 the row is the day, "Lọc" and "⋯" (reset and saved reports) and nothing else: conditions, options and toggles live in the panel, so a phone reaches the figures with one row of controls above them.
 
 - What is applied shows as chips in a second line that exists only then (a `ScrollRow`: sideways scroll, no scrollbar, a fade at the edge that has more), ending with "Về mặc định" and "Lưu bộ lọc". With nothing applied there is no second line and no reset; a lone condition-less change (a toggle) shows "Về mặc định" at the end of row one.
 - The panel has no "Xong" and no count on "Lọc": every change applies at once, Esc closes it. A press on a chip opens the panel; its × lets go of that filter.
@@ -1243,6 +1243,10 @@ The six accounting reports (general ledger, party ledger, trial balance, receiva
 **"Cách đọc báo cáo này"** no longer exists: `ReportPage` takes no `description` or `readings` (remove-7 F114).
 
 **States to open for the report filters:** the panel open with secondary filters on and their chips on the line; one account and three accounts of the longest real name (`112`, `131`, `511`), panel closed and open; Tuổi nợ phải thu with the age ranges typed and "Diễn giải" on; at 1440, 1024, 768 (touch) and 390 (touch), light and dark; a chip's text pressed, its × pressed.
+
+### A chart whose axis labels are long (2026-12-01)
+
+`StatementChart` (`client/pages/accounting/financial/statement-chart.tsx`) draws a grouped statement ("<cost centre> - <period>" for each value of the dimension). Labels wider than their slot (estimated at 6.2px a character against 0.9 of the slot) run into the next one at any width, and at 390 a box of many values showed an empty plot with a few labels (owner-visible defect found 2026-12-01). The rule: when a label does not fit, EVERY label is tilted 40 degrees, cut at 18 characters with "…" and the whole text as its `<title>`, and none is skipped (skipping is only for labels that fit). A grouped statement lists every record of the dimension as ERPNext does, so the chart leaves out a value that has nothing in any series (`skipEmpty`; the table keeps it) and never thins a time axis. Under 520px the bars are 12px, not 18, so more columns stand in view before the box scrolls sideways. **States to open:** Lãi lỗ with `groupByDimension=costCenter` at 1440, 1024, 768 and 390, light and dark; a balance sheet by month (labels that fit stay level).
 
 ## A two-table matching tool (reconciliation, U7, 2026-11-28, `docs/design/accounting-ui.md` 7.3)
 

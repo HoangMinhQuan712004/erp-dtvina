@@ -6,6 +6,11 @@ import type { StatementChart as ChartData } from './model.js';
 const HEIGHT = 240;
 const TOP = 14;
 const BOTTOM = 40;
+/** Room under the plot for labels that are tilted (the longest ones are cut at `TILT_CHARS`). */
+const BOTTOM_TILTED = 90;
+const TILT_CHARS = 18;
+/** What a character of the 11px axis labels takes, with a little to spare. */
+const CHAR = 6.2;
 const LEFT = 64;
 const BAR = 18;
 const GAP = 14;
@@ -46,14 +51,17 @@ function axisOf(values: readonly number[]): {
  * report of many columns scrolls sideways inside its own box.
  */
 export function StatementChart({
-  chart,
+  chart: given,
   type,
   names,
+  skipEmpty = false,
 }: {
   readonly chart: ChartData;
   readonly type: 'bar' | 'line';
   /** The words the series are shown under, in the order of `chart.datasets`. */
   readonly names: readonly string[];
+  /** A grouped statement: a value of the dimension with nothing in any series is left out of the chart (the table keeps it). */
+  readonly skipEmpty?: boolean;
 }): ReactElement | null {
   const { t, i18n } = useTranslation();
   const compact = useMemo(
@@ -80,26 +88,52 @@ export function StatementChart({
     watcher.observe(node);
     return () => watcher.disconnect();
   }, []);
-  const series = chart.datasets
+  const present = given.datasets
     .map((dataset, index) => ({
       ...dataset,
       name: names[index] ?? dataset.name,
       index,
     }))
     .filter((dataset) => dataset.values.some((value) => value !== null));
+  // A grouped statement lists every record of the dimension as ERPNext does, most of them with no line: such a column says nothing and
+  // only pushes the others out of the box (390px showed an empty plot), so the chart leaves it out while the table keeps it. A time
+  // axis is never thinned, and a chart of nothing but zeros stays whole.
+  const used = given.labels
+    .map((_, at) => at)
+    .filter(
+      (at) => !skipEmpty || present.some((dataset) => dataset.values[at]),
+    );
+  const keep = used.length ? used : given.labels.map((_, at) => at);
+  const chart: ChartData = {
+    ...given,
+    labels: keep.map((at) => given.labels[at]),
+    datasets: given.datasets,
+  };
+  const series = present.map((dataset) => ({
+    ...dataset,
+    values: keep.map((at) => dataset.values[at] ?? null),
+  }));
   if (!chart.labels.length || !series.length) return null;
   const all = series.flatMap((dataset) =>
     dataset.values.map((value) => value ?? 0),
   );
   const axis = axisOf(all);
+  // A phone's box is narrow: thinner bars keep more columns in view before the box scrolls.
+  const bar = room > 0 && room < 520 ? 12 : BAR;
   const least =
-    type === 'bar' ? Math.max(72, series.length * BAR + GAP * 2) : 80;
+    type === 'bar' ? Math.max(56, series.length * bar + GAP * 2) : 80;
   const slot = Math.max(
     least,
     Math.min(160, (room - LEFT - 8) / chart.labels.length),
   );
   const width = LEFT + chart.labels.length * slot + 8;
-  const plot = HEIGHT - TOP - BOTTOM;
+  // A label that is wider than its slot would run into the next one (a cost centre's name before the period, "<value> - <period>" of a
+  // grouped statement). Then every label is tilted and cut with its whole text in a tooltip, and none is skipped, so an axis of many
+  // values stays readable at 390 as at 1440.
+  const widest = Math.max(...chart.labels.map((label) => label.length));
+  const tilted = widest * CHAR > slot * 0.9;
+  const height = tilted ? HEIGHT + (BOTTOM_TILTED - BOTTOM) : HEIGHT;
+  const plot = height - TOP - (tilted ? BOTTOM_TILTED : BOTTOM);
   const y = (value: number): number =>
     TOP + plot - ((value - axis.low) / (axis.high - axis.low)) * plot;
   const ticks: number[] = [];
@@ -110,7 +144,13 @@ export function StatementChart({
   )
     ticks.push(tick);
   const colour = (index: number): string => `var(--chart-${(index % 5) + 1})`;
-  const every = chart.labels.length > 18 ? 3 : chart.labels.length > 9 ? 2 : 1;
+  const every = tilted
+    ? 1
+    : chart.labels.length > 18
+      ? 3
+      : chart.labels.length > 9
+        ? 2
+        : 1;
   return (
     <figure
       data-slot='statement-chart'
@@ -137,8 +177,8 @@ export function StatementChart({
             series: series.map((item) => item.name).join(', '),
           })}
           width={width}
-          height={HEIGHT}
-          viewBox={`0 0 ${width} ${HEIGHT}`}
+          height={height}
+          viewBox={`0 0 ${width} ${height}`}
           className='block min-w-full text-muted-foreground'
         >
           {ticks.map((tick) => (
@@ -166,7 +206,7 @@ export function StatementChart({
           {type === 'bar'
             ? chart.labels.map((label, at) => {
                 const left =
-                  LEFT + at * slot + (slot - series.length * BAR) / 2;
+                  LEFT + at * slot + (slot - series.length * bar) / 2;
                 return (
                   <g key={`${label}:${at}`}>
                     {series.map((dataset, position) => {
@@ -177,9 +217,9 @@ export function StatementChart({
                       return (
                         <rect
                           key={dataset.index}
-                          x={left + position * BAR}
+                          x={left + position * bar}
                           y={top}
-                          width={BAR - 2}
+                          width={bar - 2}
                           height={Math.max(bottom - top, 1)}
                           rx={2}
                           fill={colour(dataset.index)}
@@ -226,12 +266,24 @@ export function StatementChart({
               <text
                 key={`${label}:${at}`}
                 x={LEFT + at * slot + slot / 2}
-                y={HEIGHT - 16}
-                textAnchor='middle'
+                y={height - (tilted ? BOTTOM_TILTED - 14 : 16)}
+                textAnchor={tilted ? 'end' : 'middle'}
+                transform={
+                  tilted
+                    ? `rotate(-40 ${LEFT + at * slot + slot / 2} ${height - (BOTTOM_TILTED - 14)})`
+                    : undefined
+                }
                 fontSize={11}
                 fill='currentColor'
               >
-                {label}
+                {tilted && label.length > TILT_CHARS ? (
+                  <>
+                    <title>{label}</title>
+                    {`${label.slice(0, TILT_CHARS - 1)}…`}
+                  </>
+                ) : (
+                  label
+                )}
               </text>
             ) : null,
           )}

@@ -344,6 +344,7 @@ function StatementScreen({
                     ),
                     datasets: result.chart.datasets,
                   }}
+                  skipEmpty={result.columns.some((column) => column.dimension)}
                   // ERPNext draws bars for a report that is not accumulated and lines for an accumulated one; the cash flow is bars.
                   type={
                     kind !== 'cashFlow' && result.accumulated ? 'line' : 'bar'

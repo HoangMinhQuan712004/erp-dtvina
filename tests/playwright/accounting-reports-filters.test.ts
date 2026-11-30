@@ -98,7 +98,8 @@ for (const scheme of ['light', 'dark'] as const) {
           for (const node of bar.querySelectorAll(
             'button, input, [role=combobox]',
           )) {
-            if (node.closest('[data-slot=report-chip], [data-slot=scroll-row]')) continue;
+            // The applied line (chips and "Về mặc định") is not a row of controls (the toolbar wraps it in `report-applied-row`).
+            if (node.closest('[data-slot=report-chip], [data-slot=scroll-row], [data-slot=report-applied-row]')) continue;
             const box = node.getBoundingClientRect();
             if (box.width < 4 || box.height < 8) continue;
             // By the middle of the control: a taller box on the same line has another top.
@@ -170,14 +171,15 @@ for (const scheme of ['light', 'dark'] as const) {
         const saveMenu = page.getByRole('button', { name: 'Báo cáo đã lưu' });
         if (await saveMenu.count()) await press(saveMenu.first());
         else {
-          await press(page.getByRole('button', { name: 'Thêm thao tác' }));
+          await press(page.locator('[data-slot=toolbar-more]'));
           await press(page.getByRole('menuitem', { name: 'Báo cáo đã lưu' }));
         }
         await press(page.getByRole('menuitem', { name: 'Lưu báo cáo' }));
         await page.getByRole('textbox', { name: 'Tên báo cáo' }).fill(reportName);
         await shot(page, 'aging-save');
         await press(page.getByRole('button', { name: 'Lưu', exact: true }));
-        await expect(page.getByText(`Đã lưu ${reportName}`)).toBeVisible();
+        // A name that exists is updated, not made again (`save_report`): the same run twice says so.
+        await expect(page.getByText(new RegExp(`^(Đã lưu ${reportName.replace(/[[\]]/gu, '\\$&')}|Đã cập nhật báo cáo)`, 'u')).first()).toBeVisible();
 
         await press(
           page.locator('[data-slot=report-chip]:visible').first().getByRole('button', { name: /^Bỏ / }),
@@ -194,7 +196,7 @@ for (const scheme of ['light', 'dark'] as const) {
         const saved = page.getByRole('button', { name: 'Báo cáo đã lưu' });
         if (await saved.count()) await press(saved.first());
         else {
-          await press(page.getByRole('button', { name: 'Thêm thao tác' }));
+          await press(page.locator('[data-slot=toolbar-more]'));
           await press(page.getByRole('menuitem', { name: 'Báo cáo đã lưu' }));
         }
         await shot(page, 'aging-saved-menu');
