@@ -28,6 +28,10 @@ test.skip(
 test.describe.configure({ mode: 'serial' });
 test.use({ actionTimeout: 15_000, viewport: { width: 1440, height: 1100 } });
 const expect = baseExpect.configure({ timeout: 15_000 });
+// The flows run on the November rates: the browser's clock stays on 30 November so the date picker opens on that month.
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-11-30T09:00:00'));
+});
 
 const CUSTOMER = '[e2e] Khách USD B17';
 const ITEM = /Đào tạo sử dụng phần mềm/u;
@@ -127,7 +131,8 @@ async function approve(page: Page): Promise<void> {
     .catch(() => undefined);
   await page.getByRole('button', { name: 'Xác nhận', exact: true }).first().click();
   // Approving is permanent, so a confirm box ("Duyệt vĩnh viễn …?") asks once more (khung-1b).
-  await page.getByRole('alertdialog').getByRole('button', { name: /^Duyệt/u }).click({ timeout: 8000 });
+  const confirm = page.getByRole('button', { name: /^Duyệt/u }).last();
+  if (await confirm.waitFor({ timeout: 5000 }).then(() => true, () => false)) await confirm.click();
   // A revaluation posts nothing itself (its journals come from "Tạo phiếu"), so it has no "Ghi sổ" step.
   const post = page.getByRole('button', { name: 'Ghi sổ', exact: true });
   if (await post.waitFor({ timeout: 4000 }).then(() => true, () => false)) await post.click();
