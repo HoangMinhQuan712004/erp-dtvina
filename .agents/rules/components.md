@@ -1583,3 +1583,14 @@ A report whose figures open a record in a drawer declares the drawer as a child 
 2. **Ô chọn trong sheet điện thoại không tự lấy focus.** Ở 390 và 768 bằng chạm, chạm ô chọn tài khoản mở sheet có ô "Gõ mã hoặc tên" chưa được focus; gõ phím ngay sau khi chạm không vào đâu. Test chạm phải điền thẳng vào ô tìm (`getByPlaceholder`) rồi chạm dòng kết quả, đừng dùng `keyboard.type`.
 
 **Trạng thái cần mở:** ba màn mới (`/accounting/asset-value-adjustments`, `asset-repairs`, `asset-capitalizations`, mỗi màn có `new` và bản ghi) và thẻ có nhãn "Đang hỏng", "Đã vốn hoá", ở 1440, 1024, 768, 390, sáng và tối; thẻ gộp nháp có câu nhắc vốn hoá.
+
+## A section's head wraps; a wide action never widens its column (owner defect, 2026-11-30)
+
+At 390 the journal entry's "Các dòng bút toán" head (title, count, a 14rem template picker and the "Nhập nhanh" button) was one non-wrapping flex row. Its minimum width (about 460px) made the section's implicit grid column wider than the phone, so the title broke into four lines, the picker and button were cut, and every line card under it (account, "Có", delete) ran past the right edge. The cause was in the head, not in the cards.
+
+- A head row that holds an action is `flex-wrap`, and its action group is `min-w-0 max-w-full flex-wrap`; the action drops under the title when it does not fit. `DocSection` does this for every section.
+- A grid that holds children of unknown width uses `grid-cols-[minmax(0,1fr)]`, not the implicit auto column (whose minimum is the widest child's min-content). `min-w-0` on the grid itself does not help.
+- A posting date is locked only where ERPNext has `set_posting_time` (invoices, payment entries). The journal entry's `posting_date` is an ordinary editable date.
+
+**States to open:** the new entry form, the form filled from a template and the reversal form at 1440, 1024, 768 and 390 (touch), light and dark; `tests/playwright/accounting-fix-small-flows.test.ts` checks that nothing inside the drawer is wider than the drawer.
+

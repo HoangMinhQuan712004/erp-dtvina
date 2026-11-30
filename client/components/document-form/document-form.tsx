@@ -51,7 +51,10 @@ export function DocumentFrame({
   return (
     <div
       data-slot='document-frame'
-      className={cn('@container/doc flex min-h-full flex-1 flex-col', className)}
+      className={cn(
+        '@container/doc flex min-h-full flex-1 flex-col',
+        className,
+      )}
     >
       <div className='flex-1 px-3 py-3 @min-[40rem]/doc:px-6 @min-[40rem]/doc:py-5'>
         {strip}
@@ -345,9 +348,14 @@ export function DocSection({
   return (
     <section
       data-slot='doc-section'
-      className={cn('grid min-w-0 gap-2.5', className)}
+      className={cn(
+        'grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2.5',
+        className,
+      )}
     >
-      <div className='flex min-h-8 items-center gap-2'>
+      {/* The head wraps: an action wider than the room left (a template picker and a button) drops under the title instead of
+          widening the section, which stretched the cards below it past the phone's edge. */}
+      <div className='flex min-h-8 flex-wrap items-center gap-x-2 gap-y-2'>
         <h3 className='text-sm font-semibold'>{title}</h3>
         {count !== undefined ? (
           <span className='text-[13px] text-muted-foreground tabular-nums'>
@@ -355,7 +363,9 @@ export function DocSection({
           </span>
         ) : null}
         {action ? (
-          <div className='ml-auto flex items-center gap-2'>{action}</div>
+          <div className='ml-auto flex min-w-0 max-w-full flex-wrap items-center gap-2'>
+            {action}
+          </div>
         ) : null}
       </div>
       {children}

@@ -178,9 +178,6 @@ export function JournalFields({
       ? 'other'
       : kind;
   const [openRow, setOpenRow] = useState<string | null>(null);
-  const [unlocked, setUnlocked] = useState(
-    () => Boolean(values.postingDate) && values.postingDate !== today(),
-  );
   // The newest draft, for the one answer that arrives after the render that asked (the account the person picked).
   const latestRef = useRef(draft);
   useEffect(() => {
@@ -489,14 +486,7 @@ export function JournalFields({
           value={values.postingDate ?? ''}
           onChange={(next) => set('postingDate', next)}
           clearable={false}
-          lockable
-          locked={!unlocked}
-          onLockedChange={(isLocked) => {
-            setUnlocked(!isLocked);
-            if (isLocked) set('postingDate', today());
-          }}
-          unlockLabel={t('doc.lock.edit')}
-          relockLabel={t('doc.lock.relock')}
+          // ERPNext's journal entry has no set_posting_time: posting_date is an ordinary editable Date (journal_entry.json), so no padlock.
           className={cn(
             error && 'border-destructive ring-3 ring-destructive/20',
           )}
