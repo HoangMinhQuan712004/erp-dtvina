@@ -16,6 +16,7 @@ import { z } from 'zod';
 
 import { runDeferredJob } from '../accounting/deferred-auto.js';
 import { deferredBookingToken } from '../accounting/deferred-booking.js';
+import { planPeriods, planSettings } from '../accounting/deferred-plan.js';
 import { PROCESS_DEFERRED } from '../accounting/deferred-types.js';
 import { numberOf } from '../accounting/posting-math.js';
 import { dateText, text } from '../accounting/records.js';
@@ -71,6 +72,14 @@ const Schedule = z.object({
       booked: z.number(),
       remaining: z.number(),
       periods: Periods,
+      /** The periods still to book, worked out as the next runs will (`deferred-plan.ts`). */
+      planned: z.array(
+        z.object({
+          periodStart: z.string(),
+          periodEnd: z.string(),
+          amount: z.number(),
+        }),
+      ),
     }),
   ),
 });
@@ -80,6 +89,8 @@ const RunList = z
       .enum(['pending', 'running', 'done', 'partial', 'failed', 'cancelled'])
       .optional(),
     type: z.enum(['income', 'expense']).optional(),
+    /** The Process Deferred Accounting document the runs belong to (the run its page shows). */
+    processId: z.string().min(1).max(64).optional(),
     limit: z.coerce.number().int().min(1).max(200).default(50),
     offset: z.coerce.number().int().min(0).default(0),
   })
@@ -98,6 +109,20 @@ const RunView = z.object({
   startedAt: z.string(),
   finishedAt: z.string().nullable(),
 });
+/** A period a run booked: the invoice and row it belongs to, the period, the amount and the journal entry when it went through one. */
+const BookedPeriod = z.object({
+  voucherType: z.string(),
+  voucherId: z.string(),
+  voucherNumber: z.string().nullable(),
+  itemName: z.string().nullable(),
+  periodStart: z.string(),
+  periodEnd: z.string(),
+  bookedOn: z.string(),
+  amount: z.number(),
+  journalEntryId: z.string().nullable(),
+  mode: z.string(),
+});
+const RunDetail = RunView.extend({ bookings: z.array(BookedPeriod) });
 const Id = z.object({ id }).strict();
 const Swept = z.object({
   claimed: z.number(),
@@ -195,6 +220,7 @@ export const accountingDeferredRoutes: AppApiRouteContribution<Application> =
               .orderBy('periodEnd')
               .execute<Record<string, unknown>>()
           : [];
+        const plan = rows.length ? await planSettings(db) : undefined;
         return context.json({
           data: {
             rows: rows.map((row) => {
@@ -214,6 +240,32 @@ export const accountingDeferredRoutes: AppApiRouteContribution<Application> =
                 0,
               );
               const total = numberOf(row.baseNetAmount);
+              const start = dateText(row.serviceStartDate);
+              const end = dateText(row.serviceEndDate);
+              const planned =
+                plan && start && end
+                  ? planPeriods(
+                      {
+                        facts: {
+                          serviceStartDate: start,
+                          serviceEndDate: end,
+                          serviceStopDate: dateText(row.serviceStopDate),
+                          baseNetAmount: total,
+                          netAmount: numberOf(row.netAmount),
+                        },
+                        bookedUntil:
+                          periods.reduce<string | null>(
+                            (latest, period) =>
+                              !latest || period.periodEnd > latest
+                                ? period.periodEnd
+                                : latest,
+                            null,
+                          ),
+                        booked,
+                      },
+                      plan,
+                    )
+                  : [];
               return {
                 lineId: String(row.id),
                 itemName: text(row.itemName),
@@ -225,6 +277,7 @@ export const accountingDeferredRoutes: AppApiRouteContribution<Application> =
                 booked,
                 remaining: Math.round((total - booked) * 1e9) / 1e9,
                 periods,
+                planned,
               };
             }),
           },
@@ -268,6 +321,8 @@ export const accountingDeferredRoutes: AppApiRouteContribution<Application> =
         let select = connection().query.selectFrom('deferredRuns').selectAll();
         if (query.status) select = select.where('status', '=', query.status);
         if (query.type) select = select.where('type', '=', query.type);
+        if (query.processId)
+          select = select.where('processId', '=', query.processId);
         const rows = await select
           .orderBy('startedAt', 'desc')
           .orderBy('id')
@@ -288,7 +343,7 @@ export const accountingDeferredRoutes: AppApiRouteContribution<Application> =
         description:
           'A run with the rows that failed (the invoice, the row, the period and the reason). 404 for an unknown run. Needs view of Process Deferred Accounting.',
         operationId: 'getDeferredRun',
-        responses: { '200': dataResponse(RunView), ...errors },
+        responses: { '200': dataResponse(RunDetail), ...errors },
       }),
       apiValidator('param', Id),
       async (context) => {
@@ -296,11 +351,18 @@ export const accountingDeferredRoutes: AppApiRouteContribution<Application> =
         await translate(() =>
           documents().assertCanView(callerOf(context), PROCESS_DEFERRED),
         );
-        const row = await connection()
-          .query.selectFrom('deferredRuns')
-          .selectAll()
-          .where('id', '=', runId)
-          .executeTakeFirst<Record<string, unknown>>();
+        // The id of a run, or the id of its Process Deferred Accounting document (what the document's page knows).
+        const row =
+          (await connection()
+            .query.selectFrom('deferredRuns')
+            .selectAll()
+            .where('id', '=', runId)
+            .executeTakeFirst<Record<string, unknown>>()) ??
+          (await connection()
+            .query.selectFrom('deferredRuns')
+            .selectAll()
+            .where('processId', '=', runId)
+            .executeTakeFirst<Record<string, unknown>>());
         if (!row)
           throw new ApiError({
             status: 'NOT_FOUND',
@@ -308,7 +370,59 @@ export const accountingDeferredRoutes: AppApiRouteContribution<Application> =
             domain: 'accounting',
             message: 'The run does not exist.',
           });
-        return context.json({ data: view(row) });
+        // The periods this run's document booked, newest invoice first: what the run made, for its page.
+        const processId = text(row.processId);
+        const markers = processId
+          ? await connection()
+              .query.selectFrom('deferredBookings')
+              .selectAll()
+              .where('processId', '=', processId)
+              .orderBy('voucherId')
+              .orderBy('lineId')
+              .orderBy('periodEnd')
+              .limit(2000)
+              .execute<Record<string, unknown>>()
+          : [];
+        const numbers = new Map<string, string | null>();
+        const names = new Map<string, string | null>();
+        for (const [type, invoices, items] of [
+          ['salesInvoice', 'salesInvoices', 'salesInvoiceItems'],
+          ['purchaseInvoice', 'purchaseInvoices', 'purchaseInvoiceItems'],
+        ] as const) {
+          const own = markers.filter((marker) => marker.voucherType === type);
+          if (!own.length) continue;
+          const voucherIds = [...new Set(own.map((m) => String(m.voucherId)))];
+          const lineIds = [...new Set(own.map((m) => String(m.lineId)))];
+          for (const found of await connection()
+            .query.selectFrom(invoices)
+            .select(['id', 'number'])
+            .where('id', 'in', voucherIds)
+            .execute<Record<string, unknown>>())
+            numbers.set(String(found.id), text(found.number));
+          for (const found of await connection()
+            .query.selectFrom(items)
+            .select(['id', 'itemName'])
+            .where('id', 'in', lineIds)
+            .execute<Record<string, unknown>>())
+            names.set(String(found.id), text(found.itemName));
+        }
+        return context.json({
+          data: {
+            ...view(row),
+            bookings: markers.map((marker) => ({
+              voucherType: String(marker.voucherType),
+              voucherId: String(marker.voucherId),
+              voucherNumber: numbers.get(String(marker.voucherId)) ?? null,
+              itemName: names.get(String(marker.lineId)) ?? null,
+              periodStart: dateText(marker.periodStart) ?? '',
+              periodEnd: dateText(marker.periodEnd) ?? '',
+              bookedOn: dateText(marker.bookedOn) ?? '',
+              amount: numberOf(marker.amount),
+              journalEntryId: text(marker.journalEntryId),
+              mode: text(marker.mode) ?? 'ledger',
+            })),
+          },
+        });
       },
     );
 

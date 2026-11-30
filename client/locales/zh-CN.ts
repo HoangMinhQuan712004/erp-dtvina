@@ -18,6 +18,7 @@ import * as accountingB18Ui from './accounting-b18-ui/zh-CN.js';
 import * as accountingB16Ui from './accounting-b16-ui/zh-CN.js';
 import * as accountingB18 from './accounting-b18/zh-CN.js';
 import * as accountingB19 from './accounting-b19/zh-CN.js';
+import * as accountingB19Ui from './accounting-b19-ui/zh-CN.js';
 import * as accountingB20 from './accounting-b20/zh-CN.js';
 import * as accountingPeriod from './accounting-period/zh-CN.js';
 import * as accountingB16P2 from './accounting-b16-p2/zh-CN.js';
@@ -3244,6 +3245,7 @@ const zhCN: AppResource = {
     bankGuarantee: accountingB17.bankGuarantee,
     budget: accountingB18.budget,
     processDeferred: accountingB19.processDeferred,
+    deferred: accountingB19Ui.deferred,
     asset: accountingB20.asset,
     assetMovement: accountingB20.assetMovement,
     assetCategory: accountingB20.assetCategory,

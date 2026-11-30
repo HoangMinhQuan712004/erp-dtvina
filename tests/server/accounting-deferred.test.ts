@@ -799,3 +799,62 @@ test('two runs approved at the same moment book each period of each row once (tw
   );
   expect(markers).toHaveLength(6);
 });
+
+test('the schedule plans the periods still to come and the run lists what it booked (U-B19)', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const d = await deferred(w);
+  const sale = await approved(w, d, 'sales', `${LAST}-01-01`, {
+    amount: 36_000_000,
+    start: `${LAST}-01-01`,
+    end: `${LAST}-12-31`,
+  });
+  const url = `/accounting/deferredSchedule?voucherType=salesInvoice&voucherId=${sale.id}`;
+  // Nothing booked yet: twelve periods are planned, and together they are the whole row.
+  const before = (await call(w.admin, url)).body.data.rows[0];
+  expect(before.periods).toHaveLength(0);
+  expect(before.planned).toHaveLength(12);
+  expect(before.planned[0]).toMatchObject({
+    periodStart: `${LAST}-01-01`,
+    periodEnd: `${LAST}-01-31`,
+    amount: Math.round((36_000_000 * 31) / 365),
+  });
+  expect(
+    before.planned.reduce((sum: number, one: Row) => sum + Number(one.amount), 0),
+  ).toBe(36_000_000);
+
+  const january = await run(w, 'income', `${LAST}-01-01`, `${LAST}-01-31`);
+  expect((await approve(w, january.body.data!.id)).status).toBe(200);
+  const after = (await call(w.admin, url)).body.data.rows[0];
+  expect(after.periods).toHaveLength(1);
+  // The planned periods are the eleven left, and what is booked plus what is planned is still the whole row.
+  expect(after.planned).toHaveLength(11);
+  expect(after.planned[0].periodStart).toBe(`${LAST}-02-01`);
+  expect(
+    after.booked +
+      after.planned.reduce((sum: number, one: Row) => sum + Number(one.amount), 0),
+  ).toBe(36_000_000);
+
+  // The run, found by its document, lists the period it booked with the invoice's number and the row's item.
+  const runs = await call(
+    w.admin,
+    `/accounting/deferredRuns?processId=${january.body.data!.id}`,
+  );
+  expect(runs.body.data).toHaveLength(1);
+  const detail = await call(
+    w.admin,
+    `/accounting/deferredRuns/${january.body.data!.id}`,
+  );
+  expect(detail.status).toBe(200);
+  expect(detail.body.data.bookings).toHaveLength(1);
+  expect(detail.body.data.bookings[0]).toMatchObject({
+    voucherType: 'salesInvoice',
+    voucherId: sale.id,
+    periodStart: `${LAST}-01-01`,
+    periodEnd: `${LAST}-01-31`,
+    amount: Math.round((36_000_000 * 31) / 365),
+  });
+  expect(detail.body.data.bookings[0].voucherNumber).toBeTruthy();
+});

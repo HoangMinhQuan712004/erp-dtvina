@@ -263,7 +263,7 @@ function defaultTitle(record: RecordPageBundle['record']): string {
 }
 
 /** The links of other records, through the routes the viewer may open (`#lib/document-links`). */
-function useLinkTo(): (
+export function useLinkTo(): (
   type: string,
   id: string,
   number?: string | null,

@@ -20,6 +20,7 @@ import * as accountingB18Ui from './accounting-b18-ui/vi-VN.js';
 import * as accountingB16Ui from './accounting-b16-ui/vi-VN.js';
 import * as accountingB18 from './accounting-b18/vi-VN.js';
 import * as accountingB19 from './accounting-b19/vi-VN.js';
+import * as accountingB19Ui from './accounting-b19-ui/vi-VN.js';
 import * as accountingB20 from './accounting-b20/vi-VN.js';
 import * as accountingPeriod from './accounting-period/vi-VN.js';
 import * as accountingB16P2 from './accounting-b16-p2/vi-VN.js';
@@ -3507,6 +3508,7 @@ const viVN: AppResource = {
     bankGuarantee: accountingB17.bankGuarantee,
     budget: accountingB18.budget,
     processDeferred: accountingB19.processDeferred,
+    deferred: accountingB19Ui.deferred,
     asset: accountingB20.asset,
     assetMovement: accountingB20.assetMovement,
     assetCategory: accountingB20.assetCategory,
