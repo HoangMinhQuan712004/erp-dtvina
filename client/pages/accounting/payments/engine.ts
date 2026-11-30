@@ -6,6 +6,7 @@ import { COMPANY_CURRENCY, useCurrencies } from '#hooks/use-currencies';
 import { useListData } from '#hooks/use-list-data';
 
 import type { CatalogDraft, LineDraft } from '../../catalogs/form-model.js';
+import { bankDefaults } from './bank-defaults.js';
 import { recalculate, type Refusal } from './calc.js';
 
 /**
@@ -266,11 +267,20 @@ export function usePaymentEngine({
       const money = sides.money[0];
       if (money && !draftRef.current.values[money])
         values[money] = text(company.defaultBankAccount);
-      // add-e4 (`get_default_company_bank_account`, bank_account.py 122): the company bank account the party names starts the payment
-      // when it is still in use; its own account of the books follows below, through `fillBank`.
+      // `get_default_company_bank_account` (bank_account.py 122): the company bank account the party names starts the payment while it is
+      // in use, else the company's default one; the party's own default account fills "Tài khoản ngân hàng của đối tác"
+      // (`get_party_bank_account`). The account of the books behind the company's follows below, through `fillBank`.
       const bankId = text(found.defaultBankAccount);
-      const bank = bankId ? await record('bankAccount', bankId) : undefined;
-      if (bank && bank.active !== false) values.bankAccount = bankId;
+      const named = bankId ? await record('bankAccount', bankId) : undefined;
+      // The party's own account and the company's default one are read only for a customer or a supplier (`get_party_details`).
+      const defaults = await bankDefaults(
+        api,
+        type,
+        id,
+        named ? { id: bankId, active: named.active !== false } : undefined,
+      );
+      if (defaults.company) values.bankAccount = defaults.company;
+      if (defaults.party) values.partyBankAccount = defaults.party;
       const touched: ('paidFrom' | 'paidTo')[] = [
         ...(sides.party ? [sides.party] : []),
         ...(money && values[money] ? [money] : []),
@@ -282,7 +292,7 @@ export function usePaymentEngine({
       void fillAccountTypes(touched);
       if (values.bankAccount) void fillBank(values.bankAccount);
     },
-    [record, company, finish, withValues, fillAccountTypes, fillBank],
+    [api, record, company, finish, withValues, fillAccountTypes, fillBank],
   );
 
   const fillTaxes = useCallback(
