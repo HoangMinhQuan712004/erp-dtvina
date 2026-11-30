@@ -141,7 +141,7 @@ no heading. The shell is unchanged apart from two additions:
   Accounting workspace cards do: "Sổ sách" (`accountingBookReports`: Sổ cái, Bảng cân đối số phát sinh, Sổ nhật ký, Kiểm sổ), "Công nợ"
   (`accountingPartyReports`), "Báo cáo thuế" (`accountingTaxReports`: Bảng kê theo thuế suất, Tờ khai GTGT), "Báo cáo tài chính"
   (`accountingFinancialReports`: Bảng cân đối kế toán, Lãi lỗ, Lưu chuyển tiền tệ, Chỉ số tài chính), "Thông tư 99" (`accountingTt99Reports`)
-  and "Lãi lỗ và phân tích" (`accountingAnalysisReports`: Lãi gộp và lãi ròng, Khả năng sinh lời, Số dư theo chiều). The bank reconciliation
+  and "Lãi lỗ và phân tích" (`accountingAnalysisReports`: Lãi gộp và lãi ròng, Khả năng sinh lời, Số dư theo chiều) and "Báo cáo tài sản" (`accountingAssetReports`, B20-R: Sổ tài sản cố định, Sổ khấu hao tài sản, Khấu hao và số dư tài sản; its own group because "Tài sản cố định" already holds seven entries). The bank reconciliation
   report sits in "Ngân hàng" (`accountingBankWork`) with the rest of the bank work. Reason: the old shape had a "Báo cáo" heading with some
   entries straight under it and some inside a fold, which a person could not scan; two tiers of one kind each can. The paths stay
   `reports/<page>` whatever the group, so a page finds its neighbours by replacing its last segment. A new report goes in the group of its

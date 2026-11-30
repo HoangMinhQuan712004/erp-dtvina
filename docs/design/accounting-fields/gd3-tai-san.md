@@ -719,7 +719,7 @@ B20 chia thành bốn phần; mỗi phần giao được một mình và kiểm 
 3. **B20-3 Hoá đơn và thanh lý** (phần máy chủ xong 2026-11-30): cột tài sản ở mặt hàng và dòng hoá đơn; hoá đơn mua tạo thẻ (mục 2.3); hoá đơn bán thanh lý (mục 10.1); huỷ bỏ và khôi phục (mục 10.2). Phụ thuộc: B20-2 (ghi nốt khấu hao đến ngày bán); hoá đơn B6.
 4. **B20-4 Đánh giá lại, sửa chữa, vốn hoá**: `asset_value_adjustment`, `asset_repair`, `asset_capitalization` (không có Kho), tài sản gộp. Phụ thuộc: B20-2 (tính lại lịch). Phần Kho (vật tư dùng, phiếu nhập kho) làm cùng giai đoạn Kho. **Phần máy chủ xong 2026-11-30** (chi tiết và chỗ lệch ở mục B20-4 của accounting.md).
 
-Báo cáo (sổ tài sản, bảng khấu hao theo kỳ) làm cuối B20-4 ở nhánh báo cáo, đọc trực tiếp lịch và thẻ; không viết ngược vào sổ cái.
+Báo cáo (sổ tài sản, bảng khấu hao theo kỳ) làm cuối B20-4 ở nhánh báo cáo, đọc trực tiếp lịch và thẻ; không viết ngược vào sổ cái. **Đã làm (B20-R, 2026-11-30):** Sổ tài sản cố định, Sổ khấu hao tài sản, Khấu hao và số dư tài sản; xem `.agents/rules/accounting.md`, mục B20-R.
 
 ---
 

@@ -20,6 +20,7 @@ import * as accountingB19 from './accounting-b19/en-US.js';
 import * as accountingB19Ui from './accounting-b19-ui/en-US.js';
 import * as accountingB20 from './accounting-b20/en-US.js';
 import * as accountingB20Ui from './accounting-b20-ui/en-US.js';
+import * as accountingB20R from './accounting-b20r/en-US.js';
 import * as accountingB16Ui from './accounting-b16-ui/en-US.js';
 import * as accountingB16P2 from './accounting-b16-p2/en-US.js';
 import * as accountingPeriod from './accounting-period/en-US.js';
@@ -3083,6 +3084,7 @@ const enUS = {
     },
     save: { saving: 'Saving…' },
   },
+  assetReports: accountingB20R.assetReports,
   accounting: {
     notices: {
       ...accountingB14.notices,

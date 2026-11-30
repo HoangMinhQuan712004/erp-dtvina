@@ -77,6 +77,11 @@ export const pagePermissionTitles: PagePermissionTitles = {
       ]),
     ),
   ),
+  // The asset reports (B20-R): their card drawers (and the ledger's journal drawer) share the report's grant.
+  accountingAssetRegisterAsset: 'assetReports.register.title',
+  accountingAssetDepreciationLedgerAsset: 'assetReports.ledger.title',
+  accountingAssetDepreciationLedgerJournalEntry: 'assetReports.ledger.title',
+  accountingAssetBalancesAsset: 'assetReports.balances.title',
   // A saved report run's drawer shares the list's grant (`accounting.reports`).
   accountingReportRunsRecord: 'financial.runs.title',
   // A catalog's add form and record drawer share their list's grant.

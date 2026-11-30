@@ -1577,3 +1577,7 @@ Mỗi luật nằm ở một component gốc; màn báo cáo mới không phải
 3. **Mục chỉ mục nhóm cài đặt cuối trang phải sáng khi trang đã cuộn hết.** `GroupIndex` chọn nhóm theo dải 10% đến 40% từ đỉnh, nên hai nhóm cuối không bao giờ chạm dải và chỉ mục cứ chỉ nhóm phía trên. Khi thẻ của nhóm cuối kết thúc trong cửa sổ thì nhóm cuối là nhóm đang xem (`document` nghe `scroll` ở pha capture, vì trang cuộn trong một khung con).
 
 **Trạng thái cần mở:** Cài đặt công ty và Thiết lập kế toán ở các nhóm "Phân bổ nhiều kỳ" và "Tài sản cố định" (1440, 768, 390, sáng và tối; đường dẫn đúng là `/settings/accounting/company` và `/settings/accounting/settings`, không có `/accounting/company`), tab Lịch phân bổ của hoá đơn đã ghi một kỳ, màn Chạy phân bổ đã duyệt và nháp, và lần lưu Chạy phân bổ bị từ chối khi tự ghi đang bật (form phải còn).
+
+### A report page that opens a drawer must render `<Outlet />` (B20-R, 2026-11-30)
+
+A report whose figures open a record in a drawer declares the drawer as a child route (`assets/:id`, `journal-entries/:id`). The page itself must render `<Outlet />` inside its frame, as the ledger, aging and tax reports do; without it the address changes and nothing opens, with no error in the console. Check by clicking a number in the browser, not only by the test that the route exists.

@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 
 import { FINANCIAL_REPORT_GROUPS, GROSS_NET_ROUTE } from '../financial/routes.js';
+import { ASSET_REPORT_GROUP } from '../asset-reports/routes.js';
 
 type Loader = () => Promise<{ default: () => React.ReactElement }>;
 
@@ -306,6 +307,8 @@ export const ACCOUNTING_REPORT_GROUPS: readonly AppClientRouteDefinition[] = [
     navigation: { title: 'analysis.groups.analysis' },
     children: [GROSS_NET_ROUTE, PROFITABILITY_ROUTE, DIMENSION_BALANCE_ROUTE],
   },
+  // "Assets" (B20-R): the register of cards, the depreciation ledger and the depreciations and balances.
+  ASSET_REPORT_GROUP,
 ];
 
 export type { AppClientRouteContribution };

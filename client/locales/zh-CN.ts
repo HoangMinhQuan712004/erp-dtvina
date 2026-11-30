@@ -20,6 +20,7 @@ import * as accountingB19 from './accounting-b19/zh-CN.js';
 import * as accountingB19Ui from './accounting-b19-ui/zh-CN.js';
 import * as accountingB20 from './accounting-b20/zh-CN.js';
 import * as accountingB20Ui from './accounting-b20-ui/zh-CN.js';
+import * as accountingB20R from './accounting-b20r/zh-CN.js';
 import * as accountingB16Ui from './accounting-b16-ui/zh-CN.js';
 import * as accountingB16P2 from './accounting-b16-p2/zh-CN.js';
 import * as accountingPeriod from './accounting-period/zh-CN.js';
@@ -2812,6 +2813,7 @@ const zhCN: AppResource = {
     },
     save: { saving: '正在保存…' },
   },
+  assetReports: accountingB20R.assetReports,
   accounting: {
     notices: {
       ...accountingB14.notices,

@@ -22,6 +22,7 @@ import * as accountingB19 from './accounting-b19/vi-VN.js';
 import * as accountingB19Ui from './accounting-b19-ui/vi-VN.js';
 import * as accountingB20 from './accounting-b20/vi-VN.js';
 import * as accountingB20Ui from './accounting-b20-ui/vi-VN.js';
+import * as accountingB20R from './accounting-b20r/vi-VN.js';
 import * as accountingB16Ui from './accounting-b16-ui/vi-VN.js';
 import * as accountingB16P2 from './accounting-b16-p2/vi-VN.js';
 import * as accountingPeriod from './accounting-period/vi-VN.js';
@@ -3069,6 +3070,7 @@ const viVN: AppResource = {
     },
     save: { saving: 'Đang lưu…' },
   },
+  assetReports: accountingB20R.assetReports,
   accounting: {
     notices: {
       ...accountingB14.notices,
