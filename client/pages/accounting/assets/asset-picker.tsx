@@ -44,30 +44,15 @@ const MOVABLE = [
 ];
 
 /** The cards each document of B20-4 may take (asset_value_adjustment.js, asset_repair.js, asset_capitalization.js `set_query`). */
+// eslint-disable-next-line react-refresh/only-export-components -- the filters are shared with the screens that use the picker.
 export const PICKER_FILTERS = {
-  // Only a card that calculates depreciation can be adjusted; a sold, scrapped or capitalised one has nothing left to adjust.
+  // asset_value_adjustment.js `set_query("asset")`: an approved card that calculates depreciation.
   adjustable: [
     { field: 'status', op: 'eq', value: 'approved' },
     { field: 'calculateDepreciation', op: 'eq', value: true },
-    {
-      field: 'assetStatus',
-      op: 'in',
-      value: ['submitted', 'partiallyDepreciated', 'outOfOrder'],
-    },
   ],
-  repairable: [
-    { field: 'status', op: 'eq', value: 'approved' },
-    {
-      field: 'assetStatus',
-      op: 'in',
-      value: [
-        'submitted',
-        'partiallyDepreciated',
-        'fullyDepreciated',
-        'outOfOrder',
-      ],
-    },
-  ],
+  // asset_repair.js `set_query("asset")`: an approved card.
+  repairable: [{ field: 'status', op: 'eq', value: 'approved' }],
   // The target of a capitalisation: a composite card still a draft.
   compositeDraft: [
     { field: 'status', op: 'eq', value: 'draft' },

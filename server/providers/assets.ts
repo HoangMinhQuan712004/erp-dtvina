@@ -42,8 +42,15 @@ import {
 import {
   ASSET_CAPITALIZATION,
   ASSET_REPAIR,
+  ASSET_REPAIR_COLLECTION,
   ASSET_VALUE_ADJUSTMENT,
+  ASSET_VALUE_ADJUSTMENT_COLLECTION,
 } from '../accounting/asset-adjust-names.js';
+import {
+  adjustmentCard,
+  assetAdjustmentsRelated,
+  capitalizationCards,
+} from '../accounting/asset-adjust-related.js';
 import { refreshAsset } from '../accounting/asset-schedule.js';
 import {
   assetRelated,
@@ -159,6 +166,14 @@ export default class AssetsProvider extends ServiceProvider<Application> {
       documents.useRules(ASSET_VALUE_ADJUSTMENT, assetValueAdjustmentRules()),
       documents.useRules(ASSET_REPAIR, assetRepairRules({ database })),
       documents.useRules(ASSET_CAPITALIZATION, assetCapitalizationRules()),
+      // U-B20-3: the card lists the three documents, and each of them lists its card (shown only, never a reason to refuse Huỷ).
+      documents.useRelated(ASSET, assetAdjustmentsRelated()),
+      documents.useRelated(
+        ASSET_VALUE_ADJUSTMENT,
+        adjustmentCard(ASSET_VALUE_ADJUSTMENT_COLLECTION),
+      ),
+      documents.useRelated(ASSET_REPAIR, adjustmentCard(ASSET_REPAIR_COLLECTION)),
+      documents.useRelated(ASSET_CAPITALIZATION, capitalizationCards()),
       documents.useBeforeApproval(
         ASSET_VALUE_ADJUSTMENT,
         assetValueAdjustmentBefore({ database }),

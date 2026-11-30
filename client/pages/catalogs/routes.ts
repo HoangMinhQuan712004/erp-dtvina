@@ -40,6 +40,11 @@ import {
   MOVEMENT_ROUTE,
   SHIFT_ROUTE,
 } from '../accounting/assets/routes.js';
+import {
+  CAPITALIZATION_ROUTE,
+  REPAIR_ROUTE,
+  VALUE_ADJUSTMENT_ROUTE,
+} from '../accounting/assets/adjust-routes.js';
 import { REVALUATION_ROUTE } from '../accounting/revaluation/routes.js';
 import { OPENING_ROUTE } from '../accounting/opening/routes.js';
 import { RECONCILIATION_ROUTE } from '../accounting/reconciliation/routes.js';
@@ -243,6 +248,10 @@ function moduleRoute(module: CatalogModule): AppClientRouteDefinition {
               children: [
                 ASSET_ROUTE,
                 MOVEMENT_ROUTE,
+                // U-B20-3: the value adjustment, the repair and the capitalisation of a card (each also opens from the card's menu).
+                VALUE_ADJUSTMENT_ROUTE,
+                REPAIR_ROUTE,
+                CAPITALIZATION_ROUTE,
                 // U-B20-2: the shift allocation and the log of the depreciation job (the failure notice leads there).
                 SHIFT_ROUTE,
                 DEPRECIATION_RUNS_ROUTE,

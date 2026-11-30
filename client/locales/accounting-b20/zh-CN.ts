@@ -287,7 +287,7 @@ export const asset = {
       fullyDepreciated: '已提足折旧',
       sold: '已出售',
       scrapped: '已报废',
-      outOfOrder: '维修中',
+      outOfOrder: '故障中',
       capitalized: '已资本化',
       workInProgress: '在建',
     },

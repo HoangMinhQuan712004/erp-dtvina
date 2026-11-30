@@ -20,6 +20,7 @@ import * as accountingB19 from './accounting-b19/en-US.js';
 import * as accountingB19Ui from './accounting-b19-ui/en-US.js';
 import * as accountingB20 from './accounting-b20/en-US.js';
 import * as accountingB20Ui from './accounting-b20-ui/en-US.js';
+import * as accountingB20Adjust from './accounting-b20-adjust-ui/en-US.js';
 import * as accountingB20R from './accounting-b20r/en-US.js';
 import * as accountingB16Ui from './accounting-b16-ui/en-US.js';
 import * as accountingB16P2 from './accounting-b16-p2/en-US.js';
@@ -3550,6 +3551,12 @@ const enUS = {
     assetRuns: accountingB20Ui.assetRuns,
     assetShiftScreen: accountingB20Ui.assetShiftScreen,
     assetInvoice: accountingB20Ui.assetInvoice,
+    assetAdjust: accountingB20Adjust.assetAdjust,
+    assetAdjustScreen: accountingB20Adjust.assetAdjustScreen,
+    assetValueAdjustmentScreen: accountingB20Adjust.assetValueAdjustmentScreen,
+    assetRepairScreen: accountingB20Adjust.assetRepairScreen,
+    assetCapitalizationScreen: accountingB20Adjust.assetCapitalizationScreen,
+    assetAdjustActions: accountingB20Adjust.assetAdjustActions,
     assetMovement: accountingB20.assetMovement,
     assetShiftAllocation: accountingB20.assetShiftAllocation,
     assetValueAdjustment: accountingB20.assetValueAdjustment,

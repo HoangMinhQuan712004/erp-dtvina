@@ -117,6 +117,9 @@ export const ASSET_OWN_TONES: Readonly<Record<string, string>> = {
   partiallyDepreciated: 'partly',
   fullyDepreciated: 'full',
   scrapped: 'scrapped',
+  // U-B20-3: a card with a pending repair, and a card that went into a composite one.
+  outOfOrder: 'broken',
+  capitalized: 'capitalized',
 };
 /** The document colour a card's own state shares with the document (a card that is only saved, approved or cancelled). */
 export const ASSET_DOCUMENT_TONES: Readonly<

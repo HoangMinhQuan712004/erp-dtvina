@@ -85,6 +85,28 @@ export const DOCUMENT_TYPE_ROUTES: readonly DocumentTypeRoutes[] = [
     create: 'accountingAssetMovementsNew',
     record: 'accountingAssetMovementsRecord',
   },
+  // U-B20-3: the three documents that change a card's value or cost.
+  {
+    type: 'assetValueAdjustment',
+    title: 'accounting.assetValueAdjustmentScreen.new',
+    list: 'accountingAssetValueAdjustments',
+    create: 'accountingAssetValueAdjustmentsNew',
+    record: 'accountingAssetValueAdjustmentsRecord',
+  },
+  {
+    type: 'assetRepair',
+    title: 'accounting.assetRepairScreen.new',
+    list: 'accountingAssetRepairs',
+    create: 'accountingAssetRepairsNew',
+    record: 'accountingAssetRepairsRecord',
+  },
+  {
+    type: 'assetCapitalization',
+    title: 'accounting.assetCapitalizationScreen.new',
+    list: 'accountingAssetCapitalizations',
+    create: 'accountingAssetCapitalizationsNew',
+    record: 'accountingAssetCapitalizationsRecord',
+  },
   {
     type: 'assetShiftAllocation',
     title: 'accounting.assetShiftScreen.new',

@@ -29,6 +29,7 @@ import { routeKey } from '../../../routing/route-navigation.js';
 import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { textOf } from '../doc-screen/text.js';
 import { reasonOf, useAssetWrites } from './depreciation.js';
+import { adjustButtons } from './adjust-model.js';
 import {
   APPROVED_STATUSES,
   ASSET_KEY,
@@ -86,13 +87,31 @@ export function AssetActions({
   const canUpdate = useDocumentCan(ASSET_KEY, 'update').can;
   const canMove = useDocumentCan('assetMovement', 'create').can;
   const canSell = useDocumentCan('salesInvoice', 'create').can;
+  const canAdjust = useDocumentCan('assetValueAdjustment', 'create').can;
+  const canRepair = useDocumentCan('assetRepair', 'create').can;
   const createPath = useCreatePath();
   const salesPath = createPath('salesInvoice');
+  const adjustPath = createPath('assetValueAdjustment');
+  const repairPath = createPath('assetRepair');
   const [dialog, setDialog] = useState<Dialog | null>(null);
   if (!approved) return null;
   const live = APPROVED_STATUSES.includes(assetStatus);
   const quantity = Number(record.assetQuantity ?? 1);
+  // asset.js `refresh`: "Create" has the value adjustment and the repair for an approved or partly depreciated card; a fully depreciated
+  // card has the repair only. A card out of order has none of them (the repair that put it there is the one to open).
+  const buttons = adjustButtons({
+    approved,
+    assetStatus,
+    canAdjust: canAdjust && Boolean(adjustPath),
+    canRepair: canRepair && Boolean(repairPath),
+  });
   const items = [
+    ...(buttons.adjust
+      ? [{ key: 'adjust' as const, label: t('accounting.assetAdjustActions.adjust') }]
+      : []),
+    ...(buttons.repair
+      ? [{ key: 'repair' as const, label: t('accounting.assetAdjustActions.repair') }]
+      : []),
     ...(live && canUpdate && quantity > 1
       ? [{ key: 'split' as const, label: t('accounting.assetActions.split') }]
       : []),
@@ -112,6 +131,7 @@ export function AssetActions({
         <MenuOfActions
           items={items}
           assetId={id}
+          paths={{ adjust: adjustPath, repair: repairPath }}
           onOpen={(key) => setDialog(key)}
         />
       ) : null}
@@ -149,13 +169,19 @@ export function AssetActions({
 function MenuOfActions({
   items,
   assetId,
+  paths,
   onOpen,
 }: {
   readonly items: readonly {
-    readonly key: Dialog | 'move';
+    readonly key: Dialog | 'move' | 'adjust' | 'repair';
     readonly label: string;
   }[];
   readonly assetId: string;
+  /** Where the value adjustment and the repair forms open (they start from this card: `?fromAsset=<id>`). */
+  readonly paths: Readonly<{
+    adjust: string | undefined;
+    repair: string | undefined;
+  }>;
   readonly onOpen: (key: Dialog) => void;
 }): ReactElement {
   const { t } = useTranslation();
@@ -180,11 +206,14 @@ function MenuOfActions({
             key={item.key}
             className='pointer-coarse:min-h-11'
             data-action={`asset-${item.key}`}
-            onClick={() =>
-              item.key === 'move'
-                ? void navigate(newMovementTo(assetId))
-                : onOpen(item.key)
-            }
+            onClick={() => {
+              if (item.key === 'move') void navigate(newMovementTo(assetId));
+              else if (item.key === 'adjust' || item.key === 'repair') {
+                const path = paths[item.key];
+                if (path)
+                  void navigate(`${path}?fromAsset=${encodeURIComponent(assetId)}`);
+              } else onOpen(item.key);
+            }}
           >
             {item.label}
           </DropdownMenuItem>

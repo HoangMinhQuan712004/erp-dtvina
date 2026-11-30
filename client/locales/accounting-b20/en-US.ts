@@ -287,7 +287,7 @@ export const asset = {
       fullyDepreciated: 'Fully depreciated',
       sold: 'Sold',
       scrapped: 'Scrapped',
-      outOfOrder: 'Under repair',
+      outOfOrder: 'Out of order',
       capitalized: 'Capitalized',
       workInProgress: 'Work in progress',
     },

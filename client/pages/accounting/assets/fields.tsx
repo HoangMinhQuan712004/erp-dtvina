@@ -9,13 +9,13 @@ import {
   DocGrid,
   DocFold,
   DocSection,
-  DocSwitchField,
   DocumentFrame,
   focusDocField,
   type DocError,
 } from '#components/document-form';
 
 import type { CatalogDraft, LineDraft } from '../../catalogs/form-model.js';
+import { ChoiceField } from '../../catalogs/inputs.js';
 import { LinesEditor } from '../../catalogs/lines-editor.js';
 import { DimensionsFold } from '../dimensions/dimensions-fold.js';
 import { useDimensions } from '../dimensions/use-dimensions.js';
@@ -24,6 +24,7 @@ import { textOf } from '../doc-screen/text.js';
 import type { ScreenFieldsProps } from '../doc-screen/types.js';
 import { CARD_BOOK_RULES } from './book-rules.js';
 import { CARD_BOOKS_SPEC } from './books.js';
+import { CapitalizeNotice } from './capitalize-notice.js';
 import { ReceiptNotice } from './movements.js';
 import { ASSET_BOOKS, ASSET_KEY } from './model.js';
 import { PersonCell, UnitCell } from './people.js';
@@ -110,6 +111,9 @@ export function AssetFields(props: ScreenFieldsProps): ReactElement {
   const documentStatus = textOf(record?.status, 'draft');
   const assetStatus = textOf(record?.assetStatus);
   const existing = values.assetType === 'existingAsset';
+  // asset.json `asset_type`: a composite asset is built by capitalisations (its cost starts at nothing); a component is one of its parts.
+  const composite = values.assetType === 'compositeAsset';
+  const component = values.assetType === 'compositeComponent';
   const calculates = values.calculateDepreciation === 'true';
   const hasItem = Boolean(values.itemCode);
 
@@ -242,6 +246,11 @@ export function AssetFields(props: ScreenFieldsProps): ReactElement {
           id={recordId ?? ''}
           approved={documentStatus === 'approved'}
         />
+        <CapitalizeNotice
+          id={recordId ?? ''}
+          draft={documentStatus === 'draft'}
+          assetType={values.assetType ?? ''}
+        />
       </div>
     ) : null;
 
@@ -268,24 +277,46 @@ export function AssetFields(props: ScreenFieldsProps): ReactElement {
             {values.assetCategory
               ? cells.head('assetCategory', { span: 2, readOnly: true })
               : null}
-            {editing || existing ? (
-              <DocSwitchField
+            {editing || values.assetType ? (
+              <DocField
                 name='assetType'
+                label={cells.label('assetType')}
+                view={!editing}
+                htmlFor={`${idPrefix}-assetType`}
                 span={2}
-                label={t('accounting.assetUi.existingAsset')}
-                checked={existing}
-                disabled={!editing}
-                onCheckedChange={(on) =>
-                  // asset.js `toggle_reference_doc`: an existing asset names no purchase invoice.
-                  apply({
-                    assetType: on ? 'existingAsset' : '',
-                    ...(on ? { purchaseInvoice: '' } : {}),
-                  })
-                }
-              />
+                error={problems.assetType}
+              >
+                <ChoiceField
+                  id={`${idPrefix}-assetType`}
+                  label={cells.label('assetType')}
+                  value={values.assetType ?? ''}
+                  disabled={!editing}
+                  clearable
+                  placeholder={t('accounting.assetAdjust.assetTypeNone')}
+                  options={(cells.field('assetType')?.options ?? []).map(
+                    (option) => ({
+                      value: option.value,
+                      label: t(option.title),
+                    }),
+                  )}
+                  onChange={(next) =>
+                    // asset.js `toggle_reference_doc`: a composite or an existing asset names no purchase invoice.
+                    apply({
+                      assetType: next,
+                      ...(next === 'compositeAsset' || next === 'existingAsset'
+                        ? { purchaseInvoice: '' }
+                        : {}),
+                    })
+                  }
+                />
+              </DocField>
             ) : null}
             {cells.headSwitch('calculateDepreciation', {
               span: 2,
+              // asset.json `read_only_depends_on`: a composite card that has no cost yet, and a component, do not choose it.
+              readOnly:
+                (composite && !isFilled(values.netPurchaseAmount)) ||
+                component,
               after: (value) => onCalculate(value === 'true'),
             })}
           </DocGrid>
@@ -293,7 +324,7 @@ export function AssetFields(props: ScreenFieldsProps): ReactElement {
             <DocGrid>
               {/* asset.json `purchase_invoice` depends_on: not a composite or an existing asset; read only once approved (asset.js
                   `toggle_reference_doc`). The row (`purchase_invoice_item`, hidden in ERPNext) is the server's: the first row of the item with room. */}
-              {!existing && (editing || values.purchaseInvoice) ? (
+              {!composite && !existing && (editing || values.purchaseInvoice) ? (
                 <DocField
                   name='purchaseInvoice'
                   label={cells.label('purchaseInvoice')}
@@ -317,11 +348,17 @@ export function AssetFields(props: ScreenFieldsProps): ReactElement {
                 </DocField>
               ) : null}
               {cells.head('purchaseDate', { span: 1, required: true })}
-              {cells.head('availableForUseDate', { span: 1, required: true })}
+              {cells.head('availableForUseDate', {
+                span: 1,
+                // asset.json `mandatory_depends_on`: a composite card and its components are given the day when they are approved.
+                required: !composite && !component,
+              })}
               {cells.head('netPurchaseAmount', {
                 span: 2,
                 unit: 'money',
-                required: true,
+                // asset.json: a composite card takes its cost from its capitalisations, so the cell is read only and not required.
+                required: !composite,
+                readOnly: composite,
                 after: (value) => onNet(value),
               })}
               {cells.head('assetQuantity', { span: 1, unit: 'rate' })}
