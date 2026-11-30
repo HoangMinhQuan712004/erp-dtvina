@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { DOCUMENT_SEEDS, SHIPPED_DOCUMENT_TEMPLATES } from './document-seeds.js';
 import { SHIPPED_TEMPLATES } from './shipped-templates.js';
 
 /**
@@ -22,7 +23,8 @@ export interface SeedTemplate {
   readonly whenValue?: string;
 }
 
-export const SEED_TEMPLATES: readonly SeedTemplate[] = [
+/** The templates written by hand (`scripts/print/build-templates.ts`), then the standard format of the other accounting documents. */
+const HAND_MADE: readonly SeedTemplate[] = [
   {
     seedKey: 'paymentEntry.receipt',
     targetKind: 'document',
@@ -145,9 +147,11 @@ export const SEED_TEMPLATES: readonly SeedTemplate[] = [
   },
 ];
 
+export const SEED_TEMPLATES: readonly SeedTemplate[] = [...HAND_MADE, ...DOCUMENT_SEEDS];
+
 /** The bytes of a shipped template (`shipped-templates.ts`, written with the `.docx` files by `build-templates.ts`). */
 export function shippedTemplate(file: string): Buffer {
-  const encoded = SHIPPED_TEMPLATES[file];
+  const encoded = SHIPPED_TEMPLATES[file] ?? SHIPPED_DOCUMENT_TEMPLATES[file];
   if (encoded === undefined)
     throw new Error(`No shipped print template ${file}; run scripts/print/build-templates.ts.`);
   return Buffer.from(encoded, 'base64');
