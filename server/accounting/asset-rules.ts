@@ -634,6 +634,8 @@ export interface AssetStepDeps {
   readonly journalType: () => DocumentType;
   readonly callerFor: (userId: string) => DocumentCaller | undefined;
   readonly log: (message: string, error: unknown) => void;
+  /** The capitalisation type, whose approved documents of the card a cancelled card cancels (B20-4). */
+  readonly capitalizationType?: () => DocumentType;
 }
 
 /**
@@ -674,12 +676,20 @@ async function approve(
   const books = await storedRows(tx, ASSET_FINANCE_BOOKS_COLLECTION, step.id);
   const type = text(row.assetType);
   // before_submit (:253)
-  if (type === 'compositeAsset')
-    refuse(
-      'ACCOUNTING_ASSET_CAPITALIZE_FIRST',
-      'Please capitalize this asset before submitting.',
-      'assetType',
-    );
+  if (type === 'compositeAsset') {
+    const capitalized = await tx.query
+      .selectFrom('assetCapitalizations')
+      .select(['id'])
+      .where('targetAsset', '=', step.id)
+      .where('status', '=', 'approved')
+      .executeTakeFirst<Row>();
+    if (!capitalized)
+      refuse(
+        'ACCOUNTING_ASSET_CAPITALIZE_FIRST',
+        'Please capitalize this asset before submitting.',
+        'assetType',
+      );
+  }
   // validate_in_use_date (:343)
   const available = dateText(row.availableForUseDate);
   if (!available && type !== 'compositeComponent')
@@ -838,6 +848,20 @@ async function cancel(
       actor: { id: step.actorId, system: true },
       input: { reason: 'The asset was cancelled.' },
     });
+  }
+  // cancel_capitalization (asset.py:785): the capitalisations of this target card go with it.
+  if (deps.capitalizationType) {
+    const capitalizations = await tx.query
+      .selectFrom('assetCapitalizations')
+      .selectAll()
+      .where('targetAsset', '=', step.id)
+      .where('status', '=', 'approved')
+      .execute<Row>();
+    for (const capitalization of capitalizations)
+      await deps.engine().fire(tx, deps.capitalizationType(), capitalization, 'cancel', {
+        actor: { id: step.actorId, system: true },
+        input: { reason: 'The asset was cancelled.' },
+      });
   }
   await cancelSchedules(tx, step.id);
   await tx.query

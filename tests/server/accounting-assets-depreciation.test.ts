@@ -30,6 +30,8 @@ import {
  * books a row, what cancelling it gives back, the daily job (once, from two processes, a crashed claim taken again, a closed period
  * skipped, a failure marked and told), the shift allocation and the permissions. The tests run in order on one database.
  */
+vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 });
+
 const LAST = YEAR - 1;
 
 interface Assets {

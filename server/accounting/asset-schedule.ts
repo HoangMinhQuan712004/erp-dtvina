@@ -766,9 +766,30 @@ export async function refreshAsset(
   const sold = approved
     ? await isSold(tx, assetId, dateText(asset.row.disposalDate))
     : false;
-  const status = approved
+  let status = approved
     ? statusOf(asset, defaultBook, header, sold)
     : asset.assetStatus;
+  if (approved && asset.status === 'approved' && (status === 'submitted' || status === 'partiallyDepreciated' || status === 'fullyDepreciated')) {
+    // B20-4: a card a capitalisation consumed is Capitalized; one with a repair not completed is Out of Order (`has_pending_repair`, asset.py:870).
+    const consumed = await tx.query
+      .selectFrom('assetCapitalizationAssetItems')
+      .innerJoin('assetCapitalizations', 'assetCapitalizations.id', 'assetCapitalizationAssetItems.documentId')
+      .select(['assetCapitalizations.id as id'])
+      .where('assetCapitalizationAssetItems.asset', '=', assetId)
+      .where('assetCapitalizations.status', '=', 'approved')
+      .executeTakeFirst<Row>();
+    if (consumed) status = 'capitalized';
+    else if (!dateText(asset.row.disposalDate)) {
+      const pending = await tx.query
+        .selectFrom('assetRepairs')
+        .select(['id'])
+        .where('asset', '=', assetId)
+        .where('repairStatus', '=', 'pending')
+        .where('status', 'in', ['draft', 'approved'])
+        .executeTakeFirst<Row>();
+      if (pending) status = 'outOfOrder';
+    }
+  }
   await tx.query
     .updateTable(ASSET_COLLECTION)
     .set({

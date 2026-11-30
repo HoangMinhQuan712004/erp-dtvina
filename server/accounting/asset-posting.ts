@@ -43,15 +43,30 @@ export async function buildAssetLines(context: PostingBuildContext) {
   const { readCategory } = await import('./asset-rules.js');
   const record = context.record;
   const invoiceId = text(record.purchaseInvoice);
-  if (!invoiceId || text(record.assetType) === 'existingAsset') return [];
+  const assetType = text(record.assetType);
+  // B20-4 (asset.py `make_gl_entries`): a component posts nothing of its own; a composite card posts only what its capitalisation put in
+  // the capital work in progress (when the capitalisation debited the fixed-asset account already, there is nothing to move).
+  if (assetType === 'compositeComponent') return [];
+  if (assetType === 'existingAsset') return [];
+  if (assetType !== 'compositeAsset' && !invoiceId) return [];
   const amount = numberOf(record.purchaseAmount);
   if (!amount) return [];
   const categoryId = text(record.assetCategory);
   const category = categoryId ? await readCategory(context.connection, categoryId) : undefined;
   if (!categoryId || !category) return [];
+  const composite = assetType === 'compositeAsset';
+  if (composite) {
+    const capitalization = await context.connection.query
+      .selectFrom('assetCapitalizations')
+      .select(['id'])
+      .where('targetAsset', '=', String(record.id))
+      .where('status', '=', 'approved')
+      .executeTakeFirst<{ id: string }>();
+    if (!capitalization || !category.enableCwipAccounting) return [];
+  }
   const cwip = await cwipAccountOf(context.connection, categoryId);
   const fixed = await fixedAssetAccountOf(context.connection, categoryId);
-  if (!(await invoiceBookedCwip(context.connection, invoiceId, cwip, fixed))) return [];
+  if (!composite && (!invoiceId || !(await invoiceBookedCwip(context.connection, invoiceId, cwip, fixed)))) return [];
   const remarks = text(record.remarks) ?? 'Accounting Entry for Asset';
   const costCenter = text(record.costCenter) ?? null;
   return [
@@ -67,7 +82,7 @@ export const ASSET_ACCOUNTING: DocumentAccountingDefinition = {
   deferred: (record) => {
     const available = dateText(record.availableForUseDate);
     return (
-      Boolean(text(record.purchaseInvoice)) &&
+      (Boolean(text(record.purchaseInvoice)) || text(record.assetType) === 'compositeAsset') &&
       text(record.assetType) !== 'existingAsset' &&
       Boolean(available) &&
       available! > companyToday()

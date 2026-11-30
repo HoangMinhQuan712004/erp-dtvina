@@ -19,10 +19,43 @@ import {
 import { accountingServiceToken } from '../accounting/service.js';
 import { postDueAssets } from '../accounting/asset-posting.js';
 import { assetPurchaseHooks } from '../accounting/asset-purchase.js';
-import { assetSaleHooks, saleBeforeApproval } from '../accounting/asset-sale.js';
+import {
+  assetSaleHooks,
+  saleBeforeApproval,
+} from '../accounting/asset-sale.js';
+import {
+  assetCapitalizationBefore,
+  assetCapitalizationOnStep,
+  assetCapitalizationRules,
+  assetRepairBefore,
+  assetRepairOnStep,
+  assetRepairRules,
+  assetValueAdjustmentBefore,
+  assetValueAdjustmentOnStep,
+  assetValueAdjustmentRules,
+} from '../accounting/asset-adjust.js';
+import {
+  createAssetCapitalizationType,
+  createAssetRepairType,
+  createAssetValueAdjustmentType,
+} from '../accounting/asset-adjust-types.js';
+import {
+  ASSET_CAPITALIZATION,
+  ASSET_REPAIR,
+  ASSET_VALUE_ADJUSTMENT,
+} from '../accounting/asset-adjust-names.js';
+import { refreshAsset } from '../accounting/asset-schedule.js';
+import {
+  assetRelated,
+  purchaseInvoiceCards,
+  salesInvoiceCards,
+} from '../accounting/asset-related.js';
 import { useInvoicePostingHooks } from '../accounting/invoice-build.js';
 import { postingServiceToken } from '../accounting/posting.js';
-import { assetMovementRules, movementOnStep } from '../accounting/asset-movement-rules.js';
+import {
+  assetMovementRules,
+  movementOnStep,
+} from '../accounting/asset-movement-rules.js';
 import { assetOnStep, assetRules } from '../accounting/asset-rules.js';
 import {
   ASSET,
@@ -77,14 +110,34 @@ export default class AssetsProvider extends ServiceProvider<Application> {
         .getLogger('accounting-assets')
         .warn({ error: String(error) }, message);
     };
-    const asset = createAssetType(
+    const database = () => container.resolve(databaseManagerToken).connection();
+    const journalType = () => {
+      const type = registry.get(JOURNAL_TYPE);
+      if (!type) throw new Error('The journal entry type is not registered.');
+      return type;
+    };
+    // B20-4: the capitalisation is made first, as the card's step cancels the capitalisations of the card.
+    const capitalization = createAssetCapitalizationType(
+      assetCapitalizationOnStep({
+        engine: () => container.resolve(processEngineToken),
+        journalType,
+        assetType: () => asset,
+      }),
+    );
+    const repair = createAssetRepairType(assetRepairOnStep());
+    const adjustment = createAssetValueAdjustmentType(
+      assetValueAdjustmentOnStep(),
+    );
+    const asset: ReturnType<typeof createAssetType> = createAssetType(
       assetOnStep({
+        capitalizationType: () => capitalization,
         engine: () => container.resolve(processEngineToken),
         documents: () => container.resolve(documentServiceToken),
         movementType: () => movement,
         journalType: () => {
           const type = registry.get(JOURNAL_TYPE);
-          if (!type) throw new Error('The journal entry type is not registered.');
+          if (!type)
+            throw new Error('The journal entry type is not registered.');
           return type;
         },
         callerFor: (userId) => this.callerFor(userId),
@@ -100,9 +153,47 @@ export default class AssetsProvider extends ServiceProvider<Application> {
       documents.useRules(ASSET_SHIFT_ALLOCATION, assetShiftAllocationRules()),
       registry.add(movement),
       registry.add(asset),
+      registry.add(capitalization),
+      registry.add(repair),
+      registry.add(adjustment),
+      documents.useRules(ASSET_VALUE_ADJUSTMENT, assetValueAdjustmentRules()),
+      documents.useRules(ASSET_REPAIR, assetRepairRules({ database })),
+      documents.useRules(ASSET_CAPITALIZATION, assetCapitalizationRules()),
+      documents.useBeforeApproval(
+        ASSET_VALUE_ADJUSTMENT,
+        assetValueAdjustmentBefore({ database }),
+      ),
+      documents.useBeforeApproval(
+        ASSET_REPAIR,
+        assetRepairBefore({ database }),
+      ),
+      documents.useBeforeApproval(
+        ASSET_CAPITALIZATION,
+        assetCapitalizationBefore({
+          database,
+          documents: () => container.resolve(documentServiceToken),
+          posting: () => container.resolve(postingServiceToken),
+          callerFor: (userId) => this.callerFor(userId),
+          log,
+        }),
+      ),
+      documents.onRemoved(async (tx, record) => {
+        if (record.type !== ASSET_REPAIR) return;
+        // The repair is gone: the card's status no longer waits for it (the row was read in the `lines` hook of the save).
+        const gone = await tx.query
+          .selectFrom('assets')
+          .select(['id'])
+          .where('assetStatus', '=', 'outOfOrder')
+          .execute<{ id: string }>();
+        for (const card of gone) await refreshAsset(tx, card.id);
+      }),
       documents.useRules(ASSET_CATEGORY, assetCategoryRules()),
       documents.useRules(ASSET_SHIFT_FACTOR, assetShiftFactorRules()),
       documents.useRules(ASSET, assetRules()),
+      // B20-2 UI: the card's "Liên quan" lists its invoices and the depreciation and scrap entries of its disposal.
+      documents.useRelated(ASSET, assetRelated()),
+      documents.useRelated('purchaseInvoice', purchaseInvoiceCards()),
+      documents.useRelated('salesInvoice', salesInvoiceCards()),
       documents.useRules(ASSET_MOVEMENT, assetMovementRules()),
       // B20-3: the purchase invoice makes the cards, the sales invoice sells them (docs/design/accounting-fields/gd3-tai-san.md 2.3, 10.1).
       useInvoicePostingHooks(
@@ -118,7 +209,8 @@ export default class AssetsProvider extends ServiceProvider<Application> {
           engine: () => container.resolve(processEngineToken),
           journalType: () => {
             const type = registry.get(JOURNAL_TYPE);
-            if (!type) throw new Error('The journal entry type is not registered.');
+            if (!type)
+              throw new Error('The journal entry type is not registered.');
             return type;
           },
         }),

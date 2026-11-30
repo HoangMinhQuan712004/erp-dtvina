@@ -7,7 +7,7 @@ import { addMonths } from './date-math.js';
 import { companyToday } from './company-today.js';
 import { JOURNAL_COLLECTION, JOURNAL_TYPE } from './journal-types.js';
 import type { DocumentType } from '../documents/registry.js';
-import type { BeforeApprovalHook } from '../documents/service.js';
+import type { BeforeApprovalHook, DocumentCaller } from '../documents/service.js';
 import type { ProcessEngine } from '../process/engine.js';
 import {
   assetFactsOf,
@@ -389,6 +389,47 @@ export interface SaleApprovalDeps extends DepreciationDeps {
 }
 
 /**
+ * `depreciate_asset` (depreciation.py, called by a sale and by a capitalisation): the schedule is planned again up to `date`, then the
+ * depreciation up to it is booked as depreciation entries of their own in the name of `caller` (`bookByHand`). Returns what undoes it
+ * (the entries cancelled, the schedule planned as the card is), for a step that fails afterwards.
+ */
+export async function depreciateUpTo(
+  deps: SaleApprovalDeps & { readonly asCaller: DocumentCaller },
+  caller: DocumentCaller,
+  assetId: string,
+  date: string,
+  note: string,
+  reason: string,
+): Promise<(() => Promise<void>)[]> {
+  const connection = deps.database();
+  const asset = await readAsset(connection, assetId);
+  if (!asset?.calculateDepreciation || asset.assetStatus === 'fullyDepreciated') return [];
+  const undo: (() => Promise<void>)[] = [];
+  await connection.transaction((tx: DatabaseConnection) =>
+    rescheduleDepreciation(tx, assetId, note, date),
+  );
+  undo.push(() =>
+    connection.transaction((tx: DatabaseConnection) =>
+      rescheduleDepreciation(tx, assetId, reason, null),
+    ),
+  );
+  try {
+    const { booked } = await bookByHand(deps, { asset: assetId, date });
+    for (const entry of booked)
+      undo.push(() =>
+        deps
+          .documents()
+          .transition(caller, JOURNAL_TYPE, entry.journalEntry, 'cancel', { reason })
+          .then(() => undefined),
+      );
+  } catch (error) {
+    for (const action of undo.splice(0).reverse()) await action().catch(() => undefined);
+    throw error;
+  }
+  return undo;
+}
+
+/**
  * What approving an invoice that sells a card needs before its step (`split_asset_based_on_sale_qty`, fixed_assets.py:105, and
  * `depreciate_asset` calling `make_depreciation_entry`, depreciation.py:~230), in the name of the person who approves:
  *
@@ -440,27 +481,16 @@ export function saleBeforeApproval(deps: SaleApprovalDeps): BeforeApprovalHook {
           );
         asset = (await readAsset(connection, assetId))!;
         if (!asset.calculateDepreciation || asset.assetStatus === 'fullyDepreciated') continue;
-        await connection.transaction((tx: DatabaseConnection) =>
-          rescheduleDepreciation(
-            tx,
+        undo.push(
+          ...(await depreciateUpTo(
+            own,
+            caller,
             assetId,
-            `This schedule was created when Asset ${asset.number ?? assetId} was sold through Sales Invoice ${text(invoice.number) ?? step.id}.`,
             date,
-          ),
+            `This schedule was created when Asset ${asset.number ?? assetId} was sold through Sales Invoice ${text(invoice.number) ?? step.id}.`,
+            reason,
+          )),
         );
-        undo.push(() =>
-          connection.transaction((tx: DatabaseConnection) =>
-            rescheduleDepreciation(tx, assetId, reason, null),
-          ),
-        );
-        const { booked } = await bookByHand(own, { asset: assetId, date });
-        for (const entry of booked)
-          undo.push(() =>
-            deps
-              .documents()
-              .transition(caller, JOURNAL_TYPE, entry.journalEntry, 'cancel', { reason })
-              .then(() => undefined),
-          );
       }
     } catch (error) {
       await back();
@@ -475,7 +505,7 @@ export function saleBeforeApproval(deps: SaleApprovalDeps): BeforeApprovalHook {
  * of the disposal goes (unless the disposal was made on that row's own date and it is not in the future), then the schedule is planned
  * again as the card is. ERPNext makes a reversing entry; cancelling the entry gives the same ledger and hands the row back.
  */
-async function giveBackDepreciation(
+export async function giveBackDepreciation(
   deps: AssetSaleDeps,
   tx: DatabaseConnection,
   assetId: string,
