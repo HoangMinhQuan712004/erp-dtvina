@@ -20,7 +20,7 @@ export const errors = {
   ACCOUNTING_FX_SOURCE_FAILED: '汇率来源没有返回汇率。',
   ACCOUNTING_FX_FINANCE_BOOK_INVALID: '账簿不存在。',
   ACCOUNTING_FX_FREQUENCY_INVALID: '请选择每日、每周或每月。',
-  ACCOUNTING_FX_STALE_DAYS: '过期天数不能小于 0。',
+  ACCOUNTING_FX_STALE_DAYS: '过期天数应从 1 开始。',
   ACCOUNTING_FX_POSTING_DATE: '重估日期无效。',
   ACCOUNTING_PE_REFERENCE_CURRENCY: '发票或分录的币种必须与本付款的往来科目币种一致。',
   ACCOUNTING_ERR_ALLOWANCE: '舍入损失容差必须在 0 到 1 之间(不含 1)。',

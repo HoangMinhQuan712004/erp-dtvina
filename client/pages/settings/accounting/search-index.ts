@@ -1,6 +1,4 @@
-import { useTranslation } from '@nocobase/i18n/client';
 import { FileSpreadsheet, LockKeyhole } from 'lucide-react';
-import { useMemo } from 'react';
 
 import {
   registerSettingsIndex,
@@ -8,10 +6,8 @@ import {
   type Translate,
 } from '#components/settings-form';
 
-import { explanationOf } from './explain.js';
 import { COMPANY_GROUPS, SETTINGS_GROUPS, type FieldGroup } from './fields.js';
 import {
-  keyExists,
   companyHint,
   companyLabel,
   settingsHint,
@@ -35,8 +31,7 @@ export const tabPath = (tab: string): string =>
 /**
  * The catalogue of what the settings search finds (docs/design/accounting-ui.md, "Tìm cài đặt"): one entry for each row
  * of the Công ty and Thiết lập tabs, the chart template of the Sơ đồ tab and the two rows of Khoá sổ. The id of an entry
- * is the row's name, which the row carries as `data-setting-id` and the address as `#<id>`. The same list serves the
- * page's search box and the "Cài đặt" group of Ctrl K.
+ * is the row's name, which the row carries as `data-setting-id` and the address as `#<id>`. It serves the "Cài đặt" group of Ctrl K.
  */
 export function buildAccountingIndex(
   t: Translate,
@@ -46,10 +41,6 @@ export function buildAccountingIndex(
     exists(`accounting.search.keywords.${id}`)
       ? t(`accounting.search.keywords.${id}`)
       : undefined;
-  const explain = (id: string): string | undefined => {
-    const text = explanationOf(t, exists, id);
-    return text ? `${text.use} ${text.change} ${text.example}` : undefined;
-  };
   const fromGroups = (
     tab: TabName,
     groups: readonly FieldGroup[],
@@ -60,7 +51,6 @@ export function buildAccountingIndex(
     groups.flatMap((group) =>
       group.rows.map((id): SettingSearchEntry => {
         const words = keywords(id);
-        const why = explain(id);
         return {
           id,
           tab,
@@ -72,7 +62,6 @@ export function buildAccountingIndex(
           label: label(id),
           hint: hint(id),
           ...(words ? { keywords: words } : {}),
-          ...(why ? { explain: why } : {}),
         };
       }),
     );
@@ -129,9 +118,4 @@ export function registerAccountingSettingsIndex(): void {
     build: buildAccountingIndex,
     pathOf: (entry) => tabPath(entry.tab),
   });
-}
-
-export function useAccountingSearchIndex(): readonly SettingSearchEntry[] {
-  const { t } = useTranslation();
-  return useMemo(() => buildAccountingIndex(t, keyExists(t)), [t]);
 }

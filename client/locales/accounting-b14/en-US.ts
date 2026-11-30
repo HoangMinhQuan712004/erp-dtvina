@@ -38,7 +38,6 @@ export const errors = {
   ACCOUNTING_SUB_NOT_CANCELLED: 'Only a cancelled subscription can be restarted.',
   ACCOUNTING_SUB_BUSY: 'The subscription is being processed. Try again in a moment.',
   ACCOUNTING_SUB_FUTURE: 'The next period has not started yet.',
-  ACCOUNTING_SUB_GRACE: 'The grace period is a whole number of days from 0 to 365.',
 };
 
 export const notices = {

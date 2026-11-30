@@ -3046,7 +3046,6 @@ const viVN: AppResource = {
         ...accountingB20.notices.variables,
       },
     },
-    explain: accountingSettings.explain,
     refusals: accountingSettings.refusals,
     search: accountingSettings.search,
     title: 'Kế toán',
@@ -3631,8 +3630,6 @@ const viVN: AppResource = {
     company: {
       ...accountingSettings.company,
       tab: 'Công ty',
-      suggest: 'Bộ nạp gợi ý {{account}}',
-      suggestUse: 'Dùng',
       reconciliation: {
         advancePaymentDate: 'Ngày trả trước',
         oldestOfInvoiceOrAdvance:

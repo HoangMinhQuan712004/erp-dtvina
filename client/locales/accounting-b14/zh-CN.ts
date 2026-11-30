@@ -38,7 +38,6 @@ export const errors = {
   ACCOUNTING_SUB_NOT_CANCELLED: '只有已取消的订阅才能重新启动。',
   ACCOUNTING_SUB_BUSY: '订阅正在处理,请稍后再试。',
   ACCOUNTING_SUB_FUTURE: '下一个周期尚未开始。',
-  ACCOUNTING_SUB_GRACE: '宽限期为 0 到 365 的整数天数。',
 };
 
 export const notices = {

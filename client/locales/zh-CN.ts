@@ -2791,7 +2791,6 @@ const zhCN: AppResource = {
         ...accountingB20.notices.variables,
       },
     },
-    explain: accountingSettings.explain,
     refusals: accountingSettings.refusals,
     search: accountingSettings.search,
     title: '会计',
@@ -3370,8 +3369,6 @@ const zhCN: AppResource = {
     company: {
       ...accountingSettings.company,
       tab: '公司',
-      suggest: '加载器建议 {{account}}',
-      suggestUse: '使用',
       reconciliation: {
         advancePaymentDate: '预付款日期',
         oldestOfInvoiceOrAdvance: '发票或预付款中最早的日期',

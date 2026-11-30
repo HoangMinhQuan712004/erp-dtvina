@@ -150,14 +150,14 @@ const SettingsInput = z
     enablePartyMatching: z.boolean(),
     enableFuzzyMatching: z.boolean(),
     automaticallyRunRulesOnUnreconciledTransactions: z.boolean(),
-    transferMatchDays: z.number().int().min(0).max(365),
-    subscriptionGracePeriod: z.number().int().min(0).max(365),
+    transferMatchDays: z.number().int(),
+    subscriptionGracePeriod: z.number().int(),
     subscriptionCancelAfterGrace: z.boolean(),
     subscriptionProrate: z.boolean(),
     // B17: exchange rates and multi-currency invoices (gd3-ngoai-te.md 4).
     allowStale: z.boolean(),
     allowMultiCurrencyInvoicesAgainstSinglePartyAccount: z.boolean(),
-    staleDays: z.number().int().min(0).max(3650),
+    staleDays: z.number().int(),
     exchangeGainLossPostingDate: z.enum(EXCHANGE_GAIN_LOSS_POSTING_DATES),
     autoReconciliationJobTrigger: z.number().int().min(1).max(59),
     reconciliationQueueSize: z.number().int().min(5).max(100),
@@ -560,21 +560,6 @@ export const accountingRoutes: AppApiRouteContribution<Application> =
           await upload.dispose();
         }
       },
-    );
-
-    router.get(
-      `${BASE}/company/suggestions`,
-      allowed('read'),
-      describeRoute({
-        tags,
-        summary: 'Accounts the chart loader would put in the company form',
-        description:
-          "For each company column the chart's defaults file names, the ledger account of that number in the current chart. Needs `accounting.settings` read.",
-        operationId: 'getAccountingCompanySuggestions',
-        responses: { '200': dataResponse(PreviewSchema), ...errors },
-      }),
-      async (context) =>
-        context.json({ data: await accounting().suggestions() }),
     );
 
     router.post(

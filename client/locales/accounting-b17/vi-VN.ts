@@ -21,7 +21,7 @@ export const errors = {
   ACCOUNTING_FX_SOURCE_FAILED: 'Nguồn tỷ giá không trả về tỷ giá.',
   ACCOUNTING_FX_FINANCE_BOOK_INVALID: 'Sổ tài chính không tồn tại.',
   ACCOUNTING_FX_FREQUENCY_INVALID: 'Chọn hằng ngày, hằng tuần hoặc hằng tháng.',
-  ACCOUNTING_FX_STALE_DAYS: 'Số ngày cũ phải từ 0 trở lên.',
+  ACCOUNTING_FX_STALE_DAYS: 'Số ngày cũ phải bắt đầu từ 1.',
   ACCOUNTING_FX_POSTING_DATE: 'Ngày đánh giá lại không phải là ngày.',
   ACCOUNTING_PE_REFERENCE_CURRENCY:
     'Hoá đơn hoặc bút toán phải cùng tiền tệ với tài khoản đối tác của phiếu thanh toán này.',

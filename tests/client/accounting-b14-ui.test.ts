@@ -130,7 +130,7 @@ describe('the words of the recurring screens', () => {
 });
 
 describe('the subscription settings', () => {
-  it('has one group of three rows, each with a label, a hint, keywords and an explanation', () => {
+  it('has one group of three rows, each with a label, a hint and keywords', () => {
     const group = SETTINGS_GROUPS.find((item) => item.id === 'subscription');
     expect(group?.rows).toEqual([
       'subscriptionGracePeriod',
@@ -149,9 +149,6 @@ describe('the subscription settings', () => {
           'string',
         );
         expect(typeof dig(locale, `accounting.search.keywords.${row}`)).toBe(
-          'string',
-        );
-        expect(typeof dig(locale, `accounting.explain.${row}.use`)).toBe(
           'string',
         );
       }

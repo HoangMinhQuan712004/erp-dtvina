@@ -370,44 +370,6 @@ export class AccountingService {
     return fileProblem('type');
   }
 
-  /**
-   * The accounts of the current chart that the chart's own defaults file would put in each empty company column
-   * (docs/design/accounting-ui.md, "Bộ nạp gợi ý 5111"): by account number, ledger accounts in use only.
-   */
-  async suggestions(): Promise<
-    Record<string, { id: string; number: string; name: string }>
-  > {
-    const key = (await this.company()).chartOfAccounts;
-    const template = key
-      ? listChartTemplates(this.chartsFrom).find((item) => item.key === key)
-      : undefined;
-    if (!template) return {};
-    const numbers = Object.values(template.defaults);
-    if (!numbers.length) return {};
-    const rows = await this.connection.query
-      .selectFrom('accounts')
-      .select(['id', 'name', 'accountNumber'])
-      .where('accountNumber', 'in', numbers)
-      .where('isGroup', '=', false)
-      .where('active', '=', true)
-      .execute<Record<string, unknown>>();
-    const byNumber = new Map(
-      rows.map((row) => [String(row.accountNumber), row]),
-    );
-    const out: Record<string, { id: string; number: string; name: string }> =
-      {};
-    for (const [column, number] of Object.entries(template.defaults)) {
-      const row = byNumber.get(number);
-      if (row)
-        out[column] = {
-          id: String(row.id),
-          number,
-          name: String(row.name),
-        };
-    }
-    return out;
-  }
-
   charts(): ChartTemplateSummary[] {
     return listChartTemplates(this.chartsFrom).map((template) => ({
       key: template.key,

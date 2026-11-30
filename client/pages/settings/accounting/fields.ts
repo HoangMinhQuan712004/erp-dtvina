@@ -290,12 +290,3 @@ export const ACCOUNT_ROWS = Object.keys(LINK_KINDS).filter(
   (name) => LINK_KINDS[name] === 'account',
 );
 
-/** The rows of the "Làm tròn" group that posting needs: the index says "thiếu N" for each one left empty. */
-export const POSTING_ROWS: readonly string[] = [
-  'roundOffAccount',
-  'roundOffCostCenter',
-  'roundOffForOpening',
-];
-
-/** The rows with no "Giải thích": a name, a tax code and the one currency. */
-export const UNEXPLAINED = ['companyName', 'taxId', 'defaultCurrency'] as const;

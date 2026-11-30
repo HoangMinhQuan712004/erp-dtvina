@@ -3058,7 +3058,6 @@ const enUS = {
         ...accountingB20.notices.variables,
       },
     },
-    explain: accountingSettings.explain,
     refusals: accountingSettings.refusals,
     search: accountingSettings.search,
     title: 'Accounting',
@@ -3644,8 +3643,6 @@ const enUS = {
     company: {
       ...accountingSettings.company,
       tab: 'Company',
-      suggest: 'The loader suggests {{account}}',
-      suggestUse: 'Use it',
       reconciliation: {
         advancePaymentDate: 'Advance payment date',
         oldestOfInvoiceOrAdvance: 'Oldest of invoice or advance',

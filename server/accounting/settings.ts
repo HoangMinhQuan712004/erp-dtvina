@@ -296,35 +296,11 @@ export async function updateSettings(
       'The reconciliation queue size is a whole number from 5 to 100.',
       'reconciliationQueueSize',
     );
-  if (
-    !Number.isInteger(after.transferMatchDays) ||
-    after.transferMatchDays < 0 ||
-    after.transferMatchDays > 365
-  )
-    throw new AccountingError(
-      'ACCOUNTING_BANK_TRANSFER_DAYS',
-      'The days a transfer may be apart is a whole number from 0 to 365.',
-      'transferMatchDays',
-    );
-  if (
-    !Number.isInteger(after.subscriptionGracePeriod) ||
-    after.subscriptionGracePeriod < 0 ||
-    after.subscriptionGracePeriod > 365
-  )
-    throw new AccountingError(
-      'ACCOUNTING_SUB_GRACE',
-      'The grace period is a whole number of days from 0 to 365.',
-      'subscriptionGracePeriod',
-    );
-  // accounts_settings.json: `stale_days` is read only when stale rates are not allowed; it is kept a non-negative whole number.
-  if (
-    !Number.isInteger(after.staleDays) ||
-    after.staleDays < 0 ||
-    after.staleDays > 3650
-  )
+  // accounts_settings.py:168 `validate_stale_days`: with stale rates not allowed, "Stale Days should start from 1".
+  if (!after.allowStale && !(after.staleDays > 0))
     throw new AccountingError(
       'ACCOUNTING_FX_STALE_DAYS',
-      'The days a rate counts as current are a whole number from 0 to 3650.',
+      'Stale Days should start from 1.',
       'staleDays',
     );
   if (!EXCHANGE_GAIN_LOSS_POSTING_DATES.includes(after.exchangeGainLossPostingDate))

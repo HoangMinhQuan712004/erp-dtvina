@@ -21,7 +21,7 @@ import { createStandaloneServer } from '../../server/standalone.js';
 
 /**
  * Kế toán U4: the preview of loading a chart (nothing written, every problem with its line of the file), the status of the
- * loader, the sample file, the company suggestions and the account filters of the pickers.
+ * loader, the sample file, the account filters of the pickers.
  */
 const test = createAppTest({
   createServer: createStandaloneServer,
@@ -155,7 +155,6 @@ const count = async (app: Application, table: string) => {
 const ROUTES: readonly [string, string, unknown?][] = [
   ['GET', '/accounting/charts/status'],
   ['GET', '/accounting/charts/sample'],
-  ['GET', '/accounting/company/suggestions'],
   ['GET', '/accounting/options/account?rootType=expense'],
   ['POST', '/accounting/charts/preview', { template: 'mini' }],
 ];
@@ -416,7 +415,7 @@ test('the status says what a load would replace, and the sample is the importer 
   expect(sample.text.split('\r\n').filter(Boolean)).toHaveLength(6);
 });
 
-test('the pickers filter by use and root, and the company gets its suggestions', async ({
+test('the pickers filter by use and root', async ({
   app,
   testApp,
 }) => {
@@ -440,13 +439,4 @@ test('the pickers filter by use and root, and the company gets its suggestions',
   expect(await names('rootType=liability&accountType=receivable')).toEqual([]);
   const bad = await call(admin, '/accounting/options/account?rootType=a;b');
   expect(bad.status).toBe(400);
-
-  const suggestions = await call(admin, '/accounting/company/suggestions');
-  expect(suggestions.status).toBe(200);
-  expect(Object.keys(suggestions.body.data).length).toBeGreaterThan(0);
-  for (const value of Object.values(suggestions.body.data) as {
-    id: string;
-    number: string;
-  }[])
-    expect(value.number).toBeTruthy();
 });

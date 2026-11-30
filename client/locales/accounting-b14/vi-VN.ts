@@ -38,7 +38,6 @@ export const errors = {
   ACCOUNTING_SUB_NOT_CANCELLED: 'Chỉ đăng ký đã huỷ mới khởi động lại được.',
   ACCOUNTING_SUB_BUSY: 'Đăng ký đang được xử lý. Hãy thử lại sau ít phút.',
   ACCOUNTING_SUB_FUTURE: 'Kỳ kế tiếp chưa bắt đầu.',
-  ACCOUNTING_SUB_GRACE: 'Thời gian gia hạn là số ngày nguyên từ 0 đến 365.',
 };
 
 export const notices = {

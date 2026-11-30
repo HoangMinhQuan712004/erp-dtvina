@@ -21,7 +21,7 @@ export const errors = {
   ACCOUNTING_FX_SOURCE_FAILED: 'The source of exchange rates did not answer a rate.',
   ACCOUNTING_FX_FINANCE_BOOK_INVALID: 'The finance book does not exist.',
   ACCOUNTING_FX_FREQUENCY_INVALID: 'Choose daily, weekly or monthly.',
-  ACCOUNTING_FX_STALE_DAYS: 'The number of stale days must be 0 or more.',
+  ACCOUNTING_FX_STALE_DAYS: 'Stale Days should start from 1.',
   ACCOUNTING_FX_POSTING_DATE: 'The date of the revaluation is not a date.',
   ACCOUNTING_PE_REFERENCE_CURRENCY:
     'The invoice or entry must be in the currency of the party account of this payment.',

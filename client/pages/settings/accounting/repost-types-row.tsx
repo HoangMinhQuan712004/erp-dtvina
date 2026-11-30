@@ -27,7 +27,6 @@ export function RepostTypesRow({
   canUpdate,
   changed,
   error,
-  explain,
   onChange,
 }: {
   readonly label: string;
@@ -36,7 +35,6 @@ export function RepostTypesRow({
   readonly canUpdate: boolean;
   readonly changed: boolean;
   readonly error: string | undefined;
-  readonly explain: Parameters<typeof SettingRow>[0]['explain'];
   readonly onChange: (next: string) => void;
 }): ReactElement {
   const { t } = useTranslation();
@@ -64,7 +62,6 @@ export function RepostTypesRow({
       changed={changed}
       previous={savedTitles || t('accounting.common.none')}
       error={error}
-      {...(explain ? { explain } : {})}
       control={
         canUpdate ? (
           <div

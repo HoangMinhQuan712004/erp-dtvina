@@ -1,7 +1,6 @@
 // System settings › Kế toán › Công ty and Thiết lập (docs/design/accounting-ui.md, "Tab Công ty", "Tab Thiết lập", "Giải
 // thích bằng lời thường", "Tìm cài đặt", luồng 3), against answered `/api/accounting/*` responses shaped like the live
-// routes: every row is there and is in the search catalogue and the other way round, every "Giải thích" has its three
-// parts in three languages, the two tax flags are one choice, the ageing limits are checked in the browser, a reader
+// routes: every row is there and is in the search catalogue and the other way round, the two tax flags are one choice, the ageing limits are checked in the browser, a reader
 // gets text and no bar, and a refused save puts every message on its row and walks to it.
 import { apiClientToken, type ClientApplication } from '@nocobase/app-client';
 import {
@@ -23,14 +22,10 @@ import { settingsIndexSources } from '#components/settings-form';
 
 import enUS from '../../client/locales/en-US.js';
 import * as enWords from '../../client/locales/accounting-settings/en-US.js';
-import * as viWords from '../../client/locales/accounting-settings/vi-VN.js';
-import * as zhWords from '../../client/locales/accounting-settings/zh-CN.js';
 import AccountingCompanyPage from '../../client/pages/settings/accounting/company.js';
 import {
   COMPANY_GROUPS,
-  LINK_KINDS,
   SETTINGS_GROUPS,
-  UNEXPLAINED,
 } from '../../client/pages/settings/accounting/fields.js';
 import '../../client/pages/settings/accounting/routes.js';
 import { buildAccountingIndex } from '../../client/pages/settings/accounting/search-index.js';
@@ -181,7 +176,6 @@ async function render(
       return { data: options.company ?? COMPANY };
     if (call.path === 'accounting/settings')
       return { data: { ...SETTINGS, ...options.settings } };
-    if (call.path === 'accounting/company/suggestions') return { data: {} };
     if (call.path.startsWith('accounting/options/')) {
       const query = (call.query ?? {}) as Record<string, string>;
       const kind = call.path.split('/').at(-1);
@@ -349,61 +343,6 @@ describe('the rows and the search catalogue', () => {
   });
 });
 
-describe('"Giải thích" in three languages', () => {
-  const rows = [
-    ...COMPANY_GROUPS.flatMap((group) => group.rows),
-    ...SETTINGS_GROUPS.flatMap((group) => group.rows),
-  ].filter((name) => !(UNEXPLAINED as readonly string[]).includes(name));
-
-  for (const [language, words] of [
-    ['English', enWords],
-    ['Vietnamese', viWords],
-    ['Chinese', zhWords],
-  ] as const) {
-    it(`has use, change and example for every row that has the button, in ${language}`, () => {
-      const explain = words.explain as unknown as Record<
-        string,
-        { use?: string; change?: string; example?: string } | string
-      >;
-      expect(typeof explain.accountChange).toBe('string');
-      for (const name of rows) {
-        const entry = explain[name] as {
-          use?: string;
-          change?: string;
-          example?: string;
-        };
-        expect(entry?.use, `${name} use`).toBeTruthy();
-        expect(entry?.example, `${name} example`).toBeTruthy();
-        // A default account takes the common "change" sentence; every other row has its own.
-        if (LINK_KINDS[name] !== 'account')
-          expect(entry?.change, `${name} change`).toBeTruthy();
-      }
-    });
-  }
-
-  it('opens the three parts under a row and closes them again', async () => {
-    const { user } = await render('company');
-    await loaded();
-    const receivable = row('defaultReceivableAccount');
-    await user.click(
-      within(receivable).getByRole('button', { name: /Explain/ }),
-    );
-    const parts = receivable.querySelector('[data-slot="explanation"]')!;
-    expect(parts.textContent).toContain(
-      enWords.explain.defaultReceivableAccount.use,
-    );
-    // An account's "change" is the common sentence.
-    expect(parts.textContent).toContain(enWords.explain.accountChange);
-    expect(parts.textContent).toContain(
-      enWords.explain.defaultReceivableAccount.example,
-    );
-    await user.click(
-      within(receivable).getByRole('button', { name: /Explain/ }),
-    );
-    expect(receivable.querySelector('[data-slot="explanation"]')).toBeNull();
-  });
-});
-
 describe('the tax choice', () => {
   it('maps the three choices to the two flags the server keeps', async () => {
     const { user, calls } = await render('settings');
@@ -557,11 +496,6 @@ describe('an empty account row', () => {
     expect(note.querySelector('a')?.getAttribute('href')).toBe(
       '/accounting/chart',
     );
-    // "Missing 1" in the index of groups: only the rounding group counts, and only what is left empty.
-    expect(
-      document.querySelector('[data-index-item="company-group-rounding"]')
-        ?.textContent,
-    ).toContain('2 missing');
     // A row that is empty but has choices (the cash account) carries no such note.
     expect(
       row('defaultCashAccount').querySelector('[data-slot="no-choices"]'),
@@ -626,18 +560,6 @@ describe('a refused save (flow 3)', () => {
       within(terms).getByRole('button', { name: /Clear|Remove|×/i }),
     );
     await waitFor(() => expect(terms.dataset.invalid).toBeUndefined());
-  });
-});
-
-describe('the search finds a value that is set', () => {
-  it('finds "Receivable account" by typing 131', async () => {
-    const { user } = await render('company');
-    await loaded();
-    const box = screen.getByPlaceholderText('Search settings');
-    await user.type(box, '131');
-    expect(
-      await screen.findByRole('option', { name: /Receivable account/ }, LOAD),
-    ).toBeTruthy();
   });
 });
 

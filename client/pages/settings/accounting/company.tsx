@@ -14,16 +14,11 @@ import {
   SettingsLayout,
   SwitchSettingRow,
   type GroupIndexItem,
-  type SettingExplanation,
 } from '#components/settings-form';
-import { Button } from '#components/ui/button';
 
-import { useSettingsData } from '../hooks.js';
-import { useExplain } from './explain.js';
 import {
   COMPANY_GROUPS,
   LINK_KINDS,
-  POSTING_ROWS,
   type FieldGroup,
 } from './fields.js';
 import {
@@ -38,7 +33,7 @@ import { FormFrame } from './form-frame.js';
 import { AccountingSettingsPage } from './frame.js';
 import { LinkValue, optionText } from './link-value.js';
 import { companyHint, companyLabel, keyExists } from './row-text.js';
-import { asText, useAccountingForm, type Value } from './use-form.js';
+import { asText, useAccountingForm } from './use-form.js';
 import { useHasChoices, useOptionLookup } from './use-has-choices.js';
 import { useRoles, useTitle } from '../permissions/data.js';
 
@@ -125,12 +120,6 @@ function useFinanceBookName(id: string): string {
   return found?.id === id ? found.name : '';
 }
 
-interface Suggestion {
-  readonly id: string;
-  readonly number: string;
-  readonly name: string;
-}
-
 type Form = ReturnType<typeof useAccountingForm>;
 type Lookup = ReadonlyMap<string, CatalogOption>;
 
@@ -164,14 +153,12 @@ function filterWords(
 
 /**
  * One row that picks a record of a catalog: an account, a cost centre or a payment terms template. An empty row says why
- * when the catalog has nothing for it, and offers the chart loader's suggestion when it has one.
+ * when the catalog has nothing for it.
  */
 function LinkRow({
   name,
   form,
   lookup,
-  suggestion,
-  explain,
   filled,
   onPicked,
 }: {
@@ -180,8 +167,6 @@ function LinkRow({
   readonly filled: boolean;
   readonly form: Form;
   readonly lookup: Lookup;
-  readonly suggestion: Suggestion | undefined;
-  readonly explain: SettingExplanation | undefined;
   readonly onPicked: (name: string, option: CatalogOption | undefined) => void;
 }): ReactElement {
   const { t } = useTranslation();
@@ -221,25 +206,6 @@ function LinkRow({
           : null}
       </span>
     );
-  } else if (empty && suggestion && kind === 'account') {
-    note = (
-      <span className='flex flex-wrap items-center gap-x-2'>
-        <span>
-          {t('accounting.company.suggest', {
-            account: `${suggestion.number} ${suggestion.name}`,
-          })}
-        </span>
-        <Button
-          type='button'
-          variant='link'
-          size='sm'
-          className='h-auto px-0 pointer-coarse:min-h-11'
-          onClick={() => form.set(name, suggestion.id)}
-        >
-          {t('accounting.company.suggestUse')}
-        </Button>
-      </span>
-    );
   }
   const hasFilterNote = kind === 'account' && filter;
   return (
@@ -256,7 +222,6 @@ function LinkRow({
       }
       error={form.error(name)}
       {...(note ? { note } : {})}
-      {...(explain ? { explain } : {})}
       control={
         form.canUpdate ? (
           <AccountPicker
@@ -330,15 +295,11 @@ export default function AccountingCompanyPage(): ReactElement {
     },
   );
   const { current, canUpdate, value, set, error } = form;
-  const explainOf = useExplain();
   // Right after a chart load the Sơ đồ tab sends the names of the rows it filled in the route's state (`JustFilledState`).
   const routeState = useLocation().state as { justFilled?: unknown } | null;
   const justFilled: readonly string[] = Array.isArray(routeState?.justFilled)
     ? (routeState.justFilled as string[])
     : [];
-  const suggestions = useSettingsData<{ data: Record<string, Suggestion> }>(
-    'accounting/company/suggestions',
-  );
 
   // The saved records, to name what a row held before it was edited and to show them to a reader.
   const idsOf = (kind: string): string[] =>
@@ -370,10 +331,6 @@ export default function AccountingCompanyPage(): ReactElement {
   const label = (name: string) => companyLabel(t, exists, name);
   const text = (name: string): string => asText(value(name));
   const savedText = (name: string): string => asText(current?.[name]);
-  const explainProps = (name: string) => {
-    const explain = explainOf(name);
-    return explain ? { explain } : {};
-  };
 
   const link = (name: string): ReactElement => (
     <LinkRow
@@ -381,8 +338,6 @@ export default function AccountingCompanyPage(): ReactElement {
       name={name}
       form={form}
       lookup={lookupOf(name)}
-      suggestion={suggestions.data?.data?.[name]}
-      explain={explainOf(name)}
       filled={justFilled.includes(name)}
       onPicked={(field, option) => {
         pickedRef.current[field] = option;
@@ -486,7 +441,6 @@ export default function AccountingCompanyPage(): ReactElement {
               : t('accounting.company.unset')
           }
           error={error(name)}
-          {...explainProps(name)}
           control={
             canUpdate ? (
               <MoneyField
@@ -523,7 +477,6 @@ export default function AccountingCompanyPage(): ReactElement {
               : t('settingsForm.no')
           }
           error={error(name)}
-          {...explainProps(name)}
           onChange={(next) => set(name, next)}
         />
       );
@@ -544,7 +497,6 @@ export default function AccountingCompanyPage(): ReactElement {
               : t('settingsForm.no')
           }
           error={error(name)}
-          {...explainProps(name)}
           onChange={(next) => set(name, next)}
         />
       );
@@ -565,7 +517,6 @@ export default function AccountingCompanyPage(): ReactElement {
             options.find((option) => option.value === savedText(name))?.label
           }
           error={error(name)}
-          {...explainProps(name)}
           control={
             canUpdate ? (
               <ChoiceField
@@ -604,7 +555,6 @@ export default function AccountingCompanyPage(): ReactElement {
               : t('settingsForm.no')
           }
           error={error(name)}
-          {...explainProps(name)}
           onChange={(next) => set(name, next)}
         />
       );
@@ -683,23 +633,14 @@ export default function AccountingCompanyPage(): ReactElement {
   };
 
   const separate = value('bookAdvancePaymentsInSeparatePartyAccount') === true;
-  const isSet = (name: string): boolean => {
-    const v: Value = value(name);
-    return v !== null && v !== '' && v !== undefined;
-  };
   const indexItems: GroupIndexItem[] = COMPANY_GROUPS.map((group) => {
     const changed = group.rows.filter((row) => form.changed(row)).length;
     const errors = group.rows.filter((row) => error(row) !== undefined).length;
-    const missing = group.rows.filter(
-      (row) => POSTING_ROWS.includes(row) && !isSet(row),
-    ).length;
     return {
       id: `company-group-${group.id}`,
       tone: group.tone,
       icon: group.icon,
       title: t(`accounting.company.groups.${group.id}.short`),
-      count: `${group.rows.filter(isSet).length}/${group.rows.length}`,
-      ...(missing ? { missing } : {}),
       ...(changed ? { changed } : {}),
       ...(errors ? { errors } : {}),
     };

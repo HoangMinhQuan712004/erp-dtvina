@@ -33,7 +33,6 @@ import {
 
 import { useRoles, useTitle } from '../permissions/data.js';
 import { ageingRangeIsValid } from './ageing.js';
-import { useExplain } from './explain.js';
 import { SETTINGS_GROUPS, type FieldGroup } from './fields.js';
 import { RoleField } from './form.js';
 import { RepostTypesRow } from './repost-types-row.js';
@@ -130,7 +129,6 @@ function AgeingRow({
   touched,
   onTouch,
   onChange,
-  explain,
 }: {
   readonly value: string;
   readonly saved: string;
@@ -140,7 +138,6 @@ function AgeingRow({
   readonly touched: boolean;
   readonly onTouch: () => void;
   readonly onChange: (next: string) => void;
-  readonly explain: ReturnType<ReturnType<typeof useExplain>>;
 }): ReactElement {
   const { t } = useTranslation();
   const parts =
@@ -180,7 +177,6 @@ function AgeingRow({
       changed={changed}
       previous={saved}
       error={shown}
-      {...(explain ? { explain } : {})}
       control={
         disabled ? (
           <ReadOnlyValue>{saved}</ReadOnlyValue>
@@ -309,7 +305,6 @@ export default function AccountingAccountsSettingsPage(): ReactElement {
     { tab: t('accounting.settings.tab'), groupOf },
   );
   const { current, canUpdate, value, set, error } = form;
-  const explainOf = useExplain();
   const roles = useRoles().data?.data;
   const roleTitle = useTitle();
   const showRole = (raw: unknown): string => {
@@ -342,10 +337,6 @@ export default function AccountingAccountsSettingsPage(): ReactElement {
   const label = (name: string) => settingsLabel(t, exists, name);
   const yesNo = (flag: unknown) =>
     flag === true ? t('settingsForm.yes') : t('settingsForm.no');
-  const explainProps = (name: string) => {
-    const explain = explainOf(name);
-    return explain ? { explain } : {};
-  };
 
   const rowFor = (name: string): ReactElement | null => {
     if (SWITCHES.has(name))
@@ -361,7 +352,6 @@ export default function AccountingAccountsSettingsPage(): ReactElement {
           changed={form.changed(name)}
           previous={yesNo(current?.[name])}
           error={error(name)}
-          {...explainProps(name)}
           onChange={(next) => set(name, next)}
         />
       );
@@ -380,7 +370,6 @@ export default function AccountingAccountsSettingsPage(): ReactElement {
           changed={form.changed(TAX_ITEM) || form.changed(TAX_CHARGES)}
           previous={t(`accounting.settings.taxSource.${was}.label`)}
           error={error(TAX_ITEM) ?? error(TAX_CHARGES)}
-          {...explainProps(name)}
           choices={(['item', 'charges', 'none'] as const).map((key) => ({
             value: key,
             label: t(`accounting.settings.taxSource.${key}.label`),
@@ -409,7 +398,6 @@ export default function AccountingAccountsSettingsPage(): ReactElement {
             `accounting.settings.roundingMethod.${asText(current?.[name]) === 'commercial' ? 'commercial' : 'bankers'}.label`,
           )}
           error={error(name)}
-          {...explainProps(name)}
           choices={(['bankers', 'commercial'] as const).map((key) => ({
             value: key,
             label: t(`accounting.settings.roundingMethod.${key}.label`),
@@ -439,7 +427,6 @@ export default function AccountingAccountsSettingsPage(): ReactElement {
             ? { previous: t(`accounting.settings.deferredBasis.${was}.label`) }
             : {})}
           error={error(name)}
-          {...explainProps(name)}
           choices={keys.map((key) => ({
             value: key,
             label: t(`accounting.settings.deferredBasis.${key}.label`),
@@ -472,7 +459,6 @@ export default function AccountingAccountsSettingsPage(): ReactElement {
               }
             : {})}
           error={error(name)}
-          {...explainProps(name)}
           choices={keys.map((key) => ({
             value: key,
             label: t(`accounting.settings.postingDate.${key}.label`),
@@ -493,7 +479,6 @@ export default function AccountingAccountsSettingsPage(): ReactElement {
           changed={form.changed(name)}
           previous={showRole(current?.[name])}
           error={error(name)}
-          {...explainProps(name)}
           control={
             canUpdate ? (
               <RoleField
@@ -522,7 +507,6 @@ export default function AccountingAccountsSettingsPage(): ReactElement {
           canUpdate={canUpdate}
           changed={form.changed(name)}
           error={error(name)}
-          explain={explainOf(name)}
           onChange={(next) => set(name, next)}
         />
       );
@@ -538,7 +522,6 @@ export default function AccountingAccountsSettingsPage(): ReactElement {
           touched={ageingTouched}
           onTouch={() => setAgeingTouched(true)}
           onChange={(next) => set(name, next)}
-          explain={explainOf(name)}
         />
       );
     if (REMARKS.has(name)) {
@@ -553,7 +536,6 @@ export default function AccountingAccountsSettingsPage(): ReactElement {
           changed={form.changed(name)}
           previous={`${asText(current?.[name])} ${unit}`}
           error={error(name)}
-          {...explainProps(name)}
           control={
             canUpdate ? (
               <InputGroup className='max-w-44 pointer-coarse:h-11'>
@@ -653,7 +635,6 @@ export default function AccountingAccountsSettingsPage(): ReactElement {
       tone: group.tone,
       icon: group.icon,
       title: t(`accounting.settings.groupShort.${group.id}`),
-      count: String(group.rows.length),
       ...(changed ? { changed } : {}),
       ...(errors ? { errors } : {}),
     };

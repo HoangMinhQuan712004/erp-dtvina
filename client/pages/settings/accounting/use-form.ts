@@ -123,10 +123,7 @@ export function useAccountingForm(
       for (const field of fields) previous[field] = before?.[field] ?? null;
       const tab = options.tab ?? '';
       const consequence =
-        options.consequence?.(fields) ??
-        (fields.length === 1 && hasKey(`accounting.explain.${fields[0]}.change`)
-          ? t(`accounting.explain.${fields[0]}.change`)
-          : t('accounting.form.consequence'));
+        options.consequence?.(fields) ?? t('accounting.form.consequence');
       toaster.show({
         id: TOAST_ID,
         type: 'success',
