@@ -189,6 +189,8 @@ export const autoRepeat = {
     attachPrint: 'Đính kèm bản in',
     lastError: 'Lỗi gần nhất',
     day: 'Thứ',
+    user: 'Người được giao',
+    generateSeparateDocumentsForEachAssignee: 'Tạo chứng từ riêng cho từng người được giao',
   },
   options: {
     referenceDoctype: {
@@ -221,6 +223,7 @@ export const autoRepeat = {
   },
   lines: {
     repeatOnDays: 'Lặp vào các thứ',
+    assignee: 'Người được giao',
   },
 };
 

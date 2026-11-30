@@ -189,6 +189,8 @@ export const autoRepeat = {
     attachPrint: '附上打印件',
     lastError: '最近错误',
     day: '星期',
+    user: '被分配人',
+    generateSeparateDocumentsForEachAssignee: '为每个被分配人分别生成单据',
   },
   options: {
     referenceDoctype: {
@@ -221,6 +223,7 @@ export const autoRepeat = {
   },
   lines: {
     repeatOnDays: '重复的星期',
+    assignee: '被分配人',
   },
 };
 

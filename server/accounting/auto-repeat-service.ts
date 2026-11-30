@@ -7,6 +7,7 @@ import {
   type ServiceToken,
 } from '@nocobase/service-provider';
 
+import type { TodoService } from '../todo/service.js';
 import type { DocumentRegistry } from '../documents/registry.js';
 import type { DocumentCaller, DocumentService } from '../documents/service.js';
 import { addressesOf, type AccountingMailer } from './accounting-mail.js';
@@ -48,6 +49,8 @@ export interface AutoRepeatServiceDeps {
   readonly documents: () => DocumentService;
   readonly callerFor: (userId: string) => DocumentCaller | undefined;
   readonly mailer: () => AccountingMailer;
+  /** Assign To: the people of `assignee` are given each document made (`assign_to.add`). */
+  readonly todos?: () => TodoService;
   readonly logger?: { warn: (bindings: object, message: string) => void };
   readonly today?: () => string;
   readonly now?: () => Date;
@@ -217,7 +220,7 @@ export class AutoRepeatService {
   private async claim(
     id: string,
     date: string,
-  ): Promise<'busy' | 'done' | { adopt: string | null; runId: string }> {
+  ): Promise<'busy' | 'done' | { adopt: string[]; runId: string }> {
     const runs = this.connection.query;
     const runId = randomUUID();
     const at = this.now();
@@ -232,7 +235,7 @@ export class AutoRepeatService {
         claimed_at: at,
         created_at: at,
       });
-      return { adopt: null, runId };
+      return { adopt: [], runId };
     } catch {
       // The unique key (autoRepeat, scheduleDate): somebody has it.
     }
@@ -255,16 +258,18 @@ export class AutoRepeatService {
     const type = repeat
       ? this.deps.registry.get(String(repeat.referenceDoctype))
       : undefined;
-    // The dead process may have made the document before it died: it carries the auto repeat and the date.
+    // The dead process may have made documents before it died: they carry the auto repeat and the date (one for each assignee when
+    // the record makes a separate document for each).
     const made = type
       ? await runs
           .selectFrom(type.collection)
           .select(['id'])
           .where('autoRepeat', '=', id)
           .where('postingDate', '=', date)
-          .executeTakeFirst<Row>()
-      : undefined;
-    return { adopt: made ? String(made.id) : null, runId: String(existing.id) };
+          .orderBy('createdAt')
+          .execute<Row>()
+      : [];
+    return { adopt: made.map((row) => String(row.id)), runId: String(existing.id) };
   }
 
   /** `make_new_document` and `send_notification`; the failure path is `create_documents`' `except`. */
@@ -273,7 +278,7 @@ export class AutoRepeatService {
     schedule: RepeatSchedule,
     date: string,
     today: string,
-    claim: { adopt: string | null; runId: string },
+    claim: { adopt: string[]; runId: string },
   ): Promise<{ kind: 'made' | 'failed' | 'skipped' }> {
     const id = String(repeat.id);
     const typeKey = String(repeat.referenceDoctype);
@@ -301,29 +306,100 @@ export class AutoRepeatService {
       await this.log(id, message);
       return { kind: 'skipped' };
     }
-    let made: string | null = claim.adopt;
+    const made: string[] = [];
     try {
-      if (!made) {
-        const source = await this.load(type, String(repeat.referenceDocument));
-        const copy = copyOf(type, source, id, date, today);
-        const record = await this.deps.documents().create(caller, typeKey, {
-          values: copy.values,
-          lines: copy.lines,
-        });
-        made = String(record.id);
+      const source = claim.adopt.length
+        ? undefined
+        : await this.load(type, String(repeat.referenceDocument));
+      // `create_documents`: with `generate_separate_documents_for_each_assignee` one document for each person of `assignee`, else
+      // one for all of them (`make_new_document([assignee.user …])`).
+      const people = await this.assigneesOf(id);
+      const groups: (string[] | undefined)[] =
+        flag(repeat.generateSeparateDocumentsForEachAssignee) && people.length
+          ? people.map((person) => [person])
+          : [people.length ? people : undefined];
+      const spare = [...claim.adopt];
+      for (const group of groups) {
+        // A document a dead process made for this person already (it holds their open ToDo), else one it made and did not assign.
+        let documentId = group
+          ? await this.adopted(spare, typeKey, group)
+          : (spare.shift() ?? null);
+        if (!documentId) {
+          const copy = copyOf(type, source ?? (await this.load(type, String(repeat.referenceDocument))), id, date, today);
+          const record = await this.deps.documents().create(caller, typeKey, {
+            values: copy.values,
+            lines: copy.lines,
+          });
+          documentId = String(record.id);
+        }
+        if (group && this.deps.todos)
+          await this.deps.todos().assignInternal({
+            type: typeKey,
+            recordId: documentId,
+            assignTo: group,
+            description: await this.titleOf(type.collection, documentId),
+            assignedBy: owner ?? group[0] ?? '',
+          });
+        made.push(documentId);
       }
-      await finish('created', made, null);
-      if (flag(repeat.submitOnCreation))
-        await this.deps.documents().transition(caller, typeKey, made, 'submit');
-      await this.link(type.collection, String(repeat.referenceDocument), id);
-      await this.notify(repeat, typeKey, made, type.collection, date);
+      await finish('created', made[0] ?? null, null);
+      for (const documentId of made) {
+        if (flag(repeat.submitOnCreation))
+          await this.deps.documents().transition(caller, typeKey, documentId, 'submit');
+        await this.link(type.collection, String(repeat.referenceDocument), id);
+        await this.notify(repeat, typeKey, documentId, type.collection, date);
+      }
       return { kind: 'made' };
     } catch (error) {
       const message = (error as Error).message || String(error);
-      await finish('failed', made, message);
+      await finish('failed', made[0] ?? null, message);
       await this.fail(repeat, schedule, date, message);
       return { kind: 'failed' };
     }
+  }
+
+  /** The people of `assignee`, in the order of the record. */
+  private async assigneesOf(id: string): Promise<string[]> {
+    const rows = await this.connection.query
+      .selectFrom('autoRepeatAssignees')
+      .select(['user'])
+      .where('documentId', '=', id)
+      .orderBy('sort')
+      .execute<Row>();
+    return [...new Set(rows.map((row) => String(row.user)))];
+  }
+
+  /** The adopted document that already holds an open ToDo of this person, taken out of `spare`; otherwise one with no ToDo at all. */
+  private async adopted(
+    spare: string[],
+    typeKey: string,
+    group: readonly string[],
+  ): Promise<string | null> {
+    for (const [at, documentId] of spare.entries()) {
+      const todo = await this.connection.query
+        .selectFrom('todos')
+        .select(['allocatedTo'])
+        .where('referenceType', '=', typeKey)
+        .where('referenceName', '=', documentId)
+        .where('status', '=', 'open')
+        .execute<Row>();
+      const holds = todo.some((row) => group.includes(String(row.allocatedTo)));
+      if (holds || !todo.length) {
+        spare.splice(at, 1);
+        return documentId;
+      }
+    }
+    return null;
+  }
+
+  /** `new_doc.get_title()`: the number of the document. */
+  private async titleOf(collection: string, id: string): Promise<string> {
+    const row = await this.connection.query
+      .selectFrom(collection)
+      .select(['number'])
+      .where('id', '=', id)
+      .executeTakeFirst<Row>();
+    return text(row?.number) ?? id;
   }
 
   /** The source's header typed and its lines in order. */

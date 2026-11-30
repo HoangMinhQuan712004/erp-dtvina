@@ -189,6 +189,8 @@ export const autoRepeat = {
     attachPrint: 'Attach print',
     lastError: 'Last error',
     day: 'Day',
+    user: 'Assignee',
+    generateSeparateDocumentsForEachAssignee: 'Generate separate documents for each assignee',
   },
   options: {
     referenceDoctype: {
@@ -221,6 +223,7 @@ export const autoRepeat = {
   },
   lines: {
     repeatOnDays: 'Repeat on days',
+    assignee: 'Assignee',
   },
 };
 

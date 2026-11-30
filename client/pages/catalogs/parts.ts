@@ -42,6 +42,7 @@ import {
   SALES_TAXES_SPEC,
   TERMS_SPEC,
   LETTER_SPEC,
+  REPEAT_ASSIGNEES_SPEC,
   REPEAT_DAYS_SPEC,
   SUBSCRIPTION_PLANS_SPEC,
   TEMPLATE_ACCOUNTS_SPEC,
@@ -163,8 +164,8 @@ export const CATALOG_PARTS: Partial<Record<CatalogKey, CatalogParts>> = {
     // auto_repeat.json: the days table has `depends_on: eval:doc.frequency=='Weekly'`.
     Lines: linesFor(
       'autoRepeat',
-      { repeatOnDays: REPEAT_DAYS_SPEC },
-      (_key, head) => head?.frequency === 'weekly',
+      { repeatOnDays: REPEAT_DAYS_SPEC, assignee: REPEAT_ASSIGNEES_SPEC },
+      (key, head) => key !== 'repeatOnDays' || head?.frequency === 'weekly',
     ),
     Lead: AutoRepeatLead,
     tabs: AUTO_REPEAT_TABS,

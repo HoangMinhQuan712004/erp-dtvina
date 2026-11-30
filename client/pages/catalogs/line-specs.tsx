@@ -5,6 +5,7 @@ import {
   PackageOpen,
   Percent,
   Tags,
+  Users,
   Wallet,
 } from 'lucide-react';
 import type { ReactElement } from 'react';
@@ -307,6 +308,13 @@ export const REPEAT_DAYS_SPEC: LinesSpec = {
   tableFrom: 0,
   emptyIcon: CalendarDays,
   cells: [{ fields: ['day'], width: 'minmax(0,1fr)', need: 12, main: true }],
+};
+
+/** The people of an auto repeat's `assignee` (auto_repeat_user.json): one `user` a row, the people the repeated document is assigned to. */
+export const REPEAT_ASSIGNEES_SPEC: LinesSpec = {
+  tableFrom: 0,
+  emptyIcon: Users,
+  cells: [{ fields: ['user'], width: 'minmax(0,1fr)', need: 14, main: true }],
 };
 
 /** The plans of a subscription (subscription_plan_detail.json): the plan and how many of it. */

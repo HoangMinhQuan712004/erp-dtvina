@@ -1398,6 +1398,10 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
         rows: ['frequency', 'repeatOnLastDay', 'repeatOnDay'],
       },
       {
+        title: 'catalogs.autoRepeat.groups.assignment',
+        rows: ['generateSeparateDocumentsForEachAssignee'],
+      },
+      {
         title: 'catalogs.autoRepeat.groups.notification',
         fold: true,
         rows: ['notifyByEmail', 'recipients', 'subject', 'message'],

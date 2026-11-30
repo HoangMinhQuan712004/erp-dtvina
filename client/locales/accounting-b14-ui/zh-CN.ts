@@ -21,6 +21,7 @@ export const catalogScreens = {
       '打开已审核的日记账凭证或付款单，在菜单中选择“定期重复”来设置日程。',
     groups: {
       schedule: '日程',
+      assignment: '分配',
       notification: '通知',
     },
   },

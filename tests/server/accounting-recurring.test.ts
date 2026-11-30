@@ -361,3 +361,73 @@ test('the payment entry repeats too: its copy drops the clearance date and keeps
   expect(String(copies[0]!.postingDate).slice(0, 10)).toBe(`${YEAR}-02-28`);
   void step;
 });
+
+// ---- Assign To (F61: `assignee` and `generate_separate_documents_for_each_assignee`) -----------------------------------
+const people = async (app: Parameters<typeof world>[0]): Promise<string[]> =>
+  (
+    await connectionOf(app)
+      .query.selectFrom('user')
+      .select(['id'])
+      .orderBy('id')
+      .limit(2)
+      .execute<{ id: string }>()
+  ).map((user) => user.id);
+
+const todosOf = async (app: Parameters<typeof world>[0], documents: readonly Row[]): Promise<Row[]> =>
+  connectionOf(app)
+    .query.selectFrom('todos')
+    .selectAll()
+    .where('referenceType', '=', 'journalEntry')
+    .where('referenceName', 'in', documents.map((document) => String(document.id)))
+    .where('status', '=', 'open')
+    .execute<Row>();
+
+test('with assignees the copy is given to all of them as one document', async ({ app, testApp }) => {
+  const w = await world(app, testApp);
+  const [first, second] = await people(app);
+  const { id } = await repeat(app, w, {}, undefined).then(async (made_) => {
+    // The assignee rows are written with the record: put them on the record the helper made.
+    await connectionOf(app)
+      .query.insertInto('autoRepeatAssignees')
+      .values([
+        { id: 'ara-1', documentId: made_.id, sort: 0, user: first },
+        { id: 'ara-2', documentId: made_.id, sort: 1, user: second },
+      ])
+      .execute();
+    return made_;
+  });
+  const service = app.container.resolve(autoRepeatServiceToken);
+  expect(await service.run(id, `${YEAR}-02-28`)).toMatchObject({ made: 1 });
+  const copies = await made(app, id);
+  expect(copies).toHaveLength(1);
+  const todos = await todosOf(app, copies);
+  expect(todos.map((todo) => todo.allocatedTo).sort()).toEqual([first, second].sort());
+  // The description is the number of the document (`new_doc.get_title()`).
+  expect(todos.every((todo) => todo.description === copies[0]!.number)).toBe(true);
+});
+
+test('with the separate flag each assignee gets a document of their own', async ({ app, testApp }) => {
+  const w = await world(app, testApp);
+  const [first, second] = await people(app);
+  const made_ = await repeat(app, w, { generateSeparateDocumentsForEachAssignee: true });
+  await connectionOf(app)
+    .query.insertInto('autoRepeatAssignees')
+    .values([
+      { id: 'arb-1', documentId: made_.id, sort: 0, user: first },
+      { id: 'arb-2', documentId: made_.id, sort: 1, user: second },
+    ])
+    .execute();
+  const service = app.container.resolve(autoRepeatServiceToken);
+  expect(await service.run(made_.id, `${YEAR}-02-28`)).toMatchObject({ made: 1 });
+  const copies = await made(app, made_.id);
+  expect(copies).toHaveLength(2);
+  const todos = await todosOf(app, copies);
+  expect(todos).toHaveLength(2);
+  expect(new Set(todos.map((todo) => todo.referenceName)).size).toBe(2);
+  // A claim of a process that died after making both is taken over: nothing is made twice.
+  await (await knexOf(app))('auto_repeat_runs').where({ auto_repeat: made_.id }).update({ run_status: 'claimed', claimed_at: new Date(Date.now() - 3_600_000) });
+  await connectionOf(app).query.updateTable('autoRepeats').set({ nextScheduleDate: `${YEAR}-02-28` }).where('id', '=', made_.id).execute();
+  expect(await service.run(made_.id, `${YEAR}-02-28`)).toMatchObject({ made: 1 });
+  expect(await made(app, made_.id)).toHaveLength(2);
+  expect(await todosOf(app, copies)).toHaveLength(2);
+});

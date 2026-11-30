@@ -36,6 +36,7 @@ import { ACCOUNTING_SUBSYSTEM } from './types.js';
 export const AUTO_REPEAT = 'autoRepeat';
 export const AUTO_REPEAT_COLLECTION = 'autoRepeats';
 export const AUTO_REPEAT_DAYS = 'repeatOnDays';
+export const AUTO_REPEAT_ASSIGNEES = 'assignee';
 
 export const REPEAT_FREQUENCIES = [
   'daily',
@@ -257,6 +258,11 @@ const declared = catalog(
       default: false,
     }),
     attachPrint: own('attachPrint', { type: 'boolean', default: true }),
+    // `generate_separate_documents_for_each_assignee`: one document for each person of `assignee`, instead of one for all of them.
+    generateSeparateDocumentsForEachAssignee: own(
+      'generateSeparateDocumentsForEachAssignee',
+      { type: 'boolean', default: false },
+    ),
     lastError: own('lastError', { type: 'text', maxLength: 5000 }),
   },
   [
@@ -266,6 +272,20 @@ const declared = catalog(
       title: `${T}.lines.repeatOnDays`,
       fields: {
         day: choose('day', REPEAT_WEEKDAYS, { required: true }),
+      },
+    },
+    {
+      // `assignee` (Table MultiSelect of `Auto Repeat User`): the people each repeated document is given to (Assign To).
+      key: AUTO_REPEAT_ASSIGNEES,
+      collection: 'autoRepeatAssignees',
+      title: `${T}.lines.assignee`,
+      fields: {
+        user: own('assigneeUser', {
+          type: 'string',
+          maxLength: 64,
+          required: true,
+          ref: 'user',
+        }),
       },
     },
   ],

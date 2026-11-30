@@ -197,6 +197,7 @@ import { documentServiceToken } from '../documents/service.js';
 import { numberingServiceToken } from '../numbering/service.js';
 import { organizationServiceToken } from '../organization/service.js';
 import { APP_NAMESPACE, appText } from './audit.js';
+import { todoServiceToken } from '../todo/service.js';
 
 /** The settings item of System settings › Kế toán: the company, Accounts Settings and the chart loader. */
 export const ACCOUNTING_SETTINGS = {
@@ -373,6 +374,7 @@ export default class AccountingProvider extends ServiceProvider<Application> {
         documents: () => container.resolve(documentServiceToken),
         callerFor,
         mailer: () => container.resolve(accountingMailerToken),
+        todos: () => container.resolve(todoServiceToken),
         ...(logger ? { logger } : {}),
       });
     });

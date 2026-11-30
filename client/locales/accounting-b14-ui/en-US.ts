@@ -22,6 +22,7 @@ export const catalogScreens = {
       'Open an approved journal entry or payment and choose "Repeat" in its menu to set a schedule.',
     groups: {
       schedule: 'Schedule',
+      assignment: 'Assignment',
       notification: 'Notification',
     },
   },

@@ -22,6 +22,7 @@ export const catalogScreens = {
       'Mở một bút toán hoặc phiếu thanh toán đã duyệt, chọn "Lặp định kỳ" ở menu để lập lịch.',
     groups: {
       schedule: 'Lịch lặp',
+      assignment: 'Giao việc',
       notification: 'Thông báo',
     },
   },
