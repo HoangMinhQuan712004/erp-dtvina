@@ -69,6 +69,8 @@ export interface ProcessDeferredDeps {
   readonly booking: () => DeferredBooking;
   readonly connection: () => DatabaseConnection;
   readonly mailer?: () => AccountingMailer;
+  /** The system administrators: the people `send_mail(deferred_process)` of ERPNext writes to (its System Managers). */
+  readonly administrators?: () => Promise<readonly { id: string; email: string | null }[]>;
 }
 
 /** What the approval and the cancellation of a run do (process_deferred_accounting.py `on_submit`, `on_cancel`). */
@@ -103,7 +105,6 @@ export function processDeferredOnStep(deps: ProcessDeferredDeps): (
       actorId: step.actorId,
     };
     const result = await deps.booking().book(tx, run);
-    const owner = text(row.createdById) ?? step.actorId;
     // The mail is the only thing left for after the commit (`send_mail(deferred_process)`): the entries and the journals are made above.
     if (result.errors.length)
       tx.afterCommit(async () => {
@@ -111,7 +112,6 @@ export function processDeferredOnStep(deps: ProcessDeferredDeps): (
           deps,
           run,
           text(row.number) ?? run.id,
-          owner,
           result.errors,
         );
       });
@@ -119,42 +119,38 @@ export function processDeferredOnStep(deps: ProcessDeferredDeps): (
 }
 
 /**
- * After the commit: the person who made the run is told of the rows that could not be booked (`send_mail(deferred_process)`,
- * deferred_revenue.py:145-146; ERPNext also logs each error). Never throws.
+ * After the commit: the system administrators are told of the rows that could not be booked (`send_mail(deferred_process)`,
+ * deferred_revenue.py:145-146 and 594-602 write to the System Managers; ERPNext also logs each error). Never throws.
  */
 export async function settleAfterCommit(
   deps: ProcessDeferredDeps,
   run: DeferredRun,
   number: string,
-  owner: string,
   errors: readonly DeferredError[],
 ): Promise<void> {
   try {
-    const connection = deps.connection();
     const mailer = deps.mailer?.();
     if (!mailer) return;
-    const user = await connection.query
-      .selectFrom('user')
-      .select(['email'])
-      .where('id', '=', owner)
-      .executeTakeFirst<Row>();
-    await mailer.toPerson('deferredFailed', {
-      key: `${run.id}`,
-      referenceId: run.id,
-      userId: owner,
-      address: text(user?.email),
-      values: {
-        number,
-        type: run.type === 'income' ? 'revenue' : 'expense',
-        endDate: run.endDate,
-        count: String(errors.length),
-        errors: errors
-          .slice(0, 20)
-          .map((error) => `${error.voucher} ${error.period}: ${error.message}`)
-          .join('\n'),
-      },
-      path: `/accounting/process-deferred/${run.id}`,
-    });
+    const values = {
+      number,
+      type: run.type === 'income' ? 'revenue' : 'expense',
+      endDate: run.endDate,
+      count: String(errors.length),
+      errors: errors
+        .slice(0, 20)
+        .map((error) => `${error.voucher} ${error.period}: ${error.message}`)
+        .join('\n'),
+    };
+    for (const person of (await deps.administrators?.()) ?? []) {
+      await mailer.toPerson('deferredFailed', {
+        key: `${run.id}:${person.id}`,
+        referenceId: run.id,
+        userId: person.id,
+        address: person.email,
+        values,
+        path: `/accounting/process-deferred/${run.id}`,
+      });
+    }
   } catch {
     // A notice is not worth a failed run.
   }

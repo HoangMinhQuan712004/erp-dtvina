@@ -312,7 +312,7 @@ const NAMES: Record<AccountingNoticeKind, [string, string, string, string]> = {
   deferredFailed: [
     'Deferred accounting run failed',
     'A deferral run could not book some invoice rows',
-    'The person who made the run (the person of the company for the hourly job)',
+    'The system administrators (the people holding a role that skips every check), as ERPNext writes to its System Managers',
     'Inbox, and email when the person has an address. The rows that failed are tried again by the next run.',
   ],
   depreciationFailed: [

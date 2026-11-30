@@ -22,6 +22,7 @@ import {
 import { postingServiceToken } from '../accounting/posting.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
+import { userAdminServiceToken } from '../users/admin.js';
 import { NUMBERING_TIME_ZONE } from '../numbering/service.js';
 
 /**
@@ -67,6 +68,7 @@ export default class AccountingDeferredProvider extends ServiceProvider<Applicat
       booking: () => container.resolve(deferredBookingToken),
       connection: () => container.resolve(databaseManagerToken).connection(),
       mailer: () => container.resolve(accountingMailerToken),
+      administrators: () => container.resolve(userAdminServiceToken).administratorRecipients(),
     };
     this.releases.push(
       registry.add(createProcessDeferredType(processDeferredOnStep(deps))),

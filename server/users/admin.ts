@@ -134,6 +134,30 @@ export class UserAdminService {
     return ids;
   }
 
+  /**
+   * The system administrators who can be written to: enabled, not deleted, with their address. The recipients ERPNext's
+   * `get_system_managers`-style mails go to (`deferred_revenue.py:594-602` mails the System Managers).
+   */
+  async administratorRecipients(
+    connection?: DatabaseConnection,
+  ): Promise<{ id: string; email: string | null }[]> {
+    const conn = connection ?? this.database.connection();
+    const ids = [...(await this.administrators(conn))];
+    const people = await this.enabledPeople(conn, ids);
+    const live = ids.filter((id) => people.has(id) && !people.get(id)!.disabled);
+    const found: { id: string; email: string | null }[] = [];
+    for (let at = 0; at < live.length; at += 500) {
+      const rows = await conn.query
+        .selectFrom('user')
+        .select(['id', 'email'])
+        .where('id', 'in', live.slice(at, at + 500))
+        .execute<{ id: string; email: string | null }>();
+      for (const row of rows)
+        found.push({ id: row.id, email: row.email || null });
+    }
+    return found;
+  }
+
   /** Who holds an address or a username already, deleted accounts included (their identity stays reserved). */
   async holderOf(
     field: 'email' | 'username',
