@@ -1,6 +1,6 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { CircleHelp, RefreshCw, Scale } from 'lucide-react';
+import { RefreshCw, Scale } from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -19,9 +19,6 @@ import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Button } from '#components/ui/button';
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
 } from '#components/ui/popover';
 import { Skeleton } from '#components/ui/skeleton';
 import { announceDataChange } from '#hooks/use-data-changes';
@@ -448,26 +445,6 @@ export function ReconciliationPage(): ReactElement {
     }
   }
 
-  // Ctrl Enter does what the primary button does.
-  const primaryRef = useRef<() => void>(() => undefined);
-  useEffect(() => {
-    primaryRef.current = () => {
-      if (!can) return;
-      if (pairs.length) void apply();
-      else if (canPair) void pair();
-    };
-  });
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-        event.preventDefault();
-        primaryRef.current();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
-
   const { invoiceColumns, paymentColumns, invoiceCard, paymentCard } =
     useReconColumns(i18n.language);
 
@@ -519,35 +496,6 @@ export function ReconciliationPage(): ReactElement {
     value: tab,
     onChange: (value: string) => setTab(value as Tab),
   };
-  const help = (
-    <Popover>
-      <PopoverTrigger
-        render={
-          <Button
-            type='button'
-            variant='ghost'
-            size='icon'
-            className='pointer-coarse:size-11'
-            data-slot='report-help'
-            aria-label={t('accountingReconciliation.helpLabel')}
-            title={t('accountingReconciliation.helpLabel')}
-          />
-        }
-      >
-        <CircleHelp aria-hidden />
-      </PopoverTrigger>
-      <PopoverContent
-        align='start'
-        data-slot='report-reading'
-        className='w-[min(28rem,calc(100vw-2rem))] text-sm'
-      >
-        <p className='text-muted-foreground'>
-          {t('accountingReconciliation.description')}
-        </p>
-      </PopoverContent>
-    </Popover>
-  );
-
   return (
     <PageContainer data-slot='reconciliation-page'>
       <PageHeader
@@ -556,7 +504,6 @@ export function ReconciliationPage(): ReactElement {
         title={t('accountingReconciliation.title')}
         icon={Scale}
         tone='green'
-        help={help}
       />
 
       <ParamsRow
@@ -704,9 +651,6 @@ export function ReconciliationPage(): ReactElement {
                 onAmount={setAmount}
                 onNoteDate={setNoteDate}
                 onCostCenter={setPairCostCenter}
-                onRemove={(index) =>
-                  setPairs((held) => held.filter((_, at) => at !== index))
-                }
                 className='rounded-lg border bg-card p-3'
               />
             ) : (
@@ -727,8 +671,6 @@ export function ReconciliationPage(): ReactElement {
               paymentCount={pickedPayments.length}
               paymentTotal={payTotal}
               canPair={canPair}
-              pairInvoices={pairInvoices.length}
-              pairPayments={pairPayments.length}
               pairs={pairs}
               payments={payByKey}
               invoices={invByKey}
@@ -742,9 +684,6 @@ export function ReconciliationPage(): ReactElement {
               onAmount={setAmount}
               onNoteDate={setNoteDate}
               onCostCenter={setPairCostCenter}
-              onRemove={(index) =>
-                setPairs((held) => held.filter((_, at) => at !== index))
-              }
             />
           ) : null}
         </>

@@ -250,9 +250,6 @@ export const messages = {
     eyebrow: 'Unreconcile',
     title: 'Unreconcile {{number}}',
     text: 'Tick the allocations to let go of. What is let go becomes an advance again and the invoices owe it back.',
-    warnTitle: 'The unreconcile document cannot be cancelled',
-    warnText:
-      'To link them again you must reconcile again in “Reconciliation”. Check the ticked rows before you confirm.',
     pickedNone: 'Nothing selected',
     picked: 'Let go of {{count}}, total {{amount}}',
     confirm: 'Unreconcile selected',
@@ -275,9 +272,6 @@ export const messages = {
 
 export const reconciliation = {
   title: 'Reconciliation',
-  description:
-    'Match the advances and return invoices of a party against the invoices it still owes. Choosing the party reads both tables by itself.',
-  helpLabel: 'How to use',
   partyType: 'Party type',
   partyTypes: { customer: 'Customer', supplier: 'Supplier' },
   party: 'Party',
@@ -376,18 +370,13 @@ export const reconciliation = {
     phone: 'Selected {{invoices}} and {{payments}}',
   },
   pair: 'Match',
-  pairCount: 'Match {{invoices}} invoices with {{payments}} payments',
-  pairAgain: 'Match again',
   pairFailed: 'Could not match. Try again.',
-  pairsHint: 'Edit the amount if needed: at most what is unreconciled and what is owed.',
   problem: {
     zero: 'Enter an amount above 0 for at least one pair.',
     over: 'The amount is at most {{max}}.',
     frozen: 'The note date falls in a closed period. Choose another day.',
   },
-  removePair: 'Remove pair',
   apply: 'Reconcile',
-  applyAmount: 'Reconcile {{amount}}',
   applyFailed: 'Could not reconcile.',
   done: '{{count}} pairs reconciled',
   partialTitle: 'Only {{count}} pairs were reconciled; the rest was not done.',

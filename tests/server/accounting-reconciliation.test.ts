@@ -725,13 +725,14 @@ test('unreconcile releases a receipt from its invoices: the amount is an advance
   // The freed amount can be used again.
   ok(await reconcile(w, [pair(receipt, first, 1_000_000)]));
   expect(await outstandingOf(app, first)).toBe(0);
-  // The record cannot be cancelled.
+  // As ERPNext (`is_submittable`, no `on_cancel`): the record can be cancelled, and cancelling links nothing again.
   const cancel = await call(
     w.admin,
     `/documents/unreconcilePayment/records/${done.body.data!.id}/transitions/cancel`,
     send({ reason: 'test' }),
   );
-  expect(cancel.status).toBeGreaterThanOrEqual(400);
+  expect(cancel.status).toBeLessThan(300);
+  expect(await outstandingOf(app, first)).toBe(0);
 });
 
 test('two reconciles of the same invoice at once: one applies, the other is refused, the invoice never owes less than nothing', async ({

@@ -185,7 +185,6 @@ export const repostScreen = {
   voucher: '单据',
   voucherNoun: '单据',
   state: '状态',
-  pickTypeFirst: '请先选择单据类型',
   noTypes: '尚无允许重新过账的单据类型。请在会计设置的“允许重新过账的单据类型”中添加。',
   autoNote: '保存时会自动取单据：该类型从过账日期起所有已审批的单据。打开“手动添加”可自行选择。',
   autoCount: '已取 {{count}} 张单据。',

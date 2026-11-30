@@ -247,9 +247,6 @@ export const messages = {
     eyebrow: 'Gỡ đối trừ',
     title: 'Gỡ đối trừ của {{number}}',
     text: 'Chọn các khoản đã cấn cần gỡ. Khoản gỡ ra trở lại là trả trước, hoá đơn nợ lại.',
-    warnTitle: 'Chứng từ gỡ đối trừ không huỷ được',
-    warnText:
-      'Gỡ xong, muốn nối lại phải đối trừ lại ở “Đối trừ công nợ”. Kiểm kỹ các khoản đã chọn trước khi xác nhận.',
     pickedNone: 'Chưa chọn khoản nào',
     picked: 'Gỡ {{count}} khoản, tổng {{amount}}',
     confirm: 'Gỡ đã chọn',
@@ -272,9 +269,6 @@ export const messages = {
 
 export const reconciliation = {
   title: 'Đối trừ công nợ',
-  description:
-    'Ghép các khoản trả trước hoặc hoá đơn trả hàng của một đối tượng vào hoá đơn đang còn nợ. Chọn đối tượng là hai bảng tự đọc.',
-  helpLabel: 'Cách dùng',
   partyType: 'Loại đối tượng',
   partyTypes: { customer: 'Khách hàng', supplier: 'Nhà cung cấp' },
   party: 'Đối tượng',
@@ -373,19 +367,13 @@ export const reconciliation = {
     phone: 'Đã chọn {{invoices}} và {{payments}}',
   },
   pair: 'Ghép',
-  pairCount: 'Ghép {{invoices}} hoá đơn với {{payments}} thanh toán',
-  pairAgain: 'Ghép lại',
   pairFailed: 'Chưa ghép được. Thử lại.',
-  pairsHint:
-    'Sửa số ghép nếu cần: không quá số chưa cấn và số còn nợ.',
   problem: {
     zero: 'Nhập số ghép lớn hơn 0 cho ít nhất một dòng.',
     over: 'Số ghép không quá {{max}}.',
     frozen: 'Ngày giấy báo rơi vào kỳ đã khoá sổ. Chọn ngày khác.',
   },
-  removePair: 'Bỏ dòng ghép',
   apply: 'Đối trừ',
-  applyAmount: 'Đối trừ {{amount}}',
   applyFailed: 'Chưa đối trừ được.',
   done: 'Đã đối trừ {{count}} dòng',
   partialTitle: 'Mới đối trừ được {{count}} dòng, phần còn lại chưa làm.',

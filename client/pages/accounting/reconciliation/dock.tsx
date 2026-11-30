@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { CircleAlert, Landmark, Link2, Scale, Trash2 } from 'lucide-react';
+import { CircleAlert, Landmark, Link2, Scale } from 'lucide-react';
 import { type ReactElement } from 'react';
 import { cn } from 'cn';
 
@@ -39,8 +39,6 @@ export function ReconDock({
   paymentCount,
   paymentTotal,
   canPair,
-  pairInvoices,
-  pairPayments,
   pairs,
   payments,
   invoices,
@@ -54,7 +52,6 @@ export function ReconDock({
   onAmount,
   onNoteDate,
   onCostCenter,
-  onRemove,
 }: {
   readonly can: boolean;
   readonly invoiceCount: number;
@@ -63,8 +60,6 @@ export function ReconDock({
   readonly paymentTotal: number;
   /** Both lists have rows to give (a side with nothing ticked gives all of its rows, as ERPNext's Allocate). */
   readonly canPair: boolean;
-  readonly pairInvoices: number;
-  readonly pairPayments: number;
   readonly pairs: readonly Pair[];
   readonly payments: ReadonlyMap<string, PaymentRow>;
   readonly invoices: ReadonlyMap<string, InvoiceRow>;
@@ -82,13 +77,11 @@ export function ReconDock({
   readonly onAmount: (index: number, value: string) => void;
   readonly onNoteDate: (index: number, value: string) => void;
   readonly onCostCenter: (index: number, value: string) => void;
-  readonly onRemove: (index: number) => void;
 }): ReactElement {
   const { t, i18n } = useTranslation();
   const phone = usePhone();
   const money = (value: number) => formatAmount(String(value), i18n.language);
   const paired = pairs.length > 0;
-  const willApply = pairs.reduce((sum, row) => sum + row.allocatedAmount, 0);
   const picked = invoiceCount > 0 || paymentCount > 0;
 
   const problemText = (() => {
@@ -155,22 +148,25 @@ export function ReconDock({
     </span>
   );
 
+  // ERPNext keeps "Allocate" beside "Reconcile" once there is an allocation (`payment_reconciliation.js` refresh): the same
+  // button, primary until there is something to reconcile.
   const buttons = can ? (
-    paired ? (
-      <>
-        {phone ? null : (
-          <Button
-            type='button'
-            variant='secondary'
-            disabled={pairing}
-            onClick={onPair}
-            data-action='pair'
-            className='pointer-coarse:min-h-11'
-          >
-            <Link2 aria-hidden />
-            {t('accountingReconciliation.pairAgain')}
-          </Button>
-        )}
+    <>
+      {canPair || paired ? (
+        <Button
+          type='button'
+          variant={paired ? 'secondary' : 'default'}
+          aria-busy={pairing || undefined}
+          disabled={paired ? pairing : undefined}
+          onClick={onPair}
+          data-action='pair'
+          className='pointer-coarse:min-h-11'
+        >
+          <Link2 aria-hidden />
+          {t('accountingReconciliation.pair')}
+        </Button>
+      ) : null}
+      {paired ? (
         <Button
           type='button'
           aria-busy={applying || undefined}
@@ -179,36 +175,10 @@ export function ReconDock({
           className='pointer-coarse:min-h-11'
         >
           <Scale aria-hidden />
-          {willApply > 0
-            ? t('accountingReconciliation.applyAmount', {
-                amount: money(willApply),
-              })
-            : t('accountingReconciliation.apply')}
-          <kbd className='ml-1 hidden text-[11px] font-normal opacity-70 pointer-fine:inline'>
-            Ctrl Enter
-          </kbd>
+          {t('accountingReconciliation.apply')}
         </Button>
-      </>
-    ) : canPair ? (
-      <Button
-        type='button'
-        aria-busy={pairing || undefined}
-        onClick={onPair}
-        data-action='pair'
-        className='pointer-coarse:min-h-11'
-      >
-        <Link2 aria-hidden />
-        {phone
-          ? t('accountingReconciliation.pair')
-          : t('accountingReconciliation.pairCount', {
-              invoices: pairInvoices,
-              payments: pairPayments,
-            })}
-        <kbd className='ml-1 hidden text-[11px] font-normal opacity-70 pointer-fine:inline'>
-          Ctrl Enter
-        </kbd>
-      </Button>
-    ) : null
+      ) : null}
+    </>
   ) : null;
 
   return (
@@ -239,7 +209,6 @@ export function ReconDock({
           onAmount={onAmount}
           onNoteDate={onNoteDate}
           onCostCenter={onCostCenter}
-          onRemove={onRemove}
         />
       ) : null}
       {problemText && (phone || problem?.kind === 'zero') ? (
@@ -269,7 +238,6 @@ export function PairList({
   onAmount,
   onNoteDate,
   onCostCenter,
-  onRemove,
   className,
 }: {
   readonly pairs: readonly Pair[];
@@ -280,7 +248,6 @@ export function PairList({
   readonly onAmount: (index: number, value: string) => void;
   readonly onNoteDate: (index: number, value: string) => void;
   readonly onCostCenter: (index: number, value: string) => void;
-  readonly onRemove: (index: number) => void;
   readonly className?: string;
 }): ReactElement {
   const { t, i18n } = useTranslation();
@@ -292,9 +259,6 @@ export function PairList({
         className ?? 'max-h-[min(38dvh,19rem)]',
       )}
     >
-      <p className='text-xs text-muted-foreground'>
-        {t('accountingReconciliation.pairsHint')}
-      </p>
       {pairs.map((row, index) => {
         const payment = payments.get(paymentKey(row));
         const invoice = invoices.get(invoiceKey(row));
@@ -355,16 +319,6 @@ export function PairList({
                 </span>
               ) : null}
             </span>
-            <Button
-              type='button'
-              variant='ghost'
-              size='icon'
-              aria-label={t('accountingReconciliation.removePair')}
-              className='pointer-coarse:size-11'
-              onClick={() => onRemove(index)}
-            >
-              <Trash2 aria-hidden />
-            </Button>
             {isReturnSource(row.referenceType) ? (
               <span
                 data-slot='note-date'

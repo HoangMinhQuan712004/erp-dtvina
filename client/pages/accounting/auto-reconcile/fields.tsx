@@ -2,7 +2,6 @@ import { createUuid, useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Pause, Play, UserRound } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
-import { Link } from 'react-router';
 
 import { CatalogPicker, type CatalogOption } from '#components/catalog-picker';
 import {
@@ -136,11 +135,6 @@ export function AutoReconcileFields(props: ScreenFieldsProps): ReactElement {
   const saved = Boolean(recordId);
 
   // ---- The job: its progress and its log, read from the server.
-  const settings = useListData<{ data: { autoReconcilePayments?: boolean } }>(
-    approved ? 'accounting/settings' : 'documents',
-    { active: approved },
-  );
-  const enabled = settings.data?.data.autoReconcilePayments;
   // The party is polymorphic (customer, supplier, employee), so the record's refs do not name it: read its name once.
   const showParty = Boolean(values.party) && (!editing || saved);
   const partyRead = useListData<{ data: { name?: string } }>(
@@ -219,20 +213,6 @@ export function AutoReconcileFields(props: ScreenFieldsProps): ReactElement {
   const jobCard =
     saved && approved && record ? (
       <div data-slot='auto-progress' data-status={shown} className='grid min-w-0 gap-3'>
-        {enabled === false ? (
-          <p
-            data-slot='auto-disabled'
-            className='rounded-lg border border-dashed px-3 py-2.5 text-sm text-muted-foreground'
-          >
-            {t('accounting.autoReconcileScreen.disabled')}{' '}
-            <Link
-              className='font-medium text-primary hover:underline'
-              to='/settings/accounting/settings'
-            >
-              {t('accounting.autoReconcileScreen.openSettings')}
-            </Link>
-          </p>
-        ) : null}
         <div className='flex flex-wrap items-center gap-2'>
           <StatusBadge tone={AUTO_TONES[shown] ?? 'neutral'}>
             {t(`accounting.processPaymentReconciliation.options.reconciliationStatus.${shown}`, {
@@ -244,7 +224,7 @@ export function AutoReconcileFields(props: ScreenFieldsProps): ReactElement {
             <Button
               size='sm'
               className='pointer-coarse:min-h-11'
-              disabled={busy !== undefined || enabled === false}
+              disabled={busy !== undefined}
               onClick={() => void act('start')}
               data-action='auto-start'
             >

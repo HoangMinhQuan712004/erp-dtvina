@@ -1869,7 +1869,6 @@ const zhCN: AppResource = {
       ACCOUNTING_RECON_UNRECONCILE_NO_ALLOCATIONS: '没有选择要取消核销的行。',
       ACCOUNTING_RECON_UNRECONCILE_NOT_LINKED: '凭证已不再关联该发票。',
       ACCOUNTING_RECON_UNRECONCILE_FORBIDDEN: '您无权取消核销。',
-      ACCOUNTING_RECON_UNRECONCILE_NO_CANCEL: '取消核销单不能作废。',
       ...accountingControls.errors,
       ...accountingPeriod.errors,
       ...accountingDimension.errors,

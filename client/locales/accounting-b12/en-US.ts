@@ -196,7 +196,6 @@ export const repostScreen = {
   voucher: 'Voucher',
   voucherNoun: 'voucher',
   state: 'Status',
-  pickTypeFirst: 'Choose the document type first',
   noTypes:
     'No document type is allowed for reposting yet. Add some in Accounts Settings, "Document types that can be reposted".',
   autoNote:

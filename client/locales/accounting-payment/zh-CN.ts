@@ -215,9 +215,6 @@ export const messages = {
     eyebrow: '取消核销',
     title: '取消 {{number}} 的核销',
     text: '勾选要解除的核销。解除后重新变为预付款，发票重新欠款。',
-    warnTitle: '取消核销单不能作废',
-    warnText:
-      '解除后若要重新关联，只能在“往来核销”中再次核销。确认前请检查所选行。',
     pickedNone: '未选择',
     picked: '解除 {{count}} 项，合计 {{amount}}',
     confirm: '解除所选',
@@ -240,9 +237,6 @@ export const messages = {
 
 export const reconciliation = {
   title: '往来核销',
-  description:
-    '把某个往来方的预付款或退货发票，与它仍欠款的发票配对核销。选定往来方后，两张表会自动读取。',
-  helpLabel: '使用说明',
   partyType: '往来类型',
   partyTypes: { customer: '客户', supplier: '供应商' },
   party: '往来方',
@@ -334,18 +328,13 @@ export const reconciliation = {
     phone: '已选 {{invoices}} 和 {{payments}}',
   },
   pair: '配对',
-  pairCount: '配对 {{invoices}} 张发票与 {{payments}} 笔收付款',
-  pairAgain: '重新配对',
   pairFailed: '配对失败，请重试。',
-  pairsHint: '必要时修改核销额：不超过未核销额和未付额。',
   problem: {
     zero: '至少为一行填写大于 0 的核销额。',
     over: '核销额不超过 {{max}}。',
     frozen: '通知单日期落在已结账期间，请选择其他日期。',
   },
-  removePair: '删除配对行',
   apply: '核销',
-  applyAmount: '核销 {{amount}}',
   applyFailed: '核销失败。',
   done: '已核销 {{count}} 行',
   partialTitle: '只核销了 {{count}} 行，其余未处理。',

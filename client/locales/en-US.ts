@@ -1991,7 +1991,6 @@ const enUS = {
       ACCOUNTING_RECON_UNRECONCILE_NO_ALLOCATIONS: 'No row is chosen to unreconcile.',
       ACCOUNTING_RECON_UNRECONCILE_NOT_LINKED: 'The voucher is no longer linked to this invoice.',
       ACCOUNTING_RECON_UNRECONCILE_FORBIDDEN: 'You are not allowed to unreconcile.',
-      ACCOUNTING_RECON_UNRECONCILE_NO_CANCEL: 'An Unreconcile Payment cannot be cancelled.',
       ...accountingControls.errors,
       ...accountingPeriod.errors,
       ...accountingDimension.errors,

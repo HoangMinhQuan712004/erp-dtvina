@@ -25,7 +25,7 @@ import { ACCOUNTING_SUBSYSTEM } from './types.js';
 /**
  * Unreconcile Payment (Gỡ đối trừ; docs/design/accounting-fields/so-va-thanh-toan.md 6.1 and 6.2, `.agents/rules/accounting.md`
  * B7b). Like ERPNext's it is a document: a payment entry or a journal entry and the invoices it stops paying, approved once
- * (`on_submit`) and never cancelled (`on_cancel` does not exist: to pay again, reconcile again).
+ * (`on_submit`); it can be cancelled (no `on_cancel`: cancelling links nothing again; to pay again, reconcile again).
  *
  * Approving it, for each row, in the transaction of the step: the payment's reference to the invoice goes (or the journal entry
  * line stops naming it), what it had paid is unallocated again, the payment ledger rows of the voucher are made again so the
@@ -475,12 +475,8 @@ export function createUnreconcilePaymentType(
       },
     ],
     onStep: async (tx, step) => {
-      // There is no `on_cancel`: once let go, a voucher is paid again only by reconciling it again.
-      if (step.transition === 'cancel')
-        refuse(
-          'ACCOUNTING_RECON_UNRECONCILE_NO_CANCEL',
-          'An unreconcile cannot be cancelled: reconcile the voucher again.',
-        );
+      // As ERPNext (`unreconcile_payment.json` `is_submittable`, no `on_cancel`): the document can be cancelled and cancelling does
+      // nothing else; once let go, a voucher is paid again only by reconciling it again.
       if (
         step.to === 'approved' &&
         (step.transition === 'submit' || step.transition === 'approve')

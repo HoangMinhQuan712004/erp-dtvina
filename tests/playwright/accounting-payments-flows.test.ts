@@ -540,9 +540,7 @@ for (const profile of profiles) {
       await page.goto(`${applicationUrl}/sales/sales-invoices/${invoice.id}`);
       await menu(page, 'Gỡ đối trừ');
       const dialog = page.getByRole('dialog').last();
-      await expect(
-        dialog.locator('[data-slot=unreconcile-warning]'),
-      ).toContainText(/không huỷ được/u);
+      await expect(dialog.locator('[data-slot=unreconcile-warning]')).toHaveCount(0);
       // The invoice was paid by the first receipt (flow 1) and by the prepaid one (flow 2): both are listed, by the payment's number.
       await expect(dialog.locator('[data-slot=unreconcile-row]')).toHaveCount(
         2,

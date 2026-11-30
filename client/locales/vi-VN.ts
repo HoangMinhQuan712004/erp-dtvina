@@ -1986,7 +1986,6 @@ const viVN: AppResource = {
       ACCOUNTING_RECON_UNRECONCILE_NO_ALLOCATIONS: 'Chưa chọn dòng nào để bỏ đối chiếu.',
       ACCOUNTING_RECON_UNRECONCILE_NOT_LINKED: 'Chứng từ không còn gắn với hoá đơn này.',
       ACCOUNTING_RECON_UNRECONCILE_FORBIDDEN: 'Bạn không có quyền bỏ đối chiếu.',
-      ACCOUNTING_RECON_UNRECONCILE_NO_CANCEL: 'Chứng từ bỏ đối chiếu không huỷ được.',
       ...accountingControls.errors,
       ...accountingPeriod.errors,
       ...accountingDimension.errors,

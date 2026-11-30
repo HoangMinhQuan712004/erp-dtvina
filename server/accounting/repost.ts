@@ -240,9 +240,8 @@ export function createRepostPaymentLedgerType(
         required: true,
         filterable: true,
       }),
-      voucherType: choiceField(P, 'voucherType', PAYMENT_LEDGER_TYPES, {
-        required: true,
-      }),
+      // Optional as `voucher_type` of Repost Payment Ledger: blank is every type (`get_vouchers`).
+      voucherType: choiceField(P, 'voucherType', PAYMENT_LEDGER_TYPES),
       addManually: field(P, 'addManually', {
         type: 'boolean',
         default: false,
@@ -439,7 +438,7 @@ export function repostPaymentLedgerRules(deps: {
       const header = { ...(change.before ?? {}), ...change.values };
       const type = str(header.voucherType);
       const postingDate = dateText(header.postingDate);
-      if (!(PAYMENT_LEDGER_TYPES as readonly string[]).includes(type))
+      if (type && !(PAYMENT_LEDGER_TYPES as readonly string[]).includes(type))
         refuse(
           'ACCOUNTING_REPOST_PAYMENT_TYPE',
           'Only a sales invoice, purchase invoice, journal entry or payment entry has payment ledger rows.',
@@ -447,8 +446,12 @@ export function repostPaymentLedgerRules(deps: {
         );
       let rows: Record<string, unknown>[];
       if (header.addManually !== true) {
-        // `before_validate`: every approved voucher of the type dated on or after the posting date.
-        rows = await loadVouchers(context.tx, deps.registry, type, postingDate);
+        // `get_vouchers`: every approved voucher of the type (of every type when none is chosen) dated on or after the posting date.
+        rows = [];
+        for (const each of type ? [type] : PAYMENT_LEDGER_TYPES)
+          rows.push(
+            ...(await loadVouchers(context.tx, deps.registry, each, postingDate)),
+          );
         change.replaceLines('repostVouchers', rows);
       } else rows = change.lines?.repostVouchers ?? [];
       if (header.addManually === true && !change.lines?.repostVouchers) return;
@@ -456,7 +459,13 @@ export function repostPaymentLedgerRules(deps: {
       for (const [index, row] of rows.entries()) {
         const path = `lines.repostVouchers.${index}`;
         const ref = refOf(row);
-        if (ref.voucherType !== type)
+        if (
+          type
+            ? ref.voucherType !== type
+            : !(PAYMENT_LEDGER_TYPES as readonly string[]).includes(
+                ref.voucherType,
+              )
+        )
           refuse(
             'ACCOUNTING_REPOST_PAYMENT_TYPE',
             'Every voucher must be of the type chosen above.',

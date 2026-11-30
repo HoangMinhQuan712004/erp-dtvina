@@ -319,9 +319,7 @@ describe('the reconciliation tool', () => {
     );
     buttons = [...dock()!.querySelectorAll('button')];
     expect(buttons).toHaveLength(1);
-    expect(buttons[0]!.textContent).toContain(
-      'Match 1 invoices with 1 payments',
-    );
+    expect(buttons[0]!.textContent).toBe('Match');
     expect(document.querySelector('[data-action="apply"]')).toBeNull();
 
     await user.click(buttons[0]!);
@@ -339,10 +337,10 @@ describe('the reconciliation tool', () => {
     expect(
       buttons.find((b) => b.getAttribute('data-action') === 'pair')!
         .textContent,
-    ).toContain('Match again');
+    ).toBe('Match');
     expect(
       document.querySelector('[data-action="apply"]')!.textContent,
-    ).toContain('Reconcile 300');
+    ).toBe('Reconcile');
   });
 
   it('matches every row of both tables when nothing is ticked, as ERPNext does', async () => {

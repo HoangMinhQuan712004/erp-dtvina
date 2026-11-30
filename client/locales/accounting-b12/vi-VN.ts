@@ -196,7 +196,6 @@ export const repostScreen = {
   voucher: 'Chứng từ',
   voucherNoun: 'chứng từ',
   state: 'Trạng thái',
-  pickTypeFirst: 'Chọn loại chứng từ trước',
   noTypes:
     'Chưa có loại chứng từ nào được phép ghi lại sổ. Thêm loại ở Cài đặt kế toán, mục "Loại chứng từ được ghi lại sổ".',
   autoNote:

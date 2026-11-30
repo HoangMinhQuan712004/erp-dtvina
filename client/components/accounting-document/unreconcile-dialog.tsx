@@ -1,9 +1,8 @@
 import { useApiClient, useSubmission } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { CircleAlert, Unlink } from 'lucide-react';
+import { Unlink } from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
 
-import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
 import { Checkbox } from '#components/ui/checkbox';
 import { documentKindKey } from './kind-label.js';
 import { Skeleton } from '#components/ui/skeleton';
@@ -20,8 +19,8 @@ import {
 
 /**
  * "Gỡ đối trừ" (docs/design/accounting-ui.md 7.4): the amounts a payment entry or a journal entry has paid, ticked one by one
- * and let go of. It warns first that the document it makes cannot be cancelled (`ACCOUNTING_RECON_UNRECONCILE_NO_CANCEL`):
- * the only way back is to reconcile again.
+ * and let go of. As ERPNext's Unreconcile Payment (`is_submittable`, no `on_cancel`) the document it makes is cancelled like any
+ * other; cancelling it does not link the vouchers again, reconciling again does.
  */
 
 interface Linked {
@@ -271,15 +270,6 @@ function UnreconcileBody({
       }
     >
       <FormSection>
-        <Alert data-slot='unreconcile-warning'>
-          <CircleAlert />
-          <AlertTitle>
-            {t('accountingPayment.unreconcile.warnTitle')}
-          </AlertTitle>
-          <AlertDescription>
-            {t('accountingPayment.unreconcile.warnText')}
-          </AlertDescription>
-        </Alert>
         <div
           data-slot='unreconcile-list'
           className='flex min-w-0 flex-col gap-1'

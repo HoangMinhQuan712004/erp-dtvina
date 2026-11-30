@@ -106,8 +106,6 @@ export const autoReconcileScreen = {
   saveApprove: 'Lưu và duyệt',
   filters: 'Bộ lọc',
   filtersFilled: 'Đã đặt bộ lọc',
-  disabled: 'Đối trừ tự động đang tắt trong Cài đặt kế toán, nên không chạy được.',
-  openSettings: 'Mở cài đặt',
   log: 'Các cặp đã ghép',
   col: { payment: 'Phiếu thu hoặc chi', invoice: 'Hoá đơn', amount: 'Số tiền ghép', state: 'Trạng thái' },
   row: { done: 'Đã đối trừ', failed: 'Lỗi', waiting: 'Đang chờ' },

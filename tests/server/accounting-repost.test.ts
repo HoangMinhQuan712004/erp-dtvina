@@ -409,6 +409,13 @@ test('a payment ledger repost makes the payment ledger rows again from the vouch
     values: { postingDate: '2026-07-01', voucherType: 'uom' },
   });
   expect(wrong.status).toBe(400);
+  // As ERPNext, the type is optional: none loads the vouchers of every type.
+  const anyType = await create(w, 'repostPaymentLedger', {
+    values: { postingDate: '2026-07-01' },
+  });
+  expect(anyType.status).toBe(201);
+  const everyLoaded = (await knex('repost_payment_ledger_items').where('document_id', anyType.body.data.id as string)) as Row[];
+  expect(everyLoaded.map((row) => row.voucher_no)).toContain(id);
   const url = `/accounting/repostPaymentLedgers/${doc}/start`;
   expect((await anonymous(testApp, url)).status).toBe(401);
   expect((await call(w.stranger, url, send({}))).status).toBe(403);

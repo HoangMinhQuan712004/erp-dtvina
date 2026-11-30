@@ -106,8 +106,6 @@ export const autoReconcileScreen = {
   saveApprove: 'Save and approve',
   filters: 'Filters',
   filtersFilled: 'Filters set',
-  disabled: 'Automatic reconciliation is switched off in Accounting settings, so it cannot run.',
-  openSettings: 'Open settings',
   log: 'Matched pairs',
   col: { payment: 'Payment entry', invoice: 'Invoice', amount: 'Amount matched', state: 'Status' },
   row: { done: 'Reconciled', failed: 'Failed', waiting: 'Waiting' },

@@ -494,7 +494,7 @@ describe('"Lấy chứng từ còn nợ"', () => {
 // ---- Gỡ đối trừ ----
 
 describe('"Gỡ đối trừ"', () => {
-  it('warns that the document it makes cannot be cancelled, before anything is sent', async () => {
+  it('opens without a warning about cancelling, and sends nothing before the person confirms', async () => {
     await options(
       <UnreconcileDialog
         open
@@ -503,10 +503,9 @@ describe('"Gỡ đối trừ"', () => {
         voucher={{ type: 'paymentEntry', id: 'pay1', number: 'PT-2026-00001' }}
       />,
     );
-    const warning = await screen.findByText(
-      'The unreconcile document cannot be cancelled',
-    );
-    expect(warning).toBeVisible();
+    // As ERPNext's Unreconcile Payment (`is_submittable`): it can be cancelled, so there is nothing to warn about.
+    await screen.findByText('Unreconcile PT-2026-00001');
+    expect(document.querySelector('[data-slot="unreconcile-warning"]')).toBeNull();
     expect(
       calls.some(
         (call) =>

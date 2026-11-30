@@ -106,8 +106,6 @@ export const autoReconcileScreen = {
   saveApprove: '保存并审批',
   filters: '筛选条件',
   filtersFilled: '已设置筛选',
-  disabled: '会计设置中已关闭自动核销，因此无法运行。',
-  openSettings: '打开设置',
   log: '已配对的款项',
   col: { payment: '收付款单', invoice: '发票', amount: '配对金额', state: '状态' },
   row: { done: '已核销', failed: '出错', waiting: '等待中' },

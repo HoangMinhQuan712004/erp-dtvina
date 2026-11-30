@@ -92,6 +92,11 @@ export function RepostFields({
   );
   const allowed = types.data?.data.allowed ?? [];
   const byName = new Map(description.fields.map((field) => [field.name, field]));
+  // `voucher_type` of Repost Payment Ledger is optional: blank means every type of voucher (`get_vouchers`).
+  const headerTypes = (byName.get('voucherType')?.options ?? []).map((option) => ({
+    value: option.value,
+    label: t(option.title),
+  }));
   const line = description.lines.find((item) => item.key === kind.lines);
   const lineField = (name: string) =>
     line?.fields.find((field) => field.name === name);
@@ -152,7 +157,6 @@ export function RepostFields({
           <DocField
             name='voucherType'
             label={label('voucherType')}
-            required
             error={problems.voucherType}
             span={2}
             htmlFor={fieldId(idPrefix, 'voucherType')}
@@ -162,9 +166,8 @@ export function RepostFields({
                 id={fieldId(idPrefix, 'voucherType')}
                 label={label('voucherType')}
                 value={values.voucherType ?? ''}
-                options={(byName.get('voucherType')?.options ?? []).map(
-                  (option) => ({ value: option.value, label: t(option.title) }),
-                )}
+                clearable
+                options={headerTypes}
                 invalid={Boolean(problems.voucherType)}
                 onChange={(next) => set('voucherType', next)}
               />
@@ -267,12 +270,7 @@ export function RepostFields({
         addLabel={t('accounting.repostScreen.add')}
         onAdd={
           editing && rows.length < MAX_VOUCHERS
-            ? () => setRows([...rows, blankRow(rowType ?? allowed[0] ?? '')])
-            : undefined
-        }
-        addBlockedReason={
-          editing && payment && !rowType
-            ? t('accounting.repostScreen.pickTypeFirst')
+            ? () => setRows([...rows, blankRow(rowType || (payment ? '' : (allowed[0] ?? '')))])
             : undefined
         }
         onRemove={
@@ -307,7 +305,7 @@ export function RepostFields({
         renderCell={(row, column) => {
           const value = row.values;
           if (column.key === 'voucherType') {
-            if (!editing || payment)
+            if (!editing || (payment && rowType))
               return (
                 <span className='min-w-0 break-words'>
                   {value.voucherType ? typeTitle(value.voucherType) : ''}
@@ -319,10 +317,14 @@ export function RepostFields({
                 label={t(columns[0]?.header ?? '')}
                 value={value.voucherType ?? ''}
                 compact
-                options={allowed.map((type) => ({
-                  value: type,
-                  label: typeTitle(type),
-                }))}
+                options={
+                  payment
+                    ? headerTypes
+                    : allowed.map((type) => ({
+                        value: type,
+                        label: typeTitle(type),
+                      }))
+                }
                 onChange={(next) =>
                   setRows(
                     rows.map((item) =>
