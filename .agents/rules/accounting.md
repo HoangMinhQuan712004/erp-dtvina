@@ -1048,3 +1048,11 @@ Mọi thứ dùng khung có sẵn, không dựng hạ tầng mới: danh mục l
 7. **Danh sách chung** (`document-list.tsx`): thêm `cellOf` (ô tự vẽ theo trường) và nhánh `catalog` cho ô liên kết (xem `components.md`, U-B20-1).
 
 Chỗ lệch ERPNext (và lý do): (a) chỉ có loại "tài sản có sẵn" (công tắc), chưa có loại gộp, chờ B20-4; (b) `purchaseDate` còn sửa được vì chưa có chứng từ mua (B20-3); (c) điều chuyển ẩn cột không dùng theo mục đích thay vì làm xám; (d) tab Điều chuyển của thẻ chỉ liệt kê số, mục đích, giờ, trạng thái vì danh sách chứng từ không trả dòng; (e) người giữ chọn từ người dùng ứng dụng, không phải bản ghi nhân viên; (f) màu ba trạng thái khấu hao tạm chọn, chờ chủ duyệt; (g) tài khoản thanh lý tách 711 và 811 (Thông tư 99), ERPNext chỉ có một tài khoản lãi lỗ thanh lý.
+
+## U-B20-2: giao diện lịch khấu hao, thao tác thẻ, lần chạy và phân ca (2026-11-30, làm dở; máy chủ ở B20-2, B20-3)
+
+Đã xong: tab "Lịch khấu hao" trên thẻ (`assets/schedule-tab.tsx`: mỗi sổ một bảng, sửa tay dòng chỉ khi lịch nháp phương pháp `manual`, nút "Ghi khấu hao" ở dòng đến hạn, mỗi lần gửi `Idempotency-Key` qua `useAssetWrites()` trong `assets/depreciation.ts`); menu "Thao tác" của thẻ theo trạng thái (`assets/asset-actions.tsx`: Tách thẻ, Điều chuyển, Huỷ bỏ, Bán; "Khôi phục tài sản" khi đã huỷ bỏ); màn "Lần chạy khấu hao" (`depreciation-runs-page.tsx`, đọc theo trang có số, nút "Quét ngay"); màn "Phân ca khấu hao" (`shift-fields.tsx`, bảng chỉ hiện sau lần lưu đầu như ERPNext); ô `dimension1..5` trên thẻ.
+
+Khác ERPNext, có chủ ý: Tách thẻ ẩn khi SL = 1 (ERPNext vẫn hiện); ngày Huỷ bỏ mặc định hôm nay (ERPNext để trống); "Bán" mở hoá đơn bán bằng tham số `?fromAsset=<id>&sellQty=<n>` thay cho hộp mapper; không hiện id lịch trước của phân ca; một lỗi chạy nền không có mã `ACCOUNTING_ASSET_*` hiện câu chung tiếng Việt thay cho câu tiếng Anh của máy chủ.
+
+Chưa làm (việc còn lại của U-B20-2): dòng hoá đơn mua (cờ tài sản, nhóm, vị trí), nút "Tạo thẻ", dòng hoá đơn bán chọn thẻ + hai số chỉ đọc, hoá đơn bán đọc `?fromAsset&sellQty`, liên kết qua lại hoá đơn–thẻ, phiếu khấu hao đến ngày bán và phiếu huỷ bỏ ở "Liên quan" của thẻ, thông báo `depreciationFailed` mở đúng thẻ (`server/accounting/asset-depreciation.ts`, hiện còn trỏ `/accounting/assets`), test client và hai luồng Playwright `[e2e]`.
