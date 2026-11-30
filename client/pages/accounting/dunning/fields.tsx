@@ -416,7 +416,6 @@ export function DunningFields(props: ScreenFieldsProps): ReactElement {
           <LetterDialog
             open={mailing}
             onClose={() => setMailing(false)}
-            kind='dunning'
             id={recordId}
             number={textOf(record.number)}
           />

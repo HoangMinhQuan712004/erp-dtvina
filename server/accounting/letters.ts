@@ -227,27 +227,24 @@ async function paymentRequestLetter(
 }
 
 /**
- * `get_message` + `send_email` of the payment request: the saved `message` with its `{{name}}` variables filled, to `emailTo`. A request
- * that is not approved, is Outward, or is Initiated or Paid is refused as `resend_payment_email` does ("Payment Link couldn't be sent.").
+ * `resend_payment_email` of the payment request (payment_request.py:692): `send_email` mails `emailTo` the saved `subject` and the
+ * `message` with its `{{name}}` variables filled, as it stands. Nothing is typed or previewed; a request that is not approved, is
+ * Outward, or is Initiated or Paid is refused ("Payment Link couldn't be sent.").
  */
 export async function sendPaymentRequestEmail(
   deps: { readonly connection: DatabaseConnection; readonly mailer: AccountingMailer },
   id: string,
-  input: LetterInput,
+  input: { readonly key: string },
 ): Promise<LetterResult> {
   const { values, emailTo } = await paymentRequestLetter(deps.connection, id);
-  const to = recipientsOf(input.recipients, emailTo);
+  const to = recipientsOf(undefined, emailTo);
   const sent = await deps.mailer.email('paymentRequest', {
     key: `${id}:${input.key}`,
     referenceId: id,
     to,
     values,
-    ...(input.subject || values.subject
-      ? { subject: input.subject || values.subject }
-      : {}),
-    ...(input.message || values.message
-      ? { message: input.message || values.message }
-      : {}),
+    ...(values.subject ? { subject: values.subject } : {}),
+    ...(values.message ? { message: values.message } : {}),
   });
   if ('refused' in sent) return refusalOf(sent.refused);
   return { queued: sent.queued };
@@ -280,23 +277,5 @@ export async function previewDunningLetter(
     subject: content.title,
     message: content.body,
     refused: await deps.mailer.canEmail('dunningLetter'),
-  };
-}
-
-export async function previewPaymentRequestEmail(
-  deps: { readonly connection: DatabaseConnection; readonly mailer: AccountingMailer },
-  id: string,
-): Promise<LetterPreview> {
-  const { values, emailTo } = await paymentRequestLetter(deps.connection, id);
-  const content = renderAccountingNotice(
-    'paymentRequest',
-    values,
-    await deps.mailer.translator(),
-  );
-  return {
-    recipients: addressesOf(emailTo),
-    subject: values.subject || content.title,
-    message: values.message || content.body,
-    refused: await deps.mailer.canEmail('paymentRequest'),
   };
 }

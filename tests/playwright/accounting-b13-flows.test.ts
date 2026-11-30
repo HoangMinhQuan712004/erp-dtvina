@@ -174,7 +174,7 @@ test('an overdue invoice becomes an approved dunning that collects its fee and i
   await expect(dialog(page).getByText(/HDB-/u).first()).toBeVisible({ timeout: 20_000 });
 });
 
-test('the same invoice asks for a payment and the request turns into a receipt that names it', async ({ page }) => {
+test('the same invoice asks for a payment; an inward request offers the email, not a receipt (payment_request.js)', async ({ page }) => {
   await signIn(page);
   await chooseFromInvoiceMenu(page, invoice, 'Yêu cầu thanh toán');
   await expect(page).toHaveURL(/payment-requests\/new\?fromInvoice=salesInvoice:/u);
@@ -186,13 +186,12 @@ test('the same invoice asks for a payment and the request turns into a receipt t
   const record = await get(page, `documents/paymentRequest/records/${request}`);
   expect(record.status).toBe('approved');
   expect(Number(record.outstandingAmount)).toBe(2_000_000);
-  await expect(page.getByRole('button', { name: 'Tạo phiếu thu' }).first()).toBeVisible();
-  await page.getByRole('button', { name: 'Tạo phiếu thu' }).first().click();
-  await expect(page).toHaveURL(/payment-entries\/new\?fromRequest=/u);
-  await expect(dialog(page).getByText(/HDB-/u).first()).toBeVisible({ timeout: 20_000 });
+  // ERPNext shows "Create Payment Entry" for an Outward request only; an Inward one has "Resend Payment Email".
+  await expect(page.getByRole('button', { name: 'Gửi lại email' }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Tạo phiếu thu' })).toHaveCount(0);
 });
 
-test('an automatic reconciliation is saved and approved, and says it cannot run while the setting is off', async ({ page }) => {
+test('an automatic reconciliation is saved and approved; its Start button stays enabled while the setting is off', async ({ page }) => {
   await signIn(page);
   const settings = await get(page, 'accounting/settings');
   test.skip(settings.autoReconcilePayments === true, 'The setting is on: Start would run for real.');
@@ -208,6 +207,7 @@ test('an automatic reconciliation is saved and approved, and says it cannot run 
   await saveAndApprove(page);
   await expect(page).toHaveURL(/auto-reconciliations\/[0-9a-f-]{36}/u, { timeout: 20_000 });
   made.push({ type: 'processPaymentReconciliation', id: idOfUrl(page) });
-  await expect(dialog(page).locator('[data-slot=auto-disabled]')).toBeVisible({ timeout: 20_000 });
-  await expect(dialog(page).locator('[data-action=auto-start]')).toBeDisabled();
+  // As ERPNext: no banner and no greyed button when the setting is off; pressing Start is refused by the server.
+  await expect(dialog(page).locator('[data-action=auto-start]')).toBeEnabled({ timeout: 20_000 });
+  await expect(dialog(page).locator('[data-slot=auto-disabled]')).toHaveCount(0);
 });

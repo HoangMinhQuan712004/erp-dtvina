@@ -64,11 +64,10 @@ export const paymentRequestScreen = {
     text: 'Mở hoá đơn bán hoặc hoá đơn mua đã duyệt còn nợ, rồi chọn "Yêu cầu thanh toán" ở menu của hoá đơn.',
   },
   toPay: 'Còn phải thanh toán {{amount}} ₫',
-  createPayment: 'Tạo phiếu thu',
   createPaymentOut: 'Tạo phiếu chi',
   resend: 'Gửi lại email',
-  send: 'Gửi email',
-  sendNeedsAddress: 'Nhập email để gửi',
+  resent: 'Đã gửi email',
+  resendFailed: "Không gửi được email.",
   recipient: 'Người nhận và nội dung',
   noTerm: 'Không theo đợt',
   row: 'Dòng {{row}}',
@@ -78,14 +77,8 @@ export const paymentRequestScreen = {
 };
 
 export const letterDialog = {
-  dunning: {
-    kind: 'Phiếu nhắc nợ {{number}}',
-    title: 'Gửi thư nhắc nợ',
-  },
-  paymentRequest: {
-    kind: 'Yêu cầu thanh toán {{number}}',
-    title: 'Gửi email yêu cầu thanh toán',
-  },
+  kind: 'Phiếu nhắc nợ {{number}}',
+  title: 'Gửi thư nhắc nợ',
   note: 'Xem trước đúng thư mà máy chủ sẽ gửi. Thư vào hàng đợi gửi, không gửi ngay trên màn hình này.',
   to: 'Người nhận',
   toHint: 'Nhiều địa chỉ ngăn bằng dấu phẩy.',

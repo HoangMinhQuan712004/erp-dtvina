@@ -22,7 +22,6 @@ import {
 } from '../accounting/accounting-mail.js';
 import {
   previewDunningLetter,
-  previewPaymentRequestEmail,
   sendDunningLetter,
   sendPaymentRequestEmail,
 } from '../accounting/letters.js';
@@ -54,7 +53,7 @@ const Preview = z.object({
 });
 
 /**
- * "Email" of the dunning and "Resend Payment Email" of the payment request (B13 follow-up). Mounting authenticates nothing: each
+ * "Email" of the dunning (Frappe's Email dialog) and "Resend Payment Email" of the payment request (B13 follow-up). Mounting authenticates nothing: each
  * route installs `auth.required()`, asks for `view` of the record and `update` of its type (ERPNext asks for the email permission,
  * which erp2 does not have), then queues one email for each address through the notification service. Nothing is sent without a
  * channel: 400 `ACCOUNTING_MAIL_NOT_CONFIGURED`, or `ACCOUNTING_MAIL_SWITCHED_OFF` when System settings › Thông báo turned it off.
@@ -115,32 +114,6 @@ export const accountingLetterRoutes: AppApiRouteContribution<Application> =
       },
     );
 
-    router.get(
-      '/accounting/paymentRequests/:id/emailPreview',
-      auth.required(),
-      authz.middleware(),
-      describeRoute({
-        tags,
-        summary: 'Preview the email of a payment request',
-        description:
-          'What `sendEmail` would queue, without sending: `emailTo`, the subject and the message with their variables filled, and `refused` when no email can leave now. 400 `ACCOUNTING_PAYREQ_MAIL_STATE` for a request that cannot be mailed. Needs view of the request and update of its type.',
-        operationId: 'previewPaymentRequestEmail',
-        responses: { '200': dataResponse(Preview), ...errors },
-      }),
-      apiValidator('param', Id),
-      async (context) => {
-        const { id } = context.req.valid('param');
-        await may(context, 'paymentRequest', id);
-        const data = await translate(() =>
-          previewPaymentRequestEmail(
-            { connection: connection(), mailer: mailer() },
-            id,
-          ),
-        );
-        return context.json({ data });
-      },
-    );
-
     router.post(
       '/accounting/dunnings/:id/sendLetter',
       auth.required(),
@@ -178,21 +151,19 @@ export const accountingLetterRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'Email a payment request to the party',
         description:
-          "`resend_payment_email`: mails `emailTo` (or `recipients`) the subject and message of an approved, inward payment request that is not initiated or paid (400 `ACCOUNTING_PAYREQ_MAIL_STATE` otherwise, \"Payment Link couldn't be sent.\"). The message's `{{name}}` variables are filled from the request and its invoice. 400 `ACCOUNTING_MAIL_RECIPIENT`, `ACCOUNTING_MAIL_NOT_CONFIGURED`, `ACCOUNTING_MAIL_SWITCHED_OFF` as for the dunning. Needs view of the request and update of its type.",
+          "`resend_payment_email`: mails `emailTo` the saved subject and message of an approved, inward payment request that is not initiated or paid (400 `ACCOUNTING_PAYREQ_MAIL_STATE` otherwise, \"Payment Link couldn't be sent.\"), exactly as saved with the `{{name}}` variables filled from the request and its invoice. No body: nothing is typed. 400 `ACCOUNTING_MAIL_RECIPIENT`, `ACCOUNTING_MAIL_NOT_CONFIGURED`, `ACCOUNTING_MAIL_SWITCHED_OFF` as for the dunning. Needs view of the request and update of its type.",
         operationId: 'sendPaymentRequestEmail',
         responses: { '200': dataResponse(Sent), ...errors },
       }),
       apiValidator('param', Id),
-      apiValidator('json', Body),
       async (context) => {
         const { id } = context.req.valid('param');
         await may(context, 'paymentRequest', id);
-        const body = context.req.valid('json');
         const data = await translate(() =>
           sendPaymentRequestEmail(
             { connection: connection(), mailer: mailer() },
             id,
-            { ...body, key: keyOf(context) },
+            { key: keyOf(context) },
           ),
         );
         return context.json({ data });

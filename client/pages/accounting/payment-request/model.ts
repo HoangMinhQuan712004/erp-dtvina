@@ -40,22 +40,19 @@ export const REQUEST_WRITTEN = [
 ] as const;
 
 /**
- * Whether "Tạo phiếu thu" / "Tạo phiếu chi" is offered: an approved request that still has something to pay (`make_payment_entry`
- * refuses `ACCOUNTING_PAYREQ_NOTHING_TO_PAY`). ERPNext shows its Create Payment Entry button only for an Outward request that is
- * Initiated or Partially Paid; erp2 has no gateway to initiate the money, so an Inward request is paid from here as well (see the
- * accounting rules: "Khác ERPNext").
+ * Whether "Tạo phiếu chi" is offered: payment_request.js shows "Create Payment Entry" only for an Outward request that is
+ * Initiated or Partially Paid (`payment_request.js:74-77`). An Inward request is paid by the gateway, or by a payment entry made
+ * from the invoice; the request itself offers no button.
  */
 export function canMakePayment(
   documentStatus: string,
+  type: string,
   requestStatus: string,
-  outstanding: number,
 ): boolean {
   return (
     documentStatus === 'approved' &&
-    outstanding > 0 &&
-    requestStatus !== 'paid' &&
-    requestStatus !== 'cancelled' &&
-    requestStatus !== 'failed'
+    type === 'outward' &&
+    (requestStatus === 'initiated' || requestStatus === 'partiallyPaid')
   );
 }
 

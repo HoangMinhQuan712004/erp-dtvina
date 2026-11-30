@@ -64,11 +64,10 @@ export const paymentRequestScreen = {
     text: 'Open an approved sales or purchase invoice that is still owed, then choose "Payment request" from its menu.',
   },
   toPay: '{{amount}} ₫ still to pay',
-  createPayment: 'Create receipt',
   createPaymentOut: 'Create payment',
   resend: 'Resend email',
-  send: 'Send email',
-  sendNeedsAddress: 'Enter an email to send',
+  resent: 'Email Sent',
+  resendFailed: "Email couldn't be sent.",
   recipient: 'Recipient and message',
   noTerm: 'No term',
   row: 'Row {{row}}',
@@ -78,14 +77,8 @@ export const paymentRequestScreen = {
 };
 
 export const letterDialog = {
-  dunning: {
-    kind: 'Dunning {{number}}',
-    title: 'Send the dunning letter',
-  },
-  paymentRequest: {
-    kind: 'Payment request {{number}}',
-    title: 'Send the payment request email',
-  },
+  kind: 'Dunning {{number}}',
+  title: 'Send the dunning letter',
   note: 'This previews exactly what the server will send. The letter joins the sending queue; it is not sent on this screen.',
   to: 'Recipient',
   toHint: 'Separate several addresses with commas.',

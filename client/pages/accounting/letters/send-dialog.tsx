@@ -9,9 +9,6 @@ import { Input } from '#components/ui/input';
 import { Skeleton } from '#components/ui/skeleton';
 import { Textarea } from '#components/ui/textarea';
 
-/** The two letters a person can send from a B13 document: the dunning (`sendLetter`) and the payment request (`sendEmail`). */
-export type LetterKind = 'dunning' | 'paymentRequest';
-
 interface Preview {
   readonly recipients: readonly string[];
   readonly subject: string;
@@ -19,37 +16,24 @@ interface Preview {
   readonly refused: 'notConfigured' | 'switchedOff' | null;
 }
 
-const PATHS: Record<LetterKind, { root: string; preview: string; send: string }> =
-  {
-    dunning: {
-      root: 'accounting/dunnings',
-      preview: 'letterPreview',
-      send: 'sendLetter',
-    },
-    paymentRequest: {
-      root: 'accounting/paymentRequests',
-      preview: 'emailPreview',
-      send: 'sendEmail',
-    },
-  };
+const ROOT = 'accounting/dunnings';
 
 /**
- * "Gửi thư" of a dunning and "Gửi lại email" of a payment request: the Email dialog of ERPNext (the address, the subject, the
- * message), opened on what the server would send. The preview is the letter itself, written out: the person reads it, changes
+ * "Gửi thư" of a dunning: the Email dialog of Frappe's form menu (the address, the subject, the message; ERPNext's Dunning has
+ * no button of its own, `dunning.js`), opened on what the server would send. The payment request has no dialog: its "Resend
+ * Payment Email" is one click. The preview is the letter itself, written out: the person reads it, changes
  * it if they want, and sends. Nothing leaves until the button is pressed; no channel, or the notice switched off in System
  * settings, is said here and the button stays off.
  */
 function LetterDialogBody({
   open,
   onClose,
-  kind,
   id,
   number,
   onSent,
 }: {
   readonly open: boolean;
   readonly onClose: () => void;
-  readonly kind: LetterKind;
   readonly id: string;
   /** The document's number, for the dialog's head. */
   readonly number: string;
@@ -58,7 +42,6 @@ function LetterDialogBody({
   const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
-  const paths = PATHS[kind];
   const [state, setState] = useState<
     | { readonly phase: 'loading' }
     | { readonly phase: 'failed'; readonly reason: string }
@@ -75,7 +58,7 @@ function LetterDialogBody({
     let live = true;
     void api
       .request<{ data: Preview }>({
-        path: `${paths.root}/${encodeURIComponent(id)}/${paths.preview}`,
+        path: `${ROOT}/${encodeURIComponent(id)}/letterPreview`,
       })
       .then(({ data }) => {
         if (!live) return;
@@ -94,7 +77,7 @@ function LetterDialogBody({
     return () => {
       live = false;
     };
-  }, [api, id, open, paths.preview, paths.root]);
+  }, [api, id, open]);
 
   const preview = state.phase === 'ready' ? state.preview : undefined;
   const refused = preview?.refused ?? null;
@@ -104,7 +87,7 @@ function LetterDialogBody({
     setProblem('');
     try {
       const sent = await api.request<{ data: { queued: string[] } }>({
-        path: `${paths.root}/${encodeURIComponent(id)}/${paths.send}`,
+        path: `${ROOT}/${encodeURIComponent(id)}/sendLetter`,
         method: 'POST',
         json: { recipients, subject, message },
         headers: { 'Idempotency-Key': `${Date.now()}.${createUuid()}` },
@@ -135,8 +118,8 @@ function LetterDialogBody({
       open={open}
       onClose={onClose}
       size='lg'
-      kind={t(`accounting.letterDialog.${kind}.kind`, { number })}
-      title={t(`accounting.letterDialog.${kind}.title`)}
+      kind={t('accounting.letterDialog.kind', { number })}
+      title={t('accounting.letterDialog.title')}
       note={t('accounting.letterDialog.note')}
       busy={busy}
       dirty={false}

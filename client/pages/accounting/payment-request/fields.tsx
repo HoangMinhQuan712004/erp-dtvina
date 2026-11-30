@@ -1,3 +1,4 @@
+import { createUuid, useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Mail, ReceiptText } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
@@ -28,7 +29,6 @@ import { useScreenCells } from '../doc-screen/cells.js';
 import { textOf } from '../doc-screen/text.js';
 import type { ScreenFieldsProps } from '../doc-screen/types.js';
 import { useInvoiceNumbers } from '../dunning/use-invoice-numbers.js';
-import { LetterDialog } from '../letters/send-dialog.js';
 import {
   canMailRequest,
   canMakePayment,
@@ -42,7 +42,7 @@ import {
  * The form of a payment request in the order of payment_request.json: the type, the date and the mode of payment; the party and
  * the invoice it asks about (both are the invoice's, not typed); the amount; the bank account that receives; the dimensions;
  * the recipient and the message; the schedule rows it asks for. An approved request shows its state, what is still to pay, and
- * the two things to do with it: "Tạo phiếu thu" (`make_payment_entry`) and "Gửi lại email" (`resend_payment_email`).
+ * what ERPNext offers: "Tạo phiếu chi" (`make_payment_entry`, an Outward request only) and "Gửi lại email" (`resend_payment_email`, an Inward one, one press).
  */
 export function PaymentRequestFields(props: ScreenFieldsProps): ReactElement {
   const { t, i18n } = useTranslation();
@@ -72,7 +72,38 @@ export function PaymentRequestFields(props: ScreenFieldsProps): ReactElement {
   const values = draft.values;
   const { enabled: dimensionsOn } = useDimensions();
   const rows = draft.lines[REQUEST_LINES] ?? [];
-  const [mailing, setMailing] = useState(false);
+  const api = useApiClient();
+  const toaster = useToaster();
+  // `sending_email` of payment_request.js: a second press while one is on its way does nothing.
+  const [sending, setSending] = useState(false);
+
+  /** "Resend Payment Email": one press mails the saved subject and message to `emailTo` at once, then says how it went. */
+  async function resend(): Promise<void> {
+    if (sending || !recordId) return;
+    setSending(true);
+    try {
+      await api.request({
+        path: `accounting/paymentRequests/${encodeURIComponent(recordId)}/sendEmail`,
+        method: 'POST',
+        json: {},
+        headers: { 'Idempotency-Key': `${Date.now()}.${createUuid()}` },
+      });
+      toaster.show({
+        type: 'success',
+        title: t('accounting.paymentRequestScreen.resent'),
+      });
+    } catch (error) {
+      const reason = (error as { reason?: string } | null)?.reason;
+      toaster.show({
+        type: 'error',
+        title: t(`docs.errors.${reason}`, {
+          defaultValue: t('accounting.paymentRequestScreen.resendFailed'),
+        }),
+      });
+    } finally {
+      setSending(false);
+    }
+  }
 
   const saved = Boolean(recordId);
   const documentStatus = textOf(record?.status, 'draft');
@@ -118,7 +149,7 @@ export function PaymentRequestFields(props: ScreenFieldsProps): ReactElement {
           )}
         </StatusBadge>
         <span className='flex-1' />
-        {canMakePayment(documentStatus, requestStatus, outstanding) &&
+        {canMakePayment(documentStatus, type, requestStatus) &&
         canPay ? (
           <Button
             size='sm'
@@ -132,11 +163,7 @@ export function PaymentRequestFields(props: ScreenFieldsProps): ReactElement {
             nativeButton={false}
           >
             <ReceiptText aria-hidden data-icon='inline-start' />
-            {t(
-              type === 'outward'
-                ? 'accounting.paymentRequestScreen.createPaymentOut'
-                : 'accounting.paymentRequestScreen.createPayment',
-            )}
+            {t('accounting.paymentRequestScreen.createPaymentOut')}
           </Button>
         ) : null}
         {canMailRequest(documentStatus, type, requestStatus) && canUpdate ? (
@@ -144,25 +171,13 @@ export function PaymentRequestFields(props: ScreenFieldsProps): ReactElement {
             size='sm'
             variant='outline'
             className='pointer-coarse:min-h-11'
-            onClick={() => setMailing(true)}
+            disabled={sending}
+            onClick={() => void resend()}
             data-action='request-mail'
           >
             <Mail aria-hidden data-icon='inline-start' />
-            {t(
-              values.emailTo
-                ? 'accounting.paymentRequestScreen.send'
-                : 'accounting.paymentRequestScreen.sendNeedsAddress',
-            )}
+            {t('accounting.paymentRequestScreen.resend')}
           </Button>
-        ) : null}
-        {recordId ? (
-          <LetterDialog
-            open={mailing}
-            onClose={() => setMailing(false)}
-            kind='paymentRequest'
-            id={recordId}
-            number={textOf(record.number)}
-          />
         ) : null}
       </div>
     ) : null;

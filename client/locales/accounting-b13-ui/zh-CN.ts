@@ -64,11 +64,10 @@ export const paymentRequestScreen = {
     text: '打开仍有欠款的已审批销售或采购发票，然后在其菜单中选择“付款请求”。',
   },
   toPay: '仍需支付 {{amount}} ₫',
-  createPayment: '创建收款单',
   createPaymentOut: '创建付款单',
   resend: '重新发送邮件',
-  send: '发送邮件',
-  sendNeedsAddress: '输入邮箱后发送',
+  resent: '邮件已发送',
+  resendFailed: "邮件发送失败。",
   recipient: '收件人和内容',
   noTerm: '无付款期',
   row: '第 {{row}} 行',
@@ -78,14 +77,8 @@ export const paymentRequestScreen = {
 };
 
 export const letterDialog = {
-  dunning: {
-    kind: '催款单 {{number}}',
-    title: '发送催款函',
-  },
-  paymentRequest: {
-    kind: '付款请求 {{number}}',
-    title: '发送付款请求邮件',
-  },
+  kind: '催款单 {{number}}',
+  title: '发送催款函',
   note: '这里预览服务器将发送的原文。邮件进入发送队列，不会在此屏幕直接发出。',
   to: '收件人',
   toHint: '多个地址用逗号分隔。',

@@ -109,13 +109,14 @@ describe('the dunning model (U11-B13)', () => {
 });
 
 describe('the payment request model (U11-B13)', () => {
-  it('offers "Tạo phiếu thu" for an approved request with something left to pay', () => {
-    expect(canMakePayment('approved', 'requested', 100)).toBe(true);
-    expect(canMakePayment('approved', 'partiallyPaid', 40)).toBe(true);
-    expect(canMakePayment('approved', 'paid', 0)).toBe(false);
-    expect(canMakePayment('approved', 'requested', 0)).toBe(false);
-    expect(canMakePayment('draft', 'draft', 100)).toBe(false);
-    expect(canMakePayment('approved', 'cancelled', 100)).toBe(false);
+  it('offers "Tạo phiếu chi" only for an outward request that is initiated or partially paid (payment_request.js:74-77)', () => {
+    expect(canMakePayment('approved', 'outward', 'initiated')).toBe(true);
+    expect(canMakePayment('approved', 'outward', 'partiallyPaid')).toBe(true);
+    expect(canMakePayment('approved', 'outward', 'paid')).toBe(false);
+    expect(canMakePayment('approved', 'inward', 'requested')).toBe(false);
+    expect(canMakePayment('approved', 'inward', 'partiallyPaid')).toBe(false);
+    expect(canMakePayment('draft', 'outward', 'draft')).toBe(false);
+    expect(canMakePayment('approved', 'outward', 'cancelled')).toBe(false);
   });
 
   it('offers the mail only for an inward request that is not paid, initiated or cancelled', () => {
