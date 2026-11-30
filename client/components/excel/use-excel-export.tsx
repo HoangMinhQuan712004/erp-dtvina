@@ -52,6 +52,9 @@ export function useExcelExport(): {
   useEffect(() => {
     if (
       !task ||
+      // A second export in the same page (Excel, then CSV) must not download the first one again: only the task being
+      // followed is downloaded.
+      task.id !== taskId ||
       task.status !== 'completed' ||
       downloadedRef.current === task.id ||
       !open
@@ -69,7 +72,7 @@ export function useExcelExport(): {
       .catch(() =>
         toaster.show({ type: 'error', title: t('excel.errors.download') }),
       );
-  }, [api, open, t, task, toaster]);
+  }, [api, open, t, task, taskId, toaster]);
 
   const start = async (
     path: string,

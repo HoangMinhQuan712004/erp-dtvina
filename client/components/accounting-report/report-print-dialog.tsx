@@ -55,17 +55,22 @@ export function ReportPrintDialog({
   open,
   title,
   request,
+  landscape = false,
   onClose,
 }: {
   readonly open: boolean;
   readonly title: string;
   /** `report`, `filters`, `locale`, `labels`, `method` of the screen. */
   readonly request: Readonly<Record<string, unknown>>;
+  /** Opens on a landscape page (a wide table). */
+  readonly landscape?: boolean;
   readonly onClose: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
-  const [orientation, setOrientation] = useState<Orientation>('portrait');
+  const [orientation, setOrientation] = useState<Orientation>(
+    landscape ? 'landscape' : 'portrait',
+  );
   const [includeFilters, setIncludeFilters] = useState(true);
   const [pick, setPick] = useState(false);
   const [columns, setColumns] = useState<
@@ -77,7 +82,13 @@ export function ReportPrintDialog({
 
   const requestText = JSON.stringify(request);
   const picked = pick && chosen && chosen.length > 0 ? chosen : undefined;
-  const runKey = JSON.stringify([requestText, orientation, includeFilters, picked, attempt]);
+  const runKey = JSON.stringify([
+    requestText,
+    orientation,
+    includeFilters,
+    picked,
+    attempt,
+  ]);
   const view: View =
     stored?.forKey === runKey ? stored.view : { state: 'loading' };
 
@@ -104,7 +115,8 @@ export function ReportPrintDialog({
     if (!open) return undefined;
     const abort = new AbortController();
     let revoke: string | undefined;
-    const show = (next: View): void => setStored({ forKey: runKey, view: next });
+    const show = (next: View): void =>
+      setStored({ forKey: runKey, view: next });
     void (async () => {
       try {
         const queued = await api.request<{ data: Task }>({
@@ -161,7 +173,9 @@ export function ReportPrintDialog({
         show({
           state: 'failed',
           reason:
-            error instanceof ApiClientError ? (error.reason ?? undefined) : undefined,
+            error instanceof ApiClientError
+              ? (error.reason ?? undefined)
+              : undefined,
         });
       }
     })();
@@ -281,7 +295,10 @@ export function ReportPrintDialog({
               role='alert'
               className='flex h-full flex-col items-center justify-center gap-3 p-6 text-center'
             >
-              <FileTextIcon className='text-muted-foreground size-8' aria-hidden />
+              <FileTextIcon
+                className='text-muted-foreground size-8'
+                aria-hidden
+              />
               <p className='max-w-md text-sm'>
                 {t('accountingReports.output.printFailed')}
               </p>
@@ -303,7 +320,7 @@ export function ReportPrintDialog({
           </Button>
           <Button
             variant='outline'
-            data-slot='print-pdf'
+            data-slot='report-print-pdf'
             disabled={view.state !== 'ready'}
             className='pointer-coarse:min-h-11'
             onClick={() => {

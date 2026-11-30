@@ -90,7 +90,9 @@ export function ReportExportDialog({
           <Select
             items={formats}
             value={format}
-            onValueChange={(value) => setFormat(value === 'csv' ? 'csv' : 'xlsx')}
+            onValueChange={(value) =>
+              setFormat(value === 'csv' ? 'csv' : 'xlsx')
+            }
           >
             <SelectTrigger
               aria-label={t('accountingReports.output.fileFormat')}
@@ -142,7 +144,7 @@ export function ReportExportDialog({
                 value={String(quoting)}
                 onValueChange={(value) =>
                   setQuoting(
-                    (QUOTING.find((item) => String(item) === value) ?? 2),
+                    QUOTING.find((item) => String(item) === value) ?? 2,
                   )
                 }
               >

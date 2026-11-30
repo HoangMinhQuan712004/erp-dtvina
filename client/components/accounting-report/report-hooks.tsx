@@ -27,7 +27,10 @@ import {
 } from '#components/ui/dropdown-menu';
 
 import { LazyReportPrintDialog } from './lazy-report-print.js';
-import { ReportExportDialog, type ExportChoices } from './report-export-dialog.js';
+import {
+  ReportExportDialog,
+  type ExportChoices,
+} from './report-export-dialog.js';
 
 /** What a report tells the output about itself. */
 export interface ReportOutputOptions {
@@ -46,6 +49,14 @@ export interface ReportOutputOptions {
   readonly refresh?: () => void;
 }
 
+/** Wide tables (many columns) open the print view on a landscape page. */
+const LANDSCAPE = new Set([
+  'generalLedger',
+  'partyLedger',
+  'agingDetail',
+  'taxStatement',
+  'ledgerCheck',
+]);
 const LOCALES = ['vi-VN', 'en-US', 'zh-CN'] as const;
 
 /**
@@ -86,7 +97,9 @@ export function useReportExport(
         ...base,
         format: choices.format,
         includeFilters: choices.includeFilters,
-        ...(options.tree ? { includeIndentation: choices.includeIndentation } : {}),
+        ...(options.tree
+          ? { includeIndentation: choices.includeIndentation }
+          : {}),
         ...(choices.format === 'csv'
           ? {
               csv: {
@@ -98,7 +111,9 @@ export function useReportExport(
           : {}),
       },
       name,
-      choices.background ? t('accountingReports.output.backgroundStarted') : undefined,
+      choices.background
+        ? t('accountingReports.output.backgroundStarted')
+        : undefined,
     );
   };
 
@@ -145,7 +160,10 @@ export function useReportExport(
             data-slot='report-menu-template'
             className='pointer-coarse:min-h-11'
             onClick={() =>
-              templatePrint.start(options.template!.target, options.template!.title)
+              templatePrint.start(
+                options.template!.target,
+                options.template!.title,
+              )
             }
           >
             <FileTextIcon aria-hidden />
@@ -180,6 +198,7 @@ export function useReportExport(
             open
             title={name}
             request={base}
+            landscape={LANDSCAPE.has(report)}
             onClose={() => setPrinting(false)}
           />
         </Suspense>

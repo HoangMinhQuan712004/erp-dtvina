@@ -35,8 +35,20 @@ async function signIn(page: Page) {
 }
 
 const profiles = [
-  { name: '1440 mouse', width: 1440, height: 1000, touch: false, scheme: 'light' as const },
-  { name: '390 touch', width: 390, height: 844, touch: true, scheme: 'dark' as const },
+  {
+    name: '1440 mouse',
+    width: 1440,
+    height: 1000,
+    touch: false,
+    scheme: 'light' as const,
+  },
+  {
+    name: '390 touch',
+    width: 390,
+    height: 844,
+    touch: true,
+    scheme: 'dark' as const,
+  },
 ];
 
 const REPORTS = {
@@ -60,7 +72,8 @@ for (const profile of profiles) {
       isMobile: profile.touch,
       colorScheme: profile.scheme,
     });
-    const press = (locator: Locator) => (profile.touch ? locator.tap() : locator.click());
+    const press = (locator: Locator) =>
+      profile.touch ? locator.tap() : locator.click();
     const shot = async (page: Page, name: string) => {
       if (shots)
         await page.screenshot({
@@ -68,12 +81,16 @@ for (const profile of profiles) {
         });
     };
     const open = async (page: Page, key: keyof typeof REPORTS) => {
-      await page.goto(`${applicationUrl}/accounting/reports/${REPORTS[key].path}`);
+      await page.goto(
+        `${applicationUrl}/accounting/reports/${REPORTS[key].path}`,
+      );
       await expect(
         page.getByRole('heading', { name: REPORTS[key].heading }).first(),
       ).toBeVisible();
       // The menu is enabled once the filters are known.
-      await expect(page.locator('[data-slot=report-menu]')).toBeEnabled({ timeout: 60_000 });
+      await expect(page.locator('[data-slot=report-menu]')).toBeEnabled({
+        timeout: 60_000,
+      });
     };
     const menu = async (page: Page) => {
       await press(page.locator('[data-slot=report-menu]'));
@@ -116,41 +133,62 @@ for (const profile of profiles) {
       await open(page, 'ledger');
       await menu(page);
       // ERPNext's entries: Print and Export (Refresh only on a phone).
-      await expect(page.getByRole('menuitem', { name: 'In', exact: true })).toBeVisible();
-      await expect(page.getByRole('menuitem', { name: 'Xuất', exact: true })).toBeVisible();
+      await expect(
+        page.getByRole('menuitem', { name: 'In', exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('menuitem', { name: 'Xuất', exact: true }),
+      ).toBeVisible();
       await shot(page, 'menu-ledger');
       await page.keyboard.press('Escape');
 
       const excel = await exportFile(page, async (dialog) => {
         // The boxes of ERPNext's dialog: format, background, filters (no indentation: the ledger is not a tree).
-        await expect(dialog.getByText('Định dạng tệp')).toBeVisible();
-        await expect(dialog.getByText('Xuất ở chế độ nền')).toBeVisible();
-        await expect(dialog.getByText('Gồm bộ lọc')).toBeVisible();
-        await expect(dialog.getByText('Gồm thụt lề')).toHaveCount(0);
+        await expect(
+          dialog.getByText('Định dạng tệp', { exact: true }),
+        ).toBeVisible();
+        await expect(
+          dialog.getByText('Xuất ở chế độ nền', { exact: true }),
+        ).toBeVisible();
+        await expect(
+          dialog.getByText('Gồm bộ lọc', { exact: true }),
+        ).toBeVisible();
+        await expect(
+          dialog.getByText('Gồm thụt lề', { exact: true }),
+        ).toHaveCount(0);
         await shot(page, 'export-dialog-ledger');
-        await press(dialog.getByText('Gồm bộ lọc'));
+        await press(dialog.getByText('Gồm bộ lọc', { exact: true }));
       });
       expect(excel.name).toMatch(/\.xlsx$/u);
       saveTo(`ledger-${profile.width}.xlsx`, excel.bytes);
       const sheet = await lines(excel.bytes);
       // The applied filters first (in words), a blank line, then the titles.
       expect(rowText(sheet, 1)).toMatch(/^Từ ngày\|\d{2}\/\d{2}\/\d{4}/u);
-      const text = Array.from({ length: Math.min(sheet.rowCount, 12) }, (_, at) => rowText(sheet, at + 1)).join('\n');
-      expect(text).toContain('Ngày ghi sổ');
+      const text = Array.from(
+        { length: Math.min(sheet.rowCount, 12) },
+        (_, at) => rowText(sheet, at + 1),
+      ).join('\n');
+      expect(text).toContain('Ngày hạch toán');
       expect(text).not.toMatch(/\b\d{4}-\d{2}-\d{2}\b/u);
       expect(text).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}/u);
 
       const csv = await exportFile(page, async (dialog) => {
         await press(dialog.locator('[data-slot=export-format]'));
         await press(page.getByRole('option', { name: 'CSV' }));
-        await expect(dialog.getByText('Dấu phân cách CSV')).toBeVisible();
-        await expect(dialog.getByText('Dấu thập phân CSV')).toHaveCount(0);
+        await expect(
+          dialog.getByText('Dấu phân cách CSV', { exact: true }),
+        ).toBeVisible();
+        await expect(
+          dialog.getByText('Dấu thập phân CSV', { exact: true }),
+        ).toHaveCount(0);
         await dialog.locator('[data-slot=export-delimiter]').fill(';');
         await shot(page, 'export-dialog-csv');
       });
       expect(csv.name).toMatch(/\.csv$/u);
       saveTo(`ledger-${profile.width}.csv`, csv.bytes);
-      expect(csv.bytes.toString('utf8').split('\r\n')[0]).toMatch(/^"Ngày ghi sổ";"/u);
+      expect(csv.bytes.toString('utf8').split('\r\n')[0]).toMatch(
+        /^"Ngày hạch toán";"/u,
+      );
     });
 
     test('flow 2: the balance sheet is a tree: "Gồm thụt lề" indents the accounts in the file', async ({
@@ -158,8 +196,10 @@ for (const profile of profiles) {
     }) => {
       await open(page, 'balance');
       const file = await exportFile(page, async (dialog) => {
-        await expect(dialog.getByText('Gồm thụt lề')).toBeVisible();
-        await press(dialog.getByText('Gồm thụt lề'));
+        await expect(
+          dialog.getByText('Gồm thụt lề', { exact: true }),
+        ).toBeVisible();
+        await press(dialog.getByText('Gồm thụt lề', { exact: true }));
         await shot(page, 'export-dialog-balance');
       });
       saveTo(`balance-${profile.width}.xlsx`, file.bytes);
@@ -172,7 +212,9 @@ for (const profile of profiles) {
       expect(rowText(sheet, 1)).toMatch(/^Tài khoản\|/u);
     });
 
-    test('flow 3: the receivable ageing as Excel ends with a total line', async ({ page }) => {
+    test('flow 3: the receivable ageing as Excel ends with a total line', async ({
+      page,
+    }) => {
       await open(page, 'aging');
       const file = await exportFile(page, async () => undefined);
       saveTo(`aging-${profile.width}.xlsx`, file.bytes);
@@ -191,23 +233,34 @@ for (const profile of profiles) {
         const dialog = page.locator('[data-slot=report-print-dialog]');
         await expect(dialog).toBeVisible();
         await expect(
-          dialog.locator('[data-slot="print-pdf-page"][data-drawn="true"]').first(),
+          dialog
+            .locator('[data-slot="print-pdf-page"][data-drawn="true"]')
+            .first(),
         ).toBeVisible({ timeout: 120_000 });
         await shot(page, `print-${key}`);
         // The side options of ERPNext's print view.
-        await expect(dialog.getByText('Gồm bộ lọc')).toBeVisible();
-        await expect(dialog.getByText('Chọn cột')).toBeVisible();
-        await expect(dialog.locator('[data-slot=print-orientation]')).toBeVisible();
+        await expect(
+          dialog.getByText('Gồm bộ lọc', { exact: true }),
+        ).toBeVisible();
+        await expect(
+          dialog.getByText('Chọn cột', { exact: true }),
+        ).toBeVisible();
+        await expect(
+          dialog.locator('[data-slot=print-orientation]'),
+        ).toBeVisible();
         const download = page.waitForEvent('download');
-        await press(dialog.locator('[data-slot=print-pdf]'));
+        await press(dialog.locator('[data-slot=report-print-pdf]'));
         const file = await download;
         const chunks: Buffer[] = [];
-        for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
+        for await (const chunk of await file.createReadStream())
+          chunks.push(chunk as Buffer);
         const bytes = Buffer.concat(chunks);
         expect(file.suggestedFilename()).toMatch(/\.pdf$/u);
         expect(bytes.subarray(0, 5).toString('latin1')).toBe('%PDF-');
         saveTo(`print-${key}-${profile.width}.pdf`, bytes);
-        const popup = page.waitForEvent('popup', { timeout: 15_000 }).catch(() => null);
+        const popup = page
+          .waitForEvent('popup', { timeout: 15_000 })
+          .catch(() => null);
         await press(dialog.locator('[data-slot=print-now]'));
         await popup;
       });
@@ -225,20 +278,29 @@ for (const profile of profiles) {
       };
       await high(page.locator('[data-slot=report-menu]'), 'menu button');
       await menu(page);
-      await high(page.getByRole('menuitem', { name: 'In', exact: true }), 'print entry');
-      await high(page.getByRole('menuitem', { name: 'Xuất', exact: true }), 'export entry');
+      await high(
+        page.getByRole('menuitem', { name: 'In', exact: true }),
+        'print entry',
+      );
+      await high(
+        page.getByRole('menuitem', { name: 'Xuất', exact: true }),
+        'export entry',
+      );
       await press(page.getByRole('menuitem', { name: 'Xuất', exact: true }));
       const dialog = page.locator('[data-slot=report-export-dialog]');
       await high(dialog.locator('[data-slot=export-format]'), 'format');
       await high(dialog.locator('[data-slot=export-run]'), 'download');
-      await high(dialog.getByText('Gồm bộ lọc'), 'include filters row');
+      await high(
+        dialog.getByText('Gồm bộ lọc', { exact: true }),
+        'include filters row',
+      );
       await page.keyboard.press('Escape');
       await menu(page);
       await press(page.getByRole('menuitem', { name: 'In', exact: true }));
       const print = page.locator('[data-slot=report-print-dialog]');
       await high(print.locator('[data-slot=print-orientation]'), 'orientation');
       await high(print.locator('[data-slot=print-refresh]'), 'refresh');
-      await high(print.locator('[data-slot=print-pdf]'), 'pdf');
+      await high(print.locator('[data-slot=report-print-pdf]'), 'pdf');
       await high(print.locator('[data-slot=print-now]'), 'print');
     });
   });
