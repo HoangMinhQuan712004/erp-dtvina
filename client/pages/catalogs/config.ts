@@ -280,9 +280,17 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
   // warehouse.json (add-e4): a tree of places, "Tất cả kho" at the root; a group holds warehouses, a leaf holds the goods.
   warehouse: simple('warehouse', MapPinHouse, {
     tree: { parent: 'parentWarehouse', view: 'tree' },
-    columns: [{ field: 'name', sub: 'address' }, { field: 'parentWarehouse' }],
-    card: ['parentWarehouse', 'address'],
-    form: [{ rows: ['code', 'name', 'parentWarehouse', 'isGroup', 'address'] }],
+    columns: [{ field: 'name', sub: 'addressLine1' }, { field: 'parentWarehouse' }],
+    card: ['parentWarehouse', 'addressLine1', 'city'],
+    // warehouse.json "Contact" section: the email and the two phones, then the address by line; a fold, like the party's.
+    form: [
+      { rows: ['code', 'name', 'parentWarehouse', 'isGroup'] },
+      {
+        title: 'catalogForm.groups.contact',
+        fold: true,
+        rows: ['emailId', 'phoneNo', 'mobileNo', 'addressLine1', 'addressLine2', 'city', 'state', 'pin'],
+      },
+    ],
   }),
   customerGroup: simple('customerGroup', UsersRound, {
     tree: { parent: 'parentCustomerGroup', view: 'tree' },

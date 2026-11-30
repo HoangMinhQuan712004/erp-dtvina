@@ -285,7 +285,7 @@ cho hai phân hệ):
   phép so sánh "là / không là" (`in`, `notIn`).
 - **Điện thoại (dưới 640px)**: thẻ (`renderCard`): hàng đầu mã đậm và nhãn "Ngừng dùng" nếu có, ⋮ ở góc phải; hàng hai
   tên; hàng ba (chỉ khi có) các mẩu phụ mỗi mẩu một chip hay chữ riêng, không dấu "·": Mặt hàng chip nhóm, đơn vị tính,
-  loại; Khách hàng chip nhóm, khu vực, điện thoại; Kho địa chỉ một dòng. Cả thẻ là link sang ngăn.
+  loại; Khách hàng chip nhóm, khu vực, điện thoại; Kho dòng địa chỉ thứ nhất. Cả thẻ là link sang ngăn.
 - Máy tính bảng 768: vẫn là bảng; Mặt hàng và Khách hàng dùng `fitColumns` sẵn có (cắt cột rộng nhất, không dưới 96px),
   không cuộn ngang trừ khi người dùng đã kéo rộng cột.
 
@@ -301,7 +301,7 @@ danh sách vừa mở, tab Nhật ký tự thêm cuối. Danh mục chỉ khai p
   dòng giá nằm luôn trong tab Thông tin, dưới hai ô mã và tên, vì bảng giá chỉ có hai ô; tách tab chỉ thêm một lần bấm.
 - **Tab Thông tin** vẽ các ô từ khai báo loại bằng `CatalogFields` (dùng chung với form thêm mới), chia nhóm bằng
   `FormSection` của `#components/overlay` (nhóm có tiêu đề 13px và đường kẻ mảnh, hai cột từ 30rem bề rộng):
-  - năm danh mục đơn giản: một nhóm không tiêu đề (Mã, Tên; Kho thêm Địa chỉ là `Textarea` 3 dòng chiếm cả hàng);
+  - năm danh mục đơn giản: một nhóm không tiêu đề (Mã, Tên; Kho có thêm phần gập "Liên hệ và địa chỉ" gồm tám ô một dòng, data-3);
   - Mặt hàng: "Mặt hàng" (Mã, Tên), "Phân loại" (Loại; Nhóm hàng, Đơn vị tính cùng hàng), rồi một nhóm không tiêu đề
     chỉ có ô Ghi chú (`Textarea` 3 dòng), vì nhóm một ô không có tiêu đề (dialogs.md "Thẳng hàng");
   - Khách hàng: "Khách hàng" (Mã, Tên; Loại), "Phân loại" (Nhóm khách hàng, Khu vực), "Liên hệ" (Người liên hệ, Điện thoại;

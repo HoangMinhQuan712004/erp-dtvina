@@ -1,6 +1,14 @@
 /** add-e4: 仓库树、客户和供应商的开票币种、默认银行账户、网站和备注。 */
 
 export const catalogFields = {
+  emailId: '电子邮箱',
+  phoneNo: '电话',
+  mobileNo: '手机',
+  addressLine1: '地址第一行',
+  addressLine2: '地址第二行',
+  city: '城市',
+  state: '省 / 州',
+  pin: '邮政编码',
   parentWarehouse: '上级仓库',
   accountManager: '客户经理',
   defaultCurrency: '开票币种',

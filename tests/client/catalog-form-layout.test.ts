@@ -25,7 +25,9 @@ import {
 const BEFORE: Record<string, string[]> = {
   uom: ["code", "name", "wholeNumber"],
   itemGroup: ["code", "isGroup", "name", "parentItemGroup"],
-  warehouse: ["address", "code", "name"],
+  // G33 (2026-11-30): the one `address` box became the address by line and the contact (warehouse.json 132 to 195).
+  // add-e4 made the warehouse a tree (parent, group); G33 the contact and address by line.
+  warehouse: ["addressLine1", "addressLine2", "city", "code", "emailId", "isGroup", "mobileNo", "name", "parentWarehouse", "phoneNo", "pin", "state"],
   customerGroup: ["code", "defaultPriceList", "isGroup", "name", "parentCustomerGroup", "paymentTerms"],
   territory: ["code", "isGroup", "name", "parentTerritory"],
   // B19 (2026-11-30) added the two deferral switches and their months (item.json `enable_deferred_revenue`, `no_of_months`, and the expense pair).

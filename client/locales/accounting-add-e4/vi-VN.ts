@@ -1,6 +1,14 @@
 /** add-e4: cây kho, tiền tệ lập hoá đơn, tài khoản ngân hàng mặc định, website và ghi chú của khách hàng và nhà cung cấp. */
 
 export const catalogFields = {
+  emailId: 'Email',
+  phoneNo: 'Số điện thoại',
+  mobileNo: 'Số di động',
+  addressLine1: 'Địa chỉ dòng 1',
+  addressLine2: 'Địa chỉ dòng 2',
+  city: 'Thành phố',
+  state: 'Tỉnh / Bang',
+  pin: 'Mã bưu chính (PIN)',
   parentWarehouse: 'Kho cha',
   accountManager: 'Người quản lý tài khoản',
   defaultCurrency: 'Tiền tệ lập hoá đơn',

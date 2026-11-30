@@ -306,7 +306,16 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
     'stock',
     'KHO',
     {
-      address: field('address', { type: 'text', maxLength: 1000 }),
+      // warehouse.json 132 to 195 (G33): the contact (`email_id`, `phone_no`, `mobile_no`) and the address by line (`address_line_1`,
+      // `address_line_2`, `city`, `state`, `pin`), all Data of 140 characters at most, none required.
+      emailId: field('emailId', { type: 'string', maxLength: 140 }),
+      phoneNo: field('phoneNo', { type: 'string', maxLength: 140 }),
+      mobileNo: field('mobileNo', { type: 'string', maxLength: 140 }),
+      addressLine1: field('addressLine1', { type: 'string', maxLength: 140 }),
+      addressLine2: field('addressLine2', { type: 'string', maxLength: 140 }),
+      city: field('city', { type: 'string', maxLength: 140 }),
+      state: field('state', { type: 'string', maxLength: 140 }),
+      pin: field('pin', { type: 'string', maxLength: 140 }),
     },
     undefined,
     treeOf('warehouse', { blockGroupWhenUsed: true }),
