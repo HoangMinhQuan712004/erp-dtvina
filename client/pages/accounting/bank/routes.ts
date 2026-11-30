@@ -1,5 +1,5 @@
 import type { AppClientRouteDefinition } from '@nocobase/app-client/plugins';
-import { CalendarCheck, FileUp, Landmark } from 'lucide-react';
+import { ArrowLeftRight, CalendarCheck, FileUp, Landmark } from 'lucide-react';
 
 const title = 'accountingBank.recon.title';
 
@@ -83,4 +83,35 @@ export const BANK_REPORT_ROUTE: AppClientRouteDefinition = {
     import('./report-page.js').then((page) => ({
       default: page.BankReconciliationReportPage,
     })),
+};
+
+/**
+ * "Giao dịch ngân hàng" (ERPNext's Bank Transaction list), first in the Banking group: every transaction, matched or not. A row opens
+ * the drawer the reconciliation tool uses; the grant is the bank transaction type's view.
+ */
+export const BANK_TRANSACTIONS_ROUTE: AppClientRouteDefinition = {
+  name: 'accountingBankTransactions',
+  path: 'bank-transactions',
+  auth: 'required',
+  authz: {
+    resource: { type: 'composite', id: 'doc.bankTransaction' },
+    action: 'view',
+  },
+  navigation: { title: 'accountingBank.transactions.title', icon: ArrowLeftRight },
+  breadcrumb: { title: 'accountingBank.transactions.title' },
+  componentLoader: () =>
+    import('./transaction-list-page.js').then((page) => ({
+      default: page.BankTransactionListPage,
+    })),
+  children: [
+    {
+      name: 'accountingBankTransactionsRecord',
+      path: ':id',
+      presentation: { kind: 'drawer', title: 'accountingBank.drawer.title' },
+      componentLoader: () =>
+        import('./transaction-drawer.js').then((page) => ({
+          default: page.BankTransactionDrawer,
+        })),
+    },
+  ],
 };

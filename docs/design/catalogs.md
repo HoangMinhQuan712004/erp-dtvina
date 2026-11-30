@@ -711,3 +711,7 @@ chuẩn.
 
 1440, 1024, 768, 390 chạm: bảng khách hàng vừa chiều ngang hay phải cuộn (số bình luận có bị cắt ở cột Mã không); thanh
 công cụ xuống dòng gọn; vùng chạm ô lọc nhanh và ô sắp ≥ 44px; hộp "Đổi người phụ trách" trên điện thoại.
+
+## Bổ sung theo ERPNext (add-e4, 2026-11-30)
+
+Kho thành cây (kho cha, "Là nhóm"). Khách hàng và nhà cung cấp thêm Tiền tệ lập hoá đơn, Tài khoản ngân hàng của công ty, Website, Ghi chú; khách thêm Người quản lý tài khoản. Các ô ít dùng nằm trong nhóm gập "Thông tin thêm". Ô bỏ qua có lý do: Bỏ qua kiểm hạn mức (chỉ ở đơn bán), Ngôn ngữ, Phân khúc thị trường, Ngành, Quốc gia (chưa có danh mục hoặc in ấn). Chi tiết hành vi ở `.agents/rules/accounting.md` (add-e4).

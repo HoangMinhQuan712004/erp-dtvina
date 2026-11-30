@@ -720,7 +720,10 @@ const viVN: AppResource = {
   listToolbar: listToolbar.messages,
   catalogList: catalogList.messages,
   accountingReconciliation: accountingPayment.reconciliation,
-  accountingBank: accountingB15Ui.messages,
+  accountingBank: {
+    ...accountingB15Ui.messages,
+    ...accountingAddE4.bankMessages,
+  },
   financial: { ...accountingB16Ui.financial, ...accountingB16P2.financial },
   vatReturn: accountingB16P2.vatReturn,
   auditBooks: accountingB16P2.auditBooks,

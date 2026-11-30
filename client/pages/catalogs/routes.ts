@@ -24,6 +24,7 @@ import {
   BANK_CLEARANCE_ROUTE,
   BANK_REPORT_ROUTE,
   BANK_RECONCILIATION_ROUTE,
+  BANK_TRANSACTIONS_ROUTE,
   BANK_STATEMENT_ROUTE,
 } from '../accounting/bank/routes.js';
 import { AUTO_ROUTE } from '../accounting/auto-reconcile/routes.js';
@@ -201,6 +202,7 @@ function moduleRoute(module: CatalogModule): AppClientRouteDefinition {
               name: 'accountingBankWork',
               navigation: { title: 'catalogs.groups.accountingBankWork' },
               children: [
+                BANK_TRANSACTIONS_ROUTE,
                 BANK_RECONCILIATION_ROUTE,
                 BANK_STATEMENT_ROUTE,
                 BANK_CLEARANCE_ROUTE,
