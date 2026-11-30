@@ -38,7 +38,7 @@ const Row = z.record(z.string(), z.unknown());
 
 /**
  * The routes of the recurring part of the accounting module (B14): the journal entry template's "From Template", the auto repeat's
- * schedule, run log and "Create now", and the subscription's cancel, restart, force fetch, process and run log. Mounting
+ * schedule and run log, and the subscription's cancel, restart, force fetch, process and run log. Mounting
  * authenticates nothing: each route installs `auth.required()` and asks the document service for the scope of the type it works on
  * (`view` to read, `update` to act, and `create` of the entry for the template's fill).
  */
@@ -203,32 +203,6 @@ export const accountingRecurringRoutes: AppApiRouteContribution<Application> =
             documentNumber: numbers.get(String(row.documentId)) ?? null,
           })),
         });
-      },
-    );
-
-    router.post(
-      '/accounting/autoRepeats/:id/run',
-      auth.required(),
-      authz.middleware(),
-      describeRoute({
-        tags,
-        summary: 'Make the documents of an auto repeat that are due now',
-        description:
-          'The same work as the daily job for this one record: a document for each date that is due (at most 12), once for each date however often this is called. Answers how many were made, skipped and failed (a failure disables the record and tells its owner). Needs update of the record.',
-        operationId: 'runAutoRepeat',
-        responses: {
-          '200': dataResponse(z.object({ made: z.number(), failed: z.number(), skipped: z.number() })),
-          ...errors,
-        },
-      }),
-      apiValidator('param', Id),
-      async (context) => {
-        const { id } = context.req.valid('param');
-        await may(context, 'autoRepeat', 'update', id);
-        const data = await translate(() =>
-          app.container.resolve(autoRepeatServiceToken).run(id),
-        );
-        return context.json({ data });
       },
     );
 

@@ -28,10 +28,9 @@ import { dateText, flag, text } from './records.js';
  * The daily job of the auto repeat (Frappe `create_repeated_entries` and `AutoRepeat.create_documents`; docs/design/accounting-fields/
  * gd2-nhac-no-lap-lai-bao-cao.md 4.3).
  *
- * ERPNext picks every `Active` record whose `next_schedule_date` is due and makes a document only when that date is exactly today, so a
- * day the scheduler missed leaves the record stuck for good. erp2 runs in several processes, so it does not: it makes the documents of
- * every date that is due, each dated by its own date, at most {@link MAX_PER_RUN} for one record in one run (the rest the next run).
- * That is a deviation, recorded in `.agents/rules/accounting.md`.
+ * Like ERPNext it picks every `Active` record whose `next_schedule_date` has come and makes a document only when that date is exactly
+ * today (`auto_repeat.py:606`), so a day the scheduler missed leaves the record where it was. The job ticks every hour, which only
+ * matters to a run that died half way: the date is still today, so the next tick finishes it.
  *
  * One document for one record and one date, whichever process runs it, however often: the row of `autoRepeatRuns` with the unique key
  * (`autoRepeat`, `scheduleDate`) is inserted BEFORE the document is made. A process that loses the insert finds the row `created` (done)
@@ -39,7 +38,6 @@ import { dateText, flag, text } from './records.js';
  * made, found by the `autoRepeat` it carries and its date, is adopted instead of made twice).
  */
 
-export const MAX_PER_RUN = 12;
 export const CLAIM_LEASE_MS = 10 * 60_000;
 
 type Row = Record<string, unknown>;
@@ -80,13 +78,15 @@ export class AutoRepeatService {
     return (this.deps.today ?? (() => todayOf()))();
   }
 
-  /** `create_repeated_entries`: every active record that is due. Any process may call it; a record is worked on by one at a time. */
+  /**
+   * `get_auto_repeat_entries` and `create_repeated_entries`: every active record whose next date has come and whose end date has not
+   * passed it. Any process may call it; a record is worked on by one at a time.
+   */
   async sweep(today = this.today()): Promise<SweepResult> {
     const due = await this.connection.query
       .selectFrom(AUTO_REPEAT_COLLECTION)
       .select(['id', 'endDate', 'nextScheduleDate'])
       .where('repeatStatus', '=', 'active')
-      .where('disabled', '=', false)
       .where('nextScheduleDate', '<=', today)
       .execute<Row>();
     const total = { made: 0, failed: 0, skipped: 0 };
@@ -94,10 +94,7 @@ export class AutoRepeatService {
       const end = dateText(row.endDate);
       const next = dateText(row.nextScheduleDate);
       // `end_date >= next_schedule_date or end_date is null`.
-      if (end && next && end < next) {
-        await this.complete(String(row.id), today);
-        continue;
-      }
+      if (end && next && end < next) continue;
       try {
         const done = await this.run(String(row.id), today);
         total.made += done.made;
@@ -113,32 +110,29 @@ export class AutoRepeatService {
     return total;
   }
 
-  /** The record worked on until it has nothing due (or the cap); the statuses `Completed` and `Disabled` are kept up to date. */
+  /**
+   * `create_repeated_entries` for one record: a document is made only when its next date is exactly today (a day the scheduler
+   * missed leaves the date behind, as in ERPNext), then the next date is worked out and a record whose end date has passed is
+   * `Completed`.
+   */
   async run(id: string, today = this.today()): Promise<SweepResult> {
     const total = { made: 0, failed: 0, skipped: 0 };
-    for (let round = 0; round < MAX_PER_RUN; round += 1) {
-      const repeat = await this.read(id);
-      if (!repeat || flag(repeat.disabled) || repeat.repeatStatus !== 'active')
-        break;
-      const date = dateText(repeat.nextScheduleDate);
-      const end = dateText(repeat.endDate);
-      if (!date || date > today || (end && date > end)) break;
+    const repeat = await this.read(id);
+    if (!repeat) return total;
+    const date = dateText(repeat.nextScheduleDate);
+    if (date === today && !flag(repeat.disabled) && repeat.repeatStatus === 'active') {
       const schedule = await this.scheduleOf(repeat);
       const claimed = await this.claim(id, date);
-      if (claimed === 'busy') break;
-      if (claimed === 'done') {
-        // Another process (or an earlier run) made this date: move on from it, never stop on it.
-        const following = nextScheduleDate(schedule, date, today, true);
-        if (end && following > end) break;
-        await this.setNext(id, following);
-        continue;
+      if (claimed !== 'busy') {
+        // `done`: another process (or an earlier run) made this date and did not get as far as the next one: move on from it.
+        const outcome =
+          claimed === 'done'
+            ? undefined
+            : await this.make(repeat, schedule, date, today, claimed);
+        if (outcome) total[outcome.kind] += 1;
+        if (outcome?.kind !== 'failed')
+          await this.setNext(id, nextScheduleDate(schedule, date, today));
       }
-      const outcome = await this.make(repeat, schedule, date, today, claimed);
-      total[outcome.kind] += 1;
-      if (outcome.kind === 'failed') break;
-      const following = nextScheduleDate(schedule, date, today, true);
-      if (end && following > end) break;
-      await this.setNext(id, following);
     }
     // `is_completed`: the end date has passed.
     const after = await this.read(id);

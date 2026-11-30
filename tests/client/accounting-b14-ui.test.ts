@@ -62,7 +62,8 @@ describe('the B14 catalogs', () => {
 
   it('gives the auto repeat and the subscription their record tabs and actions', () => {
     expect(CATALOG_PARTS.autoRepeat?.tabs).toBeDefined();
-    expect(CATALOG_PARTS.autoRepeat?.Actions).toBeDefined();
+    // "Create now" is not in ERPNext (auto_repeat.js has only "View <doctype>").
+    expect(CATALOG_PARTS.autoRepeat?.Actions).toBeUndefined();
     expect(CATALOG_PARTS.subscription?.tabs).toBeDefined();
     expect(CATALOG_PARTS.subscription?.Actions).toBeDefined();
     expect(CATALOG_PARTS.journalEntryTemplate?.Lines).toBeDefined();
@@ -121,7 +122,8 @@ describe('the words of the recurring screens', () => {
         recurring.repeatMenu?.add,
         recurring.repeatMenu?.view,
         recurring.template?.button,
-        recurring.autoRepeat?.runNow,
+        recurring.repeatDialog?.ok,
+        recurring.repeatDialog?.created,
         recurring.runs?.runAll,
       ])
         expect(String(value)).not.toMatch(/…|\.\.\./u);

@@ -476,6 +476,22 @@ export function autoRepeatRules(deps: AutoRepeatRulesDeps): DocumentRules {
           .where('id', '=', reference)
           .execute();
     },
+    // `update_auto_repeat_id` on a new record: the rule above has no id yet on a create, so the source names its repeat here.
+    afterCreate: async ({ tx }, { id }) => {
+      const row = await tx.query
+        .selectFrom(AUTO_REPEAT_COLLECTION)
+        .select(['referenceDoctype', 'referenceDocument', 'repeatStatus', 'disabled'])
+        .where('id', '=', id)
+        .executeTakeFirst<Row>();
+      if (!row || flag(row.disabled) || row.repeatStatus === 'completed') return;
+      const collection = deps.collectionOf(String(row.referenceDoctype));
+      if (!collection) return;
+      await tx.query
+        .updateTable(collection)
+        .set({ autoRepeat: id })
+        .where('id', '=', String(row.referenceDocument))
+        .execute();
+    },
     // on_trash: the document is free again.
     beforeRemove: async (context, target) => {
       const reference = text(target.before.referenceDocument);

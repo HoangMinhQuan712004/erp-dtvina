@@ -2,8 +2,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
 // U11-B14 flows against the running application (ERPNext journal_entry_template, auto_repeat.js, subscription.js):
-//   1  A journal entry form: "Từ mẫu" picks a template and fills the account rows at once (no dialog, no warning). Then an approved journal entry's menu offers "Lặp định kỳ", which opens the
-//      auto repeat form with the entry as its source; saved, the record shows "Tạo ngay" and its tabs.
+//   1  A journal entry form: "Từ mẫu" picks a template and fills the account rows at once (no dialog, no warning). Then an approved journal entry's menu offers "Lặp định kỳ", which opens
+//      Frappe's box (frequency, start date, end date); "OK" saves the auto repeat at once and the record shows its tabs (no "Tạo ngay").
 //   2  A subscription: its "Thao tác" menu cancels it after a confirmation, and the status reads "Đã huỷ".
 // Everything it makes is marked "[e2e]" and removed or cancelled at the end. Run with APP_URL=http://127.0.0.1:13100/main
 // E2E_EMAIL=… E2E_PASSWORD=… pnpm exec playwright test tests/playwright/accounting-b14-flows.test.ts
@@ -51,7 +51,6 @@ async function write(
   );
 }
 
-const dialog = (page: Page) => page.locator('[role=dialog]').first();
 const idOfUrl = (page: Page): string =>
   new URL(page.url()).pathname.split('/').filter(Boolean).pop()!;
 
@@ -186,23 +185,37 @@ test('"Từ mẫu" fills the rows at once, and an approved entry offers "Lặp �
     .first()
     .click({ timeout: 40_000 });
   await page.getByRole('menuitem', { name: 'Lặp định kỳ' }).click();
-  await expect(page).toHaveURL(/auto-repeats\/new\?.*referenceDocument=/u);
-  await expect(page.getByText('PKT-', { exact: false }).first()).toBeVisible({
-    timeout: 20_000,
-  });
-  // The frequency is required (as in ERPNext); choose monthly.
-  await page.getByText('Chọn', { exact: true }).first().click();
+  // Frappe's box (`new_auto_repeat_prompt`): frequency (required, empty), start date (today), end date; "OK" saves at once.
+  const box = page
+    .locator('[role=dialog]')
+    .filter({ has: page.locator('[data-slot=repeat-dialog]') });
+  await expect(box).toBeVisible({ timeout: 20_000 });
+  await box.getByRole('button', { name: 'OK' }).click();
+  await expect(box.getByText('Bắt buộc nhập.')).toBeVisible();
+  await box.getByRole('combobox').click();
   await page.getByRole('option', { name: 'Hàng tháng' }).click();
-  await page.screenshot({ path: '/tmp/erp2-u11f/flow-repeat-form.png' });
-  await page.getByRole('button', { name: 'Thêm lặp lại' }).last().click();
+  if (process.env.SHOTS_DIR)
+    await page.screenshot({ path: `${process.env.SHOTS_DIR}/repeat-box.png` });
+  await box.getByRole('button', { name: 'OK' }).click();
+  await expect(box).toHaveCount(0, { timeout: 30_000 });
+  // The entry now offers "Xem lặp định kỳ" instead; the record has its tabs and no "Tạo ngay" (auto_repeat.js has none).
+  await page
+    .getByRole('button', { name: 'Thao tác khác' })
+    .first()
+    .click({ timeout: 40_000 });
+  await expect(
+    page.getByRole('menuitem', { name: 'Lặp định kỳ', exact: true }),
+  ).toHaveCount(0);
+  await page.getByRole('menuitem', { name: 'Xem lặp định kỳ' }).click();
   await expect(page).toHaveURL(/auto-repeats\/[0-9a-f-]{36}/u, {
     timeout: 30_000,
   });
   const repeat = idOfUrl(page);
   made.push({ type: 'autoRepeat', id: repeat });
-  await expect(page.getByRole('button', { name: 'Tạo ngay' })).toBeVisible({
+  await expect(page.getByRole('tab', { name: 'Lịch dự kiến' })).toBeVisible({
     timeout: 20_000,
   });
+  await expect(page.getByRole('button', { name: 'Tạo ngay' })).toHaveCount(0);
   await page.getByRole('tab', { name: 'Lịch dự kiến' }).click();
   await expect(page.getByText(/^1$/u).first()).toBeVisible({ timeout: 20_000 });
   await page.getByRole('tab', { name: 'Các lần chạy' }).click();

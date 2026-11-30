@@ -1,7 +1,6 @@
-import { createUuid, useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { CalendarClock, CircleAlert, History, Play } from 'lucide-react';
-import { useState, type ReactElement } from 'react';
+import { CalendarClock, CircleAlert, History } from 'lucide-react';
+import type { ReactElement } from 'react';
 
 import type { RecordSummaryItem } from '#components/record-page/context';
 import type { RecordPageContextValue } from '#components/record-page/context';
@@ -10,9 +9,6 @@ import type { RecordPageBundle } from '#components/record-page/model';
 import { RecordLink } from '#components/record-link';
 import { StatusBadge } from '#components/status-badge';
 import { Alert, AlertDescription } from '#components/ui/alert';
-import { Button } from '#components/ui/button';
-import { Spinner } from '#components/ui/spinner';
-import { announceDataChange } from '#hooks/use-data-changes';
 import { useListData } from '#hooks/use-list-data';
 import { usePageSearch } from '#hooks/use-page-search';
 import { dayText } from '#lib/day-text';
@@ -100,89 +96,6 @@ export function useAutoRepeatSummary(
         ]
       : []),
   ];
-}
-
-interface RunResult {
-  readonly made: number;
-  readonly failed: number;
-  readonly skipped: number;
-}
-
-/**
- * "Tạo ngay": makes the copies that are due now, the same work as the hourly job for this one record (`run`). It says in
- * words what came out: how many documents, that nothing was due yet, or that the copy failed and the repeat was switched off.
- * Shown while the repeat is running and the person may change it.
- */
-export function AutoRepeatActions({
-  page,
-}: {
-  readonly page: RecordPageContextValue;
-}): ReactElement | null {
-  const { t } = useTranslation();
-  const api = useApiClient();
-  const toaster = useToaster();
-  const [busy, setBusy] = useState(false);
-  const record = page.bundle.record;
-  if (!page.bundle.permissions.update || !runnable(record)) return null;
-  async function run(): Promise<void> {
-    setBusy(true);
-    try {
-      const { data } = await api.request<{ data: RunResult }>({
-        path: `accounting/autoRepeats/${encodeURIComponent(String(record.id))}/run`,
-        method: 'POST',
-        json: {},
-        headers: { 'Idempotency-Key': `${Date.now()}.${createUuid()}` },
-      });
-      if (data.failed > 0)
-        toaster.show({
-          type: 'error',
-          title: t('accounting.recurring.autoRepeat.runFailed'),
-          description: t('accounting.recurring.autoRepeat.runFailedText'),
-        });
-      else if (data.made > 0)
-        toaster.show({
-          type: 'success',
-          title: t('accounting.recurring.autoRepeat.runMade', {
-            count: data.made,
-          }),
-        });
-      else
-        toaster.show({
-          type: 'info',
-          title: t('accounting.recurring.autoRepeat.runNone'),
-        });
-    } catch (error) {
-      const reason = (error as { reason?: string } | null)?.reason;
-      toaster.show({
-        type: 'error',
-        title: t(`docs.errors.${reason}`, {
-          defaultValue: t('accounting.recurring.autoRepeat.runError'),
-        }),
-      });
-    } finally {
-      announceDataChange({ scopes: ['documents/autoRepeat'] });
-      page.reload();
-      setBusy(false);
-    }
-  }
-  return (
-    <Button
-      type='button'
-      variant='outline'
-      data-action='auto-repeat-run'
-      aria-busy={busy}
-      disabled={busy}
-      className='pointer-coarse:min-h-11'
-      onClick={() => void run()}
-    >
-      {busy ? (
-        <Spinner data-icon='inline-start' aria-hidden />
-      ) : (
-        <Play data-icon='inline-start' aria-hidden />
-      )}
-      {t('accounting.recurring.autoRepeat.runNow')}
-    </Button>
-  );
 }
 
 /** A day with its weekday ("Thứ ba, 01/12/2026"): what a schedule is read by. */

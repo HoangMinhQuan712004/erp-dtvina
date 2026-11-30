@@ -229,7 +229,6 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
   const listTo = `${LIST_PATH}${withoutRecordTab(search)}`;
   const problems = useFormProblems(description);
   const submission = useSubmission();
-  const repeatItems = useRepeatMenu('paymentEntry');
   const mayUnreconcile = useRouteCan({
     resource: { type: 'settings', id: 'accounting.reconciliation' },
     action: 'unreconcile',
@@ -237,6 +236,9 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
   const [edits, setEdits] = useState<Edits>();
   const [bundle, setBundle] = useState<RecordPageBundle>();
   const pageRef = useRef<RecordPageContextValue>(undefined);
+  const repeat = useRepeatMenu('paymentEntry', () =>
+    pageRef.current?.reload(),
+  );
   const dirty =
     description !== undefined &&
     edits !== undefined &&
@@ -466,7 +468,7 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
                 },
               ]
             : []),
-          ...repeatItems(record),
+          ...repeat.items(record),
         ]}
         stateActions={({ bundle: current }) =>
           current.record.status === 'approved' && !afterOpen ? (
@@ -493,6 +495,7 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
         onDiscard={() => setEdits(undefined)}
         watch={[`documents/${PAYMENT_TYPE}`]}
       />
+      {repeat.dialog}
       <PostingConfirmDialog
         open={confirm !== undefined}
         number={number}

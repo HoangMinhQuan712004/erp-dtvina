@@ -16,10 +16,10 @@ import type { LineHints } from './lines-editor.js';
 import type { CatalogKey } from './config.js';
 import { useCustomerSummary } from './customer-summary.js';
 import type { LineDraft } from './form-model.js';
+import { AccountActions } from '../accounting/accounts/account-actions.js';
 import { ItemImage } from './item-image.js';
 import {
   AUTO_REPEAT_TABS,
-  AutoRepeatActions,
   AutoRepeatLead,
   useAutoRepeatSummary,
 } from '../accounting/recurring/auto-repeat-parts.js';
@@ -168,7 +168,6 @@ export const CATALOG_PARTS: Partial<Record<CatalogKey, CatalogParts>> = {
     ),
     Lead: AutoRepeatLead,
     tabs: AUTO_REPEAT_TABS,
-    Actions: AutoRepeatActions,
     useSummary: useAutoRepeatSummary,
   },
   subscriptionPlan: {},

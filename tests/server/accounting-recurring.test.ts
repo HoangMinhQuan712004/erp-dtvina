@@ -178,6 +178,8 @@ test('the save sets the next date, the status and the default message; a source 
     nextScheduleDate({ frequency: 'monthly', startDate: `${YEAR}-01-31`, endDate: null, repeatOnDay: null, repeatOnLastDay: false, repeatOnDays: [] }, `${YEAR}-01-31`, TODAY),
   );
   expect(stored.repeatStatus).toBe('active');
+  // The source names its auto repeat the moment the record is created (`update_auto_repeat_id`).
+  expect((await row(app, 'journalEntries', source)).autoRepeat).toBe(first);
   expect(stored.message).toContain('Please find attached');
   const second = await call(w.admin, '/documents/autoRepeat/records', send({ values: { referenceDoctype: 'journalEntry', referenceDocument: source, frequency: 'monthly', startDate: `${YEAR}-01-31` } }));
   expect(second.status).toBe(400);
@@ -199,13 +201,17 @@ test('the save refuses a document type that may not repeat, a bad end date and a
   expect(await attempt({ referenceDocument: 'nope' })).toBe('ACCOUNTING_AR_REFERENCE');
 });
 
-test('the job makes a draft copy for each date that is due, dated by its own date, and links the source', async ({ app, testApp }) => {
+test('the job makes a draft copy only on the day its next date falls, dated by that date, and links the source', async ({ app, testApp }) => {
   const w = await world(app, testApp);
   const { id, source } = await repeat(app, w);
   const service = app.container.resolve(autoRepeatServiceToken);
   expect(await service.run(id, `${YEAR}-02-27`)).toEqual({ made: 0, failed: 0, skipped: 0 });
-  // Two dates are due: 28 February and 31 March (the catch-up of a day the job missed).
-  expect(await service.run(id, `${YEAR}-03-31`)).toEqual({ made: 2, failed: 0, skipped: 0 });
+  // `create_repeated_entries` (auto_repeat.py:606): 28 February is not today on 31 March, so the missed day makes nothing and stays.
+  expect(await service.run(id, `${YEAR}-03-31`)).toEqual({ made: 0, failed: 0, skipped: 0 });
+  expect(String((await row(app, 'autoRepeats', id)).nextScheduleDate).slice(0, 10)).toBe(`${YEAR}-02-28`);
+  expect(await service.run(id, `${YEAR}-02-28`)).toEqual({ made: 1, failed: 0, skipped: 0 });
+  expect(String((await row(app, 'autoRepeats', id)).nextScheduleDate).slice(0, 10)).toBe(`${YEAR}-03-31`);
+  expect(await service.run(id, `${YEAR}-03-31`)).toEqual({ made: 1, failed: 0, skipped: 0 });
   const copies = await made(app, id);
   expect(copies.map((copy) => String(copy.postingDate).slice(0, 10))).toEqual([`${YEAR}-02-28`, `${YEAR}-03-31`]);
   expect(copies.every((copy) => copy.status === 'draft')).toBe(true);
@@ -218,6 +224,15 @@ test('the job makes a draft copy for each date that is due, dated by its own dat
   // The same day again makes nothing.
   expect(await service.run(id, `${YEAR}-03-31`)).toEqual({ made: 0, failed: 0, skipped: 0 });
   expect(await made(app, id)).toHaveLength(2);
+});
+
+test('the sweep picks the active records that are due and makes the copy of those whose date is today', async ({ app, testApp }) => {
+  const w = await world(app, testApp);
+  const { id } = await repeat(app, w);
+  const service = app.container.resolve(autoRepeatServiceToken);
+  expect(await service.sweep(`${YEAR}-02-27`)).toEqual({ made: 0, failed: 0, skipped: 0 });
+  expect(await service.sweep(`${YEAR}-02-28`)).toEqual({ made: 1, failed: 0, skipped: 0 });
+  expect(await made(app, id)).toHaveLength(1);
 });
 
 test('two processes running the same day make one document for the date', async ({ app, testApp }) => {
@@ -256,8 +271,13 @@ test('the end date stops the repeat and lets the source go', async ({ app, testA
   const w = await world(app, testApp);
   const { id, source } = await repeat(app, w, { endDate: `${YEAR}-03-31` });
   await connectionOf(app).query.updateTable('autoRepeats').set({ repeatStatus: 'active', nextScheduleDate: `${YEAR}-02-28` }).where('id', '=', id).execute();
-  await app.container.resolve(autoRepeatServiceToken).run(id, `${YEAR}-04-30`);
+  const service = app.container.resolve(autoRepeatServiceToken);
+  await service.run(id, `${YEAR}-02-28`);
+  await service.run(id, `${YEAR}-03-31`);
   expect(await made(app, id)).toHaveLength(2);
+  // The date after the end date is not taken: it stays on the last one until the end date has passed, then the record is completed.
+  expect(String((await row(app, 'autoRepeats', id)).nextScheduleDate).slice(0, 10)).toBe(`${YEAR}-03-31`);
+  await service.run(id, `${YEAR}-04-30`);
   const stored = await row(app, 'autoRepeats', id);
   expect(stored.repeatStatus).toBe('completed');
   expect((await row(app, 'journalEntries', source)).autoRepeat).toBeNull();
@@ -298,29 +318,28 @@ test('the creation notice goes to the recipients through the mailer (spied)', as
   expect(email.mock.calls[0]![1]).toMatchObject({ to: ['khach@example.test'] });
 });
 
-test('the auto repeat routes: schedule and runs answer, "run" makes the due documents, and each is guarded', async ({ app, testApp }) => {
+test('the auto repeat routes: schedule and runs answer, and each is guarded', async ({ app, testApp }) => {
   const w = await world(app, testApp);
   const { id } = await repeat(app, w, { endDate: `${YEAR}-05-31` });
   await connectionOf(app).query.updateTable('autoRepeats').set({ repeatStatus: 'active', nextScheduleDate: `${YEAR}-02-28` }).where('id', '=', id).execute();
   const schedule = await call(w.admin, `/accounting/autoRepeats/${id}/schedule`);
   expect(schedule.status).toBe(200);
   expect(schedule.body.data.map((item: Row) => item.scheduledDate)).toEqual([`${YEAR}-02-28`, `${YEAR}-03-31`, `${YEAR}-04-30`, `${YEAR}-05-31`]);
-  // `run` uses the real today: it makes every date up to it, within the cap.
-  const run = await call(w.admin, `/accounting/autoRepeats/${id}/run`, send(undefined));
-  expect(run.status).toBe(200);
-  expect(run.body.data.made).toBeGreaterThan(0);
+  await app.container.resolve(autoRepeatServiceToken).run(id, `${YEAR}-02-28`);
   const runs = await call(w.admin, `/accounting/autoRepeats/${id}/runs`);
   expect(runs.status).toBe(200);
-  expect(runs.body.data.length).toBe(run.body.data.made);
+  expect(runs.body.data.length).toBe(1);
   // Each made document comes with its type and number, so the run tab can name and open it.
   for (const item of runs.body.data as Row[]) {
     expect(item.documentType).toBe('journalEntry');
     expect(typeof item.documentNumber === 'string' || item.documentNumber === null).toBe(true);
     expect(item.documentId).toBeTruthy();
   }
-  for (const [url, post] of [[`/accounting/autoRepeats/${id}/schedule`, false], [`/accounting/autoRepeats/${id}/runs`, false], [`/accounting/autoRepeats/${id}/run`, true]] as const) {
+  // "Create now" is not in ERPNext: there is no such route.
+  expect((await call(w.admin, `/accounting/autoRepeats/${id}/run`, send(undefined))).status).toBe(404);
+  for (const url of [`/accounting/autoRepeats/${id}/schedule`, `/accounting/autoRepeats/${id}/runs`]) {
     expect((await anonymous(testApp, url)).status).toBe(401);
-    expect((await call(w.stranger, url, post ? send(undefined) : undefined)).status).toBe(403);
+    expect((await call(w.stranger, url)).status).toBe(403);
   }
   expect((await call(w.admin, '/accounting/autoRepeats/nope/schedule')).status).toBe(404);
 });
