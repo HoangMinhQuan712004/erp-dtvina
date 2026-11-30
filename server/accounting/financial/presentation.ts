@@ -1,15 +1,20 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
+import { companyToday } from '../company-today.js';
+import type { DocumentRegistry } from '../../documents/registry.js';
+import { nodesOf, tableOf } from '../budget-actual.js';
+import { PROJECT_TYPE } from '../dimension-types.js';
+import { readDimensions } from '../dimensions.js';
 import { getExchangeRate, readCurrency } from '../fx.js';
-import { labelsOf } from '../reports/analysis-b16.js';
 import { precisionOf, roundTo } from '../posting-math.js';
 import {
-  GL,
   ReportError,
   rowsOf,
+  snake,
   str,
   type ReportContext,
 } from '../reports/shared.js';
+import { loadFiscalYears, periodList } from './periods.js';
 import type {
   Column,
   StatementFilters,
@@ -22,14 +27,11 @@ import type {
  * and `financial_statements.py`): "Currency" (`presentation_currency`) and "Group by Dimension" (`group_by_dimension`). Neither
  * applies to a report made from a template (`depends_on: "eval: !doc.report_template"`), which keeps answering them in `unsupported`.
  *
- * Presentation currency (`utils.py:convert_to_presentation_currency`, `get_currency`): every amount is converted at the rate of
- * the last day of the report, as one number for the whole statement (`report_date` is the end date, not the day of each line).
- * ERPNext converts each ledger line and rounds the sums; this multiplies the figures of the statement, so a cent may differ.
- *
- * Group by dimension (`financial_statements.py:get_dimension_period_list`, :36-140): the columns become the product of the values
- * of the dimension and the periods, "<value> - <period>", the values in name order; a value the person picked in the same filter
- * narrows them. ERPNext lists every record of the dimension's catalog; here the values are those a ledger line of the company holds
- * (an empty column would say nothing). The opening and closing balance of the cash flow is left out (`cash_flow.py:151`).
+ * Presentation currency (`utils.py:convert_to_presentation_currency`, `get_currency`): every ledger line the statement reads is converted at
+ * the rate of the last day of the report (`report_date` is the end date, not the day of each line) before it is added; see {@link
+ * withPresentation} and `readBalances`. Group by dimension (`financial_statements.py:get_dimension_period_list`, :36-140): the columns
+ * become the product of the values of the dimension and the periods, "<value> - <period>"; the values are those of the dimension's
+ * catalog ({@link valuesOf}). The opening and closing balance of the cash flow is left out (`cash_flow.py:151`).
  */
 export const DIMENSION_GROUPS = [
   'costCenter',
@@ -42,36 +44,66 @@ export const DIMENSION_GROUPS = [
 ] as const;
 export type DimensionGroup = (typeof DIMENSION_GROUPS)[number];
 
-const COLUMN_OF: Record<DimensionGroup, string> = {
-  costCenter: 'cost_center',
-  project: 'project',
-  dimension1: 'dimension1',
-  dimension2: 'dimension2',
-  dimension3: 'dimension3',
-  dimension4: 'dimension4',
-  dimension5: 'dimension5',
-};
+interface Value {
+  readonly id: string;
+  readonly name: string;
+}
 
-/** The values of the dimension the ledger holds, in name order, narrowed to the ones chosen in the same filter. */
+/**
+ * The values of the grouping dimension: the records of its catalog, not the values the ledger holds (`financial_statements.py:
+ * get_dimension_values`, :31-72): a tree lists its leaves only (`is_group == 0`), a value the person picked in the same filter narrows
+ * them (a tree takes the records below it too, `get_dimension_with_children`), in name order. A disabled record stays in, as
+ * ERPNext's note says. The company filter has nothing to do here: the application keeps the books of one company.
+ */
 async function valuesOf(
   ctx: ReportContext,
+  connection: DatabaseConnection,
+  registry: DocumentRegistry,
   group: DimensionGroup,
   filters: StatementFilters,
-): Promise<string[]> {
-  const column = COLUMN_OF[group];
+): Promise<Value[]> {
   const chosen: readonly string[] | undefined =
-    group === 'costCenter'
-      ? filters.costCenters
-      : group === 'project'
-        ? filters.projects
-        : filters[group];
-  const query = ctx
-    .knex(GL)
-    .distinct(column)
-    .whereNotNull(column)
-    .orderBy(column);
-  if (chosen?.length) query.whereIn(column, [...chosen]);
-  return (await rowsOf(query)).map((row) => str(row[column]));
+    group === 'costCenter' || group === 'project'
+      ? group === 'costCenter'
+        ? filters.costCenters
+        : filters.projects
+      : filters[group];
+  let catalog: string | undefined;
+  if (group === 'costCenter') catalog = 'costCenter';
+  else if (group === 'project') catalog = PROJECT_TYPE;
+  else {
+    const slot = Number(group.slice('dimension'.length));
+    catalog = (await readDimensions(connection)).find(
+      (entry) => entry.slot === slot,
+    )?.documentType;
+  }
+  const type = catalog ? registry.get(catalog) : undefined;
+  if (!type) return [];
+  const table = await tableOf(connection, type.collection);
+  const query = ctx.knex(table).select('id', 'name').orderBy('name');
+  if (type.tree) {
+    const flag = snake(type.tree.groupField);
+    query.where(flag, false);
+    if (chosen?.length) {
+      const nodes = await nodesOf(
+        ctx.knex,
+        { table, group: flag },
+        [...chosen],
+      );
+      const spans = [...nodes.values()];
+      if (!spans.length) return [];
+      query.where(function () {
+        for (const span of spans)
+          this.orWhere(function () {
+            this.where('lft', '>=', span.lft).andWhere('rgt', '<=', span.rgt);
+          });
+      });
+    }
+  } else if (chosen?.length) query.whereIn('id', [...chosen]);
+  return (await rowsOf(query)).map((row) => ({
+    id: str(row.id),
+    name: str(row.name ?? row.id),
+  }));
 }
 
 const slug = (value: string): string =>
@@ -85,11 +117,14 @@ type Statement = (filters: StatementFilters) => Promise<StatementResult>;
 /** One statement for each value of the dimension, side by side. */
 export async function groupedByDimension(
   ctx: ReportContext,
+  connection: DatabaseConnection,
+  registry: DocumentRegistry,
   group: DimensionGroup,
   filters: StatementFilters,
   run: Statement,
 ): Promise<StatementResult> {
-  const values = await valuesOf(ctx, group, filters);
+  const found = await valuesOf(ctx, connection, registry, group, filters);
+  const values = found.map((value) => value.id);
   const base: StatementFilters = {
     ...filters,
     groupByDimension: undefined,
@@ -97,12 +132,8 @@ export async function groupedByDimension(
       ? { showOpeningAndClosingBalance: false }
       : {}),
   };
-  // A cost centre or a project is named by its name, as ERPNext names the value (`dimension_value` is the record's name).
-  const valueNames = await labelsOf(
-    ctx,
-    group === 'costCenter' || group === 'project' ? group : 'dimension1',
-    values,
-  );
+  // A value is named by its record's name, as ERPNext names it (`dimension_value` is the record's name).
+  const valueNames = new Map(found.map((value) => [value.id, value.name]));
   const parts: { value: string; result: StatementResult }[] = [];
   for (const value of values) {
     const narrowed: StatementFilters =
@@ -187,48 +218,35 @@ export async function groupedByDimension(
   };
 }
 
-/** The statement in another currency: every figure times the rate of its last day (ERPNext `convert`: `value * rate`). */
-export async function presentedIn(
+/**
+ * The context of a statement in another currency (`utils.py:get_currency` and `convert`): one rate for the whole report, the one of
+ * its last day (`report_date`), taken as the rate from the presentation currency to the company's (`get_rate_as_at(date, from_=
+ * presentation, to=company)`, `value / rate`). The statements multiply each ledger line they read (`readBalances`), so the sums and
+ * the groups above them are sums of converted lines. A missing rate is an error (`throw_missing_exchange_rate`).
+ */
+export async function withPresentation(
   connection: DatabaseConnection,
-  result: StatementResult,
-  currency: string,
-): Promise<StatementResult> {
-  if (!currency || currency === result.currency) return result;
-  const last = result.columns[result.columns.length - 1];
-  const day = last?.to;
-  const rate = day
-    ? await getExchangeRate(connection, result.currency, currency, day)
-    : 0;
+  ctx: ReportContext,
+  filters: StatementFilters,
+): Promise<ReportContext> {
+  const code = filters.presentationCurrency;
+  if (!code) return ctx;
+  const company = str(
+    (await rowsOf(ctx.knex('companies').select('default_currency').limit(1)))[0]
+      ?.default_currency ?? 'VND',
+  );
+  if (code === company) return ctx;
+  const years = await loadFiscalYears(ctx);
+  const periods = periodList(years, filters, companyToday());
+  const day = periods[periods.length - 1]?.to;
+  const rate = day ? await getExchangeRate(connection, code, company, day) : 0;
   if (!rate)
     throw new ReportError(
       'ACCOUNTING_REPORT_EXCHANGE_RATE_MISSING',
-      `Unable to find exchange rate from ${result.currency} to ${currency} for ${day ?? 'the report date'}. Please create a Currency Exchange record manually.`,
+      `Unable to find exchange rate from ${code} to ${company} for ${day ?? 'the report date'}. Please create a Currency Exchange record manually.`,
       400,
       'presentationCurrency',
     );
-  const precision = (await readCurrency(connection, currency))?.precision ?? 2;
-  const convert = (value: number | null): number | null =>
-    value === null ? null : roundTo(value * rate, precision);
-  return {
-    ...result,
-    currency,
-    rows: result.rows.map((row) => ({
-      ...row,
-      values: Object.fromEntries(
-        Object.entries(row.values).map(([key, value]) => [key, convert(value)]),
-      ),
-      total: convert(row.total),
-    })),
-    summary: result.summary.map((card) => ({
-      ...card,
-      value: convert(card.value) ?? 0,
-    })),
-    chart: {
-      ...result.chart,
-      datasets: result.chart.datasets.map((set) => ({
-        ...set,
-        values: set.values.map(convert),
-      })),
-    },
-  };
+  const precision = (await readCurrency(connection, code))?.precision ?? 2;
+  return { ...ctx, presentation: { currency: code, rate: 1 / rate, precision } };
 }

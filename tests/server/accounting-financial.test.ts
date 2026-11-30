@@ -1045,9 +1045,28 @@ test('the statements take "Currency" and "Group by Dimension" as ERPNext does (F
   const plain = await ok(w.plain, 'profitAndLoss', FISCAL);
   const grouped = await ok(w.plain, 'profitAndLoss', { ...FISCAL, groupByDimension: 'costCenter' });
   // The columns are the values times the periods, "<value> - <period>", in name order (financial_statements.py:get_dimension_period_list).
-  expect(grouped.columns).toHaveLength(2);
   expect(grouped.columns.every((c: { label: string; dimension?: string }) => c.label.startsWith(`${c.dimension} - `))).toBe(true);
   expect(grouped.unsupported).toEqual([]);
+  // The values are the records of the catalog (`get_dimension_values`), not the values the ledger holds: a leaf with no line has its
+  // column, a group has none, and the columns come in name order.
+  const mine = (data: { columns: { label: string }[] }) =>
+    data.columns.filter((c) => c.label.startsWith('[e2e]')).map((c) => c.label);
+  expect(mine(grouped)).toHaveLength(2);
+  const west = await centre('[e2e] Tây');
+  const catalog = await ok(w.plain, 'profitAndLoss', { ...FISCAL, groupByDimension: 'costCenter' });
+  expect(mine(catalog)).toHaveLength(3);
+  expect(catalog.columns.some((c: { dimension?: string }) => c.dimension === root.id)).toBe(false);
+  const names = catalog.columns.map((c: { dimension?: string }) => c.dimension as string);
+  expect(names).toEqual([...names].sort());
+  const empty = catalog.rows.find((row: { kind: string; label: string }) => row.kind === 'total' && row.label === 'Total Income (Credit)');
+  const westKey = catalog.columns.find((c: { dimension?: string }) => c.dimension === '[e2e] Tây').key as string;
+  expect(empty.values[westKey] ?? 0).toBe(0);
+  // A value the person picked narrows them, and a group picked brings the leaves below it.
+  const narrowed = await ok(w.plain, 'profitAndLoss', { ...FISCAL, groupByDimension: 'costCenter', costCenters: [north] });
+  expect(narrowed.columns.map((c: { dimension?: string }) => c.dimension)).toEqual(['[e2e] Bắc']);
+  const below = await ok(w.plain, 'profitAndLoss', { ...FISCAL, groupByDimension: 'costCenter', costCenters: [root.id] });
+  expect(mine(below)).toHaveLength(3);
+  expect(west).toBeTruthy();
   const income = (data: { rows: { kind: string; label: string; total: number | null }[] }) =>
     data.rows.find((row) => row.kind === 'total' && row.label === 'Total Income (Credit)');
   expect(income(grouped)?.total).toBe(income(plain)?.total);
@@ -1074,4 +1093,9 @@ test('the statements take "Currency" and "Group by Dimension" as ERPNext does (F
   const dollars = await ok(w.plain, 'profitAndLoss', { ...FISCAL, presentationCurrency: 'USD' });
   expect(dollars.currency).toBe('USD');
   expect(income(dollars)?.total).toBeCloseTo((income(plain)?.total ?? 0) / 25_000, 2);
+  // Each ledger line is converted before it is added (`convert_to_presentation_currency`): the figures of the group above are the
+  // sum of the lines below it, and the grouped columns still add up to the whole in the other currency.
+  const dollarsByCentre = await ok(w.plain, 'profitAndLoss', { ...FISCAL, groupByDimension: 'costCenter', presentationCurrency: 'USD' });
+  expect(dollarsByCentre.currency).toBe('USD');
+  expect(income(dollarsByCentre)?.total).toBeCloseTo(income(dollars)?.total ?? 0, 2);
 });

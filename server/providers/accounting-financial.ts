@@ -49,6 +49,7 @@ export default class AccountingFinancialProvider extends ServiceProvider<Applica
         new ReportRunService(
           () => container.resolve(databaseManagerToken).connection(),
           () => container.resolve(reportSourceRegistryToken),
+          () => container.resolve(documentRegistryToken),
         ),
     );
   }

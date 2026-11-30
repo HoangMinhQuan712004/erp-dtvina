@@ -43,6 +43,14 @@ export class ReportError extends Error {
 export interface ReportContext {
   readonly knex: Knex;
   readonly dialect: string;
+  /**
+   * The three financial statements only: the "Currency" filter (`presentation_currency`). `rate` is the multiplier of an amount in
+   * the company currency, taken on the last day of the report (ERPNext `utils.py:get_currency`, `convert`); the statements apply it
+   * to each ledger line they read (`convert_to_presentation_currency`).
+   */
+  readonly presentation?:
+    | { readonly currency: string; readonly rate: number; readonly precision: number }
+    | undefined;
 }
 
 export async function reportContext(

@@ -8,6 +8,8 @@ import {
 } from '@nocobase/service-provider';
 import type { Knex } from 'knex';
 
+import type { DocumentRegistry } from '../../documents/registry.js';
+
 import {
   ReportError,
   reportContext,
@@ -32,7 +34,7 @@ import {
   type StatementFilters,
   type StatementResult,
 } from './statements.js';
-import { groupedByDimension, presentedIn } from './presentation.js';
+import { groupedByDimension, withPresentation } from './presentation.js';
 
 /**
  * The prepared reports (ERPNext `frappe/core/doctype/prepared_report/prepared_report.py`; table `accounting_report_runs`). A report
@@ -125,6 +127,7 @@ export class ReportRunService {
   constructor(
     private readonly connection: () => DatabaseConnection,
     private readonly registry: () => SourceRegistry,
+    private readonly documentTypes: () => DocumentRegistry,
   ) {}
 
   private async knex(): Promise<Knex> {
@@ -198,7 +201,7 @@ export class ReportRunService {
     template: string | undefined,
     filters: RunFilters,
   ): Promise<RunResult> {
-    const ctx = await this.context();
+    const plain = await this.context();
     const statements = {
       balanceSheet,
       profitAndLoss,
@@ -207,15 +210,21 @@ export class ReportRunService {
     } as const;
     if (report in statements) {
       const statement = statements[report as keyof typeof statements];
+      // ERPNext's two shared filters: "Currency" converts each ledger line the statement reads, "Group by Dimension" makes the columns.
+      const ctx = await withPresentation(this.connection(), plain, filters);
       const one = (given: StatementFilters) => statement(ctx, given);
-      // ERPNext's two shared filters: "Group by Dimension" makes the columns, "Currency" converts the figures.
-      const grouped = filters.groupByDimension
-        ? await groupedByDimension(ctx, filters.groupByDimension, filters, one)
-        : await one(filters);
-      return filters.presentationCurrency
-        ? presentedIn(this.connection(), grouped, filters.presentationCurrency)
-        : grouped;
+      return filters.groupByDimension
+        ? groupedByDimension(
+            ctx,
+            this.connection(),
+            this.documentTypes(),
+            filters.groupByDimension,
+            filters,
+            one,
+          )
+        : one(filters);
     }
+    const ctx = plain;
     const record = template ? await loadTemplate(ctx, template) : null;
     if (!record)
       throw new ReportError(

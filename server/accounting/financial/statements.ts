@@ -151,6 +151,8 @@ export interface StatementContext {
   readonly accounts: readonly AccountNode[];
   readonly currency: string;
   readonly precision: number;
+  /** The presentation currency's multiplier on a ledger line (1 in the company currency). */
+  readonly rate: number;
   readonly costCenters: readonly string[] | undefined;
   readonly dimensions: DimensionFilters;
   /** B17: what the finance book filter lets through (financial_statements.py:826); null reads every line. */
@@ -165,7 +167,7 @@ export async function statementContext(
   const company = (
     await rowsOf(ctx.knex('companies').select('default_currency').limit(1))
   )[0];
-  const currency = str(company?.default_currency ?? 'VND');
+  const currency = ctx.presentation?.currency ?? str(company?.default_currency ?? 'VND');
   // A cost centre that does not exist matches nothing (an empty list would mean "no filter").
   const found = filters.costCenters?.length
     ? await costCentersWithChildren(ctx, filters.costCenters)
@@ -176,7 +178,8 @@ export async function statementContext(
     years: await loadFiscalYears(ctx),
     accounts: await loadAccounts(ctx),
     currency,
-    precision: precisionOf(currency),
+    precision: ctx.presentation?.precision ?? precisionOf(currency),
+    rate: ctx.presentation?.rate ?? 1,
     costCenters: centers,
     dimensions: dimensionFiltersOf(filters),
     book: await financeBookCondition(ctx, filters, 'statement'),
@@ -500,6 +503,7 @@ export async function balanceSheet(
     costCenters: scope.costCenters,
     dimensions: scope.dimensions,
     book: scope.book,
+    rate: scope.rate,
   });
   const keys = [...periods.map((period) => period.key), OPENING];
   const columns = columnsOf(periods);
@@ -680,6 +684,7 @@ async function readProfit(
     costCenters: scope.costCenters,
     dimensions: scope.dimensions,
     book: scope.book,
+    rate: scope.rate,
   });
   return {
     columns: columnsOf(periods),
@@ -1009,8 +1014,8 @@ export async function cashFlow(
     if (from < lower) lower = from;
     query.select(
       ctx.knex.raw(
-        `COALESCE(SUM(CASE WHEN posting_date >= ? AND posting_date <= ? THEN credit - debit ELSE 0 END), 0) AS "${period.key}"`,
-        [from, period.to],
+        `COALESCE(SUM(CASE WHEN posting_date >= ? AND posting_date <= ? THEN (credit - debit) * ? ELSE 0 END), 0) AS "${period.key}"`,
+        [from, period.to, scope.rate],
       ),
     );
   }
@@ -1151,7 +1156,9 @@ export async function cashFlow(
     applyDimensionFilters(open, scope.dimensions);
     applyFinanceBook(open, scope.book);
     const row = (await rowsOf(open))[0];
-    const openingAmount = cash.length ? sumOf(row?.d) - sumOf(row?.c) : 0;
+    const openingAmount = cash.length
+      ? (sumOf(row?.d) - sumOf(row?.c)) * scope.rate
+      : 0;
     const opening: Record<string, number | null> = {};
     const closing: Record<string, number | null> = {};
     let running = openingAmount;

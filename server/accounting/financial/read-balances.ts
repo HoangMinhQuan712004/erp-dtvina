@@ -34,7 +34,8 @@ import { dateText } from '../records.js';
  *
  * Differences from ERPNext, each on purpose: a voucher still writing its balances (`gleProcessingStatus` not `completed`) is not
  * read (B10 lệch a); there is no per-user restriction on ledger lines in this application, so `has_gl_entry_restrictions` is never
- * true; there is no finance book and no presentation currency.
+ * true. With a presentation currency each line read is multiplied by the rate of the last day of the report before it is added
+ * (`utils.py:convert_to_presentation_currency`), so a sum is of converted lines.
  */
 export type PcvEntries = 'keep' | 'drop' | 'dropExceptHeads';
 
@@ -56,6 +57,8 @@ export interface BalanceSpec {
   readonly dimensions?: DimensionFilters | undefined;
   /** B17: the finance book condition of the statement. */
   readonly book?: BookCondition | null | undefined;
+  /** The presentation currency's multiplier, applied to each line read (`convert_to_presentation_currency`); absent is 1. */
+  readonly rate?: number | undefined;
 }
 
 export interface BalanceResult {
@@ -136,6 +139,7 @@ export async function readBalances(
     startsAtBeginning && spec.closingBefore && !settings.ignoreClosing
       ? await lastClosing(ctx, spec.closingBefore)
       : null;
+  const rate = spec.rate ?? 1;
   const sums = new Map<string, Record<string, number>>();
   const add = (account: string, key: string, value: number): void => {
     let row = sums.get(account);
@@ -169,14 +173,14 @@ export async function readBalances(
     if (spec.dimensions) applyDimensionFilters(query, spec.dimensions, 'acb');
     applyFinanceBook(query, spec.book ?? null, 'acb');
     for (const row of await rowsOf(query)) {
-      const net = money(sumOf(row.d) - sumOf(row.c));
+      const net = money((sumOf(row.d) - sumOf(row.c)) * rate);
       for (const bucket of spec.buckets)
         if (viaClosing(bucket)) add(str(row.account), bucket.key, net);
     }
   }
 
   // The ledger: one statement, a column for each bucket.
-  const columns: { sql: string; bindings: string[] }[] = [];
+  const columns: { sql: string; bindings: (string | number)[] }[] = [];
   let lower: string | null = null;
   let unbounded = false;
   let upper = '';
@@ -208,8 +212,8 @@ export async function readBalances(
     else if (lower === null || low < lower) lower = low;
     if (bucket.to > upper) upper = bucket.to;
     columns.push({
-      sql: `COALESCE(SUM(CASE WHEN ${condition} THEN debit - credit ELSE 0 END), 0) AS "${bucket.key}"`,
-      bindings,
+      sql: `COALESCE(SUM(CASE WHEN ${condition} THEN (debit - credit) * ? ELSE 0 END), 0) AS "${bucket.key}"`,
+      bindings: [...bindings, rate],
     });
   }
   if (!spec.buckets.length) return { sums, closing };
