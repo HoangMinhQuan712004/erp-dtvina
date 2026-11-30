@@ -1373,13 +1373,11 @@ ERPNext `dimension_wise_accounts_balance_report`: bảng tài khoản (cây) v�
 | `fiscal_year`          | Fiscal Year      | Năm tài chính     | Chọn                                           | năm hiện tại                   | có       | luôn                                         |
 | `from_date`, `to_date` | (từ năm)         | Từ ngày, Đến ngày | Date                                           | đầu và cuối năm tài chính      | có       | luôn (trong năm tài chính)                   |
 | `dimension`            | Dimension        | Chiều             | Chọn: Bộ phận, Dự án, các chiều kế toán đã bật | Bộ phận                        | có       | luôn                                         |
-| `dimension_values`     | (không có)       | Giá trị chiều     | Chọn nhiều                                     | trống = tất cả (tối đa 12 cột) | không    | luôn                                         |
 | `finance_book`         | Finance Book     | Sổ tài chính      | Chọn                                           | trống                          | không    | khi `accountSettings` bật sổ tài chính (GĐ2) |
 | `show_zero_values`     | Show zero values | Hiện dòng 0       | Check                                          | tắt                            | không    | luôn                                         |
-| `account_level`        | (không có)       | Cấp tài khoản     | Chọn 1 đến 5, Tất cả                           | Tất cả                         | không    | luôn                                         |
 
 Cột: Tài khoản (cây: số hiệu và tên), một cột mỗi giá trị chiều, Tổng. Số dư **dấu theo chiều Nợ - Có** (ERPNext không đảo dấu theo loại gốc, nên tài khoản tài sản dương, nợ phải trả âm): **lệch có ghi** — erp2 theo ERPNext vì đây là báo cáo "số dư theo chiều"; bật chip "Đảo dấu theo loại tài khoản" (mặc định tắt) cho ai muốn dư Có ra dương.
-Tổng ở dòng cây là cộng con (như `accumulate_values_into_parents`); **tổng dòng** = tổng các cột, chỉ cộng giá trị chiều **được chọn**, không phải mọi giá trị.
+Tổng ở dòng cây là cộng con (như `accumulate_values_into_parents`); **tổng dòng** = tổng các cột. Không có bộ lọc giá trị chiều và cấp tài khoản (ERPNext `dimension_wise_accounts_balance_report.js:7-56` chỉ có công ty, năm tài chính, từ/đến ngày, sổ tài chính, chiều; gỡ 2026-12-01).
 **Truy vấn:** một câu `GROUP BY account, <cột chiều>` trên sổ cái `is_cancelled = 0`, `posting_date BETWEEN`, giá trị chiều `IN (...)`; số câu cố định (hai: sổ cái và cây tài khoản). Chiều là **bộ phận** thì dùng `gle_report_account_cc` (mục 1.7). Chiều tuỳ biến cần chỉ mục `(account, <cột chiều>, posting_date)` có điều kiện; khi chủ app bật chiều mới (GĐ2 B11 "chiều kế toán") hệ thống tạo chỉ mục này (nhắc ở B11, ghi ở mục 11).
 Phân trang: không (cây theo cấp); trần 12 cột chiều và `FINANCIAL_STATEMENT_GL_ROWS_MAX`.
 Drill-down: ô số mở Sổ cái lọc theo tài khoản, chiều và kỳ. Quyền `viewFinancial`.

@@ -167,11 +167,7 @@ export const analysis = {
   filters: {
     fiscalYear: 'Fiscal year',
     dimension: 'Dimension',
-    values: 'Dimension values',
     addValue: 'Add {{name}}',
-    level: 'Account level',
-    levelAll: 'All levels',
-    levelN: 'Up to level {{n}}',
     zero: 'Show zero values',
     zeroChip: 'Zero values shown',
     zeroHint: 'Keep rows and columns with no activity.',

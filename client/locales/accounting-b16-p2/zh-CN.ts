@@ -152,11 +152,7 @@ export const analysis = {
   filters: {
     fiscalYear: '会计年度',
     dimension: '维度',
-    values: '维度值',
     addValue: '添加{{name}}',
-    level: '科目级次',
-    levelAll: '所有级次',
-    levelN: '至第 {{n}} 级',
     zero: '显示零值',
     zeroChip: '已显示零值',
     zeroHint: '保留没有发生额的行和列。',

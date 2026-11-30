@@ -906,7 +906,6 @@ test('balances by dimension and profitability: the figures of the spec examples,
   const balance = await ok(w.viewer, 'dimensionBalance', {
     ...range,
     dimension: 'project',
-    dimensionValues: ['P1', 'P2'],
   });
   const row511 = (balance.rows as Row[]).find(
     (row) => row.accountNumber === '511',
@@ -1094,7 +1093,7 @@ test('permissions: 401 without a session, 403 without view, and the routes need 
     dayBook: { from: d(3, 1), to: d(3, 2) },
     voucherBalance: {},
     invalidEntries: { from: d(4, 1), to: d(4, 2) },
-    dimensionBalance: { dimension: 'project', dimensionValues: ['P1'] },
+    dimensionBalance: { dimension: 'project' },
     profitability: { basedOn: 'project' },
     ratios: { fromFiscalYear: FISCAL_ID, toFiscalYear: FISCAL_ID },
     partySummary: { from: d(2, 1), to: d(2, 28) },

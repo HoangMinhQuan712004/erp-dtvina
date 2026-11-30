@@ -166,11 +166,7 @@ export const analysis = {
   filters: {
     fiscalYear: 'Năm tài chính',
     dimension: 'Chiều',
-    values: 'Giá trị chiều',
     addValue: 'Thêm {{name}}',
-    level: 'Cấp tài khoản',
-    levelAll: 'Mọi cấp',
-    levelN: 'Đến cấp {{n}}',
     zero: 'Hiện giá trị bằng 0',
     zeroChip: 'Hiện giá trị bằng 0',
     zeroHint: 'Giữ cả dòng và cột không có phát sinh.',

@@ -3,15 +3,8 @@ import { Layers3Icon } from 'lucide-react';
 import { useMemo, type ReactElement } from 'react';
 import { Link, useResolvedPath } from 'react-router';
 
-import {
-  FilterChip,
-  type ReportFilter,
-} from '#components/accounting-report/filter-bar';
-import {
-  ChipList,
-  ChipPicker,
-  SelectField,
-} from '#components/accounting-report/filters';
+import type { ReportFilter } from '#components/accounting-report/filter-bar';
+import { SelectField } from '#components/accounting-report/filters';
 import { useReportFormat } from '#components/accounting-report/format';
 import {
   ReportTable,
@@ -58,8 +51,6 @@ interface Result {
   readonly total: Readonly<Record<string, number>>;
 }
 
-const LEVELS = ['1', '2', '3', '4', '5'] as const;
-
 /**
  * R13, "Số dư theo chiều" (ERPNext `dimension_wise_accounts_balance_report`): the account tree with a column for each value of the
  * dimension chosen and one for the total, debit minus credit. A figure opens the general ledger of that account, value and period.
@@ -76,9 +67,6 @@ export function DimensionBalancePage(): ReactElement {
   const period = useAnalysisPeriod(url, years, current);
   const fiscalYear = period.fiscalYear;
   const dimension = url.text('dimension') || 'costCenter';
-  const values = url.list('dimensionValues');
-  const valuesKey = values.join(',');
-  const level = url.text('accountLevel');
   const chosen =
     choices.find((choice) => choice.value === dimension) ?? choices[0];
   const periodKey = JSON.stringify(period.body);
@@ -89,13 +77,11 @@ export function DimensionBalancePage(): ReactElement {
         ? {
             fiscalYear,
             dimension,
-            ...(valuesKey ? { dimensionValues: valuesKey.split(',') } : {}),
-            ...(level ? { accountLevel: Number(level) } : {}),
             ...(JSON.parse(periodKey) as Record<string, string>),
             ...(JSON.parse(bookKey) as Record<string, string>),
           }
         : null,
-    [fiscalYear, dimension, valuesKey, level, periodKey, bookKey],
+    [fiscalYear, dimension, periodKey, bookKey],
   );
   const read = useFinancialRead<Result>(
     'accounting/reports/dimensionBalance',
@@ -174,62 +160,6 @@ export function DimensionBalancePage(): ReactElement {
   }, [result, t, format, raw, chosen, ledger, dimension]);
 
   const secondary: ReportFilter[] = [
-    {
-      key: 'dimensionValues',
-      label: t('analysis.filters.values'),
-      control: chosen ? (
-        <ChipPicker
-          label={t('analysis.filters.values')}
-          noun={chosen.label.toLocaleLowerCase()}
-          source={chosen.source}
-          ids={values}
-          onChange={(ids) => url.set({ dimensionValues: ids })}
-          icon={Layers3Icon}
-          fill
-          addText={t('analysis.filters.addValue', { name: chosen.label })}
-        />
-      ) : null,
-      on: values.length > 0,
-      chips: chosen ? (
-        <ChipList
-          label={t('analysis.filters.values')}
-          named
-          source={chosen.source}
-          ids={values}
-          onChange={(ids) => url.set({ dimensionValues: ids })}
-          className='contents'
-        />
-      ) : null,
-    },
-    {
-      key: 'accountLevel',
-      label: t('analysis.filters.level'),
-      control: (
-        <SelectField
-          label={t('analysis.filters.level')}
-          value={level || 'all'}
-          className='sm:w-full'
-          options={[
-            { value: 'all', label: t('analysis.filters.levelAll') },
-            ...LEVELS.map((n) => ({
-              value: n,
-              label: t('analysis.filters.levelN', { n }),
-            })),
-          ]}
-          onChange={(value) =>
-            url.set({ accountLevel: value === 'all' ? '' : value })
-          }
-        />
-      ),
-      on: Boolean(level),
-      chips: (
-        <FilterChip
-          label={t('analysis.filters.level')}
-          text={t('analysis.filters.levelN', { n: level })}
-          onRemove={() => url.set({ accountLevel: '' })}
-        />
-      ),
-    },
     ...book.filters,
   ];
 
@@ -260,23 +190,14 @@ export function DimensionBalancePage(): ReactElement {
                   label: choice.label,
                 }))}
                 onChange={(value) =>
-                  url.set({
-                    dimension: value === 'costCenter' ? '' : value,
-                    dimensionValues: [],
-                  })
+                  url.set({ dimension: value === 'costCenter' ? '' : value })
                 }
                 className='sm:w-64'
               />
             </div>
           }
           filters={secondary}
-          filtered={
-            period.changed ||
-            dimension !== 'costCenter' ||
-            values.length > 0 ||
-            Boolean(level) ||
-            book.on
-          }
+          filtered={period.changed || dimension !== 'costCenter' || book.on}
           onClear={url.clear}
         />
       }

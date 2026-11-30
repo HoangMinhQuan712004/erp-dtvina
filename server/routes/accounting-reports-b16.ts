@@ -111,8 +111,6 @@ export const DimensionBody = z
     from: day.optional(),
     to: day.optional(),
     dimension: dimension.default('costCenter'),
-    dimensionValues: ids.optional(),
-    accountLevel: z.number().int().min(1).max(10).optional(),
     // `dimension_wise_accounts_balance_report.py:115`: the book picked and the lines with no book.
     financeBook: id.optional(),
   })

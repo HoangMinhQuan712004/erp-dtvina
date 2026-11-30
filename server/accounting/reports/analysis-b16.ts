@@ -103,8 +103,6 @@ export interface DimensionBalanceFilters {
   readonly from?: string | undefined;
   readonly to?: string | undefined;
   readonly dimension: DimensionKey;
-  readonly dimensionValues?: readonly string[] | undefined;
-  readonly accountLevel?: number | undefined;
 }
 
 export interface DimensionBalanceRow {
@@ -155,13 +153,8 @@ export async function dimensionBalance(
       'statement',
     ),
   );
-  if (filters.dimensionValues?.length)
-    query.whereIn(column, [...filters.dimensionValues]);
   const lines = await rowsOf(query);
-  const found = [...new Set(lines.map((line) => str(line.dim)))].sort();
-  const valueKeys = filters.dimensionValues?.length
-    ? [...filters.dimensionValues]
-    : found;
+  const valueKeys = [...new Set(lines.map((line) => str(line.dim)))].sort();
   const labels = await labelsOf(ctx, filters.dimension, valueKeys);
   const chart = await loadAccounts(ctx);
   const byId = new Map(chart.map((node) => [node.id, node]));
@@ -208,7 +201,6 @@ export async function dimensionBalance(
     // ERPNext `filter_out_zero_value_rows`: a row with nothing in any column is always left out.
     if (total === 0 && valueKeys.every((key) => values[key] === 0)) continue;
     const level = depthOf(node);
-    if (filters.accountLevel && level + 1 > filters.accountLevel) continue;
     if (!node.parent || !byId.get(node.parent))
       for (const key of valueKeys)
         totals[key] = money(totals[key] + values[key]);
