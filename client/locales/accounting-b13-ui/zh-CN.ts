@@ -67,7 +67,7 @@ export const paymentRequestScreen = {
   createPaymentOut: '创建付款单',
   resend: '重新发送邮件',
   resent: '邮件已发送',
-  resendFailed: "邮件发送失败。",
+  resendFailed: '邮件发送失败。',
   recipient: '收件人和内容',
   noTerm: '无付款期',
   row: '第 {{row}} 行',

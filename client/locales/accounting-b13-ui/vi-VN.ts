@@ -67,7 +67,7 @@ export const paymentRequestScreen = {
   createPaymentOut: 'Tạo phiếu chi',
   resend: 'Gửi lại email',
   resent: 'Đã gửi email',
-  resendFailed: "Không gửi được email.",
+  resendFailed: 'Không gửi được email.',
   recipient: 'Người nhận và nội dung',
   noTerm: 'Không theo đợt',
   row: 'Dòng {{row}}',
