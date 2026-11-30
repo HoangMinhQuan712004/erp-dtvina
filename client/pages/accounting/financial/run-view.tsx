@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { AlertTriangleIcon, ShieldCheckIcon } from 'lucide-react';
+import { AlertTriangleIcon } from 'lucide-react';
 import { useMemo, useState, type ReactElement } from 'react';
 import { useParams, useResolvedPath } from 'react-router';
 
@@ -21,7 +21,6 @@ import { useFinancialRead, useFiscalYears } from './use-financial.js';
 interface RunDetail {
   readonly run: RunRow;
   readonly result: StatementResult | TemplateResult | null;
-  readonly verified: boolean;
 }
 
 /** The kind of TT99 statement a saved template run is of, from the template's name. */
@@ -31,8 +30,8 @@ function tt99KindOf(result: TemplateResult): Tt99Kind {
 }
 
 /**
- * A saved run opened over the list (`report-runs/:id`): the figures exactly as the server stored them, not read again, with
- * the seal ("Số liệu khớp với lúc chạy") when the stored result still matches its hash. The links to the ledger work from
+ * A prepared report opened over the list (`report-runs/:id`, ERPNext opens it with `prepared_report_name`): the figures
+ * exactly as the server stored them, not read again; a run that failed shows its error. The links to the ledger work from
  * here too: they leave the drawer for the ledger with the run's own filters.
  */
 export function ReportRunViewPage(): ReactElement {
@@ -92,22 +91,12 @@ function RunBody({
           </p>
         </div>
       ) : null}
-      {detail ? (
-        detail.verified ? (
-          <p
-            data-slot='run-verified'
-            className='flex items-center gap-2 text-sm text-muted-foreground'
-          >
-            <ShieldCheckIcon className='size-4 text-primary' aria-hidden />
-            {t('financial.runs.verified')}
-          </p>
-        ) : (
-          <Alert variant='destructive' data-slot='run-unverified'>
-            <AlertTriangleIcon aria-hidden />
-            <AlertTitle>{t('financial.runs.unverifiedTitle')}</AlertTitle>
-            <AlertDescription>{t('financial.runs.unverified')}</AlertDescription>
-          </Alert>
-        )
+      {detail?.run.error ? (
+        <Alert variant='destructive' data-slot='run-error'>
+          <AlertTriangleIcon aria-hidden />
+          <AlertTitle>{t('financial.runs.failedTitle')}</AlertTitle>
+          <AlertDescription>{detail.run.error}</AlertDescription>
+        </Alert>
       ) : null}
       <ReportState
         report={read}

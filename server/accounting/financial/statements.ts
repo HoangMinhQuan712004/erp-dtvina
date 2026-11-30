@@ -80,6 +80,7 @@ export type RowKind =
   | 'netProfit'
   | 'section'
   | 'sectionTotal'
+  | 'grossProfit'
   | 'line'
   | 'netChange'
   | 'opening'
@@ -116,7 +117,7 @@ export interface SummaryCard {
 }
 
 export interface StatementResult {
-  readonly report: 'balanceSheet' | 'profitAndLoss' | 'cashFlow';
+  readonly report: 'balanceSheet' | 'profitAndLoss' | 'cashFlow' | 'grossNet';
   readonly currency: string;
   readonly columns: readonly Column[];
   readonly accumulated: boolean;
@@ -638,27 +639,26 @@ function drillOf(scope: StatementContext, excludeClosing: boolean) {
   };
 }
 
-/** The lines of an income statement before the view: income, expense and the profit of the period. */
-interface ProfitParts {
-  readonly income: TreeRows;
-  readonly expense: TreeRows;
-  readonly net: StatementRow | null;
+/** The ledger read of an income statement: the periods, their columns and the sums of income and expense accounts by period. */
+interface ProfitRead {
   readonly columns: Column[];
   readonly totalOf: string[];
   readonly periods: Period[];
   readonly accumulated: boolean;
+  readonly keys: string[];
+  readonly sums: ReadonlyMap<string, Readonly<Record<string, number>>>;
 }
 
 /**
- * `get_data` for Income and Expense, closing entries ignored, and `get_net_profit_loss`. `forCashFlow` reads accumulated values from the
- * first day of each period's own fiscal year (`ignore_accumulated_values_for_fy`), as the cash flow does.
+ * `get_data` for Income and Expense reads, closing entries ignored. `forCashFlow` reads accumulated values from the first day of each
+ * period's own fiscal year (`ignore_accumulated_values_for_fy`), as the cash flow does.
  */
-async function profitParts(
+async function readProfit(
   scope: StatementContext,
   filters: StatementFilters,
   accumulatedDefault: boolean,
   forCashFlow: boolean,
-): Promise<ProfitParts> {
+): Promise<ProfitRead> {
   const accumulated = filters.accumulatedValues ?? accumulatedDefault;
   const periods = periodList(
     scope.years,
@@ -688,19 +688,46 @@ async function profitParts(
     dimensions: scope.dimensions,
     book: scope.book,
   });
-  const keys = periods.map((period) => period.key);
-  const columns = columnsOf(periods);
-  const totalOf = totalKeys(periods, accumulated);
+  return {
+    columns: columnsOf(periods),
+    totalOf: totalKeys(periods, accumulated),
+    periods,
+    accumulated,
+    keys: periods.map((period) => period.key),
+    sums: read.sums,
+  };
+}
+
+/** The lines of an income statement before the view: income, expense and the profit of the period. */
+interface ProfitParts {
+  readonly income: TreeRows;
+  readonly expense: TreeRows;
+  readonly net: StatementRow | null;
+  readonly columns: Column[];
+  readonly totalOf: string[];
+  readonly periods: Period[];
+  readonly accumulated: boolean;
+}
+
+/** `get_data` for Income and Expense, and `get_net_profit_loss`. */
+async function profitParts(
+  scope: StatementContext,
+  filters: StatementFilters,
+  accumulatedDefault: boolean,
+  forCashFlow: boolean,
+): Promise<ProfitParts> {
+  const { columns, totalOf, periods, accumulated, keys, sums } =
+    await readProfit(scope, filters, accumulatedDefault, forCashFlow);
   const showZero = filters.showZeroValues === true;
   const income = treeRows(
-    buildTree(scope.accounts, 'income', read.sums, keys),
+    buildTree(scope.accounts, 'income', sums, keys),
     scope,
     columns,
     totalOf,
     showZero,
   );
   const expense = treeRows(
-    buildTree(scope.accounts, 'expense', read.sums, keys),
+    buildTree(scope.accounts, 'expense', sums, keys),
     scope,
     columns,
     totalOf,
@@ -783,6 +810,129 @@ export async function profitAndLoss(
       { name: 'Expense', row: parts.expense.total },
       { name: 'Net Profit/Loss', row: parts.net },
     ]),
+    drillFilters: drillOf(scope, true),
+    unsupported: unsupportedOf(filters),
+  };
+}
+
+/**
+ * R16, Gross and Net Profit (ERPNext `accounts/report/gross_and_net_profit_report/gross_and_net_profit_report.py`): the income and
+ * expense trees split by the "Include in gross" flag of the account (`get_revenue`: a flagged account, and the groups that keep a child
+ * of that kind), the gross profit of the flagged ones, the others below it, and the net profit of all four. A column for each period.
+ * ERPNext leaves a blank row between the blocks and returns no chart; this answers the blocks one after the other.
+ */
+export async function grossNetProfit(
+  ctx: ReportContext,
+  filters: StatementFilters,
+): Promise<StatementResult> {
+  const scope = await statementContext(ctx, filters);
+  const { columns, totalOf, accumulated, keys, sums } = await readProfit(
+    scope,
+    filters,
+    false,
+    false,
+  );
+  const showZero = filters.showZeroValues === true;
+  const part = (rootType: 'income' | 'expense', gross: boolean): TreeRows => {
+    const own = scope.accounts.filter((node) => node.rootType === rootType);
+    const byId = new Map(own.map((node) => [node.id, node]));
+    const keep = new Set(
+      own
+        .filter((node) => !node.isGroup && node.includeInGross === gross)
+        .map((node) => node.id),
+    );
+    // `remove_parent_with_no_child`: a group stays only while something of this kind is below it.
+    for (const id of [...keep])
+      for (
+        let at = byId.get(id)?.parent ?? null;
+        at && !keep.has(at);
+        at = byId.get(at)?.parent ?? null
+      )
+        keep.add(at);
+    return treeRows(
+      buildTree(
+        own.filter((node) => keep.has(node.id)),
+        rootType,
+        sums,
+        keys,
+      ),
+      scope,
+      columns,
+      totalOf,
+      showZero,
+    );
+  };
+  const grossIncome = part('income', true);
+  const grossExpense = part('expense', true);
+  const otherIncome = part('income', false);
+  const otherExpense = part('expense', false);
+  // The roots of a block (indent 0) add up to the figure ERPNext reads from them.
+  const roots = (rows: TreeRows, key: string): number =>
+    rows.rows
+      .filter((row) => !row.parent)
+      .reduce((sum, row) => sum + (row.values[key] ?? 0), 0);
+  const profit = (
+    kind: RowKind,
+    label: string,
+    incomes: readonly TreeRows[],
+    expenses: readonly TreeRows[],
+  ): StatementRow | null => {
+    const values: Record<string, number | null> = {};
+    let hasValue = false;
+    for (const key of keys) {
+      const value = roundTo(
+        incomes.reduce((sum, rows) => sum + roots(rows, key), 0) -
+          expenses.reduce((sum, rows) => sum + roots(rows, key), 0),
+        scope.precision,
+      );
+      values[key] = value;
+      if (value) hasValue = true;
+    }
+    if (!hasValue) return null;
+    return blankRow(
+      kind,
+      label,
+      values,
+      roundTo(
+        totalOf.reduce((sum, key) => sum + (values[key] ?? 0), 0),
+        scope.precision,
+      ),
+      { warnIfNegative: true },
+    );
+  };
+  const rows: StatementRow[] = [];
+  const hasGross = grossIncome.rows.length > 0 || grossExpense.rows.length > 0;
+  const gross = hasGross
+    ? profit('grossProfit', 'Gross Profit', [grossIncome], [grossExpense])
+    : null;
+  if (hasGross) {
+    rows.push(
+      blankRow('section', 'Included in Gross Profit', {}, null),
+      ...grossIncome.rows,
+      ...grossExpense.rows,
+    );
+    if (gross) rows.push(gross);
+  } else rows.push(blankRow('section', 'Nothing is included in gross', {}, null));
+  rows.push(...otherIncome.rows, ...otherExpense.rows);
+  const net = profit(
+    'netProfit',
+    'Net Profit',
+    [grossIncome, otherIncome],
+    [grossExpense, otherExpense],
+  );
+  if (net) rows.push(net);
+  return {
+    report: 'grossNet',
+    currency: scope.currency,
+    columns,
+    accumulated,
+    rows,
+    message: null,
+    summary: [
+      { label: 'Gross Profit', value: sumKeys(gross, totalOf) },
+      { label: 'Net Profit', value: sumKeys(net, totalOf) },
+    ].map((card) => ({ ...card, value: roundTo(card.value, scope.precision) })),
+    chart: { labels: [], datasets: [] },
     drillFilters: drillOf(scope, true),
     unsupported: unsupportedOf(filters),
   };

@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 
 import { precisionOf, roundTo } from '../posting-math.js';
 import {
@@ -781,26 +780,6 @@ export async function runTemplate(
     unsupported,
     statements: env.statements,
   };
-}
-
-/** The SHA-256 of a result as its canonical JSON (a locked run keeps it; a re-read must give the same). */
-export function hashOf(result: unknown): string {
-  return createHash('sha256').update(stableJson(result)).digest('hex');
-}
-
-export function stableJson(value: unknown): string {
-  const walk = (node: unknown): unknown => {
-    if (Array.isArray(node)) return node.map(walk);
-    if (node && typeof node === 'object')
-      return Object.fromEntries(
-        Object.entries(node as Record<string, unknown>)
-          .filter(([key, v]) => v !== undefined && key !== 'statements')
-          .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-          .map(([key, v]) => [key, walk(v)]),
-      );
-    return node;
-  };
-  return JSON.stringify(walk(value));
 }
 
 export { precisionOf };

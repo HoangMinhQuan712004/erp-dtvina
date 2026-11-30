@@ -17,7 +17,6 @@ import {
 } from '../reports/shared.js';
 import {
   buildColumns,
-  hashOf,
   loadTemplate,
   runTemplate,
   type RunFilters,
@@ -27,30 +26,34 @@ import type { SourceRegistry } from './sources.js';
 import {
   balanceSheet,
   cashFlow,
+  grossNetProfit,
   profitAndLoss,
   statementContext,
   type StatementResult,
 } from './statements.js';
 
 /**
- * The saved and locked runs of a report (docs/design/accounting-fields/gd2-bao-cao.md 5.7; table `accounting_report_runs`). A sheet that
- * is large runs in the background: the row is `queued`, any process that sweeps claims it with an atomic update, runs the report, stores
- * the result (gzipped JSON as base64 text, with its SHA-256) and the row is `done`. A run is locked ("chốt") to keep the figures that
- * were filed: opening it later gives back the same result, and its hash is checked on every read. A run is never overwritten: "run
- * again" makes another run with the same parameters, and two runs compare line by line.
+ * The prepared reports (ERPNext `frappe/core/doctype/prepared_report/prepared_report.py`; table `accounting_report_runs`). A report
+ * whose books are too large to read at once runs in the background: the row is `queued`, any process that sweeps claims it with an
+ * atomic update (Frappe's `generate_report` job), runs the report, stores the result (gzipped JSON as base64 text, Frappe's `.json.gz`
+ * attachment) and the row is `done`, or `failed` with the reason (`error_message`). The list is where a person opens the result again;
+ * "Rebuild" (`query_report.js`) makes another run with the same filters; the old ones are deleted after thirty days
+ * (`PreparedReport.clear_old_logs(days=30)`). There is no locking, hash or comparison: ERPNext keeps none (removed 2026-11-30, migration
+ * 202611302620).
  */
 export const RUN_REPORTS = [
   'balanceSheet',
   'profitAndLoss',
   'cashFlow',
+  'grossNet',
   'financialStatement',
 ] as const;
 export type RunReport = (typeof RUN_REPORTS)[number];
 
 /** A run in `running` for longer than this is taken to be that of a dead process and is made again. */
 export const RUN_TIMEOUT_MS = 15 * 60 * 1000;
-/** Runs are kept two years (gd2-bao-cao.md 5.7); a locked run is kept for good. */
-export const RUN_KEEP_DAYS = 730;
+/** Runs are kept thirty days (`PreparedReport.clear_old_logs(days=30)`). */
+export const RUN_KEEP_DAYS = 30;
 
 export interface RunParameters {
   readonly template?: string;
@@ -64,10 +67,7 @@ export interface RunRow {
   readonly parameters: RunParameters;
   readonly status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
   readonly progress: number;
-  readonly resultHash: string | null;
   readonly rowCount: number | null;
-  readonly locked: boolean;
-  readonly manual: unknown;
   readonly createdById: string | null;
   readonly createdAt: string;
   readonly startedAt: string | null;
@@ -75,8 +75,6 @@ export interface RunRow {
   readonly error: string | null;
 }
 
-const flag = (value: unknown): boolean =>
-  value === true || value === 1 || value === '1';
 const iso = (value: unknown): string | null =>
   value ? new Date(value as string | number | Date).toISOString() : null;
 const parseJson = <T>(value: unknown): T =>
@@ -90,13 +88,10 @@ function toRun(row: Record<string, unknown>): RunRow {
     parameters: parseJson<RunParameters>(row.parameters),
     status: str(row.status) as RunRow['status'],
     progress: Number(row.progress ?? 0),
-    resultHash: row.result_hash ? str(row.result_hash) : null,
     rowCount:
       row.row_count === null || row.row_count === undefined
         ? null
         : Number(row.row_count),
-    locked: flag(row.locked),
-    manual: row.manual ? parseJson(row.manual) : null,
     createdById: row.created_by_id ? str(row.created_by_id) : null,
     createdAt: iso(row.created_at)!,
     startedAt: iso(row.started_at),
@@ -133,6 +128,7 @@ export class ReportRunService {
     if (report === 'balanceSheet') return balanceSheet(ctx, filters);
     if (report === 'profitAndLoss') return profitAndLoss(ctx, filters);
     if (report === 'cashFlow') return cashFlow(ctx, filters);
+    if (report === 'grossNet') return grossNetProfit(ctx, filters);
     const record = template ? await loadTemplate(ctx, template) : null;
     if (!record)
       throw new ReportError(
@@ -199,7 +195,6 @@ export class ReportRunService {
     template?: string | undefined;
     filters: RunFilters;
     userId: string | null;
-    manual?: unknown;
   }): Promise<RunRow> {
     const knex = await this.knex();
     const filters = await this.absolute(
@@ -219,8 +214,6 @@ export class ReportRunService {
       parameters: JSON.stringify({ template: input.template, filters }),
       status: 'queued',
       progress: 0,
-      locked: false,
-      manual: input.manual === undefined ? null : JSON.stringify(input.manual),
       created_by_id: input.userId,
       created_at: new Date().toISOString(),
     });
@@ -250,10 +243,7 @@ export class ReportRunService {
         'parameters',
         'status',
         'progress',
-        'result_hash',
         'row_count',
-        'locked',
-        'manual',
         'created_by_id',
         'created_at',
         'started_at',
@@ -314,7 +304,6 @@ export class ReportRunService {
         ...run.parameters.filters,
         background: true,
       });
-      const hash = hashOf(result);
       const packed = gzipSync(
         Buffer.from(JSON.stringify(result), 'utf8'),
       ).toString('base64');
@@ -324,7 +313,6 @@ export class ReportRunService {
           status: 'done',
           progress: 100,
           result_file: packed,
-          result_hash: hash,
           row_count: rowCountOf(result),
           finished_at: new Date().toISOString(),
           error: null,
@@ -366,10 +354,10 @@ export class ReportRunService {
     return done;
   }
 
-  /** The stored result, its hash checked. */
+  /** The stored result (Frappe's `get_prepared_data`). */
   async result(
     id: string,
-  ): Promise<{ run: RunRow; result: RunResult | null; verified: boolean }> {
+  ): Promise<{ run: RunRow; result: RunResult | null }> {
     const knex = await this.knex();
     const row = (
       await rowsOf(knex('accounting_report_runs').where('id', id).limit(1))
@@ -381,37 +369,11 @@ export class ReportRunService {
         404,
       );
     const run = toRun(row);
-    if (!row.result_file) return { run, result: null, verified: false };
+    if (!row.result_file) return { run, result: null };
     const result = JSON.parse(
       gunzipSync(Buffer.from(str(row.result_file), 'base64')).toString('utf8'),
     ) as RunResult;
-    return { run, result, verified: hashOf(result) === run.resultHash };
-  }
-
-  async setLocked(id: string, locked: boolean): Promise<RunRow> {
-    const knex = await this.knex();
-    const run = await this.get(id);
-    if (!run)
-      throw new ReportError(
-        'ACCOUNTING_REPORT_RUN_NOT_FOUND',
-        'The run was not found.',
-        404,
-      );
-    // A finalized VAT return is the filed record: it is never unlocked, deleted or run again through the generic endpoints.
-    if (!locked && (run.report as string) === 'vatReturn')
-      throw new ReportError(
-        'ACCOUNTING_VAT_RETURN_FINAL',
-        'A finalized VAT return cannot be changed here.',
-        400,
-      );
-    if (locked && run.status !== 'done')
-      throw new ReportError(
-        'ACCOUNTING_REPORT_RUN_STATE',
-        'Only a finished run can be locked.',
-        400,
-      );
-    await knex('accounting_report_runs').where('id', id).update({ locked });
-    return (await this.get(id))!;
+    return { run, result };
   }
 
   async remove(id: string): Promise<void> {
@@ -423,23 +385,10 @@ export class ReportRunService {
         'The run was not found.',
         404,
       );
-    // A finalized VAT return is the filed record: it is never unlocked, deleted or run again through the generic endpoints.
-    if ((run.report as string) === 'vatReturn')
-      throw new ReportError(
-        'ACCOUNTING_VAT_RETURN_FINAL',
-        'A finalized VAT return cannot be changed here.',
-        400,
-      );
-    if (run.locked)
-      throw new ReportError(
-        'ACCOUNTING_REPORT_RUN_LOCKED',
-        'A locked run cannot be deleted. Unlock it first.',
-        400,
-      );
     await knex('accounting_report_runs').where('id', id).delete();
   }
 
-  /** "Run again": another run with the same parameters; the first is untouched. */
+  /** "Rebuild" (`query_report.js`): another run with the same parameters; the first is untouched. */
   async rerun(
     id: string,
     userId: string | null,
@@ -452,106 +401,21 @@ export class ReportRunService {
         'The run was not found.',
         404,
       );
-    // A finalized VAT return is the filed record: it is never unlocked, deleted or run again through the generic endpoints.
-    if ((run.report as string) === 'vatReturn')
-      throw new ReportError(
-        'ACCOUNTING_VAT_RETURN_FINAL',
-        'A finalized VAT return cannot be changed here.',
-        400,
-      );
     return this.enqueue({
       ...(newId ? { id: newId } : {}),
       report: run.report,
       template: run.parameters.template,
       filters: run.parameters.filters,
       userId,
-      manual: run.manual ?? undefined,
     });
   }
 
-  /** "So với lần chạy": the lines that differ, by reference code and column. */
-  async compare(
-    id: string,
-    otherId: string,
-  ): Promise<{
-    differences: {
-      code: string;
-      label: string;
-      column: string;
-      was: number | null;
-      now: number | null;
-    }[];
-  }> {
-    const [a, b] = await Promise.all([this.result(id), this.result(otherId)]);
-    if (!a.result || !b.result)
-      throw new ReportError(
-        'ACCOUNTING_REPORT_RUN_STATE',
-        'Both runs must be finished.',
-        400,
-      );
-    const keyOf = (row: {
-      referenceCode?: string;
-      label?: string;
-      account?: string | null;
-      kind?: string;
-      name?: string;
-    }): string =>
-      String(row.referenceCode ?? row.account ?? row.label ?? row.name ?? '');
-    const left = new Map(
-      (
-        a.result.rows as unknown as {
-          referenceCode?: string;
-          label?: string;
-          values: Record<string, number | null>;
-        }[]
-      ).map((row) => [keyOf(row), row]),
-    );
-    const right = new Map(
-      (
-        b.result.rows as unknown as {
-          referenceCode?: string;
-          label?: string;
-          values: Record<string, number | null>;
-        }[]
-      ).map((row) => [keyOf(row), row]),
-    );
-    const differences: {
-      code: string;
-      label: string;
-      column: string;
-      was: number | null;
-      now: number | null;
-    }[] = [];
-    for (const code of new Set([...left.keys(), ...right.keys()])) {
-      const was = left.get(code);
-      const now = right.get(code);
-      const columns = new Set([
-        ...Object.keys(was?.values ?? {}),
-        ...Object.keys(now?.values ?? {}),
-      ]);
-      for (const column of columns) {
-        const x = was?.values[column] ?? null;
-        const y = now?.values[column] ?? null;
-        if (x !== y)
-          differences.push({
-            code,
-            label: String(now?.label ?? was?.label ?? code),
-            column,
-            was: x,
-            now: y,
-          });
-      }
-    }
-    return { differences };
-  }
-
-  /** The nightly purge: runs older than two years that are not locked. */
+  /** The nightly purge: runs older than thirty days (`PreparedReport.clear_old_logs`). */
   async purge(): Promise<number> {
     const knex = await this.knex();
     const cut = new Date(Date.now() - RUN_KEEP_DAYS * 24 * 60 * 60 * 1000);
     return Number(
       await knex('accounting_report_runs')
-        .where('locked', false)
         .where('created_at', '<', cut.toISOString())
         .delete(),
     );

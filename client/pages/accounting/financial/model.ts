@@ -15,7 +15,11 @@ import { dayText } from '#lib/day-text';
  * saved filter and a request all say the same thing; a name absent from the URL means the report's first value.
  */
 
-export type StatementKind = 'balanceSheet' | 'profitAndLoss' | 'cashFlow';
+export type StatementKind =
+  | 'balanceSheet'
+  | 'profitAndLoss'
+  | 'cashFlow'
+  | 'grossNet';
 export type Periodicity = 'yearly' | 'halfYearly' | 'quarterly' | 'monthly';
 export type SelectedView = 'report' | 'growth' | 'margin';
 export type CompareWith =
@@ -37,6 +41,7 @@ export type StatementRowKind =
   | 'netProfit'
   | 'section'
   | 'sectionTotal'
+  | 'grossProfit'
   | 'line'
   | 'netChange'
   | 'opening'
@@ -163,8 +168,8 @@ export type RunReport =
   | 'balanceSheet'
   | 'profitAndLoss'
   | 'cashFlow'
-  | 'financialStatement'
-  | 'vatReturn';
+  | 'grossNet'
+  | 'financialStatement';
 
 export interface RunRow {
   readonly id: string;
@@ -176,9 +181,7 @@ export interface RunRow {
   };
   readonly status: RunStatus;
   readonly progress: number;
-  readonly resultHash: string | null;
   readonly rowCount: number | null;
-  readonly locked: boolean;
   readonly createdById: string | null;
   readonly createdAt: string;
   readonly startedAt: string | null;
@@ -213,6 +216,7 @@ export const ACCUMULATED_BY_DEFAULT: Readonly<Record<StatementKind, boolean>> =
     balanceSheet: true,
     profitAndLoss: false,
     cashFlow: true,
+    grossNet: false,
   };
 
 const PERIODICITIES: readonly Periodicity[] = [
@@ -436,16 +440,24 @@ export function rowTitle(
       return t('financial.row.unclosed');
     case 'netProfit':
       return t(
-        report === 'profitAndLoss'
-          ? 'financial.row.profit'
-          : 'financial.row.profitStart',
+        report === 'grossNet'
+          ? 'financial.row.netProfit'
+          : report === 'profitAndLoss'
+            ? 'financial.row.profit'
+            : 'financial.row.profitStart',
       );
+    case 'grossProfit':
+      return t('financial.row.grossProfit');
     case 'section':
     case 'sectionTotal':
     case 'line':
     case 'opening':
     case 'netChange':
     case 'closing': {
+      if (report === 'grossNet' && row.label === 'Included in Gross Profit')
+        return t('financial.row.includedInGross');
+      if (report === 'grossNet' && row.label === 'Nothing is included in gross')
+        return t('financial.row.nothingInGross');
       const known = CASH_LABELS[row.label];
       return known ? t(`financial.cash.${known}`) : row.label;
     }
@@ -503,6 +515,7 @@ export const SUMMARY_KEYS: Readonly<Record<string, string>> = {
   'Total Income': 'income',
   'Total Expense': 'expense',
   'Net Profit': 'profit',
+  'Gross Profit': 'grossProfit',
   'Net Cash from Operations': 'operations',
   'Net Cash from Investing': 'investing',
   'Net Cash from Financing': 'financing',

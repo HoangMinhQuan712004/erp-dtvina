@@ -24,7 +24,6 @@ import {
   type TemplateRowSeed,
 } from './template-types.js';
 import { TT99_CATEGORIES } from './tt99-categories.js';
-import { GROSS_NET_TEMPLATE } from './gross-net-template.js';
 import { TT99_TEMPLATES } from './tt99-templates.js';
 import { validateRows } from './validate.js';
 
@@ -313,7 +312,7 @@ export async function seedTt99(
     ).map((row) => row.name),
   );
   let templatesAdded = 0;
-  for (const template of [...TT99_TEMPLATES, GROSS_NET_TEMPLATE]) {
+  for (const template of TT99_TEMPLATES) {
     if (haveTemplates.has(template.templateName)) continue;
     const id = randomUUID();
     await tx.query
@@ -358,60 +357,4 @@ export async function seedTt99(
     templatesAdded += 1;
   }
   return { categoriesAdded: fresh.length, templatesAdded };
-}
-
-export interface AssignReport extends SeedReport {
-  /** Accounts that had no category and now have one. */
-  readonly assigned: number;
-  /** Accounts the table names that this company's chart does not have. */
-  readonly missing: number;
-  /** Accounts that already had a category, which the assignment left as the user set them. */
-  readonly kept: number;
-}
-
-/**
- * "Gán nhóm theo TT99" (gd2-bao-cao.md 6.6 and 10 step 5): fills the category of the ledger accounts that have none, by account number,
- * and never changes one that has a category (the user's choice stands). It first adds the TT99 categories and templates that are missing.
- * `assignment` is number to category name, from the chart file.
- */
-export async function assignTt99(
-  tx: DatabaseConnection,
-  userId: string | null,
-  assignment: Readonly<Record<string, string>>,
-): Promise<AssignReport> {
-  const seeded = await seedTt99(tx, userId);
-  const accounts = await tx.query
-    .selectFrom('accounts')
-    .select(['id', 'accountNumber', 'accountCategory', 'isGroup'])
-    .execute<{
-      id: string;
-      accountNumber: string | null;
-      accountCategory: string | null;
-      isGroup: boolean;
-    }>();
-  const byNumber = new Map(
-    accounts.filter((a) => a.accountNumber).map((a) => [a.accountNumber!, a]),
-  );
-  let assigned = 0;
-  let kept = 0;
-  let missing = 0;
-  const now = new Date();
-  for (const [number, category] of Object.entries(assignment)) {
-    const account = byNumber.get(number);
-    if (!account) {
-      missing += 1;
-      continue;
-    }
-    if (account.accountCategory) {
-      kept += 1;
-      continue;
-    }
-    await tx.query
-      .updateTable('accounts')
-      .set({ accountCategory: category, updatedAt: now, updatedById: userId })
-      .where('id', '=', account.id)
-      .execute();
-    assigned += 1;
-  }
-  return { ...seeded, assigned, missing, kept };
 }

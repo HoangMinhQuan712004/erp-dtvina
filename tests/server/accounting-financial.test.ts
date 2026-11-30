@@ -430,8 +430,8 @@ test('every route is closed to a stranger and to a person without the action', a
       ).status,
     ).toBe(200);
   }
-  // A person who may update no accounting setting cannot assign the TT99 categories.
-  expect((await post(w.plain, 'tt99Assign')).status).toBe(403);
+  // The grouping page and its route are gone (ERPNext gives the category by hand on the account).
+  expect([404, 405]).toContain((await post(w.admin, 'tt99Assign')).status);
 });
 
 test('B03 direct on the small ledger of 6.4.3: ms_70 = 1.300.000, and the check row is zero', async ({
@@ -579,6 +579,60 @@ test('R1 to R3 by the account tree: balance sheet totals, provisional profit, an
   expect(tooMany.status).toBe(400);
 });
 
+test('gross and net profit split the account tree by the "Include in gross" box, one column a period, as ERPNext does', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  // Nothing is ticked yet: ERPNext puts every account under the net profit and the gross block stays empty.
+  const before = await ok(w.plain, 'grossNet', FISCAL);
+  expect(before.report).toBe('grossNet');
+  expect(before.rows.some((row: any) => row.kind === 'grossProfit')).toBe(false);
+  const netBefore = before.rows.find((row: any) => row.kind === 'netProfit');
+  const revenue = (result: any) =>
+    result.rows.find((row: any) => row.account === w.acc['511']).total;
+  const expenseOf = (result: any) =>
+    result.rows.find((row: any) => row.account === w.acc['6321']).total;
+  try {
+    await w.knex('accounts')
+      .where({ id: w.acc['511'] })
+      .update({ include_in_gross: true });
+    const after = await ok(w.plain, 'grossNet', FISCAL);
+    const gross = after.rows.find((row: any) => row.kind === 'grossProfit');
+    const net = after.rows.find((row: any) => row.kind === 'netProfit');
+    // Only the revenue account is ticked: gross is the revenue, net still counts the cost of goods bought.
+    expect(gross.total).toBe(revenue(after));
+    expect(revenue(after)).toBeGreaterThan(0);
+    expect(net.total).toBe(netBefore.total);
+    expect(after.columns).toHaveLength(1);
+    const labels = after.rows.map((row: any) => row.account ?? row.label);
+    expect(labels).toContain(w.acc['511']);
+    // The gross block comes first, then the rest; the cost account sits after the gross profit row.
+    const grossAt = after.rows.indexOf(gross);
+    const costAt = after.rows.findIndex(
+      (row: any) => row.account === w.acc['6321'],
+    );
+    expect(costAt).toBeGreaterThan(grossAt);
+    expect(expenseOf(after)).toBeGreaterThan(0);
+    expect(after.summary.map((card: any) => card.value)).toEqual([
+      gross.total,
+      net.total,
+    ]);
+    const monthly = await ok(w.plain, 'grossNet', {
+      filterBasedOn: 'dateRange',
+      periodStartDate: `${YEAR}-01-01`,
+      periodEndDate: `${YEAR}-03-31`,
+      periodicity: 'monthly',
+    });
+    expect(monthly.columns).toHaveLength(3);
+    expect(w.none && (await post(w.none, 'grossNet', FISCAL)).status).toBe(403);
+  } finally {
+    await w.knex('accounts')
+      .where({ id: w.acc['511'] })
+      .update({ include_in_gross: false });
+  }
+});
+
 test('a cost centre filter narrows the statement', async ({ app, testApp }) => {
   const w = await world(app, testApp);
   const all = await ok(w.plain, 'profitAndLoss', FISCAL);
@@ -595,7 +649,7 @@ test('a cost centre filter narrows the statement', async ({ app, testApp }) => {
   expect(sum(none)).toBe(0);
 });
 
-test('a run is stored, locked, run again and compared; a locked run is not deleted', async ({
+test('a prepared report is stored and opened again as it was, rebuilt, deleted and purged after thirty days; nothing locks or compares it', async ({
   app,
   testApp,
 }) => {
@@ -607,6 +661,8 @@ test('a run is stored, locked, run again and compared; a locked run is not delet
     filters: FISCAL,
   });
   expect(created.status).toBe('queued');
+  expect(created).not.toHaveProperty('locked');
+  expect(created).not.toHaveProperty('resultHash');
   const service = app.container.resolve(reportRunServiceToken);
   await service.sweep();
   const reply = await call(w.plain, `${BASE}/runs/${created.id}`);
@@ -615,17 +671,8 @@ test('a run is stored, locked, run again and compared; a locked run is not delet
     'done',
     null,
   ]);
-  expect(reply.body.data.verified).toBe(true);
-  const locked = await post(w.plain, `runs/${created.id}/lock`);
-  expect(locked.status).toBe(200);
-  const refused = await call(
-    w.plain,
-    `${BASE}/runs/${created.id}`,
-    send(undefined, 'DELETE'),
-  );
-  expect(refused.status).toBe(400);
-  expect(refused.body.error?.reason).toBe('ACCOUNTING_REPORT_RUN_LOCKED');
-  // The ledger changes; the locked run keeps its figures, a new run does not.
+  expect(reply.body.data).not.toHaveProperty('verified');
+  // The ledger changes; the stored result keeps its figures, a rebuilt one does not.
   await voucher(w, `${YEAR}-05-01`, 'salesInvoice', [
     ['112', 50_000, 0],
     ['511', 0, 50_000],
@@ -635,6 +682,7 @@ test('a run is stored, locked, run again and compared; a locked run is not delet
     total: data.result.rows.find((item: any) => item.referenceCode === 'ms_01')
       .values[data.result.columns[0].key],
   });
+  expect(row(stored.body.data).total).toBe(row(reply.body.data).total);
   const again = await post(w.plain, `runs/${created.id}/rerun`);
   expect(again.status).toBe(200);
   await service.sweep();
@@ -642,17 +690,27 @@ test('a run is stored, locked, run again and compared; a locked run is not delet
   expect(row(fresh.body.data).total).toBe(
     row(stored.body.data).total! + 50_000,
   );
-  const compared = await call(
-    w.plain,
-    `${BASE}/runs/${created.id}/compare/${again.body.data.id}`,
-  );
-  expect(compared.status).toBe(200);
+  // ERPNext keeps no lock and no comparison of prepared reports.
+  expect([404, 405]).toContain((await post(w.admin, `runs/${created.id}/lock`)).status);
+  expect([404, 405]).toContain((await post(w.admin, `runs/${created.id}/unlock`)).status);
   expect(
-    compared.body.data.differences.some((item: any) => item.code === 'ms_01'),
-  ).toBe(true);
-  // Only a person who may update the accounting settings unlocks.
-  expect((await post(w.plain, `runs/${created.id}/unlock`)).status).toBe(403);
-  expect((await post(w.admin, `runs/${created.id}/unlock`)).status).toBe(200);
+    (await call(w.plain, `${BASE}/runs/${created.id}/compare/${again.body.data.id}`)).status,
+  ).toBe(404);
+  // The old ones are deleted after thirty days (`PreparedReport.clear_old_logs(days=30)`), the new ones are not.
+  await w
+    .knex('accounting_report_runs')
+    .where('id', created.id)
+    .update({ created_at: new Date(Date.now() - 31 * 24 * 60 * 60 * 1000) });
+  expect(await service.purge()).toBe(1);
+  expect((await call(w.plain, `${BASE}/runs/${created.id}`)).status).toBe(404);
+  expect((await call(w.plain, `${BASE}/runs/${again.body.data.id}`)).status).toBe(200);
+  // A run can always be deleted.
+  const removed = await call(
+    w.plain,
+    `${BASE}/runs/${again.body.data.id}`,
+    send(undefined, 'DELETE'),
+  );
+  expect(removed.status).toBe(200);
 });
 
 test('two workers sweep the same queued run and only one takes it', async ({
@@ -673,36 +731,6 @@ test('two workers sweep the same queued run and only one takes it', async ({
     .knex('accounting_report_runs')
     .where('id', created.id)) as Row[];
   expect(rows[0].status).toBe('done');
-});
-
-test('"Gán nhóm theo TT99" fills only the accounts that have no category', async ({
-  app,
-  testApp,
-}) => {
-  const w = await world(app, testApp);
-  await w
-    .knex('accounts')
-    .where('id', w.acc['111'])
-    .update({ account_category: 'Nhóm của tôi' });
-  await w
-    .knex('accounts')
-    .where('id', w.acc['112'])
-    .update({ account_category: null });
-  const report = await ok(w.admin, 'tt99Assign');
-  expect(report).toBeTruthy();
-  const rows = (await w
-    .knex('accounts')
-    .whereIn('id', [w.acc['111'], w.acc['112']])
-    .select('id', 'account_category')) as Row[];
-  const byId = Object.fromEntries(
-    rows.map((row) => [row.id as string, row.account_category]),
-  );
-  expect(byId[w.acc['111']]).toBe('Nhóm của tôi');
-  expect(byId[w.acc['112']]).toMatch(/^TT99-111/u);
-  await w
-    .knex('accounts')
-    .where('id', w.acc['111'])
-    .update({ account_category: 'TT99-111 Tiền' });
 });
 
 test('over the cap on ledger lines a read is 413 and the same statement runs in the background', async ({

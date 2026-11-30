@@ -30,8 +30,6 @@ export const errors = {
   ACCOUNTING_REPORT_TOO_MANY_PERIODS:
     'The report would have more than twelve periods. Use a longer periodicity.',
   ACCOUNTING_REPORT_RUN_NOT_FOUND: 'The report run was not found.',
-  ACCOUNTING_REPORT_RUN_LOCKED: 'This run is locked. Unlock it first.',
-  ACCOUNTING_REPORT_RUN_STATE: 'The run is not finished.',
   ACCOUNTING_REPORT_TEMPORARY_ACCOUNT_BALANCE:
     'The temporary opening account still has a balance, so the balance sheet does not balance. Clear it to zero once the opening balances are entered.',
   ACCOUNTING_REPORT_UNASSIGNED_ACCOUNTS:

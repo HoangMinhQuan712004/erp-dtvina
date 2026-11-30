@@ -1,12 +1,6 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
-import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import {
-  GitCompareArrowsIcon,
-  HistoryIcon,
-  LockIcon,
-  Trash2Icon,
-} from 'lucide-react';
+import { HistoryIcon, Trash2Icon } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import { Outlet, useNavigate, useResolvedPath } from 'react-router';
 
@@ -35,10 +29,9 @@ const TONES: Readonly<Record<RunStatus, 'neutral' | 'info' | 'success' | 'danger
 const RUNS_SCOPE = 'accounting/financial/runs';
 
 /**
- * "Lần chạy báo cáo": the runs of the financial statements the server keeps (ERPNext's "Prepared Report" list): what was
- * run, for which period, whether it is queued, running, done or failed, whether it is locked, and when. A run is opened
- * (a drawer over the list), run again, locked (the accountant in charge's seal: it can no longer be deleted or replaced),
- * unlocked, deleted and compared with another run of the same report.
+ * "Lần chạy báo cáo": the prepared reports the server keeps (ERPNext's "Prepared Report" list, `frappe/core/doctype/
+ * prepared_report`): what was run, for which period, whether it is queued, running, done or failed, and when. A run is
+ * opened (a drawer over the list), rebuilt (`query_report.js` "Rebuild") or deleted. ERPNext has no locking or comparing.
  */
 export function ReportRunsPage(): ReactElement {
   const { t } = useTranslation();
@@ -46,20 +39,13 @@ export function ReportRunsPage(): ReactElement {
   const toaster = useToaster();
   const navigate = useNavigate();
   const here = useResolvedPath('.').pathname;
-  const canLock = useCan({
-    resource: { type: 'settings', id: 'accounting.settings' },
-    action: 'update',
-  }).can;
   const [mine, setMine] = useState<'all' | 'mine'>('all');
   const [report, setReport] = useState<'all' | RunReport>('all');
   const read = useListData<{ data: RunRow[] }>(
     `accounting/financial/runs?limit=100${mine === 'mine' ? '&mine=true' : ''}${report === 'all' ? '' : `&report=${report}`}`,
     { scopes: [RUNS_SCOPE] },
   );
-  const rows = useMemo(
-    () => read.data?.data.filter((row) => row.report !== 'vatReturn'),
-    [read.data],
-  );
+  const rows = useMemo(() => read.data?.data, [read.data]);
   const waiting = rows?.some(
     (row) => row.status === 'queued' || row.status === 'running',
   );
@@ -73,21 +59,17 @@ export function ReportRunsPage(): ReactElement {
   const period = useRunPeriod();
   const [busy, setBusy] = useState<string | null>(null);
   const [removing, setRemoving] = useState<RunRow | null>(null);
-  const [comparing, setComparing] = useState<RunRow | null>(null);
 
-  async function call(
-    row: RunRow,
-    action: 'lock' | 'unlock' | 'rerun',
-  ): Promise<void> {
+  async function rebuild(row: RunRow): Promise<void> {
     setBusy(row.id);
     try {
       await api.request({
-        path: `accounting/financial/runs/${row.id}/${action}`,
+        path: `accounting/financial/runs/${row.id}/rerun`,
         method: 'POST',
         json: {},
         headers: { 'Idempotency-Key': operationKey() },
       });
-      toaster.show({ type: 'success', title: t(`financial.runs.done.${action}`) });
+      toaster.show({ type: 'success', title: t('financial.runs.done.rerun') });
     } catch (error) {
       const failure = failureOf(error);
       toaster.show({
@@ -137,12 +119,6 @@ export function ReportRunsPage(): ReactElement {
           ? ` ${Math.round(row.progress)}%`
           : ''}
       </StatusBadge>
-      {row.locked ? (
-        <StatusBadge tone='warning' size='sm'>
-          <LockIcon className='size-3' aria-hidden />
-          {t('financial.runs.locked')}
-        </StatusBadge>
-      ) : null}
     </span>
   );
   const actions = (row: RunRow): ReactElement | null => (
@@ -154,27 +130,13 @@ export function ReportRunsPage(): ReactElement {
           label: t('financial.runs.open'),
           onClick: () => void navigate(`${here}/${row.id}`),
         },
-        row.status === 'done' && {
-          key: 'compare',
-          label: t('financial.runs.compare'),
-          onClick: () => setComparing(row),
-        },
         {
           key: 'rerun',
           label: t('financial.runs.rerun'),
           disabled: busy === row.id,
-          onClick: () => void call(row, 'rerun'),
+          onClick: () => void rebuild(row),
         },
-        canLock &&
-          row.status === 'done' && {
-            key: 'lock',
-            label: row.locked
-              ? t('financial.runs.unlock')
-              : t('financial.runs.lock'),
-            disabled: busy === row.id,
-            onClick: () => void call(row, row.locked ? 'unlock' : 'lock'),
-          },
-        !row.locked && {
+        {
           key: 'delete',
           label: t('financial.runs.delete'),
           destructive: true,
@@ -256,7 +218,7 @@ export function ReportRunsPage(): ReactElement {
           onChange={(value) => setReport((value || 'all') as 'all' | RunReport)}
           options={[
             { value: 'all', label: t('financial.runs.filter.anyReport') },
-            ...(['balanceSheet', 'profitAndLoss', 'cashFlow', 'financialStatement'] as const).map(
+            ...(['balanceSheet', 'profitAndLoss', 'cashFlow', 'grossNet', 'financialStatement'] as const).map(
               (key) => ({
                 value: key,
                 label:
@@ -305,144 +267,7 @@ export function ReportRunsPage(): ReactElement {
         busy={busy !== null && busy === removing?.id}
         onConfirm={() => removing && void remove(removing)}
       />
-      {comparing ? (
-        <CompareDialog
-          run={comparing}
-          runs={(rows ?? []).filter(
-            (row) =>
-              row.id !== comparing.id &&
-              row.report === comparing.report &&
-              row.status === 'done',
-          )}
-          title={title}
-          period={period}
-          onClose={() => setComparing(null)}
-        />
-      ) : null}
       <Outlet />
     </PageContainer>
-  );
-}
-
-interface Difference {
-  readonly code: string;
-  readonly label: string;
-  readonly column: string;
-  readonly was: number | null;
-  readonly now: number | null;
-}
-
-/**
- * "So sánh": the figures that differ between this run (the newer one chosen on the left) and another of the same report: the
- * code and name of the line, the column and the two amounts. Equal runs say so in one sentence.
- */
-function CompareDialog({
-  run,
-  runs,
-  title,
-  period,
-  onClose,
-}: {
-  readonly run: RunRow;
-  readonly runs: readonly RunRow[];
-  readonly title: (row: RunRow) => string;
-  readonly period: (row: RunRow) => string;
-  readonly onClose: () => void;
-}): ReactElement {
-  const { t, i18n } = useTranslation();
-  const api = useApiClient();
-  const [other, setOther] = useState('');
-  const [state, setState] = useState<{
-    status: 'idle' | 'loading' | 'ready' | 'error';
-    differences: readonly Difference[];
-  }>({ status: 'idle', differences: [] });
-  const number = new Intl.NumberFormat(i18n.language);
-  const choose = (id: string): void => {
-    setOther(id);
-    if (!id) return;
-    setState({ status: 'loading', differences: [] });
-    api
-      .request<{ data: { differences: Difference[] } }>({
-        path: `accounting/financial/runs/${run.id}/compare/${id}`,
-        method: 'GET',
-      })
-      .then(({ data }) =>
-        setState({ status: 'ready', differences: data.differences }),
-      )
-      .catch(() => setState({ status: 'error', differences: [] }));
-  };
-  return (
-    <ConfirmDialog
-      open
-      informational
-      size='lg'
-      onClose={onClose}
-      lead={<TileLead icon={GitCompareArrowsIcon} tone='green' />}
-      title={t('financial.runs.compareTitle')}
-      description={t('financial.runs.compareText', {
-        name: title(run),
-        time: momentText(run.createdAt),
-      })}
-      confirmLabel={t('financial.runs.close')}
-      onConfirm={onClose}
-    >
-      <div className='flex flex-col gap-3'>
-        {runs.length === 0 ? (
-          <p className='text-sm text-muted-foreground'>
-            {t('financial.runs.compareNone')}
-          </p>
-        ) : (
-          <SelectField
-            label={t('financial.runs.compareWith')}
-            value={other}
-            onChange={choose}
-            options={runs.map((row) => ({
-              value: row.id,
-              label: `${momentText(row.createdAt)}, ${period(row)}`,
-            }))}
-          />
-        )}
-        {state.status === 'loading' ? (
-          <p className='text-sm text-muted-foreground'>
-            {t('financial.runs.comparing')}
-          </p>
-        ) : null}
-        {state.status === 'error' ? (
-          <p className='text-sm text-destructive'>{t('financial.runs.compareFailed')}</p>
-        ) : null}
-        {state.status === 'ready' && state.differences.length === 0 ? (
-          <p className='text-sm'>{t('financial.runs.same')}</p>
-        ) : null}
-        {state.status === 'ready' && state.differences.length > 0 ? (
-          <div className='max-h-[50vh] overflow-auto rounded-md border'>
-            <table className='w-full border-collapse text-sm'>
-              <thead>
-                <tr className='bg-muted/50 text-left'>
-                  <th className='border-r p-2 font-medium'>{t('financial.runs.diff.line')}</th>
-                  <th className='border-r p-2 text-right font-medium'>{t('financial.runs.diff.was')}</th>
-                  <th className='p-2 text-right font-medium'>{t('financial.runs.diff.now')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {state.differences.map((row, index) => (
-                  <tr key={`${row.code}${row.column}${index}`} className='border-t'>
-                    <td className='border-r p-2'>
-                      {row.code && !/^[0-9a-f-]{32,}$/iu.test(row.code) ? `${row.code} ` : ''}
-                      {row.label}
-                    </td>
-                    <td className='border-r p-2 text-right tabular-nums whitespace-nowrap'>
-                      {row.was === null ? '' : number.format(row.was)}
-                    </td>
-                    <td className='p-2 text-right tabular-nums whitespace-nowrap'>
-                      {row.now === null ? '' : number.format(row.now)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : null}
-      </div>
-    </ConfirmDialog>
   );
 }

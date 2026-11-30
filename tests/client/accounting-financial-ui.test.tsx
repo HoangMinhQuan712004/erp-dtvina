@@ -289,7 +289,7 @@ describe('the TT99 B01 page', () => {
 });
 
 describe('the report runs page', () => {
-  it('lists a run with its report, its fiscal year by name and its seal, and offers lock only to who may change settings', async () => {
+  it('lists a prepared report with its report, its fiscal year by name and its time, and has no lock', async () => {
     answers = ({ path }) => {
       if (path.startsWith('accounting/financial/runs'))
         return {
@@ -301,9 +301,7 @@ describe('the report runs page', () => {
               parameters: { filters: { filterBasedOn: 'fiscalYear', fromFiscalYear: 'fy26', toFiscalYear: 'fy26' } },
               status: 'done',
               progress: 100,
-              resultHash: 'abc',
               rowCount: 40,
-              locked: true,
               createdById: null,
               createdAt: '2026-11-29T11:56:00.000Z',
               startedAt: null,
@@ -317,7 +315,7 @@ describe('the report runs page', () => {
     await render(<ReportRunsPage />, '/accounting/reports/report-runs');
     expect(await screen.findByText('Balance Sheet')).toBeTruthy();
     expect(document.body.textContent).toContain('2026');
-    expect(document.body.textContent).toContain('Locked');
+    expect(document.body.textContent).not.toContain('Locked');
     // The creation time reads in Vietnam's clock, in the day-first form, never as ISO.
     expect(document.body.textContent).toContain('29/11/2026 18:56');
     expect(document.body.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}T/u);

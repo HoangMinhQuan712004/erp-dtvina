@@ -78,7 +78,6 @@ const connectionOf = (app: Application): DatabaseConnection =>
 interface World {
   admin: Session;
   viewer: Session;
-  finalizer: Session;
   none: Session;
   acc: Record<string, string>;
   customer: string;
@@ -297,7 +296,6 @@ function world(
         ] as never,
       });
     await grant('b16Viewer', ['view']);
-    await grant('b16Finalizer', ['view', 'finalizeTaxReturn']);
     const person = async (name: string, roles: string[]) => {
       const username = `${name}${randomUUID().replaceAll('-', '').slice(0, 6)}`;
       const response = await admin.fetch(
@@ -321,7 +319,6 @@ function world(
     return {
       admin,
       viewer: await person('viewer', ['b16Viewer']),
-      finalizer: await person('finalizer', ['b16Finalizer']),
       none: await person('none', []),
       acc,
       customer,
@@ -432,7 +429,6 @@ test('the VAT return: the example of 7.6, the groups equal the invoice list, the
       });
     }
   }
-  expect(result.blockers).toEqual([]);
   // A month with no invoice: [21] is suggested.
   const empty = await ok(w.viewer, 'vatReturn', { year: YEAR - 1, period: 2 });
   expect(figure(empty, '21')).toBe(1);
@@ -440,7 +436,7 @@ test('the VAT return: the example of 7.6, the groups equal the invoice list, the
   expect(result.review).toBeUndefined();
 });
 
-test('the VAT return: an imported invoice, out of scope sales, a typed figure and an adjustment with its reason', async ({
+test('the VAT return: an imported invoice, out of scope sales and a typed figure', async ({
   app,
   testApp,
 }) => {
@@ -474,29 +470,6 @@ test('the VAT return: an imported invoice, out of scope sales, a typed figure an
     manual: { entries: { '32b': 0, '37': 5_000 } },
   });
   expect(figure(typed, '37')).toBe(5_000);
-  // An adjustment without a reason is refused; with a reason it moves the figure and shows in the review list.
-  const refused = await post(w.viewer, 'vatReturn', {
-    year: YEAR,
-    period: 8,
-    manual: { adjustments: { '25': { amount: -10_000, reason: '' } } },
-  });
-  expect(refused.status).toBe(400);
-  expect(refused.body.error?.reason).toBe(
-    'ACCOUNTING_VAT_RETURN_REASON_REQUIRED',
-  );
-  const adjusted = await ok(w.viewer, 'vatReturn', {
-    year: YEAR,
-    period: 8,
-    manual: {
-      adjustments: {
-        '25': { amount: -10_000, reason: 'Hoá đơn không hợp lệ' },
-      },
-    },
-  });
-  expect(figure(adjusted, '25')).toBe(figure(base, '25') - 10_000);
-  expect(adjusted.indicators.find((item: Row) => item.key === '25')).toMatchObject(
-    { adjustment: -10_000, reason: 'Hoá đơn không hợp lệ' },
-  );
   // [42] cannot be more than [41].
   const toMuch = await post(w.viewer, 'vatReturn', {
     year: YEAR,
@@ -506,72 +479,59 @@ test('the VAT return: an imported invoice, out of scope sales, a typed figure an
   expect(toMuch.status).toBe(400);
 });
 
-test('the VAT return: finalizing needs its own right, a rate that cannot be declared blocks it, and [43] becomes [22] of the next period', async ({
+test('the VAT return: nothing is filed, an adjustment or a finalize is not accepted, and [22] is worked out again from the books', async ({
   app,
   testApp,
 }) => {
   const w = await world(app, testApp);
-  // October: only purchases, so 60.000 stays to be deducted; 20.000 is asked back and 40.000 carries over.
-  await invoice(w, 'purchase', d(10, 5), [
+  // A year of its own: [22] carries from the months before, so the other tests' invoices must not be there.
+  const year = YEAR - 5;
+  const on = (month: number) => `${year}-${String(month).padStart(2, '0')}-05`;
+  // October: only purchases, so 60.000 stays to be deducted and carries over.
+  await invoice(w, 'purchase', on(10), [
     { taxable: 600_000, tax: 60_000, rate: 10 },
   ]);
-  const body = {
-    year: YEAR,
+  const october = await ok(w.viewer, 'vatReturn', { year, period: 10 });
+  expect(figure(october, '41')).toBe(60_000);
+  expect(figure(october, '43')).toBe(60_000);
+  // There is no filing step and no adjustment any more (ERPNext keeps neither): the routes and the body are gone.
+  const finalize = await post(w.viewer, 'vatReturn/finalize', { year, period: 10 });
+  expect([404, 405]).toContain(finalize.status);
+  const adjusted = await post(w.viewer, 'vatReturn', {
+    year,
     period: 10,
-    manual: { entries: { '22': 0, '42': 20_000 } },
-  };
-  expect((await post(w.viewer, 'vatReturn/finalize', body)).status).toBe(403);
-  expect((await post(w.none, 'vatReturn/finalize', body)).status).toBe(403);
-  const done = await ok(w.finalizer, 'vatReturn/finalize', body);
-  expect(figure(done.result, '41')).toBe(60_000);
-  expect(figure(done.result, '43')).toBe(40_000);
-  const again = await post(w.finalizer, 'vatReturn/finalize', body);
-  expect(again.status).toBe(400);
-  expect(again.body.error?.reason).toBe(
-    'ACCOUNTING_VAT_RETURN_ALREADY_FINALIZED',
-  );
-  // The locked return is kept as filed and its hash holds.
-  const stored = await call(w.viewer, `${BASE}/vatReturn/${done.id}`);
-  expect(stored.status).toBe(200);
-  expect(stored.body.data.verified).toBe(true);
-  const row = await w
-    .knex('accounting_report_runs')
-    .where('id', done.id)
-    .first();
-  expect(row.locked === true || row.locked === 1).toBe(true);
-  expect(row.report).toBe('vatReturn');
-  // November: [22] is the [43] of October, taken from the locked return.
-  await invoice(w, 'sales', d(11, 5), [
+    manual: { adjustments: { '25': { amount: -10_000, reason: 'x' } } },
+  });
+  expect(adjusted.status).toBe(400);
+  // November: [22] is the [43] of October, calculated from the books and not read from a stored return.
+  await invoice(w, 'sales', on(11), [
     { taxable: 1_000_000, tax: 100_000, rate: 10 },
   ]);
-  const november = await ok(w.viewer, 'vatReturn', { year: YEAR, period: 11 });
-  const item = november.indicators.find((row: Row) => row.key === '22');
-  expect(item).toMatchObject({ value: 40_000, source: 'previous' });
-  expect(figure(november, '40a')).toBe(60_000);
-  // An amendment of a period needs the return before it.
-  const noBase = await post(w.finalizer, 'vatReturn/finalize', {
-    ...body,
-    amendment: 2,
+  const november = await ok(w.viewer, 'vatReturn', { year, period: 11 });
+  expect(november.indicators.find((row: Row) => row.key === '22')).toMatchObject({
+    value: 60_000,
+    source: 'previous',
   });
-  expect(noBase.status).toBe(400);
-  expect(noBase.body.error?.reason).toBe('ACCOUNTING_VAT_RETURN_NO_BASE');
-  const amended = await ok(w.viewer, 'vatReturn', { ...body, amendment: 1 });
-  expect(amended.base.amendment).toBe(0);
-  // December: an invoice at 7 % cannot be declared, so finalizing is refused.
-  await invoice(w, 'sales', d(12, 5), [
+  expect(figure(november, '40a')).toBe(40_000);
+  // A typed [22] replaces the carried figure.
+  const typed = await ok(w.viewer, 'vatReturn', {
+    year,
+    period: 11,
+    manual: { entries: { '22': 10_000 } },
+  });
+  expect(typed.indicators.find((row: Row) => row.key === '22')).toMatchObject({
+    value: 10_000,
+    source: 'manual',
+  });
+  expect(figure(typed, '40a')).toBe(90_000);
+  // A line at 7 % is counted in the group "other" and no longer stops anything.
+  await invoice(w, 'sales', on(12), [
     { taxable: 100_000, tax: 7_000, rate: 7 },
   ]);
-  const blocked = await post(w.finalizer, 'vatReturn/finalize', {
-    year: YEAR,
-    period: 12,
-    manual: { entries: { '22': 0 } },
-  });
-  expect(blocked.status).toBe(400);
-  expect(blocked.body.error?.reason).toBe('ACCOUNTING_VAT_RETURN_BLOCKED');
-  const december = await ok(w.viewer, 'vatReturn', { year: YEAR, period: 12 });
-  expect(december.blockers.map((b: Row) => b.code)).toContain(
-    'ACCOUNTING_VAT_RETURN_OTHER_RATE',
-  );
+  const december = await ok(w.viewer, 'vatReturn', { year, period: 12 });
+  expect(december.sales.groups.other.invoices).toBe(1);
+  expect(december.blockers).toBeUndefined();
+  expect(december.finalized).toBeUndefined();
 });
 
 test('the VAT return: an item with two tax rows is added up as the invoice list does, once', async ({
@@ -605,9 +565,6 @@ test('the VAT return: an item with two tax rows is added up as the invoice list 
   expect(
     list.body.data.groups.find((g: Row) => g.group === 'other'),
   ).toMatchObject({ invoices: 1, taxable: 100_000, tax: 15_000 });
-  expect(result.blockers.map((b: Row) => b.code)).toContain(
-    'ACCOUNTING_VAT_RETURN_OTHER_RATE',
-  );
 });
 
 test('the VAT return reads vatDeductible and the tax row of a real purchase invoice', async ({
@@ -1127,19 +1084,6 @@ test('the ratios and the gross and net profit template come from the same B01 an
     column
   ];
   expect(inputs.netRevenue).toBe(net);
-  // R16: the template gives the gross profit of B02 and a net profit equal to ms_60.
-  const gn = await ok(w.viewer, '../financial/statement', {
-    template: 'Lãi gộp và lãi ròng',
-    filters: FISCAL,
-  });
-  const at = (code: string) =>
-    gn.rows.find((row: Row) => row.referenceCode === code).values[
-      gn.columns[0].key
-    ];
-  expect(at('ms_20')).toBe(
-    b02.rows.find((row: Row) => row.referenceCode === 'ms_20').values[column],
-  );
-  expect(at('gn_net')).toBe(at('ms_60'));
 });
 
 test('permissions: 401 without a session, 403 without view, and the routes need nothing else', async ({
@@ -1179,7 +1123,7 @@ test('permissions: 401 without a session, 403 without view, and the routes need 
   }
 });
 
-test('the VAT return of a quarter adds its three months, and [22] of the next quarter is the [43] of the quarter locked before', async ({
+test('the VAT return of a quarter adds its three months, and [22] of the next quarter is the [43] of the quarter before, from the books', async ({
   app,
   testApp,
 }) => {
@@ -1200,20 +1144,12 @@ test('the VAT return of a quarter adds its three months, and [22] of the next qu
     periodKind: 'quarter',
     year,
     period: 1,
-    manual: { entries: { '22': 0 } },
   });
   expect(quarter).toMatchObject({ periodKind: 'quarter', from: `${year}-01-01`, to: `${year}-03-31` });
   expect(figure(quarter, '23')).toBe(600_000);
   expect(figure(quarter, '25')).toBe(60_000);
   expect(figure(quarter, '41')).toBe(60_000);
-  const body = {
-    periodKind: 'quarter',
-    year,
-    period: 1,
-    manual: { entries: { '22': 0 } },
-  };
-  const done = await ok(w.finalizer, 'vatReturn/finalize', body);
-  expect(figure(done.result, '43')).toBe(60_000);
+  expect(figure(quarter, '43')).toBe(60_000);
   const next = await ok(w.viewer, 'vatReturn', {
     periodKind: 'quarter',
     year,

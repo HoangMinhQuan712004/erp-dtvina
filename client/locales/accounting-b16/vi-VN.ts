@@ -30,8 +30,6 @@ export const errors = {
   ACCOUNTING_REPORT_TOO_MANY_PERIODS:
     'Báo cáo sẽ có hơn mười hai kỳ. Hãy chọn chu kỳ dài hơn.',
   ACCOUNTING_REPORT_RUN_NOT_FOUND: 'Không tìm thấy lần chạy báo cáo.',
-  ACCOUNTING_REPORT_RUN_LOCKED: 'Lần chạy này đã chốt. Hãy bỏ chốt trước.',
-  ACCOUNTING_REPORT_RUN_STATE: 'Lần chạy chưa xong.',
   ACCOUNTING_REPORT_TEMPORARY_ACCOUNT_BALANCE:
     'Tài khoản tạm đầu kỳ còn số dư nên Bảng cân đối kế toán chưa cân. Hãy chuyển số dư này về 0 sau khi nhập xong số dư đầu kỳ.',
   ACCOUNTING_REPORT_UNASSIGNED_ACCOUNTS:

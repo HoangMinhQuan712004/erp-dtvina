@@ -181,7 +181,6 @@ test('the VAT return and the Day Book on a large ledger: time, statements, plans
             periodKind: 'month',
             year: YEAR,
             period: 7,
-            amendment: 0,
           }),
       },
       'R9 Day Book page': {

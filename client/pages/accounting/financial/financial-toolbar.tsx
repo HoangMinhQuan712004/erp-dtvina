@@ -109,7 +109,10 @@ export function FinancialToolbar({
   const { t } = useTranslation();
   const presets = usePeriodPresets({ periodGroups: ['past', 'current'] });
   const statement =
-    kind === 'balanceSheet' || kind === 'profitAndLoss' || kind === 'cashFlow';
+    kind === 'balanceSheet' ||
+    kind === 'profitAndLoss' ||
+    kind === 'cashFlow' ||
+    kind === 'grossNet';
   const dimensionFilters = useDimensionFilters(filters, update);
   const bookFilters = useFinanceBookFilters(filters, update, bookError);
   const templates = useTemplateChoices(statement);

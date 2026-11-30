@@ -1,26 +1,17 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import {
-  FileSpreadsheetIcon,
-  HistoryIcon,
-  LandmarkIcon,
-  ScaleIcon,
-  WavesIcon,
-  type LucideIcon,
-} from 'lucide-react';
+import { LandmarkIcon, ScaleIcon, WavesIcon, type LucideIcon } from 'lucide-react';
 import { useCallback, useMemo, useState, type ReactElement } from 'react';
-import { Link, Outlet, useResolvedPath } from 'react-router';
+import { Outlet } from 'react-router';
 
 import { useReportFormat } from '#components/accounting-report/format';
 import { useReportExport } from '#components/accounting-report/report-hooks';
 import { ReportPage, ReportState } from '#components/accounting-report/report-frame';
 import { StatStrip, StatTile } from '#components/stat-tile';
-import { Button } from '#components/ui/button';
 import { usePageSearchParams } from '#hooks/use-page-search';
 
 import { FinancialToolbar } from './financial-toolbar.js';
 import { columnTitle, tt99Body } from './model.js';
 import { TooLargeBox } from './run-queue.js';
-import { useQueueRun } from './use-queue-run.js';
 import { Tt99Table, type Tt99Kind } from './tt99-view.js';
 import { useFinancialRead, useFiscalYears } from './use-financial.js';
 import { useFinancialScreen } from './use-financial-screen.js';
@@ -34,18 +25,10 @@ const ICONS: Readonly<Record<Tt99Kind, LucideIcon>> = {
 
 /**
  * B01-DN, B02-DN and B03-DN of Thông tư 99/2025/TT-BTC (R5, R6, R7): the three statutory forms on the report template engine.
- * The server runs the template (`POST /financial/tt99/<b01|b02|b03>`); this screen lays it out as the form does.
- * "Lưu thành lần chạy" keeps the figures as they stand, for filing and for comparing with
- * the next run.
+ * The server runs the template (`POST /financial/tt99/<b01|b02|b03>`); this screen lays it out as the form does. A book too large
+ * to read at once answers 413 and the box offers the background run (the Prepared Report of ERPNext, "Lần chạy báo cáo").
  */
-function Tt99Screen({
-  kind,
-  template,
-}: {
-  readonly kind: Tt99Kind;
-  /** R16: the name of another template of the engine (laid out as the profit and loss form), run by `financial/statement`. */
-  readonly template?: string;
-}): ReactElement {
+function Tt99Screen({ kind }: { readonly kind: Tt99Kind }): ReactElement {
   const { t } = useTranslation();
   const format = useReportFormat();
   const { filters, update, clear } = useFinancialScreen('template');
@@ -55,30 +38,12 @@ function Tt99Screen({
   const body = useMemo(() => tt99Body(filters, kind), [filters, kind]);
   // The body of a request is `{ method?, filters }`; the filters are the screen's.
   const wire = useMemo(
-    () =>
-      template
-        ? { template, filters: body }
-        : kind === 'b03'
-          ? { method, filters: body }
-          : { filters: body },
-    [body, kind, method, template],
+    () => (kind === 'b03' ? { method, filters: body } : { filters: body }),
+    [body, kind, method],
   );
-  const read = useFinancialRead<TemplateResult>(
-    template ? 'accounting/financial/statement' : `accounting/financial/tt99/${kind}`,
-    wire,
-  );
+  const read = useFinancialRead<TemplateResult>(`accounting/financial/tt99/${kind}`, wire);
   const result = read.data;
-  const queue = useQueueRun({
-    report: 'financialStatement',
-    template: result?.template.name ?? '',
-    filters: body,
-  });
   const [boxOpen, setBoxOpen] = useState(true);
-  const here = useResolvedPath('.').pathname;
-  const sibling = useCallback(
-    (name: string) => here.replace(/\/[^/]+\/?$/u, `/${name}`),
-    [here],
-  );
   const failure = read.status === 'error' ? read.failure : undefined;
   const tooLarge = failure?.status === 413;
   const Icon = ICONS[kind];
@@ -93,70 +58,38 @@ function Tt99Screen({
     [setParams],
   );
 
-  // The ⋯ menu ("In", "Xuất", "In theo mẫu"). The gross and net profit page has no print template: its file is the table of its own.
+  // The ⋯ menu ("In", "Xuất", "In theo mẫu").
   const exporter = useReportExport(
-    template ? 'grossNet' : `tt99${kind}`,
+    `tt99${kind}`,
     read.status === 'ready' ? body : null,
-    t(template ? 'financial.grossNet.title' : `financial.tt99.${kind}.title`),
+    t(`financial.tt99.${kind}.title`),
     {
       refresh: read.retry,
       tree: true,
-      ...(kind === 'b03' && !template ? { method } : {}),
+      ...(kind === 'b03' ? { method } : {}),
       labels: Object.fromEntries(
         (result?.columns ?? []).map((column) => [
           `column:${column.key}`,
           columnTitle(column, { kind: kind === 'b01' ? 'asAt' : 'template', t }),
         ]),
       ),
-      ...(template
-        ? {}
-        : {
-            template: {
-              target: {
-                kind: 'report',
-                report: `tt99.${kind}`,
-                ...(kind === 'b03' ? { method } : {}),
-                filters: body,
-                fileName: `tt99-${kind}`,
-                title: t(`financial.tt99.${kind}.title`),
-              },
-              title: t(`financial.tt99.${kind}.title`),
-            },
-          }),
+      template: {
+        target: {
+          kind: 'report',
+          report: `tt99.${kind}`,
+          ...(kind === 'b03' ? { method } : {}),
+          filters: body,
+          fileName: `tt99-${kind}`,
+          title: t(`financial.tt99.${kind}.title`),
+        },
+        title: t(`financial.tt99.${kind}.title`),
+      },
     },
   );
 
-  const save = (
-    <div className='flex items-center gap-2'>
-      <Button
-        type='button'
-        variant='secondary'
-        disabled={!result || queue.busy}
-        className='max-sm:size-11 max-sm:px-0'
-        aria-label={t('financial.runs.save')}
-        onClick={() => void queue.queue().then(queue.reset)}
-      >
-        <FileSpreadsheetIcon aria-hidden />
-        <span className='max-sm:sr-only'>{t('financial.runs.save')}</span>
-      </Button>
-      <Button
-        variant='ghost'
-        size='icon'
-        nativeButton={false}
-        render={<Link to={sibling('report-runs')} />}
-        className='pointer-coarse:size-11'
-        aria-label={t('financial.runs.open')}
-        title={t('financial.runs.open')}
-      >
-        <HistoryIcon aria-hidden />
-      </Button>
-    </div>
-  );
-
-  // R16: the lines of the table ARE the gross and the net profit; a strip above them would say the same figures twice.
   const strip =
-    result && result.summary.length && !template ? (
-      <StatStrip label={t(template ? 'financial.grossNet.title' : `financial.tt99.${kind}.title`)}>
+    result && result.summary.length ? (
+      <StatStrip label={t(`financial.tt99.${kind}.title`)}>
         {result.summary.map((card) => (
           <StatTile
             key={card.code}
@@ -173,14 +106,9 @@ function Tt99Screen({
   const empty = read.status === 'ready' && (result?.rows.length ?? 0) === 0;
   return (
     <ReportPage
-      title={t(template ? 'financial.grossNet.title' : `financial.tt99.${kind}.title`)}
+      title={t(`financial.tt99.${kind}.title`)}
       icon={Icon}
-      exporting={
-        <>
-          {exporter.button}
-          {save}
-        </>
-      }
+      exporting={exporter.button}
       filterBar={
         <FinancialToolbar
           kind={kind}
@@ -222,8 +150,7 @@ function Tt99Screen({
                 kind={kind}
                 result={result}
                 years={years}
-                plain={Boolean(template)}
-                tableId={template ? 'accounting.reports.grossNet' : `accounting.reports.tt99.${kind}${kind === 'b03' ? `.${method}` : ''}`}
+                tableId={`accounting.reports.tt99.${kind}${kind === 'b03' ? `.${method}` : ''}`}
               />
             ) : null}
           </ReportState>
@@ -254,7 +181,3 @@ export function Tt99B03Page(): ReactElement {
   return <Tt99Screen kind='b03' />;
 }
 
-/** R16, "Lãi gộp và lãi ròng": the seeded template of the profit and loss, laid out as B02 and run by name. */
-export function GrossNetPage(): ReactElement {
-  return <Tt99Screen kind='b02' template='Lãi gộp và lãi ròng' />;
-}

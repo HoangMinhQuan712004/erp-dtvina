@@ -83,10 +83,6 @@ for (const width of [1440, 390]) {
     } finally {
       await page.unrouteAll({ behavior: 'ignoreErrors' });
       for (const id of (await runIds(page)).filter((run) => !before.has(run))) {
-        await page.request.post(`${applicationUrl}/api/accounting/financial/runs/${id}/unlock`, {
-          headers: headers(),
-          data: {},
-        });
         await page.request.delete(`${applicationUrl}/api/accounting/financial/runs/${id}`, { headers: headers() });
       }
       await context.close();

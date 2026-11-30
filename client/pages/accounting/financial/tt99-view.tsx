@@ -89,26 +89,6 @@ function useHeadings(
   }, [kind, result.columns, years, t]);
 }
 
-/** A line's name without its form numbering ("5. ") and the formula it ends with ("(20 = 10 - 11)", "{30 = 20 + 21}", "(a + b - c)"). */
-const plainLabel = (label: string): string =>
-  label
-    .replace(/^\s*(?:\d+|[IVX]+)[.)]\s+/u, '')
-    .replace(/\s*[({][^)}]*(?:=|\s[+-]\s)[^)}]*[)}]\s*$/u, '')
-    .trim();
-
-/**
- * The lines of the gross and net profit in the order ERPNext's report gives them (gd2-bao-cao.md 9.5): what is in the gross profit
- * (net revenue, cost of goods, the gross profit), then what is outside it (other expense, other income), then the net profit. The
- * seeded template is the whole of B02 with three summary lines after it; this is the cut of it that says the report. A template the
- * company changed so that these lines are no longer there is shown whole.
- */
-const GROSS_NET_ORDER: readonly string[] = ['ms_10', 'ms_11', 'ms_20', 'gn_other_expense', 'gn_other_income', 'gn_net'];
-function grossNetRows(rows: readonly TemplateRow[]): readonly TemplateRow[] {
-  const byCode = new Map(rows.map((row) => [row.referenceCode, row] as const));
-  if (!GROSS_NET_ORDER.every((code) => byCode.has(code))) return rows;
-  return GROSS_NET_ORDER.map((code) => ({ ...byCode.get(code)!, indent: 0 }));
-}
-
 /**
  * B01, B02 and B03 of Thông tư 99 as the form lays them out (gd2-bao-cao.md 6.2 to 6.4): the line, its "Mã số" and two figures.
  * The form's "Thuyết minh" column has no place here: the notes statement B09 is not built, so no row has a number for it, and a
@@ -121,17 +101,11 @@ export function Tt99Table({
   years,
   tableId,
   base,
-  plain = false,
 }: {
   readonly kind: Tt99Kind;
   readonly result: TemplateResult;
   readonly years: readonly FiscalYear[];
   readonly tableId: string;
-  /**
-   * The table of the gross and net profit (R16), which ERPNext lays out as the account tree: the line and its figures, no "Mã số"
-   * (that is a column of the statutory forms) and the numbering and the codes left out of a line's name ("5. Lãi gộp (20 = 10 - 11)").
-   */
-  readonly plain?: boolean;
   /** The reports' path when the table is shown from a page that is not next to them (a saved run's drawer). */
   readonly base?: string;
 }): ReactElement {
@@ -153,8 +127,8 @@ export function Tt99Table({
         row.kind !== 'sectionBreak' &&
         !CHECK_CODES.has(row.referenceCode),
     );
-    return plain ? grossNetRows(own) : own;
-  }, [result.rows, plain]);
+    return own;
+  }, [result.rows]);
 
   const ledgerLink = useCallback(
     (row: TemplateRow, column: EngineColumn): string | null => {
@@ -218,7 +192,7 @@ export function Tt99Table({
           )}
           style={{ paddingInlineStart: `${row.original.indent * 14}px` }}
         >
-          {plain ? plainLabel(row.original.label) : row.original.label}
+          {row.original.label}
         </span>
       ),
     };
@@ -284,8 +258,8 @@ export function Tt99Table({
         };
       },
     );
-    return [label, ...(plain ? [] : [code]), ...figures];
-  }, [t, result.columns, headings, kind, format, style, ledgerLink, plain]);
+    return [label, code, ...figures];
+  }, [t, result.columns, headings, kind, format, style, ledgerLink]);
 
   const renderCard = useCallback(
     (tableRow: Row<TemplateRow>): ReactNode => {
@@ -307,8 +281,8 @@ export function Tt99Table({
               item.italic && 'italic',
             )}
           >
-            <span className='min-w-0 break-words'>{plain ? plainLabel(item.label) : item.label}</span>
-            {item.indicator && !plain ? (
+            <span className='min-w-0 break-words'>{item.label}</span>
+            {item.indicator ? (
               <span className='shrink-0 text-xs font-normal text-muted-foreground tabular-nums'>
                 {t('financial.tt99.codeShort', { code: item.indicator })}
               </span>
@@ -352,7 +326,7 @@ export function Tt99Table({
         </div>
       );
     },
-    [result.columns, headings, ledgerLink, format, style, t, plain],
+    [result.columns, headings, ledgerLink, format, style, t],
   );
 
   return (

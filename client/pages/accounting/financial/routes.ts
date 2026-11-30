@@ -4,7 +4,6 @@ import {
   Building2Icon,
   FileTextIcon,
   HistoryIcon,
-  TagsIcon,
   TrendingUpIcon,
   type LucideIcon,
 } from 'lucide-react';
@@ -14,10 +13,9 @@ type Loader = () => Promise<{ default: () => React.ReactElement }>;
 /**
  * The financial statements of the Kế toán module, under its "Báo cáo" heading in two groups that follow ERPNext's
  * "Financial Reports" workspace: "Báo cáo tài chính" (Balance Sheet, Profit and Loss, Cash Flow of the account tree) and
- * "Thông tư 99" (B01, B02, B03 of the circular, the saved runs of the reports and the TT99 grouping of the accounts).
+ * "Thông tư 99" (B01, B02, B03 of the circular and the prepared reports, ERPNext's Prepared Report list).
  * Every page needs the settings item `accounting.reports` (view); the server checks the same item. Paths are all
- * `reports/<page>` so a page finds its neighbours (the ledger, a run) by replacing its own last segment. The pages that
- * change data ("Gán nhóm theo TT99", locking a run) ask for `accounting.settings` (update) on the action, not on the page.
+ * `reports/<page>` so a page finds its neighbours (the ledger, a run) by replacing its own last segment.
  *
  * Route names and their page-permission names: `client/pages/settings/page-permission-titles.ts` for the drawer.
  */
@@ -68,13 +66,13 @@ export const CASH_FLOW_ROUTE = page(
   ArrowRightLeftIcon,
   () => import('./statement-page.js').then((m) => ({ default: m.CashFlowPage })),
 );
-/** R16, "Lãi gộp và lãi ròng": the seeded template of the profit and loss run on the form of B02 (it sits in the group of profits). */
+/** R16, "Lãi gộp và lãi ròng": ERPNext's gross and net profit report on the account tree (it sits in the group of profits). */
 export const GROSS_NET_ROUTE = page(
   'accountingGrossNet',
   'reports/gross-net',
   'grossNet',
   TrendingUpIcon,
-  () => import('./tt99-page.js').then((m) => ({ default: m.GrossNetPage })),
+  () => import('./statement-page.js').then((m) => ({ default: m.GrossNetPage })),
 );
 export const TT99_B01_ROUTE = page(
   'accountingTt99B01',
@@ -113,14 +111,6 @@ export const REPORT_RUNS_ROUTE = page(
     },
   ],
 );
-export const ASSIGN_TT99_ROUTE = page(
-  'accountingAssignTt99',
-  'reports/assign-tt99',
-  'assign',
-  TagsIcon,
-  () => import('./assign-page.js').then((m) => ({ default: m.AssignTt99Page })),
-);
-
 /** "Báo cáo tài chính" and "Thông tư 99": two folds inside the "Báo cáo" heading. */
 export const FINANCIAL_REPORT_GROUPS: readonly AppClientRouteDefinition[] = [
   {
@@ -136,7 +126,6 @@ export const FINANCIAL_REPORT_GROUPS: readonly AppClientRouteDefinition[] = [
       TT99_B02_ROUTE,
       TT99_B03_ROUTE,
       REPORT_RUNS_ROUTE,
-      ASSIGN_TT99_ROUTE,
     ],
   },
 ];

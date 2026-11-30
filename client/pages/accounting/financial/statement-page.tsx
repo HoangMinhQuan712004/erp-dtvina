@@ -48,6 +48,7 @@ const ICONS: Readonly<Record<StatementKind, LucideIcon>> = {
   balanceSheet: Building2Icon,
   profitAndLoss: TrendingUpIcon,
   cashFlow: ArrowRightLeftIcon,
+  grossNet: TrendingUpIcon,
 };
 
 /** The pages next to a report in the menu: the ledger and the other statements. */
@@ -56,6 +57,7 @@ const SIBLINGS: Readonly<Record<string, string>> = {
   balanceSheet: 'balance-sheet',
   profitAndLoss: 'profit-and-loss',
   cashFlow: 'cash-flow',
+  grossNet: 'gross-net',
 };
 
 /** Ledgers are asked for up to this many accounts at once; a cash flow line of more is words, not a link. */
@@ -259,23 +261,28 @@ function StatementScreen({
               ]),
             ),
           },
-          template: {
-            target: {
-              kind: 'report',
-              report: kind,
-              filters: body,
-              fileName: kind,
-              title: t(`financial.${kind}.title`),
-              labels: {
-                rowLabel: Object.fromEntries(
-                  (result?.rows ?? [])
-                    .filter((row) => row.kind !== 'account')
-                    .map((row) => [row.label, rowTitle(row, kind, t)]),
-                ),
+          // The gross and net profit has no print template (`server/print/report-data.ts` lists the other three).
+          ...(kind === 'grossNet'
+            ? {}
+            : {
+              template: {
+                target: {
+                  kind: 'report',
+                  report: kind,
+                  filters: body,
+                  fileName: kind,
+                  title: t(`financial.${kind}.title`),
+                  labels: {
+                    rowLabel: Object.fromEntries(
+                      (result?.rows ?? [])
+                        .filter((row) => row.kind !== 'account')
+                        .map((row) => [row.label, rowTitle(row, kind, t)]),
+                    ),
+                  },
+                },
+                title: t(`financial.${kind}.title`),
               },
-            },
-            title: t(`financial.${kind}.title`),
-          },
+            }),
         },
   );
   return (
@@ -336,7 +343,7 @@ function StatementScreen({
             showing={Boolean(result || templated)}
           >
             <div className='flex min-w-0 flex-col gap-4'>
-              {result?.chart ? (
+              {result?.chart?.datasets.length ? (
                 <StatementChart
                   chart={{
                     labels: result.columns.map((column) =>
@@ -396,4 +403,8 @@ export function ProfitAndLossPage(): ReactElement {
 }
 export function CashFlowPage(): ReactElement {
   return <StatementScreen kind='cashFlow' />;
+}
+/** R16, ERPNext's gross and net profit report (`gross_and_net_profit_report`) on the same tree and filters as the profit and loss. */
+export function GrossNetPage(): ReactElement {
+  return <StatementScreen kind='grossNet' />;
 }

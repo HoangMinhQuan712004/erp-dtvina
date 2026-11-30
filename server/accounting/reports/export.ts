@@ -1,7 +1,6 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
 import type { DocumentRegistry } from '../../documents/registry.js';
-import { GROSS_NET_TEMPLATE } from '../financial/gross-net-template.js';
 import type { BudgetReportFilters } from '../budget-report.js';
 import type { AgingFilters } from './aging.js';
 import type { DayBookFilters, InvalidEntriesFilters } from './audit-books.js';
@@ -202,7 +201,8 @@ export class AccountingReportExporter implements ReportExporter {
         return checkSource(book, filters);
       case 'balanceSheet':
       case 'profitAndLoss':
-      case 'cashFlow': {
+      case 'cashFlow':
+      case 'grossNet': {
         const result = await this.deps.compute(
           request.report,
           undefined,
@@ -213,23 +213,6 @@ export class AccountingReportExporter implements ReportExporter {
         return statementSource(
           result,
           t(`accountingReports.reports.${request.report}`),
-          request.labels ?? {},
-          t,
-        );
-      }
-      case 'grossNet': {
-        // The seeded template of the profit and loss run on the form of B02 (seeded with the Thông tư 99 set).
-        await this.deps.statutory('b02', 'indirect');
-        const result = await this.deps.compute(
-          'financialStatement',
-          GROSS_NET_TEMPLATE.templateName,
-          filters,
-        );
-        if (!isTemplate(result))
-          throw new Error('A template statement was expected.');
-        return templateSource(
-          result,
-          t('accountingReports.reports.grossNet'),
           request.labels ?? {},
           t,
         );

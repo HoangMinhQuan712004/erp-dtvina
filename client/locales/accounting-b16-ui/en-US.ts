@@ -70,6 +70,10 @@ export const financial = {
     lossMark: 'Negative figure',
     profit: 'Profit for the period',
     profitStart: 'Net profit',
+    netProfit: 'Net profit',
+    grossProfit: 'Gross profit',
+    includedInGross: 'Included in gross profit',
+    nothingInGross: 'Nothing is included in gross profit',
     provisional: 'Provisional profit / loss (credit)',
     totalCredit: 'Total liabilities and equity',
     unclosed: 'Previous year not closed',
@@ -107,6 +111,7 @@ export const financial = {
     income: 'Income',
     expense: 'Expenses',
     profit: 'Profit',
+    grossProfit: 'Gross profit',
     operations: 'Cash from operations',
     investing: 'Cash from investing',
     financing: 'Cash from financing',
@@ -181,31 +186,23 @@ export const financial = {
     menu: 'Report runs',
     title: 'Report runs',
     description:
-      'The financial reports the server worked out and kept: see them again as they were, lock them, run them again and compare two runs.',
+      'The reports the server prepared in the background (Prepared Report): open the result again, rebuild it or delete it.',
     view: 'Saved result',
-    save: 'Save as a run',
     open: 'Open',
-    compare: 'Compare',
     rerun: 'Run again',
-    lock: 'Lock',
-    unlock: 'Unlock',
     delete: 'Delete',
-    locked: 'Locked',
     close: 'Close',
     actionsFor: 'Actions for {{name}}',
     queuedToast: 'Queued to run in the background',
     queueFailed: 'The run could not be queued',
     failed: 'This could not be done',
+    failedTitle: 'The report could not be prepared',
     ranAt: 'run at {{time}}',
-    verified: 'The figures match what was run.',
-    unverifiedTitle: 'The saved figures no longer match',
-    unverified:
-      'The saved result differs from the check code made when it ran. Run the report again.',
     noResultTitle: 'No result yet',
     noResultText: 'This run has not produced figures.',
     emptyTitle: 'No runs yet',
     emptyText:
-      'Press "Save as a run" on B01, B02 or B03, or "Run in background" when a report is too large.',
+      'A report too large to read at once is run in the background from its own page ("Run in background"); it shows here when done.',
     column: {
       report: 'Report',
       period: 'Period',
@@ -230,22 +227,12 @@ export const financial = {
       tt99: 'Circular 99',
     },
     done: {
-      lock: 'The run is locked',
-      unlock: 'The run is unlocked',
       rerun: 'Queued to run again',
       delete: 'The run was deleted',
     },
     deleteTitle: 'Delete this run?',
     deleteText:
       'The saved result of "{{name}}" is lost. The report can still be seen by running it again.',
-    compareTitle: 'Compare two runs',
-    compareText: '"{{name}}" run at {{time}}. Choose another run of the same report.',
-    compareWith: 'Compare with run',
-    compareNone: 'There is no other run of the same report to compare with.',
-    comparing: 'Comparing',
-    compareFailed: 'The two runs could not be compared.',
-    same: 'The two runs give the same figures.',
-    diff: { line: 'Item', was: 'This run', now: 'Other run' },
   },
   template: {
     check: 'Check rows',
@@ -259,24 +246,6 @@ export const financial = {
     previewTitle: 'Template preview',
     previewText: 'The lines of the saved template with this year’s figures.',
   },
-  assign: {
-    menu: 'Assign TT99 groups',
-    title: 'Assign TT99 groups',
-    description:
-      'An account with a balance and no report group lands in no item of B01, B02 or B03.',
-    button: 'Assign TT99 groups',
-    confirmTitle: 'Assign the Circular 99 groups?',
-    confirmText:
-      'Only accounts with no group get one, by their Circular 99 account number. An account that has a group keeps it; the groups and report templates that are missing are added.',
-    running: 'Assigning',
-    done: 'The groups were assigned',
-    failed: 'The groups could not be assigned',
-    result:
-      '{{assigned}} accounts assigned, {{categories}} groups and {{templates}} templates added; {{kept}} accounts that had a group were left as they were.',
-    emptyTitle: 'Every account with a balance has a group',
-    emptyText: 'No account is left to assign.',
-    listLabel: 'Accounts with no group',
-  },
 } as const;
 
 /** Words of the two new catalogs: the menu, the list page and the add form read these at `catalogs.<key>`. */
@@ -287,7 +256,7 @@ export const catalogWords = {
     new: 'Add account category',
     newTitle: 'New account category',
     emptyTitle: 'No account categories yet',
-    emptyText: 'Add one or press "Assign TT99 groups" to get the Circular 99 categories.',
+    emptyText: 'Add one; the Circular 99 categories are added the first time B01, B02 or B03 is opened.',
   },
   financialReportTemplate: {
     title: 'Report templates',
@@ -295,6 +264,6 @@ export const catalogWords = {
     new: 'Add report template',
     newTitle: 'New report template',
     emptyTitle: 'No report templates yet',
-    emptyText: 'Press "Assign TT99 groups" to get the Circular 99 templates, or add your own.',
+    emptyText: 'The Circular 99 templates are added the first time B01, B02 or B03 is opened; add your own here.',
   },
 } as const;

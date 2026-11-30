@@ -22,8 +22,6 @@ export const errors = {
   ACCOUNTING_REPORT_RANGE_TOO_LONG: '报表期间超过五年。',
   ACCOUNTING_REPORT_TOO_MANY_PERIODS: '报表将超过十二个期间,请选择更长的周期。',
   ACCOUNTING_REPORT_RUN_NOT_FOUND: '未找到报表运行记录。',
-  ACCOUNTING_REPORT_RUN_LOCKED: '该运行已锁定,请先解锁。',
-  ACCOUNTING_REPORT_RUN_STATE: '该运行尚未完成。',
   ACCOUNTING_REPORT_TEMPORARY_ACCOUNT_BALANCE:
     '期初临时科目仍有余额,资产负债表不平衡。录入期初余额后请将其清零。',
   ACCOUNTING_REPORT_UNASSIGNED_ACCOUNTS:

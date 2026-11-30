@@ -19,7 +19,6 @@ import { databaseManagerToken } from '@nocobase/db';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
-import { listChartTemplates } from '../accounting/chart.js';
 import {
   loadTemplate,
   type RunFilters,
@@ -30,11 +29,9 @@ import {
 } from '../accounting/financial/runs.js';
 import { reportSourceRegistryToken } from '../accounting/financial/sources.js';
 import {
-  assignTt99,
   seedTt99,
   statutoryTemplateName,
 } from '../accounting/financial/template.js';
-import { GROSS_NET_TEMPLATE } from '../accounting/financial/gross-net-template.js';
 import { validateRows } from '../accounting/financial/validate.js';
 import {
   REPORT_ACCESS,
@@ -57,7 +54,6 @@ const errors = {
 };
 const anyData = z.record(z.string(), z.unknown());
 const Id = z.object({ id }).strict();
-const Compare = z.object({ id, other: id }).strict();
 
 /**
  * What a statement may be asked: the period (ERPNext's `filter_based_on`, fiscal years or dates, `periodicity`, `accumulated_values`),
@@ -116,7 +112,6 @@ const RunBody = z
     report: z.enum(RUN_REPORTS),
     template: z.string().min(1).max(255).optional(),
     filters: Filters.default({}),
-    manual: z.unknown().optional(),
   })
   .strict();
 const RunList = z
@@ -182,7 +177,7 @@ function translate<T>(work: () => Promise<T>): Promise<T> {
 
 /**
  * `accounting.reports` view. Decision 3 of the coordinator (gd2-bao-cao.md, 2026-11-29): no separate viewing right; every report of
- * stage 2 uses the `view` action that exists. Only finalizing a tax return has an action of its own.
+ * stage 2 uses the `view` action that exists, and it is the only action of the item.
  */
 async function needs(context: Context): Promise<void> {
   const authz = authzOf(context);
@@ -204,8 +199,7 @@ async function needs(context: Context): Promise<void> {
 
 /**
  * `/api/accounting/financial/*` (B16 part 1, gd2-bao-cao.md 2 to 6): the Balance Sheet, Profit and Loss and Cash Flow by the account
- * tree, the report template engine and the three TT99 statements built on it, the saved and locked runs, and the assignment of TT99
- * categories. Every route needs `accounting.reports` `view` (no separate viewing right, decision 3 of the coordinator). Mounting authenticates nothing: each route installs `auth.required()`.
+ * tree, the report template engine and the three TT99 statements built on it, the prepared reports (runs in the background). Every route needs `accounting.reports` `view` (no separate viewing right, decision 3 of the coordinator). Mounting authenticates nothing: each route installs `auth.required()`.
  */
 export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
   defineApiRoutes((app) => {
@@ -233,7 +227,7 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
         });
       return found.name;
     };
-    // The TT99 set is added the first time it is asked for (and by "Gán nhóm theo TT99"): what exists is never changed.
+    // The TT99 set is added the first time it is asked for: what exists is never changed.
     let seeded = false;
     const ensureSeeded = async (): Promise<void> => {
       if (seeded) return;
@@ -252,7 +246,7 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
 
     const statement = (
       path: string,
-      report: 'balanceSheet' | 'profitAndLoss' | 'cashFlow',
+      report: 'balanceSheet' | 'profitAndLoss' | 'cashFlow' | 'grossNet',
       summary: string,
       description: string,
     ): void => {
@@ -297,6 +291,13 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
       'ERPNext `cash_flow`: the net profit and the movement of the balance sheet accounts by account type in three sections; `showOpeningAndClosingBalance` adds the cash before and after.',
     );
 
+    statement(
+      'grossNet',
+      'grossNet',
+      'Gross and Net Profit by the account tree (R16)',
+      'ERPNext `gross_and_net_profit_report`: the income and expense accounts that count in the gross profit ("Include in gross" of the account), the gross profit, the other income and expense, and the net profit; one column for each period.',
+    );
+
     router.post(
       '/accounting/financial/statement',
       auth.required(),
@@ -312,11 +313,7 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
       apiValidator('json', StatementBody),
       async (context) => {
         const body = context.req.valid('json');
-        if (
-          body.template.startsWith('TT99') ||
-          body.template === GROSS_NET_TEMPLATE.templateName
-        )
-          await ensureSeeded();
+        if (body.template.startsWith('TT99')) await ensureSeeded();
         const name = await nameOf(body.template);
         await needs(context);
         const data = await translate(() =>
@@ -351,53 +348,6 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
         await ensureSeeded();
         const data = await translate(() =>
           runs().compute('financialStatement', name, filtersOf(body.filters)),
-        );
-        return context.json({ data });
-      },
-    );
-
-    router.post(
-      '/accounting/financial/tt99Assign',
-      auth.required(),
-      authz.middleware(),
-      describeRoute({
-        tags,
-        summary: 'Assign the TT99 account categories (Gán nhóm theo TT99)',
-        description:
-          'Adds the TT99 categories and templates that are missing and fills the report category of the ledger accounts that have none, by account number. An account that has a category keeps it. Needs `accounting.settings` update. Requires an `Idempotency-Key`.',
-        operationId: 'assignTt99Categories',
-        responses: { '200': dataResponse(anyData), ...errors },
-      }),
-      async (context) => {
-        operationReceipt(context, app.appName, userOf(context));
-        if (
-          !(await authzOf(context).can({
-            resource: { type: 'settings', id: 'accounting.settings' },
-            action: 'update',
-          }))
-        )
-          throw new ApiError({
-            status: 'PERMISSION_DENIED',
-            reason: 'ACTION_DENIED',
-            domain: DOMAIN,
-            message: 'Needs accounting.settings update.',
-          });
-        const chart = listChartTemplates().find(
-          (entry) => entry.key === 'vn_tt99_2025',
-        );
-        const assignment: Record<string, string> = {};
-        const walk = (
-          nodes: readonly import('../accounting/chart.js').ChartNode[],
-        ): void => {
-          for (const node of nodes) {
-            if (node.accountNumber && node.accountCategory)
-              assignment[node.accountNumber] = node.accountCategory;
-            walk(node.children);
-          }
-        };
-        walk(chart?.tree ?? []);
-        const data = await connection().transaction((tx) =>
-          assignTt99(tx, userOf(context), assignment),
         );
         return context.json({ data });
       },
@@ -467,7 +417,7 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'Run a statement in the background and keep the run',
         description:
-          'Queues a run of one of the statements; the answer is the run (status `queued`). A sweep of any process runs it, stores the result and its SHA-256, and the run is `done`. The same `Idempotency-Key` answers the same run. `manual` holds hand entries (a return of part 2). Needs `accounting.reports` view.',
+          'Prepared Report (ERPNext `make_prepared_report`): queues a run of one of the statements; the answer is the run (status `queued`). A sweep of any process runs it, stores the result, and the run is `done` (or `failed` with the reason). The same `Idempotency-Key` answers the same run. Needs `accounting.reports` view.',
         operationId: 'createReportRun',
         responses: { '200': dataResponse(anyData), ...errors },
       }),
@@ -496,7 +446,6 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
             template,
             filters: filtersOf(body.filters),
             userId,
-            manual: body.manual,
           }),
         );
         kick();
@@ -538,7 +487,7 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'One run, with its stored result',
         description:
-          'The run and, when it is done, its result; `verified` says the hash of the stored result is the one recorded. Needs `accounting.reports` view.',
+          'The run and, when it is done, its stored result (ERPNext `get_prepared_data`). Needs `accounting.reports` view.',
         operationId: 'getReportRun',
         responses: { '200': dataResponse(anyData), ...errors },
       }),
@@ -552,66 +501,12 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
     );
 
     router.post(
-      '/accounting/financial/runs/:id/lock',
-      auth.required(),
-      authz.middleware(),
-      describeRoute({
-        tags,
-        summary: 'Lock a run (chốt)',
-        description:
-          'Keeps the figures of a finished run: they are read back as they were, whatever the ledger does after. 400 `ACCOUNTING_REPORT_RUN_STATE` for a run that is not done. Needs `accounting.reports` view.',
-        operationId: 'lockReportRun',
-        responses: { '200': dataResponse(anyData), ...errors },
-      }),
-      apiValidator('param', Id),
-      async (context) => {
-        const { id: runId } = context.req.valid('param');
-        await knownRun(context, runId);
-        const data = await translate(() => runs().setLocked(runId, true));
-        return context.json({ data });
-      },
-    );
-
-    router.post(
-      '/accounting/financial/runs/:id/unlock',
-      auth.required(),
-      authz.middleware(),
-      describeRoute({
-        tags,
-        summary: 'Unlock a run',
-        description:
-          'Only a person who may update the accounting settings unlocks a run.',
-        operationId: 'unlockReportRun',
-        responses: { '200': dataResponse(anyData), ...errors },
-      }),
-      apiValidator('param', Id),
-      async (context) => {
-        const { id: runId } = context.req.valid('param');
-        await knownRun(context, runId);
-        if (
-          !(await authzOf(context).can({
-            resource: { type: 'settings', id: 'accounting.settings' },
-            action: 'update',
-          }))
-        )
-          throw new ApiError({
-            status: 'PERMISSION_DENIED',
-            reason: 'ACTION_DENIED',
-            domain: DOMAIN,
-            message: 'Needs accounting.settings update.',
-          });
-        const data = await translate(() => runs().setLocked(runId, false));
-        return context.json({ data });
-      },
-    );
-
-    router.post(
       '/accounting/financial/runs/:id/rerun',
       auth.required(),
       authz.middleware(),
       describeRoute({
         tags,
-        summary: 'Run a run again',
+        summary: 'Rebuild a run',
         description:
           'Another run with the same parameters; the first is not changed. Requires an `Idempotency-Key`. Needs `accounting.reports` view.',
         operationId: 'rerunReportRun',
@@ -638,7 +533,7 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'Delete a run',
         description:
-          '400 `ACCOUNTING_REPORT_RUN_LOCKED` for a locked run. Needs `accounting.reports` view.',
+          'Needs `accounting.reports` view.',
         operationId: 'deleteReportRun',
         responses: { '200': dataResponse(anyData), ...errors },
       }),
@@ -648,28 +543,6 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
         await knownRun(context, runId);
         await translate(() => runs().remove(runId));
         return context.json({ data: { id: runId } });
-      },
-    );
-
-    router.get(
-      '/accounting/financial/runs/:id/compare/:other',
-      auth.required(),
-      authz.middleware(),
-      describeRoute({
-        tags,
-        summary: 'Compare two runs',
-        description:
-          'The lines whose figures differ between two finished runs, by column. Needs `accounting.reports` view.',
-        operationId: 'compareReportRuns',
-        responses: { '200': dataResponse(anyData), ...errors },
-      }),
-      apiValidator('param', Compare),
-      async (context) => {
-        const { id: runId, other } = context.req.valid('param');
-        await knownRun(context, runId);
-        await knownRun(context, other);
-        const data = await translate(() => runs().compare(runId, other));
-        return context.json({ data });
       },
     );
 

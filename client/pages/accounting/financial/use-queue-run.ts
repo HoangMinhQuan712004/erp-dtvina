@@ -24,7 +24,7 @@ export function useRunsPath(): string {
 /**
  * Queues a run in the background (`POST /api/accounting/financial/runs`, an `Idempotency-Key` for each dialog, so a second
  * press of the button is the same run) and says where it will be. Used by the 413 box of a report that is too large to read
- * at once and by "Lưu thành lần chạy".
+ * at once: ERPNext points the same way, it makes a Prepared Report (`make_prepared_report`) that is opened from its list.
  */
 export function useQueueRun(request: RunRequest): {
   readonly queue: () => Promise<void>;
