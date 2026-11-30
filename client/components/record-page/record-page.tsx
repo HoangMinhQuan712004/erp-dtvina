@@ -609,6 +609,7 @@ function LoadedRecordPage({
   // In its drawer the page's head holds the drawer's expand button first and its × last (owner, 2026-11-24).
   const drawerHead = useDrawerHeadControls();
   const drawerStart = drawerHead?.start ?? null;
+  const closeOnly = !drawerStart && Boolean(drawerHead?.end);
   const [searchParams, setSearchParams] = useSearchParams();
   const linkTo = useLinkTo();
   const createPath = useCreateLinks();
@@ -1113,7 +1114,11 @@ function LoadedRecordPage({
             // action push "…" and × to a third row at 390). From 36rem it is one row again: the number keeps 13rem so it never
             // runs under the buttons (HDB-2026-00004 at 24px is about 12rem), and the close button is the last column.
             'grid-cols-[auto_minmax(0,1fr)_auto] @xl/record:grid-cols-[auto_auto_minmax(13rem,1fr)_auto_auto]'
-          : 'grid-cols-[minmax(11rem,1fr)_minmax(0,auto)] @xl/record:grid-cols-[auto_minmax(13rem,1fr)_auto]',
+          : closeOnly
+            ? // A drawer on a phone has no expand button: the first row is the title and the close button, the actions take the
+              // row below (U-B20-2: the actions used to share the title's row and wrapped into a column beside it).
+              'grid-cols-[minmax(0,1fr)_auto] @xl/record:grid-cols-[auto_minmax(13rem,1fr)_auto]'
+            : 'grid-cols-[minmax(11rem,1fr)_minmax(0,auto)] @xl/record:grid-cols-[auto_minmax(13rem,1fr)_auto]',
       )}
     >
       {drawerStart ? (
@@ -1181,6 +1186,8 @@ function LoadedRecordPage({
           // In a drawer on a phone: the row under the title, the whole width. From 36rem: the column before the close button.
           drawerStart &&
             'col-span-full row-start-2 @xl/record:col-span-1 @xl/record:col-start-4 @xl/record:row-start-1',
+          closeOnly &&
+            '@max-xl/record:col-span-full @max-xl/record:row-start-2',
         )}
       >
         <span className='contents @max-xl/record:hidden'>
@@ -1243,7 +1250,10 @@ function LoadedRecordPage({
       {drawerHead?.end ? (
         <div
           data-slot='record-header-close'
-          className='col-start-3 row-start-1 self-start @xl/record:col-start-5'
+          className={cn(
+            'col-start-3 row-start-1 self-start @xl/record:col-start-5',
+            closeOnly && '@max-xl/record:col-start-2',
+          )}
         >
           {drawerHead.end}
         </div>

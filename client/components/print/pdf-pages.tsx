@@ -150,7 +150,7 @@ export function PdfPages({ blob }: { readonly blob: Blob }): ReactElement {
 
   // Zoom: the scroll position follows the point the person looks at (the box's middle for the buttons, the fingers' middle
   // for a pinch), so the page does not jump to its top left corner.
-  const anchorRef = useRef<{ readonly factor: number; readonly x: number; readonly y: number }>();
+  const anchorRef = useRef<{ readonly factor: number; readonly x: number; readonly y: number } | undefined>(undefined);
   const change = (next: number, around?: { readonly x: number; readonly y: number }): void => {
     const target = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(next * 100) / 100));
     if (target === zoom) return;
@@ -180,7 +180,7 @@ export function PdfPages({ blob }: { readonly blob: Blob }): ReactElement {
 
   // Two fingers: the distance between them against the distance when the second one landed.
   const fingersRef = useRef(new Map<number, { x: number; y: number }>());
-  const gestureRef = useRef<{ readonly distance: number; readonly base: number; x: number; y: number }>();
+  const gestureRef = useRef<{ readonly distance: number; readonly base: number; x: number; y: number } | undefined>(undefined);
   const spread = (): { distance: number; x: number; y: number } => {
     const [one, two] = [...fingersRef.current.values()];
     const box = hostRef.current?.getBoundingClientRect();

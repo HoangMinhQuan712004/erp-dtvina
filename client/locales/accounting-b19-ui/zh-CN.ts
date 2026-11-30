@@ -37,10 +37,12 @@ export const deferred = {
   run: {
     failed: '无法读取运行结果，请重新打开。',
     booked_other: '已入账 {{count}} 期',
+    booked_one: '已入账 {{count}} 期',
     invoice: '发票',
     item: '物料',
     reason: '原因',
     errorsTitle_other: '{{count}} 行无法入账',
+    errorsTitle_one: '{{count}} 行无法入账',
     errorsNote: '这些行会在下一次运行时重试。请按原因修改发票后再运行。',
     bookingsTitle: '已入账期间',
     emptyTitle: '尚无入账期间',

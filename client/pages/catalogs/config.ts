@@ -1239,6 +1239,8 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       { rows: ['code', 'name'] },
       { rows: ['enableCwipAccounting', 'nonDepreciableCategory'] },
     ],
+    // Two switches with long labels: a quarter of the row wrapped the first to three lines at 768, so each takes half.
+    span: { enableCwipAccounting: 2, nonDepreciableCategory: 2 },
     lineRules: CATEGORY_LINE_RULES,
     createAs: 'drawer',
     drawer: 'record',

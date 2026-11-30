@@ -786,13 +786,15 @@ export function LinesEditor({
 
   const textOf = (field: DescribedField, values: Values): ReactNode => {
     const value = values[field.name] ?? '';
-    if (!value)
-      return (
-        <span className='text-muted-foreground'>
-          {inheritedText(field.name) ??
-            (spec.emptyText?.[field.name] ? t(spec.emptyText[field.name]) : '–')}
-        </span>
+    if (!value) {
+      // A view hides an empty cell (no "–"): only a cell that has words for being empty ("Sổ mặc định") or an inherited value shows them.
+      const said =
+        inheritedText(field.name) ??
+        (spec.emptyText?.[field.name] ? t(spec.emptyText[field.name]) : undefined);
+      return said === undefined ? null : (
+        <span className='text-muted-foreground'>{said}</span>
       );
+    }
     const custom = spec.custom?.[field.name];
     if (custom) return custom.text(value, values);
     if (field.dynamicLink)
@@ -1433,7 +1435,10 @@ export function LinesEditor({
               hasProblem && 'text-destructive',
             )}
           >
-            {name || '–'}
+            {name ||
+              (leftName && spec.emptyText?.[leftName]
+                ? t(spec.emptyText[leftName])
+                : t('catalogForm.lines.openLineOf', { line: index + 1 }))}
           </button>
           <div data-part={rightName} className='min-w-0'>
             {compactRight ? cellBody(row, index, compactRight, true) : null}
@@ -1815,7 +1820,7 @@ export function LinesEditor({
                             reading && isNumberCell(cell) && 'justify-end',
                           )}
                         >
-                          {name || !(spec.dashWhenHidden || reading) ? (
+                          {name || !spec.dashWhenHidden ? (
                             cellBody(row, index, cell, true)
                           ) : (
                             <span
