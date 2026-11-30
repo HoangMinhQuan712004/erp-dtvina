@@ -319,6 +319,7 @@ export const reconciliation = {
   noteDate: 'Note posting date',
   noteDateSales: 'Credit note dated',
   noteDatePurchase: 'Debit note dated',
+  getEntries: 'Get Unreconciled Entries',
   needParty: {
     customer: 'Choose a customer to see the documents.',
     supplier: 'Choose a supplier to see the documents.',

@@ -490,7 +490,8 @@ for (const profile of profiles) {
       await page.goto(`${applicationUrl}/accounting/reconciliation`);
       await page.locator('#recon-party').click();
       await page.getByRole('option', { name: CUSTOMER }).first().click();
-      // Choosing the party reads both tables by itself: there is no "Lấy chứng từ" to press (Làm lại 3, job C).
+      // As ERPNext: nothing is read until "Lấy chứng từ chưa đối trừ" is pressed.
+      await page.locator('[data-action=get-entries]').click();
       const invoiceRow = page
         .locator('[data-line-slot=invoice-row]')
         .filter({ hasText: invoiceNumber });

@@ -179,6 +179,10 @@ async function choosePartyAndWait() {
   await render();
   await user.click(await screen.findByRole('combobox', { name: 'Party' }));
   await user.click(await screen.findByRole('option', { name: /An Phat/u }));
+  // As ERPNext, nothing is read until "Get Unreconciled Entries" is pressed.
+  await user.click(
+    await screen.findByRole('button', { name: 'Get Unreconciled Entries' }),
+  );
   await waitFor(() => expect(entriesCalls().length).toBeGreaterThan(0), {
     timeout: 4000,
   });
@@ -251,6 +255,9 @@ describe('the reconciliation tool', () => {
     );
     await user.click(await screen.findByRole('combobox', { name: 'Party' }));
     await user.click(await screen.findByRole('option', { name: /An Phat/u }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Get Unreconciled Entries' }),
+    );
     await waitFor(() =>
       expect(
         document.querySelector('[data-line-slot="invoice-row"]'),
@@ -269,32 +276,45 @@ describe('the reconciliation tool', () => {
     expect(document.querySelector('[data-action="apply"]')).toBeNull();
   });
 
-  it('reads both tables by itself when the party is chosen, with the party and its account', async () => {
-    await choosePartyAndWait();
-    const call = entriesCalls()[0]!;
-    expect(call.query).toMatchObject({
+  it('reads both tables only when "Get Unreconciled Entries" is pressed, with the party and its account', async () => {
+    const user = userEvent.setup();
+    await render();
+    await user.click(await screen.findByRole('combobox', { name: 'Party' }));
+    await user.click(await screen.findByRole('option', { name: /An Phat/u }));
+    const button = await screen.findByRole('button', {
+      name: 'Get Unreconciled Entries',
+    });
+    // Choosing the party reads nothing.
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(entriesCalls()).toHaveLength(0);
+    await user.click(button);
+    await waitFor(() => expect(entriesCalls()).toHaveLength(1));
+    expect(entriesCalls()[0]!.query).toMatchObject({
       partyType: 'customer',
       party: 'c1',
       receivablePayableAccount: 'acc131',
     });
-    // The reading is the choice: nothing is pressed to start it.
-    expect(
-      screen.queryByRole('button', { name: /get documents/iu }),
-    ).toBeNull();
-    expect(
-      document.querySelectorAll(
-        '[data-slot="invoice-table"] [data-slot="data-table"], [data-slot="payment-table"] [data-slot="data-table"]',
-      ),
-    ).toHaveLength(2);
+    await waitFor(() =>
+      expect(
+        document.querySelectorAll(
+          '[data-slot="invoice-table"] [data-slot="data-table"], [data-slot="payment-table"] [data-slot="data-table"]',
+        ),
+      ).toHaveLength(2),
+    );
   });
 
-  it('reads the tables again by itself when a condition changes, and says what is on', async () => {
+  it('does not read again when a condition changes; pressing the button reads with it', async () => {
     const user = await choosePartyAndWait();
     const before = entriesCalls().length;
     await user.click(screen.getByRole('button', { name: 'Filter' }));
     await user.type(
       await screen.findByRole('textbox', { name: 'Invoice number' }),
       'HDB-7{Enter}',
+    );
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(entriesCalls()).toHaveLength(before);
+    await user.click(
+      screen.getByRole('button', { name: 'Get Unreconciled Entries' }),
     );
     await waitFor(() => expect(entriesCalls().length).toBeGreaterThan(before));
     expect(entriesCalls().at(-1)!.query).toMatchObject({

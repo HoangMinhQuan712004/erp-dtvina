@@ -279,6 +279,7 @@ export const reconciliation = {
   noteDate: '通知单过账日期',
   noteDateSales: '贷项通知单日期',
   noteDatePurchase: '借项通知单日期',
+  getEntries: '获取未核销凭证',
   needParty: {
     customer: '选择客户以查看单据。',
     supplier: '选择供应商以查看单据。',

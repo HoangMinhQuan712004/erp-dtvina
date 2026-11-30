@@ -170,13 +170,6 @@ export function ReconciliationPage(): ReactElement {
     [account, advance, api, party, partyType, queryKey],
   );
 
-  // Choosing the party, the account or a condition is fetching the documents: nothing to press, nothing changes in the books.
-  useEffect(() => {
-    if (!party || !account || !advance) return undefined;
-    const timer = setTimeout(() => void load(), 300);
-    return () => clearTimeout(timer);
-  }, [party, account, advance, load]);
-
   /** Choosing a party brings its own receivable or payable account in. */
   async function pickParty(id: string | null, option?: CatalogOption) {
     turnRef.current += 1;
@@ -504,6 +497,20 @@ export function ReconciliationPage(): ReactElement {
         title={t('accountingReconciliation.title')}
         icon={Scale}
         tone='green'
+        actions={
+          party && account && advance ? (
+            <Button
+              type='button'
+              data-action='get-entries'
+              className='pointer-coarse:min-h-11'
+              disabled={loading}
+              aria-busy={loading || undefined}
+              onClick={() => void load()}
+            >
+              {t('accountingReconciliation.getEntries')}
+            </Button>
+          ) : null
+        }
       />
 
       <ParamsRow

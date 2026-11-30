@@ -316,6 +316,7 @@ export const reconciliation = {
   noteDate: 'Ngày giấy báo',
   noteDateSales: 'Ghi giấy báo có ngày',
   noteDatePurchase: 'Ghi giấy báo nợ ngày',
+  getEntries: 'Lấy chứng từ chưa đối trừ',
   needParty: {
     customer: 'Chọn khách hàng để xem chứng từ.',
     supplier: 'Chọn nhà cung cấp để xem chứng từ.',
