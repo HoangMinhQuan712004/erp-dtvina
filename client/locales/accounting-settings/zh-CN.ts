@@ -173,6 +173,7 @@ export const company = {
 
 export const settings = {
   groupDescriptions: {
+    paymentRequest: '从发票创建付款请求时的行为。',
     deferred: '预收收入和预付费用如何自动记入各期。',
     assets: '每月折旧任务如何运行，以及失败时通知谁。',
     currency: '过期汇率与汇兑损益日期。',
@@ -185,6 +186,7 @@ export const settings = {
     reconcile: '在后台自动核销付款和发票。',
   },
   groupShort: {
+    paymentRequest: '付款请求',
     deferred: '跨期摊销',
     assets: '固定资产',
     currency: '外币',
@@ -262,6 +264,8 @@ export const settings = {
     ok: '开启',
   },
   labels: {
+    fetchPaymentScheduleInPaymentRequest: '在付款请求中带入付款计划',
+    createPrInDraftStatus: '付款请求以草稿状态创建',
     allowStale: '允许使用过期汇率',
     staleDays: '过期天数',
     exchangeGainLossPostingDate: '汇兑损益记账日期',
@@ -279,6 +283,10 @@ export const settings = {
     previewMode: '保存草稿时检查分录',
   },
   rowHints: {
+    fetchPaymentScheduleInPaymentRequest:
+      '发票还有无人请求的付款计划行时，“付款请求”会先询问要请求哪些行。',
+    createPrInDraftStatus:
+      '从发票创建的付款请求会立即保存为草稿。关闭后，表单打开时尚未保存。',
     allowStale: '开启后，单据取不晚于其日期的最近一条已存汇率，无论多旧。',
     staleDays: '早于此天数的汇率被忽略；若开启外部汇率源，则重新查询。',
     exchangeGainLossPostingDate: '仅适用于普通收付款。',
@@ -343,6 +351,8 @@ export const refusals = {
 
 export const search = {
   keywords: {
+    fetchPaymentScheduleInPaymentRequest: '付款请求, 付款计划, 分期, 条款',
+    createPrInDraftStatus: '付款请求, 草稿, 保存',
     exchangeGainAccount: '汇率,收益,515,外币',
     exchangeLossAccount: '汇率,损失,635,外币',
     unrealizedExchangeGainLossAccount: '汇率,重估,未实现,4131',

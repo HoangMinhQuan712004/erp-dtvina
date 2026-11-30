@@ -73,6 +73,7 @@ import {
 } from '../../../routing/document-view-access.js';
 import { useCatalogLinks } from '../../catalogs/links.js';
 import { PAYMENT_PATH, PAYMENT_TYPE } from '../payments/kinds.js';
+import { usePaymentRequestFlow } from '../payment-request/request-flow.js';
 import { today, withPseudo } from './draft.js';
 import { useInvoiceSettings } from './engine.js';
 import {
@@ -503,6 +504,8 @@ function InvoiceRecord({
   // "Tạo" menu of ERPNext: the dunning (an overdue sales invoice) and the payment request (an invoice still owed).
   const canDun = useDocumentCan('dunning', 'create').can;
   const canAsk = useDocumentCan('paymentRequest', 'create').can;
+  // "Yêu cầu thanh toán": asks which schedule rows, then saves a draft or opens the unsaved form (the settings say which).
+  const requestFlow = usePaymentRequestFlow(kind.type, id);
   const canUnreconcile = useRouteCan({
     resource: { type: 'settings', id: 'accounting.reconciliation' },
     action: 'unreconcile',
@@ -913,10 +916,7 @@ function InvoiceRecord({
               key: 'paymentRequest',
               label: t('accounting.b13Invoice.paymentRequest'),
               icon: HandCoins,
-              onSelect: () =>
-                void navigate(
-                  `/accounting/payment-requests/new?fromInvoice=${kind.type}:${encodeURIComponent(id)}`,
-                ),
+              onSelect: requestFlow.start,
             });
           if (
             canDun &&

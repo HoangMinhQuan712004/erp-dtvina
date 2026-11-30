@@ -7,6 +7,7 @@ import {
   CreditCard,
   FileText,
   GitCompareArrows,
+  HandCoins,
   Landmark,
   Hourglass,
   LineChart,
@@ -162,6 +163,13 @@ export const SETTINGS_GROUPS: readonly FieldGroup[] = [
       'enableOverdueBillingThreshold',
       'roleAllowedToBypassOverdueBilling',
     ],
+  },
+  // add-e3 (accounts_settings.json "Payment Options" and "Payment Request"): what "Payment request" on an invoice does.
+  {
+    id: 'paymentRequest',
+    tone: 'teal',
+    icon: HandCoins,
+    rows: ['fetchPaymentScheduleInPaymentRequest', 'createPrInDraftStatus'],
   },
   {
     id: 'reports',

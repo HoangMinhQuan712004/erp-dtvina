@@ -22,12 +22,20 @@ import {
 } from '../accounting/dunning.js';
 import {
   PAYMENT_REQUEST,
+  availablePaymentSchedules,
   makePaymentRequest,
   paymentEntryOfRequest,
 } from '../accounting/payment-request.js';
 import { accountingMailerToken } from '../accounting/accounting-mail.js';
+import { readSettings } from '../accounting/settings.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
+import {
+  markReplayed,
+  operationReceipt,
+  RECEIPT_NOTE,
+  receiptCall,
+} from '../shared/operation-receipt.js';
 import { callerOf, translate } from './documents.js';
 
 const tags = ['Accounting'];
@@ -46,6 +54,23 @@ const Draft = z.object({
 });
 const Resolved = z.object({ dunningStatus: z.string() });
 const FromInvoice = z.object({ salesInvoice: id }).strict();
+const AvailableQuery = z
+  .object({
+    referenceDoctype: z.enum(['salesInvoice', 'purchaseInvoice']),
+    referenceName: id,
+  })
+  .strict();
+const RequestBody = z
+  .object({
+    referenceDoctype: z.enum(['salesInvoice', 'purchaseInvoice']),
+    referenceName: id,
+    schedules: z.array(id).max(200).optional(),
+    modeOfPayment: id.optional(),
+    recipient: z.string().max(255).optional(),
+    muteEmail: z.boolean().optional(),
+    phoneNumber: z.string().max(64).optional(),
+  })
+  .strict();
 const RequestQuery = z
   .object({
     referenceDoctype: z.enum(['salesInvoice', 'purchaseInvoice']),
@@ -71,6 +96,38 @@ export const accountingRequestRoutes: AppApiRouteContribution<Application> =
     const auth = app.container.resolve(authenticationToken);
     const authz = app.container.resolve(authorizationToken);
     const connection = () => app.container.resolve(databaseManagerToken).connection();
+
+    /** `make_payment_request` for one invoice: the values and rows, the default subject and message in the application's language. */
+    const makeRequest = async (query: {
+      readonly referenceDoctype: 'salesInvoice' | 'purchaseInvoice';
+      readonly referenceName: string;
+      readonly schedules: readonly string[];
+      readonly modeOfPayment?: string | undefined;
+      readonly recipient?: string | undefined;
+      readonly muteEmail?: boolean;
+      readonly phoneNumber?: string | undefined;
+    }) => {
+      // The default subject and message are the notice template's words in the application's language, not English.
+      const mailer = app.container.resolve(accountingMailerToken);
+      const say = await mailer.translator();
+      const money = new Intl.NumberFormat(mailer.locale);
+      return makePaymentRequest(connection(), {
+        words: (facts) => {
+          const vars = { ...facts, amount: money.format(facts.amount) };
+          return {
+            subject: say('accounting.notices.paymentRequest.defaultSubject', vars),
+            message: say('accounting.notices.paymentRequest.defaultMessage', vars),
+          };
+        },
+        referenceDoctype: query.referenceDoctype,
+        referenceName: query.referenceName,
+        schedules: query.schedules,
+        modeOfPayment: query.modeOfPayment ?? null,
+        recipient: query.recipient ?? null,
+        muteEmail: query.muteEmail === true,
+        phoneNumber: query.phoneNumber ?? null,
+      });
+    };
 
     const may = async (
       context: Parameters<typeof callerOf>[0],
@@ -193,41 +250,131 @@ export const accountingRequestRoutes: AppApiRouteContribution<Application> =
       async (context) => {
         await may(context, PAYMENT_REQUEST, 'create');
         const query = context.req.valid('query');
-        // The default subject and message are the notice template's words in the application's language, not English.
-        const mailer = app.container.resolve(accountingMailerToken);
-        const say = await mailer.translator();
-        const money = new Intl.NumberFormat(mailer.locale);
         const data = await translate(() =>
-          makePaymentRequest(connection(), {
-            words: (facts) => {
-              const vars = {
-                ...facts,
-                amount: money.format(facts.amount),
-              };
-              return {
-                subject: say(
-                  'accounting.notices.paymentRequest.defaultSubject',
-                  vars,
-                ),
-                message: say(
-                  'accounting.notices.paymentRequest.defaultMessage',
-                  vars,
-                ),
-              };
-            },
+          makeRequest({
             referenceDoctype: query.referenceDoctype,
             referenceName: query.referenceName,
             schedules: (query.schedules ?? '')
               .split(',')
               .map((value) => value.trim())
               .filter(Boolean),
-            modeOfPayment: query.modeOfPayment ?? null,
-            recipient: query.recipient ?? null,
+            modeOfPayment: query.modeOfPayment,
+            recipient: query.recipient,
             muteEmail: query.muteEmail === 'true',
-            phoneNumber: query.phoneNumber ?? null,
+            phoneNumber: query.phoneNumber,
           }),
         );
         return context.json({ data });
+      },
+    );
+
+    router.post(
+      '/accounting/paymentRequests/fromInvoice',
+      auth.required(),
+      authz.middleware(),
+      describeRoute({
+        tags,
+        summary: 'Make a payment request for an invoice and save it as a draft',
+        description:
+          'What `make_payment_request` does when `create_pr_in_draft_status` is on: the request `GET .../fromInvoice` describes is inserted at once as a draft, and its id is returned. A draft request of the invoice that already exists is returned instead of a second one (`existing` is true). The same refusals as the GET. Needs create on the payment request: 403 `ACTION_DENIED` otherwise.' +
+          RECEIPT_NOTE,
+        operationId: 'createPaymentRequestFromInvoice',
+        responses: {
+          '201': dataResponse(
+            z.object({ id: z.string(), existing: z.boolean() }).passthrough(),
+          ),
+          ...errors,
+        },
+      }),
+      apiValidator('json', RequestBody),
+      async (context) => {
+        await may(context, PAYMENT_REQUEST, 'create');
+        const body = context.req.valid('json');
+        const made = await translate(() =>
+          makeRequest({ ...body, schedules: body.schedules ?? [] }),
+        );
+        if (made.draft)
+          return context.json({ data: { id: made.draft, existing: true } }, 201);
+        const caller = callerOf(context);
+        const receipt = operationReceipt(context, app.appName, caller.userId);
+        const created = await translate(() =>
+          app.container.resolve(documentServiceToken).create(
+            caller,
+            PAYMENT_REQUEST,
+            {
+              values: made.values,
+              // The rows the save takes are `{ values }` each, as the form sends them.
+              lines: Object.fromEntries(
+                Object.entries(made.lines).map(([key, rows]) => [
+                  key,
+                  rows.map((values) => ({ values })),
+                ]),
+              ),
+            },
+            undefined,
+            undefined,
+            receiptCall(receipt, {
+              operation: `accounting.paymentRequest.fromInvoice:${body.referenceDoctype}:${body.referenceName}`,
+              input: body,
+              authorize: () => may(context, PAYMENT_REQUEST, 'create'),
+            }),
+          ),
+        );
+        markReplayed(context, receipt);
+        return context.json({ data: { ...created, existing: false } }, 201);
+      },
+    );
+
+    router.get(
+      '/accounting/paymentRequests/availableSchedules',
+      auth.required(),
+      authz.middleware(),
+      describeRoute({
+        tags,
+        summary: 'The payment schedule rows of an invoice that no request asks for yet',
+        description:
+          'What `get_available_payment_schedules` answers for the invoice\'s "Payment request": its payment schedule rows that no live payment request asks for; none when the invoice has no schedule or a payment entry already exists. `fetchPaymentScheduleInPaymentRequest` of the accounts settings says whether the screen asks the person to choose among them first. Needs create on the payment request: 403 `ACTION_DENIED` otherwise.',
+        operationId: 'listPaymentRequestAvailableSchedules',
+        responses: {
+          '200': dataResponse(
+            z.object({
+              items: z.array(
+                z.object({
+                  id: z.string(),
+                  paymentTerm: z.string().nullable(),
+                  dueDate: z.string().nullable(),
+                  paymentAmount: z.number(),
+                  currency: z.string().nullable(),
+                }),
+              ),
+              /** `fetch_payment_schedule_in_payment_request`: the screen asks which rows to request before it makes the request. */
+              askWhich: z.boolean(),
+              /** `create_pr_in_draft_status`: the request is saved as a draft at once (`POST .../fromInvoice`) instead of opening unsaved. */
+              saveAsDraft: z.boolean(),
+            }),
+          ),
+          ...errors,
+        },
+      }),
+      apiValidator('query', AvailableQuery),
+      async (context) => {
+        await may(context, PAYMENT_REQUEST, 'create');
+        const query = context.req.valid('query');
+        const items = await translate(() =>
+          availablePaymentSchedules(
+            connection(),
+            query.referenceDoctype,
+            query.referenceName,
+          ),
+        );
+        const settings = await readSettings(connection());
+        return context.json({
+          data: {
+            items,
+            askWhich: settings.fetchPaymentScheduleInPaymentRequest,
+            saveAsDraft: settings.createPrInDraftStatus,
+          },
+        });
       },
     );
 

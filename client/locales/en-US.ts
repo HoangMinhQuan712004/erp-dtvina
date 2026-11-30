@@ -3711,6 +3711,7 @@ const enUS = {
         reconcile: 'Automatic reconciliation',
         bank: 'Bank reconciliation',
         subscription: 'Subscriptions',
+        ...accountingAddE3.settingsGroups,
         deferred: 'Deferral over periods',
         assets: 'Fixed assets',
       },

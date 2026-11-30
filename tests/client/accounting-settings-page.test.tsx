@@ -131,6 +131,8 @@ const SETTINGS = {
   ignoreIsOpeningCheckForReporting: false,
   enableImmutableLedger: false,
   ignoreAccountClosingBalance: false,
+  fetchPaymentScheduleInPaymentRequest: true,
+  createPrInDraftStatus: true,
   enableAccountingDimensions: false,
   disableIncludeDimensions: false,
   pcvJobTimeout: 3600,
@@ -293,11 +295,11 @@ describe('the rows and the search catalogue', () => {
     expect(drawn).toContain('defaultAdvancePaidAccount');
   });
 
-  it('Thiết lập draws the 46 rows in the groups, the role that bypasses the block under its switch, and each is in the catalogue', async () => {
+  it('Thiết lập draws the 48 rows in the groups, the role that bypasses the block under its switch, and each is in the catalogue', async () => {
     await render('settings');
     await loaded();
     const declared = SETTINGS_GROUPS.flatMap((group) => group.rows);
-    expect(declared).toHaveLength(46);
+    expect(declared).toHaveLength(48);
     // The overdue block is on in the fixture, so its role row is drawn under it.
     expect(new Set(rowIds())).toEqual(new Set(declared));
     expect(new Set(tabRows('accountingAccountsSettings'))).toEqual(
@@ -619,6 +621,24 @@ describe('the rows of the period closing (B10)', () => {
     expect(puts(calls)[0]!.json).toEqual({
       pcvJobTimeout: 1800,
       ignoreAccountClosingBalance: true,
+    });
+  });
+
+  // add-e3: the two checks of "Payment Options" and "Payment Request" are on the page and save as flags.
+  it('saves the two payment request switches as flags, both on as ERPNext has them', async () => {
+    const { user, calls } = await render('settings');
+    await loaded();
+    const ask = within(row('fetchPaymentScheduleInPaymentRequest')).getByRole('switch');
+    const draft = within(row('createPrInDraftStatus')).getByRole('switch');
+    expect(ask).toBeChecked();
+    expect(draft).toBeChecked();
+    await user.click(ask);
+    await user.click(draft);
+    await user.click(screen.getByRole('button', { name: /^Save/ }));
+    await waitFor(() => expect(puts(calls)).toHaveLength(1));
+    expect(puts(calls)[0]!.json).toEqual({
+      fetchPaymentScheduleInPaymentRequest: false,
+      createPrInDraftStatus: false,
     });
   });
 });

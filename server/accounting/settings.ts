@@ -38,6 +38,9 @@ export const SETTINGS_CHECKS = [
   ['disableIncludeDimensions', false],
   // B13 (gd2-nhac-no-lap-lai-bao-cao.md 2.2): the invoice's screen offers its payment schedule when a payment request is made.
   ['fetchPaymentScheduleInPaymentRequest', true],
+  // add-e3 (accounts_settings.json `create_pr_in_draft_status`, default 1): a payment request made from an invoice is saved as a draft at
+  // once; off, the form opens unsaved and nothing exists until the person saves it (`make_payment_request` inserts only when on).
+  ['createPrInDraftStatus', true],
   // B13 (gd2-so-ky-chieu.md 7.1): the schedule that runs the process payment reconciliations is on only when this is.
   ['autoReconcilePayments', false],
   // B15 (gd2-ngan-hang.md 5): a transaction's party is guessed by the other side's account or IBAN; names are compared too when fuzzy

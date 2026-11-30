@@ -3434,6 +3434,7 @@ const zhCN: AppResource = {
         reconcile: '自动核销',
         bank: '银行对账',
         subscription: '订阅',
+        ...accountingAddE3.settingsGroups,
         deferred: '跨期摊销',
         assets: '固定资产',
       },

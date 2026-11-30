@@ -3700,6 +3700,7 @@ const viVN: AppResource = {
         reconcile: 'Đối trừ tự động',
         bank: 'Đối chiếu ngân hàng',
         subscription: 'Thuê bao',
+        ...accountingAddE3.settingsGroups,
         deferred: 'Phân bổ nhiều kỳ',
         assets: 'Tài sản cố định',
       },

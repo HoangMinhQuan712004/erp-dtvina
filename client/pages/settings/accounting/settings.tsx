@@ -56,6 +56,8 @@ const SWITCHES = new Set([
   'enableDiscountsAndMargin',
   'enableDiscountAccounting',
   'previewMode',
+  'fetchPaymentScheduleInPaymentRequest',
+  'createPrInDraftStatus',
   'roundRowWiseTax',
   'bookTaxDiscountLoss',
   'enableOverdueBillingThreshold',

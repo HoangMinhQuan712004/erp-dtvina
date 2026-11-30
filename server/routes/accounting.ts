@@ -146,6 +146,7 @@ const SettingsInput = z
     enableAccountingDimensions: z.boolean(),
     disableIncludeDimensions: z.boolean(),
     fetchPaymentScheduleInPaymentRequest: z.boolean(),
+    createPrInDraftStatus: z.boolean(),
     autoReconcilePayments: z.boolean(),
     enablePartyMatching: z.boolean(),
     enableFuzzyMatching: z.boolean(),

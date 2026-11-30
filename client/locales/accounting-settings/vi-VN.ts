@@ -192,6 +192,7 @@ export const company = {
 
 export const settings = {
   groupDescriptions: {
+    paymentRequest: 'Điều gì xảy ra khi tạo yêu cầu thanh toán từ hoá đơn.',
     deferred: 'Cách ghi tự động doanh thu, chi phí trả trước vào từng kỳ.',
     assets: 'Cách chạy việc tính khấu hao hằng tháng và người được báo khi việc lỗi.',
     currency: 'Tỷ giá cũ và ngày ghi lãi lỗ tỷ giá.',
@@ -205,6 +206,7 @@ export const settings = {
     reconcile: 'Tự đối trừ thanh toán và hoá đơn trong nền.',
   },
   groupShort: {
+    paymentRequest: 'Yêu cầu thanh toán',
     deferred: 'Phân bổ nhiều kỳ',
     assets: 'Tài sản cố định',
     currency: 'Ngoại tệ',
@@ -282,6 +284,8 @@ export const settings = {
     ok: 'Bật sổ bất biến',
   },
   labels: {
+    fetchPaymentScheduleInPaymentRequest: 'Lấy lịch thanh toán vào yêu cầu thanh toán',
+    createPrInDraftStatus: 'Tạo yêu cầu thanh toán ở trạng thái Nháp',
     allowStale: 'Cho dùng tỷ giá cũ',
     staleDays: 'Số ngày tỷ giá được coi là cũ',
     exchangeGainLossPostingDate: 'Ngày ghi lãi lỗ tỷ giá',
@@ -300,6 +304,10 @@ export const settings = {
   },
   /** The hints that differ from the old page. */
   rowHints: {
+    fetchPaymentScheduleInPaymentRequest:
+      'Khi hoá đơn còn dòng lịch thanh toán chưa ai yêu cầu, "Yêu cầu thanh toán" hỏi trước là yêu cầu những dòng nào.',
+    createPrInDraftStatus:
+      'Yêu cầu thanh toán tạo từ hoá đơn được lưu ngay thành nháp. Tắt thì biểu mẫu mở ra chưa lưu.',
     allowStale: 'Bật thì chứng từ lấy tỷ giá đã lưu gần nhất không muộn hơn ngày của nó, cũ đến đâu cũng được.',
     staleDays: 'Tỷ giá cũ hơn số ngày này bị bỏ qua. Nguồn tỷ giá ngoài, nếu bật, được hỏi lại.',
     exchangeGainLossPostingDate: 'Chỉ áp cho thanh toán thường.',
@@ -381,6 +389,8 @@ export const refusals = {
 
 export const search = {
   keywords: {
+    fetchPaymentScheduleInPaymentRequest: 'yêu cầu thanh toán, lịch thanh toán, đợt thanh toán, điều khoản',
+    createPrInDraftStatus: 'yêu cầu thanh toán, nháp, lưu',
     exchangeGainAccount: 'tỷ giá, lãi, 515, ngoại tệ',
     exchangeLossAccount: 'tỷ giá, lỗ, 635, ngoại tệ',
     unrealizedExchangeGainLossAccount: 'tỷ giá, đánh giá lại, chưa thực hiện, 4131',

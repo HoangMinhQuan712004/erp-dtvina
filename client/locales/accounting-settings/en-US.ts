@@ -189,6 +189,7 @@ export const company = {
 
 export const settings = {
   groupDescriptions: {
+    paymentRequest: 'What happens when a payment request is made from an invoice.',
     deferred: 'How revenue and expense paid in advance are booked into their periods.',
     assets: 'How the monthly depreciation job runs and who is told when it fails.',
     currency: 'Stale rates and the date of exchange gain or loss.',
@@ -204,6 +205,7 @@ export const settings = {
     reconcile: 'Match payments and invoices in the background.',
   },
   groupShort: {
+    paymentRequest: 'Payment requests',
     deferred: 'Deferral',
     assets: 'Fixed assets',
     currency: 'Foreign currency',
@@ -282,6 +284,8 @@ export const settings = {
     ok: 'Turn on',
   },
   labels: {
+    fetchPaymentScheduleInPaymentRequest: 'Fetch payment schedule in payment request',
+    createPrInDraftStatus: 'Create payment requests in Draft status',
     allowStale: 'Allow stale exchange rates',
     staleDays: 'Stale days',
     exchangeGainLossPostingDate: 'Posting date of exchange gain or loss',
@@ -300,6 +304,10 @@ export const settings = {
     previewMode: 'Check the entries when saving a draft',
   },
   rowHints: {
+    fetchPaymentScheduleInPaymentRequest:
+      'When an invoice still has payment schedule rows nobody has asked for, "Payment request" first asks which rows to request.',
+    createPrInDraftStatus:
+      'A payment request made from an invoice is saved as a draft at once. Off, its form opens unsaved.',
     allowStale: 'When on, a voucher takes the latest saved rate on or before its date, however old.',
     staleDays: 'A rate older than this many days is ignored. The external rate source, if on, is asked again.',
     exchangeGainLossPostingDate: 'Applies to normal payments only.',
@@ -381,6 +389,8 @@ export const refusals = {
 
 export const search = {
   keywords: {
+    fetchPaymentScheduleInPaymentRequest: 'payment request, payment schedule, instalment, terms',
+    createPrInDraftStatus: 'payment request, draft, save',
     exchangeGainAccount: 'exchange, gain, 515, foreign currency',
     exchangeLossAccount: 'exchange, loss, 635, foreign currency',
     unrealizedExchangeGainLossAccount: 'exchange, revaluation, unrealized, 4131',

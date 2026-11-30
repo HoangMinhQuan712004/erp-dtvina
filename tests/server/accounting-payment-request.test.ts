@@ -308,3 +308,92 @@ test('who may do what: no sign-in is 401, no role is 403', async ({ app, testApp
   const saved = await call(w.stranger, '/documents/paymentRequest/records', send({ values: {} }));
   expect(saved.status).toBe(403);
 });
+
+// add-e3: `get_available_payment_schedules`, `fetch_payment_schedule_in_payment_request` and `create_pr_in_draft_status`.
+const availableOf = (w: World, id: string, kind = 'salesInvoice') =>
+  call(
+    w.admin,
+    `/accounting/paymentRequests/availableSchedules?referenceDoctype=${kind}&referenceName=${id}`,
+  );
+const settingOf = async (w: World, values: Row) =>
+  expect(
+    (await call(w.admin, '/accounting/settings', send(values, 'PUT'))).status,
+  ).toBe(200);
+
+test('the invoice\'s free schedule rows are offered with the two settings, and a row asked for is no longer free', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const id = await invoice(w, 'salesInvoice', 100_000_000, { paymentTermsTemplate: w.half });
+  const schedule = await linesOf(app, 'salesInvoicePaymentSchedule', id);
+  const free = await availableOf(w, id);
+  expect(free.status).toBe(200);
+  expect(free.body.data.items).toHaveLength(2);
+  expect(free.body.data.items.map((item: Row) => item.id).sort()).toEqual(
+    schedule.map((item) => item.id).sort(),
+  );
+  // ERPNext's defaults: ask which rows, and save the request as a draft at once.
+  expect(free.body.data).toMatchObject({ askWhich: true, saveAsDraft: true });
+  await settingOf(w, { fetchPaymentScheduleInPaymentRequest: false, createPrInDraftStatus: false });
+  expect((await availableOf(w, id)).body.data).toMatchObject({
+    askWhich: false,
+    saveAsDraft: false,
+  });
+  await settingOf(w, { fetchPaymentScheduleInPaymentRequest: true, createPrInDraftStatus: true });
+  const first = String(schedule[0].id);
+  const made = await call(
+    w.admin,
+    '/accounting/paymentRequests/fromInvoice',
+    send({ referenceDoctype: 'salesInvoice', referenceName: id, schedules: [first] }),
+  );
+  expect({ status: made.status, error: made.body.error }).toEqual({
+    status: 201,
+    error: undefined,
+  });
+  expect(made.body.data.existing).toBe(false);
+  const stored = await row(app, 'paymentRequests', made.body.data.id);
+  expect(stored.paymentRequestStatus).toBe('draft');
+  expect(Number(stored.grandTotal)).toBe(Number(schedule[0].paymentAmount));
+  const left = await availableOf(w, id);
+  expect(left.body.data.items.map((item: Row) => item.id)).toEqual([schedule[1].id]);
+});
+
+test('saving the request at once gives the draft that already exists instead of a second one', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const id = await invoice(w, 'salesInvoice', 10_000_000);
+  // An invoice with no payment terms still has its one row, the due date.
+  expect((await availableOf(w, id)).body.data.items).toHaveLength(1);
+  const first = await call(
+    w.admin,
+    '/accounting/paymentRequests/fromInvoice',
+    send({ referenceDoctype: 'salesInvoice', referenceName: id }),
+  );
+  expect(first.status).toBe(201);
+  const again = await call(w.admin, '/accounting/paymentRequests/fromInvoice', send({ referenceDoctype: 'salesInvoice', referenceName: id }));
+  expect(again.status).toBe(201);
+  expect(again.body.data).toMatchObject({ id: first.body.data.id, existing: true });
+});
+
+test('the schedule rows and the saving at once need the right to make a request: 401 and 403', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const id = await invoice(w, 'salesInvoice', 1_000_000);
+  const free = `/accounting/paymentRequests/availableSchedules?referenceDoctype=salesInvoice&referenceName=${id}`;
+  expect((await anonymous(testApp, free)).status).toBe(401);
+  const denied = await call(w.stranger, free);
+  expect(denied.status).toBe(403);
+  expect(reasonOf(denied)).toBe('ACTION_DENIED');
+  const post = await call(
+    w.stranger,
+    '/accounting/paymentRequests/fromInvoice',
+    send({ referenceDoctype: 'salesInvoice', referenceName: id }),
+  );
+  expect(post.status).toBe(403);
+  expect(reasonOf(post)).toBe('ACTION_DENIED');
+});

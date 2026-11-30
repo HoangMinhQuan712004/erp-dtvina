@@ -1088,3 +1088,47 @@ async function bankAccountFor(
   }
   return company.defaultBankAccount ?? company.defaultCashAccount ?? null;
 }
+
+/** A payment schedule row the invoice's "Payment request" may still ask for (the columns of the dialog `make_payment_request_with_schedule` draws). */
+export interface AvailableSchedule {
+  readonly id: string;
+  readonly paymentTerm: string | null;
+  readonly dueDate: string | null;
+  readonly paymentAmount: number;
+  readonly currency: string | null;
+}
+
+/**
+ * `get_available_payment_schedules` (payment_request.py:1668): the invoice's payment schedule rows no live request asks for. None when the
+ * invoice has no schedule, or when a payment entry already exists for it (then a request asks for what is owed, never for a row). Reading
+ * it is not an action on the invoice: the route that offers it asks for create on the payment request, as `fromInvoice` does.
+ */
+export async function availablePaymentSchedules(
+  tx: DatabaseConnection,
+  referenceDoctype: string,
+  referenceName: string,
+): Promise<AvailableSchedule[]> {
+  const bill = await readReference(tx, referenceDoctype, referenceName);
+  if (!bill || bill.status === 'cancelled' || !bill.schedule.length) return [];
+  if (await paymentEntryOfReference(tx, bill.id)) return [];
+  const taken = await requestedSchedules(tx, bill.id);
+  const open = bill.schedule.filter((item) => !taken.has(item.id));
+  // The row keeps the id of the term; the dialog shows its name.
+  const termIds = [...new Set(open.map((item) => item.paymentTerm).filter((v): v is string => Boolean(v)))];
+  const names = new Map<string, string>();
+  if (termIds.length) {
+    const found = await tx.query
+      .selectFrom('paymentTerms')
+      .select(['id', 'name'])
+      .where('id', 'in', termIds)
+      .execute<{ id: string; name: string }>();
+    for (const row of found) names.set(String(row.id), String(row.name));
+  }
+  return open.map((item) => ({
+      id: item.id,
+      paymentTerm: item.paymentTerm ? (names.get(item.paymentTerm) ?? item.paymentTerm) : null,
+      dueDate: item.dueDate,
+      paymentAmount: item.paymentAmount,
+      currency: bill.currency,
+    }));
+}
