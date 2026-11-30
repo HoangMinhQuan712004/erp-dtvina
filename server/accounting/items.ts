@@ -1,8 +1,10 @@
+import { randomUUID } from 'node:crypto';
+
 import type { DatabaseConnection } from '@nocobase/db';
 
 import type { DocumentRules } from '../documents/rules.js';
 import { AccountingError } from './errors.js';
-import { readCompanyRow, rowOf, text } from './records.js';
+import { flag, readCompanyRow, rowOf, text } from './records.js';
 
 /**
  * The accounting rules of the items and the item groups (docs/design/accounting-fields/khai-bao.md: Item, Item Default, Item Tax,
@@ -98,8 +100,84 @@ async function checkFixedAsset(
     );
 }
 
+/**
+ * item.py 188 to 212 and 331 to 359, `after_insert` and `add_price`: "Standard Selling Rate" is typed when an item is added and makes the
+ * Item Price (a line of the price list: the item and its price). The list is the item's own default price list, else its group's
+ * (`get_item_defaults`, `get_item_group_defaults`), when it is a selling list (`get_selling_price_list`), else "Standard Selling", the
+ * list ERPNext's Selling Settings names out of the box; with none of them there is no price made (`add_price` returns false). The
+ * rate is not kept on the item: it is the price of the line, which is where the invoice reads it.
+ */
+const STANDARD_SELLING = 'Standard Selling';
+
+async function sellingListOf(
+  tx: DatabaseConnection,
+  table: string,
+  documentId: string,
+): Promise<string | undefined> {
+  const row = await tx.query
+    .selectFrom(table)
+    .select(['defaultPriceList'])
+    .where('documentId', '=', documentId)
+    .executeTakeFirst<Record<string, unknown>>();
+  const id = text(row?.defaultPriceList);
+  if (!id) return undefined;
+  const list = await rowOf(tx, 'priceLists', id, ['selling']);
+  return list && flag(list.selling) ? id : undefined;
+}
+
+async function addItemPrice(tx: DatabaseConnection, id: string): Promise<void> {
+  const item = await rowOf(tx, 'items', id, ['standardPrice', 'itemGroup']);
+  const rate = Number(item?.standardPrice ?? 0);
+  if (!item || !(rate > 0)) {
+    if (item?.standardPrice !== null && item?.standardPrice !== undefined)
+      await tx.query
+        .updateTable('items')
+        .set({ standardPrice: null })
+        .where('id', '=', id)
+        .execute();
+    return;
+  }
+  let list =
+    (await sellingListOf(tx, 'itemDefaultRows', id)) ??
+    (text(item.itemGroup)
+      ? await sellingListOf(tx, 'itemGroupDefaultRows', text(item.itemGroup)!)
+      : undefined);
+  if (!list) {
+    const standard = await tx.query
+      .selectFrom('priceLists')
+      .select(['id', 'selling'])
+      .where('name', '=', STANDARD_SELLING)
+      .executeTakeFirst<Record<string, unknown>>();
+    if (standard && flag(standard.selling)) list = String(standard.id);
+  }
+  if (list) {
+    const last = await tx.query
+      .selectFrom('priceListLines')
+      .select(['sort'])
+      .where('documentId', '=', list)
+      .orderBy('sort', 'desc')
+      .executeTakeFirst<Record<string, unknown>>();
+    await tx.query
+      .insertInto('priceListLines')
+      .values({
+        id: randomUUID(),
+        documentId: list,
+        sort: Number(last?.sort ?? -1) + 1,
+        item: id,
+        price: rate,
+      })
+      .execute();
+  }
+  await tx.query
+    .updateTable('items')
+    .set({ standardPrice: null })
+    .where('id', '=', id)
+    .execute();
+}
+
 export function itemRules(): DocumentRules {
   return {
+    afterCreate: ({ tx }, { id }) => addItemPrice(tx, id),
     beforeCreate: (context, values) =>
       checkFixedAsset(context.tx, undefined, values),
     beforeUpdate: (context, change) =>

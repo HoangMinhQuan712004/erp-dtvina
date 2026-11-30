@@ -332,6 +332,7 @@ export function CatalogFields({
   const control = (name: string): ReactNode => {
     const field = byName.get(name);
     if (!field || !shown(name)) return null;
+    if (mode !== 'create' && config.createOnly?.includes(name)) return null;
     const label = t(field.title);
     const id = fieldId(idPrefix, name);
     const value = draft.values[name] ?? '';

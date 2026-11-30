@@ -212,6 +212,11 @@ export interface CatalogConfig {
   readonly readOnlyWhen?: Readonly<Record<string, Rule>>;
   /** Fields that cannot be changed once the record exists (`set_only_once`, `read_only_depends_on: !__islocal`). */
   readonly lockedOnEdit?: readonly string[];
+  /**
+   * Fields asked for only when the record is added, never shown on one that exists (`depends_on: eval:doc.__islocal`): the item's
+   * "Standard Selling Rate", which makes the Item Price and is not kept on the item.
+   */
+  readonly createOnly?: readonly string[];
   /** A number's unit follows another field: the discount is a share or an amount by its type. */
   readonly units?: Readonly<Record<string, UnitRule>>;
   /** The same rules for the cells of a line table, by the table's key. */
@@ -312,7 +317,6 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       { field: 'itemGroup' },
       { field: 'uom' },
       { field: 'itemType' },
-      { field: 'standardPrice', keep: true },
     ],
     hidden: ['maxDiscount', 'defaultWarehouse', 'description', 'note'],
     filters: ['itemGroup', 'uom', 'itemType'],
@@ -352,6 +356,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     ],
     showWhen: { noOfMonths: 'enableDeferredRevenue', noOfMonthsExp: 'enableDeferredExpense' },
     depends: {
+      standardPrice: { field: 'isSalesItem', filled: true },
       assetCategory: { field: 'isFixedAsset', filled: true },
       autoCreateAssets: { field: 'isFixedAsset', filled: true },
       assetNamingSeries: { field: 'isFixedAsset', filled: true },
@@ -365,6 +370,8 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     mandatory: { assetCategory: { field: 'isFixedAsset', filled: true } },
     readOnlyWhen: { isFixedAsset: { field: 'itemType', oneOf: ['goods'] } },
     money: ['standardPrice'],
+    // item.json 279: shown only while the item is new, and only for a sales item (`eval:doc.__islocal && doc.is_sales_item`).
+    createOnly: ['standardPrice'],
     percent: ['maxDiscount'],
     createAs: 'drawer',
     keepOnCreateMore: ['itemGroup', 'uom', 'itemType'],

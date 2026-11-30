@@ -380,7 +380,9 @@ export function useInvoiceEngine({
         ).flat();
         listed = decimal(rows.find((row) => text(row.item) === id)?.price);
       }
-      const rate = listed || decimal(found.standardPrice);
+      // `get_price_list_rate` (stock/get_item_details.py): the price is the one of the price list; an item with none in the list has no
+      // price (the item's own "Standard Selling Rate" is not kept: it made the Item Price when the item was added).
+      const rate = listed ?? '';
       const now = rowsOf(draftRef.current, 'items').find(
         (row) => row.key === rowKey,
       );
