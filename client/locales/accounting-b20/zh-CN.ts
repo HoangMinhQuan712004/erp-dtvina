@@ -61,6 +61,31 @@ export const errors = {
   ACCOUNTING_ASSET_MOVEMENT_SAME_LOCATION: '源位置和目标位置不能相同。',
   ACCOUNTING_ASSET_MOVEMENT_DATE_BEFORE: '调拨日期不能早于上一次调拨。',
   ACCOUNTING_ASSET_MOVEMENT_LINES_REQUIRED: '请添加需要调拨的资产。',
+  ACCOUNTING_ASSET_SCHEDULE_START_TOO_EARLY: '该资产已有期初已计提期数；折旧开始日期须在可使用日期之后至少这么多期。请更正日期。',
+  ACCOUNTING_ASSET_SCHEDULE_LOW_VALUE: '资产原值过小，无法按所填期数折旧：首期金额不大于零。',
+  ACCOUNTING_ASSET_SCHEDULE_NO_DEFAULT_SHIFT: '按班次折旧需先设置一个默认班次系数。',
+  ACCOUNTING_ASSET_SCHEDULE_NOT_FOUND: '未找到该资产和账簿的折旧计划。',
+  ACCOUNTING_ASSET_SCHEDULE_NOT_CALCULATED: '该资产未设置计提折旧。',
+  ACCOUNTING_ASSET_SCHEDULE_ASSET_NOT_APPROVED: '资产卡片尚未审批，请先审批。',
+  ACCOUNTING_ASSET_SCHEDULE_NOT_DRAFT: '只能修改尚未审批的资产卡片的折旧计划。',
+  ACCOUNTING_ASSET_SCHEDULE_NOT_MANUAL: '只有“手动”折旧账簿的计划可以手工修改。',
+  ACCOUNTING_ASSET_SCHEDULE_ROW_BOOKED: '该期已有折旧凭证，不能修改。',
+  ACCOUNTING_ASSET_SCHEDULE_MANUAL_AMOUNT: '每期折旧金额必须大于零。',
+  ACCOUNTING_ASSET_SCHEDULE_MANUAL_DATE: '折旧日期不能早于可使用日期。',
+  ACCOUNTING_ASSET_SCHEDULE_MANUAL_TOTAL: '未入账各期折旧金额之和必须等于应折旧价值（折旧后价值减预计残值）。',
+  ACCOUNTING_ASSET_EXPECTED_VALUE: '预计残值不能小于整个计划执行完后的剩余价值。',
+  ACCOUNTING_ASSET_DEPR_ENTRY_TYPE: '含折旧科目的凭证必须是“折旧凭证”类型。',
+  ACCOUNTING_ASSET_DEPR_ENTRY_EXPENSE: '折旧费用科目必须是费用类科目。',
+  ACCOUNTING_ASSET_DEPR_ACCOUNT_ROOT: '折旧费用科目必须是收入或费用类科目。',
+  ACCOUNTING_ASSET_DEPR_ROW_BOOKED: '该折旧期已有凭证。',
+  ACCOUNTING_ASSET_DEPR_STATUS: '资产状态不允许计提折旧（须为已审批或部分折旧，且计提折旧）。',
+  ACCOUNTING_ASSET_SHIFT_ALLOCATION_NO_SCHEDULE: '未找到该资产和账簿正在使用的折旧计划。',
+  ACCOUNTING_ASSET_SHIFT_ALLOCATION_NOT_SHIFT_BASED: '该资产和账簿的折旧计划不按班次折旧。',
+  ACCOUNTING_ASSET_SHIFT_ALLOCATION_BOOKED: '已计提折旧的期间不能更改班次。',
+  ACCOUNTING_ASSET_SHIFT_ALLOCATION_UNBALANCED: '增加的班次无法通过减少变更行之后各行的班次来平衡。',
+  ACCOUNTING_ASSET_SHIFT_ALLOCATION_NO_MATCH: '找不到能抵消系数差的班次。',
+  ACCOUNTING_ASSET_SHIFT_ALLOCATION_RESTORE: '无法取消：班次分配审批后折旧计划已变化或已计提折旧。',
+  ACCOUNTING_ASSET_SHIFT_ALLOCATION_BOOK_REQUIRED: '该资产有多个折旧账簿：请选择账簿。',
 };
 
 /** 目录类型名称(`catalogs.types`)。 */
@@ -231,5 +256,38 @@ export const assetMovement = {
       transfer: '位置调拨',
       transferAndIssue: '调拨并发放',
     },
+  },
+};
+
+export const assetShiftAllocation = {
+  title: '折旧班次分配',
+  fields: {
+    asset: '资产',
+    financeBook: '账簿',
+    previousDepreciationSchedule: '上一份计划',
+    scheduleDate: '折旧日期',
+    depreciationAmount: '折旧金额',
+    accumulatedDepreciationAmount: '累计折旧',
+    journalEntry: '记账凭证',
+    shift: '班次',
+  },
+  lines: {
+    depreciationSchedule: '各期班次',
+  },
+};
+
+/** The notice of a depreciation job that left rows unbooked; merged into `accounting.notices` by the locale index. */
+export const notices = {
+  depreciationFailed: {
+    name: '折旧入账失败',
+    trigger: '折旧后台任务有部分资产行未能入账，或这些行落在已关闭或冻结的期间',
+    recipients: '会计设置中指定角色的持有人（无人持有时为公司负责人）',
+    rule: '站内收件箱；若该人有邮箱地址则同时发邮件。失败的行下次运行重试；已关闭期间的行在期间重新开放后入账。',
+    title: '有 {{count}} 行折旧未能入账',
+    body: '{{date}} 的折旧任务有 {{count}} 行未入账，涉及资产 {{assets}}：\n{{errors}}',
+  },
+  variables: {
+    date: '任务日期',
+    assets: '失败的资产',
   },
 };

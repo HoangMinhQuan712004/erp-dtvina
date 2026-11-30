@@ -259,7 +259,11 @@ const spend = (
   amount: number,
 ) =>
   create(w, 'journalEntry', {
-    values: { postingDate: date },
+    // A line on a Depreciation account needs the voucher type Depreciation Entry (B20-2, the ERPNext rule).
+    values: {
+      postingDate: date,
+      ...(account === '42' ? { voucherType: 'depreciationEntry' } : {}),
+    },
     lines: {
       accounts: [
         {

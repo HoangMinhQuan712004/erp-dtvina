@@ -3087,9 +3087,11 @@ const enUS = {
     refusals: accountingSettings.refusals,
     search: accountingSettings.search,
     title: 'Accounting',
+      ...accountingB20.notices,
     description: 'The company, accounting settings and the chart of accounts.',
     saved: 'Saved',
     save: 'Save',
+        ...accountingB20.notices.variables,
     cancel: 'Cancel',
     discard: 'Discard changes',
     module: {
@@ -3541,6 +3543,7 @@ const enUS = {
     journalEntry: {
       title: 'Journal entry',
       lines: { accounts: 'Entries' },
+    assetShiftAllocation: accountingB20.assetShiftAllocation,
       followUps: { postPending: 'Post a large entry' },
       fields: {
         title: 'Title',

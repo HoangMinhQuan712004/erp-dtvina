@@ -177,6 +177,34 @@ export async function referenceChoices(
       outstanding: null,
     }));
   }
+  if (input.type === 'asset') {
+    // B20-2: the cards a depreciation entry may name (approved ones; ERPNext lets the line name any `Asset`).
+    let query = tx.query
+      .selectFrom('assets')
+      .select(['id', 'number', 'assetName', 'purchaseDate'])
+      .where('status', '=', 'approved');
+    if (input.ids?.length) query = query.where('id', 'in', [...input.ids]);
+    else if (search)
+      query = query.where((eb) =>
+        eb.or([
+          eb('number', 'like', `%${escapeLike(search)}%`),
+          eb('assetName', 'like', `%${escapeLike(search)}%`),
+        ]),
+      );
+    const rows = await query
+      .orderBy('number', 'desc')
+      .limit(limit)
+      .execute<Record<string, unknown>>();
+    return rows.map((row) => ({
+      id: String(row.id),
+      code: text(row.number) ?? String(row.id),
+      number: text(row.number) ?? String(row.id),
+      name: text(row.assetName) ?? '',
+      active: true,
+      postingDate: dateText(row.purchaseDate),
+      outstanding: null,
+    }));
+  }
   return [];
 }
 

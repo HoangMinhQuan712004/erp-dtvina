@@ -2816,9 +2816,11 @@ const zhCN: AppResource = {
     refusals: accountingSettings.refusals,
     search: accountingSettings.search,
     title: '会计',
+      ...accountingB20.notices,
     description: '公司、会计设置和科目表。',
     saved: '已保存',
     save: '保存',
+        ...accountingB20.notices.variables,
     cancel: '取消',
     discard: '放弃修改',
     module: {
@@ -3263,6 +3265,7 @@ const zhCN: AppResource = {
     journalEntry: {
       title: '记账凭证',
       lines: { accounts: '分录行' },
+    assetShiftAllocation: accountingB20.assetShiftAllocation,
       followUps: { postPending: '过账大额凭证' },
       fields: {
         title: '标题',

@@ -72,7 +72,7 @@ export async function readStoredDeferredRows(
     stop: dateText(row.serviceStopDate),
   }));
   return {
-    byId: new Map(rows.map((row, index) => [row.id, list[index]])),
+    byId: new Map(rows.map((row, index) => [String(row.id), list[index]])),
     byIndex: list,
   };
 }

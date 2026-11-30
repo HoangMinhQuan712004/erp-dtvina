@@ -61,6 +61,31 @@ export const errors = {
   ACCOUNTING_ASSET_MOVEMENT_SAME_LOCATION: 'The source and target locations cannot be the same.',
   ACCOUNTING_ASSET_MOVEMENT_DATE_BEFORE: 'The movement date cannot be earlier than the previous movement.',
   ACCOUNTING_ASSET_MOVEMENT_LINES_REQUIRED: 'Add the assets to move.',
+  ACCOUNTING_ASSET_SCHEDULE_START_TOO_EARLY: 'The asset already has opening booked depreciations; the depreciation start date must be at least that many periods after the available for use date. Correct the dates.',
+  ACCOUNTING_ASSET_SCHEDULE_LOW_VALUE: 'The net purchase amount is too small to depreciate over the number of cycles: the first period comes out as zero or less.',
+  ACCOUNTING_ASSET_SCHEDULE_NO_DEFAULT_SHIFT: 'Set a default asset shift factor to use shift based depreciation.',
+  ACCOUNTING_ASSET_SCHEDULE_NOT_FOUND: 'No depreciation schedule found for this asset and finance book.',
+  ACCOUNTING_ASSET_SCHEDULE_NOT_CALCULATED: 'This asset is not set to calculate depreciation.',
+  ACCOUNTING_ASSET_SCHEDULE_ASSET_NOT_APPROVED: 'The asset is not approved; approve it first.',
+  ACCOUNTING_ASSET_SCHEDULE_NOT_DRAFT: 'Only the schedule of an asset that is not approved yet can be edited.',
+  ACCOUNTING_ASSET_SCHEDULE_NOT_MANUAL: 'Only the schedule of a Manual depreciation book can be edited by hand.',
+  ACCOUNTING_ASSET_SCHEDULE_ROW_BOOKED: 'This period already has a depreciation entry and cannot be changed.',
+  ACCOUNTING_ASSET_SCHEDULE_MANUAL_AMOUNT: 'The depreciation amount of each period must be greater than zero.',
+  ACCOUNTING_ASSET_SCHEDULE_MANUAL_DATE: 'The schedule date cannot be before the available for use date.',
+  ACCOUNTING_ASSET_SCHEDULE_MANUAL_TOTAL: 'The depreciation amounts of the periods not booked must add up to the depreciable value (value after depreciation less the salvage value).',
+  ACCOUNTING_ASSET_EXPECTED_VALUE: 'The expected value after useful life cannot be less than the value left after the whole schedule.',
+  ACCOUNTING_ASSET_DEPR_ENTRY_TYPE: 'An entry with a depreciation account must be of the type Depreciation Entry.',
+  ACCOUNTING_ASSET_DEPR_ENTRY_EXPENSE: 'The depreciation expense account must be an expense account.',
+  ACCOUNTING_ASSET_DEPR_ACCOUNT_ROOT: 'The depreciation expense account must be an income or an expense account.',
+  ACCOUNTING_ASSET_DEPR_ROW_BOOKED: 'This depreciation period already has an entry.',
+  ACCOUNTING_ASSET_DEPR_STATUS: 'The asset is not in a state that books depreciation (it must be approved or partially depreciated, and calculate depreciation).',
+  ACCOUNTING_ASSET_SHIFT_ALLOCATION_NO_SCHEDULE: 'No active depreciation schedule found for this asset and finance book.',
+  ACCOUNTING_ASSET_SHIFT_ALLOCATION_NOT_SHIFT_BASED: 'The depreciation schedule of this asset and finance book is not shift based.',
+  ACCOUNTING_ASSET_SHIFT_ALLOCATION_BOOKED: 'The shift of a period that is already depreciated cannot be changed.',
+  ACCOUNTING_ASSET_SHIFT_ALLOCATION_UNBALANCED: 'The increase in shifts cannot be balanced by reducing the shifts of the rows after the changed rows.',
+  ACCOUNTING_ASSET_SHIFT_ALLOCATION_NO_MATCH: 'No shift matches the difference of the factors.',
+  ACCOUNTING_ASSET_SHIFT_ALLOCATION_RESTORE: 'Cannot cancel: the depreciation schedule has changed or depreciation has been posted after this allocation was approved.',
+  ACCOUNTING_ASSET_SHIFT_ALLOCATION_BOOK_REQUIRED: 'The asset has several depreciation books: choose the finance book.',
 };
 
 /** Names of catalog types (`catalogs.types`). */
@@ -231,5 +256,38 @@ export const assetMovement = {
       transfer: 'Transfer',
       transferAndIssue: 'Transfer and issue',
     },
+  },
+};
+
+export const assetShiftAllocation = {
+  title: 'Asset shift allocation',
+  fields: {
+    asset: 'Asset',
+    financeBook: 'Finance book',
+    previousDepreciationSchedule: 'Previous schedule',
+    scheduleDate: 'Depreciation date',
+    depreciationAmount: 'Depreciation amount',
+    accumulatedDepreciationAmount: 'Accumulated depreciation',
+    journalEntry: 'Journal entry',
+    shift: 'Shift',
+  },
+  lines: {
+    depreciationSchedule: 'Shifts of the periods',
+  },
+};
+
+/** The notice of a depreciation job that left rows unbooked; merged into `accounting.notices` by the locale index. */
+export const notices = {
+  depreciationFailed: {
+    name: 'Depreciation entry failed',
+    trigger: 'The depreciation job could not book some asset rows, or they fall in a closed or frozen period',
+    recipients: 'The people who hold the role in Accounts Settings (the person of the company when none does)',
+    rule: 'Inbox, and email when the person has an address. A failed row is tried again by the next run; a row in a closed period is booked once the period is open.',
+    title: 'Depreciation could not be booked for {{count}} asset rows',
+    body: 'The depreciation job of {{date}} left {{count}} rows unbooked on the assets {{assets}}:\n{{errors}}',
+  },
+  variables: {
+    date: 'Day of the job',
+    assets: 'The assets that failed',
   },
 };

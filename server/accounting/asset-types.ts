@@ -5,6 +5,7 @@ import type {
   DocumentTypeDefinition,
 } from '../documents/registry.js';
 import { defineDocumentType } from '../documents/registry.js';
+import { dimensionFields } from './dimension-types.js';
 import { ACCOUNTING_SUBSYSTEM } from './types.js';
 
 /**
@@ -41,6 +42,10 @@ export const ASSET_MOVEMENT = 'assetMovement';
 export const ASSET_MOVEMENT_COLLECTION = 'assetMovements';
 export const ASSET_MOVEMENT_ITEMS = 'assets';
 export const ASSET_MOVEMENT_ITEMS_COLLECTION = 'assetMovementItems';
+export const ASSET_SHIFT_ALLOCATION = 'assetShiftAllocation';
+export const ASSET_SHIFT_ALLOCATION_COLLECTION = 'assetShiftAllocations';
+export const ASSET_SHIFT_ALLOCATION_ROWS = 'depreciationSchedule';
+export const ASSET_SHIFT_ALLOCATION_ROWS_COLLECTION = 'assetShiftAllocationRows';
 
 /** asset_finance_book.json `depreciation_method`. */
 export const DEPRECIATION_METHODS = [
@@ -317,7 +322,11 @@ export function createAssetType(
         searchable: true,
         filterable: true,
       }),
-      itemCode: link(A, 'itemCode', 'item', { required: true }),
+      // asset.js `set_query('item_code')`: only fixed-asset items (the dev server lists them, the rule refuses the rest).
+      itemCode: link(A, 'itemCode', 'item', {
+        required: true,
+        pickWhere: { isFixedAsset: true },
+      }),
       itemName: am('itemName', { type: 'string', maxLength: 255 }),
       assetCategory: link(A, 'assetCategory', ASSET_CATEGORY),
       assetType: choice(A, 'assetType', ASSET_TYPES, { filterable: true }),
@@ -329,6 +338,8 @@ export function createAssetType(
         filterable: true,
       }),
       costCenter: link(A, 'costCenter', 'costCenter'),
+      // The accounting dimensions of the card (ERPNext's custom fields): its depreciation entries carry them.
+      ...assetDimensionFields(),
       department: am('department', {
         type: 'string',
         maxLength: 64,
@@ -483,6 +494,66 @@ export function createAssetMovementType(
             ref: 'user',
             filterable: true,
           }),
+        },
+      },
+    ],
+    ...(onStep ? { onStep } : {}),
+  });
+}
+
+/** `dimension1` to `dimension5` for the card (not `project`: ERPNext's Project is no dimension of the asset). */
+function assetDimensionFields(): DocumentTypeDefinition['fields'] {
+  const all = dimensionFields() ?? {};
+  const { project: _project, ...dimensions } = all;
+  void _project;
+  return dimensions;
+}
+
+// -------------------------------------------------------------------------------------------------------------------- shift allocation
+
+const SA = 'accounting.assetShiftAllocation';
+const sa = (name: string, definition: Omit<DocumentFieldDefinition, 'title'>) =>
+  make(SA, name, definition);
+
+/** asset_shift_allocation.json with the child table `depreciation_schedule` (the eight columns of a schedule row, only `shift` is edited). */
+export function createAssetShiftAllocationType(
+  onStep?: NonNullable<DocumentTypeDefinition['onStep']>,
+): DocumentType {
+  return defineDocumentType({
+    key: ASSET_SHIFT_ALLOCATION,
+    collection: ASSET_SHIFT_ALLOCATION_COLLECTION,
+    kind: 'document',
+    title: `${SA}.title`,
+    subsystem: ACCOUNTING_SUBSYSTEM,
+    // naming_series ACC-ASA-.YYYY.-
+    numbering: { pattern: 'PCA-{YYYY}-{#####}', reset: 'year' },
+    fields: {
+      asset: sa('asset', {
+        type: 'string',
+        maxLength: 64,
+        required: true,
+        filterable: true,
+      }),
+      financeBook: link(SA, 'financeBook', 'financeBook'),
+      previousDepreciationSchedule: sa('previousDepreciationSchedule', {
+        type: 'string',
+        maxLength: 64,
+      }),
+    },
+    lines: [
+      {
+        key: ASSET_SHIFT_ALLOCATION_ROWS,
+        collection: ASSET_SHIFT_ALLOCATION_ROWS_COLLECTION,
+        title: `${SA}.lines.depreciationSchedule`,
+        fields: {
+          scheduleDate: sa('scheduleDate', { type: 'date', required: true }),
+          depreciationAmount: money(SA, 'depreciationAmount'),
+          accumulatedDepreciationAmount: money(
+            SA,
+            'accumulatedDepreciationAmount',
+          ),
+          journalEntry: sa('journalEntry', { type: 'string', maxLength: 64 }),
+          shift: link(SA, 'shift', ASSET_SHIFT_FACTOR),
         },
       },
     ],

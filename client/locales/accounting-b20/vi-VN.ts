@@ -61,6 +61,31 @@ export const errors = {
   ACCOUNTING_ASSET_MOVEMENT_SAME_LOCATION: 'Vị trí đi và vị trí đến không được giống nhau.',
   ACCOUNTING_ASSET_MOVEMENT_DATE_BEFORE: 'Ngày điều chuyển không được trước ngày của lần điều chuyển trước.',
   ACCOUNTING_ASSET_MOVEMENT_LINES_REQUIRED: 'Thêm tài sản cần điều chuyển.',
+  ACCOUNTING_ASSET_SCHEDULE_START_TOO_EARLY: 'Tài sản đã có số kỳ khấu hao ghi sổ đầu kỳ; ngày bắt đầu khấu hao phải sau ngày sẵn sàng sử dụng ít nhất bấy nhiêu kỳ. Sửa lại các ngày.',
+  ACCOUNTING_ASSET_SCHEDULE_LOW_VALUE: 'Nguyên giá quá nhỏ để khấu hao trong số kỳ đã khai: kỳ đầu ra không dương.',
+  ACCOUNTING_ASSET_SCHEDULE_NO_DEFAULT_SHIFT: 'Cần đặt một hệ số ca mặc định để khấu hao theo ca.',
+  ACCOUNTING_ASSET_SCHEDULE_NOT_FOUND: 'Không tìm thấy lịch khấu hao của tài sản và sổ này.',
+  ACCOUNTING_ASSET_SCHEDULE_NOT_CALCULATED: 'Tài sản này không tính khấu hao.',
+  ACCOUNTING_ASSET_SCHEDULE_ASSET_NOT_APPROVED: 'Thẻ tài sản chưa được duyệt; duyệt thẻ trước.',
+  ACCOUNTING_ASSET_SCHEDULE_NOT_DRAFT: 'Chỉ sửa được lịch khấu hao của thẻ chưa duyệt.',
+  ACCOUNTING_ASSET_SCHEDULE_NOT_MANUAL: 'Chỉ sửa tay được lịch của sổ khấu hao phương pháp Thủ công.',
+  ACCOUNTING_ASSET_SCHEDULE_ROW_BOOKED: 'Kỳ này đã có phiếu khấu hao, không sửa được.',
+  ACCOUNTING_ASSET_SCHEDULE_MANUAL_AMOUNT: 'Số tiền khấu hao của mỗi kỳ phải lớn hơn 0.',
+  ACCOUNTING_ASSET_SCHEDULE_MANUAL_DATE: 'Ngày khấu hao không được trước ngày sẵn sàng sử dụng.',
+  ACCOUNTING_ASSET_SCHEDULE_MANUAL_TOTAL: 'Tổng số tiền khấu hao các kỳ chưa ghi phải bằng giá trị cần khấu hao (giá trị còn lại trừ giá trị thanh lý).',
+  ACCOUNTING_ASSET_EXPECTED_VALUE: 'Giá trị thanh lý dự kiến không được nhỏ hơn giá trị còn lại sau khi chạy hết lịch.',
+  ACCOUNTING_ASSET_DEPR_ENTRY_TYPE: 'Phiếu có tài khoản khấu hao phải là loại Phiếu khấu hao.',
+  ACCOUNTING_ASSET_DEPR_ENTRY_EXPENSE: 'Tài khoản chi phí khấu hao phải là tài khoản chi phí.',
+  ACCOUNTING_ASSET_DEPR_ACCOUNT_ROOT: 'Tài khoản chi phí khấu hao phải là tài khoản thu nhập hoặc chi phí.',
+  ACCOUNTING_ASSET_DEPR_ROW_BOOKED: 'Kỳ khấu hao này đã có phiếu.',
+  ACCOUNTING_ASSET_DEPR_STATUS: 'Thẻ tài sản không ở trạng thái ghi được khấu hao (cần Đã duyệt hoặc Đã khấu hao một phần, có tính khấu hao).',
+  ACCOUNTING_ASSET_SHIFT_ALLOCATION_NO_SCHEDULE: 'Không tìm thấy lịch khấu hao đang dùng của tài sản và sổ này.',
+  ACCOUNTING_ASSET_SHIFT_ALLOCATION_NOT_SHIFT_BASED: 'Lịch khấu hao của tài sản và sổ này không khấu hao theo ca.',
+  ACCOUNTING_ASSET_SHIFT_ALLOCATION_BOOKED: 'Kỳ đã ghi khấu hao thì không đổi ca được.',
+  ACCOUNTING_ASSET_SHIFT_ALLOCATION_UNBALANCED: 'Số ca tăng thêm không cân được bằng cách giảm ca của các kỳ sau kỳ đã đổi.',
+  ACCOUNTING_ASSET_SHIFT_ALLOCATION_NO_MATCH: 'Không tìm được ca phù hợp để bù phần chênh lệch hệ số.',
+  ACCOUNTING_ASSET_SHIFT_ALLOCATION_RESTORE: 'Không huỷ được: lịch khấu hao đã đổi hoặc đã ghi khấu hao sau khi phiếu phân ca được duyệt.',
+  ACCOUNTING_ASSET_SHIFT_ALLOCATION_BOOK_REQUIRED: 'Thẻ có nhiều sổ khấu hao: chọn sổ tài chính.',
 };
 
 /** Tên loại danh mục (`catalogs.types`). */
@@ -231,5 +256,38 @@ export const assetMovement = {
       transfer: 'Chuyển vị trí',
       transferAndIssue: 'Chuyển vị trí và giao người',
     },
+  },
+};
+
+export const assetShiftAllocation = {
+  title: 'Phân ca khấu hao',
+  fields: {
+    asset: 'Tài sản',
+    financeBook: 'Sổ tài chính',
+    previousDepreciationSchedule: 'Lịch trước',
+    scheduleDate: 'Ngày khấu hao',
+    depreciationAmount: 'Số tiền khấu hao',
+    accumulatedDepreciationAmount: 'Hao mòn luỹ kế',
+    journalEntry: 'Phiếu kế toán',
+    shift: 'Ca',
+  },
+  lines: {
+    depreciationSchedule: 'Phân ca các kỳ',
+  },
+};
+
+/** The notice of a depreciation job that left rows unbooked; merged into `accounting.notices` by the locale index. */
+export const notices = {
+  depreciationFailed: {
+    name: 'Khấu hao không ghi được',
+    trigger: 'Việc nền khấu hao không ghi được một số dòng của thẻ tài sản, hoặc dòng rơi vào kỳ đã khoá',
+    recipients: 'Những người giữ vai trò đặt trong Thiết lập kế toán (người của công ty nếu chưa ai giữ)',
+    rule: 'Hộp thư, và email nếu người đó có địa chỉ. Dòng lỗi được thử lại ở lần chạy sau; dòng ở kỳ đã khoá được ghi khi kỳ mở lại.',
+    title: 'Khấu hao chưa ghi được {{count}} dòng',
+    body: 'Việc khấu hao ngày {{date}} còn {{count}} dòng chưa ghi ở các thẻ {{assets}}:\n{{errors}}',
+  },
+  variables: {
+    date: 'Ngày chạy việc',
+    assets: 'Các thẻ tài sản bị lỗi',
   },
 };

@@ -24,9 +24,11 @@ import {
   financeBookFields,
   type AssetStatus,
 } from './asset-types.js';
+import { activateSchedules, cancelSchedules, syncDraftSchedules } from './asset-schedule.js';
 import { companyToday } from './company-today.js';
 import { readCompany } from './company.js';
 import { AccountingError } from './errors.js';
+import { JOURNAL_COLLECTION, JOURNAL_LINES_COLLECTION } from './journal-types.js';
 import { numberOf, precisionOf, roundTo } from './posting-math.js';
 import { dateText, flag, text } from './records.js';
 
@@ -195,6 +197,11 @@ const dateBefore = (a: string | null, b: string | null): boolean =>
  */
 export function assetRules(): DocumentRules {
   return {
+    // on_update (:249) `create_asset_depreciation_schedule`: the draft schedules follow the card on every save of a draft.
+    afterUpdate: async (context, change) => {
+      if (change.before.status !== 'draft') return;
+      await syncDraftSchedules(context.tx, change.id);
+    },
     lines: async (context, change) => {
       const { tx } = context;
       if (change.before && change.before.status !== 'draft') return;
@@ -601,6 +608,8 @@ export interface AssetStepDeps {
   readonly engine: () => ProcessEngine;
   readonly documents: () => DocumentService;
   readonly movementType: () => DocumentType;
+  /** The journal entry type, whose depreciation entries a cancelled card cancels. */
+  readonly journalType: () => DocumentType;
   readonly callerFor: (userId: string) => DocumentCaller | undefined;
   readonly log: (message: string, error: unknown) => void;
 }
@@ -691,6 +700,8 @@ async function approve(
     .set({ assetStatus: status })
     .where('id', '=', step.id)
     .execute();
+  // on_submit (:260): the draft schedules become the live ones (`make_depreciation_schedule` before, `submit` of each schedule).
+  await activateSchedules(tx, step.id);
   // make_asset_movement (:619): the first movement is a Receipt dated the purchase date; it sets the location and the custodian.
   tx.afterCommit(async () => {
     const caller = deps.callerFor(step.actorId);
@@ -779,6 +790,34 @@ async function cancel(
       input: { reason: 'The asset was cancelled.' },
     });
   }
+  // delete_depreciation_entries (:777): the depreciation entries of the card are cancelled, each giving its row back; then the schedules.
+  const entries = await tx.query
+    .selectFrom(JOURNAL_COLLECTION)
+    .innerJoin(
+      JOURNAL_LINES_COLLECTION,
+      `${JOURNAL_LINES_COLLECTION}.documentId`,
+      `${JOURNAL_COLLECTION}.id`,
+    )
+    .select([`${JOURNAL_COLLECTION}.id as id`])
+    .distinct()
+    .where(`${JOURNAL_LINES_COLLECTION}.referenceType`, '=', 'asset')
+    .where(`${JOURNAL_LINES_COLLECTION}.referenceName`, '=', step.id)
+    .where(`${JOURNAL_COLLECTION}.voucherType`, '=', 'depreciationEntry')
+    .where(`${JOURNAL_COLLECTION}.status`, '=', 'approved')
+    .execute<{ id: string }>();
+  for (const entry of entries) {
+    const journal = await tx.query
+      .selectFrom(JOURNAL_COLLECTION)
+      .selectAll()
+      .where('id', '=', entry.id)
+      .executeTakeFirst<Row>();
+    if (!journal) continue;
+    await deps.engine().fire(tx, deps.journalType(), journal, 'cancel', {
+      actor: { id: step.actorId, system: true },
+      input: { reason: 'The asset was cancelled.' },
+    });
+  }
+  await cancelSchedules(tx, step.id);
   await tx.query
     .updateTable(ASSET_COLLECTION)
     .set({ assetStatus: 'cancelled', bookedFixedAsset: false })

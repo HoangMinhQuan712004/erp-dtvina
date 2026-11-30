@@ -276,10 +276,10 @@ test('a card takes its category and its depreciation book from the item; the fig
   expect(
     String((await linesOf(app, 'assetFinanceBooks', sent.body.data!.id))[0]!.depreciationStartDate).slice(0, 10),
   ).toBe(`${LAST}-03-31`);
-  // Not here: the schedule is B20-2.
+  // The schedule is B20-2's: its table exists now; the card made by this call has none stored until it is saved again.
   expect(
     await (await knexOf(app)).schema.hasTable('asset_depreciation_schedules'),
-  ).toBe(false);
+  ).toBe(true);
 });
 
 test('the rules of the card: the net amount, the dates, the category, the books and the cost centre', async ({

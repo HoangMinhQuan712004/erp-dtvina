@@ -3073,9 +3073,11 @@ const viVN: AppResource = {
     refusals: accountingSettings.refusals,
     search: accountingSettings.search,
     title: 'Kế toán',
+      ...accountingB20.notices,
     description: 'Công ty, thiết lập kế toán và sơ đồ tài khoản.',
     saved: 'Đã lưu',
     save: 'Lưu',
+        ...accountingB20.notices.variables,
     cancel: 'Huỷ',
     discard: 'Huỷ thay đổi',
     module: {
@@ -3526,6 +3528,7 @@ const viVN: AppResource = {
     journalEntry: {
       title: 'Phiếu kế toán',
       lines: { accounts: 'Dòng bút toán' },
+    assetShiftAllocation: accountingB20.assetShiftAllocation,
       followUps: { postPending: 'Ghi sổ phiếu lớn' },
       fields: {
         title: 'Tiêu đề',

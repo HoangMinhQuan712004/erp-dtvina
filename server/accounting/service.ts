@@ -211,6 +211,12 @@ export class AccountingService {
     return (await roleHolders(this.deps.authz(), snapshot, role)).has(userId);
   }
 
+  /** The people who hold the role (the notice of a depreciation that could not be booked goes to them). */
+  async holdersOf(role: string): Promise<string[]> {
+    const snapshot = await this.deps.organization().snapshot();
+    return [...(await roleHolders(this.deps.authz(), snapshot, role))];
+  }
+
   /** Whether the person holds the role (the posting path asks it for the role allowed to write frozen entries). */
   async holdsRole(userId: string, role: string): Promise<boolean> {
     const snapshot = await this.deps.organization().snapshot();

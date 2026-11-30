@@ -1,12 +1,22 @@
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import type { Application } from '@nocobase/app-server/application';
+import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
 import { loggingToken } from '@nocobase/app-server/logging';
+import { databaseManagerToken } from '@nocobase/db';
+import type { ScheduleExecutor } from '@nocobase/jobs';
 import { ServiceProvider } from '@nocobase/service-provider';
 
 import {
   assetCategoryRules,
   assetShiftFactorRules,
 } from '../accounting/asset-category-rules.js';
+import { accountingMailerToken } from '../accounting/accounting-mail.js';
+import { runDepreciationJob } from '../accounting/asset-depreciation.js';
+import {
+  assetShiftAllocationOnStep,
+  assetShiftAllocationRules,
+} from '../accounting/asset-shift-allocation.js';
+import { accountingServiceToken } from '../accounting/service.js';
 import { assetMovementRules, movementOnStep } from '../accounting/asset-movement-rules.js';
 import { assetOnStep, assetRules } from '../accounting/asset-rules.js';
 import {
@@ -14,12 +24,16 @@ import {
   ASSET_AFTER_APPROVAL_FIELDS,
   ASSET_CATEGORY,
   ASSET_MOVEMENT,
+  ASSET_SHIFT_ALLOCATION,
   ASSET_SHIFT_FACTOR,
   createAssetMovementType,
+  createAssetShiftAllocationType,
   createAssetType,
 } from '../accounting/asset-types.js';
+import { JOURNAL_TYPE } from '../accounting/journal-types.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
+import { NUMBERING_TIME_ZONE } from '../numbering/service.js';
 import { processEngineToken } from '../process/engine.js';
 
 /**
@@ -30,6 +44,7 @@ import { processEngineToken } from '../process/engine.js';
 export default class AssetsProvider extends ServiceProvider<Application> {
   readonly name = 'erp2/assets';
   private readonly releases: (() => void)[] = [];
+  private job: ScheduleExecutor | undefined;
 
   private callerFor(userId: string) {
     const container = this.app.container;
@@ -62,12 +77,22 @@ export default class AssetsProvider extends ServiceProvider<Application> {
         engine: () => container.resolve(processEngineToken),
         documents: () => container.resolve(documentServiceToken),
         movementType: () => movement,
+        journalType: () => {
+          const type = registry.get(JOURNAL_TYPE);
+          if (!type) throw new Error('The journal entry type is not registered.');
+          return type;
+        },
         callerFor: (userId) => this.callerFor(userId),
         log,
       }),
       { fields: ASSET_AFTER_APPROVAL_FIELDS },
     );
+    const allocation = createAssetShiftAllocationType(
+      assetShiftAllocationOnStep(),
+    );
     this.releases.push(
+      registry.add(allocation),
+      documents.useRules(ASSET_SHIFT_ALLOCATION, assetShiftAllocationRules()),
       registry.add(movement),
       registry.add(asset),
       documents.useRules(ASSET_CATEGORY, assetCategoryRules()),
@@ -78,8 +103,43 @@ export default class AssetsProvider extends ServiceProvider<Application> {
     return Promise.resolve();
   }
 
-  override shutdown(): Promise<void> {
+  override async start(): Promise<void> {
+    const container = this.app.container;
+    if (!container.has(jobExecutorServiceToken)) return;
+    const executor = container.resolve(jobExecutorServiceToken);
+    // B20-2 4.3 (`post_depreciation_entries`, daily): every row of every schedule that is due, one claim and one entry for each row, so
+    // the job is right from two processes; a failed row marks the card and tells the role in Accounts Settings.
+    this.job = executor.getScheduleExecutor('erp2.accounting-depreciation');
+    await this.job.addJob({
+      name: 'book',
+      options: { cron: '20 1 * * *', tz: NUMBERING_TIME_ZONE },
+      payload: {},
+      execute: async () => {
+        await runDepreciationJob({
+          database: () => container.resolve(databaseManagerToken).connection(),
+          documents: () => container.resolve(documentServiceToken),
+          callerFor: (userId) => this.callerFor(userId),
+          mailer: () =>
+            container.has(accountingMailerToken)
+              ? container.resolve(accountingMailerToken)
+              : undefined,
+          holdersOf: (role) =>
+            container.resolve(accountingServiceToken).holdersOf(role),
+          log: (message, error) => {
+            if (!container.has(loggingToken)) return;
+            container
+              .resolve(loggingToken)
+              .getLogger('accounting-assets')
+              .warn({ error: String(error) }, message);
+          },
+        });
+      },
+    });
+    await this.job.setup();
+  }
+
+  override async shutdown(): Promise<void> {
+    await this.job?.shutdown();
     for (const release of this.releases.splice(0).reverse()) release();
-    return Promise.resolve();
   }
 }

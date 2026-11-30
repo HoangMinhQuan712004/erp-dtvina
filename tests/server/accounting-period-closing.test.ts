@@ -162,7 +162,13 @@ const journal = (w: World, date: string, lines: Line[]) =>
     w.admin,
     '/documents/journalEntry/records',
     send({
-      values: { postingDate: date },
+      // A line on a Depreciation account needs the voucher type Depreciation Entry (B20-2, the ERPNext rule).
+      values: {
+        postingDate: date,
+        ...(lines.some(([account]) => account === '42')
+          ? { voucherType: 'depreciationEntry' }
+          : {}),
+      },
       lines: {
         accounts: lines.map(([account, debit, credit]) => ({
           values: {

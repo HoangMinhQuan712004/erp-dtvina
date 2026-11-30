@@ -12,6 +12,7 @@ import type {
 import { defineDocumentType } from '../documents/registry.js';
 import type { DocumentRules } from '../documents/rules.js';
 import type { ProcessRule } from '../process/declaration.js';
+import { depreciationAfterStep } from './asset-depreciation.js';
 import { AFTER_APPROVAL, afterApprovalOf } from './after-approval.js';
 import { dimensionFields } from './dimension-types.js';
 import { ACCOUNTING_SUBSYSTEM } from './types.js';
@@ -310,6 +311,8 @@ export function createJournalEntryType(
           await assertNoteWithinOutstanding(tx, step.id);
           await checkJournalCreditLimit(tx, step.id, step.plan?.bypassCredit === true);
         }
+        // B20-2: a Depreciation Entry links its schedule row and takes the value off the card (and gives both back when cancelled).
+        await depreciationAfterStep(tx, step);
       },
     },
   };

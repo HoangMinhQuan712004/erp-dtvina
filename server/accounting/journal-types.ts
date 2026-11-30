@@ -13,7 +13,9 @@
  * - `debitNote` and `creditNote` skip the check of a referenced invoice's outstanding amount (reference_validator.py:`_validate_invoices`).
  * - `writeOffEntry` has the fields `writeOffBasedOn` and `writeOffAmount`; the button that fills the lines from outstanding
  *   invoices waits for the invoices (B6).
- * - Every other type is a label: depreciation and disposal need assets, the deferred ones the deferral tool (phase 3), the
+ * - `depreciationEntry` (B20-2) is made for the schedule of an asset: its lines name the asset, and approving or cancelling it moves the
+ *   value of the asset and the row of the schedule (`asset-depreciation.ts`); a line on a depreciation account needs this type.
+ * - Every other type is a label: disposal needs assets (B20-3), the deferred ones the deferral tool (phase 3), the
  *   periodic one stock (Kho), the revaluation exchange rates (phase 3), and `interCompanyJournalEntry` a second company.
  */
 export const JOURNAL_VOUCHER_TYPES = [
@@ -51,6 +53,8 @@ export const JOURNAL_REFERENCE_TYPES = [
   'paymentEntry',
   // B17: the lines of the journals a period-end revaluation makes name the revaluation (`reference_type = Exchange Rate Revaluation`).
   'exchangeRateRevaluation',
+  // B20-2: a depreciation entry names the asset it depreciates (`reference_type = Asset`); nothing is checked against it.
+  'asset',
 ] as const;
 export type JournalReferenceType = (typeof JOURNAL_REFERENCE_TYPES)[number];
 

@@ -37,6 +37,8 @@ export const ACCOUNTING_NOTICE_KINDS = [
   'autoRepeatFailed',
   // B19: a deferral run that could not book some rows.
   'deferredFailed',
+  // B20-2: depreciation that could not be booked (error or closed period).
+  'depreciationFailed',
 ] as const;
 export type AccountingNoticeKind = (typeof ACCOUNTING_NOTICE_KINDS)[number];
 
@@ -88,6 +90,12 @@ export const NOTICE_VARIABLES: Readonly<
     ['endDate', '2026-11-30'],
     ['count', '2'],
     ['errors', 'SI-2026-0001: the posting date is in a closed period.'],
+  ],
+  depreciationFailed: [
+    ['date', '2026-11-30'],
+    ['count', '2'],
+    ['assets', 'AST-00001, AST-00002'],
+    ['errors', 'AST-00001 2026-11-30: the period is closed or frozen, not booked'],
   ],
 };
 
@@ -307,6 +315,12 @@ const NAMES: Record<AccountingNoticeKind, [string, string, string, string]> = {
     'The person who made the run (the person of the company for the hourly job)',
     'Inbox, and email when the person has an address. The rows that failed are tried again by the next run.',
   ],
+  depreciationFailed: [
+    'Depreciation entry failed',
+    'The depreciation job could not book some asset rows, or they fall in a closed or frozen period',
+    'The people who hold the role in Accounts Settings (the person of the company when none does)',
+    'Inbox, and email when the person has an address. A failed row is tried again by the next run; a row in a closed period is booked once the period is open.',
+  ],
 };
 
 const CHANNELS: Record<AccountingNoticeKind, ('inbox' | 'email')[]> = {
@@ -315,6 +329,7 @@ const CHANNELS: Record<AccountingNoticeKind, ('inbox' | 'email')[]> = {
   autoRepeatCreated: ['email'],
   autoRepeatFailed: ['inbox', 'email'],
   deferredFailed: ['inbox', 'email'],
+  depreciationFailed: ['inbox', 'email'],
 };
 
 /** The kinds of System settings › Thông báo. Group `record`: the page has no accounting group yet (U11-B14). */

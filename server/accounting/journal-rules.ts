@@ -279,6 +279,27 @@ export async function checkJournal(
     }
   });
 
+  // `validate_depr_account_and_depr_entry_voucher_type` (journal_entry/services/asset_service.py:25, B20-2): a line on a depreciation
+  // account needs the type Depreciation Entry and an expense account.
+  rows.forEach((row, index) => {
+    const account = accounts.get(text(row.account) ?? '');
+    if (account?.accountType !== 'depreciation') return;
+    if (header.voucherType !== 'depreciationEntry')
+      fail(
+        'ACCOUNTING_ASSET_DEPR_ENTRY_TYPE',
+        'Journal Entry type should be set as Depreciation Entry for asset depreciation.',
+        null,
+        'voucherType',
+      );
+    if (account.rootType !== 'expense')
+      fail(
+        'ACCOUNTING_ASSET_DEPR_ENTRY_EXPENSE',
+        `Account ${labelOf(account, String(row.account))} should be of type Expense.`,
+        index,
+        'account',
+      );
+  });
+
   // `ensure_supplier_is_not_blocked` (accounts_controller.py:164 to 195): paying out of cash or a bank to a supplier on hold.
   const paysOut = rows.some((row) => {
     const kind = accounts.get(text(row.account) ?? '')?.accountType;
