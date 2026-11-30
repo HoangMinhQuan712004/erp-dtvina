@@ -79,7 +79,7 @@ export default class AccountingDeferredProvider extends ServiceProvider<Applicat
     const container = this.app.container;
     if (!container.has(jobExecutorServiceToken)) return;
     const executor = container.resolve(jobExecutorServiceToken);
-    // B19 3.5: every hour, the runs of the months that ended and are not booked; the claim row makes each of them once.
+    // B19 3.5: every hour of the 1st of the month (`monthly_long`), the run of the month that ended; the document of the month is the claim.
     this.job = executor.getScheduleExecutor('erp2.accounting-deferred');
     await this.job.addJob({
       name: 'book',
@@ -89,7 +89,6 @@ export default class AccountingDeferredProvider extends ServiceProvider<Applicat
         await runDeferredJob({
           database: () => container.resolve(databaseManagerToken).connection(),
           documents: () => container.resolve(documentServiceToken),
-          booking: () => container.resolve(deferredBookingToken),
           callerFor: (userId) => this.callerFor(userId),
         });
       },

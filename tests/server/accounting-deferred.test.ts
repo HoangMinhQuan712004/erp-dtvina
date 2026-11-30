@@ -657,8 +657,6 @@ test('the scheduled job runs on the 1st of the month for the month that ended, o
   });
   const { runDeferredJob } =
     await import('../../server/accounting/deferred-auto.js');
-  const { deferredBookingToken } =
-    await import('../../server/accounting/deferred-booking.js');
   const { documentServiceToken } =
     await import('../../server/documents/service.js');
   const { authorizationToken } =
@@ -687,7 +685,6 @@ test('the scheduled job runs on the 1st of the month for the month that ended, o
   const deps = {
     database: () => connectionOf(app),
     documents: () => app.container.resolve(documentServiceToken),
-    booking: () => app.container.resolve(deferredBookingToken),
     callerFor,
   };
   // Off: nothing.
@@ -695,11 +692,7 @@ test('the scheduled job runs on the 1st of the month for the month that ended, o
     (await settings(w, { automaticallyProcessDeferredAccountingEntry: false }))
       .status,
   ).toBe(200);
-  expect(await runDeferredJob(deps)).toEqual({
-    claimed: 0,
-    booked: 0,
-    failed: 0,
-  });
+  expect(await runDeferredJob(deps)).toEqual({ claimed: 0, failed: 0 });
   expect(
     (await settings(w, { automaticallyProcessDeferredAccountingEntry: true }))
       .status,
@@ -707,33 +700,40 @@ test('the scheduled job runs on the 1st of the month for the month that ended, o
   // Not the 1st: the scheduler's day has not come (`monthly_long`), nothing is made.
   expect(await runDeferredJob({ ...deps, now: () => new Date(`${LAST}-11-30T12:00:00+07:00`) })).toEqual({
     claimed: 0,
-    booked: 0,
     failed: 0,
   });
   // The 1st: one run for the month that ended for each type (the expense run is made even though it has nothing to book).
   const dayOne = { ...deps, now: () => new Date(`${LAST}-12-01T12:00:00+07:00`) };
   const first = await runDeferredJob(dayOne);
-  expect(
-    (
-      await connectionOf(app)
-        .query.selectFrom('deferredRuns')
-        .select(['lockKey', 'notes'])
-        .where('status', '=', 'failed')
-        .limit(3)
-        .execute<Row>()
-    ).map((failed) => `${failed.lockKey}: ${failed.notes}`),
-  ).toEqual([]);
   expect(first.failed).toBe(0);
   expect(first.claimed).toBe(2);
   const entries = await booked(app, sale.id, d.revenue, 'debit');
   expect(entries).toHaveLength(6);
   expect(total(entries, 'debit')).toBe(6_000_000);
-  // A second tick the same day finds the month settled.
-  expect((await runDeferredJob(dayOne)).claimed).toBe(0);
+  // The job made the documents of ERPNext (one for each type, dated the 1st, approved), and nothing else was kept.
+  const made = await connectionOf(app)
+    .query.selectFrom('processDeferredAccountings')
+    .select(['type', 'status', 'postingDate'])
+    .where('endDate', '=', `${LAST}-11-30`)
+    .orderBy('type')
+    .execute<Row>();
+  expect(made.map((row) => [row.type, row.status])).toEqual([
+    ['expense', 'approved'],
+    ['income', 'approved'],
+  ]);
+  // A second tick the same day finds the documents of the month and makes none: nothing is booked or made twice.
+  expect(await runDeferredJob(dayOne)).toEqual({ claimed: 0, failed: 0 });
   expect(await booked(app, sale.id, d.revenue, 'debit')).toHaveLength(6);
+  expect(
+    await connectionOf(app)
+      .query.selectFrom('processDeferredAccountings')
+      .select(['id'])
+      .where('endDate', '=', `${LAST}-11-30`)
+      .execute<Row>(),
+  ).toHaveLength(2);
 });
 
-test('who may read and run what: anonymous 401, a person with no role 403, the administrator 200; the sweep needs a key', async ({
+test('the periods a run booked are read by its document: anonymous 401, a person with no role 403, the administrator 200; the run log is gone', async ({
   app,
   testApp,
 }) => {
@@ -744,32 +744,19 @@ test('who may read and run what: anonymous 401, a person with no role 403, the a
     start: `${LAST}-02-01`,
     end: `${LAST}-04-30`,
   });
-  const urls = ['/accounting/deferredRuns'];
-  for (const url of urls) {
-    const nobody = await anonymous(testApp, url);
-    expect(nobody.status).toBe(401);
-    expect((await call(w.stranger, url)).status).toBe(403);
-    expect((await call(w.admin, url)).status).toBe(200);
-  }
-  // The schedule tab is not in ERPNext: there is no such route.
-  expect((await call(w.admin, `/accounting/deferredSchedule?voucherType=salesInvoice&voucherId=${sale.id}`)).status).toBe(404);
-  const bare = await call(w.admin, '/accounting/deferredRuns/sweep', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', origin: 'http://localhost' },
-    body: '{}',
-  });
-  expect(reasonOf(bare)).toBe('OPERATION_KEY_REQUIRED');
-  expect(
-    (await call(w.stranger, '/accounting/deferredRuns/sweep', send({}))).status,
-  ).toBe(403);
-  const key = send({});
-  const first = await call(w.admin, '/accounting/deferredRuns/sweep', key);
-  expect(first.status).toBe(200);
-  const replay = await call(w.admin, '/accounting/deferredRuns/sweep', key);
-  expect(replay.status).toBe(200);
-  expect(replay.body.data).toEqual(first.body.data);
-  const runs = await call(w.admin, '/accounting/deferredRuns?limit=5');
-  expect(runs.body.data.length).toBeGreaterThan(0);
+  const february = await run(w, 'income', `${LAST}-02-01`, `${LAST}-02-28`);
+  const url = `/accounting/processDeferred/${february.body.data!.id}/bookings`;
+  expect((await anonymous(testApp, url)).status).toBe(401);
+  expect((await call(w.stranger, url)).status).toBe(403);
+  expect((await call(w.admin, url)).status).toBe(200);
+  expect((await call(w.admin, '/accounting/processDeferred/nope/bookings')).status).toBe(404);
+  // ERPNext has no run log, no "run now" and no schedule tab: none of those routes exist.
+  for (const gone of [
+    '/accounting/deferredRuns',
+    `/accounting/deferredSchedule?voucherType=salesInvoice&voucherId=${sale.id}`,
+  ])
+    expect((await call(w.admin, gone)).status).toBe(404);
+  expect((await call(w.admin, '/accounting/deferredRuns/sweep', send({}))).status).toBe(404);
 });
 
 test('two runs approved at the same moment book each period of each row once (two processes on PostgreSQL wait on the invoice lock)', async ({
@@ -818,15 +805,10 @@ test('the run lists what it booked (U-B19)', async ({
   });
   const january = await run(w, 'income', `${LAST}-01-01`, `${LAST}-01-31`);
   expect((await approve(w, january.body.data!.id)).status).toBe(200);
-  // The run, found by its document, lists the period it booked with the invoice's number and the row's item.
-  const runs = await call(
-    w.admin,
-    `/accounting/deferredRuns?processId=${january.body.data!.id}`,
-  );
-  expect(runs.body.data).toHaveLength(1);
+  // The document lists the period it booked with the invoice's number and the row's item.
   const detail = await call(
     w.admin,
-    `/accounting/deferredRuns/${january.body.data!.id}`,
+    `/accounting/processDeferred/${january.body.data!.id}/bookings`,
   );
   expect(detail.status).toBe(200);
   expect(detail.body.data.bookings).toHaveLength(1);

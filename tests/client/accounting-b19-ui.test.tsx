@@ -1,26 +1,18 @@
-// U-B19: the screens of the deferral: the Chạy phân bổ form with the result of its run (the
-// periods it booked and the rows it could not, each on its own cell), and the log with "Chạy ngay".
+// U-B19: the Chạy phân bổ form with what its run booked (the periods, each with its invoice). ERPNext has no run log, no "Chạy ngay"
+// and no list of failed rows: those screens are gone.
 import {
   answerApi,
   renderWithApp,
   type ApiCall,
 } from '@nocobase/app-testing/client';
 import '@testing-library/jest-dom/vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState, type ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { DocumentTypeDescription } from '../../client/components/document-list.js';
 import enUS from '../../client/locales/en-US.js';
-import { DeferredRunsPage } from '../../client/pages/accounting/deferred/deferred-runs-page.js';
-import {
-  lastEndedMonth,
-  runTone,
-  splitPeriod,
-  wholeMonth,
-  type RunDetail,
-} from '../../client/pages/accounting/deferred/model.js';
 import { ProcessDeferredFields } from '../../client/pages/accounting/deferred/process-fields.js';
 import type { CatalogDraft } from '../../client/pages/catalogs/form-model.js';
 import packageMetadata from '../../package.json' with { type: 'json' };
@@ -67,27 +59,7 @@ const description: DocumentTypeDescription = {
   lines: [],
 };
 
-const RUN: RunDetail = {
-  id: 'run-1',
-  source: 'manual',
-  type: 'income',
-  startDate: '2026-01-01',
-  endDate: '2026-01-31',
-  processId: 'pd-1',
-  status: 'partial',
-  booked: 1,
-  errors: [
-    {
-      voucher: 'HDB-2026-00009',
-      lineId: 'l2',
-      period: '2026-01-01..2026-01-31',
-      reason: 'ACCOUNTING_DEFERRED_ACCOUNT_REQUIRED',
-      message: 'Row 2: update the deferred account',
-    },
-  ],
-  notes: null,
-  startedAt: '2026-02-01T00:10:00.000',
-  finishedAt: '2026-02-01T00:10:02.000',
+const RUN = {
   bookings: [
     {
       voucherType: 'salesInvoice',
@@ -104,20 +76,10 @@ const RUN: RunDetail = {
   ],
 };
 
-let automatic = true;
-const api = vi.fn(({ path, method }: ApiCall) => {
+const api = vi.fn(({ path }: ApiCall) => {
   if (path === 'authorization/permissions')
     return { data: { unrestricted: true, permissions: [] } };
-  if (path.startsWith('accounting/deferredRuns/sweep') && method === 'POST')
-    return { data: { claimed: 2, booked: 12, failed: 0 } };
-  if (path.startsWith('accounting/deferredRuns/'))
-    return { data: RUN };
-  if (path.startsWith('accounting/deferredRuns'))
-    return { data: [{ ...RUN, bookings: undefined }] };
-  if (path === 'accounting/settings')
-    return {
-      data: { automaticallyProcessDeferredAccountingEntry: automatic },
-    };
+  if (path.startsWith('accounting/processDeferred/')) return { data: RUN };
   if (path.startsWith('documents/'))
     return { data: { id: 'x', number: 'CPB-00001' } };
   return new Response(null, { status: 404 });
@@ -134,36 +96,6 @@ const show = (ui: ReactElement) =>
 
 beforeEach(() => {
   api.mockClear();
-  automatic = true;
-});
-
-describe('the pure helpers', () => {
-  it('names the whole month of a stretch, and nothing for a part of one', () => {
-    expect(wholeMonth('2026-01-01', '2026-01-31')).toBe('2026-01');
-    expect(wholeMonth('2026-02-01', '2026-02-28')).toBe('2026-02');
-    expect(wholeMonth('2026-01-05', '2026-01-31')).toBe('');
-    expect(wholeMonth('2026-01-01', '2026-02-28')).toBe('');
-  });
-
-  it('splits a period text and gives empty days for a text that is not one', () => {
-    expect(splitPeriod('2026-01-01..2026-01-31')).toEqual([
-      '2026-01-01',
-      '2026-01-31',
-    ]);
-    expect(splitPeriod('x')).toEqual(['', '']);
-  });
-
-  it('draws a run in the tone of its state', () => {
-    expect(runTone('done')).toBe('success');
-    expect(runTone('partial')).toBe('warning');
-    expect(runTone('failed')).toBe('danger');
-    expect(runTone('cancelled')).toBe('neutral');
-  });
-
-  it('takes the month before today, over the new year too', () => {
-    expect(lastEndedMonth('2026-11-30')).toBe('2026-10');
-    expect(lastEndedMonth('2026-01-01')).toBe('2025-12');
-  });
 });
 
 const draftOf = (values: Record<string, string>): CatalogDraft =>
@@ -192,6 +124,7 @@ function Form({
   );
 }
 
+
 describe('Chạy phân bổ', () => {
   it('asks for the holding account only once a type is chosen', async () => {
     const user = userEvent.setup();
@@ -207,12 +140,12 @@ describe('Chạy phân bổ', () => {
     await screen.findByText('Type');
     expect(screen.queryByText('Deferred account')).not.toBeInTheDocument();
     expect(api).not.toHaveBeenCalledWith(
-      expect.objectContaining({ path: expect.stringContaining('deferredRuns/') }),
+      expect.objectContaining({ path: expect.stringContaining('processDeferred/') }),
     );
     expect(user).toBeDefined();
   });
 
-  it('shows the result of an approved run: the period it booked by its invoice number, and the failed row on its own cells', async () => {
+  it('shows what an approved run booked: the period by its invoice number, and no run log or failed-row list', async () => {
     await show(
       <Form
         saved
@@ -224,19 +157,11 @@ describe('Chạy phân bổ', () => {
         })}
       />,
     );
-    const result = await screen.findByText('HDB-2026-00001');
-    expect(result).toBeInTheDocument();
+    expect(await screen.findByText('HDB-2026-00001')).toBeInTheDocument();
     expect(api).toHaveBeenCalledWith(
-      expect.objectContaining({ path: 'accounting/deferredRuns/pd-1' }),
+      expect.objectContaining({ path: 'accounting/processDeferred/pd-1/bookings' }),
     );
-    const errors = document.querySelector(
-      '[data-slot="deferred-run-errors"]',
-    ) as HTMLElement;
-    expect(errors).not.toBeNull();
-    // The invoice, the period and the reason are three cells of one row, the reason in the app’s own words.
-    expect(errors.textContent).toContain('HDB-2026-00009');
-    expect(errors.textContent).toContain('01/01/2026');
-    expect(errors.textContent).toMatch(/deferred revenue or expense account/iu);
+    expect(document.querySelector('[data-slot="deferred-run-errors"]')).toBeNull();
     // No id reaches the screen.
     expect(document.body.textContent).not.toContain('si-1');
     expect(document.body.textContent).not.toContain('pd-1');
@@ -252,50 +177,7 @@ describe('Chạy phân bổ', () => {
     );
     await screen.findByText('Type');
     expect(api).not.toHaveBeenCalledWith(
-      expect.objectContaining({ path: 'accounting/deferredRuns/pd-1' }),
+      expect.objectContaining({ path: 'accounting/processDeferred/pd-1/bookings' }),
     );
-  });
-});
-
-describe('the deferral log and Run now', () => {
-  it('lists a run with its state and the failed row, and opens the dialog that says which months it books', async () => {
-    const user = userEvent.setup();
-    await show(<DeferredRunsPage />);
-    expect(await screen.findByText(/HDB-2026-00009/u)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Run now' }));
-    const dialog = await screen.findByRole('dialog');
-    const last = lastEndedMonth(new Date().toISOString().slice(0, 7) + '-15');
-    expect(dialog.textContent).toContain(
-      `${last.slice(5, 7)}/${last.slice(0, 4)}`,
-    );
-    expect(dialog.textContent).toMatch(/twice/u);
-  });
-
-  it('runs the sweep from the dialog (the key is sent by the page, as the subscription run does)', async () => {
-    const user = userEvent.setup();
-    await show(<DeferredRunsPage />);
-    await user.click(await screen.findByRole('button', { name: 'Run now' }));
-    const dialog = await screen.findByRole('dialog');
-    await user.click(within(dialog).getByRole('button', { name: /Run now/u }));
-    await waitFor(() =>
-      expect(api).toHaveBeenCalledWith(
-        expect.objectContaining({
-          path: 'accounting/deferredRuns/sweep',
-          method: 'POST',
-        }),
-      ),
-    );
-  });
-
-  it('refuses to promise a run when the automatic booking is off', async () => {
-    automatic = false;
-    const user = userEvent.setup();
-    await show(<DeferredRunsPage />);
-    await user.click(await screen.findByRole('button', { name: 'Run now' }));
-    const dialog = await screen.findByRole('dialog');
-    await waitFor(() =>
-      expect(dialog.textContent).toMatch(/books nothing/u),
-    );
-    expect(within(dialog).getByRole('button', { name: /Run now/u })).toBeDisabled();
   });
 });

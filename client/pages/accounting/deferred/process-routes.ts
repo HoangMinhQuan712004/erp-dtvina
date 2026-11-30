@@ -1,5 +1,3 @@
-import type { AppClientRouteDefinition } from '@nocobase/app-client/plugins';
-import { History } from 'lucide-react';
 import { createElement } from 'react';
 
 import { screenRoute } from '../doc-screen/routes.js';
@@ -45,25 +43,3 @@ export const PROCESS_DEFERRED_ROUTE = screenRoute(
         }),
     })),
 );
-
-const runsTitle = 'accounting.deferred.runs.title';
-
-/**
- * "Nhật ký phân bổ" beside Chạy phân bổ: the latest runs of the deferral job and "Chạy ngay". It opens for whoever may view the
- * run document's type, as the server's `deferredRuns` list needs.
- */
-export const DEFERRED_RUNS_ROUTE: AppClientRouteDefinition = {
-  name: 'accountingDeferredRuns',
-  path: 'deferred-runs',
-  auth: 'required',
-  authz: {
-    resource: { type: 'composite', id: 'doc.processDeferredAccounting' },
-    action: 'view',
-  },
-  navigation: { title: runsTitle, icon: History },
-  breadcrumb: { title: runsTitle },
-  componentLoader: () =>
-    import('./deferred-runs-page.js').then((page) => ({
-      default: page.DeferredRunsPage,
-    })),
-};

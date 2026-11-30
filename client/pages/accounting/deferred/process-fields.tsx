@@ -15,12 +15,12 @@ import { textOf } from '../doc-screen/text.js';
 import type { ScreenFieldsProps } from '../doc-screen/types.js';
 import { PROCESS_DEFERRED_KEY } from './process-config.js';
 import { RunResult } from './run-result.js';
-import { useDeferredRun } from './use-runs.js';
+import { useProcessBookings } from './use-runs.js';
 
 /**
  * The form of Chạy phân bổ in the order of process_deferred_accounting.json: the type (revenue or expense), the holding account
  * (only once a type is chosen, `depends_on: eval: doc.type`), the posting day, and the stretch of days to book. Once the document
- * is approved or cancelled, the result of its run stands under the fields: the periods it booked and the rows it could not.
+ * is approved or cancelled, the result of its run stands under the fields: the periods it booked.
  */
 export function ProcessDeferredFields(props: ScreenFieldsProps): ReactElement {
   const { t } = useTranslation();
@@ -38,7 +38,7 @@ export function ProcessDeferredFields(props: ScreenFieldsProps): ReactElement {
   });
   const status = textOf(record?.status);
   const worked = status === 'approved' || status === 'cancelled';
-  const run = useDeferredRun(props.recordId ?? '', worked);
+  const run = useProcessBookings(props.recordId ?? '', worked);
   const errors: DocError[] = Object.entries(problems).map(([path, message]) => ({
     field: path,
     label: `${cells.field(path) ? cells.label(path) : path}: ${message}`,
@@ -59,7 +59,7 @@ export function ProcessDeferredFields(props: ScreenFieldsProps): ReactElement {
           </DocGrid>
           {worked ? (
             <RunResult
-              run={run.run}
+              bookings={run.bookings}
               loading={run.loading}
               failed={run.failed}
             />

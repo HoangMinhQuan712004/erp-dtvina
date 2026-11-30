@@ -1,8 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { randomUUID } from 'node:crypto';
 
 import type { DatabaseConnection } from '@nocobase/db';
-import type { Knex } from 'knex';
 
 import type { DocumentRules } from '../documents/rules.js';
 import type { AccountingMailer } from './accounting-mail.js';
@@ -23,7 +21,7 @@ import { readSettings } from './settings.js';
 type Row = Record<string, unknown>;
 
 /**
- * Marks the runs the system makes itself (the hourly job and "Chạy ngay", `deferred-auto.ts`): they use a Process Deferred Accounting
+ * Marks the runs the system makes itself (the monthly job, `deferred-auto.ts`): they use a Process Deferred Accounting
  * document as their vehicle, which ERPNext's job does not (it converts the entries directly). The refusal below is for a person.
  */
 const systemRun = new AsyncLocalStorage<true>();
@@ -73,42 +71,6 @@ export interface ProcessDeferredDeps {
   readonly mailer?: () => AccountingMailer;
 }
 
-/** Writes the outcome of a run on its `deferredRuns` row, made for a run a person made by hand when no job claimed one. */
-async function recordRun(
-  tx: DatabaseConnection,
-  run: DeferredRun,
-  outcome: {
-    readonly status: string;
-    readonly booked: number;
-    readonly errors: readonly DeferredError[];
-  },
-): Promise<void> {
-  const knex = await tx.client<Knex>();
-  const values = {
-    status: outcome.status,
-    booked: outcome.booked,
-    errors: outcome.errors.length ? JSON.stringify(outcome.errors) : null,
-    finished_at: new Date(),
-  };
-  const updated = await knex('deferred_runs')
-    .where({ process_id: run.id })
-    .update(values);
-  if (updated) return;
-  const id = randomUUID();
-  await knex('deferred_runs').insert({
-    id,
-    lock_key: `manual:${run.id}`,
-    source: 'manual',
-    type: run.type,
-    start_date: run.startDate,
-    end_date: run.endDate,
-    process_id: run.id,
-    notes: null,
-    started_at: new Date(),
-    ...values,
-  });
-}
-
 /** What the approval and the cancellation of a run do (process_deferred_accounting.py `on_submit`, `on_cancel`). */
 export function processDeferredOnStep(deps: ProcessDeferredDeps): (
   tx: DatabaseConnection,
@@ -121,10 +83,6 @@ export function processDeferredOnStep(deps: ProcessDeferredDeps): (
   return async (tx, step) => {
     if (step.to === 'cancelled') {
       await deps.booking().cancel(tx, { id: step.id, actorId: step.actorId });
-      const knex = await tx.client<Knex>();
-      await knex('deferred_runs')
-        .where({ process_id: step.id })
-        .update({ status: 'cancelled', finished_at: new Date() });
       return;
     }
     if (step.to !== 'approved') return;
@@ -145,11 +103,6 @@ export function processDeferredOnStep(deps: ProcessDeferredDeps): (
       actorId: step.actorId,
     };
     const result = await deps.booking().book(tx, run);
-    await recordRun(tx, run, {
-      status: result.errors.length ? 'partial' : 'done',
-      booked: result.booked,
-      errors: result.errors,
-    });
     const owner = text(row.createdById) ?? step.actorId;
     tx.afterCommit(async () => {
       const errors = [...result.errors];
@@ -171,7 +124,10 @@ export function processDeferredOnStep(deps: ProcessDeferredDeps): (
   };
 }
 
-/** After the commit: the errors of the journals are put on the run's row, and the person who made the run is told. Never throws. */
+/**
+ * After the commit: the person who made the run is told of the rows that could not be booked (`send_mail(deferred_process)`,
+ * deferred_revenue.py:145-146; ERPNext also logs each error). Never throws.
+ */
 export async function settleAfterCommit(
   deps: ProcessDeferredDeps,
   run: DeferredRun,
@@ -181,10 +137,6 @@ export async function settleAfterCommit(
 ): Promise<void> {
   try {
     const connection = deps.connection();
-    const knex = await connection.client<Knex>();
-    await knex('deferred_runs')
-      .where({ process_id: run.id })
-      .update({ status: 'partial', errors: JSON.stringify(errors) });
     const mailer = deps.mailer?.();
     if (!mailer) return;
     const user = await connection.query
