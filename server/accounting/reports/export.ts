@@ -1,4 +1,34 @@
+import type { DatabaseConnection } from '@nocobase/db';
+
+import type { DocumentRegistry } from '../../documents/registry.js';
+import { GROSS_NET_TEMPLATE } from '../financial/gross-net-template.js';
+import type { BudgetReportFilters } from '../budget-report.js';
 import type { AgingFilters } from './aging.js';
+import type { DayBookFilters, InvalidEntriesFilters } from './audit-books.js';
+import type {
+  DimensionBalanceFilters,
+  PartySummaryFilters,
+  ProfitabilityFilters,
+} from './analysis-b16.js';
+import type { DepreciationLedgerFilters } from './assets.js';
+import type { VatInput } from './vat-return.js';
+import {
+  dayBookSource,
+  dimensionBalanceSource,
+  invalidEntriesSource,
+  partySummarySource,
+  profitabilitySource,
+  ratiosSource,
+  vatReturnSource,
+  voucherBalanceSource,
+} from './output/sources-analysis.js';
+import {
+  assetBalancesSource,
+  assetLedgerSource,
+  assetRegisterSource,
+  bankReconciliationSource,
+  budgetSource,
+} from './output/sources-other.js';
 import type { LedgerFilters } from './general-ledger.js';
 import type { OutFilter, OutSource } from './output/model.js';
 import {
@@ -15,6 +45,7 @@ import {
   templateSource,
   type Labels,
 } from './output/sources-financial.js';
+import type { ReportContext } from './shared.js';
 import type { AccountingReportService, PartyLedgerFilters } from './service.js';
 import type { TaxStatementFilters } from './tax-statement.js';
 import type { RunFilters } from '../financial/engine.js';
@@ -40,6 +71,20 @@ export const REPORT_KEYS = [
   'tt99b01',
   'tt99b02',
   'tt99b03',
+  'grossNet',
+  'dayBook',
+  'voucherBalance',
+  'invalidEntries',
+  'partySummary',
+  'profitability',
+  'dimensionBalance',
+  'ratios',
+  'vatReturn',
+  'budgetVariance',
+  'bankReconciliation',
+  'assetRegister',
+  'assetDepreciationLedger',
+  'assetBalances',
 ] as const;
 export type ReportKey = (typeof REPORT_KEYS)[number];
 
@@ -97,6 +142,11 @@ export interface ReportExporterDeps {
     report: 'b01' | 'b02' | 'b03',
     method: 'indirect' | 'direct',
   ) => Promise<string>;
+  /** The connection the bank and budget reports read through. */
+  readonly connection: () => DatabaseConnection;
+  readonly registry: () => DocumentRegistry;
+  /** The accounting document types that write the ledger (for the invalid entries check). */
+  readonly ledgerTypes: () => readonly { key: string; collection: string }[];
 }
 
 export class AccountingReportExporter implements ReportExporter {
@@ -109,22 +159,42 @@ export class AccountingReportExporter implements ReportExporter {
     return this.deps.service().filterLines(request.filters, t);
   }
 
-  async source(
+  private async analysis(
     request: ReportExportRequest,
     t: Translate,
-  ): Promise<OutSource> {
+  ): Promise<{ ctx: ReportContext; t: Translate; labels: Labels }> {
+    return {
+      ctx: await this.deps.service().context(),
+      t,
+      labels: request.labels ?? {},
+    };
+  }
+
+  async source(request: ReportExportRequest, t: Translate): Promise<OutSource> {
     const book = { service: this.deps.service(), t };
     const filters = request.filters;
     switch (request.report) {
       case 'generalLedger':
-        return ledgerSource(book, 'generalLedger', filters as unknown as LedgerFilters);
+        return ledgerSource(
+          book,
+          'generalLedger',
+          filters as unknown as LedgerFilters,
+        );
       case 'partyLedger':
-        return ledgerSource(book, 'partyLedger', filters as unknown as PartyLedgerFilters);
+        return ledgerSource(
+          book,
+          'partyLedger',
+          filters as unknown as PartyLedgerFilters,
+        );
       case 'trialBalance':
         return trialSource(book, filters);
       case 'agingDetail':
       case 'agingSummary':
-        return agingSource(book, request.report, filters as unknown as AgingFilters);
+        return agingSource(
+          book,
+          request.report,
+          filters as unknown as AgingFilters,
+        );
       case 'taxStatement':
         return taxSource(book, filters as unknown as TaxStatementFilters);
       case 'ledgerCheck':
@@ -146,11 +216,113 @@ export class AccountingReportExporter implements ReportExporter {
           t,
         );
       }
+      case 'grossNet': {
+        // The seeded template of the profit and loss run on the form of B02 (seeded with the Thông tư 99 set).
+        await this.deps.statutory('b02', 'indirect');
+        const result = await this.deps.compute(
+          'financialStatement',
+          GROSS_NET_TEMPLATE.templateName,
+          filters,
+        );
+        if (!isTemplate(result))
+          throw new Error('A template statement was expected.');
+        return templateSource(
+          result,
+          t('accountingReports.reports.grossNet'),
+          request.labels ?? {},
+          t,
+        );
+      }
+      case 'dayBook':
+        return dayBookSource(
+          await this.analysis(request, t),
+          filters as unknown as DayBookFilters,
+        );
+      case 'voucherBalance':
+        return voucherBalanceSource(await this.analysis(request, t), filters);
+      case 'invalidEntries':
+        return invalidEntriesSource(
+          await this.analysis(request, t),
+          this.deps.ledgerTypes(),
+          filters as unknown as InvalidEntriesFilters,
+        );
+      case 'partySummary':
+        return partySummarySource(
+          await this.analysis(request, t),
+          filters as unknown as PartySummaryFilters,
+        );
+      case 'profitability':
+        return profitabilitySource(
+          await this.analysis(request, t),
+          filters as unknown as ProfitabilityFilters,
+        );
+      case 'dimensionBalance':
+        return dimensionBalanceSource(
+          await this.analysis(request, t),
+          filters as unknown as DimensionBalanceFilters,
+        );
+      case 'ratios':
+        return ratiosSource(
+          await this.analysis(request, t),
+          async (report, statement) => {
+            const name = await this.deps.statutory(report, 'indirect');
+            return (await this.deps.compute(
+              'financialStatement',
+              name,
+              statement,
+            )) as never;
+          },
+          filters as unknown as {
+            fromFiscalYear: string;
+            toFiscalYear: string;
+          },
+        );
+      case 'vatReturn':
+        return vatReturnSource(
+          await this.analysis(request, t),
+          filters as unknown as VatInput,
+        );
+      case 'budgetVariance':
+        return budgetSource(
+          this.deps.connection(),
+          this.deps.registry(),
+          t,
+          request.labels ?? {},
+          filters as unknown as Omit<BudgetReportFilters, 'limit' | 'offset'>,
+        );
+      case 'bankReconciliation':
+        return bankReconciliationSource(
+          this.deps.connection(),
+          t,
+          request.labels ?? {},
+          filters as unknown as { account: string; reportDate: string },
+        );
+      case 'assetRegister':
+        return assetRegisterSource(
+          await this.deps.service().context(),
+          t,
+          filters,
+        );
+      case 'assetDepreciationLedger':
+        return assetLedgerSource(
+          await this.deps.service().context(),
+          t,
+          filters as unknown as DepreciationLedgerFilters,
+        );
+      case 'assetBalances':
+        return assetBalancesSource(
+          await this.deps.service().context(),
+          t,
+          filters,
+        );
       case 'tt99b01':
       case 'tt99b02':
       case 'tt99b03': {
         const which = request.report.slice(4) as 'b01' | 'b02' | 'b03';
-        const name = await this.deps.statutory(which, request.method ?? 'indirect');
+        const name = await this.deps.statutory(
+          which,
+          request.method ?? 'indirect',
+        );
         const result = await this.deps.compute(
           'financialStatement',
           name,

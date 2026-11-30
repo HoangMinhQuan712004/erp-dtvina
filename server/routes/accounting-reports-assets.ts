@@ -46,7 +46,7 @@ const paging = {
   limit: z.number().int().min(1).max(1000).optional(),
 };
 
-const RegisterBody = z
+export const RegisterBody = z
   .object({
     status: z.enum(['inLocation', 'disposed', '']).optional(),
     assetCategory: id.optional(),
@@ -64,7 +64,7 @@ const RegisterBody = z
     ...paging,
   })
   .strict();
-const LedgerBody = z
+export const LedgerBody = z
   .object({
     from: day,
     to: day,
@@ -76,7 +76,7 @@ const LedgerBody = z
     ...paging,
   })
   .strict();
-const BalancesBody = z
+export const BalancesBody = z
   .object({
     from: day.optional(),
     to: day.optional(),

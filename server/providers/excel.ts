@@ -144,6 +144,18 @@ export default class ExcelProvider extends ServiceProvider<Application> {
                     .transaction((tx) => seedTt99(tx, null));
                   return statutoryTemplateName(report, method);
                 },
+                connection: () =>
+                  container.resolve(databaseManagerToken).connection(),
+                registry: () => container.resolve(documentRegistryToken),
+                ledgerTypes: () =>
+                  container
+                    .resolve(documentRegistryToken)
+                    .list()
+                    .filter((type) => type.accounting)
+                    .map((type) => ({
+                      key: type.key,
+                      collection: type.collection,
+                    })),
               })
             : undefined,
         toPdf: async (bytes) => {

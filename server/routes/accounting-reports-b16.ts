@@ -74,7 +74,7 @@ const Manual = z
       .optional(),
   })
   .strict();
-const VatBody = z
+export const VatBody = z
   .object({
     periodKind: z.enum(['month', 'quarter']).default('month'),
     year: z.number().int().min(2000).max(2100),
@@ -84,7 +84,7 @@ const VatBody = z
     manual: Manual.optional(),
   })
   .strict();
-const DayBookBody = z
+export const DayBookBody = z
   .object({
     from: day,
     to: day,
@@ -100,14 +100,14 @@ const DayBookBody = z
     page: z.number().int().min(1).optional(),
   })
   .strict();
-const BalanceBody = z
+export const BalanceBody = z
   .object({
     from: day.optional(),
     to: day.optional(),
     voucherType: z.string().max(64).optional(),
   })
   .strict();
-const InvalidBody = z
+export const InvalidBody = z
   .object({
     from: day,
     to: day,
@@ -117,7 +117,7 @@ const InvalidBody = z
   })
   .strict();
 const dimension = z.enum(DIMENSION_KEYS as [string, ...string[]]);
-const DimensionBody = z
+export const DimensionBody = z
   .object({
     fiscalYear: id.optional(),
     from: day.optional(),
@@ -129,7 +129,7 @@ const DimensionBody = z
     flipSign: z.boolean().optional(),
   })
   .strict();
-const ProfitBody = z
+export const ProfitBody = z
   .object({
     fiscalYear: id.optional(),
     from: day.optional(),
@@ -138,8 +138,8 @@ const ProfitBody = z
     showZeroValues: z.boolean().optional(),
   })
   .strict();
-const RatioBody = z.object({ fromFiscalYear: id, toFiscalYear: id }).strict();
-const PartyBody = z
+export const RatioBody = z.object({ fromFiscalYear: id, toFiscalYear: id }).strict();
+export const PartyBody = z
   .object({
     partyType: z.enum(['customer', 'supplier', 'employee']).default('customer'),
     parties: ids.optional(),

@@ -24,6 +24,21 @@ import {
   type ReportKey,
 } from '../accounting/reports/export.js';
 import { StatementFilters } from './accounting-financial.js';
+import {
+  BalanceBody as VoucherBalanceBody,
+  DayBookBody,
+  DimensionBody,
+  InvalidBody,
+  PartyBody as PartySummaryBody,
+  ProfitBody,
+  RatioBody,
+  VatBody,
+} from './accounting-reports-b16.js';
+import {
+  BalancesBody as AssetBalancesBody,
+  LedgerBody as AssetLedgerBody,
+  RegisterBody as AssetRegisterBody,
+} from './accounting-reports-assets.js';
 import type {
   LedgerSort,
   LedgerSortKey,
@@ -370,6 +385,18 @@ const CheckBody = z
   })
   .strict();
 
+const BudgetBody = z
+  .object({
+    fromFiscalYear: id,
+    toFiscalYear: id,
+    period: z.enum(['monthly', 'quarterly', 'halfYearly', 'yearly']),
+    budgetAgainst: z.string().min(1).max(64),
+    values: arr.optional(),
+    cumulative: z.boolean().optional(),
+  })
+  .strict();
+const BankBody = z.object({ account: id, reportDate: day }).strict();
+
 /**
  * Each report's filters, as its own screen sends them (the schemas of the read routes). The statements on the account
  * tree and on the templates share `StatementFilters`, and the page sends what its toolbar holds; a filter the report does
@@ -389,6 +416,20 @@ const FILTER_SCHEMAS: Readonly<Record<ReportKey, z.ZodType<Record<string, unknow
   tt99b01: StatementFilters,
   tt99b02: StatementFilters,
   tt99b03: StatementFilters,
+  grossNet: StatementFilters,
+  dayBook: DayBookBody,
+  voucherBalance: VoucherBalanceBody,
+  invalidEntries: InvalidBody,
+  partySummary: PartySummaryBody,
+  profitability: ProfitBody,
+  dimensionBalance: DimensionBody,
+  ratios: RatioBody,
+  vatReturn: VatBody.extend({ returnId: id.optional() }),
+  budgetVariance: BudgetBody,
+  bankReconciliation: BankBody,
+  assetRegister: AssetRegisterBody,
+  assetDepreciationLedger: AssetLedgerBody,
+  assetBalances: AssetBalancesBody,
 };
 
 const word = z.string().min(1).max(200);

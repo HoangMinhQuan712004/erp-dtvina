@@ -80,7 +80,8 @@ export interface ReportDefaults {
 export class AccountingReportService {
   constructor(private readonly database: () => DatabaseConnection) {}
 
-  private context(): Promise<ReportContext> {
+  /** The read context the report sources of `output/` read through. */
+  context(): Promise<ReportContext> {
     return reportContext(this.database());
   }
 

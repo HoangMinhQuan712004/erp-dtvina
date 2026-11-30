@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import { signIn } from '@nocobase/app-plugin-authentication/testing';
+import ExcelJS from 'exceljs';
 import { expect, vi } from 'vitest';
 
 import {
@@ -547,4 +548,75 @@ test('on PostgreSQL the ledger lines of a card are read through the partial inde
   );
   expect(found.rows).toHaveLength(1);
   expect(found.rows[0]!.indexdef).toContain("against_voucher_type)::text = 'asset'");
+});
+
+/** The Excel file of a report, started through the export route and read back: its lines as text and numbers. */
+async function fileOf(w: World, body: Row): Promise<ExcelJS.Worksheet> {
+  const started = await call(
+    w.admin,
+    '/accounting/reports/export',
+    send({ locale: 'en-US', format: 'xlsx', ...body }),
+  );
+  expect(started.status).toBe(202);
+  const id = started.body.data.id as string;
+  const begun = Date.now();
+  for (;;) {
+    const task = (await call(w.admin, `/excel/tasks/${id}`)).body.data as Row;
+    if (!['queued', 'running'].includes(String(task.status))) {
+      expect({ status: task.status, error: task.error ?? task.errorMessage }).toEqual({
+        status: 'completed',
+        error: undefined,
+      });
+      break;
+    }
+    if (Date.now() - begun > 90_000) throw new Error('The file did not end.');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  const file = await w.admin.fetch(`/excel/tasks/${id}/file`);
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(Buffer.from(await file.arrayBuffer()) as unknown as ExcelJS.Buffer);
+  return workbook.worksheets[0]!;
+}
+const cell = (sheet: ExcelJS.Worksheet, row: number, column: string): unknown => {
+  const titles = (sheet.getRow(1).values as unknown[]).slice(1).map(String);
+  return sheet.getRow(row).getCell(titles.indexOf(column) + 1).value;
+};
+
+test('the files of the three asset reports hold the figures of their screens: numbers, dates as dates, a total row', async ({ app, testApp }) => {
+  const w = await world(app, testApp);
+  const d = await setup(w, app, testApp);
+  // The register: a row for each card with the figures as numbers, then the total of the three.
+  const register = await fileOf(w, { report: 'assetRegister', filters: { status: '', costCenters: [d.cost1, d.cost2] } });
+  expect(register.rowCount).toBe(1 + 3 + 1);
+  const byNumber = (number: string): number =>
+    [2, 3, 4].find((row) => cell(register, row, 'Asset no.') === number)!;
+  const rowA = byNumber(d.numbers.a!);
+  expect(cell(register, rowA, 'Net purchase amount')).toBe(100_000_000);
+  expect(cell(register, rowA, 'Asset value')).toBe(90_500_000);
+  expect(cell(register, rowA, 'Purchase date')).toBeInstanceOf(Date);
+  expect(typeof cell(register, rowA, 'Depreciated in the period')).toBe('number');
+  expect(cell(register, 5, 'Asset name')).toBe('Total');
+  expect(cell(register, 5, 'Net purchase amount')).toBe(142_000_000);
+  expect(cell(register, 5, 'Depreciated in the period')).toBe(6_967_742);
+  // No id and no ISO day anywhere in the file.
+  const text = JSON.stringify(register.getSheetValues());
+  expect(text).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/iu);
+
+  // The depreciation ledger: nine entries and the total depreciation.
+  const ledger = await fileOf(w, {
+    report: 'assetDepreciationLedger',
+    filters: { from: `${LAST}-01-01`, to: `${LAST}-12-31`, costCenters: [d.cost1] },
+  });
+  expect(ledger.rowCount).toBe(1 + 9 + 1);
+  expect(cell(ledger, 2, 'Depreciation date')).toBeInstanceOf(Date);
+  expect(cell(ledger, ledger.rowCount, 'Depreciation')).toBe(4_500_000 + 2_467_742);
+
+  // The balances by category: the two categories and the total of the year.
+  const balances = await fileOf(w, {
+    report: 'assetBalances',
+    filters: { from: `${LAST}-01-01`, to: `${LAST}-12-31` },
+  });
+  expect(cell(balances, balances.rowCount, 'Asset category')).toBe('Total');
+  expect(cell(balances, balances.rowCount, 'Value at end')).toBe(95_000_000 + 12_000_000);
+  expect(cell(balances, balances.rowCount, 'Depreciation in the period')).toBe(6_967_742);
 });

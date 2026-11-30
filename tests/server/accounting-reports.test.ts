@@ -1571,3 +1571,375 @@ test('the output of a report as a PDF: a print of the table with its title, its 
   if (process.env.REPORT_PDF_OUT)
     (await import('node:fs')).writeFileSync(process.env.REPORT_PDF_OUT, bytes);
 }, 120_000);
+
+// ---------------------------------------------------------------------------------------------- the output of the other reports
+
+/** The year's id, for the reports that ask for a fiscal year. */
+async function yearId(app: Application): Promise<string> {
+  const rows = await connectionOf(app)
+    .query.selectFrom('fiscalYears')
+    .select(['id', 'name'])
+    .execute<{ id: string; name: string }>();
+  const found = rows.find((row) => row.name === String(YEAR));
+  if (!found) throw new Error('The fiscal year is not there.');
+  return found.id;
+}
+
+const wholeYear = { from: at('01', '01'), to: at('12', '31') };
+const statementYear = {
+  filterBasedOn: 'dateRange',
+  periodStartDate: at('01', '01'),
+  periodEndDate: at('12', '31'),
+  periodicity: 'yearly',
+};
+
+/** No raw id or ISO day in a file: a person reads names and `dd/MM/yyyy`. */
+const readable = (lines: string[][]): void => {
+  const text = JSON.stringify(lines);
+  expect(text).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/iu);
+  expect(text).not.toMatch(/"\d{4}-\d{2}-\d{2}"/u);
+  expect(text).not.toMatch(/accountingReports\.|undefined|NaN/u);
+};
+
+test('the output of the day book: a line for each voucher with its lines under it, the type as a name, and the totals agree', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const { bytes } = await outputOf(w.viewer, {
+    report: 'dayBook',
+    format: 'xlsx',
+    labels: { 'voucherType:salesInvoice': 'Hoá đơn bán hàng' },
+    filters: wholeYear,
+  });
+  const sheet = await sheetLines(bytes);
+  const lines = textOf(sheet);
+  expect(lines[0]).toEqual([
+    'Posting date',
+    'Voucher type',
+    'Voucher no.',
+    'Account',
+    'Party',
+    'Remarks',
+    'Debit',
+    'Credit',
+  ]);
+  readable(lines);
+  const body = lines.slice(1);
+  // The screen's word for the type, then the server's for the ones the screen did not send.
+  expect(body.map((line) => line[1]).join('|')).toContain('Hoá đơn bán hàng');
+  expect(body.map((line) => line[1]).join('|')).toContain('Purchase invoice');
+  expect(body.some((line) => line[0]?.startsWith('date:'))).toBe(true);
+  const last = sheet.getRow(sheet.rowCount);
+  expect(last.getCell(4).value).toBe('Total');
+  expect(typeof last.getCell(7).value).toBe('number');
+  expect(Math.abs(Number(last.getCell(7).value) - Number(last.getCell(8).value))).toBeLessThan(0.01);
+  // Money is a number cell in a debit or credit column.
+  const first = sheet.getRow(2);
+  expect(first.getCell(1).value).toBeInstanceOf(Date);
+});
+
+test('the output of the summary of the parties, the profitability and the balances by dimension', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const party = textOf(
+    await sheetLines(
+      (
+        await outputOf(w.viewer, {
+          report: 'partySummary',
+          format: 'xlsx',
+          filters: { partyType: 'customer', ...wholeYear },
+        })
+      ).bytes,
+    ),
+  );
+  expect(party[0]).toEqual([
+    'Party',
+    'Opening',
+    'Debit',
+    'Credit',
+    'Closing',
+    'Invoiced',
+    'Paid',
+    'Returned',
+  ]);
+  expect(party.map((line) => line[0]).join('|')).toContain('Khách A');
+  expect(party[party.length - 1]![0]).toBe('Total');
+  readable(party);
+
+  const profit = await sheetLines(
+    (
+      await outputOf(w.viewer, {
+        report: 'profitability',
+        format: 'xlsx',
+        includeIndentation: true,
+        labels: { dimension: 'Trung tâm chi phí' },
+        filters: { ...wholeYear, basedOn: 'costCenter', showZeroValues: true },
+      })
+    ).bytes,
+  );
+  const profitLines = textOf(profit);
+  expect(profitLines[0]).toEqual(['Trung tâm chi phí', 'Income', 'Expense', 'Profit', 'Margin (%)']);
+  expect(profitLines[profitLines.length - 1]![0]).toBe('Total');
+  readable(profitLines);
+
+  const dimension = textOf(
+    await sheetLines(
+      (
+        await outputOf(w.viewer, {
+          report: 'dimensionBalance',
+          format: 'xlsx',
+          includeIndentation: true,
+          filters: { ...wholeYear, dimension: 'costCenter', showZeroValues: true },
+        })
+      ).bytes,
+    ),
+  );
+  expect(dimension[0]![0]).toBe('Account name');
+  expect(dimension[0]![dimension[0]!.length - 1]).toBe('Total');
+  expect(dimension[dimension.length - 1]![0]).toBe('Total');
+  readable(dimension);
+});
+
+test('the output of the financial ratios and the gross and net profit: the screen\'s words and a tree', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const year = await yearId(app);
+  const ratios = textOf(
+    await sheetLines(
+      (
+        await outputOf(w.viewer, {
+          report: 'ratios',
+          format: 'xlsx',
+          labels: { 'ratio:currentRatio': 'Hệ số thanh toán hiện hành' },
+          filters: { fromFiscalYear: year, toFiscalYear: year },
+        })
+      ).bytes,
+    ),
+  );
+  expect(ratios[0]![0]).toBe('Ratio');
+  expect(ratios.map((line) => line[0]).join('|')).toContain('Hệ số thanh toán hiện hành');
+  expect(ratios.map((line) => line[0]).join('|')).toContain('Quick ratio');
+  readable(ratios);
+
+  const gross = await sheetLines(
+    (
+      await outputOf(w.viewer, {
+        report: 'grossNet',
+        format: 'xlsx',
+        includeIndentation: true,
+        filters: statementYear,
+      })
+    ).bytes,
+  );
+  const grossLines = textOf(gross);
+  expect(grossLines.length).toBeGreaterThan(2);
+  readable(grossLines);
+}, 120_000);
+
+test('the output of the VAT return, the two ledger checks, the budget and the bank statement', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const year = await yearId(app);
+  const vat = textOf(
+    await sheetLines(
+      (
+        await outputOf(w.viewer, {
+          report: 'vatReturn',
+          format: 'xlsx',
+          labels: { 'vatSection:C': 'C. Thuế đầu vào' },
+          filters: { periodKind: 'month', year: YEAR, period: 4, amendment: 0 },
+        })
+      ).bytes,
+    ),
+  );
+  expect(vat[0]!.slice(0, 3)).toEqual(['Code', 'Item', 'Value']);
+  expect(vat.map((line) => line[1]).join('|')).toContain('C. Thuế đầu vào');
+  expect(vat.some((line) => /^\[\d+[a-z]?\]$/u.test(line[0] ?? ''))).toBe(true);
+  readable(vat);
+
+  const balance = textOf(
+    await sheetLines(
+      (
+        await outputOf(w.viewer, {
+          report: 'voucherBalance',
+          format: 'xlsx',
+          filters: wholeYear,
+        })
+      ).bytes,
+    ),
+  );
+  expect(balance[0]).toEqual(['Voucher type', 'Voucher no.', 'Debit', 'Credit', 'Difference']);
+  readable(balance);
+  const invalid = textOf(
+    await sheetLines(
+      (
+        await outputOf(w.viewer, {
+          report: 'invalidEntries',
+          format: 'xlsx',
+          filters: wholeYear,
+        })
+      ).bytes,
+    ),
+  );
+  expect(invalid[0]![0]).toBe('Ledger');
+  expect(invalid[0]).toContain('Reason');
+  readable(invalid);
+
+  const budget = textOf(
+    await sheetLines(
+      (
+        await outputOf(w.viewer, {
+          report: 'budgetVariance',
+          format: 'xlsx',
+          filters: {
+            fromFiscalYear: year,
+            toFiscalYear: year,
+            period: 'quarterly',
+            budgetAgainst: 'costCenter',
+          },
+        })
+      ).bytes,
+    ),
+  );
+  // Four quarters of budget, actual and variance, each headed by its days.
+  expect(budget[0]!.length).toBeGreaterThanOrEqual(2 + 12);
+  expect(budget[0]!.join('|')).toMatch(/01\/01\/\d{4} - 31\/03\/\d{4} Budget/u);
+  readable(budget);
+
+  const bank = textOf(
+    await sheetLines(
+      (
+        await outputOf(w.viewer, {
+          report: 'bankReconciliation',
+          format: 'xlsx',
+          filters: { account: Object.values(w.acc)[0], reportDate: REPORT },
+        })
+      ).bytes,
+    ),
+  );
+  expect(bank[0]!.slice(0, 5)).toEqual([
+    'Posting date',
+    'Voucher type',
+    'Voucher no.',
+    'Debit',
+    'Credit',
+  ]);
+  readable(bank);
+}, 120_000);
+
+test('the output of the three asset reports: titles, typed figures and a total row', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const register = textOf(
+    await sheetLines(
+      (
+        await outputOf(w.viewer, {
+          report: 'assetRegister',
+          format: 'xlsx',
+          filters: { status: 'inLocation', groupBy: 'assetCategory' },
+        })
+      ).bytes,
+    ),
+  );
+  expect(register[0]![0]).toBe('Asset category');
+  expect(register[register.length - 1]![0]).toBe('Total');
+  const cards = textOf(
+    await sheetLines(
+      (
+        await outputOf(w.viewer, {
+          report: 'assetRegister',
+          format: 'xlsx',
+          filters: { status: '' },
+        })
+      ).bytes,
+    ),
+  );
+  expect(cards[0]!.slice(0, 4)).toEqual(['Asset no.', 'Asset name', 'Asset category', 'Status']);
+  readable(cards);
+  const ledger = textOf(
+    await sheetLines(
+      (
+        await outputOf(w.viewer, {
+          report: 'assetDepreciationLedger',
+          format: 'xlsx',
+          filters: wholeYear,
+        })
+      ).bytes,
+    ),
+  );
+  expect(ledger[0]![0]).toBe('Asset no.');
+  expect(ledger[0]).toContain('Depreciation date');
+  readable(ledger);
+  const balances = textOf(
+    await sheetLines(
+      (
+        await outputOf(w.viewer, {
+          report: 'assetBalances',
+          format: 'xlsx',
+          filters: { ...wholeYear, groupBy: 'asset' },
+        })
+      ).bytes,
+    ),
+  );
+  expect(balances[0]![0]).toBe('Asset no.');
+  expect(balances[0]).toContain('Value at start');
+  expect(balances[0]).toContain('Net asset value at end');
+  expect(balances[balances.length - 1]![1]).toBe('Total');
+  readable(balances);
+}, 120_000);
+
+test('every new report file needs the right to view the reports; a filter the report does not know is refused', async ({
+  app,
+  testApp,
+  request,
+}) => {
+  const w = await world(app, testApp);
+  const year = await yearId(app);
+  const cases: Record<string, Row> = {
+    dayBook: wholeYear,
+    voucherBalance: wholeYear,
+    invalidEntries: wholeYear,
+    partySummary: { partyType: 'customer', ...wholeYear },
+    profitability: { basedOn: 'costCenter', ...wholeYear },
+    dimensionBalance: { dimension: 'costCenter', ...wholeYear },
+    ratios: { fromFiscalYear: year, toFiscalYear: year },
+    vatReturn: { periodKind: 'month', year: YEAR, period: 4, amendment: 0 },
+    grossNet: statementYear,
+    budgetVariance: {
+      fromFiscalYear: year,
+      toFiscalYear: year,
+      period: 'yearly',
+      budgetAgainst: 'costCenter',
+    },
+    bankReconciliation: { account: Object.values(w.acc)[0], reportDate: REPORT },
+    assetRegister: {},
+    assetDepreciationLedger: wholeYear,
+    assetBalances: wholeYear,
+  };
+  for (const [report, filters] of Object.entries(cases)) {
+    const body = { report, format: 'xlsx', filters };
+    const signedOut = await request(`${BASE}/export`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: 'http://localhost' },
+      body: JSON.stringify(body),
+    });
+    expect({ report, status: signedOut.status }).toEqual({ report, status: 401 });
+    const denied = await call(w.stranger, `${BASE}/export`, send(body));
+    expect({ report, status: denied.status }).toEqual({ report, status: 403 });
+    const unknown = await call(
+      w.viewer,
+      `${BASE}/export`,
+      send({ ...body, filters: { ...filters, nonsense: 1 } }),
+    );
+    expect({ report, status: unknown.status }).toEqual({ report, status: 400 });
+  }
+}, 120_000);
