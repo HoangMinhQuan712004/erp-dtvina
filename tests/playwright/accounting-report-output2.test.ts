@@ -6,7 +6,7 @@ import ExcelJS from 'exceljs';
 
 // The ⋯ menu on the reports added after the first output work (Sổ nhật ký, Tờ khai VAT, Sổ tài sản cố định), against the running
 // application: ⋯ → Xuất → Excel is downloaded and opened; ⋯ → In shows the print view with the page drawn. 1440 with a mouse
-// and 390 with touch. The photographs of every report at the four widths are `report-output2-shots.mjs` (a separate run).
+// and 390 with touch.
 // Run with APP_URL=http://127.0.0.1:13100/main E2E_EMAIL=… E2E_PASSWORD=…
 // pnpm exec playwright test tests/playwright/accounting-report-output2.test.ts
 const applicationUrl = process.env.APP_URL?.replace(/\/$/, '');
@@ -121,6 +121,23 @@ for (const profile of profiles) {
         await expect(dialog.locator('[data-slot=report-print-pdf]')).toBeVisible();
       });
     }
+
+    test('dayBook: a long print draws only the pages near the box', async ({ page }) => {
+      await signIn(page);
+      await open(page, 'dayBook');
+      await menu(page);
+      await press(page.getByRole('menuitem', { name: 'In', exact: true }));
+      const host = page.locator('[data-slot=report-print-dialog] [data-slot=print-pdf]');
+      await expect(
+        host.locator('[data-slot="print-pdf-page"][data-drawn="true"]').first(),
+      ).toBeVisible({ timeout: 120_000 });
+      const pages = Number(await host.getAttribute('data-pages'));
+      await page.waitForTimeout(1500);
+      const drawn = await host.locator('[data-slot="print-pdf-page"][data-drawn="true"]').count();
+      // A report of many pages keeps a few canvases, never all of them.
+      if (pages > 12) expect(drawn).toBeLessThan(pages);
+      expect(drawn).toBeGreaterThan(0);
+    });
 
     test('touch targets of the menu on the three reports are 44px', async ({ page }) => {
       test.skip(!profile.touch, 'Touch only.');

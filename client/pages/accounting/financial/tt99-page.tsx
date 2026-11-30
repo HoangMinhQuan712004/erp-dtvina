@@ -185,7 +185,7 @@ function Tt99Screen({
       ]}
       exporting={
         <>
-          {template ? null : exporter.button}
+          {exporter.button}
           {save}
         </>
       }
@@ -243,7 +243,7 @@ function Tt99Screen({
           </ReportState>
         )}
       </div>
-      {template ? null : exporter.dialog}
+      {exporter.dialog}
       <Outlet />
     </ReportPage>
   );

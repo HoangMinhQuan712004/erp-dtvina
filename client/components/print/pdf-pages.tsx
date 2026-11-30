@@ -108,14 +108,32 @@ export function PdfPages({ blob }: { readonly blob: Blob }): ReactElement {
     if (!ready || drawWidth <= 0) return undefined;
     let cancelled = false;
     let stop: (() => void) | undefined;
+    let running = false;
+    let count = 0;
     const list = canvasesRef.current;
     const file = ready.file;
-    void (async () => {
+    // Only the pages near the box are drawn, and a page that scrolls far away gives its pixels back: a report of a few
+    // hundred pages (a whole day book) held every canvas at once, gigabytes in the browser.
+    const near = new Set<number>();
+    const release = (canvas: HTMLCanvasElement): void => {
+      canvas.width = 1;
+      canvas.height = 1;
+      delete canvas.dataset.drawn;
+    };
+    const pump = async (): Promise<void> => {
+      if (running) return;
+      running = true;
       try {
-        for (let number = 1; number <= ready.file.pages; number += 1) {
-          const canvas = list[number - 1];
-          if (!canvas) continue;
-          const page: PdfPage = await ready.file.page(number);
+        for (;;) {
+          list.forEach((canvas, at) => {
+            if (canvas?.dataset.drawn && !near.has(at)) release(canvas);
+          });
+          const at = [...near]
+            .sort((x, y) => x - y)
+            .find((index) => list[index] && !list[index].dataset.drawn);
+          if (at === undefined || cancelled) return;
+          const canvas = list[at]!;
+          const page: PdfPage = await file.page(at + 1);
           if (cancelled) return;
           canvas.style.aspectRatio = `1 / ${page.ratio}`;
           const job = page.draw(canvas, drawWidth - 2);
@@ -123,7 +141,8 @@ export function PdfPages({ blob }: { readonly blob: Blob }): ReactElement {
           await job.done;
           if (cancelled) return;
           canvas.dataset.drawn = 'true';
-          setProgress({ file, width: drawWidth, drawn: number });
+          count += 1;
+          setProgress({ file, width: drawWidth, drawn: count });
         }
       } catch (error) {
         const name = (error as { name?: string }).name;
@@ -134,11 +153,27 @@ export function PdfPages({ blob }: { readonly blob: Blob }): ReactElement {
           drawn: last?.file === file && last.width === drawWidth ? last.drawn : 0,
           failure: error instanceof Error && error.message ? error.message : 'unknown',
         }));
+      } finally {
+        running = false;
       }
-    })();
+    };
+    const watcher = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const at = list.indexOf(entry.target as HTMLCanvasElement);
+          if (at < 0) continue;
+          if (entry.isIntersecting) near.add(at);
+          else near.delete(at);
+        }
+        void pump();
+      },
+      { root: hostRef.current, rootMargin: '100% 0px' },
+    );
+    for (const canvas of list) if (canvas) watcher.observe(canvas);
     return () => {
       cancelled = true;
       stop?.();
+      watcher.disconnect();
       for (const canvas of list) if (canvas) delete canvas.dataset.drawn;
     };
   }, [ready, drawWidth]);
