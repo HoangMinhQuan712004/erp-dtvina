@@ -289,6 +289,8 @@ export const ROW_PLACES: Readonly<{
       // B20-3 (purchase_invoice_item.json): where the card made from the row will stand, and the category it takes from the item.
       ['assetLocation', 'f'],
       ['assetCategory', 'f'],
+      // P5 (purchase_invoice_item.json `wip_composite_asset`): the composite card (draft) the row gathers cost for.
+      ['wipCompositeAsset', 'f'],
     ],
     stripDiff: [
       ['stockUom', 'd'],

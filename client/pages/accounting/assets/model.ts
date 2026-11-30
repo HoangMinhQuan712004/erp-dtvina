@@ -19,6 +19,7 @@ export const ASSET_WRITTEN = [
   'custodian',
   'department',
   'costCenter',
+  'purchaseInvoice',
   'purchaseDate',
   'availableForUseDate',
   'calculateDepreciation',

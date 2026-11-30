@@ -38,6 +38,7 @@ interface Assets {
   item: string;
   cwipItem: string;
   plainItem: string;
+  groupedItem: string;
   hall: string;
   cost: string;
   accumulated: string;
@@ -144,6 +145,12 @@ function setup(w: World, app: Parameters<typeof connectionOf>[0]): Promise<Asset
       assetNamingSeries: 'TS-',
     });
     const plainItem = await asset('Xe tải', { assetCategory: category });
+    const groupedItem = await asset('Ghế xưởng', {
+      assetCategory: category,
+      autoCreateAssets: true,
+      isGroupedAsset: true,
+      assetNamingSeries: 'TS-',
+    });
     const db = connectionOf(app);
     const root = await db.query
       .selectFrom('locations')
@@ -187,6 +194,7 @@ function setup(w: World, app: Parameters<typeof connectionOf>[0]): Promise<Asset
       item,
       cwipItem,
       plainItem,
+      groupedItem,
       hall,
       cost,
       accumulated,
@@ -322,18 +330,104 @@ test('a purchase invoice of 3 units makes three draft cards and debits the fixed
   expect(cards.map((card) => money(card.netPurchaseAmount))).toEqual([
     30_000_000, 30_000_000, 30_000_000,
   ]);
-  // Making them again makes none: each unit already has its card.
-  const again = await call(
-    w.admin,
-    `/accounting/purchaseInvoices/${id}/makeAssets`,
-    send({}),
-  );
-  expect({ status: again.status, error: again.body.error }).toEqual({
-    status: 200,
-    error: undefined,
-  });
-  expect(again.body.data.assets).toEqual([]);
+  // ERPNext has no button to make them again; the route is gone, and nothing makes a second set.
+  expect(
+    (await call(w.admin, `/accounting/purchaseInvoices/${id}/makeAssets`, send({}))).status,
+  ).toBe(404);
   expect(await cardsOf(app, id)).toHaveLength(3);
+});
+
+test('a grouped item makes one card for the whole lot, whatever the quantity', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const a = await setup(w, app);
+  const id = await approvedPurchase(w, a, [{ itemCode: a.groupedItem, qty: 3, rate: 30_000_000 }]);
+  const cards = await cardsAfter(app, id, 1);
+  expect(cards).toHaveLength(1);
+  expect(cards[0]).toMatchObject({ assetQuantity: 3, status: 'draft' });
+  expect(money(cards[0]!.netPurchaseAmount)).toBe(90_000_000);
+  // A lot far above the cap is no problem for a grouped item.
+  const big = await approvedPurchase(w, a, [{ itemCode: a.groupedItem, qty: 10_000_000, rate: 1 }]);
+  const lot = await cardsAfter(app, big, 1);
+  expect(lot).toHaveLength(1);
+  expect(lot[0]).toMatchObject({ assetQuantity: 10_000_000 });
+});
+
+test('a row over the cap is refused when saved, naming the quantity cell, and nothing is made', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const a = await setup(w, app);
+  const before = await connectionOf(app).query.selectFrom('assets').select(['id']).execute<Row>();
+  const started = Date.now();
+  const over = await purchase(w, a, [{ itemCode: a.item, qty: 10_000_000, rate: 1 }]);
+  expect(over.status).toBe(400);
+  expect(reasonOf(over)).toBe('ACCOUNTING_ASSET_AUTO_QTY_TOO_MANY');
+  expect(over.body.error?.fieldViolations?.[0]?.field).toContain('qty');
+  expect(Date.now() - started).toBeLessThan(5000);
+  // An item that does not auto-create is not limited.
+  const plain = await purchase(w, a, [{ itemCode: a.plainItem, qty: 2000, rate: 1 }]);
+  expect(plain.status).toBe(201);
+  const after = await connectionOf(app).query.selectFrom('assets').select(['id']).execute<Row>();
+  expect(after.length).toBe(before.length);
+});
+
+test('a card made by hand names the purchase invoice: the row is found, the quantity is held to what was bought', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const a = await setup(w, app);
+  const id = await approvedPurchase(w, a, [{ itemCode: a.plainItem, qty: 2, rate: 5_000_000 }]);
+  const items = await linesOf(app, 'purchaseInvoiceItems', id);
+  const card = (extra: Record<string, unknown> = {}) =>
+    call(
+      w.admin,
+      '/documents/asset/records',
+      send({
+        values: {
+          assetName: 'Xe tải tay',
+          itemCode: a.plainItem,
+          location: a.hall,
+          costCenter: a.cost,
+          purchaseDate: `${LAST}-03-01`,
+          availableForUseDate: `${LAST}-03-01`,
+          netPurchaseAmount: 5_000_000,
+          purchaseInvoice: id,
+          ...extra,
+        },
+      }),
+    );
+  const first = await card();
+  expect({ status: first.status, error: first.body.error }).toEqual({ status: 201, error: undefined });
+  expect((await row(app, 'assets', first.body.data!.id as string)).purchaseInvoiceItem).toBe(items[0]!.id);
+  expect((await card()).status).toBe(201);
+  expect(reasonOf(await card())).toBe('ACCOUNTING_ASSET_PURCHASE_DOCUMENT_QTY');
+  // An invoice that bought another item cannot be named.
+  const other = await approvedPurchase(w, a, [{ itemCode: a.cwipItem, qty: 1, rate: 1_000_000 }]);
+  expect(reasonOf(await card({ purchaseInvoice: other }))).toBe('ACCOUNTING_ASSET_PURCHASE_DOCUMENT_QTY');
+});
+
+test('a purchase row can be tied to a composite card', async ({ app, testApp }) => {
+  const w = await world(app, testApp);
+  const a = await setup(w, app);
+  const target = await create(w.admin, 'asset', {
+    assetName: 'Dây chuyền',
+    itemCode: a.item,
+    assetType: 'compositeAsset',
+    location: a.hall,
+    costCenter: a.cost,
+    purchaseDate: `${LAST}-03-01`,
+    availableForUseDate: `${LAST}-03-10`,
+    calculateDepreciation: false,
+  });
+  const tied = await purchase(w, a, [{ itemCode: a.plainItem, qty: 1, rate: 1000, wipCompositeAsset: target }]);
+  expect({ status: tied.status, error: tied.body.error }).toEqual({ status: 201, error: undefined });
+  const items = await linesOf(app, 'purchaseInvoiceItems', tied.body.data!.id as string);
+  expect(items[0]!.wipCompositeAsset).toBe(target);
 });
 
 test('cancelling the invoice: drafts go, an approved card blocks it', async ({
@@ -758,8 +852,5 @@ test('the actions need their own permission and a session', async ({ app, testAp
     ).toBe(403);
   expect(
     (await call(w.stranger, `/accounting/assets/${card}/split`, send({ quantity: 1 }))).status,
-  ).toBe(403);
-  expect(
-    (await call(w.stranger, `/accounting/purchaseInvoices/${card}/makeAssets`, send({}))).status,
   ).toBe(403);
 });

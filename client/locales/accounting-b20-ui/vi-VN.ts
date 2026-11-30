@@ -232,17 +232,13 @@ export const invoiceFields = {
   isFixedAsset: 'Tài sản cố định',
   assetLocation: 'Vị trí tài sản',
   assetCategory: 'Nhóm tài sản',
+  wipCompositeAsset: 'Thẻ tài sản gộp đang dựng',
   asset: 'Thẻ tài sản',
   assetGrossValue: 'Nguyên giá của thẻ',
   assetValueAfterDepreciation: 'Giá trị còn lại của thẻ',
 };
 
-/** Hoá đơn mua đã duyệt nói gì về các thẻ nó tạo (thao tác "Tạo thẻ"). */
+/** Hoá đơn mua đã duyệt nói gì về các thẻ nó tạo. */
 export const assetInvoice = {
-  makeCards: 'Tạo thẻ tài sản',
-  cardsMade_one: 'Đã tạo {{count}} thẻ tài sản',
-  cardsMade_other: 'Đã tạo {{count}} thẻ tài sản',
-  cardsNone: 'Mọi dòng đã có thẻ tài sản.',
   cardsOf: 'Thẻ tài sản tạo từ hoá đơn này:',
-  cardsFailed: 'Chưa tạo được thẻ tài sản.',
 };

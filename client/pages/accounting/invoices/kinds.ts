@@ -1193,6 +1193,14 @@ export const ITEM_SURFACE = {
     'serviceStartDate',
     'serviceEndDate',
     'serviceStopDate',
+    // B20-3 and P5: the asset cells of a row (the card a sale sells and its two values, where a purchase's card will stand).
+    'isFixedAsset',
+    'asset',
+    'assetGrossValue',
+    'assetValueAfterDepreciation',
+    'assetLocation',
+    'assetCategory',
+    'wipCompositeAsset',
   ],
   shown: [
     'stockUom',

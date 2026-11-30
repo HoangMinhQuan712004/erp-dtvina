@@ -663,6 +663,32 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
             />
           </DocField>
         );
+      // P5: the composite card a purchase row gathers cost for (purchase_invoice.js `set_query("wip_composite_asset")`: composite, draft).
+      if (table === 'items' && name === 'wipCompositeAsset')
+        return (
+          <DocField
+            key={name}
+            name={`${table}.${index}.${name}`}
+            label={extra.label ?? t(field.title)}
+            htmlFor={id}
+            span={extra.span}
+            error={problem}
+          >
+            <InvoiceAssetCell
+              id={id}
+              label={extra.label ?? t(field.title)}
+              value={row.values.wipCompositeAsset ?? ''}
+              item=''
+              scope='compositeDraft'
+              invalid={Boolean(problem)}
+              disabled={readOnly}
+              exclude={[]}
+              onPick={(card) =>
+                setCell(table, row.key, 'wipCompositeAsset', card?.id ?? '')
+              }
+            />
+          </DocField>
+        );
       // A yes/no cell of a row (the deferral switch) is a switch with its own label, not a box that says "true".
       if (field.type === 'boolean')
         return (

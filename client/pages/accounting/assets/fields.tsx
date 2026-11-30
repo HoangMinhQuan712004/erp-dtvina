@@ -27,6 +27,7 @@ import { CARD_BOOKS_SPEC } from './books.js';
 import { ReceiptNotice } from './movements.js';
 import { ASSET_BOOKS, ASSET_KEY } from './model.js';
 import { PersonCell, UnitCell } from './people.js';
+import { RecordPicker } from './record-picker.js';
 import { AssetStatusBadge } from './status.js';
 
 /** What `GET /api/accounting/assetDefaults` answers (the rows are the category's, as a new card takes them). */
@@ -275,7 +276,11 @@ export function AssetFields(props: ScreenFieldsProps): ReactElement {
                 checked={existing}
                 disabled={!editing}
                 onCheckedChange={(on) =>
-                  apply({ assetType: on ? 'existingAsset' : '' })
+                  // asset.js `toggle_reference_doc`: an existing asset names no purchase invoice.
+                  apply({
+                    assetType: on ? 'existingAsset' : '',
+                    ...(on ? { purchaseInvoice: '' } : {}),
+                  })
                 }
               />
             ) : null}
@@ -286,6 +291,31 @@ export function AssetFields(props: ScreenFieldsProps): ReactElement {
           </DocGrid>
           <DocSection title={t('accounting.assetUi.purchase')}>
             <DocGrid>
+              {/* asset.json `purchase_invoice` depends_on: not a composite or an existing asset; read only once approved (asset.js
+                  `toggle_reference_doc`). The row (`purchase_invoice_item`, hidden in ERPNext) is the server's: the first row of the item with room. */}
+              {!existing && (editing || values.purchaseInvoice) ? (
+                <DocField
+                  name='purchaseInvoice'
+                  label={cells.label('purchaseInvoice')}
+                  view={!editing}
+                  htmlFor={`${idPrefix}-purchaseInvoice`}
+                  span={2}
+                  error={problems.purchaseInvoice}
+                >
+                  <RecordPicker
+                    id={`${idPrefix}-purchaseInvoice`}
+                    type='purchaseInvoice'
+                    label={cells.label('purchaseInvoice')}
+                    placeholder={t('accounting.assetRepairScreen.pickInvoice')}
+                    searchLabel={t('accounting.assetRepairScreen.searchInvoice')}
+                    emptyText={t('accounting.assetRepairScreen.noInvoice')}
+                    value={values.purchaseInvoice ?? ''}
+                    invalid={Boolean(problems.purchaseInvoice)}
+                    disabled={!editing}
+                    onPick={(next) => apply({ purchaseInvoice: next })}
+                  />
+                </DocField>
+              ) : null}
               {cells.head('purchaseDate', { span: 1, required: true })}
               {cells.head('availableForUseDate', { span: 1, required: true })}
               {cells.head('netPurchaseAmount', {

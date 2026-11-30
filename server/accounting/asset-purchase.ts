@@ -31,6 +31,30 @@ const fail = (
   throw new AccountingError(reason, message, field, metadata);
 };
 
+/**
+ * The most cards one purchase row makes by itself when its item is not grouped. ERPNext has no such limit (`auto_make_assets` loops
+ * `cint(d.qty)` times), but its worker dies slowly on a typing slip; erp2 made ten million cards from a row of 10,000,000 and the server
+ * hung at 2.6 GB. Each card is a document with its finance books and schedule, 500 is far above any real purchase of single units,
+ * and a bigger lot is what the item's "Create Grouped Asset" (`is_grouped_asset`) is for.
+ */
+export const MAX_AUTO_ASSET_CARDS = 500;
+
+/**
+ * The quantity a row of a non-grouped, auto-creating item may have, as `cint(d.qty)` of ERPNext reads it (a fraction counts as its whole
+ * part): no more than `MAX_AUTO_ASSET_CARDS`. Refused before anything is made, naming the quantity cell of the row. The only refusal here
+ * that ERPNext does not have; it is there so that a typing slip cannot hang the server.
+ */
+export function checkAutoCardQuantity(qty: number, index: number): void {
+  const cards = Math.trunc(qty);
+  if (cards > MAX_AUTO_ASSET_CARDS)
+    fail(
+      'ACCOUNTING_ASSET_AUTO_QTY_TOO_MANY',
+      `Row ${index + 1}: ${cards} units would make ${cards} assets, more than ${MAX_AUTO_ASSET_CARDS}; turn on "Create Grouped Asset" in the item to make one asset for the lot.`,
+      `lines.items.${index}.qty`,
+      { max: MAX_AUTO_ASSET_CARDS },
+    );
+}
+
 // ------------------------------------------------------------------------------------------------------------------ the row
 
 /**
@@ -80,8 +104,10 @@ export async function applyPurchaseAssetRow(input: {
   readonly tx: DatabaseConnection;
   readonly row: Row;
   readonly item: Row | undefined;
+  readonly index: number;
+  readonly isReturn: boolean;
 }): Promise<string | null> {
-  const { tx, row, item } = input;
+  const { tx, row, item, index, isReturn } = input;
   const fixed = !!item && flag(item.isFixedAsset);
   row.isFixedAsset = fixed;
   if (!fixed) {
@@ -97,6 +123,9 @@ export async function applyPurchaseAssetRow(input: {
       `Item ${text(item.name) ?? ''} has no asset category.`,
       'itemCode',
     );
+  // The cap is checked when the row is saved, not when the cards are made: the person sees it on the cell, nothing is half made.
+  if (!isReturn && flag(item.autoCreateAssets) && !flag(item.isGroupedAsset))
+    checkAutoCardQuantity(numberOf(row.qty), index);
   const category = await readCategory(tx, categoryId);
   return category?.enableCwipAccounting
     ? cwipAccountOf(tx, categoryId)
@@ -182,6 +211,7 @@ export async function planAssets(
       );
     const grouped = flag(item.isGroupedAsset);
     const qty = numberOf(row.qty);
+    if (!grouped) checkAutoCardQuantity(qty, index);
     const wanted = grouped ? 1 : Math.trunc(qty);
     const made = await conn.query
       .selectFrom('assets')

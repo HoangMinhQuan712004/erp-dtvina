@@ -241,17 +241,13 @@ export const invoiceFields = {
   isFixedAsset: 'Fixed asset',
   assetLocation: 'Asset location',
   assetCategory: 'Asset category',
+  wipCompositeAsset: 'WIP composite asset',
   asset: 'Asset card',
   assetGrossValue: 'Gross value of the card',
   assetValueAfterDepreciation: 'Value of the card after depreciation',
 };
 
-/** What an approved purchase invoice says of the cards it makes (the "Make cards" action). */
+/** What an approved purchase invoice says of the cards it makes. */
 export const assetInvoice = {
-  makeCards: 'Make asset cards',
-  cardsMade_one: '{{count}} asset card made',
-  cardsMade_other: '{{count}} asset cards made',
-  cardsNone: 'Every row already has its asset card.',
   cardsOf: 'Asset cards made from this invoice:',
-  cardsFailed: 'The asset cards could not be made.',
 };

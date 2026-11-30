@@ -174,7 +174,6 @@ export function useAssetWrites(): {
     assetId: string,
     quantity: number,
   ) => Promise<{ id: string; number: string | null }>;
-  readonly makeAssets: (invoiceId: string) => Promise<readonly string[]>;
   readonly sweep: () => Promise<{
     due: number;
     booked: number;
@@ -252,15 +251,6 @@ export function useAssetWrites(): {
       );
       changed();
       return done;
-    },
-    makeAssets: async (invoiceId) => {
-      const done = await send<{ assets: string[] }>(
-        `accounting/purchaseInvoices/${encodeURIComponent(invoiceId)}/makeAssets`,
-        'POST',
-        {},
-      );
-      changed(['documents/purchaseInvoice']);
-      return done.assets;
     },
     sweep: async () => {
       const done = await send<{

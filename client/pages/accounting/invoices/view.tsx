@@ -328,12 +328,16 @@ export function InvoiceView({
       if (surface === 's') return [];
       const found = lineField(table, name);
       // B20-3: a sold card is named by its number and opens its page (never the id the row holds).
-      if (table === 'items' && name === 'asset' && row.values.asset)
+      if (
+        table === 'items' &&
+        (name === 'asset' || name === 'wipCompositeAsset') &&
+        row.values[name]
+      )
         return [
           {
             key: name,
             label: t(found?.title ?? 'accounting.assetScreen.title'),
-            value: <AssetLink id={row.values.asset} />,
+            value: <AssetLink id={row.values[name] ?? ''} />,
           },
         ];
       const value = cellText(table, row, name);

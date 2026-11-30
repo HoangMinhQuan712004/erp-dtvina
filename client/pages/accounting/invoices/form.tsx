@@ -519,7 +519,9 @@ export function InvoiceForm({
     ].filter((name) => itemHolds(row, name));
     // B20-3: where the card of a purchase row will stand and its category; the card a sale row sells.
     const assetNames = (
-      kind.key === 'sales' ? ['asset'] : ['assetLocation', 'assetCategory']
+      kind.key === 'sales'
+        ? ['asset']
+        : ['assetLocation', 'assetCategory', 'wipCompositeAsset']
     ).filter((name) => itemHolds(row, name));
     // The deferred section: the switch, then (only while it is on, `depends_on`) the holding account and the service dates.
     const deferred =

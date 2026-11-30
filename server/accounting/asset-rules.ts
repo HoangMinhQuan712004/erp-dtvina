@@ -24,6 +24,7 @@ import {
   financeBookFields,
   type AssetStatus,
 } from './asset-types.js';
+import { linkCardToPurchaseRow } from './asset-purchase-link.js';
 import { activateSchedules, cancelSchedules, syncDraftSchedules } from './asset-schedule.js';
 import { companyToday } from './company-today.js';
 import { readCompany } from './company.js';
@@ -331,6 +332,23 @@ export function assetRules(): DocumentRules {
             `Purchase Invoice ${invoiceId} must be submitted.`,
             'purchaseInvoice',
           );
+      }
+      // set_purchase_doc_row_item (asset.py:297): a card that names the invoice is tied to the row of its item. A composite card has none.
+      if (invoiceId && !composite) {
+        const linkedRow = await linkCardToPurchaseRow({
+          tx,
+          invoiceId,
+          itemId: String(itemId),
+          cardId: change.id ?? null,
+          isNew: !change.before,
+          quantity: Number(header.assetQuantity) || 1,
+          netAmount: net,
+          precision,
+          chosenRow: text(header.purchaseInvoiceItem),
+          isSplit: !!text(header.splitFrom),
+        });
+        set('purchaseInvoiceItem', linkedRow.row);
+        if (!existing) set('purchaseAmount', linkedRow.purchaseAmount);
       }
       const available = dateText(header.availableForUseDate);
       if (!available && !composite && !component)

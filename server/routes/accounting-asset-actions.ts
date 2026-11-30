@@ -16,7 +16,6 @@ import { z } from 'zod';
 
 import { accountingMailerToken } from '../accounting/accounting-mail.js';
 import type { DepreciationDeps } from '../accounting/asset-depreciation.js';
-import { makeAssets } from '../accounting/asset-purchase.js';
 import { restoreAsset, scrapAsset } from '../accounting/asset-scrap.js';
 import { splitAsset } from '../accounting/asset-split.js';
 import { ASSET } from '../accounting/asset-types.js';
@@ -53,7 +52,6 @@ const SplitBody = z
   .strict();
 const Done = z.object({ id, journalEntry: z.string().nullable() });
 const Split = z.object({ id, number: z.string().nullable() });
-const Made = z.object({ assets: z.array(z.string()) });
 
 /**
  * The actions of the fixed assets that are not a plain write of a document (B20-3, gd3-tai-san.md 2.3, 2.5, 10.2 and 11): scrap and
@@ -290,56 +288,6 @@ export const accountingAssetActionRoutes: AppApiRouteContribution<Application> =
             });
             return result;
           },
-        );
-        return context.json({ data: done });
-      },
-    );
-
-    router.post(
-      '/accounting/purchaseInvoices/:id/makeAssets',
-      auth.required(),
-      authz.middleware(),
-      describeRoute({
-        tags,
-        summary: 'Make the asset cards of a purchase invoice',
-        description:
-          'The cards an approved purchase invoice should have made (`auto_make_assets`) and has not: for each row of an item that creates assets automatically, one draft card for each unit that has none, linked to the row. Rows of items that do not create assets automatically, and units that already have a card, are left alone. Answers the ids of the cards made. Needs create of the asset and view of the invoice.' +
-          RECEIPT_NOTE,
-        operationId: 'makePurchaseInvoiceAssets',
-        responses: {
-          '200': dataResponse(Made),
-          '409': apiErrorResponse(409),
-          ...errors,
-        },
-      }),
-      apiValidator('param', Id),
-      apiValidator('json', EmptyBody),
-      async (context) => {
-        const { id: invoiceId } = context.req.valid('param');
-        const caller = callerOf(context);
-        await need(context, 'create');
-        await translate(() =>
-          documents().get(caller, 'purchaseInvoice', invoiceId),
-        );
-        const done = await once(
-          context,
-          'accounting.purchaseInvoiceMakeAssets',
-          { id: invoiceId },
-          'create',
-          async () => ({
-            assets: await translate(() =>
-              makeAssets(
-                {
-                  database: connection,
-                  documents,
-                  callerFor: () => caller,
-                  log: () => undefined,
-                },
-                invoiceId,
-                caller.userId,
-              ),
-            ),
-          }),
         );
         return context.json({ data: done });
       },

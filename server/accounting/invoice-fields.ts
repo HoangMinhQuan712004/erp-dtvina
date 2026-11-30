@@ -413,10 +413,11 @@ export const PURCHASE_ITEM_FIELDS: Readonly<
   serviceStartDate: date('serviceStartDate'),
   serviceEndDate: date('serviceEndDate'),
   serviceStopDate: date('serviceStopDate'),
-  // B20-3 (purchase_invoice_item.json): a row that buys an asset; `wipCompositeAsset` waits for B20-4.
+  // B20-3 (purchase_invoice_item.json): a row that buys an asset; `wipCompositeAsset` (P5) is the composite card (draft) it gathers cost for.
   isFixedAsset: flag('isFixedAsset'),
   assetLocation: cat('assetLocation', 'location'),
   assetCategory: cat('assetCategory', 'assetCategory'),
+  wipCompositeAsset: str('wipCompositeAsset', 64),
 };
 
 export const PURCHASE_TAX_FIELDS: Readonly<

@@ -1,7 +1,7 @@
 import { useMemo, type ReactElement } from 'react';
 
 import { useRecordTexts } from '../deferred/use-schedule.js';
-import { AssetPicker, type PickedAsset } from './asset-picker.js';
+import { AssetPicker, type PickedAsset, type PickerScope } from './asset-picker.js';
 
 /**
  * The "Tài sản" cell of a sales invoice row (sales_invoice_item.json `asset`, sales_invoice.js `set_query("asset")`): the cards of the
@@ -16,6 +16,7 @@ export function InvoiceAssetCell({
   invalid,
   disabled,
   exclude,
+  scope,
   onPick,
 }: {
   readonly id: string;
@@ -26,6 +27,8 @@ export function InvoiceAssetCell({
   readonly disabled?: boolean;
   /** Cards another row of the invoice already sells. */
   readonly exclude: readonly string[];
+  /** Which cards the picker lists (`PICKER_FILTERS`); left out, the cards of `item` a sale may take. */
+  readonly scope?: PickerScope;
   readonly onPick: (asset: PickedAsset | undefined) => void;
 }): ReactElement {
   const wanted = useMemo(
@@ -43,6 +46,7 @@ export function InvoiceAssetCell({
       invalid={invalid}
       disabled={disabled}
       exclude={exclude}
+      scope={scope}
       onPick={onPick}
     />
   );

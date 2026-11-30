@@ -89,6 +89,8 @@ export const PICKER_FILTERS = {
   ],
 } as const;
 
+export type PickerScope = keyof typeof PICKER_FILTERS;
+
 interface ListAnswer {
   readonly data: {
     readonly items: readonly Record<string, unknown>[];
@@ -155,7 +157,7 @@ export function AssetPicker({
           path: 'documents/asset/records',
           query: {
             filter: JSON.stringify(
-              item
+              item && !scope
                 ? [...MOVABLE, { field: 'itemCode', op: 'eq', value: item }]
                 : scope
                   ? PICKER_FILTERS[scope]

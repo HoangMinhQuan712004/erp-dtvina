@@ -219,6 +219,7 @@ export const invoiceFields = {
   isFixedAsset: '固定资产',
   assetLocation: '资产位置',
   assetCategory: '资产类别',
+  wipCompositeAsset: '在建合并资产',
   asset: '资产卡片',
   assetGrossValue: '卡片原值',
   assetValueAfterDepreciation: '卡片折旧后价值',
@@ -226,10 +227,5 @@ export const invoiceFields = {
 
 /** 已审批的采购发票对它生成的卡片的说明（“生成卡片”操作）。 */
 export const assetInvoice = {
-  makeCards: '生成资产卡片',
-  cardsMade_one: '已生成 {{count}} 张资产卡片',
-  cardsMade_other: '已生成 {{count}} 张资产卡片',
-  cardsNone: '每一行都已有资产卡片。',
   cardsOf: '本发票生成的资产卡片：',
-  cardsFailed: '无法生成资产卡片。',
 };
