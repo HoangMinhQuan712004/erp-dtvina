@@ -102,17 +102,7 @@ function LedgerScreen({ kind }: { readonly kind: LedgerKind }): ReactElement {
   return (
     <ReportPage
       title={t(`accountingReports.${kind}.title`)}
-      description={t(`accountingReports.${kind}.description`)}
       icon={kind === 'generalLedger' ? BookOpenTextIcon : UsersRoundIcon}
-      readings={[
-        { term: t('accountingReports.reading.debit'), meaning: t('accountingReports.reading.debitMeaning') },
-        { term: t('accountingReports.reading.credit'), meaning: t('accountingReports.reading.creditMeaning') },
-        { term: t('accountingReports.reading.balance'), meaning: t('accountingReports.reading.balanceMeaning') },
-        { term: t('accountingReports.reading.opening'), meaning: t('accountingReports.reading.openingMeaning') },
-        ...(kind === 'generalLedger'
-          ? [{ term: t('accountingReports.reading.against'), meaning: t('accountingReports.reading.againstMeaning') }]
-          : [{ term: t('accountingReports.reading.due'), meaning: t('accountingReports.reading.dueMeaning') }]),
-      ]}
       exporting={exporter.button}
       filterBar={
         <LedgerFilterBar

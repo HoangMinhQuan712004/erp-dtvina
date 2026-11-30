@@ -275,20 +275,16 @@ const tt99: TemplateResult = {
 };
 
 describe('the TT99 B01 page', () => {
-  it('names the account that keeps B01 from balancing, with its amount and a link to its ledger; the check row is not a line of the form', async () => {
+  it('draws the lines of the form only: no check row, no warning box above it, no "Cách tính" button and no reviewer note (as ERPNext draws no such thing)', async () => {
     answers = ({ path }) => (path === 'accounting/financial/tt99/b01' ? { data: tt99 } : undefined);
     await render(<Tt99B01Page />, '/accounting/reports/tt99-b01');
-    expect(await screen.findByText(/does not balance/iu)).toBeTruthy();
-    const link = [...document.querySelectorAll('a')].find((a) => a.textContent?.includes('33882'));
-    expect(link).toBeTruthy();
-    expect(link?.textContent).toContain('954,500,000');
-    expect(link?.getAttribute('href')).toContain('general-ledger');
-    expect(link?.getAttribute('href')).toContain('accounts=acc33882');
-    // The line of the form is there, the check row is not drawn as a line.
-    expect(screen.getByText('A - TÀI SẢN NGẮN HẠN')).toBeTruthy();
+    expect(await screen.findByText('A - TÀI SẢN NGẮN HẠN')).toBeTruthy();
     expect(screen.queryByText('Check')).toBeNull();
-    // The reviewer's note stands under the figures.
-    expect(document.querySelector('[data-slot=review-note]')).toBeTruthy();
+    expect(screen.queryByText(/does not balance/iu)).toBeNull();
+    expect(document.querySelector('[data-slot=tt99-checks]')).toBeNull();
+    expect(document.querySelector('[data-slot=review-note]')).toBeNull();
+    expect(document.querySelector('[data-slot=calculation-trigger]')).toBeNull();
+    expect(document.querySelector('[data-slot=report-help]')).toBeNull();
   });
 });
 

@@ -20,15 +20,6 @@ export interface VatIndicator {
   readonly source: Source;
 }
 
-export interface VatReconciliation {
-  readonly key: 'outputTax' | 'inputTax' | 'revenue';
-  readonly report: number;
-  readonly ledger: number;
-  readonly difference: number;
-  readonly accounts: readonly string[];
-  readonly accountIds: readonly string[];
-}
-
 export interface VatWarning {
   readonly code: string;
   readonly metadata?: Readonly<Record<string, unknown>>;
@@ -43,13 +34,8 @@ export interface VatReturnResult {
   readonly from: string;
   readonly to: string;
   readonly indicators: readonly VatIndicator[];
-  readonly reconciliation: readonly VatReconciliation[];
   readonly blockers: readonly VatWarning[];
   readonly warnings: readonly VatWarning[];
-  readonly review: {
-    readonly note: string;
-    readonly items: readonly { key: string; why: string }[];
-  };
   readonly finalized: {
     readonly id: string;
     readonly at: string;
@@ -279,16 +265,7 @@ export function vatBody(input: {
 
 /** Whether a warning of the server is the 8 % reminder or the other kinds the screen words one by one. */
 export const WARNING_KEYS: Readonly<Record<string, string>> = {
-  ACCOUNTING_VAT_RETURN_NO_PREVIOUS: 'noPrevious',
   ACCOUNTING_VAT_RETURN_RATE_8: 'rate8',
-  ACCOUNTING_VAT_RETURN_LEDGER_DIFFERENCE: 'ledgerDifference',
-};
-
-/** The ledger check a key stands for: the accounts, the side and the figure of the form. */
-export const RECONCILIATION_FIGURE: Readonly<Record<VatReconciliation['key'], string>> = {
-  outputTax: '35',
-  inputTax: '25',
-  revenue: '34',
 };
 
 /** What the person typed that the form's rule refuses, to say it at the cell before the server does. */

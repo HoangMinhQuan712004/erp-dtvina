@@ -432,23 +432,12 @@ test('the VAT return: the example of 7.6, the groups equal the invoice list, the
       });
     }
   }
-  // The ledger agrees: no warning, three checks at zero difference.
-  expect(result.reconciliation.map((row: Row) => row.difference)).toEqual([
-    0, 0, 0,
-  ]);
-  expect(result.warnings.map((row: Row) => row.code)).not.toContain(
-    'ACCOUNTING_VAT_RETURN_LEDGER_DIFFERENCE',
-  );
-  expect(result.review.note).toBe(
-    'Số liệu cần kế toán trưởng soát trước khi nộp',
-  );
   expect(result.blockers).toEqual([]);
-  // A month with no invoice and no previous return: [21] is suggested and [22] asks to be typed.
+  // A month with no invoice: [21] is suggested.
   const empty = await ok(w.viewer, 'vatReturn', { year: YEAR - 1, period: 2 });
   expect(figure(empty, '21')).toBe(1);
-  expect(empty.warnings.map((row: Row) => row.code)).toContain(
-    'ACCOUNTING_VAT_RETURN_NO_PREVIOUS',
-  );
+  expect(result.reconciliation).toBeUndefined();
+  expect(result.review).toBeUndefined();
 });
 
 test('the VAT return: an imported invoice, out of scope sales, a typed figure and an adjustment with its reason', async ({
@@ -505,8 +494,8 @@ test('the VAT return: an imported invoice, out of scope sales, a typed figure an
     },
   });
   expect(figure(adjusted, '25')).toBe(figure(base, '25') - 10_000);
-  expect(adjusted.review.items.some((item: Row) => item.key === '25')).toBe(
-    true,
+  expect(adjusted.indicators.find((item: Row) => item.key === '25')).toMatchObject(
+    { adjustment: -10_000, reason: 'Hoá đơn không hợp lệ' },
   );
   // [42] cannot be more than [41].
   const toMuch = await post(w.viewer, 'vatReturn', {
@@ -559,9 +548,6 @@ test('the VAT return: finalizing needs its own right, a rate that cannot be decl
   const item = november.indicators.find((row: Row) => row.key === '22');
   expect(item).toMatchObject({ value: 40_000, source: 'previous' });
   expect(figure(november, '40a')).toBe(60_000);
-  expect(november.warnings.map((row: Row) => row.code)).not.toContain(
-    'ACCOUNTING_VAT_RETURN_NO_PREVIOUS',
-  );
   // An amendment of a period needs the return before it.
   const noBase = await post(w.finalizer, 'vatReturn/finalize', {
     ...body,
@@ -970,17 +956,6 @@ test('balances by dimension and profitability: the figures of the spec examples,
   ) as Row;
   // P1: -6.000.000 + 3.000.000 (the closing debit still counts here) ; P2: -4.000.000.
   expect(row511.values).toEqual({ P1: -3_000_000, P2: -4_000_000 });
-  const flipped = await ok(w.viewer, 'dimensionBalance', {
-    ...range,
-    dimension: 'project',
-    dimensionValues: ['P1', 'P2'],
-    flipSign: true,
-  });
-  const flip511 = (flipped.rows as Row[]).find(
-    (row) => row.accountNumber === '511',
-  ) as Row;
-  expect(flip511.values).toEqual({ P1: 3_000_000, P2: 4_000_000 });
-  expect(flip511.total).toBe(7_000_000);
   const profit = await ok(w.viewer, 'profitability', {
     ...range,
     basedOn: 'project',
@@ -1267,7 +1242,7 @@ test('the tax statement keeps only the rate groups asked for, and the checks nam
   const left = await call(w.viewer, url('rate0,other'));
   expect(left.status).toBe(200);
   expect(left.body.data.rows).toHaveLength(0);
-  // An unbalanced voucher says its own number, and the ledger check of the form says the account ids it opens.
+  // An unbalanced voucher says its own number.
   await voucher(w, `${year}-03-01`, 'journalEntry', [['111', 500, 0]], {
     no: 'CHK-NUM-1',
   });
@@ -1277,7 +1252,4 @@ test('the tax statement keeps only the rate groups asked for, and the checks nam
   });
   expect(unbalanced.rows[0]).toMatchObject({ voucherNo: 'CHK-NUM-1' });
   expect(unbalanced.rows[0]).toHaveProperty('voucherNumber');
-  const result = await ok(w.viewer, 'vatReturn', { year, period: 2 });
-  for (const row of result.reconciliation)
-    expect(row.accountIds.length).toBeGreaterThan(0);
 });

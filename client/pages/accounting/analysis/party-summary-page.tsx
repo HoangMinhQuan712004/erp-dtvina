@@ -209,12 +209,7 @@ export function PartySummaryPage(): ReactElement {
   return (
     <ReportPage
       title={t('analysis.partySummary.title')}
-      description={t('analysis.partySummary.description')}
       icon={UsersRoundIcon}
-      readings={['opening', 'invoiced', 'closing'].map((term) => ({
-        term: t(`analysis.partySummary.reading.${term}`),
-        meaning: t(`analysis.partySummary.reading.${term}Meaning`),
-      }))}
       exporting={exporter.button}
       filterBar={
         <ReportToolbar

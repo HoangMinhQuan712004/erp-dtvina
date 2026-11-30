@@ -15,7 +15,6 @@ export const assetReports = {
   },
   register: {
     title: 'Sổ tài sản cố định',
-    description: 'Mọi thẻ tài sản với nguyên giá, phần đã khấu hao và phần còn lại, theo trạng thái, nhóm và kỳ.',
     emptyTitle: 'Chưa có tài sản để hiện',
     emptyText: 'Không có thẻ tài sản nào khớp bộ lọc. Hãy nới kỳ hoặc bỏ bộ lọc.',
     col: {
@@ -64,7 +63,6 @@ export const assetReports = {
   },
   ledger: {
     title: 'Sổ khấu hao tài sản',
-    description: 'Từng bút toán khấu hao của một kỳ, theo thẻ, kèm khấu hao luỹ kế và giá trị còn lại sau đó.',
     emptyTitle: 'Kỳ này chưa có khấu hao',
     emptyText: 'Không có bút toán khấu hao nào khớp bộ lọc. Hãy nới khoảng ngày hoặc bỏ bộ lọc.',
     col: {
@@ -85,7 +83,6 @@ export const assetReports = {
   },
   balances: {
     title: 'Khấu hao và số dư tài sản',
-    description: 'Theo nhóm hoặc theo thẻ: nguyên giá và khấu hao luỹ kế đầu kỳ và cuối kỳ, cùng những gì làm chúng đổi giữa hai mốc.',
     emptyTitle: 'Chưa có tài sản để hiện',
     emptyText: 'Không có tài sản nào khớp bộ lọc. Hãy nới khoảng ngày hoặc bỏ bộ lọc.',
     group: 'Nhóm theo',

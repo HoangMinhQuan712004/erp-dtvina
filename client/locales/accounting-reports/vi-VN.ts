@@ -99,8 +99,6 @@ export const messages = {
     backToSummary: 'Về tổng hợp mọi đối tượng',
     emptyTitle: 'Không còn khoản nào nợ',
     emptyText: 'Ngày {{date}} không còn khoản nào chưa thanh toán với các bộ lọc này.',
-    whichReceivable: 'khách nợ mình',
-    whichPayable: 'mình nợ nhà cung cấp',
     cols: {
       type: 'Loại chứng từ',
       group: 'Nhóm',
@@ -159,23 +157,8 @@ export const messages = {
       showGlTitle: 'So với sổ cái',
       showGl: 'Hiện số dư trong sổ cái và chênh lệch',
     },
-    reading: {
-      ageing: 'Tuổi nợ',
-      ageingMeaning:
-        'Một khoản đã nợ bao nhiêu ngày, tính từ ngày đến hạn (hoặc ngày hạch toán, tuỳ chọn) đến ngày báo cáo. Nợ càng lâu càng khó đòi, hoặc càng trả chậm.',
-      outstanding: 'Còn nợ',
-      outstandingMeaning:
-        'Phần còn lại của một hoá đơn: số tiền hoá đơn, trừ đã trả, trừ trả hàng và giảm trừ.',
-      notDue: 'Chưa đến hạn',
-      notDueMeaning:
-        'Ngày đến hạn còn sau ngày báo cáo nên khoản nợ chưa trễ. Khoản này có phần riêng trên thanh và không tính vào khoảng tuổi nào.',
-      advance: 'Trả trước',
-      advanceMeaning:
-        'Tiền đã nhận hoặc đã trả trước khi có hoá đơn và chưa gán cho hoá đơn nào. Số này hiện riêng cạnh các hoá đơn, không trừ vào chúng.',
-    },
   },
   tax: {
-    showCancelled: 'Hiện cả hoá đơn đã huỷ trong kỳ, có nhãn và không cộng vào số nào',
     kind: 'Loại hoá đơn',
     sales: 'Bán ra',
     purchase: 'Mua vào',
@@ -222,18 +205,6 @@ export const messages = {
       tax: 'Thuế GTGT (VND)',
       gross: 'Tổng giá trị (VND)',
     },
-    reading: {
-      vat: 'Thuế GTGT',
-      vatMeaning:
-        'Thuế giá trị gia tăng: thuế cộng vào giá hàng hoá, dịch vụ. Bán ra có thuế đầu ra mình thu hộ; mua vào có thuế đầu vào mình được khấu trừ.',
-      taxable: 'Doanh số chưa thuế',
-      taxableMeaning: 'Tiền hàng của các dòng hoá đơn, chưa cộng thuế.',
-      groups: 'Nhóm thuế suất',
-      groupsMeaning:
-        'Mỗi hoá đơn nằm ở nhóm thuế suất của các dòng hàng. Hoá đơn có hai thuế suất hiện ở cả hai nhóm, mỗi nhóm một phần của nó.',
-      return: 'Trả hàng',
-      returnMeaning: 'Hoá đơn trả hàng hiện số âm trong kỳ mà nó được lập.',
-    },
   },
   home: {
     failed: 'Chưa tải được.',
@@ -272,27 +243,6 @@ export const messages = {
         description: 'Nhập số khách hàng và nhà cung cấp còn nợ lúc bắt đầu dùng sổ.',
       },
     },
-  },
-  reading: {
-    title: 'Cách đọc báo cáo này',
-    debit: 'Nợ',
-    debitMeaning:
-      'Bên trái của sổ kế toán. Với tài khoản tiền, hàng, phải thu thì Nợ là tăng; với phải trả, doanh thu thì Nợ là giảm.',
-    credit: 'Có',
-    creditMeaning:
-      'Bên phải của sổ kế toán, ngược với Nợ. Mỗi bút toán luôn có tổng Nợ bằng tổng Có.',
-    balance: 'Số dư',
-    balanceMeaning:
-      'Số còn lại sau từng dòng (Nợ trừ Có). Ghi “Nợ” hay “Có” cạnh số thay cho dấu âm: số dư Nợ của tài khoản phải thu là khách còn nợ mình.',
-    opening: 'Đầu kỳ',
-    openingMeaning:
-      'Số dư tại thời điểm ngay trước ngày bắt đầu: kết quả của mọi bút toán trước đó.',
-    against: 'TK đối ứng',
-    againstMeaning:
-      'Tài khoản ở phía bên kia của cùng bút toán. Thu tiền khách: ghi Nợ tiền, đối ứng là phải thu.',
-    due: 'Hạn',
-    dueMeaning:
-      'Ngày đến hạn thanh toán của hoá đơn; chỉ có ở dòng của hoá đơn.',
   },
   reportNames: {
     report: 'Báo cáo kế toán',
@@ -467,11 +417,5 @@ export const messages = {
     profitLossOnTitle: 'Đang tính lãi lỗ năm trước vào số dư đầu kỳ',
     profitLossOnText:
       'Doanh thu và chi phí của các năm trước được dồn vào số dư đầu kỳ để bảng cân. Tắt đi nếu bạn muốn xem số liệu đúng như sổ ghi.',
-    openingMeaning:
-      'Số dư tại thời điểm ngay trước ngày bắt đầu, tách thành bên Nợ và bên Có.',
-    periodMeaning: 'Tổng tiền ghi Nợ và ghi Có của tài khoản trong khoảng ngày.',
-    balancedTerm: 'Dấu cảnh báo',
-    balancedMeaning:
-      'Nếu tổng Nợ khác tổng Có ở một nhóm cột, ô tổng của nhóm đó có dấu cảnh báo: sổ chưa cân.',
   },
 } as const;

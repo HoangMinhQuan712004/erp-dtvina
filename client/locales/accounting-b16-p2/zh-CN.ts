@@ -11,23 +11,19 @@ export const errors = {
   ACCOUNTING_VAT_RETURN_OTHER_RATE: '有发票的税率不是 0、5、8、10%。请修改税模板。',
   ACCOUNTING_VAT_RETURN_PERIOD: '申报期间不合法。',
   ACCOUNTING_VAT_RETURN_REASON_REQUIRED: '调整指标必须填写原因。',
-  ACCOUNTING_VAT_RETURN_NO_PREVIOUS: '上一期间没有正式申报表。',
   ACCOUNTING_VAT_RETURN_RATE_8: '有税率为 8% 的发票。',
-  ACCOUNTING_VAT_RETURN_LEDGER_DIFFERENCE: '申报表与总账不一致。',
 } as const;
 
 export const financial = {
   grossNet: {
     menu: '毛利与净利',
     title: '毛利与净利',
-    description: '净收入减成本得毛利，再加其他收入、减其他费用得净利，按利润表的形式列示。',
   },
 } as const;
 
 export const vatReturn = {
   menu: '增值税申报表 (01/GTGT)',
   title: '增值税申报表 (01/GTGT)',
-  description: '某一期间 01/GTGT 表的数字，取自已过账的发票。每个指标可附原因调整，然后锁定并将可抵扣余额结转到下一期。',
   cancel: '取消',
   groupsFilter: '税率组',
   deductibleFilter: '可抵扣税额',
@@ -103,29 +99,8 @@ export const vatReturn = {
     save: '保存调整',
   },
   drill: { open: '打开 {{code}} 的发票清单' },
-  reconcile: {
-    title: '与总账核对',
-    note: '不阻止锁定。差异通常来自手工记入税务科目的凭证。',
-    outputTax: '销项税 [35]',
-    inputTax: '进项税 [25]',
-    revenue: '收入 [34]',
-    accounts: '科目 {{accounts}}',
-    form: '申报表',
-    ledger: '总账',
-    difference: '差异',
-    match: '一致',
-    view: '查看',
-    notDeducted: '不可抵扣的进项税',
-    notDeductedNote: '[24] 减 [25]：标记为不可抵扣的采购行。',
-  },
   warning: {
-    noPrevious: '上一期间没有正式申报表，因此 [22] 需手工输入。',
     rate8: '有税率 8% 的销售：请在系统外编制减税附录。金额记入 [32]，税额按实际计算记入 [33]。',
-    ledgerDifference: '与总账核对在 {{check}} 处相差 {{difference}}。',
-  },
-  review: {
-    note: '申报前需总会计师复核的数字。',
-    formula27: '公式 [27] = [29] + [30] + [32] + [32a] − [32b] 尚无第二来源确认。请对照正式表格。',
   },
   blocked: {
     title: '无法锁定：有发票的税率无法申报',
@@ -166,16 +141,6 @@ export const vatReturn = {
     open: '打开',
     openNamed: '打开申报表 {{name}}',
     amend: '编制补充申报',
-  },
-  reading: {
-    form: '如何阅读此表',
-    formMeaning: '各行按 01/GTGT 表的顺序，A 至 E 部分。方括号中的数字是表上的指标编号。',
-    adjust: '调整',
-    adjustMeaning: '来自发票的指标可附原因调整。手工指标直接在单元格输入。',
-    seal: '锁定',
-    sealMeaning: '锁定后固定该期间和申报次数的数字。要修改请编制补充申报。',
-    carry: '结转',
-    carryMeaning: '本期正式申报表的 [43] 即下一期的 [22]。',
   },
 } as const;
 
@@ -219,14 +184,12 @@ export const auditBooks = {
   dayBook: {
     menu: '日记账',
     title: '日记账',
-    description: '按日期列出已过账的凭证，每张凭证附借贷行。用于按时间顺序阅读账簿。',
     emptyTitle: '没有凭证',
     emptyText: '{{range}} 内没有已过账的凭证。',
   },
   audit: {
     menu: '账簿检查',
     title: '账簿检查',
-    description: '查找借贷不平的凭证，以及凭证已失效的账簿行。',
   },
   tab: { label: '检查项', balance: '借贷不平的凭证', invalid: '无效的账簿行' },
   clean: {
@@ -239,20 +202,6 @@ export const auditBooks = {
     missing: '找不到{{ledger}}中该行的凭证',
   },
   ledger: { general: '总账', payment: '付款账' },
-  reading: {
-    voucher: '凭证',
-    voucherMeaning: '每个区块是一张凭证，下面各行是它记入的科目。',
-    reversal: '冲销行',
-    reversalMeaning: '账簿不可变时，作废凭证会追加冲销行而不是删除。',
-    order: '顺序',
-    orderMeaning: '按过账日期，向下滚动加载更多。',
-    balance: '借贷不平',
-    balanceMeaning: '一张凭证的借方合计与贷方合计不同。',
-    invalid: '无效行',
-    invalidMeaning: '已作废或已不存在的凭证的账簿行。',
-    tolerance: '容差',
-    toleranceMeaning: '因四舍五入产生的不足一越南盾的差额不算。',
-  },
 } as const;
 
 export const analysis = {
@@ -272,60 +221,36 @@ export const analysis = {
     zero: '显示零值',
     zeroChip: '已显示零值',
     zeroHint: '保留没有发生额的行和列。',
-    flip: '反转符号',
-    flipChip: '已反转符号',
-    flipHint: '贷方余额的科目显示为正数。',
   },
   dimensionBalance: {
     menu: '按维度余额',
     title: '按维度余额',
-    description: '科目树，每个维度值（部门、项目或其他）一列。数字为期间内借方减贷方。',
     emptyTitle: '没有数据',
     emptyText: '该会计年度在所选维度上没有发生额。',
     tooMany: {
       title: '值太多，无法排成列',
       text: '有 {{count}} 个{{name}}，最多 {{max}} 个。请在“维度值”中减少选择。',
     },
-    reading: {
-      sign: '符号',
-      signMeaning: '正数为借方余额，负数为贷方余额，开启“反转符号”时相反。',
-      columns: '列',
-      columnsMeaning: '每列是维度的一个值。点击数字可打开该科目和该值的总账。',
-      total: '合计',
-      totalMeaning: '最后一列是所显示各值的合计。',
-    },
   },
   profitability: {
     menu: '盈利能力',
     title: '盈利能力',
-    description: '各部门或项目的收入、费用和利润，以及利润占收入的比率。',
     basedOn: '依据',
     income: '收入',
     expense: '费用',
     profit: '利润',
-    margin: '利润率',
     noDimension: '未归属维度',
     emptyTitle: '没有数据',
     emptyText: '该会计年度在所选维度上没有收入或费用。',
-    reading: {
-      profit: '利润',
-      profitMeaning: '收入减费用，不含期末结转分录。',
-      margin: '利润率',
-      marginMeaning: '利润除以收入，以百分比表示。',
-      noDimension: '未归属维度',
-      noDimensionMeaning: '没有该维度值的账簿行。合计后与利润表的利润一致。',
-    },
   },
   ratios: {
     menu: '财务比率',
     title: '财务比率',
-    description: '各会计年度的偿债能力、负债和周转比率，由资产负债表和利润表计算。',
     ratio: '比率',
     fromYear: '起始年度',
     toYear: '截止年度',
     emptyTitle: '没有比率',
     emptyText: '所选年度没有数据。',
-    note: '一年内到期的长期负债未单独列示，包含在短期负债中，偿债能力比率可能低于实际。',
     group: { liquidity: '偿债能力', solvency: '负债与盈利', turnover: '周转' },
     key: {
       currentRatio: '流动比率',
@@ -340,19 +265,10 @@ export const analysis = {
       creditorTurnover: '应付账款周转率',
       inventoryTurnover: '存货周转率',
     },
-    reading: {
-      percent: '百分比',
-      percentMeaning: '利润率类指标，已乘以 100。',
-      times: '倍',
-      timesMeaning: '比值或周转次数。',
-      dash: '破折号',
-      dashMeaning: '因没有可除的数而无法计算。',
-    },
   },
   partySummary: {
     menu: '往来汇总',
     title: '按往来单位汇总',
-    description: '每个客户或供应商一行：期初余额、已开票、已付款、退回和期末余额。点击名称可打开其明细账。',
     partyType: '往来类型',
     party: { customer: '客户', supplier: '供应商' },
     addParty: '添加{{name}}',
@@ -374,13 +290,5 @@ export const analysis = {
     previous: '上一页',
     next: '下一页',
     pageOf: '第 {{page}} 页，共 {{count}} 页，{{total}} 个往来单位',
-    reading: {
-      opening: '期初',
-      openingMeaning: '区间第一天之前的欠款。',
-      invoiced: '已开票、已付款、退回',
-      invoicedMeaning: '按往来单位的自然方向：客户为销售，供应商为采购。',
-      closing: '期末',
-      closingMeaning: '期初加借方减贷方。',
-    },
   },
 } as const;

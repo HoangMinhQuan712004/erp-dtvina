@@ -19,7 +19,6 @@ import {
   ChipList,
   ChipPicker,
   Segmented,
-  SwitchFilter,
 } from '#components/accounting-report/filters';
 import {
   useReportFormat,
@@ -99,7 +98,7 @@ function useTaxScreen() {
           } else if (name === 'from' || name === 'to') {
             if (typeof value === 'string' && value) next.set(name, value);
             else next.delete(name);
-          } else if (name === 'showCancelled' || name === 'deductibleOnly') {
+          } else if (name === 'deductibleOnly') {
             if (value) next.set(name, '1');
             else next.delete(name);
           } else {
@@ -285,31 +284,6 @@ function FilterBar({
           } satisfies ReportFilter,
         ]
       : []),
-    {
-      key: 'showCancelled',
-      kind: 'switch',
-      toggle: {
-        label: t('accountingReports.filters.chipCancelled'),
-        set: (showCancelled) => onChange({ showCancelled }),
-      },
-      label: t('accountingReports.filters.showCancelledTitle'),
-      hint: t('accountingReports.tax.showCancelled'),
-      control: (
-        <SwitchFilter
-          label={t('accountingReports.filters.showCancelledTitle')}
-          checked={filters.showCancelled}
-          onChange={(showCancelled) => onChange({ showCancelled })}
-        />
-      ),
-      on: filters.showCancelled,
-      chips: (
-        <FilterChip
-          label=''
-          text={t('accountingReports.filters.showCancelledTitle')}
-          onRemove={() => onChange({ showCancelled: false })}
-        />
-      ),
-    },
   ];
   const costAt = secondary.findIndex((item) => item.key === 'costCenters');
   secondary.splice(costAt + 1, 0, ...dimensionFilters);
@@ -319,7 +293,6 @@ function FilterBar({
     filters.parties.length > 0 ||
     filters.groups.length > 0 ||
     filters.costCenters.length > 0 ||
-    filters.showCancelled ||
     filters.from !== monthStart.from ||
     filters.to !== monthStart.to;
   return (
@@ -483,9 +456,7 @@ function TaxResult({
         header: head('taxable'),
         meta: { label: head('taxable'), align: 'end', fitWidth: 150, minWidth: 110 },
         cell: ({ row }) => (
-          <span className={cn(row.original.cancelled && 'text-muted-foreground line-through')}>
-            {format.money(row.original.taxable)}
-          </span>
+          <span>{format.money(row.original.taxable)}</span>
         ),
       },
       {
@@ -494,24 +465,17 @@ function TaxResult({
         header: head('tax'),
         meta: { label: head('tax'), align: 'end', fitWidth: 130, minWidth: 100 },
         cell: ({ row }) => (
-          <span className={cn(row.original.cancelled && 'text-muted-foreground line-through')}>
-            {format.money(row.original.tax)}
-          </span>
+          <span>{format.money(row.original.tax)}</span>
         ),
       },
       {
         id: 'note',
         accessorFn: (row) =>
-          `${row.cancelled ? t('accountingReports.filters.chipCancelled') : ''} ${row.isReturn ? t('accountingReports.tax.return') : ''} ${row.note ?? ''}`.trim(),
+          `${row.isReturn ? t('accountingReports.tax.return') : ''} ${row.note ?? ''}`.trim(),
         header: head('note'),
         meta: { label: head('note'), wrap: true, autoHide: 1, fitWidth: 180, minWidth: 120, plain: true },
         cell: ({ row }) => (
           <span className='min-w-0 break-words whitespace-normal'>
-            {row.original.cancelled ? (
-              <span data-slot='tax-cancelled' className='mr-1 rounded-sm bg-muted px-1.5 text-xs font-medium text-muted-foreground'>
-                {t('accountingReports.filters.chipCancelled')}
-              </span>
-            ) : null}
             {row.original.isReturn ? (
               <span className='font-medium'>{t('accountingReports.tax.return')}</span>
             ) : null}
@@ -612,11 +576,6 @@ function TaxResult({
                 {t('accountingReports.columns.billNo', { number: row.billNo })}
               </span>
             ) : null}
-            {row.cancelled ? (
-              <span data-slot='tax-cancelled' className='w-fit rounded-sm bg-muted px-1.5 text-xs font-medium text-muted-foreground'>
-                {t('accountingReports.filters.chipCancelled')}
-              </span>
-            ) : null}
             {row.isReturn || row.note ? (
               <span className='text-xs text-muted-foreground'>
                 {row.isReturn ? <strong className='font-medium'>{t('accountingReports.tax.return')} </strong> : null}
@@ -625,7 +584,7 @@ function TaxResult({
             ) : null}
           </span>
           <span className='flex min-w-28 flex-col items-end gap-0.5 tabular-nums'>
-            <span className={cn('font-medium', row.cancelled && 'text-muted-foreground line-through')}>
+            <span className='font-medium'>
               {format.money(row.taxable)}
             </span>
             <span className='text-xs text-muted-foreground'>
@@ -726,12 +685,7 @@ function TaxStatementScreen(): ReactElement {
   return (
     <ReportPage
       title={title}
-      description={t('accountingReports.taxStatement.description')}
       icon={ReceiptTextIcon}
-      readings={['vat', 'taxable', 'groups', 'return'].map((term) => ({
-        term: t(`accountingReports.tax.reading.${term}`),
-        meaning: t(`accountingReports.tax.reading.${term}Meaning`),
-      }))}
       exporting={exporter.button}
       filterBar={
         <div className='flex min-w-0 flex-col gap-3'>

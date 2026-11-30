@@ -266,9 +266,7 @@ export function AssetBalancesPage(): ReactElement {
   return (
     <ReportPage
       title={t('assetReports.balances.title')}
-      description={t('assetReports.balances.description')}
       icon={ScaleIcon}
-      readings={[]}
       exporting={exporter.button}
       filterBar={
         <ReportToolbar

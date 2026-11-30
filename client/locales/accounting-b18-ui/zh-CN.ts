@@ -61,7 +61,6 @@ export const budgetScreen = {
 export const budgetReport = {
   menu: '预算与实际',
   title: '预算与实际',
-  description: '按期间显示各成本中心、项目或维度的预算、实际支出和差异。',
   groupTitle: '预算',
   filters: {
     fromYear: '起始年度',
@@ -98,14 +97,6 @@ export const budgetReport = {
     budget: '预算',
     actual: '实际',
     summary: '{{count}} 个期间的预算与实际柱状图，为所有行之和。',
-  },
-  readings: {
-    variance: '差异',
-    varianceMeaning: '预算减实际。负数表示支出超出预算。',
-    actual: '实际',
-    actualMeaning: '预算覆盖月份内该科目在该值上的借方减贷方。点击数字打开总账。',
-    budget: '预算',
-    budgetMeaning: '已审批预算的各期间，按月平均分配。',
   },
   emptyTitle: '此范围内没有预算',
   emptyText: '请选择其他年度，或为这些年度建立已审批的预算。',

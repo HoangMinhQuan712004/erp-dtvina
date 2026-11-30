@@ -15,7 +15,6 @@ export const assetReports = {
   },
   register: {
     title: 'Fixed asset register',
-    description: 'Every asset card with its cost, what has been depreciated and what is left, by status, category and period.',
     emptyTitle: 'No asset to show',
     emptyText: 'No asset card matches the filters. Widen the period or clear the filters.',
     col: {
@@ -64,7 +63,6 @@ export const assetReports = {
   },
   ledger: {
     title: 'Asset depreciation ledger',
-    description: 'Each depreciation entry of a period, card by card, with the depreciation accumulated and the value left after it.',
     emptyTitle: 'No depreciation in this period',
     emptyText: 'No depreciation entry matches the filters. Widen the days or clear the filters.',
     col: {
@@ -85,7 +83,6 @@ export const assetReports = {
   },
   balances: {
     title: 'Asset depreciations and balances',
-    description: 'By category or by card: the cost and the accumulated depreciation at the start and at the end of a period, and what moved them between.',
     emptyTitle: 'No asset to show',
     emptyText: 'No asset matches the filters. Widen the days or clear the filters.',
     group: 'Group by',

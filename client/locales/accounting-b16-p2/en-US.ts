@@ -14,25 +14,19 @@ export const errors = {
   ACCOUNTING_VAT_RETURN_OTHER_RATE: 'Some invoices have a rate other than 0, 5, 8 or 10%. Fix the tax template.',
   ACCOUNTING_VAT_RETURN_PERIOD: 'The filing period is not valid.',
   ACCOUNTING_VAT_RETURN_REASON_REQUIRED: 'Adjusting an indicator needs a reason.',
-  ACCOUNTING_VAT_RETURN_NO_PREVIOUS: 'There is no official return for the previous period.',
   ACCOUNTING_VAT_RETURN_RATE_8: 'Some invoices are at 8%.',
-  ACCOUNTING_VAT_RETURN_LEDGER_DIFFERENCE: 'The return differs from the ledger.',
 } as const;
 
 export const financial = {
   grossNet: {
     menu: 'Gross and net profit',
     title: 'Gross and net profit',
-    description:
-      'Net revenue less cost of sales gives gross profit; adding other income and taking away other expenses gives net profit, laid out like the profit and loss.',
   },
 } as const;
 
 export const vatReturn = {
   menu: 'VAT return (01/GTGT)',
   title: 'VAT return (01/GTGT)',
-  description:
-    'The figures of form 01/GTGT for one period, taken from posted invoices. Each indicator can be adjusted with a reason, then finalized to lock it and carry the remaining deduction to the next period.',
   cancel: 'Cancel',
   groupsFilter: 'Tax rate groups',
   deductibleFilter: 'Deductible tax',
@@ -124,29 +118,8 @@ export const vatReturn = {
     save: 'Save adjustment',
   },
   drill: { open: 'Open the invoice list of {{code}}' },
-  reconcile: {
-    title: 'Check against the ledger',
-    note: 'It does not stop finalizing. A difference usually comes from vouchers posted by hand to the tax accounts.',
-    outputTax: 'Output tax [35]',
-    inputTax: 'Input tax [25]',
-    revenue: 'Revenue [34]',
-    accounts: 'Accounts {{accounts}}',
-    form: 'Return',
-    ledger: 'Ledger',
-    difference: 'Difference',
-    match: 'Matches',
-    view: 'View',
-    notDeducted: 'Input tax not deductible',
-    notDeductedNote: '[24] less [25]: purchase lines marked as not deductible.',
-  },
   warning: {
-    noPrevious: 'There is no official return for the previous period, so [22] must be typed.',
     rate8: 'Some sales are at 8%: make the tax reduction appendix outside the system. The value goes to [32], the tax to [33] as actually charged.',
-    ledgerDifference: 'The ledger check differs by {{difference}} at {{check}}.',
-  },
-  review: {
-    note: 'Figures for the chief accountant to check before filing.',
-    formula27: 'The formula [27] = [29] + [30] + [32] + [32a] − [32b] has no second source yet. Compare it with the official form.',
   },
   blocked: {
     title: 'Cannot finalize: some invoices have a rate that cannot be declared',
@@ -187,16 +160,6 @@ export const vatReturn = {
     open: 'Open',
     openNamed: 'Open return {{name}}',
     amend: 'Make an amendment',
-  },
-  reading: {
-    form: 'Reading the table',
-    formMeaning: 'The rows follow form 01/GTGT, sections A to E. The number in brackets is the indicator code on the form.',
-    adjust: 'Adjusting',
-    adjustMeaning: 'An indicator taken from invoices can be adjusted with a reason. A typed indicator is entered in its cell.',
-    seal: 'Finalizing',
-    sealMeaning: 'Finalizing locks the figures of the period and filing. To change them, make an amendment.',
-    carry: 'Carry forward',
-    carryMeaning: '[43] of the official return of this period is [22] of the next.',
   },
 } as const;
 
@@ -240,14 +203,12 @@ export const auditBooks = {
   dayBook: {
     menu: 'Day book',
     title: 'Day book',
-    description: 'The posted vouchers by date, each with its debit and credit lines. Use it to read the books in order of time.',
     emptyTitle: 'No vouchers',
     emptyText: 'No voucher was posted in {{range}}.',
   },
   audit: {
     menu: 'Ledger check',
     title: 'Ledger check',
-    description: 'Finds vouchers posted out of balance and ledger lines whose voucher is no longer valid.',
   },
   tab: { label: 'Check', balance: 'Vouchers out of balance', invalid: 'Invalid ledger lines' },
   clean: {
@@ -260,20 +221,6 @@ export const auditBooks = {
     missing: 'The voucher of the line in the {{ledger}} cannot be found',
   },
   ledger: { general: 'general ledger', payment: 'payment ledger' },
-  reading: {
-    voucher: 'Voucher',
-    voucherMeaning: 'Each block is a voucher, the rows below are the accounts it posts.',
-    reversal: 'Reversing line',
-    reversalMeaning: 'With an immutable ledger a cancelled voucher adds reversing lines instead of being deleted.',
-    order: 'Order',
-    orderMeaning: 'By posting date. Scroll down to load more.',
-    balance: 'Out of balance',
-    balanceMeaning: 'The debit of a voucher differs from its credit.',
-    invalid: 'Invalid line',
-    invalidMeaning: 'A ledger line of a cancelled voucher, or of one that no longer exists.',
-    tolerance: 'Tolerance',
-    toleranceMeaning: 'A difference under one dong from rounding does not count.',
-  },
 } as const;
 
 export const analysis = {
@@ -293,60 +240,36 @@ export const analysis = {
     zero: 'Show zero values',
     zeroChip: 'Zero values shown',
     zeroHint: 'Keep rows and columns with no activity.',
-    flip: 'Flip sign',
-    flipChip: 'Sign flipped',
-    flipHint: 'Accounts with a credit balance show a positive number.',
   },
   dimensionBalance: {
     menu: 'Balance by dimension',
     title: 'Balance by dimension',
-    description: 'The account tree with a column for each value of a dimension (department, project or another). A figure is debit less credit in the period.',
     emptyTitle: 'No figures',
     emptyText: 'This fiscal year has no activity by the dimension chosen.',
     tooMany: {
       title: 'Too many values for columns',
       text: 'There are {{count}} {{name}}, at most {{max}}. Choose fewer in Dimension values.',
     },
-    reading: {
-      sign: 'Sign',
-      signMeaning: 'A positive number is a debit balance, a negative one a credit balance, unless Flip sign is on.',
-      columns: 'Columns',
-      columnsMeaning: 'Each column is one value of the dimension. A figure opens the ledger of that account and value.',
-      total: 'Total',
-      totalMeaning: 'The last column adds the values shown.',
-    },
   },
   profitability: {
     menu: 'Profitability',
     title: 'Profitability',
-    description: 'Income, expense and profit of each department or project, with the margin on income.',
     basedOn: 'Based on',
     income: 'Income',
     expense: 'Expense',
     profit: 'Profit',
-    margin: 'Margin',
     noDimension: 'No dimension',
     emptyTitle: 'No figures',
     emptyText: 'This fiscal year has no income or expense by the dimension chosen.',
-    reading: {
-      profit: 'Profit',
-      profitMeaning: 'Income less expense, without the period closing entries.',
-      margin: 'Margin',
-      marginMeaning: 'Profit divided by income, as a percentage.',
-      noDimension: 'No dimension',
-      noDimensionMeaning: 'Ledger lines with no value of the dimension. Added up, the total agrees with the profit and loss.',
-    },
   },
   ratios: {
     menu: 'Financial ratios',
     title: 'Financial ratios',
-    description: 'Liquidity, debt and turnover ratios across fiscal years, worked out from the balance sheet and the profit and loss.',
     ratio: 'Ratio',
     fromYear: 'From year',
     toYear: 'To year',
     emptyTitle: 'No ratios',
     emptyText: 'There are no figures in the years chosen.',
-    note: 'Long-term debt due is not separated, so it sits in short-term debt. The liquidity ratios may be lower than they really are.',
     group: { liquidity: 'Liquidity', solvency: 'Debt and profitability', turnover: 'Turnover' },
     key: {
       currentRatio: 'Current ratio',
@@ -361,19 +284,10 @@ export const analysis = {
       creditorTurnover: 'Payables turnover',
       inventoryTurnover: 'Inventory turnover',
     },
-    reading: {
-      percent: 'Percent',
-      percentMeaning: 'A margin ratio, already multiplied by 100.',
-      times: 'Times',
-      timesMeaning: 'A ratio or a number of turns.',
-      dash: 'Dash',
-      dashMeaning: 'It cannot be worked out because there is nothing to divide by.',
-    },
   },
   partySummary: {
     menu: 'Party summary',
     title: 'Receivables and payables by party',
-    description: 'One row for each customer or supplier: opening balance, invoiced, paid, returned and closing balance. A name opens its ledger.',
     partyType: 'Party type',
     party: { customer: 'Customer', supplier: 'Supplier' },
     addParty: 'Add {{name}}',
@@ -395,13 +309,5 @@ export const analysis = {
     previous: 'Previous page',
     next: 'Next page',
     pageOf: 'Page {{page}} of {{count}}, {{total}} parties',
-    reading: {
-      opening: 'Opening',
-      openingMeaning: 'What was owed before the first day of the range.',
-      invoiced: 'Invoiced, paid, returned',
-      invoicedMeaning: 'In the natural direction of the party: a customer is a sale, a supplier a purchase.',
-      closing: 'Closing',
-      closingMeaning: 'Opening plus debit less credit.',
-    },
   },
 } as const;

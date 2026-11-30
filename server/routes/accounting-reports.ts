@@ -243,7 +243,6 @@ const TaxQuery = z
     dimension3: list.optional(),
     dimension4: list.optional(),
     dimension5: list.optional(),
-    showCancelled: flag.optional(),
     // The rate groups to list (the 01/GTGT drills into the ones of an indicator); empty or absent lists every group.
     groups: list
       .refine((items) => items.every((item) => (RATE_GROUPS as readonly string[]).includes(item)))

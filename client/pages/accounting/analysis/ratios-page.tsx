@@ -8,7 +8,6 @@ import { ReportTable, type ReportColumn } from '#components/accounting-report/re
 import { ReportPage, ReportState } from '#components/accounting-report/report-frame';
 import { useReportExport } from '#components/accounting-report/report-hooks';
 import { ReportToolbar } from '#components/accounting-report/report-toolbar';
-import { Alert, AlertDescription } from '#components/ui/alert';
 import { useFinancialRead, useFiscalYears } from '../financial/use-financial.js';
 
 import { useUrlParams } from './use-url-params.js';
@@ -23,7 +22,6 @@ interface RatioRow {
 interface Result {
   readonly years: readonly { id: string; name: string }[];
   readonly ratios: readonly RatioRow[];
-  readonly note: string;
 }
 
 const GROUPS = ['liquidity', 'solvency', 'turnover'] as const;
@@ -83,12 +81,7 @@ export function RatiosPage(): ReactElement {
   return (
     <ReportPage
       title={t('analysis.ratios.title')}
-      description={t('analysis.ratios.description')}
       icon={PercentIcon}
-      readings={['percent', 'times', 'dash'].map((term) => ({
-        term: t(`analysis.ratios.reading.${term}`),
-        meaning: t(`analysis.ratios.reading.${term}Meaning`),
-      }))}
       exporting={exporter.button}
       filterBar={
         <ReportToolbar
@@ -143,9 +136,6 @@ export function RatiosPage(): ReactElement {
                 </section>
               ) : null;
             })}
-            <Alert data-slot='ratios-note'>
-              <AlertDescription>{t('analysis.ratios.note')}</AlertDescription>
-            </Alert>
           </div>
         ) : null}
       </ReportState>

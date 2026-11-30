@@ -15,7 +15,6 @@ export const assetReports = {
   },
   register: {
     title: '固定资产登记簿',
-    description: '每张资产卡的原值、已折旧额和余额，可按状态、类别和期间筛选。',
     emptyTitle: '没有可显示的资产',
     emptyText: '没有资产卡符合筛选条件。请放宽期间或清除筛选。',
     col: {
@@ -64,7 +63,6 @@ export const assetReports = {
   },
   ledger: {
     title: '资产折旧明细账',
-    description: '一个期间内每笔折旧分录，按资产卡列出，附累计折旧和折旧后价值。',
     emptyTitle: '该期间没有折旧',
     emptyText: '没有折旧分录符合筛选条件。请放宽日期或清除筛选。',
     col: {
@@ -85,7 +83,6 @@ export const assetReports = {
   },
   balances: {
     title: '资产折旧与余额',
-    description: '按类别或按资产卡：期初和期末的原值与累计折旧，以及期间内使其变动的项目。',
     emptyTitle: '没有可显示的资产',
     emptyText: '没有资产符合筛选条件。请放宽日期或清除筛选。',
     group: '分组方式',

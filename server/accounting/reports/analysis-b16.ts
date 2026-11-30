@@ -106,10 +106,7 @@ export interface DimensionBalanceFilters {
   readonly to?: string | undefined;
   readonly dimension: DimensionKey;
   readonly dimensionValues?: readonly string[] | undefined;
-  readonly showZeroValues?: boolean | undefined;
   readonly accountLevel?: number | undefined;
-  /** Credit balance accounts (liability, equity, income) show a positive number. */
-  readonly flipSign?: boolean | undefined;
 }
 
 export interface DimensionBalanceRow {
@@ -208,19 +205,9 @@ export async function dimensionBalance(
       for (const key of valueKeys)
         values[key] = money((values[key] ?? 0) + (mine.get(key) ?? 0));
     }
-    const flip =
-      filters.flipSign &&
-      (node.rootType === 'liability' ||
-        node.rootType === 'equity' ||
-        node.rootType === 'income');
-    if (flip) for (const key of valueKeys) values[key] = money(-values[key]);
     const total = money(valueKeys.reduce((sum, key) => sum + values[key], 0));
-    if (
-      !filters.showZeroValues &&
-      total === 0 &&
-      valueKeys.every((key) => values[key] === 0)
-    )
-      continue;
+    // ERPNext `filter_out_zero_value_rows`: a row with nothing in any column is always left out.
+    if (total === 0 && valueKeys.every((key) => values[key] === 0)) continue;
     const level = depthOf(node);
     if (filters.accountLevel && level + 1 > filters.accountLevel) continue;
     if (!node.parent || !byId.get(node.parent))
@@ -263,7 +250,6 @@ export interface ProfitabilityRow {
   readonly expense: number;
   readonly profit: number;
   /** Profit divided by income, as a percentage (null without income). */
-  readonly margin: number | null;
 }
 
 export interface Profitability {
@@ -322,8 +308,6 @@ export async function profitability(
     else figure.expense = money(figure.expense + debit - credit);
     figures.set(key, figure);
   }
-  const margin = (income: number, profit: number): number | null =>
-    income === 0 ? null : Math.round((profit / income) * 10000) / 100;
   const rows: ProfitabilityRow[] = [];
   const keys = [...figures.keys()].filter((key): key is string => key !== null);
   const labels = await labelsOf(ctx, filters.basedOn, keys);
@@ -367,7 +351,6 @@ export async function profitability(
         income,
         expense,
         profit,
-        margin: margin(income, profit),
       });
     }
   } else {
@@ -388,7 +371,6 @@ export async function profitability(
         income: figure.income,
         expense: figure.expense,
         profit,
-        margin: margin(figure.income, profit),
       });
     }
   }
@@ -406,7 +388,6 @@ export async function profitability(
       income: none.income,
       expense: none.expense,
       profit,
-      margin: margin(none.income, profit),
     });
   }
   let income = 0;
@@ -637,7 +618,6 @@ export interface FinancialRatios {
   readonly inputs: Readonly<
     Record<string, Readonly<Record<string, number | null>>>
   >;
-  readonly note: 'ACCOUNTING_RATIOS_LONG_TERM_DEBT_IN_CURRENT';
 }
 
 export const RATIO_YEARS_MAX = 5;
@@ -850,6 +830,5 @@ export async function financialRatios(
     years,
     ratios: [...ratios.values()],
     inputs,
-    note: 'ACCOUNTING_RATIOS_LONG_TERM_DEBT_IN_CURRENT',
   };
 }

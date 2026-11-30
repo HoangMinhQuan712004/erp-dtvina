@@ -21,7 +21,7 @@ import { FinancialToolbar } from './financial-toolbar.js';
 import { columnTitle, tt99Body } from './model.js';
 import { TooLargeBox } from './run-queue.js';
 import { useQueueRun } from './use-queue-run.js';
-import { Tt99Checks, Tt99Table, ReviewNote, type Tt99Kind } from './tt99-view.js';
+import { Tt99Table, type Tt99Kind } from './tt99-view.js';
 import { useFinancialRead, useFiscalYears } from './use-financial.js';
 import { useFinancialScreen } from './use-financial-screen.js';
 import type { TemplateResult } from './model.js';
@@ -34,8 +34,8 @@ const ICONS: Readonly<Record<Tt99Kind, LucideIcon>> = {
 
 /**
  * B01-DN, B02-DN and B03-DN of Thông tư 99/2025/TT-BTC (R5, R6, R7): the three statutory forms on the report template engine.
- * The server runs the template (`POST /financial/tt99/<b01|b02|b03>`); this screen lays it out as the form does and says,
- * above it, what the checks found. "Lưu thành lần chạy" keeps the figures as they stand, for filing and for comparing with
+ * The server runs the template (`POST /financial/tt99/<b01|b02|b03>`); this screen lays it out as the form does.
+ * "Lưu thành lần chạy" keeps the figures as they stand, for filing and for comparing with
  * the next run.
  */
 function Tt99Screen({
@@ -174,16 +174,7 @@ function Tt99Screen({
   return (
     <ReportPage
       title={t(template ? 'financial.grossNet.title' : `financial.tt99.${kind}.title`)}
-      description={t(template ? 'financial.grossNet.description' : `financial.tt99.${kind}.description`)}
       icon={Icon}
-      readings={[
-        ...(template ? [] : [{ term: t('financial.tt99.code'), meaning: t('financial.tt99.codeMeaning') }]),
-        { term: t('financial.tt99.checksTerm'), meaning: t('financial.tt99.checksMeaning') },
-        {
-          term: t('financial.tt99.costCenterTerm'),
-          meaning: t('financial.tt99.costCenterMeaning'),
-        },
-      ]}
       exporting={
         <>
           {exporter.button}
@@ -206,9 +197,6 @@ function Tt99Screen({
       strip={strip}
     >
       <div data-slot='tt99-body' className='flex min-w-0 flex-col gap-4'>
-        {result ? (
-          <Tt99Checks result={result} assignPath={sibling('assign-tt99')} />
-        ) : null}
         {tooLarge && failure ? (
           <TooLargeBox
             failure={failure}
@@ -230,16 +218,13 @@ function Tt99Screen({
             showing={Boolean(result)}
           >
             {result ? (
-              <div className='flex min-w-0 flex-col gap-3'>
-                <Tt99Table
-                  kind={kind}
-                  result={result}
-                  years={years}
-                  plain={Boolean(template)}
-                  tableId={template ? 'accounting.reports.grossNet' : `accounting.reports.tt99.${kind}${kind === 'b03' ? `.${method}` : ''}`}
-                />
-                {template ? null : <ReviewNote kind={kind} />}
-              </div>
+              <Tt99Table
+                kind={kind}
+                result={result}
+                years={years}
+                plain={Boolean(template)}
+                tableId={template ? 'accounting.reports.grossNet' : `accounting.reports.tt99.${kind}${kind === 'b03' ? `.${method}` : ''}`}
+              />
             ) : null}
           </ReportState>
         )}

@@ -58,11 +58,6 @@ export interface TaxStatementFilters {
   readonly dimension3?: readonly string[] | undefined;
   readonly dimension4?: readonly string[] | undefined;
   readonly dimension5?: readonly string[] | undefined;
-  /**
-   * List the cancelled invoices of the period too (docs/design/accounting-ui.md, "Đã huỷ" chip). They are rows, marked
-   * `cancelled`, but they declare nothing: their amounts are left out of every group and of the total.
-   */
-  readonly showCancelled?: boolean | undefined;
   /** Only these rate groups are listed and counted (the 01/GTGT opens the groups of an indicator); absent or empty: all. */
   readonly groups?: readonly RateGroup[] | undefined;
   /**
@@ -87,8 +82,6 @@ export interface TaxStatementRow {
   readonly billNo: string | null;
   readonly billDate: string | null;
   readonly isReturn: boolean;
-  /** A cancelled invoice (only with `showCancelled`): listed, never counted in the figures. */
-  readonly cancelled: boolean;
   /** The rate of the group, as a percentage (null for the two not taxed groups and for "other"). */
   readonly rate: number | null;
   readonly taxable: number;
@@ -185,10 +178,7 @@ export async function taxStatement(
         ? ['bill_no', knex.raw(`${dateOf(ctx, 'bill_date')} as bill_date`)]
         : []),
     )
-    .whereIn(
-      'status',
-      filters.showCancelled ? ['approved', 'cancelled'] : ['approved'],
-    )
+    .where('status', 'approved')
     .where('is_opening', false)
     .where('posting_date', '>=', filters.from)
     .where('posting_date', '<=', filters.to)
@@ -321,7 +311,6 @@ export async function taxStatement(
           billNo: text(invoice.bill_no),
           billDate: text(invoice.bill_date),
           isReturn: Boolean(invoice.is_return) && invoice.is_return !== '0',
-          cancelled: invoice.status === 'cancelled',
           rate: part.rate,
           taxable: money(part.taxable),
           tax: money(part.tax),
@@ -338,12 +327,8 @@ export async function taxStatement(
     return {
       group,
       invoices: rows.length,
-      taxable: money(
-        rows.reduce((sum, row) => sum + (row.cancelled ? 0 : row.taxable), 0),
-      ),
-      tax: money(
-        rows.reduce((sum, row) => sum + (row.cancelled ? 0 : row.tax), 0),
-      ),
+      taxable: money(rows.reduce((sum, row) => sum + row.taxable, 0)),
+      tax: money(rows.reduce((sum, row) => sum + row.tax, 0)),
     };
   });
   const flat = RATE_GROUPS.flatMap((group) => byGroup.get(group)!);

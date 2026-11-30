@@ -316,12 +316,7 @@ export function AuditPage(): ReactElement {
   return (
     <ReportPage
       title={t('auditBooks.audit.title')}
-      description={t('auditBooks.audit.description')}
       icon={ShieldAlertIcon}
-      readings={['balance', 'invalid', 'tolerance'].map((term) => ({
-        term: t(`auditBooks.reading.${term}`),
-        meaning: t(`auditBooks.reading.${term}Meaning`),
-      }))}
       exporting={exporter.button}
       filterBar={<AuditToolbar screen={screen} />}
     >

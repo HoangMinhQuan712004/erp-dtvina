@@ -216,42 +216,7 @@ function StatementScreen({ kind }: { readonly kind: StatementKind }): ReactEleme
   return (
     <ReportPage
       title={t(`financial.${kind}.title`)}
-      description={t(`financial.${kind}.description`)}
       icon={Icon}
-      readings={[
-        {
-          term: t('financial.reading.accumulatedTerm'),
-          meaning: t('financial.reading.accumulatedMeaning'),
-        },
-        {
-          term: t('financial.reading.periodsTerm'),
-          meaning: t('financial.reading.periodsMeaning'),
-        },
-        ...(kind === 'balanceSheet'
-          ? [
-              {
-                term: t('financial.reading.provisionalTerm'),
-                meaning: t('financial.reading.provisionalMeaning'),
-              },
-            ]
-          : []),
-        ...(kind === 'profitAndLoss'
-          ? [
-              {
-                term: t('financial.reading.closingTerm'),
-                meaning: t('financial.reading.closingMeaning'),
-              },
-            ]
-          : []),
-        ...(kind === 'cashFlow'
-          ? [
-              {
-                term: t('financial.reading.cashTerm'),
-                meaning: t('financial.reading.cashMeaning'),
-              },
-            ]
-          : []),
-      ]}
       exporting={exporter.button}
       filterBar={
         <FinancialToolbar

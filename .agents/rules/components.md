@@ -1064,20 +1064,14 @@ still stand from the first build, restated for the new rows:
 
 - A tab keeps a draft and shows the `SaveBar` only when the draft differs from the saved record (`useAccountingForm`, `FormFrame`); leaving with unsaved changes asks through the three-button question.
 - An account field takes leaf accounts only, filtered by root and use as ERPNext's `setup_queries` (`FILTERS` in `company.tsx`), and shows "số hiệu tên". A cleared one shows "Chọn…".
-- **An empty field says why.** An account or catalog row that is empty and has no choice in the catalog (`useHasChoices`) carries an amber note with a link to the catalog that would fill it, and the group's index counts it as "thiếu N" only for rows a posting needs (`POSTING_ROWS`). A row that is empty but has choices says nothing.
+- **An empty field says why.** An account or catalog row that is empty and has no choice in the catalog (`useHasChoices`) carries an amber note with a link to the catalog that would fill it. A row that is empty but has choices says nothing.
 - A server refusal shows at the row it names, as in item 5 below; a refusal's words come from `accounting.refusals.<reason>` before the generic text.
 - A switch row keeps its Có/Không label at least 44px wide. A reader sees "Có"/"Không" and the chosen option as text (`readOnly` of `SwitchSettingRow`/`ChoiceSettingRow`), never a disabled control.
 - The tax choice is one `ChoiceSettingRow` that writes two flags; the ageing limits are number boxes with "+ Mốc", × inside each box, and preview chips of the ranges they make, and still save the old comma text. A limit that does not grow is told on its row after the box is left, and the save sends nothing.
 - Anything that cannot be undone (reopening a closed period, loading a chart over an existing one) is confirmed in an `AlertDialog` that names the numbers it will change; its default action is the cancel.
 - A list of codes from the server is shown through the same labels as the pickers, never as the raw key.
 
-**Every row is explained and findable (session C).** `accounting.explain.<row>.{use,change,example}` in the three locales gives
-the "Giải thích" button its three parts; the default accounts share one "Đổi thì sao" (`explain.accountChange`). The search
-catalogue's ids are the rows' `name`s, and an entry also holds the value set now, so "131" finds "Tài khoản phải thu khách hàng"
-(`useAccountingSearchValues`). The catalogue is registered with `registerSettingsIndex` and also feeds the "Cài đặt" group of
-Ctrl K (`command-palette.tsx`); a module appears in the palette's pages once, at its first tab, so a setting is offered when its
-path lies in the folder of a page the viewer may open. Ask whether a locale key exists with `keyExists(t)`, never `i18n.exists`
-(the default namespace is not the application's).
+**Rows are findable, not explained (remove-7 F137, 2026-11-30).** The two accounting settings tabs have no "Giải thích" button, no progress counter ("4/4", "thiếu N") beside a group, no suggestion button for an empty account and no search box in the page head: ERPNext's `company.json` and `accounts_settings.json` have none. The catalogue's ids are the rows' `name`s; it is still registered with `registerSettingsIndex` and feeds the "Cài đặt" group of Ctrl K (`command-palette.tsx`); a module appears in the palette's pages once, at its first tab, so a setting is offered when its path lies in the folder of a page the viewer may open. Ask whether a locale key exists with `keyExists(t)`, never `i18n.exists` (the default namespace is not the application's).
 
 ## Accounting documents (U5, 2026-11-28, `docs/design/accounting-ui.md` sections 4 and 7.1)
 
@@ -1178,12 +1172,12 @@ template) at 1440 and 390.
 
 ## Accounting report screens (U9, 2026-11-28, `docs/design/accounting-ui.md` section 8)
 
-Every accounting report stands in `ReportPage` (`#components/accounting-report/report-frame`): header with "Xuất Excel", a "Cách đọc báo cáo này" fold that glosses each term for people who have not studied accounting, then the filter bar, then `ReportState`. Do not draw a report without it.
+Every accounting report stands in `ReportPage` (`#components/accounting-report/report-frame`): header with "Xuất Excel" and no "?" help (ERPNext's `query_report.js` has none; removed 2026-11-30, remove-7 F114), then the filter bar, then `ReportState`. Do not draw a report without it.
 
 - Filters live on the URL (`usePageSearchParams`); a screen reads them with `read*Filters` in `client/pages/accounting/reports/model.ts` and every change reads the report again. A link from one report to another carries `from`, `to` and the choice (trial balance account → general ledger of that account).
 - `ReportState` owns the states: loading skeleton, "taking long" after 2 s with a Dừng button, stopped, 413 (says how many lines, advises narrowing or exporting, offers the export), 403, other error with retry, empty with "Xoá bộ lọc". A new report must not invent its own.
 - A long report is read ONE PAGE AT A TIME BY NUMBER with `usePagedReport` (`reports/use-report.ts`): `page` and `pageSize` (50, 100 or 200; 100 by default) are on the URL (`use-report-paging.ts`), the page asked for replaces the one shown, and the cursor of a neighbour page is kept only for that query so a turn of the page is one indexed statement. There is no "Tải thêm" anywhere in accounting. A change of filter, tab, toggle, grouping or sort goes back to page 1 (`backToFirstPage`). The running balance is the server's and is never summed on the client. The four figures of the period (opening, Nợ, Có, closing; for the tax statement invoices, taxable, tax, total) are ONE strip under the parameter row, from the server's `summary`/`totals`, the same on every page; a table repeats none of them (a group's head carries its own Nợ, Có and closing). While the next page is read the old one stays, dimmed (`ReportState showing`), so tabs and page buttons never blink out. The strip is one row of four from 640px and two rows of two under it (a four-in-a-row strip at 390 cut its figures).
-- **Report head** (`ReportPage`): the 40px compact `PageHeader` (name, a `?` popover holding the description and the terms, "Xuất Excel" as a secondary icon button on a phone), then the parameter row, then the strip. The description is no longer under the name.
+- **Report head** (`ReportPage`): the 40px compact `PageHeader` (name, "Xuất Excel" as a secondary icon button on a phone), then the parameter row, then the strip. The description is no longer under the name.
 - Table or cards is `DataTable`'s own choice (`renderCard`, from the width of its place, never the window, because the same screen sits beside a drawer); the report supplies a card per row and the table's fixed lines supply their card too. Heads are sticky through `DataTable` ("A long list keeps its toolbar and column heads in view").
 - A line opens its voucher as a child route of the report (a drawer), keeping the search; closing returns to the report with the same filters. Without view permission on the voucher type the click shows a toast instead.
 - Export posts to `accounting/reports/export` through `useReportExport` (operation key, progress dialog, auto-download); the Excel history names the report from the file name prefix (`typeTitle` in `client/pages/excel/hooks.ts`).
@@ -1246,7 +1240,7 @@ The six accounting reports (general ledger, party ledger, trial balance, receiva
 
 **A chip never shrinks under its own text** (owner, 2026-11-28: a chip "112 Tiền gửi không kỳ hạn" squeezed to one letter wide, the text running down it, the bar 450px high). A chip is `shrink-0 max-w-80 h-8` (`pointer-coarse:h-11`), one line, text `truncate` with the full text as `title` and as the accessible name; when the row has no room the whole chip goes to the next line. `ChipPicker` on the line is `display: contents`, so its chips and its picker are items of the line itself; the picker's group (`role='group'`) stays only as the accessible name. In the panel (`fill`) the chips are on their own lines above a full-width picker. Test: `tests/client/accounting-report-toolbar.test.tsx` (chips, panel, ×; the older `accounting-report-filter-bar.test.tsx` went with the component) and `tests/playwright/accounting-reports-filters.test.ts` (measures: every chip at most 46px high, wider than its ×, inside the viewport; the bar under 260px with three chips; control heights on the line within 4px; no table heading cut with "…").
 
-**"Cách đọc báo cáo này"** is a small link right under the description, inside `PageHeader`'s description (which is a `div` when it holds more than text), not a floating row between the header and the filters.
+**"Cách đọc báo cáo này"** no longer exists: `ReportPage` takes no `description` or `readings` (remove-7 F114).
 
 **States to open for the report filters:** the panel open with secondary filters on and their chips on the line; one account and three accounts of the longest real name (`112`, `131`, `511`), panel closed and open; Tuổi nợ phải thu with the age ranges typed and "Diễn giải" on; at 1440, 1024, 768 (touch) and 390 (touch), light and dark; a chip's text pressed, its × pressed.
 

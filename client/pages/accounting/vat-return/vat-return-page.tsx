@@ -23,7 +23,6 @@ import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
 import { usePageSearchParams } from '#hooks/use-page-search';
 
-import { ledgerQuery } from '../financial/model.js';
 import { useFinancialRead } from '../financial/use-financial.js';
 import { usePagedReport } from '../reports/use-report.js';
 import { useVoucherOpener } from '../reports/voucher.js';
@@ -32,7 +31,6 @@ import { FinalizeDialog } from './finalize-dialog.js';
 import { FormTable } from './form-table.js';
 import {
   FORM_ROWS,
-  RECONCILIATION_FIGURE,
   WARNING_KEYS,
   entryProblem,
   periodChoices,
@@ -41,7 +39,6 @@ import {
   type FormRow,
   type Period,
   type VatIndicator,
-  type VatReconciliation,
   type VatReturnResult,
 } from './model.js';
 import { useFiledReturns, filedOfPeriod, useVatScreen, type FiledReturn } from './use-vat-return.js';
@@ -147,86 +144,6 @@ function Parameters({
       filtered={costCenters.length > 0}
       onClear={() => update({ costCenters: [] })}
     />
-  );
-}
-
-/** The three checks against the general ledger, and the tax the form leaves out of the deduction. */
-function Reconciliation({
-  rows,
-  byKey,
-  from,
-  to,
-}: {
-  readonly rows: readonly VatReconciliation[];
-  readonly byKey: ReadonlyMap<string, VatIndicator>;
-  readonly from: string;
-  readonly to: string;
-}): ReactElement {
-  const { t } = useTranslation();
-  const format = useReportFormat();
-  const ledger = useSibling('general-ledger');
-  const notDeducted =
-    (byKey.get('24')?.value ?? 0) - (byKey.get('25')?.value ?? 0);
-  return (
-    <section data-slot='vat-reconcile' aria-label={t('vatReturn.reconcile.title')} className='flex flex-col gap-2'>
-      <h2 className='text-sm font-semibold'>{t('vatReturn.reconcile.title')}</h2>
-      <p className='text-xs text-muted-foreground'>{t('vatReturn.reconcile.note')}</p>
-      <ul className='flex flex-col divide-y rounded-lg border bg-card'>
-        {rows.map((row) => {
-          const figure = byKey.get(RECONCILIATION_FIGURE[row.key]);
-          const different = row.difference !== 0;
-          return (
-            <li
-              key={row.key}
-              data-slot='vat-reconcile-row'
-              data-check={row.key}
-              className='grid grid-cols-1 gap-x-4 gap-y-1 p-3 text-sm sm:grid-cols-[minmax(0,1fr)_auto_auto_auto_auto] sm:items-center'
-            >
-              <span className='flex min-w-0 flex-col'>
-                <span className='font-medium'>{t(`vatReturn.reconcile.${row.key}`)}</span>
-                <span className='text-xs text-muted-foreground'>
-                  {t('vatReturn.reconcile.accounts', { accounts: row.accounts.join(', ') })}
-                </span>
-              </span>
-              <span className='flex justify-between gap-2 sm:block sm:text-end'>
-                <span className='text-xs text-muted-foreground sm:hidden'>{figure?.code}</span>
-                <span className='tabular-nums whitespace-nowrap'>
-                  <span className='me-1 text-xs text-muted-foreground'>{t('vatReturn.reconcile.form')}</span>
-                  {format.money(row.report)}
-                </span>
-              </span>
-              <span className='tabular-nums whitespace-nowrap sm:text-end'>
-                <span className='me-1 text-xs text-muted-foreground'>{t('vatReturn.reconcile.ledger')}</span>
-                {format.money(row.ledger)}
-              </span>
-              <span
-                className={different ? 'font-semibold tabular-nums whitespace-nowrap text-destructive sm:text-end' : 'tabular-nums whitespace-nowrap text-muted-foreground sm:text-end'}
-              >
-                <span className='me-1 text-xs font-normal'>{t('vatReturn.reconcile.difference')}</span>
-                {different ? format.money(row.difference) : t('vatReturn.reconcile.match')}
-              </span>
-              <Link
-                to={`${ledger}?${ledgerQuery({ accounts: row.accountIds, from, to })}`}
-                className='inline-flex min-h-11 items-center text-sm font-medium underline-offset-4 hover:underline sm:justify-end'
-              >
-                {t('vatReturn.reconcile.view')}
-              </Link>
-            </li>
-          );
-        })}
-        <li
-          data-slot='vat-reconcile-row'
-          data-check='notDeducted'
-          className='grid grid-cols-1 gap-x-4 gap-y-1 p-3 text-sm sm:grid-cols-[minmax(0,1fr)_auto]'
-        >
-          <span className='flex min-w-0 flex-col'>
-            <span className='font-medium'>{t('vatReturn.reconcile.notDeducted')}</span>
-            <span className='text-xs text-muted-foreground'>{t('vatReturn.reconcile.notDeductedNote')}</span>
-          </span>
-          <span className='tabular-nums whitespace-nowrap sm:text-end'>{format.money(notDeducted)}</span>
-        </li>
-      </ul>
-    </section>
   );
 }
 
@@ -546,12 +463,7 @@ function VatReturnScreen(): ReactElement {
   return (
     <ReportPage
       title={t('vatReturn.title')}
-      description={t('vatReturn.description')}
       icon={FileCheck2Icon}
-      readings={['form', 'adjust', 'seal', 'carry'].map((term) => ({
-        term: t(`vatReturn.reading.${term}`),
-        meaning: t(`vatReturn.reading.${term}Meaning`),
-      }))}
       exporting={exporter.button}
       filterBar={<Parameters screen={screen} filed={filed} />}
       strip={strip}
@@ -603,8 +515,6 @@ function VatReturnScreen(): ReactElement {
                     <AlertTriangleIcon aria-hidden />
                     <AlertDescription>
                       {t(`vatReturn.warning.${WARNING_KEYS[w.code]}`, {
-                        difference: format.money(Number(w.metadata?.difference ?? 0)),
-                        check: t(`vatReturn.reconcile.${String((w.metadata?.check as string | undefined) ?? 'outputTax')}`),
                       })}
                     </AlertDescription>
                   </Alert>
@@ -628,11 +538,6 @@ function VatReturnScreen(): ReactElement {
                   screen.type(key === '37' ? '38' : '37', '');
                 }}
               />
-              <Reconciliation rows={shown.reconciliation} byKey={byKey} from={shown.from} to={shown.to} />
-              <section data-slot='vat-review' className='flex flex-col gap-1 rounded-lg border bg-muted/40 p-3 text-sm'>
-                <p className='font-medium'>{t('vatReturn.review.note')}</p>
-                <p className='text-muted-foreground'>{t('vatReturn.review.formula27')}</p>
-              </section>
               {canFinalize && !sealed ? (
                 <div className='flex flex-wrap items-center justify-between gap-3'>
                   <span className='text-sm text-muted-foreground'>

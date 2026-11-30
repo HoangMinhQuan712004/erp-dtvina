@@ -325,7 +325,6 @@ export async function profitabilitySource(
       money(t, 'income'),
       money(t, 'expense'),
       money(t, 'profit'),
-      column(t, 'margin', 'percent'),
     ],
     async *rows() {
       for (const row of result.rows)
@@ -339,7 +338,6 @@ export async function profitabilitySource(
             income: row.income,
             expense: row.expense,
             profit: row.profit,
-            margin: row.margin,
           },
         };
       yield {
@@ -349,9 +347,6 @@ export async function profitabilitySource(
           income: result.total.income,
           expense: result.total.expense,
           profit: result.total.profit,
-          margin: result.total.income
-            ? (result.total.profit / result.total.income) * 100
-            : null,
         },
       };
     },

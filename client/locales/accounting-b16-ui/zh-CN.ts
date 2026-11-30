@@ -4,17 +4,14 @@ export const financial = {
   balanceSheet: {
     menu: '资产负债表',
     title: '资产负债表',
-    description: '按科目树列示各期末的资产、负债和所有者权益。',
   },
   profitAndLoss: {
     menu: '损益表',
     title: '损益表',
-    description: '按科目树列示各期的收入、费用和利润。',
   },
   cashFlow: {
     menu: '现金流量表',
     title: '现金流量表',
-    description: '根据各科目的变动，列示经营、投资和筹资活动的现金流入流出。',
   },
   groups: { statements: '财务报表', tt99: '第99号通知' },
   filters: {
@@ -107,19 +104,6 @@ export const financial = {
     financing: '筹资现金',
     netChange: '现金净增减',
   },
-  reading: {
-    accumulatedTerm: '累计',
-    accumulatedMeaning: '每一列是从范围起点到该列末尾的数，而不是该列本期的数。',
-    periodsTerm: '期间列',
-    periodsMeaning: '周期把所选范围分成年、半年、季或月的列。',
-    provisionalTerm: '暂估损益',
-    provisionalMeaning: '尚未结转的本年利润，加入权益使资产负债表平衡。',
-    closingTerm: '结转分录',
-    closingMeaning:
-      '期末结账凭证把收入和费用结转到未分配利润。从本报表打开的总账会排除它们，数字才一致。',
-    cashTerm: '现金流',
-    cashMeaning: '根据非现金科目的变动推算，所以未分类的金额会表现为期末现金的差额。',
-  },
   message: {
     title: '提示',
     notClosedTitle: '上一会计年度尚未结账',
@@ -145,28 +129,20 @@ export const financial = {
     b01: {
       menu: 'B01 财务状况',
       title: 'B01-DN 财务状况表',
-      description: '按第99号通知格式列示的资产负债表：项目代码，以及年末和年初两列数。',
     },
     b02: {
       menu: 'B02 经营成果',
       title: 'B02-DN 经营成果表',
-      description: '按第99号通知格式列示本期的收入、费用和利润，并与上期对比。',
     },
     b03: {
       menu: 'B03 现金流量',
       title: 'B03-DN 现金流量表',
-      description: '按第99号通知格式列示本期现金流，可选间接法或直接法。',
     },
     item: '项目',
     code: '代码',
     codeShort: '代码 {{code}}',
     notes: '附注',
-    codeMeaning: '该项目在第99号通知报表格式中的编号。',
     notesMeaning: '解释该项目的附注编号（B09-DN）。',
-    checksTerm: '核对行',
-    checksMeaning: '数字之间的核对，说明报表能否报送；以警告形式显示在上方。',
-    costCenterTerm: '成本中心',
-    costCenterMeaning: '按成本中心筛选时，只统计带有该成本中心的分录。',
     closingYear: '年末',
     closingDay: '{{date}} 日末',
     openingYear: '年初',
@@ -174,8 +150,6 @@ export const financial = {
     thisPeriod: '本期',
     lastYear: '上年',
     lastPeriod: '上期',
-    howCalculated: '项目 {{code}} 的算法',
-    howTitle: '项目 {{code}} 按下列方式计算',
     summary: {
       b01: { ms_280: '资产总计', ms_440: '资本总计' },
       b02: {
@@ -190,42 +164,6 @@ export const financial = {
         ms_40: '筹资现金',
         ms_70: '期末现金',
       },
-    },
-    review: {
-      b01: '这些数字需总会计师在报送前复核。附注列为空，因为 B09-DN 尚未制作。',
-      b02: '这些数字需总会计师在报送前复核。附注列为空，因为 B09-DN 尚未制作。',
-      b03: '这些数字需总会计师在报送前复核。附注列为空，因为 B09-DN 尚未制作。',
-    },
-  },
-  check: {
-    alsoBefore: '同一笔金额在 {{date}} 也相差 {{amount}}。',
-    account: '{{account}}：{{side}}方余额 {{amount}}',
-    check_balance: {
-      title: '资产负债表不平衡',
-      positive: '资产总计比资本总计多 {{amount}}。通常是临时科目仍有余额。',
-      negative: '资本总计比资产总计多 {{amount}}。通常是临时科目仍有余额。',
-      advice: '处理下列临时科目的余额，然后重新运行报表。',
-    },
-    check_pl: {
-      title: 'B01 的利润与 B02 不一致',
-      positive: 'B01 的未分配利润比 B02 多 {{amount}}。',
-      negative: 'B01 的未分配利润比 B02 少 {{amount}}。',
-      advice: '查看本年的结转和调整分录。',
-    },
-    check_cash: {
-      title: 'B03 的现金与 B01 不一致',
-      positive: 'B03 的期末现金比 B01 多 {{amount}}。',
-      negative: 'B03 的期末现金比 B01 少 {{amount}}。',
-      advice: '查看未分类的现金流，以及没有分组的现金科目。',
-    },
-    cash_unclassified: {
-      title: '未分类的现金流',
-      text: '有 {{amount}} 的现金收付不属于 B03 的任何项目。凭证：',
-    },
-    unassigned: {
-      title: '没有第99号通知分组的科目',
-      text: '{{count}} 个科目有余额但没有分组，余额没有进入任何项目。',
-      open: '按 TT99 分组',
     },
   },
   runs: {

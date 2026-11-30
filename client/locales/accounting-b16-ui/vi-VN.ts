@@ -4,20 +4,14 @@ export const financial = {
   balanceSheet: {
     menu: 'Bảng cân đối kế toán',
     title: 'Bảng cân đối kế toán',
-    description:
-      'Tài sản, nợ phải trả và vốn chủ sở hữu theo cây tài khoản, tại ngày cuối của từng kỳ.',
   },
   profitAndLoss: {
     menu: 'Lãi lỗ',
     title: 'Báo cáo lãi lỗ',
-    description:
-      'Doanh thu và chi phí theo cây tài khoản, lợi nhuận của từng kỳ.',
   },
   cashFlow: {
     menu: 'Lưu chuyển tiền tệ',
     title: 'Báo cáo lưu chuyển tiền tệ',
-    description:
-      'Tiền vào, tiền ra theo hoạt động kinh doanh, đầu tư và tài chính, từ biến động của các tài khoản.',
   },
   groups: { statements: 'Báo cáo tài chính', tt99: 'Thông tư 99' },
   filters: {
@@ -122,23 +116,6 @@ export const financial = {
     financing: 'Tiền từ tài chính',
     netChange: 'Tiền tăng giảm thuần',
   },
-  reading: {
-    accumulatedTerm: 'Cộng dồn',
-    accumulatedMeaning:
-      'Mỗi cột là số từ đầu kỳ đến cuối cột đó, không phải riêng kỳ của cột.',
-    periodsTerm: 'Cột kỳ',
-    periodsMeaning:
-      'Chu kỳ chia khoảng đã chọn thành các cột năm, nửa năm, quý hoặc tháng.',
-    provisionalTerm: 'Lãi lỗ tạm tính',
-    provisionalMeaning:
-      'Lợi nhuận của năm chưa kết chuyển, cộng vào vốn để bảng cân đối khớp.',
-    closingTerm: 'Bút toán kết chuyển',
-    closingMeaning:
-      'Chứng từ đóng kỳ đưa doanh thu và chi phí về lợi nhuận giữ lại. Mở sổ cái từ báo cáo này thì bỏ chúng đi để số khớp.',
-    cashTerm: 'Dòng tiền',
-    cashMeaning:
-      'Tính từ biến động của các tài khoản không phải tiền, nên một khoản chưa phân loại sẽ lệch cuối kỳ.',
-  },
   message: {
     title: 'Lưu ý',
     notClosedTitle: 'Năm tài chính trước chưa được đóng',
@@ -167,33 +144,20 @@ export const financial = {
     b01: {
       menu: 'B01 Tình hình tài chính',
       title: 'B01-DN Báo cáo tình hình tài chính',
-      description:
-        'Bảng cân đối kế toán theo mẫu Thông tư 99: mã số, hai cột số đầu năm và cuối năm.',
     },
     b02: {
       menu: 'B02 Kết quả kinh doanh',
       title: 'B02-DN Báo cáo kết quả hoạt động kinh doanh',
-      description:
-        'Doanh thu, chi phí và lợi nhuận của kỳ theo mẫu Thông tư 99, so với kỳ trước.',
     },
     b03: {
       menu: 'B03 Lưu chuyển tiền tệ',
       title: 'B03-DN Báo cáo lưu chuyển tiền tệ',
-      description:
-        'Dòng tiền của kỳ theo mẫu Thông tư 99, theo phương pháp gián tiếp hoặc trực tiếp.',
     },
     item: 'Chỉ tiêu',
     code: 'Mã số',
     codeShort: 'Mã {{code}}',
     notes: 'Thuyết minh',
-    codeMeaning: 'Số thứ tự của chỉ tiêu trên mẫu báo cáo của Thông tư 99.',
     notesMeaning: 'Số của mục thuyết minh giải thích chỉ tiêu (B09-DN).',
-    checksTerm: 'Dòng kiểm',
-    checksMeaning:
-      'Các phép đối chiếu giữa số liệu để biết báo cáo có thể nộp được chưa; chúng hiện thành cảnh báo phía trên.',
-    costCenterTerm: 'Trung tâm chi phí',
-    costCenterMeaning:
-      'Lọc theo trung tâm chi phí thì chỉ tính các bút toán gắn trung tâm đó.',
     closingYear: 'Cuối năm',
     closingDay: 'Cuối ngày {{date}}',
     openingYear: 'Đầu năm',
@@ -201,8 +165,6 @@ export const financial = {
     thisPeriod: 'Kỳ này',
     lastYear: 'Năm trước',
     lastPeriod: 'Kỳ trước',
-    howCalculated: 'Cách tính chỉ tiêu {{code}}',
-    howTitle: 'Chỉ tiêu {{code}} được tính như sau',
     summary: {
       b01: { ms_280: 'Tổng tài sản', ms_440: 'Tổng nguồn vốn' },
       b02: {
@@ -217,46 +179,6 @@ export const financial = {
         ms_40: 'Tiền từ tài chính',
         ms_70: 'Tiền cuối kỳ',
       },
-    },
-    review: {
-      b01: 'Số liệu cần kế toán trưởng soát trước khi nộp. Cột thuyết minh để trống vì B09-DN chưa có.',
-      b02: 'Số liệu cần kế toán trưởng soát trước khi nộp. Cột thuyết minh để trống vì B09-DN chưa có.',
-      b03: 'Số liệu cần kế toán trưởng soát trước khi nộp. Cột thuyết minh để trống vì B09-DN chưa có.',
-    },
-  },
-  check: {
-    alsoBefore: 'Cùng khoản này cũng lệch {{amount}} tại {{date}}.',
-    account: '{{account}}: còn dư {{amount}} bên {{side}}',
-    check_balance: {
-      title: 'Bảng cân đối không cân',
-      positive:
-        'Tổng tài sản lớn hơn tổng nguồn vốn {{amount}}. Thường do tài khoản tạm còn số dư.',
-      negative:
-        'Tổng nguồn vốn lớn hơn tổng tài sản {{amount}}. Thường do tài khoản tạm còn số dư.',
-      advice:
-        'Xử lý số dư tài khoản tạm (xem bên dưới), rồi chạy lại báo cáo.',
-    },
-    check_pl: {
-      title: 'Lợi nhuận trên B01 khác B02',
-      positive: 'Lợi nhuận chưa phân phối trên B01 lớn hơn B02 {{amount}}.',
-      negative: 'Lợi nhuận chưa phân phối trên B01 nhỏ hơn B02 {{amount}}.',
-      advice: 'Xem các bút toán kết chuyển và điều chỉnh của năm.',
-    },
-    check_cash: {
-      title: 'Tiền trên B03 khác tiền trên B01',
-      positive: 'Tiền cuối kỳ trên B03 lớn hơn B01 {{amount}}.',
-      negative: 'Tiền cuối kỳ trên B03 nhỏ hơn B01 {{amount}}.',
-      advice:
-        'Xem các khoản tiền chưa phân loại và tài khoản tiền chưa được gán nhóm.',
-    },
-    cash_unclassified: {
-      title: 'Dòng tiền chưa phân loại',
-      text: '{{amount}} tiền vào hoặc ra chưa thuộc chỉ tiêu nào của B03. Các chứng từ:',
-    },
-    unassigned: {
-      title: 'Tài khoản chưa có nhóm theo Thông tư 99',
-      text: '{{count}} tài khoản có số dư nhưng chưa có nhóm, nên số dư không vào chỉ tiêu nào.',
-      open: 'Gán nhóm theo TT99',
     },
   },
   runs: {

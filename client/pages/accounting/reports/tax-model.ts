@@ -48,8 +48,6 @@ export interface TaxStatementRow {
   readonly billNo: string | null;
   readonly billDate: string | null;
   readonly isReturn: boolean;
-  /** A cancelled invoice (listed with the "Đã huỷ" chip on): it is in no figure. */
-  readonly cancelled?: boolean;
   readonly rate: number | null;
   readonly taxable: number;
   readonly tax: number;
@@ -86,8 +84,6 @@ export interface TaxFilters extends DimensionFilters {
   readonly to: string;
   readonly parties: readonly string[];
   readonly costCenters: readonly string[];
-  /** List the cancelled invoices too (they are marked and counted in no figure). */
-  readonly showCancelled: boolean;
   /** Only these rate groups (the 01/GTGT opens the groups of an indicator); empty lists every group. */
   readonly groups: readonly RateGroup[];
   /** Purchase: only the lines whose tax may be deducted (the 01/GTGT opens [25] with it). */
@@ -147,7 +143,6 @@ export function readTaxFilters(
     to: to && DAY.test(to) ? to : month.to,
     parties: list(params.get('parties')),
     costCenters: list(params.get('costCenters')),
-    showCancelled: params.get('showCancelled') === '1',
     deductibleOnly: params.get('deductibleOnly') === '1',
     groups: list(params.get('groups')).filter((name): name is RateGroup =>
       RATE_GROUP_NAMES.includes(name as RateGroup),
@@ -165,7 +160,6 @@ export function taxQuery(filters: TaxFilters): Record<string, string> {
     ...(filters.costCenters.length
       ? { costCenters: filters.costCenters.join(',') }
       : {}),
-    ...(filters.showCancelled ? { showCancelled: 'true' } : {}),
     ...(filters.deductibleOnly && filters.kind === 'purchase'
       ? { deductibleOnly: 'true' }
       : {}),
@@ -187,7 +181,7 @@ export function taxExportFilters(
       isDimensionFilterName(name)
     )
       out[name] = value.split(',').filter(Boolean);
-    else if (name === 'showCancelled' || name === 'deductibleOnly')
+    else if (name === 'deductibleOnly')
       out[name] = value === 'true';
     else out[name] = value;
   }

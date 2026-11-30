@@ -212,12 +212,7 @@ export function BankReconciliationReportPage(): ReactElement {
   return (
     <ReportPage
       title={t('accountingBank.report.title')}
-      description={t('accountingBank.report.description')}
       icon={Landmark}
-      readings={['calculated', 'unreflected'].map((term) => ({
-        term: t(`accountingBank.report.reading.${term}`),
-        meaning: t(`accountingBank.report.reading.${term}Meaning`),
-      }))}
       exporting={exporter.button}
       filterBar={
         <ReportToolbar

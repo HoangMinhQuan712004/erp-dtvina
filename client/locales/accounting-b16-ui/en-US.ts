@@ -4,19 +4,14 @@ export const financial = {
   balanceSheet: {
     menu: 'Balance Sheet',
     title: 'Balance Sheet',
-    description:
-      'Assets, liabilities and equity by account tree, as at the last day of each period.',
   },
   profitAndLoss: {
     menu: 'Profit and Loss',
     title: 'Profit and Loss',
-    description: 'Income and expenses by account tree, the profit of each period.',
   },
   cashFlow: {
     menu: 'Cash Flow',
     title: 'Cash Flow',
-    description:
-      'Cash in and out of operations, investing and financing, worked out from the movement of the accounts.',
   },
   groups: { statements: 'Financial statements', tt99: 'Circular 99' },
   filters: {
@@ -117,23 +112,6 @@ export const financial = {
     financing: 'Cash from financing',
     netChange: 'Net change in cash',
   },
-  reading: {
-    accumulatedTerm: 'Accumulated',
-    accumulatedMeaning:
-      'Each column is the figure from the start of the range to the end of that column, not the column’s own period.',
-    periodsTerm: 'Period columns',
-    periodsMeaning:
-      'The periodicity cuts the chosen range into year, half-year, quarter or month columns.',
-    provisionalTerm: 'Provisional profit / loss',
-    provisionalMeaning:
-      'The year’s profit that has not been closed, added to equity so the balance sheet agrees.',
-    closingTerm: 'Closing entries',
-    closingMeaning:
-      'The period closing voucher moves income and expenses to retained earnings. A ledger opened from this report leaves them out so the figures agree.',
-    cashTerm: 'Cash flow',
-    cashMeaning:
-      'Worked out from the movement of the non-cash accounts, so an unclassified amount shows as a difference in closing cash.',
-  },
   message: {
     title: 'Note',
     notClosedTitle: 'The previous fiscal year is not closed',
@@ -162,33 +140,20 @@ export const financial = {
     b01: {
       menu: 'B01 Financial position',
       title: 'B01-DN Statement of financial position',
-      description:
-        'The balance sheet in the form of Circular 99: item codes and two columns, end and start of the year.',
     },
     b02: {
       menu: 'B02 Business results',
       title: 'B02-DN Statement of business results',
-      description:
-        'Income, expenses and profit of the period in the form of Circular 99, against the previous period.',
     },
     b03: {
       menu: 'B03 Cash flows',
       title: 'B03-DN Statement of cash flows',
-      description:
-        'The cash flows of the period in the form of Circular 99, by the indirect or the direct method.',
     },
     item: 'Item',
     code: 'Code',
     codeShort: 'Code {{code}}',
     notes: 'Notes',
-    codeMeaning: 'The number of the item on the form of Circular 99.',
     notesMeaning: 'The number of the note that explains the item (B09-DN).',
-    checksTerm: 'Check lines',
-    checksMeaning:
-      'Comparisons between figures that tell whether the statement can be filed; they show as warnings above it.',
-    costCenterTerm: 'Cost center',
-    costCenterMeaning:
-      'Filtering by a cost center counts only the entries tagged with it.',
     closingYear: 'End of year',
     closingDay: 'End of {{date}}',
     openingYear: 'Start of year',
@@ -196,8 +161,6 @@ export const financial = {
     thisPeriod: 'This period',
     lastYear: 'Last year',
     lastPeriod: 'Last period',
-    howCalculated: 'How item {{code}} is worked out',
-    howTitle: 'Item {{code}} is worked out as follows',
     summary: {
       b01: { ms_280: 'Total assets', ms_440: 'Total capital' },
       b02: {
@@ -212,45 +175,6 @@ export const financial = {
         ms_40: 'Cash from financing',
         ms_70: 'Closing cash',
       },
-    },
-    review: {
-      b01: 'These figures need the chief accountant’s review before filing. The notes column is empty because B09-DN does not exist yet.',
-      b02: 'These figures need the chief accountant’s review before filing. The notes column is empty because B09-DN does not exist yet.',
-      b03: 'These figures need the chief accountant’s review before filing. The notes column is empty because B09-DN does not exist yet.',
-    },
-  },
-  check: {
-    alsoBefore: 'The same amount was also out by {{amount}} on {{date}}.',
-    account: '{{account}}: {{amount}} {{side}} balance left',
-    check_balance: {
-      title: 'The balance sheet does not balance',
-      positive:
-        'Total assets exceed total capital by {{amount}}. Usually a temporary account still holds a balance.',
-      negative:
-        'Total capital exceeds total assets by {{amount}}. Usually a temporary account still holds a balance.',
-      advice: 'Clear the temporary account balances (listed below), then run the report again.',
-    },
-    check_pl: {
-      title: 'Profit on B01 differs from B02',
-      positive: 'Undistributed profit on B01 is {{amount}} more than on B02.',
-      negative: 'Undistributed profit on B01 is {{amount}} less than on B02.',
-      advice: 'Look at the closing and adjusting entries of the year.',
-    },
-    check_cash: {
-      title: 'Cash on B03 differs from cash on B01',
-      positive: 'Closing cash on B03 is {{amount}} more than on B01.',
-      negative: 'Closing cash on B03 is {{amount}} less than on B01.',
-      advice:
-        'Look at the unclassified cash flows and at cash accounts that have no group.',
-    },
-    cash_unclassified: {
-      title: 'Unclassified cash flows',
-      text: '{{amount}} of cash in or out belongs to no item of B03. The vouchers:',
-    },
-    unassigned: {
-      title: 'Accounts with no Circular 99 group',
-      text: '{{count}} accounts have a balance but no group, so the balance lands in no item.',
-      open: 'Assign the TT99 groups',
     },
   },
   runs: {

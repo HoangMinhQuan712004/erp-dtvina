@@ -22,7 +22,6 @@ interface Row {
   readonly income: number;
   readonly expense: number;
   readonly profit: number;
-  readonly margin: number | null;
 }
 
 interface Result {
@@ -33,7 +32,7 @@ interface Result {
 }
 
 /**
- * R14, "Khả năng sinh lời" (ERPNext `profitability_analysis`): income, expense, profit and margin for each cost centre or project (or
+ * R14, "Khả năng sinh lời" (ERPNext `profitability_analysis`): income, expense and profit for each cost centre or project (or
  * dimension), the tree rolled up to its parent. Lines with no value are their own row, so the total agrees with the profit of B02.
  */
 export function ProfitabilityPage(): ReactElement {
@@ -96,14 +95,6 @@ export function ProfitabilityPage(): ReactElement {
         <span className={row.profit < 0 ? 'text-destructive' : undefined}>{format.money(row.profit)}</span>
       ),
     },
-    {
-      key: 'margin',
-      header: t('analysis.profitability.margin'),
-      align: 'end',
-      sort: (row) => row.margin,
-      total: result && result.total.income ? `${format.money((result.total.profit / result.total.income) * 100)}%` : '',
-      cell: (row) => (row.margin === null ? t('analysis.none') : `${format.money(row.margin)}%`),
-    },
   ];
 
   const secondary: ReportFilter[] = [
@@ -135,12 +126,7 @@ export function ProfitabilityPage(): ReactElement {
   return (
     <ReportPage
       title={t('analysis.profitability.title')}
-      description={t('analysis.profitability.description')}
       icon={TrendingUpIcon}
-      readings={['profit', 'margin', 'noDimension'].map((term) => ({
-        term: t(`analysis.profitability.reading.${term}`),
-        meaning: t(`analysis.profitability.reading.${term}Meaning`),
-      }))}
       exporting={exporter.button}
       filterBar={
         <ReportToolbar

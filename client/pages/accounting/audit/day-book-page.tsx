@@ -345,12 +345,7 @@ export function DayBookPage(): ReactElement {
   return (
     <ReportPage
       title={t('auditBooks.dayBook.title')}
-      description={t('auditBooks.dayBook.description')}
       icon={BookCheckIcon}
-      readings={['voucher', 'reversal', 'order'].map((term) => ({
-        term: t(`auditBooks.reading.${term}`),
-        meaning: t(`auditBooks.reading.${term}Meaning`),
-      }))}
       exporting={exporter.button}
       filterBar={<DayToolbar filters={filters} update={update} clear={clear} immutable={read.immutable} />}
       strip={strip}

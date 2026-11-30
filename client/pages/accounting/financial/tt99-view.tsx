@@ -1,6 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef, Row } from '@tanstack/react-table';
-import { AlertTriangleIcon, ClipboardCheckIcon } from 'lucide-react';
 import { useCallback, useMemo, type ReactElement, type ReactNode } from 'react';
 import { Link, useResolvedPath } from 'react-router';
 import { cn } from 'cn';
@@ -10,12 +9,6 @@ import {
   type ReportFormat,
 } from '#components/accounting-report/format';
 import { DataTable } from '#components/data-table';
-import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '#components/ui/popover';
 import { dayText } from '#lib/day-text';
 
 import {
@@ -29,7 +22,7 @@ import type { FiscalYear } from './use-financial.js';
 
 export type Tt99Kind = 'b01' | 'b02' | 'b03';
 
-/** The rows that are checks of the statement, not lines of the form: they are drawn as warnings above it. */
+/** The rows that are checks of the engine, not lines of the form: they are left out of the table (ERPNext draws no warning boxes above a statement). */
 const CHECK_CODES: ReadonlySet<string> = new Set([
   'check_balance',
   'check_pl',
@@ -38,11 +31,6 @@ const CHECK_CODES: ReadonlySet<string> = new Set([
 ]);
 
 const MAX_LEDGER_ACCOUNTS = 120;
-
-const amountOf = (
-  row: TemplateRow,
-  column: EngineColumn | undefined,
-): number => (column ? (row.values[column.key] ?? 0) : 0);
 
 /** A figure of the form: a negative one in brackets when the template says so, a nought as a dash. */
 function formatFigure(
@@ -99,86 +87,6 @@ function useHeadings(
     }
     return out;
   }, [kind, result.columns, years, t]);
-}
-
-/** "Cách tính" of a calculated line: the formula in the form's own numbers and each part, a link to the line it is. */
-function Calculation({
-  row,
-  rows,
-  column,
-  text,
-}: {
-  readonly row: TemplateRow;
-  readonly rows: readonly TemplateRow[];
-  readonly column: EngineColumn;
-  readonly text: ReactNode;
-}): ReactElement {
-  const { t } = useTranslation();
-  const format = useReportFormat();
-  const parts = (row.drill?.parts as string[] | undefined) ?? [];
-  const byCode = new Map(rows.map((item) => [item.referenceCode, item]));
-  const nameOf = (code: string): string => {
-    const item = byCode.get(code);
-    return item?.indicator ? `[${item.indicator}]` : code.replace(/^ms_/u, '[') + (code.startsWith('ms_') ? ']' : '');
-  };
-  const formula = textOf(row.drill?.formula ?? row.formula).replace(
-    /ms_([0-9a-z]+)/gu,
-    '[$1]',
-  );
-  return (
-    <Popover>
-      <PopoverTrigger
-        render={
-          <button
-            type='button'
-            data-slot='calculation-trigger'
-            className='-mx-1 inline-flex min-h-8 items-center rounded-sm px-1 underline decoration-dotted underline-offset-4 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-end'
-            aria-label={t('financial.tt99.howCalculated', {
-              code: row.indicator ?? '',
-            })}
-          />
-        }
-      >
-        {text}
-      </PopoverTrigger>
-      <PopoverContent
-        align='end'
-        data-slot='calculation-box'
-        className='w-[min(24rem,calc(100vw-2rem))] text-sm'
-      >
-        <p className='font-medium'>
-          {t('financial.tt99.howTitle', { code: row.indicator ?? '' })}
-        </p>
-        <p className='mt-1 text-muted-foreground tabular-nums'>{formula}</p>
-        <ul className='mt-3 grid gap-1'>
-          {parts.map((code) => {
-            const item = byCode.get(code);
-            return (
-              <li key={code} className='flex items-baseline justify-between gap-3'>
-                <button
-                  type='button'
-                  className='min-h-8 text-left underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11'
-                  onClick={() => {
-                    const target = document.querySelector<HTMLElement>(
-                      `[data-code="${code}"]`,
-                    );
-                    target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-                    target?.focus({ preventScroll: true });
-                  }}
-                >
-                  <span className='tabular-nums'>{nameOf(code)}</span>{' '}
-                  <span className='text-muted-foreground'>{item?.label ?? ''}</span>
-                </button>
-                <span className='tabular-nums'>
-                  {item ? format.money(item.values[column.key] ?? 0) : ''}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      </PopoverContent>
-    </Popover>
-  );
 }
 
 /** A line's name without its form numbering ("5. ") and the formula it ends with ("(20 = 10 - 11)", "{30 = 20 + 21}", "(a + b - c)"). */
@@ -247,7 +155,6 @@ export function Tt99Table({
     );
     return plain ? grossNetRows(own) : own;
   }, [result.rows, plain]);
-  const all = result.rows;
 
   const ledgerLink = useCallback(
     (row: TemplateRow, column: EngineColumn): string | null => {
@@ -361,8 +268,6 @@ export function Tt99Table({
                 {formatFigure(item.values[column.key], format, style)}
               </span>
             );
-            if (item.drill?.screen === 'calculation')
-              return <Calculation row={item} rows={all} column={column} text={text} />;
             const href = ledgerLink(item, column);
             return href && (item.values[column.key] ?? 0) !== 0 ? (
               <Link
@@ -380,7 +285,7 @@ export function Tt99Table({
       },
     );
     return [label, ...(plain ? [] : [code]), ...figures];
-  }, [t, result.columns, headings, kind, format, style, all, ledgerLink, plain]);
+  }, [t, result.columns, headings, kind, format, style, ledgerLink, plain]);
 
   const renderCard = useCallback(
     (tableRow: Row<TemplateRow>): ReactNode => {
@@ -431,9 +336,7 @@ export function Tt99Table({
                 <span className='text-xs text-muted-foreground'>
                   {heading?.title} <span className='whitespace-nowrap'>{heading?.sub}</span>
                 </span>
-                {item.drill?.screen === 'calculation' ? (
-                  <Calculation row={item} rows={all} column={column} text={text} />
-                ) : href && (item.values[column.key] ?? 0) !== 0 ? (
+                {href && (item.values[column.key] ?? 0) !== 0 ? (
                   <Link
                     to={href}
                     className='inline-flex min-h-11 items-center underline-offset-4 hover:underline'
@@ -449,7 +352,7 @@ export function Tt99Table({
         </div>
       );
     },
-    [result.columns, headings, ledgerLink, format, style, all, t, plain],
+    [result.columns, headings, ledgerLink, format, style, t, plain],
   );
 
   return (
@@ -469,204 +372,6 @@ export function Tt99Table({
         })}
       />
     </div>
-  );
-}
-
-/**
- * What the checks of the template found, said in words: B01 does not balance because an account still holds a balance, the
- * statement of results disagrees with the balance sheet, the cash of B03 does not agree with the cash accounts, accounts
- * with a balance have no TT99 group, and the cash flows no rule could place ("Chưa phân loại", with the vouchers).
- * Every account named is a link to its ledger; nothing here stops the report, it says why it cannot be filed as it is.
- */
-export function Tt99Checks({
-  result,
-  assignPath,
-  base,
-}: {
-  readonly result: TemplateResult;
-  readonly assignPath: string | null;
-  readonly base?: string;
-}): ReactElement | null {
-  const { t } = useTranslation();
-  const format = useReportFormat();
-  const here = useResolvedPath('.').pathname;
-  const sibling = (name: string): string =>
-    base ? `${base}/${name}` : here.replace(/\/[^/]+\/?$/u, `/${name}`);
-  const main = result.columns.find((column) => column.role === 'main') ?? result.columns[0];
-  const checks = result.rows.filter(
-    (row) => row.warning && CHECK_CODES.has(row.referenceCode) && row.referenceCode !== 'cash_unclassified',
-  );
-  const unclassified = result.rows.find(
-    (row) => row.referenceCode === 'cash_unclassified',
-  );
-  const ledgerOf = (account: string, to: string): string =>
-    `${sibling('general-ledger')}?${ledgerQuery({
-      accounts: [account],
-      from: main?.from ?? to,
-      to,
-    })}`;
-  const temporary = result.warnings.find(
-    (warning) => warning.code === 'ACCOUNTING_REPORT_TEMPORARY_ACCOUNT_BALANCE',
-  );
-  const unassigned = result.warnings.find(
-    (warning) => warning.code === 'ACCOUNTING_REPORT_UNASSIGNED_ACCOUNTS',
-  );
-  const details = unclassified && main ? (unclassified.details?.[main.key] ?? []) : [];
-  const unclassifiedAmount = unclassified && main ? amountOf(unclassified, main) : 0;
-  const shows =
-    checks.length > 0 ||
-    Boolean(unassigned?.accounts.length) ||
-    (unclassified !== undefined && unclassifiedAmount !== 0);
-  if (!shows || !main) return null;
-  return (
-    <div data-slot='tt99-checks' className='flex min-w-0 flex-col gap-3'>
-      {checks.map((row) => {
-        const amount = amountOf(row, main);
-        const compare = result.columns.find((column) => column.role !== 'main');
-        const before = compare ? amountOf(row, compare) : 0;
-        const accounts =
-          row.referenceCode === 'check_balance' ? (temporary?.accounts ?? []) : [];
-        return (
-          <Alert
-            key={row.referenceCode}
-            variant='destructive'
-            data-slot='tt99-check'
-            data-check={row.referenceCode}
-          >
-            <AlertTriangleIcon aria-hidden />
-            <AlertTitle>{t(`financial.check.${row.referenceCode}.title`)}</AlertTitle>
-            <AlertDescription className='flex flex-col gap-2 text-foreground'>
-              <span>
-                {t(
-                  `financial.check.${row.referenceCode}.${amount > 0 ? 'positive' : 'negative'}`,
-                  { amount: format.money(Math.abs(amount)) },
-                )}
-                {before !== 0 && compare
-                  ? ` ${t('financial.check.alsoBefore', {
-                      amount: format.money(Math.abs(before)),
-                      date: dayText(compare.to),
-                    })}`
-                  : ''}
-              </span>
-              {accounts.length ? (
-                <ul className='grid gap-1'>
-                  {accounts.map((account) => (
-                    <li key={account.id}>
-                      <Link
-                        to={ledgerOf(account.id, main.to)}
-                        className='inline-flex min-h-8 items-center underline underline-offset-4 pointer-coarse:min-h-11'
-                      >
-                        {t('financial.check.account', {
-                          account: [account.number, account.name].filter(Boolean).join(' '),
-                          amount: format.money(Math.abs(account.amount)),
-                          side: t(
-                            account.amount < 0
-                              ? 'accountingReports.credit'
-                              : 'accountingReports.debit',
-                          ),
-                        })}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-              <span className='text-muted-foreground'>
-                {t(`financial.check.${row.referenceCode}.advice`)}
-              </span>
-            </AlertDescription>
-          </Alert>
-        );
-      })}
-      {unclassified && unclassifiedAmount !== 0 ? (
-        <Alert variant='destructive' data-slot='tt99-unclassified'>
-          <AlertTriangleIcon aria-hidden />
-          <AlertTitle>{t('financial.check.cash_unclassified.title')}</AlertTitle>
-          <AlertDescription className='flex flex-col gap-2 text-foreground'>
-            <span>
-              {t('financial.check.cash_unclassified.text', {
-                amount: format.money(Math.abs(unclassifiedAmount)),
-              })}
-            </span>
-            {details.length ? (
-              <ul className='grid gap-1'>
-                {details.map((detail, index) => (
-                  <li key={`${detail.id ?? index}`}>
-                    {detail.id ? (
-                      <Link
-                        to={`${sibling('general-ledger')}?${new URLSearchParams({
-                          from: main.from,
-                          to: main.to,
-                          voucher: detail.id,
-                        })}`}
-                        className='inline-flex min-h-8 items-center underline underline-offset-4 pointer-coarse:min-h-11'
-                      >
-                        {detail.label} {format.money(detail.amount)}
-                      </Link>
-                    ) : (
-                      <span>
-                        {detail.label} {format.money(detail.amount)}
-                      </span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </AlertDescription>
-        </Alert>
-      ) : null}
-      {unassigned?.accounts.length ? (
-        <Alert data-slot='tt99-unassigned'>
-          <AlertTriangleIcon aria-hidden />
-          <AlertTitle>{t('financial.check.unassigned.title')}</AlertTitle>
-          <AlertDescription className='flex flex-col gap-2 text-foreground'>
-            <span>
-              {t('financial.check.unassigned.text', {
-                count: unassigned.accounts.length,
-              })}
-            </span>
-            <ul className='grid gap-1'>
-              {unassigned.accounts.map((account) => (
-                <li key={account.id}>
-                  <Link
-                    to={ledgerOf(account.id, main.to)}
-                    className='inline-flex min-h-8 items-center underline underline-offset-4 pointer-coarse:min-h-11'
-                  >
-                    {[account.number, account.name].filter(Boolean).join(' ')}{' '}
-                    {format.money(Math.abs(account.amount))}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-            {assignPath ? (
-              <Link
-                to={assignPath}
-                className='inline-flex min-h-8 items-center underline underline-offset-4 pointer-coarse:min-h-11'
-              >
-                {t('financial.check.unassigned.open')}
-              </Link>
-            ) : null}
-          </AlertDescription>
-        </Alert>
-      ) : null}
-    </div>
-  );
-}
-
-/** The line every statement of this module ends with: its figures are for the chief accountant to read before filing. */
-export function ReviewNote({
-  kind,
-}: {
-  readonly kind: Tt99Kind;
-}): ReactElement {
-  const { t } = useTranslation();
-  return (
-    <p
-      data-slot='review-note'
-      className='flex items-start gap-2 text-sm text-muted-foreground'
-    >
-      <ClipboardCheckIcon className='mt-0.5 size-4 shrink-0' aria-hidden />
-      <span>{t(`financial.tt99.review.${kind}`)}</span>
-    </p>
   );
 }
 

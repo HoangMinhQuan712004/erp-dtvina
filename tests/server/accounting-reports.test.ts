@@ -1165,7 +1165,7 @@ test('page numbers hold in a grouping and under a sort: the page by number is th
   }
 });
 
-test('the invoice list by VAT rate lists the cancelled invoices only on request, marked, and counts them in no figure', async ({
+test('the invoice list by VAT rate lists approved invoices only, as ERPNext Sales Register (docstatus 1)', async ({
   app,
   testApp,
 }) => {
@@ -1175,24 +1175,8 @@ test('the invoice list by VAT rate lists the cancelled invoices only on request,
     kind: 'sales',
     ...range,
   });
-  expect(plain.rows.some((row: Row) => row.cancelled)).toBe(false);
-  const all = await get(w.viewer, `${BASE}/taxStatement`, {
-    kind: 'sales',
-    ...range,
-    showCancelled: 'true',
-  });
-  // The cancelled S3 is a row now, marked; the amounts of the groups and of the whole are the same as without it.
-  const cancelled = all.rows.filter((row: Row) => row.cancelled);
-  expect(cancelled).toHaveLength(1);
-  expect(all.rows).toHaveLength(plain.rows.length + 1);
-  expect(all.total.taxable).toBe(plain.total.taxable);
-  expect(all.total.tax).toBe(plain.total.tax);
-  for (const group of all.groups as Row[]) {
-    const before = (plain.groups as Row[]).find(
-      (other) => other.group === group.group,
-    );
-    expect(group.taxable).toBe(before?.taxable ?? 0);
-  }
+  expect(plain.rows.length).toBeGreaterThan(0);
+  expect(plain.rows.some((row: Row) => row.cancelled !== undefined)).toBe(false);
 });
 
 test('the ageing builds its rows once for the same filters: the next page or age tab reads memory, a ledger write or the export builds again', async ({
@@ -1681,7 +1665,7 @@ test('the output of the summary of the parties, the profitability and the balanc
     ).bytes,
   );
   const profitLines = textOf(profit);
-  expect(profitLines[0]).toEqual(['Trung tâm chi phí', 'Income', 'Expense', 'Profit', 'Margin (%)']);
+  expect(profitLines[0]).toEqual(['Trung tâm chi phí', 'Income', 'Expense', 'Profit']);
   expect(profitLines[profitLines.length - 1]![0]).toBe('Total');
   readable(profitLines);
 
@@ -1692,7 +1676,7 @@ test('the output of the summary of the parties, the profitability and the balanc
           report: 'dimensionBalance',
           format: 'xlsx',
           includeIndentation: true,
-          filters: { ...wholeYear, dimension: 'costCenter', showZeroValues: true },
+          filters: { ...wholeYear, dimension: 'costCenter' },
         })
       ).bytes,
     ),

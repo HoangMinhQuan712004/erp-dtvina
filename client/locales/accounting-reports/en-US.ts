@@ -99,8 +99,6 @@ export const messages = {
     backToSummary: 'Back to the summary of all parties',
     emptyTitle: 'Nothing is owed',
     emptyText: 'Nothing is outstanding on {{date}} with these filters.',
-    whichReceivable: 'owed to you',
-    whichPayable: 'owed by you',
     cols: {
       type: 'Voucher type',
       group: 'Group',
@@ -159,23 +157,8 @@ export const messages = {
       showGlTitle: 'Compare with the ledger',
       showGl: 'Show the balance in the general ledger and the difference',
     },
-    reading: {
-      ageing: 'Age',
-      ageingMeaning:
-        'How many days a debt has been waiting, counted from its due date (or posting date, as chosen) to the report date. The older the debt, the harder it is to collect or the later the payment.',
-      outstanding: 'Still owed',
-      outstandingMeaning:
-        'What is left of an invoice: its amount, minus what was paid, minus returns and discounts.',
-      notDue: 'Not yet due',
-      notDueMeaning:
-        'The due day is after the report date, so the debt is not late yet. It has its own slice and is not counted in any age range.',
-      advance: 'Paid in advance',
-      advanceMeaning:
-        'Money received or paid before any invoice and not matched to one yet. It is shown beside the invoices, not taken off them.',
-    },
   },
   tax: {
-    showCancelled: 'Also list the cancelled invoices of the period, marked and counted in no figure',
     kind: 'Which invoices',
     sales: 'Sales (output)',
     purchase: 'Purchases (input)',
@@ -222,18 +205,6 @@ export const messages = {
       tax: 'VAT (VND)',
       gross: 'Total value (VND)',
     },
-    reading: {
-      vat: 'VAT',
-      vatMeaning:
-        'Value-added tax: the tax added to the price of goods and services. Sales carry output VAT you collect; purchases carry input VAT you may deduct.',
-      taxable: 'Sales before tax',
-      taxableMeaning: 'The amount of the invoice lines without the tax.',
-      groups: 'Rate groups',
-      groupsMeaning:
-        'Each invoice stands under the rate of its lines. An invoice with two rates appears under both, each time with its own part.',
-      return: 'Returns',
-      returnMeaning: 'A returned invoice shows as a negative amount in the period it was made.',
-    },
   },
   home: {
     failed: 'Could not load this.',
@@ -272,26 +243,6 @@ export const messages = {
         description: 'Enter what customers and suppliers owed when you started.',
       },
     },
-  },
-  reading: {
-    title: 'How to read this report',
-    debit: 'Debit',
-    debitMeaning:
-      'The left side of the books. For cash, stock and receivable accounts a debit adds; for payable and income accounts it takes away.',
-    credit: 'Credit',
-    creditMeaning:
-      'The right side of the books, the opposite of debit. Every entry has total debit equal to total credit.',
-    balance: 'Balance',
-    balanceMeaning:
-      'What is left after each line (debit minus credit). "Debit" or "Credit" beside the figure replaces a minus sign: a debit balance on a receivable account is what customers owe you.',
-    opening: 'Opening',
-    openingMeaning:
-      'The balance just before the start date: the result of every earlier entry.',
-    against: 'Counter account',
-    againstMeaning:
-      'The account on the other side of the same entry. Cash received from a customer: debit cash, counter account is receivable.',
-    due: 'Due',
-    dueMeaning: 'The day the invoice is due for payment; only invoice lines have one.',
   },
   reportNames: {
     report: 'Accounting report',
@@ -464,11 +415,5 @@ export const messages = {
     profitLossOnTitle: "Last year's profit or loss is added to the opening balance",
     profitLossOnText:
       'Revenue and expenses of earlier years are moved into the opening balance so the table balances. Turn it off to see the figures exactly as posted.',
-    openingMeaning:
-      'The balance just before the start date, split into a debit and a credit side.',
-    periodMeaning: 'The total debited and credited to the account in the range of days.',
-    balancedTerm: 'Warning mark',
-    balancedMeaning:
-      'If total debit differs from total credit for a pair of columns, that total cell has a warning mark: the books do not balance.',
   },
 } as const;

@@ -389,12 +389,7 @@ export function BudgetVariancePage(): ReactElement {
   return (
     <ReportPage
       title={t('accounting.budgetReport.title')}
-      description={t('accounting.budgetReport.description')}
       icon={Scale}
-      readings={(['variance', 'actual', 'budget'] as const).map((term) => ({
-        term: t(`accounting.budgetReport.readings.${term}`),
-        meaning: t(`accounting.budgetReport.readings.${term}Meaning`),
-      }))}
       exporting={exporter.button}
       filterBar={
         <ReportToolbar

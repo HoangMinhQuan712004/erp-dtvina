@@ -21,8 +21,6 @@ import {
 import { useAgingScreen } from './use-aging-screen.js';
 import { useReportPaging } from './use-report-paging.js';
 
-const READINGS = ['ageing', 'outstanding', 'notDue', 'advance'] as const;
-
 function AgingScreen({ kind }: { readonly kind: AgingKind }): ReactElement {
   const { t } = useTranslation();
   const format = useReportFormat();
@@ -67,18 +65,7 @@ function AgingScreen({ kind }: { readonly kind: AgingKind }): ReactElement {
   return (
     <ReportPage
       title={title}
-      description={t(`accountingReports.${key}.description`)}
       icon={HourglassIcon}
-      readings={READINGS.map((term) => ({
-        term: t(`accountingReports.aging.reading.${term}`),
-        meaning: t(`accountingReports.aging.reading.${term}Meaning`, {
-          which: t(
-            kind === 'receivable'
-              ? 'accountingReports.aging.whichReceivable'
-              : 'accountingReports.aging.whichPayable',
-          ),
-        }),
-      }))}
       exporting={exporter.button}
       filterBar={
         <AgingFilterBar

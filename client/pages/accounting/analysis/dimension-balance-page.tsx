@@ -4,7 +4,7 @@ import { useMemo, type ReactElement } from 'react';
 import { Link, useResolvedPath } from 'react-router';
 
 import { FilterChip, type ReportFilter } from '#components/accounting-report/filter-bar';
-import { ChipList, ChipPicker, SelectField, SwitchFilter } from '#components/accounting-report/filters';
+import { ChipList, ChipPicker, SelectField } from '#components/accounting-report/filters';
 import { useReportFormat } from '#components/accounting-report/format';
 import { ReportTable, type ReportColumn } from '#components/accounting-report/report-table';
 import { ReportPage, ReportState } from '#components/accounting-report/report-frame';
@@ -55,8 +55,6 @@ export function DimensionBalancePage(): ReactElement {
   const values = url.list('dimensionValues');
   const valuesKey = values.join(',');
   const level = url.text('accountLevel');
-  const showZero = url.flag('showZeroValues');
-  const flipSign = url.flag('flipSign');
   const chosen = choices.find((choice) => choice.value === dimension) ?? choices[0];
   const body = useMemo(
     () =>
@@ -66,11 +64,9 @@ export function DimensionBalancePage(): ReactElement {
             dimension,
             ...(valuesKey ? { dimensionValues: valuesKey.split(',') } : {}),
             ...(level ? { accountLevel: Number(level) } : {}),
-            ...(showZero ? { showZeroValues: true } : {}),
-            ...(flipSign ? { flipSign: true } : {}),
           }
         : null,
-    [fiscalYear, dimension, valuesKey, level, showZero, flipSign],
+    [fiscalYear, dimension, valuesKey, level],
   );
   const read = useFinancialRead<Result>('accounting/reports/dimensionBalance', body);
   const result = read.data;
@@ -104,7 +100,7 @@ export function DimensionBalancePage(): ReactElement {
         cell: (row) => {
           const value = row.values[column.key] ?? 0;
           if (!value) return '';
-          const text = format.money(flipSign ? value : value);
+          const text = format.money(value);
           if (row.isGroup) return text;
           return (
             <Link
@@ -128,7 +124,7 @@ export function DimensionBalancePage(): ReactElement {
       cell: (row) => <span className='font-semibold'>{row.total ? format.money(row.total) : ''}</span>,
     });
     return out;
-  }, [result, t, format, raw, chosen, flipSign, ledger, dimension]);
+  }, [result, t, format, raw, chosen, ledger, dimension]);
 
   const secondary: ReportFilter[] = [
     {
@@ -190,28 +186,6 @@ export function DimensionBalancePage(): ReactElement {
         />
       ),
     },
-    {
-      key: 'showZeroValues',
-      kind: 'switch',
-      toggle: { label: t('analysis.filters.zeroChip'), set: (value) => url.set({ showZeroValues: value }), value: showZero },
-      label: t('analysis.filters.zero'),
-      hint: t('analysis.filters.zeroHint'),
-      control: (
-        <SwitchFilter label={t('analysis.filters.zero')} checked={showZero} onChange={(value) => url.set({ showZeroValues: value })} />
-      ),
-      on: showZero,
-      chips: <FilterChip label='' text={t('analysis.filters.zeroChip')} onRemove={() => url.set({ showZeroValues: false })} />,
-    },
-    {
-      key: 'flipSign',
-      kind: 'switch',
-      toggle: { label: t('analysis.filters.flipChip'), set: (value) => url.set({ flipSign: value }), value: flipSign },
-      label: t('analysis.filters.flip'),
-      hint: t('analysis.filters.flipHint'),
-      control: <SwitchFilter label={t('analysis.filters.flip')} checked={flipSign} onChange={(value) => url.set({ flipSign: value })} />,
-      on: flipSign,
-      chips: <FilterChip label='' text={t('analysis.filters.flipChip')} onRemove={() => url.set({ flipSign: false })} />,
-    },
   ];
 
   // The ⋯ menu ("In", "Xuất"): an account tree with a column for each value of the dimension.
@@ -224,12 +198,7 @@ export function DimensionBalancePage(): ReactElement {
   return (
     <ReportPage
       title={t('analysis.dimensionBalance.title')}
-      description={t('analysis.dimensionBalance.description')}
       icon={Layers3Icon}
-      readings={['sign', 'columns', 'total'].map((term) => ({
-        term: t(`analysis.dimensionBalance.reading.${term}`),
-        meaning: t(`analysis.dimensionBalance.reading.${term}Meaning`),
-      }))}
       exporting={exporter.button}
       filterBar={
         <ReportToolbar
@@ -255,7 +224,7 @@ export function DimensionBalancePage(): ReactElement {
             </div>
           }
           filters={secondary}
-          filtered={Boolean(url.text('fiscalYear')) && url.text('fiscalYear') !== current?.id || dimension !== 'costCenter' || values.length > 0 || Boolean(level) || showZero || flipSign}
+          filtered={Boolean(url.text('fiscalYear')) && url.text('fiscalYear') !== current?.id || dimension !== 'costCenter' || values.length > 0 || Boolean(level)}
           onClear={url.clear}
         />
       }

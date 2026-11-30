@@ -2,10 +2,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { gunzipSync, gzipSync } from 'node:zlib';
 
 import {
-  GL,
   ReportError,
   costCentersWithChildren,
-  loadAccounts,
   money,
   rowsOf,
   str,
@@ -226,17 +224,6 @@ export interface VatIndicator {
   readonly source: 'computed' | 'manual' | 'previous' | 'derived';
 }
 
-export interface VatReconciliation {
-  readonly key: 'outputTax' | 'inputTax' | 'revenue';
-  readonly report: number;
-  readonly ledger: number;
-  readonly difference: number;
-  /** The account numbers, for the words. */
-  readonly accounts: readonly string[];
-  /** The account ids, for the link into the general ledger. */
-  readonly accountIds: readonly string[];
-}
-
 export interface VatWarning {
   readonly code: string;
   readonly metadata?: Record<string, unknown>;
@@ -253,15 +240,9 @@ export interface VatReturnResult {
   readonly indicators: readonly VatIndicator[];
   readonly sales: GroupFigures;
   readonly purchase: GroupFigures;
-  readonly reconciliation: readonly VatReconciliation[];
   /** What stops finalizing. */
   readonly blockers: readonly VatWarning[];
   readonly warnings: readonly VatWarning[];
-  /** The line "Số liệu cần kế toán trưởng soát trước khi nộp" (coordinator's decision 4): the figures the chief accountant checks. */
-  readonly review: {
-    readonly note: string;
-    readonly items: readonly { key: string; why: string }[];
-  };
   /** The same period and amendment finalized already. */
   readonly finalized: {
     readonly id: string;
@@ -411,44 +392,6 @@ function check(manual: VatManual | undefined): void {
   }
 }
 
-/** The ledger of the period for the accounts of the three checks: 33311, 133 and the revenue accounts, in one statement. */
-async function readLedger(ctx: ReportContext, from: string, to: string) {
-  const accounts = await loadAccounts(ctx);
-  const idsOf = (...prefixes: string[]): string[] =>
-    accounts
-      .filter(
-        (a) =>
-          !a.isGroup &&
-          a.number &&
-          prefixes.some((p) => a.number!.startsWith(p)),
-      )
-      .map((a) => a.id);
-  const output = idsOf('33311');
-  const input133 = idsOf('133');
-  const revenue = idsOf('511', '515', '711');
-  const all = [...output, ...input133, ...revenue];
-  const ledger = new Map<string, { debit: number; credit: number }>();
-  if (all.length) {
-    const lines = await rowsOf(
-      ctx
-        .knex(GL)
-        .select('account')
-        .sum({ debit: 'debit', credit: 'credit' })
-        .where('is_cancelled', false)
-        .whereIn('account', all)
-        .where('posting_date', '>=', from)
-        .where('posting_date', '<=', to)
-        .groupBy('account'),
-    );
-    for (const line of lines)
-      ledger.set(str(line.account), {
-        debit: sumOf(line.debit),
-        credit: sumOf(line.credit),
-      });
-  }
-  return { accounts, ledger, output, input133, revenue };
-}
-
 export async function computeVatReturn(
   ctx: ReportContext,
   input: VatInput,
@@ -463,14 +406,12 @@ export async function computeVatReturn(
   check(input.manual);
   const { from, to } = periodRange(input);
   const range = { from, to, costCenters: input.costCenters };
-  // Everything the return reads is asked at once: the two invoice sides, the ledger checks, and the returns already finalized.
-  const ledgerRead = readLedger(ctx, from, to);
-  const [sales, purchase, previousList, existing, book] = await Promise.all([
+  // Everything the return reads is asked at once: the two invoice sides and the returns already finalized.
+  const [sales, purchase, previousList, existing] = await Promise.all([
     taxGroups(ctx, { kind: 'sales', ...range }),
     taxGroups(ctx, { kind: 'purchase', ...range }),
     storedOf(ctx, previousPeriod(input)),
     storedOf(ctx, input),
-    ledgerRead,
   ]);
   const previous = previousList[0] ?? null;
   const entries = input.manual?.entries ?? {};
@@ -572,41 +513,6 @@ export async function computeVatReturn(
       'manual.entries.42',
     );
 
-  const { accounts, ledger, output, input133, revenue } = book;
-  const net2 = (ids: string[], side: 'credit' | 'debit'): number =>
-    money(
-      ids.reduce((s, id) => {
-        const l = ledger.get(id);
-        if (!l) return s;
-        return (
-          s + (side === 'credit' ? l.credit - l.debit : l.debit - l.credit)
-        );
-      }, 0),
-    );
-  const nameOf = (ids: string[]): string[] =>
-    accounts.filter((a) => ids.includes(a.id)).map((a) => a.number ?? a.id);
-  const reconcile = (
-    key: VatReconciliation['key'],
-    report: number,
-    ids: string[],
-    side: 'credit' | 'debit',
-  ): VatReconciliation => {
-    const book = net2(ids, side);
-    return {
-      key,
-      report,
-      ledger: book,
-      difference: money(report - book),
-      accounts: nameOf(ids),
-      accountIds: ids,
-    };
-  };
-  const reconciliation = [
-    reconcile('outputTax', value['35'], output, 'credit'),
-    reconcile('inputTax', value['25'], input133, 'debit'),
-    reconcile('revenue', value['34'], revenue, 'credit'),
-  ];
-
   const blockers: VatWarning[] = [];
   const warnings: VatWarning[] = [];
   const others = sales.groups.other.invoices + purchase.groups.other.invoices;
@@ -618,36 +524,8 @@ export async function computeVatReturn(
         purchase: purchase.groups.other.invoices,
       },
     });
-  if (!previous && entries['22'] === undefined)
-    warnings.push({ code: 'ACCOUNTING_VAT_RETURN_NO_PREVIOUS' });
   if (sales.groups.rate8.invoices)
     warnings.push({ code: 'ACCOUNTING_VAT_RETURN_RATE_8' });
-  for (const row of reconciliation)
-    if (row.difference !== 0)
-      warnings.push({
-        code: 'ACCOUNTING_VAT_RETURN_LEDGER_DIFFERENCE',
-        metadata: { check: row.key, difference: row.difference },
-      });
-
-  const review: VatReturnResult['review']['items'] = [
-    {
-      key: '27',
-      why: 'The formula [27] = [29] + [30] + [32] + [32a] - [32b] of the 2026 form is confirmed by one source only for [32b].',
-    },
-    ...indicators
-      .filter((i) => i.adjustment !== 0)
-      .map((i) => ({
-        key: i.key,
-        why: `Adjusted by ${i.adjustment}: ${i.reason}`,
-      })),
-    ...indicators
-      .filter((i) => i.source === 'manual' && i.value !== 0 && i.key !== '22')
-      .map((i) => ({ key: i.key, why: 'Typed by hand.' })),
-    ...(previous
-      ? []
-      : [{ key: '22', why: 'No locked return of the period before.' }]),
-  ];
-
   const same = existing.find((s) => s.amendment === input.amendment) ?? null;
   const baseRow =
     input.amendment > 0
@@ -676,13 +554,8 @@ export async function computeVatReturn(
     indicators,
     sales,
     purchase,
-    reconciliation,
     blockers,
     warnings,
-    review: {
-      note: 'Số liệu cần kế toán trưởng soát trước khi nộp',
-      items: review,
-    },
     finalized: same
       ? { id: same.id, at: same.createdAt, by: same.createdBy }
       : null,

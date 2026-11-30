@@ -61,7 +61,6 @@ export const budgetScreen = {
 export const budgetReport = {
   menu: 'Budget against actual',
   title: 'Budget against actual',
-  description: 'The budget, the actual spending and the variance of each cost centre, project or dimension, period by period.',
   groupTitle: 'Budget',
   filters: {
     fromYear: 'From year',
@@ -98,14 +97,6 @@ export const budgetReport = {
     budget: 'Budget',
     actual: 'Actual',
     summary: 'Bar chart of the budget and the actual of {{count}} periods, the sum of every row.',
-  },
-  readings: {
-    variance: 'Variance',
-    varianceMeaning: 'Budget less actual. A negative figure is spending over the budget.',
-    actual: 'Actual',
-    actualMeaning: 'Debit less credit of the account at that value in the months the budget covers. Press a figure to open the General Ledger.',
-    budget: 'Budget',
-    budgetMeaning: 'The periods of the approved budget, spread equally over the months.',
   },
   emptyTitle: 'No budget in this range',
   emptyText: 'Choose other years or make an approved budget for these years.',

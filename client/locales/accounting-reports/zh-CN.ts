@@ -95,8 +95,6 @@ export const messages = {
     backToSummary: '返回所有往来对象的汇总',
     emptyTitle: '没有欠款',
     emptyText: '在当前筛选下，{{date}} 没有未结清的款项。',
-    whichReceivable: '客户欠我们',
-    whichPayable: '我们欠供应商',
     cols: {
       type: '凭证类型',
       group: '分组',
@@ -155,22 +153,8 @@ export const messages = {
       showGlTitle: '与总账对照',
       showGl: '显示总账余额和差额',
     },
-    reading: {
-      ageing: '账龄',
-      ageingMeaning:
-        '一笔欠款已经多少天，从到期日（或按选择的记账日期）算到报表日期。欠得越久越难收，或付得越晚。',
-      outstanding: '欠款',
-      outstandingMeaning: '一张发票剩下的部分：发票金额减去已付，再减去退货和折让。',
-      notDue: '未到期',
-      notDueMeaning:
-        '到期日在报表日期之后，欠款还没有逾期。它在条形图上单独一段，不计入任何账龄段。',
-      advance: '预付',
-      advanceMeaning:
-        '在开发票之前已收或已付、还没有对应到任何发票的钱。它单独显示在发票旁边，不从发票中扣除。',
-    },
   },
   tax: {
-    showCancelled: '同时列出本期已作废的发票，有标记且不计入任何数字',
     kind: '发票类型',
     sales: '销项',
     purchase: '进项',
@@ -217,18 +201,6 @@ export const messages = {
       tax: '增值税（VND）',
       gross: '合计金额（VND）',
     },
-    reading: {
-      vat: '增值税',
-      vatMeaning:
-        '加在商品和服务价格上的税。销项发票有我们代收的销项税；进项发票有可以抵扣的进项税。',
-      taxable: '不含税销售额',
-      taxableMeaning: '发票各行的货款，不含税。',
-      groups: '税率分组',
-      groupsMeaning:
-        '每张发票归入其各行所适用税率的分组。有两个税率的发票会出现在两个分组，各占其中一部分。',
-      return: '退货',
-      returnMeaning: '退货发票在其开具的期间内显示为负数。',
-    },
   },
   home: {
     failed: '暂时无法加载。',
@@ -267,23 +239,6 @@ export const messages = {
         description: '录入开始使用账簿时客户和供应商的欠款。',
       },
     },
-  },
-  reading: {
-    title: '如何阅读此报表',
-    debit: '借',
-    debitMeaning:
-      '账簿的左侧。对现金、存货、应收类科目，借方表示增加；对应付、收入类科目，借方表示减少。',
-    credit: '贷',
-    creditMeaning: '账簿的右侧，与借方相反。每笔分录的借方合计都等于贷方合计。',
-    balance: '余额',
-    balanceMeaning:
-      '每行之后剩下的数额（借减贷）。数字旁写“借”或“贷”，代替负号：应收科目的借方余额就是客户欠我们的钱。',
-    opening: '期初',
-    openingMeaning: '开始日期之前一刻的余额：此前所有分录的结果。',
-    against: '对方科目',
-    againstMeaning: '同一笔分录另一侧的科目。收到客户款项：借记现金，对方科目是应收账款。',
-    due: '到期日',
-    dueMeaning: '发票应付款的到期日；只有发票的行才有。',
   },
   reportNames: {
     report: '会计报表',
@@ -454,10 +409,5 @@ export const messages = {
     profitLossOnTitle: '已把上年的盈亏计入期初余额',
     profitLossOnText:
       '往年的收入和费用已并入期初余额，使表平衡。若想按账面原样查看，请关闭它。',
-    openingMeaning: '开始日期之前一刻的余额，分为借方和贷方。',
-    periodMeaning: '日期范围内记入该科目借方和贷方的合计。',
-    balancedTerm: '警告标记',
-    balancedMeaning:
-      '如果某组列的借方合计不等于贷方合计，该合计单元格会有警告标记：账不平。',
   },
 } as const;

@@ -124,9 +124,7 @@ export const DimensionBody = z
     to: day.optional(),
     dimension: dimension.default('costCenter'),
     dimensionValues: ids.optional(),
-    showZeroValues: z.boolean().optional(),
     accountLevel: z.number().int().min(1).max(10).optional(),
-    flipSign: z.boolean().optional(),
   })
   .strict();
 export const ProfitBody = z

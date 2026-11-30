@@ -15,7 +15,7 @@ import type {
 } from './model.js';
 import { momentText, useRunPeriod, useRunTitle } from './run-format.js';
 import { StatementTable } from './statement-table.js';
-import { Tt99Checks, Tt99Table, type Tt99Kind } from './tt99-view.js';
+import { Tt99Table, type Tt99Kind } from './tt99-view.js';
 import { useFinancialRead, useFiscalYears } from './use-financial.js';
 
 interface RunDetail {
@@ -138,7 +138,6 @@ function RunBody({
         ) : null}
         {template ? (
           <>
-            <Tt99Checks result={template} assignPath={null} base={base} />
             <Tt99Table
               kind={tt99KindOf(template)}
               result={template}

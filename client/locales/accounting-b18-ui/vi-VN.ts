@@ -61,7 +61,6 @@ export const budgetScreen = {
 export const budgetReport = {
   menu: 'Ngân sách và thực tế',
   title: 'Ngân sách và thực tế',
-  description: 'Ngân sách, chi tiêu thực tế và chênh lệch của từng bộ phận, dự án hay chiều theo từng kỳ.',
   groupTitle: 'Ngân sách',
   filters: {
     fromYear: 'Từ năm',
@@ -98,14 +97,6 @@ export const budgetReport = {
     budget: 'Ngân sách',
     actual: 'Thực tế',
     summary: 'Biểu đồ cột ngân sách và thực tế của {{count}} kỳ, tổng của mọi hàng.',
-  },
-  readings: {
-    variance: 'Chênh lệch',
-    varianceMeaning: 'Ngân sách trừ thực tế. Số âm là đã chi vượt ngân sách.',
-    actual: 'Thực tế',
-    actualMeaning: 'Nợ trừ có của tài khoản tại giá trị đó trong các tháng ngân sách phủ. Bấm số để mở Sổ cái.',
-    budget: 'Ngân sách',
-    budgetMeaning: 'Các kỳ phân bổ của ngân sách đã duyệt, chia đều theo tháng.',
   },
   emptyTitle: 'Chưa có ngân sách nào trong khoảng này',
   emptyText: 'Chọn khoảng năm khác hoặc lập ngân sách đã duyệt cho các năm này.',

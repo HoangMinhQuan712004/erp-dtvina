@@ -782,30 +782,7 @@ export function TrialBalancePage(): ReactElement {
   return (
     <ReportPage
       title={t('accountingReports.trialBalance.title')}
-      description={t('accountingReports.trialBalance.description')}
       icon={ScaleIcon}
-      readings={[
-        {
-          term: t('accountingReports.reading.debit'),
-          meaning: t('accountingReports.reading.debitMeaning'),
-        },
-        {
-          term: t('accountingReports.reading.credit'),
-          meaning: t('accountingReports.reading.creditMeaning'),
-        },
-        {
-          term: t('accountingReports.reading.opening'),
-          meaning: t('accountingReports.trial.openingMeaning'),
-        },
-        {
-          term: t('accountingReports.trial.period'),
-          meaning: t('accountingReports.trial.periodMeaning'),
-        },
-        {
-          term: t('accountingReports.trial.balancedTerm'),
-          meaning: t('accountingReports.trial.balancedMeaning'),
-        },
-      ]}
       exporting={exporter.button}
       filterBar={
         <ReportToolbar

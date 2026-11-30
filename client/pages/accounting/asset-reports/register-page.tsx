@@ -435,9 +435,7 @@ export function AssetRegisterPage(): ReactElement {
   return (
     <ReportPage
       title={t('assetReports.register.title')}
-      description={t('assetReports.register.description')}
       icon={BoxesIcon}
-      readings={[]}
       exporting={exporter.button}
       filterBar={
         <ReportToolbar

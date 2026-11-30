@@ -281,9 +281,7 @@ export function AssetDepreciationLedgerPage(): ReactElement {
   return (
     <ReportPage
       title={t('assetReports.ledger.title')}
-      description={t('assetReports.ledger.description')}
       icon={ListOrderedIcon}
-      readings={[]}
       exporting={exporter.button}
       filterBar={
         <ReportToolbar

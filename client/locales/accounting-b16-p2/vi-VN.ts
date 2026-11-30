@@ -13,25 +13,19 @@ export const errors = {
   ACCOUNTING_VAT_RETURN_OTHER_RATE: 'Có hoá đơn thuế suất khác 0, 5, 8, 10%. Hãy sửa mẫu thuế.',
   ACCOUNTING_VAT_RETURN_PERIOD: 'Kỳ khai không hợp lệ.',
   ACCOUNTING_VAT_RETURN_REASON_REQUIRED: 'Điều chỉnh một chỉ tiêu phải ghi lý do.',
-  ACCOUNTING_VAT_RETURN_NO_PREVIOUS: 'Chưa có tờ khai chính thức kỳ trước.',
   ACCOUNTING_VAT_RETURN_RATE_8: 'Có hoá đơn thuế suất 8%.',
-  ACCOUNTING_VAT_RETURN_LEDGER_DIFFERENCE: 'Số trên tờ khai lệch với sổ cái.',
 } as const;
 
 export const financial = {
   grossNet: {
     menu: 'Lãi gộp và lãi ròng',
     title: 'Lãi gộp và lãi ròng',
-    description:
-      'Từ doanh thu thuần trừ giá vốn ra lãi gộp, rồi cộng thu nhập khác, trừ chi phí khác ra lãi ròng, trình bày như báo cáo kết quả kinh doanh.',
   },
 } as const;
 
 export const vatReturn = {
   menu: 'Tờ khai thuế GTGT (01/GTGT)',
   title: 'Tờ khai thuế GTGT (01/GTGT)',
-  description:
-    'Số liệu mẫu 01/GTGT của một kỳ, lấy từ hoá đơn đã ghi sổ. Chỉnh được từng chỉ tiêu kèm lý do, rồi chốt để khoá và chuyển số còn khấu trừ sang kỳ sau.',
   cancel: 'Huỷ',
   groupsFilter: 'Nhóm thuế suất',
   deductibleFilter: 'Thuế khấu trừ',
@@ -123,29 +117,8 @@ export const vatReturn = {
     save: 'Lưu điều chỉnh',
   },
   drill: { open: 'Mở bảng kê hoá đơn của {{code}}' },
-  reconcile: {
-    title: 'Đối chiếu với sổ cái',
-    note: 'Không chặn việc chốt. Chênh lệch thường do chứng từ hạch toán tay vào các tài khoản thuế.',
-    outputTax: 'Thuế đầu ra [35]',
-    inputTax: 'Thuế đầu vào [25]',
-    revenue: 'Doanh thu [34]',
-    accounts: 'Tài khoản {{accounts}}',
-    form: 'Tờ khai',
-    ledger: 'Sổ cái',
-    difference: 'Chênh',
-    match: 'Khớp',
-    view: 'Xem',
-    notDeducted: 'Thuế đầu vào không được khấu trừ',
-    notDeductedNote: '[24] trừ [25]: các dòng mua đánh dấu không được khấu trừ.',
-  },
   warning: {
-    noPrevious: 'Chưa có tờ khai chính thức kỳ trước nên [22] cần nhập tay.',
     rate8: 'Có hàng thuế suất 8%: hãy lập phụ lục giảm thuế ngoài hệ thống. Giá trị vào [32], thuế vào [33] theo thuế thực tính.',
-    ledgerDifference: 'Đối chiếu sổ cái lệch {{difference}} ở {{check}}.',
-  },
-  review: {
-    note: 'Số liệu cần kế toán trưởng soát trước khi nộp.',
-    formula27: 'Công thức [27] = [29] + [30] + [32] + [32a] − [32b] chưa có nguồn thứ hai xác nhận. Hãy đối chiếu với mẫu chính thức.',
   },
   blocked: {
     title: 'Chưa chốt được: còn hoá đơn thuế suất không khai được',
@@ -186,16 +159,6 @@ export const vatReturn = {
     open: 'Mở',
     openNamed: 'Mở tờ khai {{name}}',
     amend: 'Lập bổ sung',
-  },
-  reading: {
-    form: 'Cách đọc bảng',
-    formMeaning: 'Các dòng theo thứ tự mẫu 01/GTGT, mục A đến E. Số trong ngoặc vuông là mã chỉ tiêu trên mẫu.',
-    adjust: 'Điều chỉnh',
-    adjustMeaning: 'Chỉ tiêu có nguồn từ hoá đơn chỉnh được kèm lý do. Chỉ tiêu nhập tay thì gõ thẳng vào ô.',
-    seal: 'Chốt',
-    sealMeaning: 'Chốt khoá số liệu của kỳ và lần khai. Muốn đổi thì lập bổ sung.',
-    carry: 'Chuyển kỳ sau',
-    carryMeaning: '[43] của tờ khai chính thức kỳ này là [22] của kỳ sau.',
   },
 } as const;
 
@@ -239,14 +202,12 @@ export const auditBooks = {
   dayBook: {
     menu: 'Sổ nhật ký',
     title: 'Sổ nhật ký',
-    description: 'Các chứng từ đã ghi sổ theo ngày, mỗi chứng từ kèm các dòng Nợ Có. Dùng khi cần đọc sổ theo thứ tự thời gian.',
     emptyTitle: 'Chưa có chứng từ',
     emptyText: 'Không có chứng từ nào đã ghi sổ trong {{range}}.',
   },
   audit: {
     menu: 'Kiểm sổ',
     title: 'Kiểm sổ',
-    description: 'Tìm chứng từ ghi lệch Nợ Có và dòng sổ không còn chứng từ hợp lệ đứng sau.',
   },
   tab: { label: 'Phép kiểm', balance: 'Chứng từ lệch Nợ Có', invalid: 'Dòng sổ không hợp lệ' },
   clean: {
@@ -259,20 +220,6 @@ export const auditBooks = {
     missing: 'Không tìm thấy chứng từ của dòng trong {{ledger}}',
   },
   ledger: { general: 'sổ cái', payment: 'sổ thanh toán' },
-  reading: {
-    voucher: 'Chứng từ',
-    voucherMeaning: 'Mỗi khối là một chứng từ, dòng dưới là các tài khoản nó ghi.',
-    reversal: 'Dòng đảo',
-    reversalMeaning: 'Khi sổ bất biến, huỷ chứng từ sinh thêm dòng đảo thay vì xoá.',
-    order: 'Thứ tự',
-    orderMeaning: 'Theo ngày ghi sổ, cuộn xuống để tải thêm.',
-    balance: 'Lệch Nợ Có',
-    balanceMeaning: 'Tổng Nợ khác tổng Có của một chứng từ.',
-    invalid: 'Dòng không hợp lệ',
-    invalidMeaning: 'Dòng sổ của chứng từ đã huỷ hoặc không còn.',
-    tolerance: 'Dung sai',
-    toleranceMeaning: 'Chênh dưới một đồng do làm tròn không tính là lệch.',
-  },
 } as const;
 
 export const analysis = {
@@ -292,60 +239,36 @@ export const analysis = {
     zero: 'Hiện giá trị bằng 0',
     zeroChip: 'Hiện giá trị bằng 0',
     zeroHint: 'Giữ cả dòng và cột không có phát sinh.',
-    flip: 'Đảo dấu',
-    flipChip: 'Đảo dấu',
-    flipHint: 'Tài khoản dư Có hiện số dương.',
   },
   dimensionBalance: {
     menu: 'Số dư theo chiều',
     title: 'Số dư theo chiều',
-    description: 'Cây tài khoản, mỗi giá trị của chiều (bộ phận, dự án, hoặc chiều khác) một cột. Số là Nợ trừ Có trong kỳ.',
     emptyTitle: 'Chưa có số liệu',
     emptyText: 'Năm tài chính này chưa có phát sinh theo chiều đã chọn.',
     tooMany: {
       title: 'Quá nhiều giá trị để xếp cột',
       text: 'Có {{count}} {{name}}, tối đa {{max}}. Hãy chọn bớt trong ô Giá trị chiều.',
     },
-    reading: {
-      sign: 'Dấu',
-      signMeaning: 'Số dương là dư Nợ, số âm là dư Có, trừ khi bật Đảo dấu.',
-      columns: 'Cột',
-      columnsMeaning: 'Mỗi cột là một giá trị của chiều. Bấm số để mở sổ cái của tài khoản và giá trị đó.',
-      total: 'Cộng',
-      totalMeaning: 'Cột cuối cộng các giá trị đang hiện.',
-    },
   },
   profitability: {
     menu: 'Khả năng sinh lời',
     title: 'Khả năng sinh lời',
-    description: 'Thu nhập, chi phí và lãi lỗ của từng bộ phận hoặc dự án, kèm tỷ suất lãi trên thu nhập.',
     basedOn: 'Tính theo',
     income: 'Thu nhập',
     expense: 'Chi phí',
     profit: 'Lãi lỗ',
-    margin: 'Tỷ suất',
     noDimension: 'Không gắn chiều',
     emptyTitle: 'Chưa có số liệu',
     emptyText: 'Năm tài chính này chưa có thu nhập hay chi phí theo chiều đã chọn.',
-    reading: {
-      profit: 'Lãi lỗ',
-      profitMeaning: 'Thu nhập trừ chi phí, không kể bút toán kết chuyển cuối kỳ.',
-      margin: 'Tỷ suất',
-      marginMeaning: 'Lãi lỗ chia thu nhập, tính theo phần trăm.',
-      noDimension: 'Không gắn chiều',
-      noDimensionMeaning: 'Dòng sổ chưa có giá trị chiều. Cộng lại, tổng khớp lãi lỗ của báo cáo kết quả kinh doanh.',
-    },
   },
   ratios: {
     menu: 'Chỉ số tài chính',
     title: 'Chỉ số tài chính',
-    description: 'Các chỉ số thanh toán, nợ và vòng quay qua từng năm tài chính, tính từ bảng cân đối và báo cáo kết quả.',
     ratio: 'Chỉ số',
     fromYear: 'Từ năm',
     toYear: 'Đến năm',
     emptyTitle: 'Chưa có chỉ số',
     emptyText: 'Chưa có số liệu trong các năm đã chọn.',
-    note: 'Nợ dài hạn đến hạn trả chưa tách riêng nên nằm trong nợ ngắn hạn. Các chỉ số thanh toán có thể thấp hơn thực tế.',
     group: { liquidity: 'Khả năng thanh toán', solvency: 'Cơ cấu nợ và lợi nhuận', turnover: 'Vòng quay' },
     key: {
       currentRatio: 'Hệ số thanh toán hiện hành',
@@ -360,19 +283,10 @@ export const analysis = {
       creditorTurnover: 'Vòng quay phải trả',
       inventoryTurnover: 'Vòng quay hàng tồn kho',
     },
-    reading: {
-      percent: 'Phần trăm',
-      percentMeaning: 'Chỉ số tỷ suất, đã nhân 100.',
-      times: 'Lần',
-      timesMeaning: 'Hệ số hoặc số vòng quay.',
-      dash: 'Dấu gạch',
-      dashMeaning: 'Không tính được vì không có số để chia.',
-    },
   },
   partySummary: {
     menu: 'Tổng hợp công nợ',
     title: 'Tổng hợp công nợ theo đối tượng',
-    description: 'Mỗi khách hàng hoặc nhà cung cấp một dòng: số dư đầu kỳ, đã lập hoá đơn, đã thanh toán, trả lại và số dư cuối kỳ. Bấm tên để mở sổ chi tiết.',
     partyType: 'Loại đối tượng',
     party: { customer: 'Khách hàng', supplier: 'Nhà cung cấp' },
     addParty: 'Thêm {{name}}',
@@ -394,13 +308,5 @@ export const analysis = {
     previous: 'Trang trước',
     next: 'Trang sau',
     pageOf: 'Trang {{page}} trên {{count}}, {{total}} đối tượng',
-    reading: {
-      opening: 'Đầu kỳ',
-      openingMeaning: 'Số còn nợ trước ngày đầu của khoảng.',
-      invoiced: 'Hoá đơn, thanh toán, trả lại',
-      invoicedMeaning: 'Tính theo chiều tự nhiên của đối tượng: khách hàng là bán ra, nhà cung cấp là mua vào.',
-      closing: 'Cuối kỳ',
-      closingMeaning: 'Đầu kỳ cộng Nợ trừ Có.',
-    },
   },
 } as const;
