@@ -121,3 +121,17 @@ describeMigration('202611302100_accounting_asset_reports_indexes', {
     await expectCollection('glEntries').toHaveIndex(['againstVoucher']);
   },
 });
+
+// P5: the composite card (still a draft) that a purchase row's cost is being gathered for. A plain nullable column: it is added and
+// dropped, and the purchase row stays.
+describeMigration('202611302200_accounting_purchase_wip_composite_asset', {
+  sources,
+  up: async ({ expectCollection }) => {
+    await expectCollection('purchaseInvoiceItems').toHaveField('wipCompositeAsset');
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('purchaseInvoiceItems').not.toHaveField('wipCompositeAsset');
+    await expectCollection('purchaseInvoiceItems').toExist();
+    await expectCollection('purchaseInvoiceItems').toHaveField('isFixedAsset');
+  },
+});
