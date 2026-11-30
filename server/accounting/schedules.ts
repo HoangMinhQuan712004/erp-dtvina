@@ -2,6 +2,7 @@ import type { ScheduleJob } from '@nocobase/jobs';
 
 import type { AutoReconcileService } from './auto-reconcile.js';
 import type { AutoRepeatService } from './auto-repeat-service.js';
+import { NUMBERING_TIME_ZONE } from '../numbering/service.js';
 import type { SubscriptionService } from './subscription-service.js';
 
 /**
@@ -48,13 +49,16 @@ export function autoRepeatScheduleJob(
   };
 }
 
-/** The subscription (B14): `process_all`; a subscription is held by a lease while it is worked on. */
+/**
+ * The subscription (B14): `process_all`, once a day at midnight as ERPNext's `daily_long` event (`create_subscription_process`,
+ * hooks.py:570; frappe CRON_MAP "0 0 * * *"); a subscription is held by a lease while it is worked on.
+ */
 export function subscriptionScheduleJob(
   service: () => SubscriptionService,
 ): ScheduleJob<Record<string, never>> {
   return {
     name: ACCOUNTING_SCHEDULES.subscription,
-    options: { every: HOUR_MS },
+    options: { cron: '0 0 * * *', tz: NUMBERING_TIME_ZONE },
     payload: {},
     execute: async () => {
       await service().processAll();

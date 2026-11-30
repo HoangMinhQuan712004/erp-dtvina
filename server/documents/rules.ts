@@ -77,6 +77,15 @@ export interface DocumentRules {
       readonly values: Record<string, unknown>;
     },
   ) => Promise<void>;
+  /**
+   * A new record is written (its row and lines), inside the transaction, before the audit row (ERPNext's `after_insert`). What must
+   * wait for the commit, because it makes other documents through `DocumentService` (which opens its own transaction), is put in
+   * `context.tx.afterCommit(...)`. Optional: a type without it is saved as before. Added for the subscription's first invoice.
+   */
+  readonly afterCreate?: (
+    context: DocumentRuleContext,
+    created: { readonly id: string },
+  ) => Promise<void>;
   /** Deleting; the tree's own checks (children) have passed. */
   readonly beforeRemove?: (
     context: DocumentRuleContext,

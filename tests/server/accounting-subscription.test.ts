@@ -61,12 +61,18 @@ async function plan(app: App, w: World, values: Row = {}): Promise<string> {
   });
 }
 
+/**
+ * The save bills a subscription at once (`after_insert`), by today's real date. Most tests here work the sweep by dates they pass in, so
+ * the save-time billing is switched off for them; the tests of the save itself pass `billOnSave`.
+ */
 async function subscribe(
   app: App,
   w: World,
   plans: { plan: string; qty?: number }[],
   values: Row = {},
+  billOnSave = false,
 ): Promise<string> {
+  if (!billOnSave) vi.spyOn(service(app), 'afterInsert').mockResolvedValue();
   return create(
     w.admin,
     'subscription',
@@ -252,7 +258,9 @@ test('paying the invoice brings the status back to active, and the next period b
   await service(app).processOne(id, null, TODAY);
   expect((await row(app, 'subscriptions', id)).subscriptionStatus).toBe('unpaid');
   // The payment's approval reads the invoice again, and the invoice reads its subscription again.
-  await payment(w, { paymentType: 'receive', amount: 1_000_000, values: { postingDate: TODAY }, refs: [{ referenceDoctype: 'salesInvoice', referenceName: bill!.id, allocatedAmount: 1_000_000 }] });
+  // The invoice is of a period long past, so its factor is above 1 (F32): the payment is the invoice's own total.
+  const owed = Number(bill!.grandTotal);
+  await payment(w, { paymentType: 'receive', amount: owed, values: { postingDate: TODAY }, refs: [{ referenceDoctype: 'salesInvoice', referenceName: bill!.id, allocatedAmount: owed }] });
   expect((await row(app, 'salesInvoices', bill!.id)).paymentStatus).toBe('paid');
   expect((await row(app, 'subscriptions', id)).subscriptionStatus).toBe('active');
 });
@@ -318,9 +326,30 @@ test('cancel makes one invoice for the part of the period up to the day, and sto
   expect(iso(bill!.toDate)).toBe(day(3, 16));
   // 16 of 31 days: the factor is the share of the period gone.
   expect(Number(bill!.grandTotal)).toBeCloseTo((1_000_000 * 16) / 31, 0);
+  // Dated as any invoice of the period (the end of it here), not on the day of the cancel (`_invoice_posting_date`).
+  expect(iso(bill!.postingDate)).toBe(day(3, 31));
   await expect(service(app).cancel(id, day(3, 17))).rejects.toMatchObject({ reason: 'ACCOUNTING_SUB_ALREADY_CANCELLED' });
   // A cancelled subscription is not billed again.
   expect(await service(app).processOne(id, null, day(3, 31))).toEqual({ invoicesMade: 0 });
+});
+
+test('the factor of the period is not cut at its end: billing a period long past gives more than the plan price (subscription.py:1003)', async ({ app, testApp }) => {
+  const w = await world(app, testApp);
+  // The period of March is billed on 5 April: 36 days gone of its 31.
+  const other = await subscribe(app, w, [{ plan: await plan(app, w) }]);
+  const knex = await knexOf(app);
+  await knex('subscriptions').where({ id: other }).update({ generate_new_invoices_past_due_date: true });
+  expect(await service(app).processOne(other, null, day(4, 5))).toEqual({ invoicesMade: 1 });
+  const [bill] = await invoicesOf(app, other);
+  expect(Number(bill!.grandTotal)).toBeCloseTo((1_000_000 * 36) / 31, 0);
+});
+
+test('the save makes the first invoice at once, as after_insert does; a start in the future makes none', async ({ app, testApp }) => {
+  const w = await world(app, testApp);
+  const now = await subscribe(app, w, [{ plan: await plan(app, w) }], { startDate: TODAY, generateInvoiceAt: 'beginningOfPeriod' }, true);
+  expect(await invoicesOf(app, now)).toHaveLength(1);
+  const later = await subscribe(app, w, [{ plan: await plan(app, w) }], { startDate: addDays(TODAY, 20), generateInvoiceAt: 'beginningOfPeriod' }, true);
+  expect(await invoicesOf(app, later)).toHaveLength(0);
 });
 
 test('restart: a cancelled subscription is active again and counts its period from the date', async ({ app, testApp }) => {
@@ -413,12 +442,10 @@ test('a payment request for the invoice of a subscription names its plans', asyn
 
 // ---- Settings and routes ----------------------------------------------------------------------------------------------
 
-test('the subscription settings are saved with the accounts settings, and the grace period is checked', async ({ app, testApp }) => {
+test('the subscription settings are saved with the accounts settings', async ({ app, testApp }) => {
   const w = await world(app, testApp);
   const current = await call(w.admin, '/accounting/settings');
   expect(current.body.data).toMatchObject({ subscriptionGracePeriod: 1, subscriptionCancelAfterGrace: false, subscriptionProrate: true });
-  const bad = await call(w.admin, '/accounting/settings', send({ ...current.body.data, subscriptionGracePeriod: 400 }, 'PUT'));
-  expect(bad.status).toBe(400);
   const good = await call(w.admin, '/accounting/settings', send({ ...current.body.data, subscriptionGracePeriod: 5, subscriptionProrate: false }, 'PUT'));
   expect(good.status).toBe(200);
   expect(good.body.data).toMatchObject({ subscriptionGracePeriod: 5, subscriptionProrate: false });

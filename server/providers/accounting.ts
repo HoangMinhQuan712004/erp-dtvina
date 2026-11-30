@@ -508,6 +508,8 @@ export default class AccountingProvider extends ServiceProvider<Application> {
         subscriptionRules({
           companyCurrency: async (tx) =>
             (await readCompany(tx)).defaultCurrency,
+          afterInsert: (id) =>
+            container.resolve(subscriptionServiceToken).afterInsert(id),
         }),
       ),
       documents.useRules(
@@ -674,9 +676,9 @@ export default class AccountingProvider extends ServiceProvider<Application> {
         this.app.container.resolve(autoReconcileServiceToken),
       ),
     );
-    // B14: the auto repeat's and the subscription's daily work (ERPNext runs both once a day). They run every hour here: both are safe to
-    // repeat (a date or a period is made once), and the hour is how soon a subscription saved today has its first invoice, which ERPNext
-    // makes on the save (`after_insert`), a hook this application's document service does not have.
+    // B14: the auto repeat's and the subscription's daily work. The auto repeat runs every hour (safe to repeat: a date is made once);
+    // the subscription's sweep runs once a day as ERPNext's `create_subscription_process` does (hooks.py:570, `daily_long`), and its first
+    // invoice is made on the save (`after_insert`, the rule's `afterCreate`).
     await this.repostJob.addJob(
       autoRepeatScheduleJob(() =>
         this.app.container.resolve(autoRepeatServiceToken),

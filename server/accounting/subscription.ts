@@ -514,6 +514,8 @@ export async function readPlans(
 
 export interface SubscriptionRulesDeps {
   readonly today?: () => string;
+  /** `after_insert`: called once the new subscription is committed; makes the invoices due up to today. */
+  readonly afterInsert?: (id: string) => Promise<void>;
 }
 
 /**
@@ -527,6 +529,16 @@ export function subscriptionRules(
   },
 ): DocumentRules {
   return {
+    afterCreate: async ({ tx }, { id }) => {
+      // `after_insert` (subscription.py:113): the first invoice is made on the save, not by the next sweep. It makes documents of its own
+      // through the document service, so it waits for this save to commit; a failure is left to the daily sweep (which tries again).
+      if (deps.afterInsert) {
+        const run = deps.afterInsert;
+        tx.afterCommit(async () => {
+          await run(id).catch(() => undefined);
+        });
+      }
+    },
     lines: async (context, change) => {
       const { tx } = context;
       const before: Row = change.before ?? {};

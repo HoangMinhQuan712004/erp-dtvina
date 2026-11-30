@@ -3059,6 +3059,7 @@ export class DocumentService {
             record.lines = linesOf(type, prepared);
           }
         }
+        await own?.rules.afterCreate?.(own.context, { id });
         await this.audit()?.record(tx, {
           category: 'data',
           action: 'record.create',

@@ -176,7 +176,8 @@ export class SubscriptionService {
 
   /**
    * One subscription, under its lease. A new subscription (no invoice yet) is first brought up to date by
-   * `generate_invoices_till_date` (ERPNext's `after_insert`, which erp2 cannot run on the save: the sweep does it).
+   * `generate_invoices_till_date` (ERPNext's `after_insert`, run on the save by {@link afterInsert}; this catches one whose save-time
+   * run failed or found it busy).
    */
   async processOne(
     id: string,
@@ -191,6 +192,17 @@ export class SubscriptionService {
         await this.generateInvoicesTillDate(sub, today);
       if (sub.status !== 'cancelled' || posting) await this.process(sub, posting, today);
       return { invoicesMade: this.invoicesMade - before };
+    });
+  }
+
+  /**
+   * `after_insert` (subscription.py:113): a new subscription whose start date is today or past is billed up to today at once,
+   * `generate_invoices_till_date` and nothing else. One that is busy is left to the sweep.
+   */
+  async afterInsert(id: string, today = this.today()): Promise<void> {
+    await this.leased(id, async () => {
+      const sub = await this.load(id);
+      if (sub && sub.startDate <= today) await this.generateInvoicesTillDate(sub, today);
     });
   }
 
@@ -342,7 +354,6 @@ export class SubscriptionService {
       today: string;
       from: string | null;
       to: string | null;
-      asOf?: string;
     },
   ): Promise<string> {
     const kind = INVOICE_OF[sub.partyType];
@@ -359,14 +370,14 @@ export class SubscriptionService {
       .execute<Row>();
     const planById = new Map(planRows.map((row) => [String(row.id), row]));
     const first = planById.get(sub.plans[0].plan);
-    // The share of the period used: the period is over (a postpaid invoice) or has not begun (prepaid) = 1.
-    const asOf = options.asOf ?? options.today;
+    // `get_prorata_factor` (subscription.py:995): `nowdate()` less the period start, over the period's days; prepaid = 1. It is not cut
+    // at the period end, so billing a period that is already over (a catch-up) gives a factor above 1, as ERPNext does.
     const factor = settings.prorate
       ? prorataFactor(
           sub.nextBillingPeriodEnd,
           sub.nextBillingPeriodStart,
           sub.generateInvoiceAt !== 'endOfPeriod',
-          asOf > sub.nextBillingPeriodEnd ? sub.nextBillingPeriodEnd : asOf,
+          options.today,
         )
       : 1;
     const items: { values: Row }[] = [];
@@ -383,15 +394,13 @@ export class SubscriptionService {
         },
       });
     }
-    const posting =
-      options.to && options.from
-        ? options.posting ?? options.to
-        : invoicePostingDate(
-            sub,
-            sub.nextBillingPeriodStart,
-            sub.nextBillingPeriodEnd,
-            options.posting,
-          );
+    // `_invoice_posting_date`: the period's start, or its end; the cancelation's invoice is dated the same way (not the cancel day).
+    const posting = invoicePostingDate(
+      sub,
+      sub.nextBillingPeriodStart,
+      sub.nextBillingPeriodEnd,
+      options.posting,
+    );
     const values: Row = {
       [kind.party]: sub.party,
       postingDate: posting,
@@ -495,13 +504,13 @@ export class SubscriptionService {
     sub.cancelationDate = today;
     await this.save(sub);
     if (generate && today >= sub.nextBillingPeriodStart) {
-      // The part of the period up to the cancelation. Posted on the cancelation day (ERPNext posts it at the period end).
+      // The part of the period up to the cancelation: `generate_invoice(next_billing_period_start, cancelation_date)`, dated as any
+      // other invoice of the period (subscription.py:826-840).
       await this.createInvoice(sub, {
-        posting: today,
+        posting: null,
         today,
         from: sub.nextBillingPeriodStart,
         to: today,
-        asOf: today,
       });
       await this.save(sub);
     }
