@@ -561,7 +561,7 @@ test('the annual amount stops a voucher, a cancelled voucher gives its room back
   }
 });
 
-test('a budget on a parent cost centre covers the centres under it, and a budget in another year does not apply', async ({
+test('a budget on a parent cost centre is checked for each centre under it alone (build_budget_keys), and a budget in another year does not apply', async ({
   app,
   testApp,
 }) => {
@@ -579,8 +579,13 @@ test('a budget on a parent cost centre covers the centres under it, and a budget
     expect((await approvedSpend(w, '2026-07-01', '43', childOne, 7_000_000)).status).toBe(
       200,
     );
-    // The second child brings the group over: 7M + 6M against 12M.
-    const over = await spend(w, '2026-07-02', '43', childTwo, 6_000_000);
+    // Each child is read alone against the whole 12M (`build_budget_keys`, `get_actual_expense` at exactly that value): 6M at the
+    // second child does not meet the 7M of the first.
+    expect((await approvedSpend(w, '2026-07-02', '43', childTwo, 6_000_000)).status).toBe(
+      200,
+    );
+    // One child alone over the amount: 6M + 7M against 12M.
+    const over = await spend(w, '2026-07-03', '43', childTwo, 7_000_000);
     expect(
       reasonOf(await step(w.admin, 'journalEntry', over.body.data.id, 'submit')),
     ).toBe('ACCOUNTING_BUDGET_EXCEEDED');
@@ -588,7 +593,7 @@ test('a budget on a parent cost centre covers the centres under it, and a budget
     expect((await approvedSpend(w, '2025-07-02', '43', childTwo, 60_000_000)).status).toBe(
       200,
     );
-    expect((await approvedSpend(w, '2026-07-02', '43', childTwo, 5_000_000)).status).toBe(
+    expect((await approvedSpend(w, '2026-07-04', '43', childTwo, 5_000_000)).status).toBe(
       200,
     );
   } finally {

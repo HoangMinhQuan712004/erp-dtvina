@@ -216,8 +216,6 @@ async function checkBudgets(
     readonly value: string;
     /** `Σ (debit − credit)` of the voucher's lines at the key. */
     current: number;
-    /** The value is a group of a tree: the actual expense is read over every record below it. */
-    readonly tree?: { info: TreeInfo; lft: number; rgt: number };
   }
   const checks: Check[] = [];
   // One read of the tree for each dimension: the nodes of every budget's value and of every value the voucher holds there, so no
@@ -248,12 +246,9 @@ async function checkBudgets(
     );
     if (!mine.length) continue;
     const tree = nodesBy.get(budget.against);
-    const info = tree?.info;
     let reaches: (value: string) => boolean = (value) => value === budget.value;
-    let groupNode: { lft: number; rgt: number } | undefined;
     const own = tree?.nodes.get(budget.value);
     if (tree && own?.isGroup) {
-      groupNode = own;
       reaches = (value) => {
         const node = tree.nodes.get(value);
         return !!node && node.lft >= own.lft && node.rgt <= own.rgt;
@@ -261,25 +256,6 @@ async function checkBudgets(
     }
     // Nothing the voucher holds lies at this budget's value: no key, no statement.
     if (!mine.some((line) => reaches(lineValue(line, budget.against)!))) continue;
-    if (groupNode) {
-      // A budget on a group counts everything under it as one: what the group has spent (every record below it) and what the
-      // voucher adds there. ERPNext's per-child keys (`build_budget_keys`) read each child alone, and its `validate_expense_against_budget`
-      // (general_ledger.py `make_entry`, after each entry) reads the group over the tree; this is the second reading, which is the
-      // one that stops a group from being overspent by its children together.
-      let current = 0;
-      for (const line of mine) {
-        const value = lineValue(line, budget.against)!;
-        if (reaches(value)) current += line.debit - line.credit;
-      }
-      if (mine.some((line) => reaches(lineValue(line, budget.against)!)))
-        checks.push({
-          budget,
-          value: budget.value,
-          current,
-          tree: { info: info!, lft: groupNode.lft, rgt: groupNode.rgt },
-        });
-      continue;
-    }
     const byValue = new Map<string, number>();
     for (const line of mine) {
       const value = lineValue(line, budget.against)!;
@@ -319,7 +295,6 @@ async function checkBudgets(
           value: check.value,
           start: yearStart,
           end: yearEnd,
-          ...(check.tree ? { tree: check.tree } : {}),
         }),
       );
     return actuals.get(key)!;
