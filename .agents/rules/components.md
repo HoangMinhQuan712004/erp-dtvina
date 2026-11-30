@@ -1545,3 +1545,9 @@ Mỗi luật nằm ở một component gốc; màn báo cáo mới không phải
 6. Phiếu do máy chủ lập bằng tiền công ty (lãi lỗ tỷ giá) có số ở `debit` / `credit` còn số theo tiền tệ tài khoản bằng 0: màn xem và ô tổng phải đọc số tiền công ty, không để bảng dòng trống.
 7. Tên của một bản ghi chọn từ danh mục (sổ tài chính trong ô lọc, chip) không bao giờ hiện bằng id trong lúc danh mục chưa tải xong: ô đọc rỗng cho tới khi có tên.
 
+## U-B19: ba loại lỗi giao diện đã gặp (2026-11-30)
+
+1. **"Hôm nay" ở client là ngày của công ty, không phải ngày UTC.** Mọi chỗ cần hôm nay (ngày ghi sổ mặc định, bộ lọc kỳ, đầu tháng, đầu năm) dùng `companyToday()` hoặc `companyDate()` của `client/lib/company-day.ts` (múi giờ `Asia/Ho_Chi_Minh`), không bao giờ `new Date().toISOString().slice(0, 10)` và không `getFullYear/getMonth/getDate` của giờ máy: từ 00:00 đến 07:00 giờ Việt Nam ngày UTC vẫn là hôm qua. Cần ngày của một thời điểm khác thì truyền `now` vào. `tests/client/company-day.test.ts` thử hai phía nửa đêm và quét `client/` tìm mẫu cấm.
+2. **Vùng chạm 44px đặt trên chính phần tử, không chỉ trên `::after`.** Mã thẻ, liên kết ghi chú và ô tìm kiếm trong thẻ (`data-slot='record-link'`, `'note-link'`) phải cao ≥ 44px ở màn cảm ứng: đặt `min-height` trên phần tử (khối `@media (pointer: coarse)` của `client/styles.css`); một ô nhập nằm trong khung cao thì `h-full`, không để nó cao 20px bên trong khung 44px.
+3. **Gợi ý tìm kiếm phải vừa ô, tính cả tiền tố, không dùng "…".** `searchHint(fields, prefix)` của danh sách chứng từ cắt theo số chữ còn chỗ sau khi đã tính "Tìm theo "; bớt tên trường chứ không cắt giữa chữ.
+4. **Không đặt state trong thân effect đồng bộ.** Hook đọc dữ liệu tách `read` và `reload`, đặt state trong `.then` của lời gọi với cờ `live` (`use-journals-by-remark.ts`), không `setState` thẳng trong `useEffect`.

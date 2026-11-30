@@ -38,6 +38,10 @@ import { REVALUATION_ROUTE } from '../accounting/revaluation/routes.js';
 import { OPENING_ROUTE } from '../accounting/opening/routes.js';
 import { RECONCILIATION_ROUTE } from '../accounting/reconciliation/routes.js';
 import { SUBSCRIPTION_RUNS_ROUTE } from '../accounting/recurring/routes.js';
+import {
+  DEFERRED_RUNS_ROUTE,
+  PROCESS_DEFERRED_ROUTE,
+} from '../accounting/deferred/process-routes.js';
 import { ACCOUNTING_REPORT_GROUPS } from '../accounting/reports/routes.js';
 
 import { CATALOG_CONFIGS, type CatalogConfig } from './config.js';
@@ -213,6 +217,9 @@ function moduleRoute(module: CatalogModule): AppClientRouteDefinition {
               children: [
                 catalogRoutes(AUTO_REPEAT_PLACE, CATALOG_CONFIGS.autoRepeat!),
                 SUBSCRIPTION_RUNS_ROUTE,
+                // B19: the document that books the deferred periods and the log of the job that makes it (shell.md, "Nhóm Kế toán").
+                PROCESS_DEFERRED_ROUTE,
+                DEFERRED_RUNS_ROUTE,
               ],
             },
             // ERPNext sets Budget and Budget Variance side by side under Budgeting: the budget and its report in one group

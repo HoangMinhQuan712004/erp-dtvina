@@ -62,6 +62,14 @@ export const DOCUMENT_TYPE_ROUTES: readonly DocumentTypeRoutes[] = [
     create: 'purchaseInvoicesNew',
     record: 'purchaseInvoicesRecord',
   },
+  // B19: the run document; the notice of a run that left rows unbooked and an invoice's "Lịch phân bổ" tab open it by this entry.
+  {
+    type: 'processDeferredAccounting',
+    title: 'accounting.deferred.process.new',
+    list: 'accountingProcessDeferred',
+    create: 'accountingProcessDeferredNew',
+    record: 'accountingProcessDeferredRecord',
+  },
 ];
 
 export interface DocumentLinks {
