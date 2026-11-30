@@ -24,7 +24,7 @@ import { LinkPicker } from '../../catalogs/link-picker.js';
 import { catalogModule } from '../../catalogs/modules.js';
 import { useScreenCells } from '../doc-screen/cells.js';
 import type { ScreenFieldsProps } from '../doc-screen/types.js';
-import { useRecordTexts } from '../deferred/use-schedule.js';
+import { useRecordTexts } from '../deferred/use-record-texts.js';
 import { AssetPicker, type PickedAsset } from './asset-picker.js';
 import { SHIFT_KEY, SHIFT_LINES } from './model.js';
 

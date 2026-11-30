@@ -19,13 +19,17 @@ import { dateText, text } from './records.js';
 import { readSettings } from './settings.js';
 
 /**
- * The hourly job `erp2.accounting-deferred` (B19, gd3-ngan-sach-phan-bo.md 3.5; ERPNext `process_deferred_accounting`, hooks `monthly_long`).
- * ERPNext makes one run on the first day of the month for the month before. Here a tick looks at every month that has ended and is still
- * not booked, from the oldest row's service start, and makes one Process Deferred Accounting for each (type, month), so a job that was
- * down for three months catches up on the first tick. The unique `deferredRuns.lockKey` (`auto:<income|expense>:<YYYY-MM>`) is the claim:
- * two processes that both find a month missing insert the same key and only the one whose update takes the row works; a run that failed
- * as a whole is taken again by the next tick, one that booked some rows and not others (`partial`) is not (the next month's run books
- * what is left, and a person may run it by hand). Nothing is booked twice even so: the markers of `deferredBookings` are unique.
+ * The scheduled job `erp2.accounting-deferred` (B19, gd3-ngan-sach-phan-bo.md 3.5; ERPNext `process_deferred_accounting`,
+ * accounts/deferred_revenue.py:487-510, hooks.py `monthly_long`). ERPNext's scheduler fires it on the 1st of the month; it makes one
+ * Process Deferred Accounting for each type, from `add_months(today, -1)` to `add_days(today, -1)` (the month that ended), dated today,
+ * and submits it, nothing more: no catch-up of months the job missed, and a document even for a month with nothing to book.
+ * erp2 ticks every hour so that a run that failed, or that a stopped server missed, is taken again the same day: the unique
+ * `deferredRuns.lockKey` (`auto:<income|expense>:<YYYY-MM>`) is the claim, so two processes that both find the month missing insert the
+ * same key and only the one whose update takes the row works; a run that failed as a whole is taken again by the next tick, one that
+ * booked some rows and not others (`partial`) is not. Nothing is booked twice even so: the markers of `deferredBookings` are unique.
+ *
+ * A person who presses "Chạy ngay" in the run log (`asCaller`) gets the earlier behaviour instead: every month that has ended and is
+ * not booked yet, from the oldest row's service start (the run log is an owner decision still open, see remove-5 F63).
  */
 export interface DeferredAutoDeps {
   readonly database: () => DatabaseConnection;
@@ -60,6 +64,26 @@ export async function runDeferredJob(
   const today = companyToday(deps.now?.());
   const limit = deps.monthsPerTick ?? 12;
   const knex = await connection.client<Knex>();
+  if (!deps.asCaller) {
+    // The scheduler's day: the 1st of the month (`monthly_long`).
+    if (!today.endsWith('-01')) return result;
+    const startDate = addMonths(today, -1);
+    const endDate = addDays(today, -1);
+    for (const type of ['income', 'expense'] as const) {
+      const lockKey = `auto:${type}:${monthOf(startDate)}`;
+      const settled: { id: string } | undefined = await knex('deferred_runs')
+        .where({ lock_key: lockKey })
+        .whereIn('status', ['done', 'partial', 'cancelled', 'running'])
+        .first('id');
+      if (settled) continue;
+      const outcome = await runMonth(deps, knex, type, startDate, endDate, lockKey, today, false);
+      if (!outcome) continue;
+      result.claimed += 1;
+      result.booked += outcome.booked;
+      if (outcome.status === 'failed') result.failed += 1;
+    }
+    return result;
+  }
   for (const type of ['income', 'expense'] as const) {
     const [table, flagColumn] = ITEM_TABLE[type];
     const oldest = await connection.query
@@ -91,6 +115,7 @@ export async function runDeferredJob(
           end,
           lockKey,
           today,
+          true,
         );
         if (outcome) {
           result.claimed += 1;
@@ -112,6 +137,7 @@ async function runMonth(
   endDate: string,
   lockKey: string,
   today: string,
+  skipEmpty: boolean,
 ): Promise<{ status: string; booked: number } | null> {
   const now = new Date();
   // The claim: the first process to insert wins; a run that failed is taken again by an atomic update.
@@ -172,8 +198,11 @@ async function runMonth(
       account: null,
       actorId: owner!,
     };
-    // Nothing to book in the month: no document is made for it.
-    if (!(await deps.booking().candidates(connection, run)).length) {
+    // A person's "Chạy ngay": no document is made for a month with nothing to book (the scheduler's run makes one, as ERPNext does).
+    if (
+      skipEmpty &&
+      !(await deps.booking().candidates(connection, run)).length
+    ) {
       await finish('done', 0, 'nothing to book');
       return { status: 'done', booked: 0 };
     }

@@ -3,26 +3,9 @@
 /** `accounting.deferred`. */
 export const deferred = {
   schedule: {
-    tab: 'Deferral schedule',
-    failed: 'The deferral schedule could not be read. Open the invoice again.',
-    row: 'Row {{number}}',
-    service: 'Service from {{start}} to {{end}}',
-    stopped: '(stopped on {{date}})',
-    holding: 'Holding account: {{account}}',
-    total: 'Total',
-    booked: 'Booked',
-    remaining: 'Remaining',
     period: 'Period',
     amount: 'Amount',
-    state: 'Status',
-    stateBooked: 'Booked',
-    statePlanned: 'Not booked',
-    bookedOn: 'Booked on',
-    bookedOnShort: 'Booked on {{date}}',
-    run: 'Deferral run',
     journal: 'Journal entry',
-    emptyTitle: 'No periods yet',
-    emptyText: 'This row has no deferral periods.',
   },
   process: {
     new: 'Add deferral run',

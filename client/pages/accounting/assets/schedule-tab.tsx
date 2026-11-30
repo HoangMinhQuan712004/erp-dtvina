@@ -16,7 +16,7 @@ import { companyToday } from '#lib/company-day';
 import { dayText } from '#lib/day-text';
 
 import { useDocumentCan } from '../../../routing/document-view-access.js';
-import { useRecordTexts } from '../deferred/use-schedule.js';
+import { useRecordTexts } from '../deferred/use-record-texts.js';
 import { ReadTable, type ReadColumn } from '../recurring/read-table.js';
 import {
   canBookRow,

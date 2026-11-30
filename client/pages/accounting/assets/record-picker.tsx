@@ -15,7 +15,7 @@ import {
 } from '#components/ui/combobox';
 import { dayText } from '#lib/day-text';
 
-import { useRecordTexts } from '../deferred/use-schedule.js';
+import { useRecordTexts } from '../deferred/use-record-texts.js';
 
 const SEARCH_DELAY_MS = 250;
 

@@ -644,7 +644,7 @@ test('booking through a journal entry makes one journal for each period, approve
   }
 });
 
-test('the hourly job makes one run for each month that ended, catches up, and does nothing twice', async ({
+test('the scheduled job runs on the 1st of the month for the month that ended, one run for each type, and does nothing twice', async ({
   app,
   testApp,
 }) => {
@@ -704,10 +704,15 @@ test('the hourly job makes one run for each month that ended, catches up, and do
     (await settings(w, { automaticallyProcessDeferredAccountingEntry: true }))
       .status,
   ).toBe(200);
-  // A tick makes at most twelve months of each type: the months since the oldest row take a few ticks.
-  const first = await runDeferredJob(deps);
-  for (let tick = 0; tick < 6; tick += 1)
-    if (!(await runDeferredJob(deps)).claimed) break;
+  // Not the 1st: the scheduler's day has not come (`monthly_long`), nothing is made.
+  expect(await runDeferredJob({ ...deps, now: () => new Date(`${LAST}-11-30T12:00:00+07:00`) })).toEqual({
+    claimed: 0,
+    booked: 0,
+    failed: 0,
+  });
+  // The 1st: one run for the month that ended for each type (the expense run is made even though it has nothing to book).
+  const dayOne = { ...deps, now: () => new Date(`${LAST}-12-01T12:00:00+07:00`) };
+  const first = await runDeferredJob(dayOne);
   expect(
     (
       await connectionOf(app)
@@ -719,12 +724,12 @@ test('the hourly job makes one run for each month that ended, catches up, and do
     ).map((failed) => `${failed.lockKey}: ${failed.notes}`),
   ).toEqual([]);
   expect(first.failed).toBe(0);
-  expect(first.claimed).toBeGreaterThan(0);
+  expect(first.claimed).toBe(2);
   const entries = await booked(app, sale.id, d.revenue, 'debit');
   expect(entries).toHaveLength(6);
   expect(total(entries, 'debit')).toBe(6_000_000);
-  // A second tick finds every month settled.
-  expect((await runDeferredJob(deps)).claimed).toBe(0);
+  // A second tick the same day finds the month settled.
+  expect((await runDeferredJob(dayOne)).claimed).toBe(0);
   expect(await booked(app, sale.id, d.revenue, 'debit')).toHaveLength(6);
 });
 
@@ -739,23 +744,15 @@ test('who may read and run what: anonymous 401, a person with no role 403, the a
     start: `${LAST}-02-01`,
     end: `${LAST}-04-30`,
   });
-  const urls = [
-    '/accounting/deferredRuns',
-    `/accounting/deferredSchedule?voucherType=salesInvoice&voucherId=${sale.id}`,
-  ];
+  const urls = ['/accounting/deferredRuns'];
   for (const url of urls) {
     const nobody = await anonymous(testApp, url);
     expect(nobody.status).toBe(401);
     expect((await call(w.stranger, url)).status).toBe(403);
     expect((await call(w.admin, url)).status).toBe(200);
   }
-  const schedule = await call(w.admin, urls[1]!);
-  expect(schedule.body.data.rows).toHaveLength(1);
-  expect(schedule.body.data.rows[0]).toMatchObject({
-    total: 3_000_000,
-    booked: 0,
-    remaining: 3_000_000,
-  });
+  // The schedule tab is not in ERPNext: there is no such route.
+  expect((await call(w.admin, `/accounting/deferredSchedule?voucherType=salesInvoice&voucherId=${sale.id}`)).status).toBe(404);
   const bare = await call(w.admin, '/accounting/deferredRuns/sweep', {
     method: 'POST',
     headers: { 'content-type': 'application/json', origin: 'http://localhost' },
@@ -808,7 +805,7 @@ test('two runs approved at the same moment book each period of each row once (tw
   expect(markers).toHaveLength(6);
 });
 
-test('the schedule plans the periods still to come and the run lists what it booked (U-B19)', async ({
+test('the run lists what it booked (U-B19)', async ({
   app,
   testApp,
 }) => {
@@ -819,32 +816,8 @@ test('the schedule plans the periods still to come and the run lists what it boo
     start: `${LAST}-01-01`,
     end: `${LAST}-12-31`,
   });
-  const url = `/accounting/deferredSchedule?voucherType=salesInvoice&voucherId=${sale.id}`;
-  // Nothing booked yet: twelve periods are planned, and together they are the whole row.
-  const before = (await call(w.admin, url)).body.data.rows[0];
-  expect(before.periods).toHaveLength(0);
-  expect(before.planned).toHaveLength(12);
-  expect(before.planned[0]).toMatchObject({
-    periodStart: `${LAST}-01-01`,
-    periodEnd: `${LAST}-01-31`,
-    amount: Math.round((36_000_000 * 31) / 365),
-  });
-  expect(
-    before.planned.reduce((sum: number, one: Row) => sum + Number(one.amount), 0),
-  ).toBe(36_000_000);
-
   const january = await run(w, 'income', `${LAST}-01-01`, `${LAST}-01-31`);
   expect((await approve(w, january.body.data!.id)).status).toBe(200);
-  const after = (await call(w.admin, url)).body.data.rows[0];
-  expect(after.periods).toHaveLength(1);
-  // The planned periods are the eleven left, and what is booked plus what is planned is still the whole row.
-  expect(after.planned).toHaveLength(11);
-  expect(after.planned[0].periodStart).toBe(`${LAST}-02-01`);
-  expect(
-    after.booked +
-      after.planned.reduce((sum: number, one: Row) => sum + Number(one.amount), 0),
-  ).toBe(36_000_000);
-
   // The run, found by its document, lists the period it booked with the invoice's number and the row's item.
   const runs = await call(
     w.admin,

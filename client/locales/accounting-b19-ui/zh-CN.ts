@@ -3,26 +3,9 @@
 /** `accounting.deferred`。 */
 export const deferred = {
   schedule: {
-    tab: '摊销计划',
-    failed: '无法读取摊销计划，请重新打开发票。',
-    row: '第 {{number}} 行',
-    service: '服务期间：{{start}} 至 {{end}}',
-    stopped: '（已于 {{date}} 停止）',
-    holding: '递延科目：{{account}}',
-    total: '合计',
-    booked: '已入账',
-    remaining: '剩余',
     period: '期间',
     amount: '金额',
-    state: '状态',
-    stateBooked: '已入账',
-    statePlanned: '未入账',
-    bookedOn: '入账日期',
-    bookedOnShort: '{{date}} 入账',
-    run: '摊销运行',
     journal: '会计凭证',
-    emptyTitle: '暂无期间',
-    emptyText: '此行没有摊销期间。',
   },
   process: {
     new: '添加摊销运行',

@@ -16,7 +16,6 @@ import { z } from 'zod';
 
 import { runDeferredJob } from '../accounting/deferred-auto.js';
 import { deferredBookingToken } from '../accounting/deferred-booking.js';
-import { planPeriods, planSettings } from '../accounting/deferred-plan.js';
 import { PROCESS_DEFERRED } from '../accounting/deferred-types.js';
 import { numberOf } from '../accounting/posting-math.js';
 import { dateText, text } from '../accounting/records.js';
@@ -42,47 +41,6 @@ const errors = {
   '404': apiErrorResponse(404),
 };
 
-const Voucher = z
-  .object({
-    voucherType: z.enum(['salesInvoice', 'purchaseInvoice']),
-    voucherId: id,
-  })
-  .strict();
-const Periods = z.array(
-  z.object({
-    periodStart: z.string(),
-    periodEnd: z.string(),
-    bookedOn: z.string(),
-    amount: z.number(),
-    processId: z.string().nullable(),
-    journalEntryId: z.string().nullable(),
-    mode: z.string(),
-  }),
-);
-const Schedule = z.object({
-  rows: z.array(
-    z.object({
-      lineId: z.string(),
-      itemName: z.string().nullable(),
-      serviceStartDate: z.string().nullable(),
-      serviceEndDate: z.string().nullable(),
-      serviceStopDate: z.string().nullable(),
-      holdingAccount: z.string().nullable(),
-      total: z.number(),
-      booked: z.number(),
-      remaining: z.number(),
-      periods: Periods,
-      /** The periods still to book, worked out as the next runs will (`deferred-plan.ts`). */
-      planned: z.array(
-        z.object({
-          periodStart: z.string(),
-          periodEnd: z.string(),
-          amount: z.number(),
-        }),
-      ),
-    }),
-  ),
-});
 const RunList = z
   .object({
     status: z
@@ -142,8 +100,7 @@ const parseErrors = (value: unknown): Record<string, unknown>[] => {
 const iso = (value: unknown): string => new Date(value as string).toISOString();
 
 /**
- * What the deferral screens need beyond `/api/documents` (B19, gd3-ngan-sach-phan-bo.md 3 and 7): the schedule of an invoice (what each
- * deferred row has booked and what is left), the list of runs of the hourly job and of the runs made by hand with the rows that failed, and
+ * What the deferral screens need beyond `/api/documents` (B19, gd3-ngan-sach-phan-bo.md 3 and 7): the list of runs of the hourly job and of the runs made by hand with the rows that failed, and
  * the "run now" of the job. The document Process Deferred Accounting itself is read and written through `/api/documents`. Mounting
  * authenticates nothing: each route installs `auth.required()` and asks for its own permission.
  */
@@ -172,118 +129,6 @@ export const accountingDeferredRoutes: AppApiRouteContribution<Application> =
           message: `You may not ${action} ${PROCESS_DEFERRED}.`,
         });
     };
-
-    router.get(
-      '/accounting/deferredSchedule',
-      auth.required(),
-      authz.middleware(),
-      describeRoute({
-        tags,
-        summary: 'The deferral schedule of an invoice',
-        description:
-          'For each deferred row of an approved sales or purchase invoice: the service dates, the holding account, the net amount in the company currency, what the deferral runs have booked so far (the periods, each with the day it was booked, the run and the journal entry when it was booked through one), and what is left. Empty for an invoice with no deferred rows. Needs view of the invoice (and its data scope).',
-        operationId: 'getDeferredSchedule',
-        responses: { '200': dataResponse(Schedule), ...errors },
-      }),
-      apiValidator('query', Voucher),
-      async (context) => {
-        const query = context.req.valid('query');
-        const caller = callerOf(context);
-        await translate(() =>
-          documents().assertCanView(caller, query.voucherType),
-        );
-        await translate(() =>
-          documents().get(caller, query.voucherType, query.voucherId),
-        );
-        const sales = query.voucherType === 'salesInvoice';
-        const flagColumn = sales
-          ? 'enableDeferredRevenue'
-          : 'enableDeferredExpense';
-        const accountColumn = sales
-          ? 'deferredRevenueAccount'
-          : 'deferredExpenseAccount';
-        const db = connection();
-        const rows = await db.query
-          .selectFrom(sales ? 'salesInvoiceItems' : 'purchaseInvoiceItems')
-          .selectAll()
-          .where('documentId', '=', query.voucherId)
-          .where(flagColumn, '=', true)
-          .orderBy('sort')
-          .orderBy('id')
-          .execute<Record<string, unknown>>();
-        const markers = rows.length
-          ? await db.query
-              .selectFrom('deferredBookings')
-              .selectAll()
-              .where('voucherType', '=', query.voucherType)
-              .where('voucherId', '=', query.voucherId)
-              .orderBy('periodEnd')
-              .execute<Record<string, unknown>>()
-          : [];
-        const plan = rows.length ? await planSettings(db) : undefined;
-        return context.json({
-          data: {
-            rows: rows.map((row) => {
-              const periods = markers
-                .filter((marker) => marker.lineId === row.id)
-                .map((marker) => ({
-                  periodStart: dateText(marker.periodStart) ?? '',
-                  periodEnd: dateText(marker.periodEnd) ?? '',
-                  bookedOn: dateText(marker.bookedOn) ?? '',
-                  amount: numberOf(marker.amount),
-                  processId: text(marker.processId),
-                  journalEntryId: text(marker.journalEntryId),
-                  mode: text(marker.mode) ?? 'ledger',
-                }));
-              const booked = periods.reduce(
-                (sum, period) => sum + period.amount,
-                0,
-              );
-              const total = numberOf(row.baseNetAmount);
-              const start = dateText(row.serviceStartDate);
-              const end = dateText(row.serviceEndDate);
-              const planned =
-                plan && start && end
-                  ? planPeriods(
-                      {
-                        facts: {
-                          serviceStartDate: start,
-                          serviceEndDate: end,
-                          serviceStopDate: dateText(row.serviceStopDate),
-                          baseNetAmount: total,
-                          netAmount: numberOf(row.netAmount),
-                        },
-                        bookedUntil:
-                          periods.reduce<string | null>(
-                            (latest, period) =>
-                              !latest || period.periodEnd > latest
-                                ? period.periodEnd
-                                : latest,
-                            null,
-                          ),
-                        booked,
-                      },
-                      plan,
-                    )
-                  : [];
-              return {
-                lineId: String(row.id),
-                itemName: text(row.itemName),
-                serviceStartDate: dateText(row.serviceStartDate),
-                serviceEndDate: dateText(row.serviceEndDate),
-                serviceStopDate: dateText(row.serviceStopDate),
-                holdingAccount: text(row[accountColumn]),
-                total,
-                booked,
-                remaining: Math.round((total - booked) * 1e9) / 1e9,
-                periods,
-                planned,
-              };
-            }),
-          },
-        });
-      },
-    );
 
     const view = (row: Record<string, unknown>) => ({
       id: String(row.id),

@@ -22,9 +22,6 @@ import { AccountingDocumentBadges } from '#components/accounting-document/docume
 import { AfterApprovalEditor } from '#components/accounting-document/after-approval-editor';
 import { AfterApprovalTrigger } from '#components/accounting-document/after-approval-trigger';
 import { LedgerTab } from '#components/accounting-document/ledger-tab';
-import { DeferredScheduleTab } from '../deferred/schedule-tab.js';
-import { showsSchedule } from '../deferred/model.js';
-import { useDeferredSchedule } from '../deferred/use-schedule.js';
 import { PostingConfirmDialog } from '#components/accounting-document/posting-confirm';
 import { UnreconcileDialog } from '#components/accounting-document/unreconcile-dialog';
 import type { SubmitGate } from '#components/approval/submit-actions';
@@ -735,12 +732,6 @@ function InvoiceRecord({
     });
 
   const approved = status === 'approved';
-  // B19: the "Lịch phân bổ" tab, for an invoice with a deferred row that was approved (the server reads rows with the switch on).
-  const deferred = useDeferredSchedule(
-    kind.type,
-    id,
-    status === 'approved' || status === 'cancelled',
-  );
 
   return (
     <>
@@ -833,19 +824,6 @@ function InvoiceRecord({
                 />
               );
             },
-          },
-          {
-            value: 'deferred',
-            label: t('accounting.deferred.schedule.tab'),
-            hidden: !showsSchedule(status, deferred.schedule),
-            content: (
-              <DeferredScheduleTab
-                schedule={deferred.schedule}
-                loading={deferred.loading}
-                failed={deferred.failed}
-                cancelled={status === 'cancelled'}
-              />
-            ),
           },
         ]}
         menuItems={({ record, permissions }) => {

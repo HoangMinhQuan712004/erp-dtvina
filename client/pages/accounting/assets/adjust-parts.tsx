@@ -3,7 +3,7 @@ import { useMemo, useState, type ReactElement } from 'react';
 import { RecordRefLink } from '#components/record-ref-link';
 import { useOptionNames } from '#components/accounting-report/filters';
 
-import { useRecordTexts } from '../deferred/use-schedule.js';
+import { useRecordTexts } from '../deferred/use-record-texts.js';
 import { AssetLink } from './asset-link.js';
 import {
   AssetPicker,

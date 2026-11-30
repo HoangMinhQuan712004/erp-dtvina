@@ -1611,7 +1611,7 @@ function ItemDiffs({
   );
 }
 
-import { useRecordTexts } from '../deferred/use-schedule.js';
+import { useRecordTexts } from '../deferred/use-record-texts.js';
 import {
   itemDiffShown,
   plainDiffShown,

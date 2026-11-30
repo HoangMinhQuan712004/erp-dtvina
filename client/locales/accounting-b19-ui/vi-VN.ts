@@ -3,26 +3,9 @@
 /** `accounting.deferred`. */
 export const deferred = {
   schedule: {
-    tab: 'Lịch phân bổ',
-    failed: 'Chưa đọc được lịch phân bổ. Thử mở lại hoá đơn.',
-    row: 'Dòng {{number}}',
-    service: 'Dịch vụ từ {{start}} đến {{end}}',
-    stopped: '(dừng ngày {{date}})',
-    holding: 'Tài khoản chờ phân bổ: {{account}}',
-    total: 'Tổng',
-    booked: 'Đã ghi',
-    remaining: 'Còn lại',
     period: 'Kỳ',
     amount: 'Số tiền',
-    state: 'Trạng thái',
-    stateBooked: 'Đã ghi',
-    statePlanned: 'Chưa ghi',
-    bookedOn: 'Ngày ghi',
-    bookedOnShort: 'Ghi ngày {{date}}',
-    run: 'Chạy phân bổ',
     journal: 'Phiếu kế toán',
-    emptyTitle: 'Chưa có kỳ nào',
-    emptyText: 'Dòng này chưa có kỳ phân bổ.',
   },
   process: {
     new: 'Thêm lần chạy phân bổ',

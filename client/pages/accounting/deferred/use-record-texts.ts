@@ -1,42 +1,6 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useEffect, useMemo, useState } from 'react';
 
-import { useListData } from '#hooks/use-list-data';
-
-import type { Schedule } from './model.js';
-
-/**
- * The deferral schedule of an invoice (`GET /api/accounting/deferredSchedule`). Read only while `enabled` (an approved or cancelled
- * invoice); it reads again whenever the invoice's data changes (a run books a period, an approval, a cancellation) through the
- * scope of the invoice type, and when `version` moves (the record page's own refresh).
- */
-export function useDeferredSchedule(
-  type: 'salesInvoice' | 'purchaseInvoice',
-  recordId: string,
-  enabled: boolean,
-  version = 0,
-): {
-  readonly schedule: Schedule | undefined;
-  readonly loading: boolean;
-  readonly failed: boolean;
-  readonly reload: () => void;
-} {
-  const query = new URLSearchParams({ voucherType: type, voucherId: recordId });
-  const read = useListData<{ data: Schedule }>(
-    `accounting/deferredSchedule?${query.toString()}${version ? `&v=${version}` : ''}`,
-    {
-      active: enabled && Boolean(recordId),
-      scopes: [`documents/${type}`, 'documents/processDeferredAccounting'],
-    },
-  );
-  return {
-    schedule: read.data?.data,
-    loading: read.loading,
-    failed: Boolean(read.error),
-    reload: read.reload,
-  };
-}
-
 /**
  * The short words of records the schedule links to: an account as "3387 Doanh thu chờ phân bổ", a run or a journal entry by its
  * number. Read once for each id (a page never shows an id); an id that cannot be read has an empty text, so its link shows nothing.

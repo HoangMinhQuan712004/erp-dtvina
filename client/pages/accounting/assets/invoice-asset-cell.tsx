@@ -1,6 +1,6 @@
 import { useMemo, type ReactElement } from 'react';
 
-import { useRecordTexts } from '../deferred/use-schedule.js';
+import { useRecordTexts } from '../deferred/use-record-texts.js';
 import { AssetPicker, type PickedAsset, type PickerScope } from './asset-picker.js';
 
 /**

@@ -2,7 +2,7 @@ import { useMemo, type ReactElement } from 'react';
 
 import { RecordLink } from '#components/record-link';
 
-import { useRecordTexts } from '../deferred/use-schedule.js';
+import { useRecordTexts } from '../deferred/use-record-texts.js';
 
 /** A card by its number, read once for each id (a list never shows an id); nothing while it reads. */
 export function AssetLink({

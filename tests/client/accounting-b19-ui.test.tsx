@@ -1,4 +1,4 @@
-// U-B19: the screens of the deferral: the "Lịch phân bổ" tab of an invoice, the Chạy phân bổ form with the result of its run (the
+// U-B19: the screens of the deferral: the Chạy phân bổ form with the result of its run (the
 // periods it booked and the rows it could not, each on its own cell), and the log with "Chạy ngay".
 import {
   answerApi,
@@ -13,7 +13,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { DocumentTypeDescription } from '../../client/components/document-list.js';
 import enUS from '../../client/locales/en-US.js';
-import { DeferredScheduleTab } from '../../client/pages/accounting/deferred/schedule-tab.js';
 import { DeferredRunsPage } from '../../client/pages/accounting/deferred/deferred-runs-page.js';
 import {
   lastEndedMonth,
@@ -21,7 +20,6 @@ import {
   splitPeriod,
   wholeMonth,
   type RunDetail,
-  type Schedule,
 } from '../../client/pages/accounting/deferred/model.js';
 import { ProcessDeferredFields } from '../../client/pages/accounting/deferred/process-fields.js';
 import type { CatalogDraft } from '../../client/pages/catalogs/form-model.js';
@@ -165,75 +163,6 @@ describe('the pure helpers', () => {
   it('takes the month before today, over the new year too', () => {
     expect(lastEndedMonth('2026-11-30')).toBe('2026-10');
     expect(lastEndedMonth('2026-01-01')).toBe('2025-12');
-  });
-});
-
-const SCHEDULE: Schedule = {
-  rows: [
-    {
-      lineId: 'l1',
-      itemName: 'Dịch vụ hosting',
-      serviceStartDate: '2026-01-01',
-      serviceEndDate: '2026-12-31',
-      serviceStopDate: null,
-      holdingAccount: null,
-      total: 36_000_000,
-      booked: 3_057_534,
-      remaining: 32_942_466,
-      periods: [
-        {
-          periodStart: '2026-01-01',
-          periodEnd: '2026-01-31',
-          bookedOn: '2026-01-31',
-          amount: 3_057_534,
-          processId: null,
-          journalEntryId: null,
-          mode: 'ledger',
-        },
-      ],
-      planned: Array.from({ length: 11 }, (_, index) => ({
-        periodStart: `2026-${String(index + 2).padStart(2, '0')}-01`,
-        periodEnd: `2026-${String(index + 2).padStart(2, '0')}-28`,
-        amount: 2_000_000,
-      })),
-    },
-  ],
-};
-
-describe('the schedule tab of an invoice', () => {
-  it('lists the twelve periods: the booked one and the eleven to come, with the row’s figures', async () => {
-    await show(
-      <DeferredScheduleTab
-        schedule={SCHEDULE}
-        loading={false}
-        failed={false}
-        cancelled={false}
-      />,
-    );
-    expect(await screen.findByText('Dịch vụ hosting')).toBeInTheDocument();
-    await waitFor(() =>
-      expect(document.querySelectorAll('[data-slot="deferred-schedule-row"]')).toHaveLength(1),
-    );
-    const section = document.querySelector(
-      '[data-slot="deferred-schedule-row"]',
-    ) as HTMLElement;
-    expect(within(section).getAllByText('Booked').length).toBeGreaterThan(0);
-    expect(within(section).getAllByText('Not booked').length).toBeGreaterThanOrEqual(11);
-    expect(section.textContent).toContain('36,000,000');
-    expect(section.textContent).toContain('32,942,466');
-  });
-
-  it('shows what was booked and nothing to come when the invoice is cancelled', async () => {
-    await show(
-      <DeferredScheduleTab
-        schedule={SCHEDULE}
-        loading={false}
-        failed={false}
-        cancelled
-      />,
-    );
-    await screen.findByText('Dịch vụ hosting');
-    expect(screen.queryAllByText('Not booked')).toHaveLength(0);
   });
 });
 

@@ -18,7 +18,7 @@ import {
   type RunError,
 } from './model.js';
 import { useErrorText } from './use-runs.js';
-import { useRecordTexts } from './use-schedule.js';
+import { useRecordTexts } from './use-record-texts.js';
 
 const periodOf = (period: string): string => {
   const [start, end] = splitPeriod(period);
