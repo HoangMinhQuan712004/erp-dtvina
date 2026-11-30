@@ -78,6 +78,7 @@ import {
 import { JOURNAL_TYPE } from '../accounting/journal-types.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
+import { userAdminServiceToken } from '../users/admin.js';
 import { NUMBERING_TIME_ZONE } from '../numbering/service.js';
 import { processEngineToken } from '../process/engine.js';
 
@@ -252,8 +253,8 @@ export default class AssetsProvider extends ServiceProvider<Application> {
     const container = this.app.container;
     if (!container.has(jobExecutorServiceToken)) return;
     const executor = container.resolve(jobExecutorServiceToken);
-    // B20-2 4.3 (`post_depreciation_entries`, daily): every row of every schedule that is due, one claim and one entry for each row, so
-    // the job is right from two processes; a failed row marks the card and tells the role in Accounts Settings.
+    // B20-2 4.3 (`post_depreciation_entries`, daily): every row of every schedule that is due, one entry for each row; the row's link to its entry
+    // is the last word, so the job is right from two processes; a failed row marks the card and tells the role in Accounts Settings.
     this.job = executor.getScheduleExecutor('erp2.accounting-depreciation');
     await this.job.addJob({
       name: 'book',
@@ -270,6 +271,8 @@ export default class AssetsProvider extends ServiceProvider<Application> {
               : undefined,
           holdersOf: (role) =>
             container.resolve(accountingServiceToken).holdersOf(role),
+          administrators: () =>
+            container.resolve(userAdminServiceToken).administratorRecipients(),
           log: (message, error) => {
             if (!container.has(loggingToken)) return;
             container

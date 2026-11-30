@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 
 import type { DatabaseConnection } from '@nocobase/db';
 import type { Knex } from 'knex';
@@ -47,9 +46,10 @@ import { readSettings } from './settings.js';
  *   `afterStep` of the journal entry type, in the transaction that posts it: the row is linked to the entry with one atomic update that
  *   matches only a row with no entry (a second process that books the same row loses there and its approval rolls back), the value of the
  *   book goes down, the card's status and next date are made again. Cancelling the entry (`unlink_asset_reference`) gives all of it back.
- * - **The job** (4.3, `post_depreciation_entries`, depreciation.py:37): `runDepreciationJob`. One run row for each schedule row, unique on
- *   its id; a process takes it with an atomic update that only a free or expired run satisfies (`claimedUntil`); the work is done outside
- *   the claim's rows, in the entry's own transactions, and the link above is the last word on whether a row is booked.
+ * - **The job** (4.3, `post_depreciation_entries`, depreciation.py:37): `runDepreciationJob`. It keeps no table of its own, as ERPNext
+ *   keeps none: a row is due while it has no entry (`ds.journal_entry.isnull()`, depreciation.py:98), and the link above is the last word
+ *   on whether a row is booked, so two processes that book the same row make one entry (the loser's approval rolls back and its draft
+ *   goes). A draft left by a process that died between the making and the approval is found again by the row it names.
  */
 
 type Row = Record<string, unknown>;
@@ -190,8 +190,6 @@ async function giveBack(
   debit: number,
 ): Promise<void> {
   const knex = await knexOf(tx);
-  // A cancelled entry is booked again by the job when its row is due: the job's own record of the row goes with it.
-  await knex('depreciation_runs').where({ journal_entry: entryId }).del();
   if (!asset.calculateDepreciation) {
     await knex(ASSET_COLLECTION_TABLE)
       .where({ id: asset.id })
@@ -347,9 +345,9 @@ export interface DepreciationDeps {
   readonly mailer?: () => AccountingMailer | undefined;
   /** The people who hold a role. */
   readonly holdersOf?: (role: string) => Promise<readonly string[]>;
+  /** The system administrators: where the notice goes when no one holds the role (`get_users_with_role("System Manager")`, depreciation.py:331). */
+  readonly administrators?: () => Promise<readonly { id: string }[]>;
   readonly now?: () => Date;
-  /** How long a claim lasts before another process may take the row again (default 10 minutes). */
-  readonly claimMs?: number;
   readonly log?: (message: string, error: unknown) => void;
 }
 
@@ -360,8 +358,7 @@ export type RowOutcome =
       readonly status: 'failed';
       readonly error: string;
       readonly reason: string;
-    }
-  | { readonly status: 'busy' };
+    };
 
 /** The reasons the posting path refuses a date that is in a closed or a frozen period: the row is skipped, not failed (decision 11). */
 const LOCKED_REASONS = new Set([
@@ -386,82 +383,6 @@ async function companyPerson(
         .executeTakeFirst<{ updatedById: unknown }>()
     )?.updatedById,
   );
-}
-
-/**
- * Takes a schedule row for one process (4.3): the run row is made when it is missing (`INSERT ... ON CONFLICT DO NOTHING`, so two processes
- * that both find the row due make one), then claimed by an atomic update that a free run (pending, failed, skipped: tried again) or a
- * run whose claim expired satisfies. Returns the run id, or null when another process holds it or it is done.
- */
-export async function claimRun(
-  deps: DepreciationDeps,
-  row: DueRow,
-  source: 'auto' | 'manual',
-): Promise<{ id: string; journalEntry: string | null } | null> {
-  const knex = await deps.database().client<Knex>();
-  const now = deps.now?.() ?? new Date();
-  await knex('depreciation_runs')
-    .insert({
-      id: randomUUID(),
-      lock_key: row.rowId,
-      asset: row.asset,
-      schedule_id: row.scheduleId,
-      row_id: row.rowId,
-      schedule_date: row.scheduleDate,
-      source,
-      status: 'pending',
-      attempts: 0,
-      created_at: now,
-    })
-    .onConflict('lock_key')
-    .ignore();
-  const until = new Date(now.getTime() + (deps.claimMs ?? 600_000));
-  const taken = await knex('depreciation_runs')
-    .where({ lock_key: row.rowId })
-    .andWhere((free) => {
-      free
-        .whereIn('status', ['pending', 'failed', 'skipped'])
-        .orWhere((expired) => {
-          expired.where('status', 'running').where('claimed_until', '<', now);
-        });
-    })
-    .update({
-      status: 'running',
-      claimed_until: until,
-      attempts: knex.raw('attempts + 1'),
-      source,
-      error: null,
-      finished_at: null,
-    });
-  if (!taken) return null;
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- knex's untyped builder resolves to any
-  const run = (await knex('depreciation_runs')
-    .where({ lock_key: row.rowId })
-    .first('id', 'journal_entry')) as {
-    id: string;
-    journal_entry: string | null;
-  };
-  return { id: run.id, journalEntry: run.journal_entry };
-}
-
-async function finishRun(
-  deps: DepreciationDeps,
-  runId: string,
-  status: 'done' | 'failed' | 'skipped',
-  extra: { journalEntry?: string | null; error?: string | null } = {},
-): Promise<void> {
-  const knex = await deps.database().client<Knex>();
-  await knex('depreciation_runs')
-    .where({ id: runId })
-    .update({
-      status,
-      claimed_until: null,
-      finished_at: deps.now?.() ?? new Date(),
-      ...(extra.journalEntry !== undefined
-        ? { journal_entry: extra.journalEntry }
-        : {}),
-      error: extra.error ?? null,
-    });
 }
 
 /** The values of the two lines of an entry (`get_credit_and_debit_entry`, depreciation.py:206). */
@@ -508,6 +429,31 @@ async function entryLines(
 }
 
 /**
+ * The draft of the row's entry that a process left (it died between the making and the approval): the journal lines name the row
+ * (`referenceDetailNo`, erp2 only), so the draft is found by it. An approved or cancelled entry is not a draft.
+ */
+async function draftOf(
+  connection: DatabaseConnection,
+  rowId: string,
+): Promise<string | null> {
+  const named = await connection.query
+    .selectFrom(JOURNAL_LINES_COLLECTION)
+    .select(['documentId'])
+    .where('referenceDetailNo', '=', rowId)
+    .execute<Row>();
+  for (const line of named) {
+    const stored = await connection.query
+      .selectFrom(JOURNAL_COLLECTION)
+      .select(['id', 'status', 'voucherType'])
+      .where('id', '=', String(line.documentId))
+      .executeTakeFirst<Row>();
+    if (stored?.status === 'draft' && text(stored.voucherType) === DEPRECIATION_ENTRY)
+      return String(stored.id);
+  }
+  return null;
+}
+
+/**
  * Makes and approves the entry of one schedule row (`_make_journal_entry_for_depreciation`), in the name of `caller`. A draft entry
  * left by a process that died between the two steps is approved instead of making a second one. Returns the entry's id.
  */
@@ -515,21 +461,11 @@ async function makeEntry(
   deps: DepreciationDeps,
   caller: DocumentCaller,
   row: DueRow,
-  draftId: string | null,
 ): Promise<string> {
   const connection = deps.database();
   const documents = deps.documents();
-  const knex = await connection.client<Knex>();
-  let id = draftId;
-  if (id) {
-    const stored = await connection.query
-      .selectFrom(JOURNAL_COLLECTION)
-      .select(['id', 'status'])
-      .where('id', '=', id)
-      .executeTakeFirst<Row>();
-    if (!stored || stored.status === 'cancelled') id = null;
-    else if (stored.status === 'approved') return id;
-  }
+  let id = await draftOf(connection, row.rowId);
+  const found = id !== null;
   if (!id) {
     const asset = await readAsset(connection, row.asset);
     if (!asset) throw new Error('The asset does not exist.');
@@ -546,33 +482,26 @@ async function makeEntry(
       lines: await entryLines(connection, asset, accounts, row),
     });
     id = String(created.id);
-    // Remembered before the approval: a process that dies after it finds the draft again.
-    await knex('depreciation_runs')
-      .where({ lock_key: row.rowId })
-      .update({ journal_entry: id });
   }
   try {
     await documents.transition(caller, JOURNAL_TYPE, id, 'submit');
   } catch (error) {
-    // The entry never took: it goes, so a retry makes a clean one.
-    await documents.remove(caller, JOURNAL_TYPE, id).catch(() => undefined);
-    await knex('depreciation_runs')
-      .where({ lock_key: row.rowId })
-      .update({ journal_entry: null });
+    // The entry never took: a draft this call made goes, so a retry makes a clean one (a draft found is another process's, left alone).
+    if (!found)
+      await documents.remove(caller, JOURNAL_TYPE, id).catch(() => undefined);
     throw error;
   }
   return id;
 }
 
 /**
- * The work of one claimed row: look again at what is stored (a row that already has an entry is done), skip a frozen date, make the entry.
- * It records the outcome on the run and on the card (`depr_entry_posting_status`).
+ * The work of one row: look again at what is stored (a row that already has an entry is done), skip a frozen date, make the entry.
+ * It records the outcome on the card (`depr_entry_posting_status`, depreciation.py:225).
  */
 export async function bookRow(
   deps: DepreciationDeps,
   caller: DocumentCaller,
   row: DueRow,
-  claim: { id: string; journalEntry: string | null },
 ): Promise<RowOutcome> {
   const connection = deps.database();
   const knex = await connection.client<Knex>();
@@ -584,32 +513,19 @@ export async function bookRow(
     .where('s.status', 'active')
     .first('r.journal_entry as journal_entry')) as
     { journal_entry: string | null } | undefined;
-  if (!stored) {
-    await finishRun(deps, claim.id, 'skipped', {
-      error: 'The schedule row is gone (the schedule was replaced).',
-    });
-    return { status: 'skipped', reason: 'ROW_GONE' };
-  }
+  if (!stored) return { status: 'skipped', reason: 'ROW_GONE' };
   // Booked already, by this or another process: the work is done, and nothing is made twice.
-  if (stored.journal_entry) {
-    await finishRun(deps, claim.id, 'done', {
-      journalEntry: stored.journal_entry,
-    });
+  if (stored.journal_entry)
     return { status: 'done', journalEntry: stored.journal_entry };
-  }
   try {
-    const entry = await makeEntry(deps, caller, row, claim.journalEntry);
-    await finishRun(deps, claim.id, 'done', { journalEntry: entry });
+    const entry = await makeEntry(deps, caller, row);
     await knex(ASSET_COLLECTION_TABLE)
       .where({ id: row.asset })
       .update({ depr_entry_posting_status: 'successful' });
     return { status: 'done', journalEntry: entry };
   } catch (error) {
     const reason = reasonOf(error);
-    if (LOCKED_REASONS.has(reason)) {
-      await finishRun(deps, claim.id, 'skipped', { error: messageOf(error) });
-      return { status: 'skipped', reason };
-    }
+    if (LOCKED_REASONS.has(reason)) return { status: 'skipped', reason };
     // Booked by another process between our read and our approval: the row's link stopped the second entry; it is done.
     if (reason === 'ACCOUNTING_ASSET_DEPR_ROW_BOOKED') {
       // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- knex's untyped builder resolves to any
@@ -617,12 +533,8 @@ export async function bookRow(
         .where({ id: row.rowId })
         .first('journal_entry')) as
         { journal_entry: string | null } | undefined;
-      await finishRun(deps, claim.id, 'done', {
-        journalEntry: now?.journal_entry ?? null,
-      });
       return { status: 'done', journalEntry: now?.journal_entry ?? null };
     }
-    await finishRun(deps, claim.id, 'failed', { error: messageOf(error) });
     return { status: 'failed', error: messageOf(error), reason };
   }
 }
@@ -632,13 +544,12 @@ export interface DepreciationTick {
   readonly booked: number;
   readonly skipped: number;
   readonly failed: number;
-  readonly busy: number;
 }
 
 /**
  * The daily job `erp2.accounting-depreciation` (4.3, `post_depreciation_entries`, depreciation.py:37), also run by hand from the card:
- * what Accounts Settings say (`book_asset_depreciation_entry_automatically`), every row due today, one by one, each its own claim and its
- * own transactions, so a card that fails leaves the others booked. The cards that failed are marked `failed` and the role told
+ * what Accounts Settings say (`book_asset_depreciation_entry_automatically`), every row due today, one by one, each in its own
+ * transactions, so a card that fails leaves the others booked. The cards that failed are marked `failed` and the role told
  * (`notify_depr_entry_posting_error`, :328).
  */
 export async function runDepreciationJob(
@@ -646,7 +557,7 @@ export async function runDepreciationJob(
   options: { readonly date?: string; readonly force?: boolean } = {},
 ): Promise<DepreciationTick> {
   const connection = deps.database();
-  const tick = { due: 0, booked: 0, skipped: 0, failed: 0, busy: 0 };
+  const tick = { due: 0, booked: 0, skipped: 0, failed: 0 };
   const settings = await readSettings(connection);
   if (!settings.bookAssetDepreciationEntryAutomatically && !options.force)
     return tick;
@@ -661,16 +572,10 @@ export async function runDepreciationJob(
   const failed = new Map<string, { row: DueRow; error: string }[]>();
   const skipped: DueRow[] = [];
   for (const row of rows) {
-    const claim = await claimRun(deps, row, 'auto');
-    if (!claim) {
-      tick.busy += 1;
-      continue;
-    }
     let outcome: RowOutcome;
     try {
-      outcome = await bookRow(deps, caller, row, claim);
+      outcome = await bookRow(deps, caller, row);
     } catch (error) {
-      await finishRun(deps, claim.id, 'failed', { error: messageOf(error) });
       outcome = {
         status: 'failed',
         error: messageOf(error),
@@ -698,7 +603,6 @@ export async function runDepreciationJob(
   if (failed.size || skipped.length)
     await notifyFailures(
       deps,
-      owner,
       date,
       failed,
       skipped,
@@ -718,10 +622,12 @@ function noticePath(
   return '/accounting/assets';
 }
 
-/** `notify_depr_entry_posting_error` (depreciation.py:328): the role in Accounts Settings, the person of the company when none holds it. */
+/**
+ * `notify_depr_entry_posting_error` (depreciation.py:328): the people who hold the role in Accounts Settings, the system administrators when
+ * none does (ERPNext also tries "Accounts Manager" when the setting is empty; this app has no role of that name to look for).
+ */
 async function notifyFailures(
   deps: DepreciationDeps,
-  owner: string | null,
   date: string,
   failed: ReadonlyMap<string, { row: DueRow; error: string }[]>,
   skipped: readonly DueRow[],
@@ -732,7 +638,8 @@ async function notifyFailures(
     if (!mailer) return;
     let people: readonly string[] = [];
     if (role && deps.holdersOf) people = await deps.holdersOf(role);
-    if (!people.length && owner) people = [owner];
+    if (!people.length && deps.administrators)
+      people = (await deps.administrators()).map((person) => person.id);
     if (!people.length) return;
     const connection = deps.database();
     const lines = [
@@ -841,19 +748,8 @@ export async function bookByHand(
   }[] = [];
   let skipped = 0;
   for (const row of rows) {
-    const claim = await claimRun(deps, row, 'manual');
-    if (!claim) {
-      skipped += 1;
-      continue;
-    }
     try {
-      const entry = await makeEntry(
-        deps,
-        deps.asCaller,
-        row,
-        claim.journalEntry,
-      );
-      await finishRun(deps, claim.id, 'done', { journalEntry: entry });
+      const entry = await makeEntry(deps, deps.asCaller, row);
       const knex = await connection.client<Knex>();
       await knex(ASSET_COLLECTION_TABLE)
         .where({ id: row.asset })
@@ -864,8 +760,12 @@ export async function bookByHand(
         scheduleDate: row.scheduleDate,
       });
     } catch (error) {
-      // The person is told why at once; the run goes back to free so the job (or the next click) tries it again.
-      await finishRun(deps, claim.id, 'failed', { error: messageOf(error) });
+      // Booked by another process at the same moment: the row's link stopped this entry, nothing is made twice.
+      if (reasonOf(error) === 'ACCOUNTING_ASSET_DEPR_ROW_BOOKED') {
+        skipped += 1;
+        continue;
+      }
+      // The person is told why at once; the row stays due so the job (or the next click) tries it again.
       throw error;
     }
   }

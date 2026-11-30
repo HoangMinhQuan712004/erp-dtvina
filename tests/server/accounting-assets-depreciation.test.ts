@@ -364,7 +364,7 @@ test('booking a row by hand: the entry, the card, and what cancelling it gives b
       .execute<Row>(),
   ).toHaveLength(2);
 
-  // Cancelling the entry: the row is free again, the value is back, the job's record of the row is gone.
+  // Cancelling the entry: the row is free again and the value is back.
   const cancelled = await step(w, 'journalEntry', entryId, 'cancel');
   expect({ status: cancelled.status, error: cancelled.body.error }).toEqual({
     status: 200,
@@ -375,13 +375,6 @@ test('booking a row by hand: the entry, the card, and what cancelling it gives b
   expect(money(back.valueAfterDepreciation)).toBe(100_000_000);
   expect(back.assetStatus).toBe('submitted');
   expect(Number((await linesOf(app, 'assetFinanceBooks', id))[0]!.totalNumberOfBookedDepreciations)).toBe(0);
-  expect(
-    await connectionOf(app)
-      .query.selectFrom('depreciationRuns')
-      .select(['id'])
-      .where('rowId', '=', first.id)
-      .execute<Row>(),
-  ).toHaveLength(0);
   // The row can be booked again.
   const second = await call(w.admin, `/accounting/assets/${id}/bookDepreciation`, send({ rowId: first.id }));
   expect(second.body.data.booked).toHaveLength(1);
@@ -452,17 +445,10 @@ test('the daily job books every row due once, and a second run books nothing', a
   expect(value).toBe(100_000_000 - 1_500_000 * due.length);
   // A second run finds nothing due.
   expect(await runDepreciationJob(base)).toMatchObject({ due: 0, booked: 0, failed: 0 });
-  expect(
-    (await connectionOf(app)
-      .query.selectFrom('depreciationRuns')
-      .select(['status'])
-      .where('asset', '=', id)
-      .execute<Row>()).every((run) => run.status === 'done'),
-  ).toBe(true);
   expect(notices).not.toHaveBeenCalled();
 });
 
-test('two processes that take the same row make one entry; a claim that was not finished is taken again once it expires', async ({
+test('two processes that book the same row make one entry; a draft a dead process left is approved, not made twice', async ({
   app,
   testApp,
 }) => {
@@ -470,24 +456,17 @@ test('two processes that take the same row make one entry; a claim that was not 
   const a = await setup(w, app);
   const owner = await manager(app);
   const id = await approvedCard(w, a);
-  const { bookByHand, claimRun, dueRows, bookRow } = await import(
+  const { bookByHand, dueRows, bookRow } = await import(
     '../../server/accounting/asset-depreciation.js'
   );
   const base = await deps(app);
   const caller = base.callerFor(owner);
-  // Two processes, one caller each, the same row at the same moment.
+  // Two processes, one caller each, the same row at the same moment: the row's link to its entry lets one entry stand.
   const rows = await dueRows(connectionOf(app), TODAY, { asset: id });
   expect(rows.length).toBeGreaterThan(2);
   const target = rows[0]!;
-  const claims = await Promise.all([
-    claimRun({ ...base, claimMs: 600_000 }, target, 'auto'),
-    claimRun({ ...base, claimMs: 600_000 }, target, 'auto'),
-  ]);
-  expect(claims.filter(Boolean)).toHaveLength(1);
-  // The one that won books it; the one that lost, running the whole thing, finds it taken.
-  const winner = claims.find(Boolean)!;
-  const outcome = await bookRow(base, caller, target, winner);
-  expect(outcome.status).toBe('done');
+  const both = await Promise.all([bookRow(base, caller, target), bookRow(base, caller, target)]);
+  expect(both.every((outcome) => outcome.status === 'done')).toBe(true);
   const raced = await Promise.all([
     bookByHand({ ...base, asCaller: caller }, { asset: id, rowId: rows[1]!.rowId, date: TODAY }),
     bookByHand({ ...base, asCaller: caller }, { asset: id, rowId: rows[1]!.rowId, date: TODAY }),
@@ -496,13 +475,6 @@ test('two processes that take the same row make one entry; a claim that was not 
   expect(
     (await liveRows(app, id)).filter((item) => item.journalEntry).length,
   ).toBe(2);
-  // A claim that was never finished (the process died) holds the row until it expires, then another process takes it.
-  const third = rows[2]!;
-  const t0 = new Date(Date.now() - 3 * 3_600_000);
-  const dead = await claimRun({ ...base, now: () => t0, claimMs: 600_000 }, third, 'auto');
-  expect(dead).not.toBeNull();
-  expect(await claimRun(base, third, 'auto')).not.toBeNull();
-  // (the second claim above is after the expiry: the claim of the dead process ended two and a half hours ago)
   const entries = await connectionOf(app)
     .query.selectFrom('journalEntryAccounts')
     .select(['documentId'])
@@ -524,6 +496,7 @@ test('a row in a frozen period is skipped and told, and booked once the date is 
   const base = await deps(app, {
     mailer: () => ({ toPerson: notices }),
     holdersOf: async (role: string) => (role ? [owner] : []),
+    administrators: async () => [{ id: owner }],
   });
   const id = await approvedCard(w, a, {}, { depreciationStartDate: `${LAST}-03-31` });
   // The job already booked the due rows of the cards before this one: freeze, then make a new card with older rows.
@@ -537,14 +510,6 @@ test('a row in a frozen period is skipped and told, and booked once the date is 
   const rows = await liveRows(app, id);
   expect(rows.filter((item) => item.journalEntry && String(item.scheduleDate).slice(0, 10) <= frozen)).toHaveLength(0);
   expect(rows.filter((item) => item.journalEntry).length).toBeGreaterThan(0);
-  const skipped = await connectionOf(app)
-    .query.selectFrom('depreciationRuns')
-    .selectAll()
-    .where('asset', '=', id)
-    .where('status', '=', 'skipped')
-    .execute<Row>();
-  expect(skipped.length).toBeGreaterThanOrEqual(4);
-  expect(String(skipped[0]!.error)).toContain('on or before');
   expect(notices).toHaveBeenCalledWith(
     'depreciationFailed',
     expect.objectContaining({ userId: owner }),
@@ -573,14 +538,22 @@ test('a row in a frozen period is skipped and told, and booked once the date is 
   const failed = await runDepreciationJob({ ...base, asCaller: base.callerFor(stranger) }, { force: true });
   expect(failed.failed).toBeGreaterThan(0);
   expect((await row(app, 'assets', other)).deprEntryPostingStatus).toBe('failed');
-  expect(
-    (await connectionOf(app)
-      .query.selectFrom('depreciationRuns')
-      .select(['status'])
-      .where('asset', '=', other)
-      .execute<Row>()).some((item) => item.status === 'failed'),
-  ).toBe(true);
   expect(notices).toHaveBeenCalledWith('depreciationFailed', expect.anything());
+  // No one holds the role: the system administrators are told (`get_users_with_role("System Manager")`, depreciation.py:331).
+  notices.mockClear();
+  await runDepreciationJob(
+    {
+      ...base,
+      asCaller: base.callerFor(stranger),
+      holdersOf: async () => [],
+      administrators: async () => [{ id: owner }],
+    },
+    { force: true },
+  );
+  expect(notices).toHaveBeenCalledWith(
+    'depreciationFailed',
+    expect.objectContaining({ userId: owner }),
+  );
   // The next run (by the person of the company) takes the failed rows again.
   const retry = await runDepreciationJob(base);
   expect(retry.failed).toBe(0);
