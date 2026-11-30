@@ -27,7 +27,8 @@ export const messages = {
     itemsHint: '销售的商品或服务。选择商品后，单位、单价和收入科目自动填入。',
     paymentHint:
       '客户何时付多少。选择付款条款模板后付款计划自动拆分，每一期都可手改。',
-    advancesHint: '客户为本发票预付的款项（advance）。在此核销后，未付金额相应减少。',
+    advancesHint:
+      '客户为本发票预付的款项（advance）。在此核销后，未付金额相应减少。',
   },
   purchase: {
     title: '采购发票',
@@ -48,7 +49,8 @@ export const messages = {
     saveFirstFailed: '修改未能保存，因此未审核。请修正标出的地方后重试。',
     itemsHint: '采购的商品或服务。选择商品后，单位、价格和费用科目自动填入。',
     paymentHint: '我们何时付给供应商多少。当场付清的发票没有付款计划。',
-    advancesHint: '我们预付给供应商的款项（advance）。在此核销后，应付金额相应减少。',
+    advancesHint:
+      '我们预付给供应商的款项（advance）。在此核销后，应付金额相应减少。',
   },
   paymentStatus: {
     unpaid: '未付款',
@@ -67,9 +69,12 @@ export const messages = {
   returnAgainst: '针对发票的退货：',
   debitAgainst: '针对发票的借项通知：',
   partyTaxId: '税号 {{taxId}}',
-  chips: {
-    label: '快速筛选',
+  tabs: {
+    details: '详情',
+    all: '全部',
+    draft: '草稿',
     unpaid: '未付款',
+    unpaidTitle: '未付款、部分付款和已逾期',
     overdue: '已逾期',
     paid: '已付款',
     onHold: '暂扣中',
@@ -78,7 +83,6 @@ export const messages = {
     thisMonth: '本月记账',
     owedFrom: '欠款 10,000,000 ₫ 以上',
   },
-  tabs: { details: '详情' },
   columns: {
     unit: '单位',
     schedulePaid: '已付 (VND)',
@@ -118,7 +122,8 @@ export const messages = {
   noScheduleReturn: '退货没有付款计划。',
   noSchedulePaid: '当场付清的发票没有付款计划。',
   takeAdvances: '获取预付款',
-  takeAdvancesHint: '取同一往来方已收或已付的预付款，先旧后新，直到够抵应付金额。',
+  takeAdvancesHint:
+    '取同一往来方已收或已付的预付款，先旧后新，直到够抵应付金额。',
   takeAdvancesSaveFirst: '请先保存草稿，之后才能获取预付款。',
   advanceNote: {
     none: '该往来方没有仍有余额的预付款。',
@@ -126,10 +131,12 @@ export const messages = {
     failed: '无法读取预付款，请重试。',
   },
   notice: {
-    templateDropped: '因为手动修改了到期日，已去掉条款模板；付款计划现在只有一期。',
+    templateDropped:
+      '因为手动修改了到期日，已去掉条款模板；付款计划现在只有一期。',
   },
   against: {
-    return: '针对发票 {{number}} 的退货。数量已设为负数；只退一部分的行请自行修改。',
+    return:
+      '针对发票 {{number}} 的退货。数量已设为负数；只退一部分的行请自行修改。',
     debitNote: '针对发票 {{number}} 的借项通知。请修改需要增加的数量或单价。',
   },
   totals: {
@@ -201,7 +208,8 @@ export const messages = {
   },
   cancel: {
     ledger: '发票的分录会在总账中冲回。',
-    paymentsUnlinked: '已核销到发票的付款会被解除并保留在往来方名下，可重新核销到其他发票。',
+    paymentsUnlinked:
+      '已核销到发票的付款会被解除并保留在往来方名下，可重新核销到其他发票。',
     paymentsKept: '仍有已核销付款的发票不能作废：请先取消这些核销。',
     advances: '已核销的预付款会退回成该往来方的预付款。',
   },

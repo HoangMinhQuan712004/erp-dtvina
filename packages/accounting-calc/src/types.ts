@@ -32,6 +32,11 @@ export interface Precision {
   readonly currency: number;
   /** System Settings → Float Precision (quantities, rates, percents). ERPNext's default is 3. */
   readonly float: number;
+  /**
+   * The decimals of the company currency, which the `base_*` columns round to (`options: Company:company:default_currency`). Absent
+   * means the same as `currency`: an invoice in the company's own currency.
+   */
+  readonly base?: number;
 }
 
 export interface CalcOptions {

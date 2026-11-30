@@ -422,21 +422,28 @@ test('flow D: an advance the customer paid ahead is taken by a new invoice', asy
   await shot(page, 'flow-d-advance');
 });
 
-test('the "Quá hạn" chip narrows the list to the overdue invoices and the second press brings the rest back', async ({
+// "Quá hạn" is a quick tab of the list (docs/design/accounting-ui.md, "Làm lại 3": Tất cả, Nháp, Chưa trả, Quá hạn, Đã trả), not a
+// toggle chip: choosing it narrows the list to the overdue invoices, "Tất cả" brings the rest back.
+test('the "Quá hạn" tab narrows the list to the overdue invoices and "Tất cả" brings the rest back', async ({
   page,
 }) => {
   await page.goto(`${applicationUrl}/sales/sales-invoices`);
   const rows = page.locator('tbody tr');
   await expect(rows.first()).toBeVisible();
   const all = await rows.count();
-  await page.getByRole('button', { name: 'Quá hạn' }).first().click();
+  const tabs = page.locator('[data-slot=quick-tabs]').first();
+  await tabs.getByRole('tab', { name: 'Quá hạn' }).click();
+  await expect(tabs.getByRole('tab', { name: 'Quá hạn' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
   await expect(async () => {
     const texts = await rows.allInnerTexts();
     expect(texts.length).toBeGreaterThan(0);
     for (const text of texts) expect(text).toContain('Quá hạn');
   }).toPass({ timeout: 10_000 });
-  await shot(page, 'chip-overdue');
-  await page.getByRole('button', { name: 'Quá hạn' }).first().click();
+  await shot(page, 'tab-overdue');
+  await tabs.getByRole('tab', { name: 'Tất cả' }).click();
   await expect(async () => {
     expect(await rows.count()).toBe(all);
   }).toPass({ timeout: 10_000 });

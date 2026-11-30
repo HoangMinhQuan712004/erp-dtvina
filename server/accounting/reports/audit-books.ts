@@ -134,7 +134,10 @@ export async function dayBook(
     DAY_LIMIT_MAX,
   );
   const cost = filters.costCenters?.length ? [...filters.costCenters] : null;
+  // B17, day_book.py:86: the lines of no finance book and of the company's default book.
+  const book = await financeBookCondition(ctx, {}, 'dayBook');
   const base = (query: Knex.QueryBuilder): void => {
+    applyFinanceBook(query, book);
     query
       .where('is_cancelled', false)
       .where('posting_date', '>=', filters.from)
@@ -142,10 +145,7 @@ export async function dayBook(
     if (filters.voucherType) query.where('voucher_type', filters.voucherType);
     if (filters.voucherNo) query.where('voucher_no', filters.voucherNo);
     if (filters.accounts?.length)
-  // B17, day_book.py:86: the lines of no finance book and of the company's default book.
-  const book = await financeBookCondition(ctx, {}, 'dayBook');
       query.whereIn('account', [...filters.accounts]);
-    applyFinanceBook(query, book);
     if (filters.partyType) query.where('party_type', filters.partyType);
     if (filters.party) query.where('party', filters.party);
     if (cost) query.whereIn('cost_center', cost);
@@ -342,12 +342,12 @@ export interface VoucherBalanceFilters {
 export interface VoucherImbalance {
   readonly voucherType: string;
   readonly voucherNo: string;
+  /** The number the voucher shows (null for a voucher with none). */
+  readonly voucherNumber: string | null;
   readonly debit: number;
   readonly credit: number;
   readonly difference: number;
 }
-  /** The number the voucher shows (null for a voucher with none). */
-  readonly voucherNumber: string | null;
 
 export const AUDIT_ROWS_MAX = 10_000;
 
@@ -367,11 +367,11 @@ export async function voucherBalance(
   const query = ctx
     .knex(GL)
     .select('voucher_type', 'voucher_no')
+    .max({ voucher_number: 'voucher_number' })
     .sum({ debit: 'debit', credit: 'credit' })
     .where('is_cancelled', false)
     .groupBy('voucher_type', 'voucher_no')
     .havingRaw('ABS(SUM(debit) - SUM(credit)) > ?', [cutoff])
-    .max({ voucher_number: 'voucher_number' })
     .orderBy([{ column: 'voucher_type' }, { column: 'voucher_no' }])
     .limit(AUDIT_ROWS_MAX + 1);
   if (filters.from) query.where('posting_date', '>=', filters.from);
@@ -392,11 +392,11 @@ export async function voucherBalance(
     return {
       voucherType: str(row.voucher_type),
       voucherNo: str(row.voucher_no),
+      voucherNumber: text(row.voucher_number),
       debit,
       credit,
       difference: money(debit - credit),
     };
-      voucherNumber: text(row.voucher_number),
   });
   return { rows: out, count: out.length };
 }
@@ -414,12 +414,12 @@ export interface InvalidEntry {
   readonly postingDate: string;
   readonly voucherType: string;
   readonly voucherNo: string;
+  /** The number the voucher shows, when the voucher still exists. */
+  readonly voucherNumber: string | null;
   readonly account: string;
   readonly debit: number;
   readonly credit: number;
   readonly reason: 'cancelled' | 'missing';
-  /** The number the voucher shows, when the voucher still exists. */
-  readonly voucherNumber: string | null;
 }
 
 /** The types that write a ledger: their key is the `voucher_type` of the lines and `collection` holds the voucher. */
@@ -464,11 +464,11 @@ export async function invalidEntries(
           'g.account',
           'd.id as doc_id',
           'd.status as doc_status',
+          'd.number as doc_number',
           ...(ledger === 'general'
             ? ['g.debit', 'g.credit']
             : [knex.raw('g.amount as debit'), knex.raw('0 as credit')]),
         )
-          'd.number as doc_number',
         .where('g.voucher_type', type.key)
         .where('g.posting_date', '>=', filters.from)
         .where('g.posting_date', '<=', filters.to)
@@ -488,11 +488,11 @@ export async function invalidEntries(
           postingDate: str(row.posting_date),
           voucherType: str(row.voucher_type),
           voucherNo: str(row.voucher_no),
+          voucherNumber: text(row.doc_number),
           account: str(row.account),
           debit: sumOf(row.debit),
           credit: sumOf(row.credit),
           reason: row.doc_id ? 'cancelled' : 'missing',
-          voucherNumber: text(row.doc_number),
         });
       }
       if (rows.length > AUDIT_ROWS_MAX)

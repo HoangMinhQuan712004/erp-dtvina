@@ -77,9 +77,12 @@ export const messages = {
   returnAgainst: 'Trả hàng cho hoá đơn',
   debitAgainst: 'Điều chỉnh tăng cho hoá đơn',
   partyTaxId: 'MST {{taxId}}',
-  chips: {
-    label: 'Lọc nhanh',
+  tabs: {
+    details: 'Chi tiết',
+    all: 'Tất cả',
+    draft: 'Nháp',
     unpaid: 'Chưa trả',
+    unpaidTitle: 'Chưa trả, trả một phần và quá hạn',
     overdue: 'Quá hạn',
     paid: 'Đã trả',
     onHold: 'Đang tạm giữ',
@@ -88,7 +91,6 @@ export const messages = {
     thisMonth: 'Hạch toán trong tháng này',
     owedFrom: 'Còn nợ từ 10.000.000 ₫',
   },
-  tabs: { details: 'Chi tiết' },
   columns: {
     unit: 'Đơn vị',
     schedulePaid: 'Đã trả (VND)',
@@ -172,8 +174,7 @@ export const messages = {
     next: 'Tới chỗ tiếp theo',
   },
   calcRefusal: {
-    default:
-      'Chưa tính được các số: kiểm tra lại dòng hàng, thuế và lịch trả.',
+    default: 'Chưa tính được các số: kiểm tra lại dòng hàng, thuế và lịch trả.',
     ADVANCE_EXCEEDS_TOTAL: 'Tiền trả trước đã cấn vượt tổng thanh toán.',
     DISCOUNT_EXCEEDS_TOTAL: 'Chiết khấu lớn hơn tổng tiền hàng.',
     CONVERSION_RATE_REQUIRED: 'Thiếu tỷ giá quy đổi.',
@@ -189,8 +190,7 @@ export const messages = {
       'Dòng thuế {{row}}: dòng đầu không dựa trên dòng nào.',
     TAX_ROW_REFERENCE_FORWARD:
       'Dòng thuế {{row}}: chỉ dựa được vào dòng đứng trước.',
-    TAX_ROW_REFERENCE_MISSING:
-      'Dòng thuế {{row}}: chọn dòng mà nó dựa vào.',
+    TAX_ROW_REFERENCE_MISSING: 'Dòng thuế {{row}}: chọn dòng mà nó dựa vào.',
     TAX_ROW_REFERENCE_NOT_ALLOWED:
       'Dòng thuế {{row}}: loại này không dựa vào dòng khác.',
     PAYMENT_SCHEDULE_TOTAL:
@@ -199,8 +199,7 @@ export const messages = {
       'Hai đợt trong lịch trả trùng ngày đến hạn.',
     PAYMENT_SCHEDULE_DISCOUNT_DATE:
       'Đợt {{row}}: hạn hưởng chiết khấu phải trước ngày đến hạn.',
-    PAYMENT_TERMS_PORTION_TOTAL:
-      'Các điều khoản của mẫu phải cộng đủ 100 %.',
+    PAYMENT_TERMS_PORTION_TOTAL: 'Các điều khoản của mẫu phải cộng đủ 100 %.',
   },
   credit: {
     title: 'Hạn mức công nợ',
@@ -269,8 +268,7 @@ export const messages = {
   },
   advancesEditor: {
     emptyTitle: 'Chưa cấn khoản trả trước nào',
-    emptyText:
-      'Bấm “Lấy tiền trả trước” để chọn các khoản còn dư của đối tác.',
+    emptyText: 'Bấm “Lấy tiền trả trước” để chọn các khoản còn dư của đối tác.',
   },
   itemWiseEditor: {
     emptyTitle: 'Không có thuế theo dòng',

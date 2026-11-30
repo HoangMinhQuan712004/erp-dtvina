@@ -236,6 +236,10 @@ class Calculator {
   private c(value: number): number {
     return rounded(value, this.precision.currency, this.method);
   }
+  /** Rounding to the precision of a `base_*` column: the company's currency, not the invoice's. */
+  private cb(value: number): number {
+    return rounded(value, this.precision.base ?? this.precision.currency, this.method);
+  }
   private f(value: number): number {
     return rounded(value, this.precision.float, this.method);
   }
@@ -379,7 +383,7 @@ class Calculator {
   ): number {
     return this.r(
       this.r(value, precision) * this.doc.conversionRate,
-      precision,
+      this.precision.base ?? precision,
     );
   }
 
@@ -728,9 +732,9 @@ class Calculator {
       this.doc.baseNetTotal += item.baseNetAmount;
     }
     this.doc.total = this.c(this.doc.total);
-    this.doc.baseTotal = this.c(this.doc.baseTotal);
+    this.doc.baseTotal = this.cb(this.doc.baseTotal);
     this.doc.netTotal = this.c(this.doc.netTotal);
-    this.doc.baseNetTotal = this.c(this.doc.baseNetTotal);
+    this.doc.baseNetTotal = this.cb(this.doc.baseNetTotal);
   }
 
   /** `set_actual_tax_distribution` (`tt:621`). */
@@ -851,17 +855,17 @@ class Calculator {
     const multiplier = tax.addDeductTax === 'deduct' ? -1 : 1;
     const cr = this.doc.conversionRate;
     tax.runningTxnTaxTotal += currentTaxAmount * multiplier;
-    const newBaseTaxTotal = this.c(this.c(tax.runningTxnTaxTotal) * cr);
-    const amount = this.c(newBaseTaxTotal - tax.runningBaseTaxTotal);
+    const newBaseTaxTotal = this.cb(this.c(tax.runningTxnTaxTotal) * cr);
+    const amount = this.cb(newBaseTaxTotal - tax.runningBaseTaxTotal);
     tax.runningBaseTaxTotal = newBaseTaxTotal;
 
     let taxableAmount = 0;
     if (tax.chargeType !== 'onItemQuantity') {
       tax.runningTxnTaxableTotal += currentNetAmount * multiplier;
-      const newBaseTaxableTotal = this.c(
+      const newBaseTaxableTotal = this.cb(
         this.c(tax.runningTxnTaxableTotal) * cr,
       );
-      taxableAmount = this.c(newBaseTaxableTotal - tax.runningBaseTaxableTotal);
+      taxableAmount = this.cb(newBaseTaxableTotal - tax.runningBaseTaxableTotal);
       tax.runningBaseTaxableTotal = newBaseTaxableTotal;
     }
     this.details.push({ item, itemIndex, tax, rate, amount, taxableAmount });
@@ -1061,7 +1065,7 @@ class Calculator {
 
     if (this.input.kind === 'sales') {
       doc.baseGrandTotal = doc.totalTaxesAndCharges
-        ? this.c(doc.grandTotal * doc.conversionRate)
+        ? this.cb(doc.grandTotal * doc.conversionRate)
         : doc.baseNetTotal;
     } else {
       doc.taxesAndChargesAdded = doc.taxesAndChargesDeducted = 0;
@@ -1085,7 +1089,7 @@ class Calculator {
       );
     }
     doc.grandTotal = this.c(doc.grandTotal);
-    doc.baseGrandTotal = this.c(doc.baseGrandTotal);
+    doc.baseGrandTotal = this.cb(doc.baseGrandTotal);
     this.setRoundedTotal();
   }
 
@@ -1148,7 +1152,7 @@ class Calculator {
       doc.baseDiscountAmount = 0;
       return;
     }
-    doc.baseDiscountAmount = this.c(doc.discountAmount * doc.conversionRate);
+    doc.baseDiscountAmount = this.cb(doc.discountAmount * doc.conversionRate);
 
     if (
       doc.applyDiscountOn === 'grandTotal' &&
@@ -1259,7 +1263,7 @@ class Calculator {
     const sameCurrency = partyCurrency === doc.currency;
     const invoiceTotal = sameCurrency
       ? this.c(grandTotal - doc.writeOffAmount)
-      : this.c(grandTotal * doc.conversionRate) -
+      : this.cb(grandTotal * doc.conversionRate) -
         this.setBase(doc.writeOffAmount);
     if (
       this.options.validate &&

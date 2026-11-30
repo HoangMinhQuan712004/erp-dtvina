@@ -131,28 +131,34 @@ export function DeleteDialog({
     void onDeactivate().finally(() => setBusy(false));
   }
 
-  // "3 hoá đơn bán và 2 bảng giá": the first places by how many names there are, then "…".
-  const places = inUse
-    ? new Intl.ListFormat(i18n.language, {
-        style: 'long',
-        type: 'conjunction',
-      }).format(
-        inUse.usages.slice(0, 3).map((usage) => {
-          const type = t(usage.title, {
-            defaultValue: usage.type,
-          }).toLocaleLowerCase(i18n.language);
-          const name = usage.line
-            ? t('catalogs.delete.usageLine', {
-                type,
-                line: t(`catalogs.lineNouns.${usage.line}`, {
-                  defaultValue: usage.line,
-                }),
-              })
-            : type;
-          return `${number(usage.count)} ${name}`;
-        }),
-      ) + (inUse.usages.length > 3 ? '…' : '')
-    : '';
+  // One row per place that names the record: "3 hoá đơn bán", a link to that list already filtered to this record, as ERPNext
+  // lists the documents of its LinkExistsError (R4-4). A place whose list the viewer may not open stays as plain words.
+  const places = (inUse?.usages ?? []).map((usage) => {
+    const type = t(usage.title, { defaultValue: usage.type }).toLocaleLowerCase(
+      i18n.language,
+    );
+    const name = usage.line
+      ? t('catalogs.delete.usageLine', {
+          type,
+          line: t(`catalogs.lineNouns.${usage.line}`, {
+            defaultValue: usage.line,
+          }),
+        })
+      : type;
+    const base = links.listPath(usage.type);
+    const field = usage.line ? `${usage.line}.${usage.field}` : usage.field;
+    return {
+      key: `${usage.type}.${usage.line ?? ''}.${usage.field}`,
+      text: `${number(usage.count)} ${name}`,
+      to: base
+        ? `${base}?${new URLSearchParams({
+            filter: JSON.stringify([
+              { field, op: 'in', value: [subject.id] },
+            ]),
+          })}`
+        : undefined,
+    };
+  });
 
   const checking = inUse === undefined;
   const kind = t('catalogForm.delete.kind', { noun, code: subject.code });

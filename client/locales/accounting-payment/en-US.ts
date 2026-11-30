@@ -286,20 +286,16 @@ export const reconciliation = {
   partyTypes: { customer: 'Customer', supplier: 'Supplier' },
   party: 'Party',
   partyNoun: { customer: 'customer', supplier: 'supplier' },
-  receivable: 'Receivable account',
-  payable: 'Payable account',
-  account: 'Receivable or payable account',
-  accountNoun: 'account',
   chooseParty: {
     customer: 'Choose a customer',
     supplier: 'Choose a supplier',
   },
+  receivable: 'Receivable account',
+  payable: 'Payable account',
+  account: 'Receivable or payable account',
+  accountNoun: 'account',
   advanceAccount: 'Advance account',
   filters: {
-    costCenter: 'Cost centre',
-    costCenterNoun: 'cost centre',
-    anyCostCenter: 'Any cost centre',
-    bankCash: 'Bank or cash account',
     range: 'Posting date',
     invoiceRange: 'Invoice date',
     paymentRange: 'Payment date',
@@ -311,6 +307,10 @@ export const reconciliation = {
     until: 'to {{date}}',
     above: 'from {{amount}}',
     below: 'to {{amount}}',
+    costCenter: 'Cost centre',
+    costCenterNoun: 'cost centre',
+    anyCostCenter: 'Any cost centre',
+    bankCash: 'Bank or cash account',
     bankCashNoun: 'bank or cash account',
     anyBankCash: 'Any bank or cash account',
     invoiceName: 'Invoice number',
@@ -344,10 +344,6 @@ export const reconciliation = {
   tabPayments: 'Payments',
   pairsEmpty: 'Nothing matched yet. Tick invoices and payments, then press “Match”.',
   advance: 'advance',
-  emptyInvoices: 'Nothing is outstanding for {{party}}.',
-  emptyPayments:
-    'Nothing unreconciled for {{party}}. Widen the filters if you are filtering.',
-  columns: {
   invoiceTypes: {
     salesInvoice: 'Sales invoice',
     purchaseInvoice: 'Purchase invoice',
@@ -355,6 +351,10 @@ export const reconciliation = {
   },
   emptyBoth:
     'No outstanding invoices and no unreconciled payments for {{party}}. Widen the filters if you are filtering.',
+  emptyInvoices: 'Nothing is outstanding for {{party}}.',
+  emptyPayments:
+    'Nothing unreconciled for {{party}}. Widen the filters if you are filtering.',
+  columns: {
     document: 'Document',
     due: 'Due',
     total: 'Invoice total',
@@ -380,6 +380,8 @@ export const reconciliation = {
     phone: 'Selected {{invoices}} and {{payments}}',
   },
   pair: 'Match',
+  pairCount: 'Match {{invoices}} invoices with {{payments}} payments',
+  pairAgain: 'Match again',
   pairFailed: 'Could not match. Try again.',
   pairsHint: 'Edit the amount if needed: at most what is unreconciled and what is owed.',
   problem: {
@@ -388,13 +390,11 @@ export const reconciliation = {
     frozen: 'The note date falls in a closed period. Choose another day.',
   },
   removePair: 'Remove pair',
-  pairCount: 'Match {{invoices}} invoices with {{payments}} payments',
-  pairAgain: 'Match again',
   apply: 'Reconcile',
+  applyAmount: 'Reconcile {{amount}}',
   applyFailed: 'Could not reconcile.',
   done: '{{count}} pairs reconciled',
   partialTitle: 'Only {{count}} pairs were reconciled; the rest was not done.',
   partialText:
     '{{reason}} Both tables were read again: check, then match what is left.',
-  applyAmount: 'Reconcile {{amount}}',
 };

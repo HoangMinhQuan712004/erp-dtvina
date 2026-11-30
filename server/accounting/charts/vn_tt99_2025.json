@@ -579,7 +579,12 @@
             "Chênh lệch tỷ giá hối đoái": {
                 "account_number": "413",
                 "account_type": "Equity",
-                "account_category": "TT99-417 Chênh lệch tỷ giá hối đoái"
+                "account_category": "TT99-417 Chênh lệch tỷ giá hối đoái",
+                "Chênh lệch tỷ giá do đánh giá lại cuối kỳ": {
+                    "account_number": "4131",
+                    "account_type": "Equity",
+                    "account_category": "TT99-417 Chênh lệch tỷ giá hối đoái"
+                }
             },
             "Quỹ đầu tư phát triển": {
                 "account_number": "414",

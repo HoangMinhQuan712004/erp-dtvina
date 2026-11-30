@@ -52,6 +52,16 @@ export interface PaymentCalcInput {
   readonly taxes: readonly CalcTax[];
   /** Rounds to the precision of the company currency by the rounding method of Accounts Settings. */
   readonly round: (value: number) => number;
+  /**
+   * B17, foreign currency: the rate of the paid-from and of the paid-to account's currency to the company's (`source_exchange_rate`,
+   * `target_exchange_rate`), and the rounding of the three currencies (paid-from, paid-to and the party account's, which is one of the
+   * two). Left out, the payment is in the company's currency: every rate is 1 and everything rounds with `round`.
+   */
+  readonly sourceRate?: number;
+  readonly targetRate?: number;
+  readonly roundPaid?: (value: number) => number;
+  readonly roundReceived?: (value: number) => number;
+  readonly roundParty?: (value: number) => number;
 }
 
 export interface CalcedTax {
@@ -66,6 +76,8 @@ export interface CalcedTax {
 
 export interface PaymentCalcOutput {
   readonly receivedAmount: number;
+  /** The allocated amount of each reference in the company's currency (`calculate_base_allocated_amount_for_reference`). */
+  readonly baseAllocated: readonly number[];
   readonly basePaidAmount: number;
   readonly baseReceivedAmount: number;
   readonly totalAllocatedAmount: number;
@@ -91,6 +103,8 @@ const sign = (tax: CalcTax): number => (tax.addDeductTax === 'deduct' ? -1 : 1);
 function calculateTaxes(
   input: PaymentCalcInput,
   paid: number,
+  rate = 1,
+  baseRound: (value: number) => number = input.round,
 ): {
   readonly rows: readonly CalcedTax[];
   readonly afterTax: number;
@@ -157,13 +171,14 @@ function calculateTaxes(
     const signed = amount * sign(tax);
     running = round(running + signed);
     total += signed;
+    const base = (value: number) => (rate === 1 ? value : baseRound(value * rate));
     rows.push({
       taxAmount: amount,
-      baseTaxAmount: amount,
+      baseTaxAmount: base(amount),
       total: running,
-      baseTotal: running,
+      baseTotal: base(running),
       netAmount: round(amount - 0),
-      baseNetAmount: round(amount - 0),
+      baseNetAmount: base(round(amount - 0)),
       rowId: tax.rowId,
     });
   });
@@ -177,11 +192,18 @@ function calculateTaxes(
 export function calculatePayment(input: PaymentCalcInput): PaymentCalcOutput {
   const { kind, round } = input;
   const transfer = kind === 'internalTransfer';
-  const paid = round(input.paidAmount);
-  const received = transfer ? round(input.receivedAmount) : paid;
-  const taxed = calculateTaxes(input, paid);
-  const basePaid = paid;
-  const baseReceived = received;
+  const roundPaid = input.roundPaid ?? round;
+  const roundReceived = input.roundReceived ?? round;
+  const roundParty = input.roundParty ?? round;
+  const source = input.sourceRate ?? 1;
+  const target = input.targetRate ?? 1;
+  // `get_exchange_rate`: the party side's rate, source for a receipt, target for a payment.
+  const partyRate = kind === 'receive' ? source : kind === 'pay' ? target : 1;
+  const paid = roundPaid(input.paidAmount);
+  const received = roundReceived(input.receivedAmount);
+  const taxed = calculateTaxes({ ...input, round: roundPaid }, paid, partyRate, round);
+  const basePaid = round(paid * source);
+  const baseReceived = round(received * target);
   // `get_included_taxes`: the taxes inside the paid amount, Add counted up and Deduct down.
   const includedTaxes = round(
     input.taxes.reduce(
@@ -193,8 +215,15 @@ export function calculatePayment(input: PaymentCalcInput): PaymentCalcOutput {
     ),
   );
   const allocatedSum = input.allocated.reduce((sum, value) => sum + value, 0);
-  const totalAllocated = transfer ? 0 : round(Math.abs(allocatedSum));
-  const baseTotalAllocated = totalAllocated;
+  const totalAllocated = transfer ? 0 : roundParty(Math.abs(allocatedSum));
+  const baseAllocated = input.allocated.map((value) =>
+    transfer ? 0 : round(value * partyRate),
+  );
+  const baseTotalAllocated = transfer
+    ? 0
+    : round(
+        Math.abs(baseAllocated.reduce((sum, value) => sum + value, 0)),
+      );
   // `get_base_unallocated_amount`: what is left for the party once the references and the deductions are taken.
   const ordinary = input.deductions.reduce(
     (sum, row) => (row.isExchangeGainLoss ? sum : sum + row.amount),
@@ -207,21 +236,24 @@ export function calculatePayment(input: PaymentCalcInput): PaymentCalcOutput {
         ? basePaid + ordinary - baseTotalAllocated
         : baseReceived - ordinary - baseTotalAllocated) - includedTaxes;
   }
-  const unallocated = transfer ? 0 : round(Math.max(0, baseUnallocated));
+  const unallocated = transfer
+    ? 0
+    : roundParty(Math.max(0, baseUnallocated) / (partyRate || 1));
   // `set_exchange_gain_loss`: only an internal transfer can pay out more than it receives.
   const exchangeGainLoss = transfer
     ? round(basePaid - baseReceived - ordinary)
     : round(basePaid - baseReceived);
   // `get_unallocated_amount_rounding`.
-  let rounding = round(baseUnallocated - unallocated);
+  let rounding = round(baseUnallocated - unallocated * partyRate);
   if (
     rounding < 0 &&
-    totalAllocated > round(baseTotalAllocated + baseUnallocated)
+    totalAllocated >
+      roundParty((baseTotalAllocated + baseUnallocated) / (partyRate || 1))
   )
     rounding = 0;
   rounding = round(rounding * (kind === 'pay' ? -1 : 1));
   // `set_difference_amount`.
-  const baseParty = baseTotalAllocated + unallocated;
+  const baseParty = baseTotalAllocated + round(unallocated * partyRate);
   let difference: number;
   if (kind === 'receive') difference = baseParty - baseReceived + includedTaxes;
   else if (kind === 'pay') difference = basePaid - baseParty - includedTaxes;
@@ -239,6 +271,7 @@ export function calculatePayment(input: PaymentCalcInput): PaymentCalcOutput {
   );
   return {
     receivedAmount: received,
+    baseAllocated,
     basePaidAmount: basePaid,
     baseReceivedAmount: baseReceived,
     totalAllocatedAmount: totalAllocated,
@@ -249,10 +282,10 @@ export function calculatePayment(input: PaymentCalcInput): PaymentCalcOutput {
     taxes: taxed.rows,
     totalTaxesAndCharges: taxed.total,
     baseTotalTaxesAndCharges: taxed.total,
-    paidAmountAfterTax: round(paid + applicable),
-    basePaidAmountAfterTax: round(paid + applicable),
-    receivedAmountAfterTax: round(received + applicable),
-    baseReceivedAmountAfterTax: round(received + applicable),
+    paidAmountAfterTax: roundPaid(paid + applicable),
+    basePaidAmountAfterTax: round(basePaid + applicable * partyRate),
+    receivedAmountAfterTax: roundReceived(received + applicable),
+    baseReceivedAmountAfterTax: round(baseReceived + applicable * partyRate),
     includedTaxes,
   };
 }

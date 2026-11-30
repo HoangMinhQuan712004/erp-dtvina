@@ -283,20 +283,16 @@ export const reconciliation = {
   partyTypes: { customer: 'Khách hàng', supplier: 'Nhà cung cấp' },
   party: 'Đối tượng',
   partyNoun: { customer: 'khách hàng', supplier: 'nhà cung cấp' },
-  receivable: 'Tài khoản phải thu',
-  payable: 'Tài khoản phải trả',
-  account: 'Tài khoản công nợ',
-  accountNoun: 'tài khoản',
   chooseParty: {
     customer: 'Chọn khách hàng',
     supplier: 'Chọn nhà cung cấp',
   },
+  receivable: 'Tài khoản phải thu',
+  payable: 'Tài khoản phải trả',
+  account: 'Tài khoản công nợ',
+  accountNoun: 'tài khoản',
   advanceAccount: 'Tài khoản ứng trước',
   filters: {
-    costCenter: 'Trung tâm chi phí',
-    costCenterNoun: 'trung tâm chi phí',
-    anyCostCenter: 'Mọi trung tâm chi phí',
-    bankCash: 'Tài khoản tiền',
     range: 'Ngày hạch toán',
     invoiceRange: 'Ngày hoá đơn',
     paymentRange: 'Ngày thanh toán',
@@ -308,6 +304,10 @@ export const reconciliation = {
     until: 'đến {{date}}',
     above: 'từ {{amount}}',
     below: 'đến {{amount}}',
+    costCenter: 'Trung tâm chi phí',
+    costCenterNoun: 'trung tâm chi phí',
+    anyCostCenter: 'Mọi trung tâm chi phí',
+    bankCash: 'Tài khoản tiền',
     bankCashNoun: 'tài khoản tiền',
     anyBankCash: 'Mọi tài khoản tiền',
     invoiceName: 'Số hoá đơn',
@@ -341,10 +341,6 @@ export const reconciliation = {
   tabPayments: 'Thanh toán',
   pairsEmpty: 'Chưa ghép. Chọn hoá đơn và thanh toán rồi bấm “Ghép”.',
   advance: 'trả trước',
-  emptyInvoices: 'Không có hoá đơn còn nợ của {{party}}.',
-  emptyPayments:
-    'Không có chứng từ chưa đối trừ của {{party}}. Thử nới điều kiện nếu đang lọc.',
-  columns: {
   invoiceTypes: {
     salesInvoice: 'Hoá đơn bán',
     purchaseInvoice: 'Hoá đơn mua',
@@ -352,6 +348,10 @@ export const reconciliation = {
   },
   emptyBoth:
     'Không có hoá đơn còn nợ và thanh toán chưa đối trừ của {{party}}. Thử nới điều kiện nếu đang lọc.',
+  emptyInvoices: 'Không có hoá đơn còn nợ của {{party}}.',
+  emptyPayments:
+    'Không có chứng từ chưa đối trừ của {{party}}. Thử nới điều kiện nếu đang lọc.',
+  columns: {
     document: 'Chứng từ',
     due: 'Đến hạn',
     total: 'Tổng hoá đơn',
@@ -377,6 +377,8 @@ export const reconciliation = {
     phone: 'Đã chọn {{invoices}} và {{payments}}',
   },
   pair: 'Ghép',
+  pairCount: 'Ghép {{invoices}} hoá đơn với {{payments}} thanh toán',
+  pairAgain: 'Ghép lại',
   pairFailed: 'Chưa ghép được. Thử lại.',
   pairsHint:
     'Sửa số ghép nếu cần: không quá số chưa cấn và số còn nợ.',
@@ -386,13 +388,11 @@ export const reconciliation = {
     frozen: 'Ngày giấy báo rơi vào kỳ đã khoá sổ. Chọn ngày khác.',
   },
   removePair: 'Bỏ dòng ghép',
-  pairCount: 'Ghép {{invoices}} hoá đơn với {{payments}} thanh toán',
-  pairAgain: 'Ghép lại',
   apply: 'Đối trừ',
+  applyAmount: 'Đối trừ {{amount}}',
   applyFailed: 'Chưa đối trừ được.',
   done: 'Đã đối trừ {{count}} dòng',
   partialTitle: 'Mới đối trừ được {{count}} dòng, phần còn lại chưa làm.',
   partialText:
     '{{reason}} Hai bảng đã được tải lại: kiểm rồi ghép tiếp phần còn lại.',
-  applyAmount: 'Đối trừ {{amount}}',
 };

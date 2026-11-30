@@ -77,9 +77,12 @@ export const messages = {
   returnAgainst: 'Return against invoice',
   debitAgainst: 'Debit note against invoice',
   partyTaxId: 'Tax ID {{taxId}}',
-  chips: {
-    label: 'Quick filters',
+  tabs: {
+    details: 'Details',
+    all: 'All',
+    draft: 'Draft',
     unpaid: 'Unpaid',
+    unpaidTitle: 'Unpaid, partly paid and overdue',
     overdue: 'Overdue',
     paid: 'Paid',
     onHold: 'On hold',
@@ -88,7 +91,6 @@ export const messages = {
     thisMonth: 'Posted this month',
     owedFrom: 'Owing 10,000,000 ₫ or more',
   },
-  tabs: { details: 'Details' },
   columns: {
     unit: 'Unit',
     schedulePaid: 'Paid (VND)',
@@ -197,7 +199,8 @@ export const messages = {
       'Two rows of the payment schedule have the same due date.',
     PAYMENT_SCHEDULE_DISCOUNT_DATE:
       'Row {{row}}: the discount date must be before the due date.',
-    PAYMENT_TERMS_PORTION_TOTAL: 'The terms of the template must add up to 100 %.',
+    PAYMENT_TERMS_PORTION_TOTAL:
+      'The terms of the template must add up to 100 %.',
   },
   credit: {
     title: 'Credit limit',
@@ -237,8 +240,7 @@ export const messages = {
       'Payments allocated to the invoice will be unlinked and stay with the party, free to allocate to another invoice.',
     paymentsKept:
       'An invoice with allocated payments cannot be cancelled: unreconcile those first.',
-    advances:
-      'The advances allocated go back to the party as advances.',
+    advances: 'The advances allocated go back to the party as advances.',
   },
   shown: {
     addressDisplay: 'Address',

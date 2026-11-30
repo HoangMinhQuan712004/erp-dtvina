@@ -373,7 +373,7 @@ function NavigationItem({
           {/* A closed module group says what is inside (docs/design/accounting-ui.md, "Làm lại 4", "Thanh bên"). The count
               and the chevron are direct children of the button, as the chevron alone was, so the button keeps one row. */}
           {!disclosure.expanded && item.collapsedByDefault !== undefined ? (
-            <span className='ml-auto shrink-0 text-xs text-sidebar-foreground/60'>
+            <span className='ml-auto shrink-0 text-sm leading-5 text-sidebar-foreground/60'>
               {t('catalogList.groups.count', { count: children.length })}
             </span>
           ) : null}
@@ -519,7 +519,7 @@ function NavigationSubItem({
           {Icon ? <Icon /> : null}
           <span>{label}</span>
           {!disclosure.expanded && item.collapsedByDefault !== undefined ? (
-            <span className='ml-auto shrink-0 text-xs text-sidebar-foreground/60'>
+            <span className='ml-auto shrink-0 text-sm leading-5 text-sidebar-foreground/60'>
               {t('catalogList.groups.count', { count: children.length })}
             </span>
           ) : null}

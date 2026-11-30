@@ -204,6 +204,7 @@ describe('the allocation of "Lấy chứng từ còn nợ"', () => {
       [owed('a', '2026-12-01', 500), owed('ret', '2026-11-01', -200)],
       100,
     );
+    // 500 owed against 100 paid: the return makes room of 200, so the invoice takes 300 and the net is the 100 paid.
     expect(taken.get('ret')).toBe(-200);
     expect(taken.get('a')).toBe(300);
   });
