@@ -43,7 +43,7 @@ export const dunningScreen = {
     due: '到期日',
     owed: '未付金额',
     alreadyIn: '已在另一催款单中',
-    none: '该客户没有逾期款项。',
+    none: '没有逾期款项。',
     failed: '无法读取逾期款项。',
   },
 };

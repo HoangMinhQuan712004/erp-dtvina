@@ -43,7 +43,7 @@ export const dunningScreen = {
     due: 'Hạn trả',
     owed: 'Còn nợ',
     alreadyIn: 'Đã có trong phiếu nhắc nợ khác',
-    none: 'Khách hàng này không có khoản nào quá hạn.',
+    none: 'Chưa có khoản quá hạn nào.',
     failed: 'Chưa đọc được các khoản quá hạn.',
   },
 };

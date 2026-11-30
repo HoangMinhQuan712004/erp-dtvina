@@ -43,7 +43,7 @@ export const dunningScreen = {
     due: 'Due date',
     owed: 'Outstanding',
     alreadyIn: 'Already in another dunning',
-    none: 'This customer has nothing overdue.',
+    none: 'Nothing is overdue.',
     failed: 'The overdue payments could not be read.',
   },
 };

@@ -13,17 +13,20 @@ import { dayText } from '#lib/day-text';
 import { formatAmount } from '../../catalogs/form-model.js';
 import { textOf } from '../doc-screen/text.js';
 
-/** An overdue sales invoice of the customer, as the dialog lists it. */
+/** An overdue sales invoice, as the dialog lists it. */
 export interface OverdueInvoice {
   readonly id: string;
   readonly number: string;
+  readonly customer: string;
+  readonly customerName: string;
   readonly dueDate: string;
   readonly outstanding: number;
 }
 
 /**
- * "Fetch Overdue Payments" of dunning.js: the customer's approved sales invoices that are overdue (`status: Overdue`), ticked in a
- * list. The rows are the payment schedule rows still owed and past due; the dialog only chooses the invoices, the server works
+ * "Fetch Overdue Payments" of dunning.js: the approved sales invoices that are overdue (`status: Overdue`), ticked in a list. The
+ * customer of the notice is only a filter (`setters: { customer: frm.doc.customer || undefined }`): with none chosen the list holds the
+ * overdue invoices of every customer, and the notice takes the customer of the invoices ticked (as `get_mapped_doc` does). The rows are the payment schedule rows still owed and past due; the dialog only chooses the invoices, the server works
  * the rows out (`create_dunning`). An invoice already in the table is shown ticked and cannot be taken twice.
  */
 function OverdueDialogBody({
@@ -50,10 +53,10 @@ function OverdueDialogBody({
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (!open || !customer) return undefined;
+    if (!open) return undefined;
     let live = true;
     const filter = JSON.stringify([
-      { field: 'customer', op: 'eq', value: customer },
+      ...(customer ? [{ field: 'customer', op: 'eq', value: customer }] : []),
       { field: 'paymentStatus', op: 'in', value: ['overdue'] },
     ]);
     void api
@@ -69,6 +72,8 @@ function OverdueDialogBody({
             .map((row) => ({
               id: textOf(row.id),
               number: textOf(row.number),
+              customer: textOf(row.customer),
+              customerName: textOf(row.customerName),
               dueDate: textOf(row.dueDate).slice(0, 10),
               outstanding: Number(textOf(row.outstandingAmount) || '0'),
             })),
@@ -124,9 +129,11 @@ function OverdueDialogBody({
       }}
     >
       <div className='grid gap-3' data-slot='overdue-dialog'>
-        <p className='text-sm text-muted-foreground'>
-          {t('accounting.dunningScreen.overdue.of', { customer: customerName })}
-        </p>
+        {customer ? (
+          <p className='text-sm text-muted-foreground'>
+            {t('accounting.dunningScreen.overdue.of', { customer: customerName })}
+          </p>
+        ) : null}
         {found === undefined ? <Skeleton className='h-32 w-full' /> : null}
         {failed ? (
           <Alert variant='destructive'>
@@ -187,6 +194,11 @@ function OverdueDialogBody({
                     />
                     <span className='min-w-0 flex-1 font-medium break-words max-sm:basis-[calc(100%-2rem)]'>
                       {item.number}
+                      {!customer && item.customerName ? (
+                        <span className='block text-xs font-normal text-muted-foreground'>
+                          {item.customerName}
+                        </span>
+                      ) : null}
                       {held ? (
                         <span className='ml-2 text-xs font-normal text-muted-foreground'>
                           {t('accounting.dunningScreen.overdue.alreadyIn')}
