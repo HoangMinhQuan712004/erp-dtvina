@@ -947,7 +947,6 @@ export function PaymentFields({
             head={values}
             refs={refs}
             numbers={numbers}
-            current={facts.current}
             returns={facts.returns}
             problems={subset(problems, 'lines.references.')}
             language={language}

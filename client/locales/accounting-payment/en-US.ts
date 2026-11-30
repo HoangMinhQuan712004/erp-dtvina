@@ -206,10 +206,6 @@ export const messages = {
     over: 'Over what is owed: {{amount}}',
     dueLine: 'Due {{date}}',
     owedLine: 'owes {{amount}}',
-    nowLine: '(now {{amount}})',
-    nowLinePaid: '(paid in full)',
-    now: 'Now {{amount}}',
-    nowPaid: 'Now 0 (paid in full)',
   },
   menu: { unreconcile: 'Unreconcile' },
   cancel: {

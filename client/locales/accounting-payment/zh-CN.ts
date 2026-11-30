@@ -175,10 +175,6 @@ export const messages = {
     over: '超过未付额 {{amount}}',
     dueLine: '到期 {{date}}',
     owedLine: '未付 {{amount}}',
-    nowLine: '（现为 {{amount}}）',
-    nowLinePaid: '（已付清）',
-    now: '现为 {{amount}}',
-    nowPaid: '现为 0（已付清）',
   },
   menu: { unreconcile: '取消核销' },
   cancel: {

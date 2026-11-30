@@ -113,24 +113,19 @@ export function useOutstandingLoader(): (input: {
 export interface ReferenceFacts {
   /** The number of each document, by id. */
   readonly numbers: Readonly<Record<string, string>>;
-  /** What each document owes now, by id; a document the read did not return is left out (not known to differ). */
-  readonly current: ReadonlyMap<string, number>;
   /** The ids of the documents that are returns (credit notes). */
   readonly returns: ReadonlySet<string>;
 }
 
 const NONE: ReferenceFacts = {
   numbers: {},
-  current: new Map(),
   returns: new Set(),
 };
 
 /**
  * One read for the whole payment: the approved documents of its party (one list call, whatever the number of rows), from which
- * every row takes its document's number and its outstanding amount *now*. A row's own `outstandingAmount` is what the document
- * owed when the entry was made; the two differ when the payment itself was approved since (its allocation took the debt down) or
- * when another entry paid the document in between, and the table shows the current figure beside the old one only then. A
- * document the read does not return (more than 200 open ones, or a cancelled one) is not shown as differing.
+ * every row takes its document's number. ERPNext shows no "owed now" figure beside the row's outstanding amount; it re-reads
+ * the outstanding when the entry is validated (`payment_entry.py` `validate_allocated_amount_with_latest_data`), as the server does here.
  */
 export function useReferenceFacts({
   partyType,
@@ -172,17 +167,15 @@ export function useReferenceFacts({
       .then((answer) => {
         if (!live) return;
         const numbers: Record<string, string> = {};
-        const current = new Map<string, number>();
         const returns = new Set<string>();
         const asked = new Set(wanted.split(','));
         for (const record of answer.data.items) {
           const id = text(record.id);
           if (!asked.has(id)) continue;
           numbers[id] = text(record.number);
-          current.set(id, Number(text(record.outstandingAmount) || '0'));
           if (record.isReturn === true) returns.add(id);
         }
-        setFacts({ key, value: { numbers, current, returns } });
+        setFacts({ key, value: { numbers, returns } });
       })
       .catch(() => {
         if (live) setFacts({ key, value: NONE });

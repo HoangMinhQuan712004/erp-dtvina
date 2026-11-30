@@ -16,7 +16,6 @@ import { DocBar } from '../../client/components/document-form/index.js';
 import enUS from '../../client/locales/en-US.js';
 import { allocateOldestFirst } from '../../client/pages/accounting/payments/calc.js';
 import { useOutstandingLoader } from '../../client/pages/accounting/payments/outstanding.js';
-import { owedNowTone } from '../../client/pages/accounting/payments/owed-now.js';
 import { ReferencesTable } from '../../client/pages/accounting/payments/references-table.js';
 import type { LineDraft } from '../../client/pages/catalogs/form-model.js';
 import packageMetadata from '../../package.json' with { type: 'json' };
@@ -64,13 +63,7 @@ describe('"Sửa sau khi duyệt" on an approved payment', () => {
   });
 });
 
-describe('"Hiện còn" in the allocation table', () => {
-  it('is paid in full at 0, neutral when the balance only went down, amber only when it grew', () => {
-    expect(owedNowTone(0, '82764000')).toBe('paid');
-    expect(owedNowTone(10, '82764000')).toBe('less');
-    expect(owedNowTone(90000000, '82764000')).toBe('more');
-  });
-
+describe('the allocation table', () => {
   const row = (atEntry: string): LineDraft => ({
     key: 'r1',
     values: {
@@ -82,14 +75,13 @@ describe('"Hiện còn" in the allocation table', () => {
       allocatedAmount: '82764000',
     },
   });
-  const draw = (atEntry: string, now: number | undefined) =>
+  const draw = (atEntry: string) =>
     renderWithApp(
       <ReferencesTable
         rows={[row(atEntry)]}
         fields={[]}
         head={{}}
         numbers={{ inv1: 'HDB-2026-00005' }}
-        current={new Map(now === undefined ? [] : [['inv1', now]])}
         problems={{}}
         language='en-US'
         idPrefix='t'
@@ -97,35 +89,13 @@ describe('"Hiện còn" in the allocation table', () => {
       options(),
     );
 
-  it('shows nothing when the balance is what it was at the entry', async () => {
-    await draw('82764000', 82764000);
+  it('shows no "owed now" line beside the outstanding amount, as ERPNext has none', async () => {
+    await draw('82764000');
     expect(document.querySelector('[data-slot="owed-now"]')).toBeNull();
   });
 
-  it('says "paid in full" in green at 0, never red', async () => {
-    await draw('82764000', 0);
-    const line = document.querySelector('[data-slot="owed-now"]');
-    expect(line).toHaveTextContent('Now 0 (paid in full)');
-    expect(line).toHaveAttribute('data-tone', 'paid');
-    expect(line?.className).toContain('text-tone-green-foreground');
-    expect(line?.className).not.toContain('destructive');
-    expect(line?.className).not.toContain('amber');
-  });
-
-  it('is neutral for a smaller balance and amber for a larger one', async () => {
-    const { unmount } = await draw('82764000', 1000);
-    expect(
-      document.querySelector('[data-slot="owed-now"]')?.className,
-    ).toContain('text-muted-foreground');
-    unmount();
-    await draw('82764000', 90000000);
-    expect(
-      document.querySelector('[data-slot="owed-now"]')?.className,
-    ).toContain('text-tone-amber-foreground');
-  });
-
   it('keeps the document number on one line with its kind beneath, and a short header with the full words as tooltip', async () => {
-    await draw('82764000', 0);
+    await draw('82764000');
     const number = document.querySelector('[data-slot="document-number"]');
     expect(number).toHaveTextContent('HDB-2026-00005');
     expect(number?.className).toContain('whitespace-nowrap');

@@ -1,6 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMemo, useState, type ReactElement } from 'react';
-import { cn } from 'cn';
 
 import { DocControl } from './doc-control.js';
 import { overAllocated } from './allocation.js';
@@ -15,7 +14,6 @@ import type { CatalogRefs, DescribedField } from '#components/document-list';
 
 import { formatAmount, type LineDraft } from '../../catalogs/form-model.js';
 import { amountOf, plain } from './calc.js';
-import { OWED_NOW_CLASS, owedNowTone } from './owed-now.js';
 import { fieldId } from '../../catalogs/noun.js';
 import { REFERENCE_RULES } from './kinds.js';
 import { holds } from '../../catalogs/conditions.js';
@@ -37,8 +35,6 @@ export interface ReferencesTableProps {
   readonly refs?: CatalogRefs;
   /** The number each row's document goes by, by id. */
   readonly numbers: Readonly<Record<string, string>>;
-  /** What each document owes now, by id; a document missing from it is not known to differ. */
-  readonly current: ReadonlyMap<string, number>;
   /** The ids of the documents that are returns: they are named as returns, never as the plain invoice. */
   readonly returns?: ReadonlySet<string>;
   /** Problems by field path (`lines.references.0.allocatedAmount`). */
@@ -56,7 +52,6 @@ export function ReferencesTable({
   head,
   refs,
   numbers,
-  current,
   returns,
   problems,
   language,
@@ -145,14 +140,6 @@ export function ReferencesTable({
     if (own) rowErrors[key(row)] = own;
   });
 
-  const owedNow = (row: LineDraft): number | undefined => {
-    const now = current.get(row.values.referenceName ?? '');
-    return now !== undefined &&
-      Math.abs(now - amountOf(row.values.outstandingAmount)) >= 0.5
-      ? now
-      : undefined;
-  };
-
   const renderCell = (
     row: LineDraft,
     column: DocLineColumn,
@@ -172,7 +159,6 @@ export function ReferencesTable({
     );
     if (column.key === 'documentNumber') {
       const due = dateOf(values.dueDate);
-      const now = owedNow(row);
       return (
         <span className='grid min-w-0 gap-0.5'>
           <b
@@ -202,9 +188,6 @@ export function ReferencesTable({
               {t('accountingPayment.references.owedLine', {
                 amount: money(values.outstandingAmount ?? ''),
               })}
-              {now !== undefined
-                ? ` ${t(now === 0 ? 'accountingPayment.references.nowLinePaid' : 'accountingPayment.references.nowLine', { amount: money(now) })}`
-                : ''}
             </span>
           )}
         </span>
@@ -218,33 +201,12 @@ export function ReferencesTable({
           {money(values.totalAmount ?? '')}
         </span>
       );
-    if (column.key === 'outstandingAmount') {
-      const now = owedNow(row);
+    if (column.key === 'outstandingAmount')
       return (
-        <span className='grid justify-items-end gap-0.5 font-normal'>
-          <span className='tabular-nums'>
-            {money(values.outstandingAmount ?? '')}
-          </span>
-          {now !== undefined ? (
-            <span
-              data-slot='owed-now'
-              data-tone={owedNowTone(now, row.values.outstandingAmount)}
-              className={cn(
-                'text-xs whitespace-nowrap',
-                OWED_NOW_CLASS[owedNowTone(now, row.values.outstandingAmount)],
-              )}
-            >
-              {t(
-                now === 0
-                  ? 'accountingPayment.references.nowPaid'
-                  : 'accountingPayment.references.now',
-                { amount: money(now) },
-              )}
-            </span>
-          ) : null}
+        <span className='tabular-nums font-normal'>
+          {money(values.outstandingAmount ?? '')}
         </span>
       );
-    }
     const field = fieldOf('allocatedAmount');
     if (!editing || !field)
       return (

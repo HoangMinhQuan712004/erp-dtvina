@@ -205,10 +205,6 @@ export const messages = {
     over: 'Vượt còn nợ {{amount}}',
     dueLine: 'Hạn {{date}}',
     owedLine: 'còn nợ {{amount}}',
-    nowLine: '(hiện còn {{amount}})',
-    nowLinePaid: '(đã trả đủ)',
-    now: 'Hiện còn {{amount}}',
-    nowPaid: 'Hiện còn 0 (đã trả đủ)',
   },
   menu: { unreconcile: 'Gỡ đối trừ' },
   cancel: {
