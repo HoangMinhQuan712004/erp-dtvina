@@ -80,7 +80,7 @@ export function ScheduleTab({
   const read = useAssetSchedules(id, calculates);
   if (!calculates)
     return (
-      <div className='px-3 pb-4 @xl/record:px-6'>
+      <div className='px-3 pt-4 pb-4 @xl/record:px-6'>
         <Alert data-slot='asset-schedule-none'>
           <AlertDescription>
             {t('accounting.assetSchedule.notCalculated')}
@@ -90,7 +90,7 @@ export function ScheduleTab({
     );
   if (read.failed)
     return (
-      <div className='px-3 pb-4 @xl/record:px-6'>
+      <div className='px-3 pt-4 pb-4 @xl/record:px-6'>
         <Alert variant='destructive'>
           <AlertDescription>
             {t('accounting.assetSchedule.failed')}
@@ -101,7 +101,7 @@ export function ScheduleTab({
   if (!read.schedules)
     return (
       <div
-        className='flex flex-col gap-3 px-3 pb-4 @xl/record:px-6'
+        className='flex flex-col gap-3 px-3 pt-4 pb-4 @xl/record:px-6'
         aria-busy={read.loading}
       >
         <Skeleton className='h-6 w-48' />
@@ -110,7 +110,7 @@ export function ScheduleTab({
     );
   if (!read.schedules.length)
     return (
-      <div className='px-3 pb-4 @xl/record:px-6'>
+      <div className='px-3 pt-4 pb-4 @xl/record:px-6'>
         <ReadTable<ScheduleRowView>
           tableId='asset-schedule-empty'
           rows={[]}
@@ -128,7 +128,7 @@ export function ScheduleTab({
   return (
     <div
       data-slot='asset-schedule'
-      className='flex min-w-0 flex-col gap-8 px-3 pb-4 @xl/record:px-6'
+      className='flex min-w-0 flex-col gap-8 px-3 pt-4 pb-4 @xl/record:px-6'
     >
       {read.schedules.map((schedule) => (
         <ScheduleSection
