@@ -121,6 +121,10 @@ the tree").
   in `server/routes/audit.ts:137`); totals are counted up to `TOTAL_CAP` 1 000 by reading at most 1 001 ids
   (`server/documents/service.ts:214,1049`) and shown as "1 000+". Never an unbounded `findMany` or a full `count(*)` on
   a growing table in a request.
+  **Exception (owner, 2026-12-01): accounting reports follow ERPNext and carry no row, column, year or page cap and no 413**
+  (`query_report.py` reads everything). A big report is not cut; it becomes a Prepared Report when a run lasts over 15 s
+  (`ReportRunService.read`, [accounting.md](accounting.md), "Báo cáo theo khung ERPNext"). The bound above is for the
+  app's own lists and searches, not for the accounting reports.
 - **Counting and paging (Now)**: a page reads `limit + 1` rows and answers `hasMore`; the capped count runs only when
   asked (1a and 6 of [perf-database.md](../../docs/design/perf-database.md)). Documents use `limit/offset` and count by
   default on the first page (`server/documents/service.ts:1029-1061`); the audit trail uses keyset paging and counts by
