@@ -351,31 +351,21 @@ test('a grouped item makes one card for the whole lot, whatever the quantity', a
   expect(cards).toHaveLength(1);
   expect(cards[0]).toMatchObject({ assetQuantity: 3, status: 'draft' });
   expect(money(cards[0]!.netPurchaseAmount)).toBe(90_000_000);
-  // A lot far above the cap is no problem for a grouped item.
+  // A very large lot is one card for a grouped item.
   const big = await approvedPurchase(w, a, [{ itemCode: a.groupedItem, qty: 10_000_000, rate: 1 }]);
   const lot = await cardsAfter(app, big, 1);
   expect(lot).toHaveLength(1);
   expect(lot[0]).toMatchObject({ assetQuantity: 10_000_000 });
 });
 
-test('a row over the cap is refused when saved, naming the quantity cell, and nothing is made', async ({
+test('a row of many units is saved: ERPNext puts no cap on the cards of an item that makes one for each unit (auto_make_assets)', async ({
   app,
   testApp,
 }) => {
   const w = await world(app, testApp);
   const a = await setup(w, app);
-  const before = await connectionOf(app).query.selectFrom('assets').select(['id']).execute<Row>();
-  const started = Date.now();
-  const over = await purchase(w, a, [{ itemCode: a.item, qty: 10_000_000, rate: 1 }]);
-  expect(over.status).toBe(400);
-  expect(reasonOf(over)).toBe('ACCOUNTING_ASSET_AUTO_QTY_TOO_MANY');
-  expect(over.body.error?.fieldViolations?.[0]?.field).toContain('qty');
-  expect(Date.now() - started).toBeLessThan(5000);
-  // An item that does not auto-create is not limited.
-  const plain = await purchase(w, a, [{ itemCode: a.plainItem, qty: 2000, rate: 1 }]);
-  expect(plain.status).toBe(201);
-  const after = await connectionOf(app).query.selectFrom('assets').select(['id']).execute<Row>();
-  expect(after.length).toBe(before.length);
+  const many = await purchase(w, a, [{ itemCode: a.item, qty: 1_000, rate: 1 }]);
+  expect(many.status).toBe(201);
 });
 
 test('a card made by hand names the purchase invoice: the row is found, the quantity is held to what was bought', async ({

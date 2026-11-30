@@ -481,15 +481,6 @@ export class AccountingService {
     const withReceipt = receiptCall(receipt, call);
     const prior = await replayReceipt<ChartLoadResult>(connection, withReceipt);
     if (prior) return prior.data;
-    const numbering = this.deps.numbering();
-    // The numbers are planned before the transaction and issued inside it (numbering.md).
-    const accountPlan = await numbering.plan('account', {});
-    const costCenterPlan = await numbering.plan('costCenter', {});
-    const taxPlans = {
-      sales: await numbering.plan('salesTaxesAndChargesTemplate', {}),
-      purchase: await numbering.plan('purchaseTaxesAndChargesTemplate', {}),
-      item: await numbering.plan('itemTaxTemplate', {}),
-    };
     const taxTypes = {
       sales: this.type('salesTaxesAndChargesTemplate'),
       purchase: this.type('purchaseTaxesAndChargesTemplate'),
@@ -504,12 +495,9 @@ export class AccountingService {
         userId,
         ledger: this.deps.ledger.current,
         audit: this.deps.audit(),
-        numbering,
-        accountPlan,
-        costCenterPlan,
         accountType,
         costCenterType,
-        taxes: { plans: taxPlans, types: taxTypes },
+        taxes: { types: taxTypes },
       });
     });
   }

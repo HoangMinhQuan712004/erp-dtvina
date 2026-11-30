@@ -14,6 +14,7 @@ import { expect } from 'vitest';
 
 import { accountingServiceToken } from '../../server/accounting/service.js';
 import { createStandaloneServer } from '../../server/standalone.js';
+import { withItemCode } from './item-code';
 
 /**
  * The reconciliation tool and Unreconcile Payment (accounting-plan.md, B7b) on the real types: unreconciled payments and
@@ -98,7 +99,7 @@ const create = async (
   const reply = await call(
     admin,
     `/documents/${type}/records`,
-    send({ values, ...extra }),
+    send({ values, ...withItemCode(type, extra) }),
   );
   if (reply.status !== 201)
     throw new Error(

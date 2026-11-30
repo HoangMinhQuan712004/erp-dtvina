@@ -13,6 +13,7 @@ import { expect } from 'vitest';
 
 import { accountingServiceToken } from '../../server/accounting/service.js';
 import { createStandaloneServer } from '../../server/standalone.js';
+import { withItemCode } from './item-code';
 
 /**
  * Kế toán, stage 1 parties (accounting-plan.md, B3a): the rules of Supplier, Supplier Group, Customer, Customer Group, Payment
@@ -105,7 +106,7 @@ const post = (
   type: string,
   values: Record<string, unknown>,
   extra: Record<string, unknown> = {},
-) => call(session, `/documents/${type}/records`, send({ values, ...extra }));
+) => call(session, `/documents/${type}/records`, send({ values, ...withItemCode(type, extra) }));
 const patch = (
   session: Session,
   type: string,
@@ -417,14 +418,12 @@ test('the company names a payment terms template and a default expense account; 
     await remove(admin, 'paymentTermsTemplate', template),
     'ACCOUNTING_TEMPLATE_IS_COMPANY_DEFAULT',
   );
+  // Payment Terms Template has no `disabled` box, so there is no turning it off to refuse or allow.
   refused(
     await turn(admin, 'paymentTermsTemplate', template, false),
-    'ACCOUNTING_TEMPLATE_IS_COMPANY_DEFAULT',
+    'FIELD_NOT_ALLOWED',
   );
   expect((await put({ paymentTerms: null })).status).toBe(200);
-  expect(
-    await turn(admin, 'paymentTermsTemplate', template, false),
-  ).toMatchObject({ status: 204 });
   // The expense account is a ledger account; a group is refused as the other defaults are.
   expect(
     (await put({ defaultExpenseAccount: await accountId(app, '4') })).status,

@@ -58,7 +58,7 @@ const templateDeclared = catalog(
   JOURNAL_TEMPLATE_TYPE,
   JOURNAL_TEMPLATE_COLLECTION,
   ACCOUNTING_SUBSYSTEM,
-  'MPK',
+  null,
   {
     voucherType: {
       ...choice('voucherType', TEMPLATE_VOUCHER_TYPES, {

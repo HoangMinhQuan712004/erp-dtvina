@@ -278,6 +278,10 @@ receipt inside the service's own transaction: the same key answers the first res
   `useSubmission`. No screen calls create or update yet; a record form must do the same.
 - Tests: `tests/server/submission-receipts.test.ts`.
 
+## Naming, duplicates and the disable flag (danhmuc, 2026-11-30)
+
+`DocumentTypeDefinition.naming` (`server/documents/naming.ts`) names a record by its fields; `claimName` in `DocumentService` compares accent- and case-insensitively through the first segment of `searchText` and refuses (`NAME_TAKEN`) or suffixes ` - N` (customer). `canDisable: false` (`NO_DISABLE_FLAG` in `server/catalogs/types.ts`, mirrored by `canDisableCatalog` in the client config) marks a doctype with no `disabled`/`enabled` box: `setActive(false)` is refused and the client hides Ngừng dùng. A catalog needs `canDisable: false` unless its ERPNext doctype has that box. Tests: `tests/server/catalog-naming.test.ts`.
+
 ## Cancel and Amend (khung-1b, 2026-12-01)
 
 A draft is never cancelled: `draft` is not in `CANCELLABLE_STATUSES` (`registry.ts`), as Frappe refuses docstatus 0 to 2 (`document.py:1809`); a draft is deleted. Amend opens a new unsaved form: `GET /documents/:type/records/:id/amendDraft` returns the cancelled record's values and lines without its number, `?amend=<id>` opens the create form on them, and only Save posts `amendedFrom` to `POST /documents/:type/records`, which names the record `name-1` (then `-2`). `docRegistry.amendedFrom` is unique, so a cancelled record is amended once. Closing the form leaves nothing behind. Each create screen reads the param through `useAmendDraft` and shows `AmendNote`.

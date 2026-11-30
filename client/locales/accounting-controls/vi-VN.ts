@@ -26,8 +26,6 @@ export const errors = {
   ACCOUNTING_OPENING_ROW_PARTY_REQUIRED: 'Chọn khách hàng hoặc nhà cung cấp.',
   ACCOUNTING_OPENING_ROW_PARTY_NOT_FOUND:
     'Không tìm thấy khách hàng hoặc nhà cung cấp.',
-  ACCOUNTING_OPENING_ROW_PARTY_AMBIGUOUS:
-    'Có nhiều khách hàng hoặc nhà cung cấp trùng tên. Hãy chọn theo mã.',
   ACCOUNTING_OPENING_ROW_AMOUNT_REQUIRED: 'Nhập số tiền còn nợ.',
   ACCOUNTING_OPENING_ROW_ACCOUNT_REQUIRED:
     'Chưa có tài khoản tạm để ghi số dư đầu kỳ. Hãy tạo trước.',

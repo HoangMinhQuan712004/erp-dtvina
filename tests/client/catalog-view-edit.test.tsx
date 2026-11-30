@@ -131,21 +131,22 @@ describe('the form of every catalog', () => {
   // The number of boxes each catalog configures, as counted before the rows were flattened from pairs to one list: the
   // layout changed, no catalog lost or gained a field.
   const FIELDS: Partial<Record<CatalogKey, number>> = {
-    uom: 3,
+    // uom.json `symbol`, `common_code`, `description` (catalogs.md, Đợt 2).
+    uom: 6,
     itemGroup: 4,
-    warehouse: 3,
+    warehouse: 12,
     customerGroup: 6,
     territory: 4,
-    item: 12,
+    item: 21,
     priceList: 2,
     // B12 added the tax category to the customer and supplier forms.
-    customer: 17,
+    customer: 22,
     supplierGroup: 5,
-    supplier: 12,
+    supplier: 16,
     paymentTerm: 12,
     paymentTermsTemplate: 3,
     // B17 added the account's currency.
-    account: 11,
+    account: 12,
     costCenter: 4,
     fiscalYear: 5,
     bank: 4,

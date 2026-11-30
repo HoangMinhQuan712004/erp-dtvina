@@ -169,7 +169,19 @@ const post = (
   type: string,
   values: Record<string, unknown>,
   extra: Record<string, unknown> = {},
-) => call(session, `/documents/${type}/records`, send({ values, ...extra }));
+) =>
+  call(
+    session,
+    `/documents/${type}/records`,
+    // Stock Settings name items by Item Code (the ERPNext default): the code is typed and required.
+    send({
+      values,
+      ...(type === 'item' && !('code' in extra)
+        ? { code: `T-${randomUUID().slice(0, 12)}` }
+        : {}),
+      ...extra,
+    }),
+  );
 async function create(
   session: Session,
   type: string,
@@ -177,7 +189,7 @@ async function create(
   extra: Record<string, unknown> = {},
 ): Promise<string> {
   const reply = await post(session, type, values, extra);
-  expect(reply).toMatchObject({ status: 201 });
+  expect(reply, JSON.stringify(reply.body)).toMatchObject({ status: 201 });
   return reply.body.data!.id;
 }
 const patch = (
@@ -365,7 +377,7 @@ test('an item checks its choice, its required links and the state of what it nam
   expect(created).toMatchObject({
     status: 201,
     body: {
-      data: { itemType: 'goods', code: expect.stringMatching(/^MH/u) },
+      data: { itemType: 'goods', code: expect.stringMatching(/^T-/u) },
     },
   });
   const id = created.body.data!.id;
@@ -475,7 +487,7 @@ test('the fields of the second round are stored, bounded and checked like the ol
   const { uom, itemGroup, mark } = await base(admin);
 
   // A unit counts whole things only when it says so; left out, it does not.
-  const piece = await create(admin, 'uom', { name: `Cái ${mark}` });
+  const piece = await create(admin, 'uom', { name: `Cái 2 ${mark}` });
   expect((await read(admin, 'uom', piece)).body.data).toMatchObject({
     wholeNumber: false,
   });
@@ -642,7 +654,8 @@ test('labels and picker options reach a person who may not view the named catalo
   });
   const one = await read(clerk, 'item', id);
   expect(one.body.meta?.refs.catalogs.uom?.[uom]).toEqual({
-    code: expect.stringMatching(/^DVT/u),
+    // A unit is named by its name (`autoname: field:uom_name`), so its code is the name.
+    code: `Cái ${mark}`,
     name: `Cái ${mark}`,
     active: true,
   });
@@ -737,15 +750,10 @@ test('a catalog column sorts by the code of the record it names', async ({
 }) => {
   const { admin, clerk } = await world(app, testApp, database);
   const { itemGroup, mark } = await base(admin);
-  // Codes typed against the order the records were made in, so neither ids nor creation order give this order.
+  // Names given against the order the records were made in, so neither ids nor creation order give this order; a unit's code is its name.
   const items: string[] = [];
   for (const code of ['C', 'A', 'B']) {
-    const uom = await create(
-      admin,
-      'uom',
-      { name: `${code} ${mark}` },
-      { code: `${code}-${mark}` },
-    );
+    const uom = await create(admin, 'uom', { name: `${code} ${mark}` });
     items.push(await create(admin, 'item', { name: code, uom, itemGroup }));
   }
   const [c, a, b] = items;
@@ -764,21 +772,21 @@ test('a catalog column sorts by the code of the record it names', async ({
   };
   expect(await sorted('uom')).toEqual([a, b, c]);
   expect(await sorted('-uom')).toEqual([c, b, a]);
-  // The picker lists by code, and the record whose code was typed comes first.
+  // The picker lists by code (the name of a unit), and the record whose code starts with the search comes first.
   const picked = async (search: string) =>
     (
       (await call(clerk, `/documents/item/options/uom?search=${search}`)).body
         .data as unknown as { code: string }[]
     ).map((row) => row.code);
-  // The unit `base` made has a generated code, after the typed ones.
+  // The unit `base` made is `Cái …`, after the others.
   expect(await picked(mark)).toEqual([
-    `A-${mark}`,
-    `B-${mark}`,
-    `C-${mark}`,
-    expect.stringMatching(/^DVT/u),
+    `A ${mark}`,
+    `B ${mark}`,
+    `C ${mark}`,
+    `Cái ${mark}`,
   ]);
-  await create(admin, 'uom', { name: `0 ${mark}` }, { code: `0-B-${mark}` });
-  expect((await picked(`B-${mark}`))[0]).toBe(`B-${mark}`);
+  await create(admin, 'uom', { name: `0 B ${mark}` });
+  expect((await picked(`B ${mark}`))[0]).toBe(`B ${mark}`);
 
   // A record that names nothing stays on the list.
   const territory = await create(admin, 'territory', { name: `Bắc ${mark}` });
@@ -1047,14 +1055,15 @@ test('an Excel file names catalog records by code', async ({
 }) => {
   const { admin } = await world(app, testApp, database);
   const mark = randomUUID().slice(0, 6);
-  await create(admin, 'uom', { name: 'Mét' }, { code: `M-${mark}` });
-  await create(admin, 'itemGroup', { name: 'Vải' }, { code: `G-${mark}` });
+  // A unit and an item group are named by their name, so Excel names them by it too (the code is the name).
+  await create(admin, 'uom', { name: `Mét ${mark}` });
+  await create(admin, 'itemGroup', { name: `Vải ${mark}` });
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet('Data');
   const keys = ['code', 'name', 'itemGroup', 'uom', 'itemType'];
   sheet.addRow(keys);
-  sheet.addRow([`I-${mark}`, 'Lụa', `G-${mark}`, `M-${mark}`, 'service']);
-  sheet.addRow([`J-${mark}`, 'Dạ', `G-${mark}`, 'không-có']);
+  sheet.addRow([`I-${mark}`, 'Lụa', `Vải ${mark}`, `Mét ${mark}`, 'service']);
+  sheet.addRow([`J-${mark}`, 'Dạ', `Vải ${mark}`, 'không-có']);
   const form = new FormData();
   form.append(
     'file',
@@ -1100,12 +1109,13 @@ test('an Excel file sets the hold of a customer and names its default price list
 }) => {
   const { admin } = await world(app, testApp, database);
   const mark = randomUUID().slice(0, 6);
-  await create(admin, 'priceList', { name: 'Sỉ' }, { code: `P-${mark}` });
+  // A price list is named by its name, so Excel names it by it (the code is the name); a customer too (Selling Settings: Customer Name).
+  await create(admin, 'priceList', { name: `Sỉ ${mark}` });
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet('Data');
   sheet.addRow(['code', 'name', 'defaultPriceList', 'onHold', 'holdReason']);
-  sheet.addRow([`C-${mark}`, 'Minh', `P-${mark}`, 'yes', 'Nợ']);
-  sheet.addRow([`D-${mark}`, 'Lan', `P-${mark}`]);
+  sheet.addRow([`C-${mark}`, `Minh ${mark}`, `Sỉ ${mark}`, 'yes', 'Nợ']);
+  sheet.addRow([`D-${mark}`, `Lan ${mark}`, `Sỉ ${mark}`]);
   const form = new FormData();
   form.append(
     'file',
@@ -1141,18 +1151,18 @@ test('an Excel file sets the hold of a customer and names its default price list
         defaultPriceList: string | null;
       }>();
   await expect
-    .poll(async () => (await stored(`C-${mark}`))?.holdReason, {
+    .poll(async () => (await stored(`Minh ${mark}`))?.holdReason, {
       timeout: 30_000,
     })
     .toBe('Nợ');
-  const held = await stored(`C-${mark}`);
+  const held = await stored(`Minh ${mark}`);
   expect([true, 1]).toContain(held?.onHold);
   expect(held?.defaultPriceList).toEqual(expect.any(String));
   // A row that says nothing about the hold is not on hold.
   await expect
-    .poll(async () => (await stored(`D-${mark}`))?.defaultPriceList, {
+    .poll(async () => (await stored(`Lan ${mark}`))?.defaultPriceList, {
       timeout: 30_000,
     })
     .toEqual(expect.any(String));
-  expect([false, 0]).toContain((await stored(`D-${mark}`))?.onHold);
+  expect([false, 0]).toContain((await stored(`Lan ${mark}`))?.onHold);
 });

@@ -63,3 +63,7 @@ comes before the prefix check, so a retried add answers the same pattern). Left 
 (a read), `PUT` order and settings, `PATCH` and `DELETE` of a pattern, and `PUT .../next` (refuses going at or below
 the last issued number). The pattern dialog sends the key from `useSubmission`. The receipt helper and its rules are in `server/shared/operation-receipt.ts` and [architecture.md](architecture.md), section 5. Tests:
 `tests/server/submission-receipts.test.ts`.
+
+## Records named by their own field (danhmuc, 2026-11-30)
+
+A catalog whose ERPNext doctype is named by a field (`autoname: field:…`) has no series: its definition carries `naming` (`server/documents/naming.ts`) instead of `numbering`, and `code` equals the name (`number - name` for accounts and cost centres). Customer, supplier and item follow Selling, Buying and Stock Settings (`cust_master_name`, `supp_master_name`, `item_naming_by`); only on `series` do they take a number from the series. Item Code (the default) means the code is typed and required. A taken name is refused with `NAME_TAKEN`; a customer repeating a name takes `name - N`. Never issue a number for a record `naming.key` names.

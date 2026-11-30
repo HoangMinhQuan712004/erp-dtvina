@@ -721,19 +721,13 @@ export class OpeningInvoiceService {
     caller: DocumentCaller,
   ): Promise<{ id: string; name: string | null }> {
     const spec = SPEC[input.invoiceType];
+    // The name is the party's key (a customer or supplier is named by its name, Selling and Buying Settings), so at most one fits.
     const same = await this.connection.query
       .selectFrom(spec.partyTable)
       .select(['id', 'name'])
       .where('name', '=', name)
-      .limit(2)
+      .limit(1)
       .execute<Record<string, unknown>>();
-    if (same.length > 1)
-      throw new AccountingError(
-        'ACCOUNTING_OPENING_ROW_PARTY_AMBIGUOUS',
-        `More than one ${spec.party} is named ${name}; give the party's id.`,
-        'party',
-        { name },
-      );
     if (same[0]) return { id: String(same[0].id), name: text(same[0].name) };
     if (input.invoiceType === 'purchase' && !text(input.supplierGroup))
       throw new AccountingError(

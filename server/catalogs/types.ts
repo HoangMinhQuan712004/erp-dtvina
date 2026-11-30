@@ -5,6 +5,12 @@ import {
   type DocumentTypeDefinition,
   type PickValue,
 } from '../documents/registry.js';
+import {
+  customerNaming,
+  itemNaming,
+  namedByName,
+  type DocumentNaming,
+} from '../documents/naming.js';
 import type { DocumentTone } from '../documents/tone.js';
 
 /**
@@ -255,22 +261,58 @@ export const itemTaxLines = (
   },
 ];
 
+/**
+ * The catalogs whose ERPNext doctype has no `disabled` or `enabled` box, so none can be turned off (the owner's order of 2026-11-30, G46
+ * of the audit: "chỉ danh mục nào ERPNext có ô tắt mới có"). Each has no such field in its `.json`; Tax Rule is the one the audit named
+ * (`tax_rule.json`, and `tax_rule.py:89-141` compares a rule with every other). The rest have one: account, cost centre, fiscal year,
+ * accounting period, mode of payment (`enabled`), bank account, the three tax templates, tax category, accounting dimension and its
+ * filter, unit (`enabled`), warehouse, item, price list (`enabled`), customer, supplier, currency (`enabled`), financial report template.
+ */
+export const NO_DISABLE_FLAG: ReadonlySet<string> = new Set([
+  'paymentTerm',
+  'paymentTermsTemplate',
+  'bank',
+  'bankAccountType',
+  'bankAccountSubtype',
+  'itemGroup',
+  'territory',
+  'customerGroup',
+  'supplierGroup',
+  'taxRule',
+  'subscriptionPlan',
+  'journalEntryTemplate',
+  'bankTransactionRule',
+  'assetCategory',
+  'location',
+  'assetShiftFactor',
+  'financeBook',
+  'accountCategory',
+  'currencyExchange',
+  'dunningType',
+]);
+
 export const catalog = (
   key: string,
   collection: string,
   subsystem: string,
-  prefix: string,
+  /** The series prefix, or `null` for a catalog ERPNext names by its own field (`autoname: field:…`): the name is the code. */
+  prefix: string | null,
   fields: DocumentTypeDefinition['fields'] = {},
   lines?: DocumentTypeDefinition['lines'],
   tree?: ReturnType<typeof treeOf>,
+  /** How the record is named when it is not the plain name: an account (`number - name`), a customer (a setting). */
+  naming?: DocumentNaming,
 ): DocumentTypeDefinition => ({
   key,
   collection,
   kind: 'catalog',
   title: `catalogs.types.${key}`,
   subsystem,
+  ...(NO_DISABLE_FLAG.has(key) ? { canDisable: false } : {}),
   // A short Vietnamese prefix: the framework default `<KEY>{#####}` gives codes like CUSTOMERGROUP00001.
-  numbering: { pattern: `${prefix}{#####}` },
+  ...(prefix === null
+    ? { naming: naming ?? namedByName }
+    : { numbering: { pattern: `${prefix}{#####}` }, ...(naming ? { naming } : {}) }),
   fields: { name: nameField, ...tree?.fields, ...fields },
   ...(tree ? { tree: tree.tree } : {}),
   ...(lines ? { lines } : {}),
@@ -278,7 +320,7 @@ export const catalog = (
 
 /** In dependency order: a catalog comes after every catalog its fields name. */
 export const CATALOG_TYPES: readonly DocumentType[] = [
-  catalog('uom', 'uoms', 'stock', 'DVT', {
+  catalog('uom', 'uoms', 'stock', null, {
     // A unit that counts whole things only (cái, hộp): a quantity in it must be a whole number once orders exist.
     wholeNumber: field('wholeNumber', { type: 'boolean', default: false }),
     // uom.json `symbol`, `common_code` (CEFACT code) and `description`; `enabled` is the catalog's own `active`.
@@ -290,7 +332,7 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
     'itemGroup',
     'itemGroups',
     'stock',
-    'NH',
+    null,
     {},
     [
       ...itemDefaultLines('itemGroupDefaults', 'itemGroupDefaultRows'),
@@ -304,7 +346,7 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
     'warehouse',
     'warehouses',
     'stock',
-    'KHO',
+    null,
     {
       // warehouse.json 132 to 195 (G33): the contact (`email_id`, `phone_no`, `mobile_no`) and the address by line (`address_line_1`,
       // `address_line_2`, `city`, `state`, `pin`), all Data of 140 characters at most, none required.
@@ -324,7 +366,7 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
     'territory',
     'territories',
     'sales',
-    'KV',
+    null,
     {},
     undefined,
     treeOf('territory'),
@@ -405,12 +447,15 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
       ...itemDefaultLines('itemDefaults', 'itemDefaultRows'),
       ...itemTaxLines('itemTaxRows', 'catalogs.lines.itemTaxes'),
     ],
+    undefined,
+    // Item Naming By: the item code typed by hand, or the series (stock_settings.json `item_naming_by`).
+    itemNaming,
   ),
   catalog(
     'priceList',
     'priceLists',
     'sales',
-    'BG',
+    null,
     {
       // price_list.json: where the list applies. A list must apply to buying or selling (price_list.py 52 to 55); a customer's
       // is a selling list and a supplier's a buying one. erp2's lists were all selling lists, so selling starts on.
@@ -448,7 +493,7 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
     'customerGroup',
     'customerGroups',
     'sales',
-    'NKH',
+    null,
     {
       defaultPriceList: link('priceList', {
         key: 'defaultPriceList',
@@ -532,5 +577,8 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
       ...partyAccountLines('customerAccounts', 'receivable'),
       ...creditLimitLines('customerCreditLimits'),
     ],
+    undefined,
+    // Customer Naming By: the customer's name, or the series (selling_settings.json `cust_master_name`).
+    customerNaming,
   ),
 ].map(defineDocumentType);

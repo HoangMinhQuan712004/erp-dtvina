@@ -417,11 +417,9 @@ describe("a catalog record's drawer", () => {
     const { user, drawer } = await open();
     await user.keyboard('e');
     const name = await within(drawer).findByLabelText(/^Name/u, {}, LOAD);
-    // The code never changes, so it is no box: it stands after the type's name above the title.
+    // The code never changes, so it is no box. A unit is named by its name (`autoname: field:uom_name`), so its code is not shown.
     expect(within(drawer).queryByLabelText(/^Code/u)).toBeNull();
-    expect(
-      drawer.querySelector('[data-slot="record-code"]'),
-    ).toHaveTextContent('DVT-001');
+    expect(drawer.querySelector('[data-slot="record-code"]')).toBeNull();
     await user.type(name, ' set');
     // The save bar says what was edited, once.
     expect(within(drawer).getByText(/changed, not saved/u)).toBeInTheDocument();

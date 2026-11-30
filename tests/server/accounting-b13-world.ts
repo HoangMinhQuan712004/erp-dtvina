@@ -14,6 +14,7 @@ import { expect } from 'vitest';
 
 import { accountingServiceToken } from '../../server/accounting/service.js';
 import { createStandaloneServer } from '../../server/standalone.js';
+import { withItemCode } from './item-code';
 
 /**
  * The world the B13 tests share: the mini chart, two fiscal years, a customer, a supplier, an item, a 50/50 payment terms
@@ -95,7 +96,7 @@ export const create = async (
   const reply = await call(
     admin,
     `/documents/${type}/records`,
-    send({ values, ...extra }),
+    send({ values, ...withItemCode(type, extra) }),
   );
   if (reply.status !== 201)
     throw new Error(

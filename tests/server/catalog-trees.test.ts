@@ -119,7 +119,16 @@ const post = (
   session: Session,
   type: string,
   values: Record<string, unknown>,
-) => call(session, `/documents/${type}/records`, send({ values }));
+) =>
+  call(
+    session,
+    `/documents/${type}/records`,
+    // Stock Settings name items by Item Code (the ERPNext default): the code is typed and required.
+    send({
+      values,
+      ...(type === 'item' ? { code: `T-${randomUUID().slice(0, 12)}` } : {}),
+    }),
+  );
 async function create(
   session: Session,
   type: string,

@@ -1095,6 +1095,7 @@ const enUS = {
       active: 'In use',
       unset: 'Not set',
       codeHint: 'Numbered by the {{noun}} pattern.',
+      codeTyped: 'Type the item code; it cannot repeat another.',
       codeLocked: 'A code cannot change once given.',
       codePlaceholder: 'Leave empty to number it',
       currency: 'VND',
@@ -2414,6 +2415,7 @@ const enUS = {
       FIELD_NOT_FILTERABLE: 'This field cannot be used to filter the list.',
       NUMBER_TAKEN:
         'This number is already used by another record of the type.',
+      NAME_TAKEN: 'This name is already used by another record of the type.',
     },
   },
   permissionAdmin,

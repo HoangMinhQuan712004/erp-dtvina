@@ -21,6 +21,7 @@ import {
   type Row,
   type World,
 } from './accounting-b13-world.js';
+import { withItemCode } from './item-code';
 
 /**
  * B20-1 (docs/design/accounting-fields/gd3-tai-san.md 1, 2, 3.1, 5; ERPNext assets/doctype asset, asset_category, asset_movement,
@@ -44,7 +45,7 @@ interface Assets {
 let made: Promise<Assets> | undefined;
 
 const save = (w: World, type: string, body: Record<string, unknown>) =>
-  call(w.admin, `/documents/${type}/records`, send(body));
+  call(w.admin, `/documents/${type}/records`, send(withItemCode(type, body)));
 const refusal = async (
   w: World,
   type: string,

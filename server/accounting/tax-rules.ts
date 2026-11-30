@@ -62,8 +62,9 @@ const SAME_AS = [
  * (the same for a supplier), and one template is needed; (2) the dates; (3) no other rule has the same conditions over dates that
  * overlap, with the same priority. The comparison reads `None` and "" as the same, as `IfNull(column, "") == cstr(value)` does.
  *
- * Two deviations, both forced: a turned-off record is not looked at (ERPNext has no such state, a turned-off rule is never chosen
- * either), and the rule found "first" is the oldest, where ERPNext takes whichever row the database returns.
+ * A rule cannot be turned off (`tax_rule.json` has no such box, `NO_DISABLE_FLAG`) and is compared with every other rule, as
+ * `validate_filters` does. One deviation, forced: the rule found "first" is the oldest, where ERPNext takes whichever row the
+ * database returns.
  */
 export function taxRuleRules(): DocumentRules {
   const check = async (
@@ -100,7 +101,6 @@ export function taxRuleRules(): DocumentRules {
       await tx.query
         .selectFrom(RULE_TABLE)
         .select(['id', 'code', 'priority', 'fromDate', 'toDate', ...SAME_AS])
-        .where('active', '=', true)
         .orderBy('createdAt')
         .orderBy('id')
         .execute<Row>()

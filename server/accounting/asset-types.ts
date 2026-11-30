@@ -212,7 +212,7 @@ const assetCategory = catalog(
   ASSET_CATEGORY,
   ASSET_CATEGORY_COLLECTION,
   ACCOUNTING_SUBSYSTEM,
-  'NTS',
+  null,
   {
     enableCwipAccounting: make(C, 'enableCwipAccounting', {
       type: 'boolean',
@@ -260,7 +260,7 @@ const location = catalog(
   LOCATION,
   LOCATION_COLLECTION,
   ACCOUNTING_SUBSYSTEM,
-  'VT',
+  null,
   {
     // location.json `is_container`, `latitude`, `longitude` (location.py `validate_coordinates`: within 90 and 180). The drawn map and
     // the `area` it gives are not kept: the app has no map part.
@@ -289,7 +289,7 @@ const assetShiftFactor = catalog(
   ASSET_SHIFT_FACTOR,
   ASSET_SHIFT_FACTOR_COLLECTION,
   ACCOUNTING_SUBSYSTEM,
-  'CA',
+  null,
   {
     shiftFactor: money(S, 'shiftFactor', { required: true }),
     isDefault: make(S, 'isDefault', {

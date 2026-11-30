@@ -1,4 +1,5 @@
 import { catalog, choice, field, link, treeOf } from '../catalogs/types.js';
+import { namedByNumberAndName } from '../documents/naming.js';
 import type { DocumentType } from '../documents/registry.js';
 import { defineDocumentType } from '../documents/registry.js';
 import type { DocumentTone } from '../documents/tone.js';
@@ -34,7 +35,7 @@ const account = catalog(
   'account',
   'accounts',
   ACCOUNTING_SUBSYSTEM,
-  'TK',
+  null,
   {
     accountNumber: field('accountNumber', {
       type: 'string',
@@ -73,6 +74,8 @@ const account = catalog(
     numberField: 'accountNumber',
     listFields: ['accountType', 'freezeAccount', 'taxRate', 'rootType'],
   }),
+  // account.py `autoname`: `account_number - account_name`, the name alone when there is no number.
+  namedByNumberAndName('accountNumber'),
 );
 
 /** cost_center.json. */
@@ -80,7 +83,7 @@ const costCenter = catalog(
   'costCenter',
   'costCenters',
   ACCOUNTING_SUBSYSTEM,
-  'BP',
+  null,
   {
     costCenterNumber: field('costCenterNumber', {
       type: 'string',
@@ -94,6 +97,7 @@ const costCenter = catalog(
     multiRoot: true,
     numberField: 'costCenterNumber',
   }),
+  namedByNumberAndName('costCenterNumber'),
 );
 
 /**
@@ -104,7 +108,7 @@ const fiscalYear = catalog(
   'fiscalYear',
   'fiscalYears',
   ACCOUNTING_SUBSYSTEM,
-  'NTC',
+  null,
   {
     yearStartDate: field('yearStartDate', {
       type: 'date',
@@ -138,7 +142,7 @@ const accountingPeriod = catalog(
   'accountingPeriod',
   'accountingPeriods',
   ACCOUNTING_SUBSYSTEM,
-  'KKT',
+  null,
   {
     startDate: field('startDate', { type: 'date', required: true, filterable: true }),
     endDate: field('endDate', { type: 'date', required: true, filterable: true }),
@@ -209,7 +213,7 @@ const paymentTerm = catalog(
   'paymentTerm',
   'paymentTerms',
   ACCOUNTING_SUBSYSTEM,
-  'DK',
+  null,
   termFields(false),
 );
 
@@ -221,7 +225,7 @@ const paymentTermsTemplate = catalog(
   'paymentTermsTemplate',
   'paymentTermsTemplates',
   ACCOUNTING_SUBSYSTEM,
-  'MDK',
+  null,
   {
     allocatePaymentBasedOnPaymentTerms: field(
       'allocatePaymentBasedOnPaymentTerms',
@@ -282,7 +286,7 @@ const bank = catalog(
   'bank',
   'banks',
   ACCOUNTING_SUBSYSTEM,
-  'NGH',
+  null,
   {
     swiftNumber: field('swiftNumber', { type: 'string', maxLength: 64 }),
     website: field('website', { type: 'string', maxLength: 255 }),
@@ -308,13 +312,13 @@ const bankAccountType = catalog(
   'bankAccountType',
   'bankAccountTypes',
   ACCOUNTING_SUBSYSTEM,
-  'LTK',
+  null,
 );
 const bankAccountSubtype = catalog(
   'bankAccountSubtype',
   'bankAccountSubtypes',
   ACCOUNTING_SUBSYSTEM,
-  'LCTK',
+  null,
 );
 
 export const MODE_OF_PAYMENT_TYPES = ['cash', 'bank', 'general'] as const;
@@ -328,7 +332,7 @@ const modeOfPayment = catalog(
   'modeOfPayment',
   'modeOfPayments',
   ACCOUNTING_SUBSYSTEM,
-  'HTTT',
+  null,
   {
     modeType: choice('modeType', MODE_OF_PAYMENT_TYPES, {
       required: false,
@@ -503,7 +507,7 @@ const salesTaxesTemplate = catalog(
   'salesTaxesAndChargesTemplate',
   'salesTaxesAndChargesTemplates',
   ACCOUNTING_SUBSYSTEM,
-  'MTB',
+  null,
   {
     isDefault: field('isDefault', {
       type: 'boolean',
@@ -527,7 +531,7 @@ const purchaseTaxesTemplate = catalog(
   'purchaseTaxesAndChargesTemplate',
   'purchaseTaxesAndChargesTemplates',
   ACCOUNTING_SUBSYSTEM,
-  'MTM',
+  null,
   {
     isDefault: field('isDefault', {
       type: 'boolean',
@@ -566,7 +570,7 @@ const itemTaxTemplate = catalog(
   'itemTaxTemplate',
   'itemTaxTemplates',
   ACCOUNTING_SUBSYSTEM,
-  'MTH',
+  null,
   { vatKind: choice('vatKind', VAT_KINDS, { default: 'byRate' }) },
   [
     {

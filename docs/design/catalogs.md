@@ -715,3 +715,15 @@ công cụ xuống dòng gọn; vùng chạm ô lọc nhanh và ô sắp ≥ 44p
 ## Bổ sung theo ERPNext (add-e4, 2026-11-30)
 
 Kho thành cây (kho cha, "Là nhóm"). Khách hàng và nhà cung cấp thêm Tiền tệ lập hoá đơn, Tài khoản ngân hàng của công ty, Website, Ghi chú; khách thêm Người quản lý tài khoản. Các ô ít dùng nằm trong nhóm gập "Thông tin thêm". Ô bỏ qua có lý do: Bỏ qua kiểm hạn mức (chỉ ở đơn bán), Ngôn ngữ, Phân khúc thị trường, Ngành, Quốc gia (chưa có danh mục hoặc in ấn). Chi tiết hành vi ở `.agents/rules/accounting.md` (add-e4).
+
+## Đặt tên, chặn trùng, cờ Ngừng dùng và cài đặt (danhmuc, 2026-11-30)
+
+Chủ app: "Bám theo erpnext á, chờ tôi chốt làm gì". Kết luận từng dòng ở `/tmp/erp2-audit-erpnext/danhmuc.md`.
+
+**Đặt tên (G18).** Danh mục nào ERPNext đặt tên bằng ô của nó (`autoname: field:…`) thì không còn mã tự đánh số: mã là chính tên (`code = name`), ô mã và cột mã ẩn trên giao diện (`hideCode` trong `client/pages/catalogs/config.ts`). Cột `code` vật lý được GIỮ, vì nó là khoá của Excel, tìm kiếm, ô chọn và ràng buộc duy nhất của khung; bỏ cột sẽ phải viết lại khoảng 50 danh mục. Tài khoản và trung tâm chi phí đặt tên "số - tên" (`get_autoname_with_number`). Khách hàng, nhà cung cấp, mặt hàng theo Cài đặt bán hàng, mua hàng, kho: theo tên hoặc theo series; mặt hàng theo mã gõ tay (mặc định `item_naming_by = Item Code`, mã bắt buộc). Khai báo ở `server/documents/naming.ts`.
+
+**Tên trùng (G45).** So sánh không phân biệt hoa thường và dấu như collation `utf8mb4_unicode_ci` của MariaDB, qua đoạn chuẩn hoá đầu của `searchText`. Danh mục khoá theo tên thì từ chối (`NAME_TAKEN`). Khách hàng đặt theo tên mà trùng thì KHÔNG bị chặn: ERPNext đổi thành "tên - N" (`customer.py:144-160`), erp2 làm đúng vậy. Nhà cung cấp trùng tên bị từ chối (`supplier.py` không có bước đổi tên). Đổi tên một bản ghi cũng đổi mã theo tên mới.
+
+**Cờ Ngừng dùng (G46).** Chỉ danh mục mà doctype ERPNext có ô `disabled`/`enabled` mới có nút Ngừng dùng (`NO_DISABLE_FLAG` ở `server/catalogs/types.ts`, bản sao phía client `canDisableCatalog`). Danh mục không có ô thì server từ chối `setActive(false)`. Luật thuế không có cờ và được so với mọi luật (`tax_rule.py:89-141`).
+
+**Cài đặt chung.** Mục mới "Cài đặt chung" trong Cài đặt hệ thống, bốn tab Hệ thống, Bán hàng, Mua hàng, Kho; quyền dùng chung mục `accounting.settings` của Thiết lập kế toán. Hệ thống: cách làm tròn (chuyển từ Thiết lập kế toán), số chữ số tiền, số chữ số số thường, định dạng số, dùng định dạng số của tiền. Số lẻ của một tiền theo `get_field_precision` (`frappe/model/meta.py:983-1010`): số chữ số tiền nếu đã đặt, nếu không thì định dạng số của tiền (khi bật) hoặc của hệ thống. Bán hàng: cách đặt tên khách, nhóm khách, khu vực, bảng giá bán (dùng khi thêm mặt hàng có giá chuẩn). Mua hàng: cách đặt tên nhà cung cấp, nhóm nhà cung cấp, bảng giá mua. Kho: cách đặt tên mặt hàng, nhóm hàng, đơn vị tính. Không thêm ô cần phân hệ chưa có (đơn hàng, phiếu kho).

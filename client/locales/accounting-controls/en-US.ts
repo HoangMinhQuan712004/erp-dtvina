@@ -26,8 +26,6 @@ export const errors = {
   ACCOUNTING_OPENING_ROW_PARTY_REQUIRED: 'Choose the customer or supplier.',
   ACCOUNTING_OPENING_ROW_PARTY_NOT_FOUND:
     'The customer or supplier was not found.',
-  ACCOUNTING_OPENING_ROW_PARTY_AMBIGUOUS:
-    'More than one customer or supplier has this name. Choose by code.',
   ACCOUNTING_OPENING_ROW_AMOUNT_REQUIRED: 'Enter the outstanding amount.',
   ACCOUNTING_OPENING_ROW_ACCOUNT_REQUIRED:
     'There is no temporary account to post the opening balance to. Create one first.',

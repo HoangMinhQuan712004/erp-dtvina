@@ -139,7 +139,7 @@ export function useTreeActions(
                   : 'catalogs.tree.convertedGroup',
               ),
           },
-        permissions.update && {
+        permissions.disable && {
           key: 'active',
           label: t(
             item.active

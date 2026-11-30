@@ -61,7 +61,9 @@ export const connectionOf = (app: Application): DatabaseConnection =>
   app.container.resolve(databaseManagerToken).connection();
 export const amount = (value: unknown) => Number(value ?? 0);
 export const create = async (admin: Session, type: string, values: Row, extra: Row = {}): Promise<string> => {
-  const reply = await call(admin, `/documents/${type}/records`, send({ values, ...extra }));
+  // Item Code naming (the default of Stock Settings, `item.py:185`): an item's code is typed, so a test that does not care gets one.
+  const typed = type === 'item' && extra.code === undefined ? { code: `T-${randomUUID().slice(0, 12)}` } : {};
+  const reply = await call(admin, `/documents/${type}/records`, send({ values, ...typed, ...extra }));
   if (reply.status !== 201)
     throw new Error(`${type}: ${reply.status} ${JSON.stringify(reply.body.error)}`);
   return reply.body.data!.id;

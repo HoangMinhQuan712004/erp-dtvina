@@ -239,7 +239,7 @@ async function renderList(path = '/stock/uoms') {
 describe('the catalog list columns', () => {
   it('shows the owner with a name and the comment count only where there are comments; the state shows with the "Out of use" chip', async () => {
     const user = await renderList();
-    const row = (await screen.findByRole('row', { name: /DVT-001/u }, LOAD))!;
+    const row = (await screen.findByRole('row', { name: /Piece/u }, LOAD))!;
     // The owner is a name beside an avatar, never an id.
     expect(within(row).getByText('Lan Tran')).toBeInTheDocument();
     expect(within(row).getByText('3 comments')).toBeInTheDocument();
@@ -248,7 +248,7 @@ describe('the catalog list columns', () => {
     await user.click(
       screen.getByRole('button', { name: 'Out of use' }),
     );
-    const retired = await screen.findByRole('row', { name: /DVT-002/u });
+    const retired = await screen.findByRole('row', { name: /Box/u });
     expect(within(retired).getByText(copy.state.inactive)).toBeInTheDocument();
     expect(within(retired).queryByText(/comment/u)).not.toBeInTheDocument();
     // The list asks the server for the counts, in the same request as the rows.
@@ -259,7 +259,7 @@ describe('the catalog list columns', () => {
 
   it('has no permanent sort choice or quick boxes, and the chip decides whether out of use records are asked for (R4 job 3)', async () => {
     const user = await renderList();
-    await screen.findByRole('row', { name: /DVT-001/u }, LOAD);
+    await screen.findByRole('row', { name: /Piece/u }, LOAD);
     expect(
       screen.queryByRole('combobox', { name: copy.sort.label }),
     ).not.toBeInTheDocument();
@@ -280,7 +280,7 @@ describe('the catalog list columns', () => {
 describe('handing the picked rows to another person', () => {
   async function pickBoth() {
     const user = await renderList();
-    await screen.findByRole('row', { name: /DVT-001/u }, LOAD);
+    await screen.findByRole('row', { name: /Piece/u }, LOAD);
     await user.click(
       await screen.findByRole('checkbox', { name: 'Select all on this page' }),
     );
@@ -290,7 +290,7 @@ describe('handing the picked rows to another person', () => {
   it('offers the action only to someone who may change owners', async () => {
     granted = ['read', 'update'];
     const user = await renderList();
-    await screen.findByRole('row', { name: /DVT-001/u }, LOAD);
+    await screen.findByRole('row', { name: /Piece/u }, LOAD);
     const select = screen.queryAllByRole('checkbox', {
       name: 'Select all on this page',
     });

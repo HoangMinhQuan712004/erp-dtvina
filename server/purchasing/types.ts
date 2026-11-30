@@ -6,6 +6,7 @@ import {
   partyAccountLines,
   treeOf,
 } from '../catalogs/types.js';
+import { supplierNaming } from '../documents/naming.js';
 import type { DocumentType } from '../documents/registry.js';
 import { defineDocumentType } from '../documents/registry.js';
 import type { DocumentTone } from '../documents/tone.js';
@@ -31,7 +32,7 @@ const supplierGroup = catalog(
   'supplierGroup',
   'supplierGroups',
   PURCHASING_SUBSYSTEM,
-  'NNCC',
+  null,
   { paymentTerms: link('paymentTermsTemplate', { key: 'paymentTerms' }) },
   partyAccountLines('supplierGroupAccounts', 'payable'),
   treeOf('supplierGroup'),
@@ -86,6 +87,9 @@ const supplier = catalog(
     supplierDetails: field('supplierDetails', { type: 'text', maxLength: 5000 }),
   },
   partyAccountLines('supplierAccounts', 'payable'),
+  undefined,
+  // Supplier Naming By: the supplier's name (a taken one is refused), or the series (buying_settings.json `supp_master_name`).
+  supplierNaming,
 );
 
 /** After the supplier group, which the supplier names; the catalogs it also names are registered before this module. */

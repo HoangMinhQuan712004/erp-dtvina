@@ -87,7 +87,7 @@ const bankTransactionRule = catalog(
   BANK_TRANSACTION_RULE,
   'bankTransactionRules',
   ACCOUNTING_SUBSYSTEM,
-  'LKG',
+  null,
   {
     transactionType: choice(R, 'transactionType', RULE_TRANSACTION_TYPES, {
       default: 'any',

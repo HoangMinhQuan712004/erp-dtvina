@@ -619,8 +619,5 @@ export function paymentTermsTemplateRules(): DocumentRules {
     beforeRemove: async ({ tx }, { id }) => {
       await assertNotCompanyDefault(tx, id);
     },
-    beforeActive: async ({ tx }, { id, active }) => {
-      if (!active) await assertNotCompanyDefault(tx, id);
-    },
   };
 }

@@ -28,6 +28,7 @@ export type DocumentErrorReason =
   | 'UNIT_NOT_ALLOWED'
   | 'OWNER_NOT_FOUND'
   | 'NUMBER_TAKEN'
+  | 'NAME_TAKEN'
   | 'CONFLICT'
   // The process (phase 8).
   | 'INVALID_STEP'

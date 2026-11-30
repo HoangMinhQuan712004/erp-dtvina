@@ -14,6 +14,7 @@ import { expect } from 'vitest';
 
 import { accountingServiceToken } from '../../server/accounting/service.js';
 import { createStandaloneServer } from '../../server/standalone.js';
+import { withItemCode } from './item-code';
 
 /**
  * Kế toán, banks and taxes (accounting-plan.md, B3b): the rules of Bank, Bank Account, Mode of Payment, the two tax templates
@@ -112,7 +113,7 @@ const post = (
   type: string,
   values: Record<string, unknown>,
   extra: Record<string, unknown> = {},
-) => call(session, `/documents/${type}/records`, send({ values, ...extra }));
+) => call(session, `/documents/${type}/records`, send({ values, ...withItemCode(type, extra) }));
 const read = (session: Session, type: string, id: string) =>
   call(session, `/documents/${type}/records/${id}`);
 const remove = (session: Session, type: string, id: string) =>

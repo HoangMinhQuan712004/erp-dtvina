@@ -34,6 +34,7 @@ import { Button } from '#components/ui/button';
 import { Kbd } from '#components/ui/kbd';
 import { Skeleton } from '#components/ui/skeleton';
 import { announceDataChange } from '#hooks/use-data-changes';
+import { useHideCode } from '#hooks/use-erp-settings';
 import { useListData } from '#hooks/use-list-data';
 import { usePageSearch } from '#hooks/use-page-search';
 import { settleSubmission } from '#hooks/use-submissions';
@@ -43,7 +44,7 @@ import { cn } from 'cn';
 import { useRoutePaths } from '../accounting/home/use-route-paths.js';
 
 import { subjectOf, useCatalogActions } from './actions.js';
-import { CATALOG_CONFIGS, type CatalogConfig } from './config.js';
+import { CATALOG_CONFIGS, canDisableCatalog, type CatalogConfig } from './config.js';
 import { focusFirstInvalid, invalidForm, useFormProblems } from './errors.js';
 import { CatalogFields } from './fields.js';
 import { readingOrder } from './field-layout.js';
@@ -285,6 +286,7 @@ function CatalogRecord({
   const api = useApiClient();
   const navigate = useNavigate();
   const search = usePageSearch();
+  const hideCode = useHideCode(config);
   const type = config.key;
   const described = useListData<{ data: DocumentTypeDescription }>(
     `documents/${type}`,
@@ -463,7 +465,7 @@ function CatalogRecord({
             : textOf(record.name)
         }
         // The code is not a box (it never changes): it is the small line above the name.
-        code={({ record }) => (config.hideCode ? null : textOf(record.code))}
+        code={({ record }) => (hideCode ? null : textOf(record.code))}
         // The head is drawn on every tab, so the summary also reads when the drawer opens on "Nhật ký".
         badges={(current) => (
           <>
@@ -572,7 +574,7 @@ function CatalogRecord({
                 `${item.to}?${new URLSearchParams({ ...item.query, parties: String(record.id) })}`,
               ),
           })),
-          ...(own.update
+          ...(own.update && canDisableCatalog(place.key)
             ? [
                 {
                   key: 'active',

@@ -272,7 +272,8 @@ test('hands several customers to one person and writes each record its own trail
     .toBe(1);
   const [row] = await trail(connection, ids[1]!);
   expect(row?.actorId).toBe(w.leadId);
-  expect(row?.objectLabel).toMatch(/^KH/u);
+  // A customer is named by its name (Selling Settings: Customer Name), so its label is that name.
+  expect(row?.objectLabel).toMatch(/^Khách /u);
   const changes =
     typeof row?.changes === 'string' ? JSON.parse(row.changes) : row?.changes;
   expect(changes).toMatchObject({

@@ -6,6 +6,7 @@ import {
 
 import type { DocumentAccountingDefinition } from '../accounting/posting-types.js';
 import { checkPattern, type NumberingReset } from '../numbering/pattern.js';
+import type { DocumentNaming } from './naming.js';
 import { hashedTone, isDocumentTone, type DocumentTone } from './tone.js';
 import {
   EXECUTION_ACTIONS,
@@ -302,6 +303,16 @@ export interface DocumentTypeDefinition {
     readonly reset?: NumberingReset;
     readonly dateField?: string;
   };
+  /**
+   * Catalogs only: the record is named by its own fields, as ERPNext's `autoname: field:…` names it, and the series never numbers it
+   * (see `DocumentNaming`). Without it the catalog is numbered by its pattern.
+   */
+  readonly naming?: DocumentNaming;
+  /**
+   * Catalogs only: `false` when the ERPNext doctype has no `disabled` or `enabled` box, so the record cannot be turned off (Tax Rule,
+   * Item Group, Territory, Payment Terms Template…). On unless `false`.
+   */
+  readonly canDisable?: boolean;
   /** Type keys a document of this type can be created from. Documents only. */
   readonly sources?: readonly string[];
   /**

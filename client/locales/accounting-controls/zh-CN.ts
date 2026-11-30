@@ -18,8 +18,6 @@ export const errors = {
   ACCOUNTING_OPENING_ROW_QTY: '数量必须大于零。',
   ACCOUNTING_OPENING_ROW_PARTY_REQUIRED: '请选择客户或供应商。',
   ACCOUNTING_OPENING_ROW_PARTY_NOT_FOUND: '未找到该客户或供应商。',
-  ACCOUNTING_OPENING_ROW_PARTY_AMBIGUOUS:
-    '有多个客户或供应商同名，请按编码选择。',
   ACCOUNTING_OPENING_ROW_AMOUNT_REQUIRED: '请输入未结金额。',
   ACCOUNTING_OPENING_ROW_ACCOUNT_REQUIRED:
     '没有可记入期初余额的临时科目，请先创建。',

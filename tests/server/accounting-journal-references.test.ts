@@ -13,6 +13,7 @@ import { expect } from 'vitest';
 
 import { accountingServiceToken } from '../../server/accounting/service.js';
 import { createStandaloneServer } from '../../server/standalone.js';
+import { withItemCode } from './item-code';
 
 /**
  * What a journal entry line reads when it names the voucher it refers to (`journal_entry.js` `reference_name_query` and
@@ -90,7 +91,7 @@ const create = async (
   type: string,
   values: Row,
 ): Promise<string> => {
-  const reply = await call(admin, `/documents/${type}/records`, send({ values }));
+  const reply = await call(admin, `/documents/${type}/records`, send({ values, ...withItemCode(type) }));
   if (reply.status !== 201)
     throw new Error(`${type}: ${reply.status} ${JSON.stringify(reply.body.error)}`);
   return idOf(reply);

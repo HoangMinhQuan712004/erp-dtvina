@@ -13,6 +13,7 @@ import type { Knex } from 'knex';
 import { expect } from 'vitest';
 
 import { createStandaloneServer } from '../../server/standalone.js';
+import { withItemCode } from './item-code';
 
 /**
  * B16 part 2 (gd2-bao-cao.md 7 to 9): the VAT return 01/GTGT, the Day Book, the two audit reports, the balances by dimension,
@@ -576,7 +577,7 @@ test('the VAT return reads vatDeductible and the tax row of a real purchase invo
     const reply = await call(
       w.admin,
       `/documents/${type}/records`,
-      send({ values, ...extra }),
+      send({ values, ...withItemCode(type, extra) }),
     );
     if (reply.status !== 201)
       throw new Error(

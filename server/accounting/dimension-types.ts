@@ -108,7 +108,7 @@ const accountingDimension = catalog(
   DIMENSION_TYPE,
   'accountingDimensions',
   ACCOUNTING_SUBSYSTEM,
-  'CKT',
+  null,
   {
     slot: field('slot', { type: 'integer', min: 1, max: 5, filterable: true }),
     documentType: field('documentType', {

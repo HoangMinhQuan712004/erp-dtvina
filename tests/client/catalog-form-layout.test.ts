@@ -23,7 +23,8 @@ import {
 // "Làm lại 4" only changes how the boxes are laid out, never which boxes there are. These are the fields of every catalog form
 // as they stood before it (the union of `form[].rows` at the commit before the change, sorted).
 const BEFORE: Record<string, string[]> = {
-  uom: ["code", "name", "wholeNumber"],
+  // uom.json `symbol`, `common_code`, `description` (catalogs.md, Đợt 2).
+  uom: ["code", "commonCode", "description", "name", "symbol", "wholeNumber"],
   itemGroup: ["code", "isGroup", "name", "parentItemGroup"],
   // G33 (2026-11-30): the one `address` box became the address by line and the contact (warehouse.json 132 to 195).
   // add-e4 made the warehouse a tree (parent, group); G33 the contact and address by line.
@@ -33,13 +34,14 @@ const BEFORE: Record<string, string[]> = {
   // B19 (2026-11-30) added the two deferral switches and their months (item.json `enable_deferred_revenue`, `no_of_months`, and the expense pair).
   item: ["assetCategory", "assetNamingSeries", "autoCreateAssets", "code", "defaultWarehouse", "description", "enableDeferredExpense", "enableDeferredRevenue", "isFixedAsset", "isGroupedAsset", "isPurchaseItem", "isSalesItem", "itemGroup", "itemType", "maxDiscount", "name", "noOfMonths", "noOfMonthsExp", "note", "standardPrice", "uom"],
   priceList: ["code", "name"],
-  customer: ["address", "code", "contactName", "customerGroup", "customerType", "defaultPriceList", "email", "holdReason", "isFrozen", "name", "onHold", "paymentTerms", "phone", "releaseDate", "taxCategory", "taxId", "territory"],
+  // add-e4 (2026-11-30): billing currency, company bank account, website, notes and the account manager.
+  customer: ["accountManager", "address", "code", "contactName", "customerDetails", "customerGroup", "customerType", "defaultBankAccount", "defaultCurrency", "defaultPriceList", "email", "holdReason", "isFrozen", "name", "onHold", "paymentTerms", "phone", "releaseDate", "taxCategory", "taxId", "territory", "website"],
   supplierGroup: ["code", "isGroup", "name", "parentSupplierGroup", "paymentTerms"],
-  supplier: ["code", "defaultPriceList", "holdType", "isFrozen", "name", "onHold", "paymentTerms", "releaseDate", "supplierGroup", "supplierType", "taxCategory", "taxId"],
+  supplier: ["code", "defaultBankAccount", "defaultCurrency", "defaultPriceList", "holdType", "isFrozen", "name", "onHold", "paymentTerms", "releaseDate", "supplierDetails", "supplierGroup", "supplierType", "taxCategory", "taxId", "website"],
   paymentTerm: ["code", "creditDays", "creditMonths", "description", "discount", "discountType", "discountValidity", "discountValidityBasedOn", "dueDateBasedOn", "invoicePortion", "modeOfPayment", "name"],
   paymentTermsTemplate: ["allocatePaymentBasedOnPaymentTerms", "code", "name"],
   // B17 added the account currency (account.json `account_currency`).
-  account: ["accountCurrency", "accountNumber", "accountType", "balanceMustBe", "freezeAccount", "isGroup", "name", "parentAccount", "reportType", "rootType", "taxRate"],
+  account: ["accountCurrency", "accountNumber", "accountType", "balanceMustBe", "freezeAccount", "includeInGross", "isGroup", "name", "parentAccount", "reportType", "rootType", "taxRate"],
   costCenter: ["costCenterNumber", "isGroup", "name", "parentCostCenter"],
   fiscalYear: ["code", "isShortYear", "name", "yearEndDate", "yearStartDate"],
   // Added by B10 (gd2-so-ky-chieu.md 1.1): period_name, start_date, end_date and exempted_role, with the auto code; `disabled` is the status.

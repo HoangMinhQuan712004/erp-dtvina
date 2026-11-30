@@ -1532,6 +1532,56 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
 };
 
 /** Each catalog's icon, also for those not switched on yet (a picker or a usage may name them). */
+/**
+ * The catalogs ERPNext names by a field of its own (`autoname: field:…`, the owner's order of 2026-11-30): the record's code is that
+ * name (`server/documents/naming.ts`), so no "Mã" column, no code box and no code line above the name. A customer and a supplier follow
+ * Selling and Buying Settings (`useHideCode`); an item keeps its code.
+ */
+const NAMED_BY_NAME: readonly CatalogKey[] = [
+  'uom',
+  'itemGroup',
+  'warehouse',
+  'territory',
+  'priceList',
+  'customerGroup',
+  'supplierGroup',
+  'paymentTerm',
+  'paymentTermsTemplate',
+  'accountingPeriod',
+  'fiscalYear',
+  'bank',
+  'bankAccountType',
+  'bankAccountSubtype',
+  'modeOfPayment',
+  'salesTaxesAndChargesTemplate',
+  'purchaseTaxesAndChargesTemplate',
+  'itemTaxTemplate',
+  'taxCategory',
+  'assetCategory',
+  'location',
+  'assetShiftFactor',
+  'bankTransactionRule',
+  'currency',
+  'financeBook',
+  'financialReportTemplate',
+  'accountCategory',
+];
+for (const key of NAMED_BY_NAME) {
+  const config = CATALOG_CONFIGS[key];
+  if (config && !config.hideCode) CATALOG_CONFIGS[key] = { ...config, hideCode: true };
+}
+
+/**
+ * Catalogs whose ERPNext doctype has no `disabled`/`enabled` box: no "Ngừng dùng" (mirror of `NO_DISABLE_FLAG` in
+ * server/catalogs/types.ts, which refuses it on the server too).
+ */
+const NO_DISABLE_FLAG: ReadonlySet<string> = new Set([
+  'paymentTerm', 'paymentTermsTemplate', 'bank', 'bankAccountType', 'bankAccountSubtype', 'itemGroup', 'territory',
+  'customerGroup', 'supplierGroup', 'taxRule', 'subscriptionPlan', 'journalEntryTemplate', 'bankTransactionRule',
+  'assetCategory', 'location', 'assetShiftFactor', 'financeBook', 'accountCategory', 'currencyExchange', 'dunningType',
+]);
+export const canDisableCatalog = (key: string): boolean => !NO_DISABLE_FLAG.has(key);
+
 export const CATALOG_ICONS: Readonly<Record<CatalogKey, LucideIcon>> = {
   uom: Ruler,
   itemGroup: Shapes,

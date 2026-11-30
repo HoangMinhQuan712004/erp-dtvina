@@ -5,7 +5,6 @@ import type { DatabaseConnection } from '@nocobase/db';
 import type { AuditService } from '../audit/service.js';
 import type { DocumentType } from '../documents/registry.js';
 import { searchTextOf } from '../documents/search.js';
-import type { NumberingPlan, NumberingService } from '../numbering/service.js';
 import { assertChartComplete, type ChartNode } from './chart.js';
 import {
   COMPANY_ACCOUNT_FIELDS,
@@ -43,13 +42,10 @@ export interface ChartLoadContext {
   readonly userId: string;
   readonly ledger: LedgerProbe;
   readonly audit: AuditService | undefined;
-  readonly numbering: NumberingService;
-  readonly accountPlan: NumberingPlan;
-  readonly costCenterPlan: NumberingPlan;
   readonly accountType: DocumentType;
   readonly costCenterType: DocumentType;
-  /** The numbering plans and types of the tax templates the chart makes. */
-  readonly taxes: Pick<TaxSetupContext, 'plans' | 'types'>;
+  /** The types of the tax templates the chart makes. */
+  readonly taxes: Pick<TaxSetupContext, 'types'>;
 }
 
 export interface ChartLoadResult {
@@ -139,7 +135,10 @@ export async function loadChart(
       const id = randomUUID();
       const row: Row = {
         id,
-        code: (await context.numbering.issue(tx, context.accountPlan)).number,
+        // The account's name is `number - name` (account.py `autoname`), as the code of a catalog named by its fields.
+        code: node.accountNumber
+          ? `${node.accountNumber} - ${node.name}`
+          : node.name,
         ...common,
         name: node.name,
         accountNumber: node.accountNumber,
@@ -172,7 +171,7 @@ export async function loadChart(
   // company.py 859 `create_default_cost_center`: the company's cost centre, with "Chính" under it.
   const rootCenter: Row = {
     id: randomUUID(),
-    code: (await context.numbering.issue(tx, context.costCenterPlan)).number,
+    code: companyName,
     ...common,
     name: companyName,
     costCenterNumber: null,
@@ -184,7 +183,7 @@ export async function loadChart(
   };
   const mainCenter: Row = {
     id: randomUUID(),
-    code: (await context.numbering.issue(tx, context.costCenterPlan)).number,
+    code: 'Chính',
     ...common,
     name: 'Chính',
     costCenterNumber: null,
@@ -239,7 +238,6 @@ export async function loadChart(
   const taxTemplates = source.taxes
     ? await createTaxTemplates(tx, source.taxes, {
         userId: context.userId,
-        numbering: context.numbering,
         ...context.taxes,
         accounts: new Map(
           [...byNumber]

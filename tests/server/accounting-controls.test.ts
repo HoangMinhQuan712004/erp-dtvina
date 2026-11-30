@@ -15,6 +15,7 @@ import { expect } from 'vitest';
 
 import { accountingServiceToken } from '../../server/accounting/service.js';
 import { createStandaloneServer } from '../../server/standalone.js';
+import { withItemCode } from './item-code';
 
 /**
  * B8 of the accounting plan on the real types: the frozen date of the books, the credit and overdue limits of a customer, and the
@@ -106,7 +107,7 @@ const create = async (
   const reply = await call(
     admin,
     `/documents/${type}/records`,
-    send({ values, ...extra }),
+    send({ values, ...withItemCode(type, extra) }),
   );
   if (reply.status !== 201)
     throw new Error(
@@ -854,10 +855,9 @@ test('opening invoices: sales and purchase, posted against the temporary account
   expect(tally.body.data?.sales.invoices).toBeGreaterThanOrEqual(5);
   expect(tally.body.data?.purchase.invoices).toBeGreaterThanOrEqual(2);
 
-  // Missing parties: the tool makes them when asked, finds one by its name, and refuses a name that fits two.
+  // Missing parties: the tool makes them when asked and finds one by its name (a name fits one party only).
   const name = `Khách mới ${mark()}`;
   const twin = `Trùng ${mark()}`;
-  await create(w.admin, 'customer', { name: twin });
   await create(w.admin, 'customer', { name: twin });
   const missing = await opening(w, {
     invoiceType: 'sales',
@@ -873,7 +873,7 @@ test('opening invoices: sales and purchase, posted against the temporary account
   expect(resultsOf(missing).map((result) => result.reason)).toEqual([
     undefined,
     undefined,
-    'ACCOUNTING_OPENING_ROW_PARTY_AMBIGUOUS',
+    undefined,
     'ACCOUNTING_OPENING_ROW_PARTY_REQUIRED',
   ]);
   expect(

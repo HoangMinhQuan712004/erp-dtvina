@@ -31,7 +31,7 @@ const taxCategory = catalog(
   TAX_CATEGORY_TYPE,
   'taxCategories',
   ACCOUNTING_SUBSYSTEM,
-  'NT',
+  null,
 );
 
 const base = catalog(

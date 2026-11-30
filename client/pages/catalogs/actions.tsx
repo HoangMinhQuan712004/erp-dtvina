@@ -13,7 +13,7 @@ import {
 } from '#hooks/use-submissions';
 
 import { useDocumentCan } from '../../routing/document-view-access.js';
-import type { CatalogKey } from './config.js';
+import { canDisableCatalog, type CatalogKey } from './config.js';
 import { DeleteDialog } from './delete-dialog.js';
 import { useCatalogLinks } from './links.js';
 import type { CatalogPlace } from './modules.js';
@@ -47,6 +47,8 @@ export function useCatalogPermissions(key: CatalogKey): {
   readonly update: boolean;
   readonly delete: boolean;
   readonly duplicate: boolean;
+  /** "Ngừng dùng" and "Dùng lại": update, and only a catalog whose ERPNext doctype has a disabled box. */
+  readonly disable: boolean;
 } {
   // Not `useCan`: its snapshot leaves out actions granted only with a condition (record scope "Cá nhân"), which hid
   // Sửa, Xoá and Nhân bản from those people. `useDocumentCan` also asks the server's list; a record's own drawer
@@ -58,6 +60,7 @@ export function useCatalogPermissions(key: CatalogKey): {
   return {
     create: create.can,
     update: update.can,
+    disable: update.can && canDisableCatalog(key),
     delete: remove.can,
     duplicate: duplicate.can && create.can,
   };
@@ -207,7 +210,7 @@ export function useCatalogActions(
       key={opening}
       place={place}
       subject={asked}
-      canDeactivate={asked.active && permissions.update}
+      canDeactivate={asked.active && permissions.disable}
       onClose={() => setAsked(undefined)}
       onDeactivate={async () => {
         await setActive(asked, false);

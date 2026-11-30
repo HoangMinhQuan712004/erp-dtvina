@@ -13,6 +13,7 @@ import { expect } from 'vitest';
 
 import { accountingServiceToken } from '../../server/accounting/service.js';
 import { createStandaloneServer } from '../../server/standalone.js';
+import { withItemCode } from './item-code';
 
 /**
  * Kế toán U3: the two reads behind the accounting forms. `GET /accounting/inherited` says what the empty accounting cells of a
@@ -105,7 +106,7 @@ const post = (
   type: string,
   values: Record<string, unknown>,
   extra: Record<string, unknown> = {},
-) => call(session, `/documents/${type}/records`, send({ values, ...extra }));
+) => call(session, `/documents/${type}/records`, send({ values, ...withItemCode(type, extra) }));
 const patch = (
   session: Session,
   type: string,

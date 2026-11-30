@@ -25,6 +25,7 @@ import { Input } from '#components/ui/input';
 import { Switch } from '#components/ui/switch';
 import { TouchSwitch } from '#components/touch-switch';
 import { Textarea } from '#components/ui/textarea';
+import { useErpSettings, useHideCode } from '#hooks/use-erp-settings';
 import { useLatest } from '#hooks/use-latest';
 import { useListData } from '#hooks/use-list-data';
 import { usePageSearch } from '#hooks/use-page-search';
@@ -147,7 +148,10 @@ export function CatalogFields({
   // The value an empty cell will take is said once, under the cell the cursor is in; the cell itself only says "Mặc định".
   const [focused, setFocused] = useState<string>();
   // A record that exists shows its code above its name, not as a box that cannot be changed; only a new one has the box.
-  const codeShown = byName.has('code') && shown('code') && mode === 'create';
+  const hideCode = useHideCode(config);
+  const stock = useErpSettings('stock');
+  const codeShown =
+    byName.has('code') && shown('code') && mode === 'create' && !hideCode;
   const api = useApiClient();
   const latest = useLatest(draft);
   /**
@@ -338,7 +342,9 @@ export function CatalogFields({
     const value = draft.values[name] ?? '';
     const error = problems[name];
     const code = name === 'code';
-    const needed = isNeeded(name);
+    // Item Code naming (Stock Settings, `item_naming_by`): the code is typed and required (`item.py:185-186`).
+    const typedCode = code && config.key === 'item' && stock?.itemNamingBy === 'code';
+    const needed = isNeeded(name) || (mode === 'create' && typedCode);
     const lockedByRule =
       holds(config.readOnlyWhen?.[name], { values: draft.values }) ||
       (mode === 'edit' && Boolean(config.lockedOnEdit?.includes(name)));
@@ -369,7 +375,9 @@ export function CatalogFields({
       refs?.[field.catalog]?.[value]?.active === false;
     const hint = code
       ? mode === 'create'
-        ? t('catalogs.common.codeHint', { noun: noun(config.key) })
+        ? typedCode
+          ? t('catalogs.common.codeTyped')
+          : t('catalogs.common.codeHint', { noun: noun(config.key) })
         : t('catalogs.common.codeLocked')
       : retired && field.catalog
         ? t('catalogs.picker.retired', {
@@ -623,7 +631,7 @@ export function CatalogFields({
           autoFocus={shared.autoFocus}
           readOnly={code && mode === 'edit'}
           placeholder={
-            code && mode === 'create'
+            code && mode === 'create' && !typedCode
               ? t('catalogForm.create.codeAuto')
               : undefined
           }

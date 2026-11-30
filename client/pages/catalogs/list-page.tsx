@@ -36,6 +36,7 @@ import { RecordLink } from '#components/record-link';
 import { dayText } from '#lib/day-text';
 import { RowActions } from '#components/row-actions';
 import { buildListPath, useListData } from '#hooks/use-list-data';
+import { useHideCode } from '#hooks/use-erp-settings';
 import { usePageSearch } from '#hooks/use-page-search';
 import { relativeTime } from '#extensions/nocobase-inbox/model';
 
@@ -46,7 +47,7 @@ import {
   useCatalogActions,
   useCatalogPermissions,
 } from './actions.js';
-import { CATALOG_CONFIGS, type CatalogConfig } from './config.js';
+import { CATALOG_CONFIGS, canDisableCatalog, type CatalogConfig } from './config.js';
 import { useCatalogNoun } from './noun.js';
 import { formatAmount, textOf } from './form-model.js';
 import { useCatalogLinks } from './links.js';
@@ -259,6 +260,8 @@ function CatalogList({
   const search = usePageSearch();
   const permissions = useCatalogPermissions(config.key);
   const actions = useCatalogActions(place);
+  // A catalog named by its name has no code to show; a customer or supplier has one only while it is numbered by the series.
+  const hideCode = useHideCode(config);
   const tone = catalogModule(place.module).tone;
   // A new object once names arrive, so the chips are drawn again.
   const linked = useLinkSources(config);
@@ -280,7 +283,7 @@ function CatalogList({
       return (
         <RowActions
           label={t('catalogs.common.actionsFor', {
-            code: config.hideCode ? subject.name : subject.code,
+            code: hideCode ? subject.name : subject.code,
           })}
           actions={[
             {
@@ -296,7 +299,7 @@ function CatalogList({
                 label: t('docs.actions.duplicate'),
                 onClick: () => void duplicate(subject),
               },
-            update && {
+            update && canDisableCatalog(config.key) && {
               key: 'active',
               label: t(
                 subject.active
@@ -325,7 +328,7 @@ function CatalogList({
       duplicate,
       setActive,
       askDelete,
-      config.hideCode,
+      hideCode,
     ],
   );
 
@@ -471,7 +474,7 @@ function CatalogList({
       const createdBy = column('createdById', true);
       return [
         // An account or a cost centre is told apart by its number: the auto code stays in the data, not on the screen.
-        ...(config.hideCode
+        ...(hideCode
           ? []
           : [
               {
@@ -506,7 +509,26 @@ function CatalogList({
                   autoHide: item.keep ? -1 : index,
                   ...fitOf(item.field),
                 }),
-          }),
+          },
+          // Without a code column the name opens the record and carries the comment count the code column carried.
+          hideCode && item.field === 'name'
+            ? {
+                cell: ({ row }) => (
+                  <span className='flex items-center gap-2'>
+                    <RecordLink
+                      to={{
+                        pathname: recordHref(row.original),
+                        search: context.search,
+                      }}
+                    >
+                      {textOf(row.original.name)}
+                    </RecordLink>
+                    <CommentCount count={counts?.[row.original.id]} />
+                  </span>
+                ),
+              }
+            : {},
+          ),
         ),
         // No status column while records out of use are hidden: every row would say "Đang dùng". The "Ngừng dùng" chip
         // brings the column with it (docs/design/accounting-ui.md, "Làm lại 4", luật 8).
@@ -587,7 +609,7 @@ function CatalogList({
         },
       ];
     },
-    [t, i18n.language, config, recordHref, rowMenu],
+    [t, i18n.language, config, recordHref, rowMenu, hideCode],
   );
 
   const renderCard = useCallback(
@@ -662,7 +684,7 @@ function CatalogList({
                 className='tabular-nums after:absolute after:inset-0 after:rounded-lg'
               >
                 {textOf(
-                  config.hideCode && config.tree?.number
+                  hideCode && config.tree?.number
                     ? record[config.tree.number]
                     : record.code,
                 )}
@@ -682,7 +704,7 @@ function CatalogList({
           </div>
         );
       },
-    [t, config, recordHref],
+    [t, config, recordHref, hideCode],
   );
 
   const filterFields = useCallback<DocumentListView['filterFields']>(

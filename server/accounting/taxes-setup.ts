@@ -4,7 +4,6 @@ import type { DatabaseConnection } from '@nocobase/db';
 
 import type { DocumentType } from '../documents/registry.js';
 import { searchTextOf } from '../documents/search.js';
-import type { NumberingPlan, NumberingService } from '../numbering/service.js';
 import { AccountingError } from './errors.js';
 import { text } from './records.js';
 
@@ -108,10 +107,6 @@ export function parseTaxSeed(raw: unknown): TaxSeed {
 
 export interface TaxSetupContext {
   readonly userId: string;
-  readonly numbering: NumberingService;
-  readonly plans: Readonly<
-    Record<'sales' | 'purchase' | 'item', NumberingPlan>
-  >;
   readonly types: Readonly<Record<'sales' | 'purchase' | 'item', DocumentType>>;
   /** The chart's ledger accounts by number (a group is left out). */
   readonly accounts: ReadonlyMap<string, string>;
@@ -169,7 +164,7 @@ export async function createTaxTemplates(
       const id = randomUUID();
       const header: Record<string, unknown> = {
         id,
-        code: (await context.numbering.issue(tx, context.plans[kind])).number,
+        code: template.title,
         active: true,
         ownerId: context.userId,
         createdById: context.userId,

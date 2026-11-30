@@ -28,6 +28,7 @@ import {
   type OrgSnapshot,
 } from '../organization/tree.js';
 import type { NumberingService } from '../numbering/service.js';
+import { readNaming, type DocumentNaming } from './naming.js';
 import type { ProcessEngine } from '../process/engine.js';
 import type { UserDirectory } from '../users/directory.js';
 import { DocumentProcess, type PreparedLines } from '../process/documents.js';
@@ -2828,17 +2829,29 @@ export class DocumentService {
     const numbering = this.numbering();
     const numberField = type.kind === 'document' ? 'number' : 'code';
     const amended = origin?.amendedFrom ?? amendedByInput?.origin;
+    // A catalog named by its fields (ERPNext's `autoname: field:…`): its code is that name, never typed and never numbered.
+    const naming = type.kind === 'catalog' ? type.naming : undefined;
+    const namingSettings = naming
+      ? await readNaming(this.database.connection())
+      : undefined;
+    const keyed =
+      naming && namingSettings ? naming.key(values, namingSettings) : null;
     const typed = amended
       ? amended.number
-      : (type.kind === 'document' ? input.number : input.code)?.trim() ||
-        null;
+      : keyed !== null
+        ? null
+        : (type.kind === 'document' ? input.number : input.code)?.trim() ||
+          null;
+    // Item Code naming: the code is the item's name and cannot be empty (`item.py:185`).
+    if (naming?.typed && namingSettings && naming.typed(namingSettings) && !typed)
+      throw new DocumentError('INVALID_VALUE', 'The code is required.', 'code');
     if (typed && typed.length > (type.kind === 'document' ? 64 : 100))
       throw new DocumentError(
         'INVALID_VALUE',
         `${numberField} is too long.`,
         numberField,
       );
-    const plan = numbering
+    const plan = numbering && keyed === null
       ? typed
         ? (amended
             ? undefined
@@ -2992,7 +3005,21 @@ export class DocumentService {
           number: typed,
           seriesId: null,
         };
-        if (numbering && typed && amended)
+        if (keyed !== null && naming)
+          issued = {
+            // A copy (Nhân bản) of a record named by its field cannot take its source's name: it takes the next ` - N`.
+            number: await this.claimName(
+              tx,
+              type,
+              values,
+              keyed,
+              origin && !origin.amendedFrom
+                ? { ...naming, onTaken: 'suffix' }
+                : naming,
+            ),
+            seriesId: null,
+          };
+        else if (numbering && typed && amended)
           await numbering.assertFree(tx, type.key, typed, numberField);
         else if (numbering && typed)
           await numbering.useManual(tx, type.key, typed, numberField);
@@ -3130,6 +3157,12 @@ export class DocumentService {
       // the cache makes the next save check generated numbers against typed ones.
       if (isUniqueConstraintViolation(error)) {
         numbering?.invalidate(type.key);
+        if (keyed !== null)
+          throw new DocumentError(
+            'NAME_TAKEN',
+            `The name is already used by another ${type.key}.`,
+            'name',
+          );
         throw new DocumentError(
           'NUMBER_TAKEN',
           `The ${numberField} is already used by another ${type.key}.`,
@@ -3138,6 +3171,58 @@ export class DocumentService {
       }
       throw error;
     }
+  }
+
+  /**
+   * The name a record named by its fields takes (`DocumentNaming`): refused when another record has it, compared without regard to
+   * case as MariaDB does; or, for a customer, the next ` - N` (`customer.py:144-160`), which also becomes the record's name field.
+   */
+  private async claimName(
+    tx: DatabaseConnection,
+    type: DocumentType,
+    values: Record<string, unknown>,
+    key: string,
+    naming: DocumentNaming,
+    exceptId?: string,
+  ): Promise<string> {
+    // Compared as MariaDB's utf8mb4_unicode_ci does, without case and without accents: the normalised code opens `searchText`.
+    const candidates = async (
+      code: string,
+      pattern: (normal: string) => string,
+    ): Promise<{ id: string; code: string }[]> =>
+      (
+        await tx.query
+          .selectFrom(type.collection)
+          .select(['id', 'code'])
+          .where('searchText', 'like', pattern(normalizeSearch(code)))
+          .execute<{ id: string; code: string }>()
+      ).filter((row) => row.id !== exceptId);
+    const taken = async (code: string): Promise<boolean> =>
+      (await candidates(code, (normal) => `|${normal}|%`)).some(
+        (row) => normalizeSearch(String(row.code)) === normalizeSearch(code),
+      );
+    let result = key;
+    if (await taken(key)) {
+      if (naming.onTaken !== 'suffix')
+        throw new DocumentError(
+          'NAME_TAKEN',
+          `${key} is already used by another ${type.key}.`,
+          'name',
+        );
+      const base = normalizeSearch(key);
+      let highest = 0;
+      for (const row of await candidates(key, (normal) => `|${normal} - %`)) {
+        const code = normalizeSearch(String(row.code));
+        if (!code.startsWith(`${base} - `)) continue;
+        const last = Number.parseInt(code.split(' ').pop() ?? '', 10);
+        if (Number.isFinite(last) && last > highest) highest = last;
+      }
+      result = `${key} - ${highest + 1}`;
+      values.name = result;
+    }
+    if (result.length > 100)
+      throw new DocumentError('INVALID_VALUE', 'The name is too long.', 'name');
+    return result;
   }
 
   /** The document's unit: the one asked for if the person belongs to it, else their primary unit. */
@@ -3294,12 +3379,38 @@ export class DocumentService {
         };
         let written = type.kind === 'document' ? await writeLines() : undefined;
         const now = new Date();
+        // A record named by its fields follows them when they change (ERPNext's rename): the key is checked as a new one is.
+        let renamed: string | undefined;
+        if (type.kind === 'catalog' && type.naming) {
+          const settings = await readNaming(tx);
+          const was = type.naming.key(before, settings);
+          const next = type.naming.key({ ...before, ...values }, settings);
+          if (
+            was !== null &&
+            was === before.code &&
+            next !== null &&
+            next !== was
+          )
+            renamed = await this.claimName(
+              tx,
+              type,
+              {},
+              next,
+              { ...type.naming, onTaken: 'refuse' },
+              id,
+            );
+        }
         let statement = tx.query
           .updateTable(type.collection)
           .set({
             ...values,
+            ...(renamed ? { code: renamed } : {}),
             ...(moved ? { oldParent: moved.parentId } : {}),
-            searchText: searchTextOf(type, { ...before, ...values }),
+            searchText: searchTextOf(type, {
+              ...before,
+              ...values,
+              ...(renamed ? { code: renamed } : {}),
+            }),
             updatedById: caller.userId,
             updatedAt: now,
           })
@@ -3617,6 +3728,13 @@ export class DocumentService {
       throw new DocumentError(
         'FIELD_NOT_ALLOWED',
         'Only a catalog record is turned off; a document is cancelled.',
+        'active',
+      );
+    // A doctype with no `disabled` or `enabled` box has no such state (`DocumentTypeDefinition.canDisable`).
+    if (!active && type.canDisable === false)
+      throw new DocumentError(
+        'FIELD_NOT_ALLOWED',
+        'This record cannot be turned off.',
         'active',
       );
     const scopes = await this.scopesFor(caller, type, 'update');

@@ -25,7 +25,6 @@ import {
   type DocumentService,
 } from '../../../../server/documents/service.js';
 import { documentRegistryToken } from '../../../../server/documents/registry.js';
-import { numberingServiceToken } from '../../../../server/numbering/service.js';
 import { requestTelemetryStore } from '../../../../server/telemetry/request-store.js';
 import {
   BANK_ACCOUNTS,
@@ -500,23 +499,15 @@ async function ensureTaxTemplates(
   for (const [number, row] of await seeder.records('account', 'accountNumber'))
     if (!row.isGroup) accounts.set(number, String(row.id));
   const registry = app.container.resolve(documentRegistryToken);
-  const numbering = app.container.resolve(numberingServiceToken);
   const type = (key: string) => {
     const found = registry.get(key);
     if (!found) throw new Error(`The document type ${key} is not registered.`);
     return found;
   };
-  const plans = {
-    sales: await numbering.plan('salesTaxesAndChargesTemplate', {}),
-    purchase: await numbering.plan('purchaseTaxesAndChargesTemplate', {}),
-    item: await numbering.plan('itemTaxTemplate', {}),
-  };
   const connection = app.container.resolve(databaseManagerToken).connection();
   const result = await connection.transaction((tx) =>
     createTaxTemplates(tx, template.taxes!, {
       userId,
-      numbering,
-      plans,
       types: {
         sales: type('salesTaxesAndChargesTemplate'),
         purchase: type('purchaseTaxesAndChargesTemplate'),
