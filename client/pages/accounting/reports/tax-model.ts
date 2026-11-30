@@ -1,3 +1,4 @@
+import { companyDate } from '#lib/company-day';
 /**
  * What the invoice list by VAT rate (Bảng kê hoá đơn theo thuế suất, docs/design/accounting-ui.md 8.5) shares: the shapes
  * `GET /api/accounting/reports/taxStatement` answers with, the filters on the URL, and the period shortcuts (a month, a quarter).
@@ -135,7 +136,7 @@ export function quarterPeriod(
 
 export function readTaxFilters(
   params: URLSearchParams,
-  now: Date = new Date(),
+  now: Date = companyDate(),
 ): TaxFilters {
   const month = monthPeriod(now, 0);
   const from = params.get('from');

@@ -163,16 +163,23 @@ export type CatalogRefs = Readonly<
 >;
 
 /**
- * The fields named in a search box's hint, as many as fit a phone's box (about 22 characters) and at least one, then
- * "…": a hint that runs past the box is cut mid-word with no mark (owner's review 2026-11-28, "Tìm theo Số, Số th").
+ * The fields named in a search box's hint: as many as fit a phone's box with the words before them ("Tìm theo ", about 20
+ * characters in all, as the box shares its row with "Lọc" and the menu) and at least one. A hint that runs past the box is cut
+ * mid-word by the browser (owner's review 2026-11-28, "Tìm theo Số, Số th"; U-B17 round 3, "Tìm theo Số, Số tham…"), and a label
+ * never ends in "…", so the fields that do not fit are left out, not marked.
  */
-function searchHint(fields: readonly string[]): string {
+const HINT_ROOM = 20;
+function searchHint(fields: readonly string[], prefix: number): string {
   const shown: string[] = [];
   for (const field of fields) {
-    if (shown.length > 0 && [...shown, field].join(', ').length > 22) break;
+    if (
+      shown.length > 0 &&
+      prefix + [...shown, field].join(', ').length > HINT_ROOM
+    )
+      break;
     shown.push(field);
   }
-  return shown.join(', ') + (shown.length < fields.length ? '…' : '');
+  return shown.join(', ');
 }
 
 /** What a list asks of the list toolbar (docs/design/accounting-ui.md, "Làm lại 3"); every option is off unless given. */
@@ -1053,7 +1060,10 @@ export function DocumentListPage({
                   placeholder={
                     view?.searchPlaceholder ??
                     t('documents.list.searchBy', {
-                      fields: searchHint(searchable),
+                      fields: searchHint(
+                        searchable,
+                        t('documents.list.searchBy', { fields: '' }).length,
+                      ),
                     })
                   }
                 />

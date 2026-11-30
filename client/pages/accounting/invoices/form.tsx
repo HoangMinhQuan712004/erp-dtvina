@@ -517,6 +517,17 @@ export function InvoiceForm({
         ? ['discountAccount']
         : []),
     ].filter((name) => itemHolds(row, name));
+    // The deferred section: the switch, then (only while it is on, `depends_on`) the holding account and the service dates.
+    const deferred =
+      kind.key === 'sales'
+        ? ['enableDeferredRevenue', 'deferredRevenueAccount']
+        : ['enableDeferredExpense', 'deferredExpenseAccount'];
+    const deferredNames = [
+      ...deferred,
+      'serviceStartDate',
+      'serviceEndDate',
+      'serviceStopDate',
+    ].filter((name) => itemHolds(row, name));
     const diff = [
       'stockUom',
       'stockQty',
@@ -536,6 +547,11 @@ export function InvoiceForm({
         {typed.map((name) =>
           kit.stripCell('items', row, name, index, {
             span: name === kind.itemAccount ? 2 : 1,
+          }),
+        )}
+        {deferredNames.map((name) =>
+          kit.stripCell('items', row, name, index, {
+            span: name === deferred[1] ? 2 : 1,
           }),
         )}
         {dimensionStrip('items', row, index)}

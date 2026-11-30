@@ -281,7 +281,7 @@ export function SettingsSearch({
         value={query}
         autoComplete='off'
         spellCheck={false}
-        className='min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground'
+        className='h-full min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground'
         onChange={(event) => {
           setQuery(event.target.value);
           setOpen(true);

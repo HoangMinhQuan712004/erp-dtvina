@@ -1,3 +1,4 @@
+import { companyDate } from '#lib/company-day';
 /**
  * The ready-made time ranges of a date filter (docs/design/table.md, "Lọc nâng cao", item 4). A filter stores the
  * range's name, never its days, so a link to "the last 30 days" opened tomorrow is still the last 30 days. The days are
@@ -59,7 +60,7 @@ const day = (year: number, month: number, date: number) =>
  */
 export function periodRange(
   name: PeriodName,
-  now: Date = new Date(),
+  now: Date = companyDate(),
 ): { readonly from: string; readonly to: string } {
   const y = now.getFullYear();
   const m = now.getMonth();

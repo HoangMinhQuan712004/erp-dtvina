@@ -1,3 +1,4 @@
+import { companyToday } from '#lib/company-day';
 import { useApiClient } from '@nocobase/app-client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -153,7 +154,7 @@ export function useFiscalYears(): {
   }, [api]);
   return useMemo(() => {
     const list = years ?? [];
-    const today = new Date().toISOString().slice(0, 10);
+    const today = companyToday();
     const current =
       list.find((year) => year.start <= today && today <= year.end) ??
       list.at(-1);

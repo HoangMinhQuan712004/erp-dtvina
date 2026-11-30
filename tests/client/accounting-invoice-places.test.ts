@@ -87,9 +87,9 @@ describe('the line tables place every column once', () => {
   ) => all(rows);
   it('counts the design’s cells of each table', () => {
     // 27 and 26 of the stage-1 design, plus `finance_book` that B17 added to both item tables (ERPNext's `depends_on: asset`; erp2 has
-    // no assets, so the column is a system one, carried and never drawn).
-    expect(columns(ROW_PLACES.salesItems)).toHaveLength(28);
-    expect(columns(ROW_PLACES.purchaseItems)).toHaveLength(27);
+    // no assets, so the column is a system one, carried and never drawn), plus the five cells of B19's deferred section on each.
+    expect(columns(ROW_PLACES.salesItems)).toHaveLength(33);
+    expect(columns(ROW_PLACES.purchaseItems)).toHaveLength(32);
     expect(columns(ROW_PLACES.salesTaxes)).toHaveLength(13);
     expect(columns(ROW_PLACES.purchaseTaxes)).toHaveLength(16);
     expect(columns(ROW_PLACES.advances)).toHaveLength(6);

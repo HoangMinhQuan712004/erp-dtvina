@@ -1,3 +1,4 @@
+import { companyDate } from '#lib/company-day';
 /**
  * The 01/GTGT screen's model (docs/design/accounting-fields/gd2-bao-cao.md, 7): the shapes `POST /api/accounting/reports/vatReturn`
  * answers with, the form's rows (the order and pairing of the indicators on the form), the period on the URL and the body of a request.
@@ -221,7 +222,7 @@ export function periodKey(period: Period): string {
 
 export function readPeriod(
   params: URLSearchParams,
-  now: Date = new Date(),
+  now: Date = companyDate(),
 ): Period {
   const kind: PeriodKind = params.get('periodKind') === 'quarter' ? 'quarter' : 'month';
   const raw = params.get('period') ?? '';
@@ -244,7 +245,7 @@ export function readPeriod(
 }
 
 /** The periods the select offers, the newest first: three years back from the year of today. */
-export function periodChoices(kind: PeriodKind, now: Date = new Date()): readonly Period[] {
+export function periodChoices(kind: PeriodKind, now: Date = companyDate()): readonly Period[] {
   const out: Period[] = [];
   for (let year = now.getFullYear(); year >= now.getFullYear() - 3; year -= 1)
     for (let period = kind === 'month' ? 12 : 4; period >= 1; period -= 1)

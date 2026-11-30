@@ -414,8 +414,16 @@ const percent = () => 'percent' as const;
 
 /** The rules of the item rows (`depends_on` of Sales and Purchase Invoice Item). */
 export function itemRules(kind: InvoiceKind): LineRules {
+  const deferred = kind.key === 'sales' ? 'enableDeferredRevenue' : 'enableDeferredExpense';
+  const deferredAccount = kind.key === 'sales' ? 'deferredRevenueAccount' : 'deferredExpenseAccount';
+  const switchedOn: Rule = { field: deferred, filled: true };
   return {
     depends: {
+      // sales_invoice_item.json / purchase_invoice_item.json: all four cells `depends_on` the switch.
+      [deferredAccount]: switchedOn,
+      serviceStartDate: switchedOn,
+      serviceEndDate: switchedOn,
+      serviceStopDate: switchedOn,
       stockUom: { field: 'uomDiffers', filled: true },
       conversionFactor: { field: 'uomDiffers', filled: true },
       stockQty: { field: 'uomDiffers', filled: true },
@@ -453,6 +461,10 @@ export function itemRules(kind: InvoiceKind): LineRules {
     // hoa-don.md 1.2 and 1.8 ask for these too: the item, the party and the company fill them in, so a draft is not stopped
     // for them here, but no cell says "không bắt buộc" (`LineRules.expected`).
     expected: {
+      // The account falls back to the item's, its group's and the company's, so a draft is not stopped for it; the dates are what
+      // the server (`ACCOUNTING_DEFERRED_DATES_REQUIRED`) asks of a switched-on row.
+      serviceStartDate: switchedOn,
+      serviceEndDate: switchedOn,
       itemName: {},
       uom: {},
       conversionFactor: {},
@@ -702,6 +714,11 @@ export function itemsSpec(
       { fields: ['netRate'], unit: money },
       { fields: ['netAmount'], unit: money },
       { fields: ['distributedDiscountAmount'], unit: money },
+      { fields: [kind.key === 'sales' ? 'enableDeferredRevenue' : 'enableDeferredExpense'] },
+      { fields: [kind.key === 'sales' ? 'deferredRevenueAccount' : 'deferredExpenseAccount'] },
+      { fields: ['serviceStartDate'] },
+      { fields: ['serviceEndDate'] },
+      { fields: ['serviceStopDate'] },
     ],
   };
 }
@@ -1090,6 +1107,14 @@ export const ITEM_SURFACE = {
     'expenseAccount',
     'itemTaxTemplate',
     'costCenter',
+    // B19: the deferred section of a row, in the strip under it.
+    'enableDeferredRevenue',
+    'deferredRevenueAccount',
+    'enableDeferredExpense',
+    'deferredExpenseAccount',
+    'serviceStartDate',
+    'serviceEndDate',
+    'serviceStopDate',
   ],
   shown: [
     'stockUom',

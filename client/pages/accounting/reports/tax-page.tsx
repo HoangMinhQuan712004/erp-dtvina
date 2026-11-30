@@ -1,3 +1,4 @@
+import { companyDate } from '#lib/company-day';
 import {
   dimensionFilterCount,
   useDimensionFilters,
@@ -150,7 +151,7 @@ function useTaxScreen() {
 function usePeriods(): readonly DateRangePresetGroup[] {
   const { t } = useTranslation();
   return useMemo(() => {
-    const now = new Date();
+    const now = companyDate();
     const months = Array.from({ length: 12 }, (_, offset) => {
       const period = monthPeriod(now, -offset);
       const label =
@@ -312,7 +313,7 @@ function FilterBar({
   ];
   const costAt = secondary.findIndex((item) => item.key === 'costCenters');
   secondary.splice(costAt + 1, 0, ...dimensionFilters);
-  const monthStart = monthPeriod(new Date(), 0);
+  const monthStart = monthPeriod(companyDate(), 0);
   const filtered =
     dimensionFilterCount(filters) > 0 ||
     filters.parties.length > 0 ||

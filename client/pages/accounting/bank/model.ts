@@ -1,3 +1,4 @@
+import { companyToday } from '#lib/company-day';
 /**
  * The pure part of the bank screens (U11-B15): the shapes the `/api/accounting/bank/*` routes answer with, and the sums the
  * reconciliation sheet shows before anything is sent. The server allocates and checks; these sums only say in advance what it will
@@ -125,12 +126,8 @@ export const isoDay = (value: unknown): string =>
     ? value.slice(0, 10)
     : '';
 
-/** Today as `yyyy-mm-dd` in the browser's calendar. */
-export function todayText(now: Date = new Date()): string {
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${now.getFullYear()}-${month}-${day}`;
-}
+/** Today as `yyyy-mm-dd` in the company's calendar. */
+export const todayText = (now?: Date): string => companyToday(now);
 
 /** The first day of the month of `today`: the reconciliation's first range ("from"). */
 export const monthStartText = (today: string): string =>

@@ -1,3 +1,4 @@
+import { companyDate } from '#lib/company-day';
 import type { ReactNode } from 'react';
 
 import {
@@ -319,7 +320,7 @@ function endOf(day: string): string {
 export function toServerConditions(
   conditions: readonly FilterCondition[],
   fields: readonly DataTableFilterField[],
-  now: Date = new Date(),
+  now: Date = companyDate(),
 ): ServerCondition[] {
   const result: ServerCondition[] = [];
   for (const condition of conditions) {

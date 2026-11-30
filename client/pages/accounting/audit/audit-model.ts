@@ -1,3 +1,4 @@
+import { companyDate } from '#lib/company-day';
 import { dayKey } from '../reports/model.js';
 import { monthPeriod } from '../reports/tax-model.js';
 
@@ -99,7 +100,7 @@ const list = (value: string | null): readonly string[] =>
 
 export function readDayFilters(
   params: URLSearchParams,
-  now: Date = new Date(),
+  now: Date = companyDate(),
 ): DayFilters {
   const month = monthPeriod(now, 0);
   const from = params.get('from');
@@ -134,7 +135,7 @@ export function dayBody(filters: DayFilters): Record<string, unknown> {
 }
 
 /** The first and last day of this month, the default of both reports. */
-export function thisMonth(now: Date = new Date()): { from: string; to: string } {
+export function thisMonth(now: Date = companyDate()): { from: string; to: string } {
   const first = new Date(now.getFullYear(), now.getMonth(), 1);
   const last = new Date(now.getFullYear(), now.getMonth() + 1, 0);
   return { from: dayKey(first), to: dayKey(last) };

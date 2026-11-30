@@ -17,6 +17,17 @@ export const errors = {
   ACCOUNTING_SETTINGS_DEFERRED_BASIS: 'Book deferred entries based on must be days or months.',
 };
 
+/** The deferred cells of an invoice row (`accounting.invoice.fields`). */
+export const invoiceFields = {
+  enableDeferredRevenue: 'Defer revenue',
+  deferredRevenueAccount: 'Deferred revenue account',
+  enableDeferredExpense: 'Defer expense',
+  deferredExpenseAccount: 'Deferred expense account',
+  serviceStartDate: 'Service start date',
+  serviceEndDate: 'Service end date',
+  serviceStopDate: 'Service stop date',
+};
+
 export const processDeferred = {
   title: 'Deferral run',
   fields: {

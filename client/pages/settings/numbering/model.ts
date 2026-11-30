@@ -1,3 +1,4 @@
+import { companyToday } from '#lib/company-day';
 import { ApiClientError } from '@nocobase/app-client';
 
 /**
@@ -109,11 +110,8 @@ export function splitPattern(pattern: string): readonly PatternPart[] {
 export const countsPerUnit = (pattern: string): boolean =>
   pattern.includes('{DV}');
 
-/** Today in the viewer's calendar, `YYYY-MM-DD`. */
-export function today(now = new Date()): string {
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
+/** Today in the company's calendar, `YYYY-MM-DD`. */
+export const today = (now?: Date): string => companyToday(now);
 
 /** A condition's value as the editor shows it: a list joined by commas. */
 export function valueText(value: NumberingCondition['value']): string {

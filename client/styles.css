@@ -1004,6 +1004,19 @@ label:has(> .sr-only:focus-visible),
     position: absolute;
     inset: -0.8125rem -0.25rem;
   }
+  /* The element itself is 44px high too, not only its stretched ::after: a card's name or code (SPL00007) measured 20px
+     (U-B17 round 3). The card's first row already holds the 44px actions button, so the row costs no height. */
+  [data-slot='data-table-card'] [data-slot='record-link'] {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+  }
+  /* A link in a note under a field ("Mở Hệ thống tài khoản") is a line of 15px text on its own: a 44px target. */
+  [data-slot='note-link'] {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+  }
   [data-slot='data-table'] [data-slot='table-body'] [data-slot='table-row'] {
     height: 2.75rem;
   }

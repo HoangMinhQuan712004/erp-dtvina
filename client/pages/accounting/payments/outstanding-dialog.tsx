@@ -1,3 +1,4 @@
+import { companyDate } from '#lib/company-day';
 import { useTranslation } from '@nocobase/i18n/client';
 import { CircleAlert } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
@@ -32,9 +33,9 @@ const COST_CENTER_FIELD: DescribedField = {
   searchable: false,
 };
 
-/** Today plus some days, as the day the person's own calendar shows. */
+/** Today plus some days, in the company's calendar. */
 function dayText(offset: number): string {
-  const day = new Date();
+  const day = companyDate();
   day.setDate(day.getDate() + offset);
   const pad = (value: number) => String(value).padStart(2, '0');
   return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;

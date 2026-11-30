@@ -1,3 +1,4 @@
+import { companyToday } from '#lib/company-day';
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { CircleAlert } from 'lucide-react';
@@ -52,12 +53,8 @@ import { catalogModule, type CatalogPlace } from './modules.js';
 
 const MORE_KEY = 'catalogs.createMore';
 
-/** Today as `yyyy-mm-dd` in the browser's own day. */
-function todayText(): string {
-  const now = new Date();
-  const pad = (part: number) => String(part).padStart(2, '0');
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
+/** Today as `yyyy-mm-dd` in the company's calendar. */
+const todayText = (): string => companyToday();
 
 function rememberedMore(): boolean {
   try {

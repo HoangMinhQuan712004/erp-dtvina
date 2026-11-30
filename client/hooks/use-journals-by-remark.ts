@@ -22,7 +22,7 @@ export function useJournalsByRemark(
   const api = useApiClient();
   const [journals, setJournals] = useState<readonly JournalLink[]>();
   const types = voucherTypes.join(',');
-  const reload = useCallback(async (): Promise<readonly JournalLink[]> => {
+  const read = useCallback(async (): Promise<readonly JournalLink[]> => {
     const filter = JSON.stringify([
       { field: 'voucherType', op: 'in', value: types.split(',') },
     ]);
@@ -33,7 +33,7 @@ export function useJournalsByRemark(
       })
       .then((got) => got.data.items)
       .catch(() => [] as readonly Record<string, unknown>[]);
-    const found = rows
+    return rows
       .filter(
         (row) =>
           row.status !== 'cancelled' &&
@@ -47,11 +47,22 @@ export function useJournalsByRemark(
         voucherType:
           typeof row.voucherType === 'string' ? row.voucherType : '',
       }));
+  }, [api, types, needle]);
+  const reload = useCallback(async (): Promise<readonly JournalLink[]> => {
+    const found = await read();
     setJournals(found);
     return found;
-  }, [api, types, needle]);
+  }, [read]);
+  // The state is set when the read answers, not in the effect's own body.
   useEffect(() => {
-    if (enabled && needle) void reload();
-  }, [enabled, needle, reload]);
+    if (!enabled || !needle) return undefined;
+    let live = true;
+    void read().then((found) => {
+      if (live) setJournals(found);
+    });
+    return () => {
+      live = false;
+    };
+  }, [enabled, needle, read]);
   return { journals, reload };
 }

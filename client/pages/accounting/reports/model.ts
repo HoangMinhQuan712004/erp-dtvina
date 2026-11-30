@@ -1,3 +1,4 @@
+import { companyDate } from '#lib/company-day';
 /**
  * What the accounting report screens share (docs/design/accounting-ui.md section 8): the shapes the report API answers
  * with, how a screen's filters live on the URL, how an amount and a balance are written, and where a voucher opens.
@@ -194,11 +195,11 @@ const pad = (value: number): string => String(value).padStart(2, '0');
 /** A local day as `yyyy-mm-dd`. */
 export const dayKey = (date: Date): string =>
   `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-export const todayKey = (now: Date = new Date()): string => dayKey(now);
+export const todayKey = (now: Date = companyDate()): string => dayKey(now);
 /** The first day of the month before `now`'s (ERPNext's default start of the general ledger). */
-export const previousMonthStart = (now: Date = new Date()): string =>
+export const previousMonthStart = (now: Date = companyDate()): string =>
   dayKey(new Date(now.getFullYear(), now.getMonth() - 1, 1));
-export const yearStart = (now: Date = new Date()): string =>
+export const yearStart = (now: Date = companyDate()): string =>
   `${now.getFullYear()}-01-01`;
 
 // ---- Filters on the URL ----
@@ -257,7 +258,7 @@ const day = (value: string | null, fallback: string): string =>
 export function readLedgerFilters(
   params: URLSearchParams,
   kind: 'generalLedger' | 'partyLedger',
-  now: Date = new Date(),
+  now: Date = companyDate(),
 ): LedgerFilters {
   const group = params.get('groupBy') as GroupBy | null;
   const partyType = params.get('partyType');
@@ -293,7 +294,7 @@ export function readLedgerFilters(
 
 export function readTrialFilters(
   params: URLSearchParams,
-  now: Date = new Date(),
+  now: Date = companyDate(),
 ): TrialFilters {
   return {
     from: day(params.get('from'), yearStart(now)),

@@ -1,3 +1,4 @@
+import { companyDate } from '#lib/company-day';
 /**
  * What the two ageing reports (Tuổi nợ phải thu, Tuổi nợ phải trả) share (docs/design/accounting-ui.md 8.3): the shapes the
  * ageing API answers with, how the filters live on the URL, how the age bar and the "only this age range" choice work on the
@@ -250,7 +251,7 @@ export function parseRanges(text: string | null): readonly number[] {
 export function readAgingFilters(
   params: URLSearchParams,
   kind: AgingKind,
-  now: Date = new Date(),
+  now: Date = companyDate(),
 ): AgingFilters {
   const reportDate = params.get('reportDate');
   const basis = params.get('ageingBasedOn') as AgeBasis | null;

@@ -250,7 +250,9 @@ describe('document list page', () => {
     expect(await screen.findByText('SO-1')).toBeInTheDocument();
     expect(
       screen.getByRole('searchbox', { name: 'Search Orders' }),
-    ).toHaveAttribute('placeholder', 'Search by Number, Customer');
+    ).toHaveAttribute('placeholder', 'Search by Number');
+    // The hint counts the words before the fields too: a phone's box holds about 20 characters, and a longer hint was cut mid-word
+    // ("Tìm theo Số, Số tham…", U-B17 round 3), so "Customer" is left out, not marked with "…".
     // No filter of its own on the toolbar (table.md, "Lọc nâng cao", 2026-11-22): the search and "Filter".
     const toolbar = within(
       document.querySelector<HTMLElement>('[data-slot="data-table-toolbar"]')!,

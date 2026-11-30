@@ -195,7 +195,11 @@ function LinkRow({
           : kind === 'costCenter'
             ? t('accounting.company.noCostCenters')
             : t('accounting.company.noTemplates')}{' '}
-        <Link to={path} className='font-medium underline underline-offset-2'>
+        <Link
+          to={path}
+          data-slot='note-link'
+          className='font-medium underline underline-offset-2'
+        >
           {kind === 'account'
             ? t('accounting.company.noChoicesOpen')
             : kind === 'costCenter'

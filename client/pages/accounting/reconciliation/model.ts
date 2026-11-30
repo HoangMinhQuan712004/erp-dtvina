@@ -1,3 +1,4 @@
+import { companyToday } from '#lib/company-day';
 /**
  * What the reconciliation tool reads and keeps (docs/design/accounting-fields/so-va-thanh-toan.md, 5.2 to 5.4): the rows of
  * the two tables, a pair of them, and the small helpers the screen and its parts share.
@@ -60,10 +61,7 @@ export const isReturnSource = (type: string): boolean =>
   type === 'salesInvoice' || type === 'purchaseInvoice';
 
 /** Today in the company's calendar, as `YYYY-MM-DD` (the server's default for the note's day). */
-export const todayText = (): string =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(
-    new Date(),
-  );
+export const todayText = (): string => companyToday();
 
 export const paymentKey = (row: PaymentRow | Pair): string =>
   `${row.referenceType}:${row.referenceName}:${row.referenceRow ?? ''}`;

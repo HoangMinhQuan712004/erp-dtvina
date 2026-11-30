@@ -2,18 +2,15 @@ import type { RoundingMethod } from '@erp2/accounting-calc';
 
 import type { DocumentTypeDescription } from '#components/document-list';
 
+import { companyToday } from '#lib/company-day';
 import { draftOf, type CatalogDraft } from '../../catalogs/form-model.js';
 import { amountOf, NO_CONTEXT, plain, recalculate } from './calc.js';
 import type { InvoiceKind } from './kinds.js';
 
 /** Starting drafts of an invoice: a new one, and a return or debit note made from an approved invoice. */
 
-/** Today as the posting date starts: the person's own calendar day, not UTC's. */
-export function today(): string {
-  const now = new Date();
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
+/** Today as the posting date starts: the company's calendar day (`client/lib/company-day.ts`), not UTC's. */
+export const today = (): string => companyToday();
 
 /** What a row of the item table needs on screen that the server does not store. */
 export function withPseudo(draft: CatalogDraft): CatalogDraft {

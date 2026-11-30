@@ -229,6 +229,12 @@ export const ROW_PLACES: Readonly<{
       ['itemTaxTemplate', 'f'],
       ['costCenter', 'f'],
       ['discountAccount', 'f'],
+      // B19 (sales_invoice_item.json "Deferred Revenue", collapsed): the switch, then what it needs.
+      ['enableDeferredRevenue', 'f'],
+      ['deferredRevenueAccount', 'f'],
+      ['serviceStartDate', 'f'],
+      ['serviceEndDate', 'f'],
+      ['serviceStopDate', 'f'],
     ],
     stripDiff: [
       ['stockUom', 'd'],
@@ -267,6 +273,12 @@ export const ROW_PLACES: Readonly<{
       ['costCenter', 'f'],
       ['marginType', 'f'],
       ['marginRateOrAmount', 'f'],
+      // B19 (purchase_invoice_item.json "Deferred Expense", collapsed).
+      ['enableDeferredExpense', 'f'],
+      ['deferredExpenseAccount', 'f'],
+      ['serviceStartDate', 'f'],
+      ['serviceEndDate', 'f'],
+      ['serviceStopDate', 'f'],
     ],
     stripDiff: [
       ['stockUom', 'd'],

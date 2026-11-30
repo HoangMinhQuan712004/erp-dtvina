@@ -1,3 +1,4 @@
+import { companyToday } from '#lib/company-day';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { CalendarDays, ChevronRight, History, LockKeyhole } from 'lucide-react';
@@ -31,7 +32,6 @@ import {
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
 import { buildListPath } from '#hooks/use-list-data';
-import { dayKey } from '#lib/day-format';
 import { cn } from 'cn';
 
 import { useCatalogLinks } from '../../catalogs/links.js';
@@ -131,7 +131,7 @@ export default function AccountingClosingPage(): ReactElement {
       }),
     [language],
   );
-  const today = useMemo(() => dayKey(new Date()), []);
+  const today = useMemo(() => companyToday(), []);
   /** A `yyyy-mm-dd` day as the app writes days, or "Chưa đặt". */
   const showDate = (raw: unknown): string => {
     const text = asText(raw);

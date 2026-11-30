@@ -1,3 +1,4 @@
+import { companyToday } from '#lib/company-day';
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { BookOpenText, Undo2 } from 'lucide-react';
@@ -297,11 +298,7 @@ function ReverseDialog({
   readonly onReverse: (postingDate: string) => Promise<void>;
 }): ReactElement {
   const { t } = useTranslation();
-  const [date, setDate] = useState(() => {
-    const now = new Date();
-    const pad = (value: number) => String(value).padStart(2, '0');
-    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-  });
+  const [date, setDate] = useState(() => companyToday());
   const [busy, setBusy] = useState(false);
   async function go(): Promise<void> {
     setBusy(true);

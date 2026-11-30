@@ -17,6 +17,17 @@ export const errors = {
   ACCOUNTING_SETTINGS_DEFERRED_BASIS: '递延分录的计算依据必须是按天或按月。',
 };
 
+/** The deferred cells of an invoice row (`accounting.invoice.fields`). */
+export const invoiceFields = {
+  enableDeferredRevenue: '递延收入',
+  deferredRevenueAccount: '递延收入科目',
+  enableDeferredExpense: '递延费用',
+  deferredExpenseAccount: '递延费用科目',
+  serviceStartDate: '服务开始日期',
+  serviceEndDate: '服务结束日期',
+  serviceStopDate: '服务停止日期',
+};
+
 export const processDeferred = {
   title: '摊销运行',
   fields: {

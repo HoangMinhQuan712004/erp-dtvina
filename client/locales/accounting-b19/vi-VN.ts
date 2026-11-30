@@ -17,6 +17,17 @@ export const errors = {
   ACCOUNTING_SETTINGS_DEFERRED_BASIS: 'Cách tính bút toán phân bổ phải là theo ngày hoặc theo tháng.',
 };
 
+/** The deferred cells of an invoice row (`accounting.invoice.fields`). */
+export const invoiceFields = {
+  enableDeferredRevenue: 'Phân bổ doanh thu',
+  deferredRevenueAccount: 'Tài khoản doanh thu chờ phân bổ',
+  enableDeferredExpense: 'Phân bổ chi phí',
+  deferredExpenseAccount: 'Tài khoản chi phí chờ phân bổ',
+  serviceStartDate: 'Ngày bắt đầu dịch vụ',
+  serviceEndDate: 'Ngày kết thúc dịch vụ',
+  serviceStopDate: 'Ngày dừng dịch vụ',
+};
+
 export const processDeferred = {
   title: 'Chạy phân bổ',
   fields: {
