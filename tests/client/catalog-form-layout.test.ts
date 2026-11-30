@@ -29,7 +29,7 @@ const BEFORE: Record<string, string[]> = {
   customerGroup: ["code", "defaultPriceList", "isGroup", "name", "parentCustomerGroup", "paymentTerms"],
   territory: ["code", "isGroup", "name", "parentTerritory"],
   // B19 (2026-11-30) added the two deferral switches and their months (item.json `enable_deferred_revenue`, `no_of_months`, and the expense pair).
-  item: ["code", "defaultWarehouse", "description", "enableDeferredExpense", "enableDeferredRevenue", "isPurchaseItem", "isSalesItem", "itemGroup", "itemType", "maxDiscount", "name", "noOfMonths", "noOfMonthsExp", "note", "standardPrice", "uom"],
+  item: ["assetCategory", "assetNamingSeries", "autoCreateAssets", "code", "defaultWarehouse", "description", "enableDeferredExpense", "enableDeferredRevenue", "isFixedAsset", "isGroupedAsset", "isPurchaseItem", "isSalesItem", "itemGroup", "itemType", "maxDiscount", "name", "noOfMonths", "noOfMonthsExp", "note", "standardPrice", "uom"],
   priceList: ["code", "name"],
   customer: ["address", "code", "contactName", "customerGroup", "customerType", "defaultPriceList", "email", "holdReason", "isFrozen", "name", "onHold", "paymentTerms", "phone", "releaseDate", "taxCategory", "taxId", "territory"],
   supplierGroup: ["code", "isGroup", "name", "parentSupplierGroup", "paymentTerms"],
