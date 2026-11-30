@@ -50,26 +50,6 @@ export const fx = {
     resultKeyCustom: 'One key a line, from the outside in, leading to the rate in the answer.',
   },
   providers: {'frankfurter.dev': 'frankfurter.dev', 'exchangerate.host': 'exchangerate.host', 'frankfurter.dev - v2': 'frankfurter.dev v2', 'Custom': 'Custom'},
-  fetch: {
-    label: 'Fetch on request',
-    hint: 'Fetches today\'s rate for each enabled currency. Rates typed by hand are kept.',
-    hintOff: 'Turn the outside source on and save first, then fetch.',
-    button: 'Fetch rates now',
-    result: '{{written}} rates written, {{skipped}} existing rates kept, {{failed}} fetches failed.',
-    resultOff: 'The source is off so nothing was fetched. Turn it on and save first.',
-    failed: 'The rates could not be fetched. Try again later.',
-  },
-  runs: {
-    short: 'Recent fetches',
-    title: 'Recent fetches',
-    description: 'The times the system fetched rates, by day and pair, newest first.',
-    day: 'Day',
-    pair: 'Pair',
-    status: 'Result',
-    reason: 'Reason',
-    empty: 'Nothing fetched yet.',
-    states: {pending: 'Waiting', done: 'Done', failed: 'Failed'},
-  },
 };
 
 /** Ô tiền tệ và tỷ giá của chứng từ. */

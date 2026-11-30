@@ -1,8 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
-import { createServiceToken, type ServiceToken } from '@nocobase/service-provider';
-import type { Knex } from 'knex';
+import type { DatabaseConnection } from '@nocobase/db';
 
 import { diffFields } from '../audit/service.js';
 import type { AuditService } from '../audit/service.js';
@@ -18,17 +16,14 @@ import {
   type RateFetcher,
   type SourceSettings,
 } from './fx.js';
-import { exchangeName } from './fx-rules.js';
-import { readCompany } from './company.js';
 import { numberOf } from './posting-math.js';
 import { flag, text } from './records.js';
 
 /**
- * Currency Exchange Settings (currency_exchange_settings.py) and the job that fills the table of rates (gd3-ngoai-te.md 2.4).
+ * Currency Exchange Settings (currency_exchange_settings.py) (gd3-ngoai-te.md 2.4).
  *
  * The source is the one of ERPNext: three providers that fill their own parameters, and `Custom` that the person fills. It is off
- * by default ("Mặc định nhập tay"): while `disabled` is on, `getExchangeRate` answers 0 for a day without a record and this job does
- * nothing. The network is a fetcher the caller gives, so a test never calls a real service.
+ * by default ("Mặc định nhập tay"): while `disabled` is on, `getExchangeRate` answers 0 for a day without a record. The network is a fetcher the caller gives, so a test never calls a real service.
  */
 
 export interface SourceView {
@@ -242,163 +237,5 @@ export async function updateSource(
   clearRateCache();
   return after;
 }
-
-// ------------------------------------------------------------------------------------------------ the rate fetch job
-
-export interface FxFetchDeps {
-  readonly database: DatabaseManager;
-  readonly fetcher?: RateFetcher;
-  readonly now?: () => Date;
-  /** How long a claim holds, in seconds, before another process may take the run again. */
-  readonly claimSeconds?: number;
-}
-
-export interface FxFetchResult {
-  readonly written: number;
-  readonly skipped: number;
-  readonly failed: number;
-}
-
-/**
- * The fetch of a day (gd3-ngoai-te.md 2.4), run by the person from System settings (no schedule: ERPNext has no job for the rates, it
- * asks the source when a voucher needs a rate, which `getExchangeRate` does): for each enabled currency that is not the company's, one call
- * to the source and one record `for_buying = for_selling = 1` of today. A run of a day and a pair is claimed by an atomic update
- * (`status = 'pending'` or a claim that ran out), the network is called with no transaction open, the record is written with
- * `ON CONFLICT DO NOTHING` so a rate typed by hand always wins, and a failure is kept with its reason for the next tick.
- */
-export class FxFetchService {
-  constructor(private readonly deps: FxFetchDeps) {}
-
-  private get connection(): DatabaseConnection {
-    return this.deps.database.connection();
-  }
-
-  async fetchDay(day: string, workerId: string = randomUUID()): Promise<FxFetchResult> {
-    const connection = this.connection;
-    const source = await readSourceSettings(connection);
-    if (source.disabled) return { written: 0, skipped: 0, failed: 0 };
-    const company = await readCompany(connection);
-    const currencies = await connection.query
-      .selectFrom('currencies')
-      .select(['name'])
-      .where('active', '=', true)
-      .where('name', '!=', company.defaultCurrency)
-      .execute<Record<string, unknown>>();
-    const knex = await connection.client<Knex>();
-    const now = this.deps.now?.() ?? new Date();
-    const until = new Date(now.getTime() + (this.deps.claimSeconds ?? 300) * 1000);
-    let written = 0;
-    let skipped = 0;
-    let failed = 0;
-    for (const { name } of currencies) {
-      const from = String(name);
-      const to = company.defaultCurrency;
-      // A record of the day for the pair (by hand or by an earlier run) ends the work: the person's number wins.
-      const exists = await knex('currency_exchanges')
-        .where({ date: day, from_currency: from, to_currency: to })
-        .first<Record<string, unknown> | undefined>('id');
-      if (exists) {
-        skipped += 1;
-        continue;
-      }
-      await knex('fx_fetch_runs')
-        .insert({
-          id: randomUUID(),
-          run_date: day,
-          from_currency: from,
-          to_currency: to,
-          status: 'pending',
-          created_at: now,
-          updated_at: now,
-        })
-        .onConflict(['run_date', 'from_currency', 'to_currency'])
-        .ignore();
-      // The claim: only a pending run, a failed one (the next tick tries again) or one whose claim ran out.
-      const claimed = await knex('fx_fetch_runs')
-        .where({ run_date: day, from_currency: from, to_currency: to })
-        .andWhere(function () {
-          this.whereIn('status', ['pending', 'failed']).orWhere(function () {
-            this.where('status', 'claimed').andWhere('claimed_until', '<', now);
-          });
-        })
-        .update({
-          status: 'claimed',
-          claimed_by: workerId,
-          claimed_until: until,
-          updated_at: now,
-        });
-      if (!claimed) {
-        skipped += 1;
-        continue;
-      }
-      try {
-        const rate = await fetchExternalRate(
-          source,
-          from,
-          to,
-          day,
-          this.deps.fetcher ?? NETWORK_FETCHER,
-        );
-        const inserted = await knex('currency_exchanges')
-          .insert({
-            id: randomUUID(),
-            name: exchangeName({
-              date: day,
-              fromCurrency: from,
-              toCurrency: to,
-              forBuying: true,
-              forSelling: true,
-            }),
-            active: true,
-            date: day,
-            from_currency: from,
-            to_currency: to,
-            exchange_rate: rate,
-            for_buying: true,
-            for_selling: true,
-            created_at: now,
-            updated_at: now,
-            search_text: `|||${day}-${from}-${to}-selling-buying|`,
-          })
-          .onConflict(['name'])
-          .ignore();
-        void inserted;
-        await knex('fx_fetch_runs')
-          .where({ run_date: day, from_currency: from, to_currency: to })
-          .update({ status: 'done', claimed_until: null, reason: null, updated_at: new Date() });
-        written += 1;
-      } catch (error) {
-        failed += 1;
-        await knex('fx_fetch_runs')
-          .where({ run_date: day, from_currency: from, to_currency: to })
-          .update({
-            status: 'failed',
-            claimed_until: null,
-            reason: error instanceof Error ? error.message.slice(0, 500) : 'error',
-            updated_at: new Date(),
-          });
-      }
-    }
-    return { written, skipped, failed };
-  }
-
-  /** The failed runs of a day, for the page that tells the chief accountant the rate is still missing. */
-  async failures(day: string): Promise<{ fromCurrency: string; toCurrency: string; reason: string | null }[]> {
-    const rows = await this.connection.query
-      .selectFrom('fxFetchRuns')
-      .select(['fromCurrency', 'toCurrency', 'reason'])
-      .where('runDate', '=', day)
-      .where('status', '=', 'failed')
-      .execute<Record<string, unknown>>();
-    return rows.map((row) => ({
-      fromCurrency: String(row.fromCurrency),
-      toCurrency: String(row.toCurrency),
-      reason: text(row.reason),
-    }));
-  }
-}
-
-export const fxFetchServiceToken: ServiceToken<FxFetchService> =
-  createServiceToken<FxFetchService>('erp2.accounting.fxFetch');
 
 export { flag, numberOf };

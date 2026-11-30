@@ -50,26 +50,6 @@ export const fx = {
     resultKeyCustom: '每行一个键，由外到内，指向返回结果中的汇率。',
   },
   providers: {'frankfurter.dev': 'frankfurter.dev', 'exchangerate.host': 'exchangerate.host', 'frankfurter.dev - v2': 'frankfurter.dev v2', 'Custom': '自定义'},
-  fetch: {
-    label: '按需获取',
-    hint: '为每个启用的货币获取今天的汇率，手工录入的汇率保留。',
-    hintOff: '请先开启外部来源并保存，再获取。',
-    button: '立即获取汇率',
-    result: '已写入 {{written}} 条汇率，保留 {{skipped}} 条已有汇率，{{failed}} 次获取失败。',
-    resultOff: '来源已关闭，未获取任何汇率。请先开启并保存。',
-    failed: '无法获取汇率，请稍后再试。',
-  },
-  runs: {
-    short: '最近获取',
-    title: '最近获取',
-    description: '系统按日期和货币对获取汇率的记录，最新在前。',
-    day: '日期',
-    pair: '货币对',
-    status: '结果',
-    reason: '原因',
-    empty: '尚未获取。',
-    states: {pending: '等待', done: '完成', failed: '失败'},
-  },
 };
 
 /** Ô tiền tệ và tỷ giá của chứng từ. */

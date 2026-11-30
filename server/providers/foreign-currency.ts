@@ -32,7 +32,6 @@ import {
 } from '../accounting/fx-types.js';
 import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
 import type { ScheduleExecutor } from '@nocobase/jobs';
-import { FxFetchService, fxFetchServiceToken } from '../accounting/fx-source.js';
 import { runAutoRevaluation } from '../accounting/revaluation-auto.js';
 import { NUMBERING_TIME_ZONE } from '../numbering/service.js';
 import { loggingToken } from '@nocobase/app-server/logging';
@@ -50,10 +49,6 @@ export default class ForeignCurrencyProvider extends ServiceProvider<Application
   override register(): void {
     const container = this.app.container;
     const callerFor = (userId: string) => this.callerFor(userId);
-    container.singleton(
-      fxFetchServiceToken,
-      () => new FxFetchService({ database: container.resolve(databaseManagerToken) }),
-    );
     container.singleton(
       revaluationServiceToken,
       () =>

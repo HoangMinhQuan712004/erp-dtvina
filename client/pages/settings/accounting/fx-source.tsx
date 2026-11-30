@@ -1,7 +1,6 @@
-import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { History, Plug, RefreshCw } from 'lucide-react';
-import { useCallback, useEffect, useState, type ReactElement } from 'react';
+import { Plug } from 'lucide-react';
+import type { ReactElement } from 'react';
 
 import {
   GroupIndex,
@@ -12,10 +11,8 @@ import {
   SwitchSettingRow,
   type GroupIndexItem,
 } from '#components/settings-form';
-import { PendingButton } from '#components/pending-button';
 import { Textarea } from '#components/ui/textarea';
 
-import { forgetCurrencies } from '../../../hooks/use-currencies.js';
 import { ChoiceField, TextInput } from './form.js';
 import { FormFrame } from './form-frame.js';
 import { AccountingSettingsPage } from './frame.js';
@@ -34,15 +31,6 @@ interface Pair {
   readonly value?: string;
 }
 
-interface Run {
-  readonly runDate: string;
-  readonly fromCurrency: string;
-  readonly toCurrency: string;
-  readonly status: string;
-  readonly reason: string | null;
-  readonly updatedAt: string;
-}
-
 /** The parameters as lines of "khoá = giá trị", the result path as lines of keys: what the Custom source's two tables hold. */
 const paramsText = (rows: unknown): string =>
   Array.isArray(rows)
@@ -58,12 +46,11 @@ const linesOf = (text: string): string[] =>
 
 /**
  * System settings → Kế toán → Tỷ giá (docs/design/accounting-fields/gd3-ngoai-te.md, 2; ERPNext Currency Exchange Settings): where
- * the rate of a pair comes from when no rate is saved for the day. Off by default (rates are typed by hand); "Lấy tỷ giá ngay" runs
- * the daily fetch at once; the last fetches are listed under it. A rate typed by hand is never overwritten.
+ * the rate of a pair comes from when no rate is saved for the day. Off by default (rates are typed by hand). ERPNext has no fetch button and no
+ * list of fetches: the source is asked when a voucher needs a rate (`get_exchange_rate`), so the page has only the source.
  */
 export default function AccountingFxSourcePage(): ReactElement {
-  const { t, i18n } = useTranslation();
-  const api = useApiClient();
+  const { t } = useTranslation();
   const form = useAccountingForm(
     'accounting/exchangeRateSource',
     (draft) => {
@@ -98,53 +85,10 @@ export default function AccountingFxSourcePage(): ReactElement {
     name in form.draft ? asText(form.draft[name]) : derived;
   const savedProvider = asText(current?.serviceProvider);
 
-  const [runs, setRuns] = useState<readonly Run[]>();
-  const [fetching, setFetching] = useState(false);
-  const [outcome, setOutcome] = useState<{
-    readonly written: number;
-    readonly skipped: number;
-    readonly failed: number;
-    readonly off: boolean;
-  }>();
-  const [problem, setProblem] = useState<string>();
-  const loadRuns = useCallback(() => {
-    void api
-      .request<{ data: Run[] }>({ path: 'accounting/exchangeRateSource/runs' })
-      .then(
-        (reply) => setRuns(reply.data),
-        () => setRuns([]),
-      );
-  }, [api]);
-  useEffect(loadRuns, [loadRuns]);
-
-  const fetchNow = async (): Promise<void> => {
-    setFetching(true);
-    setProblem(undefined);
-    try {
-      const reply = await api.request<{
-        data: { written: number; skipped: number; failed: number };
-      }>({ path: 'accounting/exchangeRateSource/fetch', method: 'POST' });
-      setOutcome({ ...reply.data, off: current?.disabled !== false });
-      forgetCurrencies();
-      loadRuns();
-    } catch {
-      setProblem(t('accounting.fx.fetch.failed'));
-    } finally {
-      setFetching(false);
-    }
-  };
-
   const options = PROVIDERS.map((key) => ({
     value: key,
     label: t(`accounting.fx.providers.${key}`),
   }));
-  const dayFormat = new Intl.DateTimeFormat(i18n.language, {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  });
-  const dayText = (iso: string): string =>
-    dayFormat.format(new Date(`${iso}T00:00:00`));
   const indexItems: GroupIndexItem[] = [
     {
       id: 'fx-group-source',
@@ -155,13 +99,6 @@ export default function AccountingFxSourcePage(): ReactElement {
       ...(form.changedFields.length
         ? { changed: form.changedFields.length }
         : {}),
-    },
-    {
-      id: 'fx-group-runs',
-      tone: 'slate',
-      icon: History,
-      title: t('accounting.fx.runs.short'),
-      count: String(runs?.length ?? 0),
     },
   ];
 
@@ -347,103 +284,6 @@ export default function AccountingFxSourcePage(): ReactElement {
                   )
                 }
               />
-              <SettingRow
-                id='fetchNow'
-                label={t('accounting.fx.fetch.label')}
-                hint={t(
-                  off
-                    ? 'accounting.fx.fetch.hintOff'
-                    : 'accounting.fx.fetch.hint',
-                )}
-                note={
-                  problem ? (
-                    <span role='alert' className='text-destructive'>
-                      {problem}
-                    </span>
-                  ) : outcome ? (
-                    <span role='status' data-slot='fx-fetch-result'>
-                      {outcome.off
-                        ? t('accounting.fx.fetch.resultOff')
-                        : t('accounting.fx.fetch.result', {
-                            written: outcome.written,
-                            skipped: outcome.skipped,
-                            failed: outcome.failed,
-                          })}
-                    </span>
-                  ) : undefined
-                }
-                control={
-                  <PendingButton
-                    type='button'
-                    variant='outline'
-                    className='w-fit pointer-coarse:min-h-11'
-                    busy={fetching}
-                    disabled={!canUpdate || form.dirty}
-                    onClick={() => void fetchNow()}
-                  >
-                    <RefreshCw aria-hidden />
-                    {t('accounting.fx.fetch.button')}
-                  </PendingButton>
-                }
-              />
-            </SettingsGroup>
-            <SettingsGroup
-              id='fx-group-runs'
-              tone='slate'
-              icon={History}
-              title={t('accounting.fx.runs.title')}
-              description={t('accounting.fx.runs.description')}
-            >
-              {runs && runs.length > 0 ? (
-                <div className='overflow-x-auto'>
-                  <table
-                    data-slot='fx-runs'
-                    className='w-full min-w-[34rem] border-collapse text-sm'
-                  >
-                    <thead>
-                      <tr className='text-left text-muted-foreground'>
-                        <th className='border-r border-border px-3 py-2 font-medium'>
-                          {t('accounting.fx.runs.day')}
-                        </th>
-                        <th className='border-r border-border px-3 py-2 font-medium'>
-                          {t('accounting.fx.runs.pair')}
-                        </th>
-                        <th className='border-r border-border px-3 py-2 font-medium'>
-                          {t('accounting.fx.runs.status')}
-                        </th>
-                        <th className='px-3 py-2 font-medium'>
-                          {t('accounting.fx.runs.reason')}
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {runs.map((run) => (
-                        <tr
-                          key={`${run.runDate}-${run.fromCurrency}-${run.toCurrency}`}
-                          className='border-t border-border'
-                        >
-                          <td className='border-r border-border px-3 py-2 whitespace-nowrap tabular-nums'>
-                            {dayText(run.runDate)}
-                          </td>
-                          <td className='border-r border-border px-3 py-2 whitespace-nowrap'>
-                            {run.fromCurrency} › {run.toCurrency}
-                          </td>
-                          <td className='border-r border-border px-3 py-2 whitespace-nowrap'>
-                            {t(`accounting.fx.runs.states.${run.status}`, {
-                              defaultValue: run.status,
-                            })}
-                          </td>
-                          <td className='px-3 py-2'>{run.reason ?? ''}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <p className='px-4 py-3 text-sm text-muted-foreground'>
-                  {t('accounting.fx.runs.empty')}
-                </p>
-              )}
             </SettingsGroup>
           </SettingsLayout>
         ) : null}

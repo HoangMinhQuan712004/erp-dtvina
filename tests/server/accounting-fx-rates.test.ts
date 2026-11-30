@@ -2,9 +2,6 @@
 import { expect } from 'vitest';
 
 import { getExchangeRate } from '../../server/accounting/fx.js';
-import { FxFetchService } from '../../server/accounting/fx-source.js';
-import { updateSource } from '../../server/accounting/fx-source.js';
-import { databaseManagerToken } from '@nocobase/db';
 import {
   YEAR,
   amount,
@@ -22,7 +19,7 @@ import {
 } from './accounting-fx-world.js';
 
 /**
- * B17, the exchange rate table, the currency and rate rules, the fetch job with a fake source, a journal entry in dollars, the bank
+ * B17, the exchange rate table, the currency and rate rules, a journal entry in dollars, the bank
  * guarantee and who may do what (gd3-ngoai-te.md 1, 2, 5, 6; ERPNext currency_exchange.py, setup/utils.py `get_exchange_rate`).
  */
 const rateOf = async (
@@ -97,70 +94,6 @@ test('the currency and the rate refuse what ERPNext refuses, and a rate keeps it
   expect(reason(await call(w.admin, `/documents/currency/records/${vnd.id}/active`, send({ active: false }, 'PUT')))).toBe('ACCOUNTING_FX_BASE_CURRENCY_ON');
 });
 
-test('the fetch job writes one record for each enabled currency, a typed rate wins, and a second run adds none', async ({
-  app,
-  testApp,
-}) => {
-  const w = await world(app, testApp);
-  const connection = connectionOf(app);
-  const asked: string[] = [];
-  const fetcher = (url: string) => {
-    asked.push(url);
-    return Promise.resolve({
-      ok: true,
-      status: 200,
-      json: () => Promise.resolve({ rates: { VND: 25_400, INR: 83 } }),
-    });
-  };
-  // The source is on (a fake answers the trial call of the setting) and USD is the only enabled foreign currency.
-  await connection.transaction((tx) =>
-    updateSource(tx, { serviceProvider: 'frankfurter.dev', disabled: false }, {
-      userId: 'test',
-      audit: undefined,
-      fetcher,
-      today: `${YEAR + 1}-05-01`,
-    }),
-  );
-  const day = `${YEAR + 1}-05-02`;
-  // A rate typed by hand on the day wins over the job.
-  expect((await saveRate(w, day, 25_100, { forBuying: false })).status).toBe(201);
-  const job = new FxFetchService({ database: app.container.resolve(databaseManagerToken), fetcher });
-  // The typed day is left as it is: nothing is written, nothing replaced.
-  expect(await job.fetchDay(day)).toMatchObject({ written: 0, failed: 0 });
-  const typed = await connection.query
-    .selectFrom('currencyExchanges')
-    .selectAll()
-    .where('date', '=', day)
-    .where('fromCurrency', '=', 'USD')
-    .execute<Record<string, unknown>>();
-  expect(typed).toHaveLength(1);
-  expect(amount(typed[0].exchangeRate)).toBe(25_100);
-  // An empty day gets one record for both sides; a second run adds none.
-  const empty = `${YEAR + 1}-05-04`;
-  const first = await job.fetchDay(empty);
-  expect(first).toMatchObject({ written: 1, failed: 0 });
-  expect(await job.fetchDay(empty)).toMatchObject({ written: 0 });
-  const rows = await connection.query
-    .selectFrom('currencyExchanges')
-    .selectAll()
-    .where('date', '=', empty)
-    .where('fromCurrency', '=', 'USD')
-    .execute<Record<string, unknown>>();
-  expect(rows).toHaveLength(1);
-  expect(amount(rows[0].exchangeRate)).toBe(25_400);
-  expect(rows[0].forBuying).toBe(true);
-  expect(rows[0].forSelling).toBe(true);
-  expect(asked.length).toBeGreaterThan(0);
-  expect(asked.every((url) => url.startsWith('https://api.frankfurter.dev/'))).toBe(true);
-  // Switched off again, the source is not called.
-  await connection.transaction((tx) =>
-    updateSource(tx, { disabled: true }, { userId: 'test', audit: undefined, fetcher, today: day }),
-  );
-  const before = asked.length;
-  await job.fetchDay(`${YEAR + 1}-05-03`);
-  expect(asked).toHaveLength(before);
-});
-
 test('a journal entry in dollars stores and posts the pair of amounts at the rate of its day', async ({ app, testApp }) => {
   const w = await world(app, testApp);
   const day = `${YEAR}-09-01`;
@@ -229,7 +162,6 @@ test('who may do what: no sign-in is 401, no role is 403', async ({ app, testApp
     ['GET', '/accounting/exchangeRate?forType=salesInvoice&from=USD&to=VND'],
     ['GET', '/accounting/exchangeRateSource'],
     ['PUT', '/accounting/exchangeRateSource'],
-    ['POST', '/accounting/exchangeRateSource/fetch'],
     ['GET', `/accounting/exchangeRateRevaluation/entries?postingDate=${YEAR}-12-31`],
     ['POST', '/accounting/exchangeRateRevaluation/x/journals'],
     ['POST', '/accounting/exchangeRateRevaluation/x/reverse'],

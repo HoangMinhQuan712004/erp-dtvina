@@ -18,7 +18,7 @@ import type { AuthorizationContext } from '@nocobase/app-plugin-authorization/se
 
 import { auditServiceToken } from '../audit/service.js';
 import { getExchangeRate } from '../accounting/fx.js';
-import { fxFetchServiceToken, readSourceView, updateSource } from '../accounting/fx-source.js';
+import { readSourceView, updateSource } from '../accounting/fx-source.js';
 import { todayOf } from '../accounting/invoice-build.js';
 import { revaluationServiceToken } from '../accounting/revaluation.js';
 import { EXCHANGE_RATE_REVALUATION } from '../accounting/fx-types.js';
@@ -84,8 +84,7 @@ const Id = z.object({ id }).strict();
 const Reverse = z.object({ postingDate: day.optional() }).strict();
 
 /**
- * What the foreign currency screens need beyond `/api/documents`: the rate of a day (`get_exchange_rate`), the source of rates and its
- * fetch button, the "Get Entries" of the revaluation, its two "make journals" and "reverse" buttons, and the retry of a gain or loss
+ * What the foreign currency screens need beyond `/api/documents`: the rate of a day (`get_exchange_rate`), the source of rates, the "Get Entries" of the revaluation, its two "make journals" and "reverse" buttons, and the retry of a gain or loss
  * journal that could not be made after a payment (B17, gd3-ngoai-te.md). Mounting authenticates nothing: each route installs
  * `auth.required()` and asks for its own permission.
  */
@@ -191,79 +190,6 @@ export const accountingFxRoutes: AppApiRouteContribution<Application> = defineAp
           ),
         );
         return context.json({ data: view });
-      },
-    );
-
-    router.get(
-      '/accounting/exchangeRateSource/runs',
-      auth.required(),
-      authz.middleware(),
-      describeRoute({
-        tags,
-        summary: 'The recent fetches of exchange rates',
-        description:
-          'The last fifty days-and-pairs the daily fetch tried (`fxFetchRuns`), newest first: the day, the pair, `status` (`pending`, `done` or `failed`) and for a failed one the `reason`. Needs `accounting.settings` read.',
-        operationId: 'listExchangeRateFetchRuns',
-        responses: {
-          '200': dataResponse(
-            z.array(
-              z.object({
-                runDate: z.string(),
-                fromCurrency: z.string(),
-                toCurrency: z.string(),
-                status: z.string(),
-                reason: z.string().nullable(),
-                updatedAt: z.string(),
-              }),
-            ),
-          ),
-          ...errors,
-        },
-      }),
-      async (context) => {
-        await needSettings(context, 'read');
-        const rows = await connection()
-          .query.selectFrom('fxFetchRuns')
-          .select(['runDate', 'fromCurrency', 'toCurrency', 'status', 'reason', 'updatedAt'])
-          .orderBy('updatedAt', 'desc')
-          .limit(50)
-          .execute<Record<string, unknown>>();
-        return context.json({
-          data: rows.map((row) => ({
-            runDate: String(row.runDate).slice(0, 10),
-            fromCurrency: String(row.fromCurrency),
-            toCurrency: String(row.toCurrency),
-            status: String(row.status),
-            reason: row.reason === null || row.reason === undefined ? null : String(row.reason),
-            updatedAt: new Date(row.updatedAt as string | Date).toISOString(),
-          })),
-        });
-      },
-    );
-
-    router.post(
-      '/accounting/exchangeRateSource/fetch',
-      auth.required(),
-      authz.middleware(),
-      describeRoute({
-        tags,
-        summary: 'Fetch today\'s exchange rates now',
-        description:
-          'Runs the fetch for the day, when a person asks (no schedule runs it): one rate for each enabled currency that is not the company\'s. A rate typed by hand is kept. Needs `accounting.settings` update. Nothing is called while the source is off.',
-        operationId: 'fetchExchangeRates',
-        responses: {
-          '200': dataResponse(
-            z.object({ written: z.number(), skipped: z.number(), failed: z.number() }),
-          ),
-          ...errors,
-        },
-      }),
-      async (context) => {
-        await needSettings(context, 'update');
-        const result = await translate(() =>
-          app.container.resolve(fxFetchServiceToken).fetchDay(todayOf()),
-        );
-        return context.json({ data: result });
       },
     );
 
