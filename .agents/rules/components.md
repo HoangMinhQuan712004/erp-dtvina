@@ -1551,3 +1551,10 @@ Mỗi luật nằm ở một component gốc; màn báo cáo mới không phải
 2. **Vùng chạm 44px đặt trên chính phần tử, không chỉ trên `::after`.** Mã thẻ, liên kết ghi chú và ô tìm kiếm trong thẻ (`data-slot='record-link'`, `'note-link'`) phải cao ≥ 44px ở màn cảm ứng: đặt `min-height` trên phần tử (khối `@media (pointer: coarse)` của `client/styles.css`); một ô nhập nằm trong khung cao thì `h-full`, không để nó cao 20px bên trong khung 44px.
 3. **Gợi ý tìm kiếm phải vừa ô, tính cả tiền tố, không dùng "…".** `searchHint(fields, prefix)` của danh sách chứng từ cắt theo số chữ còn chỗ sau khi đã tính "Tìm theo "; bớt tên trường chứ không cắt giữa chữ.
 4. **Không đặt state trong thân effect đồng bộ.** Hook đọc dữ liệu tách `read` và `reload`, đặt state trong `.then` của lời gọi với cờ `live` (`use-journals-by-remark.ts`), không `setState` thẳng trong `useEffect`.
+
+## U-B20-1: bốn loại lỗi giao diện đã gặp ở thẻ tài sản và điều chuyển (2026-11-30)
+
+1. **Ô liên kết trong danh sách và thẻ điện thoại hiện tên bản ghi, không bao giờ hiện id.** Danh sách chung (`document-list.tsx`) đọc `refs.catalogs[<catalog>][<id>]` cho mọi trường kiểu `catalog` (số tài khoản đứng trước tên); thẻ điện thoại (`cardText`) cũng vậy. Màn mới có trường liên kết thì không tự vẽ ô nó mà dùng lại nhánh này; thiếu tên thì để trống, không in UUID.
+2. **Trạng thái riêng của bản ghi chỉ hiện khi nó nói thêm điều đầu trang chưa nói.** Thẻ tài sản có trạng thái chứng từ (đầu ngăn kéo) và `assetStatus`; Nháp, Đã duyệt, Đã huỷ đã nằm ở đầu, nên dải trong thân chỉ vẽ nhãn khấu hao một phần, hết khấu hao, thanh lý… Mỗi sự thật một lần.
+3. **Ô trống trong bảng dòng ở chế độ xem nói bằng chữ khi dấu "–" đọc như bị thiếu.** `LinesSpec.emptyText` (khoá dịch theo tên trường): ô "Sổ tài chính" để trống là "Sổ mặc định", không phải "–".
+4. **Ô giờ bên cạnh ô ngày rộng đủ chữ AM/PM** (`w-36`, không co lại): `type='time'` của trình duyệt kèm đồng hồ cần ≥ 9rem, hẹp hơn thì "AM" bị cắt.

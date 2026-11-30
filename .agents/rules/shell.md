@@ -128,6 +128,7 @@ no heading. The shell is unchanged apart from two additions:
   `false` elsewhere (open at first). The group holding the page on screen always opens (`useDisclosure`). A closed group shows
   "N mục" beside its chevron (`catalogList.groups.count`). The state is kept for the session, not across reloads.
 - Never give a heading to a single entry other than "Chứng từ". Test: `tests/client/business-module-menu.test.ts`.
+- Nhóm "Tài sản cố định" (`accountingFixedAssets`, U-B20-1, 2026-11-30) nằm trong module Kế toán, giữa "Ngân sách" và các báo cáo, không thành module riêng: ERPNext có workspace Assets riêng nhưng tài sản ở đây ghi sổ qua cùng sổ cái, cùng kỳ khoá và cùng người dùng với kế toán, và một module nữa trên thanh bên trái là thêm một chỗ phải nhớ mà chỉ có hai màn (Thẻ tài sản, Điều chuyển tài sản); danh mục của nó (Nhóm tài sản, Vị trí, Hệ số ca) ở nhóm "Danh mục" như mọi danh mục. Khi B20-2 và B20-3 thêm Lịch khấu hao, Phân bổ ca, Mua tài sản, Thanh lý, thì thêm vào nhóm này (nhóm mở rộng được tới khoảng 6 mục); tới đó nếu nhóm dài hơn thì mới xét tách module. Test `business-module-menu.test.ts` giữ danh sách tên nhóm.
 - Nhóm Kế toán (U11-D, 2026-11-29): "Chứng từ" holds only what is written every day (Phiếu kế toán, Chứng từ thanh toán, Phiếu
   nhắc nợ, Yêu cầu thanh toán, Thuê bao, 5 mục); the rest follow ERPNext's Accounting workspace: "Ngân hàng" (`accountingBankWork`: Đối chiếu
   ngân hàng, Nhập sao kê, Ngày tiền về) and "Công cụ" (`accountingTools`: Đối trừ công nợ, Tiến trình đối trừ tự động, Ghi lại
