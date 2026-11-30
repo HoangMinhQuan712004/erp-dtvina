@@ -18,6 +18,7 @@ import { useAllowOnSubmit } from '../../client/components/accounting-document/al
 import { allowMeta } from '../../client/components/accounting-document/allow-on-submit-meta.js';
 import { ALLOW_ON_SUBMIT_FIELDS } from '../../client/components/accounting-document/allow-on-submit-fields.js';
 import { DocMeta } from '../../client/components/document-form/doc-view.js';
+import { authorizationServices } from './authorization-services.js';
 import enUS from '../../client/locales/en-US.js';
 import packageMetadata from '../../package.json' with { type: 'json' };
 
@@ -25,6 +26,7 @@ const options = (fetch: ReturnType<typeof answerApi>) => ({
   namespace: packageMetadata.name,
   namespaces: { [packageMetadata.name]: enUS },
   fetch,
+  services: authorizationServices,
 });
 
 /** What a view does with the context: the head meta with the editable fields as inputs, and the bar. */
@@ -55,6 +57,9 @@ function View({
   );
 }
 
+// The project and the five accounting dimensions: `allow_on_submit` in both invoices and their item and tax tables.
+const CELLS = ['project', 'dimension1', 'dimension2', 'dimension3', 'dimension4', 'dimension5'];
+
 describe('the fields ERPNext marks allow_on_submit', () => {
   it('are the ones the server accepts on an approved voucher', () => {
     expect(
@@ -74,17 +79,17 @@ describe('the fields ERPNext marks allow_on_submit', () => {
       ),
     ).toEqual({
       salesInvoice: {
-        head: ['title', 'costCenter', 'poNo', 'poDate', 'writeOffAccount', 'additionalDiscountAccount'],
+        head: ['costCenter', 'poNo', 'poDate', 'additionalDiscountAccount', ...CELLS],
         lines: {
-          items: ['incomeAccount', 'costCenter', 'discountAccount', 'serviceStopDate'],
-          taxes: ['accountHead', 'costCenter'],
+          items: ['incomeAccount', 'costCenter', 'discountAccount', 'serviceStopDate', ...CELLS],
+          taxes: ['accountHead', 'costCenter', ...CELLS],
         },
       },
       purchaseInvoice: {
-        head: ['title', 'costCenter', 'cashBankAccount', 'writeOffAccount', 'isOpening'],
+        head: ['costCenter', 'cashBankAccount', 'writeOffAccount', 'isOpening', ...CELLS],
         lines: {
-          items: ['expenseAccount', 'costCenter', 'serviceStopDate'],
-          taxes: ['accountHead', 'costCenter'],
+          items: ['expenseAccount', 'costCenter', 'serviceStopDate', ...CELLS],
+          taxes: ['accountHead', 'costCenter', ...CELLS],
         },
       },
       paymentEntry: { head: ['costCenter', 'partyName'], lines: { deductions: ['costCenter'] } },

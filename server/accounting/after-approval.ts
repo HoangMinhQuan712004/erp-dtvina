@@ -123,11 +123,9 @@ export function afterApprovalOf(
 export const AFTER_APPROVAL = {
   salesInvoice: {
     fields: [
-      'title',
       'costCenter',
       'poNo',
       'poDate',
-      'writeOffAccount',
       'additionalDiscountAccount',
       ...CELLS,
     ],
@@ -144,7 +142,6 @@ export const AFTER_APPROVAL = {
     },
     repost: [
       'costCenter',
-      'writeOffAccount',
       'additionalDiscountAccount',
       'lines.items.incomeAccount',
       'lines.items.costCenter',
@@ -158,7 +155,6 @@ export const AFTER_APPROVAL = {
   },
   purchaseInvoice: {
     fields: [
-      'title',
       'costCenter',
       'cashBankAccount',
       'writeOffAccount',

@@ -963,6 +963,30 @@ test('an entry of more than 100 lines waits as pending and the background follow
   expect(await ledgerOf(app, id)).toHaveLength(202);
 });
 
+test('an unbalanced entry of more than 100 lines is refused at the step, in the answer of the person who pressed Duyệt', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  // The check is the stored totals (journal_entry.py:236 before_submit), made before the posting is queued: nothing waits in the
+  // background to fail with nobody to tell.
+  const lines: Entry[] = [
+    ...Array.from({ length: 100 }, () => ({
+      account: w.acc['111'],
+      debit: 1,
+    })),
+    { account: w.acc['51'], credit: 90 },
+  ];
+  const made = await make(w, lines);
+  expect(made.status).toBe(201);
+  const id = made.body.data!.id;
+  const refused = await step(w, id, 'submit');
+  expect(refused.status).toBe(400);
+  expect(reasonOf(refused)).toBe('ACCOUNTING_JE_UNBALANCED');
+  expect((await header(app, id)).status).toBe('draft');
+  expect(await ledgerOf(app, id)).toHaveLength(0);
+});
+
 test('the routes need a signed-in person with the right to the entry', async ({
   app,
   testApp,

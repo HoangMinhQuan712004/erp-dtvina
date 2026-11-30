@@ -12,6 +12,8 @@ import type {
  * field. The server (`server/accounting/after-approval.ts`) decides what a change does to the ledgers.
  */
 export interface AllowOnSubmit {
+  /** The voucher type: the project and dimension pickers list through it. */
+  readonly type: string;
   readonly spec: AllowOnSubmitSpec;
   readonly label: (key: string) => string;
   /** The typed value of a head field, or the stored one. */

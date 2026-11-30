@@ -3,6 +3,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { Landmark } from 'lucide-react';
 import {
   useId,
+  useMemo,
   useState,
   type ReactElement,
   type ReactNode,
@@ -15,6 +16,9 @@ import { recordPath } from '#components/record-page/model';
 import { Textarea } from '#components/ui/textarea';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { settleSubmission } from '#hooks/use-submissions';
+
+import { ExtraCell } from '../../pages/accounting/dimensions/extra-cell.js';
+import { useDimensions } from '../../pages/accounting/dimensions/use-dimensions.js';
 
 import {
   AllowOnSubmitContext,
@@ -61,7 +65,26 @@ export function AllowOnSubmitProvider({
   const api = useApiClient();
   const toaster = useToaster();
   const submission = useSubmission();
-  const spec = ALLOW_ON_SUBMIT_FIELDS[type];
+  const fixed = ALLOW_ON_SUBMIT_FIELDS[type];
+  // The project always shows (ERPNext's `project` is an ordinary field); a dimension only while it is enabled and active.
+  const { active, enabled: extrasOn } = useDimensions();
+  const spec = useMemo(() => {
+    if (!fixed) return fixed;
+    const keep = (field: AllowOnSubmitField): boolean =>
+      field.kind !== 'extra' ||
+      field.key === 'project' ||
+      (extrasOn &&
+        active.some((item) => `dimension${item.slot}` === field.key));
+    return {
+      head: fixed.head.filter(keep),
+      lines: Object.fromEntries(
+        Object.entries(fixed.lines).map(([table, columns]) => [
+          table,
+          columns.filter(keep),
+        ]),
+      ),
+    };
+  }, [fixed, active, extrasOn]);
   const id = text(record.id);
   const [typed, setTyped] = useState<Record<string, string | boolean>>({});
   const [cells, setCells] = useState<Record<string, string>>({});
@@ -165,6 +188,7 @@ export function AllowOnSubmitProvider({
   const value: AllowOnSubmit | null =
     enabled && spec
       ? {
+          type,
           spec,
           label,
           head,
@@ -203,12 +227,14 @@ const SOURCE = {
 
 /** One control for a cell or a head field, by the field's kind. */
 function Control({
+  type,
   field,
   name,
   value,
   onChange,
   clamp,
 }: {
+  readonly type: string;
   readonly field: AllowOnSubmitField;
   readonly name: string;
   readonly value: string | boolean;
@@ -216,6 +242,18 @@ function Control({
   readonly clamp?: 1 | 2;
 }): ReactElement {
   const { t } = useTranslation();
+  const extraId = useId();
+  if (field.kind === 'extra')
+    return (
+      <ExtraCell
+        name={field.key}
+        label={name}
+        voucherType={type}
+        id={extraId}
+        value={String(value)}
+        onChange={(next) => onChange(next)}
+      />
+    );
   if (field.kind === 'switch')
     return (
       <SwitchFilter
@@ -273,6 +311,7 @@ export function AllowHead({
   if (!allow || !field) return null;
   return (
     <Control
+      type={allow.type}
       field={field}
       name={allow.label(name)}
       value={allow.head(field)}
@@ -317,6 +356,7 @@ export function AllowCells({
             {labels(column.key)}
           </span>
           <Control
+            type={allow.type}
             field={column}
             name={`${labels(column.key)}`}
             value={allow.cell(table, row, column.key)}
@@ -340,7 +380,8 @@ export function AllowUpdateBar(): ReactElement | null {
   const allow = useAllowOnSubmit();
   if (!allow || (!allow.dirty && !allow.problem)) return null;
   return (
-    <div data-slot='allow-on-submit-bar'>
+    // `contents`: the bar is sticky to the foot of the document frame, so its parent must be the frame, not this wrapper.
+    <div data-slot='allow-on-submit-bar' className='contents'>
       {allow.problem ? (
         <p role='alert' className='px-3 py-2 text-sm text-destructive'>
           {allow.problem}

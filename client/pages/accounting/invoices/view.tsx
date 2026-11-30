@@ -422,11 +422,14 @@ export function InvoiceView({
               row={{ id: row.id, values: row.values }}
               labels={columnLabel('items')}
             />
-            <LineDimensionsRead
-              values={row.values}
-              voucherType={kind.type}
-              projectName={refs?.project?.[row.values.project ?? '']?.name}
-            />
+            {/* An approved invoice edits them in the boxes above (allow_on_submit); the reading stands in for any other state. */}
+            {allow?.spec.lines.items?.some((cell) => cell.kind === 'extra') ? null : (
+              <LineDimensionsRead
+                values={row.values}
+                voucherType={kind.type}
+                projectName={refs?.project?.[row.values.project ?? '']?.name}
+              />
+            )}
           </>
         )}
       />
@@ -746,11 +749,13 @@ export function InvoiceView({
             t('accountingInvoice.accountingTitle'),
             places.accounting,
           )}
-          <DimensionsRead
-            values={draft.values}
-            voucherType={kind.type}
-            projectName={refs?.project?.[draft.values.project ?? '']?.name}
-          />
+          {allow?.spec.head.some((cell) => cell.kind === 'extra') ? null : (
+            <DimensionsRead
+              values={draft.values}
+              voucherType={kind.type}
+              projectName={refs?.project?.[draft.values.project ?? '']?.name}
+            />
+          )}
           {groupFold('hold', t('accountingInvoice.hold.eyebrow'), places.hold)}
           {groupFold('more', t('accountingInvoice.moreTitle'), places.more)}
         </>

@@ -18,6 +18,8 @@ import { DRAWER_WIDTH } from '#components/drawer-widths';
 import { IconTile } from '#components/icon-tile';
 import { RouteDrawer } from '#components/route-drawer';
 import { Skeleton } from '#components/ui/skeleton';
+import { AmendNote } from '#components/amend-note';
+import { AMEND_PARAM, useAmendDraft } from '#hooks/use-amend-draft';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { useListData } from '#hooks/use-list-data';
 import {
@@ -94,6 +96,7 @@ function CreateForm({
   const [search] = useState(() => {
     const kept = new URLSearchParams(params);
     kept.delete('returnAgainst');
+    kept.delete(AMEND_PARAM);
     kept.delete('form');
     kept.delete('fromAsset');
     kept.delete('sellQty');
@@ -154,7 +157,19 @@ function CreateForm({
     fresh && card.data
       ? draftWithCard(fresh, card.data.data, Number(params.get('sellQty')))
       : undefined;
-  const start = against ? fromOriginal : fromAsset ? withCard : fresh;
+  // Sửa đổi: the form opens on the copy of the cancelled invoice and saves nothing until it is saved (form.js amend_doc).
+  const amend = useAmendDraft(kind.type);
+  const amended =
+    description && amend.draft
+      ? withPseudo(draftOf(description, amend.draft.record))
+      : undefined;
+  const start = amend.id
+    ? amended
+    : against
+      ? fromOriginal
+      : fromAsset
+        ? withCard
+        : fresh;
   // What the form worked out or brought in on its own (the figures, the due date, the customer's details, an item's price)
   // moves the baseline too, so only what the person typed counts as "đã sửa".
   const [brought, setBrought] = useState<CatalogDraft>();
@@ -207,7 +222,8 @@ function CreateForm({
       return;
     }
     const path = `documents/${kind.type}/records`;
-    const body = createBody(description, draft);
+    const made = createBody(description, draft);
+    const body = amend.draft ? { ...made, amendedFrom: amend.draft.id } : made;
     setBusy(true);
     let created: Created | undefined;
     try {
@@ -284,6 +300,7 @@ function CreateForm({
       >
         {leave.dialog}
         <CreateHead kind={kind} eyebrow={t(`${kind.copy}.new`)} title={title} />
+        <AmendNote draft={amend.draft} />
         <fieldset
           ref={rootRef}
           disabled={busy}
