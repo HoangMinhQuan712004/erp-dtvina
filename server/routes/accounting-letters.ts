@@ -122,7 +122,7 @@ export const accountingLetterRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'Email a dunning to the customer',
         description:
-          "The Email dialog of the dunning form: one email for each address (`recipients`, else the contact email of the dunning) with the letter text of the dunning type, the overdue payments and the totals; `subject` and `message` replace the words when given. The dunning must be approved (400 `ACCOUNTING_DUNNING_MAIL_STATE`). 400 `ACCOUNTING_MAIL_RECIPIENT` for no address or one that is not an address, 400 `ACCOUNTING_MAIL_NOT_CONFIGURED` / `ACCOUNTING_MAIL_SWITCHED_OFF` when no email channel can carry it. Needs view of the dunning and update of its type. The same `Idempotency-Key` queues the same address once.",
+          'The Email dialog of the dunning form: one email for each address (`recipients`, else the contact email of the dunning) with the letter text of the dunning type, the overdue payments and the totals; `subject` and `message` replace the words when given. The dunning must be approved (400 `ACCOUNTING_DUNNING_MAIL_STATE`). 400 `ACCOUNTING_MAIL_RECIPIENT` for no address or one that is not an address, 400 `ACCOUNTING_MAIL_NOT_CONFIGURED` / `ACCOUNTING_MAIL_SWITCHED_OFF` when no email channel can carry it. Needs view of the dunning and update of its type. The same `Idempotency-Key` queues the same address once.',
         operationId: 'sendDunningLetter',
         responses: { '200': dataResponse(Sent), ...errors },
       }),
