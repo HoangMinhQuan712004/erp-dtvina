@@ -1,3 +1,4 @@
+import { InvoiceAssetCell } from '../assets/invoice-asset-cell.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { cn } from 'cn';
@@ -173,6 +174,8 @@ export interface FieldKit {
       readonly label?: string;
       /** What an empty cell says: the value the head gives it. */
       readonly emptyText?: string;
+      /** A cell the person reads and does not type (the asset category the item gives the row). */
+      readonly readOnly?: boolean;
     },
   ) => ReactNode;
   readonly setCell: (
@@ -180,6 +183,11 @@ export interface FieldKit {
     rowKey: string,
     name: string,
     value: string,
+  ) => void;
+  readonly setCells: (
+    table: LineTable,
+    rowKey: string,
+    patch: Readonly<Record<string, string>>,
   ) => void;
 }
 
@@ -238,11 +246,11 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
     onChange({ ...draft, values: next });
   };
 
-  const setCell = (
+  /** Several cells of one row at once (a sale row's card brings its two values with it). */
+  const setCells = (
     table: LineTable,
     rowKey: string,
-    name: string,
-    value: string,
+    patch: Readonly<Record<string, string>>,
   ): void => {
     if (!onChange) return;
     onChange({
@@ -251,12 +259,18 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
         ...draft.lines,
         [table]: (draft.lines[table] ?? []).map((row) =>
           row.key === rowKey
-            ? { ...row, values: { ...row.values, [name]: value } }
+            ? { ...row, values: { ...row.values, ...patch } }
             : row,
         ),
       },
     });
   };
+  const setCell = (
+    table: LineTable,
+    rowKey: string,
+    name: string,
+    value: string,
+  ): void => setCells(table, rowKey, { [name]: value });
 
   const choices = (field: DescribedField) =>
     (field.options ?? []).map((option) => ({
@@ -527,6 +541,7 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
     required,
     set,
     setCell,
+    setCells,
     headControl,
     dimensions,
     projectOn,
@@ -605,7 +620,7 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
       const id = idOf(idPrefix, `${table}-${row.key}-${name}`);
       const problem = problems[`lines.${table}.${index}.${name}`];
       const unit = cellUnit(table, name, row.values);
-      const readOnly = !onChange;
+      const readOnly = !onChange || extra.readOnly === true;
       const needed =
         holds(config.lineRules?.[table]?.mandatory?.[name], {
           values: row.values,
@@ -616,6 +631,38 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
           parent: { ...values, ...parent },
         });
       void i18n;
+      // B20-3: a sale row's card is picked from the cards of the row's item, and brings what it is worth now with it.
+      if (table === 'items' && name === 'asset')
+        return (
+          <DocField
+            key={name}
+            name={`${table}.${index}.${name}`}
+            label={extra.label ?? t(field.title)}
+            htmlFor={id}
+            span={extra.span}
+            error={problem}
+          >
+            <InvoiceAssetCell
+              id={id}
+              label={extra.label ?? t(field.title)}
+              value={row.values.asset ?? ''}
+              item={row.values.itemCode ?? ''}
+              invalid={Boolean(problem)}
+              disabled={readOnly}
+              exclude={(draft.lines.items ?? [])
+                .filter((other) => other.key !== row.key)
+                .map((other) => other.values.asset ?? '')}
+              onPick={(card) =>
+                setCells(table, row.key, {
+                  asset: card?.id ?? '',
+                  assetGrossValue: card?.totalAssetCost ?? '',
+                  assetValueAfterDepreciation:
+                    card?.valueAfterDepreciation ?? '',
+                })
+              }
+            />
+          </DocField>
+        );
       // A yes/no cell of a row (the deferral switch) is a switch with its own label, not a box that says "true".
       if (field.type === 'boolean')
         return (

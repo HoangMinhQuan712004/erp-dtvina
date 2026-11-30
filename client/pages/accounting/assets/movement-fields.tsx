@@ -63,8 +63,8 @@ export function companyNow(now = new Date()): string {
   return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
 }
 
-/** The two cells of a time: the day and the hour. */
-function DateTimeCell({
+/** The two cells of a time: the day and the hour (the movement, and the failure and completion of a repair). */
+export function DateTimeCell({
   id,
   label,
   value,
@@ -101,8 +101,12 @@ function DateTimeCell({
           placeholder={t('datePicker.placeholder')}
           value={day}
           clearable={false}
-          onChange={(next) => onChange(next ? `${next}T${hour || '00:00'}` : '')}
-          className={invalid ? 'rounded-lg border border-destructive' : undefined}
+          onChange={(next) =>
+            onChange(next ? `${next}T${hour || '00:00'}` : '')
+          }
+          className={
+            invalid ? 'rounded-lg border border-destructive' : undefined
+          }
         />
       </div>
       <Input
@@ -111,7 +115,9 @@ function DateTimeCell({
         value={hour}
         disabled={!day}
         className='w-36 shrink-0 pointer-coarse:min-h-11'
-        onChange={(event) => onChange(`${day}T${event.target.value || '00:00'}`)}
+        onChange={(event) =>
+          onChange(`${day}T${event.target.value || '00:00'}`)
+        }
       />
     </div>
   );
@@ -174,8 +180,14 @@ export function MovementFields(props: ScreenFieldsProps): ReactElement {
   const unnamed = [
     ...new Set(
       rows
-        .flatMap((row) => [row.values.sourceLocation, row.values.targetLocation])
-        .filter((id): id is string => Boolean(id) && !seen.places[id] && !refs?.location?.[id]),
+        .flatMap((row) => [
+          row.values.sourceLocation,
+          row.values.targetLocation,
+        ])
+        .filter(
+          (id): id is string =>
+            Boolean(id) && !seen.places[id] && !refs?.location?.[id],
+        ),
     ),
   ].join(',');
   useEffect(() => {
@@ -193,7 +205,9 @@ export function MovementFields(props: ScreenFieldsProps): ReactElement {
               ...held,
               places: {
                 ...held.places,
-                ...Object.fromEntries(data.map((found) => [found.id, found.name])),
+                ...Object.fromEntries(
+                  data.map((found) => [found.id, found.name]),
+                ),
               },
             }));
         },
@@ -204,24 +218,34 @@ export function MovementFields(props: ScreenFieldsProps): ReactElement {
     };
   }, [api, unnamed]);
 
-  const errors: DocError[] = Object.entries(problems).map(([path, message]) => ({
-    field: path,
-    label: `${cells.field(path) ? cells.label(path) : t('accounting.assetMovement.lines.assets')}: ${message}`,
-  }));
+  const errors: DocError[] = Object.entries(problems).map(
+    ([path, message]) => ({
+      field: path,
+      label: `${cells.field(path) ? cells.label(path) : t('accounting.assetMovement.lines.assets')}: ${message}`,
+    }),
+  );
 
   const setRows = (next: readonly LineDraft[]): void =>
     onChange?.({ ...draft, lines: { ...draft.lines, [MOVEMENT_LINES]: next } });
-  const update = (row: LineDraft, patch: Readonly<Record<string, string>>): void =>
+  const update = (
+    row: LineDraft,
+    patch: Readonly<Record<string, string>>,
+  ): void =>
     setRows(
       rows.map((item) =>
-        item.key === row.key ? { ...item, values: { ...item.values, ...patch } } : item,
+        item.key === row.key
+          ? { ...item, values: { ...item.values, ...patch } }
+          : item,
       ),
     );
 
   const pick = (row: LineDraft, asset: PickedAsset | undefined): void => {
     if (!asset) return;
     setSeen((held) => ({
-      labels: { ...held.labels, [asset.id]: `${asset.number} ${asset.assetName}`.trim() },
+      labels: {
+        ...held.labels,
+        [asset.id]: `${asset.number} ${asset.assetName}`.trim(),
+      },
       users: { ...held.users, ...asset.names.users },
       places: { ...held.places, ...asset.names.location },
     }));
@@ -238,7 +262,9 @@ export function MovementFields(props: ScreenFieldsProps): ReactElement {
     const found: Record<string, string> = {};
     rows.forEach((row, index) => {
       const prefix = `lines.${MOVEMENT_LINES}.${index}.`;
-      const first = Object.entries(problems).find(([path]) => path.startsWith(prefix));
+      const first = Object.entries(problems).find(([path]) =>
+        path.startsWith(prefix),
+      );
       if (first) found[row.key] = first[1];
     });
     return found;
@@ -252,21 +278,25 @@ export function MovementFields(props: ScreenFieldsProps): ReactElement {
         role: 'name',
         width: 'minmax(10rem,1.3fr)',
       },
-      ...shown.map(
-        (name): DocLineColumn => ({
-          key: name,
-          header: t(`accounting.assetMovement.fields.${name}`),
-          role: 'text',
-          width: 'minmax(8rem,1fr)',
-        }),
-      ),
+      ...shown.map((name): DocLineColumn => ({
+        key: name,
+        header: t(`accounting.assetMovement.fields.${name}`),
+        role: 'text',
+        width: 'minmax(8rem,1fr)',
+      })),
     ],
     [shown, t],
   );
 
-  const cell = (row: Row, column: DocLineColumn, index: number): ReactElement | null => {
+  const cell = (
+    row: Row,
+    column: DocLineColumn,
+    index: number,
+  ): ReactElement | null => {
     const value = row.values[column.key] ?? '';
-    const invalid = Boolean(problems[`lines.${MOVEMENT_LINES}.${index}.${column.key}`]);
+    const invalid = Boolean(
+      problems[`lines.${MOVEMENT_LINES}.${index}.${column.key}`],
+    );
     const id = `${idPrefix}-${MOVEMENT_LINES}-${index}-${column.key}`;
     if (column.key === 'asset')
       return editing ? (
@@ -276,13 +306,18 @@ export function MovementFields(props: ScreenFieldsProps): ReactElement {
           value={value}
           valueLabel={seen.labels[value] ?? row.values.assetName ?? ''}
           invalid={invalid}
-          exclude={rows.filter((item) => item.key !== row.key).map((item) => item.values.asset ?? '')}
+          exclude={rows
+            .filter((item) => item.key !== row.key)
+            .map((item) => item.values.asset ?? '')}
           onPick={(asset) => pick(row, asset)}
         />
       ) : value ? (
         <RecordLink to={`/accounting/assets/${encodeURIComponent(value)}`}>
           <span className='inline-flex min-w-0 items-center gap-1.5 break-words'>
-            <Factory aria-hidden className='size-4 shrink-0 text-muted-foreground' />
+            <Factory
+              aria-hidden
+              className='size-4 shrink-0 text-muted-foreground'
+            />
             {row.values.assetName || t('accounting.asset.title')}
           </span>
         </RecordLink>
@@ -320,7 +355,11 @@ export function MovementFields(props: ScreenFieldsProps): ReactElement {
         source={PEOPLE_SOURCE(field)}
         disabled={locked}
         invalid={invalid}
-        onChange={editing && !locked ? (next) => update(row, { [field]: next }) : undefined}
+        onChange={
+          editing && !locked
+            ? (next) => update(row, { [field]: next })
+            : undefined
+        }
       />
     ) : null;
   };
@@ -347,12 +386,17 @@ export function MovementFields(props: ScreenFieldsProps): ReactElement {
                 value={values.transactionDate ?? ''}
                 invalid={Boolean(problems.transactionDate)}
                 onChange={
-                  editing ? (next) => cells.set('transactionDate', next) : undefined
+                  editing
+                    ? (next) => cells.set('transactionDate', next)
+                    : undefined
                 }
               />
             </DocField>
           </DocGrid>
-          <DocSection title={t('accounting.assetMovement.lines.assets')} count={rows.length}>
+          <DocSection
+            title={t('accounting.assetMovement.lines.assets')}
+            count={rows.length}
+          >
             {purpose || !editing ? (
               <DocLines<Row>
                 mode={editing ? 'edit' : 'view'}
@@ -364,13 +408,17 @@ export function MovementFields(props: ScreenFieldsProps): ReactElement {
                     ? () =>
                         setRows([
                           ...rows,
-                          { key: `new-${Date.now()}-${rows.length}`, values: {} },
+                          {
+                            key: `new-${Date.now()}-${rows.length}`,
+                            values: {},
+                          },
                         ])
                     : undefined
                 }
                 onRemove={
                   editing
-                    ? (row) => setRows(rows.filter((item) => item.key !== row.id))
+                    ? (row) =>
+                        setRows(rows.filter((item) => item.key !== row.id))
                     : undefined
                 }
                 rowErrors={rowErrors}

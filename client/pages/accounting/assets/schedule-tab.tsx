@@ -74,10 +74,10 @@ export function ScheduleTab({
   const { t } = useTranslation();
   const record = page.bundle.record;
   const id = String(record.id);
-  const read = useAssetSchedules(id, true);
   const calculates =
     record.calculateDepreciation !== false &&
     record.calculateDepreciation !== 'false';
+  const read = useAssetSchedules(id, calculates);
   if (!calculates)
     return (
       <div className='px-3 pb-4 @xl/record:px-6'>

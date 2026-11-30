@@ -21,6 +21,10 @@ export interface PickedAsset {
   readonly assetName: string;
   readonly location: string;
   readonly custodian: string;
+  /** What the card is worth now (`total_asset_cost`, `value_after_depreciation`): a sale row shows both. */
+  readonly totalAssetCost: string;
+  readonly valueAfterDepreciation: string;
+  readonly assetQuantity: string;
   /** The names the answer holds for the people and the locations of the card. */
   readonly names: {
     readonly users: Readonly<Record<string, string>>;
@@ -39,6 +43,52 @@ const MOVABLE = [
   },
 ];
 
+/** The cards each document of B20-4 may take (asset_value_adjustment.js, asset_repair.js, asset_capitalization.js `set_query`). */
+export const PICKER_FILTERS = {
+  // Only a card that calculates depreciation can be adjusted; a sold, scrapped or capitalised one has nothing left to adjust.
+  adjustable: [
+    { field: 'status', op: 'eq', value: 'approved' },
+    { field: 'calculateDepreciation', op: 'eq', value: true },
+    {
+      field: 'assetStatus',
+      op: 'in',
+      value: ['submitted', 'partiallyDepreciated', 'outOfOrder'],
+    },
+  ],
+  repairable: [
+    { field: 'status', op: 'eq', value: 'approved' },
+    {
+      field: 'assetStatus',
+      op: 'in',
+      value: [
+        'submitted',
+        'partiallyDepreciated',
+        'fullyDepreciated',
+        'outOfOrder',
+      ],
+    },
+  ],
+  // The target of a capitalisation: a composite card still a draft.
+  compositeDraft: [
+    { field: 'status', op: 'eq', value: 'draft' },
+    { field: 'assetType', op: 'eq', value: 'compositeAsset' },
+  ],
+  // The cards a capitalisation consumes: not draft, scrapped, sold or capitalised.
+  consumable: [
+    { field: 'status', op: 'eq', value: 'approved' },
+    {
+      field: 'assetStatus',
+      op: 'in',
+      value: [
+        'submitted',
+        'partiallyDepreciated',
+        'fullyDepreciated',
+        'outOfOrder',
+      ],
+    },
+  ],
+} as const;
+
 interface ListAnswer {
   readonly data: {
     readonly items: readonly Record<string, unknown>[];
@@ -51,7 +101,8 @@ interface ListAnswer {
   };
 }
 
-const text = (value: unknown): string => (typeof value === 'string' ? value : '');
+const text = (value: unknown): string =>
+  typeof value === 'string' || typeof value === 'number' ? String(value) : '';
 
 /**
  * Picks one approved asset card by its number or name: the search runs on the card list (`GET /api/documents/asset/records`), twenty at a
@@ -65,6 +116,8 @@ export function AssetPicker({
   invalid,
   disabled,
   exclude = [],
+  item,
+  scope,
   onPick,
 }: {
   readonly id: string;
@@ -77,6 +130,10 @@ export function AssetPicker({
   readonly disabled?: boolean;
   /** Cards another row of the movement already holds. */
   readonly exclude?: readonly string[];
+  /** Only the cards of this item (a sales row's `asset` query: asset.item_code = the row's item). */
+  readonly item?: string;
+  /** Which cards the picker lists (`PICKER_FILTERS`); left out, the ones a movement may take. */
+  readonly scope?: keyof typeof PICKER_FILTERS;
   readonly onPick: (asset: PickedAsset | undefined) => void;
 }): ReactElement {
   const { t } = useTranslation();
@@ -97,7 +154,13 @@ export function AssetPicker({
         .request<ListAnswer>({
           path: 'documents/asset/records',
           query: {
-            filter: JSON.stringify(MOVABLE),
+            filter: JSON.stringify(
+              item
+                ? [...MOVABLE, { field: 'itemCode', op: 'eq', value: item }]
+                : scope
+                  ? PICKER_FILTERS[scope]
+                  : MOVABLE,
+            ),
             limit: '20',
             sort: 'number',
             ...(search.trim() ? { q: search.trim() } : {}),
@@ -115,6 +178,9 @@ export function AssetPicker({
                 assetName: text(row.assetName),
                 location: text(row.location),
                 custodian: text(row.custodian),
+                totalAssetCost: text(row.totalAssetCost),
+                valueAfterDepreciation: text(row.valueAfterDepreciation),
+                assetQuantity: text(row.assetQuantity),
                 names: {
                   users: data.refs?.users ?? {},
                   location: Object.fromEntries(
@@ -135,7 +201,7 @@ export function AssetPicker({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [api, open, search]);
+  }, [api, item, open, scope, search]);
 
   const known = useMemo(() => {
     const map = new Map<string, PickedAsset>();
@@ -146,7 +212,9 @@ export function AssetPicker({
   const items = [
     ...new Set([
       ...(value ? [value] : []),
-      ...(result?.items ?? []).map((item) => item.id).filter((item) => !held.has(item)),
+      ...(result?.items ?? [])
+        .map((item) => item.id)
+        .filter((item) => !held.has(item)),
     ]),
   ];
   const nameOf = (asset: string): string => {
@@ -158,7 +226,9 @@ export function AssetPicker({
         : asset;
   };
   const loading = open && result?.query !== search && !failed;
-  const summary = value ? valueLabel : t('accounting.assetMovementScreen.pickAsset');
+  const summary = value
+    ? valueLabel
+    : t('accounting.assetMovementScreen.pickAsset');
 
   return (
     <Combobox
@@ -219,7 +289,9 @@ export function AssetPicker({
                 <Factory aria-hidden className='size-4 text-muted-foreground' />
                 <span className='flex min-w-0 flex-col'>
                   <span className='truncate'>
-                    {option ? `${option.number} ${option.assetName}`.trim() : valueLabel}
+                    {option
+                      ? `${option.number} ${option.assetName}`.trim()
+                      : valueLabel}
                   </span>
                   {option?.location ? (
                     <span className='truncate text-xs text-muted-foreground'>

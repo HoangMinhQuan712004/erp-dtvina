@@ -25,6 +25,7 @@ import { COMPANY_CURRENCY } from '#hooks/use-currencies';
 import { amountOf } from './calc.js';
 import { useListData } from '#hooks/use-list-data';
 import { today } from './draft.js';
+import { AssetLink } from '../assets/asset-link.js';
 import { readText } from './doc-fields.js';
 import { checkConfigOf, type InvoiceKind } from './kinds.js';
 import {
@@ -163,7 +164,16 @@ export function InvoiceView({
           : name === 'otherChargesCalculation'
             ? chargesSentences(values[name] ?? '')
             : text(name);
-      return value ? [{ key: name, label: t(found.title), value, span: name === 'otherChargesCalculation' ? 4 : undefined }] : [];
+      return value
+        ? [
+            {
+              key: name,
+              label: t(found.title),
+              value,
+              span: name === 'otherChargesCalculation' ? 4 : undefined,
+            },
+          ]
+        : [];
     });
   const taken = new Set([
     kind.party,
@@ -314,9 +324,18 @@ export function InvoiceView({
     cells: readonly Cell[],
     diff: (name: string, values: Readonly<Record<string, string>>) => boolean,
   ): ReactNode => {
-    const items = cells.flatMap(([name, surface]) => {
+    const items = cells.flatMap(([name, surface]): DocMetaItem[] => {
       if (surface === 's') return [];
       const found = lineField(table, name);
+      // B20-3: a sold card is named by its number and opens its page (never the id the row holds).
+      if (table === 'items' && name === 'asset' && row.values.asset)
+        return [
+          {
+            key: name,
+            label: t(found?.title ?? 'accounting.assetScreen.title'),
+            value: <AssetLink id={row.values.asset} />,
+          },
+        ];
       const value = cellText(table, row, name);
       if (!found || !value || value === 'false') return [];
       if ((surface === 'd' || surface === 'r') && !diff(name, row.values))
@@ -363,22 +382,22 @@ export function InvoiceView({
         renderExpansion={(row) => (
           <>
             {readCells(
-            'items',
-            row,
-            stripNames.filter(
-              ([name]) =>
-                ![
-                  'itemCode',
-                  'itemName',
-                  'qty',
-                  'uom',
-                  'rate',
-                  'discountPercentage',
-                  'amount',
-                ].includes(name),
-            ),
-            (name, rowValues) => itemDiffShown(name, rowValues),
-          )}
+              'items',
+              row,
+              stripNames.filter(
+                ([name]) =>
+                  ![
+                    'itemCode',
+                    'itemName',
+                    'qty',
+                    'uom',
+                    'rate',
+                    'discountPercentage',
+                    'amount',
+                  ].includes(name),
+              ),
+              (name, rowValues) => itemDiffShown(name, rowValues),
+            )}
             <LineDimensionsRead
               values={row.values}
               voucherType={kind.type}
@@ -491,22 +510,22 @@ export function InvoiceView({
                 />
               ) : null}
               {readCells(
-              'taxes',
-              row,
-              [
-                ...(taxPlaces.strip ?? []),
-                ...(taxPlaces.stripDiff ?? []),
-              ].filter(
-                ([name]) =>
-                  ![
-                    'description',
-                    'rate',
-                    'taxAmount',
-                    'netAmount',
-                    'accountHead',
-                  ].includes(name),
-              ),
-              (name, rowValues) => plainDiffShown(name, rowValues),
+                'taxes',
+                row,
+                [
+                  ...(taxPlaces.strip ?? []),
+                  ...(taxPlaces.stripDiff ?? []),
+                ].filter(
+                  ([name]) =>
+                    ![
+                      'description',
+                      'rate',
+                      'taxAmount',
+                      'netAmount',
+                      'accountHead',
+                    ].includes(name),
+                ),
+                (name, rowValues) => plainDiffShown(name, rowValues),
               )}
             </>
           )}

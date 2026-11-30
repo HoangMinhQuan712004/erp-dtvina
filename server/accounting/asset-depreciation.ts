@@ -16,12 +16,19 @@ import {
   type AssetFacts,
 } from './asset-schedule.js';
 import { readCategory } from './asset-rules.js';
-import { ASSET_COLLECTION, ASSET_FINANCE_BOOKS_COLLECTION } from './asset-types.js';
+import {
+  ASSET_COLLECTION,
+  ASSET_FINANCE_BOOKS_COLLECTION,
+} from './asset-types.js';
 import { companyToday } from './company-today.js';
 import { readCompany } from './company.js';
 import { activeOf, readDimensions } from './dimensions.js';
 import { AccountingError } from './errors.js';
-import { JOURNAL_COLLECTION, JOURNAL_LINES_COLLECTION, JOURNAL_TYPE } from './journal-types.js';
+import {
+  JOURNAL_COLLECTION,
+  JOURNAL_LINES_COLLECTION,
+  JOURNAL_TYPE,
+} from './journal-types.js';
 import { numberOf, precisionOf, roundTo } from './posting-math.js';
 import { dateText, readAccount, text } from './records.js';
 import { readSettings } from './settings.js';
@@ -85,7 +92,8 @@ export async function depreciationAfterStep(
   for (const line of lines) {
     const assetId = text(line.referenceName);
     const debit = numberOf(line.debit);
-    if (text(line.referenceType) !== 'asset' || !assetId || debit <= 0) continue;
+    if (text(line.referenceType) !== 'asset' || !assetId || debit <= 0)
+      continue;
     const account = await readAccount(tx, String(line.account));
     if (account?.rootType !== 'expense') continue;
     const asset = await readAsset(tx, assetId);
@@ -121,7 +129,11 @@ async function apply(
   if (!asset.calculateDepreciation) {
     await knex(ASSET_COLLECTION_TABLE)
       .where({ id: asset.id })
-      .update({ value_after_depreciation: knex.raw('value_after_depreciation - ?', [debit]) });
+      .update({
+        value_after_depreciation: knex.raw('value_after_depreciation - ?', [
+          debit,
+        ]),
+      });
     return;
   }
   const company = await readCompany(tx);
@@ -137,7 +149,8 @@ async function apply(
       (item) =>
         item.scheduleDate === entry.postingDate &&
         !item.journalEntry &&
-        roundTo(item.depreciationAmount, precision) === roundTo(debit, precision),
+        roundTo(item.depreciationAmount, precision) ===
+          roundTo(debit, precision),
     );
   if (rowId && row) {
     const linked = await knex('depreciation_schedule_rows')
@@ -161,7 +174,11 @@ async function apply(
   if (book)
     await knex(FINANCE_BOOK_TABLE)
       .where({ id: book.id })
-      .update({ value_after_depreciation: knex.raw('value_after_depreciation - ?', [debit]) });
+      .update({
+        value_after_depreciation: knex.raw('value_after_depreciation - ?', [
+          debit,
+        ]),
+      });
 }
 
 /** `_reverse_asset_depreciation` (asset_service.py:149). */
@@ -178,7 +195,11 @@ async function giveBack(
   if (!asset.calculateDepreciation) {
     await knex(ASSET_COLLECTION_TABLE)
       .where({ id: asset.id })
-      .update({ value_after_depreciation: knex.raw('value_after_depreciation + ?', [debit]) });
+      .update({
+        value_after_depreciation: knex.raw('value_after_depreciation + ?', [
+          debit,
+        ]),
+      });
     return;
   }
   const books = await readBooks(tx, asset.id);
@@ -192,7 +213,11 @@ async function giveBack(
       .update({ journal_entry: null });
     await knex(FINANCE_BOOK_TABLE)
       .where({ id: book.id })
-      .update({ value_after_depreciation: knex.raw('value_after_depreciation + ?', [debit]) });
+      .update({
+        value_after_depreciation: knex.raw('value_after_depreciation + ?', [
+          debit,
+        ]),
+      });
     return;
   }
   // `_restore_finance_book_value`: no row names the entry; the book of its finance book takes the value back.
@@ -200,7 +225,11 @@ async function giveBack(
   if (book)
     await knex(FINANCE_BOOK_TABLE)
       .where({ id: book.id })
-      .update({ value_after_depreciation: knex.raw('value_after_depreciation + ?', [debit]) });
+      .update({
+        value_after_depreciation: knex.raw('value_after_depreciation + ?', [
+          debit,
+        ]),
+      });
 }
 
 const ASSET_COLLECTION_TABLE = 'assets';
@@ -327,7 +356,11 @@ export interface DepreciationDeps {
 export type RowOutcome =
   | { readonly status: 'done'; readonly journalEntry: string | null }
   | { readonly status: 'skipped'; readonly reason: string }
-  | { readonly status: 'failed'; readonly error: string; readonly reason: string }
+  | {
+      readonly status: 'failed';
+      readonly error: string;
+      readonly reason: string;
+    }
   | { readonly status: 'busy' };
 
 /** The reasons the posting path refuses a date that is in a closed or a frozen period: the row is skipped, not failed (decision 11). */
@@ -404,7 +437,10 @@ export async function claimRun(
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- knex's untyped builder resolves to any
   const run = (await knex('depreciation_runs')
     .where({ lock_key: row.rowId })
-    .first('id', 'journal_entry')) as { id: string; journal_entry: string | null };
+    .first('id', 'journal_entry')) as {
+    id: string;
+    journal_entry: string | null;
+  };
   return { id: run.id, journalEntry: run.journal_entry };
 }
 
@@ -547,8 +583,7 @@ export async function bookRow(
     .where('r.id', row.rowId)
     .where('s.status', 'active')
     .first('r.journal_entry as journal_entry')) as
-    | { journal_entry: string | null }
-    | undefined;
+    { journal_entry: string | null } | undefined;
   if (!stored) {
     await finishRun(deps, claim.id, 'skipped', {
       error: 'The schedule row is gone (the schedule was replaced).',
@@ -557,7 +592,9 @@ export async function bookRow(
   }
   // Booked already, by this or another process: the work is done, and nothing is made twice.
   if (stored.journal_entry) {
-    await finishRun(deps, claim.id, 'done', { journalEntry: stored.journal_entry });
+    await finishRun(deps, claim.id, 'done', {
+      journalEntry: stored.journal_entry,
+    });
     return { status: 'done', journalEntry: stored.journal_entry };
   }
   try {
@@ -578,7 +615,8 @@ export async function bookRow(
       // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- knex's untyped builder resolves to any
       const now = (await knex('depreciation_schedule_rows')
         .where({ id: row.rowId })
-        .first('journal_entry')) as { journal_entry: string | null } | undefined;
+        .first('journal_entry')) as
+        { journal_entry: string | null } | undefined;
       await finishRun(deps, claim.id, 'done', {
         journalEntry: now?.journal_entry ?? null,
       });
@@ -633,7 +671,11 @@ export async function runDepreciationJob(
       outcome = await bookRow(deps, caller, row, claim);
     } catch (error) {
       await finishRun(deps, claim.id, 'failed', { error: messageOf(error) });
-      outcome = { status: 'failed', error: messageOf(error), reason: reasonOf(error) };
+      outcome = {
+        status: 'failed',
+        error: messageOf(error),
+        reason: reasonOf(error),
+      };
     }
     if (outcome.status === 'done') tick.booked += 1;
     else if (outcome.status === 'skipped') {
@@ -654,8 +696,26 @@ export async function runDepreciationJob(
       .update({ depr_entry_posting_status: 'failed' });
   }
   if (failed.size || skipped.length)
-    await notifyFailures(deps, owner, date, failed, skipped, settings.roleToNotifyOnDepreciationFailure);
+    await notifyFailures(
+      deps,
+      owner,
+      date,
+      failed,
+      skipped,
+      settings.roleToNotifyOnDepreciationFailure,
+    );
   return tick;
+}
+
+/** Where the failure notice leads: the card when one card is concerned, the runs of the job that failed when there are several. */
+function noticePath(
+  failed: ReadonlyMap<string, unknown>,
+  skipped: readonly DueRow[],
+): string {
+  const cards = new Set([...failed.keys(), ...skipped.map((row) => row.asset)]);
+  if (cards.size === 1)
+    return `/accounting/assets/${encodeURIComponent([...cards][0])}`;
+  return '/accounting/asset-depreciation-runs?status=failed';
 }
 
 /** `notify_depr_entry_posting_error` (depreciation.py:328): the role in Accounts Settings, the person of the company when none holds it. */
@@ -676,10 +736,12 @@ async function notifyFailures(
     if (!people.length) return;
     const connection = deps.database();
     const lines = [
-      ...[...failed.values()].flat().map(
-        ({ row, error }) =>
-          `${row.assetNumber ?? row.asset} ${row.scheduleDate}: ${error}`,
-      ),
+      ...[...failed.values()]
+        .flat()
+        .map(
+          ({ row, error }) =>
+            `${row.assetNumber ?? row.asset} ${row.scheduleDate}: ${error}`,
+        ),
       ...skipped.map(
         (row) =>
           `${row.assetNumber ?? row.asset} ${row.scheduleDate}: the period is closed or frozen, not booked`,
@@ -687,7 +749,9 @@ async function notifyFailures(
     ];
     const assets = [
       ...new Set([
-        ...[...failed.values()].flat().map(({ row }) => row.assetNumber ?? row.asset),
+        ...[...failed.values()]
+          .flat()
+          .map(({ row }) => row.assetNumber ?? row.asset),
         ...skipped.map((row) => row.assetNumber ?? row.asset),
       ]),
     ];
@@ -708,7 +772,8 @@ async function notifyFailures(
           assets: assets.slice(0, 20).join(', '),
           errors: lines.slice(0, 20).join('\n'),
         },
-        path: '/accounting/assets',
+        // One card failed: its page. Several: the runs list, filtered to the failed ones.
+        path: noticePath(failed, skipped),
       });
     }
   } catch (error) {
@@ -730,12 +795,21 @@ export async function bookByHand(
     readonly date?: string;
   },
 ): Promise<{
-  readonly booked: { rowId: string; journalEntry: string; scheduleDate: string }[];
+  readonly booked: {
+    rowId: string;
+    journalEntry: string;
+    scheduleDate: string;
+  }[];
   readonly skipped: number;
 }> {
   const connection = deps.database();
   const asset = await readAsset(connection, input.asset);
-  if (!asset) return refuse('ACCOUNTING_ASSET_SCHEDULE_NOT_FOUND', 'The asset does not exist.', 'asset');
+  if (!asset)
+    return refuse(
+      'ACCOUNTING_ASSET_SCHEDULE_NOT_FOUND',
+      'The asset does not exist.',
+      'asset',
+    );
   if (!asset.calculateDepreciation)
     refuse(
       'ACCOUNTING_ASSET_SCHEDULE_NOT_CALCULATED',
@@ -760,7 +834,11 @@ export async function bookByHand(
   if (input.financeBook !== undefined)
     rows = rows.filter((row) => row.financeBook === input.financeBook);
   if (input.rowId) rows = rows.filter((row) => row.rowId === input.rowId);
-  const booked: { rowId: string; journalEntry: string; scheduleDate: string }[] = [];
+  const booked: {
+    rowId: string;
+    journalEntry: string;
+    scheduleDate: string;
+  }[] = [];
   let skipped = 0;
   for (const row of rows) {
     const claim = await claimRun(deps, row, 'manual');
@@ -769,13 +847,22 @@ export async function bookByHand(
       continue;
     }
     try {
-      const entry = await makeEntry(deps, deps.asCaller, row, claim.journalEntry);
+      const entry = await makeEntry(
+        deps,
+        deps.asCaller,
+        row,
+        claim.journalEntry,
+      );
       await finishRun(deps, claim.id, 'done', { journalEntry: entry });
       const knex = await connection.client<Knex>();
       await knex(ASSET_COLLECTION_TABLE)
         .where({ id: row.asset })
         .update({ depr_entry_posting_status: 'successful' });
-      booked.push({ rowId: row.rowId, journalEntry: entry, scheduleDate: row.scheduleDate });
+      booked.push({
+        rowId: row.rowId,
+        journalEntry: entry,
+        scheduleDate: row.scheduleDate,
+      });
     } catch (error) {
       // The person is told why at once; the run goes back to free so the job (or the next click) tries it again.
       await finishRun(deps, claim.id, 'failed', { error: messageOf(error) });
@@ -784,4 +871,3 @@ export async function bookByHand(
   }
   return { booked, skipped };
 }
-

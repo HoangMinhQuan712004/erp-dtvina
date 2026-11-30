@@ -6,7 +6,6 @@ import { OrgUnitPicker } from '#components/org-unit-picker';
 
 import { UserPicker } from '../../settings/organization/user-picker.js';
 
-
 /**
  * A person of the application (a cell with `ref: user`: an asset's custodian, the giver and the receiver of a movement). Read, the
  * name only (never the id); editing, the shared search box over people, which keeps the name of whoever was just chosen.
@@ -67,7 +66,11 @@ export function PersonCell({
       id={id}
       label={label}
       source={source}
-      value={value ? [{ id: value, name: name || t('accounting.assetUi.person') }] : []}
+      value={
+        value
+          ? [{ id: value, name: name || t('accounting.assetUi.person') }]
+          : []
+      }
       placeholder={t('accounting.assetUi.pickPerson')}
       clearLabel={t('accounting.assetUi.clearPerson')}
       disabled={disabled}
@@ -114,7 +117,8 @@ export function UnitCell({
       clearable
       disabled={disabled}
       onChange={(next, option) => {
-        if (next && option) setPicked((held) => ({ ...held, [next]: option.title }));
+        if (next && option)
+          setPicked((held) => ({ ...held, [next]: option.title }));
         onChange(next ?? '');
       }}
     />

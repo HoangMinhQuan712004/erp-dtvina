@@ -2,6 +2,7 @@ import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   Banknote,
+  Boxes,
   FileDiff,
   Hand,
   HandCoins,
@@ -76,6 +77,8 @@ import {
   useRouteCan,
 } from '../../../routing/document-view-access.js';
 import { useCatalogLinks } from '../../catalogs/links.js';
+import { useAssetWrites } from '../assets/depreciation.js';
+import { rowsWithoutCard, useInvoiceCards } from '../assets/purchase-cards.js';
 import { useRoutePaths } from '../home/use-route-paths.js';
 import { PAYMENT_TYPE } from '../payments/kinds.js';
 import { today, withPseudo } from './draft.js';
@@ -85,7 +88,10 @@ import {
   creditCrossed,
   type CreditCheck,
 } from '#components/accounting-document/credit-check';
-import { BudgetNotices, useBudgetPreviewWarnings } from '#components/accounting-document/budget-notice';
+import {
+  BudgetNotices,
+  useBudgetPreviewWarnings,
+} from '#components/accounting-document/budget-notice';
 import { CreditStrip, DueDateStrip } from './notices.js';
 import {
   isDueBeyond,
@@ -487,6 +493,9 @@ function InvoiceRecord({
   // "Tạo" menu of ERPNext: the dunning (an overdue sales invoice) and the payment request (an invoice still owed).
   const canDun = useDocumentCan('dunning', 'create').can;
   const canAsk = useDocumentCan('paymentRequest', 'create').can;
+  // B20-3: "Tạo thẻ" makes the cards an approved purchase invoice should have made and has not (`makeAssets`).
+  const canMakeCards = useDocumentCan('asset', 'create').can;
+  const assetWrites = useAssetWrites();
   const canUnreconcile = useRouteCan({
     resource: { type: 'settings', id: 'accounting.reconciliation' },
     action: 'unreconcile',
@@ -628,7 +637,9 @@ function InvoiceRecord({
     if (wantsApprove && bundle && !isDraft) dropApprove();
   }, [wantsApprove, bundle, isDraft, dropApprove]);
   const previewBudget = useBudgetPreviewWarnings();
-  const [budgetNotes, setBudgetNotes] = useState<readonly ReactNode[] | null>([]);
+  const [budgetNotes, setBudgetNotes] = useState<readonly ReactNode[] | null>(
+    [],
+  );
   const gate: SubmitGate = {
     autoStart: wantsApprove && isDraft,
     onAutoStarted: dropApprove,
@@ -759,6 +770,43 @@ function InvoiceRecord({
     });
 
   const approved = status === 'approved';
+  // The rows that buy an asset and have no card: read only for an approved purchase invoice that has such a row.
+  const assetRows = (
+    description && bundle
+      ? (draftOf(description, bundle.record).lines.items ?? [])
+      : []
+  ).filter((row) => row.values.isFixedAsset === 'true');
+  const invoiceCards = useInvoiceCards(
+    id,
+    kind.key === 'purchase' && approved && assetRows.length > 0,
+  );
+  const cardless = invoiceCards.cards
+    ? rowsWithoutCard(assetRows, invoiceCards.cards)
+    : [];
+  const makeCards = async (): Promise<void> => {
+    try {
+      const made = await assetWrites.makeAssets(id);
+      toaster.show({
+        type: 'success',
+        title: t(
+          made.length
+            ? 'accounting.assetInvoice.cardsMade'
+            : 'accounting.assetInvoice.cardsNone',
+          { count: made.length },
+        ),
+      });
+      invoiceCards.reload();
+    } catch (error) {
+      const reason = (error as { reason?: string } | null)?.reason ?? '';
+      toaster.show({
+        type: 'error',
+        title:
+          reason && t(`docs.errors.${reason}`) !== `docs.errors.${reason}`
+            ? t(`docs.errors.${reason}`)
+            : t('accounting.assetInvoice.cardsFailed'),
+      });
+    }
+  };
   // B19: the "Lịch phân bổ" tab, for an invoice with a deferred row that was approved (the server reads rows with the switch on).
   const deferred = useDeferredSchedule(
     kind.type,
@@ -920,6 +968,13 @@ function InvoiceRecord({
               label: t('accountingPayment.menu.unreconcile'),
               icon: Unlink,
               onSelect: () => setUnreconciling(true),
+            });
+          if (kind.key === 'purchase' && canMakeCards && cardless.length > 0)
+            items.push({
+              key: 'makeAssets',
+              label: t('accounting.assetInvoice.makeCards'),
+              icon: Boxes,
+              onSelect: () => void makeCards(),
             });
           const owedNow = Number(record.outstandingAmount ?? 0) > 0;
           if (canAsk && owedNow && record.isReturn !== true)

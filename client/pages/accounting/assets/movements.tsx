@@ -185,7 +185,9 @@ export function ReceiptNotice({
   return (
     <Alert data-slot='asset-receipt-missing' className='items-start'>
       <TriangleAlert aria-hidden />
-      <AlertTitle>{t('accounting.assetScreen.receiptMissing.title')}</AlertTitle>
+      <AlertTitle>
+        {t('accounting.assetScreen.receiptMissing.title')}
+      </AlertTitle>
       <AlertDescription className='grid gap-2'>
         <span>{t('accounting.assetScreen.receiptMissing.text')}</span>
         {canCreate ? (

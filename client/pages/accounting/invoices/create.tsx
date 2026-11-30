@@ -38,6 +38,7 @@ import { useCatalogLinks } from '../../catalogs/links.js';
 import { catalogModule } from '../../catalogs/modules.js';
 import {
   draftFromOriginal,
+  draftWithCard,
   today,
   withPseudo,
   type InvoiceForm,
@@ -94,6 +95,8 @@ function CreateForm({
     const kept = new URLSearchParams(params);
     kept.delete('returnAgainst');
     kept.delete('form');
+    kept.delete('fromAsset');
+    kept.delete('sellQty');
     return kept.size ? `?${kept}` : '';
   });
   const links = useCatalogLinks(kind.module);
@@ -146,7 +149,17 @@ function CreateForm({
         }),
       )
     : undefined;
-  const start = against ? fromOriginal : fresh;
+  // B20-2: "Bán" on a card opens a sales invoice with the card in its first row (`?fromAsset=<id>&sellQty=<n>`).
+  const fromAsset = kind.key === 'sales' ? (params.get('fromAsset') ?? '') : '';
+  const card = useListData<{ data: Record<string, unknown> }>(
+    `documents/asset/records/${encodeURIComponent(fromAsset)}`,
+    { active: Boolean(fromAsset) },
+  );
+  const withCard =
+    fresh && card.data
+      ? draftWithCard(fresh, card.data.data, Number(params.get('sellQty')))
+      : undefined;
+  const start = against ? fromOriginal : fromAsset ? withCard : fresh;
   // What the form worked out or brought in on its own (the figures, the due date, the customer's details, an item's price)
   // moves the baseline too, so only what the person typed counts as "đã sửa".
   const [brought, setBrought] = useState<CatalogDraft>();

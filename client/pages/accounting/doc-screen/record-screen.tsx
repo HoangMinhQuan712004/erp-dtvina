@@ -126,8 +126,7 @@ function ScreenRecord({
   );
   const description = described.data?.data;
   const links = useCatalogLinks('accounting');
-  const listPath =
-    links.listPath(config.key) ?? `/accounting${config.path}`;
+  const listPath = links.listPath(config.key) ?? `/accounting${config.path}`;
   const listTo = `${listPath}${withoutRecordTab(search)}`;
   const problems = useFormProblems(description);
   const submission = useSubmission();
@@ -190,7 +189,8 @@ function ScreenRecord({
     description,
     draftOf,
     mayEdit: (page) =>
-      page.editable && (config.editable ? config.editable(page.bundle.record) : true),
+      page.editable &&
+      (config.editable ? config.editable(page.bundle.record) : true),
     edit: (page, next) => {
       if (!description) return;
       const record = page.bundle.record;
@@ -217,14 +217,16 @@ function ScreenRecord({
       width={DRAWER_WIDTH.invoice}
       icon={config.icon}
       list={{ label: t(config.titleKey), to: listTo }}
-      recordHref={(other) => `${listPath}/${encodeURIComponent(other)}${search}`}
+      recordHref={(other) =>
+        `${listPath}/${encodeURIComponent(other)}${search}`
+      }
       title={({ record }) =>
         textOf(record.number) ||
         textOf(record.title) ||
         textOf(record.name) ||
         t(config.titleKey)
       }
-      blocks={['quickActions', 'approval', 'owner', 'attachments']}
+      blocks={['quickActions', 'approval', 'related', 'owner', 'attachments']}
       comments
       fieldLabel={(name) => {
         const field = description
@@ -261,7 +263,9 @@ function ScreenRecord({
           : null
       }
       frame='document'
-      dirtyCount={description && edits ? countEdited(edits.base, edits.draft) : 0}
+      dirtyCount={
+        description && edits ? countEdited(edits.base, edits.draft) : 0
+      }
       dirty={dirty}
       onSave={save}
       onDiscard={() => setEdits(undefined)}

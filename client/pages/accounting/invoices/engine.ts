@@ -18,11 +18,7 @@ import { useListData } from '#hooks/use-list-data';
 
 import type { CatalogDraft, LineDraft } from '../../catalogs/form-model.js';
 import { NO_CONTEXT, recalculate, type CalcContext } from './calc.js';
-import {
-  deferredFromItem,
-  deferredSideOf,
-  endFromStart,
-} from './deferred.js';
+import { deferredFromItem, deferredSideOf, endFromStart } from './deferred.js';
 import { today } from './draft.js';
 import type { InvoiceKind } from './kinds.js';
 
@@ -449,6 +445,12 @@ export function useInvoiceEngine({
           draftRef.current.values.costCenter ||
           '';
         values.itemTaxTemplate = text(taxRow?.itemTaxTemplate);
+        // B20-3: the row follows the item's fixed-asset flag (`fetch_from item_code.is_fixed_asset`) and a purchase row takes the item's
+        // category; the card a sale row names stays (the picker offers only the cards of the row's item, the server refuses another).
+        const isAsset = found.isFixedAsset === true;
+        values.isFixedAsset = isAsset ? 'true' : '';
+        if (kind.key === 'purchase')
+          values.assetCategory = isAsset ? text(found.assetCategory) : '';
         Object.assign(values, deferredBrought(values));
         return { ...row, values };
       });
@@ -790,6 +792,16 @@ export function useInvoiceEngine({
   );
 
   const commit = useCallback((next: CatalogDraft) => finish(next), [finish]);
+
+  // B20-3: a row that starts with only its item (the sale of a card: `?fromAsset`) gets what the item brings, as picking it would.
+  const seededRef = useRef(false);
+  useEffect(() => {
+    if (seededRef.current || !onChange) return;
+    seededRef.current = true;
+    for (const row of rowsOf(draftRef.current, 'items'))
+      if (row.values.itemCode && !row.values.uom)
+        void fillItem(row.key, row.values.itemCode);
+  }, [fillItem, onChange]);
 
   return {
     change,

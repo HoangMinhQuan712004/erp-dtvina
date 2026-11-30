@@ -136,7 +136,11 @@ const PURCHASE_HAS_TERMS: Rule = {
  * `depends_on` of ERPNext's `conversion_rate` (transaction.js `set_dynamic_labels`: the field is shown only while the currency is not the
  * company's): the rate cell is there for a foreign currency invoice and absent for one in the company's currency.
  */
-const FOREIGN: Rule = { field: 'currency', oneOf: [COMPANY_CURRENCY], not: true };
+const FOREIGN: Rule = {
+  field: 'currency',
+  oneOf: [COMPANY_CURRENCY],
+  not: true,
+};
 
 /** The head of the sales invoice: the cells above the lines, one group each (accounting-ui.md 5, "Đầu hoá đơn"). */
 export const SALES_HEAD: CatalogConfig = {
@@ -219,10 +223,7 @@ export const PURCHASE_WRITE_OFF: CatalogConfig = {
   ...PURCHASE_HEAD,
   form: [
     {
-      rows: [
-        'writeOffAmount',
-        ['writeOffAccount', 'writeOffCostCenter'],
-      ],
+      rows: ['writeOffAmount', ['writeOffAccount', 'writeOffCostCenter']],
     },
   ],
   money: ['writeOffAmount'],
@@ -251,7 +252,10 @@ export const DISCOUNT_BLOCK: CatalogConfig = {
   money: ['discountAmount'],
   percent: ['additionalDiscountPercentage'],
   depends: {
-    isCashOrNonTradeDiscount: { field: 'applyDiscountOn', oneOf: ['grandTotal'] },
+    isCashOrNonTradeDiscount: {
+      field: 'applyDiscountOn',
+      oneOf: ['grandTotal'],
+    },
     // The account the discount is debited to: a cash or non-trade discount needs it (gl_composer.py:100); with discount accounting
     // on (Accounts Settings) it books the whole invoice's discount as well, so the cell is there too.
     additionalDiscountAccount: [
@@ -260,7 +264,10 @@ export const DISCOUNT_BLOCK: CatalogConfig = {
     ],
   },
   mandatory: {
-    additionalDiscountAccount: { field: 'isCashOrNonTradeDiscount', filled: true },
+    additionalDiscountAccount: {
+      field: 'isCashOrNonTradeDiscount',
+      filled: true,
+    },
   },
   readOnlyWhen: {},
 };
@@ -269,7 +276,13 @@ export const DISCOUNT_BLOCK: CatalogConfig = {
 export const SALES_ACCOUNTING: CatalogConfig = {
   ...SALES_HEAD,
   form: [
-    { rows: [['debitTo', 'costCenter'], 'useCompanyRoundoffCostCenter', 'remarks'] },
+    {
+      rows: [
+        ['debitTo', 'costCenter'],
+        'useCompanyRoundoffCostCenter',
+        'remarks',
+      ],
+    },
   ],
   money: [],
   depends: {},
@@ -281,7 +294,13 @@ export const PURCHASE_ACCOUNTING: CatalogConfig = {
   ...SALES_ACCOUNTING,
   key: 'purchaseInvoice' as unknown as CatalogKey,
   form: [
-    { rows: [['creditTo', 'costCenter'], 'useCompanyRoundoffCostCenter', 'remarks'] },
+    {
+      rows: [
+        ['creditTo', 'costCenter'],
+        'useCompanyRoundoffCostCenter',
+        'remarks',
+      ],
+    },
   ],
   mandatory: { creditTo: { field: 'postingDate' } },
 };
@@ -289,7 +308,14 @@ export const PURCHASE_ACCOUNTING: CatalogConfig = {
 /** The "Thông tin thêm" group: what is typed (the customer's order number) beside what is copied from the party. */
 export const SALES_MORE: CatalogConfig = {
   ...SALES_HEAD,
-  form: [{ rows: [['poNo', 'poDate'], ['territory', 'sellingPriceList']] }],
+  form: [
+    {
+      rows: [
+        ['poNo', 'poDate'],
+        ['territory', 'sellingPriceList'],
+      ],
+    },
+  ],
   depends: {},
   mandatory: {},
   readOnlyWhen: {},
@@ -339,7 +365,11 @@ export const TERMS_BLOCK: Record<InvoiceKindKey, CatalogConfig> = {
 export const ADVANCE_BLOCK: Record<InvoiceKindKey, CatalogConfig> = {
   sales: {
     ...SALES_HEAD,
-    form: [{ rows: ['allocateAdvancesAutomatically', 'onlyIncludeAllocatedPayments'] }],
+    form: [
+      {
+        rows: ['allocateAdvancesAutomatically', 'onlyIncludeAllocatedPayments'],
+      },
+    ],
     depends: {
       onlyIncludeAllocatedPayments: {
         field: 'allocateAdvancesAutomatically',
@@ -351,7 +381,11 @@ export const ADVANCE_BLOCK: Record<InvoiceKindKey, CatalogConfig> = {
   },
   purchase: {
     ...PURCHASE_HEAD,
-    form: [{ rows: ['allocateAdvancesAutomatically', 'onlyIncludeAllocatedPayments'] }],
+    form: [
+      {
+        rows: ['allocateAdvancesAutomatically', 'onlyIncludeAllocatedPayments'],
+      },
+    ],
     depends: {
       onlyIncludeAllocatedPayments: {
         field: 'allocateAdvancesAutomatically',
@@ -370,7 +404,15 @@ export const ADVANCE_BLOCK: Record<InvoiceKindKey, CatalogConfig> = {
 export function checkConfigOf(kind: InvoiceKind): CatalogConfig {
   const blocks: CatalogConfig[] =
     kind.key === 'sales'
-      ? [SALES_HEAD, SALES_ACCOUNTING, SALES_MORE, DISCOUNT_BLOCK, TAX_BLOCK.sales, TERMS_BLOCK.sales, ADVANCE_BLOCK.sales]
+      ? [
+          SALES_HEAD,
+          SALES_ACCOUNTING,
+          SALES_MORE,
+          DISCOUNT_BLOCK,
+          TAX_BLOCK.sales,
+          TERMS_BLOCK.sales,
+          ADVANCE_BLOCK.sales,
+        ]
       : [
           PURCHASE_HEAD,
           PURCHASE_PAID,
@@ -404,8 +446,12 @@ export function checkConfigOf(kind: InvoiceKind): CatalogConfig {
   };
 }
 
-export const hasSchedule = (kind: InvoiceKind, values: Record<string, string>): boolean =>
-  values.isReturn !== 'true' && !(kind.key === 'purchase' && values.isPaid === 'true');
+export const hasSchedule = (
+  kind: InvoiceKind,
+  values: Record<string, string>,
+): boolean =>
+  values.isReturn !== 'true' &&
+  !(kind.key === 'purchase' && values.isPaid === 'true');
 
 // ---- Line tables ---------------------------------------------------------------------------------------------------------
 
@@ -414,8 +460,10 @@ const percent = () => 'percent' as const;
 
 /** The rules of the item rows (`depends_on` of Sales and Purchase Invoice Item). */
 export function itemRules(kind: InvoiceKind): LineRules {
-  const deferred = kind.key === 'sales' ? 'enableDeferredRevenue' : 'enableDeferredExpense';
-  const deferredAccount = kind.key === 'sales' ? 'deferredRevenueAccount' : 'deferredExpenseAccount';
+  const deferred =
+    kind.key === 'sales' ? 'enableDeferredRevenue' : 'enableDeferredExpense';
+  const deferredAccount =
+    kind.key === 'sales' ? 'deferredRevenueAccount' : 'deferredExpenseAccount';
   const switchedOn: Rule = { field: deferred, filled: true };
   return {
     depends: {
@@ -424,6 +472,11 @@ export function itemRules(kind: InvoiceKind): LineRules {
       serviceStartDate: switchedOn,
       serviceEndDate: switchedOn,
       serviceStopDate: switchedOn,
+      // B20-3: purchase_invoice_item.json `asset_location`, `asset_category` `depends_on: is_fixed_asset`; the sale row's card is asked only
+      // of a row of a fixed-asset item (ERPNext shows it on every row, but the server only reads it where the item is one).
+      assetLocation: { field: 'isFixedAsset', filled: true },
+      assetCategory: { field: 'isFixedAsset', filled: true },
+      asset: { field: 'isFixedAsset', filled: true },
       stockUom: { field: 'uomDiffers', filled: true },
       conversionFactor: { field: 'uomDiffers', filled: true },
       stockQty: { field: 'uomDiffers', filled: true },
@@ -474,6 +527,10 @@ export function itemRules(kind: InvoiceKind): LineRules {
         : { qty: {} }),
     },
     readOnly: {
+      // `read_only: 1` in purchase_invoice_item.json and sales_invoice_item.json.
+      assetCategory: {},
+      assetGrossValue: {},
+      assetValueAfterDepreciation: {},
       stockUom: {},
       stockQty: {},
       stockUomRate: {},
@@ -557,7 +614,13 @@ export const ADVANCE_RULES: LineRules = {
 };
 
 export const ITEM_WISE_RULES: LineRules = {
-  readOnly: { itemRow: {}, taxRow: {}, rate: {}, amount: {}, taxableAmount: {} },
+  readOnly: {
+    itemRow: {},
+    taxRow: {},
+    rate: {},
+    amount: {},
+    taxableAmount: {},
+  },
 };
 
 const sumOf = (rows: readonly LineDraft[], field: string): number =>
@@ -714,8 +777,20 @@ export function itemsSpec(
       { fields: ['netRate'], unit: money },
       { fields: ['netAmount'], unit: money },
       { fields: ['distributedDiscountAmount'], unit: money },
-      { fields: [kind.key === 'sales' ? 'enableDeferredRevenue' : 'enableDeferredExpense'] },
-      { fields: [kind.key === 'sales' ? 'deferredRevenueAccount' : 'deferredExpenseAccount'] },
+      {
+        fields: [
+          kind.key === 'sales'
+            ? 'enableDeferredRevenue'
+            : 'enableDeferredExpense',
+        ],
+      },
+      {
+        fields: [
+          kind.key === 'sales'
+            ? 'deferredRevenueAccount'
+            : 'deferredExpenseAccount',
+        ],
+      },
       { fields: ['serviceStartDate'] },
       { fields: ['serviceEndDate'] },
       { fields: ['serviceStopDate'] },
@@ -846,7 +921,10 @@ export const SCHEDULE_SPEC: LinesSpec = {
       },
     ],
   },
-  newLine: { discountType: 'percentage', discountValidityBasedOn: 'daysAfterInvoiceDate' },
+  newLine: {
+    discountType: 'percentage',
+    discountValidityBasedOn: 'daysAfterInvoiceDate',
+  },
   cells: [
     { fields: ['paymentTerm'], width: 'minmax(0,1fr)', need: 11, drop: 1 },
     { fields: ['dueDate'], width: '11rem', need: 11, main: true },

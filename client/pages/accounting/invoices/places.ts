@@ -235,6 +235,8 @@ export const ROW_PLACES: Readonly<{
       ['serviceStartDate', 'f'],
       ['serviceEndDate', 'f'],
       ['serviceStopDate', 'f'],
+      // B20-3 (sales_invoice_item.json `asset`): the card this row sells, for a row of a fixed-asset item.
+      ['asset', 'f'],
     ],
     stripDiff: [
       ['stockUom', 'd'],
@@ -246,12 +248,17 @@ export const ROW_PLACES: Readonly<{
       ['itemGroup', 'd'],
       ['stockUomRate', 'd'],
       ['distributedDiscountAmount', 'd'],
+      // What the card was worth when it was sold (`asset_gross_value`, `asset_value_after_depreciation`: hidden read-only in ERPNext).
+      ['assetGrossValue', 'd'],
+      ['assetValueAfterDepreciation', 'd'],
     ],
     system: [
       ['itemTaxRate', 's'],
       ['salesInvoiceItem', 's'],
-      // ERPNext shows it only `depends_on: asset`; erp2 has no assets, so the column is carried and never drawn.
+      // The card's book; the card itself keeps its books, so the row never draws it.
       ['financeBook', 's'],
+      // Hidden and read-only in ERPNext: the item's flag, which the server also sets.
+      ['isFixedAsset', 's'],
     ],
   },
   purchaseItems: {
@@ -279,6 +286,9 @@ export const ROW_PLACES: Readonly<{
       ['serviceStartDate', 'f'],
       ['serviceEndDate', 'f'],
       ['serviceStopDate', 'f'],
+      // B20-3 (purchase_invoice_item.json): where the card made from the row will stand, and the category it takes from the item.
+      ['assetLocation', 'f'],
+      ['assetCategory', 'f'],
     ],
     stripDiff: [
       ['stockUom', 'd'],
@@ -294,8 +304,9 @@ export const ROW_PLACES: Readonly<{
     system: [
       ['itemTaxRate', 's'],
       ['purchaseInvoiceItem', 's'],
-      // As on the sales row: ERPNext's `depends_on: asset`; erp2 has no assets.
+      // As on the sales row.
       ['financeBook', 's'],
+      ['isFixedAsset', 's'],
     ],
   },
   salesTaxes: {

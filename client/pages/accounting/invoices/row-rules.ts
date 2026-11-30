@@ -20,6 +20,8 @@ const ITEM_MONEY = new Set([
   'amount',
   'distributedDiscountAmount',
   'stockUomRate',
+  'assetGrossValue',
+  'assetValueAfterDepreciation',
 ]);
 
 /** The unit a line cell is typed or read in; `undefined` for text, links and choices. */
@@ -102,6 +104,8 @@ export function itemDiffShown(
     case 'stockUomRate':
       return amountOf(value) !== 0 && !same(value, values.rate);
     case 'distributedDiscountAmount':
+    case 'assetGrossValue':
+    case 'assetValueAfterDepreciation':
       return amountOf(value) !== 0;
     default:
       return true;

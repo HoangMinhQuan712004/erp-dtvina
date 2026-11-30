@@ -106,3 +106,36 @@ export function draftFromOriginal(
   return result.draft;
 }
 
+/**
+ * The sales invoice the "Bán" button of a card opens (asset.py `make_sales_invoice`, with the quantity of `sell_asset`): one row of the
+ * card's item with the card, the quantity to sell and what the card is worth now. Everything else (name, unit, account, price) comes
+ * from the item the way picking it does (`useInvoiceEngine` fills a row that has only its item), and the person types the price.
+ */
+export function draftWithCard(
+  base: CatalogDraft,
+  card: Readonly<Record<string, unknown>>,
+  quantity: number,
+): CatalogDraft {
+  const text = (value: unknown): string =>
+    typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+  const count = Number.isFinite(quantity) && quantity > 0 ? quantity : 1;
+  return {
+    ...base,
+    lines: {
+      ...base.lines,
+      items: [
+        {
+          key: `card-${text(card.id)}`,
+          values: {
+            itemCode: text(card.itemCode),
+            qty: String(count),
+            isFixedAsset: 'true',
+            asset: text(card.id),
+            assetGrossValue: text(card.totalAssetCost),
+            assetValueAfterDepreciation: text(card.valueAfterDepreciation),
+          },
+        },
+      ],
+    },
+  };
+}

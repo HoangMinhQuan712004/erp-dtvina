@@ -112,6 +112,15 @@ export type { DocumentErrorReason, DocumentLineInput, DocumentLinesInput };
 /** What a person may see of one information group (data-scope.md: Ẩn, Xem, Xem và sửa). */
 export type GroupLevel = 'hidden' | 'view' | 'edit';
 
+/** What `DocumentService.useRelated` asks: the documents above and below one record, by type and id. */
+export type RelatedHook = (
+  connection: DatabaseConnection,
+  id: string,
+) => Promise<{
+  readonly ancestors?: readonly { type: string; id: string }[];
+  readonly descendants?: readonly { type: string; id: string }[];
+}>;
+
 /** What `DocumentService.useBeforeApproval` runs; the function it returns undoes its work. */
 export type BeforeApprovalHook = (
   caller: DocumentCaller,
@@ -153,7 +162,9 @@ export interface DocumentSaveCheck {
     readonly tx: DatabaseConnection;
     readonly type: DocumentType;
     readonly caller: DocumentCaller;
-    readonly lines: Readonly<Record<string, readonly Record<string, unknown>[]>>;
+    readonly lines: Readonly<
+      Record<string, readonly Record<string, unknown>[]>
+    >;
     readonly prepared: unknown;
   }) => Promise<void>;
 }
@@ -537,6 +548,22 @@ export class DocumentService {
   }
 
   private readonly beforeApprovals = new Map<string, BeforeApprovalHook[]>();
+  private readonly relatedHooks = new Map<string, RelatedHook[]>();
+
+  /**
+   * Documents a type shows under "Liên quan" without them being in the document chain (the fixed-asset card: the invoice that bought
+   * it, the one that sold it, its depreciation entries and its scrap entry are linked by a field, not by a chain link). They are shown
+   * only: they never count towards "a document below is not cancelled", so they do not block Huỷ. Returns the removal.
+   */
+  useRelated(typeKey: string, hook: RelatedHook): () => void {
+    const list = this.relatedHooks.get(typeKey) ?? [];
+    list.push(hook);
+    this.relatedHooks.set(typeKey, list);
+    return () => {
+      const at = list.indexOf(hook);
+      if (at >= 0) list.splice(at, 1);
+    };
+  }
 
   /**
    * Runs `hook` before the step "Gửi duyệt" of a document of `typeKey` when that step approves it at once (no approval flow in the
@@ -600,7 +627,13 @@ export class DocumentService {
     record: Readonly<Record<string, unknown>>,
   ): Promise<void> {
     for (const check of this.saveChecks)
-      await check.run({ tx, type, caller, record, prepared: prepared.get(check) });
+      await check.run({
+        tx,
+        type,
+        caller,
+        record,
+        prepared: prepared.get(check),
+      });
   }
 
   /** The line rows of a save, handed to the checks that look at them (`DocumentSaveCheck.lines`). */
@@ -613,7 +646,13 @@ export class DocumentService {
   ): Promise<void> {
     if (!lines) return;
     for (const check of this.saveChecks)
-      await check.lines?.({ tx, type, caller, lines, prepared: prepared.get(check) });
+      await check.lines?.({
+        tx,
+        type,
+        caller,
+        lines,
+        prepared: prepared.get(check),
+      });
   }
 
   /** What a type's rules read before the transaction (see `DocumentRules.prepare`). */
@@ -2471,7 +2510,11 @@ export class DocumentService {
         count: Math.min(found, TOTAL_CAP),
       });
     }
-    return { count: Math.min(count, TOTAL_CAP), capped: count > TOTAL_CAP, usages };
+    return {
+      count: Math.min(count, TOTAL_CAP),
+      capped: count > TOTAL_CAP,
+      usages,
+    };
   }
 
   /** Refuses to delete a catalog record any record or line names, saying how many places do. */
@@ -3128,7 +3171,15 @@ export class DocumentService {
           !isStatus(before.status, EDITABLE_STATUSES)
         ) {
           if (type.afterApproval && before.status === 'approved')
-            return this.updateApproved(tx, caller, type, id, before, values, lines);
+            return this.updateApproved(
+              tx,
+              caller,
+              type,
+              id,
+              before,
+              values,
+              lines,
+            );
           throw new DocumentError(
             'NOT_EDITABLE',
             'Only a draft or returned document can be edited.',
@@ -3280,11 +3331,14 @@ export class DocumentService {
       );
     const same = (a: unknown, b: unknown): boolean =>
       (a ?? null) === (b ?? null) ||
-      (a instanceof Date && String(b).slice(0, 10) === a.toISOString().slice(0, 10));
+      (a instanceof Date &&
+        String(b).slice(0, 10) === a.toISOString().slice(0, 10));
     const changed: string[] = Object.keys(values).filter(
       (name) => !same(before[name], values[name]),
     );
-    await this.assertCatalogRefs(tx, type, values, undefined, { values: before });
+    await this.assertCatalogRefs(tx, type, values, undefined, {
+      values: before,
+    });
     const patches: {
       readonly collection: string;
       readonly rowId: string;
@@ -3345,7 +3399,12 @@ export class DocumentService {
           }
         }
         if (Object.keys(set).length)
-          patches.push({ collection: definition.collection, rowId, set, before: current });
+          patches.push({
+            collection: definition.collection,
+            rowId,
+            set,
+            before: current,
+          });
       }
     }
     if (!changed.length) return this.stripInternal({ ...before });
@@ -3383,9 +3442,14 @@ export class DocumentService {
       action: 'record.update',
       objectType: type.key,
       objectId: id,
-      objectLabel: typeof before.number === 'string' ? before.number : undefined,
+      objectLabel:
+        typeof before.number === 'string' ? before.number : undefined,
       changes: {
-        fields: diffFields(before, { ...before, ...values }, Object.keys(values)),
+        fields: diffFields(
+          before,
+          { ...before, ...values },
+          Object.keys(values),
+        ),
         details: { afterApproval: [...new Set(changed)] },
       },
     });
@@ -4010,8 +4074,35 @@ export class DocumentService {
         depth: row.depth,
       })),
     );
+    // Linked by a field, not by the chain (`useRelated`): shown beside the chain's, after it, and never counted for Huỷ.
+    const extraUp: { key: string; depth: number }[] = [];
+    const extraDown: { key: string; depth: number }[] = [];
+    for (const hook of this.relatedHooks.get(type.key) ?? []) {
+      const found = await hook(connection, id);
+      const add = (
+        into: { key: string; depth: number }[],
+        from: readonly { type: string; id: string }[] | undefined,
+        chain: readonly { key: string }[],
+      ): void => {
+        for (const item of from ?? []) {
+          const itemKey = docKey(item.type, item.id);
+          if (
+            !into.some((row) => row.key === itemKey) &&
+            !chain.some((row) => row.key === itemKey)
+          )
+            into.push({ key: itemKey, depth: 1 });
+        }
+      };
+      add(extraUp, found.ancestors, up);
+      add(extraDown, found.descendants, down);
+    }
     const truncated = up.length > RELATED_CAP || down.length > RELATED_CAP;
-    const shown = [...up.slice(0, RELATED_CAP), ...down.slice(0, RELATED_CAP)];
+    const shown = [
+      ...up.slice(0, RELATED_CAP),
+      ...down.slice(0, RELATED_CAP),
+      ...extraUp,
+      ...extraDown,
+    ];
     const entries = await this.chain.entries(
       connection,
       shown.map((row) => row.key),
@@ -4046,8 +4137,8 @@ export class DocumentService {
       };
     };
     return {
-      ancestors: up.slice(0, RELATED_CAP).map(item),
-      descendants: down.slice(0, RELATED_CAP).map(item),
+      ancestors: [...up.slice(0, RELATED_CAP), ...extraUp].map(item),
+      descendants: [...down.slice(0, RELATED_CAP), ...extraDown].map(item),
       truncated,
       // Whatever the person may open: the same fact Huỷ answers with HAS_EFFECTIVE_DESCENDANTS. Past the cap, assumed.
       effectiveBelow:

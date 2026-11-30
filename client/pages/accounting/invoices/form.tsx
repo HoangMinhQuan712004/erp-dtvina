@@ -517,6 +517,10 @@ export function InvoiceForm({
         ? ['discountAccount']
         : []),
     ].filter((name) => itemHolds(row, name));
+    // B20-3: where the card of a purchase row will stand and its category; the card a sale row sells.
+    const assetNames = (
+      kind.key === 'sales' ? ['asset'] : ['assetLocation', 'assetCategory']
+    ).filter((name) => itemHolds(row, name));
     // The deferred section: the switch, then (only while it is on, `depends_on`) the holding account and the service dates.
     const deferred =
       kind.key === 'sales'
@@ -538,6 +542,9 @@ export function InvoiceForm({
       'itemGroup',
       'stockUomRate',
       'distributedDiscountAmount',
+      ...(kind.key === 'sales'
+        ? ['assetGrossValue', 'assetValueAfterDepreciation']
+        : []),
     ];
     return (
       <>
@@ -552,6 +559,12 @@ export function InvoiceForm({
         {deferredNames.map((name) =>
           kit.stripCell('items', row, name, index, {
             span: name === deferred[1] ? 2 : 1,
+          }),
+        )}
+        {assetNames.map((name) =>
+          kit.stripCell('items', row, name, index, {
+            span: name === 'assetCategory' ? 1 : 2,
+            readOnly: name === 'assetCategory',
           }),
         )}
         {dimensionStrip('items', row, index)}
@@ -1563,20 +1576,31 @@ function ItemDiffs({
   const unknown = shown.flatMap((name) => {
     const field = kit.lineField('items', name);
     const value = row.values[name] ?? '';
-    return field?.type === 'catalog' && field.catalog && value && !refs?.[field.catalog]?.[value]
+    return field?.type === 'catalog' &&
+      field.catalog &&
+      value &&
+      !refs?.[field.catalog]?.[value]
       ? [{ type: field.catalog, id: value }]
       : [];
   });
   const found = useRecordTexts(unknown);
   const named: CatalogRefs = Object.fromEntries(
-    [...new Set([...Object.keys(refs ?? {}), ...unknown.map((item) => item.type)])].map((type) => [
+    [
+      ...new Set([
+        ...Object.keys(refs ?? {}),
+        ...unknown.map((item) => item.type),
+      ]),
+    ].map((type) => [
       type,
       {
         ...(refs?.[type] ?? {}),
         ...Object.fromEntries(
           unknown
             .filter((item) => item.type === type)
-            .map((item) => [item.id, { name: found.get(`${type}:${item.id}`) ?? '' }]),
+            .map((item) => [
+              item.id,
+              { name: found.get(`${type}:${item.id}`) ?? '' },
+            ]),
         ),
       },
     ]),

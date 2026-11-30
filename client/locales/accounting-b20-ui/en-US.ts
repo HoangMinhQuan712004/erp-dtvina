@@ -235,3 +235,22 @@ export const assetShiftScreen = {
   save: 'Save draft',
   saveApprove: 'Save and approve',
 };
+
+/** The fixed-asset cells of an invoice row (`accounting.invoice.fields`). */
+export const invoiceFields = {
+  isFixedAsset: 'Fixed asset',
+  assetLocation: 'Asset location',
+  assetCategory: 'Asset category',
+  asset: 'Asset card',
+  assetGrossValue: 'Gross value of the card',
+  assetValueAfterDepreciation: 'Value of the card after depreciation',
+};
+
+/** What an approved purchase invoice says of the cards it makes (the "Make cards" action). */
+export const assetInvoice = {
+  makeCards: 'Make asset cards',
+  cardsMade_one: '{{count}} asset card made',
+  cardsMade_other: '{{count}} asset cards made',
+  cardsNone: 'Every row already has its asset card.',
+  cardsFailed: 'The asset cards could not be made.',
+};
