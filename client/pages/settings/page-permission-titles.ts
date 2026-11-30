@@ -49,6 +49,9 @@ export const pagePermissionTitles: PagePermissionTitles = {
   // The add form and drawer of Chạy phân bổ share their list's grant.
   accountingProcessDeferredNew: 'accounting.processDeferred.title',
   accountingProcessDeferredRecord: 'accounting.processDeferred.title',
+  // The add form and drawer of Chạy thuê bao share their list's grant.
+  accountingProcessSubscriptionsNew: 'accounting.processSubscription.title',
+  accountingProcessSubscriptionsRecord: 'accounting.processSubscription.title',
   accountingBankGuaranteesNew: 'accounting.bankGuarantee.title',
   accountingBankGuaranteesRecord: 'accounting.bankGuarantee.title',
   accountingBudgetsNew: 'accounting.budget.title',

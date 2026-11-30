@@ -1,24 +1,48 @@
-import type { AppClientRouteDefinition } from '@nocobase/app-client/plugins';
-import { History } from 'lucide-react';
+import { createElement } from 'react';
 
-const title = 'accounting.recurring.runs.title';
+import { screenRoute } from '../doc-screen/routes.js';
+import {
+  PROCESS_SUBSCRIPTION_COLUMNS,
+  PROCESS_SUBSCRIPTION_COMMON,
+  PROCESS_SUBSCRIPTION_STATIC,
+} from './process-config.js';
 
 /**
- * "Nhật ký chạy thuê bao" in the module's automation group: the run log of the subscription job. The grant is the
- * subscription type's view, as the log route of the server needs (`GET /accounting/subscriptions/runs`).
+ * "Chạy thuê bao" in the module's automation group: the Process Subscription document (list, add form, record drawer), as ERPNext
+ * has it; the daily job makes one and approves it.
  */
-export const SUBSCRIPTION_RUNS_ROUTE: AppClientRouteDefinition = {
-  name: 'accountingSubscriptionRuns',
-  path: 'subscription-runs',
-  auth: 'required',
-  authz: {
-    resource: { type: 'composite', id: 'doc.subscription' },
-    action: 'view',
-  },
-  navigation: { title, icon: History },
-  breadcrumb: { title },
-  componentLoader: () =>
-    import('./subscription-runs-page.js').then((page) => ({
-      default: page.SubscriptionRunsPage,
+export const PROCESS_SUBSCRIPTION_ROUTE = screenRoute(
+  PROCESS_SUBSCRIPTION_STATIC,
+  () =>
+    Promise.all([
+      import('../doc-screen/list-page.js'),
+      import('./process-screen.js'),
+    ]).then(([page, screens]) => ({
+      default: () =>
+        createElement(page.ScreenListPage, {
+          config: screens.PROCESS_SUBSCRIPTION_SCREEN,
+          columns: PROCESS_SUBSCRIPTION_COLUMNS,
+          common: PROCESS_SUBSCRIPTION_COMMON,
+        }),
     })),
-};
+  () =>
+    Promise.all([
+      import('../doc-screen/record-screen.js'),
+      import('./process-screen.js'),
+    ]).then(([page, screens]) => ({
+      default: () =>
+        createElement(page.DocRecordScreen, {
+          config: screens.PROCESS_SUBSCRIPTION_SCREEN,
+        }),
+    })),
+  () =>
+    Promise.all([
+      import('../doc-screen/create-screen.js'),
+      import('./process-screen.js'),
+    ]).then(([page, screens]) => ({
+      default: () =>
+        createElement(page.DocCreateScreen, {
+          config: screens.PROCESS_SUBSCRIPTION_SCREEN,
+        }),
+    })),
+);

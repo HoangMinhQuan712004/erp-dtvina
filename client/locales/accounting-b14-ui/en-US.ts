@@ -146,29 +146,4 @@ export const recurring = {
     invoicesEmptyText:
       "The subscription's invoices show here once a period is due.",
   },
-  runs: {
-    title: 'Subscription runs',
-    description:
-      'Each time the system scans subscriptions to make invoices: hourly on its own or by "Run all".',
-    runAll: 'Run all',
-    done: 'Looked at {{processed}} subscriptions, made {{invoices}} invoices',
-    doneFailed: '{{count}} subscriptions failed',
-    failed: 'Could not run.',
-    trigger: {
-      daily: 'Automatic',
-      manual: 'Manual',
-    },
-    startedAt: 'Started',
-    how: 'How',
-    processed: 'Subscriptions looked at',
-    invoicesMade: 'Invoices made',
-    result: 'Result',
-    error: 'Error',
-    ok: 'Succeeded',
-    failedCount: '{{count}} failed',
-    summary:
-      'looked at {{processed}} subscriptions, made {{invoices}} invoices',
-    emptyTitle: 'No runs yet',
-    emptyText: 'Subscription scans show here.',
-  },
 };

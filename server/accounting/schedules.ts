@@ -50,8 +50,9 @@ export function autoRepeatScheduleJob(
 }
 
 /**
- * The subscription (B14): `process_all`, once a day at midnight as ERPNext's `daily_long` event (`create_subscription_process`,
- * hooks.py:570; frappe CRON_MAP "0 0 * * *"); a subscription is held by a lease while it is worked on.
+ * The subscription (B14): `create_subscription_process`, once a day at midnight as ERPNext's `daily_long` event (hooks.py:570;
+ * frappe CRON_MAP "0 0 * * *"): a Process Subscription dated today, approved, which runs every subscription; a subscription is held
+ * by a lease while it is worked on.
  */
 export function subscriptionScheduleJob(
   service: () => SubscriptionService,
@@ -61,7 +62,7 @@ export function subscriptionScheduleJob(
     options: { cron: '0 0 * * *', tz: NUMBERING_TIME_ZONE },
     payload: {},
     execute: async () => {
-      await service().processAll();
+      await service().createDailyProcess();
     },
   };
 }

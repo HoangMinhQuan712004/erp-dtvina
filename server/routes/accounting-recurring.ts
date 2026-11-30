@@ -309,32 +309,6 @@ export const accountingRecurringRoutes: AppApiRouteContribution<Application> =
       },
     );
 
-    router.post(
-      '/accounting/subscriptions/process',
-      auth.required(),
-      authz.middleware(),
-      describeRoute({
-        tags,
-        summary: 'Process every subscription now',
-        description:
-          '`process_all` as a person asks for it (the job also runs every hour): every subscription that is not cancelled, one at a time. Answers the counts, which are also written to the run log. Needs update of the subscription type.',
-        operationId: 'processSubscriptions',
-        responses: {
-          '200': dataResponse(
-            z.object({ processed: z.number(), invoicesMade: z.number(), failed: z.number(), busy: z.number() }),
-          ),
-          ...errors,
-        },
-      }),
-      async (context) => {
-        await may(context, 'subscription', 'update');
-        const data = await translate(() =>
-          subscriptions().processAll(undefined, 'manual', callerOf(context).userId),
-        );
-        return context.json({ data });
-      },
-    );
-
     /**
      * The invoices of a subscription the caller may see (their own scope on the invoice type): the rows the "Hoá đơn" tab lists and the
      * heatmap colours. An empty list when the caller has no view of the invoice type.
@@ -385,30 +359,6 @@ export const accountingRecurringRoutes: AppApiRouteContribution<Application> =
         }
       return rows;
     };
-
-    router.get(
-      '/accounting/subscriptions/runs',
-      auth.required(),
-      authz.middleware(),
-      describeRoute({
-        tags,
-        summary: 'The run log of the subscription job',
-        description:
-          'The latest 100 runs of the job and of "Process every subscription": how many subscriptions it worked on, invoices it made, failures and the error text. Newest first. Needs view of the subscription type.',
-        operationId: 'subscriptionRuns',
-        responses: { '200': dataResponse(z.array(Row)), ...errors },
-      }),
-      async (context) => {
-        await may(context, 'subscription', 'view');
-        const rows = await connection()
-          .query.selectFrom('processSubscriptions')
-          .selectAll()
-          .orderBy('startedAt', 'desc')
-          .limit(100)
-          .execute<Record<string, unknown>>();
-        return context.json({ data: rows });
-      },
-    );
 
     router.get(
       '/accounting/subscriptions/:id/invoices',

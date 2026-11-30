@@ -11,6 +11,7 @@ import type { DocumentCaller, DocumentService } from '../documents/service.js';
 import { addDays, addToDate } from './date-math.js';
 import { AccountingError } from './errors.js';
 import { todayOf } from './invoice-build.js';
+import { PROCESS_SUBSCRIPTION } from './process-subscription.js';
 import { dateText, flag, text } from './records.js';
 import {
   cycleData,
@@ -111,32 +112,25 @@ export class SubscriptionService {
   // -------------------------------------------------------------------------------------------------------------------
   // The job
 
-  /** `process_all`: every subscription that is not cancelled, in batches, one at a time, each under its own lease. */
+  /**
+   * `process_all` as a Process Subscription runs it (`process_all_subscription`, process_subscription.py:31-45): the subscriptions that
+   * are not cancelled, or the one named, in batches, one at a time, each under its own lease. Nothing is logged: the document is the
+   * record of the run, and a subscription that failed is logged by the logger (ERPNext's error log).
+   */
   async processAll(
     today = this.today(),
-    trigger: 'daily' | 'manual' = 'daily',
-    userId: string | null = null,
+    subscription: string | null = null,
   ): Promise<ProcessResult> {
-    const logId = randomUUID();
-    await this.connection.query
-      .insertInto('processSubscriptions')
-      .values({
-        id: logId,
-        postingDate: today,
-        trigger,
-        createdById: userId,
-        startedAt: this.now(),
-      })
-      .execute();
     const total = { processed: 0, invoicesMade: 0, failed: 0, busy: 0 };
-    const errors: string[] = [];
     let after = '';
     for (;;) {
-      const batch = await this.connection.query
+      let query = this.connection.query
         .selectFrom('subscriptions')
         .select(['id'])
         .where('subscriptionStatus', '!=', 'cancelled')
-        .where('id', '>', after)
+        .where('id', '>', after);
+      if (subscription !== null) query = query.where('id', '=', subscription);
+      const batch = await query
         .orderBy('id')
         .limit(SWEEP_BATCH)
         .execute<Row>();
@@ -152,7 +146,6 @@ export class SubscriptionService {
           }
         } catch (error) {
           total.failed += 1;
-          errors.push(`${after}: ${(error as Error).message}`);
           this.deps.logger?.warn(
             { subscription: after, error: (error as Error).message },
             'subscription failed',
@@ -160,18 +153,33 @@ export class SubscriptionService {
         }
       }
     }
-    await this.connection.query
-      .updateTable('processSubscriptions')
-      .set({
-        processed: total.processed,
-        invoicesMade: total.invoicesMade,
-        failed: total.failed,
-        errorLog: errors.length ? errors.join('\n').slice(0, 20_000) : null,
-        finishedAt: this.now(),
-      })
-      .where('id', '=', logId)
-      .execute();
     return total;
+  }
+
+  /**
+   * `create_subscription_process` (process_subscription.py:51-57; hooks.py:570, `daily_long`): makes a Process Subscription dated today
+   * and approves it, which runs every subscription (`on_submit`). It is made in the name of the person who last saved the company
+   * settings; with no such person (a fresh database) the subscriptions are processed directly, so the day is not lost.
+   */
+  async createDailyProcess(today = this.today()): Promise<void> {
+    const owner = text(
+      (
+        await this.connection.query
+          .selectFrom('companies')
+          .select(['updatedById'])
+          .executeTakeFirst<Record<string, unknown>>()
+      )?.updatedById,
+    );
+    const caller = owner ? this.deps.callerFor(owner) : undefined;
+    if (!caller) {
+      await this.processAll(today);
+      return;
+    }
+    const documents = this.deps.documents();
+    const made = await documents.create(caller, PROCESS_SUBSCRIPTION, {
+      values: { postingDate: today },
+    });
+    await documents.transition(caller, PROCESS_SUBSCRIPTION, String(made.id), 'submit');
   }
 
   /**

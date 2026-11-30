@@ -134,28 +134,4 @@ export const recurring = {
     invoicesEmpty: '还没有发票',
     invoicesEmptyText: '到达开票周期后，订阅的发票会显示在这里。',
   },
-  runs: {
-    title: '订阅运行记录',
-    description:
-      '系统每次扫描订阅并开票的记录：每小时自动执行，或点“全部运行”。',
-    runAll: '全部运行',
-    done: '已检查 {{processed}} 个订阅，开具 {{invoices}} 张发票',
-    doneFailed: '{{count}} 个订阅出错',
-    failed: '无法运行。',
-    trigger: {
-      daily: '自动',
-      manual: '手动',
-    },
-    startedAt: '开始时间',
-    how: '方式',
-    processed: '检查的订阅数',
-    invoicesMade: '开具发票',
-    result: '结果',
-    error: '错误',
-    ok: '成功',
-    failedCount: '{{count}} 个出错',
-    summary: '检查 {{processed}} 个订阅，开具 {{invoices}} 张发票',
-    emptyTitle: '还没有运行记录',
-    emptyText: '订阅扫描记录会显示在这里。',
-  },
 };

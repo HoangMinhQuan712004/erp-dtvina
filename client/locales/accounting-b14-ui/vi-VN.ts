@@ -140,28 +140,4 @@ export const recurring = {
     invoicesEmpty: 'Chưa có hoá đơn',
     invoicesEmptyText: 'Hoá đơn của thuê bao sẽ hiện ở đây khi tới kỳ lập.',
   },
-  runs: {
-    title: 'Chạy thuê bao',
-    description:
-      'Các lần hệ thống quét thuê bao để lập hoá đơn: tự động mỗi giờ hoặc bấm "Chạy tất cả".',
-    runAll: 'Chạy tất cả',
-    done: 'Đã xét {{processed}} thuê bao, lập {{invoices}} hoá đơn',
-    doneFailed: '{{count}} thuê bao bị lỗi',
-    failed: 'Chưa chạy được.',
-    trigger: {
-      daily: 'Tự động',
-      manual: 'Bấm tay',
-    },
-    startedAt: 'Bắt đầu',
-    how: 'Cách chạy',
-    processed: 'Số thuê bao xét',
-    invoicesMade: 'Hoá đơn lập',
-    result: 'Kết quả',
-    error: 'Lỗi',
-    ok: 'Thành công',
-    failedCount: '{{count}} lỗi',
-    summary: 'xét {{processed}} thuê bao, lập {{invoices}} hoá đơn',
-    emptyTitle: 'Chưa có lần chạy nào',
-    emptyText: 'Các lần quét thuê bao sẽ hiện ở đây.',
-  },
 };

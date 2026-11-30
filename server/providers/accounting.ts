@@ -104,6 +104,12 @@ import {
 import { notificationSettingsToken } from '../notification-settings/service.js';
 import type { Translate } from '../excel/service.js';
 import {
+  PROCESS_SUBSCRIPTION,
+  createProcessSubscriptionType,
+  processSubscriptionOnStep,
+  processSubscriptionRules,
+} from '../accounting/process-subscription.js';
+import {
   autoRepeatScheduleJob,
   subscriptionScheduleJob,
 } from '../accounting/schedules.js';
@@ -403,6 +409,19 @@ export default class AccountingProvider extends ServiceProvider<Application> {
     this.releases.push(registry.add(JOURNAL_TEMPLATE_DECLARED));
     this.releases.push(registry.add(SUBSCRIPTION_PLAN_DECLARED));
     this.releases.push(registry.add(SUBSCRIPTION_DECLARED));
+    // The Process Subscription (a document): approving it runs the subscriptions as of its posting date.
+    this.releases.push(
+      registry.add(
+        createProcessSubscriptionType(
+          processSubscriptionOnStep({
+            run: ({ postingDate, subscription }) =>
+              container
+                .resolve(subscriptionServiceToken)
+                .processAll(postingDate, subscription),
+          }),
+        ),
+      ),
+    );
     // B13: the dunning type (a catalog) and the dunning (a document; it posts nothing, a receipt's deduction collects its fee).
     this.releases.push(registry.add(DUNNING_TYPE_DECLARED));
     this.releases.push(registry.add(createDunningType(dunningOnStep)));
@@ -503,6 +522,7 @@ export default class AccountingProvider extends ServiceProvider<Application> {
       documents.useRules(LEDGER_MERGE_TYPE, ledgerMergeRules()),
       documents.useRules(JOURNAL_TEMPLATE_TYPE, journalTemplateRules()),
       documents.useRules(SUBSCRIPTION_PLAN, subscriptionPlanRules()),
+      documents.useRules(PROCESS_SUBSCRIPTION, processSubscriptionRules()),
       documents.useRules(
         SUBSCRIPTION,
         subscriptionRules({

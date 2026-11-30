@@ -20,6 +20,7 @@ import * as accountingB17Ui from './accounting-b17-ui/zh-CN.js';
 import * as accountingB18 from './accounting-b18/zh-CN.js';
 import * as accountingB18Ui from './accounting-b18-ui/zh-CN.js';
 import * as accountingB19 from './accounting-b19/zh-CN.js';
+import * as accountingData2 from './accounting-data2/zh-CN.js';
 import * as accountingB19Ui from './accounting-b19-ui/zh-CN.js';
 import * as accountingB20 from './accounting-b20/zh-CN.js';
 import * as accountingB20Ui from './accounting-b20-ui/zh-CN.js';
@@ -3251,6 +3252,7 @@ const zhCN: AppResource = {
     budgetReport: accountingB18Ui.budgetReport,
     budgetNotice: accountingB18Ui.budgetNotice,
     processDeferred: accountingB19.processDeferred,
+    processSubscription: accountingData2.processSubscription,
     deferred: accountingB19Ui.deferred,
     asset: accountingB20.asset,
     assetUi: accountingB20Ui.assetUi,

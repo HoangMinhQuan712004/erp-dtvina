@@ -397,19 +397,49 @@ test('a lease of a process that died is taken over after its time', async ({ app
   expect(await service(app).processOne(id, null, day(3, 31))).toEqual({ invoicesMade: 1 });
 });
 
-test('the job keeps a log and counts a subscription that fails without stopping the others', async ({ app, testApp }) => {
+test('the job counts a subscription that fails without stopping the others', async ({ app, testApp }) => {
   const w = await world(app, testApp);
   const good = await subscribe(app, w, [{ plan: await plan(app, w) }]);
   const bad = await subscribe(app, w, [{ plan: await plan(app, w) }]);
   await connectionOf(app).query.updateTable('subscriptions').set({ ownerId: null }).where('id', '=', bad).execute();
-  const result = await service(app).processAll(day(3, 31), 'manual', null);
+  const result = await service(app).processAll(day(3, 31));
   expect(result.failed).toBeGreaterThanOrEqual(1);
   expect((await invoicesOf(app, good)).length).toBe(1);
   expect(await invoicesOf(app, bad)).toHaveLength(0);
-  const logs = await connectionOf(app).query.selectFrom('processSubscriptions').selectAll().orderBy('startedAt', 'desc').limit(1).execute<Row>();
-  expect(logs[0]).toMatchObject({ trigger: 'manual' });
-  expect(Number(logs[0]!.invoicesMade)).toBeGreaterThanOrEqual(1);
-  expect(String(logs[0]!.errorLog)).toContain(bad);
+});
+
+// ---- Process Subscription (process_subscription.py) -------------------------------------------------------------------
+
+test('approving a Process Subscription runs the subscriptions as of its posting date, the named one only when it names one', async ({ app, testApp }) => {
+  const w = await world(app, testApp);
+  const one = await subscribe(app, w, [{ plan: await plan(app, w) }]);
+  const two = await subscribe(app, w, [{ plan: await plan(app, w) }]);
+  // posting_date is required.
+  const missing = await call(w.admin, '/documents/processSubscription/records', send({ values: { postingDate: null } }));
+  expect(missing.status).toBeGreaterThanOrEqual(400);
+  const named = await create(w.admin, 'processSubscription', { postingDate: day(3, 31), subscription: one });
+  const submit = (id: string) =>
+    call(w.admin, `/documents/processSubscription/records/${id}/transitions/submit`, send({}));
+  expect((await submit(named)).status).toBe(200);
+  await vi.waitFor(async () => expect(await invoicesOf(app, one)).toHaveLength(1));
+  expect(await invoicesOf(app, two)).toHaveLength(0);
+  // Without a subscription, every one that is not cancelled.
+  const all = await create(w.admin, 'processSubscription', { postingDate: day(3, 31) });
+  expect((await submit(all)).status).toBe(200);
+  await vi.waitFor(async () => expect(await invoicesOf(app, two)).toHaveLength(1));
+  // Running the day again makes no second invoice for a period.
+  expect(await invoicesOf(app, one)).toHaveLength(1);
+});
+
+test('the daily job makes a Process Subscription dated today and approves it, as create_subscription_process does', async ({ app, testApp }) => {
+  const w = await world(app, testApp);
+  const id = await subscribe(app, w, [{ plan: await plan(app, w) }], { startDate: addDays(TODAY, -40) });
+  const owner = String((await connectionOf(app).query.selectFrom('user').select(['id']).orderBy('createdAt').executeTakeFirstOrThrow<Row>()).id);
+  await connectionOf(app).query.updateTable('companies').set({ updatedById: owner }).allowAllRows().execute();
+  await service(app).createDailyProcess(TODAY);
+  await vi.waitFor(async () => expect((await invoicesOf(app, id)).length).toBeGreaterThan(0));
+  const made = await connectionOf(app).query.selectFrom('processSubscriptions').select(['status', 'postingDate']).where('postingDate', '=', TODAY).execute<Row>();
+  expect(made.map((row) => [row.status, iso(row.postingDate)])).toEqual([['approved', TODAY]]);
 });
 
 // ---- The payment request ----------------------------------------------------------------------------------------------
@@ -452,7 +482,7 @@ test('the subscription settings are saved with the accounts settings', async ({ 
   await call(w.admin, '/accounting/settings', send(current.body.data, 'PUT'));
 });
 
-test('the subscription routes: cancel, restart, force fetch, process, the run log and the invoices; each is guarded', async ({ app, testApp }) => {
+test('the subscription routes: cancel, restart, force fetch, process and the invoices; each is guarded', async ({ app, testApp }) => {
   const w = await world(app, testApp);
   const id = await subscribe(app, w, [{ plan: await plan(app, w) }], { startDate: addDays(TODAY, -40) });
   const guarded: [string, 'GET' | 'POST'][] = [
@@ -460,8 +490,6 @@ test('the subscription routes: cancel, restart, force fetch, process, the run lo
     [`/accounting/subscriptions/${id}/restart`, 'POST'],
     [`/accounting/subscriptions/${id}/forceFetch`, 'POST'],
     [`/accounting/subscriptions/${id}/process`, 'POST'],
-    ['/accounting/subscriptions/process', 'POST'],
-    ['/accounting/subscriptions/runs', 'GET'],
     [`/accounting/subscriptions/${id}/invoices`, 'GET'],
   ];
   for (const [url, method] of guarded) {
@@ -474,8 +502,8 @@ test('the subscription routes: cancel, restart, force fetch, process, the run lo
   const processed = await call(w.admin, `/accounting/subscriptions/${id}/process`, send(undefined));
   expect(processed.status).toBe(200);
   expect(processed.body.data).toMatchObject({ busy: false });
-  const runs = await call(w.admin, '/accounting/subscriptions/runs');
-  expect(runs.status).toBe(200);
+  // The run log and "Run all" are gone: ERPNext runs the subscriptions by approving a Process Subscription.
+  expect((await call(w.admin, '/accounting/subscriptions/runs')).status).toBe(404);
   const listed = await call(w.admin, `/accounting/subscriptions/${id}/invoices`);
   expect(listed.status).toBe(200);
   expect(listed.body.data.length).toBe(processed.body.data.invoicesMade);
