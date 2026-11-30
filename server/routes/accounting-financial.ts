@@ -64,7 +64,7 @@ const Compare = z.object({ id, other: id }).strict();
  * the cost centres, projects and dimensions, and the way to show it. The filters ERPNext has that this application does not
  * (`presentationCurrency`, `groupByDimension`) are accepted and answered in `unsupported`; the finance book filters (B17) are served.
  */
-const Filters = z
+export const StatementFilters = z
   .object({
     filterBasedOn: z.enum(['fiscalYear', 'dateRange']).optional(),
     fromFiscalYear: id.optional(),
@@ -96,6 +96,7 @@ const Filters = z
     groupByDimension: z.unknown().optional(),
   })
   .strict();
+const Filters = StatementFilters;
 type FiltersBody = z.infer<typeof Filters>;
 
 const StatementBody = z

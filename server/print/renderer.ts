@@ -185,6 +185,16 @@ export class CarboneRenderer implements TemplateRenderer {
     }
   }
 
+  /** A document that is already filled (a report built as a workbook) as a PDF; the same one-at-a-time conversion. */
+  async toPdf(bytes: Uint8Array, format: PrintFormat): Promise<Buffer> {
+    const directory = await this.directory();
+    try {
+      return await this.convert(directory, Buffer.from(bytes), format);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  }
+
   /** Runs LibreOffice on `filled` in `directory` (removed by the caller) and reads the PDF it wrote. */
   private async convert(
     directory: string,

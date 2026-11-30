@@ -20,7 +20,13 @@ import {
 } from '@nocobase/jobs';
 import { ServiceProvider } from '@nocobase/service-provider';
 
+import { reportRunServiceToken } from '../accounting/financial/runs.js';
+import {
+  seedTt99,
+  statutoryTemplateName,
+} from '../accounting/financial/template.js';
 import { AccountingReportExporter } from '../accounting/reports/export.js';
+import { CarboneRenderer } from '../print/renderer.js';
 import { accountingReportServiceToken } from '../accounting/reports/service.js';
 import { channelsOf } from '../approval/notify.js';
 import { SETTINGS_SUBSYSTEM } from '../audit/modules.js';
@@ -38,6 +44,9 @@ import {
 import { numberingServiceToken } from '../numbering/service.js';
 import { organizationServiceToken } from '../organization/service.js';
 import { APP_NAMESPACE, appText } from './audit.js';
+
+/** The converter the report PDFs share: one conversion at a time in this process. */
+let pdfRenderer: CarboneRenderer | undefined;
 
 const JOB_NAME = 'erp2/excel-task';
 const SWEEP_MS = 60 * 60 * 1000;
@@ -119,11 +128,32 @@ export default class ExcelProvider extends ServiceProvider<Application> {
             : undefined,
         organization: () => container.resolve(organizationServiceToken),
         reports: () =>
-          container.has(accountingReportServiceToken)
-            ? new AccountingReportExporter(() =>
-                container.resolve(accountingReportServiceToken),
-              )
+          container.has(accountingReportServiceToken) &&
+          container.has(reportRunServiceToken)
+            ? new AccountingReportExporter({
+                service: () => container.resolve(accountingReportServiceToken),
+                compute: (report, template, filters) =>
+                  container
+                    .resolve(reportRunServiceToken)
+                    .compute(report, template, filters),
+                // The Thông tư 99 set is added the first time one is asked for, as the statement routes do.
+                statutory: async (report, method) => {
+                  await container
+                    .resolve(databaseManagerToken)
+                    .connection()
+                    .transaction((tx) => seedTt99(tx, null));
+                  return statutoryTemplateName(report, method);
+                },
+              })
             : undefined,
+        toPdf: async (bytes) => {
+          // One converter for the process: one conversion at a time (the 8 GB dev machine, print.md).
+          pdfRenderer ??= new CarboneRenderer({
+            concurrency: 1,
+            timeoutMs: Number(process.env.PRINT_CONVERT_TIMEOUT_MS) || 60_000,
+          });
+          return pdfRenderer.toPdf(bytes, 'xlsx');
+        },
         numbering: () =>
           container.has(numberingServiceToken)
             ? container.resolve(numberingServiceToken)

@@ -1288,3 +1288,286 @@ test('the ageing cuts by age range on the server and by page without cutting a p
     [...first.rows, ...second.rows].map((row: Row) => row.voucherNo),
   ).toEqual(whole.rows.slice(0, 4).map((row: Row) => row.voucherNo));
 });
+
+// ---------------------------------------------------------------------------------------------- the output of a report
+
+/** Starts a report file, waits for the task and gives its answer and the file. */
+async function outputOf(
+  session: Session,
+  body: Row,
+): Promise<{ task: Row; file: Response; bytes: Buffer; name: string }> {
+  const started = await call(
+    session,
+    `${BASE}/export`,
+    send({ locale: 'en-US', ...body }),
+  );
+  expect({ status: started.status, error: started.body.error }).toEqual({
+    status: 202,
+    error: undefined,
+  });
+  const id = started.body.data.id as string;
+  const begun = Date.now();
+  let task: Row;
+  for (;;) {
+    const reply = await call(session, `/excel/tasks/${id}`);
+    task = reply.body.data;
+    if (!['queued', 'running'].includes(String(task.status))) break;
+    if (Date.now() - begun > 90_000) throw new Error('The file did not end.');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  expect({ status: task.status, error: task.error ?? task.errorMessage }).toEqual({
+    status: 'completed',
+    error: undefined,
+  });
+  const file = await session.fetch(`/excel/tasks/${id}/file`);
+  expect(file.status).toBe(200);
+  const bytes = Buffer.from(await file.arrayBuffer());
+  return { task, file, bytes, name: String(task.fileName) };
+}
+
+const sheetLines = async (bytes: Buffer): Promise<ExcelJS.Worksheet> => {
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(bytes as unknown as ExcelJS.Buffer);
+  return workbook.worksheets[0]!;
+};
+const textOf = (sheet: ExcelJS.Worksheet): string[][] => {
+  const lines: string[][] = [];
+  sheet.eachRow({ includeEmpty: true }, (row) =>
+    lines.push(
+      (row.values as unknown[])
+        .slice(1)
+        .map((value) =>
+          value == null
+            ? ''
+            : value instanceof Date
+              ? `date:${value.toISOString().slice(0, 10)}`
+              : String(value),
+        ),
+    ),
+  );
+  return lines;
+};
+
+test('the output of the general ledger in Excel: applied filters first, typed cells, a date is a date and the totals stay', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const { bytes, name, file } = await outputOf(w.viewer, {
+    report: 'generalLedger',
+    format: 'xlsx',
+    includeFilters: true,
+    appliedFilters: [
+      { label: 'From date', value: `01/01/${YEAR}` },
+      { label: 'To date', value: `31/12/${YEAR}` },
+      { label: 'Empty one', value: '' },
+    ],
+    filters: { from: at('01', '01'), to: at('12', '31') },
+  });
+  expect(name.endsWith('.xlsx')).toBe(true);
+  expect(file.headers.get('content-type')).toContain('spreadsheetml');
+  const sheet = await sheetLines(bytes);
+  const lines = textOf(sheet);
+  // The two filters with a value, a blank line, then the titles; the empty filter is left out.
+  expect(lines[0]!.slice(0, 2)).toEqual(['From date', `01/01/${YEAR}`]);
+  expect(lines[1]!.slice(0, 2)).toEqual(['To date', `31/12/${YEAR}`]);
+  expect(lines[2]!.every((cell) => cell === '')).toBe(true);
+  expect(lines[3]!.slice(0, 7)).toEqual([
+    'Posting date',
+    'Voucher no.',
+    'Voucher type',
+    'Account',
+    'Debit',
+    'Credit',
+    'Balance',
+  ]);
+  const body = lines.slice(4);
+  // A posting date is a date cell, never the ISO text; money is a number.
+  expect(body.some((line) => line[0]?.startsWith('date:'))).toBe(true);
+  expect(JSON.stringify(lines)).not.toMatch(/"\d{4}-\d{2}-\d{2}"/u);
+  const dataRow = sheet.getRow(5 + body.findIndex((line) => line[0]?.startsWith('date:')));
+  expect(dataRow.getCell(1).value).toBeInstanceOf(Date);
+  expect(typeof dataRow.getCell(5).value === 'number' || dataRow.getCell(5).value === null).toBe(true);
+  expect(body.map((line) => line[3]).join('|')).toContain('Total');
+  expect(body.map((line) => line[3]).join('|')).toContain('Closing balance');
+  // Without "Include filters" the file starts with the titles.
+  const plain = await outputOf(w.viewer, {
+    report: 'generalLedger',
+    format: 'xlsx',
+    appliedFilters: [{ label: 'From date', value: '01/01' }],
+    filters: { from: at('01', '01'), to: at('12', '31') },
+  });
+  expect(textOf(await sheetLines(plain.bytes))[0]![0]).toBe('Posting date');
+});
+
+test('the output of the general ledger as CSV: the delimiter, the quoting and the date as the person reads it', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const base = {
+    report: 'generalLedger',
+    format: 'csv',
+    filters: { from: at('01', '01'), to: at('12', '31') },
+  };
+  const semicolon = await outputOf(w.viewer, {
+    ...base,
+    csv: { delimiter: ';', quoting: 2, decimalSep: '.' },
+  });
+  expect(semicolon.name.endsWith('.csv')).toBe(true);
+  expect(semicolon.file.headers.get('content-type')).toContain('text/csv');
+  const text = semicolon.bytes.toString('utf8');
+  const lines = text.trim().split('\r\n');
+  // Non-numeric quoting: every text is quoted, a number is not.
+  expect(lines[0]).toMatch(/^"Posting date";"Voucher no.";"Voucher type";"Account";"Debit";"Credit";"Balance"/u);
+  expect(text).not.toMatch(/\d{4}-\d{2}-\d{2}/u);
+  expect(text).toMatch(new RegExp(`"\\d{2}/\\d{2}/${YEAR}"`, 'u'));
+  expect(lines.some((line) => /;2000000;/u.test(line))).toBe(true);
+  // No id: the counter account is named by its number or left out.
+  expect(text).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}/u);
+  // "All" quotes the numbers as well, with the decimal separator the person chose.
+  const all = await outputOf(w.viewer, {
+    ...base,
+    csv: { delimiter: ',', quoting: 1, decimalSep: ',' },
+  });
+  expect(all.bytes.toString('utf8')).toMatch(/"2000000"/u);
+  // "None" writes bare text.
+  const none = await outputOf(w.viewer, {
+    ...base,
+    csv: { delimiter: '\t', quoting: 3, decimalSep: '.' },
+  });
+  expect(none.bytes.toString('utf8').split('\r\n')[0]).toMatch(/^Posting date\tVoucher no\./u);
+});
+
+test('the output of a tree report: the trial balance indents its accounts only with "Include indentation"', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const base = {
+    report: 'trialBalance',
+    filters: { from: at('01', '01'), to: at('12', '31'), showZeroValues: true },
+  };
+  const flat = await sheetLines(
+    (await outputOf(w.viewer, { ...base, format: 'xlsx' })).bytes,
+  );
+  const indented = await sheetLines(
+    (
+      await outputOf(w.viewer, {
+        ...base,
+        format: 'xlsx',
+        includeIndentation: true,
+      })
+    ).bytes,
+  );
+  const indents = (sheet: ExcelJS.Worksheet): number[] => {
+    const found: number[] = [];
+    sheet.eachRow((row) => found.push(row.getCell(2).alignment?.indent ?? 0));
+    return found;
+  };
+  expect(Math.max(...indents(flat))).toBe(0);
+  expect(Math.max(...indents(indented))).toBeGreaterThan(0);
+  const lines = textOf(indented);
+  expect(lines[0]!.slice(0, 4)).toEqual([
+    'Account number',
+    'Account name',
+    'Opening debit',
+    'Opening credit',
+  ]);
+  // The last line is the total, with the figures as numbers.
+  const last = indented.getRow(indented.rowCount);
+  expect(last.getCell(2).value).toBe('Total');
+  expect(typeof last.getCell(3).value).toBe('number');
+  // CSV: four spaces for each level in the first text column.
+  const csv = (
+    await outputOf(w.viewer, {
+      ...base,
+      format: 'csv',
+      includeIndentation: true,
+      csv: { delimiter: ',', quoting: 2, decimalSep: '.' },
+    })
+  ).bytes.toString('utf8');
+  expect(csv).toMatch(/,"\s{4,}[^"]+",/u);
+});
+
+test('the output of the receivable ageing and the permission to take it', async ({
+  app,
+  testApp,
+  request,
+}) => {
+  const w = await world(app, testApp);
+  const aging = {
+    report: 'agingSummary',
+    format: 'xlsx',
+    filters: { accountType: 'receivable', reportDate: REPORT },
+  };
+  const sheet = await sheetLines((await outputOf(w.viewer, aging)).bytes);
+  const lines = textOf(sheet);
+  expect(lines[0]).toContain('Party');
+  expect(lines.map((line) => line[0]).join('|')).toContain('Khách A');
+  expect(sheet.getRow(sheet.rowCount).getCell(1).value).toBe('Total');
+  // Signed out, and a person without the right to see the reports: refused, nothing queued.
+  const signedOut = await request(`${BASE}/export`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: 'http://localhost' },
+    body: JSON.stringify(aging),
+  });
+  expect(signedOut.status).toBe(401);
+  const denied = await call(w.stranger, `${BASE}/export`, send(aging));
+  expect(denied.status).toBe(403);
+  // A filter the report does not know is refused before anything is queued.
+  const unknown = await call(
+    w.viewer,
+    `${BASE}/export`,
+    send({ ...aging, filters: { ...aging.filters, nonsense: 1 } }),
+  );
+  expect(unknown.status).toBe(400);
+});
+
+test('the output of a balance sheet in Excel carries the screen\'s own words for its rows', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const { bytes } = await outputOf(w.viewer, {
+    report: 'balanceSheet',
+    format: 'xlsx',
+    includeIndentation: true,
+    labels: { 'Total Asset (Debit)': 'Tổng tài sản' },
+    filters: {
+      filterBasedOn: 'dateRange',
+      periodStartDate: at('01', '01'),
+      periodEndDate: at('12', '31'),
+      periodicity: 'yearly',
+    },
+  });
+  const sheet = await sheetLines(bytes);
+  const lines = textOf(sheet);
+  expect(lines[0]![0]).toBe('Account');
+  // The column is named by its day as people read it, never the engine's `~` span.
+  expect(lines[0]!.join('|')).toMatch(/\d{2}\/\d{2}\/\d{4}/u);
+  expect(lines[0]!.join('|')).not.toMatch(/~|\d{4}-\d{2}-\d{2}/u);
+  expect(lines.map((line) => line[0]).join('|')).toContain('Tổng tài sản');
+});
+
+test('the output of a report as a PDF: a print of the table with its title, its filters and its total, one page wide', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const { bytes, name, file } = await outputOf(w.viewer, {
+    report: 'trialBalance',
+    format: 'pdf',
+    orientation: 'landscape',
+    includeFilters: true,
+    appliedFilters: [{ label: 'From date', value: `01/01/${YEAR}` }],
+    filters: { from: at('01', '01'), to: at('12', '31') },
+  });
+  expect(name.endsWith('.pdf')).toBe(true);
+  expect(file.headers.get('content-type')).toBe('application/pdf');
+  expect(bytes.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+  expect(bytes.length).toBeGreaterThan(2000);
+  // A look at the file (`REPORT_PDF_OUT=<file>`): the print is drawn by LibreOffice, so it is judged with the eyes.
+  if (process.env.REPORT_PDF_OUT)
+    (await import('node:fs')).writeFileSync(process.env.REPORT_PDF_OUT, bytes);
+}, 120_000);

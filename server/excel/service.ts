@@ -2,6 +2,16 @@ import type {
   ReportExporter,
   ReportExportRequest,
 } from '../accounting/reports/export.js';
+import {
+  defaultOptions,
+  type OutOptions,
+} from '../accounting/reports/output/model.js';
+import {
+  buildPrintWorkbook,
+  PrintTooLarge,
+  writeCsv,
+  writeXlsx,
+} from '../accounting/reports/output/writers.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { PassThrough } from 'node:stream';
 
@@ -84,6 +94,8 @@ export const MAX_ROWS_LIMIT = 50_000;
 export const AUDIT_EXPORT = '@audit';
 /** The `typeKey` of an export of an accounting report (`server/accounting/reports/export.ts`). */
 export const REPORT_EXPORT = '@report';
+/** A PDF of a report holds at most this many lines (LibreOffice lays out each of them). */
+const PDF_ROWS_MAX = 10_000;
 /** A preview nobody confirmed is removed after a day; files of finished tasks after this many days. */
 const PREVIEW_TTL_MS = 24 * 60 * 60 * 1000;
 export const FILE_TTL_DAYS = 7;
@@ -107,6 +119,7 @@ export type ExcelErrorReason =
   | 'FILE_LAYOUT'
   | 'FILE_EMPTY'
   | 'TOO_MANY_ROWS'
+  | 'PDF_UNAVAILABLE'
   | 'FILE_TOO_LARGE'
   | 'NOT_PREVIEWED'
   | 'NOTHING_TO_IMPORT'
@@ -320,6 +333,8 @@ export interface ExcelDependencies {
   readonly numbering: () => NumberingService | undefined;
   /** Writes the accounting reports (B9); without it a report export fails. */
   readonly reports?: () => ReportExporter | undefined;
+  /** A report built as a workbook, turned into a PDF (LibreOffice, `server/print/renderer.ts`); without it a PDF fails. */
+  readonly toPdf?: (bytes: Uint8Array) => Promise<Uint8Array>;
   /** The drive disk the files live on. */
   readonly disk: () => {
     put(key: string, contents: string | Uint8Array): Promise<void>;
@@ -993,7 +1008,7 @@ export class ExcelService {
         actor,
         {
           status: 'queued',
-          fileName: `${request.report}-${stamp(now)}.xlsx`,
+          fileName: `${safeName(t(`accountingReports.reports.${request.report}`))}-${stamp(now)}.${request.format === 'csv' ? 'csv' : request.format === 'pdf' ? 'pdf' : 'xlsx'}`,
           options: {
             mode: 'all',
             forEdit: false,
@@ -1090,6 +1105,16 @@ export class ExcelService {
     );
     const request = options.request;
     const isReport = row.typeKey === REPORT_EXPORT;
+    if (isReport) {
+      await this.runReport(
+        row,
+        id,
+        actor,
+        request as unknown as ReportExportRequest,
+        report,
+      );
+      return;
+    }
     await this.patch(id, {
       status: 'running',
       startedAt: new Date(),
@@ -1105,15 +1130,8 @@ export class ExcelService {
     });
     let rows: number;
     try {
-      rows = isReport
-        ? await this.writeReport(
-            workbook,
-            id,
-            actor,
-            request as unknown as ReportExportRequest,
-            report,
-          )
-        : row.typeKey === AUDIT_EXPORT
+      rows =
+        row.typeKey === AUDIT_EXPORT
           ? await this.writeAudit(workbook, id, actor, request, report)
           : await this.writeDocuments(
               workbook,
@@ -1145,11 +1163,7 @@ export class ExcelService {
         category: 'export',
         action: row.typeKey === AUDIT_EXPORT ? 'audit.export' : 'excel.export',
         objectType:
-          row.typeKey === AUDIT_EXPORT
-            ? 'audit.events'
-            : isReport
-              ? 'accounting.reports'
-              : String(row.typeKey),
+          row.typeKey === AUDIT_EXPORT ? 'audit.events' : String(row.typeKey),
         objectId: id,
         objectLabel: textOf(row.fileName),
         changes: {
@@ -1496,28 +1510,131 @@ export class ExcelService {
     }
   }
 
-  private async writeReport(
-    workbook: ExcelJS.stream.xlsx.WorkbookWriter,
+  /**
+   * An accounting report as a file: Excel, CSV or PDF (ERPNext's "Export" and the print view's PDF). The same filters as the
+   * screen, every row, written as the rows are read; a PDF is built as a workbook and turned into a PDF by the converter.
+   * The permission is read again when the task runs.
+   */
+  private async runReport(
+    row: Record<string, unknown>,
     id: string,
     actor: ExcelActor,
     request: ReportExportRequest,
     report?: (percent: number) => Promise<void>,
-  ): Promise<number> {
-    const exporter = this.deps.reports?.();
-    if (!exporter) throw new Error('The accounting reports are not available.');
-    // Read again when the task runs: a grant taken away since the request stops the file.
-    await actor.authz.require({
-      resource: { type: 'settings', id: 'accounting.reports' },
-      action: 'view',
+  ): Promise<void> {
+    await this.patch(id, {
+      status: 'running',
+      startedAt: new Date(),
+      processed: 0,
     });
-    const { t } = await this.words(this.locale(request.locale));
-    const tick = this.progress(id, () => null, report);
-    return exporter.write({
-      workbook,
-      request,
-      t,
-      tick: (rows) => tick(rows),
+    const extension =
+      request.format === 'csv' ? 'csv' : request.format === 'pdf' ? 'pdf' : 'xlsx';
+    const key = `excel/exports/${id}.${extension}`;
+    let choices = outputChoices(request);
+    let rows: number;
+    try {
+      const exporter = this.deps.reports?.();
+      if (!exporter) throw new Error('The accounting reports are not available.');
+      await actor.authz.require({
+        resource: { type: 'settings', id: 'accounting.reports' },
+        action: 'view',
+      });
+      const locale = this.locale(request.locale);
+      const { t } = await this.words(locale);
+      const source = await exporter.source(request, t);
+      // The filters above the table: the screen's own words when it sent them, the server's otherwise.
+      if (choices.includeFilters && !request.appliedFilters?.length)
+        choices = {
+          ...choices,
+          appliedFilters: await exporter.filterLines(request, t),
+        };
+      const tick = this.progress(id, () => null, report);
+      if (request.format === 'xlsx') {
+        const stream = new PassThrough();
+        const upload = this.deps.disk().putStream(key, stream);
+        const workbook = new ExcelJS.stream.xlsx.WorkbookWriter({
+          stream,
+          useStyles: true,
+          useSharedStrings: false,
+        });
+        try {
+          rows = await writeXlsx(workbook, source, choices, (n) => tick(n));
+          await workbook.commit();
+        } catch (error) {
+          stream.destroy(error as Error);
+          await upload.catch(() => undefined);
+          throw error;
+        }
+        await upload;
+      } else if (request.format === 'csv') {
+        const stream = new PassThrough();
+        const upload = this.deps.disk().putStream(key, stream);
+        try {
+          rows = await writeCsv(
+            (chunk) =>
+              stream.write(chunk)
+                ? undefined
+                : new Promise<void>((resolve) => stream.once('drain', resolve)),
+            source,
+            choices,
+            (n) => tick(n),
+          );
+          stream.end();
+        } catch (error) {
+          stream.destroy(error as Error);
+          await upload.catch(() => undefined);
+          throw error;
+        }
+        await upload;
+      } else {
+        if (!this.deps.toPdf)
+          throw new ExcelError('PDF_UNAVAILABLE', 'The PDF converter is not available.');
+        const built = await buildPrintWorkbook(
+          source,
+          choices,
+          { company: '', printedAt: printedAt(new Date()) },
+          PDF_ROWS_MAX,
+        ).catch((error: unknown) => {
+          if (error instanceof PrintTooLarge)
+            throw new ExcelError(
+              'TOO_MANY_ROWS',
+              `A PDF holds at most ${error.max} lines; export the report to Excel instead.`,
+            );
+          throw error;
+        });
+        rows = built.rows;
+        await this.deps.disk().put(key, await this.deps.toPdf(built.bytes));
+      }
+    } catch (error) {
+      await this.removeFiles([key]);
+      throw error;
+    }
+    await this.patch(id, {
+      status: 'completed',
+      fileKey: key,
+      processed: rows,
+      total: rows,
+      counts: { rows },
+      finishedAt: new Date(),
     });
+    const audit = this.deps.audit();
+    if (audit)
+      await audit.recordStandalone({
+        category: 'export',
+        action: 'accounting.reportOutput',
+        objectType: 'accounting.reports',
+        objectId: id,
+        objectLabel: textOf(row.fileName),
+        changes: {
+          details: {
+            report: request.report,
+            format: request.format,
+            rows,
+            filters: request.filters,
+          },
+        },
+      });
+    await this.notifyFinished(id);
   }
 
   private async writeAudit(
@@ -3280,4 +3397,37 @@ export const excelServiceToken: ServiceToken<ExcelService> =
 /** Lets timers and I/O (other requests) run before the task goes on; `setImmediate` runs after the poll phase. */
 function yieldToEventLoop(): Promise<void> {
   return new Promise((resolve) => setImmediate(resolve));
+}
+
+/** `dd/MM/yyyy HH:mm` in the company's day, for the foot of a printed page. */
+function printedAt(date: Date): string {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    })
+      .formatToParts(date)
+      .map((part) => [part.type, part.value]),
+  );
+  return `${parts.day}/${parts.month}/${parts.year} ${parts.hour}:${parts.minute}`;
+}
+
+/** The writer's options from what the export dialog or the print view sent. */
+function outputChoices(request: ReportExportRequest): OutOptions {
+  const base = defaultOptions(request.format);
+  return {
+    ...base,
+    includeFilters: Boolean(request.includeFilters),
+    includeIndentation: Boolean(request.includeIndentation),
+    includeHiddenColumns: Boolean(request.includeHiddenColumns),
+    appliedFilters: request.appliedFilters ?? [],
+    csv: request.csv ?? base.csv,
+    orientation: request.orientation ?? 'portrait',
+    ...(request.pick ? { pick: request.pick } : {}),
+  };
 }

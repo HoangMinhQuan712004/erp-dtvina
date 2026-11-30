@@ -50,6 +50,8 @@ import {
   type TrialBalanceResult,
 } from './trial-balance.js';
 import { companyToday } from '../company-today.js';
+import { appliedFilterLines } from './output/filter-lines.js';
+import type { OutFilter } from './output/model.js';
 
 export interface PartyLedgerFilters extends DimensionFilters {
   readonly partyType: 'customer' | 'supplier';
@@ -161,6 +163,14 @@ export class AccountingReportService {
       showOpeningEntries: filters.showOpeningEntries === true,
     };
     return generalLedger(ctx, { filters: ledger, ...page });
+  }
+
+  /** The filters of a report as an export or a print writes them above the table (`output/filter-lines.ts`). */
+  async filterLines(
+    filters: Readonly<Record<string, unknown>>,
+    t: (key: string, variables?: Record<string, string>) => string,
+  ): Promise<OutFilter[]> {
+    return appliedFilterLines(await this.context(), filters, t);
   }
 
   async trialBalance(input: TrialBalanceInput): Promise<TrialBalanceResult> {

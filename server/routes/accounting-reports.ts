@@ -18,7 +18,12 @@ import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
 import { REPORT_ACCESS, ReportError } from '../accounting/reports/shared.js';
-import type { ReportExportRequest } from '../accounting/reports/export.js';
+import {
+  REPORT_KEYS,
+  type ReportExportRequest,
+  type ReportKey,
+} from '../accounting/reports/export.js';
+import { StatementFilters } from './accounting-financial.js';
 import type {
   LedgerSort,
   LedgerSortKey,
@@ -298,107 +303,132 @@ const AgingBody = z
     slice: AgeSlice.optional(),
   })
   .strict();
-const ExportBody = z.discriminatedUnion('report', [
-  z
-    .object({ report: z.literal('generalLedger'), filters: LedgerBody, locale })
-    .strict(),
-  z
-    .object({
-      report: z.literal('partyLedger'),
-      filters: z
-        .object({
-          partyType: z.enum(['customer', 'supplier']),
-          from: day,
-          to: day,
-          parties: arr.optional(),
-          accounts: arr.optional(),
-          costCenters: arr.optional(),
-          projects: arr.optional(),
-          dimension1: arr.optional(),
-          dimension2: arr.optional(),
-          dimension3: arr.optional(),
-          dimension4: arr.optional(),
-          dimension5: arr.optional(),
-          voucher: id.optional(),
-          showCancelled: z.boolean().optional(),
-          showOpeningEntries: z.boolean().optional(),
-        })
-        .strict(),
-      locale,
-    })
-    .strict(),
-  z
-    .object({
-      report: z.literal('trialBalance'),
-      filters: z
-        .object({
-          fiscalYear: id.optional(),
-          from: day.optional(),
-          to: day.optional(),
-          costCenters: arr.optional(),
-          projects: arr.optional(),
-          dimension1: arr.optional(),
-          dimension2: arr.optional(),
-          dimension3: arr.optional(),
-          dimension4: arr.optional(),
-          dimension5: arr.optional(),
-          showZeroValues: z.boolean().optional(),
-          showNetValues: z.boolean().optional(),
-          showGroupAccounts: z.boolean().optional(),
-          showOpeningEntries: z.boolean().optional(),
-          showUnclosedProfitLoss: z.boolean().optional(),
-          withPeriodClosingEntryForOpening: z.boolean().optional(),
-          withPeriodClosingEntryForCurrentPeriod: z.boolean().optional(),
-        })
-        .strict(),
-      locale,
-    })
-    .strict(),
-  z
-    .object({ report: z.literal('agingDetail'), filters: AgingBody, locale })
-    .strict(),
-  z
-    .object({ report: z.literal('agingSummary'), filters: AgingBody, locale })
-    .strict(),
-  z
-    .object({
-      report: z.literal('taxStatement'),
-      filters: z
-        .object({
-          kind: z.enum(['sales', 'purchase']),
-          from: day,
-          to: day,
-          parties: arr.optional(),
-          costCenters: arr.optional(),
-          projects: arr.optional(),
-          dimension1: arr.optional(),
-          dimension2: arr.optional(),
-          dimension3: arr.optional(),
-          dimension4: arr.optional(),
-          dimension5: arr.optional(),
-          showCancelled: z.boolean().optional(),
-        })
-        .strict(),
-      locale,
-    })
-    .strict(),
-  z
-    .object({
-      report: z.literal('ledgerCheck'),
-      filters: z
-        .object({
-          from: day.optional(),
-          to: day.optional(),
-          partyType: z.string().max(32).optional(),
-          parties: arr.optional(),
-          accounts: arr.optional(),
-          voucher: id.optional(),
-        })
-        .strict(),
-      locale,
-    })
-    .strict(),
-]);
+const PartyBody = z
+  .object({
+    partyType: z.enum(['customer', 'supplier']),
+    from: day,
+    to: day,
+    parties: arr.optional(),
+    accounts: arr.optional(),
+    costCenters: arr.optional(),
+    projects: arr.optional(),
+    dimension1: arr.optional(),
+    dimension2: arr.optional(),
+    dimension3: arr.optional(),
+    dimension4: arr.optional(),
+    dimension5: arr.optional(),
+    voucher: id.optional(),
+    showCancelled: z.boolean().optional(),
+    showOpeningEntries: z.boolean().optional(),
+  })
+  .strict();
+const TrialBody = z
+  .object({
+    fiscalYear: id.optional(),
+    from: day.optional(),
+    to: day.optional(),
+    costCenters: arr.optional(),
+    projects: arr.optional(),
+    dimension1: arr.optional(),
+    dimension2: arr.optional(),
+    dimension3: arr.optional(),
+    dimension4: arr.optional(),
+    dimension5: arr.optional(),
+    showZeroValues: z.boolean().optional(),
+    showNetValues: z.boolean().optional(),
+    showGroupAccounts: z.boolean().optional(),
+    showOpeningEntries: z.boolean().optional(),
+    showUnclosedProfitLoss: z.boolean().optional(),
+    withPeriodClosingEntryForOpening: z.boolean().optional(),
+    withPeriodClosingEntryForCurrentPeriod: z.boolean().optional(),
+  })
+  .strict();
+const TaxBody = z
+  .object({
+    kind: z.enum(['sales', 'purchase']),
+    from: day,
+    to: day,
+    parties: arr.optional(),
+    costCenters: arr.optional(),
+    projects: arr.optional(),
+    dimension1: arr.optional(),
+    dimension2: arr.optional(),
+    dimension3: arr.optional(),
+    dimension4: arr.optional(),
+    dimension5: arr.optional(),
+    showCancelled: z.boolean().optional(),
+  })
+  .strict();
+const CheckBody = z
+  .object({
+    from: day.optional(),
+    to: day.optional(),
+    partyType: z.string().max(32).optional(),
+    parties: arr.optional(),
+    accounts: arr.optional(),
+    voucher: id.optional(),
+  })
+  .strict();
+
+/**
+ * Each report's filters, as its own screen sends them (the schemas of the read routes). The statements on the account
+ * tree and on the templates share `StatementFilters`, and the page sends what its toolbar holds; a filter the report does
+ * not know is a 400 here, before anything is queued.
+ */
+const FILTER_SCHEMAS: Readonly<Record<ReportKey, z.ZodType<Record<string, unknown>>>> = {
+  generalLedger: LedgerBody,
+  partyLedger: PartyBody,
+  trialBalance: TrialBody,
+  agingDetail: AgingBody,
+  agingSummary: AgingBody,
+  taxStatement: TaxBody,
+  ledgerCheck: CheckBody,
+  balanceSheet: StatementFilters,
+  profitAndLoss: StatementFilters,
+  cashFlow: StatementFilters,
+  tt99b01: StatementFilters,
+  tt99b02: StatementFilters,
+  tt99b03: StatementFilters,
+};
+
+const word = z.string().min(1).max(200);
+const ExportBody = z
+  .object({
+    report: z.enum(REPORT_KEYS),
+    filters: z.record(z.string(), z.unknown()),
+    format: z.enum(['xlsx', 'csv', 'pdf']).default('xlsx'),
+    includeFilters: z.boolean().optional(),
+    includeIndentation: z.boolean().optional(),
+    includeHiddenColumns: z.boolean().optional(),
+    appliedFilters: z
+      .array(z.object({ label: word, value: z.string().max(2000) }).strict())
+      .max(60)
+      .optional(),
+    csv: z
+      .object({
+        delimiter: z.string().length(1),
+        quoting: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]),
+        decimalSep: z.string().min(1).max(1),
+      })
+      .strict()
+      .optional(),
+    orientation: z.enum(['portrait', 'landscape']).optional(),
+    pick: z.array(z.string().max(80)).max(80).optional(),
+    labels: z.record(z.string().max(200), z.string().max(300)).optional(),
+    method: z.enum(['indirect', 'direct']).optional(),
+    locale,
+  })
+  .strict()
+  .superRefine((body, ctx) => {
+    const parsed = FILTER_SCHEMAS[body.report].safeParse(body.filters);
+    if (!parsed.success)
+      for (const issue of parsed.error.issues)
+        ctx.addIssue({
+          code: 'custom',
+          path: ['filters', ...issue.path],
+          message: issue.message,
+        });
+  });
 
 const errors = {
   '400': apiErrorResponse(400),
@@ -666,9 +696,9 @@ export const accountingReportRoutes: AppApiRouteContribution<Application> =
       '/accounting/reports/export',
       describeRoute({
         tags,
-        summary: 'Export a report to Excel',
+        summary: 'Export a report to Excel, CSV or PDF',
         description:
-          'Queues the export of a report with the same filters as its screen (`report` and `filters`) and answers 202 with the Excel task; poll `GET /api/excel/tasks/:id`, then download its file. Written in the background, a page at a time. Needs `accounting.reports` view.' +
+          'Queues the file of a report with the same filters as its screen (`report` and `filters`; every row, not a page) and answers 202 with the Excel task; poll `GET /api/excel/tasks/:id`, then download its file. `format` is `xlsx`, `csv` (`csv`: `delimiter`, `quoting` 0 minimal, 1 all, 2 non-numeric, 3 none, `decimalSep`) or `pdf` (`orientation`, `pick` the columns); `includeFilters` writes `appliedFilters` above the table, `includeIndentation` indents a tree report, `labels` carries the screen\'s words for a statement\'s rows. Written in the background as the rows are read. Needs `accounting.reports` view. Every file is written to the audit trail (`accounting.reportOutput`).' +
           RECEIPT_NOTE,
         operationId: 'startAccountingReportExport',
         responses: { '202': dataResponse(anyData), ...errors },

@@ -58,6 +58,7 @@ const STATUS: Record<
   NOT_UNDOABLE: 'FAILED_PRECONDITION',
   FILE_GONE: 'FAILED_PRECONDITION',
   PREVIEW_EXPIRED: 'FAILED_PRECONDITION',
+  PDF_UNAVAILABLE: 'FAILED_PRECONDITION',
 };
 
 /** The service's refusals as API errors whose `reason` the client translates; the documents' ones through theirs. */
@@ -601,7 +602,11 @@ export const excelRoutes: AppApiRouteContribution<Application> =
                 .slice(0, 32),
               lastModified,
               filename: file.fileName,
-              contentType: XLSX,
+              contentType: file.fileName.endsWith('.csv')
+                ? 'text/csv; charset=utf-8'
+                : file.fileName.endsWith('.pdf')
+                  ? 'application/pdf'
+                  : XLSX,
             },
             disk,
           );
