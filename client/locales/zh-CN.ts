@@ -20,6 +20,7 @@ import * as accountingB18 from './accounting-b18/zh-CN.js';
 import * as accountingB19 from './accounting-b19/zh-CN.js';
 import * as accountingB19Ui from './accounting-b19-ui/zh-CN.js';
 import * as accountingB20 from './accounting-b20/zh-CN.js';
+import * as accountingB20Ui from './accounting-b20-ui/zh-CN.js';
 import * as accountingPeriod from './accounting-period/zh-CN.js';
 import * as accountingB16P2 from './accounting-b16-p2/zh-CN.js';
 import * as accountingDoc from './accounting-doc/zh-CN.js';
@@ -844,6 +845,7 @@ const zhCN: AppResource = {
     ...catalogWords,
     ...accountingB16Ui.catalogWords,
     ...accountingB17Ui.catalogWords,
+    ...accountingB20Ui.catalogWords,
     modules: {
       sales: {
         title: '销售',
@@ -885,6 +887,7 @@ const zhCN: AppResource = {
       purchasingDocuments: '单据',
       ...accountingDimension.catalogGroups,
       ...accountingB17.catalogGroups,
+      ...accountingB20Ui.catalogGroups,
     },
     uom: {
       title: '计量单位',
@@ -3255,6 +3258,9 @@ const zhCN: AppResource = {
     processDeferred: accountingB19.processDeferred,
     deferred: accountingB19Ui.deferred,
     asset: accountingB20.asset,
+    assetUi: accountingB20Ui.assetUi,
+    assetScreen: accountingB20Ui.assetScreen,
+    assetMovementScreen: accountingB20Ui.assetMovementScreen,
     assetMovement: accountingB20.assetMovement,
     assetCategory: accountingB20.assetCategory,
     assetShiftFactor: accountingB20.assetShiftFactor,
@@ -3431,6 +3437,7 @@ const zhCN: AppResource = {
         bank: '银行对账',
         subscription: '订阅',
         deferred: '跨期摊销',
+        assets: '固定资产',
       },
       fields: {
         checkSupplierInvoiceUniqueness: '检查供应商发票号不重复',

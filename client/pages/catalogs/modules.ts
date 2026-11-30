@@ -202,6 +202,25 @@ export const CATALOG_MODULES: readonly CatalogModule[] = [
         ],
       },
       {
+        name: 'accountingAssets',
+        title: 'catalogs.groups.accountingAssets',
+        places: [
+          place(
+            'accounting',
+            'assetCategory',
+            'AssetCategories',
+            'asset-categories',
+          ),
+          place('accounting', 'location', 'Locations', 'locations'),
+          place(
+            'accounting',
+            'assetShiftFactor',
+            'AssetShiftFactors',
+            'asset-shift-factors',
+          ),
+        ],
+      },
+      {
         name: 'accountingTerms',
         title: 'catalogs.groups.accountingTerms',
         places: [

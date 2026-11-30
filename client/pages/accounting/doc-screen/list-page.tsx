@@ -40,6 +40,7 @@ export function ScreenListPage({
       type={config.key}
       columns={columns}
       recordHref={recordHref}
+      cellOf={config.listCells}
       listToolbar={{
         ...(config.approvable
           ? {

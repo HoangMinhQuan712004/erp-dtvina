@@ -22,6 +22,7 @@ import * as accountingB18 from './accounting-b18/vi-VN.js';
 import * as accountingB19 from './accounting-b19/vi-VN.js';
 import * as accountingB19Ui from './accounting-b19-ui/vi-VN.js';
 import * as accountingB20 from './accounting-b20/vi-VN.js';
+import * as accountingB20Ui from './accounting-b20-ui/vi-VN.js';
 import * as accountingPeriod from './accounting-period/vi-VN.js';
 import * as accountingB16P2 from './accounting-b16-p2/vi-VN.js';
 import * as accountingDoc from './accounting-doc/vi-VN.js';
@@ -868,6 +869,7 @@ const viVN: AppResource = {
     ...catalogWords,
     ...accountingB16Ui.catalogWords,
     ...accountingB17Ui.catalogWords,
+    ...accountingB20Ui.catalogWords,
     modules: {
       sales: {
         title: 'Bán hàng',
@@ -909,6 +911,7 @@ const viVN: AppResource = {
       purchasingDocuments: 'Chứng từ',
       ...accountingDimension.catalogGroups,
       ...accountingB17.catalogGroups,
+      ...accountingB20Ui.catalogGroups,
     },
     uom: {
       title: 'Đơn vị tính',
@@ -3518,6 +3521,9 @@ const viVN: AppResource = {
     processDeferred: accountingB19.processDeferred,
     deferred: accountingB19Ui.deferred,
     asset: accountingB20.asset,
+    assetUi: accountingB20Ui.assetUi,
+    assetScreen: accountingB20Ui.assetScreen,
+    assetMovementScreen: accountingB20Ui.assetMovementScreen,
     assetMovement: accountingB20.assetMovement,
     assetCategory: accountingB20.assetCategory,
     assetShiftFactor: accountingB20.assetShiftFactor,
@@ -3698,6 +3704,7 @@ const viVN: AppResource = {
         bank: 'Đối chiếu ngân hàng',
         subscription: 'Thuê bao',
         deferred: 'Phân bổ nhiều kỳ',
+        assets: 'Tài sản cố định',
       },
       fields: {
         checkSupplierInvoiceUniqueness:

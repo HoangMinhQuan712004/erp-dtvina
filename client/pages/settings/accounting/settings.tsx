@@ -78,10 +78,13 @@ const SWITCHES = new Set([
   'automaticallyProcessDeferredAccountingEntry',
   'bookDeferredEntriesViaJournalEntry',
   'submitJournalEntries',
+  'bookAssetDepreciationEntryAutomatically',
+  'calculateDeprUsingTotalDays',
 ]);
 const ROLES = new Set([
   'creditController',
   'roleAllowedToBypassOverdueBilling',
+  'roleToNotifyOnDepreciationFailure',
 ]);
 /** The rows that are a whole number with a unit word after the box: the characters of a remark, the seconds a closing day may run. */
 const REMARKS = new Map([

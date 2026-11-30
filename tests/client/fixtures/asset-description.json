@@ -1,0 +1,724 @@
+{
+ "key": "asset",
+ "kind": "document",
+ "title": "accounting.asset.title",
+ "subsystem": "accounting",
+ "tone": "green",
+ "statuses": [
+  "draft",
+  "review",
+  "returned",
+  "approved",
+  "active",
+  "paused",
+  "completed",
+  "closed",
+  "cancelled"
+ ],
+ "fields": [
+  {
+   "name": "number",
+   "type": "string",
+   "title": "documents.columns.number",
+   "common": true,
+   "filterable": true,
+   "searchable": true
+  },
+  {
+   "name": "referenceNo",
+   "type": "string",
+   "title": "documents.columns.referenceNo",
+   "common": true,
+   "filterable": false,
+   "searchable": true
+  },
+  {
+   "name": "unitId",
+   "type": "string",
+   "title": "documents.columns.unitId",
+   "common": true,
+   "filterable": true,
+   "searchable": false,
+   "ref": "unit"
+  },
+  {
+   "name": "ownerId",
+   "type": "string",
+   "title": "documents.columns.ownerId",
+   "common": true,
+   "filterable": true,
+   "searchable": false,
+   "ref": "user"
+  },
+  {
+   "name": "createdById",
+   "type": "string",
+   "title": "documents.columns.createdById",
+   "common": true,
+   "filterable": false,
+   "searchable": false,
+   "ref": "user"
+  },
+  {
+   "name": "updatedById",
+   "type": "string",
+   "title": "documents.columns.updatedById",
+   "common": true,
+   "filterable": false,
+   "searchable": false,
+   "ref": "user"
+  },
+  {
+   "name": "status",
+   "type": "string",
+   "title": "documents.columns.status",
+   "common": true,
+   "filterable": true,
+   "searchable": false
+  },
+  {
+   "name": "statusChangedAt",
+   "type": "datetime",
+   "title": "documents.columns.statusChangedAt",
+   "common": true,
+   "filterable": false,
+   "searchable": false
+  },
+  {
+   "name": "createdAt",
+   "type": "datetime",
+   "title": "documents.columns.createdAt",
+   "common": true,
+   "filterable": true,
+   "searchable": false
+  },
+  {
+   "name": "updatedAt",
+   "type": "datetime",
+   "title": "documents.columns.updatedAt",
+   "common": true,
+   "filterable": false,
+   "searchable": false
+  },
+  {
+   "name": "assetName",
+   "type": "string",
+   "title": "accounting.asset.fields.assetName",
+   "common": false,
+   "filterable": true,
+   "searchable": true,
+   "required": true,
+   "maxLength": 255
+  },
+  {
+   "name": "itemCode",
+   "type": "catalog",
+   "title": "accounting.asset.fields.itemCode",
+   "common": false,
+   "filterable": true,
+   "searchable": false,
+   "required": true,
+   "catalog": "item"
+  },
+  {
+   "name": "itemName",
+   "type": "string",
+   "title": "accounting.asset.fields.itemName",
+   "common": false,
+   "filterable": false,
+   "searchable": false,
+   "maxLength": 255
+  },
+  {
+   "name": "assetCategory",
+   "type": "catalog",
+   "title": "accounting.asset.fields.assetCategory",
+   "common": false,
+   "filterable": true,
+   "searchable": false,
+   "catalog": "assetCategory"
+  },
+  {
+   "name": "assetType",
+   "type": "choice",
+   "title": "accounting.asset.fields.assetType",
+   "common": false,
+   "filterable": true,
+   "searchable": false,
+   "options": [
+    {
+     "value": "existingAsset",
+     "title": "accounting.asset.options.assetType.existingAsset"
+    },
+    {
+     "value": "compositeAsset",
+     "title": "accounting.asset.options.assetType.compositeAsset"
+    },
+    {
+     "value": "compositeComponent",
+     "title": "accounting.asset.options.assetType.compositeComponent"
+    }
+   ]
+  },
+  {
+   "name": "location",
+   "type": "catalog",
+   "title": "accounting.asset.fields.location",
+   "common": false,
+   "filterable": true,
+   "searchable": false,
+   "required": true,
+   "catalog": "location"
+  },
+  {
+   "name": "custodian",
+   "type": "string",
+   "title": "accounting.asset.fields.custodian",
+   "common": false,
+   "filterable": true,
+   "searchable": false,
+   "ref": "user",
+   "maxLength": 64
+  },
+  {
+   "name": "costCenter",
+   "type": "catalog",
+   "title": "accounting.asset.fields.costCenter",
+   "common": false,
+   "filterable": true,
+   "searchable": false,
+   "catalog": "costCenter"
+  },
+  {
+   "name": "dimension1",
+   "type": "string",
+   "title": "accounting.dimension.fields.dimension1",
+   "common": false,
+   "filterable": false,
+   "searchable": false,
+   "maxLength": 140
+  },
+  {
+   "name": "dimension2",
+   "type": "string",
+   "title": "accounting.dimension.fields.dimension2",
+   "common": false,
+   "filterable": false,
+   "searchable": false,
+   "maxLength": 140
+  },
+  {
+   "name": "dimension3",
+   "type": "string",
+   "title": "accounting.dimension.fields.dimension3",
+   "common": false,
+   "filterable": false,
+   "searchable": false,
+   "maxLength": 140
+  },
+  {
+   "name": "dimension4",
+   "type": "string",
+   "title": "accounting.dimension.fields.dimension4",
+   "common": false,
+   "filterable": false,
+   "searchable": false,
+   "maxLength": 140
+  },
+  {
+   "name": "dimension5",
+   "type": "string",
+   "title": "accounting.dimension.fields.dimension5",
+   "common": false,
+   "filterable": false,
+   "searchable": false,
+   "maxLength": 140
+  },
+  {
+   "name": "department",
+   "type": "string",
+   "title": "accounting.asset.fields.department",
+   "common": false,
+   "filterable": true,
+   "searchable": false,
+   "ref": "unit",
+   "maxLength": 64
+  },
+  {
+   "name": "purchaseDate",
+   "type": "date",
+   "title": "accounting.asset.fields.purchaseDate",
+   "common": false,
+   "filterable": true,
+   "searchable": false,
+   "required": true
+  },
+  {
+   "name": "availableForUseDate",
+   "type": "date",
+   "title": "accounting.asset.fields.availableForUseDate",
+   "common": false,
+   "filterable": true,
+   "searchable": false
+  },
+  {
+   "name": "disposalDate",
+   "type": "date",
+   "title": "accounting.asset.fields.disposalDate",
+   "common": false,
+   "filterable": true,
+   "searchable": false
+  },
+  {
+   "name": "journalEntryForScrap",
+   "type": "string",
+   "title": "accounting.asset.fields.journalEntryForScrap",
+   "common": false,
+   "filterable": false,
+   "searchable": false,
+   "maxLength": 64
+  },
+  {
+   "name": "calculateDepreciation",
+   "type": "boolean",
+   "title": "accounting.asset.fields.calculateDepreciation",
+   "common": false,
+   "filterable": true,
+   "searchable": false,
+   "default": "false"
+  },
+  {
+   "name": "isFullyDepreciated",
+   "type": "boolean",
+   "title": "accounting.asset.fields.isFullyDepreciated",
+   "common": false,
+   "filterable": false,
+   "searchable": false,
+   "default": "false"
+  },
+  {
+   "name": "netPurchaseAmount",
+   "type": "decimal",
+   "title": "accounting.asset.fields.netPurchaseAmount",
+   "common": false,
+   "filterable": true,
+   "searchable": false
+  },
+  {
+   "name": "purchaseAmount",
+   "type": "decimal",
+   "title": "accounting.asset.fields.purchaseAmount",
+   "common": false,
+   "filterable": false,
+   "searchable": false
+  },
+  {
+   "name": "additionalAssetCost",
+   "type": "decimal",
+   "title": "accounting.asset.fields.additionalAssetCost",
+   "common": false,
+   "filterable": false,
+   "searchable": false
+  },
+  {
+   "name": "totalAssetCost",
+   "type": "decimal",
+   "title": "accounting.asset.fields.totalAssetCost",
+   "common": false,
+   "filterable": true,
+   "searchable": false
+  },
+  {
+   "name": "valueAdjustmentAmount",
+   "type": "decimal",
+   "title": "accounting.asset.fields.valueAdjustmentAmount",
+   "common": false,
+   "filterable": false,
+   "searchable": false
+  },
+  {
+   "name": "valueAfterDepreciation",
+   "type": "decimal",
+   "title": "accounting.asset.fields.valueAfterDepreciation",
+   "common": false,
+   "filterable": true,
+   "searchable": false
+  },
+  {
+   "name": "openingAccumulatedDepreciation",
+   "type": "decimal",
+   "title": "accounting.asset.fields.openingAccumulatedDepreciation",
+   "common": false,
+   "filterable": false,
+   "searchable": false
+  },
+  {
+   "name": "openingNumberOfBookedDepreciations",
+   "type": "integer",
+   "title": "accounting.asset.fields.openingNumberOfBookedDepreciations",
+   "common": false,
+   "filterable": false,
+   "searchable": false
+  },
+  {
+   "name": "depreciationMethod",
+   "type": "choice",
+   "title": "accounting.asset.fields.depreciationMethod",
+   "common": false,
+   "filterable": false,
+   "searchable": false,
+   "options": [
+    {
+     "value": "straightLine",
+     "title": "accounting.asset.options.depreciationMethod.straightLine"
+    },
+    {
+     "value": "doubleDecliningBalance",
+     "title": "accounting.asset.options.depreciationMethod.doubleDecliningBalance"
+    },
+    {
+     "value": "writtenDownValue",
+     "title": "accounting.asset.options.depreciationMethod.writtenDownValue"
+    },
+    {
+     "value": "manual",
+     "title": "accounting.asset.options.depreciationMethod.manual"
+    }
+   ]
+  },
+  {
+   "name": "totalNumberOfDepreciations",
+   "type": "integer",
+   "title": "accounting.asset.fields.totalNumberOfDepreciations",
+   "common": false,
+   "filterable": false,
+   "searchable": false
+  },
+  {
+   "name": "frequencyOfDepreciation",
+   "type": "integer",
+   "title": "accounting.asset.fields.frequencyOfDepreciation",
+   "common": false,
+   "filterable": false,
+   "searchable": false
+  },
+  {
+   "name": "nextDepreciationDate",
+   "type": "date",
+   "title": "accounting.asset.fields.nextDepreciationDate",
+   "common": false,
+   "filterable": false,
+   "searchable": false
+  },
+  {
+   "name": "defaultFinanceBook",
+   "type": "catalog",
+   "title": "accounting.asset.fields.defaultFinanceBook",
+   "common": false,
+   "filterable": true,
+   "searchable": false,
+   "catalog": "financeBook"
+  },
+  {
+   "name": "deprEntryPostingStatus",
+   "type": "choice",
+   "title": "accounting.asset.fields.deprEntryPostingStatus",
+   "common": false,
+   "filterable": false,
+   "searchable": false,
+   "options": [
+    {
+     "value": "successful",
+     "title": "accounting.asset.options.deprEntryPostingStatus.successful"
+    },
+    {
+     "value": "failed",
+     "title": "accounting.asset.options.deprEntryPostingStatus.failed"
+    }
+   ]
+  },
+  {
+   "name": "assetStatus",
+   "type": "choice",
+   "title": "accounting.asset.fields.assetStatus",
+   "common": false,
+   "filterable": true,
+   "searchable": false,
+   "options": [
+    {
+     "value": "draft",
+     "title": "accounting.asset.options.assetStatus.draft"
+    },
+    {
+     "value": "submitted",
+     "title": "accounting.asset.options.assetStatus.submitted"
+    },
+    {
+     "value": "cancelled",
+     "title": "accounting.asset.options.assetStatus.cancelled"
+    },
+    {
+     "value": "partiallyDepreciated",
+     "title": "accounting.asset.options.assetStatus.partiallyDepreciated"
+    },
+    {
+     "value": "fullyDepreciated",
+     "title": "accounting.asset.options.assetStatus.fullyDepreciated"
+    },
+    {
+     "value": "sold",
+     "title": "accounting.asset.options.assetStatus.sold"
+    },
+    {
+     "value": "scrapped",
+     "title": "accounting.asset.options.assetStatus.scrapped"
+    },
+    {
+     "value": "outOfOrder",
+     "title": "accounting.asset.options.assetStatus.outOfOrder"
+    },
+    {
+     "value": "capitalized",
+     "title": "accounting.asset.options.assetStatus.capitalized"
+    },
+    {
+     "value": "workInProgress",
+     "title": "accounting.asset.options.assetStatus.workInProgress"
+    }
+   ],
+   "default": "draft"
+  },
+  {
+   "name": "bookedFixedAsset",
+   "type": "boolean",
+   "title": "accounting.asset.fields.bookedFixedAsset",
+   "common": false,
+   "filterable": false,
+   "searchable": false,
+   "default": "false"
+  },
+  {
+   "name": "splitFrom",
+   "type": "string",
+   "title": "accounting.asset.fields.splitFrom",
+   "common": false,
+   "filterable": false,
+   "searchable": false,
+   "maxLength": 64
+  },
+  {
+   "name": "assetQuantity",
+   "type": "integer",
+   "title": "accounting.asset.fields.assetQuantity",
+   "common": false,
+   "filterable": false,
+   "searchable": false,
+   "min": 1
+  },
+  {
+   "name": "policyNumber",
+   "type": "string",
+   "title": "accounting.asset.fields.policyNumber",
+   "common": false,
+   "filterable": false,
+   "searchable": false,
+   "maxLength": 140
+  },
+  {
+   "name": "insurer",
+   "type": "string",
+   "title": "accounting.asset.fields.insurer",
+   "common": false,
+   "filterable": false,
+   "searchable": false,
+   "maxLength": 140
+  },
+  {
+   "name": "insuredValue",
+   "type": "string",
+   "title": "accounting.asset.fields.insuredValue",
+   "common": false,
+   "filterable": false,
+   "searchable": false,
+   "maxLength": 140
+  },
+  {
+   "name": "insuranceStartDate",
+   "type": "date",
+   "title": "accounting.asset.fields.insuranceStartDate",
+   "common": false,
+   "filterable": false,
+   "searchable": false
+  },
+  {
+   "name": "insuranceEndDate",
+   "type": "date",
+   "title": "accounting.asset.fields.insuranceEndDate",
+   "common": false,
+   "filterable": false,
+   "searchable": false
+  },
+  {
+   "name": "comprehensiveInsurance",
+   "type": "string",
+   "title": "accounting.asset.fields.comprehensiveInsurance",
+   "common": false,
+   "filterable": false,
+   "searchable": false,
+   "maxLength": 140
+  }
+ ],
+ "lines": [
+  {
+   "key": "financeBooks",
+   "title": "accounting.asset.lines.financeBooks",
+   "fields": [
+    {
+     "name": "financeBook",
+     "type": "catalog",
+     "title": "accounting.assetFinanceBook.fields.financeBook",
+     "common": false,
+     "filterable": true,
+     "searchable": false,
+     "catalog": "financeBook"
+    },
+    {
+     "name": "depreciationMethod",
+     "type": "choice",
+     "title": "accounting.assetFinanceBook.fields.depreciationMethod",
+     "common": false,
+     "filterable": false,
+     "searchable": false,
+     "required": true,
+     "options": [
+      {
+       "value": "straightLine",
+       "title": "accounting.assetFinanceBook.options.depreciationMethod.straightLine"
+      },
+      {
+       "value": "doubleDecliningBalance",
+       "title": "accounting.assetFinanceBook.options.depreciationMethod.doubleDecliningBalance"
+      },
+      {
+       "value": "writtenDownValue",
+       "title": "accounting.assetFinanceBook.options.depreciationMethod.writtenDownValue"
+      },
+      {
+       "value": "manual",
+       "title": "accounting.assetFinanceBook.options.depreciationMethod.manual"
+      }
+     ]
+    },
+    {
+     "name": "totalNumberOfDepreciations",
+     "type": "integer",
+     "title": "accounting.assetFinanceBook.fields.totalNumberOfDepreciations",
+     "common": false,
+     "filterable": false,
+     "searchable": false,
+     "required": true
+    },
+    {
+     "name": "frequencyOfDepreciation",
+     "type": "integer",
+     "title": "accounting.assetFinanceBook.fields.frequencyOfDepreciation",
+     "common": false,
+     "filterable": false,
+     "searchable": false,
+     "required": true
+    },
+    {
+     "name": "depreciationStartDate",
+     "type": "date",
+     "title": "accounting.assetFinanceBook.fields.depreciationStartDate",
+     "common": false,
+     "filterable": false,
+     "searchable": false
+    },
+    {
+     "name": "expectedValueAfterUsefulLife",
+     "type": "decimal",
+     "title": "accounting.assetFinanceBook.fields.expectedValueAfterUsefulLife",
+     "common": false,
+     "filterable": false,
+     "searchable": false
+    },
+    {
+     "name": "valueAfterDepreciation",
+     "type": "decimal",
+     "title": "accounting.assetFinanceBook.fields.valueAfterDepreciation",
+     "common": false,
+     "filterable": false,
+     "searchable": false
+    },
+    {
+     "name": "valueAdjustmentAmount",
+     "type": "decimal",
+     "title": "accounting.assetFinanceBook.fields.valueAdjustmentAmount",
+     "common": false,
+     "filterable": false,
+     "searchable": false
+    },
+    {
+     "name": "rateOfDepreciation",
+     "type": "decimal",
+     "title": "accounting.assetFinanceBook.fields.rateOfDepreciation",
+     "common": false,
+     "filterable": false,
+     "searchable": false
+    },
+    {
+     "name": "isRateOfDepreciationEntered",
+     "type": "boolean",
+     "title": "accounting.assetFinanceBook.fields.isRateOfDepreciationEntered",
+     "common": false,
+     "filterable": false,
+     "searchable": false,
+     "default": "false"
+    },
+    {
+     "name": "salvageValuePercentage",
+     "type": "decimal",
+     "title": "accounting.assetFinanceBook.fields.salvageValuePercentage",
+     "common": false,
+     "filterable": false,
+     "searchable": false
+    },
+    {
+     "name": "dailyProrataBased",
+     "type": "boolean",
+     "title": "accounting.assetFinanceBook.fields.dailyProrataBased",
+     "common": false,
+     "filterable": false,
+     "searchable": false,
+     "default": "false"
+    },
+    {
+     "name": "shiftBased",
+     "type": "boolean",
+     "title": "accounting.assetFinanceBook.fields.shiftBased",
+     "common": false,
+     "filterable": false,
+     "searchable": false,
+     "default": "false"
+    },
+    {
+     "name": "totalNumberOfBookedDepreciations",
+     "type": "integer",
+     "title": "accounting.assetFinanceBook.fields.totalNumberOfBookedDepreciations",
+     "common": false,
+     "filterable": false,
+     "searchable": false
+    },
+    {
+     "name": "increaseInAssetLife",
+     "type": "integer",
+     "title": "accounting.assetFinanceBook.fields.increaseInAssetLife",
+     "common": false,
+     "filterable": false,
+     "searchable": false
+    }
+   ]
+  }
+ ]
+}

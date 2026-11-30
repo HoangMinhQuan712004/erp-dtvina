@@ -12,6 +12,7 @@ import {
   ClipboardList,
   Contact,
   FolderKanban,
+  Boxes,
   Layers,
   LayoutTemplate,
   ListFilter,
@@ -23,6 +24,7 @@ import {
   ReceiptText,
   University,
   Wallet,
+  MapPin,
   MapPinHouse,
   MapPinned,
   Package,
@@ -31,11 +33,13 @@ import {
   Scale,
   Shapes,
   Tags,
+  Timer,
   UsersRound,
   type LucideIcon,
 } from 'lucide-react';
 
 import type { LineRules, Rule, UnitRule } from './conditions.js';
+import { CATEGORY_LINE_RULES } from '../accounting/assets/book-rules.js';
 
 /**
  * What each catalog's screens show (docs/design/catalogs.md, "Giao diện"). The list page, the record drawer, the add
@@ -84,7 +88,10 @@ export type CatalogKey =
   | 'financialReportTemplate'
   | 'currency'
   | 'currencyExchange'
-  | 'financeBook';
+  | 'financeBook'
+  | 'location'
+  | 'assetShiftFactor'
+  | 'assetCategory';
 
 export type CatalogModuleKey = 'sales' | 'stock' | 'accounting' | 'purchasing';
 
@@ -326,9 +333,30 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
         fold: true,
         rows: ['enableDeferredRevenue', 'noOfMonths', 'enableDeferredExpense', 'noOfMonthsExp'],
       },
+      // item.json (B20-1): "Asset" part. The category, the naming series and "auto create" show while the item is a fixed asset;
+      // "grouped" also needs "auto create"; the category is required with the flag; the flag is locked for a stock item
+      // (`read_only_depends_on: is_stock_item`, the app's `itemType` goods).
+      {
+        title: 'catalogForm.groups.fixedAsset',
+        fold: true,
+        rows: ['isFixedAsset', 'assetCategory', 'autoCreateAssets', 'isGroupedAsset', 'assetNamingSeries'],
+      },
       { title: 'catalogForm.groups.notes', fold: true, rows: ['note'] },
     ],
     showWhen: { noOfMonths: 'enableDeferredRevenue', noOfMonthsExp: 'enableDeferredExpense' },
+    depends: {
+      assetCategory: { field: 'isFixedAsset', filled: true },
+      autoCreateAssets: { field: 'isFixedAsset', filled: true },
+      assetNamingSeries: { field: 'isFixedAsset', filled: true },
+      isGroupedAsset: {
+        allOf: [
+          { field: 'isFixedAsset', filled: true },
+          { field: 'autoCreateAssets', filled: true },
+        ],
+      },
+    },
+    mandatory: { assetCategory: { field: 'isFixedAsset', filled: true } },
+    readOnlyWhen: { isFixedAsset: { field: 'itemType', oneOf: ['goods'] } },
     money: ['standardPrice'],
     percent: ['maxDiscount'],
     createAs: 'drawer',
@@ -1175,6 +1203,46 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     ],
   }),
   financeBook: simple('financeBook', BookMarked, { noOwner: true }),
+  // location.json (B20-1): a tree of places, "Tất cả vị trí" at the root. ERPNext's other nine fields are map data and are not kept.
+  location: simple('location', MapPin, {
+    noOwner: true,
+    tree: { parent: 'parentLocation', view: 'tree' },
+    columns: [{ field: 'name' }, { field: 'parentLocation' }],
+    card: ['parentLocation'],
+    form: [{ rows: ['code', 'name', 'parentLocation', 'isGroup'] }],
+  }),
+  // asset_shift_factor.json: the name, the factor and the one default.
+  assetShiftFactor: simple('assetShiftFactor', Timer, {
+    noOwner: true,
+    columns: [
+      { field: 'name' },
+      { field: 'shiftFactor', keep: true },
+      { field: 'isDefault' },
+    ],
+    filters: ['isDefault'],
+    card: ['shiftFactor', 'isDefault'],
+    form: [{ rows: ['code', 'name', 'shiftFactor', 'isDefault'] }],
+  }),
+  // asset_category.json: the name, the depreciation books a new card takes, the accounts, and the two flags (asset_category.js).
+  assetCategory: {
+    key: 'assetCategory',
+    noOwner: true,
+    icon: Boxes,
+    columns: [
+      { field: 'name' },
+      { field: 'enableCwipAccounting' },
+      { field: 'nonDepreciableCategory' },
+    ],
+    filters: ['enableCwipAccounting', 'nonDepreciableCategory'],
+    card: ['enableCwipAccounting', 'nonDepreciableCategory'],
+    form: [
+      { rows: ['code', 'name'] },
+      { rows: ['enableCwipAccounting', 'nonDepreciableCategory'] },
+    ],
+    lineRules: CATEGORY_LINE_RULES,
+    createAs: 'drawer',
+    drawer: 'record',
+  },
   accountCategory: simple('accountCategory', Tags, {
     noOwner: true,
     columns: [{ field: 'name' }, { field: 'rootType', keep: true }],
@@ -1434,6 +1502,9 @@ export const CATALOG_ICONS: Readonly<Record<CatalogKey, LucideIcon>> = {
   currencyExchange: ArrowLeftRight,
   financeBook: BookMarked,
   financialReportTemplate: LayoutTemplate,
+  location: MapPin,
+  assetShiftFactor: Timer,
+  assetCategory: Boxes,
 };
 
 /** The subsystem a catalog's data belongs to (server/catalogs/types.ts). */
@@ -1480,4 +1551,7 @@ export const CATALOG_SUBSYSTEM: Readonly<Record<CatalogKey, CatalogModuleKey>> =
     currencyExchange: 'accounting',
     financeBook: 'accounting',
     financialReportTemplate: 'accounting',
+    location: 'accounting',
+    assetShiftFactor: 'accounting',
+    assetCategory: 'accounting',
   };

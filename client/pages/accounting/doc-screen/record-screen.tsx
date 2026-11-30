@@ -85,6 +85,8 @@ function InfoTab({
         onChange={mayEdit ? edit : undefined}
         problems={page.errors}
         refs={page.bundle.refs?.catalogs}
+        people={page.bundle.refs?.users}
+        units={page.bundle.refs?.units}
         idPrefix={config.key}
         recordId={recordId}
         record={record}

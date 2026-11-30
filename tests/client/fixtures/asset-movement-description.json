@@ -1,0 +1,223 @@
+{
+ "key": "assetMovement",
+ "kind": "document",
+ "title": "accounting.assetMovement.title",
+ "subsystem": "accounting",
+ "tone": "green",
+ "statuses": [
+  "draft",
+  "review",
+  "returned",
+  "approved",
+  "active",
+  "paused",
+  "completed",
+  "closed",
+  "cancelled"
+ ],
+ "fields": [
+  {
+   "name": "number",
+   "type": "string",
+   "title": "documents.columns.number",
+   "common": true,
+   "filterable": true,
+   "searchable": true
+  },
+  {
+   "name": "referenceNo",
+   "type": "string",
+   "title": "documents.columns.referenceNo",
+   "common": true,
+   "filterable": false,
+   "searchable": true
+  },
+  {
+   "name": "unitId",
+   "type": "string",
+   "title": "documents.columns.unitId",
+   "common": true,
+   "filterable": true,
+   "searchable": false,
+   "ref": "unit"
+  },
+  {
+   "name": "ownerId",
+   "type": "string",
+   "title": "documents.columns.ownerId",
+   "common": true,
+   "filterable": true,
+   "searchable": false,
+   "ref": "user"
+  },
+  {
+   "name": "createdById",
+   "type": "string",
+   "title": "documents.columns.createdById",
+   "common": true,
+   "filterable": false,
+   "searchable": false,
+   "ref": "user"
+  },
+  {
+   "name": "updatedById",
+   "type": "string",
+   "title": "documents.columns.updatedById",
+   "common": true,
+   "filterable": false,
+   "searchable": false,
+   "ref": "user"
+  },
+  {
+   "name": "status",
+   "type": "string",
+   "title": "documents.columns.status",
+   "common": true,
+   "filterable": true,
+   "searchable": false
+  },
+  {
+   "name": "statusChangedAt",
+   "type": "datetime",
+   "title": "documents.columns.statusChangedAt",
+   "common": true,
+   "filterable": false,
+   "searchable": false
+  },
+  {
+   "name": "createdAt",
+   "type": "datetime",
+   "title": "documents.columns.createdAt",
+   "common": true,
+   "filterable": true,
+   "searchable": false
+  },
+  {
+   "name": "updatedAt",
+   "type": "datetime",
+   "title": "documents.columns.updatedAt",
+   "common": true,
+   "filterable": false,
+   "searchable": false
+  },
+  {
+   "name": "purpose",
+   "type": "choice",
+   "title": "accounting.assetMovement.fields.purpose",
+   "common": false,
+   "filterable": true,
+   "searchable": false,
+   "required": true,
+   "options": [
+    {
+     "value": "issue",
+     "title": "accounting.assetMovement.options.purpose.issue"
+    },
+    {
+     "value": "receipt",
+     "title": "accounting.assetMovement.options.purpose.receipt"
+    },
+    {
+     "value": "transfer",
+     "title": "accounting.assetMovement.options.purpose.transfer"
+    },
+    {
+     "value": "transferAndIssue",
+     "title": "accounting.assetMovement.options.purpose.transferAndIssue"
+    }
+   ]
+  },
+  {
+   "name": "transactionDate",
+   "type": "datetime",
+   "title": "accounting.assetMovement.fields.transactionDate",
+   "common": false,
+   "filterable": true,
+   "searchable": false,
+   "required": true
+  },
+  {
+   "name": "referenceDoctype",
+   "type": "string",
+   "title": "accounting.assetMovement.fields.referenceDoctype",
+   "common": false,
+   "filterable": false,
+   "searchable": false,
+   "maxLength": 64
+  },
+  {
+   "name": "referenceName",
+   "type": "string",
+   "title": "accounting.assetMovement.fields.referenceName",
+   "common": false,
+   "filterable": false,
+   "searchable": false,
+   "maxLength": 140
+  }
+ ],
+ "lines": [
+  {
+   "key": "assets",
+   "title": "accounting.assetMovement.lines.assets",
+   "fields": [
+    {
+     "name": "asset",
+     "type": "string",
+     "title": "accounting.assetMovement.fields.asset",
+     "common": false,
+     "filterable": true,
+     "searchable": false,
+     "required": true,
+     "maxLength": 64
+    },
+    {
+     "name": "assetName",
+     "type": "string",
+     "title": "accounting.assetMovement.fields.assetName",
+     "common": false,
+     "filterable": false,
+     "searchable": false,
+     "maxLength": 255
+    },
+    {
+     "name": "sourceLocation",
+     "type": "catalog",
+     "title": "accounting.assetMovement.fields.sourceLocation",
+     "common": false,
+     "filterable": true,
+     "searchable": false,
+     "catalog": "location"
+    },
+    {
+     "name": "targetLocation",
+     "type": "catalog",
+     "title": "accounting.assetMovement.fields.targetLocation",
+     "common": false,
+     "filterable": true,
+     "searchable": false,
+     "catalog": "location"
+    },
+    {
+     "name": "fromEmployee",
+     "type": "string",
+     "title": "accounting.assetMovement.fields.fromEmployee",
+     "common": false,
+     "filterable": true,
+     "searchable": false,
+     "ref": "user",
+     "maxLength": 64
+    },
+    {
+     "name": "toEmployee",
+     "type": "string",
+     "title": "accounting.assetMovement.fields.toEmployee",
+     "common": false,
+     "filterable": true,
+     "searchable": false,
+     "ref": "user",
+     "maxLength": 64
+    }
+   ]
+  }
+ ]
+}

@@ -34,6 +34,10 @@ import {
   BUDGET_ROUTE,
   BUDGET_VARIANCE_ROUTE,
 } from '../accounting/budget/routes.js';
+import {
+  ASSET_ROUTE,
+  MOVEMENT_ROUTE,
+} from '../accounting/assets/routes.js';
 import { REVALUATION_ROUTE } from '../accounting/revaluation/routes.js';
 import { OPENING_ROUTE } from '../accounting/opening/routes.js';
 import { RECONCILIATION_ROUTE } from '../accounting/reconciliation/routes.js';
@@ -228,6 +232,13 @@ function moduleRoute(module: CatalogModule): AppClientRouteDefinition {
               name: 'accountingBudgeting',
               navigation: { title: 'catalogs.groups.accountingBudgeting' },
               children: [BUDGET_ROUTE, BUDGET_VARIANCE_ROUTE],
+            },
+            // ERPNext has a workspace of its own for the assets; here the same cards are one group of the Kế toán module (the app has one
+            // sidebar per module and the assets are accounting: .agents/rules/shell.md, "Nhóm Tài sản"). Never named `...Documents`.
+            {
+              name: 'accountingFixedAssets',
+              navigation: { title: 'catalogs.groups.accountingAssets' },
+              children: [ASSET_ROUTE, MOVEMENT_ROUTE],
             },
             // The reports of the module (docs/design/accounting-ui.md 8, 9): a heading of their own under the documents.
             ...ACCOUNTING_REPORT_GROUPS,

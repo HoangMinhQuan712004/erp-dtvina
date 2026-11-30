@@ -15,6 +15,11 @@ export const company = {
       short: 'Phân bổ nhiều kỳ',
       description: 'Tài khoản chờ phân bổ khi mặt hàng và nhóm hàng không đặt tài khoản riêng.',
     },
+    assets: {
+      title: 'Tài sản cố định',
+      short: 'Tài sản cố định',
+      description: 'Tài khoản khấu hao, thanh lý và xây dựng cơ bản dở dang của tài sản cố định.',
+    },
     budget: {
       title: 'Ngân sách',
       short: 'Ngân sách',
@@ -66,6 +71,13 @@ export const company = {
   labels: {
     defaultDeferredRevenueAccount: 'Tài khoản doanh thu chờ phân bổ',
     defaultDeferredExpenseAccount: 'Tài khoản chi phí chờ phân bổ',
+    accumulatedDepreciationAccount: 'Tài khoản hao mòn luỹ kế',
+    depreciationExpenseAccount: 'Tài khoản chi phí khấu hao',
+    depreciationCostCenter: 'Trung tâm chi phí khấu hao',
+    capitalWorkInProgressAccount: 'Tài khoản xây dựng cơ bản dở dang',
+    assetReceivedButNotBilled: 'Tài khoản tài sản nhận chưa có hoá đơn',
+    disposalGainAccount: 'Tài khoản thu nhập thanh lý (711)',
+    disposalLossAccount: 'Tài khoản chi phí thanh lý (811)',
     exceptionBudgetApproverRole: 'Vai trò được vượt ngân sách',
     exchangeGainAccount: 'Tài khoản lãi tỷ giá',
     exchangeLossAccount: 'Tài khoản lỗ tỷ giá',
@@ -90,6 +102,13 @@ export const company = {
   hints: {
     defaultDeferredRevenueAccount: 'Giữ tiền đã thu trước cho dịch vụ chưa cung cấp, tới khi được phân bổ vào doanh thu.',
     defaultDeferredExpenseAccount: 'Giữ tiền đã trả trước cho dịch vụ chưa dùng, tới khi được phân bổ vào chi phí.',
+    accumulatedDepreciationAccount: 'Nhóm tài sản không đặt riêng thì lấy tài khoản này (214).',
+    depreciationExpenseAccount: 'Nhóm tài sản không đặt riêng thì lấy tài khoản này (6274, 6414…).',
+    depreciationCostCenter: 'Trung tâm chi phí chịu khấu hao khi thẻ tài sản không đặt riêng.',
+    capitalWorkInProgressAccount: 'Giữ chi phí xây dựng, lắp đặt tài sản chưa đưa vào dùng (241).',
+    assetReceivedButNotBilled: 'Giữ giá trị tài sản đã nhận mà hoá đơn chưa về.',
+    disposalGainAccount: 'Ghi phần thu về khi thanh lý, nhượng bán tài sản.',
+    disposalLossAccount: 'Ghi giá trị còn lại của tài sản khi thanh lý, nhượng bán.',
     exceptionBudgetApproverRole: 'Người giữ vai trò này vẫn duyệt được chứng từ làm vượt ngân sách đặt "Dừng"; họ chỉ nhận cảnh báo.',
     exchangeGainAccount: 'Gốc Doanh thu hoặc Chi phí. Ghi lãi khi thu, trả tiền ở tỷ giá khác tỷ giá hoá đơn.',
     exchangeLossAccount: 'Gốc Doanh thu hoặc Chi phí. Ghi lỗ khi thu, trả tiền ở tỷ giá khác tỷ giá hoá đơn.',
@@ -137,6 +156,10 @@ export const company = {
     cash: 'Tiền mặt',
     bank: 'Ngân hàng',
     roundOffForOpening: 'Làm tròn đầu kỳ',
+    accumulatedDepreciation: 'Khấu hao lũy kế',
+    depreciation: 'Khấu hao',
+    capitalWorkInProgress: 'Xây dựng cơ bản dở dang',
+    assetReceivedButNotBilled: 'Tài sản đã nhận chưa có hóa đơn',
   },
   roots: {
     asset: 'Tài sản',
@@ -170,6 +193,7 @@ export const company = {
 export const settings = {
   groupDescriptions: {
     deferred: 'Cách ghi tự động doanh thu, chi phí trả trước vào từng kỳ.',
+    assets: 'Cách chạy việc tính khấu hao hằng tháng và người được báo khi việc lỗi.',
     currency: 'Tỷ giá cũ và ngày ghi lãi lỗ tỷ giá.',
     subscription:
       'Khi nào thuê bao bị coi là chưa trả và cách tính tiền khi đổi gói giữa kỳ.',
@@ -182,6 +206,7 @@ export const settings = {
   },
   groupShort: {
     deferred: 'Phân bổ nhiều kỳ',
+    assets: 'Tài sản cố định',
     currency: 'Ngoại tệ',
     subscription: 'Thuê bao',
     bank: 'Đối chiếu ngân hàng',
@@ -267,6 +292,9 @@ export const settings = {
     bookDeferredEntriesBasedOn: 'Chia số tiền các kỳ theo',
     bookDeferredEntriesViaJournalEntry: 'Ghi qua phiếu kế toán',
     submitJournalEntries: 'Tự duyệt phiếu kế toán phân bổ',
+    bookAssetDepreciationEntryAutomatically: 'Tự ghi khấu hao hằng tháng',
+    calculateDeprUsingTotalDays: 'Tính khấu hao theo tổng số ngày',
+    roleToNotifyOnDepreciationFailure: 'Vai trò nhận báo khi khấu hao lỗi',
     subscriptionProrate: 'Tính tiền theo tỷ lệ khi đổi gói',
     previewMode: 'Kiểm bút toán ngay khi lưu nháp',
   },
@@ -284,6 +312,9 @@ export const settings = {
     bookDeferredEntriesBasedOn: 'Cách chia số tiền của hoá đơn ra từng tháng của kỳ dịch vụ.',
     bookDeferredEntriesViaJournalEntry: 'Bật thì mỗi kỳ là một phiếu kế toán; tắt thì ghi thẳng vào sổ cái, dưới hoá đơn.',
     submitJournalEntries: 'Bật thì phiếu kế toán phân bổ được duyệt luôn; tắt thì để nháp cho kế toán xem.',
+    bookAssetDepreciationEntryAutomatically: 'Bật thì hết mỗi tháng hệ thống tự ghi khấu hao của mọi thẻ tài sản; tắt thì kế toán chạy bằng tay.',
+    calculateDeprUsingTotalDays: 'Bật thì tiền khấu hao mỗi kỳ chia theo số ngày thực của kỳ; tắt thì chia đều theo tháng.',
+    roleToNotifyOnDepreciationFailure: 'Người giữ vai trò này nhận thông báo khi việc ghi khấu hao tự động lỗi.',
     subscriptionProrate:
       'Khi đổi gói giữa kỳ, tiền của gói mới tính theo số ngày còn lại của kỳ.',
     previewMode: 'Lưu nháp là dựng thử bút toán và báo lỗi ngay, chưa ghi sổ.',
@@ -367,8 +398,18 @@ export const search = {
     bookDeferredEntriesBasedOn: 'phân bổ, ngày, tháng, chia kỳ',
     bookDeferredEntriesViaJournalEntry: 'phân bổ, phiếu kế toán, bút toán',
     submitJournalEntries: 'phân bổ, phiếu kế toán, duyệt',
+    bookAssetDepreciationEntryAutomatically: 'khấu hao, tự động, hằng tháng, tài sản',
+    calculateDeprUsingTotalDays: 'khấu hao, số ngày, tổng ngày, tính theo ngày',
+    roleToNotifyOnDepreciationFailure: 'khấu hao, lỗi, thông báo, vai trò',
     defaultDeferredRevenueAccount: 'phân bổ, doanh thu chờ phân bổ, nhận trước, 3387',
     defaultDeferredExpenseAccount: 'phân bổ, chi phí trả trước, 242, 142',
+    accumulatedDepreciationAccount: 'khấu hao, hao mòn luỹ kế, 214, tài sản cố định',
+    depreciationExpenseAccount: 'khấu hao, chi phí khấu hao, 6274, 6414, 642',
+    depreciationCostCenter: 'khấu hao, trung tâm chi phí',
+    capitalWorkInProgressAccount: 'xây dựng cơ bản dở dang, 241, tài sản',
+    assetReceivedButNotBilled: 'tài sản nhận chưa hoá đơn, tài sản cố định',
+    disposalGainAccount: 'thanh lý, nhượng bán, thu nhập khác, 711',
+    disposalLossAccount: 'thanh lý, nhượng bán, chi phí khác, 811',
     subscriptionProrate: 'thuê bao, đổi gói, tỷ lệ, giữa kỳ',
     defaultReceivableAccount: 'công nợ, phải thu, khách nợ, 131',
     defaultPayableAccount: 'công nợ, phải trả, nợ người bán, 331',
@@ -818,6 +859,56 @@ export const explain = {
   defaultDeferredExpenseAccount: {
     use: 'Tài khoản tài sản giữ khoản đã trả trước cho dịch vụ chưa dùng, tới khi được phân bổ vào chi phí. Dòng hoá đơn mua có bật phân bổ mà mặt hàng và nhóm hàng không đặt tài khoản riêng thì lấy tài khoản này.',
     example: 'Hoá đơn mua bảo hiểm 12 tháng giá 12.000.000: Nợ 242 (chi phí trả trước) 12.000.000; mỗi tháng chuyển Nợ 642, Có 242 phần 1.000.000.',
+  },
+  accumulatedDepreciationAccount: {
+    use: 'Tài khoản hao mòn luỹ kế (214) của công ty. Nhóm tài sản không đặt tài khoản riêng thì thẻ lấy tài khoản này.',
+    change: 'Áp dụng cho thẻ tài sản lập từ giờ. Thẻ đã có không đổi.',
+    example: 'Khấu hao tháng 11 của máy cắt 1.000.000: Có 214 1.000.000.',
+  },
+  depreciationExpenseAccount: {
+    use: 'Tài khoản chi phí khấu hao (6274, 6414, 642) của công ty, dùng khi nhóm tài sản không đặt riêng.',
+    change: 'Áp dụng cho thẻ tài sản lập từ giờ. Thẻ đã có không đổi.',
+    example: 'Khấu hao 1.000.000 của máy ở xưởng: Nợ 6274 1.000.000.',
+  },
+  depreciationCostCenter: {
+    use: 'Trung tâm chi phí nhận chi phí khấu hao khi thẻ tài sản không đặt riêng.',
+    change: 'Áp dụng cho thẻ tài sản lập từ giờ. Thẻ đã có không đổi.',
+    example: 'Thẻ không chọn trung tâm chi phí: khấu hao ghi vào trung tâm này.',
+  },
+  capitalWorkInProgressAccount: {
+    use: 'Tài khoản xây dựng cơ bản dở dang (241), giữ chi phí tài sản chưa đưa vào dùng.',
+    change: 'Áp dụng cho thẻ tài sản lập từ giờ. Thẻ đã có không đổi.',
+    example: 'Mua máy 60.000.000 nhưng chưa lắp xong: Nợ 241 60.000.000; lắp xong chuyển sang 211.',
+  },
+  assetReceivedButNotBilled: {
+    use: 'Tài khoản giữ giá trị tài sản đã nhận khi hoá đơn mua chưa về.',
+    change: 'Áp dụng cho thẻ tài sản lập từ giờ. Thẻ đã có không đổi.',
+    example: 'Nhận máy trước, hoá đơn về sau: giá trị máy nằm ở tài khoản này tới khi có hoá đơn.',
+  },
+  disposalGainAccount: {
+    use: 'Tài khoản thu nhập khác (711) ghi phần thu về khi thanh lý, nhượng bán tài sản. ERPNext chỉ có một tài khoản lãi lỗ thanh lý; Thông tư 99 tách 711 và 811.',
+    change: 'Áp dụng cho thẻ tài sản lập từ giờ. Thẻ đã có không đổi.',
+    example: 'Bán máy còn lại 10.000.000 được 12.000.000: Có 711 12.000.000.',
+  },
+  disposalLossAccount: {
+    use: 'Tài khoản chi phí khác (811) ghi giá trị còn lại của tài sản khi thanh lý, nhượng bán.',
+    change: 'Áp dụng cho thẻ tài sản lập từ giờ. Thẻ đã có không đổi.',
+    example: 'Bán máy còn lại 10.000.000 được 12.000.000: Nợ 811 10.000.000.',
+  },
+  bookAssetDepreciationEntryAutomatically: {
+    use: 'Bật thì hết mỗi tháng hệ thống tự ghi khấu hao của mọi thẻ tài sản đến hạn; tắt thì kế toán tự ghi từng kỳ ở lịch khấu hao.',
+    change: 'Áp dụng cho thẻ tài sản lập từ giờ. Thẻ đã có không đổi.',
+    example: 'Bật: sang ngày 1/12 hệ thống ghi khấu hao tháng 11 của mọi thẻ.',
+  },
+  calculateDeprUsingTotalDays: {
+    use: 'Bật thì tiền khấu hao mỗi kỳ chia theo số ngày thực của kỳ; tắt thì chia đều.',
+    change: 'Áp dụng cho thẻ tài sản lập từ giờ. Thẻ đã có không đổi.',
+    example: 'Tài sản 36.000.000 khấu hao 36 tháng: tắt, mỗi tháng 1.000.000; bật, tháng 31 ngày nhận nhiều hơn tháng 30 ngày.',
+  },
+  roleToNotifyOnDepreciationFailure: {
+    use: 'Vai trò được báo khi việc ghi khấu hao tự động lỗi ở một thẻ tài sản.',
+    change: 'Áp dụng cho thẻ tài sản lập từ giờ. Thẻ đã có không đổi.',
+    example: 'Chọn vai trò Kế toán trưởng: họ nhận thông báo khi thẻ TS-2026-00005 không ghi được khấu hao.',
   },
   automaticallyProcessDeferredAccountingEntry: {
     use: 'Bật thì hết mỗi tháng hệ thống tự lập chứng từ “Chạy phân bổ” cho tháng vừa qua và ghi các kỳ đã đến hạn; tắt thì chỉ ghi khi kế toán lập chứng từ “Chạy phân bổ” hoặc bấm “Chạy ngay”.',

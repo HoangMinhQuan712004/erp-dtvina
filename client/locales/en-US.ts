@@ -20,6 +20,7 @@ import * as accountingB18 from './accounting-b18/en-US.js';
 import * as accountingB19 from './accounting-b19/en-US.js';
 import * as accountingB19Ui from './accounting-b19-ui/en-US.js';
 import * as accountingB20 from './accounting-b20/en-US.js';
+import * as accountingB20Ui from './accounting-b20-ui/en-US.js';
 import * as accountingPeriod from './accounting-period/en-US.js';
 import * as accountingB16P2 from './accounting-b16-p2/en-US.js';
 import * as accountingDoc from './accounting-doc/en-US.js';
@@ -868,6 +869,7 @@ const enUS = {
     ...catalogWords,
     ...accountingB16Ui.catalogWords,
     ...accountingB17Ui.catalogWords,
+    ...accountingB20Ui.catalogWords,
     modules: {
       sales: {
         title: 'Sales',
@@ -909,6 +911,7 @@ const enUS = {
       purchasingDocuments: 'Documents',
       ...accountingDimension.catalogGroups,
       ...accountingB17.catalogGroups,
+      ...accountingB20Ui.catalogGroups,
     },
     uom: {
       title: 'Units of measure',
@@ -3533,6 +3536,9 @@ const enUS = {
     processDeferred: accountingB19.processDeferred,
     deferred: accountingB19Ui.deferred,
     asset: accountingB20.asset,
+    assetUi: accountingB20Ui.assetUi,
+    assetScreen: accountingB20Ui.assetScreen,
+    assetMovementScreen: accountingB20Ui.assetMovementScreen,
     assetMovement: accountingB20.assetMovement,
     assetCategory: accountingB20.assetCategory,
     assetShiftFactor: accountingB20.assetShiftFactor,
@@ -3711,6 +3717,7 @@ const enUS = {
         bank: 'Bank reconciliation',
         subscription: 'Subscriptions',
         deferred: 'Deferral over periods',
+        assets: 'Fixed assets',
       },
       fields: {
         checkSupplierInvoiceUniqueness:

@@ -2,6 +2,7 @@ import {
   Building2,
   Calculator,
   CalendarClock,
+  Factory,
   Coins,
   CreditCard,
   FileText,
@@ -111,9 +112,24 @@ export const COMPANY_GROUPS: readonly FieldGroup[] = [
   // B19 (company.json "Deferred Accounting"): the holding accounts a deferred row takes when its item and group name none.
   {
     id: 'deferred',
-    tone: 'indigo',
+    tone: 'magenta',
     icon: CalendarClock,
     rows: ['defaultDeferredRevenueAccount', 'defaultDeferredExpenseAccount'],
+  },
+  // B20-1 (company.json "Fixed Asset Depreciation Settings" and "Asset Accounts"; the one disposal account is 711 and 811 here).
+  {
+    id: 'assets',
+    tone: 'lime',
+    icon: Factory,
+    rows: [
+      'accumulatedDepreciationAccount',
+      'depreciationExpenseAccount',
+      'depreciationCostCenter',
+      'capitalWorkInProgressAccount',
+      'assetReceivedButNotBilled',
+      'disposalGainAccount',
+      'disposalLossAccount',
+    ],
   },
 ];
 
@@ -213,13 +229,24 @@ export const SETTINGS_GROUPS: readonly FieldGroup[] = [
   // B19 (accounts_settings.json "Deferred Accounting Settings"): `submitJournalEntries` shows under its parent switch only.
   {
     id: 'deferred',
-    tone: 'indigo',
+    tone: 'magenta',
     icon: CalendarClock,
     rows: [
       'automaticallyProcessDeferredAccountingEntry',
       'bookDeferredEntriesBasedOn',
       'bookDeferredEntriesViaJournalEntry',
       'submitJournalEntries',
+    ],
+  },
+  // B20-1 (accounts_settings.json "Asset Settings"): the depreciation job's switches and the role told when it fails.
+  {
+    id: 'assets',
+    tone: 'lime',
+    icon: Factory,
+    rows: [
+      'bookAssetDepreciationEntryAutomatically',
+      'calculateDeprUsingTotalDays',
+      'roleToNotifyOnDepreciationFailure',
     ],
   },
 ];
@@ -249,6 +276,13 @@ export const LINK_KINDS: Readonly<
   unrealizedExchangeGainLossAccount: 'account',
   defaultDeferredRevenueAccount: 'account',
   defaultDeferredExpenseAccount: 'account',
+  accumulatedDepreciationAccount: 'account',
+  depreciationExpenseAccount: 'account',
+  capitalWorkInProgressAccount: 'account',
+  assetReceivedButNotBilled: 'account',
+  disposalGainAccount: 'account',
+  disposalLossAccount: 'account',
+  depreciationCostCenter: 'costCenter',
 };
 
 /** The ledger accounts a company field takes; the others take any ledger account. */

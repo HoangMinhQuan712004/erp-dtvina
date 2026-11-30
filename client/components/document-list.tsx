@@ -296,7 +296,14 @@ export interface DocumentListPageProps {
   readonly view?: DocumentListView;
   /** The list toolbar's options for a list that has no `view` of its own (the journal entries). */
   readonly listToolbar?: ListToolbarOptions;
+  /** A cell drawn by the screen instead of the generic one, by field name (an asset card's state in its own colour). */
+  readonly cellOf?: DocumentCellRenderers;
 }
+
+/** Cells a screen draws itself, by field name. */
+export type DocumentCellRenderers = Readonly<
+  Record<string, (record: DocumentRecord) => ReactNode>
+>;
 
 const PAGE_SIZES = [20, 50, 100] as const;
 
@@ -332,6 +339,7 @@ export function DocumentListPage({
   actions,
   view,
   listToolbar,
+  cellOf,
 }: DocumentListPageProps): ReactElement {
   const toolbarOptions: ListToolbarOptions | undefined = view ?? listToolbar;
   const { t, i18n } = useTranslation();
@@ -671,6 +679,8 @@ export function DocumentListPage({
     const show = (field: DescribedField, record: DocumentRecord): ReactNode => {
       const value = record[field.name];
       if (value === null || value === undefined || value === '') return null;
+      const own = cellOf?.[field.name];
+      if (own) return own(record);
       if (field.name === 'status' && isStatus(value))
         return (
           <StatusBadge status={value}>
@@ -682,6 +692,20 @@ export function DocumentListPage({
       if (field.ref === 'unit')
         return refs?.units[asText(value)] ?? unitLabel(asText(value));
       switch (field.type) {
+        case 'catalog': {
+          // The record's own name, never its id; an account reads "112 Tiền gửi".
+          const found = field.catalog
+            ? refs?.catalogs?.[field.catalog]?.[asText(value)]
+            : undefined;
+          const label = found
+            ? [found.number, found.name].filter(Boolean).join(' ')
+            : '';
+          return (
+            <span className='block max-w-72 truncate'>
+              {label || (found ? found.code : '')}
+            </span>
+          );
+        }
         case 'boolean':
           return t(value ? 'dataTable.filter.yes' : 'dataTable.filter.no');
         case 'date': {
@@ -765,7 +789,7 @@ export function DocumentListPage({
           show(field, row.original)
         ),
     }));
-  }, [shown, t, recordHref, userLabel, unitLabel, refs, formats, listSearch]);
+  }, [shown, t, recordHref, userLabel, unitLabel, refs, formats, listSearch, cellOf]);
   const viewColumns = view?.columns;
   const ownColumns = useMemo(
     () => (viewColumns && context ? viewColumns(context) : undefined),
@@ -774,6 +798,11 @@ export function DocumentListPage({
   const columns = ownColumns ?? genericColumns;
   /** A field of a generic card in the words of the table: a choice by its title, a date and a number in the language's way. */
   const cardText = (field: DescribedField, value: unknown): string => {
+    // A link shows the record's own name, never its id (an account reads "112 Tiền gửi").
+    if (field.type === 'catalog' && field.catalog) {
+      const found = refs?.catalogs?.[field.catalog]?.[asText(value)];
+      if (found) return [found.number, found.name].filter(Boolean).join(' ');
+    }
     if (field.type === 'choice') {
       const option = field.options?.find((item) => item.value === value);
       if (option) return t(option.title);
@@ -1244,7 +1273,8 @@ export function DocumentListPage({
                       row.original[field.name] === null ||
                       row.original[field.name] === undefined ? null : (
                         <span key={field.name} className='truncate'>
-                          {cardText(field, row.original[field.name])}
+                          {cellOf?.[field.name]?.(row.original) ??
+                            cardText(field, row.original[field.name])}
                         </span>
                       ),
                     )}

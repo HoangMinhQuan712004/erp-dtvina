@@ -3,6 +3,7 @@ import type { ComponentType, ReactNode } from 'react';
 
 import type {
   CatalogRefs,
+  DocumentCellRenderers,
   DocumentTypeDescription,
 } from '#components/document-list';
 import type { RecordPageContextValue } from '#components/record-page/context';
@@ -30,6 +31,10 @@ export interface ScreenFieldsProps {
   readonly onChange?: (draft: CatalogDraft) => void;
   readonly problems: Readonly<Record<string, string>>;
   readonly refs?: CatalogRefs;
+  /** The names of the people the record names (`ref: user` cells), by id; the add screen has none. */
+  readonly people?: Readonly<Record<string, string>>;
+  /** The titles of the organisation units the record names, by id. */
+  readonly units?: Readonly<Record<string, string>>;
   readonly idPrefix: string;
   readonly bar?: ScreenBar;
   /** The saved record's id (a record screen); left out in the add screen. */
@@ -64,6 +69,8 @@ export interface ScreenConfig {
   /** The list has no "Thêm" button: the records are made from another screen (an invoice's Tạo menu). */
   readonly noCreateButton?: boolean;
   readonly Fields: ComponentType<ScreenFieldsProps>;
+  /** Cells of the list drawn by the screen (a card's state in its own colour), by field name. */
+  readonly listCells?: DocumentCellRenderers;
   /** The values a new record starts with, beside the type's own defaults. */
   readonly initial?: () => Record<string, string>;
   /** The body of the create request when the generic one (every field of the form) is not right. */

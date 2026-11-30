@@ -49,6 +49,10 @@ import {
   RULE_CONDITIONS_SPEC,
   linesFor,
 } from './line-specs.js';
+import {
+  CATEGORY_ACCOUNTS_SPEC,
+  CATEGORY_BOOKS_SPEC,
+} from '../accounting/assets/books.js';
 import { PeriodClosedLines } from './period-lines.js';
 import {
   DimensionDefaultsLines,
@@ -140,6 +144,12 @@ export const CATALOG_PARTS: Partial<Record<CatalogKey, CatalogParts>> = {
   },
   paymentTermsTemplate: {
     Lines: linesFor('paymentTermsTemplate', TERMS_SPEC),
+  },
+  assetCategory: {
+    Lines: linesFor('assetCategory', {
+      financeBooks: CATEGORY_BOOKS_SPEC,
+      accounts: CATEGORY_ACCOUNTS_SPEC,
+    }),
   },
   dunningType: {
     Lines: linesFor('dunningType', { dunningLetterText: LETTER_SPEC }),

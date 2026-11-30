@@ -89,6 +89,13 @@ export const FILTERS: Readonly<Record<string, AccountFilter>> = {
   // company.js 305 to 306: no filter but a ledger account (the holding account is a balance sheet one by use, not by rule).
   defaultDeferredRevenueAccount: {},
   defaultDeferredExpenseAccount: {},
+  // company.js (asset accounts): the account's use is its kind; the disposal gain is income and the loss an expense (TT99: 711, 811).
+  accumulatedDepreciationAccount: { accountType: ['accumulatedDepreciation'] },
+  depreciationExpenseAccount: { accountType: ['depreciation'] },
+  capitalWorkInProgressAccount: { accountType: ['capitalWorkInProgress'] },
+  assetReceivedButNotBilled: { accountType: ['assetReceivedButNotBilled'] },
+  disposalGainAccount: { rootType: ['income'] },
+  disposalLossAccount: { rootType: ['expense'] },
 };
 
 const FREQUENCIES = ['daily', 'weekly', 'monthly'] as const;

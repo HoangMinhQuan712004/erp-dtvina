@@ -116,6 +116,12 @@
   --status-pay-return-foreground: #86198f;
   --status-pay-noted: #f59e0b;
   --status-pay-noted-foreground: #92400e;
+  --status-asset-partly: #8b5cf6;
+  --status-asset-partly-foreground: #5b21b6;
+  --status-asset-full: #10b981;
+  --status-asset-full-foreground: #065f46;
+  --status-asset-scrapped: #f43f5e;
+  --status-asset-scrapped-foreground: #9f1239;
   /* The identity layer (docs/design/visual-language.md): ten tones of the same lightness plus a neutral slate for
      modules, units, roles, people, document types and action types. A tone carries no good or bad meaning and never
      colours a button or a link. The base fills charts and data marks; -surface is the base mixed into the card at
@@ -329,6 +335,12 @@
   --status-pay-return-foreground: #f0abfc;
   --status-pay-noted: #f59e0b;
   --status-pay-noted-foreground: #fcd34d;
+  --status-asset-partly: #8b5cf6;
+  --status-asset-partly-foreground: #c4b5fd;
+  --status-asset-full: #10b981;
+  --status-asset-full-foreground: #6ee7b7;
+  --status-asset-scrapped: #f43f5e;
+  --status-asset-scrapped-foreground: #fda4af;
   --tone-mix: 22%;
   --tone-blue: #3b82f6;
   --tone-blue-surface: color-mix(

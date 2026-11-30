@@ -29,6 +29,11 @@ export const pagePermissionTitles: PagePermissionTitles = {
   accountingDunningsRecord: 'accounting.dunning.title',
   accountingPaymentRequestsNew: 'accounting.paymentRequest.title',
   accountingPaymentRequestsRecord: 'accounting.paymentRequest.title',
+  // The add forms and drawers of the asset card and the asset movement share their list's grant.
+  accountingAssetsNew: 'accounting.asset.title',
+  accountingAssetsRecord: 'accounting.asset.title',
+  accountingAssetMovementsNew: 'accounting.assetMovement.title',
+  accountingAssetMovementsRecord: 'accounting.assetMovement.title',
   accountingRevaluationsNew: 'accounting.exchangeRateRevaluation.title',
   accountingRevaluationsRecord: 'accounting.exchangeRateRevaluation.title',
   // The add form and drawer of Chạy phân bổ share their list's grant.

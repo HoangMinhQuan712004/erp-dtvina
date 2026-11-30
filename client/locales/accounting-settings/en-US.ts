@@ -10,6 +10,11 @@ export const company = {
       short: 'Deferral',
       description: 'The holding accounts used when the item and its group name none.',
     },
+    assets: {
+      title: 'Fixed assets',
+      short: 'Fixed assets',
+      description: 'The depreciation, disposal and work-in-progress accounts of the fixed assets.',
+    },
     budget: {
       title: 'Budget',
       short: 'Budget',
@@ -60,6 +65,13 @@ export const company = {
   labels: {
     defaultDeferredRevenueAccount: 'Deferred revenue account',
     defaultDeferredExpenseAccount: 'Deferred expense account',
+    accumulatedDepreciationAccount: 'Accumulated depreciation account',
+    depreciationExpenseAccount: 'Depreciation expense account',
+    depreciationCostCenter: 'Depreciation cost centre',
+    capitalWorkInProgressAccount: 'Capital work in progress account',
+    assetReceivedButNotBilled: 'Asset received but not billed account',
+    disposalGainAccount: 'Disposal income account (711)',
+    disposalLossAccount: 'Disposal expense account (811)',
     exceptionBudgetApproverRole: 'Exception budget approver role',
     exchangeGainAccount: 'Exchange gain account',
     exchangeLossAccount: 'Exchange loss account',
@@ -84,6 +96,13 @@ export const company = {
   hints: {
     defaultDeferredRevenueAccount: 'Holds money taken before the service is given, until it is released to revenue.',
     defaultDeferredExpenseAccount: 'Holds money paid before the service is used, until it is released to expense.',
+    accumulatedDepreciationAccount: 'Taken by an asset category that names none (214).',
+    depreciationExpenseAccount: 'Taken by an asset category that names none (6274, 6414…).',
+    depreciationCostCenter: 'Bears the depreciation when the asset card names none.',
+    capitalWorkInProgressAccount: 'Holds the cost of building or fitting an asset not yet in use (241).',
+    assetReceivedButNotBilled: 'Holds the value of an asset received before its bill.',
+    disposalGainAccount: 'Takes the proceeds of selling or disposing of an asset.',
+    disposalLossAccount: 'Takes the remaining value of an asset when it is sold or disposed of.',
     exceptionBudgetApproverRole: 'People with this role can still approve a voucher that goes over a budget set to Stop; they only get a warning.',
     exchangeGainAccount: 'Income or Expense root. Takes the gain when a payment settles at a different rate than the invoice.',
     exchangeLossAccount: 'Income or Expense root. Takes the loss when a payment settles at a different rate than the invoice.',
@@ -134,6 +153,10 @@ export const company = {
     cash: 'Cash',
     bank: 'Bank',
     roundOffForOpening: 'Round Off for Opening',
+    accumulatedDepreciation: 'Accumulated Depreciation',
+    depreciation: 'Depreciation',
+    capitalWorkInProgress: 'Capital Work in Progress',
+    assetReceivedButNotBilled: 'Asset Received But Not Billed',
   },
   roots: {
     asset: 'Asset',
@@ -167,6 +190,7 @@ export const company = {
 export const settings = {
   groupDescriptions: {
     deferred: 'How revenue and expense paid in advance are booked into their periods.',
+    assets: 'How the monthly depreciation job runs and who is told when it fails.',
     currency: 'Stale rates and the date of exchange gain or loss.',
     subscription:
       'When a subscription counts as unpaid and how a mid-period plan change is charged.',
@@ -181,6 +205,7 @@ export const settings = {
   },
   groupShort: {
     deferred: 'Deferral',
+    assets: 'Fixed assets',
     currency: 'Foreign currency',
     subscription: 'Subscriptions',
     bank: 'Bank reconciliation',
@@ -268,6 +293,9 @@ export const settings = {
     bookDeferredEntriesBasedOn: 'Split the amount by',
     bookDeferredEntriesViaJournalEntry: 'Book through a journal entry',
     submitJournalEntries: 'Approve deferral journal entries',
+    bookAssetDepreciationEntryAutomatically: 'Book depreciation automatically each month',
+    calculateDeprUsingTotalDays: 'Calculate depreciation by total days',
+    roleToNotifyOnDepreciationFailure: 'Role told when depreciation fails',
     subscriptionProrate: 'Prorate when the plan changes',
     previewMode: 'Check the entries when saving a draft',
   },
@@ -284,6 +312,9 @@ export const settings = {
     bookDeferredEntriesBasedOn: 'How the amount of an invoice is split over the months of its service.',
     bookDeferredEntriesViaJournalEntry: 'On: each period is a journal entry. Off: it goes straight to the ledger under the invoice.',
     submitJournalEntries: 'On: the deferral journal entries are approved at once. Off: they stay drafts for review.',
+    bookAssetDepreciationEntryAutomatically: 'On: at the end of each month the system books the depreciation of every asset card. Off: the accountant books it by hand.',
+    calculateDeprUsingTotalDays: 'On: each period takes its share by the real days of the period. Off: the months are equal.',
+    roleToNotifyOnDepreciationFailure: 'People holding this role are told when the automatic depreciation fails.',
     subscriptionProrate:
       'When a plan changes mid-period, the new plan is charged for the days left in the period.',
     previewMode:
@@ -367,8 +398,18 @@ export const search = {
     bookDeferredEntriesBasedOn: 'deferral, days, months, split',
     bookDeferredEntriesViaJournalEntry: 'deferral, journal entry',
     submitJournalEntries: 'deferral, journal entry, approve',
+    bookAssetDepreciationEntryAutomatically: 'depreciation, automatic, monthly, asset',
+    calculateDeprUsingTotalDays: 'depreciation, days, total days, by day',
+    roleToNotifyOnDepreciationFailure: 'depreciation, failure, notify, role',
     defaultDeferredRevenueAccount: 'deferral, deferred revenue, 3387',
     defaultDeferredExpenseAccount: 'deferral, prepaid expense, 242, 142',
+    accumulatedDepreciationAccount: 'depreciation, accumulated depreciation, 214, fixed asset',
+    depreciationExpenseAccount: 'depreciation, depreciation expense, 6274, 6414, 642',
+    depreciationCostCenter: 'depreciation, cost centre',
+    capitalWorkInProgressAccount: 'capital work in progress, 241, asset',
+    assetReceivedButNotBilled: 'asset received but not billed, fixed asset',
+    disposalGainAccount: 'disposal, sale, other income, 711',
+    disposalLossAccount: 'disposal, sale, other expense, 811',
     subscriptionProrate: 'subscription, plan change, prorate, mid-period',
     defaultReceivableAccount: 'debt, receivable, customer owes, 131',
     defaultPayableAccount: 'debt, payable, owed to supplier, 331',
@@ -822,6 +863,56 @@ export const explain = {
   defaultDeferredExpenseAccount: {
     use: 'The asset account that holds money paid before the service is used, until it is released to expense. A purchase invoice row with deferral on takes it when its item and group name no account.',
     example: 'A 12-month insurance bought for 12,000,000: Dr 242 (prepaid expense) 12,000,000; each month Dr 642, Cr 242 for 1,000,000.',
+  },
+  accumulatedDepreciationAccount: {
+    use: 'The company\'s accumulated depreciation account (214). An asset category that names none uses this one.',
+    change: 'Applies to asset cards made from now on. Existing cards do not change.',
+    example: 'November depreciation of a cutter, 1,000,000: Cr 214 1,000,000.',
+  },
+  depreciationExpenseAccount: {
+    use: 'The company\'s depreciation expense account (6274, 6414, 642), used when the asset category names none.',
+    change: 'Applies to asset cards made from now on. Existing cards do not change.',
+    example: 'Depreciation of 1,000,000 on a workshop machine: Dr 6274 1,000,000.',
+  },
+  depreciationCostCenter: {
+    use: 'The cost centre that bears the depreciation when the asset card names none.',
+    change: 'Applies to asset cards made from now on. Existing cards do not change.',
+    example: 'A card with no cost centre: its depreciation goes to this centre.',
+  },
+  capitalWorkInProgressAccount: {
+    use: 'The capital work in progress account (241), holding the cost of an asset not yet in use.',
+    change: 'Applies to asset cards made from now on. Existing cards do not change.',
+    example: 'A machine of 60,000,000 not yet fitted: Dr 241 60,000,000; once fitted it moves to 211.',
+  },
+  assetReceivedButNotBilled: {
+    use: 'Holds the value of an asset received before its purchase bill.',
+    change: 'Applies to asset cards made from now on. Existing cards do not change.',
+    example: 'The machine arrives first and the bill later: its value sits in this account until the bill.',
+  },
+  disposalGainAccount: {
+    use: 'The other-income account (711) taking the proceeds of selling or disposing of an asset. ERPNext has one disposal gain/loss account; Circular 99 asks for 711 and 811 apart.',
+    change: 'Applies to asset cards made from now on. Existing cards do not change.',
+    example: 'A machine with 10,000,000 left sold for 12,000,000: Cr 711 12,000,000.',
+  },
+  disposalLossAccount: {
+    use: 'The other-expense account (811) taking the remaining value of an asset when it is sold or disposed of.',
+    change: 'Applies to asset cards made from now on. Existing cards do not change.',
+    example: 'A machine with 10,000,000 left sold for 12,000,000: Dr 811 10,000,000.',
+  },
+  bookAssetDepreciationEntryAutomatically: {
+    use: 'On: at the end of each month the system books the depreciation due on every asset card. Off: the accountant books each period from the schedule.',
+    change: 'Applies to asset cards made from now on. Existing cards do not change.',
+    example: 'On: on 1 December the system books November\'s depreciation of every card.',
+  },
+  calculateDeprUsingTotalDays: {
+    use: 'On: each period takes its share by the real days of the period. Off: the periods are equal.',
+    change: 'Applies to asset cards made from now on. Existing cards do not change.',
+    example: 'An asset of 36,000,000 over 36 months: off, 1,000,000 each month; on, a 31-day month takes more than a 30-day month.',
+  },
+  roleToNotifyOnDepreciationFailure: {
+    use: 'The role told when the automatic depreciation fails on an asset card.',
+    change: 'Applies to asset cards made from now on. Existing cards do not change.',
+    example: 'Choose Chief accountant: they are told when card TS-2026-00005 cannot book its depreciation.',
   },
   automaticallyProcessDeferredAccountingEntry: {
     use: 'On: at the end of each month the system makes a “Process deferral” document for the month just ended and books the periods that are due. Off: periods are booked only when an accountant makes that document or presses “Run now”.',

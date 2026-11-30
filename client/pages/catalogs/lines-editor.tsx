@@ -170,6 +170,8 @@ export interface CustomCell {
 }
 
 export interface LinesSpec {
+  /** What an empty cell says in the read view, by field (a translation key), when a dash would read as missing: the default finance book. */
+  readonly emptyText?: Readonly<Record<string, string>>;
   /** Cells drawn by the caller, by field name (see `CustomCell`). */
   readonly custom?: Readonly<Record<string, CustomCell>>;
   readonly cells: readonly LineCell[];
@@ -787,7 +789,8 @@ export function LinesEditor({
     if (!value)
       return (
         <span className='text-muted-foreground'>
-          {inheritedText(field.name) ?? '–'}
+          {inheritedText(field.name) ??
+            (spec.emptyText?.[field.name] ? t(spec.emptyText[field.name]) : '–')}
         </span>
       );
     const custom = spec.custom?.[field.name];
