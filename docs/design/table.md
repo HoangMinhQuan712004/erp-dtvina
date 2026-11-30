@@ -126,7 +126,7 @@ Lấy giao diện và mật độ của ERPNext, giữ màu và nút theo `DESIG
      Trạng thái của việc duyệt ([approval.md](approval.md)) và của việc được giao ([assignment.md](assignment.md)) dùng
      nhãn xám, vì đó là phần việc của người làm chứ không phải trạng thái chứng từ.
    - Trạng thái của thẻ tài sản (U-B20-1, `assetStatus`): nháp, đã duyệt, đã huỷ dùng màu chứng từ; ba trạng thái riêng có token
-     `--status-asset-<tên>`: khấu hao một phần tím (`#8b5cf6`), hết khấu hao xanh ngọc (`#10b981`), thanh lý đỏ hồng (`#f43f5e`).
+     `--status-asset-<tên>`: khấu hao một phần tím (`#8b5cf6`), hết khấu hao xanh ngọc (`#10b981`), thanh lý đỏ hồng (`#f43f5e`). Đang hỏng cam (`#ea580c`) và đã vốn hoá tím hồng (`#d946ef`), tạm chọn chờ chủ duyệt.
      Đã bán, đang sửa, đã vốn hoá, đang xây dựng dở dang tạm là nhãn xám, chờ chủ dự án chọn màu khi các phần tạo ra chúng
      (bán, sửa chữa, xây dựng cơ bản dở dang) được làm; ba màu trên cũng là chọn tạm, chờ chủ duyệt.
    - Thêm trạng thái mới: chủ dự án chọn một màu tươi chưa có trong bảng, thêm token `--status-<tên>`, cập nhật bảng này

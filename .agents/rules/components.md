@@ -1581,3 +1581,11 @@ Mỗi luật nằm ở một component gốc; màn báo cáo mới không phải
 ### A report page that opens a drawer must render `<Outlet />` (B20-R, 2026-11-30)
 
 A report whose figures open a record in a drawer declares the drawer as a child route (`assets/:id`, `journal-entries/:id`). The page itself must render `<Outlet />` inside its frame, as the ledger, aging and tax reports do; without it the address changes and nothing opens, with no error in the console. Check by clicking a number in the browser, not only by the test that the route exists.
+
+
+## U-B20-3: hai loại lỗi giao diện đã gặp ở các màn đánh giá lại, sửa chữa và vốn hoá (2026-11-30)
+
+1. **Ô vừa gõ tự trống khi rời ô.** `after` của ô trong khung màn chạy ngay sau khi ô ghi giá trị, lúc bản nháp "mới nhất" (`useLatest`) vẫn là của lần vẽ trước. Một `apply({ ... })` dựa trên bản đó mà không chứa chính giá trị vừa gõ sẽ ghi đè mất nó: ô "Giá trị mới" của phiếu đánh giá lại hiện 58.000.000 khi đang gõ rồi trống khi Tab. Patch của `after` luôn mang theo giá trị vừa gõ. Kiểm: gõ, Tab, giá trị phải còn và ô phụ thuộc phải tính xong.
+2. **Ô chọn trong sheet điện thoại không tự lấy focus.** Ở 390 và 768 bằng chạm, chạm ô chọn tài khoản mở sheet có ô "Gõ mã hoặc tên" chưa được focus; gõ phím ngay sau khi chạm không vào đâu. Test chạm phải điền thẳng vào ô tìm (`getByPlaceholder`) rồi chạm dòng kết quả, đừng dùng `keyboard.type`.
+
+**Trạng thái cần mở:** ba màn mới (`/accounting/asset-value-adjustments`, `asset-repairs`, `asset-capitalizations`, mỗi màn có `new` và bản ghi) và thẻ có nhãn "Đang hỏng", "Đã vốn hoá", ở 1440, 1024, 768, 390, sáng và tối; thẻ gộp nháp có câu nhắc vốn hoá.
