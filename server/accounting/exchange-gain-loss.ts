@@ -87,6 +87,19 @@ export class ExchangeGainLossService {
     const booked = await this.bookedRows(connection, paymentId);
     const made: BookedJournal[] = [];
     const precision = precisionOf(company.defaultCurrency);
+    // The remark names the voucher by its number (a person reads it on the journal), never by its id.
+    const referenceNumber = async (type: string, id: string): Promise<string> => {
+      const query = connection.query;
+      const found =
+        type === 'salesInvoice'
+          ? await query.selectFrom('salesInvoices').select('number').where('id', '=', id).executeTakeFirst<Row>()
+          : type === 'purchaseInvoice'
+            ? await query.selectFrom('purchaseInvoices').select('number').where('id', '=', id).executeTakeFirst<Row>()
+            : type === 'journalEntry'
+              ? await query.selectFrom('journalEntries').select('number').where('id', '=', id).executeTakeFirst<Row>()
+              : undefined;
+      return text(found?.number) ?? id;
+    };
     for (const row of pending) {
       const rowId = String(row.id);
       if (booked.has(rowId)) continue;
@@ -124,7 +137,7 @@ export class ExchangeGainLossService {
           postingDate: this.postingDate(payment, row),
           multiCurrency: true,
           customRemark: true,
-          remark: `Exchange gain or loss of ${typeof payment.number === 'string' ? payment.number : paymentId} against ${referenceType} ${String(row.referenceName)}`,
+          remark: `Exchange gain or loss of ${typeof payment.number === 'string' ? payment.number : paymentId} against ${referenceType} ${await referenceNumber(referenceType, String(row.referenceName))}`,
         },
         lines: {
           accounts: [

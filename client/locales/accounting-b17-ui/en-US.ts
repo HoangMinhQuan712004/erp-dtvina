@@ -74,12 +74,17 @@ export const fx = {
 
 /** Ô tiền tệ và tỷ giá của chứng từ. */
 export const invoiceFx = {
-  rateSub: '1 {{from}} = ? {{to}}',
+  rateSub: '{{to}} per 1 {{from}}',
   baseTotal: 'In company currency',
 };
 
 /** Foreign currency payments: the exchange gain or loss journals and the retry button. */
 export const payFx = {
+  baseAmount: {
+    receive: 'Amount received (company currency)',
+    pay: 'Amount paid (company currency)',
+    internalTransfer: 'Amount transferred (company currency)',
+  },
   journals: 'Exchange gain or loss',
   notBooked: 'The exchange gain or loss journal of this voucher has not been made.',
   retry: 'Run again',

@@ -177,6 +177,8 @@ export function InvoiceView({
     'status',
     'billNo',
     'billDate',
+    // The rate is told once, as "1 USD = 25.000 VND", by the cell above.
+    'conversionRate',
   ]);
   const partyName = text(kind.partyName) || text(kind.party) || '';
   const headMeta: DocMetaItem[] = [

@@ -71,6 +71,7 @@ export const currency = {
 };
 
 export const currencyExchange = {
+  recordTitle: '{{fromCurrency}} sang {{toCurrency}} ngày {{date}}',
   fields: {
     date: 'Ngày',
     fromCurrency: 'Từ tiền tệ',

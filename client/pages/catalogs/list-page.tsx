@@ -384,7 +384,11 @@ function CatalogList({
           const option = field.options?.find((item) => item.value === value);
           return option ? t(option.title) : value;
         }
-        if (config.money?.includes(name) || config.days?.includes(name))
+        if (
+          config.money?.includes(name) ||
+          config.days?.includes(name) ||
+          config.rates?.includes(name)
+        )
           return (
             <span className='tabular-nums'>
               {formatAmount(value, i18n.language)}
@@ -417,7 +421,11 @@ function CatalogList({
       // What a column needs, by what it holds: an amount, a phone number, a choice, a catalog link, other text.
       const fitOf = (name: string): FitMeta => {
         const field = byName.get(name);
-        if (config.money?.includes(name) || config.days?.includes(name))
+        if (
+          config.money?.includes(name) ||
+          config.days?.includes(name) ||
+          config.rates?.includes(name)
+        )
           return { fitWidth: 110, minWidth: 96 };
         if (name === 'phone') return { fitWidth: 120, minWidth: 104 };
         if (field?.type === 'catalog') return { fitWidth: 120, minWidth: 96 };
@@ -448,7 +456,9 @@ function CatalogList({
             defaultHidden: hidden || undefined,
             ...fit,
             align:
-              config.money?.includes(name) || config.days?.includes(name)
+              config.money?.includes(name) ||
+              config.days?.includes(name) ||
+              config.rates?.includes(name)
                 ? 'end'
                 : undefined,
           },

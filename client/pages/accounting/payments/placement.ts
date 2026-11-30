@@ -142,12 +142,20 @@ export const CARRIED_HEAD = [
   'paidToAccountCurrency',
   'sourceExchangeRate',
   'targetExchangeRate',
+  // B14: the repeat schedule that made the entry; the server sets it, no screen types it.
+  'autoRepeat',
 ] as const;
 export const CARRIED_REFERENCE = [
   'exchangeRate',
   'exchangeGainLoss',
   'isExchangeGainLoss',
+  // B14: the payment request a row settles, and what was still due on it; set by "Tạo phiếu" from a request.
+  'paymentRequest',
+  'paymentRequestOutstanding',
 ] as const;
+
+/** B13: the dunning whose interest or fee a deduction row collects; set when the entry is made from a dunning. */
+export const CARRIED_DEDUCTION = ['dunning'] as const;
 
 /** A tax row's currency, carried the same way. */
 export const CARRIED_TAX = ['currency'] as const;

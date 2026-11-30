@@ -147,7 +147,7 @@ export function GuaranteeFields(props: ScreenFieldsProps): ReactElement {
             {cells.head('validity', { span: 1 })}
             {end ? (
               <div
-                className='grid min-w-0 content-start gap-1.5'
+                className='col-span-2 grid min-w-0 content-start gap-1.5'
                 data-slot='guarantee-end'
               >
                 <span className='text-[13px] font-medium'>
@@ -201,7 +201,7 @@ export function GuaranteeFields(props: ScreenFieldsProps): ReactElement {
               {cells.head('fixedDepositNumber', { span: 2 })}
             </DocGrid>
           </DocFold>
-          {cells.head('moreInformation', { span: 4, rows: 3 })}
+          <DocGrid>{cells.head('moreInformation', { span: 4, rows: 3 })}</DocGrid>
         </div>
       }
       bar={

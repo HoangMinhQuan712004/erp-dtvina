@@ -102,7 +102,7 @@ const api = vi.fn(({ path, method }: ApiCall) => {
     return { data: { ok: true } };
   }
   if (path.startsWith('documents/journalEntry/records'))
-    return { data: journals };
+    return { data: { items: journals } };
   return new Response(null, { status: 404 });
 });
 

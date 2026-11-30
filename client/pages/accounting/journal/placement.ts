@@ -97,8 +97,27 @@ export const LINE_PLACE_COUNTS = {
  * This phase has one currency (the server refuses a mixed entry), so the screen has no cell for them and carries them
  * unchanged.
  */
-export const CARRIED_HEAD = ['multiCurrency'] as const;
-export const CARRIED_LINE = ['accountCurrency', 'exchangeRate'] as const;
+export const CARRIED_HEAD = [
+  'multiCurrency',
+  // B17: the finance book the entry posts to (a second set of books); no cell yet, the draft keeps it and the server posts it.
+  'financeBook',
+  // B14: where the entry came from (a template, a repeat schedule); the server sets them.
+  'fromTemplate',
+  'autoRepeat',
+  // B19: set while deferred revenue or expense entries are made.
+  'processDeferredAccounting',
+] as const;
+export const CARRIED_LINE = [
+  'accountCurrency',
+  'exchangeRate',
+  // B11: the dimension cells are drawn by the dimension components from the company's settings, not by the line places.
+  'dimension1',
+  'dimension2',
+  'dimension3',
+  'dimension4',
+  'dimension5',
+  'project',
+] as const;
 
 const all = (groups: Readonly<Record<string, readonly string[]>>): string[] =>
   Object.values(groups).flat();

@@ -26,12 +26,13 @@ export function useJournalsByRemark(
     const filter = JSON.stringify([
       { field: 'voucherType', op: 'in', value: types.split(',') },
     ]);
+    // A document list answers `{ data: { items } }`.
     const rows = await api
-      .request<{ data: readonly Record<string, unknown>[] }>({
+      .request<{ data: { items: readonly Record<string, unknown>[] } }>({
         path: `documents/journalEntry/records?filter=${encodeURIComponent(filter)}&sort=-createdAt&limit=200`,
       })
-      .then((got) => got.data)
-      .catch(() => []);
+      .then((got) => got.data.items)
+      .catch(() => [] as readonly Record<string, unknown>[]);
     const found = rows
       .filter(
         (row) =>

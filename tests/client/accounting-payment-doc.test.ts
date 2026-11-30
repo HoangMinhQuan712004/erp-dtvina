@@ -9,6 +9,7 @@ import {
 import type { Outstanding } from '../../client/pages/accounting/payments/calc.js';
 import { HEAD_SURFACE } from '../../client/pages/accounting/payments/kinds.js';
 import {
+  CARRIED_DEDUCTION,
   CARRIED_HEAD,
   CARRIED_REFERENCE,
   CARRIED_TAX,
@@ -83,6 +84,7 @@ describe('payment screen covers every stage-1 field', () => {
     const deductions = new Set<string>([
       ...DEDUCTION_PLACES.columns,
       'isExchangeGainLoss',
+      ...CARRIED_DEDUCTION,
     ]);
     expect(
       Object.keys(PAYMENT_DEDUCTION_FIELDS).filter(

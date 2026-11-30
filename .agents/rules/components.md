@@ -1516,6 +1516,13 @@ Mỗi luật nằm ở một component gốc; màn báo cáo mới không phải
 
 **Trạng thái cần mở:** màn In của một chứng từ và của một lô (6 chứng từ) ở 1440/1024/768/390 sáng và tối, thấy chữ trên trang PDF; quản trị Mẫu in: danh sách (tên dài xuống dòng), ngăn chi tiết, hộp tải lên, ba tab Thẻ dữ liệu, Tiêu đề, Nhật ký.
 
+## Ngoại tệ: bốn lỗi giao diện chủ app không nhận (U-B17, 2026-11-30)
+
+1. Một `DocField` có `span` 4 đặt thẳng trong khung `grid` (không có `DocGrid` bao) làm lưới có bốn cột ngầm: các nhóm gập và lưới đứng cạnh nhau thay vì xếp dọc. Mọi ô của một nhóm phải nằm trong `DocGrid`; ô chiếm nửa hàng dùng `col-span-2`.
+2. Tên nội bộ của bản ghi (khoá ghép như `2026-11-20-USD-VND-Selling-Buying`, mã, uuid) không bao giờ làm tiêu đề ngăn kéo. Danh mục khai `recordTitle` (khoá dịch có các trường của bản ghi) và tiêu đề đọc được bằng lời.
+3. Cột tỷ giá của một danh mục căn phải, có nhóm nghìn và cùng độ rộng vừa chữ như cột số tiền (khai trong `rates`); tỷ giá căn trái hoặc dính liền chữ số là lỗi.
+4. Ô tỷ giá chỉ hiện khi tài khoản hoặc tiền tệ của nó đã chọn và khác tiền tệ công ty. Hai điều kiện cùng phải đúng thì đặt trong một `allOf`: danh sách điều kiện là HOẶC. Ô tỷ giá trống kèm gợi ý "1 = ? VND" khi chưa chọn gì là lỗi.
+
 ## Ngân sách: ba lỗi giao diện (U-B18, 2026-11-30)
 
 1. Số cột bên trong một thẻ nhỏ (hai ô chọn trong thẻ nhóm hành động rộng 370px) do bề rộng của thẻ quyết định, không phải bề rộng của trang: dùng `@min-[..]/doc:grid-cols-2` ở trong thẻ làm hai ô chồng lên nhau và nhãn dài xuống dòng lệch. Ô trong thẻ hẹp xếp một cột.

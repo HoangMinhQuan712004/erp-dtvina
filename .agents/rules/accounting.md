@@ -858,6 +858,36 @@ tiền tệ tài khoản, màn Đánh giá lại (nút Lấy dòng, Tạo phiế
   `payment-fields.ts` hai tỷ giá không còn bị ép bằng 1; `payment-rules.ts` tiền tệ tài khoản thanh toán không còn phải bằng tiền tệ công ty; `payments.ts` tiền tính theo tiền tệ tài khoản của đối tác; `posting.ts` tiền tệ dòng sổ cái lấy từ tài khoản;
   `dunning.ts` tỷ giá không còn bằng 1; `subscription.ts` các gói cùng một tiền tệ (không còn ép tiền tệ công ty); `bank-transaction.ts` tiền tệ giao dịch phải bằng tiền tệ tài khoản ngân hàng.
 
+### U-B17: giao diện ngoại tệ (2026-11-30)
+
+Màn đã làm: Tiền tệ, Tỷ giá, Sổ tài chính, tab Tỷ giá và "Lần lấy gần đây" ở cài đặt, nhóm "Ngoại tệ" của công ty và Accounts Settings, ô Tiền tệ và Tỷ giá trên hoá đơn, thanh toán, phiếu kế toán, Đánh giá lại tỷ giá, Bảo lãnh ngân hàng, ô lọc sổ tài chính trên báo cáo, tiền tệ của gói thuê bao và giao dịch ngân hàng.
+
+| Ô | ERPNext (`depends_on`, bắt buộc, mặc định) | Ở đây |
+|---|---|---|
+| Hoá đơn: `currency` | bắt buộc, mặc định tiền tệ công ty | giống |
+| Hoá đơn: `conversion_rate` | bắt buộc, độ chính xác 9, JS ẩn khi tiền tệ trùng công ty | `FOREIGN`: ẩn khi VND, bắt buộc khi khác; tự điền theo ngày, gõ đè được |
+| Thanh toán: `source_exchange_rate`, `target_exchange_rate` | bắt buộc, hiện khi tài khoản có tiền tệ khác công ty (`hide_unhide_fields`) | một điều kiện `allOf` (có tiền tệ và khác VND), cả hiện lẫn bắt buộc |
+| Dòng tham chiếu: `exchange_rate` | `depends_on` hoá đơn mua, chỉ đọc | chỉ đọc, mang theo |
+| Phiếu kế toán: `multi_currency` | Check, mặc định 0 | giống; ô tiền tệ và tỷ giá của dòng chỉ hiện khi bật |
+| Đánh giá lại: `posting_date` | bắt buộc, mặc định hôm nay | giống |
+| Đánh giá lại: `rounding_loss_allowance` | mặc định 0,05, chính xác 9 | giống |
+| Đánh giá lại: tổng | chỉ đọc | chỉ đọc |
+| Đánh giá lại: `new_exchange_rate` | bắt buộc | giống, sửa được trước khi duyệt |
+| Bảo lãnh: `amount`, `start_date`, `bg_type` | bắt buộc | giống |
+| Bảo lãnh: `end_date` | chỉ đọc (tính từ `validity`) | ô nhập hạn tính bằng ngày, ngày hết hạn chỉ đọc |
+| Gói thuê bao: `currency` | bắt buộc, Link Currency, nằm ở gói chứ không ở thuê bao | giống: cột Tiền tệ ở gói, chi phí hiện kèm mã tiền tệ |
+| Giao dịch ngân hàng: `currency` | Link Currency | máy chủ lấy từ tài khoản lúc nhập; giao diện chỉ thêm mã tiền tệ vào số tiền |
+
+Chỗ khác ERPNext và lý do: ERPNext luôn hiện cả hai ô tỷ giá của thanh toán; ở đây ẩn khi tài khoản trống hoặc là VND vì người dùng không bao giờ gõ tỷ giá 1. Tên bản ghi của tỷ giá (`2026-11-20-USD-VND-Selling-Buying`) không hiện ra; ngăn kéo đặt tiêu đề "USD sang VND ngày 20/11/2026" bằng `recordTitle` của `CatalogConfig`. Cột tỷ giá của danh mục căn phải, nhóm nghìn (`rates` của `CatalogConfig`).
+
+Phiếu thu/chi lập từ hoá đơn USD (`get_payment_entry`): `usePrefill` điền tiền tệ của hai tài khoản và tỷ giá từng bên theo ngày, nên ô tỷ giá của bên USD hiện, số tiền thu của ngân hàng VND tính từ tỷ giá, không đọc thành USD. Hoá đơn USD chỉ ghi vào tài khoản phải thu cùng tiền tệ (hoặc cài đặt "nhiều tiền tệ trên một tài khoản đối tượng" bật); khách hàng không thể gắn tài khoản USD (ERPNext cũng bắt tài khoản của đối tượng cùng tiền tệ công ty).
+
+Phiếu lãi lỗ tỷ giá do máy chủ lập chỉ có số ở `debit` / `credit` (tiền công ty), số theo tiền tệ tài khoản bằng 0 (như `make_exchange_gain_loss_journal`): màn xem phiếu kế toán đọc `debit` / `credit` khi số theo tiền tệ tài khoản bằng 0 (`totalsOf(rows, true)`), nếu không bảng dòng và ô Cân đều trống. Danh sách chứng từ trả `{ data: { items } }`: mock test và `useJournalsByRemark` phải đọc đúng dạng đó (đọc như mảng thì khối "Lãi lỗ tỷ giá" không bao giờ hiện).
+
+Còn lại ở máy chủ, chưa sửa (chỗ có người khác đang sửa `payment-rules.ts`): ghi chú tự sinh của phiếu thu/chi (`remarksOf`) ghi "Amount VND 100" bằng tiền công ty cho khoản USD và nêu id (UUID) của hoá đơn thay vì số; ERPNext ghi tiền tệ của tài khoản đối tượng và tên chứng từ. Phiếu lãi lỗ đã dùng số chứng từ.
+
+Bẫy đã gặp: danh sách điều kiện trong `depends` là HOẶC (`holds` dùng `some`); hai điều kiện cần cùng đúng phải đặt trong một `allOf`, nếu không ô hiện cả khi tài khoản còn trống.
+
 ## B18: ngân sách và kiểm ngân sách trên đường ghi sổ (phần máy chủ; đặc tả `docs/design/accounting-fields/gd3-ngan-sach-phan-bo.md`, mục 1, 2, 6.2, 7)
 
 Migration `202611300400_accounting_budget.ts` (đã chạy trên dev; sửa chỉ mục PostgreSQL `INCLUDE` sau đó không đổi gì trên SQLite). Mã: `server/accounting/{budget-types,budget-rules,budget-check,budget-actual,budget-report,budget-service,budget-errors}.ts`, `server/providers/budget.ts`,

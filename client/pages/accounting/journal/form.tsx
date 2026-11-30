@@ -539,7 +539,7 @@ export function JournalFields({
   };
 
   // ---- The lines ---------------------------------------------------------------------------------------------------------
-  const { debit, credit } = totalsOf(rows);
+  const { debit, credit } = totalsOf(rows, !editing);
   const fill = useJournalFill({
     voucherType: kind,
     writeOffBasedOn: values.writeOffBasedOn ?? '',
@@ -615,10 +615,51 @@ export function JournalFields({
     const id = row.values.account;
     return id ? (refs?.account?.[id]?.number ?? '') : '';
   };
+  // The answer of a journal names its accounts but not its parties: a party of a saved line is read by its own record, once.
+  const [partyNames, setPartyNames] = useState<Readonly<Record<string, string>>>({});
+  const wanted = useMemo(
+    () =>
+      editing
+        ? []
+        : [
+            ...new Set(
+              rows.flatMap((row) => {
+                const type = row.values.partyType;
+                const id = row.values.party;
+                return type && id && !refs?.[type]?.[id]?.name ? [`${type}:${id}`] : [];
+              }),
+            ),
+          ],
+    [editing, rows, refs],
+  );
+  useEffect(() => {
+    const missing = wanted.filter((key) => partyNames[key] === undefined);
+    if (!missing.length) return;
+    let live = true;
+    void Promise.all(
+      missing.map(async (key) => {
+        const [type, id] = key.split(':') as [string, string];
+        const name = await api
+          .request<{ data: { name?: unknown } }>({
+            path: `documents/${type}/records/${encodeURIComponent(id)}`,
+          })
+          .then((got) => (typeof got.data.name === 'string' ? got.data.name : ''))
+          .catch(() => '');
+        return [key, name] as const;
+      }),
+    ).then((found) => {
+      if (live) setPartyNames((now) => ({ ...now, ...Object.fromEntries(found) }));
+    });
+    return () => {
+      live = false;
+    };
+  }, [api, wanted, partyNames]);
   const partyName = (row: LineDraft): string => {
     const type = row.values.partyType;
     const id = row.values.party;
-    return type && id ? (refs?.[type]?.[id]?.name ?? '') : '';
+    return type && id
+      ? (refs?.[type]?.[id]?.name ?? partyNames[`${type}:${id}`] ?? '')
+      : '';
   };
   const takesParty = (row: LineDraft): boolean =>
     holds(JOURNAL_LINE_RULES.depends?.party, { values: row.values }, true);
@@ -719,12 +760,18 @@ export function JournalFields({
         ? 'debitInAccountCurrency'
         : 'creditInAccountCurrency';
     const header = t(`accountingJournal.columns.${column.key}`);
-    if (!editing)
+    if (!editing) {
+      // A line the server made in the company's currency only (the exchange gain or loss) holds its amount in `debit` / `credit`.
+      const shown =
+        amountOf(v[name]) !== 0
+          ? v[name]
+          : v[column.key === 'debit' ? 'debit' : 'credit'];
       return (
         <span className='font-semibold tabular-nums'>
-          {amountOf(v[name]) === 0 ? '' : money(v[name] ?? '')}
+          {amountOf(shown) === 0 ? '' : money(shown ?? '')}
         </span>
       );
+    }
     const field = lineField(name);
     if (!field) return null;
     return (

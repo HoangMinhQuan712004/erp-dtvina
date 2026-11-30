@@ -37,6 +37,7 @@ import { announceDataChange } from '#hooks/use-data-changes';
 import { useListData } from '#hooks/use-list-data';
 import { usePageSearch } from '#hooks/use-page-search';
 import { settleSubmission } from '#hooks/use-submissions';
+import { dayText } from '#lib/day-text';
 import { cn } from 'cn';
 
 import { useRoutePaths } from '../accounting/home/use-route-paths.js';
@@ -445,7 +446,22 @@ function CatalogRecord({
         recordHref={(other) =>
           `${listPath}/${encodeURIComponent(other)}${search}`
         }
-        title={({ record }) => textOf(record.name)}
+        title={({ record }) =>
+          config.recordTitle
+            ? t(config.recordTitle, {
+                ...Object.fromEntries(
+                  Object.entries(record).map(([name, value]) => [
+                    name,
+                    typeof value === 'string' || typeof value === 'number'
+                      ? String(value)
+                      : '',
+                  ]),
+                ),
+                // The stored day is `YYYY-MM-DD`: a person reads it as the day of the language.
+                date: dayText(textOf(record.date)),
+              })
+            : textOf(record.name)
+        }
         // The code is not a box (it never changes): it is the small line above the name.
         code={({ record }) => (config.hideCode ? null : textOf(record.code))}
         // The head is drawn on every tab, so the summary also reads when the drawer opens on "Nhật ký".

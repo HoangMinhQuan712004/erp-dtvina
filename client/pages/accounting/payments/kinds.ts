@@ -101,18 +101,28 @@ export const PAYMENT_MONEY: CatalogConfig = {
     receivedAmount: { field: 'paymentType', oneOf: ['internalTransfer'] },
     // `payment_entry.js`: a rate is for an account whose currency is not the company's (ERPNext shows both always; the company's own
     // currency is rate 1, which a person never types).
-    sourceExchangeRate: [
-      { field: 'paidFromAccountCurrency', filled: true },
-      {
-        field: 'paidFromAccountCurrency',
-        oneOf: [COMPANY_CURRENCY],
-        not: true,
-      },
-    ],
-    targetExchangeRate: [
-      { field: 'paidToAccountCurrency', filled: true },
-      { field: 'paidToAccountCurrency', oneOf: [COMPANY_CURRENCY], not: true },
-    ],
+    // One condition with `allOf`: a list of conditions holds when ANY holds, so two listed conditions would show the cell for an
+    // empty account too.
+    sourceExchangeRate: {
+      allOf: [
+        { field: 'paidFromAccountCurrency', filled: true },
+        {
+          field: 'paidFromAccountCurrency',
+          oneOf: [COMPANY_CURRENCY],
+          not: true,
+        },
+      ],
+    },
+    targetExchangeRate: {
+      allOf: [
+        { field: 'paidToAccountCurrency', filled: true },
+        {
+          field: 'paidToAccountCurrency',
+          oneOf: [COMPANY_CURRENCY],
+          not: true,
+        },
+      ],
+    },
     chequeNo: { field: 'paidTo', filled: true },
     chequeDate: { field: 'paidTo', filled: true },
   },
@@ -121,14 +131,24 @@ export const PAYMENT_MONEY: CatalogConfig = {
     paidTo: {},
     paidAmount: {},
     sourceExchangeRate: {
-      field: 'paidFromAccountCurrency',
-      oneOf: [COMPANY_CURRENCY],
-      not: true,
+      allOf: [
+        { field: 'paidFromAccountCurrency', filled: true },
+        {
+          field: 'paidFromAccountCurrency',
+          oneOf: [COMPANY_CURRENCY],
+          not: true,
+        },
+      ],
     },
     targetExchangeRate: {
-      field: 'paidToAccountCurrency',
-      oneOf: [COMPANY_CURRENCY],
-      not: true,
+      allOf: [
+        { field: 'paidToAccountCurrency', filled: true },
+        {
+          field: 'paidToAccountCurrency',
+          oneOf: [COMPANY_CURRENCY],
+          not: true,
+        },
+      ],
     },
     chequeNo: BANK_TYPED,
     chequeDate: BANK_TYPED,
@@ -594,6 +614,8 @@ export const HEAD_SURFACE = {
     'baseInWords',
     'reconcileOnAdvancePaymentDate',
     'paymentTermDiscountsCalculated',
+    // B14: the repeat schedule that made the entry; the server sets it.
+    'autoRepeat',
   ],
 } as const;
 

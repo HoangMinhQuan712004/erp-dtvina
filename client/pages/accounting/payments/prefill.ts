@@ -2,6 +2,7 @@ import { useApiClient } from '@nocobase/app-client';
 import { useEffect, useState } from 'react';
 
 import type { DocumentTypeDescription } from '#components/document-list';
+import { COMPANY_CURRENCY } from '#hooks/use-currencies';
 
 import { draftOf, type CatalogDraft, type LineDraft } from '../../catalogs/form-model.js';
 import { today } from '../invoices/draft.js';
@@ -117,9 +118,36 @@ export function usePrefill({
               path: `documents/account/records/${encodeURIComponent(values[name])}`,
             });
             values[`${name}AccountType`] = text(found.data.accountType);
+            values[`${name}AccountCurrency`] =
+              text(found.data.accountCurrency) || COMPANY_CURRENCY;
           } catch {
             values[`${name}AccountType`] = '';
           }
+        }
+        // `get_payment_entry`: each side's rate of the day (a foreign account asks for one; the company's own is 1), so the
+        // rate cells show and the received amount is worked out from them. A day with no rate leaves the cell for the person.
+        for (const [name, rate] of [
+          ['paidFrom', 'sourceExchangeRate'],
+          ['paidTo', 'targetExchangeRate'],
+        ] as const) {
+          const code = values[`${name}AccountCurrency`] || COMPANY_CURRENCY;
+          if (code === COMPANY_CURRENCY) {
+            values[rate] = '1';
+            continue;
+          }
+          const got = await api
+            .request<{ data: { rate: number | string } }>({
+              path: 'accounting/exchangeRate',
+              query: {
+                from: code,
+                to: COMPANY_CURRENCY,
+                date: values.postingDate,
+                forType: 'paymentEntry',
+              },
+            })
+            .then((answer) => Number(answer.data.rate) || 0)
+            .catch(() => 0);
+          values[rate] = got ? String(got) : '';
         }
         const base = draftOf(description, undefined, values);
         const draft: CatalogDraft = {

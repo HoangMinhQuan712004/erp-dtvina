@@ -80,6 +80,11 @@ test('a receipt at a higher rate books the gain to the gain account; cancelling 
   expect(amount(head.basePaidAmount)).toBe(2_600_000);
   expect(amount(head.baseReceivedAmount)).toBe(2_600_000);
   expect(head.paidFromAccountCurrency).toBe('USD');
+  // The remark of the payment names the dollars and the invoice by its number, never by its id.
+  const invoiceNumber = String((await rowOf(app, 'salesInvoices', inv)).number);
+  expect(String(head.remarks)).toContain('Amount USD 100 received from');
+  expect(String(head.remarks)).toContain(`adjusted against salesInvoice ${invoiceNumber}`);
+  expect(String(head.remarks)).not.toContain(inv);
   const refs = await connectionOf(app)
     .query.selectFrom('paymentEntryReferences')
     .selectAll()
@@ -99,6 +104,7 @@ test('a receipt at a higher rate books the gain to the gain account; cancelling 
   const journal = journals[0];
   expect(journal.voucherType).toBe('exchangeGainOrLoss');
   expect(journal.status).toBe('approved');
+  expect(String(journal.remark)).toContain(`against salesInvoice ${invoiceNumber}`);
   expect(amount(journal.totalDebit)).toBe(100_000);
   expect(amount(journal.totalCredit)).toBe(100_000);
   const lines = await glOf(app, String(journal.id));

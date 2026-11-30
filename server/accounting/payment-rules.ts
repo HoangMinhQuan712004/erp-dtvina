@@ -1090,8 +1090,27 @@ export async function checkPayment(
         round(numberOf(row.allocatedAmount) * numberOf(row.exchangeRate)),
     );
   });
-  if (!flag(header.customRemarks))
-    set('remarks', remarksOf(type, header, references, deductions, currency, from, to));
+  if (!flag(header.customRemarks)) {
+    // `set_remarks` (payment_entry.py:1445): the party account's currency, and the voucher by its number (a person reads it).
+    const numbers: Record<string, string> = {};
+    for (const row of references) {
+      const doctype = String(row.referenceDoctype);
+      const id = String(row.referenceName);
+      const found =
+        doctype === 'salesInvoice'
+          ? await tx.query.selectFrom('salesInvoices').select('number').where('id', '=', id).executeTakeFirst<Row>()
+          : doctype === 'purchaseInvoice'
+            ? await tx.query.selectFrom('purchaseInvoices').select('number').where('id', '=', id).executeTakeFirst<Row>()
+            : doctype === 'journalEntry'
+              ? await tx.query.selectFrom('journalEntries').select('number').where('id', '=', id).executeTakeFirst<Row>()
+              : undefined;
+      numbers[id] = text(found?.number) ?? id;
+    }
+    set(
+      'remarks',
+      remarksOf(type, header, references, deductions, type === 'internalTransfer' ? fromCurrency : partyCurrency, from, to, numbers),
+    );
+  }
   taxes.forEach((row, index) => {
     const calced = calc.taxes[index];
     row.taxAmount = calced.taxAmount;
@@ -1117,6 +1136,8 @@ function remarksOf(
   currency: string,
   from: AccountRow,
   to: AccountRow,
+  /** The number of each referenced voucher by its id. */
+  numbers: Readonly<Record<string, string>> = {},
 ): string {
   const paid = numberOf(header.paidAmount);
   const received = numberOf(header.receivedAmount);
@@ -1136,7 +1157,7 @@ function remarksOf(
   if (kind !== 'internalTransfer')
     for (const row of references)
       lines.push(
-        `Amount ${currency} ${numberOf(row.allocatedAmount)} adjusted against ${String(row.referenceDoctype)} ${String(row.referenceName)}`,
+        `Amount ${currency} ${numberOf(row.allocatedAmount)} adjusted against ${String(row.referenceDoctype)} ${numbers[String(row.referenceName)] ?? String(row.referenceName)}`,
       );
   for (const row of deductions)
     if (numberOf(row.amount))

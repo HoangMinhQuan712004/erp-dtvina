@@ -85,7 +85,7 @@ const mount = (ui: ReactElement, books: readonly string[]) =>
     namespaces: { [packageMetadata.name]: enUS },
     fetch: answerApi(({ path }) =>
       path.startsWith('documents/financeBook/records')
-        ? { data: books.map((name) => ({ id: `id-${name}`, name })) }
+        ? { data: { items: books.map((name) => ({ id: `id-${name}`, name })) } }
         : new Response(null, { status: 404 }),
     ),
   });
@@ -124,6 +124,8 @@ describe('the finance book rows of the Filter panel', () => {
         .querySelector('[data-filter="includeDefaultBookEntries"]')!
         .getAttribute('data-on'),
     ).toBe('false');
+    // The book's id is never drawn, not even while the catalog is still being read: its name comes in its place.
+    await waitFor(() => expect(screen.getAllByText('IFRS').length).toBeGreaterThan(0));
     expect(screen.queryByText(/id-IFRS/u)).toBeNull();
   });
 

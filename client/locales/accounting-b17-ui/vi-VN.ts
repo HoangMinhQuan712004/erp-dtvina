@@ -74,12 +74,17 @@ export const fx = {
 
 /** Ô tiền tệ và tỷ giá của chứng từ. */
 export const invoiceFx = {
-  rateSub: '1 {{from}} = ? {{to}}',
+  rateSub: 'Số {{to}} cho 1 {{from}}',
   baseTotal: 'Quy đổi ra tiền công ty',
 };
 
 /** Chứng từ thanh toán ngoại tệ: phiếu lãi lỗ tỷ giá và nút chạy lại. */
 export const payFx = {
+  baseAmount: {
+    receive: 'Số tiền thu (tiền công ty)',
+    pay: 'Số tiền chi (tiền công ty)',
+    internalTransfer: 'Số tiền chuyển (tiền công ty)',
+  },
   journals: 'Lãi lỗ tỷ giá',
   notBooked: 'Chưa lập được phiếu lãi lỗ tỷ giá cho chứng từ này.',
   retry: 'Chạy lại',

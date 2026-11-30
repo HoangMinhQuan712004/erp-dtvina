@@ -41,18 +41,31 @@ export interface JournalTotals {
   readonly difference: number;
 }
 
-export function totalsOf(rows: readonly LineDraft[]): JournalTotals {
+export function totalsOf(
+  rows: readonly LineDraft[],
+  /**
+   * Reading a saved entry: a line the server made in the company's currency only (the exchange gain or loss journal: its
+   * amounts in the account's currency are 0) counts by its `debit` and `credit`.
+   */
+  saved = false,
+): JournalTotals {
+  const sideOf = (
+    row: LineDraft,
+    inAccount: 'debitInAccountCurrency' | 'creditInAccountCurrency',
+    base: 'debit' | 'credit',
+  ): number => {
+    const own = amountOf(row.values[inAccount]) * weightOf(row);
+    return saved && own === 0 ? amountOf(row.values[base]) : own;
+  };
   const debit = round(
     rows.reduce(
-      (sum, row) =>
-        sum + amountOf(row.values.debitInAccountCurrency) * weightOf(row),
+      (sum, row) => sum + sideOf(row, 'debitInAccountCurrency', 'debit'),
       0,
     ),
   );
   const credit = round(
     rows.reduce(
-      (sum, row) =>
-        sum + amountOf(row.values.creditInAccountCurrency) * weightOf(row),
+      (sum, row) => sum + sideOf(row, 'creditInAccountCurrency', 'credit'),
       0,
     ),
   );

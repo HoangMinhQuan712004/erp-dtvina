@@ -70,6 +70,7 @@ export const currency = {
 };
 
 export const currencyExchange = {
+  recordTitle: '{{fromCurrency}} to {{toCurrency}} on {{date}}',
   fields: {
     date: 'Date',
     fromCurrency: 'From currency',

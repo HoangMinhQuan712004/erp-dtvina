@@ -1037,7 +1037,8 @@ export function PaymentFields({
   if (foreignPaid && paid !== 0)
     totalLines.unshift({
       key: 'basePaid',
-      label: label('basePaidAmount'),
+      // "Paid" is the debt cleared on a receipt: the words follow the kind, not the field's one title.
+      label: t(`accounting.payFx.baseAmount.${kind}`),
       value: `${money(values.basePaidAmount ?? '')} ${COMPANY_CURRENCY}`,
     });
   const totalLabel = t(`accountingPayment.labels.paidAmount.${kind}`);

@@ -283,6 +283,11 @@ export function CatalogFields({
           {formatAmount(value, i18n.language)} {unit}
         </span>
       );
+    // A rate (an exchange rate): the language's grouping, no unit.
+    if (config.rates?.includes(field.name))
+      return (
+        <span className='tabular-nums'>{formatAmount(value, i18n.language)}</span>
+      );
     if (config.days?.includes(field.name))
       return t('catalogs.common.dayCount', { count: Number(value) });
     if (config.percent?.includes(field.name))
@@ -719,6 +724,7 @@ export function CatalogFields({
       return `${formatAmount(value, i18n.language)} ${unit}`;
     if (config.percent?.includes(name))
       return `${formatAmount(value, i18n.language)}%`;
+    if (config.rates?.includes(name)) return formatAmount(value, i18n.language);
     if (field.type === 'date')
       return value.slice(0, 10).split('-').reverse().join('/');
     return value.length > 40 ? `${value.slice(0, 40)}…` : value;

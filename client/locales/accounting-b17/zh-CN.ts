@@ -68,6 +68,7 @@ export const currency = {
 };
 
 export const currencyExchange = {
+  recordTitle: '{{date}} {{fromCurrency}} 兑 {{toCurrency}}',
   fields: {
     date: '日期',
     fromCurrency: '源币种',

@@ -161,6 +161,13 @@ export interface CatalogConfig {
   readonly roleFields?: readonly string[];
   /** String fields that hold a currency code, drawn as a choice among the switched-on currencies (the pair of an exchange rate). */
   readonly currencyFields?: readonly string[];
+  /**
+   * The record's heading in its drawer when its stored `name` is only an internal key (an exchange rate's is the day, the pair and
+   * the sides): a translation key whose words take the record's fields and `date` as the day of the language.
+   */
+  readonly recordTitle?: string;
+  /** Decimal fields that are rates (an exchange rate): read right-aligned with the language's grouping, never as a currency amount. */
+  readonly rates?: readonly string[];
   /** The field that holds the currency of this record's amounts (ERPNext's `options: currency` on a Currency field): the unit of every amount names it. */
   readonly amountCurrency?: string;
   /**
@@ -1143,6 +1150,8 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     ],
     filters: ['date', 'fromCurrency', 'toCurrency', 'forBuying', 'forSelling'],
     card: ['fromCurrency', 'toCurrency', 'exchangeRate'],
+    rates: ['exchangeRate'],
+    recordTitle: 'accounting.currencyExchange.recordTitle',
     currencyFields: ['fromCurrency', 'toCurrency'],
     lockedOnEdit: ['date', 'fromCurrency', 'toCurrency', 'forBuying', 'forSelling'],
     form: [

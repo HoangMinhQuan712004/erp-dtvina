@@ -74,12 +74,17 @@ export const fx = {
 
 /** Ô tiền tệ và tỷ giá của chứng từ. */
 export const invoiceFx = {
-  rateSub: '1 {{from}} = ? {{to}}',
+  rateSub: '1 {{from}} 折合 {{to}}',
   baseTotal: '折合本位币',
 };
 
 /** 外币收付款：汇兑损益凭证与重试按钮。 */
 export const payFx = {
+  baseAmount: {
+    receive: '收款金额（公司本位币）',
+    pay: '付款金额（公司本位币）',
+    internalTransfer: '转账金额（公司本位币）',
+  },
   journals: '汇兑损益',
   notBooked: '此单据的汇兑损益凭证尚未生成。',
   retry: '重新运行',
