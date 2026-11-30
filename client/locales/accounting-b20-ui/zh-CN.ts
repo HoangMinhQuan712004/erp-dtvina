@@ -59,11 +59,6 @@ export const assetScreen = {
   cancelNote: '作废卡片时，其已审批的调拨单一并作废。总账不变。',
   save: '保存草稿',
   saveApprove: '保存并审批',
-  receiptMissing: {
-    title: '卡片没有已审批的调拨单',
-    text: '审批卡片时本应生成收入单，但未能生成。位置和保管人目前取自卡片本身。请创建调拨单以记录历史。',
-    action: '创建调拨单',
-  },
 };
 
 export const assetMovementScreen = {
@@ -156,49 +151,6 @@ export const assetSchedule = {
   save: '保存计划',
   saveFailed: '无法保存折旧计划。',
   removeRow: '删除第 {{row}} 期',
-};
-
-export const assetRuns = {
-  title: '折旧运行记录',
-  description: '每日任务和“计提折旧”按钮处理过的折旧期，最新的在前。',
-  sweep: '立即运行',
-  sweepConfirm: '立即运行',
-  sweepWhich:
-    '为今天及以前所有到期且没有凭证的折旧期计提折旧，每期一张凭证。出错或落在已关账期间的期次会记录在这里，其余继续。',
-  sweepTwice: '连续运行两次不会重复计提。',
-  sweepFailed: '无法运行，请稍后再试。',
-  swept_one: '已计提 {{count}} 张折旧凭证',
-  swept_other: '已计提 {{count}} 张折旧凭证',
-  sweptOthers: '{{failed}} 期出错，{{skipped}} 期因期间已关账而跳过。',
-  nothingDue: '没有到期且未计提的折旧期。',
-  filter: '按状态筛选',
-  all: '全部',
-  errorGeneric: '无法记账此期间。请打开卡片检查后重新记账。',
-  loadFailed: '无法读取列表，请刷新页面。',
-  status: {
-    pending: '等待',
-    running: '运行中',
-    done: '完成',
-    failed: '出错',
-    skipped: '已跳过',
-  },
-  source: {
-    auto: '自动',
-    manual: '手动',
-  },
-  scheduleDate: '期次日期',
-  asset: '资产',
-  statusHeader: '状态',
-  sourceHeader: '运行方式',
-  attempts: '尝试',
-  entry: '折旧凭证',
-  error: '原因',
-  createdAt: '领取时间',
-  tries_one: '{{count}} 次尝试',
-  tries_other: '{{count}} 次尝试',
-  pages: '列表页码',
-  emptyTitle: '还没有运行记录',
-  emptyText: '每日任务或卡片上的“计提折旧”按钮会在这里留下记录。',
 };
 
 export const assetShiftScreen = {

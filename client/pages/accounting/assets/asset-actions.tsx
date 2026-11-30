@@ -18,7 +18,6 @@ import {
 } from '#components/ui/dropdown-menu';
 import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
-import { companyToday } from '#lib/company-day';
 import { resolveDocumentLinks } from '#lib/document-links';
 
 import {
@@ -96,7 +95,6 @@ export function AssetActions({
   const [dialog, setDialog] = useState<Dialog | null>(null);
   if (!approved) return null;
   const live = APPROVED_STATUSES.includes(assetStatus);
-  const quantity = Number(record.assetQuantity ?? 1);
   // asset.js `refresh`: "Create" has the value adjustment and the repair for an approved or partly depreciated card; a fully depreciated
   // card has the repair only. A card out of order has none of them (the repair that put it there is the one to open).
   const buttons = adjustButtons({
@@ -112,7 +110,7 @@ export function AssetActions({
     ...(buttons.repair
       ? [{ key: 'repair' as const, label: t('accounting.assetAdjustActions.repair') }]
       : []),
-    ...(live && canUpdate && quantity > 1
+    ...(live && canUpdate
       ? [{ key: 'split' as const, label: t('accounting.assetActions.split') }]
       : []),
     ...(live && canMove
@@ -223,7 +221,7 @@ function MenuOfActions({
   );
 }
 
-/** asset.js `erpnext.asset.scrap_asset`: "Enter date to scrap asset", the date is required. */
+/** asset.js `erpnext.asset.scrap_asset` (:951): "Enter date to scrap asset", the date starts empty and is required. */
 function ScrapDialog({
   page,
   onClose,
@@ -235,7 +233,7 @@ function ScrapDialog({
   const toaster = useToaster();
   const writes = useAssetWrites();
   const reasonText = useReasonText();
-  const [date, setDate] = useState(() => companyToday());
+  const [date, setDate] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   async function run(): Promise<void> {

@@ -69,11 +69,6 @@ export const assetScreen = {
     'Cancelling the card also cancels its approved movements. The ledger is not changed.',
   save: 'Save draft',
   saveApprove: 'Save and approve',
-  receiptMissing: {
-    title: 'The card has no approved movement',
-    text: 'The receipt movement should have been made when the card was approved, but it could not be. The place and the person now come from the card itself. Make a movement to record the history.',
-    action: 'Make a movement',
-  },
 };
 
 export const assetMovementScreen = {
@@ -173,53 +168,6 @@ export const assetSchedule = {
   save: 'Save schedule',
   saveFailed: 'The schedule could not be saved.',
   removeRow: 'Remove period {{row}}',
-};
-
-export const assetRuns = {
-  title: 'Depreciation runs',
-  description:
-    'The depreciation periods the daily job and the Book depreciation button took, newest first.',
-  sweep: 'Run now',
-  sweepConfirm: 'Run now',
-  sweepWhich:
-    'Books depreciation for every period due today or earlier that has no entry, one entry for each. A period that fails or falls in a closed period is recorded here and the others go on.',
-  sweepTwice: 'Running it twice books nothing twice.',
-  sweepFailed: 'The run could not be done. Try again later.',
-  swept_one: '{{count}} depreciation entry booked',
-  swept_other: '{{count}} depreciation entries booked',
-  sweptOthers:
-    '{{failed}} failed, {{skipped}} skipped because the period is closed.',
-  nothingDue: 'No period is due and not booked.',
-  filter: 'Filter by state',
-  all: 'All',
-  errorGeneric:
-    'This period could not be booked. Open the card to check and book it again.',
-  loadFailed: 'The list could not be read. Reload the page.',
-  status: {
-    pending: 'Waiting',
-    running: 'Running',
-    done: 'Done',
-    failed: 'Failed',
-    skipped: 'Skipped',
-  },
-  source: {
-    auto: 'Automatic',
-    manual: 'By hand',
-  },
-  scheduleDate: 'Period date',
-  asset: 'Asset',
-  statusHeader: 'State',
-  sourceHeader: 'Started by',
-  attempts: 'Tries',
-  entry: 'Depreciation entry',
-  error: 'Reason',
-  createdAt: 'Taken at',
-  tries_one: '{{count}} try',
-  tries_other: '{{count}} tries',
-  pages: 'Pages of the list',
-  emptyTitle: 'No runs yet',
-  emptyText:
-    'The daily job or the Book depreciation button on a card leaves rows here.',
 };
 
 export const assetShiftScreen = {

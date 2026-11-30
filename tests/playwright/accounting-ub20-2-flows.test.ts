@@ -672,6 +672,12 @@ for (const phone of [false, true]) {
       dlg = drawer(page);
       await press(dlg.locator('[data-action=asset-actions]').first(), phone);
       await press(page.locator('[data-action=asset-scrap]').first(), phone);
+      // The date starts empty (asset.js scrap_asset): pick today in the calendar before confirming.
+      await press(page.locator('#asset-scrap-date'), phone);
+      await press(
+        page.locator('[role=gridcell][data-today=true] button, [data-today=true]').first(),
+        phone,
+      );
       await press(
         page
           .getByRole('dialog')

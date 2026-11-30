@@ -25,7 +25,6 @@ import type { ScreenFieldsProps } from '../doc-screen/types.js';
 import { CARD_BOOK_RULES } from './book-rules.js';
 import { CARD_BOOKS_SPEC } from './books.js';
 import { CapitalizeNotice } from './capitalize-notice.js';
-import { ReceiptNotice } from './movements.js';
 import { ASSET_BOOKS, ASSET_KEY } from './model.js';
 import { PersonCell, UnitCell } from './people.js';
 import { RecordPicker } from './record-picker.js';
@@ -242,10 +241,6 @@ export function AssetFields(props: ScreenFieldsProps): ReactElement {
             <AssetStatusBadge status={assetStatus} />
           </div>
         )}
-        <ReceiptNotice
-          id={recordId ?? ''}
-          approved={documentStatus === 'approved'}
-        />
         <CapitalizeNotice
           id={recordId ?? ''}
           draft={documentStatus === 'draft'}

@@ -782,10 +782,6 @@ test('who may read and book what: anonymous 401, a person with no role 403, the 
   expect((await anonymous(testApp, get)).status).toBe(401);
   expect((await call(w.stranger, get)).status).toBe(403);
   expect((await call(w.admin, get)).status).toBe(200);
-  const runs = '/accounting/depreciationRuns';
-  expect((await anonymous(testApp, runs)).status).toBe(401);
-  expect((await call(w.stranger, runs)).status).toBe(403);
-  expect((await call(w.admin, `${runs}?asset=${id}`)).status).toBe(200);
   const book = `/accounting/assets/${id}/bookDepreciation`;
   expect((await anonymous(testApp, book)).status).toBe(401);
   expect((await call(w.stranger, book, send({}))).status).toBe(403);
@@ -795,11 +791,6 @@ test('who may read and book what: anonymous 401, a person with no role 403, the 
     body: '{}',
   });
   expect(noKey.status).toBe(400);
-  expect((await call(w.stranger, `${runs}/sweep`, send({}))).status).toBe(403);
-  expect((await anonymous(testApp, `${runs}/sweep`)).status).toBe(401);
-  const sweep = await call(w.admin, `${runs}/sweep`, send({}));
-  expect(sweep.status).toBe(200);
-  expect(sweep.body.data).toMatchObject({ failed: expect.any(Number), booked: expect.any(Number) });
   // An unknown card is a 404, and so is the schedule of one the caller cannot see.
   expect((await call(w.admin, '/accounting/assetSchedule?asset=none')).status).toBe(404);
 });

@@ -707,7 +707,7 @@ export async function runDepreciationJob(
   return tick;
 }
 
-/** Where the failure notice leads: the card when one card is concerned, the runs of the job that failed when there are several. */
+/** Where the failure notice leads: the card when one card is concerned, the list of cards when there are several (the mail names them). */
 function noticePath(
   failed: ReadonlyMap<string, unknown>,
   skipped: readonly DueRow[],
@@ -715,7 +715,7 @@ function noticePath(
   const cards = new Set([...failed.keys(), ...skipped.map((row) => row.asset)]);
   if (cards.size === 1)
     return `/accounting/assets/${encodeURIComponent([...cards][0])}`;
-  return '/accounting/asset-depreciation-runs?status=failed';
+  return '/accounting/assets';
 }
 
 /** `notify_depr_entry_posting_error` (depreciation.py:328): the role in Accounts Settings, the person of the company when none holds it. */
@@ -772,7 +772,7 @@ async function notifyFailures(
           assets: assets.slice(0, 20).join(', '),
           errors: lines.slice(0, 20).join('\n'),
         },
-        // One card failed: its page. Several: the runs list, filtered to the failed ones.
+        // One card failed: its page. Several: the list of cards.
         path: noticePath(failed, skipped),
       });
     }

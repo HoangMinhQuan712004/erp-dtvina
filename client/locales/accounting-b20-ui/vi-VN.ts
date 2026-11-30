@@ -64,11 +64,6 @@ export const assetScreen = {
     'Huỷ thẻ thì các phiếu điều chuyển đã duyệt của thẻ cũng được huỷ. Sổ cái không đổi.',
   save: 'Lưu nháp',
   saveApprove: 'Lưu và duyệt',
-  receiptMissing: {
-    title: 'Thẻ chưa có phiếu điều chuyển đã duyệt',
-    text: 'Phiếu nhận vào lẽ ra được lập khi duyệt thẻ nhưng chưa lập được. Vị trí và người giữ hiện lấy từ chính thẻ. Lập một phiếu điều chuyển để ghi lại lịch sử.',
-    action: 'Lập phiếu điều chuyển',
-  },
 };
 
 export const assetMovementScreen = {
@@ -166,51 +161,6 @@ export const assetSchedule = {
   save: 'Lưu lịch',
   saveFailed: 'Chưa lưu được lịch.',
   removeRow: 'Xoá kỳ {{row}}',
-};
-
-export const assetRuns = {
-  title: 'Lần chạy khấu hao',
-  description:
-    'Các kỳ khấu hao mà việc chạy hằng ngày và nút Ghi khấu hao đã lấy, mới nhất trước.',
-  sweep: 'Quét ngay',
-  sweepConfirm: 'Quét ngay',
-  sweepWhich:
-    'Ghi khấu hao cho mọi kỳ đến hạn từ hôm nay trở về trước và chưa có phiếu, mỗi kỳ một phiếu. Kỳ nào lỗi hoặc rơi vào kỳ đã khoá thì được ghi lại ở đây, các kỳ khác vẫn đi tiếp.',
-  sweepTwice: 'Quét hai lần không ghi trùng phiếu.',
-  sweepFailed: 'Chưa quét được. Thử lại sau.',
-  swept_one: 'Đã ghi {{count}} phiếu khấu hao',
-  swept_other: 'Đã ghi {{count}} phiếu khấu hao',
-  sweptOthers: '{{failed}} kỳ lỗi, {{skipped}} kỳ bỏ qua vì kỳ đã khoá.',
-  nothingDue: 'Không có kỳ nào đến hạn chưa ghi.',
-  filter: 'Lọc theo trạng thái',
-  all: 'Tất cả',
-  errorGeneric: 'Không ghi được kỳ này. Mở thẻ để xem và ghi lại.',
-  loadFailed: 'Chưa đọc được danh sách. Tải lại trang.',
-  status: {
-    pending: 'Chờ',
-    running: 'Đang chạy',
-    done: 'Xong',
-    failed: 'Lỗi',
-    skipped: 'Bỏ qua',
-  },
-  source: {
-    auto: 'Tự động',
-    manual: 'Thủ công',
-  },
-  scheduleDate: 'Ngày kỳ',
-  asset: 'Tài sản',
-  statusHeader: 'Trạng thái',
-  sourceHeader: 'Cách chạy',
-  attempts: 'Lần thử',
-  entry: 'Phiếu khấu hao',
-  error: 'Lý do',
-  createdAt: 'Lúc lấy',
-  tries_one: '{{count}} lần thử',
-  tries_other: '{{count}} lần thử',
-  pages: 'Các trang của danh sách',
-  emptyTitle: 'Chưa có lần chạy nào',
-  emptyText:
-    'Việc chạy hằng ngày hoặc nút Ghi khấu hao trên thẻ sẽ để lại dòng ở đây.',
 };
 
 export const assetShiftScreen = {

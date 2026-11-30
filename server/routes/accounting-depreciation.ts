@@ -18,7 +18,6 @@ import { accountingMailerToken } from '../accounting/accounting-mail.js';
 import { accountingServiceToken } from '../accounting/service.js';
 import {
   bookByHand,
-  runDepreciationJob,
   type DepreciationDeps,
 } from '../accounting/asset-depreciation.js';
 import {
@@ -36,8 +35,7 @@ import type { ScheduleRow } from '../accounting/asset-schedule-math.js';
 import { ASSET } from '../accounting/asset-types.js';
 import { AccountingError } from '../accounting/errors.js';
 import { readCompany } from '../accounting/company.js';
-import { numberOf, precisionOf } from '../accounting/posting-math.js';
-import { dateText, text } from '../accounting/records.js';
+import { precisionOf } from '../accounting/posting-math.js';
 import { auditServiceToken } from '../audit/service.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
@@ -131,38 +129,6 @@ const Booked = z.object({
   ),
   skipped: z.number(),
 });
-const RunList = z
-  .object({
-    asset: id.optional(),
-    status: z.enum(['pending', 'running', 'done', 'failed', 'skipped']).optional(),
-    limit: z.coerce.number().int().min(1).max(200).default(50),
-    offset: z.coerce.number().int().min(0).default(0),
-  })
-  .strict();
-const RunView = z.object({
-  id: z.string(),
-  asset: z.string(),
-  scheduleId: z.string(),
-  rowId: z.string(),
-  scheduleDate: z.string(),
-  source: z.string(),
-  status: z.string(),
-  attempts: z.number(),
-  journalEntry: z.string().nullable(),
-  error: z.string().nullable(),
-  createdAt: z.string(),
-  finishedAt: z.string().nullable(),
-});
-const Swept = z.object({
-  due: z.number(),
-  booked: z.number(),
-  skipped: z.number(),
-  failed: z.number(),
-  busy: z.number(),
-});
-
-const iso = (value: unknown): string => new Date(value as string).toISOString();
-
 const rowView = (row: ScheduleRow) => ({
   id: row.id ?? null,
   scheduleDate: row.scheduleDate,
@@ -194,7 +160,7 @@ const scheduleView = (schedule: StoredSchedule, preview = false) => ({
 /**
  * The depreciation of a card beyond `/api/documents` (B20-2, gd3-tai-san.md 3.2, 4.2, 4.3 and 11): the schedule of each book (the live
  * one, the one being made for a draft card, or the one a draft would get now), the typed rows of a Manual book, booking depreciation by
- * hand from the card, the runs of the background job and "run now". The card, the shift allocation and the entries themselves go
+ * hand from the card. The card, the shift allocation and the entries themselves go
  * through `/api/documents`. Mounting authenticates nothing: each route installs `auth.required()` and asks for its own permission
  * (the card's `view` or `update`; the entries are made in the caller's name, so the journal entry's own permissions apply too).
  */
@@ -469,101 +435,6 @@ export const accountingDepreciationRoutes: AppApiRouteContribution<Application> 
         try {
           const done = await translate(() =>
             bookByHand(deps(context), { asset: assetId, ...body }),
-          );
-          await finishReceipt(db, call, done);
-          return context.json({ data: done });
-        } catch (error) {
-          await releaseReceipt(db, call).catch(() => undefined);
-          throw error;
-        }
-      },
-    );
-
-    router.get(
-      '/accounting/depreciationRuns',
-      auth.required(),
-      authz.middleware(),
-      describeRoute({
-        tags,
-        summary: 'The depreciation runs',
-        description:
-          'The rows the background job (and the "Ghi khấu hao" button) took, newest first: the card, the schedule row and its date, who took it (`auto` or `manual`), the status (`running`, `done`, `failed` with the reason, `skipped` when the date falls in a closed or frozen period; a failed or skipped row is taken again by the next run), the tries and the journal entry it made. Needs view of the asset (and its data scope when `asset` is given).',
-        operationId: 'listDepreciationRuns',
-        responses: { '200': dataResponse(z.array(RunView)), ...errors },
-      }),
-      apiValidator('query', RunList),
-      async (context) => {
-        const query = context.req.valid('query');
-        if (query.asset) await readable(context, query.asset);
-        else
-          await translate(() =>
-            documents().assertCanView(callerOf(context), ASSET),
-          );
-        let select = connection()
-          .query.selectFrom('depreciationRuns')
-          .selectAll();
-        if (query.asset) select = select.where('asset', '=', query.asset);
-        if (query.status) select = select.where('status', '=', query.status);
-        const rows = await select
-          .orderBy('createdAt', 'desc')
-          .orderBy('id')
-          .limit(query.limit)
-          .offset(query.offset)
-          .execute<Record<string, unknown>>();
-        return context.json({
-          data: rows.map((row) => ({
-            id: String(row.id),
-            asset: String(row.asset),
-            scheduleId: String(row.scheduleId),
-            rowId: String(row.rowId),
-            scheduleDate: dateText(row.scheduleDate) ?? '',
-            source: String(row.source),
-            status: String(row.status),
-            attempts: numberOf(row.attempts),
-            journalEntry: text(row.journalEntry),
-            error: text(row.error),
-            createdAt: iso(row.createdAt),
-            finishedAt: row.finishedAt ? iso(row.finishedAt) : null,
-          })),
-        });
-      },
-    );
-
-    router.post(
-      '/accounting/depreciationRuns/sweep',
-      auth.required(),
-      authz.middleware(),
-      describeRoute({
-        tags,
-        summary: 'Run the depreciation job now',
-        description:
-          'Does what the daily job does for every row due today (even when Accounts Settings turn the automatic booking off): one journal entry for each row, made and approved in the name of the caller, a row that fails or falls in a closed or frozen period is recorded and the others go on. Running it twice books nothing twice. Needs update of the asset and what the journal entry itself needs.' +
-          RECEIPT_NOTE,
-        operationId: 'sweepDepreciation',
-        responses: {
-          '200': dataResponse(Swept),
-          '409': apiErrorResponse(409),
-          ...errors,
-        },
-      }),
-      async (context) => {
-        const caller = callerOf(context);
-        await need(context, 'update');
-        const receipt = operationReceipt(context, app.appName, caller.userId);
-        const call = receiptCall(receipt, {
-          operation: 'accounting.depreciationSweep',
-          input: {},
-          authorize: () => need(context, 'update'),
-        })!;
-        const db = connection();
-        const claim = await claimReceipt<z.infer<typeof Swept>>(db, call);
-        if (!claim.owned) {
-          markReplayed(context, receipt);
-          return context.json({ data: claim.value });
-        }
-        try {
-          const done = await translate(() =>
-            runDepreciationJob(deps(context), { force: true }),
           );
           await finishReceipt(db, call, done);
           return context.json({ data: done });

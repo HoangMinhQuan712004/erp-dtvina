@@ -1,8 +1,8 @@
 // U-B20-2: the depreciation schedule tab, the buttons of a card by its state, and the shift allocation screen.
 //   - the tab shows one table for each book with the entry of a booked row as a link to the entry, and "Ghi khấu hao" only on a row that is due;
 //   - "Ghi khấu hao" sends one Idempotency-Key, and a refused write says its reason in words (never the server's English);
-//   - the card's buttons follow its state (asset.js `refresh`): Tách thẻ needs more than one unit, a scrapped card has "Khôi phục", a sold one has none;
-//   - Huỷ bỏ asks the date and sends it, Khôi phục asks once, Tách thẻ asks the quantity and sends it;
+//   - the card's buttons follow its state (asset.js `refresh`): Tách thẻ is always offered (the server refuses a split that leaves nothing), a scrapped card has "Khôi phục", a sold one has none;
+//   - Huỷ bỏ asks the date (empty at first, `asset.js` scrap_asset) and sends it, Khôi phục asks once, Tách thẻ asks the quantity and sends it;
 //   - the shift allocation opens empty until the first save, as ERPNext does.
 import {
   answerApi,
@@ -165,6 +165,16 @@ beforeEach(() => {
   failWith = undefined;
 });
 
+/** The scrap date starts empty (asset.js `scrap_asset`): open the picker and take a day of the month shown. */
+async function pickScrapDate(
+  user: ReturnType<typeof userEvent.setup>,
+  dialog: HTMLElement,
+): Promise<void> {
+  await user.click(within(dialog).getByRole('button', { name: /Scrap date/u }));
+  const days = await screen.findAllByRole('gridcell');
+  await user.click(within(days[10]!).getByRole('button'));
+}
+
 describe('the depreciation schedule of a row', () => {
   it('is booked, due or coming, and only a due row of a live schedule can be booked', () => {
     const today = '2026-11-30';
@@ -268,12 +278,12 @@ describe('the buttons of a card', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it('offers Split only when the card holds more than one unit', async () => {
+  it('offers Split on a card of one unit too (asset.js shows it whatever the quantity; the server refuses it)', async () => {
     const user = userEvent.setup();
     await open({ assetQuantity: 1 });
     await user.click(await screen.findByRole('button', { name: 'Actions' }));
     expect(await screen.findByText('Scrap asset')).toBeVisible();
-    expect(screen.queryByText('Split asset')).toBeNull();
+    expect(screen.getByText('Split asset')).toBeVisible();
   });
 
   it('offers Restore, and nothing else, on a scrapped card', async () => {
@@ -284,12 +294,16 @@ describe('the buttons of a card', () => {
     expect(screen.queryByRole('button', { name: 'Actions' })).toBeNull();
   });
 
-  it('scraps on the date asked, once, with its own Idempotency-Key', async () => {
+  it('scraps on the date asked (empty at first, so it must be picked), once, with its own Idempotency-Key', async () => {
     const user = userEvent.setup();
     const page = await open({});
     await user.click(await screen.findByRole('button', { name: 'Actions' }));
     await user.click(await screen.findByText('Scrap asset'));
-    await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog');
+    await user.click(screen.getByRole('button', { name: /^Scrap asset/u }));
+    expect(await within(dialog).findByText('Pick the scrap date.')).toBeVisible();
+    expect(sent).toHaveLength(0);
+    await pickScrapDate(user, dialog);
     await user.click(screen.getByRole('button', { name: /^Scrap asset/u }));
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]).toMatchObject({
@@ -353,7 +367,7 @@ describe('the buttons of a card', () => {
     await open({});
     await user.click(await screen.findByRole('button', { name: 'Actions' }));
     await user.click(await screen.findByText('Scrap asset'));
-    await screen.findByRole('dialog');
+    await pickScrapDate(user, await screen.findByRole('dialog'));
     await user.click(screen.getByRole('button', { name: /^Scrap asset/u }));
     const alert = await screen.findByRole('alert');
     expect(alert).not.toHaveTextContent('An English sentence of the server.');

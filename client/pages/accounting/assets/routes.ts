@@ -1,5 +1,4 @@
 import type { AppClientRouteDefinition } from '@nocobase/app-client/plugins';
-import { History } from 'lucide-react';
 import { createElement } from 'react';
 
 import { screenRoute } from '../doc-screen/routes.js';
@@ -79,25 +78,3 @@ export const SHIFT_ROUTE = route(
   SHIFT_COLUMNS,
   SHIFT_COMMON,
 );
-
-const runsTitle = 'accounting.assetRuns.title';
-
-/**
- * "Lần chạy khấu hao" beside the cards: the rows the depreciation job took, and "Quét ngay". It opens for whoever may view the cards, as
- * the server's `depreciationRuns` list needs; the failure notice of the job leads here.
- */
-export const DEPRECIATION_RUNS_ROUTE: AppClientRouteDefinition = {
-  name: 'accountingAssetDepreciationRuns',
-  path: 'asset-depreciation-runs',
-  auth: 'required',
-  authz: {
-    resource: { type: 'composite', id: 'doc.asset' },
-    action: 'view',
-  },
-  navigation: { title: runsTitle, icon: History },
-  breadcrumb: { title: runsTitle },
-  componentLoader: () =>
-    import('./depreciation-runs-page.js').then((page) => ({
-      default: page.DepreciationRunsPage,
-    })),
-};

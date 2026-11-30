@@ -40,22 +40,6 @@ export interface ScheduleView {
   readonly rows: readonly ScheduleRowView[];
 }
 
-/** One run of the depreciation job (`GET /api/accounting/depreciationRuns`). */
-export interface DepreciationRun {
-  readonly id: string;
-  readonly asset: string;
-  readonly scheduleId: string;
-  readonly rowId: string;
-  readonly scheduleDate: string;
-  readonly source: string;
-  readonly status: 'pending' | 'running' | 'done' | 'failed' | 'skipped';
-  readonly attempts: number;
-  readonly journalEntry: string | null;
-  readonly error: string | null;
-  readonly createdAt: string;
-  readonly finishedAt: string | null;
-}
-
 /** What `POST .../bookDepreciation` answers. */
 export interface BookedResult {
   readonly booked: readonly {
@@ -120,34 +104,6 @@ export function useAssetSchedules(
   };
 }
 
-/** The runs of the depreciation job, newest first, one page at a time (`limit` and `offset`). */
-export function useDepreciationRuns(
-  page: number,
-  size: number,
-  status?: string,
-): {
-  readonly runs: readonly DepreciationRun[] | undefined;
-  readonly loading: boolean;
-  readonly failed: boolean;
-  readonly reload: () => void;
-} {
-  const query = new URLSearchParams({
-    limit: String(size + 1),
-    offset: String((page - 1) * size),
-  });
-  if (status) query.set('status', status);
-  const read = useListData<{ data: DepreciationRun[] }>(
-    `accounting/depreciationRuns?${query.toString()}`,
-    { keepPreviousData: true, scopes: ['documents/asset'] },
-  );
-  return {
-    runs: read.data?.data,
-    loading: read.loading,
-    failed: Boolean(read.error),
-    reload: read.reload,
-  };
-}
-
 /** A key that makes a write one operation: the same key, the same answer (Idempotency-Key). */
 export const newOperationKey = (): string => `${Date.now()}.${createUuid()}`;
 
@@ -174,13 +130,6 @@ export function useAssetWrites(): {
     assetId: string,
     quantity: number,
   ) => Promise<{ id: string; number: string | null }>;
-  readonly sweep: () => Promise<{
-    due: number;
-    booked: number;
-    skipped: number;
-    failed: number;
-    busy: number;
-  }>;
 } {
   const api = useApiClient();
   const send = useCallback(
@@ -249,17 +198,6 @@ export function useAssetWrites(): {
         'POST',
         { quantity },
       );
-      changed();
-      return done;
-    },
-    sweep: async () => {
-      const done = await send<{
-        due: number;
-        booked: number;
-        skipped: number;
-        failed: number;
-        busy: number;
-      }>('accounting/depreciationRuns/sweep', 'POST', {});
       changed();
       return done;
     },

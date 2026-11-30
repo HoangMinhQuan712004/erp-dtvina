@@ -1,13 +1,12 @@
 /* eslint-disable react-refresh/only-export-components -- helpers the tests and the screen config share with the components */
 import { useTranslation } from '@nocobase/i18n/client';
-import { ArrowLeftRight, Plus, TriangleAlert } from 'lucide-react';
+import { ArrowLeftRight, Plus } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { Link } from 'react-router';
 
 import { RecordLink } from '#components/record-link';
 import type { RecordPageContextValue } from '#components/record-page/context';
 import { StatusBadge } from '#components/status-badge';
-import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
 import { useListData } from '#hooks/use-list-data';
 import { usePageSearch } from '#hooks/use-page-search';
@@ -161,49 +160,5 @@ export function MovementsTab({
         )}
       />
     </div>
-  );
-}
-
-/**
- * `make_asset_movement` makes the card's first movement (a "Receipt") after the card is approved. When that step fails the card stays
- * approved with the place and the person of its own, and the server only writes a log line. This says so on the card (a failure is
- * never silent) until the card has an approved movement, and offers to make one.
- */
-export function ReceiptNotice({
-  id,
-  approved,
-}: {
-  readonly id: string;
-  readonly approved: boolean;
-}): ReactElement | null {
-  const { t } = useTranslation();
-  const search = usePageSearch();
-  const { rows } = useAssetMovements(id);
-  const canCreate = useDocumentCan(MOVEMENT_KEY, 'create').can;
-  if (!approved || !rows) return null;
-  if (rows.some((row) => row.status === 'approved')) return null;
-  return (
-    <Alert data-slot='asset-receipt-missing' className='items-start'>
-      <TriangleAlert aria-hidden />
-      <AlertTitle>
-        {t('accounting.assetScreen.receiptMissing.title')}
-      </AlertTitle>
-      <AlertDescription className='grid gap-2'>
-        <span>{t('accounting.assetScreen.receiptMissing.text')}</span>
-        {canCreate ? (
-          <span>
-            <Button
-              size='sm'
-              variant='outline'
-              className='pointer-coarse:min-h-11'
-              render={<Link to={newMovementTo(id, search)} />}
-              nativeButton={false}
-            >
-              {t('accounting.assetScreen.receiptMissing.action')}
-            </Button>
-          </span>
-        ) : null}
-      </AlertDescription>
-    </Alert>
   );
 }

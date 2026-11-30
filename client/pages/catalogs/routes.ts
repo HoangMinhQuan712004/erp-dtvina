@@ -36,7 +36,6 @@ import {
 } from '../accounting/budget/routes.js';
 import {
   ASSET_ROUTE,
-  DEPRECIATION_RUNS_ROUTE,
   MOVEMENT_ROUTE,
   SHIFT_ROUTE,
 } from '../accounting/assets/routes.js';
@@ -252,9 +251,8 @@ function moduleRoute(module: CatalogModule): AppClientRouteDefinition {
                 VALUE_ADJUSTMENT_ROUTE,
                 REPAIR_ROUTE,
                 CAPITALIZATION_ROUTE,
-                // U-B20-2: the shift allocation and the log of the depreciation job (the failure notice leads there).
+                // U-B20-2: the shift allocation.
                 SHIFT_ROUTE,
-                DEPRECIATION_RUNS_ROUTE,
               ],
             },
             // The reports of the module (docs/design/accounting-ui.md 8, 9): a heading of their own under the documents.
