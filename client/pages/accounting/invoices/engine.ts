@@ -18,6 +18,11 @@ import { useListData } from '#hooks/use-list-data';
 
 import type { CatalogDraft, LineDraft } from '../../catalogs/form-model.js';
 import { NO_CONTEXT, recalculate, type CalcContext } from './calc.js';
+import {
+  deferredFromItem,
+  deferredSideOf,
+  endFromStart,
+} from './deferred.js';
 import { today } from './draft.js';
 import type { InvoiceKind } from './kinds.js';
 
@@ -382,6 +387,25 @@ export function useInvoiceEngine({
       if (!current || current.values.itemCode !== id) return;
       const defaults = firstLine(found, 'itemDefaults');
       const taxRow = firstLine(found, 'taxes');
+      // B19: what the item (its group, the company) says about deferring; `calculate_service_end_date`.
+      const side = deferredSideOf(kind.key);
+      const itemGroup = text(found.itemGroup);
+      const group =
+        itemGroup && !text(defaults?.[side.account])
+          ? await record('itemGroup', itemGroup)
+          : undefined;
+      const deferredBrought = (values: Record<string, string>) =>
+        deferredFromItem({
+          side,
+          row: values,
+          item: found,
+          itemAccount: text(defaults?.[side.account]),
+          groupAccount: text(
+            firstLine(group ?? {}, 'itemGroupDefaults')?.[side.account],
+          ),
+          companyAccount: text(company[side.companyAccount]),
+          postingDate: text(draftRef.current.values.postingDate) || today(),
+        });
       const account =
         kind.key === 'sales'
           ? text(defaults?.incomeAccount) || text(company.defaultIncomeAccount)
@@ -425,12 +449,77 @@ export function useInvoiceEngine({
           draftRef.current.values.costCenter ||
           '';
         values.itemTaxTemplate = text(taxRow?.itemTaxTemplate);
+        Object.assign(values, deferredBrought(values));
         return { ...row, values };
       });
       finish(
         {
           ...draftRef.current,
           lines: { ...draftRef.current.lines, items: itemsNow },
+        },
+        undefined,
+        true,
+      );
+    },
+    [kind, company, record, finish],
+  );
+
+  /**
+   * The deferred cells of a row from its item once the row's switch was turned on by hand (`turnedOn`: the account, the start and
+   * the end, as the item's pick brings them) or its start was typed (the end follows: `service_start_date` of transaction.js).
+   */
+  const fillDeferred = useCallback(
+    async (rowKey: string, turnedOn: boolean) => {
+      const side = deferredSideOf(kind.key);
+      const code = rowsOf(draftRef.current, 'items').find(
+        (row) => row.key === rowKey,
+      )?.values.itemCode;
+      const found = code ? await record('item', code) : undefined;
+      if (!found) return;
+      const itemDefaults = firstLine(found, 'itemDefaults');
+      const itemGroup = text(found.itemGroup);
+      const group =
+        itemGroup && !text(itemDefaults?.[side.account])
+          ? await record('itemGroup', itemGroup)
+          : undefined;
+      const rows = rowsOf(draftRef.current, 'items');
+      const current = rows.find((row) => row.key === rowKey);
+      if (!current || current.values.itemCode !== code) return;
+      let patch: Record<string, string> = {};
+      if (turnedOn) {
+        if (current.values[side.flag] !== 'true') return;
+        patch = deferredFromItem({
+          side,
+          row: current.values,
+          item: found,
+          itemAccount: text(itemDefaults?.[side.account]),
+          groupAccount: text(
+            firstLine(group ?? {}, 'itemGroupDefaults')?.[side.account],
+          ),
+          companyAccount: text(company[side.companyAccount]),
+          postingDate: text(draftRef.current.values.postingDate) || today(),
+          force: true,
+        });
+      } else {
+        const end = endFromStart(
+          side,
+          found,
+          text(current.values.serviceStartDate),
+        );
+        if (end) patch = { serviceEndDate: end };
+      }
+      if (!Object.keys(patch).length) return;
+      finish(
+        {
+          ...draftRef.current,
+          lines: {
+            ...draftRef.current.lines,
+            items: rows.map((row) =>
+              row.key === rowKey
+                ? { ...row, values: { ...row.values, ...patch } }
+                : row,
+            ),
+          },
         },
         undefined,
         true,
@@ -695,11 +784,26 @@ export function useInvoiceEngine({
       if (values.taxesAndCharges !== before.values.taxesAndCharges)
         void fillTaxes(values.taxesAndCharges ?? '');
       const had = new Map(
-        rowsOf(before, 'items').map((row) => [row.key, row.values.itemCode]),
+        rowsOf(before, 'items').map((row) => [row.key, row.values]),
       );
-      for (const row of rowsOf(draftNext, 'items'))
-        if (row.values.itemCode && row.values.itemCode !== had.get(row.key))
+      for (const row of rowsOf(draftNext, 'items')) {
+        const earlier = had.get(row.key);
+        if (row.values.itemCode && row.values.itemCode !== earlier?.itemCode)
           void fillItem(row.key, row.values.itemCode);
+        else if (row.values.itemCode) {
+          const side = deferredSideOf(kind.key);
+          if (
+            row.values[side.flag] === 'true' &&
+            earlier?.[side.flag] !== 'true'
+          )
+            void fillDeferred(row.key, true);
+          else if (
+            row.values.serviceStartDate &&
+            row.values.serviceStartDate !== earlier?.serviceStartDate
+          )
+            void fillDeferred(row.key, false);
+        }
+      }
     },
     [
       kind,
@@ -708,6 +812,7 @@ export function useInvoiceEngine({
       fillParty,
       fillTaxes,
       fillItem,
+      fillDeferred,
       askTaxTemplate,
       fillRate,
     ],
