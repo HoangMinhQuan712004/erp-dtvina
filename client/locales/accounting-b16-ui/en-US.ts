@@ -33,6 +33,11 @@ export const financial = {
     zeroHint: 'Keep the lines that have no figure.',
     cashBalances: 'Show opening and closing cash',
     cashBalancesChip: 'Opening and closing cash',
+    presentationCurrency: 'Currency',
+    companyCurrency: 'Company currency',
+    groupByDimension: 'Group by dimension',
+    noGrouping: 'No grouping',
+    groupByChip: 'Grouped by',
     cashBalancesHint: 'Add the opening and closing cash lines to the report.',
   },
   compare: {

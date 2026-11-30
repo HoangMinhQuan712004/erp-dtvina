@@ -16,10 +16,7 @@ import { dayText } from '#lib/day-text';
  */
 
 export type StatementKind =
-  | 'balanceSheet'
-  | 'profitAndLoss'
-  | 'cashFlow'
-  | 'grossNet';
+  'balanceSheet' | 'profitAndLoss' | 'cashFlow' | 'grossNet';
 export type Periodicity = 'yearly' | 'halfYearly' | 'quarterly' | 'monthly';
 export type SelectedView = 'report' | 'growth' | 'margin';
 export type CompareWith =
@@ -202,6 +199,10 @@ export interface FinancialFilters extends DimensionFilters, FinanceBookFilters {
   readonly showZeroValues: boolean;
   readonly selectedView: SelectedView;
   readonly showOpeningAndClosingBalance: boolean;
+  /** ERPNext's `presentation_currency`: a currency code, or empty for the company's. */
+  readonly presentationCurrency: string;
+  /** ERPNext's `group_by_dimension`: the columns are the values of one dimension times the periods, or empty. */
+  readonly groupByDimension: '' | DimensionGroup;
   readonly asAt: string;
   readonly compareWith: '' | CompareWith;
   /** ERPNext's `report_template`: the id of a template of the report's own type, or empty. */
@@ -218,6 +219,24 @@ export const ACCUMULATED_BY_DEFAULT: Readonly<Record<StatementKind, boolean>> =
     cashFlow: true,
     grossNet: false,
   };
+
+export type DimensionGroup =
+  | 'costCenter'
+  | 'project'
+  | 'dimension1'
+  | 'dimension2'
+  | 'dimension3'
+  | 'dimension4'
+  | 'dimension5';
+const DIMENSION_GROUPS: readonly string[] = [
+  'costCenter',
+  'project',
+  'dimension1',
+  'dimension2',
+  'dimension3',
+  'dimension4',
+  'dimension5',
+];
 
 const PERIODICITIES: readonly Periodicity[] = [
   'yearly',
@@ -269,6 +288,16 @@ export function readFinancialFilters(
     selectedView: view === 'growth' || view === 'margin' ? view : 'report',
     showOpeningAndClosingBalance:
       params.get('showOpeningAndClosingBalance') === '1',
+    presentationCurrency: /^[A-Z]{3}$/u.test(
+      params.get('presentationCurrency') ?? '',
+    )
+      ? params.get('presentationCurrency')!
+      : '',
+    groupByDimension: DIMENSION_GROUPS.includes(
+      params.get('groupByDimension') ?? '',
+    )
+      ? (params.get('groupByDimension') as DimensionGroup)
+      : '',
     asAt: isDay(params.get('asAt')) ? params.get('asAt')! : '',
     compareWith: (COMPARES as readonly string[]).includes(compare ?? '')
       ? (compare as CompareWith)
@@ -309,7 +338,16 @@ export function financialBody(
       body.includeDefaultBookEntries = false;
   }
   if (filters.showZeroValues) body.showZeroValues = true;
-  if (kind !== 'template') body.selectedView = filters.selectedView;
+  if (kind !== 'template') {
+    body.selectedView = filters.selectedView;
+    // Neither applies to a report made from a template (`depends_on: "eval: !doc.report_template"`).
+    if (!filters.reportTemplate) {
+      if (filters.presentationCurrency)
+        body.presentationCurrency = filters.presentationCurrency;
+      if (filters.groupByDimension)
+        body.groupByDimension = filters.groupByDimension;
+    }
+  }
   if (kind === 'cashFlow' && filters.showOpeningAndClosingBalance)
     body.showOpeningAndClosingBalance = true;
   return body;

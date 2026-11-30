@@ -33,6 +33,7 @@ import {
   statutoryTemplateName,
 } from '../accounting/financial/template.js';
 import { validateRows } from '../accounting/financial/validate.js';
+import { DIMENSION_GROUPS } from '../accounting/financial/presentation.js';
 import {
   REPORT_ACCESS,
   ReportError,
@@ -57,7 +58,7 @@ const Id = z.object({ id }).strict();
 /**
  * What a statement may be asked: the period (ERPNext's `filter_based_on`, fiscal years or dates, `periodicity`, `accumulated_values`),
  * the cost centres, projects and dimensions, and the way to show it. The filters ERPNext has that this application does not
- * (`presentationCurrency`, `groupByDimension`) are accepted and answered in `unsupported`; the finance book filters (B17) are served.
+ * (`presentationCurrency`, `groupByDimension`) are served by the three statements (ERPNext `financial_statements.js`), not by a template; the finance book filters (B17) are served.
  */
 export const StatementFilters = z
   .object({
@@ -87,8 +88,8 @@ export const StatementFilters = z
     showAccountDetails: z.enum(['summary', 'accountBreakdown']).optional(),
     financeBook: id.optional(),
     includeDefaultBookEntries: z.boolean().optional(),
-    presentationCurrency: z.unknown().optional(),
-    groupByDimension: z.unknown().optional(),
+    presentationCurrency: z.string().trim().min(1).max(16).optional(),
+    groupByDimension: z.enum(DIMENSION_GROUPS).optional(),
   })
   .strict();
 const Filters = StatementFilters;

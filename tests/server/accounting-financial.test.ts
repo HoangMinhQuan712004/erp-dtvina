@@ -1016,3 +1016,62 @@ test('B02 gives the same figures before and after a real period closing voucher,
   expect(types(withClosing)).toContain('periodClosingVoucher');
   expect(types(without)).not.toContain('periodClosingVoucher');
 });
+
+test('the statements take "Currency" and "Group by Dimension" as ERPNext does (F124): one rate of the last day, and one set of columns for each value', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const root = await connectionOf(app)
+    .query.selectFrom('costCenters')
+    .select(['id'])
+    .where('isGroup', '=', true)
+    .executeTakeFirstOrThrow<{ id: string }>();
+  const centre = async (name: string) => {
+    const made = await call(
+      w.admin,
+      '/documents/costCenter/records',
+      send({ values: { name, parentCostCenter: root.id, isGroup: false } }),
+    );
+    expect(made.status).toBe(201);
+    return made.body.data.id as string;
+  };
+  const north = await centre('[e2e] Bắc');
+  const south = await centre('[e2e] Nam');
+  await w.knex('gl_entries').where({ voucher_type: 'salesInvoice' }).update({ cost_center: north });
+  await w.knex('gl_entries').where({ voucher_type: 'paymentEntry' }).update({ cost_center: south });
+  // A line with no cost centre is in no column, so every line gets one for the columns to add up to the whole.
+  await w.knex('gl_entries').whereNull('cost_center').update({ cost_center: north });
+  const plain = await ok(w.plain, 'profitAndLoss', FISCAL);
+  const grouped = await ok(w.plain, 'profitAndLoss', { ...FISCAL, groupByDimension: 'costCenter' });
+  // The columns are the values times the periods, "<value> - <period>", in name order (financial_statements.py:get_dimension_period_list).
+  expect(grouped.columns).toHaveLength(2);
+  expect(grouped.columns.every((c: { label: string; dimension?: string }) => c.label.startsWith(`${c.dimension} - `))).toBe(true);
+  expect(grouped.unsupported).toEqual([]);
+  const income = (data: { rows: { kind: string; label: string; total: number | null }[] }) =>
+    data.rows.find((row) => row.kind === 'total' && row.label === 'Total Income (Credit)');
+  expect(income(grouped)?.total).toBe(income(plain)?.total);
+  // No rate yet: ERPNext refuses with "Unable to find exchange rate".
+  const missing = await post(w.plain, 'profitAndLoss', { ...FISCAL, presentationCurrency: 'USD' });
+  expect(missing.status).toBe(400);
+  expect(missing.body.error?.reason).toBe('ACCOUNTING_REPORT_EXCHANGE_RATE_MISSING');
+  // USD is in the catalog but switched off until the books use it.
+  const usd = await connectionOf(app)
+    .query.selectFrom('currencies')
+    .select(['id'])
+    .where('name', '=', 'USD')
+    .executeTakeFirstOrThrow<{ id: string }>();
+  expect((await call(w.admin, `/documents/currency/records/${usd.id}/active`, send({ active: true }, 'PUT'))).status).toBe(204);
+  expect(
+    (
+      await call(
+        w.admin,
+        '/documents/currencyExchange/records',
+        send({ values: { date: `${YEAR}-06-01`, fromCurrency: 'USD', toCurrency: 'VND', exchangeRate: 25_000 } }),
+      )
+    ).status,
+  ).toBe(201);
+  const dollars = await ok(w.plain, 'profitAndLoss', { ...FISCAL, presentationCurrency: 'USD' });
+  expect(dollars.currency).toBe('USD');
+  expect(income(dollars)?.total).toBeCloseTo((income(plain)?.total ?? 0) / 25_000, 2);
+});

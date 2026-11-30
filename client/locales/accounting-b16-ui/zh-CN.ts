@@ -33,6 +33,11 @@ export const financial = {
     zeroHint: '保留没有数字的行。',
     cashBalances: '显示期初和期末现金',
     cashBalancesChip: '期初期末现金',
+    presentationCurrency: '列报货币',
+    companyCurrency: '公司本位币',
+    groupByDimension: '按维度分组',
+    noGrouping: '不分组',
+    groupByChip: '分组',
     cashBalancesHint: '在报表中加入期初和期末现金行。',
   },
   compare: {

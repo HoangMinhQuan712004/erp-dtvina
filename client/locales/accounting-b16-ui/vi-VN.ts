@@ -33,6 +33,11 @@ export const financial = {
     zeroHint: 'Giữ cả những dòng không có số.',
     cashBalances: 'Hiện tiền đầu kỳ và cuối kỳ',
     cashBalancesChip: 'Tiền đầu và cuối kỳ',
+    presentationCurrency: 'Tiền tệ trình bày',
+    companyCurrency: 'Tiền tệ của công ty',
+    groupByDimension: 'Nhóm theo chiều',
+    noGrouping: 'Không nhóm',
+    groupByChip: 'Nhóm theo',
     cashBalancesHint: 'Thêm dòng tiền đầu kỳ và tiền cuối kỳ vào báo cáo.',
   },
   compare: {

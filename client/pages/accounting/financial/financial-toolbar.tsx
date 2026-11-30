@@ -1,3 +1,5 @@
+import { useDimensions } from '../dimensions/use-dimensions.js';
+import { useCurrencies } from '#hooks/use-currencies';
 import { useFinanceBookFilters } from '../reports/finance-book-filters.js';
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -114,6 +116,8 @@ export function FinancialToolbar({
     kind === 'cashFlow' ||
     kind === 'grossNet';
   const dimensionFilters = useDimensionFilters(filters, update);
+  const currencies = useCurrencies();
+  const { active: activeDimensions } = useDimensions();
   const bookFilters = useFinanceBookFilters(filters, update, bookError);
   const templates = useTemplateChoices(statement);
   const ofKind = useMemo(
@@ -506,6 +510,82 @@ export function FinancialToolbar({
       ),
     });
   }
+  // ERPNext `financial_statements.js`: "Currency" and "Group by Dimension" (the statements only, not a report made from a template).
+  if (
+    (kind === 'balanceSheet' ||
+      kind === 'profitAndLoss' ||
+      kind === 'cashFlow') &&
+    !filters.reportTemplate
+  ) {
+    const groups: { value: string; label: string }[] = [
+      { value: '', label: t('financial.filters.noGrouping') },
+      {
+        value: 'costCenter',
+        label: t('accountingReports.filters.costCenters'),
+      },
+      { value: 'project', label: t('accounting.dimension.fields.project') },
+      ...activeDimensions.map((item) => ({
+        value: `dimension${item.slot}`,
+        label: item.label,
+      })),
+    ];
+    options.push(
+      {
+        key: 'presentationCurrency',
+        label: t('financial.filters.presentationCurrency'),
+        control: (
+          <SelectField
+            label={t('financial.filters.presentationCurrency')}
+            value={filters.presentationCurrency}
+            options={[
+              { value: '', label: t('financial.filters.companyCurrency') },
+              ...currencies.list
+                .filter((item) => item.enabled)
+                .map((item) => ({ value: item.code, label: item.code })),
+            ]}
+            onChange={(value) => update({ presentationCurrency: value })}
+            className='sm:w-40'
+          />
+        ),
+        on: Boolean(filters.presentationCurrency),
+        chips: (
+          <FilterChip
+            label={t('financial.filters.presentationCurrency')}
+            text={filters.presentationCurrency}
+            onRemove={() => update({ presentationCurrency: '' })}
+          />
+        ),
+      },
+      {
+        key: 'groupByDimension',
+        label: t('financial.filters.groupByDimension'),
+        control: (
+          <SelectField
+            label={t('financial.filters.groupByDimension')}
+            value={filters.groupByDimension}
+            options={groups}
+            onChange={(value) =>
+              update({
+                groupByDimension: value as FinancialFilters['groupByDimension'],
+              })
+            }
+            className='sm:w-48'
+          />
+        ),
+        on: Boolean(filters.groupByDimension),
+        chips: (
+          <FilterChip
+            label={t('financial.filters.groupByChip')}
+            text={
+              groups.find((item) => item.value === filters.groupByDimension)
+                ?.label ?? ''
+            }
+            onRemove={() => update({ groupByDimension: '' })}
+          />
+        ),
+      },
+    );
+  }
   if (kind === 'b03' && onMethod)
     options.push({
       key: 'method',
@@ -542,6 +622,8 @@ export function FinancialToolbar({
     filters.showOpeningAndClosingBalance ||
     Boolean(filters.reportTemplate) ||
     filters.selectedView !== 'report' ||
+    Boolean(filters.presentationCurrency) ||
+    Boolean(filters.groupByDimension) ||
     Boolean(filters.compareWith) ||
     Boolean(filters.asAt) ||
     method === 'direct' ||

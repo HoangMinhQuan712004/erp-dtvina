@@ -6,6 +6,7 @@ import {
   type FinanceBookFilters,
 } from '../reports/finance-book.js';
 import { precisionOf, roundTo } from '../posting-math.js';
+import type { DimensionGroup } from './presentation.js';
 import {
   applyDimensionFilters,
   dimensionFiltersOf,
@@ -59,6 +60,10 @@ export interface StatementFilters extends PeriodFilters, DimensionFilters, Finan
   readonly selectedView?: 'report' | 'growth' | 'margin' | undefined;
   /** Cash flow: the opening and the closing cash under the net change. */
   readonly showOpeningAndClosingBalance?: boolean | undefined;
+  /** `presentation_currency`: the code of the currency the figures are shown in; blank is the company currency. */
+  readonly presentationCurrency?: string | undefined;
+  /** `group_by_dimension`: the columns are the values of this dimension times the periods. */
+  readonly groupByDimension?: DimensionGroup | undefined;
 }
 
 export interface Column {
@@ -66,6 +71,9 @@ export interface Column {
   readonly label: string;
   readonly from: string;
   readonly to: string;
+  /** Grouped by a dimension: the value this column is for, and the key of its period (ERPNext `dimension_value`, `period`). */
+  readonly dimension?: string;
+  readonly period?: string;
 }
 
 export type RowKind =
@@ -176,10 +184,8 @@ export async function statementContext(
   };
 }
 
-const UNSUPPORTED = [
-  'presentationCurrency',
-  'groupByDimension',
-] as const;
+// The statements serve the presentation currency and the grouping by a dimension (presentation.ts), so nothing is left unsupported.
+const UNSUPPORTED = [] as const;
 export const unsupportedOf = (filters: object): string[] =>
   UNSUPPORTED.filter(
     (key) => (filters as Record<string, unknown>)[key] !== undefined,
