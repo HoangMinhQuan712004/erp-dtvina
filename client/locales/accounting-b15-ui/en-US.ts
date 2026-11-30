@@ -173,8 +173,6 @@ export const messages = {
     toReconciliation: 'Bank reconciliation',
     file: 'Statement file',
     fileHint: '.xlsx, .csv and MT940 are supported, up to the upload limit.',
-    importDuplicates:
-      'Import lines the account already has too (duplicates included)',
     chooseFile: 'Choose a file or drop it here',
     replaceFile: 'Choose another file',
     read: 'Read file',
@@ -204,7 +202,7 @@ export const messages = {
     row: 'Row {{n}}',
     conflicts: '{{count}} transactions already exist in these days',
     conflictsHint:
-      'The account already holds these; they are imported again only if you chose to import duplicates.',
+      'The account already holds these; they are imported again with the rest.',
     rows: 'Transactions to be imported',
     outcome: {
       created: 'New ({{count}})',
@@ -226,14 +224,10 @@ export const messages = {
         'The date or amount format could not be read; choose it below.',
       ACCOUNTING_BANK_STATEMENT_PASSWORD:
         'The file needs a password or the password is wrong.',
-      ACCOUNTING_BANK_STATEMENT_DUPLICATE:
-        'Every line of the file was imported before.',
     },
     skipReason: {
       ACCOUNTING_BANK_STATEMENT_DATE: 'The date could not be read',
       ACCOUNTING_BANK_STATEMENT_AMOUNT: 'The amount could not be read',
-      ACCOUNTING_BANK_STATEMENT_DUPLICATE:
-        'The account already has this transaction',
     },
     targets: {
       doNotImport: 'Do not import',
@@ -268,8 +262,6 @@ export const messages = {
   },
   report: {
     title: 'Bank reconciliation statement',
-    description:
-      'The vouchers of the bank account the bank has not cleared by the report date, and the balance the statement should show.',
     date: 'Report date',
     pick: 'Choose a bank account to see the report.',
     empty: 'The bank has cleared every voucher.',
@@ -279,14 +271,6 @@ export const messages = {
       credit: 'Credits not cleared',
       unreflected: 'Cleared, not in books',
       calculated: 'Calculated statement balance',
-    },
-    reading: {
-      calculated: 'Calculated statement balance',
-      calculatedMeaning:
-        'The ledger balance, less the debits not cleared, plus the credits not cleared, plus what was cleared but is not in the ledger yet.',
-      unreflected: 'Cleared, not in books',
-      unreflectedMeaning:
-        'Vouchers cleared on or before the report date but posted after it.',
     },
     cols: {
       date: 'Posting date',

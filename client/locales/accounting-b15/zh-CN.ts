@@ -21,7 +21,6 @@ export const errors = {
   ACCOUNTING_BANK_ENTRY_NOT_FOUND: '该交易不包含此凭证。',
   ACCOUNTING_BANK_NOTHING_TO_ALLOCATE: '该凭证没有可分配的金额。',
   ACCOUNTING_BANK_TRANSFER_ACCOUNT: '请选择转账对方账户。',
-  ACCOUNTING_BANK_TRANSFER_DAYS: '转账匹配天数必须是 0 到 365 的整数。',
   ACCOUNTING_BANK_CLEARANCE_BEFORE_POSTING: '清算日期不能早于记账日期。',
   ACCOUNTING_BANK_CLEARANCE_TYPE: '清算日期只能设置在付款凭证、日记账分录或采购发票上。',
   ACCOUNTING_BANK_CLEARANCE_NOT_BANK: '该凭证不在当前清算的银行账户列表中。',
@@ -43,7 +42,6 @@ export const errors = {
   ACCOUNTING_BANK_STATEMENT_DATE: '无法读取对账单中的日期。',
   ACCOUNTING_BANK_STATEMENT_AMOUNT: '无法读取对账单中的金额。',
   ACCOUNTING_BANK_STATEMENT_PASSWORD: '对账单文件有密码保护：密码缺失或错误。',
-  ACCOUNTING_BANK_STATEMENT_DUPLICATE: '此交易已导入过。',
   ACCOUNTING_BANK_CLEARANCE_FORBIDDEN: '您无权修改清算日期。',
 };
 

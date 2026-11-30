@@ -21,7 +21,6 @@ export const errors = {
   ACCOUNTING_BANK_ENTRY_NOT_FOUND: 'The transaction does not hold this voucher.',
   ACCOUNTING_BANK_NOTHING_TO_ALLOCATE: 'The voucher has nothing left to allocate.',
   ACCOUNTING_BANK_TRANSFER_ACCOUNT: 'Choose the account on the other side of the transfer.',
-  ACCOUNTING_BANK_TRANSFER_DAYS: 'Days to match a transfer must be a whole number from 0 to 365.',
   ACCOUNTING_BANK_CLEARANCE_BEFORE_POSTING: 'The clearance date cannot be before the posting date.',
   ACCOUNTING_BANK_CLEARANCE_TYPE: 'A clearance date can be set only on a payment entry, journal entry or purchase invoice.',
   ACCOUNTING_BANK_CLEARANCE_NOT_BANK: 'This voucher is not in the list of the bank account being cleared.',
@@ -43,7 +42,6 @@ export const errors = {
   ACCOUNTING_BANK_STATEMENT_DATE: 'A date in the statement cannot be read.',
   ACCOUNTING_BANK_STATEMENT_AMOUNT: 'An amount in the statement cannot be read.',
   ACCOUNTING_BANK_STATEMENT_PASSWORD: 'The statement file is protected: the password is missing or wrong.',
-  ACCOUNTING_BANK_STATEMENT_DUPLICATE: 'This transaction was already imported.',
   ACCOUNTING_BANK_CLEARANCE_FORBIDDEN: 'You may not change clearance dates.',
 };
 

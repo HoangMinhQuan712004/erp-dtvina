@@ -5,6 +5,7 @@ import { BT, knexOf } from './bank-allocation.js';
 import {
   journalFromEntries,
   paymentFromTransaction,
+  referenceOf,
   transferFromTransaction,
   type BankFacts,
   type DocumentSpec,
@@ -388,7 +389,7 @@ export async function buildEntriesFromRule(
       partyType: rule.partyType ?? '',
       party: rule.party ?? '',
       postingDate: facts.date,
-      referenceNumber: facts.referenceNumber,
+      referenceNumber: referenceOf(facts) || null,
       referenceDate: facts.date,
     });
     // The party's own account is the rule's; the bank side was set.

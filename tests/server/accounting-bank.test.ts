@@ -271,7 +271,7 @@ test('a voucher made from a transaction: journal, receipt, payment; unmatching c
 
   const inbound = await transaction(w, b, { deposit: 3_000_000 });
   const paid = ok(
-    await bank(w, `/transactions/${inbound}/payment`, { partyType: 'customer', party: w.customer }),
+    await bank(w, `/transactions/${inbound}/payment`, { partyType: 'customer', party: w.customer, referenceNumber: 'R-IN', referenceDate: DAY(5, 1) }),
   );
   expect(paid.voucher.type).toBe('paymentEntry');
   const entry = await db(app, 'paymentEntries', paid.voucher.id);
@@ -279,7 +279,7 @@ test('a voucher made from a transaction: journal, receipt, payment; unmatching c
   expect(Number(entry.paidAmount)).toBe(3_000_000);
   expect(entry.clearanceDate).toBeTruthy();
   const outbound = await transaction(w, b, { withdrawal: 900_000 });
-  const pay = ok(await bank(w, `/transactions/${outbound}/payment`, { partyType: 'supplier', party: w.supplier }));
+  const pay = ok(await bank(w, `/transactions/${outbound}/payment`, { partyType: 'supplier', party: w.supplier, referenceNumber: 'R-OUT', referenceDate: DAY(5, 1) }));
   expect((await db(app, 'paymentEntries', pay.voucher.id)).paymentType).toBe('pay');
   // `allowEdit` only answers the draft, saves nothing.
   const draftOf = await transaction(w, b, { withdrawal: 1_000 });
@@ -407,17 +407,18 @@ test('a statement: columns, duplicates, per-row errors, the closing balance, und
   const mapping = await (await knexOf(app))('bank_transaction_mappings');
   expect(mapping.map((item: Row) => item.file_field)).toEqual(expect.arrayContaining(['Date', 'Debit', 'Credit']));
 
-  // The same file again: every readable line is a duplicate.
+  // The same file again: as ERPNext, nothing is left out; the lines the account holds come back as conflicts.
   const second = await upload(csv);
-  expect(second.status).toBe(400);
-  expect(reasonOf(second as Reply)).toBe('ACCOUNTING_BANK_STATEMENT_DUPLICATE');
-  // A file with one new line only imports that line and says what it left out.
+  expect(second.status).toBe(201);
+  expect(second.body.data.task.counts).toMatchObject({ created: 3 });
+  expect((second.body.data.conflicts as Row[]).length).toBeGreaterThanOrEqual(3);
+  // An unreadable line is left out and named by its row; the others are all imported.
   const more = await upload(`${csv}\n18/05/${YEAR},Mới ${key},R-${key}-5,,"100,000",11750000`);
   expect(more.status).toBe(201);
   expect(more.body.data.log.numberOfTransactions).toBe(5);
-  expect(more.body.data.task.counts).toMatchObject({ created: 1 });
+  expect(more.body.data.task.counts).toMatchObject({ created: 4 });
   const reasons = (more.body.data.skipped as Row[]).map((item) => [item.row, item.reason]);
-  expect(reasons).toEqual(expect.arrayContaining([[5, 'ACCOUNTING_BANK_STATEMENT_DATE'], [3, 'ACCOUNTING_BANK_STATEMENT_DUPLICATE']]));
+  expect(reasons).toEqual([[5, 'ACCOUNTING_BANK_STATEMENT_DATE']]);
   // Without a date or an amount column it is refused.
   const none = await upload('a,b\n1,2');
   expect(reasonOf(none as Reply)).toBe('ACCOUNTING_BANK_STATEMENT_MAPPING');

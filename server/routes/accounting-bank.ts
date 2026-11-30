@@ -997,7 +997,6 @@ export const accountingBankRoutes: AppApiRouteContribution<Application> = define
         .optional(),
       dateFormat: z.string().max(40).optional(),
       amountFormat: z.enum(AMOUNT_FORMATS).optional(),
-      importDuplicates: flag.optional(),
       locale: z.enum(['vi-VN', 'en-US', 'zh-CN']).optional(),
     })
     .strict();
@@ -1009,7 +1008,7 @@ export const accountingBankRoutes: AppApiRouteContribution<Application> = define
       tags,
       summary: 'Upload a bank statement and preview its import',
       description:
-        'multipart/form-data: `file` (.xlsx, .csv or MT940), `bankAccount` (a company bank account), and optionally `headerIndex` (0-based, -1 for none), `mapping` (JSON list of `{index, mapsTo}`), `dateFormat` (strptime form such as `%d/%m/%Y`), `amountFormat`, `importDuplicates`, `password`, `locale`. Without choices the header row, the columns, the date format and the amount format are detected as ERPNext does (the bank\'s saved column mapping first). Lines whose date or amount cannot be read, and lines the account already has (same transaction id, or same date, amounts, description and reference), are listed in `skipped` and left out. The rest is previewed through the Excel import of the bank transaction (`task`, status `previewed`; row N of its preview is row N - `rowOffset` of the file): confirm with `POST /api/accounting/bank/statements/:taskId/confirm`, read the rows at `GET /api/excel/imports/:taskId/preview`, undo with `POST /api/excel/imports/:taskId/undo`. 400 `ACCOUNTING_BANK_STATEMENT_MAPPING` without a date or an amount column, `..._EMPTY`, `..._FORMAT`, `..._PASSWORD`, `..._DUPLICATE` (every line was imported before). Needs create on the bank transaction type and `import` on it.' +
+        'multipart/form-data: `file` (.xlsx, .csv or MT940), `bankAccount` (a company bank account), and optionally `headerIndex` (0-based, -1 for none), `mapping` (JSON list of `{index, mapsTo}`), `dateFormat` (strptime form such as `%d/%m/%Y`), `amountFormat`, `password`, `locale`. Without choices the header row, the columns, the date format and the amount format are detected as ERPNext does (the bank\'s saved column mapping first). Lines whose date or amount cannot be read are listed in `skipped` and left out; lines the account already holds are imported all the same and shown as `conflicts`, as ERPNext does. The rest is previewed through the Excel import of the bank transaction (`task`, status `previewed`; row N of its preview is row N - `rowOffset` of the file): confirm with `POST /api/accounting/bank/statements/:taskId/confirm`, read the rows at `GET /api/excel/imports/:taskId/preview`, undo with `POST /api/excel/imports/:taskId/undo`. 400 `ACCOUNTING_BANK_STATEMENT_MAPPING` without a date or an amount column, `..._EMPTY`, `..._FORMAT`, `..._PASSWORD`. Needs create on the bank transaction type and `import` on it.' +
         RECEIPT_NOTE,
       operationId: 'previewBankStatement',
       responses: { '201': dataResponse(anyData), ...errors },

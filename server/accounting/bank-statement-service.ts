@@ -82,15 +82,13 @@ export interface StatementInput {
   readonly mapping?: readonly { readonly index: number; readonly mapsTo: ColumnTarget }[] | undefined;
   readonly dateFormat?: string | undefined;
   readonly amountFormat?: AmountFormat | undefined;
-  /** Lines the account already has are left out unless this is true (ERPNext lists them as conflicts and imports them). */
-  readonly importDuplicates?: boolean | undefined;
   readonly locale?: string | undefined;
   readonly titles?: Readonly<Record<string, string>> | undefined;
 }
 
 export interface SkippedLine {
   readonly row: number;
-  readonly reason: 'ACCOUNTING_BANK_STATEMENT_DATE' | 'ACCOUNTING_BANK_STATEMENT_AMOUNT' | 'ACCOUNTING_BANK_STATEMENT_DUPLICATE';
+  readonly reason: 'ACCOUNTING_BANK_STATEMENT_DATE' | 'ACCOUNTING_BANK_STATEMENT_AMOUNT';
   readonly date?: string | null;
   readonly deposit?: number;
   readonly withdrawal?: number;
@@ -254,7 +252,7 @@ export class BankStatementService {
       throw new AccountingError('ACCOUNTING_BANK_STATEMENT_AMOUNT', 'The amount format is not known.');
     const final = computeFinalTransactions(extracted.rows, dateFormat, amountFormat);
 
-    // Lines that cannot be read are reported by their row; those the account already has are left out.
+    // Lines that cannot be read are reported by their row; a line the account already has is imported all the same and listed as a conflict (`check_for_conflicts`).
     const skipped: SkippedLine[] = [];
     const usable: FinalTransaction[] = [];
     for (const item of final) {
@@ -266,11 +264,11 @@ export class BankStatementService {
       else usable.push(item);
     }
     const knex = await this.knex();
-    const toImport = input.importDuplicates ? usable : await this.withoutDuplicates(knex, account.id, usable, skipped);
+    const toImport = usable;
     if (!toImport.length)
       throw new AccountingError(
-        'ACCOUNTING_BANK_STATEMENT_DUPLICATE',
-        'Every line of the statement was already imported.',
+        'ACCOUNTING_BANK_STATEMENT_AMOUNT',
+        'The statement has no line with a date and an amount.',
         undefined,
         { skipped: String(skipped.length) },
       );
@@ -346,66 +344,6 @@ export class BankStatementService {
       skipped,
       conflicts,
     };
-  }
-
-  /**
-   * Duplicate protection: a line is a duplicate when the account has a bank transaction (not cancelled) with the same transaction id,
-   * or the same date, amounts, description and reference. A statement that says the same thing twice is two lines: the account's N
-   * transactions of one kind take away the first N lines of that kind.
-   */
-  private async withoutDuplicates(
-    knex: Knex,
-    bankAccount: string,
-    lines: readonly FinalTransaction[],
-    skipped: SkippedLine[],
-  ): Promise<FinalTransaction[]> {
-    const keyOf = (date: string, deposit: number, withdrawal: number, description: string, reference: string) =>
-      [date, deposit.toFixed(2), withdrawal.toFixed(2), description, reference].join('|');
-    const dates = lines.map((line) => line.date!).sort();
-    const have = new Map<string, number>();
-    const ids = new Set<string>();
-    if (dates.length) {
-      const rows = (await knex('bank_transactions')
-        .select('date', 'deposit', 'withdrawal', 'description', 'reference_number', 'transaction_id')
-        .where('bank_account', bankAccount)
-        .whereNot('status', 'cancelled')
-        .whereBetween('date', [dates[0], dates[dates.length - 1]])) as Row[];
-      for (const row of rows) {
-        const key = keyOf(
-          day(row.date) ?? '',
-          numberOf(row.deposit),
-          numberOf(row.withdrawal),
-          str(row.description).trim(),
-          str(row.reference_number).trim(),
-        );
-        have.set(key, (have.get(key) ?? 0) + 1);
-        if (row.transaction_id) ids.add(str(row.transaction_id));
-      }
-    }
-    const kept: FinalTransaction[] = [];
-    for (const line of lines) {
-      const transactionId = cellText(line.row.transactionId);
-      const key = keyOf(
-        line.date!,
-        line.deposit,
-        line.withdrawal,
-        cellText(line.row.description),
-        cellText(line.row.reference),
-      );
-      const left = have.get(key) ?? 0;
-      if ((transactionId && ids.has(transactionId)) || left > 0) {
-        if (left > 0) have.set(key, left - 1);
-        skipped.push({
-          row: line.sourceRow,
-          reason: 'ACCOUNTING_BANK_STATEMENT_DUPLICATE',
-          date: line.date,
-          deposit: line.deposit,
-          withdrawal: line.withdrawal,
-          description: cellText(line.row.description) || null,
-        });
-      } else kept.push(line);
-    }
-    return kept;
   }
 
   /** `check_for_conflicts`: what the account already holds between the statement's first and last day. */

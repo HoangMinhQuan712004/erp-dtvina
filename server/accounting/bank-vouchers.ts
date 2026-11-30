@@ -178,9 +178,10 @@ export async function paymentFromTransaction(
     type: PAYMENT_TYPE,
     values: {
       paymentType: receive ? 'receive' : 'pay',
-      // ERPNext's screen sends the transaction's reference and date; a call that leaves them out gets the same here.
-      chequeNo: input.referenceNumber ?? (referenceOf(facts) || facts.number),
-      chequeDate: input.referenceDate ?? facts.date,
+      // As `create_payment_entry_bts`: what the call sends is what is stored. ERPNext's dialog (not the method) fills the
+      // transaction's reference and date and requires them; a caller that wants them sends them.
+      chequeNo: input.referenceNumber ?? null,
+      chequeDate: input.referenceDate ?? null,
       partyType: input.partyType,
       party: input.party,
       postingDate: input.postingDate ?? today(),

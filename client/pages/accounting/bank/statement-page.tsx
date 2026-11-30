@@ -15,7 +15,6 @@ import { PageHeader } from '#components/page-header';
 import { PendingButton } from '#components/pending-button';
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
-import { Checkbox } from '#components/ui/checkbox';
 import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
 import {
@@ -143,7 +142,6 @@ export function BankStatementPage(): ReactElement {
   const bankAccount = params.get('account') ?? '';
   const [step, setStep] = useState<Step>('file');
   const [file, setFile] = useState<File>();
-  const [importDuplicates, setImportDuplicates] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
   const [preview, setPreview] = useState<Preview>();
@@ -172,7 +170,6 @@ export function BankStatementPage(): ReactElement {
         modified: file.lastModified,
         bankAccount,
         again: again ? { header, columns, dateFormat, amountFormat } : null,
-        importDuplicates,
       };
       const done = await uploads.run(
         JSON.stringify(identity),
@@ -182,7 +179,6 @@ export function BankStatementPage(): ReactElement {
           const body = new FormData();
           body.append('file', file);
           body.append('bankAccount', bankAccount);
-          if (importDuplicates) body.append('importDuplicates', 'true');
           if (again) {
             body.append('headerIndex', String(header));
             body.append(
@@ -427,15 +423,6 @@ export function BankStatementPage(): ReactElement {
             </p>
           </div>
           {/* No password box: the server cannot read a protected file yet (`..._PASSWORD`), so asking for one promised more than it does. */}
-          <Label className='flex min-h-11 items-center gap-2 text-sm font-normal'>
-            <Checkbox
-              checked={importDuplicates}
-              onCheckedChange={(checked) =>
-                setImportDuplicates(checked === true)
-              }
-            />
-            {t('accountingBank.statement.importDuplicates')}
-          </Label>
           {problem ? (
             <Alert variant='destructive'>
               <CircleAlert />

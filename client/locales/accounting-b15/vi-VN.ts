@@ -21,7 +21,6 @@ export const errors = {
   ACCOUNTING_BANK_ENTRY_NOT_FOUND: 'Giao dịch không chứa chứng từ này.',
   ACCOUNTING_BANK_NOTHING_TO_ALLOCATE: 'Chứng từ không còn gì để phân bổ.',
   ACCOUNTING_BANK_TRANSFER_ACCOUNT: 'Chọn tài khoản ở phía bên kia của khoản chuyển.',
-  ACCOUNTING_BANK_TRANSFER_DAYS: 'Số ngày tìm giao dịch chuyển khoản phải là số nguyên từ 0 đến 365.',
   ACCOUNTING_BANK_CLEARANCE_BEFORE_POSTING: 'Ngày tiền về không được trước ngày ghi sổ.',
   ACCOUNTING_BANK_CLEARANCE_TYPE: 'Chỉ đặt ngày tiền về cho phiếu thu chi, bút toán hoặc hóa đơn mua.',
   ACCOUNTING_BANK_CLEARANCE_NOT_BANK: 'Chứng từ này không nằm trong danh sách của tài khoản ngân hàng đang xử lý.',
@@ -43,7 +42,6 @@ export const errors = {
   ACCOUNTING_BANK_STATEMENT_DATE: 'Không đọc được một ngày trong sao kê.',
   ACCOUNTING_BANK_STATEMENT_AMOUNT: 'Không đọc được một số tiền trong sao kê.',
   ACCOUNTING_BANK_STATEMENT_PASSWORD: 'File sao kê có mật khẩu: thiếu hoặc sai mật khẩu.',
-  ACCOUNTING_BANK_STATEMENT_DUPLICATE: 'Giao dịch này đã được nhập trước đó.',
   ACCOUNTING_BANK_CLEARANCE_FORBIDDEN: 'Bạn không có quyền đặt ngày tiền về.',
 };
 

@@ -164,7 +164,6 @@ export const messages = {
     toReconciliation: '银行对账',
     file: '对账单文件',
     fileHint: '支持 .xlsx、.csv 和 MT940，大小不超过上传限制。',
-    importDuplicates: '同时导入账户中已有的行（包括重复行）',
     chooseFile: '选择文件或拖放到此处',
     replaceFile: '选择其他文件',
     read: '读取文件',
@@ -191,7 +190,7 @@ export const messages = {
     skipped: '跳过 {{count}} 行',
     row: '第 {{n}} 行',
     conflicts: '这些日期内已有 {{count}} 笔交易',
-    conflictsHint: '账户已有这些交易；只有选择了导入重复行才会再次导入。',
+    conflictsHint: '账户已有这些交易；它们会与其余行一起再次导入。',
     rows: '将导入的交易',
     outcome: {
       created: '新增（{{count}}）',
@@ -211,12 +210,10 @@ export const messages = {
       ACCOUNTING_BANK_STATEMENT_FORMAT:
         '无法识别日期或金额格式，请在下方选择。',
       ACCOUNTING_BANK_STATEMENT_PASSWORD: '文件需要密码，或密码不正确。',
-      ACCOUNTING_BANK_STATEMENT_DUPLICATE: '文件中的每一行之前都已导入。',
     },
     skipReason: {
       ACCOUNTING_BANK_STATEMENT_DATE: '无法读取日期',
       ACCOUNTING_BANK_STATEMENT_AMOUNT: '无法读取金额',
-      ACCOUNTING_BANK_STATEMENT_DUPLICATE: '账户已有此交易',
     },
     targets: {
       doNotImport: '不导入',
@@ -251,7 +248,6 @@ export const messages = {
   },
   report: {
     title: '银行余额调节表',
-    description: '截至报告日银行尚未到账的账户凭证，以及对账单应有的余额。',
     date: '报告日期',
     pick: '选择银行账户以查看报告。',
     empty: '银行已确认所有凭证。',
@@ -261,14 +257,6 @@ export const messages = {
       credit: '未到账贷方',
       unreflected: '已到账未入账',
       calculated: '推算的对账单余额',
-    },
-    reading: {
-      calculated: '推算的对账单余额',
-      calculatedMeaning:
-        '总账余额，减去未到账的借方，加上未到账的贷方，再加上已到账但尚未入账的金额。',
-      unreflected: '已到账未入账',
-      unreflectedMeaning:
-        '到账日期在报告日当天或之前，但记账日期在其之后的凭证。',
     },
     cols: {
       date: '记账日期',

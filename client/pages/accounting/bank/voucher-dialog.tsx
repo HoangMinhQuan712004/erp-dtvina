@@ -12,7 +12,7 @@ import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
 import { ToggleGroup, ToggleGroupItem } from '#components/ui/toggle-group';
 
-import { flowOf, sizeOf, todayText, type BankTransaction } from './model.js';
+import { flowOf, sizeOf, type BankTransaction } from './model.js';
 import { refusalReason, useBankCommand } from './use-bank-command.js';
 
 /** The vouchers the tool makes from a transaction (`create_payment_entry_bts`, `create_journal_entry_bts`, `create_internal_transfer`). */
@@ -66,9 +66,12 @@ export function VoucherDialog({
   );
   const [party, setParty] = useState<CatalogOption | null>(null);
   const [account, setAccount] = useState<CatalogOption | null>(null);
-  const [reference, setReference] = useState(first.referenceNumber ?? '');
+  const [reference, setReference] = useState(
+    // As ERPNext's dialog (`dialog_manager.js` `copy_data_to_voucher`): the reference, else the description.
+    (first.referenceNumber || first.description || '').slice(0, 140),
+  );
   const [referenceDate, setReferenceDate] = useState(first.date);
-  const [postingDate, setPostingDate] = useState(todayText());
+  const [postingDate, setPostingDate] = useState(first.date);
   const [mode, setMode] = useState<CatalogOption | null>(null);
   const [candidate, setCandidate] = useState<Candidate | null>(null);
   const [mirror, setMirror] = useState(true);
@@ -93,9 +96,13 @@ export function VoucherDialog({
   }, [api, bulk, first.id, kind]);
 
   const needsParty = kind === 'payment';
-  const ready = needsParty
-    ? party !== null && (kind !== 'payment' || !bulk || account !== null)
-    : account !== null;
+  // ERPNext's dialog requires the reference number and the reference date for Create Voucher.
+  const referenced = bulk || (reference.trim() !== '' && referenceDate !== '');
+  const ready =
+    referenced &&
+    (needsParty
+      ? party !== null && (kind !== 'payment' || !bulk || account !== null)
+      : account !== null);
 
   const submit = async (): Promise<void> => {
     setBusy(true);
@@ -146,9 +153,9 @@ export function VoucherDialog({
           });
         else
           await command(`${base}/transfer`, {
-            postingDate: postingDate || todayText(),
-            referenceDate: referenceDate || first.date,
-            referenceNo: reference || first.number || first.id,
+            postingDate,
+            referenceDate,
+            referenceNo: reference,
             ...(flow === 'in'
               ? { paidFrom: account!.id }
               : { paidTo: account!.id }),
@@ -307,6 +314,7 @@ export function VoucherDialog({
           <div className='grid gap-4 sm:grid-cols-2'>
             <DocField
               name='referenceNumber'
+              required
               label={t('accountingBank.voucher.referenceNumber')}
               htmlFor='bank-voucher-reference'
             >
@@ -320,6 +328,7 @@ export function VoucherDialog({
             </DocField>
             <DocField
               name='referenceDate'
+              required
               label={t('accountingBank.voucher.referenceDate')}
               htmlFor='bank-voucher-reference-date'
             >
@@ -332,6 +341,7 @@ export function VoucherDialog({
             </DocField>
             <DocField
               name='postingDate'
+              required
               label={t('accountingBank.voucher.postingDate')}
               htmlFor='bank-voucher-posting-date'
             >

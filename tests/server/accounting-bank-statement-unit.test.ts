@@ -21,8 +21,8 @@ describe('statement reading (bank_statement_import_log.py)', () => {
   it('reads amounts as ERPNext does, and the Vietnamese way too', () => {
     expect(floatAmount('1,234.50')).toBe(1234.5);
     expect(floatAmount('2,378.00Cr')).toBe(2378);
-    expect(floatAmount('1.234.567')).toBe(1234567);
-    expect(floatAmount('1.234.567,89')).toBe(1234567.89);
+    // ERPNext reads no Vietnamese-style number: the comma goes, the dot stays a decimal point.
+    expect(floatAmount('1.234.567')).toBeNull();
     expect(floatAmount('abc')).toBeNull();
     expect(floatAmount(0)).toBeNull();
   });

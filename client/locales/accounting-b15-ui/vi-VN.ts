@@ -174,8 +174,6 @@ export const messages = {
     file: 'Tệp sao kê',
     fileHint:
       'Hỗ trợ .xlsx, .csv và MT940. Tệp tối đa theo giới hạn tải lên của hệ thống.',
-    importDuplicates:
-      'Nhập cả các dòng đã có trong tài khoản (kể cả dòng trùng)',
     chooseFile: 'Chọn tệp hoặc kéo thả vào đây',
     replaceFile: 'Chọn tệp khác',
     read: 'Đọc tệp',
@@ -205,7 +203,7 @@ export const messages = {
     row: 'Dòng {{n}}',
     conflicts: '{{count}} giao dịch đã có trong khoảng ngày này',
     conflictsHint:
-      'Các giao dịch này tài khoản đã có; chỉ nhập lại nếu bạn đã bật lựa chọn nhập dòng trùng.',
+      'Tài khoản đã có các giao dịch này; chúng vẫn được nhập lại cùng các dòng còn lại.',
     rows: 'Các giao dịch sẽ được nhập',
     outcome: {
       created: 'Tạo mới ({{count}})',
@@ -227,13 +225,10 @@ export const messages = {
         'Không đọc được định dạng ngày hoặc số tiền; chọn lại ở dưới.',
       ACCOUNTING_BANK_STATEMENT_PASSWORD:
         'Tệp cần mật khẩu hoặc mật khẩu chưa đúng.',
-      ACCOUNTING_BANK_STATEMENT_DUPLICATE:
-        'Mọi dòng trong tệp đã được nhập trước đó.',
     },
     skipReason: {
       ACCOUNTING_BANK_STATEMENT_DATE: 'Không đọc được ngày',
       ACCOUNTING_BANK_STATEMENT_AMOUNT: 'Không đọc được số tiền',
-      ACCOUNTING_BANK_STATEMENT_DUPLICATE: 'Tài khoản đã có giao dịch này',
     },
     targets: {
       doNotImport: 'Không nhập',
@@ -269,8 +264,6 @@ export const messages = {
   },
   report: {
     title: 'Đối chiếu ngân hàng',
-    description:
-      'Các chứng từ của tài khoản ngân hàng mà ngân hàng chưa ghi nhận tới ngày báo cáo, và số dư sao kê đáng lẽ phải có.',
     date: 'Ngày báo cáo',
     pick: 'Chọn tài khoản ngân hàng để xem báo cáo.',
     empty: 'Mọi chứng từ đã được ngân hàng ghi nhận.',
@@ -280,14 +273,6 @@ export const messages = {
       credit: 'Tổng có chưa về',
       unreflected: 'Đã về chưa vào sổ',
       calculated: 'Số dư sao kê tính được',
-    },
-    reading: {
-      calculated: 'Số dư sao kê tính được',
-      calculatedMeaning:
-        'Số dư sổ, trừ các khoản nợ ngân hàng chưa ghi nhận, cộng các khoản có chưa ghi nhận, cộng các khoản đã về nhưng chưa vào sổ.',
-      unreflected: 'Đã về chưa vào sổ',
-      unreflectedMeaning:
-        'Chứng từ có ngày tiền về trước hoặc đúng ngày báo cáo nhưng ghi sổ sau ngày đó.',
     },
     cols: {
       date: 'Ngày ghi sổ',

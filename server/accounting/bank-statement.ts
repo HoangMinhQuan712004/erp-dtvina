@@ -156,17 +156,11 @@ export async function readGrid(name: string, bytes: Uint8Array, _password?: stri
 // ---------------------------------------------------------------------------------------------------------------------
 // Amounts
 
-/**
- * `get_float_amount`. ERPNext reads "1,234.50" and cannot read "1.234,50" or "1.234.567"; the Vietnamese way (a dot for thousands, a
- * comma for decimals) is read here as well, which ERPNext does not (a recorded deviation).
- */
+/** `get_float_amount` (`bank_statement_import_log.py:1065`): commas are dropped, so "1,234.50" reads and "1.234,50" does not. */
 export function floatAmount(amount: unknown): number | null {
   if (!amount) return null;
   if (typeof amount === 'string') {
-    let text = amount.toLowerCase().replace(/\s/gu, '').replace(/cr/gu, '').replace(/dr/gu, '');
-    if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/u.test(text) || /^-?\d+,\d{1,2}$/u.test(text))
-      text = text.replace(/\./gu, '').replace(',', '.');
-    else text = text.replace(/,/gu, '');
+    let text = amount.toLowerCase().replace(/,/gu, '').replace(/\s/gu, '').replace(/cr/gu, '').replace(/dr/gu, '');
     text = text.replace(/[^\d.-]/gu, '');
     if (!/^-?(\d+\.?\d*|\.\d+)$/u.test(text)) return null;
     return Number(text);
