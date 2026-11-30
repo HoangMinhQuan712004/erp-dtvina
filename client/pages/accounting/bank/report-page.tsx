@@ -216,7 +216,7 @@ export function BankReconciliationReportPage(): ReactElement {
       exporting={exporter.button}
       filterBar={
         <ReportToolbar
-          viewsId='accounting.reports.bankReconciliationStatement.views'
+          reportKey='accounting.reports.bankReconciliationStatement'
           main={
             <div className='flex w-full flex-col gap-2 sm:flex-row'>
               <CatalogPicker

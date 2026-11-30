@@ -85,7 +85,7 @@ export function RatiosPage(): ReactElement {
       exporting={exporter.button}
       filterBar={
         <ReportToolbar
-          viewsId='accounting.reports.ratios.views'
+          reportKey='accounting.reports.ratios'
           main={
             <div className='flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center'>
               <SelectField

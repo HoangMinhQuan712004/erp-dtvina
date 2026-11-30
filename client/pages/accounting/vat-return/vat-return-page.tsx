@@ -77,7 +77,7 @@ function Parameters({
   }));
   return (
     <ReportToolbar
-      viewsId='accounting.reports.vatReturn.views'
+      reportKey='accounting.reports.vatReturn'
       main={
         <div className='flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center'>
           <Segmented

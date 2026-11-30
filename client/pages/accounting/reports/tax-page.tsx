@@ -297,7 +297,7 @@ function FilterBar({
     filters.to !== monthStart.to;
   return (
     <ReportToolbar
-      viewsId={`accounting.reports.taxStatement.${filters.kind}.views`}
+      reportKey={`accounting.reports.taxStatement.${filters.kind}`}
       main={
         <DateRangeField
           className='w-full sm:w-72 max-sm:[&_button>svg:first-child]:hidden'

@@ -129,7 +129,7 @@ function Tt99Screen({ kind }: { readonly kind: Tt99Kind }): ReactElement {
       filterBar={
         <FinancialToolbar
           kind={kind}
-          viewsId={`accounting.reports.tt99.${kind}.views`}
+          reportKey={`accounting.reports.tt99.${kind}`}
           filters={filters}
           update={update}
           clear={clear}

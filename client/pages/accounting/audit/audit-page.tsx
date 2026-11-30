@@ -260,7 +260,7 @@ function AuditToolbar({
         onChange={(tab) => screen.update({ tab })}
       />
       <ReportToolbar
-        viewsId={`accounting.reports.audit.${screen.tab}.views`}
+        reportKey={`accounting.reports.audit.${screen.tab}`}
         main={
           <DateRangeField
             className='w-full sm:w-72 max-sm:[&_button>svg:first-child]:hidden'

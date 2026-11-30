@@ -337,7 +337,6 @@ export function ParamsRow({
         <div className='flex min-w-0 flex-col gap-2'>{boxes}</div>
       ) : null}
       <ReportToolbar
-        viewsId='accounting.reconciliation.views'
         main={narrow ? null : boxes}
         filters={list}
         filtered={isFiltered(filters)}

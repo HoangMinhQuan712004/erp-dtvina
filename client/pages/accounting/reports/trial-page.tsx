@@ -786,7 +786,7 @@ export function TrialBalancePage(): ReactElement {
       exporting={exporter.button}
       filterBar={
         <ReportToolbar
-          viewsId='accounting.reports.trialBalance.views'
+          reportKey='accounting.reports.trialBalance'
           main={
             <DateRangeField
               className='w-full sm:w-72 max-sm:[&_button>svg:first-child]:hidden'

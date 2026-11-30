@@ -367,6 +367,18 @@ export const messages = {
     showUnclosed: '把上年的盈亏计入期初余额',
     remove: '移除 {{name}}',
   },
+  custom: {
+    title: '已存报表',
+    saveReport: '保存报表',
+    saveTitle: '保存报表',
+    name: '报表名称',
+    cancel: '取消',
+    save: '保存',
+    saved: '已保存 {{name}}',
+    updated: '报表已更新',
+    related: '相关报表',
+    failed: '无法保存报表。',
+  },
   states: {
     loading: '正在加载报表',
     forbiddenTitle: '您无权查看会计报表',

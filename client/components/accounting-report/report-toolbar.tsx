@@ -10,16 +10,11 @@ import {
 import { cn } from 'cn';
 
 import {
-  AppliedActions,
-  SavedViewsMenu,
   ToggleChip,
   ToolbarOverlay,
   useNarrow,
-  type SavedViewsStore,
-  type SavedView,
 } from '#components/list-toolbar';
 import { ResetButton } from '#components/list-toolbar/applied-row';
-import { MAX_SAVED_VIEWS } from '#components/list-toolbar/model';
 import { Button } from '#components/ui/button';
 import {
   DropdownMenu,
@@ -27,19 +22,19 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
-import { useTableSettings } from '#hooks/use-table-settings';
 import { usePageSearchParams } from '#hooks/use-page-search';
 
+import { CustomReportsMenu } from './custom-reports.js';
 import { PanelContext, type PanelControl } from './filter-chip.js';
 import type { ReportFilter } from './filter-bar.js';
 
 /**
  * The toolbar every accounting report stands on (docs/design/accounting-ui.md, "Làm lại 3", "Khung báo cáo"), the list
- * toolbar's language for a report. One row: the parameters (the day or the period, a box like any input), "Lọc", "Bộ lọc
- * đã lưu", and at the right the presentation options and the toggle chips ("Đã huỷ", "Đầu kỳ"). Under 640px that row is
- * the day, "Lọc" and "⋯" only: the toggles, the options and the saved filters move into the panel and the menu, so a
+ * toolbar's language for a report. One row: the parameters (the day or the period, a box like any input), "Lọc", "Báo cáo
+ * đã lưu" (ERPNext's Save and Related Reports: site-wide Custom Reports, not a person's own filters), and at the right the presentation options and the toggle chips ("Đã huỷ", "Đầu kỳ"). Under 640px that row is
+ * the day, "Lọc" and "⋯" only: the toggles, the options and the saved reports move into the panel and the menu, so a
  * phone has one row of controls before the figures. What is applied shows as chips in a second line that appears only
- * then, with "Về mặc định" and "Lưu bộ lọc"; a press on a chip opens the panel and its × lets go of that filter.
+ * then, with "Về mặc định"; a press on a chip opens the panel and its × lets go of that filter.
  * "Lọc" has no count (the chips say it) and the panel has no "Xong": every change applies at once.
  */
 
@@ -56,13 +51,11 @@ export interface ReportOption {
 const REPORT_KEEP = ['page', 'pageSize', 'sortBy', 'sortDir'] as const;
 
 /**
- * The saved filters of a report: the person's own, kept with the column settings under their own table id. A saved
- * filter is the URL's filter keys (all but the page, the page size and the sort), written in a fixed order so two
- * equal filters are equal text and the matching one is ticked.
+ * The filters of a report as the query a Custom Report keeps (`save_report`): the URL's filter keys, all but the page, the page size
+ * and the sort, written in a fixed order so two equal filters are equal text; and the way to put a saved query back.
  */
-// eslint-disable-next-line react-refresh/only-export-components -- the saved-filters hook belongs with the toolbar that uses it
-export function useReportViews(viewsId: string) {
-  const { settings, save } = useTableSettings(viewsId);
+// eslint-disable-next-line react-refresh/only-export-components -- the saved-report hook belongs with the toolbar that uses it
+export function useReportFilters() {
   const [params, setParams] = usePageSearchParams();
   const search = params.toString();
   const query = useMemo(() => {
@@ -85,46 +78,19 @@ export function useReportViews(viewsId: string) {
       }),
     [setParams],
   );
-  const views = settings?.views;
-  const store = useMemo<SavedViewsStore>(() => {
-    const write = (next: readonly SavedView[]) =>
-      save({ ...(settings ?? {}), views: next.length ? next : undefined });
-    return {
-      views: views ?? [],
-      add: (name, text) => {
-        if ((views?.length ?? 0) >= MAX_SAVED_VIEWS) return false;
-        write([
-          ...(views ?? []),
-          {
-            id: `v${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
-            name,
-            query: text,
-          },
-        ]);
-        return true;
-      },
-      rename: (id, name) =>
-        write(
-          (views ?? []).map((view) =>
-            view.id === id ? { ...view, name } : view,
-          ),
-        ),
-      remove: (id) => write((views ?? []).filter((view) => view.id !== id)),
-    };
-  }, [views, save, settings]);
-  return { store, query, apply };
+  return { query, apply };
 }
 
 export function ReportToolbar({
-  viewsId,
+  reportKey,
   main,
   filters,
   options = [],
   filtered,
   onClear,
 }: {
-  /** Where this report's saved filters are kept (a table id of the person's settings). */
-  readonly viewsId: string;
+  /** The report this screen is, `accounting.reports.<screen>`: the base the reports saved from it point at. */
+  readonly reportKey?: string;
   /** The parameters on the row: the day or the period. On their own box each. */
   readonly main: ReactNode;
   /** The conditions, in the panel; a yes or no with `toggle` is a chip on the row (and a switch in the panel when narrow). */
@@ -139,9 +105,12 @@ export function ReportToolbar({
   const narrow = useNarrow();
   const [open, setOpen] = useState(false);
   const [savedOpen, setSavedOpen] = useState(false);
-  const views = useReportViews(viewsId);
+  const current = useReportFilters();
   const openPanel = useCallback(() => setOpen(true), []);
-  const control = useMemo<PanelControl>(() => ({ open: openPanel }), [openPanel]);
+  const control = useMemo<PanelControl>(
+    () => ({ open: openPanel }),
+    [openPanel],
+  );
 
   const toggles = filters.filter((filter) => filter.toggle);
   // On a wide row a toggle is its own chip; folded, it is a switch in the panel and, while on, a chip on the applied line.
@@ -159,11 +128,6 @@ export function ReportToolbar({
     ? options.filter((option) => Boolean(option.on && option.chips))
     : [];
   const hasChips = chipFilters.length > 0 || optionChips.length > 0;
-  const savedCurrent = {
-    query: views.query,
-    apply: views.apply,
-    reset: onClear,
-  };
   const panelTitle = t('filterBar.filters');
 
   const panel = (
@@ -222,21 +186,23 @@ export function ReportToolbar({
     </Button>
   );
   const hasPanel =
-    fields.length > 0 ||
-    switches.length > 0 ||
-    (narrow && options.length > 0);
-  const saved = (
-    <SavedViewsMenu
-      store={views.store}
-      current={savedCurrent}
+    fields.length > 0 || switches.length > 0 || (narrow && options.length > 0);
+  const saved = reportKey ? (
+    <CustomReportsMenu
+      reportKey={reportKey}
+      query={current.query}
+      apply={current.apply}
       controlled={
         narrow ? { open: savedOpen, onOpenChange: setSavedOpen } : undefined
       }
     />
-  );
+  ) : null;
   return (
     <PanelContext.Provider value={control}>
-      <div data-slot='report-filter-bar' className='flex min-w-0 flex-col gap-2'>
+      <div
+        data-slot='report-filter-bar'
+        className='flex min-w-0 flex-col gap-2'
+      >
         <div
           data-slot='report-toolbar-row'
           className='flex min-w-0 flex-wrap items-center gap-2 pointer-coarse:gap-y-3 max-sm:flex-nowrap'
@@ -283,10 +249,12 @@ export function ReportToolbar({
                       {t('listToolbar.applied.reset')}
                     </DropdownMenuItem>
                   ) : null}
-                  <DropdownMenuItem onClick={() => setSavedOpen(true)}>
-                    <BookmarkIcon aria-hidden />
-                    {t('listToolbar.saved.button')}
-                  </DropdownMenuItem>
+                  {reportKey ? (
+                    <DropdownMenuItem onClick={() => setSavedOpen(true)}>
+                      <BookmarkIcon aria-hidden />
+                      {t('accountingReports.custom.title')}
+                    </DropdownMenuItem>
+                  ) : null}
                 </DropdownMenuContent>
               </DropdownMenu>
               {saved}
@@ -336,12 +304,7 @@ export function ReportToolbar({
                 {option.chips}
               </span>
             ))}
-            <AppliedActions
-              modified={filtered}
-              onReset={onClear}
-              store={views.store}
-              query={views.query}
-            />
+            {filtered ? <ResetButton onReset={onClear} /> : null}
           </div>
         ) : null}
         {fields

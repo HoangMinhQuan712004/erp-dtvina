@@ -373,6 +373,18 @@ export const messages = {
     showUnclosed: 'Tính lãi lỗ năm trước vào số dư đầu kỳ',
     remove: 'Bỏ {{name}}',
   },
+  custom: {
+    title: 'Báo cáo đã lưu',
+    saveReport: 'Lưu báo cáo',
+    saveTitle: 'Lưu báo cáo',
+    name: 'Tên báo cáo',
+    cancel: 'Huỷ',
+    save: 'Lưu',
+    saved: 'Đã lưu {{name}}',
+    updated: 'Đã cập nhật báo cáo',
+    related: 'Báo cáo liên quan',
+    failed: 'Chưa lưu được báo cáo.',
+  },
   states: {
     loading: 'Đang tải báo cáo',
     forbiddenTitle: 'Bạn không có quyền xem báo cáo kế toán',

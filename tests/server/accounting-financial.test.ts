@@ -562,6 +562,11 @@ test('R1 to R3 by the account tree: balance sheet totals, provisional profit, an
   expect(pnl.drillFilters.excludeClosing).toBe(true);
   const flow = await ok(w.plain, 'cashFlow', FISCAL);
   expect(flow.report).toBe('cashFlow');
+  // cash_flow.py:494-510: headers and section totals and the net change, then `datasets[:-2]` drops the last two (the financing total and the net change).
+  expect(flow.chart.datasets.map((d: { name: string }) => d.name)).toHaveLength(5);
+  const flowOpen = await ok(w.plain, 'cashFlow', { ...FISCAL, showOpeningAndClosingBalance: true });
+  // ... and with the opening and closing balance the list is six headers/totals + net change + opening + net change + closing, minus two.
+  expect(flowOpen.chart.datasets).toHaveLength(8);
   // Two columns of a monthly range: the periods are the months.
   const monthly = await ok(w.plain, 'profitAndLoss', {
     filterBasedOn: 'dateRange',
@@ -789,6 +794,38 @@ test('a read that lasts past the threshold turns the report into a prepared one'
     slow.mockRestore();
     delete process.env.PREPARED_REPORT_AFTER_MS;
   }
+});
+
+test('a report saved from a report (ERPNext Custom Report): site-wide, the same name updates it, related reports list by base', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const base = 'accounting.reports.balanceSheet';
+  const save = (session: Session, name: string, filters: string, report = base) =>
+    call(session, '/accounting/customReports', send({ report, name, filters }));
+  const list = (session: Session, report: string) =>
+    call(session, `/accounting/customReports?report=${encodeURIComponent(report)}`);
+  const first = await save(w.plain, '[e2e] Quý 1', 'periodicity=quarterly');
+  expect(first.status).toBe(200);
+  expect(first.body.data).toMatchObject({ name: '[e2e] Quý 1', created: true });
+  // The same name is updated, not made twice (`save_report` finds the report by its name).
+  const again = await save(w.plain, '[e2e] Quý 1', 'periodicity=monthly');
+  expect(again.body.data).toMatchObject({ created: false, id: first.body.data.id });
+  await save(w.plain, '[e2e] Khác', 'accumulatedValues=1', 'accounting.reports.profitAndLoss');
+  const related = await list(w.plain, base);
+  expect(related.body.data).toEqual([
+    expect.objectContaining({ name: '[e2e] Quý 1', filters: 'periodicity=monthly' }),
+  ]);
+  // Another person who may view the reports sees it too: it is the site's, not the person's.
+  expect((await list(w.admin, base)).body.data).toHaveLength(1);
+  // Without the right to view the reports: refused, for reading and for saving.
+  expect((await list(w.none, base)).status).toBe(403);
+  expect((await save(w.none, 'x', 'a=1')).status).toBe(403);
+  // A report key that is not a report screen is refused.
+  expect((await save(w.plain, 'y', 'a=1', 'users')).status).toBe(400);
+  expect((await call(w.plain, '/accounting/customReports')).status).toBe(400);
+  await w.knex('accounting_custom_reports').where('name', 'like', '[e2e]%').delete();
 });
 
 /**

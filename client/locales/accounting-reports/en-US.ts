@@ -372,6 +372,18 @@ export const messages = {
     showUnclosed: "Add last year's profit or loss to the opening balance",
     remove: 'Remove {{name}}',
   },
+  custom: {
+    title: 'Saved reports',
+    saveReport: 'Save report',
+    saveTitle: 'Save Report',
+    name: 'Report Name',
+    cancel: 'Cancel',
+    save: 'Save',
+    saved: '{{name}} saved successfully',
+    updated: 'Report updated successfully',
+    related: 'Related Reports',
+    failed: 'The report could not be saved.',
+  },
   states: {
     loading: 'Loading the report',
     forbiddenTitle: 'You may not view the accounting reports',

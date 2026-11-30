@@ -1115,6 +1115,8 @@ export async function cashFlow(
       scope.precision,
     ),
   );
+  let openingRow: StatementRow | null = null;
+  let closingRow: StatementRow | null = null;
   if (filters.showOpeningAndClosingBalance) {
     // `get_opening_balance`: cash and bank before the first period, plus their opening-flag lines.
     const cash = scope.accounts
@@ -1155,16 +1157,19 @@ export async function cashFlow(
       running += change[period.key] ?? 0;
       closing[period.key] = roundTo(running, scope.precision);
     }
-    rows.push(
-      blankRow('opening', 'Opening', opening, opening[periods[0].key] ?? 0),
-      changeRow,
-      blankRow(
-        'closing',
-        'Closing (Opening + Total)',
-        closing,
-        closing[periods[periods.length - 1].key] ?? 0,
-      ),
+    openingRow = blankRow(
+      'opening',
+      'Opening',
+      opening,
+      opening[periods[0].key] ?? 0,
     );
+    closingRow = blankRow(
+      'closing',
+      'Closing (Opening + Total)',
+      closing,
+      closing[periods[periods.length - 1].key] ?? 0,
+    );
+    rows.push(openingRow, changeRow, closingRow);
   } else rows.push(changeRow);
   return {
     report: 'cashFlow',
@@ -1193,13 +1198,37 @@ export async function cashFlow(
     ],
     chart: chartOf(
       columns,
-      rows
-        .filter((row) => row.kind === 'sectionTotal')
-        .map((row) => ({ name: row.label, row })),
+      cashChartRows(rows, changeRow, openingRow, closingRow).map((row) => ({
+        name: row.label,
+        row,
+      })),
     ),
     drillFilters: drillOf(scope, true),
     unsupported: unsupportedOf(filters),
   };
+}
+
+/**
+ * The series of the cash flow chart as `cash_flow.py:get_chart_data` makes them (:494-510), quirks and all: every row of `data` with no
+ * parent section and a currency, which is the three section headers (no figures: their series are all null), the three section
+ * totals and the net change (and, with the opening and closing balance, the opening, the net change a second time and the closing,
+ * as `show_opening_and_closing_balance` appends them), and then `datasets[:-2]` drops the last two. So without the opening and
+ * closing the chart ends at the header of the financing section and has neither the financing total nor the net change.
+ */
+function cashChartRows(
+  rows: readonly StatementRow[],
+  change: StatementRow,
+  opening: StatementRow | null,
+  closing: StatementRow | null,
+): StatementRow[] {
+  const data = [
+    ...rows.filter(
+      (row) => row.kind === 'section' || row.kind === 'sectionTotal',
+    ),
+    change,
+    ...(opening && closing ? [opening, change, closing] : []),
+  ];
+  return data.slice(0, -2);
 }
 
 /**

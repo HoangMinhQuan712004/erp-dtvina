@@ -440,7 +440,7 @@ export function LedgerFilterBar({
     options.some((option) => option.on);
   return (
     <ReportToolbar
-      viewsId={`accounting.reports.${kind}.views`}
+      reportKey={`accounting.reports.${kind}`}
       main={
         <DateRangeField
           className='w-full sm:w-72 max-sm:[&_button>svg:first-child]:hidden'

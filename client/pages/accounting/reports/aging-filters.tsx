@@ -463,7 +463,7 @@ export function AgingFilterBar({
     filters.slice !== null;
   return (
     <ReportToolbar
-      viewsId={`accounting.reports.aging.${filters.kind}.views`}
+      reportKey={`accounting.reports.aging.${filters.kind}`}
       main={
         <>
           <DatePicker

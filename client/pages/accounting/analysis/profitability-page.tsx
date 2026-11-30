@@ -192,7 +192,7 @@ export function ProfitabilityPage(): ReactElement {
       exporting={exporter.button}
       filterBar={
         <ReportToolbar
-          viewsId='accounting.reports.profitability.views'
+          reportKey='accounting.reports.profitability'
           main={
             <div className='flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center'>
               {period.main}

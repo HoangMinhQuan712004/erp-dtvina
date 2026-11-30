@@ -84,7 +84,7 @@ function useTemplateChoices(enabled: boolean): readonly TemplateChoice[] {
  */
 export function FinancialToolbar({
   kind,
-  viewsId,
+  reportKey,
   filters,
   update,
   clear,
@@ -96,7 +96,7 @@ export function FinancialToolbar({
 }: {
   readonly bookError?: string;
   readonly kind: FinancialScreenKind;
-  readonly viewsId: string;
+  readonly reportKey: string;
   readonly filters: FinancialFilters;
   readonly update: (patch: FinancialPatch) => void;
   readonly clear: () => void;
@@ -550,7 +550,7 @@ export function FinancialToolbar({
 
   return (
     <ReportToolbar
-      viewsId={viewsId}
+      reportKey={reportKey}
       main={main}
       filters={secondary}
       options={options}

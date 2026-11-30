@@ -293,7 +293,7 @@ function StatementScreen({
       filterBar={
         <FinancialToolbar
           kind={kind}
-          viewsId={`accounting.reports.${kind}.views`}
+          reportKey={`accounting.reports.${kind}`}
           filters={filters}
           update={update}
           clear={clear}

@@ -213,7 +213,7 @@ export function PartySummaryPage(): ReactElement {
       exporting={exporter.button}
       filterBar={
         <ReportToolbar
-          viewsId='accounting.reports.partySummary.views'
+          reportKey='accounting.reports.partySummary'
           main={
             <div className='flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center'>
               <Segmented

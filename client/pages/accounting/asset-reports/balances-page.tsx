@@ -270,7 +270,7 @@ export function AssetBalancesPage(): ReactElement {
       exporting={exporter.button}
       filterBar={
         <ReportToolbar
-          viewsId='accounting.reports.assetBalances.views'
+          reportKey='accounting.reports.assetBalances'
           main={
             <DateRangeField
               className='w-full sm:w-72 max-sm:[&_button>svg:first-child]:hidden'

@@ -4,8 +4,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 // The toolbar of the accounting reports (components.md, "Khung báo cáo"; docs/design/accounting-ui.md, "Làm lại 3", việc B),
 // against the running application. At 1440, 1024 (mouse), 768 and 390 (touch), light and dark:
 //   Tuổi nợ phải thu: before the figures the toolbar is ONE row (at 390 the day, "Lọc" and "⋯"; every other parameter is in
-//     the panel); what is applied (the age ranges, "Diễn giải") shows as chips with "Về mặc định" and "Lưu bộ lọc"; "Về
-//     mặc định" puts it all back; a saved filter is kept and applied again (and let go of at the end of the test).
+//     the panel); what is applied (the age ranges, "Diễn giải") shows as chips with "Về mặc định"; "Về
+//     mặc định" puts it all back; a report saved from it (ERPNext Save, Related Reports) is kept and applies its filters again.
 //   Sổ cái chi tiết: one, then three accounts chosen (112, 131, 511): every chip is one line high and as wide as its text,
 //     with the panel closed and open.
 //   Bảng cân đối số phát sinh: the day row and "Lọc"; the switch "Số ròng" turned off is a chip.
@@ -28,12 +28,6 @@ async function signIn(page: Page) {
     { data: { username, password }, headers: { origin: origin() } },
   );
   expect(response.status()).toBe(200);
-}
-/** What the person has saved under a table id is let go of, so a run starts from and ends at the default. */
-async function letGo(page: Page, tableId: string) {
-  await page.request.delete(`${applicationUrl}/api/me/tableSettings/${tableId}`, {
-    headers: { origin: origin(), 'Idempotency-Key': crypto.randomUUID() },
-  });
 }
 
 const profiles = [
@@ -120,11 +114,9 @@ for (const scheme of ['light', 'dark'] as const) {
         expect(rows).toBeLessThanOrEqual(profile.width < 640 ? 1 : 2);
       };
 
-      test('aging: one row, the panel, chips, back to default, a saved filter', async ({
+      test('aging: one row, the panel, chips, back to default, a saved report', async ({
         page,
       }) => {
-        const viewsId = 'accounting.reports.aging.receivable.views';
-        await letGo(page, viewsId);
         await page.goto(`${applicationUrl}/accounting/reports/aging-receivable?mode=detail`);
         await expect(
           page.getByRole('heading', { name: 'Tuổi nợ phải thu' }),
@@ -173,13 +165,19 @@ for (const scheme of ['light', 'dark'] as const) {
         await expect(panel(page)).toBeVisible();
         await shot(page, 'aging-panel-from-chip');
         await closeFilter(page);
-        // Save what is applied under a name; "Về mặc định" clears it; the saved one applies it again.
-        await expect(page.getByRole('button', { name: 'Lưu bộ lọc' }).first()).toBeVisible();
-        await press(page.getByRole('button', { name: 'Lưu bộ lọc' }).first());
-        await page.getByRole('textbox', { name: 'Tên' }).fill('Kiểm tra e2e');
+        // Save what is applied as a report under a name (ERPNext Save); "Về mặc định" clears it; the saved one applies it again.
+        const reportName = `[e2e] Tuổi nợ ${profile.name} ${scheme}`;
+        const saveMenu = page.getByRole('button', { name: 'Báo cáo đã lưu' });
+        if (await saveMenu.count()) await press(saveMenu.first());
+        else {
+          await press(page.getByRole('button', { name: 'Thêm thao tác' }));
+          await press(page.getByRole('menuitem', { name: 'Báo cáo đã lưu' }));
+        }
+        await press(page.getByRole('menuitem', { name: 'Lưu báo cáo' }));
+        await page.getByRole('textbox', { name: 'Tên báo cáo' }).fill(reportName);
         await shot(page, 'aging-save');
         await press(page.getByRole('button', { name: 'Lưu', exact: true }));
-        await expect(page.getByText('Đã lưu bộ lọc')).toBeVisible();
+        await expect(page.getByText(`Đã lưu ${reportName}`)).toBeVisible();
 
         await press(
           page.locator('[data-slot=report-chip]:visible').first().getByRole('button', { name: /^Bỏ / }),
@@ -192,18 +190,17 @@ for (const scheme of ['light', 'dark'] as const) {
         await expect(page.locator('[data-slot=report-chip]:visible')).toHaveCount(0);
         await expect(page.getByRole('button', { name: 'Về mặc định' })).toHaveCount(0);
 
-        // The saved filters: a menu button on a wide row, the "⋯" menu on a phone's.
-        const saved = page.getByRole('button', { name: 'Bộ lọc đã lưu' });
+        // Related Reports: a menu button on a wide row, the "⋯" menu on a phone's.
+        const saved = page.getByRole('button', { name: 'Báo cáo đã lưu' });
         if (await saved.count()) await press(saved.first());
         else {
           await press(page.getByRole('button', { name: 'Thêm thao tác' }));
-          await press(page.getByRole('menuitem', { name: 'Bộ lọc đã lưu' }));
+          await press(page.getByRole('menuitem', { name: 'Báo cáo đã lưu' }));
         }
         await shot(page, 'aging-saved-menu');
-        await press(page.getByText('Kiểm tra e2e', { exact: true }).first());
+        await press(page.getByText(reportName, { exact: true }).first());
         await expect(page).toHaveURL(/showRemarks=1|showRemarks=true/u);
         await expect(page.getByRole('button', { name: 'Về mặc định' })).toBeVisible();
-        await letGo(page, viewsId);
       });
 
       test('general ledger: one, then three accounts as chips', async ({ page }) => {

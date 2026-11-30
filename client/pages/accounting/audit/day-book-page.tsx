@@ -329,7 +329,7 @@ function DayToolbar({
     (immutable && !reversal);
   return (
     <ReportToolbar
-      viewsId='accounting.reports.dayBook.views'
+      reportKey='accounting.reports.dayBook'
       main={
         <DateRangeField
           className='w-full sm:w-72 max-sm:[&_button>svg:first-child]:hidden'

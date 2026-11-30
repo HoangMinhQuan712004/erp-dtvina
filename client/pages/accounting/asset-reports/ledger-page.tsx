@@ -285,7 +285,7 @@ export function AssetDepreciationLedgerPage(): ReactElement {
       exporting={exporter.button}
       filterBar={
         <ReportToolbar
-          viewsId='accounting.reports.assetLedger.views'
+          reportKey='accounting.reports.assetLedger'
           main={
             <DateRangeField
               className='w-full sm:w-72 max-sm:[&_button>svg:first-child]:hidden'
