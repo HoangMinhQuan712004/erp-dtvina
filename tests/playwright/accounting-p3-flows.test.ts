@@ -64,7 +64,8 @@ for (const width of [1440, 390]) {
       await expect(box).toBeVisible({ timeout: 60_000 });
       await shot(page, `p3-413-${width}-box`);
       await expect(box).toContainText('250.000');
-      const button = box.getByRole('button', { name: 'Chạy nền' });
+      // Not by role: while the question is open the box is aria-hidden, and a role locator would wait for it for ever.
+      const button = box.locator('button', { hasText: 'Chạy nền' });
       if (width === 390) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       const dialog = page.getByRole('alertdialog');
       // The question opens by itself with the box (the user asked for the whole statement); when it did not, the button asks it.
@@ -73,7 +74,7 @@ for (const width of [1440, 390]) {
       await shot(page, `p3-413-${width}-dialog`);
       const confirm = dialog.getByRole('button', { name: 'Chạy nền' });
       await (width === 390 ? confirm.tap() : confirm.click());
-      await expect(box.getByRole('link', { name: /Lần chạy báo cáo/u })).toBeVisible({ timeout: 30_000 });
+      await expect(box.getByRole('button', { name: 'Mở' })).toBeVisible({ timeout: 30_000 });
       await shot(page, `p3-413-${width}-queued`);
       await page.unrouteAll({ behavior: 'ignoreErrors' });
       await page.goto(`${applicationUrl}/accounting/reports/report-runs`);
