@@ -2217,6 +2217,8 @@ const enUS = {
       ACCOUNTING_PI_HOLD_RETURN: 'A return cannot be put on hold.',
       ACCOUNTING_PI_HOLD_NOT_APPROVED:
         'An invoice can be put on hold once it is approved.',
+      ACCOUNTING_PI_HOLD_NOT_HELD:
+        'The invoice is not on hold. Put it on hold to change the release date.',
       ACCOUNTING_PI_HOLD_NO_OUTSTANDING:
         'Nothing is owed on this invoice, so there is nothing to hold.',
       ACCOUNTING_JE_UNBALANCED:

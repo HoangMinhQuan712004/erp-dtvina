@@ -88,6 +88,7 @@ const PURCHASE_ONLY = {
   HOLD_RETURN: 'FAILED_PRECONDITION',
   HOLD_NOT_APPROVED: 'FAILED_PRECONDITION',
   HOLD_NO_OUTSTANDING: 'FAILED_PRECONDITION',
+  HOLD_NOT_HELD: 'FAILED_PRECONDITION',
 } as const satisfies Record<string, Category>;
 
 export type SalesInvoiceReason =

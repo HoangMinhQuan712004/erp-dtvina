@@ -235,6 +235,13 @@ export function DunningFields(props: ScreenFieldsProps): ReactElement {
       header: t('accounting.dunningScreen.col.invoice'),
       role: 'name',
     },
+    // `dunning_level` of the overdue payment (overdue_payment.json, in_list_view): how many times this schedule row was asked for.
+    {
+      key: 'dunningLevel',
+      header: t('accounting.dunningScreen.col.level'),
+      role: 'percent',
+      width: '6rem',
+    },
     {
       key: 'dueDate',
       header: t('accounting.dunningScreen.col.due'),
@@ -307,6 +314,7 @@ export function DunningFields(props: ScreenFieldsProps): ReactElement {
           case 'dueDate':
             return <span className='tabular-nums'>{dayText(value.dueDate ?? '')}</span>;
           case 'overdueDays':
+          case 'dunningLevel':
             return <span className='tabular-nums'>{value[column.key] ?? ''}</span>;
           default:
             return <span className='tabular-nums'>{money(value[column.key])}</span>;

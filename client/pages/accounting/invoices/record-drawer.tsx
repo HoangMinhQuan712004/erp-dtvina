@@ -323,6 +323,8 @@ function HoldDialog({
   open,
   number,
   holding,
+  changing = false,
+  releaseDate = '',
   onClose,
   onDone,
 }: {
@@ -330,15 +332,20 @@ function HoldDialog({
   readonly number: string;
   /** The invoice is on hold now: the dialog releases it. */
   readonly holding: boolean;
+  /** "Change Release Date" (purchase_invoice.js): the invoice stays held, only the date moves. */
+  readonly changing?: boolean;
+  /** The date the invoice is held until now, the start of the change. */
+  readonly releaseDate?: string;
   readonly onClose: () => void;
   readonly onDone: (body: {
     onHold: boolean;
     releaseDate: string | null;
     holdComment: string | null;
+    changeRelease?: boolean;
   }) => Promise<string | undefined>;
 }): ReactElement {
   const { t } = useTranslation();
-  const [date, setDate] = useState('');
+  const [date, setDate] = useState(changing ? releaseDate : '');
   const [comment, setComment] = useState('');
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
@@ -346,11 +353,20 @@ function HoldDialog({
     setBusy(true);
     setFailure(undefined);
     try {
-      const failed = await onDone({
-        onHold: !holding,
-        releaseDate: holding ? null : date || null,
-        holdComment: holding ? null : comment.trim() || null,
-      });
+      const failed = await onDone(
+        changing
+          ? {
+              onHold: true,
+              releaseDate: date || null,
+              holdComment: null,
+              changeRelease: true,
+            }
+          : {
+              onHold: !holding,
+              releaseDate: holding ? null : date || null,
+              holdComment: holding ? null : comment.trim() || null,
+            },
+      );
       if (failed) setFailure(failed);
     } finally {
       setBusy(false);
@@ -367,9 +383,11 @@ function HoldDialog({
           lead={<TileLead icon={holding ? HandCoins : Hand} tone='amber' />}
           eyebrow={t('accountingInvoice.hold.eyebrow')}
           title={t(
-            holding
-              ? 'accountingInvoice.hold.releaseTitle'
-              : 'accountingInvoice.hold.title',
+            changing
+              ? 'accountingInvoice.hold.changeTitle'
+              : holding
+                ? 'accountingInvoice.hold.releaseTitle'
+                : 'accountingInvoice.hold.title',
             { number },
           )}
         />
@@ -378,9 +396,11 @@ function HoldDialog({
         <OverlayFooter
           primary={{
             label: t(
-              holding
-                ? 'accountingInvoice.hold.release'
-                : 'accountingInvoice.hold.action',
+              changing
+                ? 'accountingInvoice.hold.changeAction'
+                : holding
+                  ? 'accountingInvoice.hold.release'
+                  : 'accountingInvoice.hold.action',
             ),
             busy,
             onClick: () => void go(),
@@ -390,12 +410,14 @@ function HoldDialog({
     >
       <FormSection
         description={t(
-          holding
-            ? 'accountingInvoice.hold.releaseText'
-            : 'accountingInvoice.hold.text',
+          changing
+            ? 'accountingInvoice.hold.changeText'
+            : holding
+              ? 'accountingInvoice.hold.releaseText'
+              : 'accountingInvoice.hold.text',
         )}
       >
-        {holding ? null : (
+        {holding && !changing ? null : (
           <>
             <div className='flex flex-col gap-1.5'>
               <label
@@ -414,17 +436,19 @@ function HoldDialog({
                 {t('accountingInvoice.hold.releaseDateHint')}
               </p>
             </div>
-            <div className='flex flex-col gap-1.5'>
-              <label htmlFor='hold-comment' className='text-sm font-medium'>
-                {t('accountingInvoice.hold.comment')}
-              </label>
-              <Input
-                id='hold-comment'
-                value={comment}
-                onChange={(event) => setComment(event.target.value)}
-                maxLength={1000}
-              />
-            </div>
+            {changing ? null : (
+              <div className='flex flex-col gap-1.5'>
+                <label htmlFor='hold-comment' className='text-sm font-medium'>
+                  {t('accountingInvoice.hold.comment')}
+                </label>
+                <Input
+                  id='hold-comment'
+                  value={comment}
+                  onChange={(event) => setComment(event.target.value)}
+                  maxLength={1000}
+                />
+              </div>
+            )}
           </>
         )}
         {failure ? (
@@ -684,10 +708,13 @@ function InvoiceRecord({
 
   // ---- "Giữ thanh toán" (purchase invoices).
   const [holding, setHolding] = useState(false);
+  // "Change Release Date" of a held invoice: the same dialog, with only the date.
+  const [changing, setChanging] = useState(false);
   async function hold(body: {
     onHold: boolean;
     releaseDate: string | null;
     holdComment: string | null;
+    changeRelease?: boolean;
   }): Promise<string | undefined> {
     const path = `accounting/invoices/purchaseInvoice/${encodeURIComponent(id)}/hold`;
     try {
@@ -705,12 +732,15 @@ function InvoiceRecord({
       if (!done) return undefined;
       announceDataChange({ scopes: [`documents/${kind.type}`] });
       setHolding(false);
+      setChanging(false);
       toaster.show({
         type: 'success',
         title: t(
-          body.onHold
-            ? 'accountingInvoice.hold.done'
-            : 'accountingInvoice.hold.released',
+          body.changeRelease
+            ? 'accountingInvoice.hold.changed'
+            : body.onHold
+              ? 'accountingInvoice.hold.done'
+              : 'accountingInvoice.hold.released',
         ),
       });
       return undefined;
@@ -852,6 +882,20 @@ function InvoiceRecord({
               icon: record.onHold === true ? HandCoins : Hand,
               onSelect: () => setHolding(true),
             });
+          // purchase_invoice.js: a held invoice with something owed also offers "Change Release Date".
+          if (
+            kind.key === 'purchase' &&
+            canHold &&
+            record.isReturn !== true &&
+            record.onHold === true &&
+            Number(record.outstandingAmount) !== 0
+          )
+            items.push({
+              key: 'change-release',
+              label: t('accountingInvoice.menu.changeRelease'),
+              icon: Hand,
+              onSelect: () => setChanging(true),
+            });
           if (
             canUnreconcile &&
             Math.abs(Number(record.outstandingAmount ?? 0)) !==
@@ -977,6 +1021,17 @@ function InvoiceRecord({
         number={number}
         holding={bundle?.record.onHold === true}
         onClose={() => setHolding(false)}
+        onDone={hold}
+      />
+      {requestFlow.dialog}
+      <HoldDialog
+        key={`change-${changing}-${textOf(bundle?.record.releaseDate)}`}
+        open={changing && approved && kind.key === 'purchase'}
+        number={number}
+        holding
+        changing
+        releaseDate={textOf(bundle?.record.releaseDate)}
+        onClose={() => setChanging(false)}
         onDone={hold}
       />
       <UnreconcileDialog

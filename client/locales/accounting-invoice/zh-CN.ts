@@ -193,11 +193,16 @@ export const messages = {
     done: '发票已暂挂。',
     released: '发票已解除暂挂。',
     failed: '无法更改暂挂状态，请重试。',
+    changeTitle: '为 {{number}} 设置新的解除日期',
+    changeText: '发票将继续暂挂到新日期。',
+    changeAction: '保存',
+    changed: '解除日期已更改。',
   },
   menu: {
     return: '退货',
     hold: '暂挂付款',
     release: '解除暂挂',
+    changeRelease: '更改解除日期',
   },
   cancel: {
     ledger: '发票的分录会在总账中冲回。',

@@ -2214,6 +2214,8 @@ const viVN: AppResource = {
       ACCOUNTING_PI_HOLD_RETURN: 'Hoá đơn trả hàng không thể bị giữ lại.',
       ACCOUNTING_PI_HOLD_NOT_APPROVED:
         'Hoá đơn chỉ giữ lại được sau khi đã duyệt.',
+      ACCOUNTING_PI_HOLD_NOT_HELD:
+        'Hoá đơn chưa được giữ thanh toán, hãy giữ trước rồi mới đổi ngày thả.',
       ACCOUNTING_PI_HOLD_NO_OUTSTANDING:
         'Hoá đơn này không còn nợ nên không có gì để giữ.',
       ACCOUNTING_JE_UNBALANCED: 'Tổng Nợ và tổng Có của phiếu phải bằng nhau.',

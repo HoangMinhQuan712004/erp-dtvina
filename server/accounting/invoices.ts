@@ -290,6 +290,8 @@ export interface HoldInput {
   readonly onHold: boolean;
   readonly releaseDate?: string | null;
   readonly holdComment?: string | null;
+  /** `change_release_date`: the invoice is on hold already; only the date moves and the reason stays. */
+  readonly changeRelease?: boolean;
 }
 
 /**
@@ -334,6 +336,12 @@ export async function setPurchaseHold(
         'Nothing is owed on this invoice, so there is nothing to hold.',
         'onHold',
       );
+    if (input.changeRelease && !flag(record.onHold))
+      refuse(
+        'HOLD_NOT_HELD',
+        'The invoice is not on hold. Put it on hold to change the release date.',
+        'onHold',
+      );
     const release = input.releaseDate ?? null;
     if (release && release <= today)
       refuse(
@@ -344,7 +352,9 @@ export async function setPurchaseHold(
     const after = {
       onHold: true,
       releaseDate: release,
-      holdComment: input.holdComment ?? null,
+      holdComment: input.changeRelease
+        ? text(record.holdComment) || null
+        : (input.holdComment ?? null),
     };
     await tx.query
       .updateTable(spec.collection)

@@ -220,11 +220,16 @@ export const messages = {
     done: 'The invoice is on hold.',
     released: 'The invoice was released.',
     failed: 'The hold could not be changed. Try again.',
+    changeTitle: 'Set a new release date for {{number}}',
+    changeText: 'The invoice stays on hold until the new date.',
+    changeAction: 'Save',
+    changed: 'The release date was changed.',
   },
   menu: {
     return: 'Return',
     hold: 'Hold payment',
     release: 'Release payment',
+    changeRelease: 'Change release date',
   },
   cancel: {
     ledger: 'The invoice’s ledger entries will be reversed.',

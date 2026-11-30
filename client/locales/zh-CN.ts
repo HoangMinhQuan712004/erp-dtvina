@@ -2029,6 +2029,7 @@ const zhCN: AppResource = {
       ACCOUNTING_PI_HOLD_RELEASE_DATE: '解除日期必须晚于今天。',
       ACCOUNTING_PI_HOLD_RETURN: '退货不能被暂挂。',
       ACCOUNTING_PI_HOLD_NOT_APPROVED: '发票批准后才能暂挂。',
+      ACCOUNTING_PI_HOLD_NOT_HELD: '发票尚未暂挂，请先暂挂再更改解除日期。',
       ACCOUNTING_PI_HOLD_NO_OUTSTANDING: '该发票已无未结金额，无需暂挂。',
       ACCOUNTING_JE_UNBALANCED: '凭证的借方合计与贷方合计必须相等。',
       ACCOUNTING_JE_CHEQUE_REQUIRED: '银行凭证必须填写银行单据号和日期。',

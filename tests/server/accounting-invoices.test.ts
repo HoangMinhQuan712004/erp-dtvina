@@ -1291,6 +1291,36 @@ test('the hold route holds an approved purchase invoice and releases it, and ref
   expect(past.status).toBe(400);
   expect(past.body.error?.metadata?.location?.field).toBe('releaseDate');
   expect(await blocked()).toBeNull();
+
+  // "Change Release Date" (add-e1): an invoice that is not held cannot have its date changed; a held one moves the date only.
+  const notHeld = await call(
+    w.admin,
+    url,
+    send({ onHold: true, releaseDate: until, changeRelease: true }),
+  );
+  expect(notHeld.status).toBe(400);
+  expect(await blocked()).toBeNull();
+  expect(
+    (await call(w.admin, url, send({ onHold: true, releaseDate: until, holdComment: 'giữ' }))).status,
+  ).toBe(200);
+  const later = `${YEAR + 1}-02-28`;
+  expect(
+    (await call(w.admin, url, send({ onHold: true, releaseDate: later, changeRelease: true }))).status,
+  ).toBe(200);
+  expect(await blocked()).toBe(later);
+  const reason = await connectionOf(app)
+    .query.selectFrom('purchaseInvoices')
+    .select(['holdComment'])
+    .where('id', '=', id)
+    .executeTakeFirst<{ holdComment: string | null }>();
+  expect(reason?.holdComment).toBe('giữ');
+  const pastChange = await call(
+    w.admin,
+    url,
+    send({ onHold: true, releaseDate: shift(TODAY, -1), changeRelease: true }),
+  );
+  expect(pastChange.status).toBe(400);
+  expect(await blocked()).toBe(later);
 });
 
 test('the invoice API needs a signed-in person with the permission', async ({

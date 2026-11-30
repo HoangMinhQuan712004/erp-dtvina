@@ -219,11 +219,16 @@ export const messages = {
     done: 'Đã giữ thanh toán hoá đơn.',
     released: 'Đã bỏ giữ hoá đơn.',
     failed: 'Không đổi được trạng thái giữ. Thử lại.',
+    changeTitle: 'Đặt ngày thả mới cho {{number}}',
+    changeText: 'Hoá đơn vẫn được giữ tới ngày mới.',
+    changeAction: 'Lưu',
+    changed: 'Đã đổi ngày thả.',
   },
   menu: {
     return: 'Trả hàng',
     hold: 'Giữ thanh toán',
     release: 'Bỏ giữ thanh toán',
+    changeRelease: 'Đổi ngày thả',
   },
   cancel: {
     ledger: 'Các bút toán của hoá đơn sẽ được đảo lại ở sổ cái.',
