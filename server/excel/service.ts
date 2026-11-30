@@ -410,6 +410,11 @@ export type ImportListener = (
 export class ExcelService {
   constructor(private readonly deps: ExcelDependencies) {}
 
+  /** The accounting reports' table builder, for the Auto Email Report (`accounting/auto-email-report.ts`). */
+  reportExporter(): ReportExporter | undefined {
+    return this.deps.reports?.();
+  }
+
   private readonly importListeners = new Map<string, ImportListener[]>();
   private readonly undoByCancel = new Set<string>();
 

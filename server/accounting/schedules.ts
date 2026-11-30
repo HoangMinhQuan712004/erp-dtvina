@@ -1,5 +1,6 @@
 import type { ScheduleJob } from '@nocobase/jobs';
 
+import type { AutoEmailReportService } from './auto-email-report.js';
 import type { AutoReconcileService } from './auto-reconcile.js';
 import type { AutoRepeatService } from './auto-repeat-service.js';
 import { NUMBERING_TIME_ZONE } from '../numbering/service.js';
@@ -17,6 +18,7 @@ export const ACCOUNTING_SCHEDULES = {
   autoReconcile: 'autoReconcile',
   autoRepeat: 'autoRepeat',
   subscription: 'subscription',
+  autoEmailReport: 'autoEmailReport',
 } as const;
 
 /** The automatic reconciliation (B13): carries on a document whose process died and, at the minutes the setting names, starts queued ones. */
@@ -63,6 +65,25 @@ export function subscriptionScheduleJob(
     payload: {},
     execute: async () => {
       await service().createDailyProcess();
+    },
+  };
+}
+
+/**
+ * The Auto Email Report (F112): frappe's `send_daily` and `send_monthly` (hooks.py `scheduler_events` daily and monthly of
+ * email/doctype/auto_email_report/auto_email_report.py). One sweep once a day at 06:00; the day's rows are claimed by an atomic
+ * update of `lastSentOn`, so two processes send a report once.
+ */
+export function autoEmailReportScheduleJob(
+  service: () => AutoEmailReportService,
+  log?: (message: string, error: unknown) => void,
+): ScheduleJob<Record<string, never>> {
+  return {
+    name: ACCOUNTING_SCHEDULES.autoEmailReport,
+    options: { cron: '0 6 * * *', tz: NUMBERING_TIME_ZONE },
+    payload: {},
+    execute: async () => {
+      await service().sweep(log);
     },
   };
 }

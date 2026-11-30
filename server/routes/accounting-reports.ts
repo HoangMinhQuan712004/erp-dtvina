@@ -483,6 +483,17 @@ const checkFilters = (
       });
 };
 const ExportBody = exportShape.superRefine(checkFilters);
+
+/** The first problem of a report's saved filters, as the export route would refuse them; null when valid (Auto Email Report `validate`). */
+export function reportFilterProblem(
+  report: ReportKey,
+  filters: Record<string, unknown>,
+): string | null {
+  const parsed = FILTER_SCHEMAS[report].safeParse(filters);
+  if (parsed.success) return null;
+  const issue = parsed.error.issues[0]!;
+  return `${issue.path.join('.') || 'filters'}: ${issue.message}`;
+}
 const ColumnsBody = z
   .object({
     report: z.enum(REPORT_KEYS),

@@ -113,7 +113,14 @@ import {
   autoRepeatScheduleJob,
   subscriptionScheduleJob,
 } from '../accounting/schedules.js';
-import { autoReconcileScheduleJob } from '../accounting/schedules.js';
+import { autoEmailReportScheduleJob, autoReconcileScheduleJob } from '../accounting/schedules.js';
+import {
+  AutoEmailReportService,
+  autoEmailReportServiceToken,
+} from '../accounting/auto-email-report.js';
+import { REPORT_KEYS } from '../accounting/reports/export.js';
+import { excelServiceToken } from '../excel/service.js';
+import { reportFilterProblem } from '../routes/accounting-reports.js';
 import {
   AUTO_REPEAT,
   AUTO_REPEAT_DECLARED,
@@ -367,6 +374,24 @@ export default class AccountingProvider extends ServiceProvider<Application> {
         callerFor,
         mailer: () => container.resolve(accountingMailerToken),
         ...(logger ? { logger } : {}),
+      });
+    });
+    // F112: the Auto Email Report (accounting/auto-email-report.ts).
+    container.singleton(autoEmailReportServiceToken, () => {
+      return new AutoEmailReportService({
+        connection: () => container.resolve(databaseManagerToken).connection(),
+        exporter: () => {
+          const exporter = container.resolve(excelServiceToken).reportExporter();
+          if (!exporter) throw new Error('The accounting reports are not available.');
+          return exporter;
+        },
+        mailer: () => container.resolve(accountingMailerToken),
+        audit: () =>
+          container.has(auditServiceToken)
+            ? container.resolve(auditServiceToken)
+            : undefined,
+        checkFilters: reportFilterProblem,
+        reportKeys: REPORT_KEYS,
       });
     });
     container.singleton(subscriptionServiceToken, () => {
@@ -709,6 +734,18 @@ export default class AccountingProvider extends ServiceProvider<Application> {
     await this.repostJob.addJob(
       subscriptionScheduleJob(() =>
         this.app.container.resolve(subscriptionServiceToken),
+      ),
+    );
+    await this.repostJob.addJob(
+      autoEmailReportScheduleJob(
+        () => this.app.container.resolve(autoEmailReportServiceToken),
+        (message, error) => {
+          const c = this.app.container;
+          if (c.has(loggingToken))
+            c.resolve(loggingToken)
+              .getLogger('accounting-auto-email')
+              .warn({ error: String(error) }, message);
+        },
       ),
     );
     await this.repostJob.setup();

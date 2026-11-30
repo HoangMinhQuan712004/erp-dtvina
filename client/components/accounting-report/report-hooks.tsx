@@ -3,6 +3,7 @@ import {
   EllipsisIcon,
   FileDownIcon,
   FileTextIcon,
+  MailIcon,
   PrinterIcon,
   RefreshCwIcon,
 } from 'lucide-react';
@@ -26,6 +27,7 @@ import {
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 
+import { AutoEmailDialog } from './auto-email-dialog.js';
 import { LazyReportPrintDialog } from './lazy-report-print.js';
 import {
   ReportExportDialog,
@@ -88,6 +90,7 @@ export function useReportExport(
   const templatePrint = usePrint();
   const [exporting, setExporting] = useState(false);
   const [printing, setPrinting] = useState(false);
+  const [autoEmail, setAutoEmail] = useState(false);
   const locale = LOCALES.find((item) => item === i18n.language);
   const base = {
     report,
@@ -212,6 +215,14 @@ export function useReportExport(
             </DropdownMenuItem>
           ) : null}
           <DropdownMenuItem
+            data-slot='report-menu-auto-email'
+            className='pointer-coarse:min-h-11'
+            onClick={() => setAutoEmail(true)}
+          >
+            <MailIcon aria-hidden />
+            {t('accounting.autoEmail.setup')}
+          </DropdownMenuItem>
+          <DropdownMenuItem
             data-slot='report-menu-export'
             className='pointer-coarse:min-h-11'
             onClick={() => setExporting(true)}
@@ -244,6 +255,14 @@ export function useReportExport(
             onClose={() => setPrinting(false)}
           />
         </Suspense>
+      ) : null}
+      {autoEmail ? (
+        <AutoEmailDialog
+          open
+          report={report}
+          filters={filters}
+          onClose={() => setAutoEmail(false)}
+        />
       ) : null}
       {exporter.dialog}
       {templatePrint.dialog}

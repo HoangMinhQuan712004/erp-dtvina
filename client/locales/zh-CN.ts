@@ -10,6 +10,7 @@ import * as accountingAddE3 from './accounting-add-e3/zh-CN.js';
 import * as accountingAddE4 from './accounting-add-e4/zh-CN.js';
 import * as accountingB13 from './accounting-b13/zh-CN.js';
 import * as accountingB13Ui from './accounting-b13-ui/zh-CN.js';
+import * as accountingAer from './accounting-aer/zh-CN.js';
 import * as accountingB14 from './accounting-b14/zh-CN.js';
 import * as accountingB14Ui from './accounting-b14-ui/zh-CN.js';
 import * as accountingB15Ui from './accounting-b15-ui/zh-CN.js';
@@ -1889,6 +1890,7 @@ const zhCN: AppResource = {
       ...accountingB13.errors,
       ...accountingB16P2.errors,
       ...accountingB14.errors,
+      ...accountingAer.errors,
       ...accountingB15.errors,
       ...accountingB16.errors,
       ...accountingB17.errors,
@@ -2802,10 +2804,12 @@ const zhCN: AppResource = {
       ...accountingB14.notices,
       ...accountingB19.notices,
       ...accountingB20.notices,
+      ...accountingAer.notices,
       variables: {
         ...accountingB14.notices.variables,
         ...accountingB19.notices.variables,
         ...accountingB20.notices.variables,
+        ...accountingAer.notices.variables,
       },
     },
     refusals: accountingSettings.refusals,
@@ -3232,6 +3236,7 @@ const zhCN: AppResource = {
     },
     journalEntryTemplate: accountingB14.journalEntryTemplate,
     autoRepeat: accountingB14.autoRepeat,
+    autoEmail: accountingAer.autoEmail,
     subscriptionPlan: accountingB14.subscriptionPlan,
     subscription: accountingB14.subscription,
     currency: {

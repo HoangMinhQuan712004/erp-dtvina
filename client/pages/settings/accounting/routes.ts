@@ -4,6 +4,7 @@ import {
   Coins,
   FileSpreadsheet,
   LockKeyhole,
+  Mail,
   SlidersHorizontal,
 } from 'lucide-react';
 import {
@@ -88,6 +89,19 @@ const accountingSettingsRoutes: AppClientRouteContribution = defineAppRoutes([
         navigation: { title: 'accounting.closing.tab', icon: LockKeyhole },
         breadcrumb: { title: 'accounting.closing.tab' },
         componentLoader: () => import('./closing.js'),
+      },
+      {
+        // F112: Frappe's Auto Email Report list. Open to whoever may read the reports (a person sees their own).
+        name: 'accountingAutoEmail',
+        path: '/accounting/auto-email',
+        auth: 'required',
+        authz: {
+          resource: { type: 'settings', id: 'accounting.reports' },
+          action: 'view',
+        },
+        navigation: { title: 'accounting.autoEmail.tab', icon: Mail },
+        breadcrumb: { title: 'accounting.autoEmail.tab' },
+        componentLoader: () => import('./auto-email.js'),
       },
     ],
   },

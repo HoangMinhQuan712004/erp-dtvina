@@ -39,6 +39,8 @@ export const ACCOUNTING_NOTICE_KINDS = [
   'deferredFailed',
   // B20-2: depreciation that could not be booked (error or closed period).
   'depreciationFailed',
+  // F112: an Auto Email Report (frappe auto_email_report.py send).
+  'autoEmailReport',
 ] as const;
 export type AccountingNoticeKind = (typeof ACCOUNTING_NOTICE_KINDS)[number];
 
@@ -96,6 +98,11 @@ export const NOTICE_VARIABLES: Readonly<
     ['count', '2'],
     ['assets', 'AST-00001, AST-00002'],
     ['errors', 'AST-00001 2026-11-30: the period is closed or frozen, not booked'],
+  ],
+  autoEmailReport: [
+    ['title', 'Trial balance'],
+    ['description', 'Daily trial balance'],
+    ['date', '2026-12-01'],
   ],
 };
 
@@ -218,6 +225,36 @@ export class AccountingMailer {
     return { queued };
   }
 
+  /**
+   * An Auto Email Report: one email to each address with the report as the HTML body (the notification service's email message
+   * has `html`). The title and the text come from the saved report, not from the kind's words.
+   */
+  async emailReport(input: {
+    readonly key: string;
+    readonly referenceId: string;
+    readonly to: readonly string[];
+    readonly subject: string;
+    readonly html: string;
+    readonly text: string;
+  }): Promise<{ queued: string[] } | { refused: MailRefusal }> {
+    const refused = await this.canEmail('autoEmailReport');
+    if (refused) return { refused };
+    const service = this.deps.notifications()!;
+    const channel = this.deps.channels().email!;
+    const queued: string[] = [];
+    for (const address of input.to) {
+      await service.send({
+        idempotencyKey: `accounting:autoEmailReport:${input.key}:${digest(address)}`,
+        source: { type: accountingNoticeId('autoEmailReport'), referenceId: input.referenceId },
+        messages: {
+          [channel]: { to: address, subject: input.subject, text: input.text, html: input.html },
+        },
+      } as never);
+      queued.push(address);
+    }
+    return { queued };
+  }
+
   /** An Inbox message (and, when configured and switched on, an email) to one person; never throws, a notice is not worth a failed job. */
   async toPerson(
     kind: AccountingNoticeKind,
@@ -321,6 +358,12 @@ const NAMES: Record<AccountingNoticeKind, [string, string, string, string]> = {
     'The people who hold the role in Accounts Settings (the person of the company when none does)',
     'Inbox, and email when the person has an address. A failed row is tried again by the next run; a row in a closed period is booked once the period is open.',
   ],
+  autoEmailReport: [
+    'Emailed report',
+    'The daily job (or Send now) sends an Auto Email Report',
+    'The addresses of the Auto Email Report',
+    'Email only. The report is the table in the message; nothing is sent when it has no rows and "Send only if there is data" is on.',
+  ],
 };
 
 const CHANNELS: Record<AccountingNoticeKind, ('inbox' | 'email')[]> = {
@@ -330,6 +373,7 @@ const CHANNELS: Record<AccountingNoticeKind, ('inbox' | 'email')[]> = {
   autoRepeatFailed: ['inbox', 'email'],
   deferredFailed: ['inbox', 'email'],
   depreciationFailed: ['inbox', 'email'],
+  autoEmailReport: ['email'],
 };
 
 /** The kinds of System settings › Thông báo. Group `record`: the page has no accounting group yet (U11-B14). */

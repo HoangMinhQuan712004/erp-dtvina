@@ -27,6 +27,7 @@ import { accountingAutoReconcileRoutes } from './accounting-auto-reconcile.js';
 import { accountingBankRoutes } from './accounting-bank.js';
 import { accountingRepostRoutes } from './accounting-repost.js';
 import { accountingLetterRoutes } from './accounting-letters.js';
+import { accountingAutoEmailRoutes } from './accounting-auto-email.js';
 import { accountingRecurringRoutes } from './accounting-recurring.js';
 import { accountingRequestRoutes } from './accounting-requests.js';
 import { accountingTaxRoutes } from './accounting-tax.js';
@@ -97,6 +98,7 @@ const routes: readonly AppRouteContribution<Application>[] = [
   accountingRepostRoutes,
   accountingRequestRoutes,
   accountingLetterRoutes,
+  accountingAutoEmailRoutes,
   accountingRecurringRoutes,
   accountingAutoReconcileRoutes,
   accountingBankRoutes,
