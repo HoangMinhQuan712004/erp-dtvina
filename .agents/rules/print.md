@@ -94,3 +94,7 @@ cleanup), `tests/server/print-routes.test.ts` (401, 403 for each right, refused 
 rules, shipped templates' tags), `tests/database/print-templates-migration.test.ts`, `tests/server/print-report-dates.test.ts` (no ISO date on a statement's print),
 `tests/client/print-pdf-pages.test.tsx` (pages drawn, read error, draw error, retry) and `tests/playwright/print-flows.test.ts`. A change to a shipped template needs
 a PDF opened and looked at (`pdftoppm -r 50`), at least one record with several lines.
+
+## Bản in của báo cáo kế toán (PDF, 2026-11-30)
+
+Menu ⋯ của báo cáo có "In": máy chủ dựng PDF từ bảng chung của xuất Excel (`POST /accounting/reports/export` với `format: 'pdf'`, task nền, một trang ngang khổ, hàng tiêu đề lặp mỗi trang, chân trang ngày giờ in và số trang) rồi vẽ bằng `PdfPages`; "In" mở thẻ trình duyệt, "PDF" tải về. Đây khác "In theo mẫu" (Word/Excel của kế toán): cả hai nằm chung menu, xem [accounting.md](accounting.md), "Xuất và in báo cáo".
