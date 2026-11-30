@@ -104,7 +104,7 @@ export interface LedgerPageInput {
   /**
    * The page by number, from 1. With `cursor` (the `nextCursor` of the page before) the page is one indexed statement; without,
    * the server finds the cursor of page `page` itself with one `OFFSET` on the ledger's key (docs/design/accounting-ui.md,
-   * "Phân trang báo cáo bằng số trang"), up to `LEDGER_SKIP_MAX` lines deep.
+   * "Phân trang báo cáo bằng số trang").
    */
   readonly page?: number | undefined;
   /** Leave the count out (`total` 0): the export reads page after page and needs none. */
@@ -114,8 +114,6 @@ export interface LedgerPageInput {
 
 /** How many lines the answer counts before it says "more than that" (`totalCapped`). */
 export const LEDGER_TOTAL_CAP = 5000;
-/** The deepest a page may start without a cursor: a page past it is `ACCOUNTING_REPORT_PAGE_TOO_DEEP`. */
-export const LEDGER_SKIP_MAX = 20_000;
 
 export interface Side {
   readonly debit: number;
@@ -1075,7 +1073,7 @@ const voucherKeyOf = (
 /**
  * The cursor that opens the page after the first `skip` rows: the key of row number `skip` (the last row of the page before),
  * found with one `OFFSET skip-1 LIMIT 1` on the key columns alone, in the order of the page. `null` when the report has no such
- * row; `ACCOUNTING_REPORT_PAGE_TOO_DEEP` past `LEDGER_SKIP_MAX`.
+ * row.
  */
 async function locate(
   plan: Plan,
@@ -1083,14 +1081,6 @@ async function locate(
   skip: number,
 ): Promise<string | null> {
   if (skip <= 0) return null;
-  if (skip > LEDGER_SKIP_MAX)
-    throw new ReportError(
-      'ACCOUNTING_REPORT_PAGE_TOO_DEEP',
-      'The page is too deep. Narrow the period or export the report.',
-      400,
-      'page',
-      { max: LEDGER_SKIP_MAX },
-    );
   if (plan.groupBy === 'voucher') {
     if (sort && !CONSOLIDATED_SORTS.includes(sort.by)) return null;
     const { query } = voucherQuery(plan, sort, true);
@@ -1153,14 +1143,6 @@ async function locateTwo(
   skip: number,
   limit: number,
 ): Promise<{ previous: string | null; page: string | null }> {
-  if (skip + limit > LEDGER_SKIP_MAX)
-    throw new ReportError(
-      'ACCOUNTING_REPORT_PAGE_TOO_DEEP',
-      'The page is too deep. Narrow the period or export the report.',
-      400,
-      'page',
-      { max: LEDGER_SKIP_MAX },
-    );
   const { query } = lineQuery(plan, sort, true);
   const rows = (await query.offset(skip - 1).limit(limit + 1)) as Record<
     string,

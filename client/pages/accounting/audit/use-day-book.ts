@@ -4,7 +4,7 @@ import { usePagedReport, type PagedReport } from '../reports/use-report.js';
 
 import type { DayBookPage, DayBookVoucher } from './audit-model.js';
 
-export interface DayBookRead extends Pick<PagedReport<never>, 'status' | 'failure' | 'retry' | 'stop'> {
+export interface DayBookRead extends Pick<PagedReport<never>, 'status' | 'failure' | 'retry'> {
   /** The vouchers of the page asked for. */
   readonly vouchers: readonly DayBookVoucher[];
   readonly total: DayBookPage['total'] | undefined;
@@ -32,7 +32,6 @@ export function useDayBook(
     status: read.status,
     ...(read.failure ? { failure: read.failure } : {}),
     retry: read.retry,
-    stop: read.stop,
     vouchers: data?.vouchers ?? [],
     total: data?.total,
     immutable,

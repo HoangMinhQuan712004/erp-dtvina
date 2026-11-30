@@ -267,13 +267,11 @@ export function BankReconciliationReportPage(): ReactElement {
       }
     >
       <ReportState
-        report={read}
-        empty={read.status === 'ready' && (page?.rows.length ?? 0) === 0}
-        emptyTitle={t('accountingBank.report.empty')}
-        summary={date}
-        onClearFilters={() => change({ date: null })}
-        waiting={account ? undefined : t('accountingBank.report.pick')}
-      >
+  report={read}
+  empty={read.status === 'ready' && (page?.rows.length ?? 0) === 0}
+  emptyTitle={t('accountingBank.report.empty')}
+  waiting={account ? undefined : t('accountingBank.report.pick')}
+>
         <DataTable
           tableId='accounting.reports.bankReconciliationStatement'
           columns={columns}

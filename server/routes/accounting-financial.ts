@@ -50,7 +50,6 @@ const errors = {
   '401': apiErrorResponse(401),
   '403': apiErrorResponse(403),
   '404': apiErrorResponse(404),
-  '413': apiErrorResponse(413),
 };
 const anyData = z.record(z.string(), z.unknown());
 const Id = z.object({ id }).strict();
@@ -157,11 +156,16 @@ function translate<T>(work: () => Promise<T>): Promise<T> {
   return work().catch((caught: unknown) => {
     if (caught instanceof ReportError)
       throw new ApiError({
-        status: caught.status === 404 ? 'NOT_FOUND' : 'INVALID_ARGUMENT',
+        status:
+          caught.status === 404
+            ? 'NOT_FOUND'
+            : caught.status === 409
+              ? 'FAILED_PRECONDITION'
+              : 'INVALID_ARGUMENT',
         reason: caught.reason,
         domain: DOMAIN,
         message: caught.message,
-        ...(caught.status === 413 ? { httpStatus: 413 } : {}),
+        ...(caught.status === 409 ? { httpStatus: 409 } : {}),
         ...(caught.field
           ? {
               fieldViolations: [
@@ -213,6 +217,9 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
     const userOf = (context: Context): string =>
       authzOf(context).identity.principal.id;
     const filtersOf = (body: FiltersBody): RunFilters => clean(body);
+    // `ignore_prepared_report` of `query_report.js:798`: a read that runs the report although it is a prepared one.
+    const ignorePrepared = (context: Context): boolean =>
+      context.req.query('ignorePrepared') === 'true';
     const nameOf = async (given: string): Promise<string> => {
       const found = await loadTemplate(
         await reportContext(connection()),
@@ -257,7 +264,7 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
         describeRoute({
           tags,
           summary,
-          description: `${description} A read: the body is the filters. More than the cap of ledger lines (\`FINANCIAL_STATEMENT_GL_ROWS_MAX\`) is 413 \`ACCOUNTING_REPORT_TOO_LARGE\` with \`background: true\` in the metadata: ask \`POST /accounting/financial/runs\` instead. Needs \`accounting.reports\` view.`,
+          description: `${description} A read: the body is the filters. Needs \`accounting.reports\` view.`,
           operationId: `run${report.charAt(0).toUpperCase()}${report.slice(1)}`,
           responses: { '200': dataResponse(anyData), ...errors },
         }),
@@ -266,7 +273,12 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
           await needs(context);
           const body = context.req.valid('json');
           const data = await translate(() =>
-            runs().compute(report, undefined, filtersOf(body)),
+            runs().read(
+              report,
+              undefined,
+              filtersOf(body),
+              ignorePrepared(context),
+            ),
           );
           return context.json({ data });
         },
@@ -306,7 +318,7 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'Run a report template (R4)',
         description:
-          'Runs a financial report template by id or name with the filters. 400 for a template that is not valid (`ACCOUNTING_REPORT_TEMPLATE_*`: a circle in the formulas, a repeated reference code, a source that is not registered), 400 `ACCOUNTING_REPORT_TEMPLATE_DIVIDE_BY_ZERO` naming the row, 404 for a template that does not exist, 413 past the cap on ledger lines.',
+          'Runs a financial report template by id or name with the filters. 400 for a template that is not valid (`ACCOUNTING_REPORT_TEMPLATE_*`: a circle in the formulas, a repeated reference code, a source that is not registered), 400 `ACCOUNTING_REPORT_TEMPLATE_DIVIDE_BY_ZERO` naming the row, 404 for a template that does not exist.',
         operationId: 'runFinancialStatement',
         responses: { '200': dataResponse(anyData), ...errors },
       }),
@@ -317,7 +329,12 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
         const name = await nameOf(body.template);
         await needs(context);
         const data = await translate(() =>
-          runs().compute('financialStatement', name, filtersOf(body.filters)),
+          runs().read(
+            'financialStatement',
+            name,
+            filtersOf(body.filters),
+            ignorePrepared(context),
+          ),
         );
         return context.json({ data });
       },
@@ -347,7 +364,12 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
         const name = statutoryTemplateName(report, body.method ?? 'indirect');
         await ensureSeeded();
         const data = await translate(() =>
-          runs().compute('financialStatement', name, filtersOf(body.filters)),
+          runs().read(
+            'financialStatement',
+            name,
+            filtersOf(body.filters),
+            ignorePrepared(context),
+          ),
         );
         return context.json({ data });
       },
@@ -532,8 +554,7 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
       describeRoute({
         tags,
         summary: 'Delete a run',
-        description:
-          'Needs `accounting.reports` view.',
+        description: 'Needs `accounting.reports` view.',
         operationId: 'deleteReportRun',
         responses: { '200': dataResponse(anyData), ...errors },
       }),

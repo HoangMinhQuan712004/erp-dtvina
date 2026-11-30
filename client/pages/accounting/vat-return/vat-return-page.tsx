@@ -229,13 +229,11 @@ function VatReturnScreen(): ReactElement {
     >
       <div data-slot='vat-body' className='flex min-w-0 flex-col gap-4'>
         <ReportState
-          report={read}
-          empty={false}
-          emptyTitle=''
-          summary=''
-          onClearFilters={screen.clear}
-          showing={Boolean(shown)}
-        >
+  report={read}
+  empty={false}
+  emptyTitle=''
+  showing={Boolean(shown)}
+>
           {shown ? (
             <>
               {warnings

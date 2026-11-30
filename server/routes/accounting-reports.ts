@@ -499,7 +499,6 @@ const errors = {
   '401': apiErrorResponse(401),
   '403': apiErrorResponse(403),
   '404': apiErrorResponse(404),
-  '413': apiErrorResponse(413),
   '500': apiErrorResponse(500),
 };
 const anyData = z.record(z.string(), z.unknown());
@@ -547,7 +546,6 @@ async function translate<T>(work: () => Promise<T>): Promise<T> {
         reason: caught.reason,
         domain: DOMAIN,
         message: caught.message,
-        ...(caught.status === 413 ? { httpStatus: 413 } : {}),
         ...(caught.field
           ? {
               fieldViolations: [
@@ -620,7 +618,7 @@ export const accountingReportRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'General ledger',
         description:
-          'The lines of `gl_entries` for a period, paged by number: `page` (from 1; with `cursor`, the `nextCursor` of the page before, it is one indexed statement, without it the server finds that cursor itself, up to 20 000 lines deep, else 400 `ACCOUNTING_REPORT_PAGE_TOO_DEEP`); `limit` 1 to 1 000 (200). The answer has `page`, `prevCursor`, `nextCursor`, `total` (counted up to 5 000) and `totalCapped`. `accounts` (a group means its branch), `partyType`, `parties`, `voucher` (id or number), `againstVoucher`, `costCenters` (a group means its branch), `groupBy` (`none`, `account`, `party`, `voucher`), `showCancelled`, `showOpeningEntries`, `showReversals` (default true; with the immutable ledger on, false leaves out the reversal lines of cancelled vouchers), `excludeClosing` (true leaves out the lines of period closing vouchers, in the period and before it), `sortBy` (`date`, `voucher`, `remarks`, `account`, `party`, `against`, `due`, `debit`, `credit`) with `sortDir` (`asc`, `desc`; the cursor keeps the sort, a voucher grouping sorts by `date`, `voucher`, `account`, `debit` or `credit` only). Each line carries `voucherType` and `voucherId`; the running balance restarts for each group and is right across pages, in the date order; under another sort every `balance` is 0 and the `sort` of the answer says so. `summary` is of the whole report, on every page. Needs `accounting.reports` view.',
+          'The lines of `gl_entries` for a period, paged by number: `page` (from 1; with `cursor`, the `nextCursor` of the page before, it is one indexed statement, without it the server finds that cursor itself); `limit` 1 to 1 000 (200). The answer has `page`, `prevCursor`, `nextCursor`, `total` (counted up to 5 000) and `totalCapped`. `accounts` (a group means its branch), `partyType`, `parties`, `voucher` (id or number), `againstVoucher`, `costCenters` (a group means its branch), `groupBy` (`none`, `account`, `party`, `voucher`), `showCancelled`, `showOpeningEntries`, `showReversals` (default true; with the immutable ledger on, false leaves out the reversal lines of cancelled vouchers), `excludeClosing` (true leaves out the lines of period closing vouchers, in the period and before it), `sortBy` (`date`, `voucher`, `remarks`, `account`, `party`, `against`, `due`, `debit`, `credit`) with `sortDir` (`asc`, `desc`; the cursor keeps the sort, a voucher grouping sorts by `date`, `voucher`, `account`, `debit` or `credit` only). Each line carries `voucherType` and `voucherId`; the running balance restarts for each group and is right across pages, in the date order; under another sort every `balance` is 0 and the `sort` of the answer says so. `summary` is of the whole report, on every page. Needs `accounting.reports` view.',
         operationId: 'getAccountingGeneralLedger',
         responses: { '200': dataResponse(anyData), ...errors },
       }),
@@ -692,7 +690,7 @@ export const accountingReportRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'Receivable or payable ageing',
         description:
-          'What is still owed on `reportDate`, by invoice (`mode=detail`, the default) or by party (`mode=summary`), in the ranges of the setting or `ranges` (upper bounds in days), by the due date, the posting date or the supplier invoice date (`ageingBasedOn`). `ageAsOn=today` ages from today. `page` and `limit` cut the rows (`groupBy=party` keeps a party whole on one page, a party larger than 1.5 times `limit` is cut and its head repeated); `slice` (`notDue` or the index of an age range) keeps only the rows with something in that range before the cut; `totals` and `sliceTotals` are those of the whole result, `total` is the rows in the range, `pageCount` the pages. More than 50 000 rows is 413 `ACCOUNTING_REPORT_TOO_LARGE`: narrow it or export it. Needs `accounting.reports` view.',
+          'What is still owed on `reportDate`, by invoice (`mode=detail`, the default) or by party (`mode=summary`), in the ranges of the setting or `ranges` (upper bounds in days), by the due date, the posting date or the supplier invoice date (`ageingBasedOn`). `ageAsOn=today` ages from today. `page` and `limit` cut the rows (`groupBy=party` keeps a party whole on one page, a party larger than 1.5 times `limit` is cut and its head repeated); `slice` (`notDue` or the index of an age range) keeps only the rows with something in that range before the cut; `totals` and `sliceTotals` are those of the whole result, `total` is the rows in the range, `pageCount` the pages. Needs `accounting.reports` view.',
         operationId: 'getAccountingAging',
         responses: { '200': dataResponse(anyData), ...errors },
       }),

@@ -46,12 +46,6 @@ export const errors = {
     'This page link is no longer valid. Open the report again.',
   ACCOUNTING_REPORT_FISCAL_YEAR_REQUIRED: 'Choose a fiscal year.',
   ACCOUNTING_REPORT_FISCAL_YEAR_NOT_FOUND: 'The fiscal year was not found.',
-  ACCOUNTING_REPORT_AGEING_RANGE:
-    'The ageing ranges must be days that grow, such as 30, 60, 90, 120.',
-  ACCOUNTING_REPORT_TOO_LARGE:
-    'The report has too many rows to show. Narrow the filters or export it to Excel.',
-  ACCOUNTING_REPORT_PAGE_TOO_DEEP:
-    'This page is too deep to open directly. Narrow the filters by date or account, or export it to Excel.',
 };
 
 export const permissions = {

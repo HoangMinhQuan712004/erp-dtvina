@@ -10,10 +10,8 @@ import { numberOf, precisionOf } from '../posting-math.js';
 import { parseAgeingRange } from '../settings.js';
 import { cachedResult } from './result-cache.js';
 import {
-  AGING_ROWS_MAX,
   GL,
   PLE,
-  ReportError,
   addDays,
   costCentersWithChildren,
   dateOf,
@@ -41,7 +39,7 @@ import { companyToday } from '../company-today.js';
  * Scale: the vouchers that still have something outstanding are found by one grouped statement on the ledger (`HAVING` the net
  * is not zero), and only the lines of those vouchers are read, grouped by voucher and by the voucher they are against. A ledger
  * with millions of settled lines costs the grouped read of the index, not a pass over every voucher in memory. What the API
- * returns is cut from the sorted result; a report over `AGING_ROWS_MAX` open vouchers must be exported.
+ * returns is cut into pages from the sorted result; there is no cap on the rows (ERPNext shows them all).
  */
 export type AccountType = 'receivable' | 'payable';
 export type AgeingBasis = 'dueDate' | 'postingDate' | 'supplierInvoiceDate';
@@ -575,14 +573,6 @@ export async function agingDetail(
 ): Promise<AgingDetail> {
   const plan = await settle(ctx, filters);
   const rows = await detailRows(plan, true, page.unlimited === true);
-  if (!page.unlimited && rows.length > AGING_ROWS_MAX)
-    throw new ReportError(
-      'ACCOUNTING_REPORT_TOO_LARGE',
-      'The report has too many rows to show. Narrow the filters or export it.',
-      413,
-      undefined,
-      { rows: rows.length, max: AGING_ROWS_MAX },
-    );
   const ordered =
     page.groupBy === 'party'
       ? [...rows].sort(
@@ -1022,14 +1012,6 @@ export async function agingSummary(
 ): Promise<AgingSummary> {
   const plan = await settle(ctx, filters);
   const detail = await detailRows(plan, false, page.unlimited === true);
-  if (!page.unlimited && detail.length > AGING_ROWS_MAX)
-    throw new ReportError(
-      'ACCOUNTING_REPORT_TOO_LARGE',
-      'The report has too many rows to show. Narrow the filters or export it.',
-      413,
-      undefined,
-      { rows: detail.length, max: AGING_ROWS_MAX },
-    );
   const parties = new Map<string, AgingSummaryRow & { buckets: number[] }>();
   const advance = new Map<string, number>();
   for (const row of detail) {

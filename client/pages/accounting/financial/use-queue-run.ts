@@ -62,6 +62,15 @@ export function useQueueRun(request: RunRequest): {
     key.current = null;
     setState({ busy: false, queued: false });
   };
-  return { queue, busy: state.busy, queued: state.queued, failure: state.failure, reset };
+  return {
+    queue,
+    busy: state.busy,
+    queued: state.queued,
+    failure: state.failure,
+    reset,
+  };
 }
 
+/** The read was refused because the report is a prepared report (`ACCOUNTING_REPORT_PREPARED`, 409). */
+export const isPrepared = (failure: ReportFailure | undefined): boolean =>
+  failure?.reason === 'ACCOUNTING_REPORT_PREPARED';

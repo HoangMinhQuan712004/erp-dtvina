@@ -33,7 +33,6 @@ import {
   type PeriodFilters,
 } from './periods.js';
 import {
-  guardRows,
   readBalances,
   reportSettings,
   type Bucket,
@@ -60,8 +59,6 @@ export interface StatementFilters extends PeriodFilters, DimensionFilters, Finan
   readonly selectedView?: 'report' | 'growth' | 'margin' | undefined;
   /** Cash flow: the opening and the closing cash under the net change. */
   readonly showOpeningAndClosingBalance?: boolean | undefined;
-  /** A run in the background: past the cap on ledger lines it reads them all instead of refusing with 413. */
-  readonly background?: boolean | undefined;
 }
 
 export interface Column {
@@ -489,11 +486,6 @@ export async function balanceSheet(
     from: null,
     to: addDaysText(first.yearStart, -1),
   });
-  await guardRows(
-    ctx,
-    { from: null, to: periods[periods.length - 1].to },
-    filters.background === true,
-  );
   const read = await readBalances(ctx, {
     buckets,
     rootTypes: ['asset', 'liability', 'equity'],
@@ -674,11 +666,6 @@ async function readProfit(
       : period.from,
     to: period.to,
   }));
-  await guardRows(
-    scope.ctx,
-    { from: periods[0].yearStart, to: periods[periods.length - 1].to },
-    filters.background === true,
-  );
   const read = await readBalances(scope.ctx, {
     buckets,
     rootTypes: ['income', 'expense'],

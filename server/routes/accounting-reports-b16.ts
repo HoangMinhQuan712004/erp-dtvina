@@ -55,7 +55,6 @@ const errors = {
   '401': apiErrorResponse(401),
   '403': apiErrorResponse(403),
   '404': apiErrorResponse(404),
-  '413': apiErrorResponse(413),
 };
 const anyData = z.record(z.string(), z.unknown());
 
@@ -158,7 +157,6 @@ function translate<T>(work: () => Promise<T>): Promise<T> {
         reason: caught.reason,
         domain: DOMAIN,
         message: caught.message,
-        ...(caught.status === 413 ? { httpStatus: 413 } : {}),
         ...(caught.field
           ? {
               fieldViolations: [
@@ -264,7 +262,7 @@ export const accountingReportsB16Routes: AppApiRouteContribution<Application> =
     read(
       'voucherBalance',
       'Vouchers that do not balance (R10)',
-      'ERPNext `voucher_wise_balance`: vouchers whose debit and credit differ by more than half the smallest money unit. At most 10,000 rows (413 past it).',
+      'ERPNext `voucher_wise_balance`: vouchers whose debit and credit differ by more than half the smallest money unit.',
       'runVoucherBalance',
       BalanceBody,
       async (body) => voucherBalance(await context(), clean(body)),
@@ -272,7 +270,7 @@ export const accountingReportsB16Routes: AppApiRouteContribution<Application> =
     read(
       'invalidEntries',
       'Invalid ledger entries (R10)',
-      'ERPNext `invalid_ledger_entries`: general and payment ledger lines in force whose voucher is cancelled or does not exist (`reason`). An immutable ledger leaves out a cancelled voucher whose original and reversal lines net to zero. At most 10,000 rows (413 past it).',
+      'ERPNext `invalid_ledger_entries`: general and payment ledger lines in force whose voucher is cancelled or does not exist (`reason`). An immutable ledger leaves out a cancelled voucher whose original and reversal lines net to zero.',
       'runInvalidEntries',
       InvalidBody,
       async (body) => {

@@ -50,6 +50,21 @@ export const RUN_REPORTS = [
 ] as const;
 export type RunReport = (typeof RUN_REPORTS)[number];
 
+/** Frappe turns a report into a prepared report once one run takes this long (`threshold = 15` seconds, `report.py:243`). */
+// The environment shortens it for the test that exercises the switch.
+export const preparedAfterMs = (): number =>
+  (process.env.NODE_ENV === 'test' &&
+    Number(process.env.PREPARED_REPORT_AFTER_MS)) ||
+  15_000;
+/** The key of a report in `accounting_prepared_reports`: the statement, and for a template its name. */
+export const preparedKey = (
+  report: RunReport,
+  template: string | undefined,
+): string =>
+  report === 'financialStatement' && template
+    ? `${report}:${template}`
+    : report;
+
 /** A run in `running` for longer than this is taken to be that of a dead process and is made again. */
 export const RUN_TIMEOUT_MS = 15 * 60 * 1000;
 /** Runs are kept thirty days (`PreparedReport.clear_old_logs(days=30)`). */
@@ -116,6 +131,63 @@ export class ReportRunService {
 
   private async context(): Promise<ReportContext> {
     return reportContext(this.connection());
+  }
+
+  /**
+   * Reads a report for a screen as `execute_script_report` does (`frappe/core/doctype/report/report.py`): a report whose run lasts
+   * longer than `preparedAfterMs()` becomes a prepared report (`enable_prepared_report`) unless its `disableAutomation` is on, and
+   * a prepared report is no longer run on a read: the screen says "This is a background report" and the person generates one
+   * (`query_report.py:330`, `ignore_prepared_report` lets a read through). The sweep calls `compute` and is never held back.
+   */
+  async read(
+    report: RunReport,
+    template: string | undefined,
+    filters: RunFilters,
+    ignorePrepared = false,
+  ): Promise<RunResult> {
+    const key = preparedKey(report, template);
+    const knex = await this.knex();
+    const flag = (await knex('accounting_prepared_reports')
+      .where('id', key)
+      .first()) as
+      { prepared: boolean; disable_automation: boolean } | undefined;
+    if (flag?.prepared && !ignorePrepared)
+      throw new ReportError(
+        'ACCOUNTING_REPORT_PREPARED',
+        'This is a background report. Set the filters and generate a new one.',
+        409,
+        undefined,
+        { report, ...(template ? { template } : {}) },
+      );
+    const watcher =
+      flag?.prepared || flag?.disable_automation
+        ? undefined
+        : setTimeout(() => {
+            void this.enablePrepared(key).catch(() => undefined);
+          }, preparedAfterMs());
+    try {
+      return await this.compute(report, template, filters);
+    } finally {
+      if (watcher) clearTimeout(watcher);
+    }
+  }
+
+  /** `enable_prepared_report`: the report is a prepared report from now on. */
+  async enablePrepared(key: string): Promise<void> {
+    const knex = await this.knex();
+    const changed = await knex('accounting_prepared_reports')
+      .where('id', key)
+      .update({ prepared: true, updated_at: new Date() });
+    if (!changed)
+      await knex('accounting_prepared_reports')
+        .insert({
+          id: key,
+          prepared: true,
+          disable_automation: false,
+          updated_at: new Date(),
+        })
+        .onConflict('id')
+        .merge({ prepared: true, updated_at: new Date() });
   }
 
   /** Runs a report now. The caller has checked who may. */
@@ -302,7 +374,6 @@ export class ReportRunService {
     try {
       const result = await this.compute(run.report, run.parameters.template, {
         ...run.parameters.filters,
-        background: true,
       });
       const packed = gzipSync(
         Buffer.from(JSON.stringify(result), 'utf8'),
@@ -355,9 +426,7 @@ export class ReportRunService {
   }
 
   /** The stored result (Frappe's `get_prepared_data`). */
-  async result(
-    id: string,
-  ): Promise<{ run: RunRow; result: RunResult | null }> {
+  async result(id: string): Promise<{ run: RunRow; result: RunResult | null }> {
     const knex = await this.knex();
     const row = (
       await rowsOf(knex('accounting_report_runs').where('id', id).limit(1))

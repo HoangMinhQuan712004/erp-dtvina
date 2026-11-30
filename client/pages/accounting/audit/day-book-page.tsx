@@ -406,15 +406,11 @@ export function DayBookPage(): ReactElement {
     >
       <div className='flex min-w-0 flex-col gap-3'>
         <ReportState
-          report={read}
-          showing={read.vouchers.length > 0}
-          empty={read.status === 'ready' && read.vouchers.length === 0}
-          emptyTitle={t('auditBooks.dayBook.emptyTitle')}
-          summary={t('auditBooks.dayBook.emptyText', {
-            range: `${format.date(filters.from)} – ${format.date(filters.to)}`,
-          })}
-          onClearFilters={clear}
-        >
+  report={read}
+  showing={read.vouchers.length > 0}
+  empty={read.status === 'ready' && read.vouchers.length === 0}
+  emptyTitle={t('auditBooks.dayBook.emptyTitle')}
+>
           <DayBookTable
             vouchers={read.vouchers}
             count={total?.vouchers ?? read.vouchers.length}

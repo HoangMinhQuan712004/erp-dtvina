@@ -943,7 +943,7 @@ test('balances by dimension and profitability: the figures of the spec examples,
     filters: { ...FISCAL, periodicity: 'yearly' },
   });
   expect(b02.status).toBe(200);
-  // More than 12 values and none chosen is refused.
+  // More than 12 values: each is a column, there is no cap (ERPNext has none).
   for (let at = 0; at < 13; at += 1)
     await voucher(w, d(9, 8), 'journalEntry', [
       ['111', 1, 0, null, `Q${at}`],
@@ -953,10 +953,8 @@ test('balances by dimension and profitability: the figures of the spec examples,
     ...range,
     dimension: 'project',
   });
-  expect(many.status).toBe(400);
-  expect(many.body.error?.reason).toBe(
-    'ACCOUNTING_REPORT_TOO_MANY_DIMENSION_VALUES',
-  );
+  expect(many.status).toBe(200);
+  expect(many.body.data.columns.length).toBeGreaterThan(12);
 });
 
 test('the summary of the parties: opening, debit, credit and closing; a party with nothing is hidden', async ({

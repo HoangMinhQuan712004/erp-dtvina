@@ -298,14 +298,12 @@ export function AssetBalancesPage(): ReactElement {
       }
     >
       <ReportState
-        report={read}
-        showing={Boolean(result)}
-        waiting={waiting ? t('assetReports.common.waiting') : undefined}
-        empty={read.status === 'ready' && (result?.rows.length ?? 0) === 0}
-        emptyTitle={t('assetReports.balances.emptyTitle')}
-        summary={t('assetReports.balances.emptyText')}
-        onClearFilters={url.clear}
-      >
+  report={read}
+  showing={Boolean(result)}
+  waiting={waiting ? t('assetReports.common.waiting') : undefined}
+  empty={read.status === 'ready' && (result?.rows.length ?? 0) === 0}
+  emptyTitle={t('assetReports.balances.emptyTitle')}
+>
         {result ? (
           <ReportTable
             tableId={`accounting.reports.assetBalances.${group}`}

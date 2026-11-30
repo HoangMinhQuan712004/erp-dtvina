@@ -704,19 +704,11 @@ function TaxStatementScreen(): ReactElement {
     >
       <div data-slot='tax-body' className='flex min-w-0 flex-col gap-4'>
         <ReportState
-          report={read}
-          showing={read.pages.length > 0}
-          empty={empty}
-          emptyTitle={t('accountingReports.tax.emptyTitle')}
-          summary={t(
-            filters.kind === 'sales'
-              ? 'accountingReports.tax.emptyTextSales'
-              : 'accountingReports.tax.emptyTextPurchase',
-            { range },
-          )}
-          onClearFilters={screen.clear}
-          onExport={exporter.start}
-        >
+  report={read}
+  showing={read.pages.length > 0}
+  empty={empty}
+  emptyTitle={t('accountingReports.tax.emptyTitle')}
+>
           {first ? (
             <>
               <Summary total={first.total} format={format} />

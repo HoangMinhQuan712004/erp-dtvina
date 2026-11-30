@@ -23,10 +23,8 @@ export const PLE = 'payment_ledger_entries';
 /** The most rows one API answer holds, and what a report that cannot be cut into pages refuses past (the Excel export has no cap). */
 export const PAGE_DEFAULT = 200;
 export const PAGE_MAX = 1000;
-export const AGING_ROWS_MAX = 50_000;
-export const STATEMENT_ROWS_MAX = 100_000;
 
-export type ReportStatus = 400 | 404 | 413;
+export type ReportStatus = 400 | 404 | 409;
 
 /** A refusal of a report: the reason is a key of `accounting.errors.*` in the three locales. */
 export class ReportError extends Error {

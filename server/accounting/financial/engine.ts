@@ -17,7 +17,6 @@ import {
   yearAt,
   type PeriodFilters,
 } from './periods.js';
-import { guardRows } from './read-balances.js';
 import {
   loadCategories,
   RunEnv,
@@ -315,16 +314,6 @@ async function core(
     );
   const scope = await statementContext(ctx, filters);
   const columns = buildColumns(template, filters, scope);
-  // The guard counts the ledger while the statements of the run are started (a 413 stops the run after they have been asked).
-  const rowsGuard = guardRows(
-    ctx,
-    {
-      from: null,
-      to: columns.reduce((m, c) => (c.to > m ? c.to : m), columns[0].to),
-    },
-    filters.background === true,
-  );
-  rowsGuard.catch(() => undefined);
   const categories = await loadCategories(ctx, scope.accounts);
   const env: RunEnv = new RunEnv(
     ctx,
@@ -454,7 +443,6 @@ async function core(
     env.balances('closing', 'dropExceptHeads', [main]).catch(() => undefined);
     env.balances('movement', 'drop', [main]).catch(() => undefined);
   }
-  await rowsGuard;
   for (const { row, source, params } of calls) {
     const answer = await source.compute(env, params);
     const values: Record<string, number> = {};

@@ -468,29 +468,6 @@ describe('the receivable ageing screen', () => {
       expect(where).toContain('reportDate=2026-11-20');
     });
   });
-
-  it('says to narrow the filters or export when the report is too large (413)', async () => {
-    aging = () =>
-      Response.json(
-        {
-          error: {
-            reason: 'ACCOUNTING_REPORT_TOO_LARGE',
-            message: 'Too large',
-            metadata: { rows: 90000, max: 50000 },
-          },
-        },
-        { status: 413 },
-      );
-    await renderScreen('/accounting/reports/aging-receivable');
-    const title = await screen.findByText(
-      enUS.accountingReports.states.tooLargeTitle,
-    );
-    const box = title.closest('[data-slot=report-too-large]') as HTMLElement;
-    expect(box).toHaveTextContent('90,000');
-    expect(
-      within(box).getByRole('button', { name: enUS.accountingReports.export }),
-    ).toBeInTheDocument();
-  });
 });
 
 // ---- The tax statement screen ----

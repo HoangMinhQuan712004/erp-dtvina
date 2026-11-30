@@ -1,8 +1,6 @@
 /** B16 part 2 wording (screens): the 01/GTGT VAT return, day book, ledger check, balance by dimension, profitability, ratios, party summary. */
 
 export const errors = {
-  ACCOUNTING_REPORT_TOO_MANY_DIMENSION_VALUES:
-    'This dimension has too many values to lay out as columns. Choose at most 12.',
   ACCOUNTING_VAT_RETURN_BAD_ENTRY:
     'A typed cell is not valid. A number must be 0 or more; [40b] may not exceed [40a], nor [42] exceed [41].',
   ACCOUNTING_VAT_RETURN_PERIOD: 'The filing period is not valid.',
@@ -183,10 +181,6 @@ export const analysis = {
     title: 'Balance by dimension',
     emptyTitle: 'No figures',
     emptyText: 'This fiscal year has no activity by the dimension chosen.',
-    tooMany: {
-      title: 'Too many values for columns',
-      text: 'There are {{count}} {{name}}, at most {{max}}. Choose fewer in Dimension values.',
-    },
   },
   profitability: {
     menu: 'Profitability',

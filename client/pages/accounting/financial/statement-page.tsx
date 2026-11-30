@@ -38,7 +38,8 @@ import {
   type TemplateResult,
 } from './model.js';
 import { Tt99Table } from './tt99-view.js';
-import { TooLargeBox } from './run-queue.js';
+import { PreparedBox } from './prepared-box.js';
+import { isPrepared } from './use-queue-run.js';
 import { StatementChart } from './statement-chart.js';
 import { StatementTable, type StatementLink } from './statement-table.js';
 import { useFinancialRead, useFiscalYears } from './use-financial.js';
@@ -191,10 +192,9 @@ function StatementScreen({
         : { report: kind, filters: body },
     [kind, body, templateId, templated, filters],
   );
-  const [boxOpen, setBoxOpen] = useState(true);
 
   const failure = read.status === 'error' ? read.failure : undefined;
-  const tooLarge = failure?.status === 413;
+  const prepared = isPrepared(failure);
   const empty =
     read.status === 'ready' &&
     ((templateId ? templated?.rows.length : result?.rows.length) ?? 0) === 0;
@@ -265,24 +265,24 @@ function StatementScreen({
           ...(kind === 'grossNet'
             ? {}
             : {
-              template: {
-                target: {
-                  kind: 'report',
-                  report: kind,
-                  filters: body,
-                  fileName: kind,
-                  title: t(`financial.${kind}.title`),
-                  labels: {
-                    rowLabel: Object.fromEntries(
-                      (result?.rows ?? [])
-                        .filter((row) => row.kind !== 'account')
-                        .map((row) => [row.label, rowTitle(row, kind, t)]),
-                    ),
+                template: {
+                  target: {
+                    kind: 'report',
+                    report: kind,
+                    filters: body,
+                    fileName: kind,
+                    title: t(`financial.${kind}.title`),
+                    labels: {
+                      rowLabel: Object.fromEntries(
+                        (result?.rows ?? [])
+                          .filter((row) => row.kind !== 'account')
+                          .map((row) => [row.label, rowTitle(row, kind, t)]),
+                      ),
+                    },
                   },
+                  title: t(`financial.${kind}.title`),
                 },
-                title: t(`financial.${kind}.title`),
-              },
-            }),
+              }),
         },
   );
   return (
@@ -326,20 +326,13 @@ function StatementScreen({
             </AlertDescription>
           </Alert>
         ) : null}
-        {tooLarge && failure ? (
-          <TooLargeBox
-            failure={failure}
-            request={request}
-            open={boxOpen}
-            onClose={() => setBoxOpen(false)}
-          />
+        {prepared ? (
+          <PreparedBox request={request} />
         ) : (
           <ReportState
             report={read}
             empty={empty}
             emptyTitle={t('financial.states.emptyTitle')}
-            summary={t('financial.states.emptyText')}
-            onClearFilters={clear}
             showing={Boolean(result || templated)}
           >
             <div className='flex min-w-0 flex-col gap-4'>

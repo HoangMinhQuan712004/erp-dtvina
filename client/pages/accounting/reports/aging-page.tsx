@@ -85,16 +85,11 @@ function AgingScreen({ kind }: { readonly kind: AgingKind }): ReactElement {
     >
       <div data-slot='aging-body' className='flex min-w-0 flex-col gap-4'>
         <ReportState
-          report={read}
-          showing={read.pages.length > 0}
-          empty={empty}
-          emptyTitle={t('accountingReports.aging.emptyTitle')}
-          summary={t('accountingReports.aging.emptyText', {
-            date: format.date(filters.reportDate),
-          })}
-          onClearFilters={screen.clear}
-          onExport={exporter.start}
-        >
+  report={read}
+  showing={read.pages.length > 0}
+  empty={empty}
+  emptyTitle={t('accountingReports.aging.emptyTitle')}
+>
           {first ? (
             <AgeTabs
               title={t('accountingReports.aging.barTitle')}

@@ -1,32 +1,24 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import {
-  AlertTriangleIcon,
-  BookOpenTextIcon,
-  FileSpreadsheetIcon,
-  RefreshCwIcon,
-} from 'lucide-react';
-import {
-  useEffect,
-  useState,
-  type ComponentType,
-  type ReactElement,
-  type ReactNode,
-} from 'react';
+import { AlertTriangleIcon, BookOpenTextIcon } from 'lucide-react';
+import type { ComponentType, ReactElement, ReactNode } from 'react';
 
-import { EmptyState } from '#components/empty-state';
+import { IconTile } from '#components/icon-tile';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
-import { Button } from '#components/ui/button';
+import { Empty, EmptyHeader, EmptyTitle } from '#components/ui/empty';
 import { Skeleton } from '#components/ui/skeleton';
 
-import type { ReportFailure, ReportRead } from '../../pages/accounting/reports/use-report.js';
+import type {
+  ReportFailure,
+  ReportRead,
+} from '../../pages/accounting/reports/use-report.js';
 
 /**
  * The frame every accounting report screen stands in (docs/design/accounting-ui.md section 8, "Khung chung"): the
  * header with "Xuất Excel", the filter bar the
- * page brings, and the states of the result: reading, taking long (with a way to stop), stopped, too large (413),
- * refused, failed, empty. The filters live on the URL, so a screen reads them from there and this frame only draws.
+ * page brings, and the states of the result as `query_report.js` has them: loading, failed, nothing to show. The filters live
+ * on the URL, so a screen reads them from there and this frame only draws.
  */
 
 export function ReportPage({
@@ -85,41 +77,16 @@ export function ReportSkeleton({
   );
 }
 
-/** How long a read may take before the screen says it is still working and offers to stop it. */
-const SLOW_AFTER_MS = 2000;
-
+/**
+ * The failure of a read. ERPNext (`query_report.js`) draws no state of its own for a refused or failed run: the server's
+ * message is a dialog (`frappe.msgprint`) and the screen keeps what it had. Here the message sits in the result area.
+ */
 function Failure({
   failure,
-  onRetry,
-  onExport,
 }: {
   readonly failure: ReportFailure;
-  readonly onRetry: () => void;
-  readonly onExport?: () => void;
 }): ReactElement {
-  const { t, i18n } = useTranslation();
-  const number = new Intl.NumberFormat(i18n.language);
-  if (failure.status === 413)
-    return (
-      <Alert data-slot='report-too-large'>
-        <AlertTriangleIcon aria-hidden />
-        <AlertTitle>{t('accountingReports.states.tooLargeTitle')}</AlertTitle>
-        <AlertDescription className='flex flex-col items-start gap-3'>
-          <span>
-            {t('accountingReports.states.tooLarge', {
-              rows: number.format(Number(failure.metadata.rows ?? 0)),
-              max: number.format(Number(failure.metadata.max ?? 0)),
-            })}
-          </span>
-          {onExport ? (
-            <Button type='button' variant='secondary' onClick={onExport}>
-              <FileSpreadsheetIcon aria-hidden />
-              {t('accountingReports.export')}
-            </Button>
-          ) : null}
-        </AlertDescription>
-      </Alert>
-    );
+  const { t } = useTranslation();
   if (failure.status === 403)
     return (
       <Alert variant='destructive' data-slot='report-forbidden'>
@@ -135,35 +102,26 @@ function Failure({
     <Alert variant='destructive' data-slot='report-failed'>
       <AlertTriangleIcon aria-hidden />
       <AlertTitle>{t('accountingReports.states.failedTitle')}</AlertTitle>
-      <AlertDescription className='flex flex-col items-start gap-3'>
-        <span>
-          {network
-            ? t('accountingReports.states.network')
-            : t(`accounting.errors.${failure.reason}`, {
-                defaultValue:
-                  failure.message || t('accountingReports.states.failed'),
-              })}
-        </span>
-        <Button type='button' variant='secondary' onClick={onRetry}>
-          <RefreshCwIcon aria-hidden />
-          {t('accountingReports.states.retry')}
-        </Button>
+      <AlertDescription>
+        {network
+          ? t('accountingReports.states.network')
+          : t(`accounting.errors.${failure.reason}`, {
+              defaultValue:
+                failure.message || t('accountingReports.states.failed'),
+            })}
       </AlertDescription>
     </Alert>
   );
 }
 
 /**
- * The result area: draws the state of `report` and, once it is ready and has something to show, `children`. `empty`
- * says the report is ready but holds nothing; `summary` names the filters on, so the empty text says what was asked.
+ * The result area (`query_report.js`): "Loading..." while the run is read, the failure when it is refused or fails, "Nothing to
+ * show" (`get_no_result_message`) when it returns no rows, else `children`. `empty` says the report is ready but holds nothing.
  */
 export function ReportState({
   report,
   empty,
   emptyTitle,
-  summary,
-  onClearFilters,
-  onExport,
   waiting,
   showing = false,
   children,
@@ -176,18 +134,16 @@ export function ReportState({
   readonly showing?: boolean;
   readonly empty: boolean;
   readonly emptyTitle: string;
-  readonly summary: string;
-  readonly onClearFilters: () => void;
-  readonly onExport?: () => void;
   /** The screen cannot run yet because a choice is missing; says which. */
   readonly waiting?: ReactNode;
   readonly children: ReactNode;
 }): ReactElement {
-  const { t } = useTranslation();
-  const slow = useSlow(report.status === 'loading');
   if (waiting)
     return (
-      <p data-slot='report-waiting' className='py-10 text-center text-sm text-muted-foreground'>
+      <p
+        data-slot='report-waiting'
+        className='py-10 text-center text-sm text-muted-foreground'
+      >
         {waiting}
       </p>
     );
@@ -204,75 +160,28 @@ export function ReportState({
   switch (report.status) {
     case 'loading':
     case 'idle':
-      return (
-        <div className='flex flex-col gap-3'>
-          {slow ? (
-            <div
-              data-slot='report-slow'
-              role='status'
-              className='flex flex-wrap items-center gap-3 text-sm text-muted-foreground'
-            >
-              <span>{t('accountingReports.states.working')}</span>
-              <Button type='button' variant='secondary' size='sm' onClick={report.stop}>
-                {t('accountingReports.states.stop')}
-              </Button>
-            </div>
-          ) : null}
-          <ReportSkeleton />
-        </div>
-      );
-    case 'stopped':
-      return (
-        <Alert data-slot='report-stopped'>
-          <AlertTriangleIcon aria-hidden />
-          <AlertTitle>{t('accountingReports.states.stoppedTitle')}</AlertTitle>
-          <AlertDescription className='flex flex-col items-start gap-3'>
-            <span>{t('accountingReports.states.stopped')}</span>
-            <Button type='button' variant='secondary' onClick={report.retry}>
-              <RefreshCwIcon aria-hidden />
-              {t('accountingReports.states.again')}
-            </Button>
-          </AlertDescription>
-        </Alert>
-      );
+      return <ReportSkeleton />;
     case 'error':
       return report.failure ? (
-        <Failure
-          failure={report.failure}
-          onRetry={report.retry}
-          {...(onExport ? { onExport } : {})}
-        />
+        <Failure failure={report.failure} />
       ) : (
         <ReportSkeleton />
       );
     case 'ready':
       return empty ? (
-        <EmptyState
-          variant='filtered'
-          icon={BookOpenTextIcon}
-          tone='green'
-          title={emptyTitle}
-          description={summary}
-          onClearFilters={onClearFilters}
-          actionLabel={t('accountingReports.states.clearFilters')}
-        />
+        <Empty
+          data-slot='report-empty'
+          className='gap-5 rounded-none border-0 px-4 py-10'
+        >
+          <EmptyHeader className='gap-3'>
+            <IconTile icon={BookOpenTextIcon} tone='green' size={48} />
+            <EmptyTitle className='text-base font-semibold'>
+              {emptyTitle}
+            </EmptyTitle>
+          </EmptyHeader>
+        </Empty>
       ) : (
         <>{children}</>
       );
   }
 }
-
-/** True once a read has gone on for `SLOW_AFTER_MS`. */
-function useSlow(loading: boolean): boolean {
-  const [slow, setSlow] = useState(false);
-  useEffect(() => {
-    if (!loading) return;
-    const timer = setTimeout(() => setSlow(true), SLOW_AFTER_MS);
-    return () => {
-      clearTimeout(timer);
-      setSlow(false);
-    };
-  }, [loading]);
-  return slow && loading;
-}
-

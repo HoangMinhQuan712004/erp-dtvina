@@ -103,8 +103,6 @@ export function DimensionBalancePage(): ReactElement {
   );
   const book = useAnalysisBook(url, read.failure?.reason, false);
   const result = read.data;
-  const tooMany =
-    read.failure?.reason === 'ACCOUNTING_REPORT_TOO_MANY_DIMENSION_VALUES';
   const raw = dimension.startsWith('dimension');
 
   const columns = useMemo<ReportColumn<Row>[]>(() => {
@@ -192,14 +190,6 @@ export function DimensionBalancePage(): ReactElement {
         />
       ) : null,
       on: values.length > 0,
-      // The server refuses more than 12 values: the refusal is said at the filter that holds them, once.
-      error: tooMany
-        ? t('analysis.dimensionBalance.tooMany.text', {
-            count: Number(read.failure?.metadata.values ?? 0),
-            max: Number(read.failure?.metadata.max ?? 12),
-            name: chosen?.label.toLocaleLowerCase() ?? '',
-          })
-        : undefined,
       chips: chosen ? (
         <ChipList
           label={t('analysis.filters.values')}
@@ -292,30 +282,25 @@ export function DimensionBalancePage(): ReactElement {
       }
     >
       <div data-slot='analysis-body' className='flex min-w-0 flex-col gap-3'>
-        {tooMany ? null : (
-          <ReportState
-            report={read}
-            showing={Boolean(result)}
-            empty={read.status === 'ready' && (result?.rows.length ?? 0) === 0}
-            emptyTitle={t('analysis.dimensionBalance.emptyTitle')}
-            summary={t('analysis.dimensionBalance.emptyText')}
-            onClearFilters={url.clear}
-          >
-            {result ? (
-              <ReportTable
-                tableId='accounting.reports.dimensionBalance'
-                columns={columns}
-                rows={result.rows}
-                rowKey={(row) => row.account}
-                rowData={(row) => ({ account: row.accountNumber ?? '' })}
-                cardSkip={(row, column) =>
-                  column.key.startsWith('v:') &&
-                  !row.values[column.key.slice(2)]
-                }
-              />
-            ) : null}
-          </ReportState>
-        )}
+        <ReportState
+  report={read}
+  showing={Boolean(result)}
+  empty={read.status === 'ready' && (result?.rows.length ?? 0) === 0}
+  emptyTitle={t('analysis.dimensionBalance.emptyTitle')}
+>
+          {result ? (
+            <ReportTable
+              tableId='accounting.reports.dimensionBalance'
+              columns={columns}
+              rows={result.rows}
+              rowKey={(row) => row.account}
+              rowData={(row) => ({ account: row.accountNumber ?? '' })}
+              cardSkip={(row, column) =>
+                column.key.startsWith('v:') && !row.values[column.key.slice(2)]
+              }
+            />
+          ) : null}
+        </ReportState>
       </div>
       {exporter.dialog}
     </ReportPage>

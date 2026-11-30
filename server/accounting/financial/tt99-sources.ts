@@ -6,7 +6,6 @@ import { dateText } from '../records.js';
 import {
   GL,
   PLE,
-  ReportError,
   rowsOf,
   str,
   sumOf,
@@ -34,9 +33,6 @@ const categoryList = z.array(z.string().min(1)).min(1).max(40);
 const numberList = z.array(z.string().min(1)).max(40);
 
 const TERM_MONTHS = 12;
-const PARTY_ROWS_MAX = 50_000;
-const FLOW_ROWS_MAX = 500_000;
-const DETAILS_MAX = 500;
 
 const none = (env: RunEnv): Record<string, SourceValue> =>
   Object.fromEntries(env.columns.map((column) => [column.key, { value: 0 }]));
@@ -89,17 +85,10 @@ export const partyBalance: CustomSource<z.infer<typeof partyBalanceSchema>> = {
               .where('delinked', false)
               .whereIn('account', accounts)
               .where('posting_date', '<=', asAt)
-              .groupBy('party_type', 'party')
-              .limit(PARTY_ROWS_MAX + 1),
+              .groupBy('party_type', 'party'),
           );
         },
       );
-      if (rows.length > PARTY_ROWS_MAX)
-        throw new ReportError(
-          'ACCOUNTING_REPORT_TOO_LARGE',
-          'Too many parties for one answer.',
-          413,
-        );
       const wanted = params.side === 'debit' ? 1 : -1;
       const chosen = new Map<string, number>();
       for (const row of rows) {
@@ -141,17 +130,10 @@ export const partyBalance: CustomSource<z.infer<typeof partyBalanceSchema>> = {
                 )
                 .havingRaw(`ABS(SUM(${DEBIT_POSITIVE})) >= ?`, [
                   0.5 / 10 ** env.precision,
-                ])
-                .limit(PARTY_ROWS_MAX + 1),
+                ]),
             );
           },
         );
-        if (open.length > PARTY_ROWS_MAX)
-          throw new ReportError(
-            'ACCOUNTING_REPORT_TOO_LARGE',
-            'Too many open vouchers for one answer.',
-            413,
-          );
         longShare = new Map();
         for (const row of open) {
           const key = `${str(row.party_type)}\u0000${str(row.party)}`;
@@ -184,7 +166,7 @@ export const partyBalance: CustomSource<z.infer<typeof partyBalanceSchema>> = {
       details.sort((a, b) => b.amount - a.amount);
       out[column.key] = {
         value: env.round(total),
-        details: details.slice(0, DETAILS_MAX),
+        details: details,
       };
     }
     return out;
@@ -661,17 +643,8 @@ export const cashDirect: CustomSource<z.infer<typeof cashDirectSchema>> = {
               '))',
             [false, false, column.from, column.to, ...cashIds],
           )
-          .orderBy(['g.voucher_type', 'g.voucher_no'])
-          .limit(FLOW_ROWS_MAX + 1);
+          .orderBy(['g.voucher_type', 'g.voucher_no']);
         const lines = await rowsOf(query);
-        if (lines.length > FLOW_ROWS_MAX)
-          throw new ReportError(
-            'ACCOUNTING_REPORT_TOO_LARGE',
-            'Too many cash lines for one answer.',
-            413,
-            undefined,
-            { rows: lines.length, max: FLOW_ROWS_MAX, background: true },
-          );
         const byVoucher = new Map<string, typeof lines>();
         for (const line of lines) {
           const id = `${str(line.voucher_type)}\u0000${str(line.voucher_no)}`;
@@ -794,7 +767,7 @@ export const cashDirect: CustomSource<z.infer<typeof cashDirectSchema>> = {
       if (params.indicator === 'unclassified')
         out[column.key] = {
           value: env.round(one.unclassifiedTotal),
-          details: one.unclassified.slice(0, DETAILS_MAX),
+          details: one.unclassified,
         };
       else
         out[column.key] = {

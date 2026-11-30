@@ -369,21 +369,11 @@ export const messages = {
   },
   states: {
     loading: '正在加载报表',
-    working: '正在汇总数据，可能需要一些时间…',
-    stop: '停止',
-    stoppedTitle: '已停止',
-    stopped: '报表尚未运行完成，所以没有数据。准备好后可重新运行。',
-    again: '重新运行',
-    tooLargeTitle: '此报表太大，无法在屏幕上显示',
-    tooLarge:
-      '当前筛选条件有 {{rows}} 行，屏幕最多显示 {{max}} 行。请缩小筛选范围（更短的日期、选择往来单位或科目），或导出到 Excel：Excel 文件不限行数。',
     forbiddenTitle: '您无权查看会计报表',
     forbidden: '请让管理员为您的角色授予“会计报表”权限。',
     failedTitle: '报表未能运行',
     failed: '运行报表时出错，请重试。',
     network: '无法连接服务器。您的筛选条件已保留，请重试。',
-    retry: '重试',
-    clearFilters: '清除筛选',
   },
   empty: {
     title: '此范围内没有分录',

@@ -374,21 +374,11 @@ export const messages = {
   },
   states: {
     loading: 'Loading the report',
-    working: 'Summing up the figures, this can take a while…',
-    stop: 'Stop',
-    stoppedTitle: 'Stopped',
-    stopped: 'The report did not finish, so there are no figures. Run it again when you are ready.',
-    again: 'Run again',
-    tooLargeTitle: 'This report is too large to show on screen',
-    tooLarge:
-      'The current filters give {{rows}} lines and the screen shows at most {{max}}. Narrow the filters (a shorter range, a party or an account), or export to Excel: an Excel file has no limit on lines.',
     forbiddenTitle: 'You may not view the accounting reports',
     forbidden: 'Ask an administrator to give your role "Accounting reports".',
     failedTitle: 'The report did not run',
     failed: 'Something went wrong running the report. Try again.',
     network: 'Could not reach the server. Your filters are kept; try again.',
-    retry: 'Try again',
-    clearFilters: 'Clear filters',
   },
   empty: {
     title: 'No entries in this range',

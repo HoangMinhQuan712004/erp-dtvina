@@ -1,7 +1,6 @@
 /** B16 第二部分文案（界面）：01/GTGT 增值税申报表、日记账、账簿检查、按维度余额、盈利能力、财务比率、往来汇总。 */
 
 export const errors = {
-  ACCOUNTING_REPORT_TOO_MANY_DIMENSION_VALUES: '该维度的值太多，无法排成列。最多选择 12 个。',
   ACCOUNTING_VAT_RETURN_BAD_ENTRY: '有手工输入的单元格不合法。数字须不小于 0，[40b] 不得超过 [40a]，[42] 不得超过 [41]。',
   ACCOUNTING_VAT_RETURN_PERIOD: '申报期间不合法。',
   ACCOUNTING_VAT_RETURN_RATE_8: '有税率为 8% 的发票。',
@@ -167,10 +166,6 @@ export const analysis = {
     title: '按维度余额',
     emptyTitle: '没有数据',
     emptyText: '该会计年度在所选维度上没有发生额。',
-    tooMany: {
-      title: '值太多，无法排成列',
-      text: '有 {{count}} 个{{name}}，最多 {{max}} 个。请在“维度值”中减少选择。',
-    },
   },
   profitability: {
     menu: '盈利能力',

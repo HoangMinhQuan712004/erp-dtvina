@@ -1,8 +1,6 @@
 /** Từ ngữ B16 phần 2 (màn hình): tờ khai 01/GTGT, sổ nhật ký, kiểm sổ, số dư theo chiều, khả năng sinh lời, chỉ số tài chính, tổng hợp công nợ. */
 
 export const errors = {
-  ACCOUNTING_REPORT_TOO_MANY_DIMENSION_VALUES:
-    'Chiều này có quá nhiều giá trị để xếp thành cột. Hãy chọn tối đa 12 giá trị.',
   ACCOUNTING_VAT_RETURN_BAD_ENTRY: 'Một ô nhập tay không hợp lệ. Số phải từ 0 trở lên, [40b] không quá [40a], [42] không quá [41].',
   ACCOUNTING_VAT_RETURN_PERIOD: 'Kỳ khai không hợp lệ.',
   ACCOUNTING_VAT_RETURN_RATE_8: 'Có hoá đơn thuế suất 8%.',
@@ -182,10 +180,6 @@ export const analysis = {
     title: 'Số dư theo chiều',
     emptyTitle: 'Chưa có số liệu',
     emptyText: 'Năm tài chính này chưa có phát sinh theo chiều đã chọn.',
-    tooMany: {
-      title: 'Quá nhiều giá trị để xếp cột',
-      text: 'Có {{count}} {{name}}, tối đa {{max}}. Hãy chọn bớt trong ô Giá trị chiều.',
-    },
   },
   profitability: {
     menu: 'Khả năng sinh lời',

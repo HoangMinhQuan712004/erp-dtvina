@@ -313,13 +313,11 @@ export function AssetDepreciationLedgerPage(): ReactElement {
       }
     >
       <ReportState
-        report={read}
-        showing={Boolean(result)}
-        empty={read.status === 'ready' && (result?.rows.length ?? 0) === 0}
-        emptyTitle={t('assetReports.ledger.emptyTitle')}
-        summary={t('assetReports.ledger.emptyText')}
-        onClearFilters={url.clear}
-      >
+  report={read}
+  showing={Boolean(result)}
+  empty={read.status === 'ready' && (result?.rows.length ?? 0) === 0}
+  emptyTitle={t('assetReports.ledger.emptyTitle')}
+>
         {result ? (
           <ReportTable
             tableId='accounting.reports.assetLedger'

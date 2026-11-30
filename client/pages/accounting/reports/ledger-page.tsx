@@ -124,14 +124,11 @@ function LedgerScreen({ kind }: { readonly kind: LedgerKind }): ReactElement {
           <Summary view={screen.view} format={format} />
         ) : null}
         <ReportState
-          report={screen.read}
-          showing={screen.read.pages.length > 0}
-          empty={empty}
-          emptyTitle={t('accountingReports.empty.title')}
-          summary={t('accountingReports.empty.text', { range })}
-          onClearFilters={screen.clear}
-          onExport={exporter.start}
-        >
+  report={screen.read}
+  showing={screen.read.pages.length > 0}
+  empty={empty}
+  emptyTitle={t('accountingReports.empty.title')}
+>
           <LedgerResult
             view={screen.view}
             kind={kind}

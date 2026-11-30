@@ -40,8 +40,6 @@ export const DIMENSION_KEYS: readonly DimensionKey[] = ONE_DIMENSION;
 const columnOf = (dimension: DimensionKey): string =>
   dimension === 'costCenter' ? 'cost_center' : dimension;
 
-export const DIMENSION_COLUMNS_MAX = 12;
-
 async function yearOf(
   ctx: ReportContext,
   id: string | undefined,
@@ -164,14 +162,6 @@ export async function dimensionBalance(
   const valueKeys = filters.dimensionValues?.length
     ? [...filters.dimensionValues]
     : found;
-  if (valueKeys.length > DIMENSION_COLUMNS_MAX)
-    throw new ReportError(
-      'ACCOUNTING_REPORT_TOO_MANY_DIMENSION_VALUES',
-      `Choose at most ${DIMENSION_COLUMNS_MAX} values of the dimension.`,
-      400,
-      'dimensionValues',
-      { values: valueKeys.length, max: DIMENSION_COLUMNS_MAX },
-    );
   const labels = await labelsOf(ctx, filters.dimension, valueKeys);
   const chart = await loadAccounts(ctx);
   const byId = new Map(chart.map((node) => [node.id, node]));
@@ -630,8 +620,6 @@ export interface FinancialRatios {
   >;
 }
 
-export const RATIO_YEARS_MAX = 5;
-
 export type StatementRunner = (
   report: 'b01' | 'b02',
   filters: Record<string, unknown>,
@@ -689,14 +677,6 @@ export async function financialRatios(
     start: str(row.start),
     end: str(row.end),
   }));
-  if (years.length > RATIO_YEARS_MAX)
-    throw new ReportError(
-      'ACCOUNTING_REPORT_TOO_MANY_PERIODS',
-      `At most ${RATIO_YEARS_MAX} years.`,
-      400,
-      'toFiscalYear',
-      { max: RATIO_YEARS_MAX },
-    );
   const valueOf = (
     result: Awaited<ReturnType<StatementRunner>>,
     code: string,

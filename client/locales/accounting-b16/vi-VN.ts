@@ -26,9 +26,6 @@ export const errors = {
   ACCOUNTING_REPORT_TEMPLATE_DISABLED: 'Khuôn báo cáo đang tắt.',
   ACCOUNTING_REPORT_TEMPLATE_DIVIDE_BY_ZERO:
     'Một công thức chia cho 0. Hãy kiểm tra dòng được nêu.',
-  ACCOUNTING_REPORT_RANGE_TOO_LONG: 'Kỳ báo cáo dài hơn năm năm.',
-  ACCOUNTING_REPORT_TOO_MANY_PERIODS:
-    'Báo cáo sẽ có hơn mười hai kỳ. Hãy chọn chu kỳ dài hơn.',
   ACCOUNTING_REPORT_RUN_NOT_FOUND: 'Không tìm thấy lần chạy báo cáo.',
   ACCOUNTING_REPORT_TEMPORARY_ACCOUNT_BALANCE:
     'Tài khoản tạm đầu kỳ còn số dư nên Bảng cân đối kế toán chưa cân. Hãy chuyển số dư này về 0 sau khi nhập xong số dư đầu kỳ.',

@@ -64,7 +64,6 @@ export interface LedgerCheck {
   readonly voucherCount: number;
 }
 
-const PARTIES_MAX = 5000;
 const PARTY_CHUNK = 200;
 
 export async function ledgerCheck(
@@ -154,14 +153,6 @@ export async function ledgerCheck(
     const ple = pleByParty.get(key) ?? 0;
     if (Math.abs(gl - ple) >= cutoff) differing.push({ key, gl, ple });
   }
-  if (differing.length > PARTIES_MAX && !page.unlimited)
-    throw new ReportError(
-      'ACCOUNTING_REPORT_TOO_LARGE',
-      'The report has too many rows to show. Narrow the filters or export it.',
-      413,
-      undefined,
-      { rows: differing.length, max: PARTIES_MAX },
-    );
   const names = await partyNames(
     ctx,
     differing.map((item) => {

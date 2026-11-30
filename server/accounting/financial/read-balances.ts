@@ -7,7 +7,6 @@ import {
 } from '../reports/dimension-filter.js';
 import {
   GL,
-  ReportError,
   money,
   rowsOf,
   str,
@@ -244,47 +243,4 @@ export async function readBalances(
       if (value !== 0) add(str(row.account), bucket.key, value);
     }
   return { sums, closing };
-}
-
-/**
- * The cap on the ledger lines one run reads (`FINANCIAL_STATEMENT_GL_ROWS_MAX`, gd2-bao-cao.md 1.6 and 1.7). The environment sets it for
- * the tests that exercise the 413 path.
- */
-export const GL_ROWS_MAX_DEFAULT = 2_000_000;
-export function glRowsMax(): number {
-  const given = Number(process.env.FINANCIAL_STATEMENT_GL_ROWS_MAX);
-  return Number.isFinite(given) && given > 0 ? given : GL_ROWS_MAX_DEFAULT;
-}
-
-/**
- * Counts the ledger lines up to the day, stopping at `max + 1` (an index read, never the whole book): over the cap the answer is a
- * 413 that says how to narrow the run or to run it in the background. `from` null counts from the beginning (a balance sheet with no
- * closing voucher).
- */
-export async function guardRows(
-  ctx: ReportContext,
-  range: { from: string | null; to: string },
-  background: boolean,
-): Promise<number> {
-  const max = glRowsMax();
-  const inner = ctx
-    .knex(GL)
-    .select(ctx.knex.raw('1 as one'))
-    .where('is_cancelled', false)
-    .where('posting_date', '<=', range.to)
-    .limit(max + 1);
-  if (range.from) inner.where('posting_date', '>=', range.from);
-  const row = (
-    await rowsOf(ctx.knex.from(inner.as('lines')).count({ n: '*' }))
-  )[0];
-  const rows = Number(row?.n ?? 0);
-  if (rows > max && !background)
-    throw new ReportError(
-      'ACCOUNTING_REPORT_TOO_LARGE',
-      'The period holds too many ledger lines for one answer. Narrow the period or run it in the background.',
-      413,
-      undefined,
-      { rows, max, background: true },
-    );
-  return rows;
 }

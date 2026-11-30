@@ -415,16 +415,14 @@ export function BudgetVariancePage(): ReactElement {
     >
       <div data-slot='budget-report-body' className='flex min-w-0 flex-col gap-3'>
         <ReportState
-          report={read}
-          showing={Boolean(result)}
-          waiting={
+  report={read}
+  showing={Boolean(result)}
+  waiting={
             years.length === 0 && !current ? t('accounting.budgetReport.noYears') : undefined
           }
-          empty={read.status === 'ready' && (result?.rows.length ?? 0) === 0}
-          emptyTitle={t('accounting.budgetReport.emptyTitle')}
-          summary={t('accounting.budgetReport.emptyText')}
-          onClearFilters={url.clear}
-        >
+  empty={read.status === 'ready' && (result?.rows.length ?? 0) === 0}
+  emptyTitle={t('accounting.budgetReport.emptyTitle')}
+>
           {result ? (
             <>
               <BudgetChart periods={result.chart} labels={labels} />

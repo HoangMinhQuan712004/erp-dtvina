@@ -375,22 +375,12 @@ export const messages = {
   },
   states: {
     loading: 'Đang tải báo cáo',
-    working: 'Đang tổng hợp số liệu, việc này có thể mất một lúc…',
-    stop: 'Dừng lại',
-    stoppedTitle: 'Đã dừng',
-    stopped: 'Báo cáo chưa chạy xong nên chưa có số liệu. Chạy lại khi bạn sẵn sàng.',
-    again: 'Chạy lại',
-    tooLargeTitle: 'Báo cáo này quá lớn để xem trên màn hình',
-    tooLarge:
-      'Với bộ lọc hiện tại có {{rows}} dòng, màn hình chỉ hiện được tối đa {{max}} dòng. Hãy lọc hẹp lại (khoảng ngày ngắn hơn, chọn đối tượng hoặc tài khoản), hoặc xuất ra Excel: tệp Excel không giới hạn số dòng.',
     forbiddenTitle: 'Bạn không có quyền xem báo cáo kế toán',
     forbidden:
       'Hãy nhờ quản trị viên cấp quyền “Báo cáo kế toán” cho vai trò của bạn.',
     failedTitle: 'Không chạy được báo cáo',
     failed: 'Có lỗi khi chạy báo cáo. Hãy thử lại.',
     network: 'Không kết nối được tới máy chủ. Các bộ lọc của bạn vẫn còn, hãy thử lại.',
-    retry: 'Thử lại',
-    clearFilters: 'Xoá bộ lọc',
   },
   empty: {
     title: 'Không có bút toán trong khoảng này',

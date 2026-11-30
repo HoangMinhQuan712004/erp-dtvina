@@ -2,10 +2,9 @@
 import { expect, test, type Page } from '@playwright/test';
 
 // P3 patches of the accounting screens, against the running application (each step is shot into SHOTS_DIR when set):
-//   1  A statement answers 413 (faked with page.route, the books are small): its box offers "Chạy nền"; the press makes a run
-//      that "Lần chạy báo cáo" shows done; the run is deleted at the end.
-//   2  R13 "Số dư theo chiều" with 13 values of the dimension: the refusal is a Vietnamese sentence under the filters.
-//   3  "Phiếu nhắc nợ" at 390 by touch: "Lấy khoản quá hạn" lists the overdue invoice of an [e2e] customer, it is taken, its row shows.
+//   1  A statement answers 409 prepared (faked with page.route): its box says it is a background report; "Tạo báo cáo mới" makes a
+//      run that "Lần chạy báo cáo" shows done; the run is deleted at the end.
+//   2  "Phiếu nhắc nợ" at 390 by touch: "Lấy khoản quá hạn" lists the overdue invoice of an [e2e] customer, it is taken, its row shows.
 //      The customer, the invoice and the dunning type are made here and put away at the end.
 // Run with APP_URL=http://127.0.0.1:13100/main E2E_EMAIL=… E2E_PASSWORD=… [SHOTS_DIR=…] pnpm exec playwright test
 // tests/playwright/accounting-p3-flows.test.ts
@@ -37,7 +36,7 @@ async function runIds(page: Page): Promise<string[]> {
 }
 
 for (const width of [1440, 390]) {
-  test(`413 box of a statement queues a background run (${width})`, async ({ browser }) => {
+  test(`background-report box of a prepared statement queues a run (${width})`, async ({ browser }) => {
     const context = await browser.newContext({
       viewport: { width, height: width === 390 ? 844 : 1000 },
       hasTouch: width === 390,
@@ -51,63 +50,32 @@ for (const width of [1440, 390]) {
         (url) => /\/api\/accounting\/financial\/(?!.*runs)/u.test(url.pathname),
         async (route) => {
           await route.fulfill({
-            status: 413,
+            status: 409,
             contentType: 'application/json',
             body: JSON.stringify({
-              error: { reason: 'REPORT_TOO_LARGE', message: 'too large', metadata: { rows: 250000, max: 100000 } },
+              error: { reason: 'ACCOUNTING_REPORT_PREPARED', message: 'prepared', status: 'FAILED_PRECONDITION' },
             }),
           });
         },
       );
       await page.goto(`${applicationUrl}/accounting/reports/tt99-b01`);
-      const box = page.locator('[data-slot=report-too-large]');
+      const box = page.locator('[data-slot=report-prepared]');
       await expect(box).toBeVisible({ timeout: 60_000 });
-      await shot(page, `p3-413-${width}-box`);
-      await expect(box).toContainText('250.000');
-      // Not by role: while the question is open the box is aria-hidden, and a role locator would wait for it for ever.
-      const button = box.locator('button', { hasText: 'Chạy nền' });
+      await shot(page, `p3-prepared-${width}-box`);
+      const button = box.getByRole('button', { name: 'Tạo báo cáo mới' });
       if (width === 390) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-      const dialog = page.getByRole('alertdialog');
-      // The question opens by itself with the box (the user asked for the whole statement); when it did not, the button asks it.
-      if (!(await dialog.isVisible())) await (width === 390 ? button.tap() : button.click());
-      await expect(dialog).toBeVisible();
-      await shot(page, `p3-413-${width}-dialog`);
-      const confirm = dialog.getByRole('button', { name: 'Chạy nền' });
-      await (width === 390 ? confirm.tap() : confirm.click());
-      await expect(box.getByRole('button', { name: 'Mở' })).toBeVisible({ timeout: 30_000 });
-      await shot(page, `p3-413-${width}-queued`);
+      await (width === 390 ? button.tap() : button.click());
+      await expect(box.getByRole('link', { name: 'Mở' })).toBeVisible({ timeout: 30_000 });
+      await shot(page, `p3-prepared-${width}-queued`);
       await page.unrouteAll({ behavior: 'ignoreErrors' });
       await page.goto(`${applicationUrl}/accounting/reports/report-runs`);
       await expect(page.getByText('Xong').first()).toBeVisible({ timeout: 90_000 });
-      await shot(page, `p3-413-${width}-runs`);
+      await shot(page, `p3-prepared-${width}-runs`);
     } finally {
       await page.unrouteAll({ behavior: 'ignoreErrors' });
       for (const id of (await runIds(page)).filter((run) => !before.has(run))) {
         await page.request.delete(`${applicationUrl}/api/accounting/financial/runs/${id}`, { headers: headers() });
       }
-      await context.close();
-    }
-  });
-}
-
-for (const width of [1440, 390]) {
-  test(`R13 says more than 12 values at the filter (${width})`, async ({ browser }) => {
-    const context = await browser.newContext({
-      viewport: { width, height: width === 390 ? 844 : 1000 },
-      hasTouch: width === 390,
-      isMobile: width === 390,
-    });
-    const page = await context.newPage();
-    try {
-      await signIn(page);
-      const values = Array.from({ length: 13 }, (_, index) => `e2e-${index}`).join(',');
-      await page.goto(`${applicationUrl}/accounting/reports/dimension-balance?dimensionValues=${values}`);
-      const error = page.locator('[data-slot=report-filter-error]');
-      await expect(error).toBeVisible({ timeout: 60_000 });
-      await expect(error).toContainText('tối đa 12');
-      await expect(error).not.toContainText('ACCOUNTING_');
-      await shot(page, `p3-r13-${width}`);
-    } finally {
       await context.close();
     }
   });

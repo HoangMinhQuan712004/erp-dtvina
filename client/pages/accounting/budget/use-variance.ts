@@ -41,7 +41,6 @@ export function useBudgetVariance(
   readonly data: VarianceResult | undefined;
   readonly failure?: ReportFailure;
   readonly retry: () => void;
-  readonly stop: () => void;
 } {
   const api = useApiClient();
   const key = query ? JSON.stringify(query) : '';
@@ -90,16 +89,11 @@ export function useBudgetVariance(
     return () => abort.abort();
   }, [api, key, attempt]);
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
-  const stop = useCallback(() => {
-    controller.current?.abort();
-    setState((was) => ({ ...was, status: 'stopped' }));
-  }, []);
   const fresh = state.key === key && state.attempt === attempt;
   return {
     status: query ? (fresh ? state.status : 'loading') : 'idle',
     data: state.status === 'error' && fresh ? undefined : state.data,
     ...(fresh && state.failure ? { failure: state.failure } : {}),
     retry,
-    stop,
   };
 }

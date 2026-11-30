@@ -1,7 +1,7 @@
 // The financial statements (B16 part 1, screens): the account tree with closed groups hiding their children, the link from a
 // figure to the general ledger (with the closing vouchers left out on the profit and loss), the check warnings of the TT99
 // forms (B01 does not balance because account 33882 holds a balance, with a link to its ledger), and the box a statement that
-// is too large for one reading (HTTP 413) shows, whose "Chạy nền" queues a run on the server.
+// is a prepared report (HTTP 409) shows, whose button queues a run on the server.
 import { apiClientToken } from '@nocobase/app-client';
 import { AuthorizationClient, authorizationClientToken } from '@nocobase/app-plugin-authorization/client';
 import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
@@ -187,7 +187,7 @@ describe('the balance sheet page', () => {
     expect(link?.getAttribute('href')).toContain('excludeClosing=1');
   });
 
-  it('says a statement is too large for one reading and queues a background run from the box', async () => {
+  it('says a prepared report is a background report and queues a run from the button', async () => {
     const queued = vi.fn();
     answers = ({ path, method }) => {
       if (path === 'accounting/financial/balanceSheet')
@@ -195,12 +195,11 @@ describe('the balance sheet page', () => {
           JSON.stringify({
             error: {
               status: 'FAILED_PRECONDITION',
-              reason: 'ACCOUNTING_REPORT_TOO_LARGE',
-              message: 'Too large',
-              metadata: { rows: '250000', max: '200000', background: 'true' },
+              reason: 'ACCOUNTING_REPORT_PREPARED',
+              message: 'This is a background report.',
             },
           }),
-          { status: 413, headers: { 'content-type': 'application/json' } },
+          { status: 409, headers: { 'content-type': 'application/json' } },
         );
       if (path === 'accounting/financial/runs' && method === 'POST') {
         queued();
@@ -209,10 +208,10 @@ describe('the balance sheet page', () => {
       return undefined;
     };
     await render(<BalanceSheetPage />, '/accounting/reports/balance-sheet');
-    expect(await screen.findByText(/too large to read now/iu)).toBeTruthy();
-    expect(document.body.textContent).toContain('250,000');
-    const confirm = await screen.findAllByRole('button', { name: 'Run in background' });
-    await userEvent.click(confirm[confirm.length - 1]!);
+    expect(await screen.findByText(/This is a background report/iu)).toBeTruthy();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Generate new report' }),
+    );
     await waitFor(() => expect(queued).toHaveBeenCalledTimes(1));
     const call = api.mock.calls.find(([c]) => c.path === 'accounting/financial/runs');
     expect(call?.[0]).toMatchObject({ json: { report: 'balanceSheet' } });

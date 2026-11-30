@@ -496,14 +496,12 @@ export function AssetRegisterPage(): ReactElement {
       }
     >
       <ReportState
-        report={read}
-        showing={Boolean(result)}
-        waiting={waiting ? t('assetReports.common.waiting') : undefined}
-        empty={read.status === 'ready' && (result?.rows.length ?? 0) === 0}
-        emptyTitle={t('assetReports.register.emptyTitle')}
-        summary={t('assetReports.register.emptyText')}
-        onClearFilters={url.clear}
-      >
+  report={read}
+  showing={Boolean(result)}
+  waiting={waiting ? t('assetReports.common.waiting') : undefined}
+  empty={read.status === 'ready' && (result?.rows.length ?? 0) === 0}
+  emptyTitle={t('assetReports.register.emptyTitle')}
+>
         {result ? (
           <div className='flex min-w-0 flex-col gap-3'>
             {result.chart ? (

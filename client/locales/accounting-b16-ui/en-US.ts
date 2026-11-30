@@ -127,19 +127,10 @@ export const financial = {
     emptyTitle: 'No figures',
     emptyText: 'Nothing was posted in this period. Change the period or the filters.',
   },
-  tooLarge: {
-    title: 'This report is too large to read now',
-    text: 'The books hold {{rows}} lines, more than the {{max}} one reading allows. Run it in the background: the server works it out and keeps the result in Report runs.',
-    textShort:
-      'The books hold too many lines for one reading. Run it in the background: the server works it out and keeps the result in Report runs.',
-    run: 'Run in background',
-    running: 'Queuing',
-    dialogTitle: 'Run the report in the background?',
-    dialogText:
-      'The books hold {{rows}} lines, more than the {{max}} one reading allows.',
-    dialogTextShort: 'The books hold too many lines for one reading.',
-    dialogWhere:
-      'The server works it out in the background and keeps the result. When it is done, open Report runs to see it.',
+  prepared: {
+    title: 'This is a background report',
+    text: 'Set the filters and generate a new one.',
+    generate: 'Generate new report',
   },
   tt99: {
     b01: {

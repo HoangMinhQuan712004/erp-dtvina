@@ -131,19 +131,10 @@ export const financial = {
     emptyTitle: 'Không có số liệu',
     emptyText: 'Kỳ này không có phát sinh. Hãy đổi kỳ hoặc bộ lọc.',
   },
-  tooLarge: {
-    title: 'Báo cáo quá lớn để xem ngay',
-    text: 'Sổ có {{rows}} dòng, vượt giới hạn {{max}} dòng của một lần xem. Hãy chạy nền: máy chủ tính xong và giữ kết quả trong Lần chạy báo cáo.',
-    textShort:
-      'Sổ có quá nhiều dòng cho một lần xem. Hãy chạy nền: máy chủ tính xong và giữ kết quả trong Lần chạy báo cáo.',
-    run: 'Chạy nền',
-    running: 'Đang xếp hàng',
-    dialogTitle: 'Chạy báo cáo nền?',
-    dialogText:
-      'Sổ có {{rows}} dòng, vượt giới hạn {{max}} dòng của một lần xem.',
-    dialogTextShort: 'Sổ có quá nhiều dòng cho một lần xem.',
-    dialogWhere:
-      'Máy chủ tính ở nền và giữ kết quả. Khi xong, mở Lần chạy báo cáo để xem.',
+  prepared: {
+    title: 'Đây là báo cáo chạy nền',
+    text: 'Đặt bộ lọc rồi tạo một báo cáo mới.',
+    generate: 'Tạo báo cáo mới',
   },
   tt99: {
     b01: {

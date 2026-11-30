@@ -58,14 +58,19 @@ function RunBody({
   const title = useRunTitle();
   const period = useRunPeriod();
   const [chosen, setChosen] = useState<ReadonlySet<string> | undefined>();
-  const read = useFinancialRead<RunDetail>(`accounting/financial/runs/${id}`, {}, 'GET');
+  const read = useFinancialRead<RunDetail>(
+    `accounting/financial/runs/${id}`,
+    {},
+    'GET',
+  );
   const detail = read.data;
   const result = detail?.result ?? null;
   const isStatement = result !== null && 'accumulated' in result;
-  const statement = isStatement ? (result) : null;
-  const template = result && !isStatement ? (result) : null;
+  const statement = isStatement ? result : null;
+  const template = result && !isStatement ? result : null;
   const open = useMemo(
-    () => chosen ?? (statement ? openGroups(statement.rows) : new Set<string>()),
+    () =>
+      chosen ?? (statement ? openGroups(statement.rows) : new Set<string>()),
     [chosen, statement],
   );
   const shown = useMemo(
@@ -87,7 +92,9 @@ function RunBody({
           <p className='text-sm text-muted-foreground tabular-nums'>
             {period(detail.run)}
             {', '}
-            {t('financial.runs.ranAt', { time: momentText(detail.run.createdAt) })}
+            {t('financial.runs.ranAt', {
+              time: momentText(detail.run.createdAt),
+            })}
           </p>
         </div>
       ) : null}
@@ -102,8 +109,6 @@ function RunBody({
         report={read}
         empty={detail !== undefined && result === null}
         emptyTitle={t('financial.runs.noResultTitle')}
-        summary={t('financial.runs.noResultText')}
-        onClearFilters={() => undefined}
         showing={Boolean(result)}
       >
         {statement && detail ? (

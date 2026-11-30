@@ -118,17 +118,10 @@ export const financial = {
     emptyTitle: '没有数据',
     emptyText: '本期没有发生额。请更换期间或筛选条件。',
   },
-  tooLarge: {
-    title: '报表太大，无法立即查看',
-    text: '账簿有 {{rows}} 行，超过一次查看的上限 {{max}} 行。请在后台运行：服务器算完后把结果保存在“报表运行”中。',
-    textShort:
-      '账簿行数太多，无法一次查看。请在后台运行：服务器算完后把结果保存在“报表运行”中。',
-    run: '后台运行',
-    running: '正在排队',
-    dialogTitle: '在后台运行报表？',
-    dialogText: '账簿有 {{rows}} 行，超过一次查看的上限 {{max}} 行。',
-    dialogTextShort: '账簿行数太多，无法一次查看。',
-    dialogWhere: '服务器在后台计算并保存结果。完成后打开“报表运行”查看。',
+  prepared: {
+    title: '这是后台报表',
+    text: '设置筛选条件后生成新的报表。',
+    generate: '生成新报表',
   },
   tt99: {
     b01: {

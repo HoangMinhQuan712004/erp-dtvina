@@ -874,6 +874,10 @@ test('the receivable ageing by the due date and by the posting date: each amount
   const ranges = await detail({ ranges: [10, 20] });
   expect(ranges.ranges).toEqual([10, 20]);
   expect(rowOf(ranges, w.ids.s2).buckets).toEqual([0, 0, 2_000_000]);
+  // Ranges that do not grow are not refused (`accounts_receivable.py:65`, `get_ageing_data` :851): the first one the age fits takes it.
+  const backwards = await detail({ ranges: [60, 30] });
+  expect(backwards.ranges).toEqual([60, 30]);
+  expect(rowOf(backwards, w.ids.s2).buckets).toEqual([2_000_000, 0, 0]);
 
   // The summary, one row for the customer, agrees with the ledger.
   const summary = await get(w.viewer, `${BASE}/aging`, {
@@ -1111,13 +1115,12 @@ test('the ledgers are read by page number: page N is the page the cursor walk re
   });
   expect(past.rows).toEqual([]);
   expect(past.summary).toEqual(whole.summary);
-  // A page deeper than the server will search for is refused with its reason.
+  // No page is too deep (ERPNext shows every row): one far past the last is an empty page, not a refusal.
   const deep = await call(
     w.viewer,
     `${BASE}/generalLedger?${query({ ...filters, limit: 1000, page: 30 })}`,
   );
-  expect(deep.status).toBe(400);
-  expect(deep.body.error?.reason).toBe('ACCOUNTING_REPORT_PAGE_TOO_DEEP');
+  expect(deep.status).toBe(200);
 });
 
 test('page numbers hold in a grouping and under a sort: the page by number is the page by cursor', async ({

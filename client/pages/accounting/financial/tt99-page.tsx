@@ -1,17 +1,26 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { LandmarkIcon, ScaleIcon, WavesIcon, type LucideIcon } from 'lucide-react';
-import { useCallback, useMemo, useState, type ReactElement } from 'react';
+import {
+  LandmarkIcon,
+  ScaleIcon,
+  WavesIcon,
+  type LucideIcon,
+} from 'lucide-react';
+import { useCallback, useMemo, type ReactElement } from 'react';
 import { Outlet } from 'react-router';
 
 import { useReportFormat } from '#components/accounting-report/format';
 import { useReportExport } from '#components/accounting-report/report-hooks';
-import { ReportPage, ReportState } from '#components/accounting-report/report-frame';
+import {
+  ReportPage,
+  ReportState,
+} from '#components/accounting-report/report-frame';
 import { StatStrip, StatTile } from '#components/stat-tile';
 import { usePageSearchParams } from '#hooks/use-page-search';
 
 import { FinancialToolbar } from './financial-toolbar.js';
 import { columnTitle, tt99Body } from './model.js';
-import { TooLargeBox } from './run-queue.js';
+import { PreparedBox } from './prepared-box.js';
+import { isPrepared } from './use-queue-run.js';
 import { Tt99Table, type Tt99Kind } from './tt99-view.js';
 import { useFinancialRead, useFiscalYears } from './use-financial.js';
 import { useFinancialScreen } from './use-financial-screen.js';
@@ -33,7 +42,8 @@ function Tt99Screen({ kind }: { readonly kind: Tt99Kind }): ReactElement {
   const format = useReportFormat();
   const { filters, update, clear } = useFinancialScreen('template');
   const [params, setParams] = usePageSearchParams();
-  const method = kind === 'b03' && params.get('method') === 'direct' ? 'direct' : 'indirect';
+  const method =
+    kind === 'b03' && params.get('method') === 'direct' ? 'direct' : 'indirect';
   const { years, current } = useFiscalYears();
   const body = useMemo(() => tt99Body(filters, kind), [filters, kind]);
   // The body of a request is `{ method?, filters }`; the filters are the screen's.
@@ -41,11 +51,13 @@ function Tt99Screen({ kind }: { readonly kind: Tt99Kind }): ReactElement {
     () => (kind === 'b03' ? { method, filters: body } : { filters: body }),
     [body, kind, method],
   );
-  const read = useFinancialRead<TemplateResult>(`accounting/financial/tt99/${kind}`, wire);
+  const read = useFinancialRead<TemplateResult>(
+    `accounting/financial/tt99/${kind}`,
+    wire,
+  );
   const result = read.data;
-  const [boxOpen, setBoxOpen] = useState(true);
   const failure = read.status === 'error' ? read.failure : undefined;
-  const tooLarge = failure?.status === 413;
+  const prepared = isPrepared(failure);
   const Icon = ICONS[kind];
   const onMethod = useCallback(
     (next: 'indirect' | 'direct') =>
@@ -70,7 +82,10 @@ function Tt99Screen({ kind }: { readonly kind: Tt99Kind }): ReactElement {
       labels: Object.fromEntries(
         (result?.columns ?? []).map((column) => [
           `column:${column.key}`,
-          columnTitle(column, { kind: kind === 'b01' ? 'asAt' : 'template', t }),
+          columnTitle(column, {
+            kind: kind === 'b01' ? 'asAt' : 'template',
+            t,
+          }),
         ]),
       ),
       template: {
@@ -96,7 +111,9 @@ function Tt99Screen({ kind }: { readonly kind: Tt99Kind }): ReactElement {
             size='compact'
             icon={Icon}
             tone='green'
-            label={t(`financial.tt99.summary.${kind}.${card.code}`, { defaultValue: card.label })}
+            label={t(`financial.tt99.summary.${kind}.${card.code}`, {
+              defaultValue: card.label,
+            })}
             value={format.money(card.value)}
           />
         ))}
@@ -125,24 +142,19 @@ function Tt99Screen({ kind }: { readonly kind: Tt99Kind }): ReactElement {
       strip={strip}
     >
       <div data-slot='tt99-body' className='flex min-w-0 flex-col gap-4'>
-        {tooLarge && failure ? (
-          <TooLargeBox
-            failure={failure}
+        {prepared ? (
+          <PreparedBox
             request={{
               report: 'financialStatement',
               template: result?.template.name ?? templateOf(kind, method),
               filters: body,
             }}
-            open={boxOpen}
-            onClose={() => setBoxOpen(false)}
           />
         ) : (
           <ReportState
             report={read}
             empty={empty}
             emptyTitle={t('financial.states.emptyTitle')}
-            summary={t('financial.states.emptyText')}
-            onClearFilters={clear}
             showing={Boolean(result)}
           >
             {result ? (
@@ -180,4 +192,3 @@ export function Tt99B02Page(): ReactElement {
 export function Tt99B03Page(): ReactElement {
   return <Tt99Screen kind='b03' />;
 }
-

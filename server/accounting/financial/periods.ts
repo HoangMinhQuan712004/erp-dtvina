@@ -12,12 +12,9 @@ import {
  * or a date range), cut every `periodicity` months; the last period is held to the end of the range. A period's `key` is the month of
  * its last day (`dec_2026`) and is the name of its column; its `label` is the one ERPNext shows.
  *
- * Differences from ERPNext, each on purpose: at most {@link MAX_PERIODS} columns and {@link MAX_RANGE_YEARS} fiscal years in one
- * run (ERPNext has no limit; a table wider than twelve columns breaks the screen at 768 and 390); a day that no fiscal year holds
- * is refused with its own reason instead of ERPNext's server error.
+ * Difference from ERPNext, on purpose: a day that no fiscal year holds is refused with its own reason instead of ERPNext's server
+ * error. There is no limit on the columns or the years of a run, as in ERPNext.
  */
-export const MAX_PERIODS = 12;
-export const MAX_RANGE_YEARS = 5;
 
 export const PERIODICITIES = [
   'yearly',
@@ -261,24 +258,8 @@ export function periodList(
   const periodicity = filters.periodicity ?? 'yearly';
   const accumulated = filters.accumulatedValues === true;
   const dateRange = (filters.filterBasedOn ?? 'fiscalYear') === 'dateRange';
-  if (daysBetweenText(yearStart, yearEnd) > MAX_RANGE_YEARS * 366)
-    throw new ReportError(
-      'ACCOUNTING_REPORT_RANGE_TOO_LONG',
-      `A report covers at most ${MAX_RANGE_YEARS} fiscal years.`,
-      400,
-      'periodEndDate',
-      { max: MAX_RANGE_YEARS },
-    );
   const step = MONTHS[periodicity];
   const total = Math.ceil(monthsBetween(yearStart, yearEnd) / step);
-  if (total > MAX_PERIODS)
-    throw new ReportError(
-      'ACCOUNTING_REPORT_TOO_MANY_PERIODS',
-      `A report has at most ${MAX_PERIODS} columns.`,
-      400,
-      'periodicity',
-      { periods: total, max: MAX_PERIODS },
-    );
   const out: Omit<Period, 'key' | 'label'>[] = [];
   let start = yearStart;
   for (let i = 0; i < total; i += 1) {

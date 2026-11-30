@@ -100,8 +100,6 @@ interface Cursor {
 
 const DAY_LIMIT_DEFAULT = 100;
 const DAY_LIMIT_MAX = 500;
-/** The deepest a page may start without a cursor: a page past it is `ACCOUNTING_REPORT_PAGE_TOO_DEEP`. */
-const DAY_SKIP_MAX = 20_000;
 
 async function immutableOf(ctx: ReportContext): Promise<boolean> {
   const settings = (
@@ -162,14 +160,6 @@ export async function dayBook(
   const after = decodeCursor<Cursor>(filters.cursor);
   const pageNumber = Math.max(1, Math.trunc(filters.page ?? 1));
   const skip = after ? 0 : (pageNumber - 1) * limit;
-  if (skip > DAY_SKIP_MAX)
-    throw new ReportError(
-      'ACCOUNTING_REPORT_PAGE_TOO_DEEP',
-      'The page is too deep. Narrow the period or export the report.',
-      400,
-      'page',
-      { max: DAY_SKIP_MAX },
-    );
   const keys = knex(GL)
     .select(
       knex.raw(`${dateOf(ctx, 'posting_date')} as posting_date`),
@@ -349,8 +339,6 @@ export interface VoucherImbalance {
   readonly difference: number;
 }
 
-export const AUDIT_ROWS_MAX = 10_000;
-
 export async function companyCutoff(ctx: ReportContext): Promise<number> {
   const company = (
     await rowsOf(ctx.knex('companies').select('default_currency').limit(1))
@@ -372,20 +360,11 @@ export async function voucherBalance(
     .where('is_cancelled', false)
     .groupBy('voucher_type', 'voucher_no')
     .havingRaw('ABS(SUM(debit) - SUM(credit)) > ?', [cutoff])
-    .orderBy([{ column: 'voucher_type' }, { column: 'voucher_no' }])
-    .limit(AUDIT_ROWS_MAX + 1);
+    .orderBy([{ column: 'voucher_type' }, { column: 'voucher_no' }]);
   if (filters.from) query.where('posting_date', '>=', filters.from);
   if (filters.to) query.where('posting_date', '<=', filters.to);
   if (filters.voucherType) query.where('voucher_type', filters.voucherType);
   const rows = await rowsOf(query);
-  if (rows.length > AUDIT_ROWS_MAX)
-    throw new ReportError(
-      'ACCOUNTING_REPORT_TOO_LARGE',
-      'The report has too many rows to show. Narrow the filters.',
-      413,
-      undefined,
-      { rows: rows.length, max: AUDIT_ROWS_MAX },
-    );
   const out = rows.map((row) => {
     const debit = sumOf(row.debit);
     const credit = sumOf(row.credit);
@@ -475,8 +454,7 @@ export async function invalidEntries(
         .where(function () {
           this.whereNull('d.id').orWhereNot('d.status', 'approved');
         })
-        .orderBy([{ column: 'g.posting_date' }, { column: 'g.voucher_no' }])
-        .limit(AUDIT_ROWS_MAX + 1);
+        .orderBy([{ column: 'g.posting_date' }, { column: 'g.voucher_no' }]);
       if (ledger === 'general') query.where('g.is_cancelled', false);
       else query.where('g.delinked', false);
       if (filters.accounts?.length)
@@ -495,14 +473,6 @@ export async function invalidEntries(
           reason: row.doc_id ? 'cancelled' : 'missing',
         });
       }
-      if (rows.length > AUDIT_ROWS_MAX)
-        throw new ReportError(
-          'ACCOUNTING_REPORT_TOO_LARGE',
-          'The report has too many rows to show. Narrow the filters.',
-          413,
-          undefined,
-          { rows: rows.length, max: AUDIT_ROWS_MAX },
-        );
     }
   }
   let out: InvalidEntry[] = rows;

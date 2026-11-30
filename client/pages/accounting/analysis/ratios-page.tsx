@@ -113,13 +113,11 @@ export function RatiosPage(): ReactElement {
       }
     >
       <ReportState
-        report={read}
-        showing={Boolean(result)}
-        empty={read.status === 'ready' && (result?.ratios.length ?? 0) === 0}
-        emptyTitle={t('analysis.ratios.emptyTitle')}
-        summary={t('analysis.ratios.emptyText')}
-        onClearFilters={url.clear}
-      >
+  report={read}
+  showing={Boolean(result)}
+  empty={read.status === 'ready' && (result?.ratios.length ?? 0) === 0}
+  emptyTitle={t('analysis.ratios.emptyTitle')}
+>
         {result ? (
           <div className='flex min-w-0 flex-col gap-4'>
             {GROUPS.map((group) => {

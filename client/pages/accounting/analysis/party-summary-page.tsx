@@ -252,13 +252,11 @@ export function PartySummaryPage(): ReactElement {
       }
     >
       <ReportState
-        report={read}
-        showing={Boolean(result)}
-        empty={read.status === 'ready' && (result?.rows.length ?? 0) === 0}
-        emptyTitle={t('analysis.partySummary.emptyTitle')}
-        summary={t('analysis.partySummary.emptyText')}
-        onClearFilters={url.clear}
-      >
+  report={read}
+  showing={Boolean(result)}
+  empty={read.status === 'ready' && (result?.rows.length ?? 0) === 0}
+  emptyTitle={t('analysis.partySummary.emptyTitle')}
+>
         {result ? (
           <div className='flex min-w-0 flex-col gap-3'>
             <ReportTable

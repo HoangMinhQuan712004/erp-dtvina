@@ -10,8 +10,8 @@ import {
 
 /**
  * Reads a financial report that is a POST (the filters are long): the statements of ERPNext's financial reports and the
- * three TT99 statements. Same states as `usePagedReport`, so `ReportState` draws them: reading, taking long (with a stop),
- * stopped, 413, refused, failed. A new body or a retry reads again and a request still in flight is aborted; the figures
+ * three TT99 statements. Same states as `usePagedReport`, so `ReportState` draws them: reading,
+ * refused, failed. A new body or a retry reads again and a request still in flight is aborted; the figures
  * shown stay (dimmed by the screen) until the next ones arrive.
  *
  * `body: null` reads nothing.
@@ -21,7 +21,6 @@ export interface FinancialRead<T> {
   readonly data: T | undefined;
   readonly failure?: ReportFailure;
   readonly retry: () => void;
-  readonly stop: () => void;
 }
 
 export function useFinancialRead<T>(
@@ -86,10 +85,6 @@ export function useFinancialRead<T>(
   }, [api, path, key, attempt, method]);
 
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
-  const stop = useCallback(() => {
-    controller.current?.abort();
-    setState((was) => ({ ...was, status: 'stopped' }));
-  }, []);
   const fresh = state.key === key && state.attempt === attempt;
   return {
     status: body ? (fresh ? state.status : 'loading') : 'idle',
@@ -97,7 +92,6 @@ export function useFinancialRead<T>(
     data: state.status === 'error' && fresh ? undefined : state.data,
     ...(fresh && state.failure ? { failure: state.failure } : {}),
     retry,
-    stop,
   };
 }
 

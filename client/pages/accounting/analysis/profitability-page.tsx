@@ -220,13 +220,11 @@ export function ProfitabilityPage(): ReactElement {
       }
     >
       <ReportState
-        report={read}
-        showing={Boolean(result)}
-        empty={read.status === 'ready' && (result?.rows.length ?? 0) === 0}
-        emptyTitle={t('analysis.profitability.emptyTitle')}
-        summary={t('analysis.profitability.emptyText')}
-        onClearFilters={url.clear}
-      >
+  report={read}
+  showing={Boolean(result)}
+  empty={read.status === 'ready' && (result?.rows.length ?? 0) === 0}
+  emptyTitle={t('analysis.profitability.emptyTitle')}
+>
         {result ? (
           <ReportTable
             tableId='accounting.reports.profitability'

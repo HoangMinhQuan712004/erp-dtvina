@@ -38,10 +38,8 @@ import {
  * - a card is "approved" (`status = approved`) where ERPNext has `docstatus = 1`; a card status is `assetStatus` here;
  * - the stock entries of a repair (`get_repair_stock_entries`) are not read: there is no stock yet (B20-4 has no Kho);
  * - the asset schedules of a finance book exclude the cancelled ones; ERPNext lists every row of the doctype;
- * - a report holds at most `ASSET_ROWS_MAX` rows (413 past it); the Excel export has no cap.
+ * - a report has no cap on its rows (ERPNext's `fixed_asset_register` shows them all).
  */
-
-export const ASSET_ROWS_MAX = 50_000;
 
 const ASSET_TABLE = 'assets';
 const GL = 'gl_entries';
@@ -147,15 +145,6 @@ function page<T>(
     pageCount,
     count,
   };
-}
-
-function guard(count: number, input: AssetPage): void {
-  if (input.unlimited || count <= ASSET_ROWS_MAX) return;
-  throw new ReportError(
-    'ACCOUNTING_REPORT_TOO_LARGE',
-    `The report has more than ${ASSET_ROWS_MAX} rows. Narrow the filters or export it.`,
-    413,
-  );
 }
 
 const sumOf = (rows: readonly Record<string, number>[], key: string): number =>
@@ -406,7 +395,6 @@ export async function assetRegister(
   const found = (await rowsOf(cards)).filter(
     (card) => !(isTrue(card.calculate_depreciation) && !linked.has(str(card.id))),
   );
-  guard(found.length, input);
 
   const values = new Map(
     found.map((card) => {
@@ -666,7 +654,6 @@ export async function assetDepreciationLedger(
       .orderBy('gle.sort')
       .orderBy('gle.id'),
   );
-  guard(lines.length, input);
   if (!lines.length) return empty();
 
   const ids = [...new Set(lines.map((line) => str(line.against_voucher)))];
@@ -937,7 +924,6 @@ export async function assetBalances(
   );
   if (groupBy === 'asset') assetsQuery.select('a.asset_name', 'a.number').groupBy('a.asset_name', 'a.number');
   const groups = await rowsOf(assetsQuery);
-  guard(groups.length, input);
 
   type Acc = Record<'accFrom' | 'reversal' | 'eliminated' | 'during', number>;
   const accs = new Map<string, Acc>();

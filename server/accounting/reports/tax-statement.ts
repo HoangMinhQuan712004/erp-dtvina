@@ -2,7 +2,6 @@ import { applyDimensionFilters } from './dimension-filter.js';
 import { numberOf } from '../posting-math.js';
 import {
   ReportError,
-  STATEMENT_ROWS_MAX,
   costCentersWithChildren,
   dateOf,
   money,
@@ -189,17 +188,7 @@ export async function taxStatement(
     headers.whereIn(tables.party, [...filters.parties]);
   if (costIds) headers.whereIn('cost_center', costIds);
   applyDimensionFilters(headers, filters);
-  const invoices = await rowsOf(
-    headers.limit(page.unlimited ? 2_000_000 : STATEMENT_ROWS_MAX + 1),
-  );
-  if (!page.unlimited && invoices.length > STATEMENT_ROWS_MAX)
-    throw new ReportError(
-      'ACCOUNTING_REPORT_TOO_LARGE',
-      'The report has too many rows to show. Narrow the filters or export it.',
-      413,
-      undefined,
-      { rows: invoices.length, max: STATEMENT_ROWS_MAX },
-    );
+  const invoices = await rowsOf(headers);
   const kinds = new Map<string, string>(
     (await rowsOf(knex('item_tax_templates').select('id', 'vat_kind'))).map(
       (row) => [str(row.id), str(row.vat_kind ?? 'byRate')],

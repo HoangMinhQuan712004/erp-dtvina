@@ -824,13 +824,10 @@ export function TrialBalancePage(): ReactElement {
           />
         ) : null}
         <ReportState
-          report={screen.read}
-          empty={empty}
-          emptyTitle={t('accountingReports.trial.emptyTitle')}
-          summary={t('accountingReports.trial.emptyText')}
-          onClearFilters={screen.clear}
-          onExport={exporter.start}
-        >
+  report={screen.read}
+  empty={empty}
+  emptyTitle={t('accountingReports.trial.emptyTitle')}
+>
           {result ? (
             <TrialTable
               rows={shown}

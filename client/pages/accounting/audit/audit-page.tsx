@@ -322,13 +322,11 @@ export function AuditPage(): ReactElement {
     >
       <div data-slot='audit-body' className='flex min-w-0 flex-col gap-3'>
         <ReportState
-          report={read}
-          showing={Boolean(read.data)}
-          empty={false}
-          emptyTitle=''
-          summary=''
-          onClearFilters={screen.clear}
-        >
+  report={read}
+  showing={Boolean(read.data)}
+  empty={false}
+  emptyTitle=''
+>
           {clean ? (
             <div data-slot='audit-clean' className={cn('rounded-lg border bg-card')}>
               <EmptyState

@@ -38,7 +38,6 @@ const errors = {
   '400': apiErrorResponse(400),
   '401': apiErrorResponse(401),
   '403': apiErrorResponse(403),
-  '413': apiErrorResponse(413),
 };
 const anyData = z.record(z.string(), z.unknown());
 const paging = {
@@ -104,7 +103,6 @@ function translate<T>(work: () => Promise<T>): Promise<T> {
         reason: caught.reason,
         domain: DOMAIN,
         message: caught.message,
-        ...(caught.status === 413 ? { httpStatus: 413 } : {}),
         ...(caught.field
           ? { fieldViolations: [{ field: caught.field, description: caught.message }] }
           : {}),
@@ -172,7 +170,7 @@ export const accountingReportsAssetsRoutes: AppApiRouteContribution<Application>
     read(
       'register',
       'Fixed asset register',
-      'ERPNext `fixed_asset_register`: each approved card (or each category or location with `groupBy`) with its net purchase amount, opening and period depreciation and asset value, and the monthly chart of value and depreciation. `status` is `inLocation` (not sold, scrapped nor capitalized) or `disposed`; `filterBasedOn` is `fiscalYear` or `dateRange` over the purchase date or the available-for-use date (`dateBasedOn`). A book other than the company default needs `includeDefaultBookAssets` off (400 `ACCOUNTING_REPORT_FINANCE_BOOK_DEFAULT`). `page` and `limit` cut the rows; `total` is of all of them; more than 50 000 rows is 413 `ACCOUNTING_REPORT_TOO_LARGE`.',
+      'ERPNext `fixed_asset_register`: each approved card (or each category or location with `groupBy`) with its net purchase amount, opening and period depreciation and asset value, and the monthly chart of value and depreciation. `status` is `inLocation` (not sold, scrapped nor capitalized) or `disposed`; `filterBasedOn` is `fiscalYear` or `dateRange` over the purchase date or the available-for-use date (`dateBasedOn`). A book other than the company default needs `includeDefaultBookAssets` off (400 `ACCOUNTING_REPORT_FINANCE_BOOK_DEFAULT`). `page` and `limit` cut the rows; `total` is of all of them.',
       'getAssetRegister',
       RegisterBody,
       async ({ page, limit, ...filters }) =>

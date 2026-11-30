@@ -11,7 +11,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
  * `query: null` reads nothing (the screen is waiting for a choice the report cannot run without).
  */
 
-export type ReportStatus = 'idle' | 'loading' | 'ready' | 'error' | 'stopped';
+export type ReportStatus = 'idle' | 'loading' | 'ready' | 'error';
 
 export interface ReportFailure {
   /** The server's reason code, such as `ACCOUNTING_REPORT_TOO_LARGE`; `NETWORK` when no answer came. */
@@ -47,14 +47,12 @@ export interface PagedReport<P> {
   readonly failure?: ReportFailure;
   /** Reads the page again. */
   readonly retry: () => void;
-  /** Stops a read that is taking long; the screen offers to run it again. */
-  readonly stop: () => void;
 }
 
 /** What a screen's state area needs of a read, whatever it reads. */
 export type ReportRead = Pick<
   PagedReport<never>,
-  'status' | 'failure' | 'retry' | 'stop'
+  'status' | 'failure' | 'retry'
 >;
 
 /** The cursors a ledger answer says about its neighbours: the next page's and the previous page's. */
@@ -164,10 +162,6 @@ export function usePagedReport<P extends object>(
   }, [api, path, key, page, attempt, postLimit]);
 
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
-  const stop = useCallback(() => {
-    controllerRef.current?.abort();
-    setState((was) => ({ ...was, status: 'stopped' }));
-  }, []);
 
   // A render between a change of the query and its effect still holds the old state: its key says it is not this query's.
   const fresh =
@@ -178,6 +172,5 @@ export function usePagedReport<P extends object>(
     pages: showing ? [showing] : [],
     ...(fresh && state.failure ? { failure: state.failure } : {}),
     retry,
-    stop,
   };
 }

@@ -12,7 +12,7 @@ import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import type { Application } from '@nocobase/app-server/application';
 import { databaseManagerToken, type DatabaseConnection } from '@nocobase/db';
 import type { Knex } from 'knex';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import { reportRunServiceToken } from '../../server/accounting/financial/runs.js';
 import { reportSourceRegistryToken } from '../../server/accounting/financial/sources.js';
@@ -570,13 +570,14 @@ test('R1 to R3 by the account tree: balance sheet totals, provisional profit, an
     periodicity: 'monthly',
   });
   expect(monthly.columns).toHaveLength(3);
-  const tooMany = await post(w.plain, 'profitAndLoss', {
+  // No cap on the columns (ERPNext has none): twenty-four months are twenty-four columns.
+  const wide = await ok(w.plain, 'profitAndLoss', {
     filterBasedOn: 'dateRange',
     periodStartDate: `${YEAR - 1}-01-01`,
     periodEndDate: `${YEAR}-12-31`,
     periodicity: 'monthly',
   });
-  expect(tooMany.status).toBe(400);
+  expect(wide.columns).toHaveLength(24);
 });
 
 test('gross and net profit split the account tree by the "Include in gross" box, one column a period, as ERPNext does', async ({
@@ -733,32 +734,60 @@ test('two workers sweep the same queued run and only one takes it', async ({
   expect(rows[0].status).toBe('done');
 });
 
-test('over the cap on ledger lines a read is 413 and the same statement runs in the background', async ({
+test('a report that takes long becomes a prepared report: a read answers 409, a run is made in the background, ignorePrepared reads it', async ({
   app,
   testApp,
 }) => {
   const w = await world(app, testApp);
-  process.env.FINANCIAL_STATEMENT_GL_ROWS_MAX = '5';
-  try {
-    for (const url of ['balanceSheet', 'profitAndLoss', 'cashFlow']) {
-      const reply = await post(w.plain, url, FISCAL);
-      expect(reply.status).toBe(413);
-      expect(reply.body.error?.reason).toBe('ACCOUNTING_REPORT_TOO_LARGE');
-      expect(reply.body.error?.metadata?.background).toBe(true);
-    }
-    const tooBig = await post(w.plain, 'tt99/b02', { filters: FISCAL });
-    expect(tooBig.status).toBe(413);
-    // The same statement as a run is taken by a sweep and finishes.
-    const created = await ok(w.plain, 'runs', {
-      report: 'balanceSheet',
-      filters: FISCAL,
+  const service = app.container.resolve(reportRunServiceToken);
+  // No cap on the ledger lines: a read of any size is answered.
+  for (const url of ['balanceSheet', 'profitAndLoss', 'cashFlow']) {
+    const reply = await post(w.plain, url, FISCAL);
+    expect(reply.status).toBe(200);
+  }
+  // Past the threshold the report is a prepared report (`enable_prepared_report`) and a read no longer runs it.
+  await service.enablePrepared('balanceSheet');
+  await service.enablePrepared('financialStatement:TT99 B02');
+  const refused = await post(w.plain, 'balanceSheet', FISCAL);
+  expect(refused.status).toBe(409);
+  expect(refused.body.error?.reason).toBe('ACCOUNTING_REPORT_PREPARED');
+  // The other reports are not held back, and neither is a read that asks to ignore the switch.
+  expect((await post(w.plain, 'profitAndLoss', FISCAL)).status).toBe(200);
+  expect((await post(w.plain, 'balanceSheet?ignorePrepared=true', FISCAL)).status).toBe(200);
+  // The same statement as a run is taken by a sweep and finishes.
+  const created = await ok(w.plain, 'runs', {
+    report: 'balanceSheet',
+    filters: FISCAL,
+  });
+  await service.sweep();
+  const reply = await call(w.plain, `${BASE}/runs/${created.id}`);
+  expect(reply.body.data.run.status).toBe('done');
+  expect(reply.body.data.run.rowCount).toBeGreaterThan(0);
+});
+
+test('a read that lasts past the threshold turns the report into a prepared one', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const service = app.container.resolve(reportRunServiceToken);
+  // A run that lasts: the figures take their time, as the books of a big company do.
+  const compute = service.compute.bind(service);
+  const slow = vi
+    .spyOn(service, 'compute')
+    .mockImplementation(async (...args) => {
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      return compute(...args);
     });
-    await app.container.resolve(reportRunServiceToken).sweep();
-    const reply = await call(w.plain, `${BASE}/runs/${created.id}`);
-    expect(reply.body.data.run.status).toBe('done');
-    expect(reply.body.data.run.rowCount).toBeGreaterThan(0);
+  process.env.PREPARED_REPORT_AFTER_MS = '10';
+  try {
+    expect((await post(w.plain, 'cashFlow', FISCAL)).status).toBe(200);
+    await expect
+      .poll(async () => (await post(w.plain, 'cashFlow', FISCAL)).status)
+      .toBe(409);
   } finally {
-    delete process.env.FINANCIAL_STATEMENT_GL_ROWS_MAX;
+    slow.mockRestore();
+    delete process.env.PREPARED_REPORT_AFTER_MS;
   }
 });
 

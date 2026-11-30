@@ -477,32 +477,6 @@ describe('the trial balance screen', () => {
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 300));
 
 describe('the general ledger screen', () => {
-  it('says what to do when the report is too large (413)', async () => {
-    ledger = Response.json(
-      {
-        error: {
-          reason: 'ACCOUNTING_REPORT_TOO_LARGE',
-          message: 'Too large',
-          metadata: { rows: 250000, max: 100000 },
-        },
-      },
-      { status: 413 },
-    );
-    await renderReport(
-      '/accounting/reports/general-ledger?from=2026-11-01&to=2026-11-30',
-    );
-    const alert = await screen.findByText(
-      enUS.accountingReports.states.tooLargeTitle,
-    );
-    const box = alert.closest('[data-slot=report-too-large]') as HTMLElement;
-    expect(box).toHaveTextContent('250,000');
-    expect(box).toHaveTextContent('100,000');
-    // Advice to narrow, and a way out that has no limit: the export.
-    expect(
-      within(box).getByRole('button', { name: enUS.accountingReports.export }),
-    ).toBeInTheDocument();
-  });
-
   it('opens the voucher of the line that is clicked, and keeps the filters in the address', async () => {
     const user = userEvent.setup();
     await renderReport(
