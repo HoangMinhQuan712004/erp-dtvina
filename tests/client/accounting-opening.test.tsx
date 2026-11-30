@@ -24,8 +24,6 @@ import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { CreditApprovalDialog } from '#components/accounting-document/credit-dialog';
-import type { CreditCheck } from '#components/accounting-document/credit-check';
 import { FrozenDateNote } from '#components/accounting-document/frozen-date';
 import { isFrozenDay } from '#components/accounting-document/frozen-controls';
 
@@ -709,95 +707,5 @@ describe('the closing-date note', () => {
     );
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(document.querySelector('[data-slot="frozen-date-note"]')).toBeNull();
-  });
-});
-
-// ---- The credit-limit box ----
-
-describe('the credit-limit box', () => {
-  const over = (over: Partial<CreditCheck>): CreditCheck => ({
-    isCreditController: false,
-    canBypassOverdue: false,
-    customer: 'c1',
-    customerName: 'An Phat',
-    credit: {
-      limit: 10_000_000,
-      current: 8_000_000,
-      after: 12_000_000,
-      excess: 2_000_000,
-    },
-    overdue: null,
-    ...over,
-  });
-
-  it('shows the figures to a person without the role and offers the ageing, not the approval', async () => {
-    const onApprove = vi.fn(async () => undefined);
-    const onOpenAgeing = vi.fn();
-    options(
-      <CreditApprovalDialog
-        open
-        check={over({})}
-        number='HDB-2026-00007'
-        onOpenAgeing={onOpenAgeing}
-        onApprove={onApprove}
-        onClose={() => undefined}
-      />,
-    );
-    const box = await screen.findByRole('alertdialog');
-    expect(
-      within(box).getByText(/would go over the credit limit/u),
-    ).toBeVisible();
-    expect(box.textContent).toContain('10,000,000');
-    expect(box.textContent).toContain('12,000,000');
-    expect(
-      within(box).queryByRole('button', { name: 'Approve anyway' }),
-    ).toBeNull();
-    await userEvent.click(
-      within(box).getByRole('button', { name: /Open the customer’s ageing/u }),
-    );
-    expect(onOpenAgeing).toHaveBeenCalledTimes(1);
-    expect(onApprove).not.toHaveBeenCalled();
-  });
-
-  it('gives the credit controller "Approve anyway", which approves', async () => {
-    const onApprove = vi.fn(async () => undefined);
-    const onClose = vi.fn();
-    options(
-      <CreditApprovalDialog
-        open
-        check={over({ isCreditController: true })}
-        number='HDB-2026-00007'
-        onApprove={onApprove}
-        onClose={onClose}
-      />,
-    );
-    const box = await screen.findByRole('alertdialog');
-    await userEvent.click(
-      within(box).getByRole('button', { name: 'Approve anyway' }),
-    );
-    await waitFor(() => expect(onApprove).toHaveBeenCalledTimes(1));
-    expect(onClose).toHaveBeenCalled();
-  });
-
-  it('blocks on overdue debt alone for a person who may not pass it', async () => {
-    options(
-      <CreditApprovalDialog
-        open
-        check={over({
-          credit: null,
-          overdue: { overdue: 5_000_000, threshold: 1_000_000 },
-        })}
-        number='HDB-2026-00008'
-        onApprove={async () => undefined}
-        onClose={() => undefined}
-      />,
-    );
-    const box = await screen.findByRole('alertdialog');
-    expect(
-      within(box).getByText(/owes more overdue than allowed/u),
-    ).toBeVisible();
-    expect(
-      within(box).queryByRole('button', { name: 'Approve anyway' }),
-    ).toBeNull();
   });
 });

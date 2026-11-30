@@ -13,10 +13,6 @@ export const doc = {
     return: '退货',
     debitNote: '借项通知单',
   },
-  chooseParty: {
-    sales: '请先选择客户再添加明细。',
-    purchase: '请先选择供应商再添加明细。',
-  },
   items: {
     title: '明细行',
     add: '添加明细',
@@ -80,21 +76,3 @@ export const doc = {
   },
 };
 
-export const payDialog = {
-  title: '登记付款',
-  refund: '退款',
-  save: '创建付款单',
-  saveRefund: '创建退款单',
-  amount: '金额',
-  date: '日期',
-  account: '科目',
-  accountReceive: '收入科目',
-  accountPay: '付出科目',
-  accountRequired: '请选择资金科目。',
-  amountRequired: '请输入大于 0 的金额。',
-  tooMuch: '超过未付金额。',
-  note: '创建草稿，尚未过账。',
-  owedBack: '{{number}} 需退还 {{amount}}。',
-  owed: '{{number}} 仍欠 {{amount}}。',
-  open: '打开付款单',
-};

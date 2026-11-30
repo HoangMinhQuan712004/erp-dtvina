@@ -736,18 +736,20 @@ export async function checkInvoice(
     }
   };
 
-  // A cash or non-trade discount is booked to the account of the discount (sales_invoice gl_composer.py:100-114): without one the
-  // entries do not balance (ERPNext lets it through to that refusal; here it is refused at its cell).
+  // `additional_discount_account` is mandatory when the discount is booked (Selling Settings `enable_discount_accounting`) and the invoice has a
+  // discount amount (selling_settings.py:195-225, `mandatory_depends_on: eval: doc.discount_amount`). The flag "cash or non-trade
+  // discount" alone asks for nothing at the cell: with no account the discount entry is simply not made and the entries
+  // meet "debit and credit are not equal" when posted (sales_invoice gl_composer.py:100-114).
   if (
     spec.kind === 'sales' &&
-    flag(header.isCashOrNonTradeDiscount) &&
+    settings.enableDiscountAccounting &&
     numberOf(header.discountAmount) &&
     !text(header.additionalDiscountAccount)
   )
     refuse(
       ctx,
       'DISCOUNT_ACCOUNT_REQUIRED',
-      'A cash or non-trade discount needs the account the discount is booked to.',
+      'With discount accounting on, a discount needs the account it is booked to.',
       'additionalDiscountAccount',
     );
 

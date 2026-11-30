@@ -226,6 +226,3 @@ export const invoiceFields = {
 };
 
 /** 已审批的采购发票对它生成的卡片的说明（“生成卡片”操作）。 */
-export const assetInvoice = {
-  cardsOf: '本发票生成的资产卡片：',
-};

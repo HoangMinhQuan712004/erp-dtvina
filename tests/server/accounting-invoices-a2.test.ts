@@ -409,13 +409,28 @@ test('a cash or non-trade discount is booked to its own account: the invoice app
     discountAmount: 110_000,
     isCashOrNonTradeDiscount: true,
   };
-  // Without an account the discount has nowhere to go: refused at its cell, where ERPNext only meets "debit and credit are not equal".
-  const refused = await save(w, 'salesInvoice', 1_000_000, values);
-  expect(refused.status).toBe(400);
-  expect(reasonOf(refused)).toBe('ACCOUNTING_SI_DISCOUNT_ACCOUNT_REQUIRED');
-  expect(refused.body.error?.fieldViolations?.[0]?.field).toBe(
-    'additionalDiscountAccount',
-  );
+  // Without an account the discount has nowhere to go; ERPNext asks nothing at the cell and refuses only when posting, where
+  // "debit and credit are not equal" (gl_composer.py:100-114). The draft saves, approving it is refused.
+  const unbooked = await save(w, 'salesInvoice', 1_000_000, values);
+  ok(unbooked);
+  const stuck = await step(w, 'salesInvoice', unbooked.body.data!.id, 'submit');
+  expect(stuck.status).toBeGreaterThanOrEqual(400);
+  // With discount accounting on, the account is mandatory while the invoice has a discount (selling_settings.py:195-225).
+  ok(await settings(w, { enableDiscountAccounting: true }));
+  try {
+    const refused = await save(w, 'salesInvoice', 1_000_000, {
+      taxesAndCharges: w.salesTax,
+      applyDiscountOn: 'grandTotal',
+      discountAmount: 110_000,
+    });
+    expect(refused.status).toBe(400);
+    expect(reasonOf(refused)).toBe('ACCOUNTING_SI_DISCOUNT_ACCOUNT_REQUIRED');
+    expect(refused.body.error?.fieldViolations?.[0]?.field).toBe(
+      'additionalDiscountAccount',
+    );
+  } finally {
+    ok(await settings(w, { enableDiscountAccounting: false }));
+  }
   // The flag with no discount asks for no account.
   ok(
     await save(w, 'salesInvoice', 1_000_000, {

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import { statusSteps } from '../../client/components/record-page/model';
-import { taxSignature } from '../../client/pages/accounting/invoices/engine';
 import {
   mergeAction,
   mergeCounts,
@@ -105,15 +104,5 @@ describe('the steps of a record page follow the type (U11-B12 step 0)', () => {
   });
   it('keeps every step when nothing is said', () => {
     expect(names(statusSteps('draft'))).toContain('active');
-  });
-});
-
-describe('the tax signature (U11-B12)', () => {
-  it('changes with a hand edit of the rate and not with the computed amounts', () => {
-    const base = row('t', { chargeType: 'onNetTotal', accountHead: 'VAT', rate: '10', taxAmount: '5' });
-    const same = row('t', { chargeType: 'onNetTotal', accountHead: 'VAT', rate: '10', taxAmount: '99' });
-    const edited = row('t', { chargeType: 'onNetTotal', accountHead: 'VAT', rate: '8', taxAmount: '5' });
-    expect(taxSignature([base])).toBe(taxSignature([same]));
-    expect(taxSignature([base])).not.toBe(taxSignature([edited]));
   });
 });

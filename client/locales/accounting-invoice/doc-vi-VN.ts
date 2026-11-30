@@ -14,10 +14,6 @@ export const doc = {
     return: 'Trả hàng',
     debitNote: 'Điều chỉnh tăng',
   },
-  chooseParty: {
-    sales: 'Chọn khách hàng trước khi thêm dòng hàng.',
-    purchase: 'Chọn nhà cung cấp trước khi thêm dòng hàng.',
-  },
   items: {
     title: 'Dòng hàng',
     add: 'Thêm dòng hàng',
@@ -81,21 +77,3 @@ export const doc = {
   },
 };
 
-export const payDialog = {
-  title: 'Ghi nhận thanh toán',
-  refund: 'Hoàn tiền',
-  save: 'Lập phiếu thu/chi',
-  saveRefund: 'Lập phiếu hoàn tiền',
-  amount: 'Số tiền',
-  date: 'Ngày',
-  account: 'Tài khoản',
-  accountReceive: 'Tiền vào tài khoản',
-  accountPay: 'Tiền ra từ tài khoản',
-  accountRequired: 'Chọn tài khoản tiền.',
-  amountRequired: 'Nhập số tiền lớn hơn 0.',
-  tooMuch: 'Nhiều hơn số còn nợ.',
-  note: 'Tạo phiếu nháp, chưa ghi sổ.',
-  owedBack: '{{number}} cần hoàn lại {{amount}}.',
-  owed: '{{number}} còn nợ {{amount}}.',
-  open: 'Mở phiếu',
-};

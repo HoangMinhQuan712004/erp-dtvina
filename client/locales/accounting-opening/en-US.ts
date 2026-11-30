@@ -157,24 +157,4 @@ export const guards = {
     allowed:
       'The books are closed up to {{date}}. Your role may still write here; change closed figures only when you must.',
   },
-  credit: {
-    eyebrow: 'Approve {{number}}',
-    titleLimit: '{{customer}} would go over the credit limit',
-    titleOverdue: '{{customer}} owes more overdue than allowed',
-    explain:
-      'The credit limit is the most a customer may owe at one time. What they owe is the total still open in the books.',
-    limit: 'Credit limit',
-    current: 'Owed now (without this invoice)',
-    after: 'Owed after this invoice',
-    excess: 'Over the limit by',
-    overdue:
-      'The customer has {{overdue}} overdue, over the {{threshold}} allowed. Overdue means past its due date and still unpaid.',
-    blockedNote:
-      'You cannot approve this invoice. Ask the credit controller to approve it, or look at the ageing and collect part of what the customer owes.',
-    allowedNote:
-      'You are a credit controller, so you can approve it. An approved invoice cannot be edited, only cancelled and made again.',
-    openAgeing: 'Open the customer’s ageing',
-    approve: 'Approve anyway',
-    close: 'Close',
-  },
 };

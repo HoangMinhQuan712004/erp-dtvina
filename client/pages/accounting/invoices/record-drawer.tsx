@@ -2,7 +2,6 @@ import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   Banknote,
-  FileDiff,
   Hand,
   HandCoins,
   MailWarning,
@@ -76,17 +75,9 @@ import {
   useRouteCan,
 } from '../../../routing/document-view-access.js';
 import { useCatalogLinks } from '../../catalogs/links.js';
-import { AssetLink } from '../assets/asset-link.js';
-import { rowsWithoutCard, useInvoiceCards } from '../assets/purchase-cards.js';
-import { useRoutePaths } from '../home/use-route-paths.js';
-import { PAYMENT_TYPE } from '../payments/kinds.js';
+import { PAYMENT_PATH, PAYMENT_TYPE } from '../payments/kinds.js';
 import { today, withPseudo } from './draft.js';
 import { useInvoiceSettings } from './engine.js';
-import { CreditApprovalDialog } from '#components/accounting-document/credit-dialog';
-import {
-  creditCrossed,
-  type CreditCheck,
-} from '#components/accounting-document/credit-check';
 import {
   BudgetNotices,
   useBudgetPreviewWarnings,
@@ -100,7 +91,6 @@ import {
 import { editedCells, rebase } from './edited.js';
 import { InvoiceForm as InvoiceFormView } from './form.js';
 import { InvoiceView } from './view.js';
-import { PayDialog } from './pay-dialog.js';
 import { INVOICE_KINDS, checkConfigOf, type InvoiceKind } from './kinds.js';
 
 /** A form being edited, and the version of the record it started from. */
@@ -497,7 +487,6 @@ function InvoiceRecord({
     action: 'unreconcile',
   }).can;
   const [unreconciling, setUnreconciling] = useState(false);
-  const [paying, setPaying] = useState<{ readonly refund: boolean }>();
   const [edits, setEdits] = useState<Edits>();
   const [afterOpen, setAfterOpen] = useState(false);
   const [bundle, setBundle] = useState<RecordPageBundle>();
@@ -608,13 +597,6 @@ function InvoiceRecord({
     [bundle, description, edits, problems, setSearchParams],
   );
 
-  const [creditAsk, setCreditAsk] = useState<{
-    readonly check: CreditCheck;
-    readonly go: () => Promise<void>;
-  }>();
-  const ageingPath = useRoutePaths(['accountingAgingReceivable']).get(
-    'accountingAgingReceivable',
-  );
   // "Lưu và duyệt" of the add form lands here with `?approve=1`: the draft is approved through the same questions as a click.
   const wantsApprove = searchParams.get('approve') === '1';
   const dropApprove = useCallback(
@@ -654,20 +636,7 @@ function InvoiceRecord({
           }
         }
         setRefused(undefined);
-        // A sales invoice asks first what approving would do to the customer's credit; the person is told before the server refuses.
-        if (kind.key === 'sales') {
-          try {
-            const { data } = await api.request<{ data: CreditCheck }>({
-              path: `accounting/invoices/salesInvoice/${encodeURIComponent(id)}/creditCheck`,
-            });
-            if (creditCrossed(data)) {
-              setCreditAsk({ check: data, go });
-              return;
-            }
-          } catch {
-            // The check is a courtesy: when it cannot be read the ordinary question follows and the server still decides.
-          }
-        }
+        // Credit limit (customer.py:644-685): the server decides on approving, the credit controller passes, anyone else is refused.
         setBudgetNotes(null);
         setConfirm({ go });
         setBudgetNotes(await previewBudget(kind.type, id));
@@ -757,7 +726,7 @@ function InvoiceRecord({
     }
   }
 
-  const goNew = (form: 'return' | 'debitNote') =>
+  const goNew = (form: 'return') =>
     navigate({
       pathname: `${listPath}/new`,
       search: `?returnAgainst=${encodeURIComponent(id)}&form=${form}${
@@ -766,40 +735,6 @@ function InvoiceRecord({
     });
 
   const approved = status === 'approved';
-  // The rows that buy an asset and have no card: read only for an approved purchase invoice that has such a row.
-  const assetRows = (
-    description && bundle
-      ? (draftOf(description, bundle.record).lines.items ?? [])
-      : []
-  ).filter((row) => row.values.isFixedAsset === 'true');
-  const invoiceCards = useInvoiceCards(
-    id,
-    kind.key === 'purchase' && approved && assetRows.length > 0,
-  );
-  const cardless = invoiceCards.cards
-    ? rowsWithoutCard(assetRows, invoiceCards.cards)
-    : [];
-  // The cards of an invoice just approved can be made a moment after the page was read: while a row still lacks its card, read the cards
-  // again (at most 5 times, 1.5 s apart) and, once the count grows, read the page again so "Liên quan" lists them.
-  const cardCount = invoiceCards.cards?.length ?? -1;
-  const knownCountRef = useRef(cardCount);
-  const reloadCards = invoiceCards.reload;
-  useEffect(() => {
-    if (cardCount < 0) return;
-    if (cardCount > knownCountRef.current && knownCountRef.current >= 0)
-      pageRef.current?.reload();
-    knownCountRef.current = cardCount;
-  }, [cardCount]);
-  useEffect(() => {
-    if (cardless.length === 0) return;
-    let tries = 0;
-    const timer = setInterval(() => {
-      tries += 1;
-      reloadCards();
-      if (tries >= 5) clearInterval(timer);
-    }, 1500);
-    return () => clearInterval(timer);
-  }, [cardless.length, reloadCards]);
   // B19: the "Lịch phân bổ" tab, for an invoice with a deferred row that was approved (the server reads rows with the switch on).
   const deferred = useDeferredSchedule(
     kind.type,
@@ -878,24 +813,7 @@ function InvoiceRecord({
                   onEdit={setEdits}
                   afterOpen={afterOpen}
                   onAfterOpen={setAfterOpen}
-                  strip={
-                    <>
-                      {strip}
-                      {invoiceCards.cards?.length ? (
-                        <p
-                          data-slot='invoice-asset-cards'
-                          className='mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm'
-                        >
-                          <span className='text-muted-foreground'>
-                            {t('accounting.assetInvoice.cardsOf')}
-                          </span>
-                          {invoiceCards.cards.map((card) => (
-                            <AssetLink key={card.id} id={card.id} />
-                          ))}
-                        </p>
-                      ) : null}
-                    </>
-                  }
+                  strip={strip}
                 />
               );
             },
@@ -939,18 +857,6 @@ function InvoiceRecord({
               label: t('accountingInvoice.menu.return'),
               icon: Undo2,
               onSelect: () => void goNew('return'),
-            });
-          if (
-            permissions.duplicate &&
-            kind.forms.includes('debitNote') &&
-            record.isReturn !== true &&
-            record.isDebitNote !== true
-          )
-            items.push({
-              key: 'debitNote',
-              label: t('accountingInvoice.menu.debitNote'),
-              icon: FileDiff,
-              onSelect: () => void goNew('debitNote'),
             });
           if (
             kind.key === 'purchase' &&
@@ -1021,12 +927,17 @@ function InvoiceRecord({
               {afterOpen ? null : (
                 <AfterApprovalTrigger onOpen={() => setAfterOpen(true)} />
               )}
-              {canPay && owed !== 0 ? (
-                // First tier: the one thing to do with an approved invoice that is still owed.
+              {/* Create > Payment (sales_invoice.js:96, purchase_invoice.js:121-127, hidden while the purchase invoice is on hold):
+                  opens the full payment entry form prefilled from this invoice; the person looks, edits and saves it. */}
+              {canPay && owed !== 0 && record.onHold !== true ? (
                 <Button
                   data-action='record-payment'
                   className='pointer-coarse:min-h-11'
-                  onClick={() => setPaying({ refund })}
+                  onClick={() =>
+                    void navigate(
+                      `/accounting${PAYMENT_PATH}/new?fromInvoice=${kind.type}:${encodeURIComponent(id)}&back=${encodeURIComponent(`${listPath}/${encodeURIComponent(id)}`)}`,
+                    )
+                  }
                 >
                   <Banknote aria-hidden />
                   {t(
@@ -1082,28 +993,6 @@ function InvoiceRecord({
         }}
         onClose={() => setConfirm(undefined)}
       />
-      <CreditApprovalDialog
-        open={creditAsk !== undefined}
-        check={creditAsk?.check ?? null}
-        number={number}
-        onOpenAgeing={
-          ageingPath && creditAsk?.check.customer
-            ? () => {
-                const customer = creditAsk.check.customer ?? '';
-                setCreditAsk(undefined);
-                void navigate(
-                  `${ageingPath}?parties=${encodeURIComponent(customer)}`,
-                );
-              }
-            : undefined
-        }
-        onApprove={async () => {
-          const pending = creditAsk;
-          setCreditAsk(undefined);
-          await pending?.go();
-        }}
-        onClose={() => setCreditAsk(undefined)}
-      />
       <HoldDialog
         key={String(bundle?.record.onHold === true)}
         open={holding && approved && kind.key === 'purchase'}
@@ -1111,14 +1000,6 @@ function InvoiceRecord({
         holding={bundle?.record.onHold === true}
         onClose={() => setHolding(false)}
         onDone={hold}
-      />
-      <PayDialog
-        open={paying !== undefined && approved}
-        kind={kind}
-        invoiceId={id}
-        number={number}
-        refund={paying?.refund ?? false}
-        onClose={() => setPaying(undefined)}
       />
       <UnreconcileDialog
         open={unreconciling && approved}

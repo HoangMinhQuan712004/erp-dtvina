@@ -248,6 +248,3 @@ export const invoiceFields = {
 };
 
 /** What an approved purchase invoice says of the cards it makes. */
-export const assetInvoice = {
-  cardsOf: 'Asset cards made from this invoice:',
-};

@@ -123,46 +123,8 @@ export interface InvoiceEngine {
   readonly notice: string | undefined;
   /** Puts rows of the advances table (a pick from the list of advances) into the invoice and works the figures again. */
   readonly commit: (next: CatalogDraft) => void;
-  /**
-   * A tax template a tax rule picked that the form did not put in because the person edited the tax table by hand
-   * (U11-B12). ERPNext sets it and replaces the table; here the table stays and this is offered ("Dùng mẫu …").
-   */
-  readonly taxOffer: TaxOffer | undefined;
-  /** Takes the offered template: its rows replace the tax table. */
-  readonly applyTaxOffer: () => void;
-  readonly dismissTaxOffer: () => void;
   /** The rate of the invoice's currency on its date is not entered (`ACCOUNTING_FX_RATE_MISSING`): the rate cell says so. */
   readonly rateMissing: boolean;
-}
-
-export interface TaxOffer {
-  readonly id: string;
-  readonly name: string;
-}
-
-/**
- * The columns of a tax row that a template decides, as one text: two tax tables with the same text are the same table. The
- * figures the form works out (amount, total) are left out, so a table the person has not touched is told apart from one they
- * have, whatever the calculation did to its numbers.
- */
-export function taxSignature(rows: readonly LineDraft[]): string {
-  return JSON.stringify(
-    rows.map((row) => {
-      const v = row.values;
-      return [
-        v.chargeType ?? '',
-        v.accountHead ?? '',
-        v.description ?? '',
-        v.rowId ?? '',
-        v.category ?? '',
-        v.addDeductTax ?? '',
-        v.includedInPrintRate ?? '',
-        v.costCenter ?? '',
-        v.rate ?? '',
-        v.chargeType === 'actual' ? (v.taxAmount ?? '') : '',
-      ];
-    }),
-  );
 }
 
 /** The invoice's working: the context the calculation needs, and the autofill on a pick. */
@@ -193,10 +155,8 @@ export function useInvoiceEngine({
       rowsOf(draft, 'paymentSchedule').length > 1,
   );
   const [notice, setNotice] = useState<string>();
-  const [taxOffer, setTaxOffer] = useState<TaxOffer>();
   const [rateMissing, setRateMissing] = useState(false);
   // What the tax table looked like when a template last filled it (undefined: not known yet, read at the first need).
-  const filledTaxes = useRef<string | undefined>(undefined);
   const cacheRef = useRef(new Map<string, Promise<Record_ | undefined>>());
   const template = draft.values.paymentTermsTemplate ?? '';
   const terms = useMemo<readonly PaymentTermInput[]>(
@@ -536,8 +496,6 @@ export function useInvoiceEngine({
             ]),
         ),
       }));
-      filledTaxes.current = taxSignature(taxes);
-      setTaxOffer(undefined);
       finish(
         {
           ...draftRef.current,
@@ -550,20 +508,11 @@ export function useInvoiceEngine({
     [kind, record, finish],
   );
 
-  /** Whether the person has edited the tax table: it holds rows other than the ones a template last filled. */
-  const taxesEdited = useCallback((): boolean => {
-    const rows = rowsOf(draftRef.current, 'taxes');
-    if (filledTaxes.current === undefined)
-      filledTaxes.current = draftRef.current.values.taxesAndCharges
-        ? taxSignature(rows)
-        : '';
-    return rows.length > 0 && taxSignature(rows) !== filledTaxes.current;
-  }, []);
-
   /**
    * Asks which template the tax rules pick for the party, the tax category and the day (`erpnext.accounts.party.set_taxes`),
-   * when the party, the tax category or the date changed. A template found is put in only while the tax table is the one a
-   * template made (or empty); an edited table is kept and the template is offered. Nothing found changes nothing, as ERPNext.
+   * when the party, the tax category or the date changed. A template found different from the invoice's replaces its tax table
+   * even when the person edited it (party.py `set_taxes`, then the `taxes_and_charges` handler of transaction.js:2707). Nothing
+   * found changes nothing, as ERPNext.
    * `fromParty` is a change of party: the category is then the new party's own.
    */
   const askTaxTemplate = useCallback(
@@ -597,23 +546,8 @@ export function useInvoiceEngine({
       // The person moved on while the answer was on its way.
       if (now[kind.party] !== party || now.postingDate !== values.postingDate)
         return;
-      if (!answer?.taxesAndCharges) {
-        setTaxOffer(undefined);
-        return;
-      }
-      if (answer.taxesAndCharges === now.taxesAndCharges && !taxesEdited()) {
-        setTaxOffer(undefined);
-        return;
-      }
-      if (taxesEdited()) {
-        const found = await record(kind.taxCatalog, answer.taxesAndCharges);
-        setTaxOffer({
-          id: answer.taxesAndCharges,
-          name: text(found?.name) || answer.taxesAndCharges,
-        });
-        return;
-      }
-      setTaxOffer(undefined);
+      if (!answer?.taxesAndCharges) return;
+      if (answer.taxesAndCharges === now.taxesAndCharges) return;
       finish(
         {
           ...draftRef.current,
@@ -627,23 +561,8 @@ export function useInvoiceEngine({
       );
       void fillTaxes(answer.taxesAndCharges);
     },
-    [api, kind, record, finish, fillTaxes, taxesEdited],
+    [api, kind, finish, fillTaxes],
   );
-
-  const applyTaxOffer = useCallback(() => {
-    const offer = taxOffer;
-    if (!offer) return;
-    setTaxOffer(undefined);
-    finish(
-      {
-        ...draftRef.current,
-        values: { ...draftRef.current.values, taxesAndCharges: offer.id },
-      },
-      undefined,
-      true,
-    );
-    void fillTaxes(offer.id);
-  }, [taxOffer, finish, fillTaxes]);
 
   /**
    * ERPNext (transaction.js `currency()` / `set_dynamic_labels`): a change of currency or date fetches the rate of that day;
@@ -810,9 +729,6 @@ export function useInvoiceEngine({
     terms,
     notice,
     commit,
-    taxOffer,
-    applyTaxOffer,
-    dismissTaxOffer: () => setTaxOffer(undefined),
     rateMissing,
   };
 }

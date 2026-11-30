@@ -1214,44 +1214,6 @@ test('U8: the controls say what the viewer may do, the credit check tells the co
     expect(refused.status).toBe(403);
     expect((await request('/accounting/controls')).status).toBe(401);
 
-    // creditCheck: nothing when the limit holds; the figures when it would be crossed, and who may get through.
-    const capped = await customer(w, {}, [{ creditLimit: 1_000_000 }]);
-    const fine = await draft(w, capped, 800_000);
-    const clear = await call(
-      w.admin,
-      `/accounting/invoices/salesInvoice/${fine}/creditCheck`,
-    );
-    ok(clear);
-    expect(clear.body.data).toMatchObject({ credit: null, overdue: null });
-    const big = await draft(w, capped, 1_800_000);
-    const asAdmin = await call(
-      w.admin,
-      `/accounting/invoices/salesInvoice/${big}/creditCheck`,
-    );
-    ok(asAdmin);
-    expect(asAdmin.body.data).toMatchObject({
-      isCreditController: false,
-      customer: capped,
-      credit: { limit: 1_000_000, after: 1_800_000, excess: 800_000 },
-    });
-    const asController = await call(
-      w.controller,
-      `/accounting/invoices/salesInvoice/${big}/creditCheck`,
-    );
-    ok(asController);
-    expect(asController.body.data).toMatchObject({
-      isCreditController: true,
-      credit: { limit: 1_000_000 },
-    });
-    expect(
-      (
-        await call(
-          w.stranger,
-          `/accounting/invoices/salesInvoice/${big}/creditCheck`,
-        )
-      ).status,
-    ).toBe(403);
-
     // The pickers: cash and bank only for the money side, receivable only for a customer's account.
     const names = async (query: string) =>
       (

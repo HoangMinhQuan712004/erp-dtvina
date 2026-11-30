@@ -263,10 +263,13 @@ export const DISCOUNT_BLOCK: CatalogConfig = {
       { field: 'discountAccounting', parent: true, filled: true },
     ],
   },
+  // selling_settings.py:195-225: mandatory while discount accounting is on and the invoice has a discount amount.
   mandatory: {
     additionalDiscountAccount: {
-      field: 'isCashOrNonTradeDiscount',
+      field: 'discountAccounting',
+      parent: true,
       filled: true,
+      allOf: [{ field: 'discountAmount', filled: true }],
     },
   },
   readOnlyWhen: {},

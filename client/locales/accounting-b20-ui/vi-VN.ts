@@ -239,6 +239,3 @@ export const invoiceFields = {
 };
 
 /** Hoá đơn mua đã duyệt nói gì về các thẻ nó tạo. */
-export const assetInvoice = {
-  cardsOf: 'Thẻ tài sản tạo từ hoá đơn này:',
-};

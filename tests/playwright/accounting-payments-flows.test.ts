@@ -341,10 +341,9 @@ for (const profile of profiles) {
 
       await expect(drawer(page).getByText('Chưa trả').first()).toBeVisible();
       await shot(page, 'flow1-invoice-approved');
-      // The invoice's own "Ghi nhận thanh toán" is a quick dialog now; the full form is reached by the link it starts from.
-      await page.goto(
-        `${applicationUrl}/accounting/payment-entries/new?fromInvoice=${invoice.type}:${invoice.id}&back=/sales/sales-invoices/${invoice.id}`,
-      );
+      // The invoice's own "Ghi nhận thanh toán" opens the full payment form, filled from the invoice (Create > Payment).
+      await invoiceApproved(page).click();
+      await expect(page).toHaveURL(/payment-entries\/new\?fromInvoice=/u);
       await expect(page.locator('[data-slot=from-note]')).toBeVisible({
         timeout: 15_000,
       });

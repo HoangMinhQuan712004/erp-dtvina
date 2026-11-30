@@ -1,12 +1,12 @@
-// U11-B12 step 0: the tax template a tax rule picks goes into a sales invoice when the customer changes; a tax table the person
-// edited by hand is kept and the template is offered ("Dùng mẫu …"), as engine.ts describes.
+// U11-B12 step 0: the tax template a tax rule picks goes into a sales invoice when the customer changes and replaces the tax
+// table, edited by hand or not (party.py `set_taxes`, transaction.js `taxes_and_charges`), as engine.ts describes.
 import {
   answerApi,
   renderWithApp,
   type ApiCall,
 } from '@nocobase/app-testing/client';
 import '@testing-library/jest-dom/vitest';
-import { act, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState, type ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -103,11 +103,6 @@ function Harness({ initial }: { readonly initial: CatalogDraft }): ReactElement 
       >
         edit by hand
       </button>
-      {engine.taxOffer ? (
-        <button type='button' onClick={engine.applyTaxOffer}>
-          {`Use template ${engine.taxOffer.name}`}
-        </button>
-      ) : null}
     </div>
   );
 }
@@ -137,25 +132,17 @@ describe('the tax template a tax rule picks', () => {
       party: 'c2',
       postingDate: '2026-11-29',
     });
-    expect(screen.queryByRole('button', { name: /Use template/u })).toBeNull();
   });
 
-  it('keeps a hand-edited tax table and offers the template instead', async () => {
+  it('replaces a hand-edited tax table with the template, as ERPNext does', async () => {
     const user = userEvent.setup();
     await show(start);
     await user.click(screen.getByRole('button', { name: 'edit by hand' }));
     await user.click(screen.getByRole('button', { name: 'change customer' }));
-    const offer = await screen.findByRole('button', { name: 'Use template VAT 10%' });
-    // Nothing was overwritten.
-    expect(screen.getByTestId('rows')).toHaveTextContent('Hand made:5');
-    expect(screen.getByTestId('template')).toHaveTextContent('');
-    await act(async () => {
-      await user.click(offer);
-    });
     await waitFor(() =>
       expect(screen.getByTestId('rows')).toHaveTextContent('VAT 10%:10'),
     );
+    expect(screen.getByTestId('rows')).not.toHaveTextContent('Hand made');
     expect(screen.getByTestId('template')).toHaveTextContent('t10');
-    expect(screen.queryByRole('button', { name: /Use template/u })).toBeNull();
   });
 });

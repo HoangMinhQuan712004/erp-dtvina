@@ -1,12 +1,9 @@
 /** 销售发票与采购发票界面的中文文案（docs/design/accounting-ui.md 第 5 节）。 */
-import { doc, payDialog } from './doc-zh-CN.js';
+import { doc } from './doc-zh-CN.js';
 
-import { taxOffer } from '../accounting-b12/zh-CN.js';
 
 export const messages = {
-  taxOffer,
   doc,
-  payDialog,
   sales: {
     title: '销售发票',
     description: '开具、审核（记账）并跟踪客户未付款项。',
@@ -14,7 +11,6 @@ export const messages = {
     newTitle: {
       regular: '新建销售发票',
       return: '新建销售退货',
-      debitNote: '新建借项通知单',
     },
     partyColumn: '客户',
     searchPlaceholder: '按发票号或客户搜索',
@@ -37,7 +33,6 @@ export const messages = {
     newTitle: {
       regular: '新建采购发票',
       return: '新建采购退货',
-      debitNote: '新建借项通知单',
     },
     partyColumn: '供应商',
     searchPlaceholder: '按发票号或供应商搜索',
@@ -137,7 +132,6 @@ export const messages = {
   against: {
     return:
       '针对发票 {{number}} 的退货。数量已设为负数；只退一部分的行请自行修改。',
-    debitNote: '针对发票 {{number}} 的借项通知。请修改需要增加的数量或单价。',
   },
   totals: {
     total: '合计',
@@ -202,7 +196,6 @@ export const messages = {
   },
   menu: {
     return: '退货',
-    debitNote: '借项通知',
     hold: '暂挂付款',
     release: '解除暂挂',
   },

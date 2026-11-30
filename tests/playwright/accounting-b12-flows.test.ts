@@ -4,8 +4,8 @@ import { expect, test, type Page } from '@playwright/test';
 // U11-B12 tax flow against the running application (docs/design/accounting-ui.md; ERPNext's tax rules, get_party_details):
 //   1  Two "[e2e]" customers, two "[e2e]" tax rules (customer A: the sales template "Thuế GTGT 10%"; customer B with a tax category:
 //      a "[e2e]" 8% template). A new sales invoice for customer A takes the 10% template in by itself, and the tax table holds its row.
-//   2  The tax table is edited by hand (rate 10 -> 5), then the customer is changed to B: the table is NOT overwritten, the rule's
-//      choice is offered as "Dùng mẫu …", and a click on it brings the 8% template and its rate in.
+//   2  The tax table is edited by hand (rate 10 -> 5), then the customer is changed to B: the rule's 8% template replaces the table
+//      at once (party.py set_taxes), with its rate.
 //   3  The invoice is saved, approved ("Ghi sổ") and cancelled; the tax rules are turned off.
 // Run at 1440 with the mouse and at 390 with touch. Everything it makes is marked "[e2e]" and cancelled, removed or turned off at the end.
 // APP_URL=http://127.0.0.1:13100/main E2E_EMAIL=… E2E_PASSWORD=… pnpm exec playwright test tests/playwright/accounting-b12-flows.test.ts
@@ -61,7 +61,7 @@ const profiles = [
 ];
 
 for (const profile of profiles)
-  test(`a tax rule fills the invoice, a hand edit is kept, and "Dùng mẫu" brings the rule's choice (${profile.name})`, async ({
+  test(`a tax rule fills the invoice and replaces a hand-edited table (${profile.name})`, async ({
     browser,
   }) => {
     test.setTimeout(240_000);
@@ -161,23 +161,13 @@ for (const profile of profiles)
       await page.keyboard.press('Tab');
       const rate = page.getByLabel('Thuế suất 1');
       await expect(rate).toHaveValue('10');
-      // 2  a hand edit, then another customer: the table is kept and the offer is made.
+      // 2  a hand edit, then another customer: the rule's template replaces the table at once, as ERPNext does.
       await rate.fill('5');
       await page.keyboard.press('Tab');
       await pick('Khách hàng', `Khách thuế B ${stamp}`);
-      const use = page.getByRole('button', { name: /^Dùng mẫu/ });
-      await expect(use).toBeVisible({ timeout: 20_000 });
-      await expect(use).toContainText(`[e2e] Thuế 8% ${stamp}`);
-      await expect(rate).toHaveValue('5');
-      await expect(template).toContainText('Thuế GTGT 10%');
-      if (profile.touch) {
-        const box = await use.boundingBox();
-        expect(box!.height, 'the offer is a touch target').toBeGreaterThanOrEqual(43.5);
-      }
-      await use.click();
       await expect(template).toContainText(`[e2e] Thuế 8% ${stamp}`, { timeout: 20_000 });
       await expect(rate).toHaveValue('8');
-      await expect(use).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /^Dùng mẫu/ })).toHaveCount(0);
       // 3  save, approve.
       await page.getByRole('button', { name: /^Lưu hoá đơn/ }).click();
       await expect(page).toHaveURL(/\/sales\/sales-invoices\/[0-9a-f-]{36}$/, { timeout: 30_000 });

@@ -156,24 +156,4 @@ export const guards = {
     allowed:
       'Kỳ đã khoá sổ đến {{date}}. Bạn có vai trò được phép nên vẫn ghi được; chỉ sửa khi thật cần.',
   },
-  credit: {
-    eyebrow: 'Duyệt {{number}}',
-    titleLimit: 'Công nợ của {{customer}} sẽ vượt hạn mức',
-    titleOverdue: '{{customer}} đang nợ quá hạn quá mức cho phép',
-    explain:
-      'Hạn mức công nợ là số tiền tối đa một khách được nợ cùng lúc. Công nợ là tổng khách còn nợ trên sổ kế toán.',
-    limit: 'Hạn mức công nợ',
-    current: 'Công nợ hiện tại (chưa tính hoá đơn này)',
-    after: 'Công nợ sau hoá đơn này',
-    excess: 'Phần vượt hạn mức',
-    overdue:
-      'Khách đang nợ quá hạn {{overdue}}, vượt mức cho phép {{threshold}}. Nợ quá hạn là các khoản đã qua ngày đến hạn mà chưa trả.',
-    blockedNote:
-      'Bạn chưa được duyệt hoá đơn này. Nhờ người kiểm soát công nợ duyệt, hoặc xem tuổi nợ rồi thu bớt công nợ của khách.',
-    allowedNote:
-      'Bạn là người kiểm soát công nợ nên duyệt được. Duyệt rồi thì không sửa được hoá đơn, chỉ huỷ để làm lại.',
-    openAgeing: 'Mở tuổi nợ của khách',
-    approve: 'Vẫn duyệt',
-    close: 'Đóng',
-  },
 };

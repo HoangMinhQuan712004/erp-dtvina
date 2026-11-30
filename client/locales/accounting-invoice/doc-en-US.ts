@@ -14,10 +14,6 @@ export const doc = {
     return: 'Return',
     debitNote: 'Debit note',
   },
-  chooseParty: {
-    sales: 'Pick the customer before adding items.',
-    purchase: 'Pick the supplier before adding items.',
-  },
   items: {
     title: 'Items',
     add: 'Add item',
@@ -82,21 +78,3 @@ export const doc = {
   },
 };
 
-export const payDialog = {
-  title: 'Record payment',
-  refund: 'Refund',
-  save: 'Create payment',
-  saveRefund: 'Create refund',
-  amount: 'Amount',
-  date: 'Date',
-  account: 'Account',
-  accountReceive: 'Money in to account',
-  accountPay: 'Money out of account',
-  accountRequired: 'Pick the money account.',
-  amountRequired: 'Enter an amount above 0.',
-  tooMuch: 'More than what is owed.',
-  note: 'Creates a draft, not yet posted.',
-  owedBack: '{{number}} is to be paid back {{amount}}.',
-  owed: '{{number}} still owes {{amount}}.',
-  open: 'Open payment',
-};

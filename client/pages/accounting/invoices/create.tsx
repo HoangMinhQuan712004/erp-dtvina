@@ -111,14 +111,9 @@ function CreateForm({
   const [busy, setBusy] = useState(false);
   const savedRef = useRef(false);
 
-  // A return or a debit note starts from the invoice it is against.
+  // A return starts from the invoice it is against (Create > Return / Credit Note, sales_invoice.js:111-118).
   const against = params.get('returnAgainst') ?? '';
-  const form: InvoiceForm =
-    params.get('form') === 'debitNote' && kind.forms.includes('debitNote')
-      ? 'debitNote'
-      : against
-        ? 'return'
-        : 'regular';
+  const form: InvoiceForm = against ? 'return' : 'regular';
   const original = useListData<{ data: Record<string, unknown> }>(
     `documents/${kind.type}/records/${encodeURIComponent(against)}`,
     { active: Boolean(against) },

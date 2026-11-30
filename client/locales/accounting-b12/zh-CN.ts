@@ -253,8 +253,3 @@ export const ledgerMergeScreen = {
   },
 };
 
-/** 税务规则选了模板但税表已手工修改时发票上的提示（U11-B12）。 */
-export const taxOffer = {
-  text: '税务规则选了模板“{{name}}”，但税表已手工修改，因此保持不变。',
-  use: '使用模板 {{name}}',
-};

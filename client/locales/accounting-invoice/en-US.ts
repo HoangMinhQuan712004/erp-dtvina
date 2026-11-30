@@ -1,12 +1,9 @@
 /** English words of the sales and purchase invoice screens (docs/design/accounting-ui.md section 5). */
-import { doc, payDialog } from './doc-en-US.js';
+import { doc } from './doc-en-US.js';
 
-import { taxOffer } from '../accounting-b12/en-US.js';
 
 export const messages = {
-  taxOffer,
   doc,
-  payDialog,
   sales: {
     title: 'Sales invoices',
     description: 'Make, approve (post) and follow what customers still owe.',
@@ -14,7 +11,6 @@ export const messages = {
     newTitle: {
       regular: 'New sales invoice',
       return: 'New sales return',
-      debitNote: 'New debit note',
     },
     partyColumn: 'Customer',
     searchPlaceholder: 'Search by invoice number or customer',
@@ -41,7 +37,6 @@ export const messages = {
     newTitle: {
       regular: 'New purchase invoice',
       return: 'New purchase return',
-      debitNote: 'New debit note',
     },
     partyColumn: 'Supplier',
     searchPlaceholder: 'Search by invoice number or supplier',
@@ -151,8 +146,6 @@ export const messages = {
   against: {
     return:
       'Return against invoice {{number}}. Quantities are negative; edit the rows that are only partly returned.',
-    debitNote:
-      'Debit note against invoice {{number}}. Edit the quantity or rate to add.',
   },
   totals: {
     total: 'Total',
@@ -230,7 +223,6 @@ export const messages = {
   },
   menu: {
     return: 'Return',
-    debitNote: 'Debit note',
     hold: 'Hold payment',
     release: 'Release payment',
   },

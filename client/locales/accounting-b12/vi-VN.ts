@@ -267,8 +267,3 @@ export const ledgerMergeScreen = {
   },
 };
 
-/** Dòng báo trên hoá đơn khi luật thuế chọn một mẫu mà bảng thuế đã được sửa tay (U11-B12). */
-export const taxOffer = {
-  text: 'Luật thuế chọn mẫu "{{name}}", nhưng bảng thuế đã sửa tay nên được giữ nguyên.',
-  use: 'Dùng mẫu {{name}}',
-};

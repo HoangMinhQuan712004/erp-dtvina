@@ -155,24 +155,4 @@ export const guards = {
     allowed:
       '账期已结账至 {{date}}。你的角色仍可在此记账，仅在必要时修改已结账的数字。',
   },
-  credit: {
-    eyebrow: '审核 {{number}}',
-    titleLimit: '{{customer}} 将超出信用额度',
-    titleOverdue: '{{customer}} 的逾期欠款超出允许范围',
-    explain:
-      '信用额度是客户同一时间最多可以欠的金额。欠款是账上客户尚未付清的合计。',
-    limit: '信用额度',
-    current: '当前欠款（不含本发票）',
-    after: '本发票之后的欠款',
-    excess: '超出额度',
-    overdue:
-      '客户逾期欠款 {{overdue}}，超过允许的 {{threshold}}。逾期指已过到期日仍未付。',
-    blockedNote:
-      '你不能审核这张发票。请信用管理员审核，或查看账龄并向客户收回部分欠款。',
-    allowedNote:
-      '你是信用管理员，可以审核。已审核的发票不能修改，只能作废后重做。',
-    openAgeing: '打开该客户的账龄',
-    approve: '仍然审核',
-    close: '关闭',
-  },
 };

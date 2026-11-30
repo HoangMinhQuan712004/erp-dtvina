@@ -1,12 +1,9 @@
 /** Lời Việt của màn hoá đơn bán và hoá đơn mua (docs/design/accounting-ui.md mục 5). */
-import { doc, payDialog } from './doc-vi-VN.js';
+import { doc } from './doc-vi-VN.js';
 
-import { taxOffer } from '../accounting-b12/vi-VN.js';
 
 export const messages = {
-  taxOffer,
   doc,
-  payDialog,
   sales: {
     title: 'Hoá đơn bán',
     description: 'Lập, duyệt (ghi sổ) và theo dõi tiền khách còn nợ.',
@@ -14,7 +11,6 @@ export const messages = {
     newTitle: {
       regular: 'Hoá đơn bán mới',
       return: 'Trả hàng bán mới',
-      debitNote: 'Điều chỉnh tăng mới',
     },
     partyColumn: 'Khách hàng',
     searchPlaceholder: 'Số HĐ, khách hàng',
@@ -41,7 +37,6 @@ export const messages = {
     newTitle: {
       regular: 'Hoá đơn mua mới',
       return: 'Trả hàng mua mới',
-      debitNote: 'Điều chỉnh tăng mới',
     },
     partyColumn: 'Nhà cung cấp',
     searchPlaceholder: 'Số HĐ, nhà cung cấp',
@@ -152,8 +147,6 @@ export const messages = {
   against: {
     return:
       'Trả hàng từ hoá đơn {{number}}. Số lượng đã để âm; sửa lại những dòng chỉ trả một phần.',
-    debitNote:
-      'Điều chỉnh tăng cho hoá đơn {{number}}. Sửa số lượng hay đơn giá cần tăng thêm.',
   },
   totals: {
     total: 'Tổng tiền hàng',
@@ -229,7 +222,6 @@ export const messages = {
   },
   menu: {
     return: 'Trả hàng',
-    debitNote: 'Điều chỉnh tăng',
     hold: 'Giữ thanh toán',
     release: 'Bỏ giữ thanh toán',
   },

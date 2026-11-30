@@ -3535,7 +3535,6 @@ const viVN: AppResource = {
     assetSchedule: accountingB20Ui.assetSchedule,
     assetRuns: accountingB20Ui.assetRuns,
     assetShiftScreen: accountingB20Ui.assetShiftScreen,
-    assetInvoice: accountingB20Ui.assetInvoice,
     assetAdjust: accountingB20Adjust.assetAdjust,
     assetAdjustScreen: accountingB20Adjust.assetAdjustScreen,
     assetValueAdjustmentScreen: accountingB20Adjust.assetValueAdjustmentScreen,

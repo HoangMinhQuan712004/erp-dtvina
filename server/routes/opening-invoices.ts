@@ -21,9 +21,7 @@ import { readCompany } from '../accounting/company.js';
 import {
   creditCrossing,
   creditLimitError,
-  overdueCrossing,
 } from '../accounting/credit-limit.js';
-import { todayOf } from '../accounting/invoice-build.js';
 import { dueDateFinding } from '../accounting/invoice-due-date.js';
 import { readTermsTemplate, storedInvoice } from '../accounting/invoice-store.js';
 import {
@@ -148,23 +146,6 @@ const ControlsSchema = z.object({
   frozenTillDate: z.string().nullable(),
   mayWriteFrozen: z.boolean(),
   isCreditController: z.boolean(),
-});
-const CreditCheckSchema = z.object({
-  isCreditController: z.boolean(),
-  canBypassOverdue: z.boolean(),
-  customer: z.string().nullable(),
-  customerName: z.string().nullable(),
-  credit: z
-    .object({
-      limit: z.number(),
-      current: z.number(),
-      after: z.number(),
-      excess: z.number(),
-    })
-    .nullable(),
-  overdue: z
-    .object({ overdue: z.number(), threshold: z.number() })
-    .nullable(),
 });
 /** The document types whose forms show the frozen date: whoever may view one of them may read what it says about them. */
 const CONTROLLED_TYPES = [
@@ -492,117 +473,6 @@ export const openingInvoiceRoutes: AppApiRouteContribution<Application> =
             frozenTillDate: company.accountsFrozenTillDate ?? null,
             mayWriteFrozen: await holds(company.roleAllowedForFrozenEntries),
             isCreditController: await holds(settings.creditController),
-          },
-        });
-      },
-    );
-
-    router.get(
-      '/accounting/invoices/salesInvoice/:id/creditCheck',
-      auth.required(),
-      authz.middleware(),
-      describeRoute({
-        tags,
-        summary: 'What approving a draft sales invoice would do to the credit of its customer',
-        description:
-          'Asked when the person presses Duyệt, whatever `previewMode` says: the credit limit of the customer, what they owe now, what they would owe once this invoice is posted and the excess (`credit`, null when the limit is not crossed or the invoice is not checked: a return, an opening invoice, one already approved), and the overdue amount against its threshold (`overdue`, only when Accounts Settings turn the overdue limit on). `isCreditController` and `canBypassOverdue` say whether the person would get through the refusal. Nothing is written. Needs view on the invoice type and a right to read this invoice.',
-        operationId: 'salesInvoiceCreditCheck',
-        responses: { '200': dataResponse(CreditCheckSchema), ...errors },
-      }),
-      apiValidator('param', InvoiceParams),
-      async (context) => {
-        const { id: invoiceId } = context.req.valid('param');
-        const caller = callerOf(context);
-        const registered = app.container
-          .resolve(documentRegistryToken)
-          .get('salesInvoice');
-        if (!registered)
-          throw new ApiError({
-            status: 'NOT_FOUND',
-            reason: 'TYPE_NOT_FOUND',
-            domain: 'accounting',
-            message: 'The document type salesInvoice is not registered.',
-          });
-        const decision = await authzOf(context).authorize({
-          resource: { type: 'composite', id: registered.compositeId },
-          action: 'view',
-        });
-        if (decision.effect === 'deny')
-          throw new ApiError({
-            status: 'PERMISSION_DENIED',
-            reason: 'ACTION_DENIED',
-            domain: 'accounting',
-            message: 'You may not view salesInvoice.',
-          });
-        await translate(() =>
-          app.container
-            .resolve(documentServiceToken)
-            .get(caller, 'salesInvoice', invoiceId),
-        );
-        const connection = app.container
-          .resolve(databaseManagerToken)
-          .connection();
-        const invoice = await storedInvoice(connection, SALES_INVOICE, invoiceId);
-        if (!invoice)
-          throw new ApiError({
-            status: 'NOT_FOUND',
-            reason: 'RECORD_NOT_FOUND',
-            domain: 'accounting',
-            message: `The invoice ${invoiceId} does not exist.`,
-          });
-        const settings = await readSettings(connection);
-        const service = app.container.resolve(accountingServiceToken);
-        const holds = async (role: string | null): Promise<boolean> =>
-          role ? service.holdsRole(caller.userId, role) : false;
-        const isCreditController = await holds(settings.creditController);
-        const canBypassOverdue = await holds(
-          settings.roleAllowedToBypassOverdueBilling,
-        );
-        const customer = text(invoice.customer);
-        const checked =
-          Boolean(customer) &&
-          text(invoice.status) === 'draft' &&
-          !flag(invoice.isReturn) &&
-          !flag(invoice.isOpening);
-        let credit: {
-          limit: number;
-          current: number;
-          after: number;
-          excess: number;
-        } | null = null;
-        let overdue: { overdue: number; threshold: number } | null = null;
-        if (checked && customer) {
-          const company = await readCompany(connection);
-          const total = numberOf(invoice.baseGrandTotal);
-          const crossing = await creditCrossing(
-            connection,
-            customer,
-            precisionOf(company.defaultCurrency),
-            total,
-          );
-          if (crossing)
-            credit = {
-              limit: crossing.limit,
-              current: Math.round((crossing.outstanding - total) * 1e6) / 1e6,
-              after: crossing.outstanding,
-              excess:
-                Math.round((crossing.outstanding - crossing.limit) * 1e6) / 1e6,
-            };
-          overdue = await overdueCrossing(
-            connection,
-            customer,
-            todayOf(),
-            settings.enableOverdueBillingThreshold,
-          );
-        }
-        return context.json({
-          data: {
-            isCreditController,
-            canBypassOverdue,
-            customer: customer ?? null,
-            customerName: text(invoice.customerName) ?? customer ?? null,
-            credit,
-            overdue,
           },
         });
       },

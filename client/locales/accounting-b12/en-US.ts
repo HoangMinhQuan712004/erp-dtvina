@@ -267,8 +267,3 @@ export const ledgerMergeScreen = {
   },
 };
 
-/** The line on an invoice when a tax rule picks a template but the tax table was edited by hand (U11-B12). */
-export const taxOffer = {
-  text: 'A tax rule picks the template "{{name}}", but the tax table was edited by hand, so it is kept.',
-  use: 'Use template {{name}}',
-};

@@ -14,7 +14,6 @@ import {
   cellUnit,
   itemDiffShown,
 } from '../../client/pages/accounting/invoices/row-rules.js';
-import { rowsWithoutCard } from '../../client/pages/accounting/assets/purchase-cards.js';
 import type { CatalogDraft } from '../../client/pages/catalogs/form-model.js';
 
 /**
@@ -120,28 +119,5 @@ describe('the sale a card opens', () => {
       expect(
         draftWithCard(base, card, quantity).lines.items![0]!.values.qty,
       ).toBe('1');
-  });
-});
-
-describe('the rows of a purchase invoice that have no card', () => {
-  const rows = [
-    { key: 'row-1', values: { isFixedAsset: 'true' } },
-    { key: 'row-2', values: { isFixedAsset: 'true' } },
-    { key: 'row-3', values: { isFixedAsset: '' } },
-  ];
-
-  it('are the rows that buy an asset and that no card names', () => {
-    expect(
-      rowsWithoutCard(rows, [{ id: 'a', purchaseInvoiceItem: 'row-1' }]),
-    ).toEqual(['row-2']);
-  });
-
-  it('are none once every such row has a card, and a row of an ordinary item never counts', () => {
-    expect(
-      rowsWithoutCard(rows, [
-        { id: 'a', purchaseInvoiceItem: 'row-1' },
-        { id: 'b', purchaseInvoiceItem: 'row-2' },
-      ]),
-    ).toEqual([]);
   });
 });

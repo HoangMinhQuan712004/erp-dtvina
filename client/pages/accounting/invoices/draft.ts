@@ -34,9 +34,9 @@ export function withPseudo(draft: CatalogDraft): CatalogDraft {
   };
 }
 
-export type InvoiceForm = 'regular' | 'return' | 'debitNote';
+export type InvoiceForm = 'regular' | 'return';
 
-/** The draft of a return or a debit note made from an approved invoice (docs/design/accounting-ui.md 5, "Trả hàng"). */
+/** The draft of a return made from an approved invoice (docs/design/accounting-ui.md 5, "Trả hàng"). */
 export function draftFromOriginal(
   kind: InvoiceKind,
   description: DocumentTypeDescription,
@@ -50,7 +50,7 @@ export function draftFromOriginal(
     dueDate: '',
     returnAgainst: String(original.id),
     isReturn: form === 'return' ? 'true' : 'false',
-    isDebitNote: form === 'debitNote' ? 'true' : 'false',
+    isDebitNote: 'false',
     updateOutstandingForSelf: form === 'return' ? 'true' : 'false',
     totalAdvance: '',
     outstandingAmount: '',
