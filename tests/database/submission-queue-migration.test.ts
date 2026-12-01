@@ -29,3 +29,17 @@ describeMigration('202612010640_submission_queue', {
     await expectCollection('submissionQueues').not.toExist();
   },
 });
+
+// The lock of a queued submission: when it was unlocked by hand, and by whom.
+describeMigration('202612011100_submission_queue_unlock', {
+  sources,
+  up: async ({ expectCollection }) => {
+    await expectCollection('submissionQueues').toHaveField('unlockedAt', { nullable: true });
+    await expectCollection('submissionQueues').toHaveField('unlockedById', { nullable: true });
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('submissionQueues').toHaveField('refType');
+    await expectCollection('submissionQueues').not.toHaveField('unlockedAt');
+    await expectCollection('submissionQueues').not.toHaveField('unlockedById');
+  },
+});

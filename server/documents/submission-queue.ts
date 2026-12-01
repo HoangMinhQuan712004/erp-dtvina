@@ -6,14 +6,21 @@ import type {
 } from '@nocobase/app-plugin-notification/server';
 import type { Authorization } from '@nocobase/app-plugin-authorization/server';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
-import { createServiceToken, type ServiceToken } from '@nocobase/service-provider';
+import {
+  createServiceToken,
+  type ServiceToken,
+} from '@nocobase/service-provider';
 
-import type { NotificationSettingsService, ScenarioSpec } from '../notification-settings/service.js';
+import type {
+  NotificationSettingsService,
+  ScenarioSpec,
+} from '../notification-settings/service.js';
 import { APP_NAMESPACE } from '../providers/audit.js';
 import { insideQueuedStep, runQueuedStep } from '../process/queued-step.js';
 import { requestTelemetryStore } from '../telemetry/request-store.js';
 import type { DocumentRegistry } from './registry.js';
 import type { DocumentCaller, DocumentService } from './service.js';
+import { DocumentError } from './values.js';
 
 /**
  * Frappe's Submission Queue (`frappe/core/doctype/submission_queue/submission_queue.py`), for the documents ERPNext submits or cancels in
@@ -30,6 +37,21 @@ import type { DocumentCaller, DocumentService } from './service.js';
  */
 
 export const SUBMISSION_QUEUE_COLLECTION = 'submissionQueues';
+
+/** The page of the requests (System settings › Kế toán); a failed request's notice links to its row (`notify`, :114-125). */
+export const SUBMISSION_QUEUE_PATH = '/settings/accounting/submission-queue';
+
+/** The realtime topic of a request that ended within sixty seconds; the audience is the person who clicked. */
+export const SUBMISSION_ENDED_TOPIC = 'submission-queue:ended';
+
+/** `DOCUMENT_LOCK_EXPIRY` (`model/document.py:323`): every lock lapses by itself after three hours. */
+export const LOCK_EXPIRY_MS = 3 * 60 * 60 * 1000;
+/** `DOCUMENT_LOCK_SOFT_EXPIRY` (:324): after thirty minutes the refusal offers "Force Unlock". */
+export const LOCK_SOFT_EXPIRY_MS = 30 * 60 * 1000;
+/** `notify` (`submission_queue.py:129`): an ending within sixty seconds is told at once, a later one goes to the Inbox. */
+export const REALTIME_NOTICE_SECONDS = 60;
+/** `default_log_clearing_doctypes` (`hooks.py:647`): `Submission Queue: 7` days. */
+export const SUBMISSION_RETENTION_DAYS = 7;
 
 /** A type whose submit and cancel go to the queue when it has more lines than `limit` (`len(self.accounts) > 100`). */
 export interface QueueableType {
@@ -55,6 +77,29 @@ export interface SubmissionQueueRow {
   readonly exception: string | null;
   readonly createdAt: string;
   readonly endedAt: string | null;
+  readonly unlockedAt?: string | null;
+  readonly unlockedById?: string | null;
+}
+
+/** What the lock of a document says (`is_locked`, `check_if_locked`): the request that holds it and whether "Force Unlock" is offered. */
+export interface DocumentLock {
+  readonly queueId: string;
+  readonly action: SubmissionAction;
+  readonly ageMs: number;
+  readonly unlockable: boolean;
+}
+
+/** What `notify` publishes in real time when the request ended within sixty seconds (`frappe.publish_realtime('msgprint', ...)`). */
+export interface SubmissionRealtimeNotice {
+  readonly queueId: string;
+  readonly status: 'finished' | 'failed';
+  readonly action: SubmissionAction;
+  readonly refType: string;
+  readonly refId: string;
+  readonly number: string | null;
+  readonly typeTitle: string;
+  readonly path: string;
+  readonly reason: string;
 }
 
 /** What `enqueue` answers: the row, and whether it was already there (`queue_submission`'s "already been queued"). */
@@ -188,8 +233,14 @@ export function submissionScenarios(): ScenarioSpec[] {
     group: 'record',
     category: text('submissionQueue.templates.category', 'Submission queue'),
     name: text(`submissionQueue.templates.${kind}.name`, SCENARIOS[kind][0]),
-    trigger: text(`submissionQueue.templates.${kind}.trigger`, SCENARIOS[kind][1]),
-    recipients: text('submissionQueue.templates.recipients', 'The person who clicked'),
+    trigger: text(
+      `submissionQueue.templates.${kind}.trigger`,
+      SCENARIOS[kind][1],
+    ),
+    recipients: text(
+      'submissionQueue.templates.recipients',
+      'The person who clicked',
+    ),
     channels: ['inbox'],
     content: {
       titleKey: `submissionQueue.notices.${kind}.title`,
@@ -198,7 +249,10 @@ export function submissionScenarios(): ScenarioSpec[] {
         .filter((name) => kind === 'failed' || name !== 'reason')
         .map((name) => ({
           name,
-          description: text(`submissionQueue.templates.variables.${name}`, name),
+          description: text(
+            `submissionQueue.templates.variables.${name}`,
+            name,
+          ),
           sample: SAMPLE[name],
         })),
       appended: [],
@@ -215,11 +269,20 @@ export function submissionTemplateDefinitions(
   return SUBMISSION_NOTICE_KINDS.map((kind) => ({
     id: submissionScenarioId(kind),
     contributor: 'erp2',
-    contributorLabel: text('submissionQueue.templates.contributor', 'Submission queue'),
+    contributorLabel: text(
+      'submissionQueue.templates.contributor',
+      'Submission queue',
+    ),
     category: text('submissionQueue.templates.category', 'Submission queue'),
     name: text(`submissionQueue.templates.${kind}.name`, SCENARIOS[kind][0]),
-    trigger: text(`submissionQueue.templates.${kind}.trigger`, SCENARIOS[kind][1]),
-    recipients: text('submissionQueue.templates.recipients', 'The person who clicked'),
+    trigger: text(
+      `submissionQueue.templates.${kind}.trigger`,
+      SCENARIOS[kind][1],
+    ),
+    recipients: text(
+      'submissionQueue.templates.recipients',
+      'The person who clicked',
+    ),
     businessRule: text(
       'submissionQueue.templates.businessRule',
       'Inbox only. The action, the type and number of the document and, for a failure, the reason; no other value of the document.',
@@ -241,7 +304,11 @@ export function submissionTemplateDefinitions(
       const placeholders = Object.fromEntries(
         Object.keys(SAMPLE).map((name) => [name, `{{${name}}}`]),
       ) as unknown as Variables;
-      return renderSubmissionNotice(kind, example === 'sample' ? SAMPLE : placeholders, t);
+      return renderSubmissionNotice(
+        kind,
+        example === 'sample' ? SAMPLE : placeholders,
+        t,
+      );
     },
   }));
 }
@@ -259,13 +326,39 @@ export interface SubmissionQueueDependencies {
   /** Puts the job on the jobs service; run in this process when there is none. Called after the row is committed. */
   readonly dispatch: (queueId: string) => Promise<void>;
   readonly notify: (notice: SubmissionNotice) => Promise<void>;
+  /** Tells the person now, on a live connection of theirs; false when it could not be published (then the Inbox gets it). */
+  readonly publish?: (
+    userId: string,
+    notice: SubmissionRealtimeNotice,
+  ) => Promise<boolean>;
   readonly translator: (locale: string) => Promise<Translate>;
   readonly locale: string;
   readonly logger?: { error: (bindings: object, message: string) => void };
 }
 
 type Row = Record<string, unknown>;
-const str = (value: unknown): string => (typeof value === 'string' ? value : '');
+const str = (value: unknown): string =>
+  typeof value === 'string' ? value : '';
+/** A timestamp column as milliseconds, whether the driver gives a string or a Date. */
+const at = (value: unknown): number =>
+  value instanceof Date
+    ? value.getTime()
+    : typeof value === 'string'
+      ? Date.parse(value)
+      : Number.NaN;
+const iso = (value: unknown): string => {
+  const ms = at(value);
+  return Number.isNaN(ms) ? '' : new Date(ms).toISOString();
+};
+
+/** A request as the list, the detail and the page banner read it. */
+export interface SubmissionQueueView extends SubmissionQueueRow {
+  readonly unlockedAt: string | null;
+  /** Its document is locked by it now. */
+  readonly locked: boolean;
+  readonly path: string;
+  readonly typeTitle: string;
+}
 
 export class SubmissionQueueService {
   private readonly queueable = new Map<string, QueueableType>();
@@ -311,7 +404,9 @@ export class SubmissionQueueService {
     const queued = await this.enqueue(caller, typeKey, id, transition, input);
     if (queued) return { queued };
     return {
-      done: this.queueable.has(typeKey) ? await runQueuedStep(fireNow) : await fireNow(),
+      done: this.queueable.has(typeKey)
+        ? await runQueuedStep(fireNow)
+        : await fireNow(),
     };
   }
 
@@ -328,7 +423,8 @@ export class SubmissionQueueService {
     input: { readonly reason?: string; readonly expectVersion?: number },
   ): Promise<QueuedSubmission | undefined> {
     const config = this.queueable.get(typeKey);
-    if (!config || (transition !== 'submit' && transition !== 'cancel')) return undefined;
+    if (!config || (transition !== 'submit' && transition !== 'cancel'))
+      return undefined;
     if (insideQueuedStep()) return undefined;
     // A scoped API key narrows every check by functions that cannot be kept for the background run: it fires the step itself.
     if (caller.authz.identity.keyScope) return undefined;
@@ -369,7 +465,12 @@ export class SubmissionQueueService {
     const stored: StoredIdentity = {
       principal: { type: identity.principal.type, id: identity.principal.id },
       ...(identity.subjects
-        ? { subjects: identity.subjects.map((item) => ({ type: item.type, id: item.id })) }
+        ? {
+            subjects: identity.subjects.map((item) => ({
+              type: item.type,
+              id: item.id,
+            })),
+          }
         : {}),
     };
     const queueId = randomUUID();
@@ -389,7 +490,12 @@ export class SubmissionQueueService {
       .execute();
     // `enqueue_after_commit`: the row is written before the job can look for it.
     await this.deps.dispatch(queueId);
-    return { id: queueId, status: 'queued', action: transition, alreadyQueued: false };
+    return {
+      id: queueId,
+      status: 'queued',
+      action: transition,
+      alreadyQueued: false,
+    };
   }
 
   /** The last request of a document (`get_latest_submissions`): its state and, for a failure, the last line of the error. */
@@ -397,7 +503,12 @@ export class SubmissionQueueService {
     typeKey: string,
     id: string,
   ): Promise<
-    | { id: string; action: SubmissionAction; status: SubmissionStatus; error: string | null }
+    | {
+        id: string;
+        action: SubmissionAction;
+        status: SubmissionStatus;
+        error: string | null;
+      }
     | undefined
   > {
     const row = await this.connection.query
@@ -438,7 +549,9 @@ export class SubmissionQueueService {
       const caller: DocumentCaller = {
         authz: authorization.for({
           principal: { ...kept.identity.principal },
-          ...(kept.identity.subjects ? { subjects: [...kept.identity.subjects] } : {}),
+          ...(kept.identity.subjects
+            ? { subjects: [...kept.identity.subjects] }
+            : {}),
         }),
         userId,
       };
@@ -446,19 +559,24 @@ export class SubmissionQueueService {
         { caller: () => ({ userId }), requestId: randomUUID() },
         () =>
           runQueuedStep(() =>
-            this.deps.documents().transition(
-              caller,
-              str(row.refType),
-              str(row.refId),
-              str(row.action),
-              { ...kept.input, requestId: `submission-queue:${queueId}` },
-            ),
+            this.deps
+              .documents()
+              .transition(
+                caller,
+                str(row.refType),
+                str(row.refId),
+                str(row.action),
+                { ...kept.input, requestId: `submission-queue:${queueId}` },
+              ),
           ),
       );
     } catch (error) {
       // The step ran in its own transaction, which is rolled back: the document is as it was (`frappe.db.rollback()`).
       failure = error instanceof Error ? error.message : String(error);
-      this.deps.logger?.error({ queueId, error: failure }, 'Queued submission failed');
+      this.deps.logger?.error(
+        { queueId, error: failure },
+        'Queued submission failed',
+      );
     }
     const endedAt = new Date().toISOString();
     await this.connection.query
@@ -475,13 +593,207 @@ export class SubmissionQueueService {
     await this.tell(queueId);
   }
 
+  /** Whether a type is one that goes to the queue, and so can be locked. */
+  queues(typeKey: string): boolean {
+    return this.queueable.has(typeKey);
+  }
+
+  /**
+   * `is_locked` (`model/document.py:820-830`): the document is locked while a request of it is `queued`, unless somebody unlocked it by
+   * hand or more than three hours have passed since it was made (the lock lapses; the row stays `queued`, as Frappe's lock file lapses
+   * while its Submission Queue row stays `Queued`). The lock is the row, so it is the same in every process and ends with the job.
+   */
+  async lockOf(typeKey: string, id: string): Promise<DocumentLock | undefined> {
+    if (!this.queueable.has(typeKey)) return undefined;
+    const row = await this.connection.query
+      .selectFrom(SUBMISSION_QUEUE_COLLECTION)
+      .select(['id', 'action', 'createdAt'])
+      .where('refType', '=', typeKey)
+      .where('refId', '=', id)
+      .where('status', '=', 'queued')
+      .where('unlockedAt', 'is', null)
+      .orderBy('createdAt', 'desc')
+      .limit(1)
+      .executeTakeFirst<Row>();
+    if (!row) return undefined;
+    const ageMs = Date.now() - at(row.createdAt);
+    if (ageMs > LOCK_EXPIRY_MS) return undefined;
+    return {
+      queueId: str(row.id),
+      action: str(row.action) as SubmissionAction,
+      ageMs,
+      unlockable: ageMs > LOCK_SOFT_EXPIRY_MS,
+    };
+  }
+
+  /**
+   * `check_if_locked` (:1110-1132): a save, a delete, a cancel or a step of a locked document is refused with "currently locked and
+   * queued for execution, try again after some time"; after thirty minutes the refusal says it can be unlocked (`unlockable`, the
+   * "Force Unlock" button). The job's own step runs inside `runQueuedStep` and is let through.
+   */
+  async assertUnlocked(typeKey: string, id: string): Promise<void> {
+    if (insideQueuedStep()) return;
+    const lock = await this.lockOf(typeKey, id);
+    if (!lock) return;
+    throw new DocumentError(
+      'DOCUMENT_LOCKED',
+      'This document is currently locked and queued for execution. Please try again after some time.',
+      undefined,
+      undefined,
+      {
+        queueId: lock.queueId,
+        unlockable: lock.unlockable,
+        action: lock.action,
+      },
+    );
+  }
+
+  /**
+   * `unlock_document` (:4340-4344): takes the lock off the document, whatever its age (the page offers it after thirty minutes). The
+   * request row stays `queued`; the job may still end it. Returns whether a lock was there.
+   */
+  async unlockDocument(
+    userId: string,
+    typeKey: string,
+    id: string,
+  ): Promise<boolean> {
+    const result = await this.connection.query
+      .updateTable(SUBMISSION_QUEUE_COLLECTION)
+      .set({ unlockedAt: new Date().toISOString(), unlockedById: userId })
+      .where('refType', '=', typeKey)
+      .where('refId', '=', id)
+      .where('status', '=', 'queued')
+      .where('unlockedAt', 'is', null)
+      .execute();
+    return (result.updatedCount ?? 0) > 0;
+  }
+
+  /**
+   * `unlock_doc` of the row (`submission_queue.py:155-165`): only a request that is still `queued` unlocks its document, and it unlocks
+   * every request of the document (Frappe's own note). Returns false for a request that has ended.
+   */
+  async unlockRequest(userId: string, queueId: string): Promise<boolean> {
+    const row = await this.connection.query
+      .selectFrom(SUBMISSION_QUEUE_COLLECTION)
+      .select(['refType', 'refId', 'status'])
+      .where('id', '=', queueId)
+      .executeTakeFirst<Row>();
+    if (!row || str(row.status) !== 'queued') return false;
+    await this.unlockDocument(userId, str(row.refType), str(row.refId));
+    return true;
+  }
+
+  /** The columns of a row as the screens read them, with the lock it holds now. */
+  private shaped(row: Row): SubmissionQueueView {
+    const ageMs = Date.now() - at(row.createdAt);
+    const queued = str(row.status) === 'queued';
+    const locked = queued && !row.unlockedAt && ageMs <= LOCK_EXPIRY_MS;
+    const type = this.deps.registry().get(str(row.refType));
+    return {
+      id: str(row.id),
+      refType: str(row.refType),
+      refId: str(row.refId),
+      refLabel: str(row.refLabel) || null,
+      action: str(row.action) as SubmissionAction,
+      status: str(row.status) as SubmissionStatus,
+      enqueuedById: str(row.enqueuedById),
+      exception: str(row.exception) || null,
+      createdAt: iso(row.createdAt),
+      endedAt: row.endedAt ? iso(row.endedAt) : null,
+      unlockedAt: row.unlockedAt ? iso(row.unlockedAt) : null,
+      locked,
+      path: this.queueable.get(str(row.refType))?.path(str(row.refId)) ?? '/',
+      typeTitle: type?.title ?? str(row.refType),
+    };
+  }
+
+  /** The requests, newest first, narrowed by type, number and state; `userId` keeps one person's own (Frappe's `if_owner`). */
+  async list(filter: {
+    readonly refType?: string;
+    readonly refId?: string;
+    readonly refLabel?: string;
+    readonly status?: SubmissionStatus;
+    readonly userId?: string;
+    readonly limit: number;
+    readonly offset: number;
+  }): Promise<{ rows: SubmissionQueueView[]; hasMore: boolean }> {
+    let query = this.connection.query
+      .selectFrom(SUBMISSION_QUEUE_COLLECTION)
+      .select([
+        'id',
+        'refType',
+        'refId',
+        'refLabel',
+        'action',
+        'status',
+        'enqueuedById',
+        'exception',
+        'createdAt',
+        'endedAt',
+        'unlockedAt',
+      ]);
+    if (filter.refType) query = query.where('refType', '=', filter.refType);
+    if (filter.refId) query = query.where('refId', '=', filter.refId);
+    if (filter.refLabel) query = query.where('refLabel', '=', filter.refLabel);
+    if (filter.status) query = query.where('status', '=', filter.status);
+    if (filter.userId) query = query.where('enqueuedById', '=', filter.userId);
+    const rows = await query
+      .orderBy('createdAt', 'desc')
+      .orderBy('id', 'desc')
+      .limit(filter.limit + 1)
+      .offset(filter.offset)
+      .execute<Row>();
+    return {
+      rows: rows.slice(0, filter.limit).map((row) => this.shaped(row)),
+      hasMore: rows.length > filter.limit,
+    };
+  }
+
+  async get(queueId: string): Promise<SubmissionQueueView | undefined> {
+    const row = await this.connection.query
+      .selectFrom(SUBMISSION_QUEUE_COLLECTION)
+      .select([
+        'id',
+        'refType',
+        'refId',
+        'refLabel',
+        'action',
+        'status',
+        'enqueuedById',
+        'exception',
+        'createdAt',
+        'endedAt',
+        'unlockedAt',
+      ])
+      .where('id', '=', queueId)
+      .executeTakeFirst<Row>();
+    return row ? this.shaped(row) : undefined;
+  }
+
+  /**
+   * `clear_old_logs` (`submission_queue.py:46-52`) with the seven days of `default_log_clearing_doctypes` (`hooks.py:647`): the
+   * requests older than that go, ended or not. Returns how many.
+   */
+  async clearOld(days = SUBMISSION_RETENTION_DAYS): Promise<number> {
+    const before = new Date(
+      Date.now() - days * 24 * 60 * 60 * 1000,
+    ).toISOString();
+    const result = await this.connection.query
+      .deleteFrom(SUBMISSION_QUEUE_COLLECTION)
+      .where('createdAt', '<', before)
+      .execute();
+    return result.deletedCount ?? 0;
+  }
+
   private keptOf(row: Row): {
     identity?: StoredIdentity;
     input: { reason?: string; expectVersion?: number };
   } {
     const raw = row.identity;
     const value = (typeof raw === 'string' ? JSON.parse(raw) : raw) as
-      | (StoredIdentity & { input?: { reason?: string; expectVersion?: number } })
+      | (StoredIdentity & {
+          input?: { reason?: string; expectVersion?: number };
+        })
       | null;
     return {
       ...(value?.principal ? { identity: value } : {}),
@@ -503,7 +815,34 @@ export class SubmissionQueueService {
       const type = this.deps.registry().get(typeKey);
       const t = await this.deps.translator(this.deps.locale);
       const translated = type ? t(type.title) : typeKey;
-      const title = type && translated && translated !== type.title ? translated : typeKey;
+      const title =
+        type && translated && translated !== type.title ? translated : typeKey;
+      const elapsedSeconds = (at(row.endedAt) - at(row.createdAt)) / 1000;
+      const path =
+        str(row.status) === 'failed'
+          ? `${SUBMISSION_QUEUE_PATH}/${str(row.id)}`
+          : config
+            ? config.path(str(row.refId))
+            : '/';
+      // `notify` (:129): ended within sixty seconds, the person who clicked is told at once on their screen, with a link to the
+      // document (or, for a failure, to the request); later it goes to their Inbox.
+      if (elapsedSeconds <= REALTIME_NOTICE_SECONDS && this.deps.publish) {
+        const failed = str(row.status) === 'failed';
+        const told = await this.deps
+          .publish(str(row.enqueuedById), {
+            queueId: str(row.id),
+            status: failed ? 'failed' : 'finished',
+            action: str(row.action) as SubmissionAction,
+            refType: typeKey,
+            refId: str(row.refId),
+            number: str(row.refLabel) || null,
+            typeTitle: title,
+            path,
+            reason: str(row.exception),
+          })
+          .catch(() => false);
+        if (told) return;
+      }
       await this.deps.notify({
         row: {
           id: str(row.id),
@@ -518,12 +857,15 @@ export class SubmissionQueueService {
           endedAt: str(row.endedAt) || null,
         },
         typeTitle: title,
-        path: config ? config.path(str(row.refId)) : '/',
+        path,
         reason: str(row.exception),
       });
     } catch (error) {
       this.deps.logger?.error(
-        { queueId, error: error instanceof Error ? error.message : String(error) },
+        {
+          queueId,
+          error: error instanceof Error ? error.message : String(error),
+        },
         'The notice of a queued submission was not sent',
       );
     }

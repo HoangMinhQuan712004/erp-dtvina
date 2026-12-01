@@ -10,6 +10,7 @@ import {
 import type { Application } from '@nocobase/app-server/application';
 import { databaseManagerToken, type DatabaseConnection } from '@nocobase/db';
 import { notificationServiceToken } from '@nocobase/app-plugin-notification/server';
+import { realtimeServiceToken } from '@nocobase/app-server/realtime';
 import { expect, vi } from 'vitest';
 
 import { journalReferencesToken } from '../../server/accounting/journal-references.js';
@@ -934,6 +935,9 @@ test('an entry of more than 100 lines is submitted and cancelled by the submissi
   const w = await world(app, testApp);
   const notifications = app.container.resolve(notificationServiceToken);
   const sent = vi.spyOn(notifications, 'send');
+  const realtime = app.container.resolve(realtimeServiceToken);
+  const published = () => realtime.diagnostics().published;
+  const before = published();
   try {
     const lines: Entry[] = [
       ...Array.from({ length: 100 }, () => ({
@@ -954,12 +958,10 @@ test('an entry of more than 100 lines is submitted and cancelled by the submissi
     expect(await eventually(state, (value) => value === 'posted')).toBe('posted');
     expect((await header(app, id)).status).toBe('approved');
     expect(await ledgerOf(app, id)).toHaveLength(101);
-    // The person who clicked is told, once.
-    const finished = await eventually(
-      async () => sent.mock.calls.filter(([message]) => message.source?.type === 'erp2.submissionQueue.finished'),
-      (calls) => calls.length > 0,
-    );
-    expect(finished).toHaveLength(1);
+    // The person who clicked is told at once on their screen, since it ended within 60 seconds (`notify`, :129): one realtime
+    // publication and no Inbox message.
+    expect(await eventually(async () => published() - before, (count) => count >= 1)).toBe(1);
+    expect(sent.mock.calls.filter(([message]) => message.source?.type === 'erp2.submissionQueue.finished')).toHaveLength(0);
     // Cancelling goes to the queue too (:228-234) and reverses it in the job.
     const cancelled = await step(w, id, 'cancel', { reason: 'x' });
     expect(cancelled.status).toBe(202);
@@ -978,6 +980,8 @@ test('an unbalanced entry of more than 100 lines is queued on Duyệt; the job c
   const w = await world(app, testApp);
   const notifications = app.container.resolve(notificationServiceToken);
   const sent = vi.spyOn(notifications, 'send');
+  const realtime = app.container.resolve(realtimeServiceToken);
+  const before = realtime.diagnostics().published;
   try {
     // `before_submit` (journal_entry.py:236) runs in the queue for these entries: the click is not refused, the job is.
     const lines: Entry[] = [
@@ -992,13 +996,10 @@ test('an unbalanced entry of more than 100 lines is queued on Duyệt; the job c
     const id = made.body.data!.id;
     const queued = await step(w, id, 'submit');
     expect(queued.status).toBe(202);
-    const failed = await eventually(
-      async () => sent.mock.calls.filter(([message]) => message.source?.type === 'erp2.submissionQueue.failed'),
-      (calls) => calls.length > 0,
-    );
-    expect(failed).toHaveLength(1);
-    const message = Object.values(failed[0]![0].messages)[0] as { title: string; body: string; to: string };
-    expect(message.body).toContain('Total Debit must be equal to Total Credit');
+    // Ended within 60 seconds: told on the screen at once (no Inbox message), with a link to the failed request (`notify`, :114-139).
+    const published = () => realtime.diagnostics().published - before;
+    expect(await eventually(async () => published(), (count) => count >= 1)).toBe(1);
+    expect(sent.mock.calls.filter(([message]) => message.source?.type === 'erp2.submissionQueue.failed')).toHaveLength(0);
     // The document is as it was, and the request says why.
     expect((await header(app, id)).status).toBe('draft');
     expect(await ledgerOf(app, id)).toHaveLength(0);
@@ -1009,7 +1010,6 @@ test('an unbalanced entry of more than 100 lines is queued on Duyệt; the job c
       .executeTakeFirstOrThrow<{ status: string; exception: string; enqueuedById: string }>();
     expect(row.status).toBe('failed');
     expect(row.exception).toContain('Total Debit must be equal to Total Credit');
-    expect(message.to).toBe(row.enqueuedById);
     // An entry of 100 lines or fewer is still refused at the click.
     const small = await make(w, [{ account: w.acc['111'], debit: 5 }, { account: w.acc['51'], credit: 4 }]);
     const refused = await step(w, small.body.data!.id, 'submit');
@@ -1200,4 +1200,263 @@ test('the fill-the-table read: the outstanding invoices of a write-off entry', a
       )
     ).status,
   ).toBe(400);
+});
+
+// ---- The submission queue's lock, banner, list, notice and clean-up (Frappe: model/document.py:1110, :2714, :4340; submission_queue.py) ----
+
+interface QueueRow {
+  id: string;
+  status?: string;
+  ageMinutes?: number;
+  unlocked?: boolean;
+  by?: string;
+}
+/** A request that waits in the queue with no job behind it, so the lock can be looked at as long as the test wants. */
+async function waiting(
+  app: Application,
+  entryId: string,
+  row: QueueRow = { id: randomUUID() },
+): Promise<string> {
+  const admin = { id: 'person-1' };
+  await connectionOf(app)
+    .query.insertInto('submissionQueues')
+    .values({
+      id: row.id,
+      refType: 'journalEntry',
+      refId: entryId,
+      refLabel: 'PKT-TEST',
+      action: 'submit',
+      status: row.status ?? 'queued',
+      enqueuedById: row.by ?? admin.id,
+      createdAt: new Date(
+        Date.now() - (row.ageMinutes ?? 1) * 60_000,
+      ).toISOString(),
+      ...(row.unlocked
+        ? { unlockedAt: new Date().toISOString(), unlockedById: admin.id }
+        : {}),
+    })
+    .execute();
+  return row.id;
+}
+const bigEntry = (w: World): Entry[] => [
+  ...Array.from({ length: 100 }, () => ({ account: w.acc['111'], debit: 1 })),
+  { account: w.acc['51'], credit: 100 },
+];
+const edit = (w: World, id: string, remark: string) =>
+  call(
+    w.admin,
+    `/documents/journalEntry/records/${id}`,
+    send({ values: { userRemark: remark } }, 'PATCH'),
+  );
+
+test('a document with a request in the queue is locked: no save, no step, "already queued" for a second click; the lock lapses after 3 hours (document.py:820-830, :1110-1132)', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const made = await make(w, bigEntry(w));
+  const id = made.body.data!.id;
+  // Nothing is waiting: the document is saved.
+  expect((await edit(w, id, 'free')).status).toBe(200);
+  const queueId = await waiting(app, id, { id: randomUUID(), ageMinutes: 1 });
+  // A save is refused with the sentence of check_if_locked, and "Force Unlock" is not yet offered (30 minutes, :1116).
+  const refused = await edit(w, id, 'locked');
+  expect(refused.status).toBe(409);
+  expect(reasonOf(refused)).toBe('DOCUMENT_LOCKED');
+  expect(refused.body.error).toMatchObject({
+    metadata: { unlockable: false, queueId },
+  });
+  // A second click on Duyệt is not queued again: it names the request that is waiting (queue_submission, :169-179).
+  const again = await step(w, id, 'submit');
+  expect(again.status).toBe(202);
+  expect(again.body.data).toMatchObject({
+    queued: { id: queueId, status: 'queued', alreadyQueued: true },
+  });
+  const rows = await connectionOf(app)
+    .query.selectFrom('submissionQueues')
+    .select(['id'])
+    .where('refId', '=', id)
+    .execute<{ id: string }>();
+  expect(rows).toHaveLength(1);
+  // Deleting is refused too.
+  expect(
+    (await call(w.admin, `/documents/journalEntry/records/${id}`, send(undefined, 'DELETE'))).status,
+  ).toBe(409);
+  // After 30 minutes the refusal offers the unlock.
+  await connectionOf(app)
+    .query.updateTable('submissionQueues')
+    .set({ createdAt: new Date(Date.now() - 31 * 60_000).toISOString() })
+    .where('id', '=', queueId)
+    .execute();
+  const soft = await edit(w, id, 'soft');
+  expect(soft.status).toBe(409);
+  expect(soft.body.error).toMatchObject({ metadata: { unlockable: true } });
+  // After 3 hours the lock has lapsed by itself, and the request is still `queued` (DOCUMENT_LOCK_EXPIRY, :323).
+  await connectionOf(app)
+    .query.updateTable('submissionQueues')
+    .set({ createdAt: new Date(Date.now() - 181 * 60_000).toISOString() })
+    .where('id', '=', queueId)
+    .execute();
+  expect((await edit(w, id, 'lapsed')).status).toBe(200);
+  const row = await connectionOf(app)
+    .query.selectFrom('submissionQueues')
+    .select(['status'])
+    .where('id', '=', queueId)
+    .executeTakeFirstOrThrow<{ status: string }>();
+  expect(row.status).toBe('queued');
+}, 60_000);
+
+test('Force Unlock takes the lock off a document (unlock_document), "Mở khoá chứng từ" does it from the request (unlock_doc), and a finished request has nothing to unlock', async ({
+  app,
+  testApp,
+  request,
+}) => {
+  const w = await world(app, testApp);
+  const id = (await make(w, bigEntry(w))).body.data!.id;
+  const queueId = await waiting(app, id, { id: randomUUID(), ageMinutes: 40 });
+  expect(await eventually(async () => (await edit(w, id, 'a')).status, (s) => s === 409)).toBe(409);
+  // Not signed in, and a person with no grant on the type, are refused.
+  expect((await request(`/documents/journalEntry/records/${id}/unlock`, send({}))).status).toBe(401);
+  expect((await call(w.stranger, `/documents/journalEntry/records/${id}/unlock`, send({}))).status).toBeGreaterThanOrEqual(403);
+  // The one who may save the document unlocks it; the request stays `queued`.
+  const unlocked = await call(w.admin, `/documents/journalEntry/records/${id}/unlock`, send({}));
+  expect(unlocked.status).toBe(200);
+  expect(unlocked.body.data).toMatchObject({ unlocked: true });
+  expect((await edit(w, id, 'b')).status).toBe(200);
+  const kept = await connectionOf(app)
+    .query.selectFrom('submissionQueues')
+    .select(['status', 'unlockedAt'])
+    .where('id', '=', queueId)
+    .executeTakeFirstOrThrow<{ status: string; unlockedAt: unknown }>();
+  expect(kept.status).toBe('queued');
+  expect(kept.unlockedAt).toBeTruthy();
+  // From the request: a second document, locked again by a new request, unlocked by the screen's route.
+  const second = (await make(w, bigEntry(w))).body.data!.id;
+  const other = await waiting(app, second, { id: randomUUID(), ageMinutes: 2 });
+  expect((await edit(w, second, 'a')).status).toBe(409);
+  expect((await request(`/accounting/submissionQueues/${other}/unlockDocument`, send({}))).status).toBe(401);
+  expect((await call(w.stranger, `/accounting/submissionQueues/${other}/unlockDocument`, send({}))).status).toBe(403);
+  expect((await call(w.admin, `/accounting/submissionQueues/${randomUUID()}/unlockDocument`, send({}))).status).toBe(404);
+  const done = await call(w.admin, `/accounting/submissionQueues/${other}/unlockDocument`, send({}));
+  expect(done.status).toBe(200);
+  expect(done.body.data).toMatchObject({ unlocked: true });
+  expect((await edit(w, second, 'b')).status).toBe(200);
+  // A request that has ended unlocks nothing (:155-165).
+  const finished = await waiting(app, second, { id: randomUUID(), status: 'finished' });
+  const nothing = await call(w.admin, `/accounting/submissionQueues/${finished}/unlockDocument`, send({}));
+  expect(nothing.body.data).toMatchObject({ unlocked: false });
+});
+
+test('the list and the detail of the queue: filters by type and number, a person sees their own, the manager sees all (submission_queue.json permissions)', async ({
+  app,
+  testApp,
+  request,
+}) => {
+  const w = await world(app, testApp);
+  const id = (await make(w, bigEntry(w))).body.data!.id;
+  const mine = await waiting(app, id, { id: randomUUID(), status: 'failed', ageMinutes: 5 });
+  await connectionOf(app)
+    .query.updateTable('submissionQueues')
+    .set({ exception: 'Error: Total Debit must be equal to Total Credit.\n    at x', refLabel: 'PKT-2026-00099' })
+    .where('id', '=', mine)
+    .execute();
+  expect((await request('/accounting/submissionQueues')).status).toBe(401);
+  expect((await request(`/accounting/submissionQueues/${mine}`)).status).toBe(401);
+  expect((await call(w.stranger, '/accounting/submissionQueues')).status).toBe(403);
+  expect((await call(w.stranger, `/accounting/submissionQueues/${mine}`)).status).toBe(403);
+  const list = await call(w.admin, `/accounting/submissionQueues?refType=journalEntry&refId=${id}`);
+  expect(list.status).toBe(200);
+  const rows = list.body.data as unknown as { id: string; status: string; refLabel: string }[];
+  expect(rows.map((row) => row.id)).toContain(mine);
+  expect((list.body as { canUnlock?: boolean }).canUnlock).toBe(true);
+  const byNumber = await call(w.admin, '/accounting/submissionQueues?refLabel=PKT-2026-00099&status=failed');
+  expect((byNumber.body.data as unknown as { id: string }[]).map((row) => row.id)).toEqual([mine]);
+  const none = await call(w.admin, '/accounting/submissionQueues?refLabel=NOPE&status=failed');
+  expect(none.body.data).toEqual([]);
+  const one = await call(w.admin, `/accounting/submissionQueues/${mine}`);
+  expect(one.status).toBe(200);
+  expect(one.body.data).toMatchObject({ id: mine, status: 'failed', refType: 'journalEntry' });
+  // The banner reads the latest request of the document: the state, the last line of the error, and no lock for a failed one.
+  const banner = await call(w.admin, `/documents/journalEntry/records/${id}/submissionQueue`);
+  expect(banner.status).toBe(200);
+  expect(banner.body.data).toMatchObject({
+    latest: { id: mine, status: 'failed', error: '    at x' },
+    lock: null,
+  });
+  expect((await request(`/documents/journalEntry/records/${id}/submissionQueue`)).status).toBe(401);
+  expect((await call(w.stranger, `/documents/journalEntry/records/${id}/submissionQueue`)).status).toBeGreaterThanOrEqual(403);
+});
+
+test('a request that ended within 60 seconds is told on the person\'s screen, a later one in the Inbox; a failed realtime goes to the Inbox (notify, :129-153)', async ({
+  app,
+}) => {
+  const { SubmissionQueueService } = await import('../../server/documents/submission-queue.js');
+  const publish = vi.fn(async () => true);
+  const notify = vi.fn(async () => undefined);
+  const make1 = (publishWith: typeof publish | undefined) =>
+    new SubmissionQueueService({
+      database: app.container.resolve(databaseManagerToken),
+      registry: () => ({ get: () => ({ title: 'journalEntry' }) }) as never,
+      documents: () => ({ transition: async () => ({}) }) as never,
+      authorization: () => ({ for: () => ({}) }) as never,
+      dispatch: async () => undefined,
+      notify,
+      ...(publishWith ? { publish: publishWith } : {}),
+      translator: async () => (key: string) => key,
+      locale: 'en-US',
+    });
+  const queued = async (ageSeconds: number): Promise<string> => {
+    const id = randomUUID();
+    await connectionOf(app)
+      .query.insertInto('submissionQueues')
+      .values({
+        id,
+        refType: 'journalEntry',
+        refId: 'x',
+        refLabel: 'PKT-1',
+        action: 'submit',
+        status: 'queued',
+        enqueuedById: 'person-1',
+        identity: JSON.stringify({ principal: { type: 'user', id: 'person-1' }, input: {} }),
+        createdAt: new Date(Date.now() - ageSeconds * 1000).toISOString(),
+      })
+      .execute();
+    return id;
+  };
+  const service = make1(publish);
+  const quick = await queued(10);
+  await service.run(quick);
+  expect(publish).toHaveBeenCalledTimes(1);
+  expect(publish).toHaveBeenCalledWith('person-1', expect.objectContaining({ queueId: quick, status: 'finished', number: 'PKT-1' }));
+  expect(notify).not.toHaveBeenCalled();
+  const slow = await queued(120);
+  await service.run(slow);
+  expect(publish).toHaveBeenCalledTimes(1);
+  expect(notify).toHaveBeenCalledTimes(1);
+  // The realtime could not be published: the Inbox gets it.
+  const failing = make1(vi.fn(async () => false));
+  await failing.run(await queued(5));
+  expect(notify).toHaveBeenCalledTimes(2);
+  // A request that is no longer queued is not run again.
+  await service.run(quick);
+  expect(publish).toHaveBeenCalledTimes(1);
+});
+
+test('requests older than 7 days are cleared (clear_old_logs, hooks.py:647), ended or not', async ({
+  app,
+}) => {
+  const { submissionQueueServiceToken } = await import('../../server/documents/submission-queue.js');
+  const service = app.container.resolve(submissionQueueServiceToken);
+  const old = await waiting(app, 'old-entry', { id: randomUUID(), status: 'finished', ageMinutes: 8 * 24 * 60 });
+  const stuck = await waiting(app, 'stuck-entry', { id: randomUUID(), ageMinutes: 8 * 24 * 60 });
+  const recent = await waiting(app, 'recent-entry', { id: randomUUID(), status: 'failed', ageMinutes: 6 * 24 * 60 });
+  expect(await service.clearOld()).toBeGreaterThanOrEqual(2);
+  const left = (
+    await connectionOf(app)
+      .query.selectFrom('submissionQueues')
+      .select(['id'])
+      .where('id', 'in', [old, stuck, recent])
+      .execute<{ id: string }>()
+  ).map((row) => row.id);
+  expect(left).toEqual([recent]);
 });

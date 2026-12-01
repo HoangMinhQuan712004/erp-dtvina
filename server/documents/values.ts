@@ -30,6 +30,8 @@ export type DocumentErrorReason =
   | 'NUMBER_TAKEN'
   | 'NAME_TAKEN'
   | 'CONFLICT'
+  // A document whose submit or cancel waits in the submission queue (`check_if_locked`, `DocumentLockedError`).
+  | 'DOCUMENT_LOCKED'
   // The process (phase 8).
   | 'INVALID_STEP'
   | 'NOTHING_BELOW'

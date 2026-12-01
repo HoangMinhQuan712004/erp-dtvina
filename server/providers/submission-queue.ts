@@ -8,9 +8,13 @@ import {
 import type { Application } from '@nocobase/app-server/application';
 import { i18nToken } from '@nocobase/app-server/i18n';
 import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
+import {
+  realtimeServiceToken,
+  type RealtimeUserTopic,
+} from '@nocobase/app-server/realtime';
 import { loggingToken } from '@nocobase/app-server/logging';
 import { databaseManagerToken } from '@nocobase/db';
-import { Job, type JobExecutor } from '@nocobase/jobs';
+import { Job, type JobExecutor, type ScheduleExecutor } from '@nocobase/jobs';
 import { ServiceProvider } from '@nocobase/service-provider';
 
 import { JOURNAL_QUEUEABLE } from '../accounting/journal-types.js';
@@ -19,11 +23,14 @@ import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
 import {
   SubmissionNotifier,
+  SUBMISSION_ENDED_TOPIC,
   SubmissionQueueService,
   submissionQueueServiceToken,
+  type SubmissionRealtimeNotice,
   submissionTemplateDefinitions,
 } from '../documents/submission-queue.js';
 import { notificationSettingsToken } from '../notification-settings/service.js';
+import { NUMBERING_TIME_ZONE } from '../numbering/service.js';
 import { APP_NAMESPACE } from './audit.js';
 
 const JOB_NAME = 'erp2/submission-queue';
@@ -39,6 +46,8 @@ export default class SubmissionQueueProvider extends ServiceProvider<Application
   private job?: ReturnType<typeof createJob>;
   private started = false;
   private notifier?: SubmissionNotifier;
+  private clearJob?: ScheduleExecutor;
+  private ended?: RealtimeUserTopic<SubmissionRealtimeNotice>;
   private readonly pending: string[] = [];
   private readonly releases: (() => void)[] = [];
 
@@ -50,16 +59,24 @@ export default class SubmissionQueueProvider extends ServiceProvider<Application
         ? container.resolve(loggingToken).getLogger('submission-queue')
         : undefined;
       const locale =
-        config.get<{ defaultLocale?: string }>('i18n')?.defaultLocale ?? 'vi-VN';
+        config.get<{ defaultLocale?: string }>('i18n')?.defaultLocale ??
+        'vi-VN';
       const translator = async (wanted: string) => {
         if (!container.has(i18nToken)) return (key: string) => key;
         const i18n = container.resolve(i18nToken);
         await i18n.ensureLocaleLoaded(wanted);
         const t = i18n.i18n.getFixedT(wanted, APP_NAMESPACE);
         return (key: string, variables?: Record<string, string>) =>
-          String(t(key, { ...(variables ?? {}), interpolation: { escapeValue: false } }));
+          String(
+            t(key, {
+              ...(variables ?? {}),
+              interpolation: { escapeValue: false },
+            }),
+          );
       };
-      const inbox = channelsOf(config.get<NotificationConfigInput>('notification')).inbox;
+      const inbox = channelsOf(
+        config.get<NotificationConfigInput>('notification'),
+      ).inbox;
       this.notifier = new SubmissionNotifier({
         notifications: () =>
           container.has(notificationServiceToken)
@@ -79,13 +96,25 @@ export default class SubmissionQueueProvider extends ServiceProvider<Application
         registry: () => container.resolve(documentRegistryToken),
         documents: () => container.resolve(documentServiceToken),
         authorization: () =>
-          container.has(authorizationToken) ? container.resolve(authorizationToken) : undefined,
+          container.has(authorizationToken)
+            ? container.resolve(authorizationToken)
+            : undefined,
         dispatch: (queueId) => this.dispatch(queueId),
         notify: (notice) => notifier.send(notice),
+        publish: async (userId, notice) => {
+          if (!this.ended) return false;
+          await this.ended.publishFor(userId, notice);
+          return true;
+        },
         translator,
         locale,
         ...(logger
-          ? { logger: { error: (bindings: object, message: string) => logger.error(bindings, message) } }
+          ? {
+              logger: {
+                error: (bindings: object, message: string) =>
+                  logger.error(bindings, message),
+              },
+            }
           : {}),
       });
     });
@@ -108,12 +137,31 @@ export default class SubmissionQueueProvider extends ServiceProvider<Application
     const container = this.app.container;
     const service = container.resolve(submissionQueueServiceToken);
     service.register(JOURNAL_QUEUEABLE);
+    // `check_if_locked`: a document whose request waits in the queue is not changed by anyone but the job.
+    this.releases.push(
+      container
+        .resolve(documentServiceToken)
+        .useLockGuard((typeKey, id) => service.assertUnlocked(typeKey, id)),
+    );
+    // `frappe.publish_realtime('msgprint', ..., user=enqueued_by)`: the topic of the person who clicked.
+    if (container.has(realtimeServiceToken)) {
+      const realtime = container.resolve(realtimeServiceToken);
+      this.ended = realtime.defineTopic<SubmissionRealtimeNotice, 'user'>(
+        SUBMISSION_ENDED_TOPIC,
+        { audience: 'user' },
+      );
+    }
     if (container.has(notificationTemplateRegistryToken) && this.notifier) {
-      const notification = this.app.config.get<NotificationConfigInput>('notification');
+      const notification =
+        this.app.config.get<NotificationConfigInput>('notification');
       const inbox = channelsOf(notification).inbox;
       const registry = container.resolve(notificationTemplateRegistryToken);
-      for (const definition of submissionTemplateDefinitions(this.notifier, () =>
-        inbox ? [describeNotificationTemplateChannel(notification, inbox)] : [],
+      for (const definition of submissionTemplateDefinitions(
+        this.notifier,
+        () =>
+          inbox
+            ? [describeNotificationTemplateChannel(notification, inbox)]
+            : [],
       ))
         this.releases.push(registry.register(definition));
     }
@@ -126,7 +174,23 @@ export default class SubmissionQueueProvider extends ServiceProvider<Application
       return;
     }
     const service = container.resolve(submissionQueueServiceToken);
-    this.jobs = container.resolve(jobExecutorServiceToken).getJobExecutor('erp2.submission-queue');
+    // `clear_old_logs` with seven days (`hooks.py:647`): one run for the whole deployment (the job executor), once a day; a run that
+    // finds nothing old deletes nothing, so a second one is harmless.
+    this.clearJob = container
+      .resolve(jobExecutorServiceToken)
+      .getScheduleExecutor('erp2.submission-queue-clear');
+    await this.clearJob.addJob({
+      name: 'clear',
+      options: { cron: '30 3 * * *', tz: NUMBERING_TIME_ZONE },
+      payload: {},
+      execute: async () => {
+        await service.clearOld();
+      },
+    });
+    await this.clearJob.setup();
+    this.jobs = container
+      .resolve(jobExecutorServiceToken)
+      .getJobExecutor('erp2.submission-queue');
     this.job = createJob(service);
     this.jobs.registerJob(this.job);
     await this.jobs.setup();
@@ -136,7 +200,10 @@ export default class SubmissionQueueProvider extends ServiceProvider<Application
 
   override async shutdown(): Promise<void> {
     for (const release of this.releases.splice(0)) release();
+    this.ended?.close();
+    this.ended = undefined;
     await this.jobs?.shutdown();
+    await this.clearJob?.shutdown();
   }
 }
 

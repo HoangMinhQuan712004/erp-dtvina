@@ -625,6 +625,19 @@ export class DocumentService {
     };
   }
 
+  private lockGuard?: (typeKey: string, id: string) => Promise<void>;
+
+  /**
+   * `check_if_locked` (`model/document.py:1110`): a document whose submit or cancel waits in the submission queue is not saved, deleted,
+   * cancelled or stepped by anyone else. One guard (`server/documents/submission-queue.ts`); returns the removal.
+   */
+  useLockGuard(guard: (typeKey: string, id: string) => Promise<void>): () => void {
+    this.lockGuard = guard;
+    return () => {
+      if (this.lockGuard === guard) this.lockGuard = undefined;
+    };
+  }
+
   /** What each save check reads before the transaction. */
   private async prepareSaveChecks(
     type: DocumentType,
@@ -3281,6 +3294,7 @@ export class DocumentService {
     receipt?: OperationReceipt,
   ): Promise<DocumentRecord> {
     const type = this.type(typeKey);
+    await this.lockGuard?.(type.key, id);
     const call = receiptCall(receipt, {
       operation: `documents.update:${type.key}:${id}`,
       input: { values: input, ...(lines ? { lines } : {}) },
@@ -3640,6 +3654,7 @@ export class DocumentService {
     receipt?: OperationReceipt,
   ): Promise<void> {
     const type = this.type(typeKey);
+    await this.lockGuard?.(type.key, id);
     const call = receiptCall(receipt, {
       operation: `documents.delete:${type.key}:${id}`,
       input: {},
@@ -3792,6 +3807,7 @@ export class DocumentService {
         'NOT_CANCELLABLE',
         'A catalog record is turned off, not cancelled.',
       );
+    await this.lockGuard?.(type.key, id);
     const call = receiptCall(receipt, {
       operation: `documents.cancel:${type.key}:${id}`,
       input: { reason },
@@ -3999,6 +4015,7 @@ export class DocumentService {
     receipt?: OperationReceipt,
   ): Promise<DocumentStep> {
     const type = this.type(typeKey);
+    await this.lockGuard?.(type.key, id);
     const engine = this.engine();
     if (type.kind !== 'document' || !engine)
       throw new DocumentError(
