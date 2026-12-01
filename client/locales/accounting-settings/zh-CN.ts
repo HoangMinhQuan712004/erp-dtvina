@@ -1,8 +1,5 @@
 /** 系统设置 › 会计 中“公司”和“设置”两个标签页的中文文案；结构见 `vi-VN.ts`。 */
 
-const accountChange =
-  '只有保存之后新建的单据才使用新科目。已过账的单据和旧余额仍留在旧科目。已有自己设置的客户、供应商、商品分类不受影响。';
-
 export const company = {
   groups: {
     deferred: {

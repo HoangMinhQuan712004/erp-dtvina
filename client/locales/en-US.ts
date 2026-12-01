@@ -4561,7 +4561,7 @@ const enUS = {
           add: 'Add group',
           remove: 'Remove group',
           title: 'Group name',
-          titleHint: 'Optional, such as "Kế toán".',
+          titleHint: 'Optional, such as "Accounting".',
           sources: 'Approvers come from',
           mode: 'How they decide',
           chainMode: 'The chain of heads always goes one after another.',

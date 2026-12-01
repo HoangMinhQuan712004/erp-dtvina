@@ -78,7 +78,7 @@ function Delivery({ row }: { readonly row: InvitationRow }): ReactElement {
   const { t, i18n } = useTranslation();
   if (row.delivery === 'sent')
     return (
-      <span className='flex items-center gap-1.5 whitespace-nowrap'>
+      <span className='flex items-center gap-1.5'>
         <CircleCheck
           aria-hidden
           className='size-4 shrink-0 text-(--status-completed-foreground)'
@@ -92,13 +92,13 @@ function Delivery({ row }: { readonly row: InvitationRow }): ReactElement {
     );
   if (row.delivery === 'failed')
     return (
-      <span className='flex items-center gap-1.5 whitespace-nowrap text-destructive'>
+      <span className='flex items-center gap-1.5 text-destructive'>
         <MailX aria-hidden className='size-4 shrink-0' />
         {t('userAdmin.invitations.delivery.failed')}
       </span>
     );
   return (
-    <span className='flex items-center gap-1.5 whitespace-nowrap text-muted-foreground'>
+    <span className='flex items-center gap-1.5 text-muted-foreground'>
       <CircleAlert aria-hidden className='size-4 shrink-0' />
       {t('userAdmin.invitations.delivery.notSent')}
     </span>
@@ -395,7 +395,13 @@ export default function InvitationsPage(): ReactElement {
         accessorFn: (row) =>
           ['failed', 'notSent', 'sent'].indexOf(row.delivery),
         header: t('userAdmin.invitations.columns.delivery'),
-        meta: { label: t('userAdmin.invitations.columns.delivery') },
+        // Vietnamese reads longer ("Đã gửi tuần trước", "Chưa gửi, chỉ có liên kết"): the column may wrap.
+        meta: {
+          label: t('userAdmin.invitations.columns.delivery'),
+          wrap: true,
+          minWidth: 150,
+          fitWidth: 230,
+        },
         cell: ({ row }) => <Delivery row={row.original} />,
       },
       {

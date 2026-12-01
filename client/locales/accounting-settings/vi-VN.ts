@@ -4,10 +4,6 @@
  * Spread into `accounting.company`, `accounting.settings` and `accounting` of `vi-VN.ts`.
  */
 
-/** The sentence "Đổi thì sao" of a default account: one for all of them (the doc's common shape). */
-const accountChange =
-  'Chỉ chứng từ lập sau khi lưu mới dùng tài khoản mới. Chứng từ đã ghi sổ và số dư cũ vẫn ở tài khoản cũ. Khách hàng, nhà cung cấp, nhóm hàng… đã có cài đặt riêng thì không bị ảnh hưởng.';
-
 export const company = {
   groups: {
     deferred: {

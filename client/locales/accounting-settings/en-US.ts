@@ -1,8 +1,5 @@
 /** English words of the rebuilt Company and Settings tabs of System settings › Accounting; see `vi-VN.ts`. */
 
-const accountChange =
-  'Only documents made after you save use the new account. Documents already posted and old balances stay on the old account. Customers, suppliers and item groups that have their own setting are not affected.';
-
 export const company = {
   groups: {
     deferred: {

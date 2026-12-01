@@ -669,7 +669,8 @@ export default function AuditEventsPage(): ReactElement {
         id: 'object',
         accessorFn: (row) => row.objectLabel,
         header: t('audit.columns.object'),
-        meta: { label: t('audit.columns.object') },
+        // "Không ghi tên lúc đó" must show whole; ids and long names still truncate inside the cell.
+        meta: { label: t('audit.columns.object'), minWidth: 190 },
         cell: ({ row }) => <ObjectName event={row.original} />,
       },
       {

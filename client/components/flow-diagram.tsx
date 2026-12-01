@@ -259,6 +259,14 @@ function DiagramState({ data, id }: NodeProps<DiagramNode>): ReactElement {
 }
 
 /** Keep ELK's routes while rounding their right-angle bends. */
+/** A state's name for a screen reader; an end marker or a missing node reads as its label, never as a raw id. */
+function nodeName(
+  nodes: readonly { readonly id: string; readonly label?: string }[],
+  id: string,
+): string {
+  return nodes.find((node) => node.id === id)?.label ?? id;
+}
+
 function routePath(points: readonly FlowDiagramPoint[]): string {
   if (!points.length) return '';
   let path = `M ${points[0].x} ${points[0].y}`;
@@ -636,7 +644,9 @@ export function FlowDiagram({
           sourceHandle: 'out',
           targetHandle: 'in',
           ariaLabel:
-            item.title ?? item.label ?? `${item.source} → ${item.target}`,
+            item.title ??
+            item.label ??
+            `${nodeName(nodes, item.source)} → ${nodeName(nodes, item.target)}`,
           markerEnd: { type: MarkerType.ArrowClosed, color },
           style: {
             stroke: color,
@@ -659,7 +669,7 @@ export function FlowDiagram({
           },
         };
       }),
-    [layout, edges, active, revealEdges, auxiliaryEdges],
+    [layout, edges, nodes, active, revealEdges, auxiliaryEdges],
   );
   const revealedEdges = useMemo<DiagramEdge[]>(() => {
     if (!layout) return [];
@@ -687,13 +697,15 @@ export function FlowDiagram({
         sourceHandle: 'out',
         targetHandle: 'in',
         ariaLabel:
-          item.title ?? item.label ?? `${item.source} → ${item.target}`,
+          item.title ??
+          item.label ??
+          `${nodeName(nodes, item.source)} → ${nodeName(nodes, item.target)}`,
         markerEnd: { type: MarkerType.ArrowClosed, color },
         style: { stroke: color, strokeWidth: 1.5, strokeDasharray: '5 4' },
         data: { ...route, title: item.title },
       };
     });
-  }, [layout, revealed, direction]);
+  }, [layout, revealed, direction, nodes]);
   const zoom =
     layout && width
       ? Math.max(
