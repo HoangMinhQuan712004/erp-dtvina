@@ -1,4 +1,5 @@
 import { changesOf, createBody } from '../../catalogs/form-model.js';
+import { knownDimensionFieldnames } from '../dimensions/use-dimensions.js';
 import type { ScreenConfig } from '../doc-screen/types.js';
 import { ASSET_COLUMNS_FOR_LIST } from './list-cells.js';
 import { AssetActions } from './asset-actions.js';
@@ -59,6 +60,16 @@ const written = (
     : undefined;
 };
 
+/**
+ * The cells a person writes on a card, plus the accounting dimensions in use (their field names are the company's, not ours): a
+ * list of fixed names alone dropped a dimension typed on the form, the body came out empty and "Lưu nháp" sent nothing while it
+ * said "Đã lưu" (P5 flow).
+ */
+const writtenCells = (): readonly string[] => [
+  ...ASSET_WRITTEN,
+  ...knownDimensionFieldnames(),
+];
+
 const ASSET_TABLES = { [ASSET_BOOKS]: BOOK_WRITTEN } as const;
 const MOVEMENT_TABLES = { [MOVEMENT_LINES]: MOVEMENT_LINE_WRITTEN } as const;
 const SHIFT_TABLES = { [SHIFT_LINES]: SHIFT_LINE_WRITTEN } as const;
@@ -77,11 +88,11 @@ export const ASSET_SCREEN: ScreenConfig = {
   body: (description, draft) =>
     written(
       createBody(description, draft),
-      ASSET_WRITTEN,
+      writtenCells(),
       ASSET_TABLES,
     ) as ReturnType<NonNullable<ScreenConfig['body']>>,
   changes: (description, base, draft) =>
-    written(changesOf(description, base, draft), ASSET_WRITTEN, ASSET_TABLES),
+    written(changesOf(description, base, draft), writtenCells(), ASSET_TABLES),
   stateActions: (page) => <AssetActions page={page} />,
   extraTabs: (context) => [
     {
