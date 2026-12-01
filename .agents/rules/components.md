@@ -1598,3 +1598,7 @@ At 390 the journal entry's "Các dòng bút toán" head (title, count, a 14rem t
 
 **States to open:** the new entry form, the form filled from a template and the reversal form at 1440, 1024, 768 and 390 (touch), light and dark; `tests/playwright/accounting-fix-small-flows.test.ts` checks that nothing inside the drawer is wider than the drawer.
 
+
+## A group of three small boxes beside a wide one lines up on one row (letter head form, 2026-12-01)
+
+An image field, its alignment (segmented, 2 parts) and its width and height (1 part each) came in the order alignment, image, width, height, so the 4-part row broke after the alignment and image and left width and height alone on the next one, out of line with the alignment above them. Put the wide field first and give it the whole row (`span` 4), then the boxes that belong together fill the next row exactly (2 + 1 + 1). Add up the parts of a group's fields before ordering them.

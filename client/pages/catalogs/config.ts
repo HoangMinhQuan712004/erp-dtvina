@@ -1359,11 +1359,11 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       { rows: ['name', 'letterHeadFor', 'source', 'footerSource', 'isDefault'] },
       {
         title: 'catalogForm.groups.letterHeader',
-        rows: ['align', 'image', 'imageWidth', 'imageHeight', 'content', 'customCss', 'headerScript'],
+        rows: ['image', 'align', 'imageWidth', 'imageHeight', 'content', 'customCss', 'headerScript'],
       },
       {
         title: 'catalogForm.groups.letterFooter',
-        rows: ['footerAlign', 'footerImage', 'footerImageWidth', 'footerImageHeight', 'footer', 'footerScript'],
+        rows: ['footerImage', 'footerAlign', 'footerImageWidth', 'footerImageHeight', 'footer', 'footerScript'],
       },
     ],
     depends: {
@@ -1382,6 +1382,8 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       footerScript: { field: 'footerSource', oneOf: ['html'] },
     },
     imageFields: ['image', 'footerImage'],
+    // The image takes a row; its alignment, width and height then share the next one (2 + 1 + 1 parts), so the last row lines up.
+    span: { isDefault: 2, image: 4, footerImage: 4, align: 2, footerAlign: 2, imageWidth: 1, imageHeight: 1, footerImageWidth: 1, footerImageHeight: 1 },
     textareas: {
       content: { rows: 8, code: true },
       customCss: { rows: 5, code: true },
