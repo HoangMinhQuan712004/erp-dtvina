@@ -58,6 +58,7 @@ import { ACCOUNT_TYPE_HEADINGS, ACCOUNT_TYPE_ROOTS } from './account-types.js';
 import { DocCurrencyProvider } from '../../hooks/doc-currency.js';
 import { useMoneyUnit } from '../../hooks/use-money-unit.js';
 import { CurrencyField } from './currency-field.js';
+import { ImageField } from './image-field.js';
 import { ChoiceCombobox, type ChoiceGroup } from './choice-combobox.js';
 import { DynamicLinkPicker, DynamicLinkText } from './dynamic-link.js';
 import { LinkPicker } from './link-picker.js';
@@ -386,9 +387,8 @@ export function CatalogFields({
           })
         : name === 'parentAccount'
           ? accountLine
-          : focused === name && !value
-            ? inherited.texts[name]
-            : undefined;
+          : (focused === name && !value ? inherited.texts[name] : undefined) ??
+            (config.fieldHints?.[name] ? t(config.fieldHints[name]) : undefined);
     const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
     const shared = {
       id,
@@ -607,12 +607,32 @@ export function CatalogFields({
     else if (config.days?.includes(name)) input = <DaysInput {...shared} />;
     else if (config.percent?.includes(name))
       input = <PercentInput {...shared} />;
+    else if (config.imageFields?.includes(name))
+      input = (
+        <ImageField
+          id={id}
+          label={label}
+          value={value}
+          describedBy={describedBy}
+          disabled={lockedByRule}
+          onChange={shared.onChange}
+        />
+      );
     else if (field.type === 'text')
       input = (
         <Textarea
           id={id}
-          rows={1}
-          className='min-h-9 pointer-coarse:min-h-11'
+          rows={config.textareas?.[name]?.rows ?? 1}
+          // The box grows with its text (`field-sizing`), so `rows` alone does not give a long text its room: its height is set.
+          style={
+            (config.textareas?.[name]?.rows ?? 1) > 1
+              ? { minHeight: `${(config.textareas?.[name]?.rows ?? 1) * 1.5 + 0.75}rem` }
+              : undefined
+          }
+          className={cn(
+            'min-h-9 pointer-coarse:min-h-11',
+            config.textareas?.[name]?.code && 'font-mono text-xs',
+          )}
           maxLength={field.maxLength}
           autoFocus={shared.autoFocus}
           aria-invalid={shared.invalid || undefined}

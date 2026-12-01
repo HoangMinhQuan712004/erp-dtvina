@@ -95,6 +95,8 @@ export const CATALOG_MODULES: readonly CatalogModule[] = [
           place('sales', 'customer', 'Customers', 'customers'),
           place('sales', 'customerGroup', 'CustomerGroups', 'customer-groups'),
           place('sales', 'territory', 'Territories', 'territories'),
+          place('sales', 'marketSegment', 'MarketSegments', 'market-segments'),
+          place('sales', 'industryType', 'IndustryTypes', 'industry-types'),
         ],
       },
     ],
@@ -131,6 +133,7 @@ export const CATALOG_MODULES: readonly CatalogModule[] = [
         places: [
           place('stock', 'warehouse', 'Warehouses', 'warehouses'),
           place('stock', 'uom', 'Uoms', 'uoms'),
+          place('stock', 'uomCategory', 'UomCategories', 'uom-categories'),
         ],
       },
     ],
@@ -299,6 +302,17 @@ export const CATALOG_MODULES: readonly CatalogModule[] = [
         ],
       },
       {
+        name: 'accountingLocale',
+        title: 'catalogs.groups.accountingLocale',
+        places: [
+          place('accounting', 'termsAndConditions', 'TermsAndConditions', 'terms-and-conditions'),
+          place('accounting', 'letterHead', 'LetterHeads', 'letter-heads'),
+          place('accounting', 'printHeading', 'PrintHeadings', 'print-headings'),
+          place('accounting', 'language', 'Languages', 'languages'),
+          place('accounting', 'country', 'Countries', 'countries'),
+        ],
+      },
+      {
         name: 'accountingTemplates',
         title: 'catalogs.groups.accountingTemplates',
         places: [
@@ -363,6 +377,19 @@ export const AUTO_REPEAT_PLACE: CatalogPlace = place(
   'AutoRepeats',
   'auto-repeats',
 );
+/** The team and the maintenance of an asset (F100): pages of the group "Tài sản cố định", placed by `routes.ts` like the auto repeat. */
+export const MAINTENANCE_TEAM_PLACE: CatalogPlace = place(
+  'accounting',
+  'maintenanceTeam',
+  'MaintenanceTeams',
+  'maintenance-teams',
+);
+export const ASSET_MAINTENANCE_PLACE: CatalogPlace = place(
+  'accounting',
+  'assetMaintenance',
+  'AssetMaintenances',
+  'asset-maintenances',
+);
 export const SUBSCRIPTION_PLACE: CatalogPlace = place(
   'accounting',
   'subscription',
@@ -377,6 +404,8 @@ export const CATALOG_PLACES: readonly CatalogPlace[] = [
   ),
   AUTO_REPEAT_PLACE,
   SUBSCRIPTION_PLACE,
+  MAINTENANCE_TEAM_PLACE,
+  ASSET_MAINTENANCE_PLACE,
 ].filter((item) => {
   const config = CATALOG_CONFIGS[item.key];
   // A catalog still `pending` has no route, so no menu entry, home card or link.

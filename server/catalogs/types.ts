@@ -283,12 +283,19 @@ export const NO_DISABLE_FLAG: ReadonlySet<string> = new Set([
   'journalEntryTemplate',
   'bankTransactionRule',
   'assetCategory',
+  'maintenanceTeam',
+  'assetMaintenance',
   'location',
   'assetShiftFactor',
   'financeBook',
   'accountCategory',
   'currencyExchange',
   'dunningType',
+  'country',
+  'marketSegment',
+  'industryType',
+  'uomCategory',
+  'printHeading',
 ]);
 
 export const catalog = (
@@ -318,8 +325,163 @@ export const catalog = (
   ...(lines ? { lines } : {}),
 });
 
+/**
+ * The masters ERPNext and Frappe give the other catalogs to name (docs/design/catalogs.md, "Danh mục dùng chung"; the owner's order of
+ * 2026-12-01: every catalog ERPNext has). Each is named by its own field (`autoname: field:…`), so the name is the record's code. They name
+ * no other catalog but themselves, so they are registered first.
+ */
+
+/** The biggest letter head image kept in the row, as the data URL's characters (the company logo's limit). */
+export const LETTER_HEAD_IMAGE_MAX = 420_000;
+
+/** language.json date, time and number formats and the first day of the week; the values are tokens because the stored text has dots. */
+export const LANGUAGE_DATE_FORMATS = [
+  'yearMonthDayDash',
+  'dayMonthYearDash',
+  'dayMonthYearSlash',
+  'dayMonthYearDot',
+  'monthDayYearSlash',
+  'monthDayYearDash',
+] as const;
+export const LANGUAGE_TIME_FORMATS = ['hoursMinutesSeconds', 'hoursMinutes'] as const;
+export const LANGUAGE_WEEK_DAYS = [
+  'sunday',
+  'monday',
+  'tuesday',
+  'wednesday',
+  'thursday',
+  'friday',
+  'saturday',
+] as const;
+/** The ten of language.json `number_format` (the same tokens as the System Settings' number format). */
+export const LANGUAGE_NUMBER_FORMATS = [
+  'commaDot2',
+  'dotComma2',
+  'spaceDot2',
+  'spaceComma2',
+  'apostropheDot2',
+  'commaSpaceDot2',
+  'indian',
+  'commaDot3',
+  'dot0',
+  'comma0',
+] as const;
+
+const optionalChoice = (key: string, values: readonly string[], fallback?: string) =>
+  choice(key, values, { required: false, ...(fallback ? { default: fallback } : {}) });
+
+const MASTER_TYPES: readonly DocumentTypeDefinition[] = [
+  // language.json: the name is the code (`autoname: field:language_code`); `enabled` is the record's `active`.
+  catalog('language', 'languages', 'accounting', null, {
+    languageName: field('languageName', {
+      type: 'string',
+      required: true,
+      maxLength: 140,
+      searchable: true,
+    }),
+    flag: field('flag', { type: 'string', maxLength: 140 }),
+    // `based_on` names another language by its code; a catalog names itself only through a tree's parent, so it is the code as text.
+    basedOn: field('basedOn', { type: 'string', maxLength: 64 }),
+    dateFormat: optionalChoice('dateFormat', LANGUAGE_DATE_FORMATS),
+    timeFormat: optionalChoice('timeFormat', LANGUAGE_TIME_FORMATS),
+    numberFormat: optionalChoice('numberFormat', LANGUAGE_NUMBER_FORMATS),
+    firstDayOfTheWeek: optionalChoice('firstDayOfTheWeek', LANGUAGE_WEEK_DAYS),
+  }),
+  // country.json: the name is the country's name; `code` (ISO 3166 alpha-2) is required and checked (country.py:validate).
+  catalog('country', 'countries', 'accounting', null, {
+    countryCode: field('countryCode', {
+      type: 'string',
+      required: true,
+      maxLength: 2,
+      searchable: true,
+      filterable: true,
+    }),
+    dateFormat: field('dateFormat', { type: 'string', maxLength: 140 }),
+    // country.json: `HH:mm:ss` when left empty (the seed and the migration's column default give it).
+    timeFormat: field('timeFormat', { type: 'string', maxLength: 140 }),
+    timeZones: field('timeZones', { type: 'text', maxLength: 5000 }),
+  }),
+  // market_segment.json, industry_type.json, uom_category.json: a name and nothing else.
+  catalog('marketSegment', 'marketSegments', 'sales', null),
+  catalog('industryType', 'industryTypes', 'sales', null),
+  catalog('uomCategory', 'uomCategories', 'stock', null),
+  // letter_head.json. `disabled` is the record's `active`; `standard` and `module` (a developer's way to ship a letter head with an app)
+  // are not made.
+  catalog('letterHead', 'letterHeads', 'accounting', null, {
+    letterHeadFor: choice('letterHeadFor', ['docType', 'report'], {
+      default: 'docType',
+    }),
+    source: choice('source', ['image', 'html'], { default: 'image' }),
+    footerSource: choice('footerSource', ['image', 'html'], {
+      default: 'image',
+    }),
+    isDefault: field('isDefault', {
+      type: 'boolean',
+      default: false,
+      filterable: true,
+    }),
+    align: choice('align', ['left', 'right', 'center'], { default: 'left' }),
+    image: field('image', { type: 'text', maxLength: LETTER_HEAD_IMAGE_MAX }),
+    imageHeight: field('imageHeight', {
+      type: 'decimal',
+      min: 0,
+      digits: [12, 2],
+    }),
+    imageWidth: field('imageWidth', {
+      type: 'decimal',
+      min: 0,
+      digits: [12, 2],
+    }),
+    footerAlign: choice('footerAlign', ['left', 'right', 'center'], {
+      default: 'left',
+    }),
+    footerImage: field('footerImage', {
+      type: 'text',
+      maxLength: LETTER_HEAD_IMAGE_MAX,
+    }),
+    footerImageHeight: field('footerImageHeight', {
+      type: 'decimal',
+      min: 0,
+      digits: [12, 2],
+    }),
+    footerImageWidth: field('footerImageWidth', {
+      type: 'decimal',
+      min: 0,
+      digits: [12, 2],
+    }),
+    content: field('content', { type: 'text', maxLength: 600_000 }),
+    customCss: field('customCss', { type: 'text', maxLength: 100_000 }),
+    footer: field('footer', { type: 'text', maxLength: 600_000 }),
+    headerScript: field('headerScript', { type: 'text', maxLength: 100_000 }),
+    footerScript: field('footerScript', { type: 'text', maxLength: 100_000 }),
+  }),
+  // print_heading.json.
+  catalog('printHeading', 'printHeadings', 'accounting', null, {
+    description: field('description', { type: 'text', maxLength: 5000 }),
+  }),
+  // terms_and_conditions.json: `disabled` is the record's `active`; HR is not a module of the app, so only `selling` and `buying`.
+  catalog('termsAndConditions', 'termsAndConditions', 'accounting', null, {
+    terms: field('terms', { type: 'text', maxLength: 100_000 }),
+    selling: field('selling', {
+      type: 'boolean',
+      default: true,
+      filterable: true,
+    }),
+    buying: field('buying', {
+      type: 'boolean',
+      default: true,
+      filterable: true,
+    }),
+    copyAttachmentsToTransaction: field('copyAttachmentsToTransaction', {
+      type: 'boolean',
+      default: false,
+    }),
+  }),
+];
+
 /** In dependency order: a catalog comes after every catalog its fields name. */
 export const CATALOG_TYPES: readonly DocumentType[] = [
+  ...MASTER_TYPES,
   catalog('uom', 'uoms', 'stock', null, {
     // A unit that counts whole things only (cái, hộp): a quantity in it must be a whole number once orders exist.
     wholeNumber: field('wholeNumber', { type: 'boolean', default: false }),
@@ -327,6 +489,8 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
     symbol: field('symbol', { type: 'string', maxLength: 140 }),
     commonCode: field('commonCode', { type: 'string', maxLength: 140 }),
     description: field('description', { type: 'text', maxLength: 5000 }),
+    // uom.json `category`: the group of units (length, mass...). Nothing in ERPNext reads it besides the link.
+    category: link('uomCategory', { key: 'category' }),
   }),
   catalog(
     'itemGroup',
@@ -521,6 +685,10 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
       ),
       customerGroup: link('customerGroup'),
       territory: link('territory'),
+      // customer.json `language`, `market_segment` and `industry`.
+      language: link('language'),
+      marketSegment: link('marketSegment'),
+      industry: link('industryType', { key: 'industry' }),
       // A customer with no price list takes its group's (docs/design/catalogs.md, "Đợt 2").
       defaultPriceList: link('priceList', {
         key: 'defaultPriceList',

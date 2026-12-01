@@ -76,7 +76,9 @@ const supplier = catalog(
       filterable: true,
     }),
     // add-e4 (supplier.json): the currency its invoices are made in, the company bank account a payment to it starts with, its website
-    // and the notes about it. `country` and `language` need the Country and Language masters, which the app has not.
+    // and the notes about it, then `country` and `language` (supplier.json).
+    country: link('country'),
+    language: link('language'),
     defaultCurrency: field('defaultCurrency', { type: 'string', maxLength: 8 }),
     defaultBankAccount: link('bankAccount', {
       key: 'defaultBankAccount',

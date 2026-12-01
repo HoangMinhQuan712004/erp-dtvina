@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { BookMarked, Lock } from 'lucide-react';
+import { BookMarked, Globe, Lock, ScrollText, Stamp } from 'lucide-react';
 import { useApiClient } from '@nocobase/app-client';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { Link, useLocation } from 'react-router';
@@ -99,41 +99,11 @@ export const FILTERS: Readonly<Record<string, AccountFilter>> = {
 
 const FREQUENCIES = ['daily', 'weekly', 'monthly'] as const;
 
-/** company.json `country` is a Link to Country; erp2 keeps the two-letter code and names it with the browser's own list. */
-const COUNTRY_CODES = (() => {
-  const codes: string[] = [];
-  for (let a = 65; a <= 90; a += 1)
-    for (let b = 65; b <= 90; b += 1)
-      codes.push(String.fromCharCode(a, b));
-  return codes;
-})();
-
-function countryOptions(language: string): { value: string; label: string }[] {
-  let names: Intl.DisplayNames | undefined;
-  try {
-    names = new Intl.DisplayNames([language], { type: 'region' });
-  } catch {
-    names = undefined;
-  }
-  const options: { value: string; label: string }[] = [];
-  for (const code of COUNTRY_CODES) {
-    let name: string | undefined;
-    try {
-      name = names?.of(code);
-    } catch {
-      name = undefined;
-    }
-    // An unassigned code comes back as itself.
-    if (name && name !== code) options.push({ value: code, label: `${name} (${code})` });
-  }
-  return options.sort((a, b) => a.label.localeCompare(b.label, language));
-}
-
 /** The logo is read as a data URL; the server keeps at most 300 KB of image. */
 const LOGO_MAX_BYTES = 300 * 1024;
 
-/** The name of the saved finance book, for a reader who may not change it. */
-function useFinanceBookName(id: string): string {
+/** The name of a saved record a link points at, for a reader who may not change it (`source` is the field's options path). */
+function useOptionName(source: string, id: string): string {
   const api = useApiClient();
   const [found, setFound] = useState<{ id: string; name: string }>();
   useEffect(() => {
@@ -141,7 +111,7 @@ function useFinanceBookName(id: string): string {
     let live = true;
     void api
       .request<{ data: { id: string; name: string }[] }>({
-        path: 'documents/journalEntry/options/financeBook',
+        path: source,
         query: { ids: id },
       })
       .then(
@@ -153,9 +123,37 @@ function useFinanceBookName(id: string): string {
     return () => {
       live = false;
     };
-  }, [api, id]);
+  }, [api, source, id]);
   return found?.id === id ? found.name : '';
 }
+
+/** Where the pickers of the company's links to the masters read their choices, and what they are called. */
+const MASTER_PICKS = {
+  country: {
+    source: 'documents/supplier/options/country',
+    icon: Globe,
+    tone: 'blue',
+    noun: 'country',
+  },
+  defaultLetterHead: {
+    source: 'documents/salesInvoice/options/letterHead',
+    icon: Stamp,
+    tone: 'violet',
+    noun: 'letterHead',
+  },
+  defaultSellingTerms: {
+    source: 'documents/salesInvoice/options/tcName',
+    icon: ScrollText,
+    tone: 'orange',
+    noun: 'termsAndConditions',
+  },
+  defaultBuyingTerms: {
+    source: 'documents/purchaseInvoice/options/tcName',
+    icon: ScrollText,
+    tone: 'orange',
+    noun: 'termsAndConditions',
+  },
+} as const;
 
 type Form = ReturnType<typeof useAccountingForm>;
 type Lookup = ReadonlyMap<string, CatalogOption>;
@@ -358,7 +356,27 @@ export default function AccountingCompanyPage(): ReactElement {
         ? centers
         : templates;
 
-  const financeBookName = useFinanceBookName(asText(current?.defaultFinanceBook));
+  const financeBookName = useOptionName(
+    'documents/journalEntry/options/financeBook',
+    asText(current?.defaultFinanceBook),
+  );
+  // The three links to the masters the invoices read (company.json `country`, `default_letter_head`, `default_selling_terms`,
+  // `default_buying_terms`): each is picked from the options of the invoice or supplier field of the same catalog.
+  const pickedNames: Readonly<Record<string, string>> = {
+    country: useOptionName(MASTER_PICKS.country.source, asText(current?.country)),
+    defaultLetterHead: useOptionName(
+      MASTER_PICKS.defaultLetterHead.source,
+      asText(current?.defaultLetterHead),
+    ),
+    defaultSellingTerms: useOptionName(
+      MASTER_PICKS.defaultSellingTerms.source,
+      asText(current?.defaultSellingTerms),
+    ),
+    defaultBuyingTerms: useOptionName(
+      MASTER_PICKS.defaultBuyingTerms.source,
+      asText(current?.defaultBuyingTerms),
+    ),
+  };
   const roles = useRoles().data?.data;
   const roleTitle = useTitle();
   const roleName = (raw: unknown): string => {
@@ -412,15 +430,10 @@ export default function AccountingCompanyPage(): ReactElement {
 
   const plainRow = (
     name: string,
-    kind: 'text' | 'area' | 'country' | 'date',
+    kind: 'text' | 'area' | 'date',
   ): ReactElement => {
     const shown = (raw: string): string => {
       if (!raw) return '';
-      if (kind === 'country')
-        return (
-          countryOptions(i18n.language).find((option) => option.value === raw)
-            ?.label ?? raw
-        );
       if (kind === 'date') {
         const [y, m, d] = raw.split('-').map(Number);
         return y && m && d
@@ -451,14 +464,6 @@ export default function AccountingCompanyPage(): ReactElement {
               value={text(name)}
               aria-invalid={error(name) !== undefined || undefined}
               onChange={(event) => set(name, event.target.value)}
-            />
-          ) : kind === 'country' ? (
-            <ChoiceField
-              id={`company-${name}`}
-              label={label(name)}
-              value={text(name)}
-              options={countryOptions(i18n.language)}
-              onChange={(next) => set(name, next)}
             />
           ) : kind === 'date' ? (
             <DateField
@@ -566,7 +571,40 @@ export default function AccountingCompanyPage(): ReactElement {
       return plainRow(name, 'text');
     if (name === 'registrationDetails' || name === 'companyDescription')
       return plainRow(name, 'area');
-    if (name === 'country') return plainRow(name, 'country');
+    if (name in MASTER_PICKS) {
+      const pick = MASTER_PICKS[name as keyof typeof MASTER_PICKS];
+      return (
+        <SettingRow
+          key={name}
+          id={name}
+          controlId={`company-${name}`}
+          label={label(name)}
+          hint={companyHint(t, name)}
+          changed={form.changed(name)}
+          error={error(name)}
+          control={
+            !canUpdate ? (
+              <ReadOnlyValue empty={t('accounting.company.unset')}>
+                {pickedNames[name] || undefined}
+              </ReadOnlyValue>
+            ) : (
+              <CatalogPicker
+                id={`company-${name}`}
+                label={label(name)}
+                noun={t(`catalogs.types.${pick.noun}`).toLocaleLowerCase()}
+                source={pick.source}
+                invalid={error(name) !== undefined}
+                value={(value(name) as string | null) || null}
+                icon={pick.icon}
+                tone={pick.tone}
+                clearable={name !== 'country'}
+                onChange={(next) => set(name, next ?? '')}
+              />
+            )
+          }
+        />
+      );
+    }
     if (name === 'dateOfEstablishment') return plainRow(name, 'date');
     if (name === 'companyLogo') return logoRow();
     // company.py:732: the reporting currency is the company's currency, set when the company is saved.

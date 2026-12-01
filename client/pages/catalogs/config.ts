@@ -1,5 +1,12 @@
 import {
   ArrowLeftRight,
+  ChartPie,
+  Factory,
+  Globe,
+  Heading,
+  Languages,
+  ScrollText,
+  Stamp,
   BookMarked,
   Coins,
   BadgePercent,
@@ -11,6 +18,7 @@ import {
   CalendarX2,
   ClipboardList,
   Contact,
+  HardHat,
   FolderKanban,
   Boxes,
   Layers,
@@ -35,6 +43,7 @@ import {
   Tags,
   Timer,
   UsersRound,
+  Wrench,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -91,7 +100,17 @@ export type CatalogKey =
   | 'financeBook'
   | 'location'
   | 'assetShiftFactor'
-  | 'assetCategory';
+  | 'assetCategory'
+  | 'maintenanceTeam'
+  | 'assetMaintenance'
+  | 'language'
+  | 'country'
+  | 'marketSegment'
+  | 'industryType'
+  | 'uomCategory'
+  | 'letterHead'
+  | 'printHeading'
+  | 'termsAndConditions';
 
 export type CatalogModuleKey = 'sales' | 'stock' | 'accounting' | 'purchasing';
 
@@ -164,6 +183,12 @@ export interface CatalogConfig {
   readonly switches?: readonly string[];
   /** Choice fields drawn as a search box over the choices, grouped (see `ACCOUNT_TYPE_GROUPS`). */
   readonly searchChoices?: readonly string[];
+  /** Text fields drawn as a taller box (`rows`), in a fixed-width font for HTML, CSS and scripts (`code`). */
+  /** A line under a field, by field name, as a locale key: what the field holds when its label alone is not enough. */
+  readonly fieldHints?: Readonly<Record<string, string>>;
+  readonly textareas?: Readonly<Record<string, { readonly rows: number; readonly code?: boolean }>>;
+  /** Text fields that hold a small image as a data URL, drawn as a picture with "Chọn ảnh" (letter head header and footer). */
+  readonly imageFields?: readonly string[];
   /** String fields that hold a role key, drawn as a choice among the roles (the exempted role of an accounting period). */
   readonly roleFields?: readonly string[];
   /** String fields that hold a currency code, drawn as a choice among the switched-on currencies (the pair of an exchange rate). */
@@ -264,7 +289,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     // uom.json: the name, symbol, common code and description, then the whole-number flag (`enabled` is the status of the record).
     form: [
       {
-        rows: ['code', 'name', 'symbol', 'commonCode', 'description', 'wholeNumber'],
+        rows: ['code', 'name', 'symbol', 'commonCode', 'category', 'description', 'wholeNumber'],
       },
     ],
   }),
@@ -440,6 +465,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
           'defaultBankAccount',
           'paymentTerms',
           'defaultPriceList',
+          'language',
         ],
       },
       // ERPNext keeps the address and contact in a collapsible section of its own: here the four boxes are a fold that reads
@@ -521,6 +547,8 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
           'defaultPriceList',
           'taxId',
           'taxCategory',
+          'country',
+          'language',
         ],
       },
       {
@@ -720,9 +748,9 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     icon: Layers,
     hideCode: true,
     // accounting_dimension.json: the catalog its values come from, set once, and the name (the "label"); `fieldname` of ERPNext is
-    // the ledger column the server gives (`slot`), shown as a column that starts hidden.
+    // the column the server gives the dimension on every voucher, shown as a column that starts hidden.
     columns: [{ field: 'name' }, { field: 'documentType', keep: true }],
-    hidden: ['slot'],
+    hidden: ['fieldname'],
     filters: ['documentType'],
     card: ['documentType'],
     sourceFields: { documentType: 'dimension' },
@@ -1281,6 +1309,109 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       },
     ],
   }),
+  // The masters ERPNext and Frappe give the other catalogs to name (the owner's order of 2026-12-01).
+  // language.json: the name is the language code; the formats are a fold, since a person seldom sets them.
+  language: simple('language', Languages, {
+    noOwner: true,
+    columns: [{ field: 'name' }, { field: 'languageName' }],
+    card: ['languageName'],
+    fieldHints: { name: 'catalogs.hints.languageCode' },
+    form: [
+      { rows: ['name', 'languageName', 'flag', 'basedOn'] },
+      {
+        title: 'catalogForm.groups.formats',
+        fold: true,
+        rows: ['dateFormat', 'timeFormat', 'numberFormat', 'firstDayOfTheWeek'],
+      },
+    ],
+  }),
+  // country.json: the name, the ISO code, the date and time formats and the time zones.
+  country: simple('country', Globe, {
+    noOwner: true,
+    columns: [{ field: 'name' }, { field: 'countryCode', keep: true }],
+    card: ['countryCode'],
+    filters: ['countryCode'],
+    form: [{ rows: ['name', 'countryCode', 'dateFormat', 'timeFormat', 'timeZones'] }],
+    textareas: { timeZones: { rows: 3 } },
+  }),
+  marketSegment: simple('marketSegment', ChartPie, { noOwner: true }),
+  industryType: simple('industryType', Factory, { noOwner: true }),
+  uomCategory: simple('uomCategory', Ruler, { noOwner: true }),
+  printHeading: simple('printHeading', Heading, {
+    noOwner: true,
+    form: [{ rows: ['name', 'description'] }],
+    textareas: { description: { rows: 3 } },
+  }),
+  // letter_head.json: a header and a footer, each an image or HTML; the image is made into the HTML when it is saved (letter_head.py).
+  letterHead: {
+    key: 'letterHead',
+    icon: Stamp,
+    noOwner: true,
+    columns: [
+      { field: 'name', keep: true },
+      { field: 'letterHeadFor' },
+      { field: 'source' },
+      { field: 'isDefault' },
+    ],
+    filters: ['letterHeadFor', 'source', 'isDefault'],
+    card: ['letterHeadFor', 'source', 'isDefault'],
+    form: [
+      { rows: ['name', 'letterHeadFor', 'source', 'footerSource', 'isDefault'] },
+      {
+        title: 'catalogForm.groups.letterHeader',
+        rows: ['align', 'image', 'imageWidth', 'imageHeight', 'content', 'customCss', 'headerScript'],
+      },
+      {
+        title: 'catalogForm.groups.letterFooter',
+        rows: ['footerAlign', 'footerImage', 'footerImageWidth', 'footerImageHeight', 'footer', 'footerScript'],
+      },
+    ],
+    depends: {
+      align: { field: 'source', oneOf: ['image'] },
+      image: { field: 'source', oneOf: ['image'] },
+      imageWidth: { field: 'source', oneOf: ['image'] },
+      imageHeight: { field: 'source', oneOf: ['image'] },
+      content: { field: 'source', oneOf: ['html'] },
+      customCss: { field: 'source', oneOf: ['html'] },
+      headerScript: { field: 'source', oneOf: ['html'] },
+      footerAlign: { field: 'footerSource', oneOf: ['image'] },
+      footerImage: { field: 'footerSource', oneOf: ['image'] },
+      footerImageWidth: { field: 'footerSource', oneOf: ['image'] },
+      footerImageHeight: { field: 'footerSource', oneOf: ['image'] },
+      footer: { field: 'footerSource', oneOf: ['html'] },
+      footerScript: { field: 'footerSource', oneOf: ['html'] },
+    },
+    imageFields: ['image', 'footerImage'],
+    textareas: {
+      content: { rows: 8, code: true },
+      customCss: { rows: 5, code: true },
+      headerScript: { rows: 5, code: true },
+      footer: { rows: 8, code: true },
+      footerScript: { rows: 5, code: true },
+    },
+    createAs: 'drawer',
+    drawer: 'record',
+  },
+  // terms_and_conditions.json: a title, where it applies and the text.
+  termsAndConditions: {
+    key: 'termsAndConditions',
+    icon: ScrollText,
+    noOwner: true,
+    columns: [
+      { field: 'name', keep: true },
+      { field: 'selling' },
+      { field: 'buying' },
+    ],
+    filters: ['selling', 'buying'],
+    card: ['selling', 'buying'],
+    form: [
+      { rows: ['name', 'selling', 'buying', 'copyAttachmentsToTransaction', 'terms'] },
+    ],
+    fieldHints: { name: 'catalogs.hints.termsTitle' },
+    textareas: { terms: { rows: 10 } },
+    createAs: 'drawer',
+    drawer: 'record',
+  },
   // asset_shift_factor.json: the name, the factor and the one default.
   assetShiftFactor: simple('assetShiftFactor', Timer, {
     noOwner: true,
@@ -1312,6 +1443,38 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     // Two switches with long labels: a quarter of the row wrapped the first to three lines at 768, so each takes half.
     span: { enableCwipAccounting: 2, nonDepreciableCategory: 2 },
     lineRules: CATEGORY_LINE_RULES,
+    createAs: 'drawer',
+    drawer: 'record',
+  },
+  // asset_maintenance_team.json: the team's name, its manager and the members with their roles.
+  maintenanceTeam: {
+    key: 'maintenanceTeam',
+    noOwner: true,
+    icon: HardHat,
+    columns: [{ field: 'name' }, { field: 'maintenanceManager', keep: true }],
+    filters: ['maintenanceManager'],
+    card: ['maintenanceManager'],
+    form: [{ rows: ['name', 'maintenanceManager'] }],
+    createAs: 'drawer',
+    drawer: 'record',
+  },
+  // asset_maintenance.json: the card kept, its team, and the tasks. The record is named by the card, so there is no code to type;
+  // the kind of link is fixed (`reference_doctype`) and the card's category and item are the server's.
+  assetMaintenance: {
+    key: 'assetMaintenance',
+    noOwner: true,
+    icon: Wrench,
+    columns: [
+      { field: 'asset' },
+      { field: 'itemName' },
+      { field: 'maintenanceTeam', keep: true },
+      { field: 'maintenanceManager' },
+    ],
+    hidden: ['referenceDoctype', 'assetCategory', 'itemCode'],
+    filters: ['maintenanceTeam', 'maintenanceManager', 'assetCategory'],
+    card: ['itemName', 'maintenanceTeam'],
+    form: [{ rows: ['referenceDoctype', 'asset', 'maintenanceTeam'] }],
+    fromParams: ['referenceDoctype', 'asset'],
     createAs: 'drawer',
     drawer: 'record',
   },
@@ -1562,6 +1725,7 @@ const NAMED_BY_NAME: readonly CatalogKey[] = [
   'itemTaxTemplate',
   'taxCategory',
   'assetCategory',
+  'maintenanceTeam',
   'location',
   'assetShiftFactor',
   'bankTransactionRule',
@@ -1569,6 +1733,14 @@ const NAMED_BY_NAME: readonly CatalogKey[] = [
   'financeBook',
   'financialReportTemplate',
   'accountCategory',
+  'language',
+  'country',
+  'marketSegment',
+  'industryType',
+  'uomCategory',
+  'letterHead',
+  'printHeading',
+  'termsAndConditions',
 ];
 for (const key of NAMED_BY_NAME) {
   const config = CATALOG_CONFIGS[key];
@@ -1582,7 +1754,8 @@ for (const key of NAMED_BY_NAME) {
 const NO_DISABLE_FLAG: ReadonlySet<string> = new Set([
   'paymentTerm', 'paymentTermsTemplate', 'bank', 'bankAccountType', 'bankAccountSubtype', 'itemGroup', 'territory',
   'customerGroup', 'supplierGroup', 'taxRule', 'subscriptionPlan', 'journalEntryTemplate', 'bankTransactionRule',
-  'assetCategory', 'location', 'assetShiftFactor', 'financeBook', 'accountCategory', 'currencyExchange', 'dunningType',
+  'assetCategory', 'maintenanceTeam', 'assetMaintenance', 'location', 'assetShiftFactor', 'financeBook', 'accountCategory', 'currencyExchange', 'dunningType',
+  'country', 'marketSegment', 'industryType', 'uomCategory', 'printHeading',
 ]);
 export const canDisableCatalog = (key: string): boolean => !NO_DISABLE_FLAG.has(key);
 
@@ -1631,6 +1804,16 @@ export const CATALOG_ICONS: Readonly<Record<CatalogKey, LucideIcon>> = {
   location: MapPin,
   assetShiftFactor: Timer,
   assetCategory: Boxes,
+  maintenanceTeam: HardHat,
+  assetMaintenance: Wrench,
+  language: Languages,
+  country: Globe,
+  marketSegment: ChartPie,
+  industryType: Factory,
+  uomCategory: Ruler,
+  letterHead: Stamp,
+  printHeading: Heading,
+  termsAndConditions: ScrollText,
 };
 
 /** The subsystem a catalog's data belongs to (server/catalogs/types.ts). */
@@ -1680,4 +1863,14 @@ export const CATALOG_SUBSYSTEM: Readonly<Record<CatalogKey, CatalogModuleKey>> =
     location: 'accounting',
     assetShiftFactor: 'accounting',
     assetCategory: 'accounting',
+    maintenanceTeam: 'accounting',
+    assetMaintenance: 'accounting',
+    language: 'accounting',
+    country: 'accounting',
+    marketSegment: 'sales',
+    industryType: 'sales',
+    uomCategory: 'stock',
+    letterHead: 'accounting',
+    printHeading: 'accounting',
+    termsAndConditions: 'accounting',
   };

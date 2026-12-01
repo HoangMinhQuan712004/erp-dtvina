@@ -81,8 +81,12 @@ export interface CompanyView {
   roleAllowedForFrozenEntries: string | null;
   /** A person with this role is only warned by a budget set to `Stop` (company.json `exception_budget_approver_role`, B18). */
   exceptionBudgetApproverRole: string | null;
-  /** company.json: the country (two letters, `country` is required there), the founding date, how to reach the company, the registration text, a description and the logo (an image kept as a data URL). */
+  /** company.json: the country (the id of its record in the Country catalog; required there), the founding date, how to reach the company, the registration text, a description and the logo (an image kept as a data URL). */
   country: string;
+  /** company.json `default_letter_head`, `default_selling_terms`, `default_buying_terms`: what a new invoice takes when it names none. */
+  defaultLetterHead: string | null;
+  defaultSellingTerms: string | null;
+  defaultBuyingTerms: string | null;
   dateOfEstablishment: string | null;
   phoneNo: string | null;
   email: string | null;
@@ -124,6 +128,9 @@ export const COMPANY_FIELDS = [
   'roleAllowedForFrozenEntries',
   'exceptionBudgetApproverRole',
   'country',
+  'defaultLetterHead',
+  'defaultSellingTerms',
+  'defaultBuyingTerms',
   'dateOfEstablishment',
   'phoneNo',
   'email',
@@ -169,7 +176,10 @@ export function companyView(row: Record<string, unknown>): CompanyView {
     roleAllowedForFrozenEntries: text(row.roleAllowedForFrozenEntries),
     exceptionBudgetApproverRole: text(row.exceptionBudgetApproverRole),
     seriesForDepreciationEntry: text(row.seriesForDepreciationEntry),
-    country: asString(row.country, 'VN'),
+    country: asString(row.country, 'country-vn'),
+    defaultLetterHead: text(row.defaultLetterHead),
+    defaultSellingTerms: text(row.defaultSellingTerms),
+    defaultBuyingTerms: text(row.defaultBuyingTerms),
     dateOfEstablishment: dateText(row.dateOfEstablishment),
     phoneNo: text(row.phoneNo),
     email: text(row.email),
@@ -239,12 +249,42 @@ async function check(
       `${next.chartOfAccounts} is not a chart of accounts of this application.`,
       'chartOfAccounts',
     );
-  if (!/^[A-Z]{2}$/.test(next.country))
-    throw new AccountingError(
-      'ACCOUNTING_COMPANY_INFO_INVALID',
-      'The country is a two-letter code such as VN.',
-      'country',
-    );
+  // company.json `country` is a required link to the Country catalog.
+  if (next.country !== before.country || !next.country) {
+    const country = next.country
+      ? await tx.query
+          .selectFrom('countries')
+          .select(['id'])
+          .where('id', '=', next.country)
+          .executeTakeFirst<Record<string, unknown>>()
+      : undefined;
+    if (!country)
+      throw new AccountingError(
+        'ACCOUNTING_COMPANY_INFO_INVALID',
+        'The country does not exist.',
+        'country',
+      );
+  }
+  // company.json `default_letter_head`, `default_selling_terms` and `default_buying_terms`: records that exist and are in use.
+  for (const [field, table] of [
+    ['defaultLetterHead', 'letterHeads'],
+    ['defaultSellingTerms', 'termsAndConditions'],
+    ['defaultBuyingTerms', 'termsAndConditions'],
+  ] as const) {
+    const id = next[field];
+    if (!id || id === before[field]) continue;
+    const row = await tx.query
+      .selectFrom(table)
+      .select(['id', 'active'])
+      .where('id', '=', id)
+      .executeTakeFirst<Record<string, unknown>>();
+    if (!row || !flag(row.active))
+      throw new AccountingError(
+        'ACCOUNTING_COMPANY_INFO_INVALID',
+        'The record does not exist or is turned off.',
+        field,
+      );
+  }
   if (next.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(next.email))
     throw new AccountingError(
       'ACCOUNTING_COMPANY_INFO_INVALID',
@@ -391,7 +431,7 @@ export async function updateCompany(
   if (!next.defaultCurrency) next.defaultCurrency = before.defaultCurrency;
   // company.py:732 `set_reporting_currency`: with no parent company the reporting currency is the company's currency.
   next.reportingCurrency = next.defaultCurrency;
-  next.country = (next.country ?? '').trim().toUpperCase();
+  next.country = (next.country ?? '').trim();
   next.companyName = (next.companyName ?? '').trim();
   // `validate_coa_input` (company.py 657 to 667): anything but "Existing Company" is "Standard Template". There is one company, so
   // "Existing Company" is not a choice (khai-bao.md) and the value is always the template one.

@@ -10,6 +10,7 @@ import * as accountingB12 from './accounting-b12/vi-VN.js';
 import * as accountingAddE1 from './accounting-add-e1/vi-VN.js';
 import * as accountingAddE3 from './accounting-add-e3/vi-VN.js';
 import * as accountingAddE4 from './accounting-add-e4/vi-VN.js';
+import * as catalogMasters from './catalog-masters/vi-VN.js';
 import * as accountingB13 from './accounting-b13/vi-VN.js';
 import * as accountingB13Ui from './accounting-b13-ui/vi-VN.js';
 import { todo as todoWords } from './todo/vi-VN.js';
@@ -30,6 +31,7 @@ import * as accountingB20 from './accounting-b20/vi-VN.js';
 import * as accountingB20Ui from './accounting-b20-ui/vi-VN.js';
 import * as accountingB20Adjust from './accounting-b20-adjust-ui/vi-VN.js';
 import * as accountingB20R from './accounting-b20r/vi-VN.js';
+import * as accountingMaintenance from './accounting-maintenance/vi-VN.js';
 import * as accountingB16Ui from './accounting-b16-ui/vi-VN.js';
 import * as accountingB16P2 from './accounting-b16-p2/vi-VN.js';
 import * as accountingAddE2 from './accounting-add-e2/vi-VN.js';
@@ -717,11 +719,15 @@ const viVN: AppResource = {
   // The Sales and Stock catalogs (server/catalogs/types.ts).
   // The shared accounting document frame (client/components/document-form/).
   doc: accountingDoc.messages,
-  accountingInvoice: accountingInvoice.messages,
+  accountingInvoice: { ...accountingInvoice.messages, ...catalogMasters.invoiceMessages },
   accountingOpening: accountingOpening.messages,
   accountingGuards: accountingOpening.guards,
   accountingPayment: accountingPayment.messages,
-  catalogForm: catalogForm.messages,
+  catalogForm: {
+    ...catalogForm.messages,
+    groups: { ...catalogForm.messages.groups, ...catalogMasters.formGroups },
+    image: catalogMasters.formImage,
+  },
   accountingJournal: accountingJournal.messages,
   accountingClosing: accountingClosing.messages,
   listToolbar: listToolbar.messages,
@@ -848,6 +854,7 @@ const viVN: AppResource = {
     ...accountingB16Ui.catalogWords,
     ...accountingB17Ui.catalogWords,
     ...accountingB20Ui.catalogWords,
+    ...accountingMaintenance.catalogWords,
     modules: {
       sales: {
         title: 'Bán hàng',
@@ -869,6 +876,8 @@ const viVN: AppResource = {
     ...accountingDimension.catalogScreens,
     ...accountingB12.catalogScreens,
     ...accountingB14Ui.catalogScreens,
+    ...catalogMasters.catalogScreens,
+    hints: catalogMasters.catalogHints,
     groups: {
       salesGoods: 'Hàng hoá và giá',
       salesCustomers: 'Khách hàng',
@@ -884,6 +893,7 @@ const viVN: AppResource = {
       accountingBankWork: 'Ngân hàng',
       accountingBudgeting: 'Ngân sách',
       ...accountingB14Ui.catalogGroups,
+      ...catalogMasters.catalogGroups,
       accountingTools: 'Công cụ',
       salesDocuments: 'Chứng từ',
       purchasingDocuments: 'Chứng từ',
@@ -1428,6 +1438,8 @@ const viVN: AppResource = {
       ...accountingB16.catalogTypes,
       ...accountingB17.catalogTypes,
       ...accountingB20.catalogTypes,
+      ...accountingMaintenance.catalogTypes,
+      ...catalogMasters.catalogTypes,
       uom: 'Đơn vị tính',
       itemGroup: 'Nhóm hàng',
       warehouse: 'Kho',
@@ -1458,6 +1470,7 @@ const viVN: AppResource = {
       ...accountingB12.catalogFields,
       ...accountingAddE1.catalogFields,
       ...accountingAddE4.catalogFields,
+      ...catalogMasters.catalogFields,
       name: 'Tên',
       address: 'Địa chỉ',
       itemGroup: 'Nhóm hàng',
@@ -1602,6 +1615,7 @@ const viVN: AppResource = {
       ...accountingB15.catalogOptions,
       ...accountingB12.catalogOptions,
       ...accountingAddE1.catalogOptions,
+      ...catalogMasters.catalogOptions,
       modeType: {
         cash: 'Tiền mặt',
         bank: 'Ngân hàng',
@@ -2017,6 +2031,7 @@ const viVN: AppResource = {
       ...accountingB18.errors,
       ...accountingB19.errors,
       ...accountingB20.errors,
+      ...accountingMaintenance.errors,
       ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED:
         'Chứng từ thanh toán không còn đủ tiền chưa phân bổ.',
       ACCOUNTING_SI_PARTY_REQUIRED: 'Hãy chọn khách hàng.',
@@ -2289,6 +2304,7 @@ const viVN: AppResource = {
       ACCOUNTING_PARTY_ACCOUNT_TYPE:
         'Tài khoản không đúng loại: khách dùng tài khoản phải thu, nhà cung cấp dùng tài khoản phải trả.',
       ...accountingAddE4.errors,
+      ...catalogMasters.errors,
       ACCOUNTING_PARTY_ACCOUNT_CURRENCY:
         'Tài khoản phải cùng tiền tệ với công ty.',
       ACCOUNTING_CREDIT_LIMIT_DUPLICATE: 'Hạn mức công nợ của công ty đã có.',
@@ -3258,6 +3274,7 @@ const viVN: AppResource = {
         remarks: 'Ghi chú',
         returnAgainst: 'Trả hàng cho hoá đơn',
         ...accountingB14.invoiceFields,
+        ...catalogMasters.invoiceFields,
         ...accountingB17.invoiceFields,
         ...accountingB19.invoiceFields,
         ...accountingB20Ui.invoiceFields,
@@ -3529,12 +3546,26 @@ const viVN: AppResource = {
     processDeferred: accountingB19.processDeferred,
     processSubscription: accountingData2.processSubscription,
     deferred: accountingB19Ui.deferred,
-    asset: accountingB20.asset,
+    asset: {
+      ...accountingB20.asset,
+      fields: {
+        ...accountingB20.asset.fields,
+        ...accountingMaintenance.assetFields,
+      },
+      options: {
+        ...accountingB20.asset.options,
+        assetStatus: {
+          ...accountingB20.asset.options.assetStatus,
+          ...accountingMaintenance.assetStatus,
+        },
+      },
+    },
     assetUi: accountingB20Ui.assetUi,
     assetScreen: accountingB20Ui.assetScreen,
     assetMovementScreen: accountingB20Ui.assetMovementScreen,
     assetActions: {
       ...accountingB20Ui.assetActions,
+      ...accountingMaintenance.assetActions,
       ...accountingAddE3.assetActions,
     },
     paymentRequestSchedule: accountingAddE3.paymentRequestSchedule,
@@ -3553,6 +3584,11 @@ const viVN: AppResource = {
     assetCapitalization: accountingB20.assetCapitalization,
     assetCategory: accountingB20.assetCategory,
     assetShiftFactor: accountingB20.assetShiftFactor,
+    maintenanceTeam: accountingMaintenance.maintenanceTeam,
+    assetMaintenance: accountingMaintenance.assetMaintenance,
+    assetMaintenanceLog: accountingMaintenance.assetMaintenanceLog,
+    assetMaintenanceLogScreen: accountingMaintenance.assetMaintenanceLogScreen,
+    maintenanceCommon: accountingMaintenance.maintenanceCommon,
     assetFinanceBook: accountingB20.assetFinanceBook,
     processPaymentReconciliation: accountingB13.processPaymentReconciliation,
     dunningScreen: accountingB13Ui.dunningScreen,
@@ -3686,6 +3722,9 @@ const viVN: AppResource = {
         companyName: 'Tên công ty',
         taxId: 'Mã số thuế',
         country: 'Quốc gia',
+        defaultLetterHead: 'Đầu thư mặc định',
+        defaultSellingTerms: 'Điều khoản bán hàng mặc định',
+        defaultBuyingTerms: 'Điều khoản mua hàng mặc định',
         dateOfEstablishment: 'Ngày thành lập',
         phoneNo: 'Điện thoại',
         email: 'Email',

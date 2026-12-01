@@ -8,6 +8,7 @@ import * as accountingB12 from './accounting-b12/en-US.js';
 import * as accountingAddE1 from './accounting-add-e1/en-US.js';
 import * as accountingAddE3 from './accounting-add-e3/en-US.js';
 import * as accountingAddE4 from './accounting-add-e4/en-US.js';
+import * as catalogMasters from './catalog-masters/en-US.js';
 import * as accountingB13 from './accounting-b13/en-US.js';
 import * as accountingB13Ui from './accounting-b13-ui/en-US.js';
 import { todo as todoWords } from './todo/en-US.js';
@@ -28,6 +29,7 @@ import * as accountingB20 from './accounting-b20/en-US.js';
 import * as accountingB20Ui from './accounting-b20-ui/en-US.js';
 import * as accountingB20Adjust from './accounting-b20-adjust-ui/en-US.js';
 import * as accountingB20R from './accounting-b20r/en-US.js';
+import * as accountingMaintenance from './accounting-maintenance/en-US.js';
 import * as accountingB16Ui from './accounting-b16-ui/en-US.js';
 import * as accountingB16P2 from './accounting-b16-p2/en-US.js';
 import * as accountingAddE2 from './accounting-add-e2/en-US.js';
@@ -715,11 +717,15 @@ const enUS = {
   // The Sales and Stock catalogs (server/catalogs/types.ts).
   // The shared accounting document frame (client/components/document-form/).
   doc: accountingDoc.messages,
-  accountingInvoice: accountingInvoice.messages,
+  accountingInvoice: { ...accountingInvoice.messages, ...catalogMasters.invoiceMessages },
   accountingOpening: accountingOpening.messages,
   accountingGuards: accountingOpening.guards,
   accountingPayment: accountingPayment.messages,
-  catalogForm: catalogForm.messages,
+  catalogForm: {
+    ...catalogForm.messages,
+    groups: { ...catalogForm.messages.groups, ...catalogMasters.formGroups },
+    image: catalogMasters.formImage,
+  },
   accountingJournal: accountingJournal.messages,
   accountingClosing: accountingClosing.messages,
   listToolbar: listToolbar.messages,
@@ -846,6 +852,7 @@ const enUS = {
     ...accountingB16Ui.catalogWords,
     ...accountingB17Ui.catalogWords,
     ...accountingB20Ui.catalogWords,
+    ...accountingMaintenance.catalogWords,
     modules: {
       sales: {
         title: 'Sales',
@@ -867,6 +874,8 @@ const enUS = {
     ...accountingDimension.catalogScreens,
     ...accountingB12.catalogScreens,
     ...accountingB14Ui.catalogScreens,
+    ...catalogMasters.catalogScreens,
+    hints: catalogMasters.catalogHints,
     groups: {
       salesGoods: 'Goods and prices',
       salesCustomers: 'Customers',
@@ -882,6 +891,7 @@ const enUS = {
       accountingBankWork: 'Banking',
       accountingBudgeting: 'Budgeting',
       ...accountingB14Ui.catalogGroups,
+      ...catalogMasters.catalogGroups,
       accountingTools: 'Tools',
       salesDocuments: 'Documents',
       purchasingDocuments: 'Documents',
@@ -1435,6 +1445,8 @@ const enUS = {
       ...accountingB16.catalogTypes,
       ...accountingB17.catalogTypes,
       ...accountingB20.catalogTypes,
+      ...accountingMaintenance.catalogTypes,
+      ...catalogMasters.catalogTypes,
       uom: 'Unit of measure',
       itemGroup: 'Item group',
       warehouse: 'Warehouse',
@@ -1465,6 +1477,7 @@ const enUS = {
       ...accountingB12.catalogFields,
       ...accountingAddE1.catalogFields,
       ...accountingAddE4.catalogFields,
+      ...catalogMasters.catalogFields,
       name: 'Name',
       address: 'Address',
       itemGroup: 'Item group',
@@ -1608,6 +1621,7 @@ const enUS = {
       ...accountingB15.catalogOptions,
       ...accountingB12.catalogOptions,
       ...accountingAddE1.catalogOptions,
+      ...catalogMasters.catalogOptions,
       modeType: {
         cash: 'Cash',
         bank: 'Bank',
@@ -2022,6 +2036,7 @@ const enUS = {
       ...accountingB18.errors,
       ...accountingB19.errors,
       ...accountingB20.errors,
+      ...accountingMaintenance.errors,
       ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED:
         'The payment has less unallocated than the amount taken.',
       ACCOUNTING_SI_PARTY_REQUIRED: 'Choose the customer.',
@@ -2293,6 +2308,7 @@ const enUS = {
       ACCOUNTING_PARTY_ACCOUNT_TYPE:
         'The account is of the wrong type: customers use a receivable account, suppliers a payable one.',
       ...accountingAddE4.errors,
+      ...catalogMasters.errors,
       ACCOUNTING_PARTY_ACCOUNT_CURRENCY:
         'The account must be in the company currency.',
       ACCOUNTING_CREDIT_LIMIT_DUPLICATE:
@@ -3270,6 +3286,7 @@ const enUS = {
         remarks: 'Remarks',
         returnAgainst: 'Return against',
         ...accountingB14.invoiceFields,
+        ...catalogMasters.invoiceFields,
         ...accountingB17.invoiceFields,
         ...accountingB19.invoiceFields,
         ...accountingB20Ui.invoiceFields,
@@ -3542,12 +3559,26 @@ const enUS = {
     processDeferred: accountingB19.processDeferred,
     processSubscription: accountingData2.processSubscription,
     deferred: accountingB19Ui.deferred,
-    asset: accountingB20.asset,
+    asset: {
+      ...accountingB20.asset,
+      fields: {
+        ...accountingB20.asset.fields,
+        ...accountingMaintenance.assetFields,
+      },
+      options: {
+        ...accountingB20.asset.options,
+        assetStatus: {
+          ...accountingB20.asset.options.assetStatus,
+          ...accountingMaintenance.assetStatus,
+        },
+      },
+    },
     assetUi: accountingB20Ui.assetUi,
     assetScreen: accountingB20Ui.assetScreen,
     assetMovementScreen: accountingB20Ui.assetMovementScreen,
     assetActions: {
       ...accountingB20Ui.assetActions,
+      ...accountingMaintenance.assetActions,
       ...accountingAddE3.assetActions,
     },
     paymentRequestSchedule: accountingAddE3.paymentRequestSchedule,
@@ -3566,6 +3597,11 @@ const enUS = {
     assetCapitalization: accountingB20.assetCapitalization,
     assetCategory: accountingB20.assetCategory,
     assetShiftFactor: accountingB20.assetShiftFactor,
+    maintenanceTeam: accountingMaintenance.maintenanceTeam,
+    assetMaintenance: accountingMaintenance.assetMaintenance,
+    assetMaintenanceLog: accountingMaintenance.assetMaintenanceLog,
+    assetMaintenanceLogScreen: accountingMaintenance.assetMaintenanceLogScreen,
+    maintenanceCommon: accountingMaintenance.maintenanceCommon,
     assetFinanceBook: accountingB20.assetFinanceBook,
     processPaymentReconciliation: accountingB13.processPaymentReconciliation,
     dunningScreen: accountingB13Ui.dunningScreen,
@@ -3698,6 +3734,9 @@ const enUS = {
         companyName: 'Company name',
         taxId: 'Tax ID',
         country: 'Country',
+        defaultLetterHead: 'Default letter head',
+        defaultSellingTerms: 'Default selling terms',
+        defaultBuyingTerms: 'Default buying terms',
         dateOfEstablishment: 'Date of establishment',
         phoneNo: 'Phone',
         email: 'Email',

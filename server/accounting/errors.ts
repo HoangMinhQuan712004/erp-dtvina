@@ -17,6 +17,7 @@ import { DEFERRED_ERRORS } from './deferred-errors.js';
 import { FX_ERRORS } from './fx-errors.js';
 import { BANK_ERRORS } from './bank-errors.js';
 import { FINANCIAL_ERRORS } from './financial-errors.js';
+import { MASTER_ERRORS } from './master-errors.js';
 
 /**
  * The refusals of the accounting rules, each with a reason of its own (`ACCOUNTING_<NAME>`), which the client translates
@@ -217,6 +218,8 @@ export const ACCOUNTING_ERRORS = {
   // The fixed assets (B20-1): `ACCOUNTING_ASSET_*`.
   ...ASSET_ERRORS,
   ...FINANCIAL_ERRORS,
+  // The language, country, letter head and terms and conditions masters: `ACCOUNTING_LANGUAGE_*`, `ACCOUNTING_COUNTRY_*`, `ACCOUNTING_LETTER_HEAD_*`, `ACCOUNTING_TERMS_*`.
+  ...MASTER_ERRORS,
   // The bank transaction, the reconciliation tool, the clearance date, the rules and the statement import (B15): `ACCOUNTING_BANK_*`.
   ...BANK_ERRORS,
 } as const;

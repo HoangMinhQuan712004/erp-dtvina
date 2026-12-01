@@ -50,6 +50,7 @@ export const COMPANY_GROUPS: readonly FieldGroup[] = [
       'costCenter',
       'companyDescription',
       'companyLogo',
+      'defaultLetterHead',
     ],
   },
   // company.json "Company Info" and "Registration Info".
@@ -68,6 +69,8 @@ export const COMPANY_GROUPS: readonly FieldGroup[] = [
       'defaultPayableAccount',
       'creditLimit',
       'paymentTerms',
+      'defaultSellingTerms',
+      'defaultBuyingTerms',
     ],
   },
   {

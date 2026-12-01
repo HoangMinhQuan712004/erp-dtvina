@@ -8,6 +8,7 @@ import * as accountingB12 from './accounting-b12/zh-CN.js';
 import * as accountingAddE1 from './accounting-add-e1/zh-CN.js';
 import * as accountingAddE3 from './accounting-add-e3/zh-CN.js';
 import * as accountingAddE4 from './accounting-add-e4/zh-CN.js';
+import * as catalogMasters from './catalog-masters/zh-CN.js';
 import * as accountingB13 from './accounting-b13/zh-CN.js';
 import * as accountingB13Ui from './accounting-b13-ui/zh-CN.js';
 import { todo as todoWords } from './todo/zh-CN.js';
@@ -28,6 +29,7 @@ import * as accountingB20 from './accounting-b20/zh-CN.js';
 import * as accountingB20Ui from './accounting-b20-ui/zh-CN.js';
 import * as accountingB20Adjust from './accounting-b20-adjust-ui/zh-CN.js';
 import * as accountingB20R from './accounting-b20r/zh-CN.js';
+import * as accountingMaintenance from './accounting-maintenance/zh-CN.js';
 import * as accountingB16Ui from './accounting-b16-ui/zh-CN.js';
 import * as accountingB16P2 from './accounting-b16-p2/zh-CN.js';
 import * as accountingAddE2 from './accounting-add-e2/zh-CN.js';
@@ -702,11 +704,15 @@ const zhCN: AppResource = {
   // The Sales and Stock catalogs (server/catalogs/types.ts).
   // The shared accounting document frame (client/components/document-form/).
   doc: accountingDoc.messages,
-  accountingInvoice: accountingInvoice.messages,
+  accountingInvoice: { ...accountingInvoice.messages, ...catalogMasters.invoiceMessages },
   accountingOpening: accountingOpening.messages,
   accountingGuards: accountingOpening.guards,
   accountingPayment: accountingPayment.messages,
-  catalogForm: catalogForm.messages,
+  catalogForm: {
+    ...catalogForm.messages,
+    groups: { ...catalogForm.messages.groups, ...catalogMasters.formGroups },
+    image: catalogMasters.formImage,
+  },
   accountingJournal: accountingJournal.messages,
   accountingClosing: accountingClosing.messages,
   listToolbar: listToolbar.messages,
@@ -827,6 +833,7 @@ const zhCN: AppResource = {
     ...accountingB16Ui.catalogWords,
     ...accountingB17Ui.catalogWords,
     ...accountingB20Ui.catalogWords,
+    ...accountingMaintenance.catalogWords,
     modules: {
       sales: {
         title: '销售',
@@ -848,6 +855,8 @@ const zhCN: AppResource = {
     ...accountingDimension.catalogScreens,
     ...accountingB12.catalogScreens,
     ...accountingB14Ui.catalogScreens,
+    ...catalogMasters.catalogScreens,
+    hints: catalogMasters.catalogHints,
     groups: {
       salesGoods: '商品与价格',
       salesCustomers: '客户',
@@ -863,6 +872,7 @@ const zhCN: AppResource = {
       accountingBankWork: '银行',
       accountingBudgeting: '预算',
       ...accountingB14Ui.catalogGroups,
+      ...catalogMasters.catalogGroups,
       accountingTools: '工具',
       salesDocuments: '单据',
       purchasingDocuments: '单据',
@@ -1381,6 +1391,8 @@ const zhCN: AppResource = {
       ...accountingB16.catalogTypes,
       ...accountingB17.catalogTypes,
       ...accountingB20.catalogTypes,
+      ...accountingMaintenance.catalogTypes,
+      ...catalogMasters.catalogTypes,
       uom: '计量单位',
       itemGroup: '物料组',
       warehouse: '仓库',
@@ -1411,6 +1423,7 @@ const zhCN: AppResource = {
       ...accountingB12.catalogFields,
       ...accountingAddE1.catalogFields,
       ...accountingAddE4.catalogFields,
+      ...catalogMasters.catalogFields,
       name: '名称',
       address: '地址',
       itemGroup: '物料组',
@@ -1554,6 +1567,7 @@ const zhCN: AppResource = {
       ...accountingB15.catalogOptions,
       ...accountingB12.catalogOptions,
       ...accountingAddE1.catalogOptions,
+      ...catalogMasters.catalogOptions,
       modeType: {
         cash: '现金',
         bank: '银行',
@@ -1901,6 +1915,7 @@ const zhCN: AppResource = {
       ...accountingB18.errors,
       ...accountingB19.errors,
       ...accountingB20.errors,
+      ...accountingMaintenance.errors,
       ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED: '付款单未分配金额不足。',
       ACCOUNTING_SI_PARTY_REQUIRED: '请选择客户。',
       ACCOUNTING_SI_PARTY_DISABLED: '该客户已停用。',
@@ -2086,6 +2101,7 @@ const zhCN: AppResource = {
       ACCOUNTING_PARTY_ACCOUNT_TYPE:
         '科目类型不对：客户用应收科目，供应商用应付科目。',
       ...accountingAddE4.errors,
+      ...catalogMasters.errors,
       ACCOUNTING_PARTY_ACCOUNT_CURRENCY: '科目必须与公司同币种。',
       ACCOUNTING_CREDIT_LIMIT_DUPLICATE: '公司的信用额度已存在。',
       ACCOUNTING_PRICE_LIST_NO_SIDE: '价目表必须用于采购或销售。',
@@ -2998,6 +3014,7 @@ const zhCN: AppResource = {
         remarks: '备注',
         returnAgainst: '退货原发票',
         ...accountingB14.invoiceFields,
+        ...catalogMasters.invoiceFields,
         ...accountingB17.invoiceFields,
         ...accountingB19.invoiceFields,
         ...accountingB20Ui.invoiceFields,
@@ -3268,12 +3285,26 @@ const zhCN: AppResource = {
     processDeferred: accountingB19.processDeferred,
     processSubscription: accountingData2.processSubscription,
     deferred: accountingB19Ui.deferred,
-    asset: accountingB20.asset,
+    asset: {
+      ...accountingB20.asset,
+      fields: {
+        ...accountingB20.asset.fields,
+        ...accountingMaintenance.assetFields,
+      },
+      options: {
+        ...accountingB20.asset.options,
+        assetStatus: {
+          ...accountingB20.asset.options.assetStatus,
+          ...accountingMaintenance.assetStatus,
+        },
+      },
+    },
     assetUi: accountingB20Ui.assetUi,
     assetScreen: accountingB20Ui.assetScreen,
     assetMovementScreen: accountingB20Ui.assetMovementScreen,
     assetActions: {
       ...accountingB20Ui.assetActions,
+      ...accountingMaintenance.assetActions,
       ...accountingAddE3.assetActions,
     },
     paymentRequestSchedule: accountingAddE3.paymentRequestSchedule,
@@ -3292,6 +3323,11 @@ const zhCN: AppResource = {
     assetCapitalization: accountingB20.assetCapitalization,
     assetCategory: accountingB20.assetCategory,
     assetShiftFactor: accountingB20.assetShiftFactor,
+    maintenanceTeam: accountingMaintenance.maintenanceTeam,
+    assetMaintenance: accountingMaintenance.assetMaintenance,
+    assetMaintenanceLog: accountingMaintenance.assetMaintenanceLog,
+    assetMaintenanceLogScreen: accountingMaintenance.assetMaintenanceLogScreen,
+    maintenanceCommon: accountingMaintenance.maintenanceCommon,
     assetFinanceBook: accountingB20.assetFinanceBook,
     processPaymentReconciliation: accountingB13.processPaymentReconciliation,
     dunningScreen: accountingB13Ui.dunningScreen,
@@ -3424,6 +3460,9 @@ const zhCN: AppResource = {
         companyName: '公司名称',
         taxId: '税号',
         country: '国家',
+        defaultLetterHead: '默认信头',
+        defaultSellingTerms: '默认销售条款',
+        defaultBuyingTerms: '默认采购条款',
         dateOfEstablishment: '成立日期',
         phoneNo: '电话',
         email: '电子邮件',
