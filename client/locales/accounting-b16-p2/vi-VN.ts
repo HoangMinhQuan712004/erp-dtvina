@@ -107,7 +107,6 @@ export const auditBooks = {
   filters: {
     voucherType: 'Loại chứng từ',
     anyType: 'Mọi loại',
-    voucherNo: 'Số chứng từ',
     reversal: 'Hiện dòng đảo',
     reversalChip: 'Có dòng đảo',
     reversalOff: 'Ẩn dòng đảo',

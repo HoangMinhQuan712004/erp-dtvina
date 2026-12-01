@@ -112,13 +112,13 @@ test('the day book and the party summary read the books as ERPNext does', async 
   }
   const lines = async () =>
     (
-      (await call(w.admin, '/accounting/reports/dayBook', send({ from: day, to: day, accounts: [w.acc['32']] }))).body.data as unknown as {
+      (await call(w.admin, '/accounting/reports/dayBook', send({ from: day, to: day, voucherType: 'journalEntry' }))).body.data as unknown as {
         total: { lines: number };
       }
     ).total.lines;
-  // No default book: only the line of no book.
-  expect(await lines()).toBe(1);
-  await connectionOf(app).query.updateTable('companies').set({ defaultFinanceBook: tax }).where('id', '=', 'main').execute();
+  // No default book: only the line of no book (two lines: the bank and the account 32).
   expect(await lines()).toBe(2);
+  await connectionOf(app).query.updateTable('companies').set({ defaultFinanceBook: tax }).where('id', '=', 'main').execute();
+  expect(await lines()).toBe(4);
   await connectionOf(app).query.updateTable('companies').set({ defaultFinanceBook: null }).where('id', '=', 'main').execute();
 });

@@ -31,11 +31,6 @@ export interface DayBookFilters {
   readonly from: string;
   readonly to: string;
   readonly voucherType?: string | undefined;
-  readonly voucherNo?: string | undefined;
-  readonly accounts?: readonly string[] | undefined;
-  readonly partyType?: string | undefined;
-  readonly party?: string | undefined;
-  readonly costCenters?: readonly string[] | undefined;
   /** An immutable ledger only: false leaves out the reversal lines. Default: shown when the ledger is immutable. */
   readonly withReversal?: boolean | undefined;
   readonly limit?: number | undefined;
@@ -131,7 +126,6 @@ export async function dayBook(
     Math.max(Math.trunc(filters.limit ?? DAY_LIMIT_DEFAULT), 1),
     DAY_LIMIT_MAX,
   );
-  const cost = filters.costCenters?.length ? [...filters.costCenters] : null;
   // B17, day_book.py:86: the lines of no finance book and of the company's default book.
   const book = await financeBookCondition(ctx, {}, 'dayBook');
   const base = (query: Knex.QueryBuilder): void => {
@@ -141,12 +135,6 @@ export async function dayBook(
       .where('posting_date', '>=', filters.from)
       .where('posting_date', '<=', filters.to);
     if (filters.voucherType) query.where('voucher_type', filters.voucherType);
-    if (filters.voucherNo) query.where('voucher_no', filters.voucherNo);
-    if (filters.accounts?.length)
-      query.whereIn('account', [...filters.accounts]);
-    if (filters.partyType) query.where('party_type', filters.partyType);
-    if (filters.party) query.where('party', filters.party);
-    if (cost) query.whereIn('cost_center', cost);
     if (immutable && !withReversal)
       query.where(function () {
         this.whereNull('remarks').orWhere(

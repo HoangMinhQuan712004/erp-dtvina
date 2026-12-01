@@ -108,7 +108,6 @@ export const auditBooks = {
   filters: {
     voucherType: 'Voucher type',
     anyType: 'Any type',
-    voucherNo: 'Voucher number',
     reversal: 'Show reversing lines',
     reversalChip: 'With reversing lines',
     reversalOff: 'Reversing lines hidden',

@@ -85,11 +85,6 @@ export interface DayFilters {
   readonly from: string;
   readonly to: string;
   readonly voucherType: string;
-  readonly voucherNo: string;
-  readonly accounts: readonly string[];
-  readonly partyType: string;
-  readonly party: string;
-  readonly costCenters: readonly string[];
   /** `undefined` leaves it to the server (shown when the ledger is immutable). */
   readonly withReversal: boolean | undefined;
   /** day_book.js `detailed`: off shows one line for each voucher (its main leg), on shows every leg. Only the screen reads it. */
@@ -99,8 +94,6 @@ export interface DayFilters {
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/u;
-const list = (value: string | null): readonly string[] =>
-  value ? value.split(',').filter(Boolean) : [];
 
 export function readDayFilters(
   params: URLSearchParams,
@@ -114,11 +107,6 @@ export function readDayFilters(
     from: from && DAY.test(from) ? from : month.from,
     to: to && DAY.test(to) ? to : month.to,
     voucherType: params.get('voucherType') ?? '',
-    voucherNo: params.get('voucherNo') ?? '',
-    accounts: list(params.get('accounts')),
-    partyType: params.get('partyType') ?? '',
-    party: params.get('party') ?? '',
-    costCenters: list(params.get('costCenters')),
     withReversal: reversal === '1' ? true : reversal === '0' ? false : undefined,
     detailed: params.get('detailed') === '1',
     showRemarks: params.get('showRemarks') === '1',
@@ -131,11 +119,6 @@ export function dayBody(filters: DayFilters): Record<string, unknown> {
     from: filters.from,
     to: filters.to,
     ...(filters.voucherType ? { voucherType: filters.voucherType } : {}),
-    ...(filters.voucherNo ? { voucherNo: filters.voucherNo } : {}),
-    ...(filters.accounts.length ? { accounts: filters.accounts } : {}),
-    ...(filters.partyType ? { partyType: filters.partyType } : {}),
-    ...(filters.party ? { party: filters.party } : {}),
-    ...(filters.costCenters.length ? { costCenters: filters.costCenters } : {}),
     ...(filters.withReversal !== undefined ? { withReversal: filters.withReversal } : {}),
   };
 }

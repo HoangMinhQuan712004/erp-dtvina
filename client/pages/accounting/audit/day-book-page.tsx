@@ -1,18 +1,9 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { BookCheckIcon, BookOpenTextIcon, Landmark, UsersIcon } from 'lucide-react';
+import { BookCheckIcon, BookOpenTextIcon } from 'lucide-react';
 import { useCallback, useMemo, type ReactElement } from 'react';
 import { Outlet, useResolvedPath } from 'react-router';
 
-import {
-  ChipList,
-  ChipPicker,
-  PickChip,
-  PickField,
-  SelectField,
-  SwitchFilter,
-  TextFilter,
-  useOptionNames,
-} from '#components/accounting-report/filters';
+import { SelectField, SwitchFilter, useOptionNames } from '#components/accounting-report/filters';
 import { FilterChip, type ReportFilter } from '#components/accounting-report/filter-bar';
 import { useReportFormat } from '#components/accounting-report/format';
 import { ReportPage, ReportState } from '#components/accounting-report/report-frame';
@@ -38,7 +29,6 @@ import { useDayBook } from './use-day-book.js';
 import { voucherTypeLabels } from './export-labels.js';
 import { useVoucherTypeName } from './use-voucher-type-name.js';
 
-const PARTY_TYPES = ['customer', 'supplier'] as const;
 type Patch = Partial<Record<keyof DayFilters, unknown>>;
 
 function useDayScreen() {
@@ -56,13 +46,9 @@ function useDayScreen() {
           } else if (name === 'detailed' || name === 'showRemarks') {
             if (value) next.set(name, '1');
             else next.delete(name);
-          } else if (Array.isArray(value)) {
-            if (value.length) next.set(name, value.join(','));
-            else next.delete(name);
           } else if (typeof value === 'string' && value) next.set(name, value);
           else next.delete(name);
         }
-        if (patch.partyType !== undefined && !('party' in patch)) next.delete('party');
         backToFirstPage(next);
         return next;
       }),
@@ -110,130 +96,6 @@ function DayToolbar({
           label={t('auditBooks.filters.voucherType')}
           text={typeName(filters.voucherType)}
           onRemove={() => update({ voucherType: '' })}
-        />
-      ),
-    },
-    {
-      key: 'voucherNo',
-      label: t('auditBooks.filters.voucherNo'),
-      control: (
-        <TextFilter
-          label={t('auditBooks.filters.voucherNo')}
-          value={filters.voucherNo}
-          className='sm:w-full'
-          onCommit={(voucherNo) => update({ voucherNo })}
-        />
-      ),
-      on: Boolean(filters.voucherNo),
-      chips: (
-        <FilterChip
-          label={t('auditBooks.filters.voucherNo')}
-          text={filters.voucherNo}
-          onRemove={() => update({ voucherNo: '' })}
-        />
-      ),
-    },
-    {
-      key: 'accounts',
-      label: t('accountingReports.filters.accounts'),
-      control: (
-        <ChipPicker
-          label={t('accountingReports.filters.accounts')}
-          noun={t('accountingReports.filters.accountNoun')}
-          source='accounting/options/account'
-          ids={filters.accounts}
-          onChange={(accounts) => update({ accounts })}
-          icon={BookOpenTextIcon}
-          fill
-          addText={t('accountingReports.filters.addAccount')}
-        />
-      ),
-      on: filters.accounts.length > 0,
-      chips: (
-        <ChipList
-          label={t('accountingReports.filters.accounts')}
-          named
-          source='accounting/options/account'
-          ids={filters.accounts}
-          onChange={(accounts) => update({ accounts })}
-          className='contents'
-        />
-      ),
-    },
-    {
-      key: 'party',
-      label: t('accountingReports.filters.party'),
-      control: (
-        <div className='flex flex-col gap-2'>
-          <SelectField
-            label={t('accountingReports.filters.partyType')}
-            value={filters.partyType || 'any'}
-            className='sm:w-full'
-            options={[
-              { value: 'any', label: t('accountingReports.filters.partyAny') },
-              ...PARTY_TYPES.map((type) => ({
-                value: type,
-                label: t(`accountingReports.filters.${type}`),
-              })),
-            ]}
-            onChange={(value) => update({ partyType: value === 'any' ? '' : value, party: '' })}
-          />
-          {filters.partyType ? (
-            <PickField
-              label={t('accountingReports.filters.party')}
-              noun={t(`accountingReports.filters.${filters.partyType}Noun`)}
-              source={PARTY_SOURCE[filters.partyType as (typeof PARTY_TYPES)[number]]}
-              value={filters.party}
-              onChange={(party) => update({ party })}
-              icon={UsersIcon}
-              emptyText={t(`accountingReports.filters.add${filters.partyType === 'supplier' ? 'Supplier' : 'Customer'}`)}
-            />
-          ) : null}
-        </div>
-      ),
-      on: Boolean(filters.partyType),
-      chips: (
-        <>
-          <FilterChip
-            label={t('accountingReports.filters.partyType')}
-            text={t(`accountingReports.filters.${filters.partyType || 'customer'}`)}
-            onRemove={() => update({ partyType: '', party: '' })}
-          />
-          {filters.party ? (
-            <PickChip
-              label={t('accountingReports.filters.party')}
-              source={PARTY_SOURCE[(filters.partyType || 'customer') as (typeof PARTY_TYPES)[number]]}
-              id={filters.party}
-              onRemove={() => update({ party: '' })}
-            />
-          ) : null}
-        </>
-      ),
-    },
-    {
-      key: 'costCenters',
-      label: t('accountingReports.filters.costCenters'),
-      control: (
-        <ChipPicker
-          label={t('accountingReports.filters.costCenters')}
-          noun={t('accountingReports.filters.costCenterNoun')}
-          source='accounting/options/costCenter'
-          ids={filters.costCenters}
-          onChange={(costCenters) => update({ costCenters })}
-          icon={Landmark}
-          fill
-          addText={t('accountingReports.filters.addCostCenter')}
-        />
-      ),
-      on: filters.costCenters.length > 0,
-      chips: (
-        <ChipList
-          label={t('accountingReports.filters.costCenters')}
-          named
-          source='accounting/options/costCenter'
-          ids={filters.costCenters}
-          onChange={(costCenters) => update({ costCenters })}
-          className='contents'
         />
       ),
     },
@@ -323,9 +185,7 @@ function DayToolbar({
   const filtered =
     filters.from !== month.from ||
     filters.to !== month.to ||
-    Boolean(filters.voucherType || filters.voucherNo || filters.partyType) ||
-    filters.accounts.length > 0 ||
-    filters.costCenters.length > 0 ||
+    Boolean(filters.voucherType) ||
     (immutable && !reversal);
   return (
     <ReportToolbar

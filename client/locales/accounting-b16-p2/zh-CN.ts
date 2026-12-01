@@ -93,7 +93,6 @@ export const auditBooks = {
   filters: {
     voucherType: '凭证类型',
     anyType: '所有类型',
-    voucherNo: '凭证号',
     reversal: '显示冲销行',
     reversalChip: '含冲销行',
     reversalOff: '已隐藏冲销行',
