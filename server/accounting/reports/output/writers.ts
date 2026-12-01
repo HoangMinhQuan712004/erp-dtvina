@@ -358,7 +358,7 @@ function addLetterImage(
 ): void {
   const match = /^data:image\/(png|jpeg|gif);base64,([A-Za-z0-9+/=]+)$/u.exec(part.image);
   if (!match) return;
-  const bytes = Buffer.from(match[2]!, 'base64');
+  const bytes = Buffer.from(match[2], 'base64');
   const natural = imageSize(bytes) ?? { width: 4, height: 1 };
   let height = part.height;
   let width = part.width;
