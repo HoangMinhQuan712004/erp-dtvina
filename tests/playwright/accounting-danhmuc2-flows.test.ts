@@ -199,7 +199,8 @@ for (const profile of profiles) {
       await drawer.getByRole('textbox', { name: /^Tên( Bắt buộc)?$/u }).fill(`${mark} khách`);
       await press(drawer.getByRole('combobox', { name: 'Ngôn ngữ' }));
       await page.locator('input[role="combobox"]:visible').last().fill(masters.code);
-      await press(page.getByRole('option').filter({ hasText: masters.code }).first());
+      // The list shows the language by its name, not its code; the other option is "Tạo ngôn ngữ …" for the typed code.
+      await press(page.getByRole('option').filter({ hasText: `[e2e] ngôn ngữ ${slug}` }).first());
       await press(drawer.getByRole('button', { name: /Thông tin thêm/u }));
       await press(drawer.getByRole('combobox', { name: 'Phân khúc thị trường' }));
       await press(page.getByRole('option').first());
@@ -224,7 +225,8 @@ for (const profile of profiles) {
       await page.getByRole('option').filter({ hasText: 'Vietnam' }).first().click();
       await press(drawer.getByRole('combobox', { name: 'Ngôn ngữ' }));
       await page.locator('input[role="combobox"]:visible').last().fill(masters.code);
-      await press(page.getByRole('option').filter({ hasText: masters.code }).first());
+      // The list shows the language by its name, not its code; the other option is "Tạo ngôn ngữ …" for the typed code.
+      await press(page.getByRole('option').filter({ hasText: `[e2e] ngôn ngữ ${slug}` }).first());
       await page.screenshot({ path: `${shots}/supplier-form-${slug}.png` });
       await press(drawer.getByRole('button', { name: /^Thêm nhà cung cấp/u }).last());
       await expect.poll(async () => (await find(page, 'supplier', `${mark} ncc`))?.id, { timeout: 30_000 }).toBeTruthy();
