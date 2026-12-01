@@ -45,15 +45,19 @@ function AgingScreen({ kind }: { readonly kind: AgingKind }): ReactElement {
     slice === 'notDue'
       ? t('accountingReports.aging.notDue')
       : t('accountingReports.aging.daysRange', { range: labels[slice] ?? '' });
+  // accounts_receivable.py:105: with "In Party Currency" the amounts are in several currencies unless one party is picked, so there
+  // is no total (nor an age tab, which is a total).
+  const mixed = filters.inPartyCurrency && filters.parties.length !== 1;
   const viewProps: AgingViewProps = {
     kind,
     ranges,
     slice: filters.slice,
     groupByParty: filters.groupByParty,
-    totals: screen.totals,
+    totals: mixed ? undefined : screen.totals,
     showRemarks: filters.showRemarks,
     showGlBalance: filters.showGlBalance,
     showFuturePayments: filters.showFuturePayments,
+    currencyColumn: filters.inPartyCurrency || filters.partyAccount !== '',
     paging: {
       page: screen.page,
       pageSize: screen.pageSize,
@@ -90,7 +94,7 @@ function AgingScreen({ kind }: { readonly kind: AgingKind }): ReactElement {
   empty={empty}
   emptyTitle={t('accountingReports.aging.emptyTitle')}
 >
-          {first ? (
+          {first && !mixed ? (
             <AgeTabs
               title={t('accountingReports.aging.barTitle')}
               allLabel={t('accountingReports.aging.allRanges')}

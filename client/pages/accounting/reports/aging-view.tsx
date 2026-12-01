@@ -46,6 +46,8 @@ export interface AgingViewProps {
   readonly showGlBalance: boolean;
   /** "Show Future Payments": the columns of what payments dated after the report day settle. */
   readonly showFuturePayments: boolean;
+  /** "In Party Currency" or a party account picked: a column says the currency each row is in. */
+  readonly currencyColumn: boolean;
   /** Detail rows grouped under their party (`groupByParty`). */
   readonly groupByParty: boolean;
   /** The page of the report on the URL, the rows the range has and the pages there are. */
@@ -430,6 +432,17 @@ export function AgingDetail({
             },
           ] satisfies ColumnDef<AgingRow>[])
         : []),
+      ...(props.currencyColumn
+        ? ([
+            {
+              id: 'currency',
+              accessorFn: (row) => row.currency,
+              header: t('addE2.aging.currency'),
+              meta: { label: t('addE2.aging.currency'), fitWidth: 90, minWidth: 70 },
+              cell: ({ row }) => <span>{row.original.currency}</span>,
+            },
+          ] satisfies ColumnDef<AgingRow>[])
+        : []),
       {
         id: 'costCenter',
         accessorFn: (row) => row.costCenter ?? '',
@@ -439,7 +452,7 @@ export function AgingDetail({
       },
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `head` only reads `t`
-  }, [t, format, opener, props.ranges, props.slice, props.showRemarks, props.showFuturePayments]);
+  }, [t, format, opener, props.ranges, props.slice, props.showRemarks, props.showFuturePayments, props.currencyColumn]);
 
   const bottom = useMemo<DataTableLine[]>(
     () =>
@@ -668,6 +681,17 @@ export function AgingSummary({
         cell: ({ row }) => <Money value={row.original.outstanding} format={format} strong />,
       },
       ...sliceColumns<AgingSummaryRow>(props, t, format, (key) => key),
+      ...(props.currencyColumn
+        ? ([
+            {
+              id: 'currency',
+              accessorFn: (row) => row.currency,
+              header: t('addE2.aging.currency'),
+              meta: { label: t('addE2.aging.currency'), fitWidth: 90, minWidth: 70 },
+              cell: ({ row }) => <span>{row.original.currency}</span>,
+            },
+          ] satisfies ColumnDef<AgingSummaryRow>[])
+        : []),
       ...(props.showFuturePayments
         ? ([
             {
@@ -741,7 +765,7 @@ export function AgingSummary({
       );
     return list;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `head` only reads `t`
-  }, [t, format, onOpen, props.ranges, props.slice, props.showGlBalance, props.showFuturePayments, receivable]);
+  }, [t, format, onOpen, props.ranges, props.slice, props.showGlBalance, props.showFuturePayments, props.currencyColumn, receivable]);
 
   const bottom = useMemo<DataTableLine[]>(
     () =>

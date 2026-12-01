@@ -38,6 +38,8 @@ export interface AgingRow {
   readonly billDate: string | null;
   readonly costCenter: string | null;
   readonly remarks: string | null;
+  /** The currency of the amounts of the row (the party account's with "In Party Currency"). */
+  readonly currency: string;
   readonly invoiced: number;
   readonly paid: number;
   readonly creditNote: number;
@@ -60,6 +62,7 @@ export interface AgingSummaryRow {
   readonly territoryName: string | null;
   readonly creditLimit: number | null;
   readonly advance: number;
+  readonly currency: string;
   readonly invoiced: number;
   readonly paid: number;
   readonly creditNote: number;
@@ -227,6 +230,8 @@ export interface AgingFilters extends DimensionFilters, FinanceBookFilters {
   readonly showFuturePayments: boolean;
   /** "Show exchange rate revaluation journals" (`for_revaluation_journals`). */
   readonly forRevaluationJournals: boolean;
+  /** "In Party Currency" (`in_party_currency`): the amounts in the currency of the party account. */
+  readonly inPartyCurrency: boolean;
   /** Set when the detail was opened from the summary, so there is a way back to it. */
   readonly via: 'summary' | '';
   /** The parties the summary was filtered to before one was opened. */
@@ -297,6 +302,7 @@ export function readAgingFilters(
     ignoreAccounts: params.get('ignoreAccounts') === '1',
     showFuturePayments: params.get('showFuturePayments') === '1',
     forRevaluationJournals: params.get('forRevaluationJournals') === '1',
+    inPartyCurrency: params.get('inPartyCurrency') === '1',
     via: params.get('via') === 'summary' ? 'summary' : '',
     was: list(params.get('was')),
     ...readFinanceBook(params),
@@ -339,6 +345,7 @@ export function agingQuery(filters: AgingFilters): Record<string, string> {
     ...(filters.forRevaluationJournals
       ? { forRevaluationJournals: 'true' }
       : {}),
+    ...(filters.inPartyCurrency ? { inPartyCurrency: 'true' } : {}),
     ...financeBookQuery(filters),
     ...dimensionQuery(filters),
   };
@@ -380,6 +387,7 @@ export function foldedCount(filters: AgingFilters): number {
     filters.ignoreAccounts,
     filters.showFuturePayments,
     filters.forRevaluationJournals,
+    filters.inPartyCurrency,
   ].filter(Boolean).length;
 }
 

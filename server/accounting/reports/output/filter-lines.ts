@@ -60,6 +60,7 @@ const ORDER = [
   'ignoreAccounts',
   'showFuturePayments',
   'forRevaluationJournals',
+  'inPartyCurrency',
 ] as const;
 
 const DAYS = new Set([

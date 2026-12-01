@@ -421,6 +421,13 @@ export function AgingFilterBar({
       filters.forRevaluationJournals,
       (forRevaluationJournals) => onChange({ forRevaluationJournals }),
     ),
+    switchFilter(
+      'inPartyCurrency',
+      t('addE2.aging.partyCurrencyTitle'),
+      t('addE2.aging.partyCurrency'),
+      filters.inPartyCurrency,
+      (inPartyCurrency) => onChange({ inPartyCurrency }),
+    ),
   ];
   const options: ReportOption[] = [
     {

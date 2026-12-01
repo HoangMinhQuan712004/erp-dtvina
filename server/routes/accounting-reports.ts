@@ -219,6 +219,7 @@ const AgingQuery = withDimensionFilters(
     ignoreAccounts: flag.optional(),
     showFuturePayments: flag.optional(),
     forRevaluationJournals: flag.optional(),
+    inPartyCurrency: flag.optional(),
   })
   .strict(),
 );
@@ -303,6 +304,7 @@ const AgingBody = withDimensionFilters(
     ignoreAccounts: flag.optional(),
     showFuturePayments: flag.optional(),
     forRevaluationJournals: flag.optional(),
+    inPartyCurrency: flag.optional(),
   })
   .strict(),
 );

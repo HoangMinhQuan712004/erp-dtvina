@@ -270,6 +270,10 @@ const bucketCells = (
   return cells;
 };
 
+/** `in_party_currency` without exactly one party: the amounts are in several currencies (accounts_receivable.py:105). */
+const mixedCurrencies = (filters: AgingFilters): boolean =>
+  filters.inPartyCurrency === true && filters.parties?.length !== 1;
+
 export async function agingSource(
   deps: BookDeps,
   report: 'agingDetail' | 'agingSummary',
@@ -296,6 +300,9 @@ export async function agingSource(
         money(t, 'outstanding'),
         column(t, 'age', 'number'),
         ...bucketColumns(t, result.ranges),
+        ...(filters.inPartyCurrency || filters.partyAccount
+          ? [column(t, 'currency')]
+          : []),
         column(t, 'costCenter'),
         ...(filters.showFuturePayments
           ? [column(t, 'futureRef'), money(t, 'futureAmount'), money(t, 'remainingBalance')]
@@ -316,6 +323,7 @@ export async function agingSource(
               outstanding: row.outstanding,
               age: row.age,
               ...bucketCells(row.notDue, row.buckets),
+              currency: row.currency,
               costCenter: dash(row.costCenter),
               ...(filters.showFuturePayments
                 ? {
@@ -327,17 +335,20 @@ export async function agingSource(
             },
           };
         const totals = result.totals;
-        yield {
-          kind: 'total',
-          cells: {
-            party: t('accountingReports.rows.total'),
-            invoiced: totals.invoiced,
-            paid: totals.paid,
-            creditNote: totals.creditNote,
-            outstanding: totals.outstanding,
-            ...bucketCells(totals.notDue, totals.buckets),
-          },
-        };
+        // accounts_receivable.py:105: amounts of several currencies are not added up, so no total row unless one party is picked.
+        if (!mixedCurrencies(filters)) {
+          yield {
+            kind: 'total',
+            cells: {
+              party: t('accountingReports.rows.total'),
+              invoiced: totals.invoiced,
+              paid: totals.paid,
+              creditNote: totals.creditNote,
+              outstanding: totals.outstanding,
+              ...bucketCells(totals.notDue, totals.buckets),
+            },
+          };
+        }
       },
     };
   }
@@ -354,6 +365,9 @@ export async function agingSource(
       money(t, 'creditNote'),
       money(t, 'outstanding'),
       ...bucketColumns(t, result.ranges),
+      ...(filters.inPartyCurrency || filters.partyAccount
+        ? [column(t, 'currency')]
+        : []),
       money(t, 'creditLimit'),
       column(t, 'group'),
       column(t, 'territory'),
@@ -374,6 +388,7 @@ export async function agingSource(
             creditNote: row.creditNote,
             outstanding: row.outstanding,
             ...bucketCells(row.notDue, row.buckets),
+            currency: row.currency,
             creditLimit: row.creditLimit,
             group: dash(row.groupName),
             territory: dash(row.territoryName),
@@ -385,17 +400,19 @@ export async function agingSource(
           },
         };
       const totals = result.totals;
-      yield {
-        kind: 'total',
-        cells: {
-          party: t('accountingReports.rows.total'),
-          invoiced: totals.invoiced,
-          paid: totals.paid,
-          creditNote: totals.creditNote,
-          outstanding: totals.outstanding,
-          ...bucketCells(totals.notDue, totals.buckets),
-        },
-      };
+      if (!mixedCurrencies(filters)) {
+        yield {
+          kind: 'total',
+          cells: {
+            party: t('accountingReports.rows.total'),
+            invoiced: totals.invoiced,
+            paid: totals.paid,
+            creditNote: totals.creditNote,
+            outstanding: totals.outstanding,
+            ...bucketCells(totals.notDue, totals.buckets),
+          },
+        };
+      }
     },
   };
 }

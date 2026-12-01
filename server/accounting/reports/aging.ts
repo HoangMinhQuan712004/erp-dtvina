@@ -72,6 +72,11 @@ export interface AgingFilters extends FinanceBookFilters {
   readonly showFuturePayments?: boolean | undefined;
   /** "Show Exchange Rate Revaluation Journals" (`for_revaluation_journals`): rows whose only balance is in the account's currency. */
   readonly forRevaluationJournals?: boolean | undefined;
+  /**
+   * "In Party Currency" (`in_party_currency`, accounts_receivable.py:303): the amounts are those of the party account's currency
+   * (`amount_in_account_currency`), the row says which currency. A party account picked does the same (:303, :524).
+   */
+  readonly inPartyCurrency?: boolean | undefined;
 }
 
 export type AgingSlice = 'notDue' | number;
@@ -102,6 +107,8 @@ export interface AgingRow {
   readonly billDate: string | null;
   readonly costCenter: string | null;
   readonly remarks: string | null;
+  /** The currency the amounts are in: the party account's with "In Party Currency", else the company's (`set_party_details`). */
+  readonly currency: string;
   readonly invoiced: number;
   readonly paid: number;
   readonly creditNote: number;
@@ -174,6 +181,8 @@ export interface AgingSummaryRow {
   readonly creditLimit: number | null;
   /** The unallocated credit on payments and journal entries (paid is shown without it). */
   readonly advance: number;
+  /** The currency of the amounts (see `AgingRow.currency`). */
+  readonly currency: string;
   readonly invoiced: number;
   readonly paid: number;
   readonly creditNote: number;
@@ -217,6 +226,10 @@ interface Settled {
   readonly cutoff: number;
   readonly accounts: readonly string[];
   readonly partyType: 'customer' | 'supplier';
+  /** The company's currency. */
+  readonly currency: string;
+  /** The amounts are read in the party account's currency (`in_party_currency` or a party account picked). */
+  readonly inAccountCurrency: boolean;
 }
 
 async function settle(
@@ -254,6 +267,9 @@ async function settle(
       ? [filters.partyAccount]
       : accounts.map((account) => str(account.id)),
     partyType: filters.accountType === 'receivable' ? 'customer' : 'supplier',
+    currency: str(company?.default_currency ?? 'VND'),
+    inAccountCurrency:
+      filters.inPartyCurrency === true || Boolean(filters.partyAccount),
   };
 }
 
@@ -334,6 +350,7 @@ interface Entry {
   dueDate: string | null;
   costCenter: string | null;
   remarks: string | null;
+  currency: string | null;
 }
 
 interface Voucher {
@@ -345,6 +362,7 @@ interface Voucher {
   dueDate: string | null;
   costCenter: string | null;
   remarks: string | null;
+  currency: string | null;
   invoiced: number;
   paid: number;
   creditNote: number;
@@ -361,12 +379,18 @@ async function openVouchers(plan: Settled): Promise<Voucher[]> {
   const ignore = plan.filters.ignoreAccounts === true;
   const accountKeys = ignore ? [] : ['account'];
   const revaluation = plan.filters.forRevaluationJournals === true;
+  const amountColumn = plan.inAccountCurrency
+    ? 'amount_in_account_currency'
+    : 'amount';
   // The vouchers with something outstanding: the net of the lines against each is not zero. With `for_revaluation_journals` off the
   // amount in the account's currency must be open as well, unless the voucher is a revaluation journal (`accounts_receivable.py:364`).
   const open = apply(knex(PLE))
     .select(...accountKeys, 'against_voucher_type', 'against_voucher_no', 'party')
     .groupBy(...accountKeys, 'against_voucher_type', 'against_voucher_no', 'party');
-  if (revaluation)
+  // In the account's currency the outstanding and the outstanding in the account's currency are one number (:353-371).
+  if (plan.inAccountCurrency)
+    open.havingRaw('ABS(SUM(amount_in_account_currency)) >= ?', [plan.cutoff]);
+  else if (revaluation)
     open.havingRaw(
       '(ABS(SUM(amount)) >= ? OR ABS(SUM(amount_in_account_currency)) >= ?)',
       [plan.cutoff, plan.cutoff],
@@ -392,12 +416,18 @@ async function openVouchers(plan: Settled): Promise<Voucher[]> {
     )
     .min({ cost_center: 'cost_center' })
     .min({ remarks: 'remarks' })
+    .min({ currency: 'account_currency' })
     .modify((builder) => {
       if (ignore) builder.min({ account: 'account' });
     })
     .select(
-      knex.raw('SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END) as positive'),
-      knex.raw('SUM(CASE WHEN amount > 0 THEN 0 ELSE amount END) as negative'),
+      // `update_voucher_balance` (:303): the sign is that of `amount`, the value that of the currency the report is in.
+      knex.raw(
+        `SUM(CASE WHEN amount > 0 THEN ${amountColumn} ELSE 0 END) as positive`,
+      ),
+      knex.raw(
+        `SUM(CASE WHEN amount > 0 THEN 0 ELSE ${amountColumn} END) as negative`,
+      ),
     )
     .groupBy(
       ...accountKeys,
@@ -427,6 +457,7 @@ async function openVouchers(plan: Settled): Promise<Voucher[]> {
       dueDate: text(row.due_date),
       costCenter: text(row.cost_center),
       remarks: text(row.remarks),
+      currency: text(row.currency),
     }),
   );
   // A negative self line of an invoice is a return unless it is the invoice cancelling itself: `is_return`.
@@ -490,6 +521,7 @@ async function openVouchers(plan: Settled): Promise<Voucher[]> {
         ),
         costCenter: head.costCenter,
         remarks: head.remarks,
+        currency: head.currency,
         invoiced: 0,
         paid: 0,
         creditNote: 0,
@@ -845,6 +877,9 @@ async function buildDetailRows(
       billDate: bill?.billDate ?? null,
       costCenter: voucher.costCenter,
       remarks: voucher.remarks ? voucher.remarks.slice(0, 500) : null,
+      currency: plan.inAccountCurrency
+        ? (voucher.currency ?? plan.currency)
+        : plan.currency,
       invoiced: money(voucher.invoiced),
       paid: money(voucher.paid),
       creditNote: money(voucher.creditNote),
@@ -919,13 +954,18 @@ async function futurePayments(plan: Settled): Promise<Map<string, Future[]>> {
     add(row.reference_name, row.party, {
       ref: str(row.cheque_no ?? ''),
       date: str(row.posting_date),
-      amount: money(numberOf(row.allocated_amount) * (rate || 1)),
+      // In the account's currency the allocation is taken as it stands (`future_amount`), else in the company's.
+      amount: money(
+        numberOf(row.allocated_amount) *
+          (plan.inAccountCurrency ? 1 : rate || 1),
+      ),
     });
   }
   // With a party picked the journal lines net against each other, as `get_future_payments_from_journal_entry` does.
   const net = Boolean(filters.parties?.length);
-  const side = payable ? 'debit' : 'credit';
-  const other = payable ? 'credit' : 'debit';
+  const suffix = plan.inAccountCurrency ? '_in_account_currency' : '';
+  const side = `${payable ? 'debit' : 'credit'}${suffix}`;
+  const other = `${payable ? 'credit' : 'debit'}${suffix}`;
   const sum = net
     ? `SUM(a.${side} - a.${other})`
     : `SUM(a.${side})`;
@@ -1016,6 +1056,7 @@ export async function agingSummary(
         territoryName: null,
         creditLimit: null,
         advance: 0,
+        currency: row.currency,
         invoiced: 0,
         paid: 0,
         creditNote: 0,
@@ -1118,7 +1159,14 @@ export async function agingSummary(
     const found = await rowsOf(
       knex(GL)
         .select('party')
-        .sum({ debit: 'debit', credit: 'credit' })
+        .sum(
+          plan.inAccountCurrency
+            ? {
+                debit: 'debit_in_account_currency',
+                credit: 'credit_in_account_currency',
+              }
+            : { debit: 'debit', credit: 'credit' },
+        )
         .where('is_cancelled', false)
         .where('party_type', plan.partyType)
         .whereIn('account', [...plan.accounts])

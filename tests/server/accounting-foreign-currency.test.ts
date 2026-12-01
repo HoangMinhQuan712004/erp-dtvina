@@ -7,6 +7,7 @@ import {
   call,
   connectionOf,
   glOf,
+  type Row,
   gainLossJournals,
   rowOf,
   saveRate,
@@ -44,6 +45,37 @@ test('an invoice in dollars takes the rate of its day and posts the pair of amou
   expect(amount(income.credit)).toBe(2_500_000);
   expect(amount(income.creditInTransactionCurrency)).toBe(100);
   expect(gl.reduce((sum, line) => sum + amount(line.debit) - amount(line.credit), 0)).toBe(0);
+});
+
+test('the ageing in party currency (in_party_currency) reads the dollars of a dollar invoice and says the currency', async ({ app, testApp }) => {
+  const w = await world(app, testApp);
+  expect((await saveRate(w, `${YEAR}-07-01`, 25_000)).status).toBe(201);
+  const id = await usdInvoice(w, `${YEAR}-07-02`, 100);
+  const read = async (extra: string) => {
+    const reply = await call(
+      w.admin,
+      `/accounting/reports/aging?accountType=receivable&mode=detail&reportDate=${YEAR}-07-31${extra}`,
+    );
+    expect({ status: reply.status, error: reply.body.error }).toEqual({ status: 200, error: undefined });
+    const rows = (reply.body.data as unknown as { rows: Row[] }).rows;
+    return rows.find((row) => row.voucherNo === id)!;
+  };
+  // Off: the company's money (accounts_receivable.py:527).
+  expect(await read('')).toMatchObject({ invoiced: 2_500_000, outstanding: 2_500_000, currency: 'VND' });
+  // On: the account's currency, and the row says which.
+  expect(await read('&inPartyCurrency=true')).toMatchObject({ invoiced: 100, outstanding: 100, currency: 'USD' });
+  // A party account picked reads the same way (:303, :524).
+  expect(await read(`&partyAccount=${w.receivable}`)).toMatchObject({ outstanding: 100, currency: 'USD' });
+  // The summary carries the currency of the party's rows.
+  const summary = await call(
+    w.admin,
+    `/accounting/reports/aging?accountType=receivable&mode=summary&reportDate=${YEAR}-07-31&inPartyCurrency=true`,
+  );
+  const party = (summary.body.data as unknown as { rows: Row[] }).rows.find((row) => row.party === w.customer)!;
+  // The world is shared with the tests before: other dollar invoices of the customer stay open, so the sum is dollars, not dong.
+  expect(party.currency).toBe('USD');
+  expect(Number(party.outstanding)).toBeGreaterThanOrEqual(100);
+  expect(Number(party.outstanding)).toBeLessThan(10_000);
 });
 
 test('a receipt at a higher rate books the gain to the gain account; cancelling it takes the journal back', async ({

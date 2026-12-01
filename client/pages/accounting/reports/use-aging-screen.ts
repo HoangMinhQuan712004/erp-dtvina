@@ -34,6 +34,7 @@ const FLAGS = [
   'ignoreAccounts',
   'showFuturePayments',
   'forRevaluationJournals',
+  'inPartyCurrency',
 ] as const;
 const LISTS = [
   'parties',
