@@ -3086,8 +3086,8 @@ Hành vi theo `journal_entry.js`:
   số còn nợ vào cột cần (hoá đơn bán thì Có, hoá đơn mua thì Nợ).
 - Tạo mới có ⋯ "Nhập nhanh": hộp `sm` gồm Ngày, Tài khoản Nợ, Tài khoản Có, Số tiền, Diễn giải, tạo phiếu hai dòng.
 
-Phiếu hơn 100 dòng ghi sổ qua việc nền (bảng trường S3): nút chính đổi thành tiến độ (`TaskProgress`), ngăn vẫn đóng
-được, xong thì báo trong Hộp thư.
+Phiếu hơn 100 dòng duyệt và huỷ qua hàng đợi (Submission Queue, 12-01): bấm Duyệt hay Huỷ thì máy chủ trả 202, màn hiện
+thông báo "Đã xếp hàng", phiếu giữ trạng thái cũ; xong hay lỗi (kể cả lệch Nợ/Có) đều báo trong Hộp thư.
 
 ### 7.2 Đảo phiếu
 

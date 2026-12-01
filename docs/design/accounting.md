@@ -226,9 +226,9 @@ ERPNext ghi sổ khi chứng từ được **Submit**, và ghi bút toán huỷ 
 Việc ghi sổ chạy **trong giao dịch của bước đó**, qua một cổng ghi sổ mới đặt cạnh cổng duyệt và cổng phân việc trong
 `afterTransition` của bộ máy quy trình. Khai báo được đọc trước giao dịch, qua cache 30 giây như đánh số. Các kiểm
 (cân Nợ Có, khoá sổ, phiếu kết chuyển) chạy trước khi ghi dòng nào; ERPNext ghi sổ công nợ trước rồi mới kiểm, cùng
-giao dịch nên kết quả như nhau. Như ERPNext, phiếu kế toán hơn 100 dòng (`journal_entry.py:216`, `:229`), công cụ hoá
-đơn đầu kỳ từ 50 hoá đơn và phiếu kết chuyển lớn chạy qua việc nền của erp2 (trạng thái chờ ghi sổ); trong việc nền,
-ghi sổ vẫn là một giao dịch.
+giao dịch nên kết quả như nhau. Như ERPNext, phiếu kế toán hơn 100 dòng (`journal_entry.py:216`, `:229`) duyệt và huỷ qua hàng đợi (Submission Queue,
+xem `.agents/rules/accounting.md` mục 3.4); công cụ hoá đơn đầu kỳ từ 50 hoá đơn và phiếu kết chuyển lớn chạy qua việc nền
+của erp2 (trạng thái chờ ghi sổ); trong việc nền, ghi sổ vẫn là một giao dịch.
 
 ### 3.5 Đường ghi sổ chung (make_gl_entries)
 
