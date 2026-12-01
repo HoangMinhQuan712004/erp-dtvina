@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { ListFilter } from 'lucide-react';
+import { BookmarkIcon, EllipsisIcon, ListFilter } from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -18,11 +18,17 @@ import {
 } from '#components/list-toolbar';
 import { ResetButton } from '#components/list-toolbar/applied-row';
 import { Button } from '#components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '#components/ui/dropdown-menu';
 import { usePageSearchParams } from '#hooks/use-page-search';
 
 import { CustomReportsMenu } from './custom-reports.js';
 import { PanelContext, type PanelControl } from './filter-chip.js';
-import { setToolbarActions } from './toolbar-actions.js';
+import { setToolbarActions, useMenuHost } from './toolbar-actions.js';
 import type { ReportFilter } from './filter-bar.js';
 
 /**
@@ -114,6 +120,7 @@ export function ReportToolbar({
   // Narrow: the report's own "⋯" in the page head carries "Về mặc định" and "Báo cáo đã lưu" (toolbar-actions.ts); this row has no menu.
   // The menu's hook lives in the page, so a change of the store re-renders the page and this toolbar: the handlers go through a ref and
   // the store is written only when what is offered changes, or it would loop.
+  const hosted = useMenuHost();
   const clearRef = useRef(onClear);
   useEffect(() => {
     clearRef.current = onClear;
@@ -249,7 +256,44 @@ export function ReportToolbar({
             </ToolbarOverlay>
           ) : null}
           {narrow ? (
-            saved
+            <>
+              {/* Without a report menu on the page (the reconciliation parameters) the row keeps a "⋯" of its own. */}
+              {hosted ? null : (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      type='button'
+                      variant='secondary'
+                      size='icon'
+                      data-slot='toolbar-more'
+                      aria-label={t('listToolbar.more')}
+                      className='shrink-0 pointer-coarse:size-11'
+                    />
+                  }
+                >
+                  <EllipsisIcon aria-hidden />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align='end' className='w-auto min-w-48'>
+                  {filtered ? (
+                    <DropdownMenuItem
+                      data-slot='reset-filters'
+                      onClick={onClear}
+                    >
+                      {t('listToolbar.applied.reset')}
+                    </DropdownMenuItem>
+                  ) : null}
+                  {reportKey ? (
+                    <DropdownMenuItem onClick={() => setSavedOpen(true)}>
+                      <BookmarkIcon aria-hidden />
+                      {t('accountingReports.custom.title')}
+                    </DropdownMenuItem>
+                  ) : null}
+                </DropdownMenuContent>
+              </DropdownMenu>
+              )}
+              {saved}
+            </>
           ) : (
             <>
               {saved}
@@ -296,7 +340,7 @@ export function ReportToolbar({
               </span>
             ))}
             {/* Narrow: "Về mặc định" is in the report's "⋯" (toolbar-actions.ts), so three chips and the row stay under 200px at 390. */}
-            {filtered && !narrow ? <ResetButton onReset={onClear} /> : null}
+            {filtered && !(narrow && hosted) ? <ResetButton onReset={onClear} /> : null}
           </div>
         ) : null}
         {fields

@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useLayoutEffect, useSyncExternalStore } from 'react';
 
 /**
  * What a narrow report toolbar hands to the report page's "⋯" menu (`useReportExport`): "Về mặc định" and "Báo cáo đã lưu".
@@ -30,4 +30,35 @@ export function useToolbarActions(): ToolbarActions {
     () => current,
     () => NONE,
   );
+}
+
+let hosts = 0;
+const hostListeners = new Set<() => void>();
+
+/**
+ * Whether a report menu (`useReportExport`) is mounted on the page. A report page has one; a screen that stands on the toolbar
+ * without it (the reconciliation parameters) has no menu to hand the actions to, so its toolbar keeps a "⋯" of its own.
+ */
+export function useMenuHost(): boolean {
+  return useSyncExternalStore(
+    (listener) => {
+      hostListeners.add(listener);
+      return () => hostListeners.delete(listener);
+    },
+    () => hosts > 0,
+    () => false,
+  );
+}
+
+/** Marks a report menu as mounted for as long as the caller is. */
+export function useRegisterMenuHost(): void {
+  // Before the first paint, so a phone never sees the toolbar's own "⋯" for a frame.
+  useLayoutEffect(() => {
+    hosts += 1;
+    for (const listener of hostListeners) listener();
+    return () => {
+      hosts -= 1;
+      for (const listener of hostListeners) listener();
+    };
+  }, []);
 }

@@ -31,7 +31,7 @@ import {
 
 import { AutoEmailDialog } from './auto-email-dialog.js';
 import { LazyReportPrintDialog } from './lazy-report-print.js';
-import { useToolbarActions } from './toolbar-actions.js';
+import { useRegisterMenuHost, useToolbarActions } from './toolbar-actions.js';
 import {
   ReportExportDialog,
   type ExportChoices,
@@ -92,6 +92,7 @@ export function useReportExport(
   const exporter = useExcelExport();
   const templatePrint = usePrint();
   const toolbar = useToolbarActions();
+  useRegisterMenuHost();
   const [exporting, setExporting] = useState(false);
   const [printing, setPrinting] = useState(false);
   const [autoEmail, setAutoEmail] = useState(false);
