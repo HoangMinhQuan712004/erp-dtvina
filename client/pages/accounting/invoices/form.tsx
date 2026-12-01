@@ -168,7 +168,14 @@ function useColumnWidth(): {
 }
 
 /** The links the form only reads (the party's territory and group): a new form holds their ids, never shown as a code. */
-const READ_LINKS = ['territory', 'customerGroup', 'supplierGroup', 'company'];
+const READ_LINKS = [
+  'territory',
+  'customerGroup',
+  'supplierGroup',
+  'company',
+  // The print language the invoice took from its party (a Language record, read-only in the print section).
+  'language',
+];
 
 /**
  * The names of the links a form holds as ids (a new invoice has no bundle of names): read once each, and added to the refs
@@ -1447,6 +1454,15 @@ export function InvoiceForm({
           {kit.head('selectPrintHeading', { span: 2 })}
           {kit.headSwitch('groupSameItems', { span: 2 })}
         </DocGrid>
+        {/* `language` sits after `select_print_heading` in field_order (sales_invoice.json 209, purchase_invoice.json 183): read only,
+            the party's (`fetch_from: customer.language`). */}
+        <MoreReads
+          kit={kit}
+          kind={kind}
+          refs={refs}
+          saved={saved}
+          only={['language']}
+        />
         <DocGrid>
           {kit.head('tcName', { span: 2 })}
           {kit.head('terms', { span: 4 })}
@@ -1699,15 +1715,19 @@ function MoreReads({
   kind,
   refs,
   saved,
+  only,
 }: {
   readonly kit: FieldKit;
   readonly kind: InvoiceKind;
   readonly refs?: CatalogRefs;
   readonly saved?: Readonly<Record<string, unknown>>;
+  /** Draw only these read-only fields (the print section's `language`), instead of the "Thông tin thêm" ones. */
+  readonly only?: readonly string[];
 }): ReactElement | null {
   const { t, i18n } = useTranslation();
-  const names =
-    kind.key === 'sales'
+  const names = only
+    ? only
+    : kind.key === 'sales'
       ? [
           'company',
           'contactDisplay',
@@ -1715,7 +1735,6 @@ function MoreReads({
           'contactEmail',
           'territory',
           'customerGroup',
-          'language',
           'companyAddressDisplay',
           'companyTaxId',
         ]
@@ -1726,7 +1745,6 @@ function MoreReads({
           'contactMobile',
           'contactEmail',
           'supplierGroup',
-          'language',
           'billingAddressDisplay',
         ];
   const shown = names.flatMap((name) => {
