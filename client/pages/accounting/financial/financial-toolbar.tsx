@@ -566,7 +566,7 @@ export function FinancialToolbar({
             options={groups}
             onChange={(value) =>
               update({
-                groupByDimension: value as FinancialFilters['groupByDimension'],
+                groupByDimension: value,
               })
             }
             className='sm:w-48'
