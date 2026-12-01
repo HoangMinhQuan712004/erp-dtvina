@@ -28,10 +28,9 @@ test.skip(
 test.describe.configure({ mode: 'serial' });
 test.use({ actionTimeout: 15_000, viewport: { width: 1440, height: 1100 } });
 const expect = baseExpect.configure({ timeout: 15_000 });
-// The flows run on the November rates: the browser's clock stays on 30 November so the date picker opens on that month.
-test.beforeEach(async ({ page }) => {
-  await page.clock.setFixedTime(new Date('2026-11-30T09:00:00'));
-});
+// The flows run on the November rates. The browser's clock is the real one: the operation key of every save carries its millisecond stamp
+// and the server refuses a key older than its retry window (OPERATION_EXPIRED), so a clock frozen on another day made every save fail.
+// The date picker opens on the current month, so `pickDay` goes back to November first.
 
 const CUSTOMER = '[e2e] Khách USD B17';
 const ITEM = /Đào tạo sử dụng phần mềm/u;
@@ -116,6 +115,13 @@ async function openDate(dlg: Locator): Promise<void> {
 }
 /** Picks a day of the month the date picker is open on. */
 async function pickDay(page: Page, day: number): Promise<void> {
+  // The picker opens on the month of today; the rates are November's.
+  for (let tries = 0; tries < 24; tries += 1) {
+    const caption = (await page.locator('.rdp-caption_label, [data-slot=calendar] [role=status]').first().innerText()).replace(/\s+/gu, ' ');
+    if (/Mười Một 2026/iu.test(caption)) break;
+    await page.getByRole('button', { name: 'Đến tháng trước' }).first().evaluate((node) => (node as HTMLElement).click());
+    await page.waitForTimeout(300);
+  }
   await page
     .locator('[role=gridcell]:not([data-outside]) button')
     .filter({ hasText: new RegExp(`^${day}$`, 'u') })

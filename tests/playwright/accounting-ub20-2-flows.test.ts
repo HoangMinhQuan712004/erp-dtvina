@@ -545,6 +545,13 @@ for (const phone of [false, true]) {
       expect(cards.items).toHaveLength(2);
       for (const item of cards.items)
         made.push({ type: 'asset', id: item.id as string });
+      // A card an invoice makes has no available-for-use date; ERPNext asks for it when the card is approved (asset.py:415).
+      for (const item of cards.items) {
+        const dated = await send(page, 'patch', `documents/asset/records/${item.id}`, {
+          values: { availableForUseDate: item.purchaseDate },
+        });
+        expect(dated.status, JSON.stringify(dated.body).slice(0, 300)).toBeLessThan(300);
+      }
       await page.waitForTimeout(3000);
       await shot(page, `ub20-2-purchase-approved-${tag}`);
       // The cards are not drawn on the invoice (ERPNext lists them in Connections); the API read above is what proves them.

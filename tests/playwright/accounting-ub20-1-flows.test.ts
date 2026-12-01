@@ -248,8 +248,9 @@ for (const phone of [false, true]) {
       await page.waitForTimeout(800);
       await press(dlg.locator('[data-doc-field=calculateDepreciation] [role=switch]'), phone);
       for (const field of ['purchaseDate', 'availableForUseDate']) {
+        // Day 1: the books start on the category's date or today (accounting/assetDefaults), and a card may not start before it is bought.
         await press(dlg.locator(`[data-doc-field=${field}] [data-slot=popover-trigger]`).first(), phone);
-        await pickDay(page, 5, phone);
+        await pickDay(page, 1, phone);
       }
       // No book rows before the amount: the amount is what asks the category.
       await dlg.locator('[data-doc-field=netPurchaseAmount] input').fill('60000000');
