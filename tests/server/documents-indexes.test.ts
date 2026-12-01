@@ -155,14 +155,13 @@ test('every filterable column of every registered type has an index', async ({
   connection,
 }) => {
   const registry = app.container.resolve(documentRegistryToken);
-  for (const type of registry.list())
-    expect({
-      type: type.key,
-      missing: await missingIndexes(connection, type),
-    }).toEqual({
-      type: type.key,
-      missing: [],
-    });
+  // Every type is checked before the first failure is reported, so that one run lists them all.
+  const gaps: { type: string; missing: string[] }[] = [];
+  for (const type of registry.list()) {
+    const missing = await missingIndexes(connection, type);
+    if (missing.length) gaps.push({ type: type.key, missing });
+  }
+  expect(gaps).toEqual([]);
   // The check finds what it should on the fakes: indexed as the rule asks, apart from Postgres-only trigram indexes.
   const fakes = await registerFakeTypes(app, database);
   for (const type of fakes)
