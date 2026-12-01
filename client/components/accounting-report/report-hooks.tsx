@@ -1,11 +1,13 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import {
+  BookmarkIcon,
   EllipsisIcon,
   FileDownIcon,
   FileTextIcon,
   MailIcon,
   PrinterIcon,
   RefreshCwIcon,
+  RotateCcwIcon,
 } from 'lucide-react';
 import {
   Suspense,
@@ -29,6 +31,7 @@ import {
 
 import { AutoEmailDialog } from './auto-email-dialog.js';
 import { LazyReportPrintDialog } from './lazy-report-print.js';
+import { useToolbarActions } from './toolbar-actions.js';
 import {
   ReportExportDialog,
   type ExportChoices,
@@ -88,6 +91,7 @@ export function useReportExport(
   const { t, i18n } = useTranslation();
   const exporter = useExcelExport();
   const templatePrint = usePrint();
+  const toolbar = useToolbarActions();
   const [exporting, setExporting] = useState(false);
   const [printing, setPrinting] = useState(false);
   const [autoEmail, setAutoEmail] = useState(false);
@@ -181,6 +185,27 @@ export function useReportExport(
           <EllipsisIcon aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent align='end' className='w-auto min-w-44'>
+          {/* What a phone's toolbar row hands over (toolbar-actions.ts): it has no menu of its own, so this is the only "⋯". */}
+          {toolbar.reset ? (
+            <DropdownMenuItem
+              data-slot='report-menu-reset'
+              className='pointer-coarse:min-h-11'
+              onClick={toolbar.reset}
+            >
+              <RotateCcwIcon aria-hidden />
+              {t('listToolbar.applied.reset')}
+            </DropdownMenuItem>
+          ) : null}
+          {toolbar.saved ? (
+            <DropdownMenuItem
+              data-slot='report-menu-saved'
+              className='pointer-coarse:min-h-11'
+              onClick={toolbar.saved}
+            >
+              <BookmarkIcon aria-hidden />
+              {t('accountingReports.custom.title')}
+            </DropdownMenuItem>
+          ) : null}
           {options.refresh ? (
             <DropdownMenuItem
               data-slot='report-menu-refresh'

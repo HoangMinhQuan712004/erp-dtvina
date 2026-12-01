@@ -81,6 +81,24 @@ for (const scheme of ['light', 'dark'] as const) {
       test.beforeEach(async ({ page }) => {
         await signIn(page);
       });
+      // "Về mặc định" is a button on the applied line; on a phone it is in the report's one "⋯" (a second "⋯" on the toolbar row is gone).
+      const resetToDefault = async (page: Page) => {
+        const button = page.getByRole('button', { name: 'Về mặc định' });
+        if (await button.count()) await press(button.first());
+        else {
+          await press(page.locator('[data-slot=report-menu]'));
+          await press(page.getByRole('menuitem', { name: 'Về mặc định' }));
+        }
+      };
+      const expectResetOffered = async (page: Page) => {
+        if (profile.width >= 640)
+          await expect(page.getByRole('button', { name: 'Về mặc định' })).toBeVisible();
+        else {
+          await press(page.locator('[data-slot=report-menu]'));
+          await expect(page.getByRole('menuitem', { name: 'Về mặc định' })).toBeVisible();
+          await page.keyboard.press('Escape');
+        }
+      };
 
       /** Every chip on the line is one chip high (a line of text) and its text is not cut by the page. */
       async function expectChipsWhole(page: Page, count: number) {
@@ -182,7 +200,7 @@ for (const scheme of ['light', 'dark'] as const) {
         const saveMenu = page.getByRole('button', { name: 'Báo cáo đã lưu' });
         if (await saveMenu.count()) await press(saveMenu.first());
         else {
-          await press(page.locator('[data-slot=toolbar-more]'));
+          await press(page.locator('[data-slot=report-menu]'));
           await press(page.getByRole('menuitem', { name: 'Báo cáo đã lưu' }));
         }
         await press(page.getByRole('menuitem', { name: 'Lưu báo cáo' }));
@@ -198,7 +216,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await expect(page).not.toHaveURL(/ranges=/u);
 
 
-        await press(page.getByRole('button', { name: 'Về mặc định' }));
+        await resetToDefault(page);
         await expect(page).not.toHaveURL(/showRemarks=/u);
         await expect(page.locator('[data-slot=report-chip]:visible')).toHaveCount(0);
         await expect(page.getByRole('button', { name: 'Về mặc định' })).toHaveCount(0);
@@ -207,13 +225,13 @@ for (const scheme of ['light', 'dark'] as const) {
         const saved = page.getByRole('button', { name: 'Báo cáo đã lưu' });
         if (await saved.count()) await press(saved.first());
         else {
-          await press(page.locator('[data-slot=toolbar-more]'));
+          await press(page.locator('[data-slot=report-menu]'));
           await press(page.getByRole('menuitem', { name: 'Báo cáo đã lưu' }));
         }
         await shot(page, 'aging-saved-menu');
         await press(page.getByText(reportName, { exact: true }).first());
         await expect(page).toHaveURL(/showRemarks=1|showRemarks=true/u);
-        await expect(page.getByRole('button', { name: 'Về mặc định' })).toBeVisible();
+        await expectResetOffered(page);
       });
 
       test('general ledger: one, then three accounts as chips', async ({ page }) => {
@@ -267,7 +285,7 @@ for (const scheme of ['light', 'dark'] as const) {
           await expect(page.locator('[data-slot=report-chip]:visible').first()).toContainText(
             'Hiện cả hai bên Nợ và Có',
           );
-        await expect(page.getByRole('button', { name: 'Về mặc định' })).toBeVisible();
+        await expectResetOffered(page);
         await shot(page, 'trial-chip');
       });
     });

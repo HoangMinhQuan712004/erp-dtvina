@@ -1,8 +1,10 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { BookmarkIcon, EllipsisIcon, ListFilter } from 'lucide-react';
+import { ListFilter } from 'lucide-react';
 import {
   useCallback,
+  useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactElement,
   type ReactNode,
@@ -16,16 +18,11 @@ import {
 } from '#components/list-toolbar';
 import { ResetButton } from '#components/list-toolbar/applied-row';
 import { Button } from '#components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '#components/ui/dropdown-menu';
 import { usePageSearchParams } from '#hooks/use-page-search';
 
 import { CustomReportsMenu } from './custom-reports.js';
 import { PanelContext, type PanelControl } from './filter-chip.js';
+import { setToolbarActions } from './toolbar-actions.js';
 import type { ReportFilter } from './filter-bar.js';
 
 /**
@@ -114,6 +111,22 @@ export function ReportToolbar({
   const [savedOpen, setSavedOpen] = useState(false);
   const current = useReportFilters();
   const openPanel = useCallback(() => setOpen(true), []);
+  // Narrow: the report's own "⋯" in the page head carries "Về mặc định" and "Báo cáo đã lưu" (toolbar-actions.ts); this row has no menu.
+  // The menu's hook lives in the page, so a change of the store re-renders the page and this toolbar: the handlers go through a ref and
+  // the store is written only when what is offered changes, or it would loop.
+  const clearRef = useRef(onClear);
+  useEffect(() => {
+    clearRef.current = onClear;
+  });
+  const offersSaved = Boolean(reportKey);
+  useEffect(() => {
+    if (!narrow) return;
+    setToolbarActions({
+      reset: filtered ? () => clearRef.current() : undefined,
+      saved: offersSaved ? () => setSavedOpen(true) : undefined,
+    });
+    return () => setToolbarActions(undefined);
+  }, [narrow, filtered, offersSaved]);
   const control = useMemo<PanelControl>(
     () => ({ open: openPanel }),
     [openPanel],
@@ -236,41 +249,7 @@ export function ReportToolbar({
             </ToolbarOverlay>
           ) : null}
           {narrow ? (
-            <>
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button
-                      type='button'
-                      variant='secondary'
-                      size='icon'
-                      data-slot='toolbar-more'
-                      aria-label={t('listToolbar.more')}
-                      className='shrink-0 pointer-coarse:size-11'
-                    />
-                  }
-                >
-                  <EllipsisIcon aria-hidden />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align='end' className='w-auto min-w-48'>
-                  {filtered ? (
-                    <DropdownMenuItem
-                      data-slot='reset-filters'
-                      onClick={onClear}
-                    >
-                      {t('listToolbar.applied.reset')}
-                    </DropdownMenuItem>
-                  ) : null}
-                  {reportKey ? (
-                    <DropdownMenuItem onClick={() => setSavedOpen(true)}>
-                      <BookmarkIcon aria-hidden />
-                      {t('accountingReports.custom.title')}
-                    </DropdownMenuItem>
-                  ) : null}
-                </DropdownMenuContent>
-              </DropdownMenu>
-              {saved}
-            </>
+            saved
           ) : (
             <>
               {saved}
@@ -304,7 +283,7 @@ export function ReportToolbar({
           // second chip in half at 390 (U11-B11 step 0).
           <div
             data-slot='report-applied-row'
-            className='flex min-w-0 flex-wrap items-center gap-1.5 pointer-coarse:gap-2'
+            className='flex min-w-0 flex-wrap items-center gap-1.5'
           >
             {chipFilters.map((filter) => (
               <span key={filter.key} className='contents'>
@@ -316,7 +295,8 @@ export function ReportToolbar({
                 {option.chips}
               </span>
             ))}
-            {filtered ? <ResetButton onReset={onClear} /> : null}
+            {/* Narrow: "Về mặc định" is in the report's "⋯" (toolbar-actions.ts), so three chips and the row stay under 200px at 390. */}
+            {filtered && !narrow ? <ResetButton onReset={onClear} /> : null}
           </div>
         ) : null}
         {fields
