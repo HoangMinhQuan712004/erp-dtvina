@@ -35,6 +35,7 @@ import {
 import { RecordPage } from '../../client/components/record-page/record-page.js';
 
 import enUS from '../../client/locales/en-US.js';
+import { SignedIn, signedInServices } from './signed-in.js';
 import { RouteLeaveBoundary } from '../../client/routing/route-leave-boundary.js';
 import { ApiClientError } from '@nocobase/app-client';
 import packageMetadata from '../../package.json' with { type: 'json' };
@@ -314,24 +315,27 @@ async function renderPage(
   > = {},
 ) {
   const view = await renderWithApp(
-    <RouteLeaveBoundary hidden={false}>
-      <Probe />
-      <Link to='/elsewhere'>Elsewhere</Link>
-      <Routes>
-        <Route
-          path='/orders/:id'
-          element={
-            <OrdersPage save={save} notesTab={notesTab} {...pageProps} />
-          }
-        />
-        <Route path='/elsewhere' element={<p>Another page</p>} />
-      </Routes>
-    </RouteLeaveBoundary>,
+    <SignedIn>
+      <RouteLeaveBoundary hidden={false}>
+        <Probe />
+        <Link to='/elsewhere'>Elsewhere</Link>
+        <Routes>
+          <Route
+            path='/orders/:id'
+            element={
+              <OrdersPage save={save} notesTab={notesTab} {...pageProps} />
+            }
+          />
+          <Route path='/elsewhere' element={<p>Another page</p>} />
+        </Routes>
+      </RouteLeaveBoundary>
+    </SignedIn>,
     {
       route,
       namespace: packageMetadata.name,
       namespaces: { [packageMetadata.name]: copy },
       fetch: recordingFetch,
+      services: signedInServices,
     },
   );
   await screen.findByRole('heading', { level: 1, name: 'SO-001' });
@@ -399,14 +403,17 @@ describe('RecordPage', () => {
       return answer(request);
     };
     await renderWithApp(
-      <Routes>
-        <Route path='/orders/:id' element={<OrdersPage />} />
-      </Routes>,
+      <SignedIn>
+        <Routes>
+          <Route path='/orders/:id' element={<OrdersPage />} />
+        </Routes>
+      </SignedIn>,
       {
         route: '/orders/r1',
         namespace: packageMetadata.name,
         namespaces: { [packageMetadata.name]: copy },
         fetch: holdingFetch,
+        services: signedInServices,
       },
     );
     await waitFor(() =>
@@ -762,14 +769,17 @@ describe('RecordPage', () => {
         }),
     );
     await renderWithApp(
-      <Routes>
-        <Route path='/orders/:id' element={<OrdersPage />} />
-      </Routes>,
+      <SignedIn>
+        <Routes>
+          <Route path='/orders/:id' element={<OrdersPage />} />
+        </Routes>
+      </SignedIn>,
       {
         route: '/orders/r1',
         namespace: packageMetadata.name,
         namespaces: { [packageMetadata.name]: copy },
         fetch: answerApi(api),
+        services: signedInServices,
       },
     );
     expect(

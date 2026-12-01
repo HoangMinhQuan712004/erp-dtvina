@@ -35,7 +35,12 @@ describe('PageHeader on a phone and a tablet', () => {
       // description, so neither is squeezed (owner review 2026-11-21).
       const header = screen.getByRole('banner');
       expect(header).toHaveClass('grid', 'grid-cols-[minmax(0,1fr)_auto]');
-      expect(heading.parentElement).toHaveClass('row-start-1', 'min-w-0');
+      // The title sits in a row of its own (beside the help button) inside the block that takes row 1.
+      expect(heading.parentElement).toHaveClass('flex', 'items-center');
+      expect(heading.parentElement?.parentElement).toHaveClass(
+        'row-start-1',
+        'min-w-0',
+      );
       const description = screen.getByText(/Track every request/u);
       expect(description).toHaveClass('col-span-full', 'row-start-2');
       const actions = within(header).getByRole('button', {

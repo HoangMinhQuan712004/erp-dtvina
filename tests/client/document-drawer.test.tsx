@@ -29,6 +29,7 @@ import { clearDrawerSettingsCache } from '../../client/hooks/use-drawer-settings
 import enUS from '../../client/locales/en-US.js';
 import { RouteTreeProvider } from '../../client/routing/route-context.js';
 import { renderRouteTree } from '../../client/routing/route-tree.js';
+import { SignedIn, signedInServices } from './signed-in.js';
 import packageMetadata from '../../package.json' with { type: 'json' };
 
 const LOAD = { timeout: 10_000 };
@@ -249,16 +250,19 @@ afterEach(() => {
 async function renderAt(path = '/orders?q=ACME') {
   const user = userEvent.setup();
   await renderWithApp(
-    <RouteTreeProvider routes={routes}>
-      <LocationProbe />
-      <Routes>{renderRouteTree(routes)}</Routes>
-    </RouteTreeProvider>,
+    <SignedIn>
+      <RouteTreeProvider routes={routes}>
+        <LocationProbe />
+        <Routes>{renderRouteTree(routes)}</Routes>
+      </RouteTreeProvider>
+    </SignedIn>,
     {
       route: path,
       namespace: packageMetadata.name,
       namespaces: { [packageMetadata.name]: copy },
       fetch: answerApi(api),
       services(app) {
+        signedInServices(app);
         app.container.singleton(
           authorizationClientToken,
           (resolver) =>

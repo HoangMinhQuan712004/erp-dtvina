@@ -530,7 +530,8 @@ describe('search page', () => {
       expect(api).toHaveBeenCalledWith({
         method: 'GET',
         path: 'documents/salesOrder/records',
-        query: { limit: '20', offset: '0', q: 'order' },
+        // A search lists cancelled documents too (the shared list toolbar's `includeCancelled`).
+        query: { includeCancelled: 'true', limit: '20', offset: '0', q: 'order' },
       }),
     );
     const name = await screen.findAllByText('Order', { selector: 'strong' });

@@ -1,6 +1,7 @@
 import {
   ClientApplicationContext,
   NavigationGuardProvider,
+  apiClientToken,
   realtimeClientToken,
   type ClientApplication,
 } from '@nocobase/app-client';
@@ -76,6 +77,8 @@ async function setup() {
   } as never);
   services.instance(realtimeClientToken, realtime as never);
   services.instance(authorizationClientToken, authz);
+  // A route's page access (`useRouteCan`) reads the API client for the types the person may view.
+  services.instance(apiClientToken, { request } as never);
   const mounted = vi.fn();
   const cleaned = vi.fn();
   const accepted = vi.fn();

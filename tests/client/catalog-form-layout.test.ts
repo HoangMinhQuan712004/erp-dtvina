@@ -24,7 +24,8 @@ import {
 // as they stood before it (the union of `form[].rows` at the commit before the change, sorted).
 const BEFORE: Record<string, string[]> = {
   // uom.json `symbol`, `common_code`, `description` (catalogs.md, Đợt 2).
-  uom: ["code", "commonCode", "description", "name", "symbol", "wholeNumber"],
+  // The UOM category (uom.json `uom_category`) came with the catalog masters (2026-12-01).
+  uom: ["category", "code", "commonCode", "description", "name", "symbol", "wholeNumber"],
   itemGroup: ["code", "isGroup", "name", "parentItemGroup"],
   // G33 (2026-11-30): the one `address` box became the address by line and the contact (warehouse.json 132 to 195).
   // add-e4 made the warehouse a tree (parent, group); G33 the contact and address by line.
@@ -35,9 +36,11 @@ const BEFORE: Record<string, string[]> = {
   item: ["assetCategory", "assetNamingSeries", "autoCreateAssets", "code", "defaultWarehouse", "description", "enableDeferredExpense", "enableDeferredRevenue", "isFixedAsset", "isGroupedAsset", "isPurchaseItem", "isSalesItem", "itemGroup", "itemType", "maxDiscount", "name", "noOfMonths", "noOfMonthsExp", "note", "standardPrice", "uom"],
   priceList: ["code", "name"],
   // add-e4 (2026-11-30): billing currency, company bank account, website, notes and the account manager.
-  customer: ["accountManager", "address", "code", "contactName", "customerDetails", "customerGroup", "customerType", "defaultBankAccount", "defaultCurrency", "defaultPriceList", "email", "holdReason", "isFrozen", "name", "onHold", "paymentTerms", "phone", "releaseDate", "taxCategory", "taxId", "territory", "website"],
+  // The catalog masters (2026-12-01) added the industry, the language and the market segment (customer.json `industry`, `language`, `market_segment`).
+  customer: ["accountManager", "address", "code", "contactName", "customerDetails", "customerGroup", "customerType", "defaultBankAccount", "defaultCurrency", "defaultPriceList", "email", "holdReason", "industry", "isFrozen", "language", "marketSegment", "name", "onHold", "paymentTerms", "phone", "releaseDate", "taxCategory", "taxId", "territory", "website"],
   supplierGroup: ["code", "isGroup", "name", "parentSupplierGroup", "paymentTerms"],
-  supplier: ["code", "defaultBankAccount", "defaultCurrency", "defaultPriceList", "holdType", "isFrozen", "name", "onHold", "paymentTerms", "releaseDate", "supplierDetails", "supplierGroup", "supplierType", "taxCategory", "taxId", "website"],
+  // The country and the language (supplier.json `country`, `language`) came with the catalog masters (2026-12-01).
+  supplier: ["code", "country", "defaultBankAccount", "defaultCurrency", "defaultPriceList", "holdType", "isFrozen", "language", "name", "onHold", "paymentTerms", "releaseDate", "supplierDetails", "supplierGroup", "supplierType", "taxCategory", "taxId", "website"],
   paymentTerm: ["code", "creditDays", "creditMonths", "description", "discount", "discountType", "discountValidity", "discountValidityBasedOn", "dueDateBasedOn", "invoicePortion", "modeOfPayment", "name"],
   paymentTermsTemplate: ["allocatePaymentBasedOnPaymentTerms", "code", "name"],
   // B17 added the account currency (account.json `account_currency`).

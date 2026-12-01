@@ -206,7 +206,6 @@ describe('audit trail', () => {
       'Object',
       'Result',
       'IP',
-      '',
     ]);
     // Two lines: the name, then the account; the units at the time are chips of their own column, the primary first
     // and "+1" for the other.

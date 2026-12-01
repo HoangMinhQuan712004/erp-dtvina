@@ -179,7 +179,7 @@ it('shows a reader everything without a way to change it and without addresses',
   expect(
     await screen.findByRole('menuitem', { name: 'View on chart' }),
   ).not.toHaveAttribute('aria-disabled', 'true');
-  for (const name of ['Edit details', 'Add sub-unit', 'Archive...'])
+  for (const name of ['Edit details', 'Add sub-unit', 'Archive'])
     expect(screen.getByRole('menuitem', { name })).toHaveAttribute(
       'aria-disabled',
       'true',

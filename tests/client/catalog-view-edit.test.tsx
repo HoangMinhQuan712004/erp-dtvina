@@ -132,7 +132,8 @@ describe('the form of every catalog', () => {
   // layout changed, no catalog lost or gained a field.
   const FIELDS: Partial<Record<CatalogKey, number>> = {
     // uom.json `symbol`, `common_code`, `description` (catalogs.md, Đợt 2).
-    uom: 6,
+    // The UOM category came with the catalog masters (2026-12-01).
+    uom: 7,
     itemGroup: 4,
     warehouse: 12,
     customerGroup: 6,
@@ -140,9 +141,11 @@ describe('the form of every catalog', () => {
     item: 21,
     priceList: 2,
     // B12 added the tax category to the customer and supplier forms.
-    customer: 22,
+    // The catalog masters (2026-12-01) added the industry, the language and the market segment.
+    customer: 25,
     supplierGroup: 5,
-    supplier: 16,
+    // The country and the language (supplier.json) came with the catalog masters (2026-12-01).
+    supplier: 18,
     paymentTerm: 12,
     paymentTermsTemplate: 3,
     // B17 added the account's currency.

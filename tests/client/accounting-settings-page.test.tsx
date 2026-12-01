@@ -282,12 +282,12 @@ describe('the rows and the search catalogue', () => {
   const tabRows = (tab: string) =>
     index.filter((entry) => entry.tab === tab).map((entry) => entry.id);
 
-  it('Công ty draws the 49 rows of the table in its eleven groups, and each is in the catalogue', async () => {
+  it('Công ty draws the 53 rows of the table in its eleven groups, and each is in the catalogue', async () => {
     await render('company');
     await loaded();
     const drawn = rowIds();
     const declared = COMPANY_GROUPS.flatMap((group) => group.rows);
-    expect(declared).toHaveLength(49);
+    expect(declared).toHaveLength(53);
     expect(new Set(drawn)).toEqual(new Set(declared));
     expect(new Set(tabRows('accountingCompany'))).toEqual(new Set(declared));
     expect(document.querySelectorAll('[data-settings-group]')).toHaveLength(11);
@@ -409,22 +409,27 @@ describe('the ageing limits', () => {
     });
   });
 
-  it('marks a limit that does not grow on its row after the box is left, and does not send it', async () => {
+  // accounts_receivable.py:65 keeps the digits of the text in the order written: a limit that does not grow is not an error.
+  it('sends a limit that does not grow, and marks an empty box on its row after it is left, without sending it', async () => {
     const { user, calls } = await render('settings');
     await loaded();
     await user.clear(box(3));
     await user.type(box(3), '40');
     await user.tab();
+    expect(row('defaultAgeingRange').dataset.invalid).toBeUndefined();
+    await user.click(screen.getByRole('button', { name: /^Save/ }));
+    await waitFor(() => expect(puts(calls)).toHaveLength(1));
+    expect(puts(calls)[0]!.json).toEqual({
+      defaultAgeingRange: '30, 60, 40, 120',
+    });
+    await user.clear(box(2));
+    await user.tab();
     const ageing = row('defaultAgeingRange');
     await waitFor(() => expect(ageing.dataset.invalid).toBe('true'));
-    expect(ageing.textContent).toContain('Limit 3 is not larger');
-    expect(box(3)).toHaveAttribute('aria-invalid', 'true');
-    // Lưu does not send what the browser knows is wrong.
+    expect(ageing.textContent).toContain('Limit 2 is not a whole number');
+    expect(box(2)).toHaveAttribute('aria-invalid', 'true');
     await user.click(screen.getByRole('button', { name: /^Save/ }));
-    expect(puts(calls)).toHaveLength(0);
-    expect(row('defaultAgeingRange').contains(document.activeElement)).toBe(
-      true,
-    );
+    expect(puts(calls)).toHaveLength(1);
   });
 
   it('removes a limit with its × when there is more than one', async () => {

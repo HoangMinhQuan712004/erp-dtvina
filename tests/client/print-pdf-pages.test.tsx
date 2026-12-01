@@ -47,6 +47,21 @@ beforeEach(() => {
       unobserve() {}
     },
   );
+  // Only the pages near the box are drawn (the reader watches them with an IntersectionObserver); jsdom has none, so every page
+  // is reported as near the box the moment it is watched.
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(
+        private readonly callback: (entries: { target: Element; isIntersecting: boolean }[]) => void,
+      ) {}
+      observe(target: Element) {
+        queueMicrotask(() => this.callback([{ target, isIntersecting: true }]));
+      }
+      disconnect() {}
+      unobserve() {}
+    },
+  );
   Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 640 });
 });
 
