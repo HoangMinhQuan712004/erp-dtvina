@@ -103,3 +103,7 @@ controller per file (`useSubmissions` in `client/components/record-attachments.t
 after a lost answer retries under its key and another file is not held back. The receipt helper and its rules are in
 `server/shared/operation-receipt.ts` and [architecture.md](architecture.md), section 5. Tests:
 `tests/server/submission-receipts.test.ts`, `tests/client/record-attachments.test.tsx`.
+
+## Upload time on a host that is not on UTC (2026-12-01)
+
+The File Repository wrote `createdAt`/`updatedAt` of a `datetime` column as the UTC clock (`now.slice(0, -1)`), but the database layer reads, writes and renders a `datetime` as the host's local clock (`renderTemporal` in `@nocobase/db`), so a fresh upload read back 7 hours old on UTC+7 while a copy made through the query builder was right. `patches/@nocobase__app-plugin-file@1.0.0-beta.32.patch` (marked `ERP patch`) writes the local clock. Rows uploaded before the patch stay 7 hours early. `tests/server/record-attachments.test.ts` checks the time of an upload against the clock. Nothing else in the application uses the File Repository's `uploadOne`.

@@ -229,6 +229,11 @@ test('upload, list, download and remove a file, with the audit rows', async ({
   expect(file.contentUrl).toBe(
     `${app.publicBasePath.replace(/\/$/u, '')}/api${base('A', record)}/${file.id}/content`,
   );
+  // The upload time is the time of the upload, on a host that is not on UTC too (the File Repository wrote the UTC clock into a
+  // `datetime` column, which the database layer reads as the host's clock: 7 hours early on UTC+7; patches/@nocobase__app-plugin-file).
+  expect(Math.abs(Date.now() - Date.parse(file.createdAt))).toBeLessThan(
+    60_000,
+  );
 
   // The viewer lists and downloads; the bytes come back unchanged, as an attachment.
   const listed = await as.viewer!.fetch(base('A', record));
@@ -236,6 +241,10 @@ test('upload, list, download and remove a file, with the audit rows', async ({
   const items = ((await listed.json()) as { data: { items: Attachment[] } })
     .data.items;
   expect(items.map((item) => item.id)).toEqual([file.id]);
+  // Read back from the table, not from the upload's own reply.
+  expect(Math.abs(Date.now() - Date.parse(items[0]!.createdAt))).toBeLessThan(
+    60_000,
+  );
   expect(items[0]).toMatchObject({
     filename: 'báo giá.txt',
     uploadedBy: { id: ids.editor, name: 'editor name' },

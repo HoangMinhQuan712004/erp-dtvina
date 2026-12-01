@@ -1,0 +1,24 @@
+diff --git a/dist/server/repository.js b/dist/server/repository.js
+index 34b2382730c07c722661b3835791afc8a9040b39..69df2bd1764962852456cba23f31c7b80c617bda 100644
+--- a/dist/server/repository.js
++++ b/dist/server/repository.js
+@@ -163,11 +163,17 @@ export class ServerFileRepositoryManager {
+                 metadata.contentLength < 0 ||
+                 metadata.contentLength !== file.size)
+                 throw new FileRepositoryError('INVALID_FILE_METADATA', 'Stored file size does not match the uploaded file.');
+-            const now = new Date().toISOString();
++            const stamp = new Date();
++            const now = stamp.toISOString();
++            // ERP patch: a `datetime` column holds the host's local wall clock (the database layer reads, writes and renders it that
++            // way: `renderTemporal` in @nocobase/db), so the upload time is written as local wall clock, not as the UTC one
++            // (`now.slice(0, -1)`), which read back as an earlier time on any host not on UTC (7 hours on UTC+7).
++            const pad = (part, size = 2) => String(part).padStart(size, '0');
++            const wall = `${stamp.getFullYear()}-${pad(stamp.getMonth() + 1)}-${pad(stamp.getDate())}T${pad(stamp.getHours())}:${pad(stamp.getMinutes())}:${pad(stamp.getSeconds())}.${pad(stamp.getMilliseconds(), 3)}`;
+             const definition = await connection.collections.get(collection);
+             const timestamp = (name) => definition?.fields?.find((field) => field.name === name)?.type ===
+                 'datetime'
+-                ? now.slice(0, -1)
++                ? wall
+                 : now;
+             return {
+                 id,

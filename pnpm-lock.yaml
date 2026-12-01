@@ -6,6 +6,7 @@ settings:
 
 patchedDependencies:
   '@nocobase/app-client@4.0.0-beta.11': 9c5bc68cadfd86394137e297a7ca9952517da7763d886e657ce69839ec20f53a
+  '@nocobase/app-plugin-file@1.0.0-beta.32': eaa443f3ceb068f1ffb1bf791feea3bc093e4a4db97d1fb0d2e537c9277d5ec7
   '@nocobase/app-plugin-foundation@0.1.0-beta.20': e53ad54f08a4bfa1405427bd50522f176349a551cd0fc795b54f1728d0d47fd7
   '@nocobase/app-plugin-notification-providers@1.0.0-beta.20': 9fcceefaa18c2224c2684340e22ee9bc32d68726bd2318769ef1df38025fdedd
   '@nocobase/app-plugin-notification-web-push@0.1.0-beta.9': 6f312d1af5e4739808117b3b276abc40f64fcc3edba5f1772e502ece7c46dc1a
@@ -36,7 +37,7 @@ importers:
         version: 1.0.0-beta.37(ca0a42199c41a9ee36a46c3053e72d42)
       '@nocobase/app-plugin-agents':
         specifier: 2.0.0-beta.18
-        version: 2.0.0-beta.18(17de980aa60302cc4164db214a0a418f)
+        version: 2.0.0-beta.18(7c039c2461143f0a93e047eb3e8ec486)
       '@nocobase/app-plugin-api-keys':
         specifier: 1.0.0-beta.25
         version: 1.0.0-beta.25(40906825befb7dcd9fa576e2d8a95bef)
@@ -57,7 +58,7 @@ importers:
         version: 1.0.0-beta.20(c5cd828fa4096da32fd029e3e34064a7)
       '@nocobase/app-plugin-file':
         specifier: 1.0.0-beta.32
-        version: 1.0.0-beta.32(d938c7709876ed02bd974fc60fa71f8f)
+        version: 1.0.0-beta.32(patch_hash=eaa443f3ceb068f1ffb1bf791feea3bc093e4a4db97d1fb0d2e537c9277d5ec7)(d938c7709876ed02bd974fc60fa71f8f)
       '@nocobase/app-plugin-foundation':
         specifier: 0.1.0-beta.20
         version: 0.1.0-beta.20(patch_hash=e53ad54f08a4bfa1405427bd50522f176349a551cd0fc795b54f1728d0d47fd7)(b8c3f5b987d95fafe726853541f99314)
@@ -66,7 +67,7 @@ importers:
         version: 1.0.0-beta.23(29002bf5468baf0b17fb3413f3ad0fd5)
       '@nocobase/app-plugin-knowledge':
         specifier: 0.1.0-beta.23
-        version: 0.1.0-beta.23(f4988fc5b860c760e068764b5ef40231)
+        version: 0.1.0-beta.23(1fd06d8bd5ab718fc77f7335137356fd)
       '@nocobase/app-plugin-notification':
         specifier: 2.0.0-beta.9
         version: 2.0.0-beta.9(9a505515d8c5048bdbbbee00fd8a6600)
@@ -10595,7 +10596,7 @@ snapshots:
     transitivePeerDependencies:
       - '@nocobase/repository-input'
 
-  '@nocobase/app-plugin-agents@2.0.0-beta.18(17de980aa60302cc4164db214a0a418f)':
+  '@nocobase/app-plugin-agents@2.0.0-beta.18(7c039c2461143f0a93e047eb3e8ec486)':
     dependencies:
       '@ai-sdk/alibaba': 2.0.61(zod@4.6.7)
       '@ai-sdk/anthropic': 4.0.72(zod@4.6.7)
@@ -10616,7 +10617,7 @@ snapshots:
       '@nocobase/app-client': 4.0.0-beta.11(patch_hash=9c5bc68cadfd86394137e297a7ca9952517da7763d886e657ce69839ec20f53a)(@noble/hashes@2.3.0)(@nocobase/i18n@2.0.0-beta.2(hono@4.13.19)(react-i18next@17.1.13(i18next@26.7.2(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(react@19.3.1)(typescript@6.0.3))(@nocobase/repository-input@0.1.0-beta.3)(@nocobase/service-provider@0.0.2-beta.2)(@tanstack/react-query@5.108.0(@types/react@19.3.0)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react-i18next@17.1.13(i18next@26.7.2(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(react-router@7.18.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@nocobase/app-plugin-authentication': 2.0.0-beta.23(d0426394d78e069de96fdb4ca9733a99)
       '@nocobase/app-plugin-authorization': 1.0.0-beta.38(b6881c52bf0e1a623032fa4396cab41a)
-      '@nocobase/app-plugin-file': 1.0.0-beta.32(d938c7709876ed02bd974fc60fa71f8f)
+      '@nocobase/app-plugin-file': 1.0.0-beta.32(patch_hash=eaa443f3ceb068f1ffb1bf791feea3bc093e4a4db97d1fb0d2e537c9277d5ec7)(d938c7709876ed02bd974fc60fa71f8f)
       '@nocobase/app-server': 5.0.0-beta.8(9cf0756f522f57ff5e421dc0f5905828)
       '@nocobase/authorization': 1.0.0-beta.16(@nocobase/db@1.0.0-beta.29(patch_hash=7cb351b7eb5bbd1619c6cd2976a8c40438a93483b240ceb386e0e7fc65921ab9)(mysql2@3.24.6(@types/node@24.19.2))(pg-query-stream@4.17.1(pg@8.23.1))(pg@8.23.1)(tedious@20.3.9))
       '@nocobase/cli-envelope': 0.1.0-beta.1
@@ -10780,7 +10781,7 @@ snapshots:
       hono: 4.13.19
       zod: 4.6.7
 
-  '@nocobase/app-plugin-file@1.0.0-beta.32(d938c7709876ed02bd974fc60fa71f8f)':
+  '@nocobase/app-plugin-file@1.0.0-beta.32(patch_hash=eaa443f3ceb068f1ffb1bf791feea3bc093e4a4db97d1fb0d2e537c9277d5ec7)(d938c7709876ed02bd974fc60fa71f8f)':
     dependencies:
       '@nocobase/app-client': 4.0.0-beta.11(patch_hash=9c5bc68cadfd86394137e297a7ca9952517da7763d886e657ce69839ec20f53a)(@noble/hashes@2.3.0)(@nocobase/i18n@2.0.0-beta.2(hono@4.13.19)(react-i18next@17.1.13(i18next@26.7.2(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(react@19.3.1)(typescript@6.0.3))(@nocobase/repository-input@0.1.0-beta.3)(@nocobase/service-provider@0.0.2-beta.2)(@tanstack/react-query@5.108.0(@types/react@19.3.0)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react-i18next@17.1.13(i18next@26.7.2(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(react-router@7.18.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@nocobase/app-server': 5.0.0-beta.8(9cf0756f522f57ff5e421dc0f5905828)
@@ -10826,13 +10827,13 @@ snapshots:
       react: 19.3.1
       zod: 4.6.7
 
-  '@nocobase/app-plugin-knowledge@0.1.0-beta.23(f4988fc5b860c760e068764b5ef40231)':
+  '@nocobase/app-plugin-knowledge@0.1.0-beta.23(1fd06d8bd5ab718fc77f7335137356fd)':
     dependencies:
       '@base-ui/react': 1.9.0(@date-fns/tz@1.5.0)(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@nocobase/app-client': 4.0.0-beta.11(patch_hash=9c5bc68cadfd86394137e297a7ca9952517da7763d886e657ce69839ec20f53a)(@noble/hashes@2.3.0)(@nocobase/i18n@2.0.0-beta.2(hono@4.13.19)(react-i18next@17.1.13(i18next@26.7.2(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(react@19.3.1)(typescript@6.0.3))(@nocobase/repository-input@0.1.0-beta.3)(@nocobase/service-provider@0.0.2-beta.2)(@tanstack/react-query@5.108.0(@types/react@19.3.0)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react-i18next@17.1.13(i18next@26.7.2(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(react-router@7.18.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@nocobase/app-plugin-authentication': 2.0.0-beta.23(d0426394d78e069de96fdb4ca9733a99)
       '@nocobase/app-plugin-authorization': 1.0.0-beta.38(b6881c52bf0e1a623032fa4396cab41a)
-      '@nocobase/app-plugin-file': 1.0.0-beta.32(d938c7709876ed02bd974fc60fa71f8f)
+      '@nocobase/app-plugin-file': 1.0.0-beta.32(patch_hash=eaa443f3ceb068f1ffb1bf791feea3bc093e4a4db97d1fb0d2e537c9277d5ec7)(d938c7709876ed02bd974fc60fa71f8f)
       '@nocobase/app-server': 5.0.0-beta.8(9cf0756f522f57ff5e421dc0f5905828)
       '@nocobase/authorization': 1.0.0-beta.16(@nocobase/db@1.0.0-beta.29(patch_hash=7cb351b7eb5bbd1619c6cd2976a8c40438a93483b240ceb386e0e7fc65921ab9)(mysql2@3.24.6(@types/node@24.19.2))(pg-query-stream@4.17.1(pg@8.23.1))(pg@8.23.1)(tedious@20.3.9))
       '@nocobase/db': 1.0.0-beta.29(patch_hash=7cb351b7eb5bbd1619c6cd2976a8c40438a93483b240ceb386e0e7fc65921ab9)(mysql2@3.24.6(@types/node@24.19.2))(pg-query-stream@4.17.1(pg@8.23.1))(pg@8.23.1)(tedious@20.3.9)
@@ -10858,7 +10859,7 @@ snapshots:
       sqlite-vec: 0.1.9
       zod: 4.6.7
     optionalDependencies:
-      '@nocobase/app-plugin-agents': 2.0.0-beta.18(17de980aa60302cc4164db214a0a418f)
+      '@nocobase/app-plugin-agents': 2.0.0-beta.18(7c039c2461143f0a93e047eb3e8ec486)
     transitivePeerDependencies:
       - encoding
       - pg-native
