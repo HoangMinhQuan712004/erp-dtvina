@@ -1417,11 +1417,20 @@ function LoadedRecordPage({
             >
               {data.type.queuesInBackground ? (
                 // `show_submission_queue_banner`: the strip of a submit or cancel that waits in the queue or failed.
-                <SubmissionQueueBanner
-                  type={type}
-                  recordId={recordId}
-                  onEnded={reload}
-                />
+                // A document's frame draws its own gutters, so the strip takes the frame's own (it was flush with the drawer's edges).
+                <div
+                  className={
+                    documentFrame
+                      ? 'px-4 pt-4 empty:hidden @xl/record:px-6'
+                      : 'contents'
+                  }
+                >
+                  <SubmissionQueueBanner
+                    type={type}
+                    recordId={recordId}
+                    onEnded={reload}
+                  />
+                </div>
               ) : null}
               {!wide && !documentFrame && summaryFold ? <RecordSummaryFold /> : null}
               {isDocument &&

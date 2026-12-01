@@ -1,6 +1,6 @@
 import type { Toaster } from '@nocobase/app-client';
 
-import { queueDetailPath, type QueueAction } from './model.js';
+import { QUEUE_QUEUED_EVENT, queueDetailPath, type QueueAction } from './model.js';
 
 export interface QueuedAnswer {
   readonly id: string;
@@ -34,5 +34,7 @@ export function showQueuedToast(
       label: t('approval.submit.track'),
       onClick: () => navigate(queueDetailPath(queued.id)),
     },
-  });
+  });  // The banner on the document shows the waiting request now.
+  if (typeof window !== 'undefined')
+    window.dispatchEvent(new CustomEvent(QUEUE_QUEUED_EVENT, { detail: queued }));
 }

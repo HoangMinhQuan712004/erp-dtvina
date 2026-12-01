@@ -565,7 +565,11 @@ export function AgingDetail({
             ) : null}
           </span>
           <span className='flex min-w-28 flex-col items-end gap-0.5'>
-            <span className='font-medium tabular-nums'>{format.money(row.outstanding)}</span>
+            <span className='font-medium tabular-nums'>
+              {format.money(row.outstanding)}
+              {/* The table's "Tiền tệ" column has no place on a card: the code follows the amount. */}
+              {props.currencyColumn && row.currency ? ` ${row.currency}` : ''}
+            </span>
             <span className='text-xs text-muted-foreground'>{ageText(row, t)}</span>
             <span className='rounded-md bg-accent px-1.5 text-xs leading-5'>
               {sliceNote(row, labels, t)}
@@ -574,7 +578,7 @@ export function AgingDetail({
         </div>
       );
     },
-    [opener, format, t, labels, props.showRemarks, props.showFuturePayments],
+    [opener, format, t, labels, props.showRemarks, props.showFuturePayments, props.currencyColumn],
   );
 
   return (

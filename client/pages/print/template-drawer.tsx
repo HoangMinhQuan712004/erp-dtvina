@@ -262,7 +262,9 @@ function Body({ template }: { readonly template: PrintTemplate }): ReactElement 
               key={revision.id}
               className='flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm'
             >
-              <span className='flex min-w-0 flex-col'>
+              {/* `flex-1 basis-60`: the text takes the room the buttons leave, so every row puts them beside it (or all of them
+                  below on a narrow drawer) instead of each row wrapping by the length of its note. */}
+              <span className='flex min-w-0 flex-1 basis-60 flex-col'>
                 <span className='font-medium'>
                   {t('print.admin.revisionNumber', { number: revision.revision })}
                   {revision.current ? (
@@ -271,7 +273,7 @@ function Body({ template }: { readonly template: PrintTemplate }): ReactElement 
                     </StatusBadge>
                   ) : null}
                 </span>
-                <span className='text-muted-foreground truncate text-xs'>
+                <span className='text-muted-foreground text-xs break-words'>
                   {[
                     dateFormat.format(new Date(revision.createdAt)),
                     sizeText(revision.size, i18n.language),

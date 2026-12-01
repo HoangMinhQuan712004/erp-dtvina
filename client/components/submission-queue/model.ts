@@ -10,6 +10,11 @@ export const QUEUE_ROOT = 'accounting/submissionQueues';
 export const SUBMISSION_ENDED_TOPIC = 'submission-queue:ended';
 /** Dispatched on `window` when a request ended, so a banner or a record reads again without waiting for its poll. */
 export const QUEUE_ENDED_EVENT = 'erp2:submission-queue-ended';
+/**
+ * Dispatched on `window` when a request was just queued: the document's banner reads again and shows the yellow strip at once, as Frappe's
+ * form does after `queue_submission` reloads it, instead of waiting for the end of the request or its poll.
+ */
+export const QUEUE_QUEUED_EVENT = 'erp2:submission-queue-queued';
 
 export type QueueStatus = 'queued' | 'finished' | 'failed';
 export type QueueAction = 'submit' | 'cancel';

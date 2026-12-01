@@ -7,6 +7,7 @@ import { cn } from '#lib/utils';
 
 import {
   QUEUE_ENDED_EVENT,
+  QUEUE_QUEUED_EVENT,
   queueDetailPath,
   queueListPath,
   type QueueStatus,
@@ -69,7 +70,11 @@ export function SubmissionQueueBanner({
   useEffect(() => {
     const read = (): void => setTick((value) => value + 1);
     window.addEventListener(QUEUE_ENDED_EVENT, read);
-    return () => window.removeEventListener(QUEUE_ENDED_EVENT, read);
+    window.addEventListener(QUEUE_QUEUED_EVENT, read);
+    return () => {
+      window.removeEventListener(QUEUE_ENDED_EVENT, read);
+      window.removeEventListener(QUEUE_QUEUED_EVENT, read);
+    };
   }, []);
 
   const queued = latest?.status === 'queued';
