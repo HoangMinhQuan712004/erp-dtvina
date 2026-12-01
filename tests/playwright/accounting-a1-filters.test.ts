@@ -26,14 +26,54 @@ test.skip(
 // A customer with more than one open invoice makes the cut note appear when the limit is 1 (A1_CUSTOMER).
 const CUSTOMER = process.env.A1_CUSTOMER ?? 'Công ty TNHH Thương mại An Phát';
 const profiles = [
-  { name: '1440 mouse light', viewport: { width: 1440, height: 1100 }, touch: false, scheme: 'light' as const },
-  { name: '1440 mouse dark', viewport: { width: 1440, height: 1100 }, touch: false, scheme: 'dark' as const },
-  { name: '1024 mouse light', viewport: { width: 1024, height: 900 }, touch: false, scheme: 'light' as const },
-  { name: '1024 mouse dark', viewport: { width: 1024, height: 900 }, touch: false, scheme: 'dark' as const },
-  { name: '768 touch light', viewport: { width: 768, height: 1024 }, touch: true, scheme: 'light' as const },
-  { name: '768 touch dark', viewport: { width: 768, height: 1024 }, touch: true, scheme: 'dark' as const },
-  { name: '390 touch light', viewport: { width: 390, height: 844 }, touch: true, scheme: 'light' as const },
-  { name: '390 touch dark', viewport: { width: 390, height: 844 }, touch: true, scheme: 'dark' as const },
+  {
+    name: '1440 mouse light',
+    viewport: { width: 1440, height: 1100 },
+    touch: false,
+    scheme: 'light' as const,
+  },
+  {
+    name: '1440 mouse dark',
+    viewport: { width: 1440, height: 1100 },
+    touch: false,
+    scheme: 'dark' as const,
+  },
+  {
+    name: '1024 mouse light',
+    viewport: { width: 1024, height: 900 },
+    touch: false,
+    scheme: 'light' as const,
+  },
+  {
+    name: '1024 mouse dark',
+    viewport: { width: 1024, height: 900 },
+    touch: false,
+    scheme: 'dark' as const,
+  },
+  {
+    name: '768 touch light',
+    viewport: { width: 768, height: 1024 },
+    touch: true,
+    scheme: 'light' as const,
+  },
+  {
+    name: '768 touch dark',
+    viewport: { width: 768, height: 1024 },
+    touch: true,
+    scheme: 'dark' as const,
+  },
+  {
+    name: '390 touch light',
+    viewport: { width: 390, height: 844 },
+    touch: true,
+    scheme: 'light' as const,
+  },
+  {
+    name: '390 touch dark',
+    viewport: { width: 390, height: 844 },
+    touch: true,
+    scheme: 'dark' as const,
+  },
 ];
 
 async function signIn(page: Page) {
@@ -96,8 +136,12 @@ for (const profile of profiles) {
       await press(page, page.locator('[data-slot=report-filter-button]'));
       const panel = page.locator('[data-slot=report-filter-panel]');
       await expect(panel).toBeVisible();
-      await expect(panel.getByRole('textbox', { name: 'Số hoá đơn', exact: true })).toBeVisible();
-      await expect(panel.getByRole('textbox', { name: 'Số thanh toán', exact: true })).toBeVisible();
+      await expect(
+        panel.getByRole('textbox', { name: 'Số hoá đơn', exact: true }),
+      ).toBeVisible();
+      await expect(
+        panel.getByRole('textbox', { name: 'Số thanh toán', exact: true }),
+      ).toBeVisible();
       await shot(page, 'recon-panel');
       const limit = panel.getByRole('textbox', { name: 'Số hoá đơn tối đa' });
       await limit.fill('1');
@@ -105,10 +149,14 @@ for (const profile of profiles) {
       await shot(page, 'recon-panel-limit');
       await done(page);
       await expect(
-        page.locator('[data-slot=report-chip]:visible').filter({ hasText: /Số hoá đơn tối đa/u }),
+        page
+          .locator('[data-slot=report-chip]:visible')
+          .filter({ hasText: /Số hoá đơn tối đa/u }),
       ).toBeVisible();
-      const request = page.waitForRequest((sent) =>
-        /reconciliation\/entries/u.test(sent.url()) && /invoiceLimit=1(&|$)/u.test(sent.url()),
+      const request = page.waitForRequest(
+        (sent) =>
+          /reconciliation\/entries/u.test(sent.url()) &&
+          /invoiceLimit=1(&|$)/u.test(sent.url()),
       );
       await press(page, page.locator('[data-action=get-entries]'));
       await request;
@@ -118,8 +166,10 @@ for (const profile of profiles) {
       if (process.env.A1_CUSTOMER) await expect(cut).toBeVisible();
       if (await cut.count()) {
         await expect(cut).toContainText(/Đang hiện 1 trên/u);
-        const raised = page.waitForRequest((sent) =>
-          /reconciliation\/entries/u.test(sent.url()) && /invoiceLimit=500/u.test(sent.url()),
+        const raised = page.waitForRequest(
+          (sent) =>
+            /reconciliation\/entries/u.test(sent.url()) &&
+            /invoiceLimit=500/u.test(sent.url()),
         );
         // A filter reads nothing by itself (ERPNext: only "Get Unreconciled Entries" reads): raising the limit sets it, the button reads.
         await press(page, page.locator('[data-action=raise-invoices]'));
@@ -132,7 +182,9 @@ for (const profile of profiles) {
       page,
     }) => {
       await page.goto(`${applicationUrl}/accounting/reports/general-ledger`);
-      await expect(page.getByRole('heading', { name: 'Sổ cái chi tiết' })).toBeVisible({ timeout: 30_000 });
+      await expect(
+        page.getByRole('heading', { name: 'Sổ cái chi tiết' }),
+      ).toBeVisible({ timeout: 30_000 });
       await press(page, page.locator('[data-slot=report-filter-button]'));
       const panel = page.locator('[data-slot=report-filter-panel]');
       const box = panel.getByRole('textbox', { name: 'Số chứng từ đối ứng' });
@@ -143,7 +195,9 @@ for (const profile of profiles) {
       await done(page);
       await expect(page).toHaveURL(/againstVoucher=HDB-2026-00001/u);
       await expect(
-        page.locator('[data-slot=report-chip]:visible').filter({ hasText: /HDB-2026-00001/u }),
+        page
+          .locator('[data-slot=report-chip]:visible')
+          .filter({ hasText: /HDB-2026-00001/u }),
       ).toBeVisible();
       await shot(page, 'ledger-chip');
     });
@@ -157,7 +211,10 @@ for (const profile of profiles) {
       ).toBeVisible({ timeout: 30_000 });
       await press(page, page.locator('[data-slot=report-filter-button]'));
       const panel = page.locator('[data-slot=report-filter-panel]');
-      await press(page, panel.getByRole('switch', { name: 'Hiện tài khoản nhóm' }));
+      await press(
+        page,
+        panel.getByRole('switch', { name: 'Hiện tài khoản nhóm' }),
+      );
       await shot(page, 'trial-panel');
       await done(page);
       await expect(page).toHaveURL(/showGroupAccounts=false/u);
@@ -181,13 +238,18 @@ for (const profile of profiles) {
       ).toBeVisible({ timeout: 30_000 });
       await press(page, page.locator('[data-slot=report-filter-button]'));
       const panel = page.locator('[data-slot=report-filter-panel]');
-      await press(page, panel.getByRole('combobox', { name: 'Tính tuổi đến ngày' }));
+      await press(
+        page,
+        panel.getByRole('combobox', { name: 'Tính tuổi đến ngày' }),
+      );
       await press(page, page.getByRole('option', { name: 'Hôm nay' }));
       await shot(page, 'aging-panel');
       await done(page);
       await expect(page).toHaveURL(/ageAsOn=today/u);
       await expect(
-        page.locator('[data-slot=report-chip]:visible').filter({ hasText: /Hôm nay/u }),
+        page
+          .locator('[data-slot=report-chip]:visible')
+          .filter({ hasText: /Hôm nay/u }),
       ).toBeVisible();
       await shot(page, 'aging-chip');
     });
@@ -198,9 +260,13 @@ for (const profile of profiles) {
       const list = await page.request.get(
         `${applicationUrl}/api/documents/salesInvoice/records?limit=200`,
       );
-      const items = ((await list.json()) as {
-        data: { items: { id: string; status: string; poNo?: string | null }[] };
-      }).data.items;
+      const items = (
+        (await list.json()) as {
+          data: {
+            items: { id: string; status: string; poNo?: string | null }[];
+          };
+        }
+      ).data.items;
       const target = items.find((item) => item.status === 'approved');
       test.skip(!target, 'No approved sales invoice on this database.');
       const before = target!.poNo ?? null;
@@ -220,7 +286,9 @@ for (const profile of profiles) {
         await page.goto(`${applicationUrl}/sales/sales-invoices/${target!.id}`);
         // No card and no "Sửa" button: the marked field is an input of the view, and "Cập nhật" shows once it changed.
         const update = page.getByRole('button', { name: 'Cập nhật' });
-        const box = page.getByRole('textbox', { name: 'Số đơn đặt hàng khách' });
+        const box = page.getByRole('textbox', {
+          name: 'Số đơn đặt hàng khách',
+        });
         await expect(box).toBeVisible({ timeout: 20_000 });
         await expect(update).toHaveCount(0);
         await shot(page, 'drawer-view');

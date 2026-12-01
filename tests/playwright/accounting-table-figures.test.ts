@@ -53,7 +53,9 @@ for (const [name, path] of [
     await page.goto(`${applicationUrl}${path}`);
     await expect(page.locator('tbody tr').first()).toBeVisible();
     // "Chưa trả" is one of the quick views (a tab) of the list.
-    const unpaid = page.getByRole('tab', { name: 'Chưa trả', exact: true }).first();
+    const unpaid = page
+      .getByRole('tab', { name: 'Chưa trả', exact: true })
+      .first();
     await unpaid.click();
     await expect(unpaid).toHaveAttribute('aria-selected', 'true');
     await page.waitForTimeout(1200);
@@ -115,7 +117,9 @@ for (const [name, path] of [
     const page = await context.newPage();
     await signIn(page);
     await page.goto(`${applicationUrl}${path}`);
-    await expect(page.locator('[data-slot=data-table-card]').first()).toBeVisible();
+    await expect(
+      page.locator('[data-slot=data-table-card]').first(),
+    ).toBeVisible();
     const hint = await page.evaluate(() => {
       const input = document.querySelector<HTMLInputElement>(
         'input[type=search], input[placeholder]',

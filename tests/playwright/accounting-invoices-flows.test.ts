@@ -159,8 +159,14 @@ async function addItem(page: Page, name: RegExp): Promise<void> {
   await page.getByRole('option', { name }).first().click();
   await page.waitForTimeout(1800);
   // The item keeps no price (the price list does, data-3): a row of an item the price list has no line for starts at 0, so the rate is typed.
-  const rate = drawer(page).locator('[data-doc-row]').last().getByRole('textbox', { name: 'Đơn giá' });
-  if ((await rate.inputValue()) === '' || Number((await rate.inputValue()).replaceAll('.', '')) === 0) {
+  const rate = drawer(page)
+    .locator('[data-doc-row]')
+    .last()
+    .getByRole('textbox', { name: 'Đơn giá' });
+  if (
+    (await rate.inputValue()) === '' ||
+    Number((await rate.inputValue()).replaceAll('.', '')) === 0
+  ) {
     await rate.fill('1000000');
     await rate.blur();
     await page.waitForTimeout(900);
@@ -186,7 +192,11 @@ async function save(page: Page): Promise<void> {
 /** The U5 confirm dialog: "Xác nhận" in the drawer, then "Duyệt" in the "Duyệt vĩnh viễn?" question. */
 async function approve(page: Page): Promise<void> {
   await drawer(page).getByRole('button', { name: 'Xác nhận' }).click();
-  await page.getByRole('dialog').last().getByRole('button', { name: 'Duyệt', exact: true }).click();
+  await page
+    .getByRole('dialog')
+    .last()
+    .getByRole('button', { name: 'Duyệt', exact: true })
+    .click();
   // The approved invoice shows one status label only ("Chưa trả"), not the path of steps.
   await expect(
     drawer(page)

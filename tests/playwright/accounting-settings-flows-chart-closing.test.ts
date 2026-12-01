@@ -131,12 +131,10 @@ const preview = (bad: readonly number[]) => ({
 });
 
 // Default: the two ends. WIDTHS=1024,768,1850 adds a run at other widths (a width under 1024 is driven by touch).
-const sizes = (process.env.WIDTHS ?? '1440,390')
-  .split(',')
-  .map((width) => ({
-    width: Number(width),
-    height: width === '1850' ? 1000 : 900,
-  }));
+const sizes = (process.env.WIDTHS ?? '1440,390').split(',').map((width) => ({
+  width: Number(width),
+  height: width === '1850' ? 1000 : 900,
+}));
 for (const scheme of ['light', 'dark'] as const) {
   for (const { width, height } of sizes) {
     const touch = width < 1024;

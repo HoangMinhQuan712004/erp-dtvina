@@ -94,8 +94,13 @@ async function chooseType(page: Page, label: string): Promise<void> {
   const radio = page.getByRole('radio', { name: label, exact: true });
   if (await radio.isVisible().catch(() => false)) await radio.click();
   else {
-    await page.locator('[data-slot=journal-kind-select]').getByRole('combobox').click();
-    await page.getByRole('option', { name: new RegExp(`^Phiếu ${label}$`, 'iu') }).click({ timeout: 20_000 });
+    await page
+      .locator('[data-slot=journal-kind-select]')
+      .getByRole('combobox')
+      .click();
+    await page
+      .getByRole('option', { name: new RegExp(`^Phiếu ${label}$`, 'iu') })
+      .click({ timeout: 20_000 });
   }
   await page.waitForTimeout(500);
 }

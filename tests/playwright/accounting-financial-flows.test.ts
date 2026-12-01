@@ -56,41 +56,76 @@ test('B01 totals, prepared report and rebuild', async ({ page }) => {
     await page.goto(`${applicationUrl}/accounting/reports/tt99-b01`);
     // The "unbalanced balance sheet" check box (and its account links) was removed to follow ERPNext, which has none (remove-7, 07cb9984): the page
     // shows the two totals and the report opens.
-    await expect(page.getByRole('group', { name: /B01-DN/u }).filter({ hasText: 'Tổng tài sản' })).toContainText('Tổng nguồn vốn', { timeout: 60_000 });
+    await expect(
+      page
+        .getByRole('group', { name: /B01-DN/u })
+        .filter({ hasText: 'Tổng tài sản' }),
+    ).toContainText('Tổng nguồn vốn', { timeout: 60_000 });
     await shot(page, 'flow-b01-totals');
 
     // 2
-    const queued = await page.request.post(`${applicationUrl}/api/accounting/financial/runs`, {
-      headers: { origin: origin(), 'Idempotency-Key': `${Date.now()}.${crypto.randomUUID()}` },
-      data: { report: 'balanceSheet', filters: {} },
-    });
+    const queued = await page.request.post(
+      `${applicationUrl}/api/accounting/financial/runs`,
+      {
+        headers: {
+          origin: origin(),
+          'Idempotency-Key': `${Date.now()}.${crypto.randomUUID()}`,
+        },
+        data: { report: 'balanceSheet', filters: {} },
+      },
+    );
     expect(queued.status()).toBe(200);
     await page.goto(`${applicationUrl}/accounting/reports/report-runs`);
-    await expect(page.getByText('Xong').first()).toBeVisible({ timeout: 90_000 });
+    await expect(page.getByText('Xong').first()).toBeVisible({
+      timeout: 90_000,
+    });
     made.push(...(await runIds(page)).filter((id) => !before.has(id)));
     expect(made.length).toBe(1);
-    await page.getByRole('button', { name: /^Thao tác với/u }).first().click();
+    await page
+      .getByRole('button', { name: /^Thao tác với/u })
+      .first()
+      .click();
     await expect(page.getByRole('menuitem', { name: 'Mở' })).toBeVisible();
-    await expect(page.getByRole('menuitem', { name: 'Chạy lại' })).toBeVisible();
+    await expect(
+      page.getByRole('menuitem', { name: 'Chạy lại' }),
+    ).toBeVisible();
     await expect(page.getByRole('menuitem', { name: 'Xoá' })).toBeVisible();
     await expect(page.getByRole('menuitem', { name: 'Chốt' })).toHaveCount(0);
-    await expect(page.getByRole('menuitem', { name: 'So sánh' })).toHaveCount(0);
+    await expect(page.getByRole('menuitem', { name: 'So sánh' })).toHaveCount(
+      0,
+    );
     await shot(page, 'flow-runs-menu');
     await page.getByRole('menuitem', { name: 'Chạy lại' }).click();
     await expect
-      .poll(async () => (await runIds(page)).filter((id) => !before.has(id)).length, {
-        timeout: 90_000,
-      })
+      .poll(
+        async () => (await runIds(page)).filter((id) => !before.has(id)).length,
+        {
+          timeout: 90_000,
+        },
+      )
       .toBe(2);
-    made.splice(0, made.length, ...(await runIds(page)).filter((id) => !before.has(id)));
+    made.splice(
+      0,
+      made.length,
+      ...(await runIds(page)).filter((id) => !before.has(id)),
+    );
     await expect(page.getByText('Xong')).toHaveCount(2, { timeout: 90_000 });
   } finally {
     // 3
     for (const id of made) {
-      const headers = { origin: origin(), 'Idempotency-Key': `${Date.now()}.${crypto.randomUUID()}` };
-      await page.request.delete(`${applicationUrl}/api/accounting/financial/runs/${id}`, {
-        headers: { ...headers, 'Idempotency-Key': `${Date.now()}.${crypto.randomUUID()}` },
-      });
+      const headers = {
+        origin: origin(),
+        'Idempotency-Key': `${Date.now()}.${crypto.randomUUID()}`,
+      };
+      await page.request.delete(
+        `${applicationUrl}/api/accounting/financial/runs/${id}`,
+        {
+          headers: {
+            ...headers,
+            'Idempotency-Key': `${Date.now()}.${crypto.randomUUID()}`,
+          },
+        },
+      );
     }
   }
   const after = await runIds(page);

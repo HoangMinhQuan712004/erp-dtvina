@@ -14,7 +14,10 @@ import { expect, test, type Page } from '@playwright/test';
 const applicationUrl = process.env.APP_URL?.replace(/\/$/, '');
 const username = process.env.E2E_EMAIL;
 const password = process.env.E2E_PASSWORD;
-test.skip(!applicationUrl || !username || !password, 'Set APP_URL, E2E_EMAIL and E2E_PASSWORD.');
+test.skip(
+  !applicationUrl || !username || !password,
+  'Set APP_URL, E2E_EMAIL and E2E_PASSWORD.',
+);
 
 const origin = () => new URL(applicationUrl!).origin;
 const writeHeaders = () => ({
@@ -26,10 +29,13 @@ type Row = Record<string, any>;
 const SHOTS = '/tmp/erp2-ub20-3';
 
 async function signIn(page: Page) {
-  const response = await page.request.post(`${applicationUrl}/api/auth/sign-in/username`, {
-    data: { username, password },
-    headers: { origin: origin() },
-  });
+  const response = await page.request.post(
+    `${applicationUrl}/api/auth/sign-in/username`,
+    {
+      data: { username, password },
+      headers: { origin: origin() },
+    },
+  );
   expect(response.status()).toBe(200);
 }
 async function get(page: Page, path: string): Promise<Row> {
@@ -37,15 +43,24 @@ async function get(page: Page, path: string): Promise<Row> {
   expect(response.status(), path).toBe(200);
   return ((await response.json()) as { data: Row }).data;
 }
-async function send(page: Page, method: 'post' | 'put' | 'patch' | 'delete', path: string, data?: unknown) {
+async function send(
+  page: Page,
+  method: 'post' | 'put' | 'patch' | 'delete',
+  path: string,
+  data?: unknown,
+) {
   const response = await page.request[method](`${applicationUrl}/api/${path}`, {
     data,
     headers: writeHeaders(),
   });
-  return { status: response.status(), body: (await response.json().catch(() => ({}))) as Row };
+  return {
+    status: response.status(),
+    body: (await response.json().catch(() => ({}))) as Row,
+  };
 }
 const money = (value: number) => new Intl.NumberFormat('vi-VN').format(value);
-const filterOf = (...conditions: Row[]) => encodeURIComponent(JSON.stringify(conditions));
+const filterOf = (...conditions: Row[]) =>
+  encodeURIComponent(JSON.stringify(conditions));
 
 test.use({ actionTimeout: 20_000 });
 
@@ -56,10 +71,13 @@ async function accountId(page: Page, number: string): Promise<string> {
     page,
     `documents/account/records?filter=${filterOf({ field: 'accountNumber', op: 'contains', value: number })}&limit=10`,
   );
-  return (found.items as Row[]).find((row) => row.accountNumber === number)!.id as string;
+  return (found.items as Row[]).find((row) => row.accountNumber === number)!
+    .id as string;
 }
 async function firstOf(page: Page, type: string): Promise<Row> {
-  return ((await get(page, `documents/${type}/records?limit=1`)).items as Row[])[0]!;
+  return (
+    (await get(page, `documents/${type}/records?limit=1`)).items as Row[]
+  )[0]!;
 }
 
 /**
@@ -73,22 +91,39 @@ async function findCard(page: Page): Promise<Row> {
       page,
       `documents/asset/records?q=${encodeURIComponent('[e2e]')}&limit=50&filter=${filterOf(
         { field: 'status', op: 'eq', value: 'approved' },
-        { field: 'assetStatus', op: 'in', value: ['submitted', 'partiallyDepreciated'] },
+        {
+          field: 'assetStatus',
+          op: 'in',
+          value: ['submitted', 'partiallyDepreciated'],
+        },
         { field: 'calculateDepreciation', op: 'eq', value: true },
       )}`,
     );
   const found = ((await search()).items as Row[])[0];
   if (found) return found;
   const named = async (type: string): Promise<Row | undefined> =>
-    ((await get(page, `documents/${type}/records?limit=100&q=${encodeURIComponent(FIXTURE)}`)).items as Row[]).find((row) =>
-      String(row.name).startsWith(FIXTURE),
-    );
+    (
+      (
+        await get(
+          page,
+          `documents/${type}/records?limit=100&q=${encodeURIComponent(FIXTURE)}`,
+        )
+      ).items as Row[]
+    ).find((row) => String(row.name).startsWith(FIXTURE));
   let category = await named('assetCategory');
   if (!category) {
     const made = await send(page, 'post', 'documents/assetCategory/records', {
       values: { name: `${FIXTURE} nhóm` },
       lines: {
-        financeBooks: [{ values: { depreciationMethod: 'straightLine', totalNumberOfDepreciations: 60, frequencyOfDepreciation: 1 } }],
+        financeBooks: [
+          {
+            values: {
+              depreciationMethod: 'straightLine',
+              totalNumberOfDepreciations: 60,
+              frequencyOfDepreciation: 1,
+            },
+          },
+        ],
         accounts: [
           {
             values: {
@@ -101,7 +136,9 @@ async function findCard(page: Page): Promise<Row> {
         ],
       },
     });
-    expect(made.status, JSON.stringify(made.body).slice(0, 300)).toBeLessThan(300);
+    expect(made.status, JSON.stringify(made.body).slice(0, 300)).toBeLessThan(
+      300,
+    );
     category = made.body.data as Row;
   }
   let item = await named('item');
@@ -118,11 +155,27 @@ async function findCard(page: Page): Promise<Row> {
         assetCategory: category.id,
       },
     });
-    expect(made.status, JSON.stringify(made.body).slice(0, 300)).toBeLessThan(300);
+    expect(made.status, JSON.stringify(made.body).slice(0, 300)).toBeLessThan(
+      300,
+    );
     item = made.body.data as Row;
   }
-  const cost = ((await get(page, `documents/costCenter/records?limit=1&filter=${filterOf({ field: 'name', op: 'contains', value: 'Phòng Kế toán' })}`)).items as Row[])[0]!;
-  const location = ((await get(page, `documents/location/records?limit=1&filter=${filterOf({ field: 'name', op: 'contains', value: '[e2e] Xưởng' })}`)).items as Row[])[0]!;
+  const cost = (
+    (
+      await get(
+        page,
+        `documents/costCenter/records?limit=1&filter=${filterOf({ field: 'name', op: 'contains', value: 'Phòng Kế toán' })}`,
+      )
+    ).items as Row[]
+  )[0]!;
+  const location = (
+    (
+      await get(
+        page,
+        `documents/location/records?limit=1&filter=${filterOf({ field: 'name', op: 'contains', value: '[e2e] Xưởng' })}`,
+      )
+    ).items as Row[]
+  )[0]!;
   const record = await send(page, 'post', 'documents/asset/records', {
     values: {
       itemCode: item.id,
@@ -137,24 +190,50 @@ async function findCard(page: Page): Promise<Row> {
     },
     lines: {
       financeBooks: [
-        { values: { depreciationMethod: 'straightLine', totalNumberOfDepreciations: 60, frequencyOfDepreciation: 1, depreciationStartDate: '2026-09-30' } },
+        {
+          values: {
+            depreciationMethod: 'straightLine',
+            totalNumberOfDepreciations: 60,
+            frequencyOfDepreciation: 1,
+            depreciationStartDate: '2026-09-30',
+          },
+        },
       ],
     },
   });
-  expect(record.status, JSON.stringify(record.body).slice(0, 300)).toBeLessThan(300);
-  const approved = await send(page, 'post', `documents/asset/records/${record.body.data.id}/transitions/submit`, {});
-  expect(approved.status, JSON.stringify(approved.body).slice(0, 300)).toBeLessThan(300);
+  expect(record.status, JSON.stringify(record.body).slice(0, 300)).toBeLessThan(
+    300,
+  );
+  const approved = await send(
+    page,
+    'post',
+    `documents/asset/records/${record.body.data.id}/transitions/submit`,
+    {},
+  );
+  expect(
+    approved.status,
+    JSON.stringify(approved.body).slice(0, 300),
+  ).toBeLessThan(300);
   const again = ((await search()).items as Row[])[0];
-  expect(again, 'the made card is approved and calculates depreciation').toBeTruthy();
+  expect(
+    again,
+    'the made card is approved and calculates depreciation',
+  ).toBeTruthy();
   return again!;
 }
-const cardNow = (page: Page, id: string) => get(page, `documents/asset/records/${id}`);
+const cardNow = (page: Page, id: string) =>
+  get(page, `documents/asset/records/${id}`);
 
 /** Huỷ of a record page: the "…" menu of the header, then the plain "Huỷ <số>?" question (form.js, no reason box). */
 async function cancelInUi(page: Page) {
   await page.getByRole('button', { name: 'Thao tác khác' }).click();
   await page.getByRole('menuitem', { name: 'Huỷ', exact: true }).click();
-  await page.getByRole('alertdialog').last().getByRole('button', { name: 'Huỷ', exact: true }).last().click();
+  await page
+    .getByRole('alertdialog')
+    .last()
+    .getByRole('button', { name: 'Huỷ', exact: true })
+    .last()
+    .click();
 }
 
 /** Types a date into the date picker named `label` (dd/mm/yyyy). */
@@ -169,8 +248,13 @@ async function typeDate(page: Page, label: string | RegExp, text: string) {
 async function saveAndApprove(page: Page) {
   await page.locator('[data-slot="doc-bar-primary"]').first().click();
   // The save opens the draft; the draft's "Xác nhận" approves it.
-  await page.getByRole('button', { name: 'Xác nhận' }).first().click({ timeout: 30_000 });
-  await expect(page.getByText('Đã duyệt').first()).toBeVisible({ timeout: 30_000 });
+  await page
+    .getByRole('button', { name: 'Xác nhận' })
+    .first()
+    .click({ timeout: 30_000 });
+  await expect(page.getByText('Đã duyệt').first()).toBeVisible({
+    timeout: 30_000,
+  });
 }
 
 /** The difference account is chosen by the person (asset_value_adjustment.json `difference_account`, no default). */
@@ -196,15 +280,25 @@ async function openActions(page: Page, action: string, touch: boolean) {
 }
 
 async function scheduleText(page: Page, id: string): Promise<string> {
-  await page.goto(`${applicationUrl}/accounting/assets/${id}`, { waitUntil: 'networkidle' });
-  await page.getByRole('tab', { name: 'Lịch khấu hao' }).click({ timeout: 60_000 });
+  await page.goto(`${applicationUrl}/accounting/assets/${id}`, {
+    waitUntil: 'networkidle',
+  });
+  await page
+    .getByRole('tab', { name: 'Lịch khấu hao' })
+    .click({ timeout: 60_000 });
   await page.waitForTimeout(800);
-  return (await page.locator('[role="tabpanel"]:visible').first().innerText()).replace(/\s+/g, ' ');
+  return (
+    await page.locator('[role="tabpanel"]:visible').first().innerText()
+  ).replace(/\s+/g, ' ');
 }
 
-test('a card is adjusted, repaired and capitalised, each approved and cancelled (1440 mouse)', async ({ browser }) => {
+test('a card is adjusted, repaired and capitalised, each approved and cancelled (1440 mouse)', async ({
+  browser,
+}) => {
   test.setTimeout(600_000);
-  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 1000 },
+  });
   const page = await context.newPage();
   const made: { type: string; id: string }[] = [];
   let composite = '';
@@ -216,10 +310,14 @@ test('a card is adjusted, repaired and capitalised, each approved and cancelled 
     const scheduleBefore = await scheduleText(page, id);
 
     // 1: a value adjustment from the card's menu
-    await page.goto(`${applicationUrl}/accounting/assets/${id}`, { waitUntil: 'networkidle' });
+    await page.goto(`${applicationUrl}/accounting/assets/${id}`, {
+      waitUntil: 'networkidle',
+    });
     await openActions(page, 'asset-adjust', false);
     await page.waitForURL(/asset-value-adjustments\/new\?fromAsset=/);
-    await expect(page.getByRole('combobox', { name: 'Tài sản' })).toContainText(before.number);
+    await expect(page.getByRole('combobox', { name: 'Tài sản' })).toContainText(
+      before.number,
+    );
     await typeDate(page, 'Ngày đánh giá lại', '30/11/2026');
     const current = Number(before.valueAfterDepreciation);
     await page.getByLabel('Giá trị mới').fill(String(current - 1_000_000));
@@ -227,16 +325,22 @@ test('a card is adjusted, repaired and capitalised, each approved and cancelled 
     await chooseDifferenceAccount(page, false);
     await expect
       .poll(() =>
-        page.evaluate(() =>
-          [...document.querySelectorAll('input')].some((input) => /-1\.000\.000/.test(input.value)) ||
-          /-1\.000\.000/.test(document.body.innerText),
+        page.evaluate(
+          () =>
+            [...document.querySelectorAll('input')].some((input) =>
+              /-1\.000\.000/.test(input.value),
+            ) || /-1\.000\.000/.test(document.body.innerText),
         ),
       )
       .toBe(true);
     await page.screenshot({ path: `${SHOTS}/flow-1-form.png` });
     await saveAndApprove(page);
-    await page.waitForURL(/asset-value-adjustments\/[0-9a-f-]{36}/, { timeout: 30_000 });
-    const adjustmentId = page.url().match(/asset-value-adjustments\/([0-9a-f-]{36})/)![1]!;
+    await page.waitForURL(/asset-value-adjustments\/[0-9a-f-]{36}/, {
+      timeout: 30_000,
+    });
+    const adjustmentId = page
+      .url()
+      .match(/asset-value-adjustments\/([0-9a-f-]{36})/)![1]!;
     made.push({ type: 'assetValueAdjustment', id: adjustmentId });
     await page.waitForLoadState('networkidle');
     await page.screenshot({ path: `${SHOTS}/flow-1-approved.png` });
@@ -247,7 +351,10 @@ test('a card is adjusted, repaired and capitalised, each approved and cancelled 
     await page.screenshot({ path: `${SHOTS}/flow-1-card-schedule.png` });
 
     // 2: cancel it
-    await page.goto(`${applicationUrl}/accounting/asset-value-adjustments/${adjustmentId}`, { waitUntil: 'networkidle' });
+    await page.goto(
+      `${applicationUrl}/accounting/asset-value-adjustments/${adjustmentId}`,
+      { waitUntil: 'networkidle' },
+    );
     await cancelInUi(page);
     await expect(async () => {
       const back = await cardNow(page, id);
@@ -257,7 +364,9 @@ test('a card is adjusted, repaired and capitalised, each approved and cancelled 
     await page.screenshot({ path: `${SHOTS}/flow-2-cancelled.png` });
 
     // 3: a pending repair
-    await page.goto(`${applicationUrl}/accounting/assets/${id}`, { waitUntil: 'networkidle' });
+    await page.goto(`${applicationUrl}/accounting/assets/${id}`, {
+      waitUntil: 'networkidle',
+    });
     await openActions(page, 'asset-repair', false);
     await page.waitForURL(/asset-repairs\/new\?fromAsset=/);
     await typeDate(page, 'Ngày hỏng', '29/11/2026');
@@ -269,29 +378,51 @@ test('a card is adjusted, repaired and capitalised, each approved and cancelled 
     made.push({ type: 'assetRepair', id: repairId });
     await page.waitForLoadState('networkidle');
     expect((await cardNow(page, id)).assetStatus).toBe('outOfOrder');
-    await page.goto(`${applicationUrl}/accounting/assets/${id}`, { waitUntil: 'networkidle' });
-    await expect(page.locator('[data-asset-status="outOfOrder"]').first()).toContainText('Đang hỏng');
+    await page.goto(`${applicationUrl}/accounting/assets/${id}`, {
+      waitUntil: 'networkidle',
+    });
+    await expect(
+      page.locator('[data-asset-status="outOfOrder"]').first(),
+    ).toContainText('Đang hỏng');
     await page.screenshot({ path: `${SHOTS}/flow-3-out-of-order.png` });
 
     // 4: completed, with a purchase invoice, added to the asset cost, approved
-    await page.goto(`${applicationUrl}/accounting/asset-repairs/${repairId}`, { waitUntil: 'networkidle' });
+    await page.goto(`${applicationUrl}/accounting/asset-repairs/${repairId}`, {
+      waitUntil: 'networkidle',
+    });
     await page.getByText('Hoàn thành', { exact: true }).first().click();
     await expect(page.getByLabel(/Ngày hoàn thành/).first()).toBeVisible();
     await page.getByRole('button', { name: 'Thêm hoá đơn mua' }).click();
     // An approved purchase invoice with an expense line that is neither stock nor a fixed asset.
-    const invoices = await get(page, 'documents/purchaseInvoice/records?limit=50');
+    const invoices = await get(
+      page,
+      'documents/purchaseInvoice/records?limit=50',
+    );
     let invoiceNumber = '';
     for (const row of (invoices.items ?? []) as Row[]) {
       if (row.status !== 'approved') continue;
-      const found = await get(page, `accounting/assetRepairs/purchaseInvoiceAccounts?purchaseInvoice=${row.id}`);
-      if ((found.accounts ?? []).some((item: { available: number }) => item.available > 0)) {
+      const found = await get(
+        page,
+        `accounting/assetRepairs/purchaseInvoiceAccounts?purchaseInvoice=${row.id}`,
+      );
+      if (
+        (found.accounts ?? []).some(
+          (item: { available: number }) => item.available > 0,
+        )
+      ) {
         invoiceNumber = String(row.number);
         break;
       }
     }
-    expect(invoiceNumber, 'an approved purchase invoice with an expense line').not.toBe('');
+    expect(
+      invoiceNumber,
+      'an approved purchase invoice with an expense line',
+    ).not.toBe('');
     await page.getByRole('combobox', { name: 'Hoá đơn mua' }).click();
-    await page.getByRole('option', { name: new RegExp(invoiceNumber) }).first().click();
+    await page
+      .getByRole('option', { name: new RegExp(invoiceNumber) })
+      .first()
+      .click();
     // The invoice fills the expense account when it has one; otherwise it is chosen here.
     await page.waitForTimeout(1500);
     const account = page.getByRole('combobox', { name: 'Tài khoản chi phí' });
@@ -300,47 +431,79 @@ test('a card is adjusted, repaired and capitalised, each approved and cancelled 
       await account.click();
       await page.getByRole('option').first().click();
     }
-    await expect(page.getByLabel('Chi phí sửa chữa của dòng').first()).not.toHaveValue('');
+    await expect(
+      page.getByLabel('Chi phí sửa chữa của dòng').first(),
+    ).not.toHaveValue('');
     await page.screenshot({ path: `${SHOTS}/flow-4-form.png` });
-    await page.getByRole('switch', { name: 'Vốn hoá chi phí sửa chữa' }).click();
+    await page
+      .getByRole('switch', { name: 'Vốn hoá chi phí sửa chữa' })
+      .click();
     await page.getByLabel('Kéo dài thời gian sử dụng (tháng)').fill('12');
     // An open draft is saved with its own "Lưu", then its "Xác nhận" approves it.
     await page.getByRole('button', { name: /^Lưu/ }).first().click();
-    await page.getByRole('button', { name: 'Xác nhận' }).first().click({ timeout: 30_000 });
+    await page
+      .getByRole('button', { name: 'Xác nhận' })
+      .first()
+      .click({ timeout: 30_000 });
     await expect(async () => {
       const done = await get(page, `documents/assetRepair/records/${repairId}`);
       expect(done.status).toBe('approved');
     }).toPass({ timeout: 30_000 });
     const repaired = await cardNow(page, id);
-    expect(Number(repaired.additionalAssetCost)).toBeGreaterThan(Number(before.additionalAssetCost ?? 0));
+    expect(Number(repaired.additionalAssetCost)).toBeGreaterThan(
+      Number(before.additionalAssetCost ?? 0),
+    );
     await page.screenshot({ path: `${SHOTS}/flow-4-approved.png` });
 
     // 5: cancel it
-    await page.goto(`${applicationUrl}/accounting/asset-repairs/${repairId}`, { waitUntil: 'networkidle' });
+    await page.goto(`${applicationUrl}/accounting/asset-repairs/${repairId}`, {
+      waitUntil: 'networkidle',
+    });
     await cancelInUi(page);
     await expect(async () => {
       const back = await cardNow(page, id);
-      expect(Number(back.additionalAssetCost ?? 0)).toBe(Number(before.additionalAssetCost ?? 0));
+      expect(Number(back.additionalAssetCost ?? 0)).toBe(
+        Number(before.additionalAssetCost ?? 0),
+      );
       expect(back.assetStatus).not.toBe('outOfOrder');
     }).toPass({ timeout: 20_000 });
 
     // 6: a new composite card, then the capitalization of the card and a service into it
-    const items = (await get(page, 'documents/asset/options/itemCode?search=UB20')) as unknown as Row[];
-    const locations = (await get(page, 'documents/asset/options/location?search=')) as unknown as Row[];
-    await page.goto(`${applicationUrl}/accounting/assets/new`, { waitUntil: 'networkidle' });
+    const items = (await get(
+      page,
+      'documents/asset/options/itemCode?search=UB20',
+    )) as unknown as Row[];
+    const locations = (await get(
+      page,
+      'documents/asset/options/location?search=',
+    )) as unknown as Row[];
+    await page.goto(`${applicationUrl}/accounting/assets/new`, {
+      waitUntil: 'networkidle',
+    });
     await page.getByRole('combobox', { name: /Mặt hàng/ }).click();
-    await page.getByRole('option', { name: new RegExp(items[0]!.name.replace(/[[\]]/g, '\\$&')) }).first().click();
+    await page
+      .getByRole('option', {
+        name: new RegExp(items[0]!.name.replace(/[[\]]/g, '\\$&')),
+      })
+      .first()
+      .click();
     await page.getByRole('combobox', { name: /Loại tài sản/ }).click();
-    await page.getByRole('option', { name: 'Tài sản gộp', exact: true }).click();
+    await page
+      .getByRole('option', { name: 'Tài sản gộp', exact: true })
+      .click();
     await page.getByRole('combobox', { name: /Vị trí/ }).click();
     await page.getByRole('option', { name: locations[0]!.name }).click();
     await typeDate(page, /Ngày mua/, '30/11/2026');
     await page.screenshot({ path: `${SHOTS}/flow-6-composite-form.png` });
     await page.getByRole('button', { name: /^Lưu/ }).first().click();
-    await page.waitForURL(/accounting\/assets\/[0-9a-f-]{36}/, { timeout: 30_000 });
+    await page.waitForURL(/accounting\/assets\/[0-9a-f-]{36}/, {
+      timeout: 30_000,
+    });
     composite = page.url().match(/assets\/([0-9a-f-]{36})/)![1]!;
     await page.waitForLoadState('networkidle');
-    await expect(page.locator('[data-slot="asset-capitalize-first"]')).toBeVisible();
+    await expect(
+      page.locator('[data-slot="asset-capitalize-first"]'),
+    ).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/flow-6-notice.png` });
     await page.locator('[data-action="asset-capitalize"]').click();
     await page.waitForURL(/asset-capitalizations\/new\?fromAsset=/);
@@ -350,23 +513,44 @@ test('a card is adjusted, repaired and capitalised, each approved and cancelled 
     // The list is paged: the card is found by its number, as a person types it (with the mouse the typing lands in the list).
     await page.waitForTimeout(600); // the list mounts and takes focus a moment after the click
     await page.keyboard.type(String(before.number));
-    await page.getByRole('option', { name: new RegExp(before.number) }).first().click();
-    await expect(page.locator('[data-doc-row]').first()).toContainText(money(Number(before.valueAfterDepreciation)));
+    await page
+      .getByRole('option', { name: new RegExp(before.number) })
+      .first()
+      .click();
+    await expect(page.locator('[data-doc-row]').first()).toContainText(
+      money(Number(before.valueAfterDepreciation)),
+    );
     await page.getByRole('button', { name: 'Thêm dịch vụ' }).click();
     await page.getByRole('combobox', { name: 'Mặt hàng dịch vụ' }).click();
     await page.keyboard.type('Tư vấn');
-    await page.getByRole('option', { name: /Tư vấn giải pháp/ }).first().click();
-    await page.getByRole('combobox', { name: 'Tài khoản chi phí' }).last().click();
+    await page
+      .getByRole('option', { name: /Tư vấn giải pháp/ })
+      .first()
+      .click();
+    await page
+      .getByRole('combobox', { name: 'Tài khoản chi phí' })
+      .last()
+      .click();
     await page.keyboard.type('6422');
-    await page.getByRole('option', { name: /Chi phí vật liệu quản lý/ }).first().click();
+    await page
+      .getByRole('option', { name: /Chi phí vật liệu quản lý/ })
+      .first()
+      .click();
     await page.getByLabel('Đơn giá').fill('2000000');
     await page.screenshot({ path: `${SHOTS}/flow-6-capitalization-form.png` });
     await saveAndApprove(page);
-    await page.waitForURL(/asset-capitalizations\/[0-9a-f-]{36}/, { timeout: 30_000 });
-    const capitalizationId = page.url().match(/asset-capitalizations\/([0-9a-f-]{36})/)![1]!;
+    await page.waitForURL(/asset-capitalizations\/[0-9a-f-]{36}/, {
+      timeout: 30_000,
+    });
+    const capitalizationId = page
+      .url()
+      .match(/asset-capitalizations\/([0-9a-f-]{36})/)![1]!;
     made.push({ type: 'assetCapitalization', id: capitalizationId });
     await expect(async () => {
-      const done = await get(page, `documents/assetCapitalization/records/${capitalizationId}`);
+      const done = await get(
+        page,
+        `documents/assetCapitalization/records/${capitalizationId}`,
+      );
       expect(done.status).toBe('approved');
     }).toPass({ timeout: 40_000 });
     await page.screenshot({ path: `${SHOTS}/flow-6-approved.png` });
@@ -376,13 +560,22 @@ test('a card is adjusted, repaired and capitalised, each approved and cancelled 
     // is due three periods starts at 60.000.000 and the target gets 57.000.000 + 2.000.000.
     const consumed = await cardNow(page, id);
     expect(consumed.assetStatus).toBe('capitalized');
-    expect(Number(target.valueAfterDepreciation)).toBe(Number(consumed.valueAfterDepreciation) + 2_000_000);
-    expect(Number(consumed.valueAfterDepreciation)).toBeLessThanOrEqual(Number(before.valueAfterDepreciation));
-    await page.goto(`${applicationUrl}/accounting/assets/${id}`, { waitUntil: 'networkidle' });
+    expect(Number(target.valueAfterDepreciation)).toBe(
+      Number(consumed.valueAfterDepreciation) + 2_000_000,
+    );
+    expect(Number(consumed.valueAfterDepreciation)).toBeLessThanOrEqual(
+      Number(before.valueAfterDepreciation),
+    );
+    await page.goto(`${applicationUrl}/accounting/assets/${id}`, {
+      waitUntil: 'networkidle',
+    });
     await page.screenshot({ path: `${SHOTS}/flow-6-consumed-card.png` });
 
     // 7: cancel it
-    await page.goto(`${applicationUrl}/accounting/asset-capitalizations/${capitalizationId}`, { waitUntil: 'networkidle' });
+    await page.goto(
+      `${applicationUrl}/accounting/asset-capitalizations/${capitalizationId}`,
+      { waitUntil: 'networkidle' },
+    );
     await cancelInUi(page);
     await expect(async () => {
       const back = await cardNow(page, id);
@@ -395,18 +588,31 @@ test('a card is adjusted, repaired and capitalised, each approved and cancelled 
     for (const doc of [...made].reverse()) {
       const row = await get(page, `documents/${doc.type}/records/${doc.id}`);
       if (row.status === 'approved')
-        await send(page, 'post', `documents/${doc.type}/records/${doc.id}/transitions/cancel`, { reason: '[e2e] cleanup' });
-      else if (row.status === 'draft') await send(page, 'delete', `documents/${doc.type}/records/${doc.id}`);
+        await send(
+          page,
+          'post',
+          `documents/${doc.type}/records/${doc.id}/transitions/cancel`,
+          { reason: '[e2e] cleanup' },
+        );
+      else if (row.status === 'draft')
+        await send(page, 'delete', `documents/${doc.type}/records/${doc.id}`);
     }
     // The composite card is a draft: it goes away.
-    if (composite) await send(page, 'delete', `documents/asset/records/${composite}`);
+    if (composite)
+      await send(page, 'delete', `documents/asset/records/${composite}`);
     await context.close();
   }
 });
 
-test('the adjustment and the repair are typed by touch (390)', async ({ browser }) => {
+test('the adjustment and the repair are typed by touch (390)', async ({
+  browser,
+}) => {
   test.setTimeout(300_000);
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
   const page = await context.newPage();
   let repairId = '';
   let adjustmentId = '';
@@ -418,7 +624,9 @@ test('the adjustment and the repair are typed by touch (390)', async ({ browser 
     const current = Number(before.valueAfterDepreciation);
 
     // 1 by touch
-    await page.goto(`${applicationUrl}/accounting/assets/${id}`, { waitUntil: 'networkidle' });
+    await page.goto(`${applicationUrl}/accounting/assets/${id}`, {
+      waitUntil: 'networkidle',
+    });
     await openActions(page, 'asset-adjust', true);
     await page.waitForURL(/asset-value-adjustments\/new\?fromAsset=/);
     await page.getByLabel('Ngày đánh giá lại').first().tap();
@@ -430,21 +638,38 @@ test('the adjustment and the repair are typed by touch (390)', async ({ browser 
     await chooseDifferenceAccount(page, true);
     await page.screenshot({ path: `${SHOTS}/touch-1-form.png` });
     await page.locator('[data-slot="doc-bar-primary"]').first().tap();
-    await page.waitForURL(/asset-value-adjustments\/[0-9a-f-]{36}/, { timeout: 30_000 });
-    adjustmentId = page.url().match(/asset-value-adjustments\/([0-9a-f-]{36})/)![1]!;
+    await page.waitForURL(/asset-value-adjustments\/[0-9a-f-]{36}/, {
+      timeout: 30_000,
+    });
+    adjustmentId = page
+      .url()
+      .match(/asset-value-adjustments\/([0-9a-f-]{36})/)![1]!;
     await page.waitForLoadState('networkidle');
     // The saved draft is approved by its own "Xác nhận", by touch.
     await page.getByRole('button', { name: 'Xác nhận' }).first().tap();
-    await expect(page.getByText('Đã duyệt').first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('Đã duyệt').first()).toBeVisible({
+      timeout: 30_000,
+    });
     await page.screenshot({ path: `${SHOTS}/touch-1-approved.png` });
-    expect(Number((await cardNow(page, id)).valueAfterDepreciation)).toBe(current - 1_000_000);
-    await send(page, 'post', `documents/assetValueAdjustment/records/${adjustmentId}/transitions/cancel`, { reason: '[e2e]' });
+    expect(Number((await cardNow(page, id)).valueAfterDepreciation)).toBe(
+      current - 1_000_000,
+    );
+    await send(
+      page,
+      'post',
+      `documents/assetValueAdjustment/records/${adjustmentId}/transitions/cancel`,
+      { reason: '[e2e]' },
+    );
     await expect(async () => {
-      expect(Number((await cardNow(page, id)).valueAfterDepreciation)).toBe(current);
+      expect(Number((await cardNow(page, id)).valueAfterDepreciation)).toBe(
+        current,
+      );
     }).toPass({ timeout: 20_000 });
 
     // 3 by touch
-    await page.goto(`${applicationUrl}/accounting/assets/${id}`, { waitUntil: 'networkidle' });
+    await page.goto(`${applicationUrl}/accounting/assets/${id}`, {
+      waitUntil: 'networkidle',
+    });
     await openActions(page, 'asset-repair', true);
     await page.waitForURL(/asset-repairs\/new\?fromAsset=/);
     await page.getByLabel('Ngày hỏng').first().tap();
@@ -455,17 +680,35 @@ test('the adjustment and the repair are typed by touch (390)', async ({ browser 
     await page.waitForURL(/asset-repairs\/[0-9a-f-]{36}/, { timeout: 30_000 });
     repairId = page.url().match(/asset-repairs\/([0-9a-f-]{36})/)![1]!;
     await page.waitForLoadState('networkidle');
-    await page.goto(`${applicationUrl}/accounting/assets/${id}`, { waitUntil: 'networkidle' });
-    await expect(page.locator('[data-asset-status="outOfOrder"]').first()).toContainText('Đang hỏng');
+    await page.goto(`${applicationUrl}/accounting/assets/${id}`, {
+      waitUntil: 'networkidle',
+    });
+    await expect(
+      page.locator('[data-asset-status="outOfOrder"]').first(),
+    ).toContainText('Đang hỏng');
     await page.screenshot({ path: `${SHOTS}/touch-3-out-of-order.png` });
   } finally {
     if (adjustmentId) {
-      const row = await get(page, `documents/assetValueAdjustment/records/${adjustmentId}`);
+      const row = await get(
+        page,
+        `documents/assetValueAdjustment/records/${adjustmentId}`,
+      );
       if (row.status === 'approved')
-        await send(page, 'post', `documents/assetValueAdjustment/records/${adjustmentId}/transitions/cancel`, { reason: '[e2e] cleanup' });
-      else if (row.status === 'draft') await send(page, 'delete', `documents/assetValueAdjustment/records/${adjustmentId}`);
+        await send(
+          page,
+          'post',
+          `documents/assetValueAdjustment/records/${adjustmentId}/transitions/cancel`,
+          { reason: '[e2e] cleanup' },
+        );
+      else if (row.status === 'draft')
+        await send(
+          page,
+          'delete',
+          `documents/assetValueAdjustment/records/${adjustmentId}`,
+        );
     }
-    if (repairId) await send(page, 'delete', `documents/assetRepair/records/${repairId}`);
+    if (repairId)
+      await send(page, 'delete', `documents/assetRepair/records/${repairId}`);
     await context.close();
   }
 });

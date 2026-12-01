@@ -388,10 +388,14 @@ for (const profile of profiles) {
           0,
         );
         // The posting date is locked until the padlock ("Sửa ngày giờ hạch toán") is pressed, as for any person who may back-date.
-        await date.getByRole('button', { name: 'Sửa ngày giờ hạch toán' }).click();
+        await date
+          .getByRole('button', { name: 'Sửa ngày giờ hạch toán' })
+          .click();
         // The relock padlock lies over the end of the day box and, on a phone, the sticky heading over its top: the day box is
         // opened from the keyboard, which needs neither.
-        const day = date.getByRole('button', { name: /^Ngày hạch toán/u }).first();
+        const day = date
+          .getByRole('button', { name: /^Ngày hạch toán/u })
+          .first();
         await day.focus();
         await page.keyboard.press('Enter');
         const typed = page

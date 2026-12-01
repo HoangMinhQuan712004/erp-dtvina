@@ -70,8 +70,12 @@ async function press(target: Locator): Promise<void> {
 async function chooseKind(page: Page, label: string): Promise<void> {
   const radio = page.getByRole('radio', { name: label, exact: true });
   if (await radio.isVisible().catch(() => false)) return press(radio);
-  await press(page.locator('[data-slot=journal-kind-select]').getByRole('combobox'));
-  await page.getByRole('option', { name: new RegExp(`^Phiếu ${label}$`, 'iu') }).click({ timeout: 20_000 });
+  await press(
+    page.locator('[data-slot=journal-kind-select]').getByRole('combobox'),
+  );
+  await page
+    .getByRole('option', { name: new RegExp(`^Phiếu ${label}$`, 'iu') })
+    .click({ timeout: 20_000 });
 }
 
 /** Picks an account in the picker of a line cell: opens it, types, takes the option whose number starts with `number`. */
@@ -354,7 +358,9 @@ for (const profile of profiles) {
       await shot(page, 'flowH-cancelled-amend');
       await press(page.getByRole('button', { name: 'Sửa đổi', exact: true }));
       // Amend opens a new unsaved form (form.js amend_doc): the note names the number the save will give, and nothing exists until Lưu nháp.
-      await expect(page).toHaveURL(/journal-entries\/new\?amend=/u, { timeout: 30_000 });
+      await expect(page).toHaveURL(/journal-entries\/new\?amend=/u, {
+        timeout: 30_000,
+      });
       await expect(
         page.getByText(`Khi lưu sẽ có số ${cancelledNumber}-1`).first(),
       ).toBeVisible({ timeout: 30_000 });

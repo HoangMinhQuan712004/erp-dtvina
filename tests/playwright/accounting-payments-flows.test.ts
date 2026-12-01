@@ -169,7 +169,11 @@ async function approve(page: Page): Promise<void> {
     .waitFor({ state: 'detached', timeout: 12_000 })
     .catch(() => undefined);
   await drawer(page).getByRole('button', { name: 'Xác nhận' }).click();
-  await page.getByRole('dialog').last().getByRole('button', { name: 'Duyệt', exact: true }).click();
+  await page
+    .getByRole('dialog')
+    .last()
+    .getByRole('button', { name: 'Duyệt', exact: true })
+    .click();
 }
 // An approved invoice offers "Ghi nhận thanh toán" (the invoice view no longer carries a status chip).
 const invoiceApproved = (page: Page): Locator =>
@@ -241,7 +245,11 @@ async function newSalesInvoice(page: Page): Promise<Made> {
   // The item keeps no price (the price list does, data-3): the rate is typed.
   await typeInto(
     page,
-    drawer(page).locator('[data-doc-row]').first().locator('[id$="-rate"]').first(),
+    drawer(page)
+      .locator('[data-doc-row]')
+      .first()
+      .locator('[id$="-rate"]')
+      .first(),
     '1000000',
   );
   const fold = drawer(page).getByRole('button', {
@@ -550,7 +558,9 @@ for (const profile of profiles) {
       await page.goto(`${applicationUrl}/sales/sales-invoices/${invoice.id}`);
       await menu(page, 'Gỡ đối trừ');
       const dialog = page.getByRole('dialog').last();
-      await expect(dialog.locator('[data-slot=unreconcile-warning]')).toHaveCount(0);
+      await expect(
+        dialog.locator('[data-slot=unreconcile-warning]'),
+      ).toHaveCount(0);
       // The invoice was paid by the first receipt (flow 1) and by the prepaid one (flow 2): both are listed, by the payment's number.
       await expect(dialog.locator('[data-slot=unreconcile-row]')).toHaveCount(
         2,

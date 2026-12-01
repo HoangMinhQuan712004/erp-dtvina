@@ -48,12 +48,19 @@ async function send(
     headers: writeHeaders(),
   });
   expect(response.status(), path).toBeLessThan(300);
-  return ((await response.json().catch(() => ({}))) as { data?: Row }).data ?? {};
+  return (
+    ((await response.json().catch(() => ({}))) as { data?: Row }).data ?? {}
+  );
 }
 const make = (page: Page, type: string, values: Row, lines?: Row) =>
-  send(page, 'post', `documents/${type}/records`, { values, ...(lines ? { lines } : {}) });
+  send(page, 'post', `documents/${type}/records`, {
+    values,
+    ...(lines ? { lines } : {}),
+  });
 const turnOff = (page: Page, type: string, id: string) =>
-  send(page, 'put', `documents/${type}/records/${id}/active`, { active: false });
+  send(page, 'put', `documents/${type}/records/${id}/active`, {
+    active: false,
+  });
 
 const profiles = [
   { name: '1440 mouse', width: 1440, height: 1100, touch: false },
@@ -77,13 +84,22 @@ for (const profile of profiles)
     try {
       const stamp = `${profile.width}-${Date.now() % 100000}`;
       // The sample's 10% template, and the account of its tax row for the 8% one.
-      const templates = (await get(page, 'documents/salesTaxesAndChargesTemplate/records?limit=100'))
-        .items as Row[];
+      const templates = (
+        await get(
+          page,
+          'documents/salesTaxesAndChargesTemplate/records?limit=100',
+        )
+      ).items as Row[];
       const ten = templates.find((row) => row.name === 'Thuế GTGT 10%');
       test.skip(!ten, 'The sample "Thuế GTGT 10%" template is missing.');
-      const tenFull = await get(page, `documents/salesTaxesAndChargesTemplate/records/${ten!.id}`);
+      const tenFull = await get(
+        page,
+        `documents/salesTaxesAndChargesTemplate/records/${ten!.id}`,
+      );
       const taxRow = (tenFull.lines.taxes as Row[])[0]!;
-      const category = await make(page, 'taxCategory', { name: `[e2e] Nhóm thuế ${stamp}` });
+      const category = await make(page, 'taxCategory', {
+        name: `[e2e] Nhóm thuế ${stamp}`,
+      });
       made.push({ type: 'taxCategory', id: category.id });
       const eight = await make(
         page,
@@ -117,7 +133,10 @@ for (const profile of profiles)
         customerType: 'company',
         taxCategory: category.id,
       });
-      made.push({ type: 'customer', id: customerA.id }, { type: 'customer', id: customerB.id });
+      made.push(
+        { type: 'customer', id: customerA.id },
+        { type: 'customer', id: customerB.id },
+      );
       const ruleA = await make(page, 'taxRule', {
         taxType: 'sales',
         salesTaxTemplate: ten!.id,
@@ -131,7 +150,10 @@ for (const profile of profiles)
         taxCategory: category.id,
         priority: 1,
       });
-      made.push({ type: 'taxRule', id: ruleA.id }, { type: 'taxRule', id: ruleB.id });
+      made.push(
+        { type: 'taxRule', id: ruleA.id },
+        { type: 'taxRule', id: ruleB.id },
+      );
 
       const pick = async (name: string, text: string) => {
         await page.getByRole('combobox', { name, exact: true }).click();
@@ -148,16 +170,26 @@ for (const profile of profiles)
         await expect(option).toBeVisible({ timeout: 15_000 });
         await option.click();
       };
-      const template = page.getByRole('combobox', { name: 'Mẫu thuế và phí', exact: true });
+      const template = page.getByRole('combobox', {
+        name: 'Mẫu thuế và phí',
+        exact: true,
+      });
 
       await page.goto(`${applicationUrl}/sales/sales-invoices/new`);
       // 1  customer A: the 10% template comes in by itself, with its row.
       await pick('Khách hàng', `Khách thuế A ${stamp}`);
-      await expect(template).toContainText('Thuế GTGT 10%', { timeout: 20_000 });
+      await expect(template).toContainText('Thuế GTGT 10%', {
+        timeout: 20_000,
+      });
       await page.getByRole('button', { name: 'Thêm dòng' }).first().click();
       // An item that is not a fixed asset (a sale of an asset item asks for the asset, asset.py:415), found by its name.
-      const plainItem = ((await get(page, 'documents/item/records?limit=100')).items as Row[]).find(
-        (row) => !row.isFixedAsset && row.active !== false && !String(row.name).startsWith('['),
+      const plainItem = (
+        (await get(page, 'documents/item/records?limit=100')).items as Row[]
+      ).find(
+        (row) =>
+          !row.isFixedAsset &&
+          row.active !== false &&
+          !String(row.name).startsWith('['),
       )!;
       await pick('Mặt hàng 1', String(plainItem.name));
       await page.getByLabel('Số lượng 1').fill('2');
@@ -169,35 +201,61 @@ for (const profile of profiles)
       await rate.fill('5');
       await page.keyboard.press('Tab');
       await pick('Khách hàng', `Khách thuế B ${stamp}`);
-      await expect(template).toContainText(`[e2e] Thuế 8% ${stamp}`, { timeout: 20_000 });
+      await expect(template).toContainText(`[e2e] Thuế 8% ${stamp}`, {
+        timeout: 20_000,
+      });
       await expect(rate).toHaveValue('8');
-      await expect(page.getByRole('button', { name: /^Dùng mẫu/ })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /^Dùng mẫu/ })).toHaveCount(
+        0,
+      );
       // 3  save, approve.
       await page.getByRole('button', { name: /^Lưu hoá đơn/ }).click();
-      await expect(page).toHaveURL(/\/sales\/sales-invoices\/[0-9a-f-]{36}$/, { timeout: 30_000 });
+      await expect(page).toHaveURL(/\/sales\/sales-invoices\/[0-9a-f-]{36}$/, {
+        timeout: 30_000,
+      });
       invoice = new URL(page.url()).pathname.split('/').pop()!;
       await page.getByRole('button', { name: /^Xác nhận/ }).click();
-      await page.getByRole('dialog').last().getByRole('button', { name: /^Duyệt$/u }).last().click();
+      await page
+        .getByRole('dialog')
+        .last()
+        .getByRole('button', { name: /^Duyệt$/u })
+        .last()
+        .click();
       await expect
         .poll(
           async () =>
-            ((await get(page, `documents/salesInvoice/records/${invoice}/process`)) as Row).status,
+            (
+              (await get(
+                page,
+                `documents/salesInvoice/records/${invoice}/process`,
+              )) as Row
+            ).status,
           { timeout: 30_000 },
         )
         .toBe('approved');
       // The 8% template's tax: 2 × 100.000 × 8% = 16.000 on 200.000.
-      const saved = await get(page, `documents/salesInvoice/records/${invoice}`);
+      const saved = await get(
+        page,
+        `documents/salesInvoice/records/${invoice}`,
+      );
       expect(Number(saved.grandTotal)).toBe(216000);
     } finally {
       if (invoice) {
         const status = await page.request.get(
           `${applicationUrl}/api/documents/salesInvoice/records/${invoice}/process`,
         );
-        const state = status.status() === 200 ? ((await status.json()) as { data: Row }).data.status : 'gone';
+        const state =
+          status.status() === 200
+            ? ((await status.json()) as { data: Row }).data.status
+            : 'gone';
         const base = `${applicationUrl}/api/documents/salesInvoice/records/${invoice}`;
         if (state === 'approved')
-          await page.request.post(`${base}/cancel`, { data: { reason: 'test cleanup' }, headers: writeHeaders() });
-        else if (state === 'draft') await page.request.delete(base, { headers: writeHeaders() });
+          await page.request.post(`${base}/cancel`, {
+            data: { reason: 'test cleanup' },
+            headers: writeHeaders(),
+          });
+        else if (state === 'draft')
+          await page.request.delete(base, { headers: writeHeaders() });
       }
       for (const { type, id } of made.reverse())
         await turnOff(page, type, id).catch(() => undefined);
