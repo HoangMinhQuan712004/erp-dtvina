@@ -302,7 +302,7 @@ async function check(
       );
     if (field === 'defaultLetterHead' || field === 'defaultLetterHeadReport') {
       const wanted = field === 'defaultLetterHead' ? 'docType' : 'report';
-      if (String(row.letterHeadFor ?? 'docType') !== wanted)
+      if ((typeof row.letterHeadFor === 'string' ? row.letterHeadFor : 'docType') !== wanted)
         throw new AccountingError(
           'ACCOUNTING_COMPANY_INFO_INVALID',
           `This letter head is not for ${wanted === 'report' ? 'reports' : 'documents'}.`,
