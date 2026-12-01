@@ -108,7 +108,7 @@ export function invoiceRules(
     tx: DatabaseConnection,
     userId: string,
     id: string,
-    tcName: string | undefined,
+    tcName: string | null | undefined,
   ): Promise<void> => {
     if (!tcName || !deps.copyFiles) return;
     const terms = await readTerms(tx, tcName);
