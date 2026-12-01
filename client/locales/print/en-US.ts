@@ -19,6 +19,8 @@ export const print = {
     signHint: '(Signature and full name)',
     datePosting: 'Date: {d.postingDate}',
     dateBlank: 'Date: ....../....../............',
+    periodAsAt: 'As at {date}',
+    periodRange: 'From {from} to {to}',
     datePrinted: 'Prepared on {d.printedAt}',
     internalNote: '(Internal document, not an e-invoice)',
     salesInvoiceTitle: 'SALES INVOICE',

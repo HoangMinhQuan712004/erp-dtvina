@@ -268,12 +268,26 @@ function StatementScreen({
                     filters: body,
                     fileName: kind,
                     title: t(`financial.${kind}.title`),
-                    labels: {
-                      rowLabel: Object.fromEntries(
-                        (result?.rows ?? [])
-                          .filter((row) => row.kind !== 'account')
-                          .map((row) => [row.label, rowTitle(row, kind, t)]),
-                      ),
+                    // The words of the print follow its language (`lng`), not the screen's: the rows that are not accounts and
+                    // the period columns. Account names are data and stay as they are.
+                    labels: (language) => {
+                      const tr = (
+                        key: string,
+                        values?: Record<string, unknown>,
+                      ): string => t(key, { ...values, lng: language });
+                      return {
+                        rowLabel: Object.fromEntries(
+                          (result?.rows ?? [])
+                            .filter((row) => row.kind !== 'account')
+                            .map((row) => [row.label, rowTitle(row, kind, tr)]),
+                        ),
+                        columnLabel: Object.fromEntries(
+                          (result?.columns ?? []).map((column) => [
+                            column.key,
+                            columnTitle(column, { kind, t: tr }),
+                          ]),
+                        ),
+                      };
                     },
                   },
                   title: t(`financial.${kind}.title`),

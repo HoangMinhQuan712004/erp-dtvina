@@ -19,6 +19,8 @@ export const print = {
     signHint: '（签名并写明姓名）',
     datePosting: '{d.postingDateYear}年{d.postingDateMonth}月{d.postingDateDay}日',
     dateBlank: '____年____月____日',
+    periodAsAt: '截至 {date}',
+    periodRange: '自 {from} 至 {to}',
     datePrinted: '制表日期：{d.printedAtYear}年{d.printedAtMonth}月{d.printedAtDay}日',
     internalNote: '（内部单据，不是电子发票）',
     salesInvoiceTitle: '销售发票',

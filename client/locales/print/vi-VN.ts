@@ -19,6 +19,8 @@ export const print = {
     signHint: '(Ký, họ tên)',
     datePosting: 'Ngày {d.postingDateDay} tháng {d.postingDateMonth} năm {d.postingDateYear}',
     dateBlank: 'Ngày ...... tháng ...... năm ......',
+    periodAsAt: 'Tại ngày {date}',
+    periodRange: 'Từ ngày {from} đến ngày {to}',
     datePrinted: 'Lập, ngày {d.printedAtDay} tháng {d.printedAtMonth} năm {d.printedAtYear}',
     internalNote: '(Chứng từ nội bộ, không phải hoá đơn điện tử)',
     salesInvoiceTitle: 'HOÁ ĐƠN BÁN HÀNG',

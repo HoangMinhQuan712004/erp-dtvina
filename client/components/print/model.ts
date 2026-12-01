@@ -4,8 +4,9 @@ import {
   useApiClient,
   type ApiClient,
 } from '@nocobase/app-client';
-import { useTranslation } from '@nocobase/i18n/client';
+import { useI18nRuntime, useTranslation } from '@nocobase/i18n/client';
 import { useQuery } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 
 import { saveStream } from '#components/excel/model';
 
@@ -94,8 +95,12 @@ export type PrintTarget =
       readonly fileName: string;
       /** The report's name, as the page shows it. */
       readonly title: string;
-      /** More words the browser translated, such as `rowLabel` (the rows that are not accounts, by their English label). */
-      readonly labels?: PrintLabels;
+      /**
+       * More words the browser translated, such as `rowLabel` (the rows that are not accounts, by their English label) and
+       * `columnLabel` (the period columns, by key). A function writes them in the language of the print, which the person may change
+       * in the dialog; a plain object is fixed.
+       */
+      readonly labels?: PrintLabels | ((language: PrintLanguage) => PrintLabels);
     };
 
 export type PrintLabels = Record<string, Record<string, string>>;
@@ -120,6 +125,28 @@ export function usePrintAccess(): PrintAccess | undefined {
   }).data;
 }
 
+/**
+ * Whether the words of a language can be read: the browser downloads only the language the screen shows, so `t(key, { lng })` for
+ * another one finds nothing (and falls back to English or the key) until its resources are loaded. `true` when no language is named.
+ */
+export function usePrintLanguageReady(language: PrintLanguage | undefined): boolean {
+  const runtime = useI18nRuntime();
+  const [loaded, setLoaded] = useState<string>();
+  useEffect(() => {
+    if (!language) return undefined;
+    let live = true;
+    const done = (): void => {
+      if (live) setLoaded(language);
+    };
+    // A language that cannot be loaded is shown with what the screen has rather than holding the print back.
+    void runtime.ensureLocaleLoaded(language).then(done, done);
+    return () => {
+      live = false;
+    };
+  }, [runtime, language]);
+  return !language || loaded === language;
+}
+
 /** The words of a document type's print, translated here (`GET /api/print/labelKeys/:type`). */
 export function usePrintLabels(
   type: string | undefined,
@@ -128,6 +155,7 @@ export function usePrintLabels(
 ): { labels: PrintLabels | undefined; error: unknown } {
   const api = useApiClient();
   const { t } = useTranslation();
+  const ready = usePrintLanguageReady(language);
   const keys = useQuery({
     queryKey: ['print-label-keys', type],
     enabled: enabled && !!type,
@@ -139,7 +167,7 @@ export function usePrintLabels(
         }>({ path: `print/labelKeys/${encodeURIComponent(type!)}`, signal })
       ).data,
   });
-  if (!keys.data) return { labels: undefined, error: keys.error };
+  if (!keys.data || !ready) return { labels: undefined, error: keys.error };
   const labels: PrintLabels = {};
   for (const item of keys.data)
     (labels[item.scope] ??= {})[item.value] = t(item.key, {

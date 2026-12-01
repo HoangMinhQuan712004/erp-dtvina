@@ -35,6 +35,7 @@ import {
   PRINT_LANGUAGES,
   toPrintLanguage,
   usePrintLabels,
+  usePrintLanguageReady,
   usePrintStartLanguage,
   usePrintTemplates,
   type PrintLabels,
@@ -111,6 +112,7 @@ export function PrintDialog({
         toPrintLanguage(i18n.language) ??
         'vi-VN')
       : undefined);
+  const languageReady = usePrintLanguageReady(language);
   const documentLabels = usePrintLabels(
     target.kind === 'document' ? target.type : undefined,
     open && target.kind === 'document' && !!language,
@@ -126,7 +128,16 @@ export function PrintDialog({
   const labelsNow: PrintLabels | undefined =
     target.kind === 'document'
       ? documentLabels.labels
-      : { ...target.labels, $type: { title: target.title } };
+      : languageReady
+        ? {
+            ...(typeof target.labels === 'function'
+              ? language
+                ? target.labels(language)
+                : undefined
+              : target.labels),
+            $type: { title: target.title },
+          }
+        : undefined;
   // The words are built again on every render; the print starts again only when a word changes, so the effect below
   // depends on this stable copy (a fresh object each time would start a print, set the state and loop).
   const labelsText = labelsNow ? JSON.stringify(labelsNow) : undefined;

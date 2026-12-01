@@ -76,6 +76,25 @@ describe('printed statements carry no database dates', () => {
     expect((datas[3] as { cols: Record<string, string> }).cols.c1).toBe('01/01/2026 - 31/12/2026');
   });
 
+  it('writes a tree report in the language of the print: the period sentence and the column names the browser sent', () => {
+    const cash = { ...statement(period, []), report: 'cashFlow' } as unknown as Parameters<typeof treeData>[0];
+    const english = treeData(cash, () => '', {
+      language: 'en-US',
+      columnLabels: { current: 'Year 2026', compare: 'Year 2025' },
+    }) as { cols: Record<string, string>; period: { text: string; curLabel: string } };
+    expect(english.cols).toEqual({ c1: 'Year 2026', c2: 'Year 2025' });
+    expect(english.period.text).toBe('From 01/01/2026 to 31/12/2026');
+    expect(english.period.curLabel).toBe('Year 2026');
+    const balance = { ...statement(asAt, []), report: 'balanceSheet' } as unknown as Parameters<typeof treeData>[0];
+    expect((treeData(balance, () => '', { language: 'en-US' }) as { period: { text: string } }).period.text).toBe(
+      'As at 31/12/2026',
+    );
+    expect((treeData(balance, () => '', { language: 'vi-VN' }) as { period: { text: string } }).period.text).toBe(
+      'Tại ngày 31/12/2026',
+    );
+    expect((treeData(balance, () => '') as { period: { text: string } }).period.text).toBe('Tại ngày 31/12/2026');
+  });
+
   describe('the shipped statements', () => {
     let root = '';
     beforeAll(async () => {

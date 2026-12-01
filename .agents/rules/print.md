@@ -129,7 +129,11 @@ này; khoá không có bản dịch thì in chính khoá.
 (`paymentEntry.payment`), B01-DN, B02-DN, B03-DN gián tiếp và trực tiếp (`tt99.*`): các mẫu có số hiệu theo Thông tư 99/2025/TT-BTC.
 Hai script dựng chúng bằng chữ Việt, không có `{t()}`, nên ngôn ngữ in không đổi gì ở đó. Theo ngôn ngữ in: Phiếu kế toán, hai
 hoá đơn nội bộ (bán, mua), ba báo cáo theo cây tài khoản, hai mẫu của nhắc nợ và mọi mẫu in chuẩn của các loại chứng từ kế toán khác.
-Hàng báo cáo (`rowLabel`) và cột kỳ do trang báo cáo dịch theo ngôn ngữ giao diện, chưa theo ngôn ngữ in.
+Ba báo cáo theo cây tài khoản: `PrintTarget.labels` là hàm theo ngôn ngữ in, trang báo cáo dịch `rowLabel` (hàng không phải tài khoản) và
+`columnLabel` (tên cột kỳ, theo khoá cột) bằng `t(key, { lng })`; câu kỳ ("Tại ngày…", "Từ ngày … đến ngày …") và tên tiền tệ
+lấy ở máy chủ (`treeData`, khoá `print.sheet.periodAsAt/periodRange`). Tên tài khoản là dữ liệu, không dịch. Trình duyệt chỉ tải
+ngôn ngữ đang hiển thị, nên `usePrintLanguageReady` nạp bản dịch của ngôn ngữ in trước khi dựng nhãn (nếu không, `lng: 'zh-CN'` lúc
+giao diện là tiếng Việt rơi về tiếng Việt/Anh). Ba báo cáo TT99 vẫn tiếng Việt cố định.
 
 **Mẫu chuẩn và mẫu riêng.** Cột `seedHash` giữ SHA-256 của tệp app đã cấp lần cuối. Mẫu có `seedKey` mà bản sửa đang dùng còn băm
 đúng `seedHash` là mẫu chuẩn (chưa ai sửa); lệch (đã tải bản sửa lên, hay dùng lại bản sửa cũ) là mẫu của người dùng (`edited`, nhãn

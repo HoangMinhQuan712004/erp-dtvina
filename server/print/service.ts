@@ -1539,6 +1539,7 @@ export class PrintService {
   private async reportData(
     request: { report: string; method?: 'indirect' | 'direct' | undefined; filters: Record<string, unknown> },
     labels: PrintLabels,
+    language?: PrintLanguage,
   ): Promise<{ data: Record<string, unknown>; title: string }> {
     const target = reportTarget(request.report);
     if (!target) throw new PrintError('TARGET_UNKNOWN', `No report ${request.report}.`);
@@ -1575,7 +1576,10 @@ export class PrintService {
         ...treeData(result, (row) =>
           row.kind === 'account'
             ? [row.number, row.name].filter(Boolean).join(' ')
-            : (words[row.label] ?? row.label)),
+            : (words[row.label] ?? row.label), {
+          ...(language ? { language } : {}),
+          columnLabels: labels.columnLabel ?? {},
+        }),
         typeTitle: title,
       },
       title,
@@ -1641,14 +1645,19 @@ export class PrintService {
         }),
       };
     }
-    const { data } = await this.reportData(request, request.options.labels);
+    const first = resolvePrintLanguage(request.options.language, chosen?.defaultPrintLanguage);
+    let { data } = await this.reportData(request, request.options.labels, first);
     chosen ??= this.pick(templates, data);
     if (!chosen) throw new PrintError('TEMPLATE_NOT_FOUND', 'This report has no print template.');
+    const language = resolvePrintLanguage(request.options.language, chosen.defaultPrintLanguage);
+    // The template was picked from the figures; when its own default language differs, the words of the figures follow it.
+    if (language !== first)
+      data = (await this.reportData(request, request.options.labels, language)).data;
     const rendered = await this.render(
       chosen,
       { ...data, ...(await this.common(actor, request.options.letterhead)) },
       request.options.output,
-      resolvePrintLanguage(request.options.language, chosen.defaultPrintLanguage),
+      language,
     );
     await this.deps.audit()?.recordStandalone({
       category: 'export',

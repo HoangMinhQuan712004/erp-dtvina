@@ -2,6 +2,8 @@ import { TT99_TEMPLATES } from '../accounting/financial/tt99-templates.js';
 import type { TemplateResult } from '../accounting/financial/engine.js';
 import type { StatementResult } from '../accounting/financial/statements.js';
 import type { TagInfo } from './dto.js';
+import type { PrintLanguage } from './language.js';
+import { sheetWord } from './sheet-words.js';
 import { dateParts, numberText, statementText } from './format.js';
 
 /**
@@ -137,18 +139,32 @@ function periodOf(
   columns: readonly ColumnLike[],
   asAt: boolean,
   titles?: { readonly cur: string; readonly prev: string },
+  language?: PrintLanguage,
+  columnLabels?: Readonly<Record<string, string>>,
 ) {
   const first = columns[0];
   const second = columns[1];
   const start = dateParts(first?.from)?.text ?? '';
   const end = dateParts(first?.to)?.text ?? '';
   return {
-    curLabel: titles?.cur ?? readableLabel(first?.label ?? ''),
-    prevLabel: second ? (titles?.prev ?? readableLabel(second.label)) : '',
+    curLabel:
+      titles?.cur ??
+      (first && columnLabels?.[first.key]) ??
+      readableLabel(first?.label ?? ''),
+    prevLabel: second
+      ? (titles?.prev ??
+        columnLabels?.[second.key] ??
+        readableLabel(second.label))
+      : '',
     startText: asAt ? end : start,
     endText: end,
     // "Tại ngày" for a statement of a day (the balance sheet), "Từ ngày … đến ngày …" for one of a period.
-    text: asAt ? `Tại ngày ${end}` : `Từ ngày ${start} đến ngày ${end}`,
+    // A tree statement writes it in the language of the print; the Thông tư 99 forms stay Vietnamese (no `language`).
+    text: asAt
+      ? sheetWord(language ?? 'vi-VN', 'periodAsAt').replace('{date}', end)
+      : sheetWord(language ?? 'vi-VN', 'periodRange')
+          .replace('{from}', start)
+          .replace('{to}', end),
   };
 }
 
@@ -185,15 +201,28 @@ export function tt99Data(
 export function treeData(
   result: StatementResult,
   labelOf: (row: StatementResult['rows'][number]) => string,
+  /** The language of the print, and the names of the period columns the browser wrote in it (`columnLabel`, by column key). */
+  options: {
+    readonly language?: PrintLanguage;
+    readonly columnLabels?: Readonly<Record<string, string>>;
+  } = {},
 ): Record<string, unknown> {
   const columns = result.columns.slice(0, TREE_COLUMNS);
   const data: Record<string, unknown> = {
-    period: periodOf(result.columns, result.report === 'balanceSheet'),
+    period: periodOf(
+      result.columns,
+      result.report === 'balanceSheet',
+      undefined,
+      options.language,
+      options.columnLabels,
+    ),
     currency: result.currency,
-    currencyName: result.currency === 'VND' ? 'Đồng' : result.currency,
+    // The word "Đồng" is Vietnamese; a print in another language names the currency by its code.
+    currencyName:
+      result.currency === 'VND' && (options.language ?? 'vi-VN') === 'vi-VN' ? 'Đồng' : result.currency,
   };
   data.cols = Object.fromEntries(
-    columns.map((column, at) => [`c${at + 1}`, readableLabel(column.label)]),
+    columns.map((column, at) => [`c${at + 1}`, options.columnLabels?.[column.key] ?? readableLabel(column.label)]),
   );
   data.rows = result.rows.map((row) => {
     const label = labelOf(row);
