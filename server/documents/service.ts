@@ -28,7 +28,7 @@ import {
   type OrgSnapshot,
 } from '../organization/tree.js';
 import type { NumberingService } from '../numbering/service.js';
-import { readNaming, type DocumentNaming } from './naming.js';
+import { namingReader, readNaming, type DocumentNaming } from './naming.js';
 import type { ProcessEngine } from '../process/engine.js';
 import type { UserDirectory } from '../users/directory.js';
 import { DocumentProcess, type PreparedLines } from '../process/documents.js';
@@ -2835,7 +2835,13 @@ export class DocumentService {
       ? await readNaming(this.database.connection())
       : undefined;
     const keyed =
-      naming && namingSettings ? naming.key(values, namingSettings) : null;
+      naming && namingSettings
+        ? await naming.key(
+            values,
+            namingSettings,
+            namingReader(this.database.connection()),
+          )
+        : null;
     const typed = amended
       ? amended.number
       : keyed !== null
@@ -3383,8 +3389,13 @@ export class DocumentService {
         let renamed: string | undefined;
         if (type.kind === 'catalog' && type.naming) {
           const settings = await readNaming(tx);
-          const was = type.naming.key(before, settings);
-          const next = type.naming.key({ ...before, ...values }, settings);
+          const reader = namingReader(tx);
+          const was = await type.naming.key(before, settings, reader);
+          const next = await type.naming.key(
+            { ...before, ...values },
+            settings,
+            reader,
+          );
           if (
             was !== null &&
             was === before.code &&

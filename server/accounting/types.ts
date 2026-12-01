@@ -1,5 +1,5 @@
 import { catalog, choice, field, link, treeOf } from '../catalogs/types.js';
-import { namedByNumberAndName } from '../documents/naming.js';
+import { bankAccountNaming, namedByNumberAndName } from '../documents/naming.js';
 import type { DocumentType } from '../documents/registry.js';
 import { defineDocumentType } from '../documents/registry.js';
 import type { DocumentTone } from '../documents/tone.js';
@@ -367,7 +367,8 @@ const bankAccount = catalog(
   'bankAccount',
   'bankAccounts',
   ACCOUNTING_SUBSYSTEM,
-  'TKNH',
+  // Named `account_name - bank` (bank_account.py:53), so the series issues nothing.
+  null,
   {
     bank: link('bank', { required: true }),
     companyAccount: link('account', {
@@ -414,6 +415,9 @@ const bankAccount = catalog(
     accountSubtype: link('bankAccountSubtype', { key: 'accountSubtype' }),
     statementPassword: field('statementPassword', { type: 'string', maxLength: 140 }),
   },
+  undefined,
+  undefined,
+  bankAccountNaming,
 );
 
 export const CHARGE_TYPES = [

@@ -23,6 +23,32 @@ export const DEFAULT_NAMING: NamingSettings = {
   itemNamingBy: 'code',
 };
 
+/** What a key may read besides the values of the record: the code of a record by the table and id (a link's target). */
+export interface NamingReader {
+  readonly codeOf: (collection: string, id: string) => Promise<string | null>;
+  /** The number of a document by the table and id (asset maintenance is named by the asset card it keeps). */
+  readonly numberOf: (collection: string, id: string) => Promise<string | null>;
+}
+
+export const namingReader = (connection: DatabaseConnection): NamingReader => ({
+  codeOf: async (collection, id) => {
+    const row = await connection.query
+      .selectFrom(collection)
+      .select(['code'])
+      .where('id', '=', id)
+      .executeTakeFirst<{ code: string | null }>();
+    return row?.code ?? null;
+  },
+  numberOf: async (collection, id) => {
+    const row = await connection.query
+      .selectFrom(collection)
+      .select(['number'])
+      .where('id', '=', id)
+      .executeTakeFirst<{ number: string | null }>();
+    return row?.number ?? null;
+  },
+});
+
 export interface DocumentNaming {
   /**
    * The record's name as its fields give it, or `null` when the series numbers it. A record whose key is taken is refused
@@ -31,7 +57,9 @@ export interface DocumentNaming {
   readonly key: (
     values: Readonly<Record<string, unknown>>,
     settings: NamingSettings,
-  ) => string | null;
+    /** Reads the code of a record another catalog names, for a key made of a linked record (`account_name - bank`). */
+    reader: NamingReader,
+  ) => string | null | Promise<string | null>;
   readonly onTaken?: 'refuse' | 'suffix';
   /** The code is typed by hand and required (Item Code naming): `item.py:185-186`, `item_code` is mandatory. */
   readonly typed?: (settings: NamingSettings) => boolean;
@@ -63,17 +91,32 @@ export const namedByNumberAndName = (numberField: string): DocumentNaming => ({
   onTaken: 'refuse',
 });
 
+/**
+ * Bank Account (`bank_account.py:53`, `autoname`): `account_name - bank`. The bank is a record of the Bank catalog, whose code is its
+ * name; a bank account with no bank (the form requires one) is named by its account name alone.
+ */
+export const bankAccountNaming: DocumentNaming = {
+  key: async (values, _settings, reader) => {
+    const name = text(values.name);
+    if (!name) return null;
+    const bankId = text(values.bank);
+    const bank = bankId ? await reader.codeOf('banks', bankId) : null;
+    return bank ? `${name} - ${bank}` : name;
+  },
+  onTaken: 'refuse',
+};
+
 /** Customer: by its name when `cust_master_name` is Customer Name, a taken name gets ` - N`; else the series. */
 export const customerNaming: DocumentNaming = {
-  key: (values, settings) =>
-    settings.custMasterName === 'name' ? namedByName.key(values, settings) : null,
+  key: (values, settings, reader) =>
+    settings.custMasterName === 'name' ? namedByName.key(values, settings, reader) : null,
   onTaken: 'suffix',
 };
 
 /** Supplier: by its name when `supp_master_name` is Supplier Name (a taken name is refused); else the series. */
 export const supplierNaming: DocumentNaming = {
-  key: (values, settings) =>
-    settings.suppMasterName === 'name' ? namedByName.key(values, settings) : null,
+  key: (values, settings, reader) =>
+    settings.suppMasterName === 'name' ? namedByName.key(values, settings, reader) : null,
   onTaken: 'refuse',
 };
 
