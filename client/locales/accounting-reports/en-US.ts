@@ -391,6 +391,7 @@ export const messages = {
     failedTitle: 'The report did not run',
     failed: 'Something went wrong running the report. Try again.',
     network: 'Could not reach the server. Your filters are kept; try again.',
+    retry: 'Try again',
   },
   empty: {
     title: 'No entries in this range',

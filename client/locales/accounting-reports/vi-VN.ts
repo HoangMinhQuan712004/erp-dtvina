@@ -393,6 +393,7 @@ export const messages = {
     failedTitle: 'Không chạy được báo cáo',
     failed: 'Có lỗi khi chạy báo cáo. Hãy thử lại.',
     network: 'Không kết nối được tới máy chủ. Các bộ lọc của bạn vẫn còn, hãy thử lại.',
+    retry: 'Thử lại',
   },
   empty: {
     title: 'Không có bút toán trong khoảng này',

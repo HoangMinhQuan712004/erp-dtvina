@@ -386,6 +386,7 @@ export const messages = {
     failedTitle: '报表未能运行',
     failed: '运行报表时出错，请重试。',
     network: '无法连接服务器。您的筛选条件已保留，请重试。',
+    retry: '重试',
   },
   empty: {
     title: '此范围内没有分录',
