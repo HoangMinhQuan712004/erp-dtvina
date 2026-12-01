@@ -402,7 +402,7 @@ function requestOf(row: AutoEmailReportView, today: string): ReportExportRequest
     report: row.report as ReportKey,
     filters: filtersFor(row, today),
     format: row.format === 'pdf' ? 'pdf' : 'xlsx',
-  } as ReportExportRequest;
+  };
 }
 
 export interface AutoEmailCaller {
@@ -808,7 +808,7 @@ export class AutoEmailReportService {
         yield* rows;
       },
     };
-    const base = origin.title.replace(/ /gu, '-').replace(/[\\/\u0000-\u001f]/gu, '-');
+    const base = origin.title.replace(/ /gu, '-').replace(/[\\/\p{Cc}]/gu, '-');
     const tick = async () => undefined;
     if (row.format === 'csv') {
       let out = '';
@@ -893,7 +893,7 @@ export class AutoEmailReportService {
     return {
       ref: {
         filename: file.fileName,
-        contentType: file.contentType.split(';')[0]!,
+        contentType: file.contentType.split(';')[0],
         size: file.bytes.byteLength,
         file: { key },
       },

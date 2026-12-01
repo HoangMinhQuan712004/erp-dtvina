@@ -113,7 +113,7 @@ export default function AccountingAutoEmailPage(): ReactElement {
       });
       await saveStream(
         stream,
-        `${row.name}.${row.format === 'csv' ? 'csv' : row.format === 'html' ? 'html' : 'xlsx'}`,
+        `${row.name}.${row.format === 'csv' || row.format === 'html' || row.format === 'pdf' ? row.format : 'xlsx'}`,
       );
     } catch {
       toaster.show({ type: 'error', title: t('accounting.autoEmail.failed') });
@@ -222,6 +222,7 @@ export default function AccountingAutoEmailPage(): ReactElement {
                   variant='secondary'
                   size='sm'
                   disabled={busyId === row.id}
+                  data-slot='auto-email-download'
                   className='pointer-coarse:min-h-11'
                   onClick={() => void download(row)}
                 >

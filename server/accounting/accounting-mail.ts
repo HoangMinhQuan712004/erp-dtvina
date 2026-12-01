@@ -272,7 +272,7 @@ export class AccountingMailer {
             ...(input.attachments?.length ? { attachments: input.attachments } : {}),
           },
         },
-      } as never);
+      });
       queued.push(address);
     }
     return { queued };
