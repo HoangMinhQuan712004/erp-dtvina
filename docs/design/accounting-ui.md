@@ -320,7 +320,7 @@ Bốn nhóm, đủ 19 ô giai đoạn 1 của Accounts Settings (kể cả `enab
   quá hạn; khi bật, dải phụ "Vai trò được bỏ qua chặn nợ quá hạn".
 - **Sổ và báo cáo** (tím): bốn công tắc; **khoảng tuổi nợ** vẽ thành các ô số nhỏ (30, 60, 90, 120) cộng nút "+ Mốc", dưới
   là các chip xem trước khoảng "0 đến 30", "31 đến 60", … "trên 120 ngày" màu từ xanh lá tới hồng (bảng màu biểu đồ, theo
-  tuổi); lưu vẫn là chuỗi "30, 60, 90, 120"; mốc không tăng dần thì ô sai viền đỏ và câu lỗi dưới dòng. Hai ô độ dài ghi chú
+  tuổi); lưu vẫn là chuỗi "30, 60, 90, 120"; ô để trống hay không phải số nguyên thì viền đỏ và có câu lỗi dưới dòng; thứ tự mốc không bị kiểm (ERPNext không kiểm, `accounts_receivable.py:65`). Hai ô độ dài ghi chú
   là ô số hẹp có đơn vị "ký tự" trong ô, gợi ý "0 là không giới hạn".
 
 #### Tab Sơ đồ tài khoản
@@ -462,7 +462,7 @@ Ví dụ: đã đổi tài khoản doanh thu và bật "Ghi tiền trả trướ
    "Bỏ thay đổi", "Ở lại". Bấm "Lưu rồi đi" (1): lưu, sang tab Khoá sổ, thông báo "Đã lưu 4 ô của tab Công ty" có "Hoàn tác"
    (thông báo đi theo sang tab mới, Hoàn tác vẫn dùng được). Lưu bị từ chối thì hộp đóng, ở lại, lỗi hiện như bước 1.
 
-- **Lỗi trình duyệt thấy trước**: những gì trình duyệt tự biết (ví dụ mốc tuổi nợ không tăng dần) báo ngay ở dòng
+- **Lỗi trình duyệt thấy trước**: những gì trình duyệt tự biết (ví dụ một mốc tuổi nợ không phải số nguyên) báo ngay ở dòng
   khi rời ô, và nút Lưu vẫn bấm được: bấm thì cuộn tới lỗi như bước 1 thay vì gửi đi. Không có nút Lưu xám không lý do.
 - **Lối lui**: "Bỏ thay đổi" ở thanh lưu (không hỏi, vì giá trị đã lưu không đổi và Nhật ký vẫn còn); "Ở lại" trong hộp;
   "Hoàn tác" sau khi lưu.
