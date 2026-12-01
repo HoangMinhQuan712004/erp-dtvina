@@ -3340,7 +3340,6 @@ const zhCN: AppResource = {
     journalEntry: {
       title: '记账凭证',
       lines: { accounts: '分录行' },
-      followUps: { postPending: '过账大额凭证' },
       fields: {
         title: '标题',
         voucherType: '凭证类型',
@@ -4582,6 +4581,8 @@ const zhCN: AppResource = {
       submitted: '已提交审批。',
       confirmed: '已确认。',
       withdrawn: '已撤回。',
+      queued: '已排队，由后台任务处理。',
+      queuedHint: '超过 100 行。完成或失败都会在收件箱通知您。',
       failed: '操作未成功，请重试。',
     },
     delegation: {

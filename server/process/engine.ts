@@ -42,6 +42,7 @@ import {
 } from './lifecycle.js';
 import { ProcessEffectRuns } from './effect-runs.js';
 import { ProcessParameters } from './parameters.js';
+import { insideQueuedStep } from './queued-step.js';
 import type { PostingGate } from './posting.js';
 import type { WorkGate } from './work.js';
 import {
@@ -598,6 +599,17 @@ export class ProcessEngine {
         type,
         record.paramVersionId,
       ),
+      queued: insideQueuedStep(),
+      lineCount: async (key) => {
+        const line = type.lines.find((item) => item.key === key);
+        if (!line) return 0;
+        const rows = await connection.query
+          .selectFrom(line.collection)
+          .select(['id'])
+          .where('documentId', '=', String(record.id))
+          .execute<{ id: string }>();
+        return rows.length;
+      },
       below: async () => {
         const rows = await connection.query
           .selectFrom('docLinks')

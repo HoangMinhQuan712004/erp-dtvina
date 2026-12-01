@@ -97,6 +97,20 @@ const zhCN: AppServerResource = {
       },
     },
   },
+  // 超过 100 行的凭证在后台提交和取消 (server/documents/submission-queue.ts)。
+  submissionQueue: {
+    actions: { submit: '提交', cancel: '取消' },
+    notices: {
+      finished: {
+        title: '{{action}}完成：{{type}} {{number}}',
+        body: '{{type}} {{number}} 已成功{{action}}。',
+      },
+      failed: {
+        title: '{{action}}失败：{{type}} {{number}}',
+        body: '{{type}} {{number}} {{action}}失败：{{reason}}',
+      },
+    },
+  },
   excel: {
     values: { yes: '是', no: '否' },
     status: {

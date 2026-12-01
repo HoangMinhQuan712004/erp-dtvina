@@ -119,6 +119,10 @@ export interface ProcessRuleContext {
   readonly record: Readonly<Record<string, unknown>>;
   readonly actor: { readonly id: string; readonly system?: boolean };
   readonly parameters: Readonly<Record<string, number | boolean>>;
+  /** How many lines of the document's table `key` it has, read through the transition's own transaction. */
+  lineCount(key: string): Promise<number>;
+  /** The step runs in the submission queue's job (`server/process/queued-step.ts`), not in the person's click. */
+  readonly queued: boolean;
   /** The documents created from it, any status, read through the transition's own transaction. */
   below(): Promise<
     readonly {

@@ -97,6 +97,20 @@ const viVN: AppServerResource = {
       },
     },
   },
+  // Duyệt và huỷ phiếu hơn 100 dòng chạy nền (server/documents/submission-queue.ts).
+  submissionQueue: {
+    actions: { submit: 'Duyệt', cancel: 'Huỷ' },
+    notices: {
+      finished: {
+        title: '{{action}} xong: {{type}} {{number}}',
+        body: '{{action}} thành công {{type}} {{number}}.',
+      },
+      failed: {
+        title: '{{action}} lỗi: {{type}} {{number}}',
+        body: '{{action}} {{type}} {{number}} không được: {{reason}}',
+      },
+    },
+  },
   excel: {
     values: { yes: 'Có', no: 'Không' },
     status: {

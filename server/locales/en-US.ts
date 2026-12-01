@@ -103,6 +103,20 @@ const enUS = {
       },
     },
   },
+  // The submit and cancel of an entry of more than 100 lines, run in the background (server/documents/submission-queue.ts).
+  submissionQueue: {
+    actions: { submit: 'Submit', cancel: 'Cancel' },
+    notices: {
+      finished: {
+        title: '{{action}} done: {{type}} {{number}}',
+        body: '{{action}} completed successfully on {{type}} {{number}}.',
+      },
+      failed: {
+        title: '{{action}} failed: {{type}} {{number}}',
+        body: '{{action}} failed on {{type}} {{number}}: {{reason}}',
+      },
+    },
+  },
   // Excel import and export (server/excel/): words in files and the Inbox notices; never a value of the file.
   excel: {
     values: { yes: 'Yes', no: 'No' },

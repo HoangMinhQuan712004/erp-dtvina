@@ -113,16 +113,33 @@ export function ApprovalSubmitActions({
         { path, json },
         (key, signal) =>
           api
-            .request<{ data?: { notices?: StepNotice[] } }>({
+            .request<{
+              data?: { notices?: StepNotice[]; queued?: { id: string } };
+            }>({
               path,
               method: 'POST',
               json,
               headers: { 'Idempotency-Key': key },
               signal,
             })
-            .then((answer) => answer.data?.notices ?? []),
+            .then((answer) => ({
+              notices: answer.data?.notices ?? [],
+              queued: Boolean(answer.data?.queued),
+            })),
       );
       if (!sent) return;
+      // A document of more than 100 lines is submitted by a background job (`queue_submission`): the person is told now that it is queued,
+      // and in the Inbox when it ends, by a success or by the reason it failed.
+      if (sent.queued) {
+        toaster.show({
+          type: 'info',
+          title: t('approval.submit.queued'),
+          description: t('approval.submit.queuedHint'),
+        });
+        process.reload();
+        onChanged?.();
+        return;
+      }
       toaster.show({
         type: 'success',
         title: t(
@@ -134,7 +151,7 @@ export function ApprovalSubmitActions({
         ),
       });
       // A budget set to `Warn` lets the step through and tells the person who pressed it, once (ERPNext's msgprint); nothing is kept.
-      for (const [index, notice] of sent.entries()) {
+      for (const [index, notice] of sent.notices.entries()) {
         const found = notice.kind === 'budget' ? excessOf(notice.data) : undefined;
         if (found)
           toaster.show({

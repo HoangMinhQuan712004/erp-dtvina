@@ -9,10 +9,10 @@ import {
 } from '@nocobase/app-plugin-authentication/testing';
 import type { Application } from '@nocobase/app-server/application';
 import { databaseManagerToken, type DatabaseConnection } from '@nocobase/db';
-import { expect } from 'vitest';
+import { notificationServiceToken } from '@nocobase/app-plugin-notification/server';
+import { expect, vi } from 'vitest';
 
 import { journalReferencesToken } from '../../server/accounting/journal-references.js';
-import { postingServiceToken } from '../../server/accounting/posting.js';
 import { accountingServiceToken } from '../../server/accounting/service.js';
 import { moneyInWords } from '../../server/accounting/money-words.js';
 import { createStandaloneServer } from '../../server/standalone.js';
@@ -26,6 +26,7 @@ const test = createAppTest({
   config: {
     app: { publicOrigin: 'http://localhost' },
     auth: { secret: 'test-auth-secret-at-least-32-characters' },
+    notification: { channels: { inbox: { type: 'in-app' } } },
   },
 });
 const FIXTURES = path.resolve(
@@ -926,66 +927,98 @@ test('the reversal draft is read and saved nothing; the saved form is the entry\
   ).toBe('ACCOUNTING_JE_REVERSAL_EXISTS');
 });
 
-test('an entry of more than 100 lines waits as pending and the background follow-up posts it once', async ({
+test('an entry of more than 100 lines is submitted and cancelled by the submission queue, as journal_entry.py:216-234', async ({
   app,
   testApp,
 }) => {
   const w = await world(app, testApp);
-  const lines: Entry[] = [
-    ...Array.from({ length: 100 }, () => ({
-      account: w.acc['111'],
-      debit: 1,
-    })),
-    { account: w.acc['51'], credit: 100 },
-  ];
-  expect(lines).toHaveLength(101);
-  const made = await make(w, lines);
-  expect(made.status).toBe(201);
-  const id = made.body.data!.id;
-  expect((await step(w, id, 'submit')).status).toBe(200);
-  const state = async () => (await header(app, id)).postingStatus;
-  const settled = await eventually(state, (value) => value === 'posted');
-  expect(settled).toBe('posted');
-  expect(await ledgerOf(app, id)).toHaveLength(101);
-  // Run again, even at once: it writes nothing more.
-  const posting = app.container.resolve(postingServiceToken);
-  await Promise.all([
-    connectionOf(app).transaction((tx) =>
-      posting.postPending(tx, { type: 'journalEntry', id, actorId: null }),
-    ),
-    connectionOf(app).transaction((tx) =>
-      posting.postPending(tx, { type: 'journalEntry', id, actorId: null }),
-    ),
-  ]);
-  expect(await ledgerOf(app, id)).toHaveLength(101);
-  // Cancelling reverses it in one step.
-  expect((await step(w, id, 'cancel', { reason: 'x' })).status).toBe(200);
-  expect(await ledgerOf(app, id)).toHaveLength(202);
-});
+  const notifications = app.container.resolve(notificationServiceToken);
+  const sent = vi.spyOn(notifications, 'send');
+  try {
+    const lines: Entry[] = [
+      ...Array.from({ length: 100 }, () => ({
+        account: w.acc['111'],
+        debit: 1,
+      })),
+      { account: w.acc['51'], credit: 100 },
+    ];
+    expect(lines).toHaveLength(101);
+    const made = await make(w, lines);
+    expect(made.status).toBe(201);
+    const id = made.body.data!.id;
+    // Duyệt answers 202 at once: the document is still a draft until the job has run.
+    const queued = await step(w, id, 'submit');
+    expect(queued.status).toBe(202);
+    expect(queued.body.data).toMatchObject({ queued: { status: 'queued', action: 'submit', alreadyQueued: false } });
+    const state = async () => (await header(app, id)).postingStatus;
+    expect(await eventually(state, (value) => value === 'posted')).toBe('posted');
+    expect((await header(app, id)).status).toBe('approved');
+    expect(await ledgerOf(app, id)).toHaveLength(101);
+    // The person who clicked is told, once.
+    const finished = await eventually(
+      async () => sent.mock.calls.filter(([message]) => message.source?.type === 'erp2.submissionQueue.finished'),
+      (calls) => calls.length > 0,
+    );
+    expect(finished).toHaveLength(1);
+    // Cancelling goes to the queue too (:228-234) and reverses it in the job.
+    const cancelled = await step(w, id, 'cancel', { reason: 'x' });
+    expect(cancelled.status).toBe(202);
+    expect(await eventually(state, (value) => value === 'reversed')).toBe('reversed');
+    expect((await header(app, id)).status).toBe('cancelled');
+    expect(await ledgerOf(app, id)).toHaveLength(202);
+  } finally {
+    sent.mockRestore();
+  }
+}, 60_000);
 
-test('an unbalanced entry of more than 100 lines is refused at the step, in the answer of the person who pressed Duyệt', async ({
+test('an unbalanced entry of more than 100 lines is queued on Duyệt; the job checks Debit and Credit and tells the person who pressed it', async ({
   app,
   testApp,
 }) => {
   const w = await world(app, testApp);
-  // The check is the stored totals (journal_entry.py:236 before_submit), made before the posting is queued: nothing waits in the
-  // background to fail with nobody to tell.
-  const lines: Entry[] = [
-    ...Array.from({ length: 100 }, () => ({
-      account: w.acc['111'],
-      debit: 1,
-    })),
-    { account: w.acc['51'], credit: 90 },
-  ];
-  const made = await make(w, lines);
-  expect(made.status).toBe(201);
-  const id = made.body.data!.id;
-  const refused = await step(w, id, 'submit');
-  expect(refused.status).toBe(400);
-  expect(reasonOf(refused)).toBe('ACCOUNTING_JE_UNBALANCED');
-  expect((await header(app, id)).status).toBe('draft');
-  expect(await ledgerOf(app, id)).toHaveLength(0);
-});
+  const notifications = app.container.resolve(notificationServiceToken);
+  const sent = vi.spyOn(notifications, 'send');
+  try {
+    // `before_submit` (journal_entry.py:236) runs in the queue for these entries: the click is not refused, the job is.
+    const lines: Entry[] = [
+      ...Array.from({ length: 100 }, () => ({
+        account: w.acc['111'],
+        debit: 1,
+      })),
+      { account: w.acc['51'], credit: 90 },
+    ];
+    const made = await make(w, lines);
+    expect(made.status).toBe(201);
+    const id = made.body.data!.id;
+    const queued = await step(w, id, 'submit');
+    expect(queued.status).toBe(202);
+    const failed = await eventually(
+      async () => sent.mock.calls.filter(([message]) => message.source?.type === 'erp2.submissionQueue.failed'),
+      (calls) => calls.length > 0,
+    );
+    expect(failed).toHaveLength(1);
+    const message = Object.values(failed[0]![0].messages)[0] as { title: string; body: string; to: string };
+    expect(message.body).toContain('Total Debit must be equal to Total Credit');
+    // The document is as it was, and the request says why.
+    expect((await header(app, id)).status).toBe('draft');
+    expect(await ledgerOf(app, id)).toHaveLength(0);
+    const row = await connectionOf(app)
+      .query.selectFrom('submissionQueues')
+      .select(['status', 'exception', 'enqueuedById'])
+      .where('refId', '=', id)
+      .executeTakeFirstOrThrow<{ status: string; exception: string; enqueuedById: string }>();
+    expect(row.status).toBe('failed');
+    expect(row.exception).toContain('Total Debit must be equal to Total Credit');
+    expect(message.to).toBe(row.enqueuedById);
+    // An entry of 100 lines or fewer is still refused at the click.
+    const small = await make(w, [{ account: w.acc['111'], debit: 5 }, { account: w.acc['51'], credit: 4 }]);
+    const refused = await step(w, small.body.data!.id, 'submit');
+    expect(refused.status).toBe(400);
+    expect(reasonOf(refused)).toBe('ACCOUNTING_JE_UNBALANCED');
+  } finally {
+    sent.mockRestore();
+  }
+}, 60_000);
 
 test('the routes need a signed-in person with the right to the entry', async ({
   app,
@@ -1113,6 +1146,8 @@ test('the screen reads the posted entries with their names, the reversal link an
     `/accounting/journalEntries/${reversal}/reversal`,
   );
   expect(back.body.data).toMatchObject({ reversalOf: { id } });
+  // A draft cannot be cancelled (document.py:1809): the reversal is approved first.
+  expect((await step(w, reversal, 'submit')).status).toBe(200);
   expect((await step(w, reversal, 'cancel', { reason: 'x' })).status).toBe(200);
   expect(
     (await call(w.admin, `/accounting/journalEntries/${id}/reversal`)).body
@@ -1137,8 +1172,6 @@ test('the fill-the-table read: the outstanding invoices of a write-off entry', a
   testApp,
   request,
 }) => {
-  // A draft cannot be cancelled (document.py:1809): the reversal is approved first.
-  expect((await step(w, reversal, 'submit')).status).toBe(200);
   const w = await world(app, testApp);
   const anonymous = await request(
     '/accounting/journalEntries/outstandingInvoices?basedOn=receivable',

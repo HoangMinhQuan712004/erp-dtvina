@@ -27,6 +27,7 @@ import {
 } from '../shared/operation-receipt.js';
 import { recordCommentServiceToken } from '../record-page/comments.js';
 import { DOCUMENT_FIELD_TYPES } from '../documents/registry.js';
+import { submissionQueueServiceToken } from '../documents/submission-queue.js';
 import { DOCUMENT_TONES } from '../documents/tone.js';
 import { fieldLocation } from '../documents/values.js';
 import { accountingStatus } from '../accounting/errors.js';
@@ -818,6 +819,16 @@ export const documentRoutes: AppApiRouteContribution<Application> =
         operationId: 'cancelDocument',
         responses: {
           '204': emptyResponse('Cancelled.'),
+          '202': dataResponse(
+            z.object({
+              queued: z.object({
+                id: z.string(),
+                status: z.enum(['queued', 'finished', 'failed']),
+                action: z.enum(['submit', 'cancel']),
+                alreadyQueued: z.boolean(),
+              }),
+            }),
+          ),
           ...conflict,
           ...errors,
         },
@@ -828,10 +839,21 @@ export const documentRoutes: AppApiRouteContribution<Application> =
         const { type, id } = context.req.valid('param');
         const { reason } = context.req.valid('json');
         const { caller, receipt } = keyed(context);
-        await translate(() =>
-          documents().cancel(caller, type, id, reason ?? '', receipt),
+        // More than 100 lines on a type that queues: the cancel goes to the submission queue (`journal_entry.py:228-234`).
+        const queue = app.container.has(submissionQueueServiceToken)
+          ? app.container.resolve(submissionQueueServiceToken)
+          : undefined;
+        const fired = await translate(() =>
+          queue
+            ? queue.fire(caller, type, id, 'cancel', { reason: reason ?? '' }, () =>
+                documents().cancel(caller, type, id, reason ?? '', receipt),
+              )
+            : documents()
+                .cancel(caller, type, id, reason ?? '', receipt)
+                .then((done) => ({ done })),
         );
         markReplayed(context, receipt);
+        if ('queued' in fired) return context.json({ data: { queued: fired.queued } }, 202);
         return context.body(null, 204);
       },
     );
@@ -1044,7 +1066,7 @@ export const documentRoutes: AppApiRouteContribution<Application> =
         tags: ['Documents'],
         summary: 'Fire a step of a document',
         description:
-          "submit (Gửi duyệt) and withdraw (Rút lại) need the submit action, cancel the cancel action and a reason, pause, resume and close the actions of those names on a type with an execution part; close needs a reason. The system's steps answer 400 `INVALID_STEP`; a step the status does not allow too; a rule of the type or a document below answers 400 with its reason; a stale `expectVersion` 409." +
+          "submit (Gửi duyệt) and withdraw (Rút lại) need the submit action, cancel the cancel action and a reason, pause, resume and close the actions of those names on a type with an execution part; close needs a reason. The system's steps answer 400 `INVALID_STEP`; a step the status does not allow too; a rule of the type or a document below answers 400 with its reason; a stale `expectVersion` 409. The submit and the cancel of a journal entry of more than 100 lines answer 202 `{ queued }`: the step is fired by a background job as the caller, and the caller gets an Inbox notice when it ends." +
           RECEIPT_NOTE,
         operationId: 'fireDocumentTransition',
         responses: {
@@ -1060,6 +1082,16 @@ export const documentRoutes: AppApiRouteContribution<Application> =
               ),
             }),
           ),
+          '202': dataResponse(
+            z.object({
+              queued: z.object({
+                id: z.string(),
+                status: z.enum(['queued', 'finished', 'failed']),
+                action: z.enum(['submit', 'cancel']),
+                alreadyQueued: z.boolean(),
+              }),
+            }),
+          ),
           ...conflict,
           ...errors,
         },
@@ -1071,13 +1103,25 @@ export const documentRoutes: AppApiRouteContribution<Application> =
         const input = context.req.valid('json');
         const { caller, receipt } = keyed(context);
         // What the step says and does not keep (a budget set to `Warn`, as ERPNext's msgprint) goes back in this answer only.
-        const { result: step, notices } = await translate(() =>
+        // An entry of more than 100 lines is submitted and cancelled in the background (`queue_submission`): the answer is 202 and the
+        // person is told how it ended (`server/documents/submission-queue.ts`).
+        const queue = app.container.has(submissionQueueServiceToken)
+          ? app.container.resolve(submissionQueueServiceToken)
+          : undefined;
+        const { result: fired, notices } = await translate(() =>
           collectStepNotices(() =>
-            documents().transition(caller, type, id, transition, input, receipt),
+            queue
+              ? queue.fire(caller, type, id, transition, input, () =>
+                  documents().transition(caller, type, id, transition, input, receipt),
+                )
+              : documents()
+                  .transition(caller, type, id, transition, input, receipt)
+                  .then((done) => ({ done })),
           ),
         );
         markReplayed(context, receipt);
-        return context.json({ data: { ...step, notices } });
+        if ('queued' in fired) return context.json({ data: { queued: fired.queued } }, 202);
+        return context.json({ data: { ...fired.done, notices } });
       },
     );
 

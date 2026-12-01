@@ -805,16 +805,27 @@ function LoadedRecordPage({
         { path, json },
         (key, signal) =>
           api
-            .request({
+            .request<{ data?: { queued?: { id: string } } } | undefined>({
               path,
               method: 'POST',
               json,
               headers: { 'Idempotency-Key': key },
               signal,
             })
-            .then(() => true),
+            .then((answer) => ({ queued: Boolean(answer?.data?.queued) })),
       );
       if (!sent) return;
+      // More than 100 lines: the step is done by a background job and the Inbox tells how it ended (`queue_submission`).
+      if (sent.queued) {
+        toaster.show({
+          type: 'info',
+          title: t('approval.submit.queued'),
+          description: t('approval.submit.queuedHint'),
+        });
+        setStep(null);
+        reload();
+        return;
+      }
       toaster.show({
         type: 'success',
         title: t('recordPage.stepDone', {

@@ -68,5 +68,13 @@ export const JOURNAL_COLLECTION = 'journalEntries';
 export const JOURNAL_LINES = 'accounts';
 export const JOURNAL_LINES_COLLECTION = 'journalEntryAccounts';
 
-/** An entry of more lines than this posts in a background job (journal_entry.py:216, :229). */
+/** An entry of more lines than this is submitted and cancelled in a background job (journal_entry.py:216, :229). */
 export const JOURNAL_INLINE_LINE_LIMIT = 100;
+
+/** The entry's submit and cancel go to the submission queue past the limit (`queue_submission`, `server/documents/submission-queue.ts`). */
+export const JOURNAL_QUEUEABLE = {
+  type: 'journalEntry',
+  lines: JOURNAL_LINES,
+  limit: JOURNAL_INLINE_LINE_LIMIT,
+  path: (id: string): string => `/accounting/journal-entries/${encodeURIComponent(id)}`,
+} as const;

@@ -1,0 +1,534 @@
+import { randomUUID } from 'node:crypto';
+
+import type {
+  NotificationService,
+  NotificationTemplateDefinition,
+} from '@nocobase/app-plugin-notification/server';
+import type { Authorization } from '@nocobase/app-plugin-authorization/server';
+import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+import { createServiceToken, type ServiceToken } from '@nocobase/service-provider';
+
+import type { NotificationSettingsService, ScenarioSpec } from '../notification-settings/service.js';
+import { APP_NAMESPACE } from '../providers/audit.js';
+import { insideQueuedStep, runQueuedStep } from '../process/queued-step.js';
+import { requestTelemetryStore } from '../telemetry/request-store.js';
+import type { DocumentRegistry } from './registry.js';
+import type { DocumentCaller, DocumentService } from './service.js';
+
+/**
+ * Frappe's Submission Queue (`frappe/core/doctype/submission_queue/submission_queue.py`), for the documents ERPNext submits or cancels in
+ * the background (`journal_entry.py:216-234`: `submit` and `cancel` of an entry of more than 100 lines call `queue_submission`).
+ *
+ * - `queue_submission`: a request for a document that already has one `Queued` is not queued again (:169-179); else a row is written, the
+ *   job is enqueued after the row is committed (`after_insert`, `enqueue_after_commit`) and the person is told it is queued.
+ * - `background_submission` (:88-112): the job runs the real `submit` or `cancel` of the document, `before_submit` (Debit equals Credit) and
+ *   `on_submit` included; an error rolls the document back to what it was and the row says `Failed` with the error, else `Finished`.
+ * - `notify` (:114-153): the person who asked is told either way, with a link to the document (or, for a failure, to the queue row).
+ *
+ * The job runs in any process (the jobs service gives each job to one worker), as the person: their identity is kept on the row and their
+ * grants are read again when the job runs.
+ */
+
+export const SUBMISSION_QUEUE_COLLECTION = 'submissionQueues';
+
+/** A type whose submit and cancel go to the queue when it has more lines than `limit` (`len(self.accounts) > 100`). */
+export interface QueueableType {
+  readonly type: string;
+  /** The key of the line table that is counted. */
+  readonly lines: string;
+  readonly limit: number;
+  /** The application route of the document, without the deployment base path, for the notice. */
+  readonly path: (id: string) => string;
+}
+
+export type SubmissionAction = 'submit' | 'cancel';
+export type SubmissionStatus = 'queued' | 'finished' | 'failed';
+
+export interface SubmissionQueueRow {
+  readonly id: string;
+  readonly refType: string;
+  readonly refId: string;
+  readonly refLabel: string | null;
+  readonly action: SubmissionAction;
+  readonly status: SubmissionStatus;
+  readonly enqueuedById: string;
+  readonly exception: string | null;
+  readonly createdAt: string;
+  readonly endedAt: string | null;
+}
+
+/** What `enqueue` answers: the row, and whether it was already there (`queue_submission`'s "already been queued"). */
+export interface QueuedSubmission {
+  readonly id: string;
+  readonly status: SubmissionStatus;
+  readonly action: SubmissionAction;
+  readonly alreadyQueued: boolean;
+}
+
+type Translate = (key: string, variables?: Record<string, string>) => string;
+
+export interface SubmissionNotice {
+  readonly row: SubmissionQueueRow;
+  readonly typeTitle: string;
+  readonly path: string;
+  /** The error a failed one ends with, as the person reads it. */
+  readonly reason: string;
+}
+
+export const SUBMISSION_NOTICE_KINDS = ['finished', 'failed'] as const;
+export type SubmissionNoticeKind = (typeof SUBMISSION_NOTICE_KINDS)[number];
+export const submissionScenarioId = (kind: SubmissionNoticeKind): string =>
+  `erp2.submissionQueue.${kind}`;
+
+interface Variables {
+  readonly action: string;
+  readonly type: string;
+  readonly number: string;
+  readonly reason: string;
+}
+
+const SAMPLE: Variables = {
+  action: 'Submit',
+  type: 'Journal Entry',
+  number: 'PKT-2026-00012',
+  reason: 'Total Debit must be equal to Total Credit. The difference is 1000.',
+};
+
+/** The one renderer of the Inbox message and of the template directory's preview. Pure. */
+export function renderSubmissionNotice(
+  kind: SubmissionNoticeKind,
+  variables: Variables,
+  t: Translate,
+): { title: string; body: string } {
+  const vars = { ...variables } as unknown as Record<string, string>;
+  return {
+    title: t(`submissionQueue.notices.${kind}.title`, vars),
+    body: t(`submissionQueue.notices.${kind}.body`, vars),
+  };
+}
+
+export interface SubmissionNotifierDependencies {
+  readonly notifications: () => NotificationService | undefined;
+  readonly inbox?: string;
+  readonly locale: string;
+  readonly translator: (locale: string) => Promise<Translate>;
+  readonly settings?: () => NotificationSettingsService | undefined;
+}
+
+export class SubmissionNotifier {
+  constructor(private readonly deps: SubmissionNotifierDependencies) {}
+
+  get locale(): string {
+    return this.deps.locale;
+  }
+
+  async translator(locale = this.deps.locale): Promise<Translate> {
+    const base = await this.deps.translator(locale);
+    const settings = this.deps.settings?.();
+    return settings ? settings.translator(base, locale) : base;
+  }
+
+  /** One Inbox message per finished request; its id is the idempotency key, so a retried job sends it once. */
+  async send(notice: SubmissionNotice): Promise<void> {
+    const service = this.deps.notifications();
+    const inbox = this.deps.inbox;
+    if (!service || !inbox) return;
+    const kind: SubmissionNoticeKind =
+      notice.row.status === 'failed' ? 'failed' : 'finished';
+    const settings = this.deps.settings?.();
+    if (settings && !(await settings.gate(submissionScenarioId(kind))).inbox)
+      return;
+    const t = await this.translator();
+    const content = renderSubmissionNotice(
+      kind,
+      {
+        action: t(`submissionQueue.actions.${notice.row.action}`),
+        type: notice.typeTitle,
+        number: notice.row.refLabel ?? notice.row.refId,
+        reason: notice.reason,
+      },
+      t,
+    );
+    await service.send({
+      idempotencyKey: `submission-queue:${notice.row.id}:${kind}`,
+      source: { type: submissionScenarioId(kind), referenceId: notice.row.id },
+      messages: {
+        [inbox]: {
+          to: notice.row.enqueuedById,
+          title: content.title,
+          body: content.body,
+          target: { type: 'route', path: notice.path },
+        },
+      },
+    });
+  }
+}
+
+const text = (key: string, defaultValue: string) => ({
+  ns: APP_NAMESPACE,
+  key,
+  defaultValue,
+});
+
+const SCENARIOS: Record<SubmissionNoticeKind, [string, string]> = {
+  finished: [
+    'Background submit or cancel finished',
+    'A document of more than 100 lines was submitted or cancelled in the background',
+  ],
+  failed: [
+    'Background submit or cancel failed',
+    'A document of more than 100 lines could not be submitted or cancelled in the background',
+  ],
+};
+
+/** The kinds of System settings › Thông báo (notification-settings.md); Inbox only. */
+export function submissionScenarios(): ScenarioSpec[] {
+  return SUBMISSION_NOTICE_KINDS.map((kind) => ({
+    id: submissionScenarioId(kind),
+    group: 'record',
+    category: text('submissionQueue.templates.category', 'Submission queue'),
+    name: text(`submissionQueue.templates.${kind}.name`, SCENARIOS[kind][0]),
+    trigger: text(`submissionQueue.templates.${kind}.trigger`, SCENARIOS[kind][1]),
+    recipients: text('submissionQueue.templates.recipients', 'The person who clicked'),
+    channels: ['inbox'],
+    content: {
+      titleKey: `submissionQueue.notices.${kind}.title`,
+      bodyKey: `submissionQueue.notices.${kind}.body`,
+      variables: (['action', 'type', 'number', 'reason'] as const)
+        .filter((name) => kind === 'failed' || name !== 'reason')
+        .map((name) => ({
+          name,
+          description: text(`submissionQueue.templates.variables.${name}`, name),
+          sample: SAMPLE[name],
+        })),
+      appended: [],
+      sample: (t) => renderSubmissionNotice(kind, SAMPLE, t),
+    },
+  }));
+}
+
+/** The scenarios of the template directory (`.agents/rules/notification-templates.md`), one per notice kind. */
+export function submissionTemplateDefinitions(
+  notifier: SubmissionNotifier,
+  channels: NotificationTemplateDefinition['channels'],
+): NotificationTemplateDefinition[] {
+  return SUBMISSION_NOTICE_KINDS.map((kind) => ({
+    id: submissionScenarioId(kind),
+    contributor: 'erp2',
+    contributorLabel: text('submissionQueue.templates.contributor', 'Submission queue'),
+    category: text('submissionQueue.templates.category', 'Submission queue'),
+    name: text(`submissionQueue.templates.${kind}.name`, SCENARIOS[kind][0]),
+    trigger: text(`submissionQueue.templates.${kind}.trigger`, SCENARIOS[kind][1]),
+    recipients: text('submissionQueue.templates.recipients', 'The person who clicked'),
+    businessRule: text(
+      'submissionQueue.templates.businessRule',
+      'Inbox only. The action, the type and number of the document and, for a failure, the reason; no other value of the document.',
+    ),
+    locales: [notifier.locale],
+    languagePolicy: text(
+      'submissionQueue.templates.languagePolicy',
+      "Written in the application's default language for every recipient.",
+    ),
+    variables: (['action', 'type', 'number', 'reason'] as const)
+      .filter((name) => kind === 'failed' || name !== 'reason')
+      .map((name) => ({
+        name,
+        description: text(`submissionQueue.templates.variables.${name}`, name),
+      })),
+    channels,
+    render: async (locale, example) => {
+      const t = await notifier.translator(locale);
+      const placeholders = Object.fromEntries(
+        Object.keys(SAMPLE).map((name) => [name, `{{${name}}}`]),
+      ) as unknown as Variables;
+      return renderSubmissionNotice(kind, example === 'sample' ? SAMPLE : placeholders, t);
+    },
+  }));
+}
+
+interface StoredIdentity {
+  readonly principal: { readonly type: string; readonly id: string };
+  readonly subjects?: readonly { readonly type: string; readonly id: string }[];
+}
+
+export interface SubmissionQueueDependencies {
+  readonly database: DatabaseManager;
+  readonly registry: () => DocumentRegistry;
+  readonly documents: () => DocumentService;
+  readonly authorization: () => Authorization | undefined;
+  /** Puts the job on the jobs service; run in this process when there is none. Called after the row is committed. */
+  readonly dispatch: (queueId: string) => Promise<void>;
+  readonly notify: (notice: SubmissionNotice) => Promise<void>;
+  readonly translator: (locale: string) => Promise<Translate>;
+  readonly locale: string;
+  readonly logger?: { error: (bindings: object, message: string) => void };
+}
+
+type Row = Record<string, unknown>;
+const str = (value: unknown): string => (typeof value === 'string' ? value : '');
+
+export class SubmissionQueueService {
+  private readonly queueable = new Map<string, QueueableType>();
+
+  constructor(private readonly deps: SubmissionQueueDependencies) {}
+
+  register(type: QueueableType): void {
+    this.queueable.set(type.type, type);
+  }
+
+  private get connection(): DatabaseConnection {
+    return this.deps.database.connection();
+  }
+
+  /** How many lines the document has, for a type that can be queued; undefined for any other. */
+  async lineCount(typeKey: string, id: string): Promise<number | undefined> {
+    const config = this.queueable.get(typeKey);
+    if (!config) return undefined;
+    const type = this.deps.registry().get(typeKey);
+    const line = type?.lines.find((item) => item.key === config.lines);
+    if (!line) return undefined;
+    const rows = await this.connection.query
+      .selectFrom(line.collection)
+      .select(['id'])
+      .where('documentId', '=', id)
+      .execute<{ id: string }>();
+    return rows.length;
+  }
+
+  /**
+   * The step the route fires: queued when it is a submit or a cancel of a queueable type that has more lines than the limit, else
+   * fired now. A queueable type's step that is not queued runs its rules in full, as a step of the job does, so that an entry of
+   * more than 100 lines which cannot be queued (a key narrowed to some functions, a stale page) is refused as any other.
+   */
+  async fire<T>(
+    caller: DocumentCaller,
+    typeKey: string,
+    id: string,
+    transition: string,
+    input: { readonly reason?: string; readonly expectVersion?: number },
+    fireNow: () => Promise<T>,
+  ): Promise<{ queued: QueuedSubmission } | { done: T }> {
+    const queued = await this.enqueue(caller, typeKey, id, transition, input);
+    if (queued) return { queued };
+    return {
+      done: this.queueable.has(typeKey) ? await runQueuedStep(fireNow) : await fireNow(),
+    };
+  }
+
+  /**
+   * `len(self.accounts) > 100`: queues the step instead of firing it when the type is queueable, the step is a submit or a cancel the
+   * person may fire now, and the document has more lines than the limit. Returns nothing when the step is to be fired as usual
+   * (the caller then fires it, so that every refusal keeps its usual answer).
+   */
+  async enqueue(
+    caller: DocumentCaller,
+    typeKey: string,
+    id: string,
+    transition: string,
+    input: { readonly reason?: string; readonly expectVersion?: number },
+  ): Promise<QueuedSubmission | undefined> {
+    const config = this.queueable.get(typeKey);
+    if (!config || (transition !== 'submit' && transition !== 'cancel')) return undefined;
+    if (insideQueuedStep()) return undefined;
+    // A scoped API key narrows every check by functions that cannot be kept for the background run: it fires the step itself.
+    if (caller.authz.identity.keyScope) return undefined;
+    const count = await this.lineCount(typeKey, id);
+    if (count === undefined || count <= config.limit) return undefined;
+    const documents = this.deps.documents();
+    const view = await documents.processView(caller, typeKey, id);
+    const step = view.transitions.find((item) => item.name === transition);
+    // Not offered or not permitted: the step answers with its own reason.
+    if (!step?.permitted) return undefined;
+    if (
+      input.expectVersion !== undefined &&
+      input.expectVersion !== view.version
+    )
+      return undefined;
+    // `queue_submission`: a document with one waiting is not queued again.
+    const existing = await this.connection.query
+      .selectFrom(SUBMISSION_QUEUE_COLLECTION)
+      .select(['id', 'action'])
+      .where('refType', '=', typeKey)
+      .where('refId', '=', id)
+      .where('status', '=', 'queued')
+      .executeTakeFirst<{ id: string; action: SubmissionAction }>();
+    if (existing)
+      return {
+        id: existing.id,
+        status: 'queued',
+        action: existing.action,
+        alreadyQueued: true,
+      };
+    const type = this.deps.registry().get(typeKey);
+    const header = await this.connection.query
+      .selectFrom(type!.collection)
+      .select(['number'])
+      .where('id', '=', id)
+      .executeTakeFirst<{ number: string | null }>();
+    const identity = caller.authz.identity;
+    const stored: StoredIdentity = {
+      principal: { type: identity.principal.type, id: identity.principal.id },
+      ...(identity.subjects
+        ? { subjects: identity.subjects.map((item) => ({ type: item.type, id: item.id })) }
+        : {}),
+    };
+    const queueId = randomUUID();
+    await this.connection.query
+      .insertInto(SUBMISSION_QUEUE_COLLECTION)
+      .values({
+        id: queueId,
+        refType: typeKey,
+        refId: id,
+        refLabel: header?.number ?? null,
+        action: transition,
+        status: 'queued',
+        enqueuedById: caller.userId,
+        identity: JSON.stringify({ ...stored, input }),
+        createdAt: new Date().toISOString(),
+      })
+      .execute();
+    // `enqueue_after_commit`: the row is written before the job can look for it.
+    await this.deps.dispatch(queueId);
+    return { id: queueId, status: 'queued', action: transition, alreadyQueued: false };
+  }
+
+  /** The last request of a document (`get_latest_submissions`): its state and, for a failure, the last line of the error. */
+  async latest(
+    typeKey: string,
+    id: string,
+  ): Promise<
+    | { id: string; action: SubmissionAction; status: SubmissionStatus; error: string | null }
+    | undefined
+  > {
+    const row = await this.connection.query
+      .selectFrom(SUBMISSION_QUEUE_COLLECTION)
+      .select(['id', 'action', 'status', 'exception'])
+      .where('refType', '=', typeKey)
+      .where('refId', '=', id)
+      .orderBy('createdAt', 'desc')
+      .limit(1)
+      .executeTakeFirst<Row>();
+    if (!row) return undefined;
+    return {
+      id: str(row.id),
+      action: str(row.action) as SubmissionAction,
+      status: str(row.status) as SubmissionStatus,
+      error: str(row.exception) || null,
+    };
+  }
+
+  /**
+   * `background_submission`: fires the step as the person who asked. A request that is no longer `queued` (another worker took it, or
+   * a retry of a finished one) does nothing, so running it again is harmless.
+   */
+  async run(queueId: string): Promise<void> {
+    const row = await this.connection.query
+      .selectFrom(SUBMISSION_QUEUE_COLLECTION)
+      .selectAll()
+      .where('id', '=', queueId)
+      .executeTakeFirst<Row>();
+    if (!row || str(row.status) !== 'queued') return;
+    const kept = this.keptOf(row);
+    let failure: string | undefined;
+    try {
+      const authorization = this.deps.authorization();
+      if (!authorization || !kept.identity)
+        throw new Error('The request has no identity to run with.');
+      const userId = str(row.enqueuedById);
+      const caller: DocumentCaller = {
+        authz: authorization.for({
+          principal: { ...kept.identity.principal },
+          ...(kept.identity.subjects ? { subjects: [...kept.identity.subjects] } : {}),
+        }),
+        userId,
+      };
+      await requestTelemetryStore.run(
+        { caller: () => ({ userId }), requestId: randomUUID() },
+        () =>
+          runQueuedStep(() =>
+            this.deps.documents().transition(
+              caller,
+              str(row.refType),
+              str(row.refId),
+              str(row.action),
+              { ...kept.input, requestId: `submission-queue:${queueId}` },
+            ),
+          ),
+      );
+    } catch (error) {
+      // The step ran in its own transaction, which is rolled back: the document is as it was (`frappe.db.rollback()`).
+      failure = error instanceof Error ? error.message : String(error);
+      this.deps.logger?.error({ queueId, error: failure }, 'Queued submission failed');
+    }
+    const endedAt = new Date().toISOString();
+    await this.connection.query
+      .updateTable(SUBMISSION_QUEUE_COLLECTION)
+      .set({
+        status: failure === undefined ? 'finished' : 'failed',
+        exception: failure ?? null,
+        endedAt,
+        identity: null,
+      })
+      .where('id', '=', queueId)
+      .where('status', '=', 'queued')
+      .execute();
+    await this.tell(queueId);
+  }
+
+  private keptOf(row: Row): {
+    identity?: StoredIdentity;
+    input: { reason?: string; expectVersion?: number };
+  } {
+    const raw = row.identity;
+    const value = (typeof raw === 'string' ? JSON.parse(raw) : raw) as
+      | (StoredIdentity & { input?: { reason?: string; expectVersion?: number } })
+      | null;
+    return {
+      ...(value?.principal ? { identity: value } : {}),
+      input: value?.input ?? {},
+    };
+  }
+
+  /** `notify`: the person is told how it ended. The notice is kept out of the outcome: a notice that fails does not undo the step. */
+  private async tell(queueId: string): Promise<void> {
+    try {
+      const row = await this.connection.query
+        .selectFrom(SUBMISSION_QUEUE_COLLECTION)
+        .selectAll()
+        .where('id', '=', queueId)
+        .executeTakeFirst<Row>();
+      if (!row) return;
+      const typeKey = str(row.refType);
+      const config = this.queueable.get(typeKey);
+      const type = this.deps.registry().get(typeKey);
+      const t = await this.deps.translator(this.deps.locale);
+      const translated = type ? t(type.title) : typeKey;
+      const title = type && translated && translated !== type.title ? translated : typeKey;
+      await this.deps.notify({
+        row: {
+          id: str(row.id),
+          refType: typeKey,
+          refId: str(row.refId),
+          refLabel: str(row.refLabel) || null,
+          action: str(row.action) as SubmissionAction,
+          status: str(row.status) as SubmissionStatus,
+          enqueuedById: str(row.enqueuedById),
+          exception: str(row.exception) || null,
+          createdAt: str(row.createdAt),
+          endedAt: str(row.endedAt) || null,
+        },
+        typeTitle: title,
+        path: config ? config.path(str(row.refId)) : '/',
+        reason: str(row.exception),
+      });
+    } catch (error) {
+      this.deps.logger?.error(
+        { queueId, error: error instanceof Error ? error.message : String(error) },
+        'The notice of a queued submission was not sent',
+      );
+    }
+  }
+}
+
+export const submissionQueueServiceToken: ServiceToken<SubmissionQueueService> =
+  createServiceToken<SubmissionQueueService>('erp2/submission-queue-service');

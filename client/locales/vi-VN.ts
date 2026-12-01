@@ -3601,7 +3601,6 @@ const viVN: AppResource = {
     journalEntry: {
       title: 'Phiếu kế toán',
       lines: { accounts: 'Dòng bút toán' },
-      followUps: { postPending: 'Ghi sổ phiếu lớn' },
       fields: {
         title: 'Tiêu đề',
         voucherType: 'Loại phiếu',
@@ -4899,6 +4898,8 @@ const viVN: AppResource = {
       submitted: 'Đã gửi duyệt.',
       confirmed: 'Đã xác nhận.',
       withdrawn: 'Đã rút lại.',
+      queued: 'Đã xếp hàng, việc nền sẽ làm.',
+      queuedHint: 'Phiếu hơn 100 dòng. Xong hay lỗi đều có thông báo trong Hộp thư.',
       failed: 'Chưa thực hiện được. Thử lại.',
     },
     delegation: {

@@ -3614,7 +3614,6 @@ const enUS = {
     journalEntry: {
       title: 'Journal entry',
       lines: { accounts: 'Entries' },
-      followUps: { postPending: 'Post a large entry' },
       fields: {
         title: 'Title',
         voucherType: 'Entry type',
@@ -4926,6 +4925,8 @@ const enUS = {
       submitted: 'Sent for approval.',
       confirmed: 'Confirmed.',
       withdrawn: 'Withdrawn.',
+      queued: 'Queued. A background job does it.',
+      queuedHint: 'More than 100 lines. You get a message in your Inbox when it is done, or why it failed.',
       failed: 'That did not go through. Try again.',
     },
     delegation: {

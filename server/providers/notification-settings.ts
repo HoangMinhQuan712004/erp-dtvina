@@ -23,6 +23,7 @@ import { approvalScenarios, channelsOf } from '../approval/notify.js';
 import { workScenarios } from '../assignment/notify.js';
 import { SETTINGS_SUBSYSTEM } from '../audit/modules.js';
 import { auditServiceToken } from '../audit/service.js';
+import { submissionScenarios } from '../documents/submission-queue.js';
 import { excelScenarios } from '../excel/notify.js';
 import {
   NOTIFICATION_SETTINGS,
@@ -103,6 +104,7 @@ export default class NotificationSettingsProvider extends ServiceProvider<Applic
       mentionScenario(),
       ...todoScenarios(),
       ...excelScenarios(),
+      ...submissionScenarios(),
       ...accountingScenarios(),
     ])
       this.releases.push(settings.register(spec));

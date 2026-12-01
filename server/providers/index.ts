@@ -5,6 +5,7 @@ import AuditProvider from './audit.js';
 import CatalogsProvider from './catalogs.js';
 import DocumentsProvider from './documents.js';
 import ExcelProvider from './excel.js';
+import SubmissionQueueProvider from './submission-queue.js';
 import PrintProvider from './print.js';
 import NotificationManagementProvider from './notification-management.js';
 import NotificationSettingsProvider from './notification-settings.js';
@@ -65,6 +66,8 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   AssignmentProvider,
   RecordPageProvider,
   ExcelProvider,
+  // The submit and cancel of an entry of more than 100 lines, run by a job (`journal_entry.py:216-234`).
+  SubmissionQueueProvider,
   PrintProvider,
   PermissionsProvider,
   UserAdminProvider,

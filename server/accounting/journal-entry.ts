@@ -1,5 +1,4 @@
 import {
-  databaseManagerToken,
   type DatabaseConnection,
   type DatabaseManager,
 } from '@nocobase/db';
@@ -31,7 +30,6 @@ import {
   JOURNAL_WRITE_OFF_BASES,
 } from './journal-types.js';
 import { forgetAdvanceRows } from './payments.js';
-import { postingServiceToken } from './posting.js';
 import { assertNoteWithinOutstanding } from './reconciliation-note.js';
 import { creditCrossing, creditLimitError } from './credit-limit.js';
 import { readCompany } from './company.js';
@@ -85,7 +83,10 @@ const money = (name: string): DocumentFieldDefinition =>
   field(name, { type: 'decimal', digits: [21, 9] });
 
 /** "Before submit" of the entry, from the stored totals (journal_entry.py:236, :548): the reason shows on the disabled button. */
-const submitRule: ProcessRule = ({ record }) => {
+const submitRule: ProcessRule = async ({ record, queued, lineCount }) => {
+  // An entry of more than 100 lines is checked by the job the submit goes to (`before_submit` is in the queue, journal_entry.py:216-240).
+  if (!queued && (await lineCount(JOURNAL_LINES)) > JOURNAL_INLINE_LINE_LIMIT)
+    return true;
   const type = text(record.voucherType);
   const exempt =
     type === 'exchangeGainOrLoss' && flag(record.multiCurrency);
@@ -262,28 +263,8 @@ export function createJournalEntryType(
     ],
     process: {
       rules: { submit: submitRule },
-      // The entry of more than 100 lines waits at "pending" and is posted by this follow-up: after the step has committed, in the
-      // background, as one transaction of its own (accounting.md 3.4). `postPending` posts it once, however often this runs.
-      followUps: [
-        {
-          name: 'postPending',
-          on: 'approved',
-          title: `${T}.followUps.postPending`,
-          retry: { attempts: 5, backoffMs: 5_000, factor: 2 },
-          timeoutMs: 120_000,
-          run: async (context) => {
-            const database = context.resolve(databaseManagerToken);
-            const posting = context.resolve(postingServiceToken);
-            await database.connection().transaction((tx: DatabaseConnection) =>
-              posting.postPending(tx, {
-                type: JOURNAL_TYPE,
-                id: String(context.record.id),
-                actorId: null,
-              }),
-            );
-          },
-        },
-      ],
+      // The entry of more than 100 lines is submitted and cancelled by the submission queue (journal_entry.py:216-234): the whole step,
+      // the rule above and the posting included, runs in a background job, so the entry posts in that step and not in a follow-up.
     },
     afterApproval: afterApprovalOf(JOURNAL_TYPE, AFTER_APPROVAL.journalEntry),
     accounting: {
@@ -297,8 +278,6 @@ export function createJournalEntryType(
       skipBalanceCheck: (record) =>
         text(record.voucherType) === 'exchangeGainOrLoss' &&
         flag(record.multiCurrency),
-      deferred: (_record, counts) =>
-        (counts[JOURNAL_LINES] ?? 0) > JOURNAL_INLINE_LINE_LIMIT,
       build: (context) => buildJournalLines(context, references()),
       // The invoices that took one of its lines as an advance forget it when it is cancelled; a credit or debit note the
       // reconciliation tool made may not pay an invoice more than it owed (two reconciliations of one invoice at once).
