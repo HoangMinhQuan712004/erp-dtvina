@@ -476,9 +476,9 @@ async function main(): Promise<void> {
       seeds.push({
         seedKey: 'dunning.letter',
         targetKey: 'dunning',
-        name: 'Thư nhắc nợ (Dunning Letter)',
+        name: 'Thư nhắc nợ',
         description:
-          'Print format "Dunning Letter" của ERPNext: khách và địa chỉ, loại nhắc nợ, số và ngày, nội dung thư, các khoản quá hạn, bốn tổng và lời kết.',
+          'Mẫu in thư nhắc nợ: khách và địa chỉ, loại nhắc nợ, số và ngày, nội dung thư, các khoản quá hạn, bốn tổng và lời kết.',
         file: letter,
       });
     }
