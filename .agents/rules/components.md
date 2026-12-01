@@ -1602,3 +1602,14 @@ At 390 the journal entry's "Các dòng bút toán" head (title, count, a 14rem t
 ## A group of three small boxes beside a wide one lines up on one row (letter head form, 2026-12-01)
 
 An image field, its alignment (segmented, 2 parts) and its width and height (1 part each) came in the order alignment, image, width, height, so the 4-part row broke after the alignment and image and left width and height alone on the next one, out of line with the alignment above them. Put the wide field first and give it the whole row (`span` 4), then the boxes that belong together fill the next row exactly (2 + 1 + 1). Add up the parts of a group's fields before ordering them.
+
+
+## One "⋯" per page, a checkbox square that stays clear in dark, tabs that say more follow (sotcuoi, 2026-12-01)
+
+Three defects the audit of 2026-12-01 found in the pictures at 390:
+
+1. **A page has one "⋯" named "Thêm thao tác".** A report at 390 had its own menu in the head and a second one on the toolbar row, both with the same name. A narrow `ReportToolbar` has no menu of its own: it hands "Về mặc định" and "Báo cáo đã lưu" to the report's menu (`useReportExport`) through `client/components/accounting-report/toolbar-actions.ts`, and does not draw the reset button on the applied line (three chips and the row stay under 200px). A screen that stands on the toolbar without a report menu (the reconciliation parameters) keeps the toolbar's own "⋯" (`useMenuHost`). Never put two menus with one name on one screen; the second one's items belong in the first.
+2. **A `pointer-coarse:` override of a primitive needs its `dark:` twin.** The checkbox of a card list widens its hit square to 44px and makes the square clear with `pointer-coarse:bg-transparent`, but the primitive's `dark:bg-input/30` and `dark:data-checked:bg-primary` outrank it, so every card showed a dark patch behind its checkbox. When a `pointer-coarse:` (or any state) class resets a colour the primitive sets with `dark:`, add `dark:pointer-coarse:` as well (`SELECT_BOX_CLASS`, `data-table.tsx`).
+3. **A strip of tabs that can overflow is a `ScrollTabs`.** The tabs of a settings module (`settings-module-page.tsx`) were a plain scrolling box and read "Kh" at the edge with no sign. `ScrollTabs` draws the › on the side that has more.
+
+**States to open:** every report at 390 with one and with three conditions (one "⋯", the head not wider than the page); a card list in dark at 390 with and without a selected card; Cài đặt kế toán at 768 and 390 (the strip ends in › or fits).
