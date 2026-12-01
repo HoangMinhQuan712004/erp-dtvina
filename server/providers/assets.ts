@@ -13,6 +13,24 @@ import {
 import { accountingMailerToken } from '../accounting/accounting-mail.js';
 import { runDepreciationJob } from '../accounting/asset-depreciation.js';
 import {
+  assetMaintenanceLogOnStep,
+  assetMaintenanceLogRules,
+  runMaintenanceStatusJob,
+} from '../accounting/maintenance-log.js';
+import {
+  assetMaintenanceRules,
+  maintenanceTeamRules,
+  type MaintenanceDeps,
+} from '../accounting/maintenance-rules.js';
+import {
+  ASSET_MAINTENANCE,
+  ASSET_MAINTENANCE_LOG,
+  ASSET_MAINTENANCE_LOG_AFTER_APPROVAL_FIELDS,
+  MAINTENANCE_TEAM,
+  createAssetMaintenanceLogType,
+} from '../accounting/maintenance-types.js';
+import { todoServiceToken } from '../todo/service.js';
+import {
   assetShiftAllocationOnStep,
   assetShiftAllocationRules,
 } from '../accounting/asset-shift-allocation.js';
@@ -159,6 +177,28 @@ export default class AssetsProvider extends ServiceProvider<Application> {
     const allocation = createAssetShiftAllocationType(
       assetShiftAllocationOnStep(),
     );
+    // The asset maintenance: the log is a document, the team and the maintenance are catalogs registered with the accounting provider.
+    const maintenance: MaintenanceDeps = {
+      documents: () => container.resolve(documentServiceToken),
+      todos: () =>
+        container.has(todoServiceToken)
+          ? container.resolve(todoServiceToken)
+          : undefined,
+      callerFor: (userId) => this.callerFor(userId),
+    };
+    const maintenanceLog = createAssetMaintenanceLogType(
+      assetMaintenanceLogOnStep(maintenance),
+      { fields: ASSET_MAINTENANCE_LOG_AFTER_APPROVAL_FIELDS },
+    );
+    this.releases.push(
+      registry.add(maintenanceLog),
+      documents.useRules(MAINTENANCE_TEAM, maintenanceTeamRules()),
+      documents.useRules(ASSET_MAINTENANCE, assetMaintenanceRules(maintenance)),
+      documents.useRules(
+        ASSET_MAINTENANCE_LOG,
+        assetMaintenanceLogRules(maintenance),
+      ),
+    );
     this.releases.push(
       registry.add(allocation),
       documents.useRules(ASSET_SHIFT_ALLOCATION, assetShiftAllocationRules()),
@@ -291,6 +331,16 @@ export default class AssetsProvider extends ServiceProvider<Application> {
               .getLogger('accounting-assets')
               .warn({ error: String(error) }, message);
           },
+        });
+      },
+    });
+    await this.job.addJob({
+      name: 'maintenance',
+      options: { cron: '10 1 * * *', tz: NUMBERING_TIME_ZONE },
+      payload: {},
+      execute: async () => {
+        await runMaintenanceStatusJob({
+          database: () => container.resolve(databaseManagerToken).connection(),
         });
       },
     });

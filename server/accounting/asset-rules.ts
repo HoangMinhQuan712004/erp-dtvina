@@ -796,7 +796,7 @@ async function cancel(
     .executeTakeFirst<Row>();
   const status = text(row?.assetStatus) as AssetStatus | null;
   // validate_cancellation (:794)
-  if (status === 'outOfOrder')
+  if (status === 'outOfOrder' || status === 'inMaintenance')
     refuse(
       'ACCOUNTING_ASSET_CANCEL_MAINTENANCE',
       'There are active maintenance or repairs against the asset. You must complete all of them before cancelling the asset.',

@@ -483,6 +483,7 @@ const viVN: AppServerResource = {
       sold: 'Đã bán',
       scrapped: 'Đã huỷ bỏ',
       outOfOrder: 'Đang hỏng',
+      inMaintenance: 'Đang bảo trì',
       capitalized: 'Đã vốn hoá',
       workInProgress: 'Đang xây dựng',
     },
