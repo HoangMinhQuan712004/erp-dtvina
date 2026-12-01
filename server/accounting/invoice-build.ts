@@ -27,6 +27,7 @@ import { dateText, flag, text } from './records.js';
 import { deferredSideOf, rowBooksDeferred } from './deferred-invoice-rules.js';
 import { assetSaleLines } from './asset-sale.js';
 import { readSettings } from './settings.js';
+import { readTerms } from './terms.js';
 
 /** `YYYY-MM-DD` of today in the company's calendar. */
 export const todayOf = (now: Date = new Date()): string =>
@@ -90,9 +91,59 @@ export function invoiceRules(
     readonly database: DatabaseManager;
     /** Whether the user holds the role (the credit controller of Accounts Settings). */
     readonly holdsRole: (userId: string, role: string) => Promise<boolean>;
+    /** Copies the files of one record onto another inside a transaction (the record attachments' `copyAll`). */
+    readonly copyFiles?: (
+      tx: DatabaseConnection,
+      from: { readonly type: string; readonly id: string },
+      to: { readonly type: string; readonly id: string; readonly label?: string },
+      userId: string,
+    ) => Promise<number>;
   },
 ): DocumentRules {
+  /**
+   * `copy_terms_and_conditions_attachments` (utilities/transaction_base.py:51, run from `on_change` of a real save): the record has
+   * a name, `tc_name` is set and has changed, and the template says to copy its attachments.
+   */
+  const copyTermsFiles = async (
+    tx: DatabaseConnection,
+    userId: string,
+    id: string,
+    tcName: string | undefined,
+  ): Promise<void> => {
+    if (!tcName || !deps.copyFiles) return;
+    const terms = await readTerms(tx, tcName);
+    if (!terms?.copyAttachmentsToTransaction) return;
+    const row = await tx.query
+      .selectFrom(spec.collection)
+      .select(['number'])
+      .where('id', '=', id)
+      .executeTakeFirst<{ number: string | null }>();
+    await deps.copyFiles(
+      tx,
+      { type: 'termsAndConditions', id: tcName },
+      { type: spec.type, id, ...(row?.number ? { label: row.number } : {}) },
+      userId,
+    );
+  };
   return {
+    afterCreate: async (context, created) => {
+      const row = await context.tx.query
+        .selectFrom(spec.collection)
+        .select(['tcName'])
+        .where('id', '=', created.id)
+        .executeTakeFirst<{ tcName: string | null }>();
+      await copyTermsFiles(
+        context.tx,
+        context.caller.userId,
+        created.id,
+        text(row?.tcName),
+      );
+    },
+    afterUpdate: async (context, { id, before, values }) => {
+      const named = text(values.tcName);
+      if (named === text(before.tcName)) return;
+      await copyTermsFiles(context.tx, context.caller.userId, id, named);
+    },
     prepare: async (caller) => {
       const connection = deps.database.connection();
       const settings = await readSettings(connection);

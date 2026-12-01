@@ -173,6 +173,82 @@ test('an invoice takes the terms, the letter head and the language, and refuses 
   expect((await rowOf(app, 'salesInvoices', next.body.data!.id)).letterHead).toBe(head);
 });
 
+test('a terms template that says so gives its files to an invoice, once, and the object stays while a copy holds it (transaction_base.py:55-90)', async ({ app, testApp }) => {
+  const w = await world(app, testApp);
+  await saveRate(w, TODAY, 25000);
+  const mark = letters();
+  const attach = async (type: string, id: string, name: string, text: string) => {
+    const form = new FormData();
+    form.append('file', new File([text], name, { type: 'text/plain' }));
+    const reply = await w.admin.fetch(`/documents/${type}/records/${id}/attachments`, {
+      method: 'POST',
+      headers: { origin: 'http://localhost', 'Idempotency-Key': `${Date.now()}.${randomUUID()}` },
+      body: form,
+    });
+    expect(reply.status).toBe(201);
+  };
+  const filesOf = (type: string, id: string) =>
+    connectionOf(app)
+      .query.selectFrom('recordAttachments')
+      .selectAll()
+      .where('type', '=', type)
+      .where('recordId', '=', id)
+      .execute<Record<string, unknown>>();
+  const copying = await create(w.admin, 'termsAndConditions', {
+    name: `Chép tệp ${mark}`,
+    terms: 'Điều khoản có tệp',
+    copyAttachmentsToTransaction: true,
+  });
+  const keeping = await create(w.admin, 'termsAndConditions', {
+    name: `Không chép ${mark}`,
+    terms: 'Điều khoản có tệp, không chép',
+  });
+  await attach('termsAndConditions', copying, 'dieu-khoan.txt', 'nội dung điều khoản');
+  await attach('termsAndConditions', keeping, 'khong-chep.txt', 'không chép');
+  const lines = { items: [{ values: { itemCode: w.item, qty: 1, rate: 5 } }] };
+  const base = { postingDate: TODAY, customer: w.customer, currency: 'USD', debitTo: w.receivable };
+  const made = async (values: Record<string, unknown>) => {
+    const reply = await call(w.admin, '/documents/salesInvoice/records', send({ values: { ...base, ...values }, lines }));
+    expect(reply.status).toBe(201);
+    return reply.body.data!.id;
+  };
+  // Saved with the template that copies: the invoice holds the same file, naming the same stored object.
+  const invoice = await made({ tcName: copying });
+  const [source] = await filesOf('termsAndConditions', copying);
+  const copied = await filesOf('salesInvoice', invoice);
+  expect(copied).toHaveLength(1);
+  expect(copied[0]).toMatchObject({ filename: 'dieu-khoan.txt', key: source!.key, disk: source!.disk });
+  expect(copied[0]!.id).not.toBe(source!.id);
+  // A template that does not say so gives nothing; so does an invoice with no template.
+  expect(await filesOf('salesInvoice', await made({ tcName: keeping }))).toHaveLength(0);
+  expect(await filesOf('salesInvoice', await made({}))).toHaveLength(0);
+  // Saving the invoice again with the same template copies nothing more (`has_value_changed`), and the file is not copied twice.
+  const again = await call(w.admin, `/documents/salesInvoice/records/${invoice}`, send({ values: { tcName: copying } }, 'PATCH'));
+  expect(again.status).toBe(200);
+  expect(await filesOf('salesInvoice', invoice)).toHaveLength(1);
+  // Changing to the template that does not copy leaves what is there; changing back finds the file already held.
+  expect((await call(w.admin, `/documents/salesInvoice/records/${invoice}`, send({ values: { tcName: keeping } }, 'PATCH'))).status).toBe(200);
+  expect((await call(w.admin, `/documents/salesInvoice/records/${invoice}`, send({ values: { tcName: copying } }, 'PATCH'))).status).toBe(200);
+  expect(await filesOf('salesInvoice', invoice)).toHaveLength(1);
+  // A draft that had another template takes the file when the template changes to the one that copies.
+  const other = await made({ tcName: keeping });
+  expect((await call(w.admin, `/documents/salesInvoice/records/${other}`, send({ values: { tcName: copying } }, 'PATCH'))).status).toBe(200);
+  expect(await filesOf('salesInvoice', other)).toHaveLength(1);
+  // Removing the copy keeps the stored object while the template's file names it.
+  const listed = await filesOf('salesInvoice', other);
+  const removed = await w.admin.fetch(`/documents/salesInvoice/records/${other}/attachments/${listed[0]!.id as string}`, {
+    method: 'DELETE',
+    headers: { origin: 'http://localhost', 'Idempotency-Key': `${Date.now()}.${randomUUID()}` },
+  });
+  expect(removed.status).toBeLessThan(300);
+  expect(await filesOf('salesInvoice', other)).toHaveLength(0);
+  const content = await w.admin.fetch(
+    `/documents/termsAndConditions/records/${copying}/attachments/${source!.id}/content`,
+  );
+  expect(content.status).toBe(200);
+  expect(await content.text()).toBe('nội dung điều khoản');
+});
+
 test('a bank account is named "account name - bank" (bank_account.py:53)', async ({ app, testApp }) => {
   const w = await world(app, testApp);
   const mark = letters();

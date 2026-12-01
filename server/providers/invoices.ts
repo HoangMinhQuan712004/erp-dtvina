@@ -16,6 +16,7 @@ import {
 } from '../accounting/invoices.js';
 import { journalReferencesToken } from '../accounting/journal-references.js';
 import { accountingServiceToken } from '../accounting/service.js';
+import { recordAttachmentServiceToken } from '../documents/attachments.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
 import { NUMBERING_TIME_ZONE } from '../numbering/service.js';
@@ -40,6 +41,16 @@ export default class InvoicesProvider extends ServiceProvider<Application> {
       database,
       holdsRole: (userId: string, role: string) =>
         container.resolve(accountingServiceToken).holdsRole(userId, role),
+      // A terms template that says so gives its files to the invoice (`copy_attachments_to_transaction`).
+      copyFiles: (
+        tx: DatabaseConnection,
+        from: { readonly type: string; readonly id: string },
+        to: { readonly type: string; readonly id: string; readonly label?: string },
+        userId: string,
+      ) =>
+        container
+          .resolve(recordAttachmentServiceToken)
+          .copyAll(tx, from, to, userId),
     };
     this.releases.push(
       registry.add(types.salesInvoice),

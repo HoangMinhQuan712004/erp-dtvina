@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 
 import {
@@ -519,6 +519,98 @@ export class RecordAttachmentService {
     });
   }
 
+  /**
+   * `create_attachment_copy` for every file of one record onto another (`utilities/transaction_base.py:copy_terms_and_conditions_attachments`,
+   * :55-90): each file the target does not already hold (the same stored object) gets a row of its own that names the same stored
+   * object, so no bytes are copied. Inside the caller's transaction; the uploader of a copy is the person who saved the target.
+   * Past {@link MAX_ATTACHMENTS} the rest is left, as an upload would be refused.
+   */
+  async copyAll(
+    tx: DatabaseConnection,
+    from: { readonly type: string; readonly id: string },
+    to: WritableRecord,
+    userId: string,
+  ): Promise<number> {
+    const sources = await tx.query
+      .selectFrom(ATTACHMENTS_COLLECTION)
+      .select([...COLUMNS])
+      .where('type', '=', from.type)
+      .where('recordId', '=', from.id)
+      .orderBy('createdAt', 'asc')
+      .orderBy('id', 'asc')
+      .execute<AttachmentRow>();
+    if (!sources.length) return 0;
+    const held = await tx.query
+      .selectFrom(ATTACHMENTS_COLLECTION)
+      .select(['disk', 'key'])
+      .where('type', '=', to.type)
+      .where('recordId', '=', to.id)
+      .execute<Pick<AttachmentRow, 'disk' | 'key'>>();
+    const keys = new Set(held.map((row) => `${row.disk}\u0001${row.key}`));
+    let room = MAX_ATTACHMENTS - held.length;
+    let copied = 0;
+    const now = new Date();
+    for (const source of sources) {
+      const at = `${source.disk}\u0001${source.key}`;
+      if (!source.key || keys.has(at) || room <= 0) continue;
+      const id = randomUUID();
+      await tx.query
+        .insertInto(ATTACHMENTS_COLLECTION)
+        .values({
+          id,
+          disk: source.disk,
+          key: source.key,
+          filename: source.filename,
+          ext: source.ext,
+          mimeType: source.mimeType,
+          size: source.size,
+          createdAt: now,
+          updatedAt: now,
+          type: to.type,
+          recordId: to.id,
+          uploadedById: userId,
+        })
+        .execute();
+      keys.add(at);
+      room -= 1;
+      copied += 1;
+      await this.deps.audit()?.record(tx, {
+        category: 'data',
+        action: 'record.attach',
+        objectType: to.type,
+        objectId: to.id,
+        ...(to.label ? { objectLabel: to.label } : {}),
+        changes: {
+          details: {
+            fileId: id,
+            filename: source.filename,
+            size: Number(source.size),
+          },
+        },
+      });
+    }
+    return copied;
+  }
+
+  /**
+   * Removes a stored object unless another file row still names it (a copy of a file shares the object, as Frappe's `File` rows
+   * share a `file_url`: `delete_file_data_content` keeps the content while another row uses it).
+   */
+  private async removeObject(
+    connection: Pick<DatabaseConnection, 'query'>,
+    disk: string,
+    key: string,
+  ): Promise<void> {
+    const other = await connection.query
+      .selectFrom(ATTACHMENTS_COLLECTION)
+      .select(['id'])
+      .where('disk', '=', disk)
+      .where('key', '=', key)
+      .limit(1)
+      .executeTakeFirst<{ id: string }>();
+    if (!other) await this.deps.deleteObject(disk, key);
+  }
+
   /** Removes the row and the audit row together, then the stored object (kept, with a warning, when that fails). */
   async detach(target: WritableRecord, fileId: string): Promise<void> {
     const row = await this.deps.database
@@ -552,12 +644,14 @@ export class RecordAttachmentService {
         });
         return found;
       });
-    await this.deps.deleteObject(row.disk, row.key).catch((cause: unknown) => {
-      this.deps.warn?.(
-        { err: cause, disk: row.disk, key: row.key },
-        'A detached file could not be removed from storage.',
-      );
-    });
+    await this.removeObject(this.deps.database.connection(), row.disk, row.key).catch(
+      (cause: unknown) => {
+        this.deps.warn?.(
+          { err: cause, disk: row.disk, key: row.key },
+          'A detached file could not be removed from storage.',
+        );
+      },
+    );
   }
 
   /**
@@ -584,8 +678,7 @@ export class RecordAttachmentService {
       .execute();
     tx.afterCommit(async () => {
       for (const row of rows)
-        await this.deps
-          .deleteObject(row.disk, row.key)
+        await this.removeObject(this.deps.database.connection(), row.disk, row.key)
           .catch((cause: unknown) => {
             this.deps.warn?.(
               { err: cause, disk: row.disk, key: row.key, ...record },
