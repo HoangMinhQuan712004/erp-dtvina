@@ -61,6 +61,12 @@ import {
   type AccountRow,
 } from './records.js';
 import type { SettingsView } from './settings.js';
+import {
+  checkTermsFor,
+  readTerms,
+  renderTerms,
+  termsApplicable,
+} from './terms.js';
 
 /**
  * The checks and the derived fields of a sales or a purchase invoice as it is saved (docs/design/accounting-fields/hoa-don.md,
@@ -228,6 +234,33 @@ const optionalNumber = (value: unknown): number | undefined =>
   hasValue(value) ? numberOf(value) : undefined;
 
 /**
+ * F87, the terms and conditions of an invoice. A template that is named must be in use and apply to the module
+ * (`validate_terms_and_conditions`, selling_controller.py:57, buying_controller.py:53). A new draft that names none takes the company's
+ * (`default_selling_terms`, `default_buying_terms`) and, with no text of its own, the text of the template (`onload` of the two
+ * controllers, which fills `terms` through `set_missing_terms`, accounts_controller.py:709).
+ */
+async function applyTerms(
+  ctx: InvoiceContext,
+  header: Row,
+  set: (name: string, value: unknown) => void,
+): Promise<void> {
+  const { tx, spec, company } = ctx;
+  const module = spec.kind === 'sales' ? 'selling' : 'buying';
+  if (ctx.mode === 'save' && text(header.tcName))
+    await checkTermsFor(tx, String(header.tcName), module);
+  if (ctx.id !== null || text(header.terms)) return;
+  if (!text(header.tcName)) {
+    const standard =
+      spec.kind === 'sales' ? company.defaultSellingTerms : company.defaultBuyingTerms;
+    if (!standard) return;
+    set('tcName', standard);
+  }
+  const row = await readTerms(tx, String(header.tcName));
+  if (row && termsApplicable(row, module) && row.terms)
+    set('terms', renderTerms(row.terms, header));
+}
+
+/**
  * The whole check: fills, validates and computes. Throws an `AccountingError` for the first rule that fails, in the order of
  * hoa-don.md 2.1.
  */
@@ -293,6 +326,12 @@ export async function checkInvoice(
   } else {
     set('companyTaxId', company.taxId);
   }
+  // F87: the print language is the party's (`fetch_from: customer.language`; the purchase invoice copies it, party.py:382).
+  set('language', party.language);
+  // F87: a letter head left empty is the company's (`set_default_letter_head`, accounts_controller.py:425).
+  if (!text(header.letterHead) && company.defaultLetterHead)
+    set('letterHead', company.defaultLetterHead);
+  await applyTerms(ctx, header, set);
   const priceListField = spec.priceListField;
   if (!text(header[priceListField]))
     set(

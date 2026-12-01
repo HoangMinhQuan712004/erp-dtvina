@@ -48,8 +48,10 @@ describe('the invoice head places every field once', () => {
     const sales = all(SALES_PLACES);
     const purchase = all(PURCHASE_PLACES);
     // 58 and 67 of the stage-1 design, plus `currency` and `conversionRate` on each (ERPNext's "Currency and Price List").
-    expect(sales).toHaveLength(60);
-    expect(purchase).toHaveLength(69);
+    // Plus the six print cells of ERPNext's "Print Settings" and "Terms and Conditions" sections (`letter_head`, `select_print_heading`,
+    // `language`, `group_same_items`, `tc_name`, `terms`).
+    expect(sales).toHaveLength(66);
+    expect(purchase).toHaveLength(75);
     expect(unique(sales)).toBe(true);
     expect(unique(purchase)).toBe(true);
   });

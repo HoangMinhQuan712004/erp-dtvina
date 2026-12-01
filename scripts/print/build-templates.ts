@@ -18,6 +18,7 @@ import {
   A4,
   A5_LANDSCAPE,
   docx,
+  imagePara,
   leaderLine,
   para,
   run,
@@ -268,7 +269,32 @@ async function invoice(kind: 'sales' | 'purchase'): Promise<Buffer> {
         tabs: [{ pos: width, val: 'right' }],
       }),
     ];
+  // The letter head the invoice names (`letter_head`) and its terms (`terms`), printed only when they have something to print
+  // (ERPNext's standard print format shows the letter head above the page, the terms under the totals).
+  const optional = (tag: string, parts: readonly string[]): string[] => [
+    para(`{d.${tag}:ifEM():hideBegin}`),
+    ...parts,
+    para(`{d.${tag}:hideEnd}`),
+  ];
+  const picture = { width: 2160000, height: 720000 };
+  const letterHead = [
+    ...optional('letterHeadImage', [imagePara('{d.letterHeadImage}', 101, picture)]),
+    ...optional('letterHeadHeader', [para('{d.letterHeadHeader}', { after: 80 })]),
+  ];
+  const letterFoot = [
+    ...optional('letterHeadFooterImage', [
+      imagePara('{d.letterHeadFooterImage}', 102, picture),
+    ]),
+    ...optional('letterHeadFooter', [
+      para('{d.letterHeadFooter}', { before: 80, align: 'center' }),
+    ]),
+  ];
+  const terms = optional('termsText', [
+    para('Điều khoản và điều kiện', { before: 160, run: { b: true } }),
+    para('{d.termsText}'),
+  ]);
   const body = [
+    ...letterHead,
     table({
       widths: [Math.round(width * 0.5), width - Math.round(width * 0.5)],
       rows: [
@@ -276,7 +302,7 @@ async function invoice(kind: 'sales' | 'purchase'): Promise<Buffer> {
           { content: companyBlock(), vAlign: 'top' },
           {
             content: [
-              para(sales ? 'HOÁ ĐƠN BÁN HÀNG' : 'HOÁ ĐƠN MUA HÀNG', {
+              para('{d.invoiceTitle}', {
                 align: 'center',
                 run: { b: true, size: 30 },
               }),
@@ -334,6 +360,7 @@ async function invoice(kind: 'sales' | 'purchase'): Promise<Buffer> {
     leaderLine('Số tiền viết bằng chữ: ', '{d.grandTotalWords}', width, {
       before: 120,
     }),
+    ...terms,
     para('', { after: 120 }),
     signatures(
       width,
@@ -341,6 +368,7 @@ async function invoice(kind: 'sales' | 'purchase'): Promise<Buffer> {
         ? ['Người mua hàng', 'Người lập phiếu', 'Kế toán trưởng', 'Giám đốc']
         : ['Người bán hàng', 'Người lập phiếu', 'Kế toán trưởng', 'Giám đốc'],
     ),
+    ...letterFoot,
   ];
   return docx(body, A4, 26);
 }

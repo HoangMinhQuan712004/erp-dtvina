@@ -66,6 +66,8 @@ export interface PartyRow {
   readonly paymentTerms: string | null;
   /** add-e4: the billing currency of the party (`default_currency`). */
   readonly defaultCurrency: string | null;
+  /** F87: the party's language (`customer.language`, `supplier.language`), which the invoice takes for its print. */
+  readonly language: string | null;
 }
 
 /** The customer or supplier, with the group it belongs to. */
@@ -100,6 +102,7 @@ export async function readParty(
     defaultPriceList: text(row.defaultPriceList),
     paymentTerms: text(row.paymentTerms),
     defaultCurrency: text(row.defaultCurrency),
+    language: text(row.language),
   };
 }
 

@@ -14,6 +14,7 @@ export type HeadGroup =
   | 'head'
   | 'paid'
   | 'more'
+  | 'print'
   | 'accounting'
   | 'hold'
   | 'lines'
@@ -54,6 +55,14 @@ export const SALES_PLACES: Readonly<
     ['sellingPriceList', 'f'],
     ['customerGroup', 'd'],
     ['companyTaxId', 'd'],
+  ],
+  print: [
+    ['letterHead', 'f'],
+    ['selectPrintHeading', 'f'],
+    ['language', 'd'],
+    ['groupSameItems', 'f'],
+    ['tcName', 'f'],
+    ['terms', 'f'],
   ],
   accounting: [
     ['costCenter', 'f'],
@@ -138,6 +147,14 @@ export const PURCHASE_PLACES: Readonly<
     ['contactEmail', 'd'],
     ['buyingPriceList', 'f'],
     ['supplierGroup', 'd'],
+  ],
+  print: [
+    ['letterHead', 'f'],
+    ['selectPrintHeading', 'f'],
+    ['language', 'd'],
+    ['groupSameItems', 'f'],
+    ['tcName', 'f'],
+    ['terms', 'f'],
   ],
   accounting: [
     ['costCenter', 'f'],

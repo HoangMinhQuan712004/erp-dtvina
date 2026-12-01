@@ -127,6 +127,10 @@ export const AFTER_APPROVAL = {
       'poNo',
       'poDate',
       'additionalDiscountAccount',
+      // F87 (sales_invoice.json `allow_on_submit`): what the print takes; none of them posts.
+      'letterHead',
+      'groupSameItems',
+      'selectPrintHeading',
       ...CELLS,
     ],
     lines: {
@@ -159,6 +163,9 @@ export const AFTER_APPROVAL = {
       'cashBankAccount',
       'writeOffAccount',
       'isOpening',
+      'letterHead',
+      'groupSameItems',
+      'selectPrintHeading',
       ...CELLS,
     ],
     lines: {

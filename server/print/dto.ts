@@ -4,6 +4,7 @@ import type {
 } from '../documents/registry.js';
 import type { DocumentRecord, DocumentRefs } from '../documents/service.js';
 import { PrintError } from './errors.js';
+import { INVOICE_TYPES } from './invoice-print.js';
 import { dateParts, dateTimeText, numberText, wordsText } from './format.js';
 
 /**
@@ -278,6 +279,17 @@ export function documentTags(type: DocumentType): TagInfo[] {
     { tag: '{d.unit.name}', kind: 'text', titleKey: null, example: 'Phòng Kế toán' },
     { tag: '{d.typeTitle}', kind: 'text', titleKey: null, example: 'Phiếu thanh toán' },
   ];
+  // An invoice's print also reads its letter head, its print heading as the title, its terms (`invoice-print.ts`).
+  const invoice: TagInfo[] = INVOICE_TYPES.has(type.key)
+    ? [
+        { tag: '{d.invoiceTitle}', kind: 'text', titleKey: null, example: 'HOÁ ĐƠN BÁN HÀNG' },
+        { tag: '{d.termsText}', kind: 'text', titleKey: null, example: 'Thanh toán trong 30 ngày.' },
+        { tag: '{d.letterHeadHeader}', kind: 'text', titleKey: null, example: 'Công ty TNHH Ánh Dương' },
+        { tag: '{d.letterHeadFooter}', kind: 'text', titleKey: null, example: 'Cảm ơn quý khách' },
+        { tag: '{d.letterHeadImage}', kind: 'text', titleKey: null, example: '' },
+        { tag: '{d.letterHeadFooterImage}', kind: 'text', titleKey: null, example: '' },
+      ]
+    : [];
   const lines = type.lines.flatMap((line) => [
     {
       tag: `{d.${line.key}[i].no}`,
@@ -288,5 +300,5 @@ export function documentTags(type: DocumentType): TagInfo[] {
     },
     ...tagsOf(line.fields, (name) => `${line.key}[i].${name}`, line.key),
   ]);
-  return [...standard, ...header, ...lines];
+  return [...standard, ...invoice, ...header, ...lines];
 }

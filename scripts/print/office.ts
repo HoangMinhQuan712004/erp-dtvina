@@ -221,22 +221,60 @@ const DOC_RELS = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 const styles = (size: number): string => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="${FONT}" w:hAnsi="${FONT}" w:cs="${FONT}" w:eastAsia="${FONT}"/><w:sz w:val="${size}"/><w:szCs w:val="${size}"/><w:lang w:val="vi-VN" w:eastAsia="vi-VN" w:bidi="ar-SA"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="252" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style><w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:uiPriority w:val="99"/><w:semiHidden/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style></w:styles>`;
 
+/**
+ * A paragraph holding a picture that Carbone replaces: the picture is a one-pixel placeholder whose alternative text is the tag, and
+ * the tag's value (a `data:image/...;base64,` text) takes its place at the size given here (in EMU, 360000 to the centimetre).
+ */
+export function imagePara(
+  tag: string,
+  id: number,
+  size: { readonly width: number; readonly height: number },
+  align: 'left' | 'center' | 'right' = 'left',
+): string {
+  const picture = `<w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${size.width}" cy="${size.height}"/><wp:docPr id="${id}" name="Picture ${id}" descr="${esc(tag)}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${id}" name="Picture ${id}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdPic"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${size.width}" cy="${size.height}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>`;
+  return `<w:p><w:pPr><w:spacing w:before="0" w:after="0"/><w:jc w:val="${align}"/></w:pPr><w:r>${picture}</w:r></w:p>`;
+}
+
+/** A one-pixel PNG: what a placeholder picture holds until Carbone puts the real one in. */
+const PLACEHOLDER_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+  'base64',
+);
+
 export async function docx(
   body: readonly string[],
   page: Page,
   size = 26,
 ): Promise<Buffer> {
+  const pictures = body.some((part) => part.includes('r:embed="rIdPic"'));
   const sect =
     `<w:sectPr><w:pgSz w:w="${page.width}" w:h="${page.height}"${page.landscape ? ' w:orient="landscape"' : ''}/>` +
     `<w:pgMar w:top="${page.top}" w:right="${page.right}" w:bottom="${page.bottom}" w:left="${page.left}" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr>`;
   const document = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body.join('')}${sect}</w:body></w:document>`;
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"${pictures ? ' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"' : ''}><w:body>${body.join('')}${sect}</w:body></w:document>`;
   const zip = new JSZip();
-  zip.file('[Content_Types].xml', CONTENT_TYPES_DOCX);
+  zip.file(
+    '[Content_Types].xml',
+    pictures
+      ? CONTENT_TYPES_DOCX.replace(
+          '<Default Extension="xml"',
+          '<Default Extension="png" ContentType="image/png"/><Default Extension="xml"',
+        )
+      : CONTENT_TYPES_DOCX,
+  );
   zip.file('_rels/.rels', RELS);
   zip.file('word/document.xml', document);
   zip.file('word/styles.xml', styles(size));
-  zip.file('word/_rels/document.xml.rels', DOC_RELS);
+  zip.file(
+    'word/_rels/document.xml.rels',
+    pictures
+      ? DOC_RELS.replace(
+          '</Relationships>',
+          '<Relationship Id="rIdPic" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/placeholder.png"/></Relationships>',
+        )
+      : DOC_RELS,
+  );
+  if (pictures) zip.file('word/media/placeholder.png', PLACEHOLDER_PNG);
   return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
 }
 

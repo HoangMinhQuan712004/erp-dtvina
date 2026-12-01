@@ -23,6 +23,7 @@ import {
   type TagInfo,
 } from './dto.js';
 import { PrintError } from './errors.js';
+import { groupSameItems, INVOICE_TYPES, invoiceExtras } from './invoice-print.js';
 import { dateParts, dateTimeText } from './format.js';
 import {
   REPORT_TARGETS,
@@ -1233,6 +1234,7 @@ export class PrintService {
     typeKey: string,
     id: string,
     labels: PrintLabels,
+    letterhead = true,
   ): Promise<Record<string, unknown>> {
     const documents = this.deps.documents();
     const type = this.deps.registry.get(typeKey)!;
@@ -1242,7 +1244,23 @@ export class PrintService {
       id,
     );
     const refs = await documents.refsFor(typeKey, [record]);
-    return documentData({ type, record, refs, labels });
+    if (!INVOICE_TYPES.has(typeKey))
+      return documentData({ type, record, refs, labels });
+    // An invoice also reads its letter head, print heading, terms and the grouping of equal items (invoice-print.ts).
+    const rows = (record.lines ?? {}) as Readonly<Record<string, readonly Record<string, unknown>[]>>;
+    const grouped =
+      text(record.groupSameItems) === 'true' || record.groupSameItems === true
+        ? { ...record, lines: { ...rows, items: groupSameItems(rows.items ?? []) } }
+        : record;
+    return {
+      ...documentData({ type, record: grouped, refs, labels }),
+      ...(await invoiceExtras(
+        this.connection(),
+        record,
+        letterhead,
+        typeKey === 'salesInvoice' ? 'HOÁ ĐƠN BÁN HÀNG' : 'HOÁ ĐƠN MUA HÀNG',
+      )),
+    };
   }
 
   /** Prints records now (one) or queues a run (several). `preview` is a manager trying a template on a real record. */
@@ -1305,7 +1323,13 @@ export class PrintService {
         }),
       };
     }
-    const data = await this.loadDocument(actor, request.typeKey, ids[0], request.options.labels);
+    const data = await this.loadDocument(
+      actor,
+      request.typeKey,
+      ids[0],
+      request.options.labels,
+      request.options.letterhead,
+    );
     chosen ??= this.pick(templates, data);
     if (!chosen)
       throw new PrintError('TEMPLATE_NOT_FOUND', 'This type has no print template.');

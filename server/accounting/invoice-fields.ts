@@ -151,6 +151,15 @@ export const SALES_HEADER_FIELDS: Readonly<
   onlyIncludeAllocatedPayments: flag('onlyIncludeAllocatedPayments'),
   useCompanyRoundoffCostCenter: flag('useCompanyRoundoffCostCenter'),
   updateOutstandingForSelf: flag('updateOutstandingForSelf', { default: true }),
+  // F87 (sales_invoice.json, purchase_invoice.json "Terms and Conditions" and "Printing Settings"): the terms template and the text it
+  // gives, the letter head and print heading the print takes, and whether the print adds equal items up. `language` is the party's
+  // (`fetch_from: customer.language`; the purchase invoice copies it from the supplier, `get_party_details`): read only.
+  tcName: cat('tcName', 'termsAndConditions'),
+  terms: txt('terms'),
+  letterHead: cat('letterHead', 'letterHead'),
+  groupSameItems: flag('groupSameItems'),
+  selectPrintHeading: cat('selectPrintHeading', 'printHeading'),
+  language: cat('language', 'language'),
 };
 
 export const SALES_ITEM_FIELDS: Readonly<
@@ -369,6 +378,15 @@ export const PURCHASE_HEADER_FIELDS: Readonly<
   useCompanyRoundoffCostCenter: flag('useCompanyRoundoffCostCenter'),
   supplierGroup: cat('supplierGroup', 'supplierGroup'),
   updateOutstandingForSelf: flag('updateOutstandingForSelf', { default: true }),
+  // F87 (sales_invoice.json, purchase_invoice.json "Terms and Conditions" and "Printing Settings"): the terms template and the text it
+  // gives, the letter head and print heading the print takes, and whether the print adds equal items up. `language` is the party's
+  // (`fetch_from: customer.language`; the purchase invoice copies it from the supplier, `get_party_details`): read only.
+  tcName: cat('tcName', 'termsAndConditions'),
+  terms: txt('terms'),
+  letterHead: cat('letterHead', 'letterHead'),
+  groupSameItems: flag('groupSameItems'),
+  selectPrintHeading: cat('selectPrintHeading', 'printHeading'),
+  language: cat('language', 'language'),
 };
 
 export const PURCHASE_ITEM_FIELDS: Readonly<

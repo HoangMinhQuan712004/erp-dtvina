@@ -758,6 +758,7 @@ export function InvoiceView({
           )}
           {groupFold('hold', t('accountingInvoice.hold.eyebrow'), places.hold)}
           {groupFold('more', t('accountingInvoice.moreTitle'), places.more)}
+          {groupFold('print', t('accountingInvoice.printTitle'), places.print)}
         </>
       }
       bar={bar ?? <AllowUpdateBar />}

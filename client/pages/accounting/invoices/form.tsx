@@ -1425,6 +1425,36 @@ export function InvoiceForm({
     </DocFold>
   );
 
+  // ERPNext's "Print Settings" and "Terms and Conditions" sections (sales_invoice.json, purchase_invoice.json): the letter head, the
+  // print heading, the language, the grouping of equal items, and the terms chosen and their text.
+  const printNames = [
+    'letterHead',
+    'selectPrintHeading',
+    'groupSameItems',
+    'tcName',
+  ];
+  const printFold = (
+    <DocFold
+      key='print'
+      title={t('accountingInvoice.printTitle')}
+      summary={summaryOf(kit, printNames, refs, language, tr)}
+      defaultOpen={Boolean(values.tcName)}
+      forceOpen={failed([...printNames, 'terms'])}
+    >
+      <div className='grid gap-4'>
+        <DocGrid>
+          {kit.head('letterHead', { span: 2 })}
+          {kit.head('selectPrintHeading', { span: 2 })}
+          {kit.headSwitch('groupSameItems', { span: 2 })}
+        </DocGrid>
+        <DocGrid>
+          {kit.head('tcName', { span: 2 })}
+          {kit.head('terms', { span: 4 })}
+        </DocGrid>
+      </div>
+    </DocFold>
+  );
+
   return (
     <DocCurrencyProvider currency={values.currency}>
       <DocumentFrame
@@ -1466,6 +1496,7 @@ export function InvoiceForm({
               failed={failed}
             />
             {moreFold}
+            {printFold}
           </>
         }
         bar={
@@ -1684,6 +1715,7 @@ function MoreReads({
           'contactEmail',
           'territory',
           'customerGroup',
+          'language',
           'companyAddressDisplay',
           'companyTaxId',
         ]
@@ -1694,6 +1726,7 @@ function MoreReads({
           'contactMobile',
           'contactEmail',
           'supplierGroup',
+          'language',
           'billingAddressDisplay',
         ];
   const shown = names.flatMap((name) => {

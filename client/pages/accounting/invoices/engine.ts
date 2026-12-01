@@ -20,6 +20,7 @@ import type { CatalogDraft, LineDraft } from '../../catalogs/form-model.js';
 import { NO_CONTEXT, recalculate, type CalcContext } from './calc.js';
 import { deferredFromItem, deferredSideOf, endFromStart } from './deferred.js';
 import { today } from './draft.js';
+import { renderTermsText } from './terms-text.js';
 import type { InvoiceKind } from './kinds.js';
 
 /**
@@ -248,6 +249,35 @@ export function useInvoiceEngine({
       live = false;
     };
   }, [template, record]);
+
+  // The terms and conditions the invoice names (`tc_name`): choosing one puts its text into `terms`, choosing none empties it. The value
+  // the invoice opened with is left as it is.
+  const tcName = draft.values.tcName ?? '';
+  const seenTcRef = useRef(tcName);
+  useEffect(() => {
+    if (seenTcRef.current === tcName) return;
+    seenTcRef.current = tcName;
+    if (!changeRef.current) return;
+    let live = true;
+    const put = (terms: string): void => {
+      const current = draftRef.current;
+      if ((current.values.terms ?? '') === terms) return;
+      const next = { ...current, values: { ...current.values, terms } };
+      draftRef.current = next;
+      changeRef.current?.(next, { before: current });
+    };
+    if (!tcName) {
+      put('');
+      return;
+    }
+    void record('termsAndConditions', tcName).then((found) => {
+      if (!live || !found) return;
+      put(renderTermsText(text(found.terms), draftRef.current.values));
+    });
+    return () => {
+      live = false;
+    };
+  }, [tcName, record]);
 
   // The item tax templates the rows name, read once each.
   const wanted = rowsOf(draft, 'items')
