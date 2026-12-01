@@ -890,8 +890,8 @@ test('balances by dimension and profitability: the figures of the spec examples,
     return made.body.data.id as string;
   };
   const [P1, P2, P3] = [
-    await project(P1),
-    await project(P2),
+    await project('P1'),
+    await project('P2'),
     await project('P3 no line'),
   ];
   await voucher(w, d(9, 2), 'journalEntry', [

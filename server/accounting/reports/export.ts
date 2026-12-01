@@ -252,6 +252,8 @@ export class AccountingReportExporter implements ReportExporter {
         return dimensionBalanceSource(
           await this.analysis(request, t),
           filters as unknown as DimensionBalanceFilters,
+          this.deps.connection(),
+          this.deps.registry(),
         );
       case 'ratios':
         return ratiosSource(
