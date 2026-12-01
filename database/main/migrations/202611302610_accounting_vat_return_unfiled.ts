@@ -1,4 +1,5 @@
 import { defineMigration, type MigrationDefinition } from '@nocobase/db';
+import type { Knex } from 'knex';
 
 /**
  * The VAT return 01/GTGT is no longer filed (the owner's order of 2026-11-30: accounting follows ERPNext, which keeps no filed
@@ -42,11 +43,14 @@ const strip = (grants: Grant[]): { grants: Grant[]; changed: boolean } => {
 
 const migration: MigrationDefinition = defineMigration({
   name: '202611302610_accounting_vat_return_unfiled',
-  async up({ query }) {
+  async up({ query, connection }) {
     await query
       .deleteFrom('accountingReportRuns')
       .where('report', '=', 'vatReturn')
       .execute();
+    // An application without the Authorization plugin has no permission sets to clean (same guard as create_cache_stamps).
+    const knex = await connection.client<Knex>();
+    if (!(await knex.schema.hasTable('authorization_permission_sets'))) return;
     const sets = await query
       .selectFrom('authorizationPermissionSets')
       .select(['id', 'grants'])
