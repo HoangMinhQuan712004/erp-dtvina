@@ -159,7 +159,8 @@ for (const profile of profiles) {
         expect(reply.status()).toBe(200);
         expect(reply.request().postDataJSON()).toMatchObject({ template: template!.id, filters: { showAccountDetails: 'accountBreakdown' } });
         await expect(page.locator('[data-statement-chart], [data-slot="statement-chart"]')).toHaveCount(0);
-        await expect(page.getByRole('table').first()).toBeVisible({ timeout: 30_000 });
+        // A wide screen draws the engine's table; a phone draws the same rows as a list of cards, so either is the proof.
+        await expect(page.getByRole('table').or(page.getByRole('main').getByRole('listitem')).first()).toBeVisible({ timeout: 30_000 });
         await page.screenshot({ path: `${shots}/${route}-template-${slug}.png` });
       }
     });
@@ -211,7 +212,9 @@ for (const profile of profiles) {
         const asked = page.waitForResponse(
           (reply) =>
             reply.url().includes(`/accounting/${path}`) &&
-            reply.request().method() === 'POST',
+            reply.request().method() === 'POST' &&
+            // The screen of the first visit may still answer: take the answer for the days of the link.
+            (reply.request().postDataJSON() as Row | null)?.from === `${year - 1}-06-01`,
         );
         await page.goto(
           `${applicationUrl}/accounting/reports/${route}?from=${year - 1}-06-01&to=${year}-02-28`,
