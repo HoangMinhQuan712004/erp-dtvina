@@ -33,6 +33,8 @@ async function report(page: Page, name: string, body: unknown): Promise<Row> {
   return ((await response.json()) as { data: Row }).data;
 }
 
+test.use({ actionTimeout: 20_000 });
+
 for (const [label, width, touch] of [['desktop', 1440, false], ['phone', 390, true]] as const) {
   test(`asset reports at ${width}: filter by the [e2e] group, the card and its entry open`, async ({ browser }) => {
     const context = await browser.newContext({ viewport: { width, height: touch ? 844 : 900 }, hasTouch: touch });
@@ -51,8 +53,11 @@ for (const [label, width, touch] of [['desktop', 1440, false], ['phone', 390, tr
       await page.goto(`${applicationUrl}/accounting/reports/asset-register`);
       await press(page.getByRole('button', { name: 'Lọc', exact: true }).first());
       await press(page.getByText('Mọi nhóm', { exact: true }).first());
-      await page.keyboard.type('[e2e]');
-      await press(page.getByRole('option').first());
+      // There is more than one "[e2e]" group on a database the flows have run on: the card's own group is typed in full.
+      // On a phone the list is a sheet whose search box takes no focus by itself.
+      if (touch) await page.getByPlaceholder('Gõ mã hoặc tên').fill(String(card!.assetCategory.name));
+      else await page.keyboard.type(String(card!.assetCategory.name));
+      await press(page.getByRole('option', { name: String(card!.assetCategory.name) }).first());
       await page.keyboard.press('Escape');
       await expect(page).toHaveURL(/category=/);
       await expect(page.getByText(String(card!.number)).first()).toBeVisible();

@@ -66,6 +66,14 @@ async function press(target: Locator): Promise<void> {
   await target.click();
 }
 
+/** The kind of entry: radios from 40rem of pane; under it all kinds are one select (journal form picker), as ERPNext's voucher_type. */
+async function chooseKind(page: Page, label: string): Promise<void> {
+  const radio = page.getByRole('radio', { name: label, exact: true });
+  if (await radio.isVisible().catch(() => false)) return press(radio);
+  await press(page.locator('[data-slot=journal-kind-select]').getByRole('combobox'));
+  await page.getByRole('option', { name: new RegExp(`^Phiếu ${label}$`, 'iu') }).click({ timeout: 20_000 });
+}
+
 /** Picks an account in the picker of a line cell: opens it, types, takes the option whose number starts with `number`. */
 async function pickAccount(
   page: Page,
@@ -181,7 +189,7 @@ for (const profile of profiles) {
       page,
     }) => {
       await openNew(page);
-      await press(page.getByRole('radio', { name: 'Ngân hàng', exact: true }));
+      await chooseKind(page, 'Ngân hàng');
       // The bank entry starts with the company's bank account when it has one; a line is typed in any case.
       const rows = page.locator('[data-doc-row]');
       if ((await rows.count()) === 0)
@@ -198,7 +206,7 @@ for (const profile of profiles) {
       // Typed: going to another page asks, "Ở lại" has the focus.
       await page.goto(`${applicationUrl}/accounting/journal-entries/new`);
       await openNew(page);
-      await press(page.getByRole('radio', { name: 'Tiền mặt', exact: true }));
+      await chooseKind(page, 'Tiền mặt');
       await page.getByLabel(PAID_TO).first().fill(`${E2E_MARK} rời`);
       // Closing the drawer is the way out of the form; the cell is committed first by leaving it.
       await page.getByLabel(PAID_TO).first().blur();
@@ -345,6 +353,12 @@ for (const profile of profiles) {
       ).trim();
       await shot(page, 'flowH-cancelled-amend');
       await press(page.getByRole('button', { name: 'Sửa đổi', exact: true }));
+      // Amend opens a new unsaved form (form.js amend_doc): the note names the number the save will give, and nothing exists until Lưu nháp.
+      await expect(page).toHaveURL(/journal-entries\/new\?amend=/u, { timeout: 30_000 });
+      await expect(
+        page.getByText(`Khi lưu sẽ có số ${cancelledNumber}-1`).first(),
+      ).toBeVisible({ timeout: 30_000 });
+      await press(page.getByRole('button', { name: 'Lưu nháp' }));
       await expect(page).toHaveURL(/journal-entries\/[0-9a-f-]{36}/u, {
         timeout: 30_000,
       });

@@ -139,7 +139,7 @@ test('a budget warns, then stops, and the report shows the variance (1440 mouse,
     await page.screenshot({ path: `${SHOTS}/flow-3-approved.png` });
     await page.getByRole('combobox', { name: 'Vượt ngân sách năm' }).first().click();
     await page.getByRole('option', { name: /Dừng/ }).click();
-    await page.getByRole('button', { name: 'Lưu hành động' }).click();
+    await page.getByRole('button', { name: /^Cập nhật/u }).click();
     await expect(page.getByRole('combobox', { name: 'Vượt ngân sách năm' }).first()).toContainText('Dừng');
     await page.screenshot({ path: `${SHOTS}/flow-3-stop.png` });
 

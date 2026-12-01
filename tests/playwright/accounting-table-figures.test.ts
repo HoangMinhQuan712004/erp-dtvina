@@ -52,8 +52,10 @@ for (const [name, path] of [
     await signIn(page);
     await page.goto(`${applicationUrl}${path}`);
     await expect(page.locator('tbody tr').first()).toBeVisible();
-    await page.getByRole('button', { name: 'Chưa trả', exact: true }).first().click();
-    await expect(page.getByText('Tình trạng thanh toán').first()).toBeVisible();
+    // "Chưa trả" is one of the quick views (a tab) of the list.
+    const unpaid = page.getByRole('tab', { name: 'Chưa trả', exact: true }).first();
+    await unpaid.click();
+    await expect(unpaid).toHaveAttribute('aria-selected', 'true');
     await page.waitForTimeout(1200);
     expect(await page.locator('tbody tr').count()).toBeGreaterThan(0);
     expect(await cutFigures(page)).toEqual([]);

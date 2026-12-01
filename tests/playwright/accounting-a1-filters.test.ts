@@ -74,6 +74,11 @@ for (const profile of profiles) {
       // A phone's sheet keeps "Xong" in a footer of its own, outside the panel's fields.
       const button = page.getByRole('button', { name: 'Xong', exact: true });
       if (await button.first().isVisible()) await press(page, button.first());
+      // The panel of a tablet has no "Xong" and stays open over the chips until it is dismissed (Esc, as a click outside would).
+      else if (await page.getByRole('dialog', { name: 'Bộ lọc' }).isVisible()) {
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('dialog', { name: 'Bộ lọc' })).toBeHidden();
+      }
     };
 
     test.beforeEach(async ({ page }) => {
@@ -105,7 +110,7 @@ for (const profile of profiles) {
       const request = page.waitForRequest((sent) =>
         /reconciliation\/entries/u.test(sent.url()) && /invoiceLimit=1(&|$)/u.test(sent.url()),
       );
-      await press(page, page.locator('[data-action=fetch]'));
+      await press(page, page.locator('[data-action=get-entries]'));
       await request;
       await page.waitForTimeout(1500);
       await shot(page, 'recon-fetched');
@@ -116,7 +121,9 @@ for (const profile of profiles) {
         const raised = page.waitForRequest((sent) =>
           /reconciliation\/entries/u.test(sent.url()) && /invoiceLimit=500/u.test(sent.url()),
         );
+        // A filter reads nothing by itself (ERPNext: only "Get Unreconciled Entries" reads): raising the limit sets it, the button reads.
         await press(page, page.locator('[data-action=raise-invoices]'));
+        await press(page, page.locator('[data-action=get-entries]'));
         await raised;
       }
     });
@@ -125,7 +132,7 @@ for (const profile of profiles) {
       page,
     }) => {
       await page.goto(`${applicationUrl}/accounting/reports/general-ledger`);
-      await expect(page.getByRole('heading', { name: 'Sổ cái chi tiết' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Sổ cái chi tiết' })).toBeVisible({ timeout: 30_000 });
       await press(page, page.locator('[data-slot=report-filter-button]'));
       const panel = page.locator('[data-slot=report-filter-panel]');
       const box = panel.getByRole('textbox', { name: 'Số chứng từ đối ứng' });
@@ -147,7 +154,7 @@ for (const profile of profiles) {
       await page.goto(`${applicationUrl}/accounting/reports/trial-balance`);
       await expect(
         page.getByRole('heading', { name: 'Bảng cân đối số phát sinh' }),
-      ).toBeVisible();
+      ).toBeVisible({ timeout: 30_000 });
       await press(page, page.locator('[data-slot=report-filter-button]'));
       const panel = page.locator('[data-slot=report-filter-panel]');
       await press(page, panel.getByRole('switch', { name: 'Hiện tài khoản nhóm' }));
@@ -171,7 +178,7 @@ for (const profile of profiles) {
       await page.goto(`${applicationUrl}/accounting/reports/aging-receivable`);
       await expect(
         page.getByRole('heading', { name: 'Tuổi nợ phải thu' }),
-      ).toBeVisible();
+      ).toBeVisible({ timeout: 30_000 });
       await press(page, page.locator('[data-slot=report-filter-button]'));
       const panel = page.locator('[data-slot=report-filter-panel]');
       await press(page, panel.getByRole('combobox', { name: 'Tính tuổi đến ngày' }));

@@ -65,7 +65,10 @@ for (const width of [1440, 390]) {
       const button = box.getByRole('button', { name: 'Tạo báo cáo mới' });
       if (width === 390) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await (width === 390 ? button.tap() : button.click());
-      await expect(box.getByRole('link', { name: 'Mở' })).toBeVisible({ timeout: 30_000 });
+      // The run is queued: the toast says so and the button is spent (a second press would be the same run). "Mở" is always in the box (the list of runs, as ERPNext's Prepared Report list).
+      await expect(page.getByText('Đã xếp hàng chạy nền').first()).toBeVisible({ timeout: 30_000 });
+      await expect(button).toBeDisabled();
+      await expect(box.getByRole('button', { name: 'Mở', exact: true }).or(box.getByRole('link', { name: 'Mở', exact: true }))).toBeVisible();
       await shot(page, `p3-prepared-${width}-queued`);
       await page.unrouteAll({ behavior: 'ignoreErrors' });
       await page.goto(`${applicationUrl}/accounting/reports/report-runs`);
@@ -105,8 +108,9 @@ test('Phiếu nhắc nợ at 390 by touch fetches the overdue invoice of an [e2e
       await write(page, 'post', 'documents/customer/records', { values: { name: customerName, customerType: 'company' } })
     ).id as string;
     made.push({ type: 'customer', id: customer });
-    const items = await page.request.get(`${applicationUrl}/api/documents/item/records?limit=1`);
-    const item = ((await items.json()) as { data: { items: Row[] } }).data.items[0]!.id;
+    // An item that is not a fixed asset: a sale of an asset item asks for the asset (asset.py:415).
+    const items = await page.request.get(`${applicationUrl}/api/documents/item/records?limit=100`);
+    const item = ((await items.json()) as { data: { items: Row[] } }).data.items.find((row) => !row.isFixedAsset && row.active !== false)!.id;
     const invoice = (
       await write(page, 'post', 'documents/salesInvoice/records', {
         values: { postingDate: '2026-09-01', dueDate: '2026-10-15', customer, remarks: '[e2e] p3 dunning' },

@@ -160,7 +160,7 @@ async function menu(page: Page, item: string | RegExp): Promise<void> {
   await drawer(page).getByRole('button', { name: 'Thao tác khác' }).click();
   await page.getByRole('menuitem', { name: item }).click();
 }
-/** The U5 confirm dialog: "Xác nhận" in the drawer, then "Ghi sổ". */
+/** The U5 confirm dialog: "Xác nhận" in the drawer, then "Duyệt" in the "Duyệt vĩnh viễn?" question. */
 async function approve(page: Page): Promise<void> {
   // A toast of an earlier step can sit over the confirm button on a phone; let it go first.
   await page
@@ -169,7 +169,7 @@ async function approve(page: Page): Promise<void> {
     .waitFor({ state: 'detached', timeout: 12_000 })
     .catch(() => undefined);
   await drawer(page).getByRole('button', { name: 'Xác nhận' }).click();
-  await page.getByRole('button', { name: 'Ghi sổ', exact: true }).click();
+  await page.getByRole('dialog').last().getByRole('button', { name: 'Duyệt', exact: true }).click();
 }
 // An approved invoice offers "Ghi nhận thanh toán" (the invoice view no longer carries a status chip).
 const invoiceApproved = (page: Page): Locator =>
@@ -230,11 +230,20 @@ async function newSalesInvoice(page: Page): Promise<Made> {
     .locator('[id$="-itemCode"]')
     .first()
     .click();
+  // The list is paged: the item is found by its name, as a person types it.
+  await page.getByPlaceholder('Gõ mã hoặc tên').fill('Chuột không dây');
+  await page.waitForTimeout(1000);
   await page
     .getByRole('option', { name: /Chuột không dây/u })
     .first()
     .click();
   await page.waitForTimeout(1800);
+  // The item keeps no price (the price list does, data-3): the rate is typed.
+  await typeInto(
+    page,
+    drawer(page).locator('[data-doc-row]').first().locator('[id$="-rate"]').first(),
+    '1000000',
+  );
   const fold = drawer(page).getByRole('button', {
     name: /(Mở|Thu gọn) Kế toán/u,
   });

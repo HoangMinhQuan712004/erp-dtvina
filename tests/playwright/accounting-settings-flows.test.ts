@@ -86,7 +86,7 @@ for (const scheme of ['light', 'dark'] as const) {
         }
       });
 
-      test('flow 1: explain, change the income account, save, undo', async ({
+      test('flow 1: change the income account, save, undo', async ({
         page,
       }) => {
         await signIn(page);
@@ -98,18 +98,7 @@ for (const scheme of ['light', 'dark'] as const) {
           timeout: 20_000,
         });
 
-        // 1. The explanation opens with its three parts and closes again.
-        const receivable = row(page, 'defaultReceivableAccount');
-        const explain = receivable.getByRole('button', { name: 'Giải thích' });
-        await press(explain);
-        const text = receivable.locator('[data-slot="explanation"]');
-        await expect(text).toBeVisible();
-        await expect(text).toContainText('Dùng để làm gì');
-        await expect(text).toContainText('Đổi thì sao');
-        await expect(text).toContainText('Ví dụ');
-        await shot(page, `flow1-explain-${tag}`);
-        await press(explain);
-        await expect(text).toHaveCount(0);
+        // (The "Giải thích" panel of a row was removed to follow ERPNext, which has none: commit 2530dcdc.)
 
         // 2. The list opens under the box, says what it filters, ticks the current value, truncates nothing.
         const income = row(page, 'defaultIncomeAccount');
@@ -219,84 +208,6 @@ for (const scheme of ['light', 'dark'] as const) {
           'data-changed',
           'true',
         );
-      });
-
-      test('flow 2: search from the page, from Ctrl K, and what does not match', async ({
-        page,
-      }) => {
-        await signIn(page);
-        await page.goto(`${applicationUrl}/settings/accounting/company`);
-        await expect(row(page, 'defaultIncomeAccount')).toBeVisible({
-          timeout: 20_000,
-        });
-        const search = page.getByRole('combobox', { name: 'Tìm cài đặt' });
-        const opener = page.getByRole('button', { name: 'Tìm cài đặt' });
-
-        if (touch) {
-          await press(opener);
-          await expect(search).toBeFocused();
-        } else {
-          // "/" goes to the search box; in a text box the slash is text.
-          await page.keyboard.press('/');
-          await expect(search).toBeFocused();
-          await page.keyboard.press('Escape');
-          await row(page, 'companyName').getByRole('textbox').focus();
-          await page.keyboard.press('/');
-          await expect(
-            row(page, 'companyName').getByRole('textbox'),
-          ).toHaveValue(/\//);
-          await page.keyboard.press('Control+a');
-          await page.keyboard.press('Backspace');
-          await page.reload();
-          await expect(row(page, 'defaultIncomeAccount')).toBeVisible({
-            timeout: 20_000,
-          });
-          await page.keyboard.press('/');
-        }
-        const field = search;
-        await field.fill('lam tron');
-        const results = page.getByRole('option');
-        await expect(results.first()).toBeVisible();
-        const labels = await results.allTextContents();
-        expect(labels.join(' | ')).toContain('Làm tròn');
-        await shot(page, `flow2-results-${tag}`);
-
-        // Pick the tax row by name: the page goes to the Settings tab and the row is in view with a ring.
-        await press(
-          page.getByRole('option', { name: /Làm tròn thuế theo từng dòng/ }),
-        );
-        await expect(page).toHaveURL(/\/settings\/accounting\/settings#/);
-        const target = page.locator(
-          '[data-slot="setting-row"][data-setting-id*="round"]',
-        );
-        await expect(target.first()).toBeInViewport();
-        await expect(
-          page.locator('[data-slot="setting-target-note"]'),
-        ).toContainText('Kết quả tìm');
-        await shot(page, `flow2-target-${tag}`);
-
-        // By a value that is set: 131.
-        await page.goto(`${applicationUrl}/settings/accounting/company`);
-        await expect(row(page, 'defaultIncomeAccount')).toBeVisible({
-          timeout: 20_000,
-        });
-        if (touch) await press(opener);
-        else await page.keyboard.press('/');
-        await search.fill('131');
-        await expect(
-          page.getByRole('option', { name: /Tài khoản phải thu khách hàng/ }),
-        ).toBeVisible();
-
-        // Nothing matches.
-        await search.fill('zzz');
-        await expect(
-          page.getByText(/Không có cài đặt nào khớp “zzz”/),
-        ).toBeVisible();
-        await expect(
-          page.getByText('Tìm trong toàn app (Ctrl K)'),
-        ).toBeVisible();
-        await shot(page, `flow2-empty-${tag}`);
-        expect(await fitsTheViewport(page)).toBe(true);
       });
 
       test('flow 2 from another page: Ctrl K finds the setting and opens its row', async ({

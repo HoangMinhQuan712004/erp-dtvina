@@ -49,28 +49,112 @@ const filterOf = (...conditions: Row[]) => encodeURIComponent(JSON.stringify(con
 
 test.use({ actionTimeout: 20_000 });
 
-/** The card the flow works on: an approved "[e2e]" card that calculates depreciation and is not out of order. */
-async function findCard(page: Page): Promise<Row> {
-  const list = await get(
+const FIXTURE = '[e2e] TSCĐ UB20-3';
+
+async function accountId(page: Page, number: string): Promise<string> {
+  const found = await get(
     page,
-    `documents/asset/records?q=${encodeURIComponent('[e2e]')}&limit=50&filter=${filterOf(
-      { field: 'status', op: 'eq', value: 'approved' },
-      { field: 'assetStatus', op: 'in', value: ['submitted', 'partiallyDepreciated'] },
-      { field: 'calculateDepreciation', op: 'eq', value: true },
-    )}`,
+    `documents/account/records?filter=${filterOf({ field: 'accountNumber', op: 'contains', value: number })}&limit=10`,
   );
-  const card = (list.items as Row[])[0];
-  expect(card, 'an approved [e2e] card that calculates depreciation').toBeTruthy();
-  return card!;
+  return (found.items as Row[]).find((row) => row.accountNumber === number)!.id as string;
+}
+async function firstOf(page: Page, type: string): Promise<Row> {
+  return ((await get(page, `documents/${type}/records?limit=1`)).items as Row[])[0]!;
+}
+
+/**
+ * The card the flow works on: an approved "[e2e]" card that calculates depreciation and is not out of order. A cleaned database has
+ * none (the clean-up cancels or turns off what the flows left), so the first run makes a category, an item and a card of 60.000.000
+ * over 60 months, approved, and keeps them: an approved card cannot be removed and the flow leaves it as it found it.
+ */
+async function findCard(page: Page): Promise<Row> {
+  const search = () =>
+    get(
+      page,
+      `documents/asset/records?q=${encodeURIComponent('[e2e]')}&limit=50&filter=${filterOf(
+        { field: 'status', op: 'eq', value: 'approved' },
+        { field: 'assetStatus', op: 'in', value: ['submitted', 'partiallyDepreciated'] },
+        { field: 'calculateDepreciation', op: 'eq', value: true },
+      )}`,
+    );
+  const found = ((await search()).items as Row[])[0];
+  if (found) return found;
+  const named = async (type: string): Promise<Row | undefined> =>
+    ((await get(page, `documents/${type}/records?limit=100&q=${encodeURIComponent(FIXTURE)}`)).items as Row[]).find((row) =>
+      String(row.name).startsWith(FIXTURE),
+    );
+  let category = await named('assetCategory');
+  if (!category) {
+    const made = await send(page, 'post', 'documents/assetCategory/records', {
+      values: { name: `${FIXTURE} nhóm` },
+      lines: {
+        financeBooks: [{ values: { depreciationMethod: 'straightLine', totalNumberOfDepreciations: 60, frequencyOfDepreciation: 1 } }],
+        accounts: [
+          {
+            values: {
+              fixedAssetAccount: await accountId(page, '211'),
+              accumulatedDepreciationAccount: await accountId(page, '2141'),
+              depreciationExpenseAccount: await accountId(page, '6274'),
+              capitalWorkInProgressAccount: await accountId(page, '2411'),
+            },
+          },
+        ],
+      },
+    });
+    expect(made.status, JSON.stringify(made.body).slice(0, 300)).toBeLessThan(300);
+    category = made.body.data as Row;
+  }
+  let item = await named('item');
+  if (!item) {
+    const ref = await firstOf(page, 'item');
+    const made = await send(page, 'post', 'documents/item/records', {
+      code: `E2E-${crypto.randomUUID().slice(0, 8)}`, // Item Code naming: the code is required (item.py:185)
+      values: {
+        name: `${FIXTURE} máy`,
+        uom: (await firstOf(page, 'uom')).id,
+        itemGroup: ref.itemGroup,
+        itemType: 'service',
+        isFixedAsset: true,
+        assetCategory: category.id,
+      },
+    });
+    expect(made.status, JSON.stringify(made.body).slice(0, 300)).toBeLessThan(300);
+    item = made.body.data as Row;
+  }
+  const cost = ((await get(page, `documents/costCenter/records?limit=1&filter=${filterOf({ field: 'name', op: 'contains', value: 'Phòng Kế toán' })}`)).items as Row[])[0]!;
+  const location = ((await get(page, `documents/location/records?limit=1&filter=${filterOf({ field: 'name', op: 'contains', value: '[e2e] Xưởng' })}`)).items as Row[])[0]!;
+  const record = await send(page, 'post', 'documents/asset/records', {
+    values: {
+      itemCode: item.id,
+      assetName: `${FIXTURE} thẻ`,
+      location: location.id,
+      costCenter: cost.id,
+      calculateDepreciation: true,
+      purchaseDate: '2026-08-31',
+      availableForUseDate: '2026-08-31',
+      netPurchaseAmount: 60_000_000,
+      assetQuantity: 1,
+    },
+    lines: {
+      financeBooks: [
+        { values: { depreciationMethod: 'straightLine', totalNumberOfDepreciations: 60, frequencyOfDepreciation: 1, depreciationStartDate: '2026-09-30' } },
+      ],
+    },
+  });
+  expect(record.status, JSON.stringify(record.body).slice(0, 300)).toBeLessThan(300);
+  const approved = await send(page, 'post', `documents/asset/records/${record.body.data.id}/transitions/submit`, {});
+  expect(approved.status, JSON.stringify(approved.body).slice(0, 300)).toBeLessThan(300);
+  const again = ((await search()).items as Row[])[0];
+  expect(again, 'the made card is approved and calculates depreciation').toBeTruthy();
+  return again!;
 }
 const cardNow = (page: Page, id: string) => get(page, `documents/asset/records/${id}`);
 
-/** Huỷ of a record page: the "…" menu of the header, the reason, the red button of the dialog. */
+/** Huỷ of a record page: the "…" menu of the header, then the plain "Huỷ <số>?" question (form.js, no reason box). */
 async function cancelInUi(page: Page) {
   await page.getByRole('button', { name: 'Thao tác khác' }).click();
   await page.getByRole('menuitem', { name: 'Huỷ', exact: true }).click();
-  await page.locator('#record-step-reason').fill('[e2e]');
-  await page.getByRole('dialog').getByRole('button').filter({ hasText: 'Ctrl' }).click();
+  await page.getByRole('alertdialog').last().getByRole('button', { name: 'Huỷ', exact: true }).last().click();
 }
 
 /** Types a date into the date picker named `label` (dd/mm/yyyy). */
@@ -263,6 +347,9 @@ test('a card is adjusted, repaired and capitalised, each approved and cancelled 
     await typeDate(page, 'Ngày ghi sổ', '30/11/2026');
     await page.getByRole('button', { name: 'Thêm tài sản' }).click();
     await page.getByRole('combobox', { name: 'Tài sản' }).last().click();
+    // The list is paged: the card is found by its number, as a person types it (with the mouse the typing lands in the list).
+    await page.waitForTimeout(600); // the list mounts and takes focus a moment after the click
+    await page.keyboard.type(String(before.number));
     await page.getByRole('option', { name: new RegExp(before.number) }).first().click();
     await expect(page.locator('[data-doc-row]').first()).toContainText(money(Number(before.valueAfterDepreciation)));
     await page.getByRole('button', { name: 'Thêm dịch vụ' }).click();
@@ -284,8 +371,13 @@ test('a card is adjusted, repaired and capitalised, each approved and cancelled 
     }).toPass({ timeout: 40_000 });
     await page.screenshot({ path: `${SHOTS}/flow-6-approved.png` });
     const target = await cardNow(page, composite);
-    expect(Number(target.valueAfterDepreciation)).toBe(Number(before.valueAfterDepreciation) + 2_000_000);
-    expect((await cardNow(page, id)).assetStatus).toBe('capitalized');
+    // ERPNext books the consumed card's depreciation up to the capitalization date before it takes its value (asset_capitalization.py), so what
+    // the composite card gets is the card's value after that booking, not the value the flow started with: the first run on a card that
+    // is due three periods starts at 60.000.000 and the target gets 57.000.000 + 2.000.000.
+    const consumed = await cardNow(page, id);
+    expect(consumed.assetStatus).toBe('capitalized');
+    expect(Number(target.valueAfterDepreciation)).toBe(Number(consumed.valueAfterDepreciation) + 2_000_000);
+    expect(Number(consumed.valueAfterDepreciation)).toBeLessThanOrEqual(Number(before.valueAfterDepreciation));
     await page.goto(`${applicationUrl}/accounting/assets/${id}`, { waitUntil: 'networkidle' });
     await page.screenshot({ path: `${SHOTS}/flow-6-consumed-card.png` });
 

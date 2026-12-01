@@ -156,6 +156,8 @@ for (const profile of profiles) {
         .first()
         .click({ timeout: 40_000 });
       const dialog = page.getByRole('dialog');
+      // Item Code naming: the code is typed and required (item.py:185).
+      await dialog.locator('[id$="-code"]').first().fill(`E2E-${crypto.randomUUID().slice(0, 8)}`);
       await dialog.getByRole('textbox', { name: /^Tên/u }).fill(`${mark} hàng`);
       await dialog.getByRole('combobox', { name: 'Nhóm hàng' }).click();
       await page.getByRole('option').first().click();

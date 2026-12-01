@@ -3,8 +3,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 // The frame of System settings › Kế toán and the parts it is built from (docs/design/accounting-ui.md, "Làm lại", sessions A
 // and B), against the running application: the linked-record field (× inside the box, root-coloured numbers, no cut names),
-// the form frame (70rem column, rows, "Đã sửa" with the old value, the save bar that says how many), the settings search
-// (`/`, accent-blind match, the id as the address hash, outline and caret), and the leave question that can save.
+// the form frame (70rem column, rows, "Đã sửa" with the old value, the save bar that says how many), and the leave question that
+// can save. (The in-page settings search and its "/" shortcut were removed to follow ERPNext, commit 2530dcdc.)
 // Nothing is saved: every change is discarded or left by "Bỏ thay đổi". Signs in with an account that may read and update
 // the accounting settings, given by whoever runs it; SHOTS_DIR, when set, receives a screenshot per step. Run with
 // APP_URL=http://127.0.0.1:13100/main E2E_EMAIL=… E2E_PASSWORD=… pnpm exec playwright test tests/playwright/accounting-settings-frame.test.ts
@@ -80,7 +80,8 @@ for (const scheme of ['light', 'dark'] as const) {
 
         // The account field: × inside the box, number in bold, name never cut.
         const revenue = page.getByRole('combobox', {
-          name: /Tài khoản doanh thu/u,
+          name: 'Tài khoản doanh thu',
+          exact: true,
         });
         await revenue.scrollIntoViewIfNeeded();
         const field = await revenue.boundingBox();
@@ -171,91 +172,6 @@ for (const scheme of ['light', 'dark'] as const) {
         await press(bar.getByRole('button', { name: 'Bỏ thay đổi' }));
         await expect(row.locator('[data-slot="changed-chip"]')).toBeHidden();
         await expect(bar).toBeHidden();
-      });
-
-      test('the settings search: "/", an accent-blind word, a result in another tab opens the setting with outline and caret', async ({
-        page,
-      }) => {
-        await signIn(page);
-        await page.goto(`${applicationUrl}/settings/accounting/company`);
-        await expect(
-          page.getByRole('heading', { level: 1, name: 'Kế toán' }),
-        ).toBeVisible();
-        const search = page.getByRole('combobox', { name: 'Tìm cài đặt' });
-        if (width < 768) {
-          // A phone: the box in the page opens a full-screen sheet with the search on top.
-          await press(page.getByRole('button', { name: 'Tìm cài đặt' }));
-          const sheet = page.locator('[data-slot="sheet-content"]');
-          await expect(sheet).toBeVisible();
-          const inSheet = sheet.getByRole('combobox', { name: 'Tìm cài đặt' });
-          await inSheet.fill('khoa den het ngay');
-          await shot(page, `search-${tag}`);
-          await press(sheet.getByRole('option').first());
-          await expect(sheet).toBeHidden();
-        } else {
-          // "/" from the page, not from a field.
-          await page
-            .getByRole('heading', { level: 1, name: 'Kế toán' })
-            .click();
-          await page.keyboard.press('/');
-          await expect(search).toBeFocused();
-          await search.pressSequentially('khoa den het ngay');
-          await expect(page.getByRole('option').first()).toBeVisible();
-          await shot(page, `search-${tag}`);
-          // A word that matches nothing says so and offers the app-wide search.
-          await search.fill('zzz');
-          await expect(
-            page.getByText(/Không có cài đặt nào khớp “zzz”/u),
-          ).toBeVisible();
-          await expect(
-            page.getByText('Tìm trong toàn app (Ctrl K)'),
-          ).toBeVisible();
-          await search.fill('khoa den het ngay');
-          await page.keyboard.press('Enter');
-        }
-        await expect(page).toHaveURL(/accounting\/closing#[A-Za-z]+/u);
-        const hash = new URL(page.url()).hash.slice(1);
-        const row = page.locator(`[data-setting-id="${hash}"]`);
-        await expect(row).toBeVisible();
-        await expect(row).toHaveAttribute('data-target', 'true');
-        // The caret is in the row's control.
-        await expect
-          .poll(() =>
-            page.evaluate(
-              (id) =>
-                document
-                  .querySelector(`[data-setting-id="${id}"]`)
-                  ?.contains(document.activeElement) ?? false,
-              hash,
-            ),
-          )
-          .toBe(true);
-        await shot(page, `search-found-${tag}`);
-        expect(await fitsTheViewport(page)).toBe(true);
-        // The outline lets go after four seconds.
-        await expect(row).not.toHaveAttribute('data-target', 'true', {
-          timeout: 6000,
-        });
-      });
-
-      test('a "/" typed in a field is a character, not the search shortcut', async ({
-        page,
-      }) => {
-        test.skip(touch, 'No keyboard on a touch screen.');
-        await signIn(page);
-        await page.goto(`${applicationUrl}/settings/accounting/company`);
-        const name = page.getByLabel('Tên công ty').first();
-        await expect(name).toBeVisible();
-        const saved = await name.inputValue();
-        await name.focus();
-        await page.keyboard.press('/');
-        await expect(name).toBeFocused();
-        expect(await name.inputValue()).toBe(`${saved}/`);
-        await page
-          .locator('[data-slot="save-bar"]')
-          .getByRole('button', { name: 'Bỏ thay đổi' })
-          .click();
-        expect(await name.inputValue()).toBe(saved);
       });
     });
   }

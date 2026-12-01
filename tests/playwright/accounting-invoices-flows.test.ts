@@ -153,8 +153,18 @@ async function addItem(page: Page, name: RegExp): Promise<void> {
     .getByRole('combobox')
     .first()
     .click();
+  // The list is paged: the item is found by its name, as a person types it.
+  await page.getByPlaceholder('Gõ mã hoặc tên').fill(name.source);
+  await page.waitForTimeout(1000);
   await page.getByRole('option', { name }).first().click();
   await page.waitForTimeout(1800);
+  // The item keeps no price (the price list does, data-3): a row of an item the price list has no line for starts at 0, so the rate is typed.
+  const rate = drawer(page).locator('[data-doc-row]').last().getByRole('textbox', { name: 'Đơn giá' });
+  if ((await rate.inputValue()) === '' || Number((await rate.inputValue()).replaceAll('.', '')) === 0) {
+    await rate.fill('1000000');
+    await rate.blur();
+    await page.waitForTimeout(900);
+  }
 }
 async function save(page: Page): Promise<void> {
   await drawer(page)
@@ -173,10 +183,10 @@ async function save(page: Page): Promise<void> {
     { timeout: 10_000 },
   );
 }
-/** The U5 confirm dialog: "Xác nhận" in the drawer, then "Ghi sổ". */
+/** The U5 confirm dialog: "Xác nhận" in the drawer, then "Duyệt" in the "Duyệt vĩnh viễn?" question. */
 async function approve(page: Page): Promise<void> {
   await drawer(page).getByRole('button', { name: 'Xác nhận' }).click();
-  await page.getByRole('button', { name: 'Ghi sổ', exact: true }).click();
+  await page.getByRole('dialog').last().getByRole('button', { name: 'Duyệt', exact: true }).click();
   // The approved invoice shows one status label only ("Chưa trả"), not the path of steps.
   await expect(
     drawer(page)
@@ -217,9 +227,10 @@ test('flow A: a sales draft of two lines, saved, previewed, approved, cancelled'
   await addItem(page, /Laptop Dell/u);
   await addItem(page, /Chuột không dây/u);
   const first = drawer(page).locator('[data-doc-row]').first();
-  const before = await figure(page, 'Tổng tiền hàng');
+  // With no discount or tax the card lists no "Tổng tiền hàng" line: the head figure ("Phải trả") is the total.
+  const before = await headFigure(page);
   await fillCell(first.getByRole('textbox', { name: 'Số lượng' }), '2', page);
-  const after = await figure(page, 'Tổng tiền hàng');
+  const after = await headFigure(page);
   expect(after).not.toBe(before);
   await shot(page, 'flow-a-form');
   await mark(page, 'flow A');
@@ -277,7 +288,7 @@ test('flow C: a return from the approved sales invoice has a negative total and 
   await shot(page, 'flow-c-return-approved');
 });
 
-test('flow A (end): the cancel dialog explains the entries, then the invoice is cancelled', async ({
+test('flow A (end): the cancel dialog is the plain "Huỷ <số>?" question, then the invoice is cancelled', async ({
   page,
 }) => {
   test.skip(!salesId, 'Flow A made no invoice.');
@@ -288,14 +299,12 @@ test('flow A (end): the cancel dialog explains the entries, then the invoice is 
   if (returned) await undo(page, returned);
   await page.goto(`${applicationUrl}/sales/sales-invoices/${salesId}`);
   await menu(page, 'Huỷ');
-  const dialog = page.getByRole('dialog').last();
-  await expect(dialog.getByText(/bút toán.*đảo|đảo/u).first()).toBeVisible();
+  // Cancel asks only "Huỷ <số>?" (form.js:1340): no reason box, no note about the entries.
+  const dialog = page.getByRole('alertdialog').last();
+  await expect(dialog).toContainText(/Huỷ HDB-/u);
+  await expect(dialog.getByRole('textbox')).toHaveCount(0);
   await shot(page, 'flow-a-cancel-dialog');
-  await dialog.getByRole('textbox').fill('Kiểm luồng A');
-  await dialog
-    .getByRole('button', { name: /Huỷ phiếu|Xác nhận huỷ|Huỷ hoá đơn|^Huỷ$/u })
-    .last()
-    .click();
+  await dialog.getByRole('button', { name: 'Huỷ', exact: true }).last().click();
   await expect(
     page.getByRole('button', { name: /Trạng thái Đã huỷ/u }),
   ).toBeVisible({

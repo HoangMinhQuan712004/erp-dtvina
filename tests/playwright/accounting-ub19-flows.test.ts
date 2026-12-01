@@ -5,8 +5,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 //   1  A sales invoice "[e2e]" with one service line of 36.000.000 is typed in the form; picking the item turns the deferral on.
 //   2  The service runs 01/01/2026 to 31/12/2026 and the holding account is picked in the row.
 //   3  The invoice is saved and approved.
-//   4  Its "Lịch phân bổ" tab shows 12 periods.
-//   5  A "Chạy phân bổ" document for January is made and approved: it books 3.057.534 and the invoice's period 1 shows as booked.
+//   4  (The invoice's "Lịch phân bổ" tab was removed to follow ERPNext, commit 2b080858.)
+//   5  A "Chạy phân bổ" document for January is made and approved: it books 3.057.534 (the run's result says so).
 //   6  The run is cancelled, then the invoice. The same first three steps are done at 390 with touch.
 // Run with APP_URL=http://127.0.0.1:13100/main E2E_EMAIL=… E2E_PASSWORD=… pnpm exec playwright test tests/playwright/accounting-ub19-flows.test.ts
 const applicationUrl = process.env.APP_URL?.replace(/\/$/, '');
@@ -56,7 +56,13 @@ const drawer = (page: Page): Locator =>
 /** The item the flow sells: a service that defers its revenue over 12 months (made once, kept for the next run). */
 async function ensureItem(page: Page): Promise<void> {
   const found = (await get(page, 'documents/item/records?limit=100')).items as Row[];
-  if (found.some((item) => item.name === ITEM)) return;
+  const kept = found.find((item) => item.name === ITEM);
+  if (kept) {
+    // A cleaned-up database keeps the item turned off (it cannot be removed once sold): the picker lists only active items.
+    if (kept.active === false)
+      expect((await send(page, 'put', `documents/item/records/${kept.id}/active`, { active: true })).status).toBeLessThan(300);
+    return;
+  }
   const ref = found[0]!;
   const made = await send(page, 'post', 'documents/item/records', {
     code: `E2E-${crypto.randomUUID().slice(0, 8)}`, // Item Code naming: the code is required (item.py:185)
@@ -101,6 +107,11 @@ async function fillInvoice(page: Page, shot: string): Promise<void> {
   await page.waitForTimeout(1200);
   await page.getByRole('option', { name: /Hosting B19/u }).first().click();
   await page.waitForTimeout(2000);
+  // The item keeps no price (the price list does, data-3): a row of an item the price list has no line for starts at 0, and a run books nothing for 0.
+  const rate = row.locator('[id$="-rate"]').first();
+  await rate.fill('36000000');
+  await rate.blur();
+  await page.waitForTimeout(900);
   const open = row.getByRole('button', { name: /Mở chi tiết dòng/u });
   if (await open.count()) await open.click();
   await page.waitForTimeout(600);
@@ -135,7 +146,7 @@ async function saveAndApprove(page: Page): Promise<string> {
   // The saved draft shows its own "Xác nhận" (on a phone the form's bar may stay beneath it).
   await expect(page.getByRole('button', { name: 'Xác nhận', exact: true })).toBeVisible({ timeout: 20_000 });
   await page.getByRole('button', { name: 'Xác nhận', exact: true }).click();
-  await page.getByRole('button', { name: 'Ghi sổ', exact: true }).click();
+  await page.getByRole('dialog').last().getByRole('button', { name: 'Duyệt', exact: true }).click();
   await expect(
     drawer(page).getByText(/^(Chưa trả|Trả một phần|Đã trả)$/u).first(),
   ).toBeVisible({ timeout: 15_000 });
@@ -156,7 +167,7 @@ test.afterAll(async ({ browser }) => {
   await page.close();
 });
 
-test('a year of deferred revenue: the row, the schedule tab and a January run (1440 mouse)', async ({ browser }) => {
+test('a year of deferred revenue: the row and a January run (1440 mouse)', async ({ browser }) => {
   test.setTimeout(480_000);
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   let automatic = false;
@@ -168,12 +179,7 @@ test('a year of deferred revenue: the row, the schedule tab and a January run (1
     const id = await saveAndApprove(page);
     made.push({ type: 'salesInvoice', id });
 
-    // 4: the schedule tab
-    await drawer(page).getByRole('tab', { name: 'Lịch phân bổ' }).click();
-    const rows = drawer(page).locator('[data-slot=deferred-schedule-row] tbody tr');
-    await expect(rows).toHaveCount(12, { timeout: 15_000 });
-    await expect(drawer(page).getByText('36.000.000').first()).toBeVisible();
-    await page.screenshot({ path: `${SHOTS}/1440-schedule.png` });
+    // 4: (the "Lịch phân bổ" tab of the invoice was removed to follow ERPNext, which has none: remove-5, commit 2b080858.)
 
     // 5: the run for January. ERPNext refuses a hand-made run while the automatic setting is on, so it goes off for the step and back after.
     const before = await get(page, 'accounting/settings');
@@ -199,14 +205,6 @@ test('a year of deferred revenue: the row, the schedule tab and a January run (1
     await expect(drawer(page).locator('[data-slot=deferred-run-result]')).toBeVisible({ timeout: 20_000 });
     await expect(drawer(page).getByText('3.057.534').first()).toBeVisible({ timeout: 20_000 });
     await page.screenshot({ path: `${SHOTS}/1440-run.png` });
-
-    // the invoice's period 1 is booked
-    await page.goto(`${applicationUrl}/sales/sales-invoices/${id}`, { waitUntil: 'networkidle' });
-    await drawer(page).getByRole('tab', { name: 'Lịch phân bổ' }).click();
-    await page.waitForTimeout(3000);
-    await page.screenshot({ path: `${SHOTS}/1440-schedule-booked.png` });
-    // Period 1 is booked on the run's document; the other eleven wait.
-    await expect(drawer(page).getByText('Chưa ghi', { exact: true })).toHaveCount(11);
 
     // 6: cancel the run, then the invoice
     expect((await step(page, 'processDeferredAccounting', runId, 'cancel')).status).toBe(200);
@@ -242,9 +240,7 @@ test('the same invoice on a phone: row cells, dates and approval (390 touch)', a
     expect(small, JSON.stringify(small)).toEqual([]);
     const id = await saveAndApprove(page);
     made.push({ type: 'salesInvoice', id });
-    await drawer(page).getByRole('tab', { name: 'Lịch phân bổ' }).click();
-    await expect(drawer(page).locator('[data-slot=deferred-schedule]').first()).toBeVisible({ timeout: 15_000 });
-    await page.screenshot({ path: `${SHOTS}/390-schedule.png` });
+    await page.screenshot({ path: `${SHOTS}/390-approved.png` });
     expect((await step(page, 'salesInvoice', id, 'cancel')).status).toBe(200);
   } finally {
     await context.close();

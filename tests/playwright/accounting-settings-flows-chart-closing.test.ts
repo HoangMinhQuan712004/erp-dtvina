@@ -440,7 +440,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await press(page.locator('[data-month="2026-11"]'));
         await expect(
           page.getByRole('button', {
-            name: /^Khoá sổ đến hết ngày: 30\/11\/2026/u,
+            name: /^Ngày khoá sổ \(khoá đến hết ngày\): 30\/11\/2026/u,
           }),
         ).toBeVisible();
         await expect(page.locator('[data-month="2026-11"]')).toHaveAttribute(
@@ -510,7 +510,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await press(page.locator('[data-quick="lastQuarter"]'));
         await expect(
           page.getByRole('button', {
-            name: /^Khoá sổ đến hết ngày: 30\/09\/2026/u,
+            name: /^Ngày khoá sổ \(khoá đến hết ngày\): 30\/09\/2026/u,
           }),
         ).toBeVisible();
         await expect(lastMonth).toBeEnabled();

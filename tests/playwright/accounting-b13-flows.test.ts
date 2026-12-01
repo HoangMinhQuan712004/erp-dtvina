@@ -109,7 +109,9 @@ test.beforeAll(async ({ browser }) => {
   });
   customer = made1.id as string;
   made.push({ type: 'customer', id: customer });
-  const item = ((await get(page, 'documents/item/records?limit=1')).items as Row[])[0]!.id;
+  // An item that is not a fixed asset: a sale of an asset item asks for the asset (asset.py:415 / ACCOUNTING_ASSET_SALE_ASSET_REQUIRED).
+  const itemRows = (await get(page, 'documents/item/records?limit=100')).items as Row[];
+  const item = itemRows.find((row) => !row.isFixedAsset && row.active !== false)!.id;
   const bill = await write(page, 'post', 'documents/salesInvoice/records', {
     values: { postingDate: '2026-09-01', dueDate: '2026-10-15', customer, remarks: '[e2e] b13 flows' },
     lines: { items: [{ values: { itemCode: item, qty: 1, rate: 2_000_000 } }] },
@@ -177,10 +179,13 @@ test('an overdue invoice becomes an approved dunning that collects its fee and i
 test('the same invoice asks for a payment; an inward request offers the email, not a receipt (payment_request.js)', async ({ page }) => {
   await signIn(page);
   await chooseFromInvoiceMenu(page, invoice, 'Yêu cầu thanh toán');
-  await expect(page).toHaveURL(/payment-requests\/new\?fromInvoice=salesInvoice:/u);
-  await expect(dialog(page).getByRole('link', { name: /HDB-/u })).toBeVisible({ timeout: 20_000 });
-  await saveAndApprove(page);
+  // The invoice has a payment schedule row nobody asked for: ERPNext asks which rows first (transaction.js:558 "Select Payment Schedule"), every row ticked.
+  await page.getByRole('button', { name: /^Tạo yêu cầu thanh toán/u }).click();
+  // ERPNext saves the request at once and opens it (transaction.js:625 make_payment_request, then the new doc): a saved draft, no form to fill.
   await expect(page).toHaveURL(/payment-requests\/[0-9a-f-]{36}/u, { timeout: 20_000 });
+  await expect(dialog(page).getByRole('link', { name: /HDB-/u })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Xác nhận' }).first().click({ timeout: 30_000 });
+  await expect(page.getByText('Đã duyệt').first()).toBeVisible({ timeout: 30_000 });
   const request = idOfUrl(page);
   made.push({ type: 'paymentRequest', id: request });
   const record = await get(page, `documents/paymentRequest/records/${request}`);

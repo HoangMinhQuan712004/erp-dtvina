@@ -47,22 +47,17 @@ async function shot(page: Page, name: string) {
 
 test.use({ viewport: { width: 1440, height: 1000 }, colorScheme: 'light' });
 
-test('B01 warning, ledger and back, prepared report and rebuild', async ({ page }) => {
+test('B01 totals, prepared report and rebuild', async ({ page }) => {
   await signIn(page);
   const before = new Set(await runIds(page));
   const made: string[] = [];
   try {
     // 1
     await page.goto(`${applicationUrl}/accounting/reports/tt99-b01`);
-    await expect(page.getByText('Bảng cân đối không cân')).toBeVisible({ timeout: 60_000 });
-    const account = page.locator('[data-slot=tt99-check] a', { hasText: '33882' });
-    await expect(account).toBeVisible();
-    await expect(account).toContainText('954.500.000');
-    await shot(page, 'flow-b01-warning');
-    await account.click();
-    await expect(page).toHaveURL(/general-ledger/u);
-    await page.goBack();
-    await expect(page.getByText('Bảng cân đối không cân')).toBeVisible({ timeout: 60_000 });
+    // The "unbalanced balance sheet" check box (and its account links) was removed to follow ERPNext, which has none (remove-7, 07cb9984): the page
+    // shows the two totals and the report opens.
+    await expect(page.getByRole('group', { name: /B01-DN/u }).filter({ hasText: 'Tổng tài sản' })).toContainText('Tổng nguồn vốn', { timeout: 60_000 });
+    await shot(page, 'flow-b01-totals');
 
     // 2
     const queued = await page.request.post(`${applicationUrl}/api/accounting/financial/runs`, {

@@ -90,8 +90,13 @@ async function takeOption(page: Page, name: string | RegExp): Promise<void> {
   await page.getByRole('option', { name }).first().click({ timeout: 20_000 });
 }
 async function chooseType(page: Page, label: string): Promise<void> {
-  // The kind picker of the document frame: five kinds as radios.
-  await page.getByRole('radio', { name: label, exact: true }).click();
+  // The kind picker of the document frame: five kinds as radios from 40rem of pane; under it all kinds are one select, as ERPNext's voucher_type.
+  const radio = page.getByRole('radio', { name: label, exact: true });
+  if (await radio.isVisible().catch(() => false)) await radio.click();
+  else {
+    await page.locator('[data-slot=journal-kind-select]').getByRole('combobox').click();
+    await page.getByRole('option', { name: new RegExp(`^Phiếu ${label}$`, 'iu') }).click({ timeout: 20_000 });
+  }
   await page.waitForTimeout(500);
 }
 

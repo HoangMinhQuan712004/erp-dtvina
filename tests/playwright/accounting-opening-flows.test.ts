@@ -139,6 +139,14 @@ async function pickIn(
   name: string | RegExp,
 ): Promise<void> {
   await combo.click();
+  // The list is paged: the record is found by its name, as a person types it.
+  // On a phone the list is a sheet whose search box takes no focus by itself; with the mouse the typing lands in the list.
+  const text = typeof name === 'string' ? name : name.source;
+  await page.waitForTimeout(600); // the list mounts and takes focus a moment after the click
+  const search = page.getByPlaceholder('Gõ mã hoặc tên');
+  if (await search.isVisible().catch(() => false)) await search.fill(text);
+  else await page.keyboard.type(text);
+  await page.waitForTimeout(1000);
   await takeOption(page, name);
   await page.waitForTimeout(400);
 }
@@ -461,11 +469,11 @@ for (const profile of profiles) {
         ).toBe(false);
       }
       // The customer's own account: the party must be chosen for the field to show; a receipt shows it once a party is picked.
-      await drawerBox
-        .locator('[data-doc-field=party]')
-        .getByRole('combobox')
-        .click();
-      await takeOption(page, CUSTOMER);
+      await pickIn(
+        page,
+        drawerBox.locator('[data-doc-field=party]').getByRole('combobox'),
+        CUSTOMER,
+      );
       await page.waitForTimeout(1500);
       // The customer's own account sits in the "Kế toán" fold of the form once a party is picked.
       const fold = drawerBox.getByRole('button', { name: /^Mở Kế toán/u });

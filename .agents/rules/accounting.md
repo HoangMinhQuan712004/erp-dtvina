@@ -1257,3 +1257,16 @@ Frappe chặn xoá mọi bản ghi còn được liên kết (`frappe/model/dele
 - **Test Playwright không đóng băng đồng hồ trình duyệt khi có lưu.** Khoá `Idempotency-Key` mang dấu thời gian; `page.clock.setFixedTime` sang ngày khác làm mọi lần lưu bị `OPERATION_EXPIRED`. Chỗ test cần tháng 11 thì đi lùi bộ chọn ngày (`pickDay` của `accounting-b17-flows`); chỉ test đọc (không lưu) mới được đóng băng đồng hồ.
 - **Thẻ tài sản làm thử:** ngày bắt đầu khấu hao mặc định của `accounting/assetDefaults` là ngày của danh mục hoặc hôm nay (asset.py:1300), và không được trước ngày mua (asset.py:736); thẻ do hoá đơn mua sinh ra chưa có ngày sẵn sàng sử dụng, ERPNext đòi lúc duyệt (asset.py:415), nên test đặt ngày đó trước khi duyệt.
 - **Migration không giả định bảng của plugin.** `202611302610_accounting_vat_return_unfiled` bỏ qua bước dọn quyền khi app không có bảng `authorization_permission_sets` (test `app-server` chạy app không plugin). Cùng cách với `create_cache_stamps`.
+
+## Viết lại test Playwright đỏ theo luồng ERPNext (pwcu, 2026-12-01)
+
+Kết luận ở `/tmp/erp2-audit-erpnext/pwcu.md`. Mọi ca đỏ hoá ra là test cũ bấm nút, đọc chữ hoặc dựa dữ liệu đã đổi; app không có lỗi mới. Khi viết test mới cho Kế toán:
+
+- **Mặt hàng không giữ giá** (data-3, bảng giá giữ): dòng hoá đơn của mặt hàng không có dòng bảng giá bắt đầu ở 0, hoá đơn 0 đồng không có nút "Ghi nhận thanh toán" và lần chạy phân bổ không ghi gì (`baseNetAmount > 0`). Test tự gõ Đơn giá (`[id$="-rate"]`).
+- **Danh sách chọn có phân trang**: khi danh mục đã quá một trang (khách hàng 104, mặt hàng 133), tuỳ chọn không nằm ở trang đầu. Test gõ tên để lọc: ô có `placeholder` "Gõ mã hoặc tên" (điện thoại, sheet) hoặc gõ thẳng bàn phím (chuột, sau 600 ms cho danh sách mount).
+- **Mặt hàng tài sản cố định** bán trên hoá đơn đòi chọn tài sản (`asset.py:415`, `ACCOUNTING_ASSET_SALE_ASSET_REQUIRED`): test lấy mặt hàng `!isFixedAsset`.
+- **Duyệt** là "Xác nhận" rồi hộp "Duyệt vĩnh viễn <số>?" có nút "Duyệt" (không còn "Ghi sổ"); chứng từ không có dòng cần xem trước thì duyệt luôn. **Huỷ** là hộp `alertdialog` "Huỷ <số>?" không ô lý do, không ghi chú. **Sửa đổi** mở form mới chưa lưu (`?amend=`), "Lưu nháp" mới tạo bản `-1`. Ô sửa-tại-chỗ của chứng từ đã duyệt (ngân sách, phiếu kế toán) lưu bằng nút chính "Cập nhật".
+- **Loại phiếu kế toán** dưới 40rem là một ô chọn (`[data-slot=journal-kind-select]`, nhãn "Phiếu …"), từ 40rem là radio; test xử lý cả hai.
+- **Đã gỡ để theo ERPNext, test tương ứng đã xoá**: hộp cảnh báo "Bảng cân đối không cân" (B01), nút "Giải thích" của hàng cài đặt, ô tìm cài đặt trong trang và phím `/`, tab "Lịch phân bổ" của hoá đơn.
+- **Dữ liệu thử** không được giả định có sẵn: mặt hàng `[e2e] Hosting B19` bị tắt sau dọn dẹp nên `ensureItem` bật lại; ub20-3 tự tạo nhóm, mặt hàng và thẻ `[e2e] TSCĐ UB20-3` ở lần chạy đầu (thẻ đã duyệt không xoá được, giữ cho các lần sau).
+- **Lọc báo cáo ở 768 cảm ứng** mở bảng "Bộ lọc" dạng hộp thoại không có "Xong": test nhấn Esc trước khi bấm chip. "Lấy khoản chưa đối chiếu" là nút (`data-action=get-entries`), đổi bộ lọc không tự đọc.

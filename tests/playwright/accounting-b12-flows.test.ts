@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 //      a "[e2e]" 8% template). A new sales invoice for customer A takes the 10% template in by itself, and the tax table holds its row.
 //   2  The tax table is edited by hand (rate 10 -> 5), then the customer is changed to B: the rule's 8% template replaces the table
 //      at once (party.py set_taxes), with its rate.
-//   3  The invoice is saved, approved ("Ghi sổ") and cancelled; the tax rules are turned off.
+//   3  The invoice is saved, approved ("Duyệt" in the Permanently Submit question) and cancelled; the tax rules are turned off.
 // Run at 1440 with the mouse and at 390 with touch. Everything it makes is marked "[e2e]" and cancelled, removed or turned off at the end.
 // APP_URL=http://127.0.0.1:13100/main E2E_EMAIL=… E2E_PASSWORD=… pnpm exec playwright test tests/playwright/accounting-b12-flows.test.ts
 const applicationUrl = process.env.APP_URL?.replace(/\/$/, '');
@@ -155,7 +155,11 @@ for (const profile of profiles)
       await pick('Khách hàng', `Khách thuế A ${stamp}`);
       await expect(template).toContainText('Thuế GTGT 10%', { timeout: 20_000 });
       await page.getByRole('button', { name: 'Thêm dòng' }).first().click();
-      await pick('Mặt hàng 1', '');
+      // An item that is not a fixed asset (a sale of an asset item asks for the asset, asset.py:415), found by its name.
+      const plainItem = ((await get(page, 'documents/item/records?limit=100')).items as Row[]).find(
+        (row) => !row.isFixedAsset && row.active !== false && !String(row.name).startsWith('['),
+      )!;
+      await pick('Mặt hàng 1', String(plainItem.name));
       await page.getByLabel('Số lượng 1').fill('2');
       await page.getByLabel('Đơn giá 1').first().fill('100000');
       await page.keyboard.press('Tab');
@@ -173,7 +177,7 @@ for (const profile of profiles)
       await expect(page).toHaveURL(/\/sales\/sales-invoices\/[0-9a-f-]{36}$/, { timeout: 30_000 });
       invoice = new URL(page.url()).pathname.split('/').pop()!;
       await page.getByRole('button', { name: /^Xác nhận/ }).click();
-      await page.getByRole('dialog').last().getByRole('button', { name: /^Ghi sổ/ }).last().click();
+      await page.getByRole('dialog').last().getByRole('button', { name: /^Duyệt$/u }).last().click();
       await expect
         .poll(
           async () =>

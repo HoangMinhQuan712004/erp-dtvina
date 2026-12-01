@@ -92,7 +92,9 @@ test.describe('read-only screens of B13 and B15', () => {
         })
       ).id as string;
       made.push({ type: 'customer', id: customer });
-      const item = ((await read(page, 'documents/item/records?limit=1')).items as Row[])[0]!.id;
+      // An item that is not a fixed asset: a sale of an asset item asks for the asset (asset.py:415 / ACCOUNTING_ASSET_SALE_ASSET_REQUIRED).
+  const itemRows = (await read(page, 'documents/item/records?limit=100')).items as Row[];
+  const item = itemRows.find((row) => !row.isFixedAsset && row.active !== false)!.id;
       const invoice = (
         await write(page, 'post', 'documents/salesInvoice/records', {
           values: { postingDate: '2026-09-01', dueDate: '2026-10-15', customer, remarks: '[e2e] read screens' },
