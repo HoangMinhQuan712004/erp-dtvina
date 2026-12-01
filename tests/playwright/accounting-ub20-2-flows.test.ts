@@ -49,7 +49,18 @@ async function signIn(page: Page) {
   expect(response.status()).toBe(200);
 }
 async function get(page: Page, path: string): Promise<Row> {
-  const response = await page.request.get(`${applicationUrl}/api/${path}`);
+  // The request context reuses a socket the server closed while the page was busy (Node's 5 s keep-alive): that read fails with
+  // ECONNRESET before the server sees it, so it is asked again. Any other failure, and any answer but 200, still fails the test.
+  let response;
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      response = await page.request.get(`${applicationUrl}/api/${path}`);
+      break;
+    } catch (error) {
+      if (attempt >= 2 || !/ECONNRESET|socket hang up/u.test(String(error)))
+        throw error;
+    }
+  }
   expect(response.status(), path).toBe(200);
   return ((await response.json()) as { data: Row }).data;
 }
@@ -547,10 +558,18 @@ for (const phone of [false, true]) {
         made.push({ type: 'asset', id: item.id as string });
       // A card an invoice makes has no available-for-use date; ERPNext asks for it when the card is approved (asset.py:415).
       for (const item of cards.items) {
-        const dated = await send(page, 'patch', `documents/asset/records/${item.id}`, {
-          values: { availableForUseDate: item.purchaseDate },
-        });
-        expect(dated.status, JSON.stringify(dated.body).slice(0, 300)).toBeLessThan(300);
+        const dated = await send(
+          page,
+          'patch',
+          `documents/asset/records/${item.id}`,
+          {
+            values: { availableForUseDate: item.purchaseDate },
+          },
+        );
+        expect(
+          dated.status,
+          JSON.stringify(dated.body).slice(0, 300),
+        ).toBeLessThan(300);
       }
       await page.waitForTimeout(3000);
       await shot(page, `ub20-2-purchase-approved-${tag}`);
@@ -683,7 +702,9 @@ for (const phone of [false, true]) {
       // The date starts empty (asset.js scrap_asset): pick today in the calendar before confirming.
       await press(page.locator('#asset-scrap-date'), phone);
       await press(
-        page.locator('[role=gridcell][data-today=true] button, [data-today=true]').first(),
+        page
+          .locator('[role=gridcell][data-today=true] button, [data-today=true]')
+          .first(),
         phone,
       );
       await press(

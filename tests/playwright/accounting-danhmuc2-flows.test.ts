@@ -220,9 +220,9 @@ for (const profile of profiles) {
       await press(page.getByRole('button', { name: 'Thêm nhà cung cấp' }).first());
       await drawer.getByRole('textbox', { name: /^Tên( Bắt buộc)?$/u }).fill(`${mark} ncc`);
       await press(drawer.getByRole('combobox', { name: 'Quốc gia' }));
-      await page.locator('input[role="combobox"]:visible').last().fill('Vietnam');
-      await expect(page.getByRole('option').filter({ hasText: 'Vietnam' }).first()).toBeVisible({ timeout: 15_000 });
-      await page.getByRole('option').filter({ hasText: 'Vietnam' }).first().click();
+      await page.locator('input[role="combobox"]:visible').last().fill('Việt Nam');
+      await expect(page.getByRole('option').filter({ hasText: 'Việt Nam' }).first()).toBeVisible({ timeout: 15_000 });
+      await page.getByRole('option').filter({ hasText: 'Việt Nam' }).first().click();
       await press(drawer.getByRole('combobox', { name: 'Ngôn ngữ' }));
       await page.locator('input[role="combobox"]:visible').last().fill(masters.code);
       // The list shows the language by its name, not its code; the other option is "Tạo ngôn ngữ …" for the typed code.
@@ -252,26 +252,32 @@ for (const profile of profiles) {
       for (const item of [/Laptop Dell/u]) {
         await form.getByRole('button', { name: 'Thêm dòng hàng' }).first().click();
         await form.locator('[data-doc-row]').last().getByRole('combobox').first().click();
+        // The item list holds every item the other tests left, so the item is searched, as a person finds it.
+        await page.locator('input[role="combobox"]:visible').last().fill('Laptop Dell');
         await page.getByRole('option', { name: item }).first().click();
         await page.waitForTimeout(1800);
       }
       // The same item twice: "group equal items" gathers the two rows on the print.
       await form.getByRole('button', { name: 'Thêm dòng hàng' }).first().click();
       await form.locator('[data-doc-row]').last().getByRole('combobox').first().click();
+      await page.locator('input[role="combobox"]:visible').last().fill('Laptop Dell');
       await page.getByRole('option', { name: /Laptop Dell/u }).first().click();
       await page.waitForTimeout(1800);
       const fold = form.locator('[data-slot=doc-fold]').filter({ has: page.getByText('In ấn và điều khoản', { exact: true }) }).first();
       const tcPicker = form.getByRole('combobox', { name: 'Điều khoản và điều kiện' });
       if (!(await tcPicker.isVisible())) await press(fold.getByRole('button').first());
       await expect(tcPicker).toBeVisible();
-      await press(tcPicker);
-      await press(page.getByRole('option').filter({ hasText: `${mark} điều khoản ${masters.tag}` }).first());
+      // The lists hold every master the other runs left, so each record is searched by its name, as a person finds it.
+      const pick = async (picker: ReturnType<Page['locator']>, text: string) => {
+        await press(picker);
+        await page.locator('input[role="combobox"]:visible').last().fill(text);
+        await press(page.getByRole('option').filter({ hasText: text }).first());
+      };
+      await pick(tcPicker, `${mark} điều khoản ${masters.tag}`);
       // The text of the terms is filled in, with the customer's name where the template names it.
       await expect(form.locator('[data-doc-field=terms] textarea')).toHaveValue(/Công ty TNHH Thương mại An Phát thanh toán trong 30 ngày/u, { timeout: 15_000 });
-      await press(form.getByRole('combobox', { name: 'Đầu thư' }));
-      await press(page.getByRole('option').filter({ hasText: `${mark} đầu thư ${masters.tag}` }).first());
-      await press(form.getByRole('combobox', { name: 'Tiêu đề in' }));
-      await press(page.getByRole('option').filter({ hasText: `${mark} HOÁ ĐƠN GTGT ${masters.tag}` }).first());
+      await pick(form.getByRole('combobox', { name: 'Đầu thư' }), `${mark} đầu thư ${masters.tag}`);
+      await pick(form.getByRole('combobox', { name: 'Tiêu đề in' }), `${mark} HOÁ ĐƠN GTGT ${masters.tag}`);
       await press(form.getByRole('switch', { name: /Gộp mặt hàng giống nhau/u }));
       // The customer's remarks mark the document.
       const accounting = form.locator('[data-slot=doc-fold]').filter({ has: page.getByText('Kế toán', { exact: true }) }).first().getByRole('button').first();
