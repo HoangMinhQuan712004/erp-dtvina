@@ -91,6 +91,8 @@ export interface RecordPageBundle {
     readonly title: string;
     readonly tone: DocumentTone;
     readonly subsystem: string;
+    /** Frappe's `queue_in_background`: the page shows the strip of the latest queued submit or cancel. */
+    readonly queuesInBackground?: boolean;
   };
   readonly permissions: RecordPagePermissions;
   /** Frappe's `amended_from`, and the amendment of this document if there is one. */
@@ -194,6 +196,8 @@ export interface RecordPageDependencies {
   /** Phase 11 (finish): the open work below a pending part, when the assignment session's service is registered. */
   readonly work?: () => AssignmentService | undefined;
   readonly organization?: () => OrganizationService | undefined;
+  /** Whether a type's submit and cancel go to the submission queue. */
+  readonly queuesInBackground?: (typeKey: string) => boolean;
   /** People's names by id, in one read. */
   readonly people?: (
     ids: readonly string[],
@@ -290,6 +294,9 @@ export class RecordPageService {
         title: type.title,
         tone: registry.toneOf(type),
         subsystem: type.subsystem,
+        ...(this.deps.queuesInBackground?.(type.key)
+          ? { queuesInBackground: true }
+          : {}),
       },
       permissions,
       amendment,

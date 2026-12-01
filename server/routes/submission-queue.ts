@@ -132,6 +132,7 @@ export const submissionQueueRoutes: AppApiRouteContribution<Application> =
           data: page.rows,
           hasMore: page.hasMore,
           canUnlock: all,
+          types: queue().queueableTypes(),
         });
       },
     );

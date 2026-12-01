@@ -98,6 +98,8 @@ export interface SubmissionRealtimeNotice {
   readonly refId: string;
   readonly number: string | null;
   readonly typeTitle: string;
+  /** The type's title key, which the screen translates in the person's language. */
+  readonly titleKey: string;
   readonly path: string;
   readonly reason: string;
 }
@@ -598,6 +600,14 @@ export class SubmissionQueueService {
     return this.queueable.has(typeKey);
   }
 
+  /** The types that go to the queue, with the title key the screen translates: the choices of the list's type filter. */
+  queueableTypes(): { type: string; title: string }[] {
+    return [...this.queueable.keys()].map((type) => ({
+      type,
+      title: this.deps.registry().get(type)?.title ?? type,
+    }));
+  }
+
   /**
    * `is_locked` (`model/document.py:820-830`): the document is locked while a request of it is `queued`, unless somebody unlocked it by
    * hand or more than three hours have passed since it was made (the lock lapses; the row stays `queued`, as Frappe's lock file lapses
@@ -837,6 +847,7 @@ export class SubmissionQueueService {
             refId: str(row.refId),
             number: str(row.refLabel) || null,
             typeTitle: title,
+            titleKey: type?.title ?? typeKey,
             path,
             reason: str(row.exception),
           })

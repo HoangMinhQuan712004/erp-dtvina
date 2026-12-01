@@ -15,6 +15,7 @@ import * as accountingB13 from './accounting-b13/vi-VN.js';
 import * as accountingB13Ui from './accounting-b13-ui/vi-VN.js';
 import { todo as todoWords } from './todo/vi-VN.js';
 import * as accountingAer from './accounting-aer/vi-VN.js';
+import * as submissionQueue from './submission-queue/vi-VN.js';
 import * as accountingB14 from './accounting-b14/vi-VN.js';
 import * as accountingB14Ui from './accounting-b14-ui/vi-VN.js';
 import * as accountingB15Ui from './accounting-b15-ui/vi-VN.js';
@@ -2406,6 +2407,7 @@ const viVN: AppResource = {
         'Còn chứng từ phía dưới chưa huỷ. Huỷ chúng trước.',
       HAS_DESCENDANTS: 'Chứng từ đã có chứng từ phía dưới nên không xoá được.',
       OWNER_LOCKED: 'Chứng từ đã kết thúc nên không đổi người phụ trách.',
+      DOCUMENT_LOCKED: submissionQueue.lockedError,
       OWNER_CANNOT_VIEW:
         'Người này sẽ không mở được bản ghi nên không thể làm người phụ trách.',
       SOURCE_NOT_ALLOWED:
@@ -3519,6 +3521,12 @@ const viVN: AppResource = {
     journalEntryTemplate: accountingB14.journalEntryTemplate,
     autoRepeat: accountingB14.autoRepeat,
     autoEmail: accountingAer.autoEmail,
+    submissionQueue: {
+      ...submissionQueue.page,
+      banner: submissionQueue.banner,
+      live: submissionQueue.live,
+      lock: submissionQueue.lock,
+    },
     subscriptionPlan: accountingB14.subscriptionPlan,
     subscription: accountingB14.subscription,
     currency: {
@@ -4899,7 +4907,8 @@ const viVN: AppResource = {
       confirmed: 'Đã xác nhận.',
       withdrawn: 'Đã rút lại.',
       queued: 'Đã xếp hàng, việc nền sẽ làm.',
-      queuedHint: 'Phiếu hơn 100 dòng. Xong hay lỗi đều có thông báo trong Hộp thư.',
+      queuedHint: 'Phiếu hơn 100 dòng. Xong hay lỗi đều được báo ngay tại đây; quá một phút thì báo trong Hộp thư.',
+      ...submissionQueue.approvalSubmit,
       failed: 'Chưa thực hiện được. Thử lại.',
     },
     delegation: {

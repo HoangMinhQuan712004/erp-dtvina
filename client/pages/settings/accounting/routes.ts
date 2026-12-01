@@ -3,6 +3,7 @@ import {
   Building2,
   Coins,
   FileSpreadsheet,
+  ListChecks,
   LockKeyhole,
   Mail,
   SlidersHorizontal,
@@ -102,6 +103,34 @@ const accountingSettingsRoutes: AppClientRouteContribution = defineAppRoutes([
         navigation: { title: 'accounting.autoEmail.tab', icon: Mail },
         breadcrumb: { title: 'accounting.autoEmail.tab' },
         componentLoader: () => import('./auto-email.js'),
+      },
+      {
+        // Frappe's Submission Queue list (`core/doctype/submission_queue`): the background submits and cancels of documents of more
+        // than 100 lines. A person sees their own requests; the manager of the accounting settings sees every one and unlocks.
+        name: 'accountingSubmissionQueue',
+        path: '/accounting/submission-queue',
+        auth: 'required',
+        authz: {
+          resource: { type: 'settings', id: 'accounting.reports' },
+          action: 'view',
+        },
+        navigation: {
+          title: 'accounting.submissionQueue.tab',
+          icon: ListChecks,
+        },
+        breadcrumb: { title: 'accounting.submissionQueue.tab' },
+        componentLoader: () => import('./submission-queue.js'),
+        children: [
+          {
+            name: 'accountingSubmissionQueueRequest',
+            path: ':queueId',
+            presentation: {
+              kind: 'drawer',
+              title: 'accounting.submissionQueue.title',
+            },
+            componentLoader: () => import('./submission-queue-detail.js'),
+          },
+        ],
       },
     ],
   },

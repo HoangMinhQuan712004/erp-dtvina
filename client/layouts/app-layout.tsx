@@ -9,6 +9,7 @@ import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import { matchPath, Outlet, useLocation } from 'react-router';
 
 import { Breadcrumbs } from '#components/breadcrumbs';
+import { SubmissionQueueNotices } from '#components/submission-queue/notices';
 import {
   CommandPaletteButton,
   CommandPaletteProvider,
@@ -260,6 +261,8 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
   return (
     // The shell owns the business route tree used by its pages and navigation.
     <RouteTreeProvider routes={routes} access={access}>
+      {/* Frappe's `notify` of a background submit or cancel: a request that ended within a minute shows here at once. */}
+      <SubmissionQueueNotices />
       {/* Application change (phase 6l, docs/design/sidebar.md "Tìm kiếm chung"): global search. The palette reads the
           route tree and page access above, so it lists the pages the menu does; the rail and the phone header open it,
           as does Ctrl+K anywhere below. See .agents/rules/shell.md#global-search. */}

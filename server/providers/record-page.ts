@@ -20,6 +20,7 @@ import { approvalServiceToken } from '../approval/service.js';
 import { assignmentServiceToken } from '../assignment/service.js';
 import { auditServiceToken } from '../audit/service.js';
 import { documentRegistryToken } from '../documents/registry.js';
+import { submissionQueueServiceToken } from '../documents/submission-queue.js';
 import { documentServiceToken } from '../documents/service.js';
 import { notificationSettingsToken } from '../notification-settings/service.js';
 import { organizationServiceToken } from '../organization/service.js';
@@ -132,6 +133,8 @@ export default class RecordPageProvider extends ServiceProvider<Application> {
           approval: () => optional(approvalServiceToken),
           work: () => optional(assignmentServiceToken),
           organization: () => optional(organizationServiceToken),
+          queuesInBackground: (typeKey) =>
+            optional(submissionQueueServiceToken)?.queues(typeKey) ?? false,
           people: async (ids) => {
             const users = optional(userAdministrationServiceToken);
             const names = new Map<string, string>();

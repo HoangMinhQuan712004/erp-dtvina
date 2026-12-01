@@ -13,6 +13,7 @@ import * as accountingB13 from './accounting-b13/zh-CN.js';
 import * as accountingB13Ui from './accounting-b13-ui/zh-CN.js';
 import { todo as todoWords } from './todo/zh-CN.js';
 import * as accountingAer from './accounting-aer/zh-CN.js';
+import * as submissionQueue from './submission-queue/zh-CN.js';
 import * as accountingB14 from './accounting-b14/zh-CN.js';
 import * as accountingB14Ui from './accounting-b14-ui/zh-CN.js';
 import * as accountingB15Ui from './accounting-b15-ui/zh-CN.js';
@@ -2180,6 +2181,7 @@ const zhCN: AppResource = {
       HAS_EFFECTIVE_DESCENDANTS: '下游单据仍有效，请先作废它们。',
       HAS_DESCENDANTS: '单据已有下游单据，不能删除。',
       OWNER_LOCKED: '单据已结束，负责人不能更换。',
+      DOCUMENT_LOCKED: submissionQueue.lockedError,
       OWNER_CANNOT_VIEW: '此人将无法打开该记录,不能担任负责人。',
       SOURCE_NOT_ALLOWED: '不能从所选来源单据创建此类型。',
       SOURCE_NOT_FOUND: '找不到来源单据，或您无权查看。',
@@ -3258,6 +3260,12 @@ const zhCN: AppResource = {
     journalEntryTemplate: accountingB14.journalEntryTemplate,
     autoRepeat: accountingB14.autoRepeat,
     autoEmail: accountingAer.autoEmail,
+    submissionQueue: {
+      ...submissionQueue.page,
+      banner: submissionQueue.banner,
+      live: submissionQueue.live,
+      lock: submissionQueue.lock,
+    },
     subscriptionPlan: accountingB14.subscriptionPlan,
     subscription: accountingB14.subscription,
     currency: {
@@ -4582,7 +4590,8 @@ const zhCN: AppResource = {
       confirmed: '已确认。',
       withdrawn: '已撤回。',
       queued: '已排队，由后台任务处理。',
-      queuedHint: '超过 100 行。完成或失败都会在收件箱通知您。',
+      queuedHint: '超过 100 行。完成或失败会立即在此通知您;超过一分钟则通知到收件箱。',
+      ...submissionQueue.approvalSubmit,
       failed: '操作未成功，请重试。',
     },
     delegation: {

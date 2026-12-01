@@ -114,6 +114,9 @@ import {
   RecordSummaryFold,
 } from './record-side.js';
 import { StatusPath } from './status-path.js';
+import { SubmissionQueueBanner } from '#components/submission-queue/banner';
+import { unlockActionOf } from '#components/submission-queue/lock';
+import { showQueuedToast } from '#components/submission-queue/toast';
 import { useFeedFirstPage, type FeedFirstPage } from './use-paged-feed.js';
 
 /** The value of the Nhật ký tab every record page ends with (`detailTab=log`). */
@@ -678,6 +681,26 @@ function LoadedRecordPage({
       const reason = (error as { reason?: string } | null)?.reason;
       toaster.show({
         type: 'error',
+        id: `document-locked:${recordId}`,
+        action: unlockActionOf(error, {
+          api,
+          type,
+          recordId,
+          label: t('accounting.submissionQueue.lock.unlock'),
+          onUnlocked: () => {
+            toaster.close(`document-locked:${recordId}`);
+            toaster.show({
+              type: 'success',
+              title: t('accounting.submissionQueue.lock.unlocked'),
+            });
+            reload();
+          },
+          onFailed: () =>
+            toaster.show({
+              type: 'error',
+              title: t('accounting.submissionQueue.lock.unlockFailed'),
+            }),
+        }),
         title: Object.keys(fields).length
           ? t('recordPage.saveInvalid')
           : reason
@@ -689,7 +712,19 @@ function LoadedRecordPage({
     } finally {
       setSaving(false);
     }
-  }, [onSave, saving, toaster, t, reload, tabs, activeTab, showTab]);
+  }, [
+    onSave,
+    saving,
+    toaster,
+    t,
+    reload,
+    tabs,
+    activeTab,
+    showTab,
+    api,
+    type,
+    recordId,
+  ]);
   // "Lưu rồi đi": true when the save went through, so the page can be left.
   useLayoutEffect(() => {
     saveForLeaveRef.current = async () => {
@@ -805,23 +840,30 @@ function LoadedRecordPage({
         { path, json },
         (key, signal) =>
           api
-            .request<{ data?: { queued?: { id: string } } } | undefined>({
+            .request<
+              | {
+                  data?: {
+                    queued?: {
+                      id: string;
+                      action?: 'submit' | 'cancel';
+                      alreadyQueued?: boolean;
+                    };
+                  };
+                }
+              | undefined
+            >({
               path,
               method: 'POST',
               json,
               headers: { 'Idempotency-Key': key },
               signal,
             })
-            .then((answer) => ({ queued: Boolean(answer?.data?.queued) })),
+            .then((answer) => ({ queued: answer?.data?.queued })),
       );
       if (!sent) return;
-      // More than 100 lines: the step is done by a background job and the Inbox tells how it ended (`queue_submission`).
+      // More than 100 lines: the step is done by a background job, and the person is told how it ended (`queue_submission`).
       if (sent.queued) {
-        toaster.show({
-          type: 'info',
-          title: t('approval.submit.queued'),
-          description: t('approval.submit.queuedHint'),
-        });
+        showQueuedToast(toaster, t, (to) => void navigate(to), sent.queued);
         setStep(null);
         reload();
         return;
@@ -839,6 +881,26 @@ function LoadedRecordPage({
       const why = (error as { reason?: string } | null)?.reason;
       toaster.show({
         type: 'error',
+        id: `document-locked:${recordId}`,
+        action: unlockActionOf(error, {
+          api,
+          type,
+          recordId,
+          label: t('accounting.submissionQueue.lock.unlock'),
+          onUnlocked: () => {
+            toaster.close(`document-locked:${recordId}`);
+            toaster.show({
+              type: 'success',
+              title: t('accounting.submissionQueue.lock.unlocked'),
+            });
+            reload();
+          },
+          onFailed: () =>
+            toaster.show({
+              type: 'error',
+              title: t('accounting.submissionQueue.lock.unlockFailed'),
+            }),
+        }),
         title: isPendingSubmission(error)
           ? t(PENDING_SUBMISSION_MESSAGE)
           : why
@@ -1353,6 +1415,14 @@ function LoadedRecordPage({
                 documentFrame ? 'gap-4' : 'gap-6 p-4 @xl/record:p-6',
               )}
             >
+              {data.type.queuesInBackground ? (
+                // `show_submission_queue_banner`: the strip of a submit or cancel that waits in the queue or failed.
+                <SubmissionQueueBanner
+                  type={type}
+                  recordId={recordId}
+                  onEnded={reload}
+                />
+              ) : null}
               {!wide && !documentFrame && summaryFold ? <RecordSummaryFold /> : null}
               {isDocument &&
               !editable &&

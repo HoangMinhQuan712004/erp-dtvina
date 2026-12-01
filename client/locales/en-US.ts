@@ -13,6 +13,7 @@ import * as accountingB13 from './accounting-b13/en-US.js';
 import * as accountingB13Ui from './accounting-b13-ui/en-US.js';
 import { todo as todoWords } from './todo/en-US.js';
 import * as accountingAer from './accounting-aer/en-US.js';
+import * as submissionQueue from './submission-queue/en-US.js';
 import * as accountingB14 from './accounting-b14/en-US.js';
 import * as accountingB14Ui from './accounting-b14-ui/en-US.js';
 import * as accountingB15Ui from './accounting-b15-ui/en-US.js';
@@ -2421,6 +2422,7 @@ const enUS = {
       HAS_DESCENDANTS:
         'The document has documents below it, so it cannot be deleted.',
       OWNER_LOCKED: 'The document is finished, so its owner stays.',
+      DOCUMENT_LOCKED: submissionQueue.lockedError,
       OWNER_CANNOT_VIEW:
         'That person would not be able to open the record, so they cannot own it.',
       SOURCE_NOT_ALLOWED:
@@ -3532,6 +3534,12 @@ const enUS = {
     journalEntryTemplate: accountingB14.journalEntryTemplate,
     autoRepeat: accountingB14.autoRepeat,
     autoEmail: accountingAer.autoEmail,
+    submissionQueue: {
+      ...submissionQueue.page,
+      banner: submissionQueue.banner,
+      live: submissionQueue.live,
+      lock: submissionQueue.lock,
+    },
     subscriptionPlan: accountingB14.subscriptionPlan,
     subscription: accountingB14.subscription,
     currency: {
@@ -4926,7 +4934,8 @@ const enUS = {
       confirmed: 'Confirmed.',
       withdrawn: 'Withdrawn.',
       queued: 'Queued. A background job does it.',
-      queuedHint: 'More than 100 lines. You get a message in your Inbox when it is done, or why it failed.',
+      queuedHint: 'More than 100 lines. You are told here when it is done, or why it failed; after a minute, in your Inbox.',
+      ...submissionQueue.approvalSubmit,
       failed: 'That did not go through. Try again.',
     },
     delegation: {

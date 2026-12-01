@@ -2,6 +2,10 @@ import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Send, Undo2 } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
+import { useNavigate } from 'react-router';
+
+import { showQueuedToast } from '#components/submission-queue/toast';
+import { unlockActionOf } from '#components/submission-queue/lock';
 
 import {
   BudgetExcessLine,
@@ -78,6 +82,7 @@ export function ApprovalSubmitActions({
   const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
+  const navigate = useNavigate();
   const process = useListData<{ data: ProcessView }>(
     `documents/${encodeURIComponent(type)}/records/${encodeURIComponent(recordId)}/process`,
   );
@@ -114,7 +119,14 @@ export function ApprovalSubmitActions({
         (key, signal) =>
           api
             .request<{
-              data?: { notices?: StepNotice[]; queued?: { id: string } };
+              data?: {
+                notices?: StepNotice[];
+                queued?: {
+                  id: string;
+                  action?: 'submit' | 'cancel';
+                  alreadyQueued?: boolean;
+                };
+              };
             }>({
               path,
               method: 'POST',
@@ -124,18 +136,14 @@ export function ApprovalSubmitActions({
             })
             .then((answer) => ({
               notices: answer.data?.notices ?? [],
-              queued: Boolean(answer.data?.queued),
+              queued: answer.data?.queued,
             })),
       );
       if (!sent) return;
       // A document of more than 100 lines is submitted by a background job (`queue_submission`): the person is told now that it is queued,
       // and in the Inbox when it ends, by a success or by the reason it failed.
       if (sent.queued) {
-        toaster.show({
-          type: 'info',
-          title: t('approval.submit.queued'),
-          description: t('approval.submit.queuedHint'),
-        });
+        showQueuedToast(toaster, t, (to) => void navigate(to), sent.queued);
         process.reload();
         onChanged?.();
         return;
@@ -187,6 +195,27 @@ export function ApprovalSubmitActions({
       }
       toaster.show({
         type: 'error',
+        id: `document-locked:${recordId}`,
+        // After thirty minutes a locked document's refusal carries Frappe's "Force Unlock" (`check_if_locked`).
+        action: unlockActionOf(error, {
+          api,
+          type,
+          recordId,
+          label: t('accounting.submissionQueue.lock.unlock'),
+          onUnlocked: () => {
+            toaster.close(`document-locked:${recordId}`);
+            toaster.show({
+              type: 'success',
+              title: t('accounting.submissionQueue.lock.unlocked'),
+            });
+            process.reload();
+          },
+          onFailed: () =>
+            toaster.show({
+              type: 'error',
+              title: t('accounting.submissionQueue.lock.unlockFailed'),
+            }),
+        }),
         // The document refusals are worded in `docs.errors.*` (APPROVERS_NOT_FOUND, APPROVAL_DECIDED, CONFLICT…).
         title: isPendingSubmission(error)
           ? t(PENDING_SUBMISSION_MESSAGE)

@@ -153,6 +153,8 @@ export interface RecordPageBundle {
     readonly title: string;
     readonly tone: Tone;
     readonly subsystem?: string;
+    /** The page shows the strip of the latest queued submit or cancel (`queue_in_background`). */
+    readonly queuesInBackground?: boolean;
   };
   readonly permissions: RecordPermissions;
   /** Frappe's `amended_from` and the document that amends this one. */
