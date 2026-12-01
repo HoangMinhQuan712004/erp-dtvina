@@ -1111,6 +1111,12 @@ export const HEAD_SURFACE = {
     'releaseDate',
     'holdComment',
     'isImport',
+    // The Print Settings section (letter head, print heading, group same items) and the terms (tc_name, terms).
+    'letterHead',
+    'selectPrintHeading',
+    'groupSameItems',
+    'tcName',
+    'terms',
   ],
   shown: [
     'customerName',
@@ -1142,6 +1148,8 @@ export const HEAD_SURFACE = {
     'againstExpenseAccount',
     'clearanceDate',
     'otherChargesCalculation',
+    // The language of the print is the party's, shown read-only (customer.language, supplier.language).
+    'language',
   ],
   kept: [
     'currency',
