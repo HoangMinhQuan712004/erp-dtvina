@@ -16,7 +16,8 @@ import {
   type PageHeaderPrimaryAction,
 } from '#components/page-header';
 import type { Tone } from '#components/tone';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '#components/ui/tabs';
+import { ScrollTabs } from '#components/scroll-tabs';
+import { Tabs, TabsContent } from '#components/ui/tabs';
 import { cn } from 'cn';
 import { declaredTone } from '#lib/module-tone';
 import { settingsHomeRoute } from '#lib/navigation-transform';
@@ -111,7 +112,8 @@ export function SettingsModulePage({
   const location = useLocation();
   const { module, tabs, active } = useSettingsModuleTabs();
   const { loading } = useRouteAccess();
-  const activeRef = useRef<HTMLButtonElement>(null);
+  // The strip's box: the selected tab is found inside it (ScrollTabs owns the buttons).
+  const stripRef = useRef<HTMLDivElement>(null);
   const focusedRef = useRef(false);
   const moduleTitle = module?.navigation
     ? t(module.navigation.title, {
@@ -138,10 +140,12 @@ export function SettingsModulePage({
       location.state &&
       typeof location.state === 'object' &&
       Reflect.get(location.state, TAB_NAVIGATION) === true &&
-      activeRef.current
+      stripRef.current
     ) {
       const frame = requestAnimationFrame(() => {
-        const selected = activeRef.current;
+        const selected = stripRef.current?.querySelector<HTMLElement>(
+          '[role="tab"][aria-selected="true"]',
+        );
         if (selected) {
           if (
             !selected
@@ -196,30 +200,32 @@ export function SettingsModulePage({
               void navigate(tab.path, { state: { [TAB_NAVIGATION]: true } });
           }}
         >
-          {/* Many tabs scroll sideways on a narrow screen instead of widening the page. */}
+          {/* Many tabs scroll sideways on a narrow screen instead of widening the page; the › shows that more follow
+              (a plain overflow strip cut "Khoá sổ" to "Kh" at 390 with no sign, 2026-12-01 audit). */}
           {showTabs ? (
-            <div className='-mx-1 max-w-full overflow-x-auto px-1'>
-              <TabsList variant='line' aria-label={heading}>
-                {tabs.map((tab) => (
-                  <TabsTrigger
-                    key={routeKey(tab)}
-                    ref={tab === active ? activeRef : undefined}
-                    value={routeKey(tab)}
-                  >
-                    {tab.navigation
-                      ? t(tab.navigation.title, {
-                          ns: tab.packageName,
-                          defaultValue: tab.navigation.title,
-                        })
-                      : null}
-                    {form && tabHints?.[tab.name] ? (
-                      <span className='text-xs font-normal text-muted-foreground'>
-                        {tabHints[tab.name]}
-                      </span>
-                    ) : null}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
+            <div ref={stripRef} className='min-w-0'>
+              <ScrollTabs
+                value={value}
+                label={heading ?? ''}
+                tabs={tabs.map((tab) => ({
+                  value: routeKey(tab),
+                  label: (
+                    <>
+                      {tab.navigation
+                        ? t(tab.navigation.title, {
+                            ns: tab.packageName,
+                            defaultValue: tab.navigation.title,
+                          })
+                        : null}
+                      {form && tabHints?.[tab.name] ? (
+                        <span className='text-xs font-normal text-muted-foreground'>
+                          {tabHints[tab.name]}
+                        </span>
+                      ) : null}
+                    </>
+                  ),
+                }))}
+              />
             </div>
           ) : null}
           <TabsContent value={value} className='space-y-6'>
