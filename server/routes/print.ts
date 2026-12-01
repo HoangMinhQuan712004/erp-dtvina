@@ -19,6 +19,7 @@ import { z } from 'zod';
 import { withDimensionFilters } from '../accounting/reports/dimension-filter.js';
 
 import { PrintError, type PrintErrorReason } from '../print/errors.js';
+import { PRINT_LANGUAGES } from '../print/language.js';
 import { MAX_TEMPLATE_BYTES } from '../print/template-check.js';
 import {
   printServiceToken,
@@ -145,6 +146,8 @@ const Options = z
     output: z.enum(['pdf', 'native']).default('pdf'),
     letterhead: z.boolean().default(true),
     labels: Labels.default({}),
+    /** The language of the print; absent means the document's, then the template's (Frappe's order). */
+    language: z.enum(PRINT_LANGUAGES).optional(),
     preview: z.boolean().default(false),
   })
   .strict();
@@ -211,6 +214,8 @@ const Patch = z
     isDefault: z.boolean().optional(),
     whenField: z.string().max(64).nullable().optional(),
     whenValue: z.string().max(64).nullable().optional(),
+    /** The language a print of this template starts in when the document names none; `null` clears it. */
+    defaultPrintLanguage: z.enum(PRINT_LANGUAGES).nullable().optional(),
   })
   .strict();
 const Settings = z
@@ -264,6 +269,7 @@ export const printRoutes: AppApiRouteContribution<Application> =
       output: body.output,
       letterhead: body.letterhead,
       labels: body.labels,
+      language: body.language,
     });
 
     /** The run id of a print: the same click, retried, follows the same run. */
@@ -386,6 +392,44 @@ export const printRoutes: AppApiRouteContribution<Application> =
           });
         return context.json({
           data: await printTranslate(async () => print().labelKeys(type)),
+        });
+      },
+    );
+
+    router.get(
+      '/print/documents/:type/language',
+      describeRoute({
+        tags,
+        summary: 'The language a print of a record starts in',
+        description:
+          'Frappe\'s order up to the person\'s own language: the record\'s `language`, else the default print language of the template that would print it (`templateId` names one). `language` is `null` when neither names one of `en-US`, `vi-VN`, `zh-CN`. Needs `erp.print` `print`, or `manage` with `preview`; the record is read as the caller.',
+        operationId: 'getPrintStartLanguage',
+        responses: { '200': dataResponse(anyData), ...errors },
+      }),
+      apiValidator('param', TypeParams),
+      apiValidator(
+        'query',
+        z
+          .object({
+            id,
+            templateId: id.optional(),
+            preview: z.enum(['true', 'false']).optional(),
+          })
+          .strict(),
+      ),
+      async (context) => {
+        const { type } = context.req.valid('param');
+        const query = context.req.valid('query');
+        return context.json({
+          data: await printTranslate(() =>
+            print().startLanguage(
+              actor(context),
+              type,
+              query.id,
+              query.templateId,
+              query.preview === 'true',
+            ),
+          ),
         });
       },
     );

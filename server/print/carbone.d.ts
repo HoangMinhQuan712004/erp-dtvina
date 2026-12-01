@@ -13,6 +13,7 @@ declare module 'carbone' {
     lang?: string;
     timezone?: string;
     reportName?: string;
+    translations?: Record<string, Record<string, string>>;
   }
   const carbone: {
     set(settings: CarboneSettings): void;

@@ -32,9 +32,13 @@ import {
   runBlob,
   saveBlob,
   sendPrint,
+  PRINT_LANGUAGES,
+  toPrintLanguage,
   usePrintLabels,
+  usePrintStartLanguage,
   usePrintTemplates,
   type PrintLabels,
+  type PrintLanguage,
   type PrintTarget,
 } from './model.js';
 import { PdfPages } from './pdf-pages.js';
@@ -74,18 +78,44 @@ export function PrintDialog({
   /** A manager's trial of a template on a real record: `erp.print` `manage` instead of `print`. */
   readonly preview?: boolean;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
   const key = targetKey(target);
   // A manager's preview reads the template itself, so a turned-off one can be tried; everyone else sees the turned-on ones.
   const templates = usePrintTemplates({ kind: target.kind, key }, open, preview);
-  const documentLabels = usePrintLabels(
-    target.kind === 'document' ? target.type : undefined,
-    open && target.kind === 'document',
-  );
   const [picked, setPicked] = useState(AUTO);
   const templateId = fixedTemplate ?? picked;
+  // The language a print starts in, in Frappe's order (print.js `set_default_print_language`): the document's own, then the
+  // template's default, then the person's. The person may change it here; the labels and the template's words follow it.
+  const [pickedLanguage, setPickedLanguage] = useState<PrintLanguage>();
+  const firstId = target.kind === 'document' ? target.ids[0] : undefined;
+  const start = usePrintStartLanguage(
+    target.kind === 'document' && firstId ? { type: target.type, id: firstId } : undefined,
+    templateId === AUTO ? undefined : templateId,
+    preview,
+    open,
+  );
+  const reportDefault =
+    target.kind === 'report'
+      ? (templates.data?.find((item) => item.id === templateId) ??
+          templates.data?.find((item) => item.isDefault) ??
+          templates.data?.[0])?.defaultPrintLanguage ?? null
+      : undefined;
+  const known =
+    target.kind === 'report' ? templates.data !== undefined : start.language !== undefined;
+  const language: PrintLanguage | undefined =
+    pickedLanguage ??
+    (known
+      ? ((target.kind === 'report' ? reportDefault : start.language) ??
+        toPrintLanguage(i18n.language) ??
+        'vi-VN')
+      : undefined);
+  const documentLabels = usePrintLabels(
+    target.kind === 'document' ? target.type : undefined,
+    open && target.kind === 'document' && !!language,
+    language,
+  );
   const [letterhead, setLetterhead] = useState(true);
   // What the screen shows is kept with the request it answers: a changed request shows "loading" at once, without the
   // effect having to set state before it starts.
@@ -117,6 +147,7 @@ export function PrintDialog({
     key,
     attempt,
     preview,
+    language,
     labelsText,
     templates.data?.map((item) => item.id),
   ]);
@@ -129,7 +160,7 @@ export function PrintDialog({
 
   useEffect(() => {
     if (!open) return undefined;
-    if (!templates.data || !labels) return undefined;
+    if (!templates.data || !labels || !language) return undefined;
     if (templates.data.length === 0) return undefined;
     const abort = new AbortController();
     let revoke: string | undefined;
@@ -139,6 +170,7 @@ export function PrintDialog({
       output: 'pdf' as const,
       letterhead,
       labels,
+      language,
       ...(preview ? { preview: true } : {}),
     };
     const finish = (blob: Blob) => {
@@ -214,7 +246,7 @@ export function PrintDialog({
     };
     // The target is read by the strings that stand for it: the same records and filters print the same way.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, templates.data, labels, templateId, letterhead, ids, filters, method, key, attempt, preview, runKey]);
+  }, [open, templates.data, labels, language, templateId, letterhead, ids, filters, method, key, attempt, preview, runKey]);
 
   // "In" opens the PDF in a tab of its own and the browser's own viewer prints it from there. Printing a PDF held in a
   // hidden frame was tried first and left out: Chrome on Android and Safari on iOS do not print a frame's PDF, and a
@@ -241,6 +273,7 @@ export function PrintDialog({
           output: 'native',
           letterhead,
           labels,
+          ...(language ? { language } : {}),
           ...(preview ? { preview: true } : {}),
         },
         undefined,
@@ -304,7 +337,7 @@ export function PrintDialog({
           >
             <SelectTrigger
               aria-label={t('print.dialog.template')}
-              className='min-w-0 flex-1 sm:w-80 sm:flex-none'
+              className='min-w-0 flex-1 basis-full sm:basis-auto sm:w-80 sm:flex-none'
             >
               <SelectValue />
             </SelectTrigger>
@@ -317,6 +350,29 @@ export function PrintDialog({
             </SelectContent>
           </Select>
           )}
+          <Select
+            items={PRINT_LANGUAGES.map((item) => ({
+              value: item,
+              label: t(`print.languages.${item}`),
+            }))}
+            value={language ?? ''}
+            onValueChange={(value) => setPickedLanguage(value as PrintLanguage)}
+          >
+            <SelectTrigger
+              aria-label={t('print.dialog.language')}
+              data-slot='print-language'
+              className='min-w-0 flex-1 sm:w-44 sm:flex-none'
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {PRINT_LANGUAGES.map((item) => (
+                <SelectItem key={item} value={item}>
+                  {t(`print.languages.${item}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <TouchSwitch
             id='print-letterhead'
             checked={letterhead}

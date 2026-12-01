@@ -22,8 +22,8 @@ The PDF is the default; the filled Word or Excel file is the second choice. Noth
 - Templates are user data: uploaded in the admin module "Mẫu in" under System settings (`/settings/print/...`), each
   with revisions, a default per target, an on/off switch and an optional condition (`whenField`/`whenValue`, for example
   Receive or Pay on a payment). The first template of a target is its default; a default is not deleted or turned off
-  until another one is. A shipped template (`builtin`) cannot be deleted. Shipped templates are added only when no
-  template has their `seedKey`, and never touched again.
+  until another one is. A shipped template (`builtin`) cannot be deleted. Shipped templates are added when no template
+  has their `seedKey`; a later release may replace the file of one nobody edited ("Mẫu chuẩn và mẫu riêng" below).
 - Two permissions on the `erp.print` settings item, granted to nobody by default and never to "Thành viên":
   `manage` (templates, settings, preview) and `print`. Printing also needs the person's own view of the record (the data
   comes from the document service as them) and, for reports, `accounting.reports` view. Manage does not allow printing
@@ -98,3 +98,48 @@ a PDF opened and looked at (`pdftoppm -r 50`), at least one record with several 
 ## Bản in của báo cáo kế toán (PDF, 2026-11-30)
 
 Menu ⋯ của báo cáo có "In": máy chủ dựng PDF từ bảng chung của xuất Excel (`POST /accounting/reports/export` với `format: 'pdf'`, task nền, một trang ngang khổ, hàng tiêu đề lặp mỗi trang, chân trang ngày giờ in và số trang) rồi vẽ bằng `PdfPages`; "In" mở thẻ trình duyệt, "PDF" tải về. Đây khác "In theo mẫu" (Word/Excel của kế toán): cả hai nằm chung menu, xem [accounting.md](accounting.md), "Xuất và in báo cáo".
+
+## Ngôn ngữ in, mẫu chuẩn và mẫu riêng (2026-12-01)
+
+Theo Frappe: `printing/page/print/print.js` `set_default_print_language` (dòng 702) chọn ngôn ngữ in theo thứ tự `doc.language`,
+`default_print_language` của print format (`print_format.json`), ngôn ngữ người dùng; ngôn ngữ đi theo bản in, PDF và email (`_lang`).
+`print_format.py` (khoảng dòng 119 đến 150) tách mẫu `standard = "Yes"` (của app, dựng từ tệp của app, tự cập nhật) khỏi mẫu người
+dùng tạo hay sửa (`standard = "No"`, app không đụng tới).
+
+**Ngôn ngữ.** Ba ngôn ngữ có chữ: `en-US`, `vi-VN`, `zh-CN` (`server/print/language.ts`; mã của bản ghi Ngôn ngữ như `en`, `vi`,
+`language-zh` đọc qua `printLanguage`, `zh-TW` và ngôn ngữ khác không có chữ nên bỏ qua). Màn hình in có ô "Ngôn ngữ in", mặc định:
+`language` của chứng từ, rồi `defaultPrintLanguage` của mẫu sẽ in nó, rồi ngôn ngữ giao diện của người in, rồi tiếng Việt.
+`GET /api/print/documents/:type/language?id=&templateId=` trả hai bậc đầu (`PrintService.startLanguage`); bậc ba chỉ trình duyệt
+biết. Mẫu có cột `defaultPrintLanguage` (sửa ở ngăn kéo của mẫu trong Mẫu in, `PATCH /api/print/templates/:id`). Yêu cầu in mang
+`language`; thiếu thì máy chủ tự chọn như trên (chứng từ, mẫu, tiếng Việt), mỗi chứng từ của một lượt in nhiều bản theo ngôn ngữ riêng
+của nó. Lượt in nền lưu `language` trong `request`. Nhãn lựa chọn và trạng thái do trình duyệt dịch (`usePrintLabels`) dịch theo
+ngôn ngữ in chứ không theo giao diện (`t(key, { lng })`). Số vẫn viết theo kiểu Việt Nam (`1.234,5`) ở mọi ngôn ngữ, như Frappe
+theo định dạng số của hệ thống chứ không theo ngôn ngữ. Số tiền bằng chữ (`...Words`): tiếng Việt, tiếng Anh (`VND One million ... only`,
+dạng `money_in_words`), tiếng Trung để trống và mẫu giấu dòng đó (`{d.x:ifEM():hideBegin}`).
+
+**Nhãn trong mẫu.** Mẫu do app cấp viết nhãn bằng khoá locale, không bằng chữ: `scripts/print/words.ts` đổi khoá `print.sheet.number`
+(hay tiêu đề trường của loại chứng từ) thành dấu của bộ máy `{t(print.sheet.number)}` trong mẫu theo ngôn ngữ in, hoặc thành chữ
+tiếng Việt cố định trong mẫu luật. Bản dịch của dấu đọc ở lúc chạy từ ba tệp `client/locales/print/*` (nhóm `sheet`) và
+`server/print/document-words.ts` (do `build-document-templates.ts` sinh, chứa tiêu đề trường của các mẫu chuẩn); thêm nhãn mới thì
+thêm khoá vào ba tệp locale rồi chạy lại hai script. Câu có thẻ dữ liệu (`datePosting`, `datePrinted`, `currencyUnit`) mang luôn thẻ
+trong bản dịch, nên mỗi ngôn ngữ xếp ngày, tháng, năm theo cách của nó. Một mẫu tự tải lên cũng dùng được `{t(khoá)}` với các khoá
+này; khoá không có bản dịch thì in chính khoá.
+
+**Mẫu luật giữ tiếng Việt cố định** (nhóm A, nêu một lần): Phiếu thu `01 - TT` (`paymentEntry.receipt`), Phiếu chi `02 - TT`
+(`paymentEntry.payment`), B01-DN, B02-DN, B03-DN gián tiếp và trực tiếp (`tt99.*`): các mẫu có số hiệu theo Thông tư 99/2025/TT-BTC.
+Hai script dựng chúng bằng chữ Việt, không có `{t()}`, nên ngôn ngữ in không đổi gì ở đó. Theo ngôn ngữ in: Phiếu kế toán, hai
+hoá đơn nội bộ (bán, mua), ba báo cáo theo cây tài khoản, hai mẫu của nhắc nợ và mọi mẫu in chuẩn của các loại chứng từ kế toán khác.
+Hàng báo cáo (`rowLabel`) và cột kỳ do trang báo cáo dịch theo ngôn ngữ giao diện, chưa theo ngôn ngữ in.
+
+**Mẫu chuẩn và mẫu riêng.** Cột `seedHash` giữ SHA-256 của tệp app đã cấp lần cuối. Mẫu có `seedKey` mà bản sửa đang dùng còn băm
+đúng `seedHash` là mẫu chuẩn (chưa ai sửa); lệch (đã tải bản sửa lên, hay dùng lại bản sửa cũ) là mẫu của người dùng (`edited`, nhãn
+"Đã sửa"). `PrintService.seedNow` chạy một lần mỗi tiến trình: mẫu chuẩn mà tệp mới của bản phát hành khác `seedHash` thì thêm một
+bản sửa mới (bản cũ vẫn còn, ghi chú "Updated to the file of the new release"), đổi `currentRevisionId` và `seedHash` bằng một câu
+`UPDATE` có điều kiện `currentRevisionId` và `seedHash` còn như cũ; hai tiến trình cùng chạy thì bản sửa số `n+1` trùng khoá duy nhất
+`(templateId, revision)` nên chỉ một bên ghi được. Mẫu riêng không bao giờ bị viết đè. Tên, bật tắt, mặc định, điều kiện và ngôn ngữ
+mặc định của mẫu chuẩn không bị đổi khi cập nhật (chỉ tệp). Một mẫu tải lên không có `seedKey`, luôn là mẫu riêng. Migration
+`202612011200_print_language` thêm hai cột và gán `seedHash` cho mẫu đã cấp từ trước bằng băm của bản sửa 1.
+
+Test: `tests/server/print-language.test.ts` (thứ tự chọn ngôn ngữ, nhãn tiếng Anh, tiếng Việt, tiếng Trung đọc lại bằng `pdftotext`,
+mẫu luật luôn tiếng Việt, mẫu chưa sửa được cập nhật và mẫu đã sửa giữ nguyên, hai tiến trình cùng cập nhật),
+`tests/database/print-language-migration.test.ts`.

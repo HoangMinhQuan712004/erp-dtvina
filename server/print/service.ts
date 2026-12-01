@@ -33,7 +33,13 @@ import {
   tt99Data,
 } from './report-data.js';
 import type { PrintFormat, RenderedFile, TemplateRenderer } from './renderer.js';
+import {
+  printLanguage,
+  resolvePrintLanguage,
+  type PrintLanguage,
+} from './language.js';
 import { SEED_TEMPLATES, shippedTemplate } from './seeds.js';
+import { sheetWord } from './sheet-words.js';
 import { sampleData, tagPaths, COMMON_TAGS } from './tags.js';
 import { checkTemplate } from './template-check.js';
 
@@ -123,6 +129,10 @@ export interface TemplateView {
   readonly whenField: string | null;
   readonly whenValue: string | null;
   readonly builtin: boolean;
+  /** A template the application issued whose file someone changed: it is theirs and a new release never writes over it. */
+  readonly edited: boolean;
+  /** The language a print starts in when the document names none; empty means the person's own. */
+  readonly defaultPrintLanguage: PrintLanguage | null;
   readonly revision: number;
   readonly revisionId: string | null;
   readonly fileName: string | null;
@@ -160,6 +170,8 @@ export interface PrintOptions {
   readonly output: 'pdf' | 'native';
   readonly letterhead: boolean;
   readonly labels: PrintLabels;
+  /** The language of the print; when absent it is the document's, then the template's, then Vietnamese (Frappe's order). */
+  readonly language?: PrintLanguage | undefined;
 }
 
 export interface PrintedFile {
@@ -211,6 +223,16 @@ const ascii = (value: string): string =>
     .slice(0, 80);
 
 const TYPE_TITLE_FALLBACK = 'Chung tu';
+
+/** The language a document names (`language`: a Language record, whose code is its id, or the code as text). */
+function documentLanguage(data: Readonly<Record<string, unknown>>): PrintLanguage | null {
+  const held = data.language;
+  if (held && typeof held === 'object') {
+    const link = held as { code?: unknown; id?: unknown };
+    return printLanguage(link.code) ?? printLanguage(link.id);
+  }
+  return printLanguage(held);
+}
 
 export class PrintService {
   private seeded?: Promise<void>;
@@ -368,11 +390,14 @@ export class PrintService {
         continue;
       const found = await connection.query
         .selectFrom('printTemplates')
-        .select(['id'])
+        .select(['id', 'seedHash', 'currentRevisionId'])
         .where('seedKey', '=', seed.seedKey)
-        .executeTakeFirst<{ id: string }>();
-      if (found) continue;
+        .executeTakeFirst<{ id: string; seedHash: string | null; currentRevisionId: string | null }>();
       const bytes = shippedTemplate(seed.file);
+      if (found) {
+        await this.refreshIssued(connection, seed, found, bytes);
+        continue;
+      }
       const id = `seed-${seed.seedKey}`;
       const revisionId = `${id}-1`;
       const fileKey = `print/templates/${id}/1.${seed.format}`;
@@ -401,6 +426,8 @@ export class PrintService {
               whenValue: seed.whenValue ?? null,
               currentRevisionId: revisionId,
               seedKey: seed.seedKey,
+              seedHash: createHash('sha256').update(bytes).digest('hex'),
+              defaultPrintLanguage: null,
               createdById: null,
               createdAt: now,
               updatedAt: now,
@@ -428,6 +455,73 @@ export class PrintService {
         continue;
       }
       await this.deps.disk().put(fileKey, bytes);
+    }
+  }
+
+  /**
+   * A new release of the application may carry a better file for a template it issued earlier (Frappe: a "standard" print format is
+   * rebuilt from the app's own file, a custom one is never touched, print_format.py). The template is the application's while the revision
+   * in use is still the file it issued (`seedHash`); then the new file becomes a new revision, the old ones stay. A template someone
+   * edited, or replaced with their own file, is left as it is. Two processes may meet here: the revision number is the next one, so the
+   * second insert is refused by the unique `(templateId, revision)` and the guarded update changes nothing, and only the first one wins.
+   */
+  private async refreshIssued(
+    connection: DatabaseConnection,
+    seed: (typeof SEED_TEMPLATES)[number],
+    found: { id: string; seedHash: string | null; currentRevisionId: string | null },
+    bytes: Buffer,
+  ): Promise<void> {
+    const sha = createHash('sha256').update(bytes).digest('hex');
+    const issued = found.seedHash;
+    if (!issued || issued === sha || !found.currentRevisionId) return;
+    const current = await connection.query
+      .selectFrom('printTemplateRevisions')
+      .select(['sha256'])
+      .where('id', '=', found.currentRevisionId)
+      .executeTakeFirst<{ sha256: string }>();
+    if (!current || current.sha256 !== issued) return;
+    const last = await connection.query
+      .selectFrom('printTemplateRevisions')
+      .select(['revision'])
+      .where('templateId', '=', found.id)
+      .orderBy('revision', 'desc')
+      .executeTakeFirst<{ revision: number }>();
+    const revision = Number(last?.revision ?? 0) + 1;
+    const revisionId = `${found.id}-${revision}`;
+    const fileKey = `print/templates/${found.id}/${revision}.${seed.format}`;
+    const now = new Date();
+    // The file first: a revision row never names a file that is not there. A second process writes the same bytes to the same key.
+    await this.deps.disk().put(fileKey, bytes);
+    try {
+      await connection.transaction(async (tx) => {
+        await tx.query
+          .insertInto('printTemplateRevisions')
+          .values({
+            id: revisionId,
+            templateId: found.id,
+            revision,
+            fileKey,
+            fileName: seed.file,
+            size: bytes.length,
+            sha256: sha,
+            tags: JSON.stringify([]),
+            note: 'Updated to the file of the new release',
+            createdById: null,
+            createdAt: now,
+          })
+          .execute();
+        const moved = await tx.query
+          .updateTable('printTemplates')
+          .set({ currentRevisionId: revisionId, seedHash: sha, updatedAt: now })
+          .where('id', '=', found.id)
+          .where('currentRevisionId', '=', found.currentRevisionId!)
+          .where('seedHash', '=', issued)
+          .execute();
+        // Someone edited it between the read and now: undo the revision.
+        if (!moved.updatedCount) throw new Error('print template changed');
+      });
+    } catch {
+      // Another process did it first, or the template was edited meanwhile: nothing to do.
     }
   }
 
@@ -467,6 +561,11 @@ export class PrintService {
       whenField: row.whenField ? text(row.whenField) : null,
       whenValue: row.whenValue ? text(row.whenValue) : null,
       builtin: Boolean(row.seedKey),
+      // The application's own file, still unchanged: the hash it issued is the hash of the revision in use.
+      edited:
+        Boolean(row.seedKey) &&
+        (!row.seedHash || !revision || text(revision.sha256) !== text(row.seedHash)),
+      defaultPrintLanguage: printLanguage(row.defaultPrintLanguage),
       revision: revision ? Number(revision.revision) : 0,
       revisionId: row.currentRevisionId ? text(row.currentRevisionId) : null,
       fileName: revision ? text(revision.fileName) : null,
@@ -498,7 +597,7 @@ export class PrintService {
     const revisions = ids.length
       ? await connection.query
           .selectFrom('printTemplateRevisions')
-          .select(['id', 'revision', 'fileName', 'size'])
+          .select(['id', 'revision', 'fileName', 'size', 'sha256'])
           .where('id', 'in', ids)
           .execute<TemplateRow>()
       : [];
@@ -867,6 +966,7 @@ export class PrintService {
       isDefault?: boolean | undefined;
       whenField?: string | null | undefined;
       whenValue?: string | null | undefined;
+      defaultPrintLanguage?: PrintLanguage | null | undefined;
     },
     receipt?: OperationReceipt,
   ): Promise<TemplateView> {
@@ -903,6 +1003,10 @@ export class PrintService {
     if (patch.description !== undefined) {
       set.description = patch.description?.trim() || null;
       note('description', template.description, set.description);
+    }
+    if (patch.defaultPrintLanguage !== undefined) {
+      set.defaultPrintLanguage = patch.defaultPrintLanguage;
+      note('defaultPrintLanguage', template.defaultPrintLanguage, patch.defaultPrintLanguage);
     }
     let whenField = template.whenField;
     let whenValue = template.whenValue;
@@ -1220,12 +1324,14 @@ export class PrintService {
     template: TemplateView,
     data: Record<string, unknown>,
     output: 'pdf' | 'native',
+    language?: PrintLanguage,
   ): Promise<RenderedFile> {
     return this.deps.renderer.render({
       format: template.format,
       template: await this.templateBytes(template),
       data,
       output: output === 'pdf' ? 'pdf' : 'document',
+      ...(language ? { language } : {}),
     });
   }
 
@@ -1235,6 +1341,7 @@ export class PrintService {
     id: string,
     labels: PrintLabels,
     letterhead = true,
+    language: PrintLanguage = 'vi-VN',
   ): Promise<Record<string, unknown>> {
     const documents = this.deps.documents();
     const type = this.deps.registry.get(typeKey)!;
@@ -1245,7 +1352,7 @@ export class PrintService {
     );
     const refs = await documents.refsFor(typeKey, [record]);
     if (!INVOICE_TYPES.has(typeKey))
-      return documentData({ type, record, refs, labels });
+      return documentData({ type, record, refs, labels, language });
     // An invoice also reads its letter head, print heading, terms and the grouping of equal items (invoice-print.ts).
     const rows = (record.lines ?? {}) as Readonly<Record<string, readonly Record<string, unknown>[]>>;
     const grouped =
@@ -1253,14 +1360,45 @@ export class PrintService {
         ? { ...record, lines: { ...rows, items: groupSameItems(rows.items ?? []) } }
         : record;
     return {
-      ...documentData({ type, record: grouped, refs, labels }),
+      ...documentData({ type, record: grouped, refs, labels, language }),
       ...(await invoiceExtras(
         this.connection(),
         record,
         letterhead,
-        typeKey === 'salesInvoice' ? 'HOÁ ĐƠN BÁN HÀNG' : 'HOÁ ĐƠN MUA HÀNG',
+        sheetWord(
+          language,
+          typeKey === 'salesInvoice' ? 'salesInvoiceTitle' : 'purchaseInvoiceTitle',
+        ),
       )),
     };
+  }
+
+  /**
+   * The language the print screen starts in for a record, in Frappe's order (print.js `set_default_print_language`) up to the person's
+   * own, which only the browser knows: the document's `language`, else the default of the template that will print it. `null` when
+   * neither names one of the languages the application has words for.
+   */
+  async startLanguage(
+    actor: PrintActor,
+    typeKey: string,
+    id: string,
+    templateId?: string,
+    preview = false,
+  ): Promise<{ language: PrintLanguage | null; from: 'document' | 'template' | null }> {
+    await this.require(actor, preview ? 'manage' : 'print');
+    const type = this.deps.registry.get(typeKey);
+    if (!type || type.kind !== 'document')
+      throw new PrintError('TARGET_UNKNOWN', `No document type ${typeKey}.`);
+    const data = await this.loadDocument(actor, typeKey, id, {}, false);
+    const named = documentLanguage(data);
+    if (named) return { language: named, from: 'document' };
+    const templates = await this.rows({ kind: 'document', key: typeKey, activeOnly: !preview });
+    const chosen = templateId
+      ? templates.find((template) => template.id === templateId)
+      : this.pick(templates, data);
+    return chosen?.defaultPrintLanguage
+      ? { language: chosen.defaultPrintLanguage, from: 'template' }
+      : { language: null, from: null };
   }
 
   /** Prints records now (one) or queues a run (several). `preview` is a manager trying a template on a real record. */
@@ -1319,24 +1457,44 @@ export class PrintService {
           templateId: chosen?.id ?? 'auto',
           total: ids.length,
           letterhead: request.options.letterhead,
-          request: { ids, labels: request.options.labels },
+          request: {
+            ids,
+            labels: request.options.labels,
+            ...(request.options.language ? { language: request.options.language } : {}),
+          },
         }),
       };
     }
-    const data = await this.loadDocument(
+    let language = request.options.language;
+    let data = await this.loadDocument(
       actor,
       request.typeKey,
       ids[0],
       request.options.labels,
       request.options.letterhead,
+      language ?? 'vi-VN',
     );
     chosen ??= this.pick(templates, data);
     if (!chosen)
       throw new PrintError('TEMPLATE_NOT_FOUND', 'This type has no print template.');
+    if (!language) {
+      // Frappe's order (print.js `set_default_print_language`): the document's language, then the template's.
+      language = resolvePrintLanguage(documentLanguage(data), chosen.defaultPrintLanguage);
+      if (language !== 'vi-VN')
+        data = await this.loadDocument(
+          actor,
+          request.typeKey,
+          ids[0],
+          request.options.labels,
+          request.options.letterhead,
+          language,
+        );
+    }
     const rendered = await this.render(
       chosen,
       { ...data, ...(await this.common(actor, request.options.letterhead)) },
       request.options.output,
+      language,
     );
     await this.deps.audit()?.recordStandalone({
       category: 'export',
@@ -1351,6 +1509,7 @@ export class PrintService {
           revision: chosen.revision,
           output: request.options.output,
           letterhead: request.options.letterhead,
+          language,
           ...(request.preview ? { preview: true } : {}),
         },
       },
@@ -1477,6 +1636,7 @@ export class PrintService {
             method: request.method,
             filters: request.filters,
             labels: request.options.labels,
+            ...(request.options.language ? { language: request.options.language } : {}),
           },
         }),
       };
@@ -1488,6 +1648,7 @@ export class PrintService {
       chosen,
       { ...data, ...(await this.common(actor, request.options.letterhead)) },
       request.options.output,
+      resolvePrintLanguage(request.options.language, chosen.defaultPrintLanguage),
     );
     await this.deps.audit()?.recordStandalone({
       category: 'export',
@@ -1669,6 +1830,7 @@ export class PrintService {
         method?: 'indirect' | 'direct';
         filters?: Record<string, unknown>;
         labels?: PrintLabels;
+        language?: PrintLanguage;
         identity?: { principal: { type: string; id: string }; subjects?: { type: string; id: string }[] };
         account?: string | null;
       }>(row.request, {});
@@ -1684,6 +1846,7 @@ export class PrintService {
         output: 'pdf',
         letterhead: flag(row.withLetterhead),
         labels: request.labels ?? {},
+        language: printLanguage(request.language) ?? undefined,
       };
       const parts: Buffer[] = [];
       const total = Number(row.total ?? 1);

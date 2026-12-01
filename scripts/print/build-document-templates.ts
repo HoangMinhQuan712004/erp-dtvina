@@ -17,7 +17,6 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import viVN from '../../client/locales/vi-VN.js';
 import type {
   DocumentFieldDefinition,
   DocumentType,
@@ -59,6 +58,8 @@ import {
   table,
   type Cell,
 } from './office.js';
+import { lookup, sheet, translated, usedOutsideSheet, word, wordsOf } from './words.js';
+import viVN from '../../client/locales/vi-VN.js';
 
 const ROOT = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -101,16 +102,21 @@ const SPECS: readonly Spec[] = [
 
 // ------------------------------------------------------------------ words
 
-/** A key of the client's Vietnamese locale (`accounting.dunning.title`), or the last part of it. */
+/** Keys the locale files do not have, so the label is the ERPNext name in English and is not translated (reported when the script ends). */
+const untranslated = new Set<string>();
+
+/**
+ * A key of the client's locale (`accounting.dunning.title`) as the label a template writes, or '' when the locale has none; the label
+ * follows the language of the print (`words.ts`).
+ */
 function words(key: string | undefined): string {
-  if (!key) return '';
-  let node: unknown = viVN;
-  for (const part of key.split('.')) {
-    if (node && typeof node === 'object' && part in (node as object))
-      node = (node as Record<string, unknown>)[part];
-    else return '';
-  }
-  return typeof node === 'string' ? node : '';
+  if (!key || !lookup(viVN, key)) return '';
+  return word(key);
+}
+
+/** The Vietnamese text of a key, for the names of the seeds (`name`, `description`), which are not printed. */
+function plain(key: string | undefined): string {
+  return key ? lookup(viVN, key) : '';
 }
 
 const camel = (name: string): string =>
@@ -180,12 +186,20 @@ interface Shown {
   readonly right: boolean;
 }
 
+/** A field with no title in the locale and no label in ERPNext, named by a `print.sheet` word. */
+const NAMED: Readonly<Record<string, string>> = { qty: 'qty', plan: 'plan' };
+
 function shownField(
   name: string,
   field: DocumentFieldDefinition,
   fallback: string,
 ): Shown {
-  const label = words(field.title) || fallback || name;
+  const named = NAMED[name];
+  const label =
+    words(field.title) ||
+    (named
+      ? sheet(named)
+      : (untranslated.add(`${name}: ${fallback}`), fallback || name));
   switch (field.type) {
     case 'integer':
     case 'decimal':
@@ -211,9 +225,9 @@ const ALIAS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
 const FONT_SIZE = 22;
 
 const companyBlock = (): string[] => [
-  para([run('Đơn vị: ', { b: true }), run('{d.company.name}', { b: true })]),
-  para([run('Địa chỉ: '), run('{d.company.address}')]),
-  para([run('Mã số thuế: '), run('{d.company.taxId}')]),
+  para([run(`${sheet('unit')}: `, { b: true }), run('{d.company.name}', { b: true })]),
+  para([run(`${sheet('address')}: `), run('{d.company.address}')]),
+  para([run(`${sheet('taxId')}: `), run('{d.company.taxId}')]),
 ];
 
 /** A field's line: shown only when it has a value. */
@@ -235,13 +249,18 @@ interface Built {
 
 function standardBody(type: DocumentType, erp: string): Built {
   const width = A4.width - A4.left - A4.right;
-  const title = (words(type.title) || type.key).toUpperCase();
+  const title = words(type.title) || type.key.toUpperCase();
   const skipped: string[] = [];
   const body: string[] = [
     ...companyBlock(),
-    para(title, { align: 'center', before: 200, run: { b: true, size: 30 } }),
+    para(title, { align: 'center', before: 200, run: { b: true, size: 30, caps: true } }),
     para(
-      [run('Số: '), run('{d.number}', { b: true }), run('    Trạng thái: '), run('{d.status.label}')],
+      [
+        run(`${sheet('number')}: `),
+        run('{d.number}', { b: true }),
+        run(`    ${sheet('status')}: `),
+        run('{d.status.label}'),
+      ],
       { align: 'center', after: 160 },
     ),
   ];
@@ -265,7 +284,7 @@ function standardBody(type: DocumentType, erp: string): Built {
     body.splice(
       4,
       0,
-      fieldLine(words(type.fields.postingDate.title) || 'Ngày ghi sổ', 'postingDate'),
+      fieldLine(words(type.fields.postingDate.title) || sheet('postingDate'), 'postingDate'),
     );
   }
   for (const line of type.lines) {
@@ -299,7 +318,7 @@ function standardBody(type: DocumentType, erp: string): Built {
     const each = Math.floor((width - noWidth) / names.length);
     const widths = [noWidth, ...names.map(() => each)];
     const head: Cell[] = [
-      { content: 'STT', align: 'center', b: true, shade: 'F2F2F2', size: 20 },
+      { content: sheet('stt'), align: 'center', b: true, shade: 'F2F2F2', size: 20 },
       ...names.map((n, index) => ({
         content:
           words(line.fields[n]!.title) ||
@@ -348,13 +367,21 @@ function dunningLetter(): string[] {
   const half = Math.floor(width / 2);
   const totals = ['totalOutstanding', 'dunningFee', 'totalInterest', 'grandTotal'];
   const names: Record<string, string> = {
-    totalOutstanding: 'Tổng dư nợ',
-    dunningFee: 'Phí nhắc nợ',
-    totalInterest: 'Tổng lãi',
-    grandTotal: 'Tổng cộng',
+    totalOutstanding: sheet('totalOutstanding'),
+    dunningFee: sheet('dunningFee'),
+    totalInterest: sheet('totalInterest'),
+    grandTotal: sheet('dunningGrandTotal'),
   };
   const lineWidths = [700, 1800, 1700, 1500, 1400, 1200, width - 700 - 1800 - 1700 - 1500 - 1400 - 1200];
-  const head = ['STT', 'Hoá đơn', 'Hạn thanh toán', 'Còn nợ', 'Lãi', 'Số ngày quá hạn', 'Mô tả'].map(
+  const head = [
+    sheet('stt'),
+    sheet('invoice'),
+    sheet('dueDate'),
+    sheet('outstanding'),
+    sheet('interest'),
+    sheet('overdueDays'),
+    sheet('description'),
+  ].map(
     (text): Cell => ({ content: text, align: 'center', b: true, shade: 'F2F2F2', size: 20 }),
   );
   return [
@@ -373,7 +400,7 @@ function dunningLetter(): string[] {
             content: [
               para([run('{d.dunningType.name}', { b: true, size: 34, caps: true })]),
               para([run('{d.number}', { size: 28 })]),
-              para([run('Ngày: '), run('{d.postingDate}')]),
+              para([run(`${sheet('date')}: `), run('{d.postingDate}')]),
             ],
             vAlign: 'top',
           },
@@ -431,8 +458,8 @@ async function main(): Promise<void> {
   const report: string[] = [];
   for (const spec of SPECS) {
     const type = spec.create();
-    const title = words(type.title) || type.key;
-    const built = standardBody(type, spec.erp);
+    const title = plain(type.title) || type.key;
+    const built = await translated(async () => standardBody(type, spec.erp));
     const file = `${type.key}-chuan.docx`;
     files[file] = await docx([...built.body], A4, FONT_SIZE);
     seeds.push({
@@ -445,7 +472,7 @@ async function main(): Promise<void> {
     report.push(`${type.key}: ${built.skipped.length ? `không có ở erp2: ${built.skipped.join(', ')}` : 'đủ'}`);
     if (type.key === 'dunning') {
       const letter = 'dunning-thu-nhac-no.docx';
-      files[letter] = await docx(dunningLetter(), A4, FONT_SIZE);
+      files[letter] = await docx(await translated(async () => dunningLetter()), A4, FONT_SIZE);
       seeds.push({
         seedKey: 'dunning.letter',
         targetKey: 'dunning',
@@ -492,6 +519,22 @@ async function main(): Promise<void> {
       '',
     ].join('\n'),
   );
+  // The field titles the templates name, in the three languages, for the engine's `{t(key)}` markers (`server/print/sheet-words.ts`).
+  const used = wordsOf(usedOutsideSheet());
+  await writeFile(
+    path.join(ROOT, 'document-words.ts'),
+    [
+      '// Generated by scripts/print/build-document-templates.ts; do not edit.',
+      "import type { PrintLanguage } from './language.js';",
+      '',
+      '/** The titles of the fields the standard print formats name, by language (the keys of the client locale files). */',
+      'export const DOCUMENT_WORDS: Readonly<Record<PrintLanguage, Readonly<Record<string, string>>>> = ' +
+        JSON.stringify(used, null, 2) +
+        ';',
+      '',
+    ].join('\n'),
+  );
+  if (untranslated.size) console.log(`Not translated (no locale key): ${[...untranslated].join('; ')}`);
   console.log(report.join('\n'));
   console.log(`${seeds.length} templates`);
   void readdirSync;

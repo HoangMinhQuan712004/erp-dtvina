@@ -21,6 +21,19 @@ export interface PrintAccess {
 
 export type PrintFormat = 'docx' | 'xlsx';
 
+/** The languages a print has words for (`server/print/language.ts`). */
+export const PRINT_LANGUAGES = ['en-US', 'vi-VN', 'zh-CN'] as const;
+export type PrintLanguage = (typeof PRINT_LANGUAGES)[number];
+
+/** A language code of the interface (`en-US`, `vi`, `zh-CN`) as one of the three a print has words for. */
+export function toPrintLanguage(code: string | undefined): PrintLanguage | undefined {
+  const head = (code ?? '').toLowerCase().split(/[-_]/u)[0];
+  if (head === 'en') return 'en-US';
+  if (head === 'vi') return 'vi-VN';
+  if (head === 'zh') return 'zh-CN';
+  return undefined;
+}
+
 export interface PrintTemplate {
   readonly id: string;
   readonly targetKind: 'document' | 'report';
@@ -33,6 +46,10 @@ export interface PrintTemplate {
   readonly whenField: string | null;
   readonly whenValue: string | null;
   readonly builtin: boolean;
+  /** A template the application issued whose file someone changed: a new release never writes over it. */
+  readonly edited: boolean;
+  /** The language a print starts in when the document names none; empty means the person's own. */
+  readonly defaultPrintLanguage: PrintLanguage | null;
   readonly revision: number;
   readonly revisionId: string | null;
   readonly fileName: string | null;
@@ -107,6 +124,7 @@ export function usePrintAccess(): PrintAccess | undefined {
 export function usePrintLabels(
   type: string | undefined,
   enabled: boolean,
+  language?: PrintLanguage,
 ): { labels: PrintLabels | undefined; error: unknown } {
   const api = useApiClient();
   const { t } = useTranslation();
@@ -126,8 +144,43 @@ export function usePrintLabels(
   for (const item of keys.data)
     (labels[item.scope] ??= {})[item.value] = t(item.key, {
       defaultValue: item.value,
+      // The words are written in the language of the print, not of the screen.
+      ...(language ? { lng: language } : {}),
     });
   return { labels, error: undefined };
+}
+
+/**
+ * The language a print of a record starts in, Frappe's order up to the person's own: the record's `language`, else the default of the
+ * template that will print it (`GET /api/print/documents/:type/language`). `undefined` while it loads, `null` when none names one.
+ */
+export function usePrintStartLanguage(
+  target: { readonly type: string; readonly id: string } | undefined,
+  templateId: string | undefined,
+  preview: boolean,
+  enabled: boolean,
+): { language: PrintLanguage | null | undefined } {
+  const api = useApiClient();
+  const query = useQuery({
+    queryKey: ['print-start-language', target?.type, target?.id, templateId, preview],
+    enabled: enabled && !!target,
+    staleTime: 0,
+    queryFn: async ({ signal }) =>
+      (
+        await api.request<{ data: { language: PrintLanguage | null } }>({
+          path: `print/documents/${encodeURIComponent(target!.type)}/language`,
+          query: {
+            id: target!.id,
+            ...(templateId ? { templateId } : {}),
+            ...(preview ? { preview: 'true' } : {}),
+          },
+          signal,
+        })
+      ).data.language,
+  });
+  // A failed read must not hold the print back: the person's own language is used.
+  if (query.isError) return { language: null };
+  return { language: query.data };
 }
 
 /** The turned-on templates of a target, for the choice in the print screen. */
@@ -155,6 +208,8 @@ export interface PrintRequest {
   readonly output: 'pdf' | 'native';
   readonly letterhead: boolean;
   readonly labels: PrintLabels;
+  /** The language of the print (the document's, the template's or the person's, or the one chosen on the print screen). */
+  readonly language?: PrintLanguage;
   readonly background?: boolean;
   /** A manager trying a template on a real record (needs `manage`, not `print`). */
   readonly preview?: boolean;
@@ -184,6 +239,7 @@ export async function sendPrint(
     output: request.output,
     letterhead: request.letterhead,
     labels: request.labels,
+    ...(request.language ? { language: request.language } : {}),
     ...(request.preview ? { preview: true } : {}),
   };
   const stream =

@@ -6,6 +6,8 @@ import type { DocumentRecord, DocumentRefs } from '../documents/service.js';
 import { PrintError } from './errors.js';
 import { INVOICE_TYPES } from './invoice-print.js';
 import { dateParts, dateTimeText, numberText, wordsText } from './format.js';
+import type { PrintLanguage } from './language.js';
+import { sheetWord } from './sheet-words.js';
 
 /**
  * The plain data a template is rendered with (`.agents/rules/print.md`, "Dữ liệu của mẫu"). Built from a record the
@@ -33,6 +35,8 @@ export interface PrintSource {
   readonly record: DocumentRecord;
   readonly refs: DocumentRefs;
   readonly labels: PrintLabels;
+  /** The language of the print: the amount in words and a yes or no are written in it (default Vietnamese). */
+  readonly language?: PrintLanguage;
 }
 
 const text = (value: unknown): string => {
@@ -76,13 +80,13 @@ function shape(
       out[name] = number;
       const digits = field.digits?.[1] ?? 4;
       out[`${name}Text`] = numberText(number, field.type === 'integer' ? 0 : digits);
-      if (field.type === 'decimal') out[`${name}Words`] = wordsText(number, currency);
+      if (field.type === 'decimal') out[`${name}Words`] = wordsText(number, currency, source.language);
       return;
     }
     case 'boolean': {
       const flag = value === true || value === 1 || value === '1';
       out[name] = flag;
-      out[`${name}Text`] = flag ? 'Có' : 'Không';
+      out[`${name}Text`] = sheetWord(source.language ?? 'vi-VN', flag ? 'yes' : 'no');
       return;
     }
     case 'date': {

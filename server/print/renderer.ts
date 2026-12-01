@@ -6,6 +6,8 @@ import path from 'node:path';
 import carbone from 'carbone';
 
 import { PrintError } from './errors.js';
+import { ENGINE_LANGUAGE, type PrintLanguage } from './language.js';
+import { sheetTranslations } from './sheet-words.js';
 
 /**
  * Renders a DOCX or XLSX template with data, and turns the result into a PDF (`.agents/rules/print.md`, "Dựng tệp").
@@ -28,6 +30,8 @@ export interface RenderRequest {
   readonly template: Uint8Array;
   readonly data: Record<string, unknown> | readonly Record<string, unknown>[];
   readonly output: 'document' | 'pdf';
+  /** The language the template's `{t(...)}` words are written in (default Vietnamese, the language the templates are made in). */
+  readonly language?: PrintLanguage;
 }
 
 export interface RenderedFile {
@@ -156,7 +160,11 @@ export class CarboneRenderer implements TemplateRenderer {
         carbone.render(
           file,
           request.data,
-          { lang: 'vi', timezone: 'Asia/Ho_Chi_Minh' },
+          {
+            lang: ENGINE_LANGUAGE[request.language ?? 'vi-VN'],
+            timezone: 'Asia/Ho_Chi_Minh',
+            translations: sheetTranslations(),
+          },
           (error, result) => {
             if (error)
               reject(

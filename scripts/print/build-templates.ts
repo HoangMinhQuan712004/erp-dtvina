@@ -26,6 +26,7 @@ import {
   table,
   type Cell,
 } from './office.js';
+import { sheet, translated } from './words.js';
 
 const OUT = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -37,9 +38,9 @@ const CIRCULAR =
 
 /** The company's header: name, address and tax code, empty when the person prints without a header. */
 const companyBlock = (): string[] => [
-  para([run('Đơn vị: ', { b: true }), run('{d.company.name}', { b: true })]),
-  para([run('Địa chỉ: '), run('{d.company.address}')]),
-  para([run('Mã số thuế: '), run('{d.company.taxId}')]),
+  para([run(`${sheet('unit')}: `, { b: true }), run('{d.company.name}', { b: true })]),
+  para([run(`${sheet('address')}: `), run('{d.company.address}')]),
+  para([run(`${sheet('taxId')}: `), run('{d.company.taxId}')]),
 ];
 
 const formMark = (code: string): string[] => [
@@ -50,7 +51,7 @@ const formMark = (code: string): string[] => [
 const signatures = (
   width: number,
   titles: readonly string[],
-  hint = '(Ký, họ tên)',
+  hint = sheet('signHint'),
   height = 900,
 ): string => {
   const each = Math.floor(width / titles.length);
@@ -68,11 +69,27 @@ const signatures = (
   });
 };
 
+// `datePosting` holds the tags of the posting date inside its words, so each language orders day, month and year its own way.
 const dateLine = (key: string): string =>
   para(
-    `Ngày {d.${key}Day} tháng {d.${key}Month} năm {d.${key}Year}`,
+    key === 'postingDate'
+      ? sheet('datePosting')
+      : `Ngày {d.${key}Day} tháng {d.${key}Month} năm {d.${key}Year}`,
     { align: 'center', run: { i: true } },
   );
+
+/**
+ * The amount in words, a line shown only when the print has words for it (Vietnamese and English do; the engine hides the line when
+ * the tag is empty, the way `fieldLine` hides an empty field).
+ */
+const inWords = (label: string, tag: string, width: number, before: number): string[] => {
+  const name = tag.slice(3, -1);
+  return [
+    para(`{d.${name}:ifEM():hideBegin}`),
+    leaderLine(`${label}: `, tag, width, { before }),
+    para(`{d.${name}:hideEnd}`),
+  ];
+};
 
 // -------------------------------------------------------------- vouchers
 
@@ -179,9 +196,9 @@ async function journal(): Promise<Buffer> {
           { content: companyBlock(), vAlign: 'top' },
           {
             content: [
-              para('PHIẾU KẾ TOÁN', { align: 'center', run: { b: true, size: 30 } }),
+              para(sheet('journalTitle'), { align: 'center', run: { b: true, size: 30 } }),
               dateLine('postingDate'),
-              para([run('Số: '), run('{d.number}', { b: true })], {
+              para([run(`${sheet('number')}: `), run('{d.number}', { b: true })], {
                 align: 'center',
               }),
             ],
@@ -190,9 +207,9 @@ async function journal(): Promise<Buffer> {
         ],
       ],
     }),
-    leaderLine('Loại chứng từ: ', '{d.voucherType.label}', width, { before: 120 }),
-    leaderLine('Đối tượng: ', '{d.payToRecdFrom}', width),
-    leaderLine('Diễn giải: ', '{d.userRemark}', width),
+    leaderLine(`${sheet('voucherType')}: `, '{d.voucherType.label}', width, { before: 120 }),
+    leaderLine(`${sheet('party')}: `, '{d.payToRecdFrom}', width),
+    leaderLine(`${sheet('remark')}: `, '{d.userRemark}', width),
     para('', { after: 80 }),
     table({
       widths: w,
@@ -200,11 +217,11 @@ async function journal(): Promise<Buffer> {
       header: true,
       rows: [
         [
-          head('STT'),
-          head('Diễn giải'),
-          head('Tài khoản'),
-          head('Nợ'),
-          head('Có'),
+          head(sheet('stt')),
+          head(sheet('remark')),
+          head(sheet('account')),
+          head(sheet('debit')),
+          head(sheet('credit')),
         ],
         [
           { content: '{d.accounts[i].no}', align: 'center' },
@@ -221,21 +238,16 @@ async function journal(): Promise<Buffer> {
           { content: '' },
         ],
         [
-          { content: 'Cộng', span: 3, align: 'center', b: true },
+          { content: sheet('total'), span: 3, align: 'center', b: true },
           { content: '{d.totalDebitText}', align: 'right', b: true },
           { content: '{d.totalCreditText}', align: 'right', b: true },
         ],
       ],
     }),
-    leaderLine('Số tiền viết bằng chữ: ', '{d.totalDebitWords}', width, {
-      before: 120,
-    }),
-    leaderLine('Kèm theo: ', '', width),
-    para(
-      'Ngày ...... tháng ...... năm ......',
-      { align: 'right', before: 120, run: { i: true } },
-    ),
-    signatures(width, ['Người lập phiếu', 'Kế toán trưởng', 'Giám đốc']),
+    ...inWords(sheet('inWords'), '{d.totalDebitWords}', width, 120),
+    leaderLine(`${sheet('attached')}: `, '', width),
+    para(sheet('dateBlank'), { align: 'right', before: 120, run: { i: true } }),
+    signatures(width, [sheet('preparer'), sheet('chiefAccountant'), sheet('director')]),
   ];
   return docx(body, A4, 26);
 }
@@ -254,14 +266,14 @@ async function invoice(kind: 'sales' | 'purchase'): Promise<Buffer> {
   });
   const party = sales
     ? [
-        leaderLine('Khách hàng: ', '{d.customerName}', width, { before: 120 }),
-        leaderLine('Mã số thuế: ', '{d.taxId}', width),
-        leaderLine('Địa chỉ: ', '{d.addressDisplay}', width),
+        leaderLine(`${sheet('customer')}: `, '{d.customerName}', width, { before: 120 }),
+        leaderLine(`${sheet('taxId')}: `, '{d.taxId}', width),
+        leaderLine(`${sheet('address')}: `, '{d.addressDisplay}', width),
       ]
     : [
-        leaderLine('Nhà cung cấp: ', '{d.supplierName}', width, { before: 120 }),
-        leaderLine('Mã số thuế: ', '{d.taxId}', width),
-        leaderLine('Hoá đơn của nhà cung cấp: ', '{d.billNo}', width),
+        leaderLine(`${sheet('supplier')}: `, '{d.supplierName}', width, { before: 120 }),
+        leaderLine(`${sheet('taxId')}: `, '{d.taxId}', width),
+        leaderLine(`${sheet('supplierBill')}: `, '{d.billNo}', width),
       ];
   const total = (label: string, tag: string, bold = false): string[] =>
     [
@@ -290,7 +302,7 @@ async function invoice(kind: 'sales' | 'purchase'): Promise<Buffer> {
     ]),
   ];
   const terms = optional('termsText', [
-    para('Điều khoản và điều kiện', { before: 160, run: { b: true } }),
+    para(sheet('terms'), { before: 160, run: { b: true } }),
     para('{d.termsText}'),
   ]);
   const body = [
@@ -306,12 +318,12 @@ async function invoice(kind: 'sales' | 'purchase'): Promise<Buffer> {
                 align: 'center',
                 run: { b: true, size: 30 },
               }),
-              para('(Chứng từ nội bộ, không phải hoá đơn điện tử)', {
+              para(sheet('internalNote'), {
                 align: 'center',
                 run: { i: true, size: 22 },
               }),
               dateLine('postingDate'),
-              para([run('Số: '), run('{d.number}', { b: true })], {
+              para([run(`${sheet('number')}: `), run('{d.number}', { b: true })], {
                 align: 'center',
               }),
             ],
@@ -328,12 +340,12 @@ async function invoice(kind: 'sales' | 'purchase'): Promise<Buffer> {
       header: true,
       rows: [
         [
-          head('STT'),
-          head('Tên hàng hoá, dịch vụ'),
-          head('ĐVT'),
-          head('Số lượng'),
-          head('Đơn giá'),
-          head('Thành tiền'),
+          head(sheet('stt')),
+          head(sheet('itemName')),
+          head(sheet('uom')),
+          head(sheet('qty')),
+          head(sheet('rate')),
+          head(sheet('amount')),
         ],
         [
           { content: '{d.items[i].no}', align: 'center' },
@@ -354,19 +366,17 @@ async function invoice(kind: 'sales' | 'purchase'): Promise<Buffer> {
       ],
     }),
     para('', { after: 60 }),
-    ...total('Cộng tiền hàng: ', '{d.netTotalText}'),
-    ...total('Thuế: ', '{d.totalTaxesAndChargesText}'),
-    ...total('Tổng tiền thanh toán: ', '{d.grandTotalText}', true),
-    leaderLine('Số tiền viết bằng chữ: ', '{d.grandTotalWords}', width, {
-      before: 120,
-    }),
+    ...total(`${sheet('netTotal')}: `, '{d.netTotalText}'),
+    ...total(`${sheet('taxes')}: `, '{d.totalTaxesAndChargesText}'),
+    ...total(`${sheet('grandTotal')}: `, '{d.grandTotalText}', true),
+    ...inWords(sheet('inWords'), '{d.grandTotalWords}', width, 120),
     ...terms,
     para('', { after: 120 }),
     signatures(
       width,
       sales
-        ? ['Người mua hàng', 'Người lập phiếu', 'Kế toán trưởng', 'Giám đốc']
-        : ['Người bán hàng', 'Người lập phiếu', 'Kế toán trưởng', 'Giám đốc'],
+        ? [sheet('buyer'), sheet('preparer'), sheet('chiefAccountant'), sheet('director')]
+        : [sheet('seller'), sheet('preparer'), sheet('chiefAccountant'), sheet('director')],
     ),
     ...letterFoot,
   ];
@@ -456,9 +466,9 @@ async function statement(
         [
           {
             content: [
-              para([run('Đơn vị báo cáo: ', { b: true }), run('{d.company.name}', { b: true })]),
-              para([run('Địa chỉ: '), run('{d.company.address}')]),
-              para([run('Mã số thuế: '), run('{d.company.taxId}')]),
+              para([run(`${sheet('reportingUnit')}: `, { b: true }), run('{d.company.name}', { b: true })]),
+              para([run(`${sheet('address')}: `), run('{d.company.address}')]),
+              para([run(`${sheet('taxId')}: `), run('{d.company.taxId}')]),
             ],
             vAlign: 'top',
           },
@@ -476,20 +486,20 @@ async function statement(
         : 'Kỳ từ ngày {d.period.startText} đến ngày {d.period.endText}',
       { align: 'center', run: { i: true } },
     ),
-    para('Đơn vị tính: {d.currencyName}', { align: 'right', after: 60, run: { size: 22 } }),
+    para(sheet('currencyUnit'), { align: 'right', after: 60, run: { size: 22 } }),
     table({ widths: w, grid: true, header: true, rows }),
-    para('Lập, ngày {d.printedAtDay} tháng {d.printedAtMonth} năm {d.printedAtYear}', {
+    para(sheet('datePrinted'), {
       align: 'right',
       before: 160,
       run: { i: true },
     }),
-    signatures(width, ['Người lập biểu', 'Kế toán trưởng', 'Giám đốc'], '(Ký, họ tên)', 700),
+    signatures(width, [sheet('statementPreparer'), sheet('chiefAccountant'), sheet('director')], sheet('signHint'), 700),
   ];
   return docx(body, A4, 22);
 }
 
 /** A statement by the account tree: rows that repeat, the first four period columns. */
-async function tree(title: string): Promise<Buffer> {
+async function tree(titleKey: string): Promise<Buffer> {
   const width = A4.width - A4.left - A4.right;
   const w = [width - 2 * 2100, 2100, 2100];
   const head = (text: string): Cell => ({
@@ -507,28 +517,28 @@ async function tree(title: string): Promise<Buffer> {
         [
           {
             content: [
-              para([run('Đơn vị báo cáo: ', { b: true }), run('{d.company.name}', { b: true })]),
-              para([run('Địa chỉ: '), run('{d.company.address}')]),
-              para([run('Mã số thuế: '), run('{d.company.taxId}')]),
+              para([run(`${sheet('reportingUnit')}: `, { b: true }), run('{d.company.name}', { b: true })]),
+              para([run(`${sheet('address')}: `), run('{d.company.address}')]),
+              para([run(`${sheet('taxId')}: `), run('{d.company.taxId}')]),
             ],
             vAlign: 'top',
           },
         ],
       ],
     }),
-    para(title, { align: 'center', before: 160, run: { b: true, size: 28 } }),
+    para(sheet(titleKey), { align: 'center', before: 160, run: { b: true, size: 28 } }),
     para('{d.period.text}', {
       align: 'center',
       run: { i: true },
     }),
-    para('Đơn vị tính: {d.currencyName}', { align: 'right', after: 60, run: { size: 22 } }),
+    para(sheet('currencyUnit'), { align: 'right', after: 60, run: { size: 22 } }),
     table({
       widths: w,
       grid: true,
       header: true,
       rows: [
         [
-          head('Chỉ tiêu'),
+          head(sheet('indicator')),
           head('{d.cols.c1}'),
           head('{d.cols.c2}'),
         ],
@@ -544,12 +554,12 @@ async function tree(title: string): Promise<Buffer> {
         ],
       ],
     }),
-    para('Lập, ngày {d.printedAtDay} tháng {d.printedAtMonth} năm {d.printedAtYear}', {
+    para(sheet('datePrinted'), {
       align: 'right',
       before: 160,
       run: { i: true },
     }),
-    signatures(width, ['Người lập biểu', 'Kế toán trưởng', 'Giám đốc'], '(Ký, họ tên)', 700),
+    signatures(width, [sheet('statementPreparer'), sheet('chiefAccountant'), sheet('director')], sheet('signHint'), 700),
   ];
   return docx(body, A4, 22);
 }
@@ -559,16 +569,17 @@ async function main(): Promise<void> {
   const files: Record<string, Buffer> = {
     'phieu-thu-01-tt.docx': await voucher('receipt'),
     'phieu-chi-02-tt.docx': await voucher('payment'),
-    'phieu-ke-toan.docx': await journal(),
-    'hoa-don-ban.docx': await invoice('sales'),
-    'hoa-don-mua.docx': await invoice('purchase'),
+    // The templates that follow the language of the print (`words.ts`); the ones around them are the law's, in Vietnamese.
+    'phieu-ke-toan.docx': await translated(journal),
+    'hoa-don-ban.docx': await translated(() => invoice('sales')),
+    'hoa-don-mua.docx': await translated(() => invoice('purchase')),
     'b01-dn.docx': await statement('B01'),
     'b02-dn.docx': await statement('B02'),
     'b03-dn-gian-tiep.docx': await statement('B03I'),
     'b03-dn-truc-tiep.docx': await statement('B03D'),
-    'bang-can-doi-ke-toan.docx': await tree('BẢNG CÂN ĐỐI KẾ TOÁN THEO CÂY TÀI KHOẢN'),
-    'bao-cao-ket-qua-kinh-doanh.docx': await tree('BÁO CÁO KẾT QUẢ KINH DOANH THEO CÂY TÀI KHOẢN'),
-    'bao-cao-luu-chuyen-tien-te.docx': await tree('BÁO CÁO LƯU CHUYỂN TIỀN TỆ THEO LOẠI TÀI KHOẢN'),
+    'bang-can-doi-ke-toan.docx': await translated(() => tree('balanceSheetTitle')),
+    'bao-cao-ket-qua-kinh-doanh.docx': await translated(() => tree('profitAndLossTitle')),
+    'bao-cao-luu-chuyen-tien-te.docx': await translated(() => tree('cashFlowTitle')),
   };
   for (const [name, content] of Object.entries(files)) {
     await writeFile(path.join(OUT, name), content);

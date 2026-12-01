@@ -13,11 +13,18 @@ import { useNavigate, useParams } from 'react-router';
 import { saveStream } from '#components/excel/model';
 import { Loading } from '#components/loading';
 import { ConfirmDialog } from '#components/overlay';
-import type { PrintTemplate } from '#components/print/model';
+import { PRINT_LANGUAGES, type PrintTemplate } from '#components/print/model';
 import { RouteDrawer } from '#components/route-drawer';
 import { StatusBadge } from '#components/status-badge';
 import { TouchSwitch } from '#components/touch-switch';
 import { Button } from '#components/ui/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '#components/ui/select';
 
 import { SettingsError } from '../settings/shared.js';
 import {
@@ -31,6 +38,8 @@ import {
 } from './admin.js';
 import { TemplatePreview } from './preview.js';
 import { UploadDialog } from './upload-dialog.js';
+
+const NO_LANGUAGE = 'none';
 
 /**
  * One template: what it prints and when, its revisions, and the actions. The first drawer line says whether it is the
@@ -127,6 +136,9 @@ function Body({ template }: { readonly template: PrintTemplate }): ReactElement 
           {template.builtin ? (
             <StatusBadge tone='info'>{t('print.admin.state.builtin')}</StatusBadge>
           ) : null}
+          {template.builtin && template.edited ? (
+            <StatusBadge tone='warning'>{t('print.admin.state.edited')}</StatusBadge>
+          ) : null}
         </div>
         {template.description ? (
           <p className='text-muted-foreground text-sm'>{template.description}</p>
@@ -206,6 +218,39 @@ function Body({ template }: { readonly template: PrintTemplate }): ReactElement 
         {template.isDefault && template.active ? (
           <p className='text-muted-foreground text-xs'>{t('print.admin.actions.defaultHint')}</p>
         ) : null}
+        <div className='flex flex-col gap-1'>
+          <span className='text-sm font-medium'>{t('print.admin.defaultLanguage.title')}</span>
+          <Select
+            items={[
+              { value: NO_LANGUAGE, label: t('print.admin.defaultLanguage.none') },
+              ...PRINT_LANGUAGES.map((item) => ({ value: item, label: t(`print.languages.${item}`) })),
+            ]}
+            value={template.defaultPrintLanguage ?? NO_LANGUAGE}
+            disabled={busy}
+            onValueChange={(value) =>
+              void patch({
+                defaultPrintLanguage: value === NO_LANGUAGE ? null : value,
+              })
+            }
+          >
+            <SelectTrigger
+              aria-label={t('print.admin.defaultLanguage.title')}
+              data-slot='print-default-language'
+              className='w-full sm:w-72'
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NO_LANGUAGE}>{t('print.admin.defaultLanguage.none')}</SelectItem>
+              {PRINT_LANGUAGES.map((item) => (
+                <SelectItem key={item} value={item}>
+                  {t(`print.languages.${item}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <p className='text-muted-foreground text-xs'>{t('print.admin.defaultLanguage.hint')}</p>
+        </div>
       </section>
 
       <section className='flex flex-col gap-2'>
