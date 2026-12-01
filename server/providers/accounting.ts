@@ -9,6 +9,7 @@ import {
   type NotificationConfigInput,
 } from '@nocobase/app-plugin-notification/server';
 import type { Application } from '@nocobase/app-server/application';
+import { driveManagerToken } from '@nocobase/app-server/drive';
 import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
 import { i18nToken } from '@nocobase/app-server/i18n';
 import { loggingToken } from '@nocobase/app-server/logging';
@@ -396,6 +397,10 @@ export default class AccountingProvider extends ServiceProvider<Application> {
             : undefined,
         checkFilters: reportFilterProblem,
         reportKeys: REPORT_KEYS,
+        // The files of the emails (`.agents/rules/notifications.md`, "Email attachments (patched)") and the PDF format.
+        files: () => container.resolve(driveManagerToken).use(),
+        pdf: (source, orientation) =>
+          container.resolve(excelServiceToken).reportPdf(source, orientation),
       });
     });
     container.singleton(subscriptionServiceToken, () => {

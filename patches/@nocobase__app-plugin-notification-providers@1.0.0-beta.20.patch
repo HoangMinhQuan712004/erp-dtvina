@@ -1,0 +1,290 @@
+diff --git a/dist/server/email/channel.d.ts b/dist/server/email/channel.d.ts
+index b3caaea..5bd627e 100644
+--- a/dist/server/email/channel.d.ts
++++ b/dist/server/email/channel.d.ts
+@@ -8,7 +8,14 @@ export declare function prepareEmailMessage(input: {
+     readonly recipient: EmailRecipient;
+     readonly message: EmailMessage;
+     readonly signal: AbortSignal;
+-}): Promise<PreparedEmailMessage>;
++}, readFile?: EmailFileReader): Promise<PreparedEmailMessage>;
++/** ERP patch: the largest number of files in one message. */
++export declare const EMAIL_ATTACHMENTS_MAX_FILES = 10;
++/** ERP patch: reads a stored file of an attachment. */
++export type EmailFileReader = (file: {
++    readonly key: string;
++    readonly disk?: string;
++}) => Promise<Uint8Array>;
+ /** @deprecated Use registerChannelType(SmtpChannel) or registerChannelType(ResendChannel) instead. */
+ export declare function createEmailChannelDefinition(): NotificationChannelDefinition<EmailChannelConfig, EmailRecipient, EmailMessage, PreparedEmailMessage>;
+ /** Recipient and message of every email channel; the sending provider comes from configuration. */
+diff --git a/dist/server/email/channel.js b/dist/server/email/channel.js
+index 33d6a0c..ec0380a 100644
+--- a/dist/server/email/channel.js
++++ b/dist/server/email/channel.js
+@@ -1,3 +1,6 @@
++import { MAIL_ATTACHMENTS_MAX_BYTES } from '@nocobase/mailer';
++/** ERP patch: at most this many files in one message. */
++export const EMAIL_ATTACHMENTS_MAX_FILES = 10;
+ export function validateEmailMessage(value) {
+     if (!value || typeof value !== 'object' || Array.isArray(value))
+         throw new Error('Email message is required.');
+@@ -10,6 +13,7 @@ export function validateEmailMessage(value) {
+             'from',
+             'replyTo',
+             'actionUrl',
++            'attachments',
+         ].includes(key))
+             throw new Error(`Unsupported Email message field "${key}".`);
+     }
+@@ -29,6 +33,7 @@ export function validateEmailMessage(value) {
+         if (message[key] !== undefined &&
+             (typeof message[key] !== 'string' || !isEmail(message[key])))
+             throw new Error(`Email ${key} must be an email address.`);
++    const attachments = validateAttachments(message.attachments);
+     return {
+         message: {
+             to: message.to,
+@@ -37,12 +42,77 @@ export function validateEmailMessage(value) {
+             html: message.html,
+             from: message.from,
+             replyTo: message.replyTo,
++            ...(attachments ? { attachments } : {}),
+         },
+         recipients: addresses.map((address) => ({ address })),
+     };
+ }
+-export async function prepareEmailMessage(input) {
+-    return { to: input.recipient.address, content: input.message };
++/**
++ * ERP patch: reads the files a message refers to (`readFile(ref.file)`), so the content has the bytes the mailer sends. Each
++ * attempt reads them again: the Delivery keeps the reference, never the bytes.
++ */
++export async function prepareEmailMessage(input, readFile) {
++    const { attachments, ...rest } = input.message;
++    if (!attachments?.length)
++        return { to: input.recipient.address, content: rest };
++    if (!readFile)
++        throw new Error('Email attachments need the application file storage.');
++    const files = [];
++    for (const ref of attachments) {
++        const content = await readFile(ref.file);
++        if (content.byteLength !== ref.size)
++            throw new Error(`Email attachment "${ref.filename}" changed after it was stored.`);
++        files.push({
++            filename: ref.filename,
++            content,
++            ...(ref.contentType ? { contentType: ref.contentType } : {}),
++        });
++    }
++    return { to: input.recipient.address, content: { ...rest, attachments: files } };
++}
++/** ERP patch: the reference list of a message, checked; nothing when there is none. */
++function validateAttachments(value) {
++    if (value === undefined)
++        return undefined;
++    if (!Array.isArray(value) ||
++        !value.length ||
++        value.length > EMAIL_ATTACHMENTS_MAX_FILES)
++        throw new Error(`Email attachments must be a list of 1 to ${EMAIL_ATTACHMENTS_MAX_FILES} files.`);
++    let total = 0;
++    const checked = value.map((entry) => {
++        if (!entry || typeof entry !== 'object' || Array.isArray(entry))
++            throw new Error('Email attachment must be an object.');
++        for (const key of Object.keys(entry))
++            if (!['filename', 'contentType', 'size', 'file'].includes(key))
++                throw new Error(`Unsupported Email attachment field "${key}".`);
++        const { filename, contentType, size, file } = entry;
++        if (typeof filename !== 'string' ||
++            !filename.trim() ||
++            filename.length > 255 ||
++            /[\\/\u0000-\u001f]/u.test(filename))
++            throw new Error('Email attachment filename is invalid.');
++        if (contentType !== undefined &&
++            (typeof contentType !== 'string' || !/^[\w.+-]+\/[\w.+-]+(;.*)?$/u.test(contentType)))
++            throw new Error('Email attachment contentType is invalid.');
++        if (!Number.isSafeInteger(size) || size <= 0)
++            throw new Error('Email attachment size must be a positive integer.');
++        if (!file ||
++            typeof file !== 'object' ||
++            typeof file.key !== 'string' ||
++            !file.key ||
++            (file.disk !== undefined && typeof file.disk !== 'string'))
++            throw new Error('Email attachment file must name a stored file.');
++        total += size;
++        return {
++            filename,
++            ...(contentType ? { contentType } : {}),
++            size,
++            file: { key: file.key, ...(file.disk ? { disk: file.disk } : {}) },
++        };
++    });
++    if (total > MAIL_ATTACHMENTS_MAX_BYTES)
++        throw new Error(`Email attachments are larger than ${MAIL_ATTACHMENTS_MAX_BYTES} bytes.`);
++    return checked;
+ }
+ /** @deprecated Use registerChannelType(SmtpChannel) or registerChannelType(ResendChannel) instead. */
+ export function createEmailChannelDefinition() {
+diff --git a/dist/server/email/providers/resend.js b/dist/server/email/providers/resend.js
+index 485090e..e2bce4f 100644
+--- a/dist/server/email/providers/resend.js
++++ b/dist/server/email/providers/resend.js
+@@ -41,7 +41,9 @@ export class ResendChannel extends MailSenderChannel {
+         super(resolveMailSenderFactory(context.container).createFromConfig({
+             ...inline,
+             provider: 'resend',
+-        }), RESEND_CAPABILITIES);
++        }), RESEND_CAPABILITIES, 
++        // ERP patch: the container the attachments' files are read through.
++        context.container);
+         if (context.container.has(loggingToken))
+             context.container
+                 .resolve(loggingToken)
+diff --git a/dist/server/email/providers/smtp.js b/dist/server/email/providers/smtp.js
+index d4c66ad..0654e6c 100644
+--- a/dist/server/email/providers/smtp.js
++++ b/dist/server/email/providers/smtp.js
+@@ -39,7 +39,9 @@ export class SmtpChannel extends MailSenderChannel {
+         super(resolveMailSenderFactory(context.container).createFromConfig({
+             ...inline,
+             provider: 'smtp',
+-        }), undefined);
++        }), undefined, 
++        // ERP patch: the container the attachments' files are read through.
++        context.container);
+         if (context.container.has(loggingToken))
+             context.container
+                 .resolve(loggingToken)
+diff --git a/dist/server/email/reference.js b/dist/server/email/reference.js
+index 4389557..f493a40 100644
+--- a/dist/server/email/reference.js
++++ b/dist/server/email/reference.js
+@@ -11,7 +11,9 @@ export class EmailChannel extends MailSenderChannel {
+         EmailChannel.validateConfig(config);
+         const factory = resolveMailSenderFactory(context.container);
+         const name = config.mailer ?? factory.defaultMailer;
+-        super(factory.create(name, `notification.channels.${context.channelName}.mailer`), factory.provider(name) === 'resend' ? RESEND_CAPABILITIES : undefined);
++        super(factory.create(name, `notification.channels.${context.channelName}.mailer`), factory.provider(name) === 'resend' ? RESEND_CAPABILITIES : undefined, 
++        // ERP patch: the container the attachments' files are read through.
++        context.container);
+     }
+ }
+ //# sourceMappingURL=reference.js.map
+\ No newline at end of file
+diff --git a/dist/server/email/sender-channel.d.ts b/dist/server/email/sender-channel.d.ts
+index e8ba532..f761f1a 100644
+--- a/dist/server/email/sender-channel.d.ts
++++ b/dist/server/email/sender-channel.d.ts
+@@ -1,8 +1,12 @@
+ import type { MailSender } from '@nocobase/app-server/mailers';
+ import type { ChannelCapabilities, ChannelInstance, ChannelPreparationInput, ChannelSendInput, ProviderSendResult, ValidatedChannelMessage } from '@nocobase/app-plugin-notification';
++import type { ServiceResolver } from '@nocobase/service-provider';
++import type { EmailFileReader } from './channel.js';
+ import type { EmailMessage, EmailRecipient, PreparedEmailMessage } from './types.js';
+ /** Resend keeps a submission's idempotency key for 24 hours; SMTP has no server-side equivalent. */
+ export declare const RESEND_CAPABILITIES: ChannelCapabilities;
++/** ERP patch: reads a stored file of the application's drive for an attachment. */
++export declare function driveFileReader(container: Pick<ServiceResolver, 'has' | 'resolve'>): EmailFileReader;
+ /**
+  * Email message handling over an injected exclusive sender. The channel owns that sender and closes it with itself;
+  * channel classes choose and create it in their constructors, the assembly boundary of registerChannelType().
+@@ -10,7 +14,8 @@ export declare const RESEND_CAPABILITIES: ChannelCapabilities;
+ export declare class MailSenderChannel implements ChannelInstance<EmailMessage, EmailRecipient, PreparedEmailMessage> {
+     private readonly sender;
+     readonly capabilities?: ChannelCapabilities;
+-    constructor(sender: MailSender, capabilities: ChannelCapabilities | undefined);
++    private readonly readFile?;
++    constructor(sender: MailSender, capabilities: ChannelCapabilities | undefined, container?: Pick<ServiceResolver, 'has' | 'resolve'>);
+     validateMessage(input: unknown): ValidatedChannelMessage<EmailMessage, EmailRecipient>;
+     prepare(input: ChannelPreparationInput<EmailMessage, EmailRecipient>): Promise<PreparedEmailMessage>;
+     send({ message, deliveryId, signal, }: ChannelSendInput<PreparedEmailMessage>): Promise<ProviderSendResult>;
+diff --git a/dist/server/email/sender-channel.js b/dist/server/email/sender-channel.js
+index 9204e13..55f5824 100644
+--- a/dist/server/email/sender-channel.js
++++ b/dist/server/email/sender-channel.js
+@@ -1,4 +1,16 @@
++import { driveManagerToken } from '@nocobase/app-server/drive';
+ import { prepareEmailMessage, validateEmailMessage } from './channel.js';
++/**
++ * ERP patch: reads a stored file of the application's drive for an attachment. The drive is looked up when a message is
++ * prepared, so a channel built before the drive provider booted still finds it.
++ */
++export function driveFileReader(container) {
++    return async (file) => {
++        if (!container?.has(driveManagerToken))
++            throw new Error('The application file storage is not available.');
++        return new Uint8Array(await container.resolve(driveManagerToken).use(file.disk).getBytes(file.key));
++    };
++}
+ /** Resend keeps a submission's idempotency key for 24 hours; SMTP has no server-side equivalent. */
+ export const RESEND_CAPABILITIES = {
+     idempotency: { supported: true, retentionMs: 24 * 60 * 60 * 1000 },
+@@ -10,16 +22,20 @@ export const RESEND_CAPABILITIES = {
+ export class MailSenderChannel {
+     sender;
+     capabilities;
+-    constructor(sender, capabilities) {
++    readFile;
++    constructor(sender, capabilities, container) {
+         this.sender = sender;
+         if (capabilities)
+             this.capabilities = capabilities;
++        // ERP patch: where an attachment's file is read from.
++        if (container)
++            this.readFile = driveFileReader(container);
+     }
+     validateMessage(input) {
+         return validateEmailMessage(input);
+     }
+     prepare(input) {
+-        return prepareEmailMessage(input);
++        return prepareEmailMessage(input, this.readFile);
+     }
+     send({ message, deliveryId, signal, }) {
+         return this.sender.send({ ...message.content, to: message.to }, { idempotencyKey: deliveryId, signal });
+diff --git a/dist/server/email/types.d.ts b/dist/server/email/types.d.ts
+index f535091..16c9b81 100644
+--- a/dist/server/email/types.d.ts
++++ b/dist/server/email/types.d.ts
+@@ -1,6 +1,23 @@
+ export interface EmailRecipient {
+     readonly address: string;
+ }
++import type { EmailAttachment as MailerAttachment } from '@nocobase/mailer';
++/**
++ * ERP patch: a file sent with the message, by reference. The message is stored with its Delivery and queued, so it carries
++ * where the file is (the application's drive), never its bytes; the channel reads the file when it prepares each attempt, so a
++ * retry sends the same file.
++ */
++export interface EmailAttachmentRef {
++    readonly filename: string;
++    readonly contentType?: string;
++    /** The size the file had when it was stored; a file that changed since is refused. */
++    readonly size: number;
++    readonly file: {
++        readonly key: string;
++        /** A disk of the drive configuration; the default disk when absent. */
++        readonly disk?: string;
++    };
++}
+ export interface EmailMessage {
+     readonly subject: string;
+     readonly to: string | readonly [string, ...string[]];
+@@ -8,10 +25,15 @@ export interface EmailMessage {
+     readonly html?: string;
+     readonly from?: string;
+     readonly replyTo?: string;
++    /** ERP patch. */
++    readonly attachments?: readonly EmailAttachmentRef[];
+ }
+ export type { SmtpProviderConfig, ResendProviderConfig, EmailChannelConfig, } from '@nocobase/mailer';
+ export interface PreparedEmailMessage {
+     readonly to: string;
+-    readonly content: EmailMessage;
++    /** ERP patch: the attachments are read by now. */
++    readonly content: Omit<EmailMessage, 'attachments'> & {
++        readonly attachments?: readonly MailerAttachment[];
++    };
+ }
+ //# sourceMappingURL=types.d.ts.map
+\ No newline at end of file

@@ -115,6 +115,17 @@ Requests use the default global https agent (keep-alive, no socket limit), so th
 service at once is bounded by the notification jobs' concurrency. Re-create these changes on a plugin upgrade unless
 the upstream release has them.
 
+## Email attachments (patched)
+
+An email of the notification service may carry files, by reference: the stored message and the queue hold where each file is on the application's drive, never its bytes, and the channel reads the file again at every attempt, so a retry sends the same file. Two patches, each change marked `ERP patch`:
+
+- `patches/@nocobase__mailer@1.0.0-beta.3.patch`: `dist/types.d.ts` and `types.js` (`EmailAttachment {filename, content, contentType?}`, `EmailMessage.attachments`, `MAIL_ATTACHMENTS_MAX_BYTES` = 18 MiB, which base64 grows to 24 MiB, under Gmail's 25 MB; Resend allows 40 MB), `smtp.js` (hands `attachments` to nodemailer) and `resend.js` (hands them to the Resend API). A total above the limit answers `failed`, disposition `never`, category `content`, once.
+- `patches/@nocobase__app-plugin-notification-providers@1.0.0-beta.20.patch`: under `dist/server/email/`, `types.d.ts` (`EmailAttachmentRef {filename, contentType?, size, file: {key, disk?}}`), `channel.js` (`validateEmailMessage` accepts `attachments`: 1 to 10 files, a plain file name, a positive size, a stored file, a total within the mailer's limit; `prepareEmailMessage(input, readFile)` reads each file and refuses one whose size is no longer the stored size), `sender-channel.js` (`driveFileReader` reads through `driveManagerToken` when the message is prepared; `MailSenderChannel` takes the container as a third argument), and `reference.js`, `providers/smtp.js`, `providers/resend.js` (pass `context.container`).
+
+`pnpm install` applies both (`patchedDependencies` in `pnpm-workspace.yaml`). The patched files in `node_modules` are not hard links to the store once patched; never patch them by hand in place. On a version upgrade of either package re-create the changes unless the release has attachments.
+
+The only sender today is the Auto Email Report (`server/accounting/auto-email-report.ts`): `AutoEmailReportService.send` builds the file in the saved format (XLSX, CSV, PDF; HTML has no file, as Frappe `auto_email_report.py:287-294`), puts it at `auto-email-report/<row id>/<uuid>` on the default disk and passes the reference to `AccountingMailer.emailReport`. The files are kept `AUTO_EMAIL_FILE_KEEP_DAYS` (7) days, longer than a Delivery is retried; the daily sweep deletes the older ones (`pruneFiles`). A file above 18 MiB, or a PDF above 10,000 lines, is refused with `ACCOUNTING_AER_FILE_TOO_LARGE` before anything is queued. Test: `tests/server/accounting-auto-email-attachments.test.ts` (a mail server of the test process, `tests/server/fake-smtp.ts`; nothing leaves the machine).
+
 ## Tests
 
 - `tests/server/push-transport.test.ts`: connection and signature reuse, Retry-After, the delivery result for

@@ -1,0 +1,132 @@
+diff --git a/dist/resend.js b/dist/resend.js
+index 6acfb48..508a179 100644
+--- a/dist/resend.js
++++ b/dist/resend.js
+@@ -2,6 +2,7 @@ import { mailErrorCode as providerErrorCode } from './error.js';
+ import { Resend, } from 'resend';
+ import { MailExecutions } from './execution.js';
+ import { validateResendProviderConfig } from './config.js';
++import { MAIL_ATTACHMENTS_MAX_BYTES } from './types.js';
+ /** The SDK's default error handler prints provider bodies in development. */
+ class PrivateResend extends Resend {
+     async fetchRequest(path, options) {
+@@ -37,6 +38,16 @@ export function createResendTransport(config) {
+     let closing;
+     return {
+         async send(message, options = {}) {
++            // ERP patch: attachments larger than the limit are refused here, once, never tried again.
++            if ((message.attachments ?? []).reduce((total, file) => total + file.content.byteLength, 0) > MAIL_ATTACHMENTS_MAX_BYTES)
++                return {
++                    status: 'failed',
++                    disposition: 'never',
++                    error: {
++                        category: 'content',
++                        message: 'Email attachments are too large.',
++                    },
++                };
+             const execution = executions.submit(async (deadline) => {
+                 const requestOptions = {
+                     idempotencyKey: options.idempotencyKey,
+@@ -52,6 +63,12 @@ export function createResendTransport(config) {
+                         text: message.text ?? '',
+                         html: message.html,
+                         replyTo: message.replyTo ?? config.replyTo,
++                        // ERP patch: the Resend API takes the files as base64; the SDK encodes the bytes.
++                        attachments: message.attachments?.map((file) => ({
++                            filename: file.filename,
++                            content: Buffer.from(file.content),
++                            contentType: file.contentType,
++                        })),
+                     }, requestOptions);
+                     if (!result.error)
+                         return { status: 'accepted', providerMessageId: result.data.id };
+diff --git a/dist/smtp.js b/dist/smtp.js
+index 242fc67..88cb16b 100644
+--- a/dist/smtp.js
++++ b/dist/smtp.js
+@@ -4,12 +4,23 @@ import { connect as connectTls } from 'node:tls';
+ import nodemailer from 'nodemailer';
+ import { MailExecutions } from './execution.js';
+ import { validateSmtpProviderConfig } from './config.js';
++import { MAIL_ATTACHMENTS_MAX_BYTES } from './types.js';
+ export function createSmtpTransport(config) {
+     validateSmtpProviderConfig(config);
+     const executions = new MailExecutions();
+     let closing;
+     return {
+         async send(message, options = {}) {
++            // ERP patch: attachments larger than a mailbox takes are refused here, once, never tried again.
++            if (attachmentBytes(message) > MAIL_ATTACHMENTS_MAX_BYTES)
++                return {
++                    status: 'failed',
++                    disposition: 'never',
++                    error: {
++                        category: 'content',
++                        message: 'Email attachments are too large.',
++                    },
++                };
+             const execution = executions.submit(async (deadline) => {
+                 const signal = options.signal
+                     ? AbortSignal.any([deadline, options.signal])
+@@ -70,6 +81,12 @@ export function createSmtpTransport(config) {
+                         text: message.text,
+                         html: message.html,
+                         replyTo: message.replyTo ?? config.replyTo,
++                        // ERP patch: nodemailer takes the files as they are.
++                        attachments: message.attachments?.map((file) => ({
++                            filename: file.filename,
++                            content: Buffer.from(file.content),
++                            contentType: file.contentType,
++                        })),
+                     });
+                     return { status: 'accepted', providerMessageId: info.messageId };
+                 }
+@@ -130,6 +147,13 @@ export function createSmtpTransport(config) {
+         },
+     };
+ }
++/** ERP patch: the bytes of a message's attachments. */
++function attachmentBytes(message) {
++    let total = 0;
++    for (const file of message.attachments ?? [])
++        total += file.content.byteLength;
++    return total;
++}
+ function smtpDisposition(error, transportFailure) {
+     const responseCode = smtpResponseCode(error);
+     if (responseCode !== undefined) {
+diff --git a/dist/types.d.ts b/dist/types.d.ts
+index bc37267..e13b286 100644
+--- a/dist/types.d.ts
++++ b/dist/types.d.ts
+@@ -1,3 +1,11 @@
++/** ERP patch: a file sent with the message (nodemailer `attachments`, Resend `attachments`). */
++export interface EmailAttachment {
++    readonly filename: string;
++    readonly content: Uint8Array;
++    readonly contentType?: string;
++}
++/** ERP patch: the largest total of attachments one message carries, below the 25 MB of Gmail and the 40 MB of Resend once base64 has grown them by a third. */
++export declare const MAIL_ATTACHMENTS_MAX_BYTES: number;
+ export interface EmailMessage {
+     readonly subject: string;
+     readonly to: string | readonly [string, ...string[]];
+@@ -5,6 +13,8 @@ export interface EmailMessage {
+     readonly html?: string;
+     readonly from?: string;
+     readonly replyTo?: string;
++    /** ERP patch. */
++    readonly attachments?: readonly EmailAttachment[];
+ }
+ export interface SmtpProviderConfig {
+     readonly provider: 'smtp';
+diff --git a/dist/types.js b/dist/types.js
+index 718fd38..c22122e 100644
+--- a/dist/types.js
++++ b/dist/types.js
+@@ -1,2 +1,3 @@
+-export {};
++// ERP patch: attachments. 18 MiB of files grow to 24 MiB in base64, under the 25 MB of Gmail; Resend allows 40 MB.
++export const MAIL_ATTACHMENTS_MAX_BYTES = 18 * 1024 * 1024;
+ //# sourceMappingURL=types.js.map
+\ No newline at end of file

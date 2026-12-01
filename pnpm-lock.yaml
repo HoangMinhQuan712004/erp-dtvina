@@ -7,8 +7,10 @@ settings:
 patchedDependencies:
   '@nocobase/app-client@4.0.0-beta.11': 9c5bc68cadfd86394137e297a7ca9952517da7763d886e657ce69839ec20f53a
   '@nocobase/app-plugin-foundation@0.1.0-beta.20': e53ad54f08a4bfa1405427bd50522f176349a551cd0fc795b54f1728d0d47fd7
+  '@nocobase/app-plugin-notification-providers@1.0.0-beta.20': 9fcceefaa18c2224c2684340e22ee9bc32d68726bd2318769ef1df38025fdedd
   '@nocobase/app-plugin-notification-web-push@0.1.0-beta.9': 6f312d1af5e4739808117b3b276abc40f64fcc3edba5f1772e502ece7c46dc1a
   '@nocobase/db@1.0.0-beta.29': 7cb351b7eb5bbd1619c6cd2976a8c40438a93483b240ceb386e0e7fc65921ab9
+  '@nocobase/mailer@1.0.0-beta.3': 613560a6dcddca087d102ec6daf13fc6323d04a63b41319609342ae233642161
 
 importers:
 
@@ -73,7 +75,7 @@ importers:
         version: 2.0.0-beta.6(8bb9a02c90bd00ca1be85f7ce8a38aad)
       '@nocobase/app-plugin-notification-providers':
         specifier: 1.0.0-beta.20
-        version: 1.0.0-beta.20(@nocobase/app-plugin-notification@2.0.0-beta.9(9a505515d8c5048bdbbbee00fd8a6600))(@nocobase/app-server@5.0.0-beta.8(9cf0756f522f57ff5e421dc0f5905828))(@nocobase/i18n@2.0.0-beta.2(hono@4.13.19)(react-i18next@17.1.13(i18next@26.7.2(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(react@19.3.1)(typescript@6.0.3))(@nocobase/service-provider@0.0.2-beta.2)
+        version: 1.0.0-beta.20(patch_hash=9fcceefaa18c2224c2684340e22ee9bc32d68726bd2318769ef1df38025fdedd)(@nocobase/app-plugin-notification@2.0.0-beta.9(9a505515d8c5048bdbbbee00fd8a6600))(@nocobase/app-server@5.0.0-beta.8(9cf0756f522f57ff5e421dc0f5905828))(@nocobase/i18n@2.0.0-beta.2(hono@4.13.19)(react-i18next@17.1.13(i18next@26.7.2(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(react@19.3.1)(typescript@6.0.3))(@nocobase/service-provider@0.0.2-beta.2)
       '@nocobase/app-plugin-notification-web-push':
         specifier: 0.1.0-beta.9
         version: 0.1.0-beta.9(patch_hash=6f312d1af5e4739808117b3b276abc40f64fcc3edba5f1772e502ece7c46dc1a)(a77771877997e721493877b93b5d5abb)
@@ -10698,7 +10700,7 @@ snapshots:
       '@nocobase/caching': 1.0.0-beta.4
       '@nocobase/db': 1.0.0-beta.29(patch_hash=7cb351b7eb5bbd1619c6cd2976a8c40438a93483b240ceb386e0e7fc65921ab9)(mysql2@3.24.6(@types/node@24.19.2))(pg-query-stream@4.17.1(pg@8.23.1))(pg@8.23.1)(tedious@20.3.9)
       '@nocobase/i18n': 2.0.0-beta.2(hono@4.13.19)(react-i18next@17.1.13(i18next@26.7.2(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(react@19.3.1)(typescript@6.0.3)
-      '@nocobase/mailer': 1.0.0-beta.3
+      '@nocobase/mailer': 1.0.0-beta.3(patch_hash=613560a6dcddca087d102ec6daf13fc6323d04a63b41319609342ae233642161)
       '@nocobase/service-provider': 0.0.2-beta.2
       '@nocobase/snowflake': 1.0.0-beta.4
       '@sinclair/typebox': 0.34.52
@@ -10926,12 +10928,12 @@ snapshots:
       - vitest
       - vue
 
-  '@nocobase/app-plugin-notification-providers@1.0.0-beta.20(@nocobase/app-plugin-notification@2.0.0-beta.9(9a505515d8c5048bdbbbee00fd8a6600))(@nocobase/app-server@5.0.0-beta.8(9cf0756f522f57ff5e421dc0f5905828))(@nocobase/i18n@2.0.0-beta.2(hono@4.13.19)(react-i18next@17.1.13(i18next@26.7.2(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(react@19.3.1)(typescript@6.0.3))(@nocobase/service-provider@0.0.2-beta.2)':
+  '@nocobase/app-plugin-notification-providers@1.0.0-beta.20(patch_hash=9fcceefaa18c2224c2684340e22ee9bc32d68726bd2318769ef1df38025fdedd)(@nocobase/app-plugin-notification@2.0.0-beta.9(9a505515d8c5048bdbbbee00fd8a6600))(@nocobase/app-server@5.0.0-beta.8(9cf0756f522f57ff5e421dc0f5905828))(@nocobase/i18n@2.0.0-beta.2(hono@4.13.19)(react-i18next@17.1.13(i18next@26.7.2(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(react@19.3.1)(typescript@6.0.3))(@nocobase/service-provider@0.0.2-beta.2)':
     dependencies:
       '@nocobase/app-plugin-notification': 2.0.0-beta.9(9a505515d8c5048bdbbbee00fd8a6600)
       '@nocobase/app-server': 5.0.0-beta.8(9cf0756f522f57ff5e421dc0f5905828)
       '@nocobase/i18n': 2.0.0-beta.2(hono@4.13.19)(react-i18next@17.1.13(i18next@26.7.2(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(react@19.3.1)(typescript@6.0.3)
-      '@nocobase/mailer': 1.0.0-beta.3
+      '@nocobase/mailer': 1.0.0-beta.3(patch_hash=613560a6dcddca087d102ec6daf13fc6323d04a63b41319609342ae233642161)
       '@nocobase/service-provider': 0.0.2-beta.2
     transitivePeerDependencies:
       - '@react-email/render'
@@ -11009,7 +11011,7 @@ snapshots:
       '@nocobase/authorization': 1.0.0-beta.16(@nocobase/db@1.0.0-beta.29(patch_hash=7cb351b7eb5bbd1619c6cd2976a8c40438a93483b240ceb386e0e7fc65921ab9)(mysql2@3.24.6(@types/node@24.19.2))(pg-query-stream@4.17.1(pg@8.23.1))(pg@8.23.1)(tedious@20.3.9))
       '@nocobase/db': 1.0.0-beta.29(patch_hash=7cb351b7eb5bbd1619c6cd2976a8c40438a93483b240ceb386e0e7fc65921ab9)(mysql2@3.24.6(@types/node@24.19.2))(pg-query-stream@4.17.1(pg@8.23.1))(pg@8.23.1)(tedious@20.3.9)
       '@nocobase/i18n': 2.0.0-beta.2(hono@4.13.19)(react-i18next@17.1.13(i18next@26.7.2(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(react@19.3.1)(typescript@6.0.3)
-      '@nocobase/mailer': 1.0.0-beta.3
+      '@nocobase/mailer': 1.0.0-beta.3(patch_hash=613560a6dcddca087d102ec6daf13fc6323d04a63b41319609342ae233642161)
       '@nocobase/service-provider': 0.0.2-beta.2
       class-variance-authority: 0.7.1
       cn: 0.4.0
@@ -11034,7 +11036,7 @@ snapshots:
       '@nocobase/i18n': 2.0.0-beta.2(hono@4.13.19)(react-i18next@17.1.13(i18next@26.7.2(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(react@19.3.1)(typescript@6.0.3)
       '@nocobase/jobs': 1.0.0-beta.6
       '@nocobase/logging': 0.1.0-beta.8
-      '@nocobase/mailer': 1.0.0-beta.3
+      '@nocobase/mailer': 1.0.0-beta.3(patch_hash=613560a6dcddca087d102ec6daf13fc6323d04a63b41319609342ae233642161)
       '@nocobase/queue': 1.0.0-beta.11
       '@nocobase/realtime': 1.0.0-beta.2
       '@nocobase/secrets': 0.1.0-beta.1
@@ -11379,7 +11381,7 @@ snapshots:
       pino: 10.4.0
       pino-pretty: 13.2.0
 
-  '@nocobase/mailer@1.0.0-beta.3':
+  '@nocobase/mailer@1.0.0-beta.3(patch_hash=613560a6dcddca087d102ec6daf13fc6323d04a63b41319609342ae233642161)':
     dependencies:
       nodemailer: 10.6.0
       resend: 6.39.0

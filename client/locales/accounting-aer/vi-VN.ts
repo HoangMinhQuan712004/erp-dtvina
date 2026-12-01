@@ -10,6 +10,8 @@ export const errors = {
     'Hãy chọn hai bộ lọc ngày của báo cáo này, và chọn đủ cả hai khi đã đặt kỳ.',
   ACCOUNTING_AER_FILTERS: 'Bộ lọc không hợp lệ với báo cáo này.',
   ACCOUNTING_AER_NOT_FOUND: 'Báo cáo gửi email này không tồn tại.',
+  ACCOUNTING_AER_FILE_TOO_LARGE:
+    'Tệp báo cáo quá lớn để gửi qua email. Chọn Excel hoặc CSV, hoặc thu hẹp bộ lọc.',
 };
 
 export const notices = {
@@ -18,7 +20,7 @@ export const notices = {
     trigger:
       'Việc nền hằng ngày (hoặc nút Gửi ngay) gửi một Email báo cáo tự động',
     recipients: 'Các địa chỉ của Email báo cáo tự động',
-    rule: 'Chỉ qua email. Báo cáo là bảng nằm trong thư; không gửi khi báo cáo không có dòng nào và "Chỉ gửi khi có dữ liệu" đang bật.',
+    rule: 'Chỉ qua email. Thư mang bảng báo cáo (định dạng HTML) hoặc tệp báo cáo đính kèm (Excel, CSV, PDF); không gửi khi báo cáo không có dòng nào và "Chỉ gửi khi có dữ liệu" đang bật.',
     title: '{{title}}',
     body: '{{title}}\n{{description}}\n{{date}}',
   },

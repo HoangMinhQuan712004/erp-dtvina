@@ -142,6 +142,20 @@ export interface AccountingMailerDeps {
   readonly logger?: { warn: (bindings: object, message: string) => void };
 }
 
+/**
+ * A file sent with an email, by reference into the drive (the `ERP patch` of the notification providers, `.agents/rules/
+ * notifications.md`, "Email attachments (patched)"). The size is the file's when it was stored.
+ */
+export interface AccountingMailAttachment {
+  readonly filename: string;
+  readonly contentType?: string;
+  readonly size: number;
+  readonly file: { readonly key: string; readonly disk?: string };
+}
+
+/** The most the files of one email may weigh (`MAIL_ATTACHMENTS_MAX_BYTES` of the patched `@nocobase/mailer`). */
+export const EMAIL_ATTACHMENTS_MAX_BYTES = 18 * 1024 * 1024;
+
 export type MailRefusal = 'notConfigured' | 'switchedOff';
 
 /** A person's address list: split on comma, semicolon, space or line, empty and repeated ones dropped. */
@@ -227,7 +241,8 @@ export class AccountingMailer {
 
   /**
    * An Auto Email Report: one email to each address with the report as the HTML body (the notification service's email message
-   * has `html`). The title and the text come from the saved report, not from the kind's words.
+   * has `html`) and, for the file formats, the report's file attached by reference. The title and the text come from the saved
+   * report, not from the kind's words.
    */
   async emailReport(input: {
     readonly key: string;
@@ -236,6 +251,8 @@ export class AccountingMailer {
     readonly subject: string;
     readonly html: string;
     readonly text: string;
+    /** Files kept on the drive that go with the email (Frappe `attachments`). */
+    readonly attachments?: readonly AccountingMailAttachment[];
   }): Promise<{ queued: string[] } | { refused: MailRefusal }> {
     const refused = await this.canEmail('autoEmailReport');
     if (refused) return { refused };
@@ -247,7 +264,13 @@ export class AccountingMailer {
         idempotencyKey: `accounting:autoEmailReport:${input.key}:${digest(address)}`,
         source: { type: accountingNoticeId('autoEmailReport'), referenceId: input.referenceId },
         messages: {
-          [channel]: { to: address, subject: input.subject, text: input.text, html: input.html },
+          [channel]: {
+            to: address,
+            subject: input.subject,
+            text: input.text,
+            html: input.html,
+            ...(input.attachments?.length ? { attachments: input.attachments } : {}),
+          },
         },
       } as never);
       queued.push(address);
@@ -362,7 +385,7 @@ const NAMES: Record<AccountingNoticeKind, [string, string, string, string]> = {
     'Emailed report',
     'The daily job (or Send now) sends an Auto Email Report',
     'The addresses of the Auto Email Report',
-    'Email only. The report is the table in the message; nothing is sent when it has no rows and "Send only if there is data" is on.',
+    'Email only. The message carries the table (HTML format) or the report as an attached file (Excel, CSV, PDF); nothing is sent when it has no rows and "Send only if there is data" is on.',
   ],
 };
 

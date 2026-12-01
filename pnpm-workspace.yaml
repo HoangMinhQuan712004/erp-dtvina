@@ -64,8 +64,12 @@ minimumReleaseAgeExclude:
 # before upgrading the plugin.
 # Application patch: @nocobase/app-client's navigation guard remembered a single approved navigation; see
 # .agents/rules/shell.md, "Navigation guard patch", before upgrading it.
+# Application patch: email attachments (a message may carry files by reference into the drive). The notification providers
+# plugin and @nocobase/mailer carry the change; see .agents/rules/notifications.md, "Email attachments (patched)".
 patchedDependencies:
   '@nocobase/app-client@4.0.0-beta.11': patches/@nocobase__app-client@4.0.0-beta.11.patch
   '@nocobase/app-plugin-foundation@0.1.0-beta.20': patches/@nocobase__app-plugin-foundation@0.1.0-beta.20.patch
+  '@nocobase/app-plugin-notification-providers@1.0.0-beta.20': patches/@nocobase__app-plugin-notification-providers@1.0.0-beta.20.patch
   '@nocobase/app-plugin-notification-web-push@0.1.0-beta.9': patches/@nocobase__app-plugin-notification-web-push@0.1.0-beta.9.patch
   '@nocobase/db@1.0.0-beta.29': patches/@nocobase__db@1.0.0-beta.29.patch
+  '@nocobase/mailer@1.0.0-beta.3': patches/@nocobase__mailer@1.0.0-beta.3.patch

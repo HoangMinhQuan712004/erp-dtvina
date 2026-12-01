@@ -21,6 +21,8 @@ export const B14_ERRORS = {
   ACCOUNTING_AER_DATE_FIELD: 'INVALID_ARGUMENT',
   ACCOUNTING_AER_FILTERS: 'INVALID_ARGUMENT',
   ACCOUNTING_AER_NOT_FOUND: 'INVALID_ARGUMENT',
+  // The report's file is larger than an email carries, or cannot be made (a PDF past its line limit).
+  ACCOUNTING_AER_FILE_TOO_LARGE: 'FAILED_PRECONDITION',
   // journal_entry_template.py
   ACCOUNTING_JET_PARTY_TYPE: 'INVALID_ARGUMENT',
   ACCOUNTING_JET_PARTY: 'INVALID_ARGUMENT',

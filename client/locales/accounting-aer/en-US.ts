@@ -10,6 +10,8 @@ export const errors = {
     'Choose two date filters of this report, and both when a period is set.',
   ACCOUNTING_AER_FILTERS: 'The filters are not valid for this report.',
   ACCOUNTING_AER_NOT_FOUND: 'This emailed report does not exist.',
+  ACCOUNTING_AER_FILE_TOO_LARGE:
+    'The report file is too large to send by email. Choose Excel or CSV, or narrow the filters.',
 };
 
 export const notices = {
@@ -17,7 +19,7 @@ export const notices = {
     name: 'Emailed report',
     trigger: 'The daily job (or Send now) sends an Auto Email Report',
     recipients: 'The addresses of the Auto Email Report',
-    rule: 'Email only. The report is the table in the message; nothing is sent when it has no rows and "Send only if there is data" is on.',
+    rule: 'Email only. The message carries the table (HTML format) or the report as an attached file (Excel, CSV, PDF); nothing is sent when it has no rows and "Send only if there is data" is on.',
     title: '{{title}}',
     body: '{{title}}\n{{description}}\n{{date}}',
   },

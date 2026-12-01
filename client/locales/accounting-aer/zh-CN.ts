@@ -8,6 +8,8 @@ export const errors = {
     '请选择此报表的两个日期筛选项，设置周期时两个都要选。',
   ACCOUNTING_AER_FILTERS: '筛选条件对此报表无效。',
   ACCOUNTING_AER_NOT_FOUND: '此邮件报表不存在。',
+  ACCOUNTING_AER_FILE_TOO_LARGE:
+    '报表文件太大，无法通过邮件发送。请选择 Excel 或 CSV，或缩小筛选范围。',
 };
 
 export const notices = {
@@ -15,7 +17,7 @@ export const notices = {
     name: '邮件报表',
     trigger: '每日任务（或“立即发送”）发送一个自动邮件报表',
     recipients: '自动邮件报表中的邮箱地址',
-    rule: '仅邮件。报表是邮件中的表格；报表没有行且“仅在有数据时发送”开启时不发送。',
+    rule: '仅邮件。邮件包含报表表格（HTML 格式）或附带报表文件（Excel、CSV、PDF）；报表没有行且“仅在有数据时发送”开启时不发送。',
     title: '{{title}}',
     body: '{{title}}\n{{description}}\n{{date}}',
   },

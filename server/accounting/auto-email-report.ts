@@ -12,7 +12,9 @@ import { diffFields, type AuditService } from '../audit/service.js';
 import { addDays, addMonths, firstDayOfMonth, weekday } from './date-math.js';
 import {
   addressesOf,
+  EMAIL_ATTACHMENTS_MAX_BYTES,
   isAddress,
+  type AccountingMailAttachment,
   type AccountingMailer,
 } from './accounting-mail.js';
 import { AccountingError } from './errors.js';
@@ -25,7 +27,11 @@ import type {
 import type { OutColumn, OutRow, OutSource } from './reports/output/model.js';
 import { asString, dateText, flag, text } from './records.js';
 import { defaultOptions } from './reports/output/model.js';
-import { writeCsv, writeSheet } from './reports/output/writers.js';
+import {
+  PrintTooLarge,
+  writeCsv,
+  writeSheet,
+} from './reports/output/writers.js';
 
 /**
  * Auto Email Report (frappe/email/doctype/auto_email_report/auto_email_report.py and `.json`; docs in
@@ -347,6 +353,56 @@ export interface AutoEmailReportDeps {
   ) => string | null;
   readonly reportKeys: readonly string[];
   readonly now?: () => Date;
+  /** The drive disk the attached files live on (`.agents/rules/notifications.md`, "Email attachments (patched)"). */
+  readonly files?: () => AutoEmailFiles;
+  /** The report's table printed to PDF (`ExcelService.reportPdf`). */
+  readonly pdf?: (
+    source: OutSource,
+    orientation: 'portrait' | 'landscape',
+  ) => Promise<Uint8Array>;
+}
+
+/** The part of a drive disk the Auto Email Report uses. */
+export interface AutoEmailFiles {
+  put(key: string, contents: Uint8Array): Promise<void>;
+  delete(key: string): Promise<void>;
+  listAll(
+    prefix: string,
+    options: { recursive: boolean; paginationToken?: string },
+  ): Promise<{
+    paginationToken?: string | undefined;
+    /** Files and directories (a recursive listing has only files). */
+    objects: Iterable<unknown>;
+  }>;
+}
+
+export interface ReportFile {
+  readonly fileName: string;
+  readonly contentType: string;
+  readonly bytes: Uint8Array;
+}
+
+/** Where the files of sent emails are kept, and for how many days. */
+export const AUTO_EMAIL_FILE_PREFIX = 'auto-email-report/';
+export const AUTO_EMAIL_FILE_KEEP_DAYS = 7;
+
+/** A file larger than the mail path carries is refused here, once, instead of failing at the mail server. */
+function fileChecked(file: ReportFile): ReportFile {
+  if (file.bytes.byteLength > EMAIL_ATTACHMENTS_MAX_BYTES)
+    throw new AccountingError(
+      'ACCOUNTING_AER_FILE_TOO_LARGE',
+      'The report file is larger than an email carries.',
+    );
+  return file;
+}
+
+/** The export request of a row for today: a PDF is built with the print's own source (letter head), the others as a workbook. */
+function requestOf(row: AutoEmailReportView, today: string): ReportExportRequest {
+  return {
+    report: row.report as ReportKey,
+    filters: filtersFor(row, today),
+    format: row.format === 'pdf' ? 'pdf' : 'xlsx',
+  } as ReportExportRequest;
 }
 
 export interface AutoEmailCaller {
@@ -667,10 +723,12 @@ export class AutoEmailReportService {
   }
 
   /**
-   * `get_report_content` and `send` (auto_email_report.py:164 and 332): the report's table for the filters of today, nothing
-   * sent when it is empty and `sendIfData` is on, otherwise one email to every address. The HTML format carries the table in
-   * the message; the other formats carry the title, the description and the date (Frappe adds the file as an attachment: the
-   * application's mail path has no attachment yet, so the file is `download`ed instead).
+   * `get_report_content` and `send` (auto_email_report.py:164 and 279-307): the report's table for the filters of today, nothing
+   * sent when it is empty and `sendIfData` is on, otherwise one email to every address. The HTML format carries the table in the
+   * message; the other formats carry the title, the description and the date, and the report as a file attached
+   * (`attachments = [{"fname": self.get_file_name(), "fcontent": data}]`). The file is kept on the drive and the message refers
+   * to it (`ERP patch` of the notification providers: the queue holds the reference, a retry sends the same file); the sweep
+   * deletes it after `AUTO_EMAIL_FILE_KEEP_DAYS` days.
    */
   async send(row: AutoEmailReportView, locale?: string): Promise<SendResult> {
     const mailer = this.deps.mailer();
@@ -678,13 +736,8 @@ export class AutoEmailReportService {
     if (refused) return { sent: false, reason: refused };
     const t = await mailer.translator(locale);
     const today = todayOf(this.now());
-    const request = {
-      report: row.report as ReportKey,
-      filters: filtersFor(row, today),
-      format: 'xlsx',
-    } as ReportExportRequest;
+    const source = await this.deps.exporter().source(requestOf(row, today), t);
     const rows: OutRow[] = [];
-    const source = await this.deps.exporter().source(request, t);
     for await (const line of source.rows()) rows.push(line);
     if (!rows.length && row.sendIfData)
       return { sent: false, reason: 'noData' };
@@ -696,40 +749,66 @@ export class AutoEmailReportService {
       source: row.format === 'html' ? source : null,
       rows,
     });
-    const result = await mailer.emailReport({
-      key: `${row.id}:${today}:${randomUUID()}`,
-      referenceId: row.id,
-      to: addressesOf(row.emailTo),
-      subject: row.name,
-      html,
-      text: [row.name, row.description ?? '', when].filter(Boolean).join('\n'),
-    });
-    if ('refused' in result) return { sent: false, reason: result.refused };
-    return { sent: true, queued: result.queued };
+    const stored =
+      row.format === 'html'
+        ? null
+        : await this.store(row, await this.fileOf(row, source, rows, today));
+    try {
+      const result = await mailer.emailReport({
+        key: `${row.id}:${today}:${randomUUID()}`,
+        referenceId: row.id,
+        to: addressesOf(row.emailTo),
+        subject: row.name,
+        html,
+        text: [row.name, row.description ?? '', when].filter(Boolean).join('\n'),
+        ...(stored ? { attachments: [stored.ref] } : {}),
+      });
+      if ('refused' in result) {
+        await this.drop(stored?.ref.file.key);
+        return { sent: false, reason: result.refused };
+      }
+      return { sent: true, queued: result.queued };
+    } catch (error) {
+      await this.drop(stored?.ref.file.key);
+      throw error;
+    }
   }
 
   /**
    * `download` (auto_email_report.py:178 and `auto_email_report.js` "Download"): the report for today's filters as a file in the
-   * saved format. Excel and CSV are written; HTML is the message's table. A PDF is printed from the report's own screen.
+   * saved format, the same file `send` attaches.
    */
   async download(
     row: AutoEmailReportView,
     locale?: string,
-  ): Promise<{ fileName: string; contentType: string; bytes: Uint8Array }> {
+  ): Promise<ReportFile> {
     const t = await this.deps.mailer().translator(locale);
     const today = todayOf(this.now());
-    const source = await this.deps
-      .exporter()
-      .source(
-        {
-          report: row.report as ReportKey,
-          filters: filtersFor(row, today),
-          format: 'xlsx',
-        },
-        t,
-      );
-    const base =
-      row.name.replace(/[^\p{L}\p{N}_ -]+/gu, '').trim() || row.report;
+    const source = await this.deps.exporter().source(requestOf(row, today), t);
+    const rows: OutRow[] = [];
+    for await (const line of source.rows()) rows.push(line);
+    return this.fileOf(row, source, rows, today);
+  }
+
+  /**
+   * `get_report_content` and `get_file_name` (auto_email_report.py:164-230 and 238): the report in the saved format. XLSX and CSV
+   * are the report's table, PDF the print of the report (`get_pdf`, landscape past 8 columns, the serial column counted), HTML
+   * the message's table. The name is the report's with spaces and slashes turned to hyphens.
+   */
+  private async fileOf(
+    row: AutoEmailReportView,
+    origin: OutSource,
+    rows: readonly OutRow[],
+    today: string,
+  ): Promise<ReportFile> {
+    // The rows already read: a ledger is not read twice.
+    const source: OutSource = {
+      ...origin,
+      async *rows() {
+        yield* rows;
+      },
+    };
+    const base = origin.title.replace(/ /gu, '-').replace(/[\\/\u0000-\u001f]/gu, '-');
     const tick = async () => undefined;
     if (row.format === 'csv') {
       let out = '';
@@ -739,39 +818,122 @@ export class AutoEmailReportService {
         defaultOptions('csv'),
         tick,
       );
-      return {
+      return fileChecked({
         fileName: `${base}.csv`,
         contentType: 'text/csv; charset=utf-8',
         bytes: Buffer.from(`\uFEFF${out}`),
-      };
+      });
     }
     if (row.format === 'html') {
-      const rows: OutRow[] = [];
-      for await (const line of source.rows()) rows.push(line);
-      const html = reportHtml({
-        title: row.name,
-        description: row.description,
-        when: today,
-        source,
-        rows,
-      });
-      return {
+      return fileChecked({
         fileName: `${base}.html`,
         contentType: 'text/html; charset=utf-8',
-        bytes: Buffer.from(html),
-      };
+        bytes: Buffer.from(
+          reportHtml({
+            title: row.name,
+            description: row.description,
+            when: today,
+            source,
+            rows,
+          }),
+        ),
+      });
+    }
+    if (row.format === 'pdf') {
+      const pdf = this.deps.pdf;
+      if (!pdf)
+        throw new AccountingError(
+          'ACCOUNTING_AER_FILE_TOO_LARGE',
+          'The PDF converter is not available.',
+        );
+      const visible = origin.columns.filter((column) => !column.hidden).length;
+      let bytes: Uint8Array;
+      try {
+        bytes = await pdf(source, visible + 1 > 8 ? 'landscape' : 'portrait');
+      } catch (error) {
+        if (error instanceof PrintTooLarge)
+          throw new AccountingError(
+            'ACCOUNTING_AER_FILE_TOO_LARGE',
+            `A PDF holds at most ${error.max} lines; choose Excel or narrow the filters.`,
+          );
+        throw error;
+      }
+      return fileChecked({
+        fileName: `${base}.pdf`,
+        contentType: 'application/pdf',
+        bytes,
+      });
     }
     const workbook = new ExcelJS.Workbook();
     const sheet = workbook.addWorksheet(
       source.title.slice(0, 31).replace(/[\\/?*[\]:]/gu, ' ') || 'Report',
     );
     await writeSheet(sheet, source, defaultOptions('xlsx'), tick, false);
-    return {
+    return fileChecked({
       fileName: `${base}.xlsx`,
       contentType:
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       bytes: new Uint8Array(await workbook.xlsx.writeBuffer()),
+    });
+  }
+
+  /** Puts the file on the drive and returns the reference the message carries. */
+  private async store(
+    row: AutoEmailReportView,
+    file: ReportFile,
+  ): Promise<{ ref: AccountingMailAttachment }> {
+    const files = this.deps.files?.();
+    if (!files)
+      throw new AccountingError(
+        'ACCOUNTING_AER_FILE_TOO_LARGE',
+        'The file storage is not available.',
+      );
+    const key = `${AUTO_EMAIL_FILE_PREFIX}${row.id}/${randomUUID()}`;
+    await files.put(key, file.bytes);
+    return {
+      ref: {
+        filename: file.fileName,
+        contentType: file.contentType.split(';')[0]!,
+        size: file.bytes.byteLength,
+        file: { key },
+      },
     };
+  }
+
+  private async drop(key: string | undefined): Promise<void> {
+    if (key) await this.deps.files?.().delete(key).catch(() => undefined);
+  }
+
+  /**
+   * The files the sent emails refer to are kept `AUTO_EMAIL_FILE_KEEP_DAYS` days (a Delivery may be retried for a while), then
+   * deleted. Returns how many.
+   */
+  async pruneFiles(): Promise<number> {
+    const files = this.deps.files?.();
+    if (!files) return 0;
+    const limit = this.now().getTime() - AUTO_EMAIL_FILE_KEEP_DAYS * 86_400_000;
+    let removed = 0;
+    let token: string | undefined;
+    do {
+      const page = await files.listAll(AUTO_EMAIL_FILE_PREFIX, {
+        recursive: true,
+        ...(token ? { paginationToken: token } : {}),
+      });
+      for (const entry of page.objects) {
+        const object = entry as {
+          key: string;
+          isFile: boolean;
+          getMetaData(): Promise<{ lastModified: Date }>;
+        };
+        if (!object.isFile) continue;
+        const meta = await object.getMetaData();
+        if (meta.lastModified.getTime() >= limit) continue;
+        await files.delete(object.key);
+        removed += 1;
+      }
+      token = page.paginationToken;
+    } while (token);
+    return removed;
   }
 
   /**
@@ -812,6 +974,9 @@ export class AutoEmailReportService {
         log?.(`Failed to send ${row.name} Auto Email Report`, error);
       }
     }
+    await this.pruneFiles().catch((error: unknown) =>
+      log?.('Failed to delete old Auto Email Report files', error),
+    );
     return { sent, failed };
   }
 }

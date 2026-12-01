@@ -5,6 +5,7 @@ import type {
 import {
   defaultOptions,
   type OutOptions,
+  type OutSource,
 } from '../accounting/reports/output/model.js';
 import {
   buildPrintWorkbook,
@@ -413,6 +414,25 @@ export class ExcelService {
   /** The accounting reports' table builder, for the Auto Email Report (`accounting/auto-email-report.ts`). */
   reportExporter(): ReportExporter | undefined {
     return this.deps.reports?.();
+  }
+
+  /**
+   * A report's table printed to PDF, as the report screen's PDF export does (the same workbook and converter); the Auto Email
+   * Report attaches it. `PrintTooLarge` past `PDF_ROWS_MAX` lines.
+   */
+  async reportPdf(
+    source: OutSource,
+    orientation: 'portrait' | 'landscape',
+  ): Promise<Uint8Array> {
+    if (!this.deps.toPdf)
+      throw new ExcelError('PDF_UNAVAILABLE', 'The PDF converter is not available.');
+    const built = await buildPrintWorkbook(
+      source,
+      { ...defaultOptions('pdf'), orientation },
+      { company: '', printedAt: printedAt(new Date()) },
+      PDF_ROWS_MAX,
+    );
+    return this.deps.toPdf(built.bytes);
   }
 
   private readonly importListeners = new Map<string, ImportListener[]>();

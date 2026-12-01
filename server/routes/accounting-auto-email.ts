@@ -291,7 +291,7 @@ export const accountingAutoEmailRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'Download an Auto Email Report',
         description:
-          "The report for today's filters as a file in the saved format (Excel, CSV or HTML).",
+          "The report for today's filters as a file in the saved format (Excel, CSV, PDF or HTML), the same file the email carries.",
         operationId: 'downloadAutoEmailReport',
         responses: { '200': { description: 'The file' }, ...errors },
       }),
