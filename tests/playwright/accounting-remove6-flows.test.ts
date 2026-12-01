@@ -202,6 +202,7 @@ test.beforeAll(async ({ browser }) => {
   const uom = (await first(page, 'uom')).id;
   const item = (name: string, extra: Row) =>
     post(page, 'documents/item/records', {
+      code: `E2E-${crypto.randomUUID().slice(0, 8)}`, // Item Code naming: the code is required (item.py:185)
       values: {
         name,
         uom,

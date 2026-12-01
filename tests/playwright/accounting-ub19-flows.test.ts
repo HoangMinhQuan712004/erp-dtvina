@@ -59,6 +59,7 @@ async function ensureItem(page: Page): Promise<void> {
   if (found.some((item) => item.name === ITEM)) return;
   const ref = found[0]!;
   const made = await send(page, 'post', 'documents/item/records', {
+    code: `E2E-${crypto.randomUUID().slice(0, 8)}`, // Item Code naming: the code is required (item.py:185)
     values: {
       name: ITEM,
       itemGroup: ref.itemGroup,

@@ -1,5 +1,10 @@
 /// <reference lib="dom" />
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import {
+  expect as baseExpect,
+  test,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 
 // Flows 1 to 6 of the accounting report screens (docs/design/accounting-ui.md section 8), against the running
 // application, read-only (the only thing written is the Excel task of flow 3, which is not accounting data):
@@ -30,6 +35,15 @@ test.skip(
   'Set APP_URL, E2E_EMAIL and E2E_PASSWORD.',
 );
 test.describe.configure({ mode: 'serial' });
+// The flows read "this month" against the November data: the browser's clock stays on 30 November (as accounting-b17-flows does), so
+// the run does not depend on the day it is made. A report is drawn after a cold compile of its page: wait up to 15 seconds for it.
+const expect = baseExpect.configure({ timeout: 15_000 });
+// Flow 3 starts a background job: its operation key carries the browser's time, which the server refuses when it is days old, so that flow
+// keeps the real clock and asks for November by its days on the URL.
+test.beforeEach(async ({ page }, testInfo) => {
+  if (testInfo.title.startsWith('flow 3')) return;
+  await page.clock.setFixedTime(new Date('2026-11-30T09:00:00'));
+});
 
 const origin = () => new URL(applicationUrl!).origin;
 async function signIn(page: Page) {
@@ -238,7 +252,10 @@ for (const profile of profiles) {
       await expect(
         page.getByRole('heading', { name: 'Sổ chi tiết công nợ' }),
       ).toBeVisible();
-      await pickThisMonth(page);
+      await page.goto(
+        `${applicationUrl}/accounting/reports/party-ledger?from=2026-11-01&to=2026-11-30`,
+      );
+      await expect(page.locator('[data-slot=report-skeleton]')).toHaveCount(0);
       // The party is a condition: it is chosen in the "Lọc" panel and shows as a chip.
       await openFilter(page);
       await press(page.getByRole('combobox', { name: 'Đối tượng đã chọn' }).first());
@@ -257,11 +274,11 @@ for (const profile of profiles) {
           response.request().method() === 'POST',
       );
       // ERPNext's menu: ⋯ → Xuất → Tải xuống.
-      await press(page.getByRole('button', { name: 'Thêm thao tác' }));
+      await press(page.locator('[data-slot=report-menu]'));
       await press(page.getByRole('menuitem', { name: 'Xuất' }));
       await press(page.getByRole('button', { name: 'Tải xuống' }));
       const response = await created;
-      expect(response.status()).toBe(202);
+      expect(response.status(), await response.text()).toBe(202);
       expect(response.request().headers()['idempotency-key']).toBeTruthy();
       const task = ((await response.json()) as { data: { id: string } }).data;
       // The progress dialog follows the job; the job ends completed and the file downloads by itself.

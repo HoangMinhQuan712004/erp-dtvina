@@ -160,6 +160,7 @@ test('the dimension on a card: saved from the form, shown again, carried by the 
   const ref = await first(page, 'item');
   const uom = (await first(page, 'uom')).id;
   const item = await post(page, 'documents/item/records', {
+    code: `E2E-${crypto.randomUUID().slice(0, 8)}`, // Item Code naming: the code is required (item.py:185)
     values: { name: `${MARK} máy`, uom, itemGroup: ref.itemGroup, itemType: 'service', isFixedAsset: true, assetCategory: category.id },
   });
   made.push({ type: 'item', id: item.id as string });

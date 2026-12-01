@@ -114,6 +114,7 @@ async function itemOf(page: Page, categoryId: string, name: string, extra: Row =
   const ref = await first(page, 'item');
   const uom = (await first(page, 'uom')).id;
   const item = await post(page, 'documents/item/records', {
+    code: `E2E-${crypto.randomUUID().slice(0, 8)}`, // Item Code naming: the code is required (item.py:185)
     values: { name: `${MARK} ${name}`, uom, itemGroup: ref.itemGroup, itemType: 'service', isFixedAsset: true, assetCategory: categoryId, ...extra },
   });
   made.push({ type: 'item', id: item.id as string });
@@ -162,6 +163,9 @@ async function cwipCardOf(page: Page, categoryId: string): Promise<string> {
     }, { timeout: 60_000 })
     .toBe(true);
   made.push({ type: 'asset', id: card!.id as string });
+  // The card the invoice makes has no available-for-use date, which ERPNext requires before it is submitted (asset.py:415).
+  const dated = await send(page, 'patch', `documents/asset/records/${card!.id as string}`, { values: { availableForUseDate: '2026-08-31' } });
+  expect(dated.status, JSON.stringify(dated.body).slice(0, 400)).toBeLessThan(300);
   const approved = await step(page, 'asset', card!.id as string, 'submit');
   expect(approved.status, JSON.stringify(approved.body).slice(0, 400)).toBeLessThan(300);
   return card!.id as string;

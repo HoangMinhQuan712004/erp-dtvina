@@ -180,6 +180,7 @@ test.beforeAll(async ({ browser }) => {
   const first = async (type: string): Promise<string> =>
     ((await get(page, `documents/${type}/records?limit=1`)) as unknown as { items: Row[] }).items[0]!.id as string;
   const item = await post(page, 'documents/item/records', {
+    code: `E2E-${crypto.randomUUID().slice(0, 8)}`, // Item Code naming: the code is required (item.py:185)
     values: {
       name: `${MARK} máy cắt`,
       uom: await first('uom'),

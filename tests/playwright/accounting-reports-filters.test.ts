@@ -1,5 +1,10 @@
 /// <reference lib="dom" />
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import {
+  expect as baseExpect,
+  test,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 
 // The toolbar of the accounting reports (components.md, "Khung báo cáo"; docs/design/accounting-ui.md, "Làm lại 3", việc B),
 // against the running application. At 1440, 1024 (mouse), 768 and 390 (touch), light and dark:
@@ -20,6 +25,12 @@ test.skip(
   'Set APP_URL, E2E_EMAIL and E2E_PASSWORD.',
 );
 test.describe.configure({ mode: 'serial' });
+// The flows read "this month" against the November data: the browser's clock stays on 30 November (as accounting-b17-flows does), so
+// the run does not depend on the day it is made. A report is drawn after a cold compile of its page: wait up to 15 seconds for it.
+const expect = baseExpect.configure({ timeout: 15_000 });
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-11-30T09:00:00'));
+});
 
 const origin = () => new URL(applicationUrl!).origin;
 async function signIn(page: Page) {
