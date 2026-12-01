@@ -371,9 +371,9 @@ export interface CreateDocumentInput {
   readonly sources?: readonly { readonly type: string; readonly id: string }[];
   /** The work item this document does ("Lập B" in the Inbox, assignment.md); found from the sources when left out. */
   readonly workItemId?: string;
-  /**
   /** Sửa đổi: the id of the cancelled document this one amends (`amended_from`); its number is the cancelled one's with `-1`. */
   readonly amendedFrom?: string;
+  /**
    * The lines by line key (phase 8). Created from a source whose lines the type tracks, a line names the source line
    * it takes from; left out, the lines are what the sources still have room for.
    */
@@ -2785,13 +2785,13 @@ export class DocumentService {
       call,
     );
     if (prior) return prior.data;
-    const sources = input.sources ?? [];
     // Sửa đổi: the form of `amendDraft` is saved; the document it amends is checked again as a duplicate would be.
     const amendedByInput = input.amendedFrom
       ? await this.guarded(() =>
           this.amendOrigin(caller, type, input.amendedFrom as string),
         )
       : undefined;
+    const sources = input.sources ?? [];
     if (type.kind === 'catalog' && sources.length)
       throw new DocumentError(
         'SOURCE_NOT_ALLOWED',
@@ -4423,7 +4423,7 @@ export class DocumentService {
   /** What a copy of record `id` starts with: the fields the caller may write and the lines (Nhân bản and Sửa đổi). */
   private async copyOf(
     caller: DocumentCaller,
-    typeKey: string,
+    type: DocumentType,
     id: string,
   ): Promise<{
     readonly source: Record<string, unknown>;
@@ -4458,124 +4458,6 @@ export class DocumentService {
           ),
         }));
     }
-    return this.create(
-      caller,
-      typeKey,
-      { values, ...(type.lines.length ? { lines } : {}) },
-      { duplicateOf: id },
-      undefined,
-      call,
-    );
-  }
-
-  /**
-   * The amendment links of a document (Frappe's `amended_from` and `is_document_amended`): the cancelled document it amends
-   * and the document that amends it, each with its id and number; `null` for the side that does not exist.
-   */
-  async amendmentOf(
-    type: DocumentType,
-    id: string,
-  ): Promise<{
-    readonly from: { readonly id: string; readonly number: string } | null;
-    readonly to: { readonly id: string; readonly number: string } | null;
-  }> {
-    const type = this.type(typeKey);
-    if (type.kind !== 'document') return { from: null, to: null };
-    const key = docKey(type.key, id);
-    const query = this.database.connection().query;
-    const side = (row: { recordId: string; number: string | null } | undefined) =>
-      row ? { id: row.recordId, number: row.number ?? '' } : null;
-    const own = await query
-      .selectFrom('docRegistry')
-      .select(['amendedFrom'])
-      .where('key', '=', key)
-      .executeTakeFirst<{ amendedFrom: string | null }>();
-    const from = own?.amendedFrom
-      ? await query
-          .selectFrom('docRegistry')
-          .select(['recordId', 'number'])
-          .where('key', '=', own.amendedFrom)
-          .executeTakeFirst<{ recordId: string; number: string | null }>()
-      : undefined;
-    const to = await query
-      .selectFrom('docRegistry')
-      .select(['recordId', 'number'])
-      .where('amendedFrom', '=', key)
-      .executeTakeFirst<{ recordId: string; number: string | null }>();
-    return { from: side(from), to: side(to) };
-  }
-
-  /**
-   * What a new document created from `sources` starts with, for its form (process.md, "Lập tiếp"): the copied header
-   * fields and, per source line, what remains and how far the overrun parameter lets it go. Nothing is saved.
-   */
-  async draftFrom(
-    caller: DocumentCaller,
-    typeKey: string,
-    sources: readonly { readonly type: string; readonly id: string }[],
-    /** "Lập B" of one item split by lines: only its lines (assignment.md, "Tách theo dòng"). */
-    workItemId?: string,
-  ): Promise<DocumentDraft> {
-    const type = this.type(typeKey);
-    if (type.kind !== 'document')
-      throw new DocumentError(
-        'SOURCE_NOT_ALLOWED',
-        'A catalog has no sources.',
-      );
-    if ((await this.roleScope(caller, type, 'create')) === false)
-      throw new DocumentError(
-        'ACTION_DENIED',
-        `You may not create ${type.key}.`,
-      );
-    const connection = this.database.connection();
-    for (const source of sources) {
-      if (!type.sources.includes(source.type))
-        throw new DocumentError(
-          'SOURCE_NOT_ALLOWED',
-          `${type.key} cannot be created from ${source.type}.`,
-        );
-      const sourceType = this.type(source.type);
-      const scope = await this.viewScope(caller, sourceType);
-      const row =
-        scope === false
-          ? undefined
-          : ((await connection
-              .repository(sourceType.collection)
-              .withPolicy(this.policy(scope, ['id', 'status']))
-              .findOne({
-                filter: buildFilter((f) => f.string('id').eq(source.id)),
-              })) as DocumentRecord | undefined);
-      if (!row)
-        throw new DocumentError(
-          'SOURCE_NOT_FOUND',
-          `Source ${source.type} ${source.id} was not found.`,
-        );
-      if (!isStatus(row.status, SOURCE_STATUSES))
-        throw new DocumentError(
-          'SOURCE_NOT_READY',
-          `Source ${source.type} ${source.id} is not approved or in progress.`,
-        );
-    }
-    const levels = await this.groupLevels(caller, type);
-    const values = Object.fromEntries(
-      Object.entries(await this.process.copiedHeader(type, sources)).filter(
-        ([name]) => {
-          const group = type.groupOf.get(name);
-          return !group || levels.get(group) === 'edit';
-        },
-      ),
-    );
-    const prepared = await this.process.prepareLines(
-      connection,
-      type,
-      sources,
-      undefined,
-      { creating: true },
-    );
-    const room = await this.engine()?.room(connection, type, sources);
-    const only =
-      workItemId && sources.length === 1
-        ? await this.engine()
     return { source, values, lines };
   }
 
@@ -4693,6 +4575,124 @@ export class DocumentService {
     );
     if (prior) return prior.data;
     const { values, lines } = await this.copyOf(caller, type, id);
+    return this.create(
+      caller,
+      typeKey,
+      { values, ...(type.lines.length ? { lines } : {}) },
+      { duplicateOf: id },
+      undefined,
+      call,
+    );
+  }
+
+  /**
+   * The amendment links of a document (Frappe's `amended_from` and `is_document_amended`): the cancelled document it amends
+   * and the document that amends it, each with its id and number; `null` for the side that does not exist.
+   */
+  async amendmentOf(
+    typeKey: string,
+    id: string,
+  ): Promise<{
+    readonly from: { readonly id: string; readonly number: string } | null;
+    readonly to: { readonly id: string; readonly number: string } | null;
+  }> {
+    const type = this.type(typeKey);
+    if (type.kind !== 'document') return { from: null, to: null };
+    const key = docKey(type.key, id);
+    const query = this.database.connection().query;
+    const side = (row: { recordId: string; number: string | null } | undefined) =>
+      row ? { id: row.recordId, number: row.number ?? '' } : null;
+    const own = await query
+      .selectFrom('docRegistry')
+      .select(['amendedFrom'])
+      .where('key', '=', key)
+      .executeTakeFirst<{ amendedFrom: string | null }>();
+    const from = own?.amendedFrom
+      ? await query
+          .selectFrom('docRegistry')
+          .select(['recordId', 'number'])
+          .where('key', '=', own.amendedFrom)
+          .executeTakeFirst<{ recordId: string; number: string | null }>()
+      : undefined;
+    const to = await query
+      .selectFrom('docRegistry')
+      .select(['recordId', 'number'])
+      .where('amendedFrom', '=', key)
+      .executeTakeFirst<{ recordId: string; number: string | null }>();
+    return { from: side(from), to: side(to) };
+  }
+
+  /**
+   * What a new document created from `sources` starts with, for its form (process.md, "Lập tiếp"): the copied header
+   * fields and, per source line, what remains and how far the overrun parameter lets it go. Nothing is saved.
+   */
+  async draftFrom(
+    caller: DocumentCaller,
+    typeKey: string,
+    sources: readonly { readonly type: string; readonly id: string }[],
+    /** "Lập B" of one item split by lines: only its lines (assignment.md, "Tách theo dòng"). */
+    workItemId?: string,
+  ): Promise<DocumentDraft> {
+    const type = this.type(typeKey);
+    if (type.kind !== 'document')
+      throw new DocumentError(
+        'SOURCE_NOT_ALLOWED',
+        'A catalog has no sources.',
+      );
+    if ((await this.roleScope(caller, type, 'create')) === false)
+      throw new DocumentError(
+        'ACTION_DENIED',
+        `You may not create ${type.key}.`,
+      );
+    const connection = this.database.connection();
+    for (const source of sources) {
+      if (!type.sources.includes(source.type))
+        throw new DocumentError(
+          'SOURCE_NOT_ALLOWED',
+          `${type.key} cannot be created from ${source.type}.`,
+        );
+      const sourceType = this.type(source.type);
+      const scope = await this.viewScope(caller, sourceType);
+      const row =
+        scope === false
+          ? undefined
+          : ((await connection
+              .repository(sourceType.collection)
+              .withPolicy(this.policy(scope, ['id', 'status']))
+              .findOne({
+                filter: buildFilter((f) => f.string('id').eq(source.id)),
+              })) as DocumentRecord | undefined);
+      if (!row)
+        throw new DocumentError(
+          'SOURCE_NOT_FOUND',
+          `Source ${source.type} ${source.id} was not found.`,
+        );
+      if (!isStatus(row.status, SOURCE_STATUSES))
+        throw new DocumentError(
+          'SOURCE_NOT_READY',
+          `Source ${source.type} ${source.id} is not approved or in progress.`,
+        );
+    }
+    const levels = await this.groupLevels(caller, type);
+    const values = Object.fromEntries(
+      Object.entries(await this.process.copiedHeader(type, sources)).filter(
+        ([name]) => {
+          const group = type.groupOf.get(name);
+          return !group || levels.get(group) === 'edit';
+        },
+      ),
+    );
+    const prepared = await this.process.prepareLines(
+      connection,
+      type,
+      sources,
+      undefined,
+      { creating: true },
+    );
+    const room = await this.engine()?.room(connection, type, sources);
+    const only =
+      workItemId && sources.length === 1
+        ? await this.engine()
             ?.workGate()
             ?.itemLines(caller.userId, workItemId, sources[0])
         : undefined;

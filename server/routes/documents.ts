@@ -323,9 +323,9 @@ const CreateInput = z
     lines: LinesInput.optional(),
     /** The work item this document does ("Lập B" in the Inbox); found from the sources when left out. */
     workItemId: recordId.optional(),
-  })
     /** Sửa đổi: the id of the cancelled document this one amends. */
     amendedFrom: recordId.optional(),
+  })
   .strict();
 const UpdateInput = z
   .object({ values: values.optional(), lines: LinesInput.optional() })
