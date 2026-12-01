@@ -29,6 +29,7 @@ import * as accountingB20 from './accounting-b20/en-US.js';
 import * as accountingB20Ui from './accounting-b20-ui/en-US.js';
 import * as accountingB20Adjust from './accounting-b20-adjust-ui/en-US.js';
 import * as accountingB20R from './accounting-b20r/en-US.js';
+import * as accountingMaintenance from './accounting-maintenance/en-US.js';
 import * as accountingB16Ui from './accounting-b16-ui/en-US.js';
 import * as accountingB16P2 from './accounting-b16-p2/en-US.js';
 import * as accountingAddE2 from './accounting-add-e2/en-US.js';
@@ -851,6 +852,7 @@ const enUS = {
     ...accountingB16Ui.catalogWords,
     ...accountingB17Ui.catalogWords,
     ...accountingB20Ui.catalogWords,
+    ...accountingMaintenance.catalogWords,
     modules: {
       sales: {
         title: 'Sales',
@@ -1443,6 +1445,7 @@ const enUS = {
       ...accountingB16.catalogTypes,
       ...accountingB17.catalogTypes,
       ...accountingB20.catalogTypes,
+      ...accountingMaintenance.catalogTypes,
       ...catalogMasters.catalogTypes,
       uom: 'Unit of measure',
       itemGroup: 'Item group',
@@ -2033,6 +2036,7 @@ const enUS = {
       ...accountingB18.errors,
       ...accountingB19.errors,
       ...accountingB20.errors,
+      ...accountingMaintenance.errors,
       ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED:
         'The payment has less unallocated than the amount taken.',
       ACCOUNTING_SI_PARTY_REQUIRED: 'Choose the customer.',
@@ -3555,12 +3559,26 @@ const enUS = {
     processDeferred: accountingB19.processDeferred,
     processSubscription: accountingData2.processSubscription,
     deferred: accountingB19Ui.deferred,
-    asset: accountingB20.asset,
+    asset: {
+      ...accountingB20.asset,
+      fields: {
+        ...accountingB20.asset.fields,
+        ...accountingMaintenance.assetFields,
+      },
+      options: {
+        ...accountingB20.asset.options,
+        assetStatus: {
+          ...accountingB20.asset.options.assetStatus,
+          ...accountingMaintenance.assetStatus,
+        },
+      },
+    },
     assetUi: accountingB20Ui.assetUi,
     assetScreen: accountingB20Ui.assetScreen,
     assetMovementScreen: accountingB20Ui.assetMovementScreen,
     assetActions: {
       ...accountingB20Ui.assetActions,
+      ...accountingMaintenance.assetActions,
       ...accountingAddE3.assetActions,
     },
     paymentRequestSchedule: accountingAddE3.paymentRequestSchedule,
@@ -3579,6 +3597,11 @@ const enUS = {
     assetCapitalization: accountingB20.assetCapitalization,
     assetCategory: accountingB20.assetCategory,
     assetShiftFactor: accountingB20.assetShiftFactor,
+    maintenanceTeam: accountingMaintenance.maintenanceTeam,
+    assetMaintenance: accountingMaintenance.assetMaintenance,
+    assetMaintenanceLog: accountingMaintenance.assetMaintenanceLog,
+    assetMaintenanceLogScreen: accountingMaintenance.assetMaintenanceLogScreen,
+    maintenanceCommon: accountingMaintenance.maintenanceCommon,
     assetFinanceBook: accountingB20.assetFinanceBook,
     processPaymentReconciliation: accountingB13.processPaymentReconciliation,
     dunningScreen: accountingB13Ui.dunningScreen,

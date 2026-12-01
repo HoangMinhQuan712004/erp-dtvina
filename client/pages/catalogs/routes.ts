@@ -46,6 +46,7 @@ import {
   REPAIR_ROUTE,
   VALUE_ADJUSTMENT_ROUTE,
 } from '../accounting/assets/adjust-routes.js';
+import { MAINTENANCE_LOG_ROUTE } from '../accounting/maintenance/routes.js';
 import { REVALUATION_ROUTE } from '../accounting/revaluation/routes.js';
 import { OPENING_ROUTE } from '../accounting/opening/routes.js';
 import { RECONCILIATION_ROUTE } from '../accounting/reconciliation/routes.js';
@@ -57,8 +58,10 @@ import { ACCOUNTING_REPORT_GROUPS } from '../accounting/reports/routes.js';
 
 import { CATALOG_CONFIGS, type CatalogConfig } from './config.js';
 import {
+  ASSET_MAINTENANCE_PLACE,
   AUTO_REPEAT_PLACE,
   CATALOG_MODULES,
+  MAINTENANCE_TEAM_PLACE,
   SUBSCRIPTION_PLACE,
   type CatalogModule,
   type CatalogPlace,
@@ -256,6 +259,10 @@ function moduleRoute(module: CatalogModule): AppClientRouteDefinition {
                 CAPITALIZATION_ROUTE,
                 // U-B20-2: the shift allocation.
                 SHIFT_ROUTE,
+                // F100: the team, the maintenance of a card and its log (ERPNext's Maintenance card).
+                catalogRoutes(MAINTENANCE_TEAM_PLACE, CATALOG_CONFIGS.maintenanceTeam!),
+                catalogRoutes(ASSET_MAINTENANCE_PLACE, CATALOG_CONFIGS.assetMaintenance!),
+                MAINTENANCE_LOG_ROUTE,
               ],
             },
             // The reports of the module (docs/design/accounting-ui.md 8, 9): a heading of their own under the documents.

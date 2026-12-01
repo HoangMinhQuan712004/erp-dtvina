@@ -31,6 +31,7 @@ import * as accountingB20 from './accounting-b20/vi-VN.js';
 import * as accountingB20Ui from './accounting-b20-ui/vi-VN.js';
 import * as accountingB20Adjust from './accounting-b20-adjust-ui/vi-VN.js';
 import * as accountingB20R from './accounting-b20r/vi-VN.js';
+import * as accountingMaintenance from './accounting-maintenance/vi-VN.js';
 import * as accountingB16Ui from './accounting-b16-ui/vi-VN.js';
 import * as accountingB16P2 from './accounting-b16-p2/vi-VN.js';
 import * as accountingAddE2 from './accounting-add-e2/vi-VN.js';
@@ -853,6 +854,7 @@ const viVN: AppResource = {
     ...accountingB16Ui.catalogWords,
     ...accountingB17Ui.catalogWords,
     ...accountingB20Ui.catalogWords,
+    ...accountingMaintenance.catalogWords,
     modules: {
       sales: {
         title: 'Bán hàng',
@@ -1436,6 +1438,7 @@ const viVN: AppResource = {
       ...accountingB16.catalogTypes,
       ...accountingB17.catalogTypes,
       ...accountingB20.catalogTypes,
+      ...accountingMaintenance.catalogTypes,
       ...catalogMasters.catalogTypes,
       uom: 'Đơn vị tính',
       itemGroup: 'Nhóm hàng',
@@ -2028,6 +2031,7 @@ const viVN: AppResource = {
       ...accountingB18.errors,
       ...accountingB19.errors,
       ...accountingB20.errors,
+      ...accountingMaintenance.errors,
       ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED:
         'Chứng từ thanh toán không còn đủ tiền chưa phân bổ.',
       ACCOUNTING_SI_PARTY_REQUIRED: 'Hãy chọn khách hàng.',
@@ -3542,12 +3546,26 @@ const viVN: AppResource = {
     processDeferred: accountingB19.processDeferred,
     processSubscription: accountingData2.processSubscription,
     deferred: accountingB19Ui.deferred,
-    asset: accountingB20.asset,
+    asset: {
+      ...accountingB20.asset,
+      fields: {
+        ...accountingB20.asset.fields,
+        ...accountingMaintenance.assetFields,
+      },
+      options: {
+        ...accountingB20.asset.options,
+        assetStatus: {
+          ...accountingB20.asset.options.assetStatus,
+          ...accountingMaintenance.assetStatus,
+        },
+      },
+    },
     assetUi: accountingB20Ui.assetUi,
     assetScreen: accountingB20Ui.assetScreen,
     assetMovementScreen: accountingB20Ui.assetMovementScreen,
     assetActions: {
       ...accountingB20Ui.assetActions,
+      ...accountingMaintenance.assetActions,
       ...accountingAddE3.assetActions,
     },
     paymentRequestSchedule: accountingAddE3.paymentRequestSchedule,
@@ -3566,6 +3584,11 @@ const viVN: AppResource = {
     assetCapitalization: accountingB20.assetCapitalization,
     assetCategory: accountingB20.assetCategory,
     assetShiftFactor: accountingB20.assetShiftFactor,
+    maintenanceTeam: accountingMaintenance.maintenanceTeam,
+    assetMaintenance: accountingMaintenance.assetMaintenance,
+    assetMaintenanceLog: accountingMaintenance.assetMaintenanceLog,
+    assetMaintenanceLogScreen: accountingMaintenance.assetMaintenanceLogScreen,
+    maintenanceCommon: accountingMaintenance.maintenanceCommon,
     assetFinanceBook: accountingB20.assetFinanceBook,
     processPaymentReconciliation: accountingB13.processPaymentReconciliation,
     dunningScreen: accountingB13Ui.dunningScreen,
