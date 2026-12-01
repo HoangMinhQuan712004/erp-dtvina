@@ -377,6 +377,19 @@ export const AUTO_REPEAT_PLACE: CatalogPlace = place(
   'AutoRepeats',
   'auto-repeats',
 );
+/** The team and the maintenance of an asset (F100): pages of the group "Tài sản cố định", placed by `routes.ts` like the auto repeat. */
+export const MAINTENANCE_TEAM_PLACE: CatalogPlace = place(
+  'accounting',
+  'maintenanceTeam',
+  'MaintenanceTeams',
+  'maintenance-teams',
+);
+export const ASSET_MAINTENANCE_PLACE: CatalogPlace = place(
+  'accounting',
+  'assetMaintenance',
+  'AssetMaintenances',
+  'asset-maintenances',
+);
 export const SUBSCRIPTION_PLACE: CatalogPlace = place(
   'accounting',
   'subscription',

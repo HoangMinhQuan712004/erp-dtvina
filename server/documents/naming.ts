@@ -26,6 +26,8 @@ export const DEFAULT_NAMING: NamingSettings = {
 /** What a key may read besides the values of the record: the code of a record by the table and id (a link's target). */
 export interface NamingReader {
   readonly codeOf: (collection: string, id: string) => Promise<string | null>;
+  /** The number of a document by the table and id (asset maintenance is named by the asset card it keeps). */
+  readonly numberOf: (collection: string, id: string) => Promise<string | null>;
 }
 
 export const namingReader = (connection: DatabaseConnection): NamingReader => ({
@@ -36,6 +38,14 @@ export const namingReader = (connection: DatabaseConnection): NamingReader => ({
       .where('id', '=', id)
       .executeTakeFirst<{ code: string | null }>();
     return row?.code ?? null;
+  },
+  numberOf: async (collection, id) => {
+    const row = await connection.query
+      .selectFrom(collection)
+      .select(['number'])
+      .where('id', '=', id)
+      .executeTakeFirst<{ number: string | null }>();
+    return row?.number ?? null;
   },
 });
 

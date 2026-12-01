@@ -65,8 +65,8 @@ export const ASSET_TYPES = [
 export type AssetType = (typeof ASSET_TYPES)[number];
 
 /**
- * asset.json `status` without the three ERPNext never sets (`In Maintenance`, `Issue`, `Receipt`: gd3-tai-san.md 2.1), with
- * `cancelled` for a cancelled card. The status is worked out on every save (`get_status`, asset.py:880), never typed.
+ * asset.json `status` without the two ERPNext never sets (`Issue`, `Receipt`: gd3-tai-san.md 2.1), with `cancelled` for a cancelled
+ * card. `inMaintenance` is set while a maintenance log of the card is due (`get_maintenance_status`, asset.py:855). The status is worked out on every save (`get_status`, asset.py:880), never typed.
  */
 export const ASSET_STATUSES = [
   'draft',
@@ -77,6 +77,7 @@ export const ASSET_STATUSES = [
   'sold',
   'scrapped',
   'outOfOrder',
+  'inMaintenance',
   'capitalized',
   'workInProgress',
 ] as const;
@@ -92,6 +93,7 @@ export const DISPOSED_ASSET_STATUSES: readonly string[] = [
 export const DEPRECIATING_ASSET_STATUSES: readonly string[] = [
   'submitted',
   'partiallyDepreciated',
+  'inMaintenance',
   'outOfOrder',
 ];
 
@@ -389,6 +391,11 @@ export function createAssetType(
         type: 'boolean',
         default: false,
       }),
+      // asset.json `maintenance_required` (`allow_on_submit`): the card has a maintenance schedule (the "Maintain Asset" action).
+      maintenanceRequired: am('maintenanceRequired', {
+        type: 'boolean',
+        default: false,
+      }),
       netPurchaseAmount: amoney('netPurchaseAmount', { filterable: true }),
       purchaseAmount: amoney('purchaseAmount'),
       additionalAssetCost: amoney('additionalAssetCost'),
@@ -458,8 +465,11 @@ export function createAssetType(
   });
 }
 
-/** What asset.json lets be changed once the card is approved (`allow_on_submit`: the name). */
-export const ASSET_AFTER_APPROVAL_FIELDS: readonly string[] = ['assetName'];
+/** What asset.json lets be changed once the card is approved (`allow_on_submit`: the name and `maintenance_required`). */
+export const ASSET_AFTER_APPROVAL_FIELDS: readonly string[] = [
+  'assetName',
+  'maintenanceRequired',
+];
 
 // -------------------------------------------------------------------------------------------------------------------- movement
 

@@ -50,7 +50,7 @@ export const errors = {
   ACCOUNTING_ASSET_BOOK_OPENING: 'Khấu hao lũy kế đầu kỳ không được lớn hơn phần có thể khấu hao.',
   ACCOUNTING_ASSET_BOOK_OPENING_COUNT: 'Tổng số lần khấu hao phải lớn hơn số lần đã ghi đầu kỳ.',
   ACCOUNTING_ASSET_CAPITALIZE_FIRST: 'Tài sản gộp phải được vốn hóa trước khi duyệt.',
-  ACCOUNTING_ASSET_CANCEL_MAINTENANCE: 'Tài sản còn phiếu sửa chữa chưa xong. Hoàn tất các phiếu rồi mới huỷ được thẻ.',
+  ACCOUNTING_ASSET_CANCEL_MAINTENANCE: 'Tài sản đang hỏng hoặc đang bảo trì. Hoàn tất sửa chữa và bảo trì rồi mới huỷ được thẻ.',
   ACCOUNTING_ASSET_CANCEL_STATUS: 'Không huỷ được thẻ tài sản ở trạng thái hiện tại.',
   ACCOUNTING_ASSET_MOVEMENT_ASSET_STATE: 'Tài sản chưa được duyệt, đã bán, đã thanh lý hoặc đã vốn hóa, hoặc bị chọn hai lần, nên không điều chuyển được.',
   ACCOUNTING_ASSET_MOVEMENT_TARGET_LOCATION: 'Chọn vị trí đến.',

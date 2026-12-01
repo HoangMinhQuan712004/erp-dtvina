@@ -50,7 +50,7 @@ export const errors = {
   ACCOUNTING_ASSET_BOOK_OPENING: '期初累计折旧不能超过可折旧金额。',
   ACCOUNTING_ASSET_BOOK_OPENING_COUNT: '折旧总次数必须大于期初已记账折旧次数。',
   ACCOUNTING_ASSET_CAPITALIZE_FIRST: '组合资产须先资本化才能审批。',
-  ACCOUNTING_ASSET_CANCEL_MAINTENANCE: '资产还有未完成的维修单。请先完成再取消资产卡。',
+  ACCOUNTING_ASSET_CANCEL_MAINTENANCE: '资产处于故障或维护中。请先完成维修和维护再取消资产卡。',
   ACCOUNTING_ASSET_CANCEL_STATUS: '资产卡在当前状态下不能取消。',
   ACCOUNTING_ASSET_MOVEMENT_ASSET_STATE: '资产未审批、已出售、已报废或已资本化,或被重复选择,不能调拨。',
   ACCOUNTING_ASSET_MOVEMENT_TARGET_LOCATION: '请选择目标位置。',

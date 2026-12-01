@@ -24,6 +24,7 @@ import { textOf } from '../doc-screen/text.js';
 import type { ScreenFieldsProps } from '../doc-screen/types.js';
 import { CARD_BOOK_RULES } from './book-rules.js';
 import { CARD_BOOKS_SPEC } from './books.js';
+import { AfterApprovalField } from '../maintenance/after-approval.js';
 import { CapitalizeNotice } from './capitalize-notice.js';
 import { ASSET_BOOKS, ASSET_KEY } from './model.js';
 import { PersonCell, UnitCell } from './people.js';
@@ -314,6 +315,21 @@ export function AssetFields(props: ScreenFieldsProps): ReactElement {
                 component,
               after: (value) => onCalculate(value === 'true'),
             })}
+            {/* asset.json `maintenance_required` (`allow_on_submit`): a draft card sets it as any cell; an approved one changes it
+                with its own save (F100). */}
+            {editing || !documentApproved || !recordId ? (
+              cells.headSwitch('maintenanceRequired', { span: 2 })
+            ) : (
+              <AfterApprovalField
+                type={ASSET_KEY}
+                recordId={recordId}
+                name='maintenanceRequired'
+                kind='switch'
+                label={cells.label('maintenanceRequired')}
+                stored={values.maintenanceRequired === 'true' ? 'true' : 'false'}
+                {...(props.onReload ? { onReload: props.onReload } : {})}
+              />
+            )}
           </DocGrid>
           <DocSection title={t('accounting.assetUi.purchase')}>
             <DocGrid>

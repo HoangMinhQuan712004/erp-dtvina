@@ -50,6 +50,7 @@ import {
   RULE_CONDITIONS_SPEC,
   linesFor,
 } from './line-specs.js';
+import { MAINTENANCE_TASKS_SPEC, TEAM_MEMBERS_SPEC } from './maintenance-lines.js';
 import {
   CATEGORY_ACCOUNTS_SPEC,
   CATEGORY_BOOKS_SPEC,
@@ -151,6 +152,12 @@ export const CATALOG_PARTS: Partial<Record<CatalogKey, CatalogParts>> = {
       financeBooks: CATEGORY_BOOKS_SPEC,
       accounts: CATEGORY_ACCOUNTS_SPEC,
     }),
+  },
+  maintenanceTeam: {
+    Lines: linesFor('maintenanceTeam', { members: TEAM_MEMBERS_SPEC }),
+  },
+  assetMaintenance: {
+    Lines: linesFor('assetMaintenance', { tasks: MAINTENANCE_TASKS_SPEC }),
   },
   dunningType: {
     Lines: linesFor('dunningType', { dunningLetterText: LETTER_SPEC }),
