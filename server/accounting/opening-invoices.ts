@@ -38,7 +38,7 @@ import { requestTelemetryStore } from '../telemetry/request-store.js';
  *
  * What the tool does, as ERPNext does it:
  * - `set_missing_values`: the quantity is 1 and must be above zero; the temporary account is the company's first account of type
- *   Temporary; the dates are today; the item is called "Opening Invoice Item".
+ *   Temporary; the dates are today; the item is called "Dòng hoá đơn đầu kỳ" (ERPNext: Opening Invoice Item).
  * - `validate_mandatory_invoice_fields`: with "create missing party" a row needs the party or its name (a name that matches several
  *   is refused, one that matches none makes a customer, or a supplier in the supplier group the request names); without it the party
  *   must exist; the amount and the account are required and the account must be of type Temporary.
@@ -605,7 +605,7 @@ export class OpeningInvoiceService {
         'costCenter',
       );
     const precision = precisionOf(company.defaultCurrency);
-    const itemName = text(row.itemName) ?? 'Opening Invoice Item';
+    const itemName = text(row.itemName) ?? 'Dòng hoá đơn đầu kỳ';
     const money = roundTo(amount, precision);
     let itemQty = qty;
     let rate = roundTo(money / qty, precision);

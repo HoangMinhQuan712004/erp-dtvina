@@ -17,6 +17,7 @@ import type {
 } from '../notification-settings/service.js';
 import { APP_NAMESPACE } from '../providers/audit.js';
 import { insideQueuedStep, runQueuedStep } from '../process/queued-step.js';
+import { clientWord } from '../shared/client-words.js';
 import { requestTelemetryStore } from '../telemetry/request-store.js';
 import type { DocumentRegistry } from './registry.js';
 import type { DocumentCaller, DocumentService } from './service.js';
@@ -117,8 +118,10 @@ type Translate = (key: string, variables?: Record<string, string>) => string;
 export interface SubmissionNotice {
   readonly row: SubmissionQueueRow;
   readonly typeTitle: string;
+  /** The type's title key, for a type the server's own words do not name (the client's words do). */
+  readonly titleKey?: string;
   readonly path: string;
-  /** The error a failed one ends with, as the person reads it. */
+  /** The error a failed one ends with, as stored (`encodeFailure`); the notice words it in the reader's language. */
   readonly reason: string;
 }
 
@@ -135,10 +138,11 @@ interface Variables {
 }
 
 const SAMPLE: Variables = {
-  action: 'Submit',
-  type: 'Journal Entry',
+  // Written in the application's default language, as the approval notices' samples are (a sample is a made-up example).
+  action: 'Duyệt',
+  type: 'Phiếu kế toán',
   number: 'PKT-2026-00012',
-  reason: 'Total Debit must be equal to Total Credit. The difference is 1000.',
+  reason: 'Tổng Nợ và tổng Có của phiếu phải bằng nhau.',
 };
 
 /** The one renderer of the Inbox message and of the template directory's preview. Pure. */
@@ -152,6 +156,43 @@ export function renderSubmissionNotice(
     title: t(`submissionQueue.notices.${kind}.title`, vars),
     body: t(`submissionQueue.notices.${kind}.body`, vars),
   };
+}
+
+/**
+ * A failed request keeps its error as a code and its facts, so the screen and the notice say it in the reader's language
+ * (`docs.errors.<code>` in the client's words); an error without a code is kept as its text. Rows written before this hold only
+ * the text and still read as it is.
+ */
+export function encodeFailure(error: unknown): string {
+  if (error instanceof DocumentError)
+    return JSON.stringify({
+      code: error.reason,
+      params: error.metadata ?? {},
+      message: error.message,
+    });
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** The text of a stored failure in `locale`: the words of its code with its facts filled in, else the stored text. */
+export async function failureText(
+  stored: string,
+  locale: string,
+): Promise<string> {
+  if (!stored.startsWith('{')) return stored;
+  let parsed: { code?: unknown; params?: unknown; message?: unknown };
+  try {
+    parsed = JSON.parse(stored) as typeof parsed;
+  } catch {
+    return stored;
+  }
+  const message = typeof parsed.message === 'string' ? parsed.message : stored;
+  if (typeof parsed.code !== 'string') return message;
+  const words = await clientWord(locale, `docs.errors.${parsed.code}`);
+  if (!words) return message;
+  const params = (parsed.params ?? {}) as Record<string, unknown>;
+  return words.replace(/\{\{\s*(\w+)\s*\}\}/gu, (_match, name: string) =>
+    name in params ? String(params[name]) : '',
+  );
 }
 
 export interface SubmissionNotifierDependencies {
@@ -190,9 +231,12 @@ export class SubmissionNotifier {
       kind,
       {
         action: t(`submissionQueue.actions.${notice.row.action}`),
-        type: notice.typeTitle,
+        type:
+          (notice.titleKey && notice.typeTitle === notice.row.refType
+            ? await clientWord(this.deps.locale, notice.titleKey)
+            : undefined) ?? notice.typeTitle,
         number: notice.row.refLabel ?? notice.row.refId,
-        reason: notice.reason,
+        reason: await failureText(notice.reason, this.deps.locale),
       },
       t,
     );
@@ -574,9 +618,9 @@ export class SubmissionQueueService {
       );
     } catch (error) {
       // The step ran in its own transaction, which is rolled back: the document is as it was (`frappe.db.rollback()`).
-      failure = error instanceof Error ? error.message : String(error);
+      failure = encodeFailure(error);
       this.deps.logger?.error(
-        { queueId, error: failure },
+        { queueId, error: error instanceof Error ? error.message : failure },
         'Queued submission failed',
       );
     }
@@ -868,6 +912,7 @@ export class SubmissionQueueService {
           endedAt: str(row.endedAt) || null,
         },
         typeTitle: title,
+        titleKey: type?.title,
         path,
         reason: str(row.exception),
       });

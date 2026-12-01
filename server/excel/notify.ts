@@ -8,6 +8,7 @@ import type {
   ScenarioSpec,
 } from '../notification-settings/service.js';
 import { APP_NAMESPACE } from '../providers/audit.js';
+import { clientWord } from '../shared/client-words.js';
 import type { ExcelNotice, ExcelTask, Translate } from './service.js';
 
 /**
@@ -101,6 +102,24 @@ export class ExcelNotifier {
     return settings ? settings.translator(base, locale) : base;
   }
 
+  /**
+   * The type's name for the message. A person's own import or export carries the title the page showed; one started
+   * through the API carries none, and the type key ("bankTransaction") is not something to read.
+   */
+  private async typeName(
+    notice: ExcelNotice,
+    translate: Translate,
+  ): Promise<string> {
+    if (notice.typeTitle !== notice.task.typeKey || !notice.typeTitleKey)
+      return notice.typeTitle;
+    const own = translate(notice.typeTitleKey);
+    if (own && own !== notice.typeTitleKey) return own;
+    return (
+      (await clientWord(this.deps.locale, notice.typeTitleKey)) ??
+      notice.typeTitle
+    );
+  }
+
   /** One Inbox message per finished task; its id is the idempotency key, so a retried job sends it once. */
   async send(notice: ExcelNotice): Promise<void> {
     const service = this.deps.notifications();
@@ -110,10 +129,11 @@ export class ExcelNotifier {
     // The Inbox is the only channel; turned off, the task page still shows the result.
     const settings = this.deps.settings?.();
     if (settings && !(await settings.gate(excelScenarioId(kind))).inbox) return;
+    const translate = await this.translator();
     const content = renderExcelNotice(
       kind,
-      variablesOf(notice.task, notice.typeTitle),
-      await this.translator(),
+      variablesOf(notice.task, await this.typeName(notice, translate)),
+      translate,
     );
     await service.send({
       idempotencyKey: `excel:${notice.task.id}:${kind}`,

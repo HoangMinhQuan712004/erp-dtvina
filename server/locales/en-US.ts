@@ -1,7 +1,25 @@
 import type { LocaleResource } from '@nocobase/i18n';
 
 // The words of the accounting notices (letters, auto repeat) are one file the client shares, so the two never drift.
-import { notices as accountingNotices } from '../../client/locales/accounting-b14/en-US.js';
+import { notices as accountingAer } from '../../client/locales/accounting-aer/en-US.js';
+import { notices as accountingB14 } from '../../client/locales/accounting-b14/en-US.js';
+import { notices as accountingB19 } from '../../client/locales/accounting-b19/en-US.js';
+import { notices as accountingB20 } from '../../client/locales/accounting-b20/en-US.js';
+
+// The same merge the client's locale index makes, so a notice written by any accounting stage has its words here too
+// (the notification type page and the mail read them from this file; a missing one showed as its key).
+const accountingNotices = {
+  ...accountingB14,
+  ...accountingB19,
+  ...accountingB20,
+  ...accountingAer,
+  variables: {
+    ...accountingB14.variables,
+    ...accountingB19.variables,
+    ...accountingB20.variables,
+    ...accountingAer.variables,
+  },
+};
 
 // The application's own server-side wording: the approval notices (server/approval/notify.ts), which are written in
 // the application's default language. `approval.notices` holds only the document type, its number, who sent it and

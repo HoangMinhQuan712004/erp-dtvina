@@ -1,7 +1,25 @@
 import type { AppServerResource } from './en-US.js';
 
 // The words of the accounting notices are one file the client shares, so the two never drift.
-import { notices as accountingNotices } from '../../client/locales/accounting-b14/vi-VN.js';
+import { notices as accountingAer } from '../../client/locales/accounting-aer/vi-VN.js';
+import { notices as accountingB14 } from '../../client/locales/accounting-b14/vi-VN.js';
+import { notices as accountingB19 } from '../../client/locales/accounting-b19/vi-VN.js';
+import { notices as accountingB20 } from '../../client/locales/accounting-b20/vi-VN.js';
+
+// The same merge the client's locale index makes, so a notice written by any accounting stage has its words here too
+// (the notification type page and the mail read them from this file; a missing one showed as its key).
+const accountingNotices = {
+  ...accountingB14,
+  ...accountingB19,
+  ...accountingB20,
+  ...accountingAer,
+  variables: {
+    ...accountingB14.variables,
+    ...accountingB19.variables,
+    ...accountingB20.variables,
+    ...accountingAer.variables,
+  },
+};
 
 const viVN: AppServerResource = {
   approval: {
@@ -148,12 +166,12 @@ const viVN: AppServerResource = {
       text: 'Chữ, tối đa {{max}} ký tự',
       textFree: 'Chữ',
     },
-    templateSuffix: 'file-mau',
+    templateSuffix: 'mau-nhap',
     errorSheet: 'Dòng không nhập',
     errorColumn: 'Lý do không nhập',
     problems: {
       MISSING_KEY: 'Thiếu {{column}}',
-      DUPLICATE_IN_FILE: 'Mã lặp lại trong file',
+      DUPLICATE_IN_FILE: 'Mã lặp lại trong tệp',
       DUPLICATE_KEY: 'Có nhiều bản ghi cùng khoá này',
       KEY_NOT_VISIBLE:
         'Khoá này đã có ở bản ghi nằm ngoài phạm vi bạn xem được',
@@ -177,7 +195,7 @@ const viVN: AppServerResource = {
     notices: {
       exportReady: {
         title: 'Đã xuất xong: {{type}}',
-        body: 'File xuất {{rows}} dòng {{type}} đã sẵn sàng để tải.',
+        body: 'Tệp xuất {{rows}} dòng {{type}} đã sẵn sàng để tải.',
       },
       exportFailed: {
         title: 'Xuất không thành công: {{type}}',

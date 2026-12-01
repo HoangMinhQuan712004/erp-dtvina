@@ -12,6 +12,7 @@ import type {
   ScenarioSpec,
 } from '../notification-settings/service.js';
 import { APP_NAMESPACE } from '../providers/audit.js';
+import { clientWord } from '../shared/client-words.js';
 
 /**
  * What the approval engine tells people (approval.md, "Thông báo"). One notice is one recipient and one event; its
@@ -255,7 +256,9 @@ export class ApprovalNotifier {
   async typeTitle(titleKey: string, typeKey: string): Promise<string> {
     const t = await this.plainTranslator();
     const text = t(titleKey);
-    return text && text !== titleKey ? text : typeKey;
+    if (text && text !== titleKey) return text;
+    // The title of a catalog or a document type is among the client's words, which the server files do not repeat.
+    return (await clientWord(this.deps.locale, titleKey)) ?? typeKey;
   }
 
   /**

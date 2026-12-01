@@ -321,6 +321,8 @@ export type Translate = (
 export interface ExcelNotice {
   readonly task: ExcelTask;
   readonly typeTitle: string;
+  /** The translation key of the type's title, for a notice that has no title of its own. */
+  readonly typeTitleKey?: string;
 }
 
 export interface ExcelDependencies {
@@ -3399,6 +3401,9 @@ export class ExcelService {
         task,
         typeTitle:
           options.typeTitle ?? options.request?.typeTitle ?? task.typeKey,
+        ...(this.deps.registry.get(task.typeKey)
+          ? { typeTitleKey: this.deps.registry.get(task.typeKey)!.title }
+          : {}),
       })
       .catch((error: Error) =>
         this.deps.logger?.warn(
