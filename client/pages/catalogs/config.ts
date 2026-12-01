@@ -1088,6 +1088,9 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
   bankAccount: {
     key: 'bankAccount',
     noOwner: true,
+    // The server names the account `account_name - bank` (bank_account.py:53): that code repeats the name and the bank and was 490px wide
+    // in the "Mã" column (the list scrolled sideways at 768, catalog-list-fit). The list shows the account's name as ERPNext's does.
+    hideCode: true,
     icon: CreditCard,
     columns: [
       { field: 'name', sub: 'bankAccountNo' },

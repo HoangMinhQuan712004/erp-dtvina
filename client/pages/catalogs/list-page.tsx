@@ -514,12 +514,13 @@ function CatalogList({
           hideCode && item.field === 'name'
             ? {
                 cell: ({ row }) => (
-                  <span className='flex items-center gap-2'>
+                  <span className='flex min-w-0 items-center gap-2 whitespace-normal'>
                     <RecordLink
                       to={{
                         pathname: recordHref(row.original),
                         search: context.search,
                       }}
+                      className='line-clamp-2 min-w-0 break-words'
                     >
                       {textOf(row.original.name)}
                     </RecordLink>
@@ -684,8 +685,10 @@ function CatalogList({
                 className='tabular-nums after:absolute after:inset-0 after:rounded-lg'
               >
                 {textOf(
-                  hideCode && config.tree?.number
-                    ? record[config.tree.number]
+                  hideCode
+                    ? config.tree?.number
+                      ? record[config.tree.number]
+                      : record.name
                     : record.code,
                 )}
               </RecordLink>
@@ -695,7 +698,10 @@ function CatalogList({
               <CommentCount count={context.commentCounts?.[record.id]} />
               <span className='relative z-10 ml-auto'>{card.actions}</span>
             </div>
-            <span className='pr-2 break-words'>{textOf(record.name)}</span>
+            {/* Without a number the name is already the link above: say it once. */}
+            {hideCode && !config.tree?.number ? null : (
+              <span className='pr-2 break-words'>{textOf(record.name)}</span>
+            )}
             {pieces.length ? (
               <span className='flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 pr-2 text-muted-foreground'>
                 {pieces}
