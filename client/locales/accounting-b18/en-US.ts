@@ -60,11 +60,6 @@ export const budget = {
     budgetAgainst: {
       costCenter: 'Cost center',
       project: 'Project',
-      dimension1: 'Dimension 1',
-      dimension2: 'Dimension 2',
-      dimension3: 'Dimension 3',
-      dimension4: 'Dimension 4',
-      dimension5: 'Dimension 5',
     },
     distributionFrequency: {
       monthly: 'Monthly',

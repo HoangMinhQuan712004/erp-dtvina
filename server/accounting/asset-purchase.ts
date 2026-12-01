@@ -1,5 +1,6 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
+import { dimensionFieldnames } from './dimension-schema.js';
 import type { DocumentCaller, DocumentService } from '../documents/service.js';
 import { readCategory } from './asset-rules.js';
 import { ASSET } from './asset-types.js';
@@ -116,7 +117,6 @@ interface Planned {
   readonly values: Record<string, unknown>;
 }
 
-const DIMENSIONS = ['dimension1', 'dimension2', 'dimension3', 'dimension4', 'dimension5'] as const;
 
 /** The rows of an invoice that buy an asset, with the item each names. */
 async function assetRowsOf(
@@ -209,7 +209,8 @@ export async function planAssets(
         purchaseInvoiceItem: String(row.id),
         costCenter: text(row.costCenter),
       };
-      for (const dimension of DIMENSIONS) {
+      for (const dimension of dimensionFieldnames()) {
+        if (!(dimension in row) && !(dimension in head)) continue;
         const value = text(row[dimension]) ?? text(head[dimension]);
         if (value) values[dimension] = value;
       }

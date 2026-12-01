@@ -85,7 +85,7 @@ const drawer = (page: Page): Locator =>
 
 const MARK = `[e2e] TSCĐ P5 ${Date.now().toString(36).slice(-4)}`;
 const made: { type: string; id: string }[] = [];
-let before: { enabled: boolean; slot: number; id: string; active: boolean; label: string } | undefined;
+let before: { enabled: boolean; fieldname: string; id: string; active: boolean; label: string } | undefined;
 
 async function accountId(page: Page, number: string): Promise<string> {
   const filter = encodeURIComponent(
@@ -131,15 +131,16 @@ test('the dimension on a card: saved from the form, shown again, carried by the 
 
   // ---- turn the dimension on for the run, after taking note of how it is now
   const now = (await get(page, 'accounting/dimensions')) as { enabled: boolean; dimensions: Row[] };
-  const dim = now.dimensions.find((item) => item.slot === 1)!;
-  before = { enabled: now.enabled, slot: 1, id: dim.id as string, active: dim.active as boolean, label: dim.label as string };
+  // Any dimension will do: the first one made.
+  const dim = now.dimensions[0]!;
+  before = { enabled: now.enabled, fieldname: dim.fieldname as string, id: dim.id as string, active: dim.active as boolean, label: dim.label as string };
   const settings = await send(page, 'put', 'accounting/settings', { enableAccountingDimensions: true });
   expect(settings.status, JSON.stringify(settings.body).slice(0, 300)).toBe(200);
   const activated = await send(page, 'put', `documents/accountingDimension/records/${before.id}/active`, { active: true });
   expect(activated.status, JSON.stringify(activated.body).slice(0, 300)).toBeLessThan(300);
   const on = (await get(page, 'accounting/dimensions')) as { enabled: boolean; dimensions: Row[] };
   expect(on.enabled).toBe(true);
-  expect(on.dimensions.find((item) => item.slot === 1)!.active).toBe(true);
+  expect(on.dimensions.find((item) => item.id === before!.id)!.active).toBe(true);
 
   // ---- an [e2e] category, an item and a draft card
   const category = await post(page, 'documents/assetCategory/records', {
@@ -194,7 +195,7 @@ test('the dimension on a card: saved from the form, shown again, carried by the 
   await shot(page, 'p5-card-picked');
   await dlg.getByRole('button', { name: /^Lưu nháp/u }).click();
   await expect
-    .poll(async () => ((await get(page, `documents/asset/records/${card.id}`)) as Row).dimension1, { timeout: 20_000 })
+    .poll(async () => ((await get(page, `documents/asset/records/${card.id}`)) as Row)[before!.fieldname], { timeout: 20_000 })
     .toBe(chosen.id);
 
   // ---- open the card again: the value shows
@@ -219,8 +220,8 @@ test('the dimension on a card: saved from the form, shown again, carried by the 
   await shot(page, 'p5-schedule-booked');
   made.push({ type: 'journalEntry', id: entryId });
   const ledger = (await get(page, `documents/journalEntry/records/${entryId}`)) as Row;
-  // The entry's lines name the dimension (a line of the entry holds `"dimension1":"<id>"`).
-  expect(JSON.stringify(ledger)).toContain(`"dimension1":"${chosen.id}"`);
+  // The entry's lines name the dimension (a line of the entry holds `"<fieldname>":"<id>"`).
+  expect(JSON.stringify(ledger)).toContain(`"${before.fieldname}":"${chosen.id}"`);
 
   // ---- 3  cancel the entry, then the card
   const cancelled = await step(page, 'journalEntry', entryId, 'cancel');

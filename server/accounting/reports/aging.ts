@@ -56,11 +56,10 @@ export interface AgingFilters extends FinanceBookFilters {
   readonly partyAccount?: string | undefined;
   readonly costCenters?: readonly string[] | undefined;
   readonly projects?: readonly string[] | undefined;
-  readonly dimension1?: readonly string[] | undefined;
-  readonly dimension2?: readonly string[] | undefined;
-  readonly dimension3?: readonly string[] | undefined;
-  readonly dimension4?: readonly string[] | undefined;
-  readonly dimension5?: readonly string[] | undefined;
+  /** The dimension filters, by `fieldname` of the dimension. */
+  readonly dimensions?:
+    | Readonly<Record<string, readonly string[] | undefined>>
+    | undefined;
   readonly customerGroup?: string | undefined;
   readonly territory?: string | undefined;
   readonly supplierGroup?: string | undefined;

@@ -19,6 +19,8 @@ import { databaseManagerToken } from '@nocobase/db';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
+import { withDimensionFilters } from '../accounting/reports/dimension-filter.js';
+
 import {
   loadTemplate,
   type RunFilters,
@@ -33,7 +35,6 @@ import {
   statutoryTemplateName,
 } from '../accounting/financial/template.js';
 import { validateRows } from '../accounting/financial/validate.js';
-import { DIMENSION_GROUPS } from '../accounting/financial/presentation.js';
 import {
   REPORT_ACCESS,
   ReportError,
@@ -60,7 +61,8 @@ const Id = z.object({ id }).strict();
  * the cost centres, projects and dimensions, and the way to show it. The filters ERPNext has that this application does not
  * (`presentationCurrency`, `groupByDimension`) are served by the three statements (ERPNext `financial_statements.js`), not by a template; the finance book filters (B17) are served.
  */
-export const StatementFilters = z
+export const StatementFiltersBase = (
+  z
   .object({
     filterBasedOn: z.enum(['fiscalYear', 'dateRange']).optional(),
     fromFiscalYear: id.optional(),
@@ -73,11 +75,6 @@ export const StatementFilters = z
     accumulatedValues: z.boolean().optional(),
     costCenters: ids.optional(),
     projects: ids.optional(),
-    dimension1: ids.optional(),
-    dimension2: ids.optional(),
-    dimension3: ids.optional(),
-    dimension4: ids.optional(),
-    dimension5: ids.optional(),
     showZeroValues: z.boolean().optional(),
     selectedView: z.enum(['report', 'growth', 'margin']).optional(),
     showOpeningAndClosingBalance: z.boolean().optional(),
@@ -89,9 +86,12 @@ export const StatementFilters = z
     financeBook: id.optional(),
     includeDefaultBookEntries: z.boolean().optional(),
     presentationCurrency: z.string().trim().min(1).max(16).optional(),
-    groupByDimension: z.enum(DIMENSION_GROUPS).optional(),
+    /** `costCenter`, `project`, or the `fieldname` of a dimension (checked when the report runs). */
+    groupByDimension: z.string().regex(/^[a-zA-Z][a-zA-Z0-9]{0,39}$/u).optional(),
   })
-  .strict();
+  .strict()
+);
+export const StatementFilters = withDimensionFilters(StatementFiltersBase);
 const Filters = StatementFilters;
 type FiltersBody = z.infer<typeof Filters>;
 

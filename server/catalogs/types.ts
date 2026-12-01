@@ -283,8 +283,6 @@ export const NO_DISABLE_FLAG: ReadonlySet<string> = new Set([
   'journalEntryTemplate',
   'bankTransactionRule',
   'assetCategory',
-  'maintenanceTeam',
-  'assetMaintenance',
   'location',
   'assetShiftFactor',
   'financeBook',

@@ -126,8 +126,6 @@
   --status-asset-broken-foreground: #9a3412;
   --status-asset-capitalized: #d946ef;
   --status-asset-capitalized-foreground: #86198f;
-  --status-asset-maintenance: #06b6d4;
-  --status-asset-maintenance-foreground: #155e75;
   /* The identity layer (docs/design/visual-language.md): ten tones of the same lightness plus a neutral slate for
      modules, units, roles, people, document types and action types. A tone carries no good or bad meaning and never
      colours a button or a link. The base fills charts and data marks; -surface is the base mixed into the card at
@@ -351,8 +349,6 @@
   --status-asset-broken-foreground: #fdba74;
   --status-asset-capitalized: #d946ef;
   --status-asset-capitalized-foreground: #f0abfc;
-  --status-asset-maintenance: #06b6d4;
-  --status-asset-maintenance-foreground: #67e8f9;
   --tone-mix: 22%;
   --tone-blue: #3b82f6;
   --tone-blue-surface: color-mix(

@@ -22,6 +22,7 @@ import {
   seedTt99,
   statutoryTemplateName,
 } from '../accounting/financial/template.js';
+import { dimensionRecords } from '../accounting/financial/presentation.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import {
   dayBook,
@@ -30,7 +31,8 @@ import {
 } from '../accounting/reports/audit-books.js';
 import {
   dimensionBalance,
-  DIMENSION_KEYS,
+  isDimensionKey,
+  type DimensionBalanceFilters,
   financialRatios,
   partySummary,
   profitability,
@@ -104,7 +106,10 @@ export const InvalidBody = z
     voucherType: z.string().max(64).optional(),
   })
   .strict();
-const dimension = z.enum(DIMENSION_KEYS as [string, ...string[]]);
+const dimension = z
+  .string()
+  .max(40)
+  .refine(isDimensionKey, 'Not a cost centre, a project or an accounting dimension.');
 export const DimensionBody = z
   .object({
     fiscalYear: id.optional(),
@@ -283,10 +288,23 @@ export const accountingReportsB16Routes: AppApiRouteContribution<Application> =
     read(
       'dimensionBalance',
       'Balances by dimension (R13)',
-      'ERPNext `dimension_wise_accounts_balance_report`: the account tree with a column for each value of the dimension (at most 12) and the total; debit minus credit, `flipSign` shows credit accounts positive.',
+      'ERPNext `dimension_wise_accounts_balance_report`: the account tree with a column for each record of the catalog of the dimension (a record no line names has its column, at zero) and the total; debit minus credit, `flipSign` shows credit accounts positive.',
       'runDimensionBalance',
       DimensionBody,
-      async (body) => dimensionBalance(await context(), clean(body) as never),
+      async (body) => {
+        const ctx = await context();
+        const given = clean(body) as unknown as DimensionBalanceFilters;
+        return dimensionBalance(
+          ctx,
+          given,
+          await dimensionRecords(
+            ctx,
+            connection(),
+            app.container.resolve(documentRegistryToken),
+            given.dimension,
+          ),
+        );
+      },
     );
     read(
       'profitability',

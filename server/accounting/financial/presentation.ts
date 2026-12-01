@@ -33,20 +33,48 @@ import type {
  * become the product of the values of the dimension and the periods, "<value> - <period>"; the values are those of the dimension's
  * catalog ({@link valuesOf}). The opening and closing balance of the cash flow is left out (`cash_flow.py:151`).
  */
-export const DIMENSION_GROUPS = [
-  'costCenter',
-  'project',
-  'dimension1',
-  'dimension2',
-  'dimension3',
-  'dimension4',
-  'dimension5',
-] as const;
-export type DimensionGroup = (typeof DIMENSION_GROUPS)[number];
+/** `costCenter`, `project`, or the `fieldname` of an accounting dimension (the report fails when no dimension has it). */
+export type DimensionGroup = string;
 
 interface Value {
   readonly id: string;
   readonly name: string;
+}
+
+/** The document type that is the catalog of a dimension: cost centres, projects, or the type the dimension was made for. */
+async function catalogType(
+  connection: DatabaseConnection,
+  registry: DocumentRegistry,
+  group: DimensionGroup,
+): Promise<ReturnType<DocumentRegistry['get']>> {
+  let catalog: string | undefined;
+  if (group === 'costCenter') catalog = 'costCenter';
+  else if (group === 'project') catalog = PROJECT_TYPE;
+  else {
+    catalog = (await readDimensions(connection)).find(
+      (entry) => entry.fieldname === group,
+    )?.documentType;
+  }
+  return catalog ? registry.get(catalog) : undefined;
+}
+
+/**
+ * Every record of the catalog of a dimension, in name order (`dimension_wise_accounts_balance_report.py:get_dimensions`: `get_list`
+ * of the dimension, with no leaf-only rule and no narrowing, a disabled record included). The balances by dimension take one column
+ * for each, so a record no line names still has its column. The company filter has nothing to do here (one company).
+ */
+export async function dimensionRecords(
+  ctx: ReportContext,
+  connection: DatabaseConnection,
+  registry: DocumentRegistry,
+  group: DimensionGroup,
+): Promise<{ id: string; name: string }[]> {
+  const type = await catalogType(connection, registry, group);
+  if (!type) return [];
+  const table = await tableOf(connection, type.collection);
+  return (await rowsOf(ctx.knex(table).select('id', 'name').orderBy('name'))).map(
+    (row) => ({ id: str(row.id), name: str(row.name ?? row.id) }),
+  );
 }
 
 /**
@@ -67,17 +95,8 @@ async function valuesOf(
       ? group === 'costCenter'
         ? filters.costCenters
         : filters.projects
-      : filters[group];
-  let catalog: string | undefined;
-  if (group === 'costCenter') catalog = 'costCenter';
-  else if (group === 'project') catalog = PROJECT_TYPE;
-  else {
-    const slot = Number(group.slice('dimension'.length));
-    catalog = (await readDimensions(connection)).find(
-      (entry) => entry.slot === slot,
-    )?.documentType;
-  }
-  const type = catalog ? registry.get(catalog) : undefined;
+      : filters.dimensions?.[group];
+  const type = await catalogType(connection, registry, group);
   if (!type) return [];
   const table = await tableOf(connection, type.collection);
   const query = ctx.knex(table).select('id', 'name').orderBy('name');

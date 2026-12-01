@@ -17,7 +17,7 @@ import { z } from 'zod';
 
 import { budgetReport, REPORT_PERIODS } from '../accounting/budget-report.js';
 import { budgetServiceToken } from '../accounting/budget-service.js';
-import { BUDGET, BUDGET_AGAINST } from '../accounting/budget-types.js';
+import { BUDGET } from '../accounting/budget-types.js';
 import { REPORT_ACCESS } from '../accounting/reports/shared.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
@@ -45,7 +45,8 @@ const Report = z
     fromFiscalYear: id,
     toFiscalYear: id,
     period: z.enum(REPORT_PERIODS).default('yearly'),
-    budgetAgainst: z.enum(BUDGET_AGAINST).default('costCenter'),
+    /** `costCenter`, `project` or the `fieldname` of a dimension. */
+    budgetAgainst: z.string().regex(/^[a-zA-Z][a-zA-Z0-9]{0,39}$/u).default('costCenter'),
     /** Comma separated values of the dimension (`budget_against_filter`). */
     values: z.string().max(4000).optional(),
     cumulative: z

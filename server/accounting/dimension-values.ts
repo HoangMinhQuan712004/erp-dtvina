@@ -1,6 +1,6 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
-import { DIMENSION_COLUMNS } from './posting-types.js';
+import type { DimensionValues } from './posting-types.js';
 import { flag, text } from './records.js';
 
 /**
@@ -16,25 +16,22 @@ export type ProjectFrom = 'head' | 'row' | 'rowOrHead';
 
 type Row = Readonly<Record<string, unknown>>;
 
-/** The slots (index 0 to 4 for `dimension1` to `dimension5`) of the dimensions that are in use. */
-export async function activeSlots(
+/** The `fieldname` of every dimension that is in use (not disabled). */
+export async function activeFieldnames(
   connection: DatabaseConnection,
-): Promise<boolean[]> {
+): Promise<string[]> {
   const rows = await connection.query
     .selectFrom('accountingDimensions')
-    .select(['slot', 'active'])
-    .execute<{ slot: number; active: unknown }>();
-  const used = [false, false, false, false, false];
-  for (const row of rows) {
-    const slot = Number(row.slot);
-    if (slot >= 1 && slot <= 5 && flag(row.active)) used[slot - 1] = true;
-  }
-  return used;
+    .select(['fieldname', 'active'])
+    .execute<{ fieldname: string | null; active: unknown }>();
+  return rows
+    .filter((row) => row.fieldname && flag(row.active))
+    .map((row) => String(row.fieldname));
 }
 
 export interface CarriedDimensions {
   readonly project: string | null;
-  readonly dimensions: (string | null)[];
+  readonly dimensions: DimensionValues;
 }
 
 /**
@@ -45,7 +42,7 @@ export async function dimensionCarrier(
   connection: DatabaseConnection,
   head: Row,
 ): Promise<(row?: Row, from?: ProjectFrom) => CarriedDimensions> {
-  const slots = await activeSlots(connection);
+  const fieldnames = await activeFieldnames(connection);
   return (row, from = 'head') => ({
     project:
       from === 'row'
@@ -53,8 +50,11 @@ export async function dimensionCarrier(
         : from === 'rowOrHead'
           ? (text(row?.project) ?? text(head.project))
           : text(head.project),
-    dimensions: DIMENSION_COLUMNS.map((column, index) =>
-      slots[index] ? (text(row?.[column]) ?? text(head[column])) : null,
+    dimensions: Object.fromEntries(
+      fieldnames.map((column) => [
+        column,
+        text(row?.[column]) ?? text(head[column]),
+      ]),
     ),
   });
 }

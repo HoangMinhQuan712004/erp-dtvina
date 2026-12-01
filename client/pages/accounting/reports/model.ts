@@ -52,9 +52,9 @@ export interface LedgerRow {
   readonly balance: number;
   /** The key of the group the row belongs to (`LedgerGroup.key`); empty when ungrouped. */
   readonly group: string | null;
-  /** The project and the five dimensions of the line (record ids): only when the report includes them, and never on a row that is several lines. */
+  /** The project and the dimensions of the line (record ids by dimension fieldname): only when the report includes them, and never on a row that is several lines. */
   readonly project?: string | null;
-  readonly dimensions?: readonly (string | null)[];
+  readonly dimensions?: Readonly<Record<string, string | null>>;
 }
 
 export interface LedgerGroup {

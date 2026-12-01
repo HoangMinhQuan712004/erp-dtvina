@@ -4,7 +4,6 @@ import type {
   DocumentTypeDefinition,
 } from '../documents/registry.js';
 import { defineDocumentType } from '../documents/registry.js';
-import { dimensionFields } from './dimension-types.js';
 import { ACCOUNTING_SUBSYSTEM } from './types.js';
 
 /**
@@ -21,17 +20,13 @@ export const BUDGET_COLLECTION = 'budgets';
 export const BUDGET_DISTRIBUTION = 'distribution';
 export const BUDGET_DISTRIBUTION_COLLECTION = 'budgetDistributions';
 
-/** budget.json `budget_against`: the cost centre, the project, and one option for each accounting dimension in use (a slot). */
-export const BUDGET_AGAINST = [
-  'costCenter',
-  'project',
-  'dimension1',
-  'dimension2',
-  'dimension3',
-  'dimension4',
-  'dimension5',
-] as const;
-export type BudgetAgainst = (typeof BUDGET_AGAINST)[number];
+/**
+ * budget.json `budget_against`: the cost centre, the project, and one option for each accounting dimension, which the dimension adds
+ * itself (ERPNext's property setter on `budget_against`; `dimension-schema.ts`, `DocumentRegistry.applyExtras`).
+ */
+export const BUDGET_AGAINST = ['costCenter', 'project'] as const;
+/** `costCenter`, `project`, or the `fieldname` of a dimension. */
+export type BudgetAgainst = string;
 
 /** budget.json `action_if_*`: what an excess does. */
 export const BUDGET_ACTIONS = ['stop', 'warn', 'ignore'] as const;
@@ -106,7 +101,6 @@ export function createBudgetType(
   afterApproval?: DocumentTypeDefinition['afterApproval'],
   onStep?: NonNullable<DocumentTypeDefinition['onStep']>,
 ): DocumentType {
-  const cells = dimensionFields();
   return defineDocumentType({
     key: BUDGET,
     collection: BUDGET_COLLECTION,
@@ -122,14 +116,9 @@ export function createBudgetType(
         filterable: true,
       }),
       costCenter: link('costCenter', 'costCenter'),
-      // `project` and `dimension1..5` are the cells every voucher has (dimension-types.ts): the value of the budget is in the one
-      // `budgetAgainst` names. The project is the budget's own link so a list can filter and sort by it.
+      // `project` is the cell every voucher has, and each dimension adds its own (dimension-schema.ts): the value of the budget is in
+      // the one `budgetAgainst` names. The project is the budget's own link so a list can filter and sort by it.
       project: link('project', 'project'),
-      dimension1: cells.dimension1,
-      dimension2: cells.dimension2,
-      dimension3: cells.dimension3,
-      dimension4: cells.dimension4,
-      dimension5: cells.dimension5,
       account: link('account', 'account', {
         required: true,
         pickWhere: { isGroup: false, reportType: 'profitAndLoss' },

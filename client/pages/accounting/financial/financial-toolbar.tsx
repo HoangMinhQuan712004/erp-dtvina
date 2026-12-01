@@ -525,7 +525,7 @@ export function FinancialToolbar({
       },
       { value: 'project', label: t('accounting.dimension.fields.project') },
       ...activeDimensions.map((item) => ({
-        value: `dimension${item.slot}`,
+        value: item.fieldname,
         label: item.label,
       })),
     ];

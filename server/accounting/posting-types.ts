@@ -62,14 +62,11 @@ export interface PostingPlan {
 /** The party types the ledger knows: the key of the catalog the party is a record of. */
 export type PartyType = 'customer' | 'supplier';
 
-/** The five columns the ledger keeps for accounting dimensions (accounting.md 2.4); a dimension takes a free one. */
-export const DIMENSION_COLUMNS = [
-  'dimension1',
-  'dimension2',
-  'dimension3',
-  'dimension4',
-  'dimension5',
-] as const;
+/**
+ * The values of the accounting dimensions of a line, by the `fieldname` of the dimension (the column it adds to the ledger and to
+ * every voucher table; `dimension-schema.ts`). A dimension a line has no value for is absent or `null`.
+ */
+export type DimensionValues = Readonly<Record<string, string | null>>;
 
 /**
  * One line a builder returns, in ERPNext's words (`get_gl_dict`, accounts/general_ledger.py). Amounts are in the company
@@ -92,8 +89,8 @@ export interface PostingLine {
   readonly party?: string | null;
   readonly costCenter?: string | null;
   readonly project?: string | null;
-  /** Up to five values, one for each of `DIMENSION_COLUMNS`. */
-  readonly dimensions?: readonly (string | null)[];
+  /** The dimensions' values by `fieldname`. */
+  readonly dimensions?: DimensionValues;
   /** The document this line pays; the voucher itself when absent. */
   readonly againstVoucherType?: string | null;
   readonly againstVoucher?: string | null;
@@ -232,7 +229,7 @@ export interface LedgerLine {
   party: string | null;
   costCenter: string | null;
   project: string | null;
-  dimensions: (string | null)[];
+  dimensions: DimensionValues;
   against: string | null;
   againstVoucherType: string | null;
   againstVoucher: string | null;

@@ -1,6 +1,9 @@
 import {
   dimensionFilterCount,
+  useDimensionFilterKey,
   useDimensionFilters,
+  writeDimensionFilters,
+  type DimensionFilters,
 } from './dimension-filters.js';
 import {
   FINANCE_BOOK_NAMES,
@@ -90,9 +93,10 @@ type TrialPatch = Partial<TrialFilters>;
 function useTrialScreen() {
   const [params, setParams] = usePageSearchParams();
   const search = params.toString();
+  const dimensionKey = useDimensionFilterKey();
   const filters = useMemo(
     () => readTrialFilters(new URLSearchParams(search)),
-    [search],
+    [search, dimensionKey],
   );
   const query = useMemo(() => trialQuery(filters), [filters]);
   const read = usePagedReport<TrialResult>(
@@ -105,6 +109,12 @@ function useTrialScreen() {
       setParams((current) => {
         const next = new URLSearchParams(current);
         for (const [name, value] of Object.entries(patch)) {
+          if (name === 'dimensions') {
+            writeDimensionFilters(next, {
+              dimensions: value as DimensionFilters['dimensions'],
+            });
+            continue;
+          }
           if (name === 'from' || name === 'to') {
             if (typeof value === 'string' && value) next.set(name, value);
             else next.delete(name);

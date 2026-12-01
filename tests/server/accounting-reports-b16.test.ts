@@ -709,13 +709,13 @@ test('the Day Book: whole vouchers a page, the footer of the whole filter, and t
   expect(byNumber.vouchers.map((item: { voucherNo: string }) => item.voucherNo)).toEqual(['DB-PT7']);
   expect(byNumber.total).toMatchObject({ vouchers: 2, lines: 5 });
   expect(first.total.vouchers).toBe(2);
-  // Filters: one account keeps only its lines.
+  // day_book.js has `voucher_type` and no other narrowing: one type keeps only its vouchers.
   const one = await ok(w.viewer, 'dayBook', {
     ...filter,
-    accounts: [w.acc['511']],
+    voucherType: 'paymentEntry',
   });
   expect(one.vouchers).toHaveLength(1);
-  expect(one.vouchers[0].lines).toHaveLength(1);
+  expect(one.vouchers[0].voucherNo).toBe('DB-PT7');
   // A reversal line is marked, and left out without `withReversal` once the ledger is immutable.
   await voucher(
     w,
@@ -879,20 +879,35 @@ test('balances by dimension and profitability: the figures of the spec examples,
   const w = await world(app, testApp);
   const [cost1, cost2] = w.expense as [string, string];
   const range = { from: d(9, 1), to: d(9, 30) };
+  // A dimension's columns are the records of its catalog (`get_dimensions`): the projects are records, named here.
+  const project = async (name: string): Promise<string> => {
+    const made = await call(
+      w.admin,
+      '/documents/project/records',
+      send({ values: { name } }),
+    );
+    expect(made.status).toBe(201);
+    return made.body.data.id as string;
+  };
+  const [P1, P2, P3] = [
+    await project(P1),
+    await project(P2),
+    await project('P3 no line'),
+  ];
   await voucher(w, d(9, 2), 'journalEntry', [
     ['131', 6_000_000, 0, 'customer'],
-    ['511', 0, 6_000_000, null, 'P1'],
+    ['511', 0, 6_000_000, null, P1],
   ]);
   await voucher(w, d(9, 3), 'journalEntry', [
     ['131', 4_000_000, 0, 'customer'],
-    ['511', 0, 4_000_000, null, 'P2'],
+    ['511', 0, 4_000_000, null, P2],
   ]);
   await voucher(w, d(9, 4), 'journalEntry', [
-    [cost1, 4_000_000, 0, null, 'P1'],
+    [cost1, 4_000_000, 0, null, P1],
     ['331', 0, 4_000_000, 'supplier'],
   ]);
   await voucher(w, d(9, 5), 'journalEntry', [
-    [cost2, 1_500_000, 0, null, 'P2'],
+    [cost2, 1_500_000, 0, null, P2],
     ['331', 0, 1_500_000, 'supplier'],
   ]);
   await voucher(w, d(9, 6), 'journalEntry', [
@@ -901,8 +916,8 @@ test('balances by dimension and profitability: the figures of the spec examples,
   ]);
   // A manual closing to 911 is left out of the profitability.
   await voucher(w, d(9, 7), 'journalEntry', [
-    ['511', 3_000_000, 0, null, 'P1'],
-    ['911', 0, 3_000_000, null, 'P1'],
+    ['511', 3_000_000, 0, null, P1],
+    ['911', 0, 3_000_000, null, P1],
   ]);
   const balance = await ok(w.viewer, 'dimensionBalance', {
     ...range,
@@ -912,18 +927,26 @@ test('balances by dimension and profitability: the figures of the spec examples,
     (row) => row.accountNumber === '511',
   ) as Row;
   // P1: -6.000.000 + 3.000.000 (the closing debit still counts here) ; P2: -4.000.000.
-  expect(row511.values).toEqual({ P1: -3_000_000, P2: -4_000_000 });
+  expect(row511.values).toEqual({
+    [P1]: -3_000_000,
+    [P2]: -4_000_000,
+    // A record no line names still has its column, at zero (`get_dimensions` lists the catalog, not the ledger).
+    [P3]: 0,
+  });
+  expect((balance.columns as Row[]).map((column) => column.label)).toEqual(
+    expect.arrayContaining(['P1', 'P2', 'P3 no line']),
+  );
   const profit = await ok(w.viewer, 'profitability', {
     ...range,
     basedOn: 'project',
   });
   const byKey = new Map((profit.rows as Row[]).map((row) => [row.key, row]));
-  expect(byKey.get('P1')).toMatchObject({
+  expect(byKey.get(P1)).toMatchObject({
     income: 6_000_000,
     expense: 4_000_000,
     profit: 2_000_000,
   });
-  expect(byKey.get('P2')).toMatchObject({
+  expect(byKey.get(P2)).toMatchObject({
     income: 4_000_000,
     expense: 1_500_000,
     profit: 2_500_000,
@@ -946,7 +969,7 @@ test('balances by dimension and profitability: the figures of the spec examples,
   // More than 12 values: each is a column, there is no cap (ERPNext has none).
   for (let at = 0; at < 13; at += 1)
     await voucher(w, d(9, 8), 'journalEntry', [
-      ['111', 1, 0, null, `Q${at}`],
+      ['111', 1, 0, null, await project(`Q${at}`)],
       ['112', 0, 1],
     ]);
   const many = await post(w.viewer, 'dimensionBalance', {

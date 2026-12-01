@@ -27,7 +27,6 @@ import {
 import { companyToday } from './company-today.js';
 import { readCompany } from './company.js';
 import { AccountingError } from './errors.js';
-import { hasDueMaintenance } from './maintenance-asset.js';
 import { numberOf, precisionOf, roundTo } from './posting-math.js';
 import { dateText, flag, text } from './records.js';
 import { readSettings } from './settings.js';
@@ -51,7 +50,6 @@ export const SCHEDULE_ROWS_TABLE = 'depreciationScheduleRows';
 const BOOKED_STATUSES: readonly AssetStatus[] = [
   'submitted',
   'partiallyDepreciated',
-  'inMaintenance',
 ];
 /** `get_depreciable_assets_data`: the states in which a card is booked (an asset under maintenance keeps depreciating). */
 export const DEPRECIABLE_STATUSES = BOOKED_STATUSES;
@@ -790,13 +788,6 @@ export async function refreshAsset(
         .where('status', 'in', ['draft', 'approved'])
         .executeTakeFirst<Row>();
       if (pending) status = 'outOfOrder';
-      // `get_maintenance_status` (asset.py:855): In Maintenance while a maintenance log of the card is due, unless it is fully depreciated.
-      else if (
-        status !== 'fullyDepreciated' &&
-        flag(asset.row.maintenanceRequired) &&
-        (await hasDueMaintenance(tx, assetId))
-      )
-        status = 'inMaintenance';
     }
   }
   await tx.query

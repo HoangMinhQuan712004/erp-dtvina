@@ -13,10 +13,10 @@ export const errors = {
     'The default value is not a record of the dimension’s catalog.',
   ACCOUNTING_DIMENSION_OFFSETTING_ACCOUNT_REQUIRED:
     'Choose the offsetting account to post the balancing entry automatically.',
-  ACCOUNTING_DIMENSION_NO_FREE_SLOT:
-    'All five accounting dimension places are taken, the disabled ones included: a dimension keeps its place for the entries already made.',
-  ACCOUNTING_DIMENSION_SLOT_LOCKED:
-    'The place of a dimension is given by the system and cannot be changed.',
+  ACCOUNTING_DIMENSION_FIELDNAME_LOCKED:
+    'A dimension’s column is named from its name when it is made and cannot be changed.',
+  ACCOUNTING_DIMENSION_FIELDNAME_CONFLICT:
+    'This name cannot be a dimension: it has no letter to name the column, or another dimension or a column of the vouchers already uses it.',
   ACCOUNTING_DIMENSION_IN_USE:
     'This dimension has entries in the ledger. Disable it instead of deleting it.',
   ACCOUNTING_DIMENSION_FORBIDDEN:
@@ -67,7 +67,6 @@ export const catalogFields = {
   expectedStartDate: 'Expected start date',
   expectedEndDate: 'Expected end date',
   notes: 'Notes',
-  slot: 'Place',
   accountingDimension: 'Dimension',
   fieldname: 'Field',
   allowOrRestrict: 'Allow or restrict',
@@ -111,11 +110,6 @@ export const dimension = {
     fromHead: 'As in head',
   },
   fields: {
-    dimension1: 'Dimension 1',
-    dimension2: 'Dimension 2',
-    dimension3: 'Dimension 3',
-    dimension4: 'Dimension 4',
-    dimension5: 'Dimension 5',
     project: 'Project',
   },
 };
@@ -157,7 +151,7 @@ export const catalogScreens = {
   accountingDimension: {
     title: 'Accounting dimensions',
     description:
-      'A dimension beyond the account and the cost centre (department, region, sales channel…) written on vouchers and used to filter reports. At most 5.',
+      'A dimension beyond the account and the cost centre (department, region, sales channel…) written on vouchers and used to filter reports. Each dimension gets a column of its own on every voucher, with no limit on how many.',
     new: 'Add dimension',
     newTitle: 'New accounting dimension',
     emptyTitle: 'No accounting dimensions yet',

@@ -9,9 +9,10 @@ export const errors = {
   ACCOUNTING_DIMENSION_DEFAULT_VALUE: '默认值不是该维度目录中的记录。',
   ACCOUNTING_DIMENSION_OFFSETTING_ACCOUNT_REQUIRED:
     '要自动生成平衡分录，请选择对冲科目。',
-  ACCOUNTING_DIMENSION_NO_FREE_SLOT:
-    '五个会计维度位置已用完（含已停用的）：维度会为已记账的分录保留位置。',
-  ACCOUNTING_DIMENSION_SLOT_LOCKED: '维度的位置由系统分配，不能更改。',
+  ACCOUNTING_DIMENSION_FIELDNAME_LOCKED:
+    '维度的列名在创建时由名称生成，不能更改。',
+  ACCOUNTING_DIMENSION_FIELDNAME_CONFLICT:
+    '这个名称不能用作维度：没有字母可用来命名列，或已被其他维度或凭证的列占用。',
   ACCOUNTING_DIMENSION_IN_USE: '这个维度在总账中已有分录。请停用而不是删除。',
   ACCOUNTING_DIMENSION_FORBIDDEN: '您无权修改会计维度。',
   ACCOUNTING_DIMENSION_VALUE_UNKNOWN: '这个值不是该维度中的记录。',
@@ -51,7 +52,6 @@ export const catalogFields = {
   expectedStartDate: '预计开始日期',
   expectedEndDate: '预计结束日期',
   notes: '备注',
-  slot: '位置',
   accountingDimension: '维度',
   fieldname: '字段',
   allowOrRestrict: '允许或限制',
@@ -94,11 +94,6 @@ export const dimension = {
     fromHead: '同表头',
   },
   fields: {
-    dimension1: '维度 1',
-    dimension2: '维度 2',
-    dimension3: '维度 3',
-    dimension4: '维度 4',
-    dimension5: '维度 5',
     project: '项目',
   },
 };
@@ -140,7 +135,7 @@ export const catalogScreens = {
   accountingDimension: {
     title: '会计维度',
     description:
-      '除科目和成本中心之外的维度（部门、地区、销售渠道……），记在凭证上，也可用来筛选报表。最多 5 个。',
+      '除科目和成本中心之外的维度（部门、地区、销售渠道……），记在凭证上，也可用来筛选报表。每个维度在所有凭证上都有自己的列，数量不限。',
     new: '添加维度',
     newTitle: '新会计维度',
     emptyTitle: '还没有会计维度',

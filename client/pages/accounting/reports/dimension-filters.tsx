@@ -4,73 +4,103 @@ import { FolderKanban, Layers } from 'lucide-react';
 import type { ReportFilter } from '#components/accounting-report/filter-bar';
 import { ChipList, ChipPicker } from '#components/accounting-report/filters';
 
-import { useDimensions } from '../dimensions/use-dimensions.js';
+import {
+  knownDimensionFieldnames,
+  useDimensions,
+} from '../dimensions/use-dimensions.js';
 
 /**
  * The project and dimension filters of the accounting reports (`general_ledger.js`, `financial_statements.js` offer `project` and
- * every accounting dimension as a multiple choice): `projects` and `dimension1` to `dimension5`, comma lists on the URL and in
- * the report request, the same names on every report.
+ * every accounting dimension as a multiple choice): `projects` and one list per dimension, named by the dimension's `fieldname`,
+ * comma lists on the URL and in the report request, the same names on every report. The dimensions are as many as the company made,
+ * so they sit in one record; the names the URL may carry are the project and the dimensions the last read of them named.
  */
-export const DIMENSION_FILTER_NAMES = [
-  'projects',
-  'dimension1',
-  'dimension2',
-  'dimension3',
-  'dimension4',
-  'dimension5',
-] as const;
-export type DimensionFilterName = (typeof DIMENSION_FILTER_NAMES)[number];
-export type DimensionFilters = Readonly<
-  Record<DimensionFilterName, readonly string[]>
->;
+export interface DimensionFilters {
+  readonly projects: readonly string[];
+  readonly dimensions: Readonly<Record<string, readonly string[]>>;
+}
 
 export const NO_DIMENSION_FILTERS: DimensionFilters = {
   projects: [],
-  dimension1: [],
-  dimension2: [],
-  dimension3: [],
-  dimension4: [],
-  dimension5: [],
+  dimensions: {},
 };
 
 const list = (value: string | null): string[] =>
   value ? value.split(',').filter(Boolean) : [];
 
+/** The names of the dimension filters a URL or a request may carry. */
+export const dimensionFilterNames = (): readonly string[] =>
+  knownDimensionFieldnames();
+
+/**
+ * Changes when the dimensions the screen knows change (they load after the page opens), so a filter read from the URL is read
+ * again once the names are known.
+ */
+export function useDimensionFilterKey(): string {
+  useDimensions();
+  return dimensionFilterNames().join(',');
+}
+
 export function readDimensionFilters(params: URLSearchParams): DimensionFilters {
-  return Object.fromEntries(
-    DIMENSION_FILTER_NAMES.map((name) => [name, list(params.get(name))]),
-  ) as unknown as DimensionFilters;
+  return {
+    projects: list(params.get('projects')),
+    dimensions: Object.fromEntries(
+      dimensionFilterNames().flatMap((name) => {
+        const ids = list(params.get(name));
+        return ids.length ? [[name, ids] as const] : [];
+      }),
+    ),
+  };
 }
 
 /** The request's parameters for the filters that are on. */
 export function dimensionQuery(
   filters: DimensionFilters,
 ): Record<string, string> {
-  return Object.fromEntries(
-    DIMENSION_FILTER_NAMES.flatMap((name) =>
-      filters[name].length ? [[name, filters[name].join(',')] as const] : [],
+  return {
+    ...(filters.projects.length ? { projects: filters.projects.join(',') } : {}),
+    ...Object.fromEntries(
+      Object.entries(filters.dimensions)
+        .filter(([, ids]) => ids.length)
+        .map(([name, ids]) => [name, ids.join(',')]),
     ),
-  );
+  };
 }
+
+/** The filters as the body of a request (lists), for the screens that post it. */
+export const dimensionBody = (
+  filters: DimensionFilters,
+): Record<string, string[]> => ({
+  ...(filters.projects.length ? { projects: [...filters.projects] } : {}),
+  ...Object.fromEntries(
+    Object.entries(filters.dimensions)
+      .filter(([, ids]) => ids.length)
+      .map(([name, ids]) => [name, [...ids]]),
+  ),
+});
 
 /** How many of the filters are on. */
 export const dimensionFilterCount = (filters: DimensionFilters): number =>
-  DIMENSION_FILTER_NAMES.filter((name) => filters[name].length > 0).length;
+  (filters.projects.length ? 1 : 0) +
+  Object.values(filters.dimensions).filter((ids) => ids.length).length;
 
-/** Writes the filters to a URL, leaving out the empty ones. */
+/** Writes a patch of the filters to a URL, leaving out the empty ones. */
 export function writeDimensionFilters(
   params: URLSearchParams,
-  filters: DimensionFilters,
+  patch: Partial<DimensionFilters>,
 ): void {
-  for (const name of DIMENSION_FILTER_NAMES) {
-    if (filters[name].length) params.set(name, filters[name].join(','));
+  const put = (name: string, ids: readonly string[]): void => {
+    if (ids.length) params.set(name, ids.join(','));
     else params.delete(name);
-  }
+  };
+  if (patch.projects) put('projects', patch.projects);
+  for (const [name, ids] of Object.entries(patch.dimensions ?? {}))
+    put(name, ids);
 }
 
 /** The names of the filters in a request, for the export body (they are lists there). */
 export const isDimensionFilterName = (name: string): boolean =>
-  (DIMENSION_FILTER_NAMES as readonly string[]).includes(name);
+  name === 'projects' || dimensionFilterNames().includes(name);
 
 /**
  * The rows of the Filter panel for the project and each dimension in use: the chosen values as chips on the applied line, a
@@ -82,10 +112,16 @@ export function useDimensionFilters(
 ): ReportFilter[] {
   const { t } = useTranslation();
   const { active } = useDimensions();
-  const set = (name: DimensionFilterName, ids: readonly string[]): void =>
-    onChange({ [name]: ids });
+  const set = (name: string, ids: readonly string[]): void =>
+    onChange(
+      name === 'projects'
+        ? { projects: ids }
+        : { dimensions: { ...filters.dimensions, [name]: ids } },
+    );
+  const idsOf = (name: string): readonly string[] =>
+    name === 'projects' ? filters.projects : (filters.dimensions[name] ?? []);
   const entry = (
-    name: DimensionFilterName,
+    name: string,
     label: string,
     source: string,
     icon: typeof Layers,
@@ -97,20 +133,20 @@ export function useDimensionFilters(
         label={label}
         noun={label.toLocaleLowerCase()}
         source={source}
-        ids={filters[name]}
+        ids={idsOf(name)}
         onChange={(ids) => set(name, ids)}
         icon={icon}
         fill
         addText={t('accountingReports.filters.addValue', { name: label })}
       />
     ),
-    on: filters[name].length > 0,
+    on: idsOf(name).length > 0,
     chips: (
       <ChipList
         label={label}
         named
         source={source}
-        ids={filters[name]}
+        ids={idsOf(name)}
         onChange={(ids) => set(name, ids)}
         className='contents'
       />
@@ -125,9 +161,9 @@ export function useDimensionFilters(
     ),
     ...active.map((item) =>
       entry(
-        `dimension${item.slot}` as DimensionFilterName,
+        item.fieldname,
         item.label,
-        `accounting/reports/dimensionOptions/dimension${item.slot}`,
+        `accounting/reports/dimensionOptions/${item.fieldname}`,
         Layers,
       ),
     ),

@@ -6,6 +6,7 @@ import type { Knex } from 'knex';
 import { docKey, type DocumentRegistry } from '../documents/registry.js';
 import { lockEntries } from '../process/progress.js';
 import { AccountingError } from './errors.js';
+import { readFieldnames } from './dimension-schema.js';
 import { clearResultCache } from './reports/result-cache.js';
 import { GL_TABLE, glRow, insertGl, newId, type GlRow } from './ledger-sql.js';
 import { PCV_TYPE, findClosedPeriod } from './period.js';
@@ -39,20 +40,15 @@ export const PCV_STATUSES = ['inProgress', 'completed', 'failed'] as const;
 export const CANCEL_INLINE_LIMIT = 5_000;
 /** A day that failed this many times stops the voucher: it is `failed` with the error, as `run_and_record_failure`. */
 export const MAX_DAY_ATTEMPTS = 3;
-const DIMENSIONS = [
-  'dimension1',
-  'dimension2',
-  'dimension3',
-  'dimension4',
-  'dimension5',
-] as const;
-/** The key of a closing balance row: ERPNext's three fixed dimensions then the accounting dimensions (`get_dimensions`). */
-const KEY_COLUMNS = [
-  'cost_center',
-  'finance_book',
-  'project',
-  ...DIMENSIONS,
-] as const;
+/**
+ * The key of a closing balance row: ERPNext's three fixed dimensions, then the column of every accounting dimension
+ * (`get_dimensions`; read from the dimension table each time a day or a voucher is processed, so a dimension made since is in).
+ */
+const FIXED_KEY_COLUMNS = ['cost_center', 'finance_book', 'project'] as const;
+const dimensionColumnsOf = async (
+  connection: DatabaseConnection,
+): Promise<string[]> =>
+  (await readFieldnames(connection)).map((dimension) => dimension.fieldname);
 
 type Row = Record<string, unknown>;
 const num = (value: unknown): number => {
@@ -77,16 +73,13 @@ export interface DayBalance {
   readonly cost_center: string | null;
   readonly finance_book: string | null;
   readonly project: string | null;
-  readonly dimension1: string | null;
-  readonly dimension2: string | null;
-  readonly dimension3: string | null;
-  readonly dimension4: string | null;
-  readonly dimension5: string | null;
   readonly debit: number;
   readonly credit: number;
   readonly debit_in_account_currency: number;
   readonly credit_in_account_currency: number;
   readonly account_currency: string | null;
+  /** The value of each accounting dimension, by the column it adds. */
+  readonly [dimension: string]: string | number | null;
 }
 
 export interface PcvRecord {
@@ -649,6 +642,10 @@ export class PeriodClosingService {
   }): Promise<void> {
     const connection = this.connection;
     const knex = await connection.client<Knex>();
+    const KEY_COLUMNS = [
+      ...FIXED_KEY_COLUMNS,
+      ...(await dimensionColumnsOf(connection)),
+    ];
     const accounts = knex('accounts')
       .where('report_type', day.reportType)
       .select('id');
@@ -674,11 +671,12 @@ export class PeriodClosingService {
       cost_center: text(row.cost_center),
       finance_book: text(row.finance_book),
       project: text(row.project),
-      dimension1: text(row.dimension1),
-      dimension2: text(row.dimension2),
-      dimension3: text(row.dimension3),
-      dimension4: text(row.dimension4),
-      dimension5: text(row.dimension5),
+      ...Object.fromEntries(
+        KEY_COLUMNS.filter((column) => !FIXED_KEY_COLUMNS.includes(column as never)).map((column) => [
+          column,
+          text(row[column]),
+        ]),
+      ),
       debit: num(row.debit),
       credit: num(row.credit),
       debit_in_account_currency: num(row.dac),
@@ -734,6 +732,8 @@ export class PeriodClosingService {
    */
   async summarize(tx: DatabaseConnection, id: string): Promise<boolean> {
     const knex = await tx.client<Knex>();
+    const DIMENSIONS = await dimensionColumnsOf(tx);
+    const KEY_COLUMNS = [...FIXED_KEY_COLUMNS, ...DIMENSIONS];
     await lockEntries(tx, [docKey(PCV_TYPE, id)]);
     const pcv = await this.read(knex, id);
     const proc = await oneRow(
@@ -874,7 +874,9 @@ export class PeriodClosingService {
               party: null,
               costCenter: line.dimensions.cost_center,
               project: line.dimensions.project,
-              dimensions: DIMENSIONS.map((column) => line.dimensions[column]),
+              dimensions: Object.fromEntries(
+                DIMENSIONS.map((column) => [column, text(line.dimensions[column])]),
+              ),
               against: null,
               againstVoucherType: null,
               againstVoucher: null,
@@ -903,7 +905,7 @@ export class PeriodClosingService {
     const add = (
       account: string,
       currency: string | null,
-      dimensions: Pick<DayBalance, (typeof KEY_COLUMNS)[number]>,
+      dimensions: DayBalance,
       flagValue: boolean,
       amounts: { debit: number; credit: number; dac: number; cac: number },
     ): void => {
@@ -977,7 +979,7 @@ export class PeriodClosingService {
           text(row.account_currency),
           Object.fromEntries(
             KEY_COLUMNS.map((column) => [column, text(row[column])]),
-          ) as Pick<DayBalance, (typeof KEY_COLUMNS)[number]>,
+          ) as unknown as DayBalance,
           flag(row.is_period_closing_voucher_entry),
           {
             debit: num(row.debit),
@@ -1302,7 +1304,7 @@ interface PcvLine {
 interface ClosingRow {
   account: string;
   currency: string | null;
-  dimensions: Pick<DayBalance, (typeof KEY_COLUMNS)[number]>;
+  dimensions: DayBalance;
   flag: boolean;
   debit: number;
   credit: number;

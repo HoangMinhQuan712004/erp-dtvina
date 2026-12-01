@@ -16,7 +16,7 @@ import { accountingServiceToken } from '../../server/accounting/service.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 
 /**
- * B11 (accounting-plan.md, docs/design/accounting-fields/gd2-so-ky-chieu.md 2 and 3): the five dimension slots, the filters on
+ * B11 (accounting-plan.md, docs/design/accounting-fields/gd2-so-ky-chieu.md 2 and 3): the dimensions and their columns, the filters on
  * their values, the offsetting entries, the cost centre allocation, the projects and the report filters. The tests run in order
  * on one database; each leaves its dimension, filter or allocation off before the next.
  */
@@ -27,6 +27,8 @@ const test = createAppTest({
     auth: { secret: 'test-auth-secret-at-least-32-characters' },
   },
 });
+/** The column of the dimension the first test makes: its name `[e2e] Department` scrubbed. */
+const DEPT = 'e2edepartment';
 const FIXTURES = path.resolve(
   import.meta.dirname,
   '../fixtures/accounting-charts',
@@ -144,7 +146,7 @@ function world(
 }
 
 interface Cells {
-  dimension1?: string;
+  [dimension: string]: string | undefined;
   project?: string;
   costCenter?: string;
 }
@@ -212,7 +214,7 @@ const unit = async (w: World, name: string) => {
   return made.body.data.id as string;
 };
 
-test('a dimension takes the first free slot and refuses a catalog of the books, a second dimension of one catalog and a slot', async ({
+test('a dimension names its own column and refuses a catalog of the books, a second dimension of one catalog and a fieldname', async ({
   app,
   testApp,
 }) => {
@@ -230,8 +232,8 @@ test('a dimension takes the first free slot and refuses a catalog of the books, 
   expect(reasonOf(await bad('notACatalog'))).toBe(
     'ACCOUNTING_DIMENSION_DOCUMENT_TYPE',
   );
-  expect(reasonOf(await bad('uom', { slot: 3 }))).toBe(
-    'ACCOUNTING_DIMENSION_SLOT_LOCKED',
+  expect(reasonOf(await bad('uom', { fieldname: 'mine' }))).toBe(
+    'ACCOUNTING_DIMENSION_FIELDNAME_LOCKED',
   );
   const two = await create(w, 'accountingDimension', {
     values: { name: '[e2e] two rows', documentType: 'uom' },
@@ -253,7 +255,7 @@ test('a dimension takes the first free slot and refuses a catalog of the books, 
     values: { name: '[e2e] Department', documentType: 'uom' },
   });
   expect(made.status).toBe(201);
-  expect(made.body.data.slot).toBe(1);
+  expect(made.body.data.fieldname).toBe(DEPT);
   expect(reasonOf(await bad('uom'))).toBe(
     'ACCOUNTING_DIMENSION_DOCUMENT_TYPE_USED',
   );
@@ -261,8 +263,7 @@ test('a dimension takes the first free slot and refuses a catalog of the books, 
   expect(listed.status).toBe(200);
   expect(listed.body.data.dimensions).toEqual([
     expect.objectContaining({
-      slot: 1,
-      fieldname: 'dimension1',
+      fieldname: DEPT,
       label: '[e2e] Department',
       documentType: 'uom',
       active: true,
@@ -290,36 +291,36 @@ test('the dimension and the project of a journal line reach the ledger, and a ca
   });
   expect(reasonOf(dates)).toBe('ACCOUNTING_PROJECT_DATES');
   const id = await approvedJournal(w, '2026-05-10', [
-    ['111', 1000, 0, { dimension1: a, project: project.body.data.id }],
-    ['31', 0, 1000, { dimension1: a }],
+    ['111', 1000, 0, { [DEPT]: a, project: project.body.data.id }],
+    ['31', 0, 1000, { [DEPT]: a }],
   ]);
   const rows = await ledgerOf(app, id);
   expect(rows).toHaveLength(2);
-  expect(rows.map((row) => row.dimension1)).toEqual([a, a]);
+  expect(rows.map((row) => row[DEPT])).toEqual([a, a]);
   expect(rows[0].project).toBe(project.body.data.id);
   expect(rows[1].project).toBeNull();
   // A dimension that is switched off is not copied.
   await connectionOf(app)
     .query.updateTable('accountingDimensions')
     .set({ active: false })
-    .where('slot', '=', 1)
+    .where('fieldname', '=', DEPT)
     .execute();
   const off = await approvedJournal(w, '2026-05-11', [
-    ['111', 10, 0, { dimension1: a }],
-    ['31', 0, 10, { dimension1: a }],
+    ['111', 10, 0, { [DEPT]: a }],
+    ['31', 0, 10, { [DEPT]: a }],
   ]);
-  expect((await ledgerOf(app, off)).map((row) => row.dimension1)).toEqual([
+  expect((await ledgerOf(app, off)).map((row) => row[DEPT])).toEqual([
     null,
     null,
   ]);
   await connectionOf(app)
     .query.updateTable('accountingDimensions')
     .set({ active: true })
-    .where('slot', '=', 1)
+    .where('fieldname', '=', DEPT)
     .execute();
   const cancelled = await approvedJournal(w, '2026-05-15', [
-    ['111', 20, 0, { dimension1: a }],
-    ['31', 0, 20, { dimension1: a }],
+    ['111', 20, 0, { [DEPT]: a }],
+    ['31', 0, 20, { [DEPT]: a }],
   ]);
   expect(
     (await transition(w, 'journalEntry', cancelled, 'cancel', { reason: 'x' }))
@@ -331,7 +332,7 @@ test('the dimension and the project of a journal line reach the ledger, and a ca
     voucher_no: cancelled,
   })) as Record<string, any>[];
   expect(all).toHaveLength(4);
-  expect(all.every((row) => row.dimension1 === a)).toBe(true);
+  expect(all.every((row) => row[DEPT] === a)).toBe(true);
 });
 
 test('a filter makes a dimension mandatory for an account and allows only some of its values', async ({
@@ -360,7 +361,7 @@ test('a filter makes a dimension mandatory for an account and allows only some o
     },
   });
   expect(filter.status).toBe(201);
-  expect(filter.body.data.fieldname).toBe('dimension1');
+  expect(filter.body.data.fieldname).toBe(DEPT);
   // The same account in another filter of the same dimension.
   expect(
     reasonOf(
@@ -381,19 +382,19 @@ test('a filter makes a dimension mandatory for an account and allows only some o
   expect(reasonOf(missing)).toBe('ACCOUNTING_DIMENSION_MANDATORY_ACCOUNT');
   // The account '31' is the second line: the message goes to that line and the dimension's cell.
   expect(cellOf(missing)).toEqual({
-    field: 'dimension1',
+    field: DEPT,
     line: 'accounts',
     row: 2,
   });
-  const wrong = await draft({ dimension1: b });
+  const wrong = await draft({ [DEPT]: b });
   const refused = await submitJournal(w, wrong.body.data.id);
   expect(reasonOf(refused)).toBe('ACCOUNTING_DIMENSION_VALUE_NOT_ALLOWED');
   expect(cellOf(refused)).toEqual({
-    field: 'dimension1',
+    field: DEPT,
     line: 'accounts',
     row: 2,
   });
-  const right = await draft({ dimension1: a });
+  const right = await draft({ [DEPT]: a });
   expect((await submitJournal(w, right.body.data.id)).status).toBe(200);
   // Disabled, the filter holds nothing back.
   await connectionOf(app)
@@ -413,7 +414,7 @@ test('a mandatory dimension for profit and loss accounts is asked of every incom
   const dimension = await connectionOf(app)
     .query.selectFrom('accountingDimensions')
     .select(['id'])
-    .where('slot', '=', 1)
+    .where('fieldname', '=', DEPT)
     .executeTakeFirstOrThrow<{ id: string }>();
   await connectionOf(app)
     .query.insertInto('accountingDimensionDefaults')
@@ -427,19 +428,19 @@ test('a mandatory dimension for profit and loss accounts is asked of every incom
     } as never)
     .execute();
   const made = await journal(w, '2026-05-13', [
-    ['111', 50, 0, { dimension1: a }],
+    ['111', 50, 0, { [DEPT]: a }],
     ['31', 0, 50],
   ]);
   const required = await submitJournal(w, made.body.data.id);
   expect(reasonOf(required)).toBe('ACCOUNTING_DIMENSION_REQUIRED_PL');
   expect(cellOf(required)).toEqual({
-    field: 'dimension1',
+    field: DEPT,
     line: 'accounts',
     row: 2,
   });
   const fixed = await journal(w, '2026-05-13', [
     ['111', 50, 0],
-    ['31', 0, 50, { dimension1: a }],
+    ['31', 0, 50, { [DEPT]: a }],
   ]);
   expect((await submitJournal(w, fixed.body.data.id)).status).toBe(200);
   await connectionOf(app)
@@ -458,7 +459,7 @@ test('a voucher with two values of a dimension gets an offsetting line for every
   const dimension = await connectionOf(app)
     .query.selectFrom('accountingDimensions')
     .select(['id'])
-    .where('slot', '=', 1)
+    .where('fieldname', '=', DEPT)
     .executeTakeFirstOrThrow<{ id: string }>();
   await connectionOf(app)
     .query.insertInto('accountingDimensionDefaults')
@@ -474,13 +475,13 @@ test('a voucher with two values of a dimension gets an offsetting line for every
     .execute();
   // One value on the whole voucher: nothing to offset.
   const same = await approvedJournal(w, '2026-05-14', [
-    ['111', 100, 0, { dimension1: a }],
-    ['31', 0, 100, { dimension1: a }],
+    ['111', 100, 0, { [DEPT]: a }],
+    ['31', 0, 100, { [DEPT]: a }],
   ]);
   expect(await ledgerOf(app, same)).toHaveLength(2);
   const id = await approvedJournal(w, '2026-05-14', [
-    ['111', 100, 0, { dimension1: a }],
-    ['31', 0, 100, { dimension1: b }],
+    ['111', 100, 0, { [DEPT]: a }],
+    ['31', 0, 100, { [DEPT]: b }],
   ]);
   const rows = await ledgerOf(app, id);
   expect(rows).toHaveLength(4);
@@ -488,7 +489,7 @@ test('a voucher with two values of a dimension gets an offsetting line for every
   expect(offsets).toHaveLength(2);
   // Each offsetting line has the sides of the line it offsets swapped, and that line's dimension value.
   const byValue = Object.fromEntries(
-    offsets.map((row) => [row.dimension1, row]),
+    offsets.map((row) => [row[DEPT], row]),
   );
   expect(Number(byValue[a].credit)).toBe(100);
   expect(Number(byValue[a].debit)).toBe(0);
@@ -498,7 +499,7 @@ test('a voucher with two values of a dimension gets an offsetting line for every
   expect(sum('debit')).toBe(sum('credit'));
   // Each value of the dimension balances by itself.
   for (const value of [a, b]) {
-    const own = rows.filter((row) => row.dimension1 === value);
+    const own = rows.filter((row) => row[DEPT] === value);
     expect(
       own.reduce((t, r) => t + Number(r.debit) - Number(r.credit), 0),
     ).toBe(0);
@@ -659,14 +660,14 @@ test('the reports filter on a project and on a dimension, and keep to the permis
   expect(byProject.status).toBe(200);
   expect(byProject.body.data.rows).toHaveLength(1);
   expect(byProject.body.data.rows[0].project).toBe(project);
-  const byDimension = await query(`dimension1=${dimension}`);
+  const byDimension = await query(`${DEPT}=${dimension}`);
   expect(byDimension.body.data.rows.length).toBeGreaterThanOrEqual(2);
   expect(
     byDimension.body.data.rows.every(
-      (row: any) => row.dimensions[0] === dimension,
+      (row: any) => row.dimensions[DEPT] === dimension,
     ),
   ).toBe(true);
-  const none = await query('dimension1=nothing');
+  const none = await query(`${DEPT}=nothing`);
   expect(none.body.data.rows).toHaveLength(0);
   const party = await call(
     w.admin,
@@ -675,7 +676,7 @@ test('the reports filter on a project and on a dimension, and keep to the permis
   expect(party.status).toBe(200);
   const trial = await call(
     w.admin,
-    `/accounting/reports/trialBalance?from=2026-05-01&to=2026-05-31&projects=${project}&dimension1=${dimension}`,
+    `/accounting/reports/trialBalance?from=2026-05-01&to=2026-05-31&projects=${project}&${DEPT}=${dimension}`,
   );
   expect(trial.status).toBe(200);
   const aging = await call(
@@ -685,7 +686,7 @@ test('the reports filter on a project and on a dimension, and keep to the permis
   expect(aging.status).toBe(200);
   const tax = await call(
     w.admin,
-    `/accounting/reports/taxStatement?kind=sales&from=2026-05-01&to=2026-05-31&dimension2=x`,
+    `/accounting/reports/taxStatement?kind=sales&from=2026-05-01&to=2026-05-31&${DEPT}=x`,
   );
   expect(tax.status).toBe(200);
   // The permission is the reports', not the dimension's.
@@ -711,7 +712,7 @@ test('a dimension cell of a line must be a record of the dimension catalog, as t
 }) => {
   const w = await world(app, testApp);
   const refused = await journal(w, '2026-05-20', [
-    ['111', 10, 0, { dimension1: 'not-a-unit' }],
+    ['111', 10, 0, { [DEPT]: 'not-a-unit' }],
     ['31', 0, 10],
   ]);
   expect(reasonOf(refused)).toBe('ACCOUNTING_DIMENSION_VALUE_UNKNOWN');
@@ -735,7 +736,7 @@ test('a dimension cell of a line must be a record of the dimension catalog, as t
                 costCenter: w.costCenter,
                 debitInAccountCurrency: 10,
                 creditInAccountCurrency: 0,
-                dimension1: 'not-a-unit',
+                [DEPT]: 'not-a-unit',
               },
             },
           ],
@@ -758,8 +759,8 @@ test('a copy of a voucher carries the dimension and the project of its head and 
     values: { name: '[e2e] Copy project' },
   });
   const made = await journal(w, '2026-05-21', [
-    ['111', 30, 0, { dimension1: a, project: project.body.data.id }],
-    ['31', 0, 30, { dimension1: a }],
+    ['111', 30, 0, { [DEPT]: a, project: project.body.data.id }],
+    ['31', 0, 30, { [DEPT]: a }],
   ]);
   expect(made.status).toBe(201);
   const copy = await call(
@@ -771,12 +772,12 @@ test('a copy of a voucher carries the dimension and the project of its head and 
   const copied = (await (await knexOf(app))('journal_entry_accounts')
     .where('document_id', copy.body.data.id)
     .orderBy('sort')) as Record<string, any>[];
-  expect(copied.map((row) => row.dimension1)).toEqual([a, a]);
+  expect(copied.map((row) => row[DEPT])).toEqual([a, a]);
   expect(copied[0].project).toBe(project.body.data.id);
   // After approval the cell may change (the journal entry is allowed by default); the ledger follows.
   const id = await approvedJournal(w, '2026-05-22', [
-    ['111', 40, 0, { dimension1: a }],
-    ['31', 0, 40, { dimension1: a }],
+    ['111', 40, 0, { [DEPT]: a }],
+    ['31', 0, 40, { [DEPT]: a }],
   ]);
   const lines = (await (await knexOf(app))('journal_entry_accounts')
     .where('document_id', id)
@@ -785,11 +786,11 @@ test('a copy of a voucher carries the dimension and the project of its head and 
     call(
       w.admin,
       `/documents/journalEntry/records/${id}`,
-      send({ lines: { accounts: [{ values: { id: lines[0].id, dimension1: value } }] } }, 'PATCH'),
+      send({ lines: { accounts: [{ values: { id: lines[0].id, [DEPT]: value } }] } }, 'PATCH'),
     );
   const changed = await edit(b);
   expect(changed.status).toBe(200);
-  expect((await ledgerOf(app, id)).map((row) => row.dimension1)).toContain(b);
+  expect((await ledgerOf(app, id)).map((row) => row[DEPT])).toContain(b);
   expect(reasonOf(await edit('not-a-unit'))).toBe(
     'ACCOUNTING_DIMENSION_VALUE_UNKNOWN',
   );
@@ -889,17 +890,17 @@ test('the values of a dimension for a voucher form: the records of its catalog, 
     values: { name: '[e2e] Kho', documentType: 'warehouse' },
   });
   expect(made.status).toBe(201);
-  const slot = Number(made.body.data.slot);
+  const fieldname = String(made.body.data.fieldname);
   const url = (extra: string) =>
-    `/accounting/dimensions/${slot}/options?forType=journalEntry${extra}`;
+    `/accounting/dimensions/${fieldname}/options?forType=journalEntry${extra}`;
   expect((await anonymous(testApp, url(''))).status).toBe(401);
   expect((await call(w.stranger, url(''))).status).toBe(403);
   const found = await call(w.admin, url('&search=kho'));
   expect(found.status).toBe(200);
   expect((found.body.data as { name: string }[]).map((row) => row.name)).toContain('[e2e] Kho chiều');
   expect((await call(w.admin, url('&search=zzzznothing'))).body.data).toEqual([]);
-  expect((await call(w.admin, `/accounting/dimensions/${slot}/options`)).status).toBe(400);
-  // By catalog (the default of a dimension and the values of a filter, before any slot exists): a source, the cost centres and the
+  expect((await call(w.admin, `/accounting/dimensions/${fieldname}/options`)).status).toBe(400);
+  // By catalog (the default of a dimension and the values of a filter, before any dimension exists): a source, the cost centres and the
   // projects; never a catalog of the books.
   const bySource = (type: string, extra = '') =>
     call(w.admin, `/accounting/dimensions/sources/${type}/options?forType=accountingDimension${extra}`);
@@ -912,9 +913,9 @@ test('the values of a dimension for a voucher form: the records of its catalog, 
   // The Filter panel of the reports: the same values by cell name, for people who may view the reports.
   const forReport = (name: string, extra = '') =>
     call(w.admin, `/accounting/reports/dimensionOptions/${name}${extra}`);
-  expect((await forReport(`dimension${slot}`, '?search=kho')).body.data).toHaveLength(1);
+  expect((await forReport(fieldname, '?search=kho')).body.data).toHaveLength(1);
   expect((await forReport('project')).status).toBe(200);
-  expect((await forReport('dimension9')).status).toBe(400);
+  expect((await forReport('nosuchdimension')).status).toBe(404);
   expect((await forReport('costCenter')).status).toBe(400);
   expect((await call(w.stranger, `/accounting/reports/dimensionOptions/project`)).status).toBe(403);
   expect((await anonymous(testApp, `/accounting/reports/dimensionOptions/project`)).status).toBe(401);
@@ -933,8 +934,8 @@ test('the values of a dimension for a voucher form: the records of its catalog, 
   expect(byId.status).toBe(200);
   expect(byId.body.data).toHaveLength(1);
   // A report still reads the filter's own values by id, and offers none to search while the dimension is off.
-  expect((await forReport(`dimension${slot}`, '?search=kho')).status).toBe(404);
+  expect((await forReport(fieldname, '?search=kho')).status).toBe(404);
   expect(
-    (await forReport(`dimension${slot}`, `?ids=${warehouse.body.data.id}`)).body.data,
+    (await forReport(fieldname, `?ids=${warehouse.body.data.id}`)).body.data,
   ).toHaveLength(1);
 });

@@ -15,7 +15,6 @@ import packageMetadata from '../../package.json' with { type: 'json' };
 
 const dimension = (slot: number, label: string, active = true) => ({
   id: `d${slot}`,
-  slot,
   fieldname: `dimension${slot}`,
   label,
   documentType: 'warehouse',

@@ -1,21 +1,36 @@
 import type { DocumentTypeDefinition } from '../documents/registry.js';
 import { assertDimensionCells } from './dimension-rules.js';
+import {
+  DIMENSION_TABLES,
+  dimensionFieldnames,
+  isDimensionFieldname,
+} from './dimension-schema.js';
 import { AccountingError } from './errors.js';
 import { postingInUse } from './posting.js';
 import { dateText } from './records.js';
 import { readSettings, repostTypesOf } from './settings.js';
 
-/** The cells B11 puts on a voucher: the five dimensions and the project. */
-const DIMENSION_CELLS = [
-  'dimension1',
-  'dimension2',
-  'dimension3',
-  'dimension4',
-  'dimension5',
-] as const;
-const CELLS = [...DIMENSION_CELLS, 'project'] as const;
+/**
+ * The cell B11 puts on every voucher that is a dimension of its own kind: the project. The cells of the accounting dimensions are
+ * not listed: each name that ends in `project` below stands for the project and for every dimension in the same place, read when an
+ * approved voucher is edited ({@link widen}), because a dimension is made while the application runs.
+ */
+const CELLS = ['project'] as const;
 const withCells = (prefix: string): string[] =>
   CELLS.map((name) => `${prefix}${name}`);
+
+/** `project` and `lines.items.project` name the cell of the project and of every dimension there. */
+const widen = (names: readonly string[]): string[] =>
+  names.flatMap((name) =>
+    name === 'project' || name.endsWith('.project')
+      ? [
+          name,
+          ...dimensionFieldnames().map(
+            (dimension) => `${name.slice(0, name.length - 'project'.length)}${dimension}`,
+          ),
+        ]
+      : [name],
+  );
 
 /**
  * What an approved voucher may still be edited in, as ERPNext's `allow_on_submit` fields say it
@@ -34,9 +49,11 @@ export function afterApprovalOf(
     readonly repost: readonly string[];
   },
 ): NonNullable<DocumentTypeDefinition['afterApproval']> {
-  return {
-    fields: config.fields,
-    ...(config.lines ? { lines: config.lines } : {}),
+  const rules: NonNullable<DocumentTypeDefinition['afterApproval']> = {
+    // Read when an approved voucher is edited, so a dimension made since is in.
+    get fields() {
+      return widen(config.fields);
+    },
     onChange: async (tx, change) => {
       // `validate_service_stop_date`: a stop date set after approval lies within the service and is not changed once set.
       for (const row of change.rows ?? []) {
@@ -69,9 +86,7 @@ export function afterApprovalOf(
       // the Repost Accounting Ledger Settings allow; the project always is. A cell that changed must name a real record.
       if (
         change.changed.some((name) =>
-          (DIMENSION_CELLS as readonly string[]).includes(
-            name.split('.').pop() ?? '',
-          ),
+          isDimensionFieldname(name.split('.').pop() ?? ''),
         )
       ) {
         const allowed = repostTypesOf((await readSettings(tx)).repostAllowedTypes);
@@ -79,10 +94,17 @@ export function afterApprovalOf(
           throw new AccountingError(
             'ACCOUNTING_REPOST_TYPE_NOT_ALLOWED',
             `A dimension of an approved ${type} cannot be changed: the Repost Accounting Ledger Settings do not allow the type.`,
-            change.changed.find((name) => name.includes('dimension')),
+            change.changed.find((name) =>
+              isDimensionFieldname(name.split('.').pop() ?? ''),
+            ),
           );
       }
-      if (change.changed.some((name) => CELLS.includes(name.split('.').pop() as never))) {
+      if (
+        change.changed.some((name) => {
+          const cell = name.split('.').pop() ?? '';
+          return cell === 'project' || isDimensionFieldname(cell);
+        })
+      ) {
         const registry = postingInUse().registryOf();
         const definition = registry.get(type);
         if (definition) {
@@ -93,7 +115,7 @@ export function afterApprovalOf(
             .executeTakeFirst<Record<string, unknown>>();
           if (head) await assertDimensionCells(tx, registry, head, '');
           for (const line of definition.lines) {
-            if (!CELLS.every((cell) => cell in line.fields)) continue;
+            if (!DIMENSION_TABLES.includes(line.collection)) continue;
             const rows = await tx.query
               .selectFrom(line.collection)
               .selectAll()
@@ -109,7 +131,8 @@ export function afterApprovalOf(
           }
         }
       }
-      if (!change.changed.some((name) => config.repost.includes(name))) return;
+      if (!change.changed.some((name) => widen(config.repost).includes(name)))
+        return;
       await postingInUse().repost(tx, {
         type,
         id: change.id,
@@ -117,6 +140,19 @@ export function afterApprovalOf(
       });
     },
   };
+  // A getter written in a conditional spread would be read once, when the type is made: define it on the object itself.
+  if (config.lines)
+    Object.defineProperty(rules, 'lines', {
+      enumerable: true,
+      get: () =>
+        Object.fromEntries(
+          Object.entries(config.lines ?? {}).map(([key, names]) => [
+            key,
+            widen(names),
+          ]),
+        ),
+    });
+  return rules;
 }
 
 /** The `allow_on_submit` fields of the sales invoice, the purchase invoice, the payment entry and the journal entry. */

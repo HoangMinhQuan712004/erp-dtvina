@@ -1,6 +1,8 @@
 import type { DatabaseConnection } from '@nocobase/db';
 import type { Knex } from 'knex';
 
+import { readFieldnames } from '../dimension-schema.js';
+
 import { numberOf } from '../posting-math.js';
 
 /**
@@ -43,6 +45,8 @@ export class ReportError extends Error {
 export interface ReportContext {
   readonly knex: Knex;
   readonly dialect: string;
+  /** The ledger columns of the accounting dimensions (the `fieldname` of each dimension, read when the context is made). */
+  readonly dimensionColumns: readonly string[];
   /**
    * The three financial statements only: the "Currency" filter (`presentation_currency`). `rate` is the multiplier of an amount in
    * the company currency, taken on the last day of the report (ERPNext `utils.py:get_currency`, `convert`); the statements apply it
@@ -56,7 +60,13 @@ export interface ReportContext {
 export async function reportContext(
   connection: DatabaseConnection,
 ): Promise<ReportContext> {
-  return { knex: await connection.client<Knex>(), dialect: connection.dialect };
+  return {
+    knex: await connection.client<Knex>(),
+    dialect: connection.dialect,
+    dimensionColumns: (await readFieldnames(connection)).map(
+      (dimension) => dimension.fieldname,
+    ),
+  };
 }
 
 /** A date column as `YYYY-MM-DD` text on both dialects (the PostgreSQL driver answers a local `Date`). */

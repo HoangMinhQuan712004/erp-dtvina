@@ -4,6 +4,12 @@ import {
 } from '../reports/finance-book-filters.js';
 import { useCallback, useMemo } from 'react';
 
+import {
+  useDimensionFilterKey,
+  writeDimensionFilters,
+  type DimensionFilters,
+} from '../reports/dimension-filters.js';
+
 import { usePageSearchParams } from '#hooks/use-page-search';
 
 import {
@@ -31,15 +37,22 @@ export function useFinancialScreen(kind: StatementKind | 'template'): {
 } {
   const [params, setParams] = usePageSearchParams();
   const search = params.toString();
+  const dimensionKey = useDimensionFilterKey();
   const filters = useMemo(
     () => readFinancialFilters(new URLSearchParams(search), kind),
-    [search, kind],
+    [search, kind, dimensionKey],
   );
   const update = useCallback(
     (patch: FinancialPatch) =>
       setParams((current) => {
         const next = new URLSearchParams(current);
         for (const [name, value] of Object.entries(patch)) {
+          if (name === 'dimensions') {
+            writeDimensionFilters(next, {
+              dimensions: value as DimensionFilters['dimensions'],
+            });
+            continue;
+          }
           if (name === 'accumulatedValues') {
             const first =
               kind === 'template' ? false : ACCUMULATED_BY_DEFAULT[kind];
@@ -66,6 +79,8 @@ export function useFinancialScreen(kind: StatementKind | 'template'): {
           ) {
             next.delete(name);
           } else {
+            // A dimension filter is a record and is written by `writeDimensionFilters` above; only scalars reach here.
+            // eslint-disable-next-line @typescript-eslint/no-base-to-string
             next.set(name, String(value));
           }
         }

@@ -50,7 +50,7 @@ export const errors = {
   ACCOUNTING_ASSET_BOOK_OPENING: 'The opening accumulated depreciation cannot exceed the depreciable amount.',
   ACCOUNTING_ASSET_BOOK_OPENING_COUNT: 'The total number of depreciations must be greater than the opening number of booked depreciations.',
   ACCOUNTING_ASSET_CAPITALIZE_FIRST: 'A composite asset must be capitalized before it is approved.',
-  ACCOUNTING_ASSET_CANCEL_MAINTENANCE: 'The asset is out of order or in maintenance. Finish the repairs and the maintenance before cancelling the card.',
+  ACCOUNTING_ASSET_CANCEL_MAINTENANCE: 'The asset has repairs that are not finished. Complete them before cancelling the card.',
   ACCOUNTING_ASSET_CANCEL_STATUS: 'The asset card cannot be cancelled in its present status.',
   ACCOUNTING_ASSET_MOVEMENT_ASSET_STATE: 'The asset is not approved, is sold, scrapped or capitalized, or is picked twice, so it cannot be moved.',
   ACCOUNTING_ASSET_MOVEMENT_TARGET_LOCATION: 'Pick the target location.',

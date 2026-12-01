@@ -828,6 +828,8 @@ export class DocumentRegistry {
   private readonly byCollection = new Map<string, DocumentType>();
   private readonly lineCollections = new Map<string, DocumentType>();
   private readonly listeners = new Set<DocumentTypeListener>();
+  /** The types as they were added, before {@link applyExtras} gave them fields; a rebuild always starts from these. */
+  private readonly declared = new Map<string, DocumentType>();
   private readonly depthOf = new Map<string, number>();
   private readonly subsystemTones = new Map<string, DocumentTone>();
   /** Fields declared `late` whose catalog has not been added yet. */
@@ -940,13 +942,15 @@ export class DocumentRegistry {
     }
     this.lateLinks = this.lateLinks.filter((item) => item.catalog !== type.key);
     this.types.set(type.key, type);
+    this.declared.set(type.key, type);
     this.byCollection.set(type.collection, type);
     for (const line of type.lines)
       this.lineCollections.set(line.collection, type);
     this.depthOf.set(type.key, depth);
     for (const listener of this.listeners) listener(type);
     return () => {
-      if (this.types.get(type.key) !== type) return;
+      if (this.declared.get(type.key) !== type) return;
+      this.declared.delete(type.key);
       this.types.delete(type.key);
       this.lateLinks = this.lateLinks.filter((link) => link.type !== type.key);
       this.byCollection.delete(type.collection);
@@ -958,6 +962,70 @@ export class DocumentRegistry {
 
   get(key: string): DocumentType | undefined {
     return this.types.get(key);
+  }
+
+  /**
+   * Gives registered types fields that exist only while the application runs (one column per accounting dimension, added to
+   * the tables as the dimension is created; .agents/rules/accounting.md, "Chiều kế toán"). `extras` is keyed by the collection of a
+   * type's head or of one of its line tables: the fields to add to it, and `options` the choices to append to a `choice` field
+   * it already has. The call replaces what an earlier call added, so a field leaves when its dimension does; a collection no
+   * type owns is ignored. Every type is rebuilt from the definition it was added with, so the result depends on `extras` alone.
+   * The authorization and audit listeners are not called again: neither reads these fields.
+   */
+  applyExtras(
+    extras: ReadonlyMap<
+      string,
+      {
+        readonly fields: Readonly<Record<string, DocumentFieldDefinition>>;
+        readonly options?: Readonly<
+          Record<string, readonly DocumentFieldOption[]>
+        >;
+      }
+    >,
+  ): void {
+    const changed = new Set<string>();
+    for (const type of this.declared.values()) {
+      const head = extras.get(type.collection);
+      const lines = type.lines.map((line) => extras.get(line.collection));
+      const had = this.types.get(type.key) !== type;
+      if (!head && !lines.some(Boolean) && !had) continue;
+      if (!head && !lines.some(Boolean)) {
+        this.swap(type.key, type);
+        changed.add(type.key);
+        continue;
+      }
+      const widen = (
+        fields: Readonly<Record<string, DocumentFieldDefinition>>,
+        extra: (typeof head) | undefined,
+      ): Record<string, DocumentFieldDefinition> => {
+        const next: Record<string, DocumentFieldDefinition> = { ...fields };
+        for (const [name, options] of Object.entries(extra?.options ?? {})) {
+          const field = next[name];
+          if (field?.type === 'choice')
+            next[name] = {
+              ...field,
+              options: [...(field.options ?? []), ...options],
+            };
+        }
+        return { ...next, ...(extra?.fields ?? {}) };
+      };
+      const rebuilt = defineDocumentType({
+        ...type,
+        fields: widen(type.fields, head),
+        lines: type.lines.map((line, index) => ({
+          ...line,
+          fields: widen(line.fields, lines[index]),
+        })),
+      });
+      this.swap(type.key, rebuilt);
+      changed.add(type.key);
+    }
+  }
+
+  private swap(key: string, type: DocumentType): void {
+    this.types.set(key, type);
+    this.byCollection.set(type.collection, type);
+    for (const line of type.lines) this.lineCollections.set(line.collection, type);
   }
 
   /** The `late` links whose catalog is still not registered, `<type>.<field> → <catalog>`; empty once everything is. */

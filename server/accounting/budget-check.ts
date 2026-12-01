@@ -18,6 +18,7 @@ import {
   type BudgetAction,
   type BudgetAgainst,
 } from './budget-types.js';
+import { isDimensionFieldname } from './dimension-schema.js';
 import { AccountingError } from './errors.js';
 import { numberOf, precisionOf, roundTo } from './posting-math.js';
 import {
@@ -43,17 +44,13 @@ export type BudgetExcess =
   | 'cumulativeAnnual'
   | 'cumulativeMonthly';
 
-const snake = (name: string): string =>
-  name.replace(/[A-Z]/gu, (letter) => `_${letter.toLowerCase()}`);
-
 const columnOf = (against: BudgetAgainst): string => against;
 
 /** The value of a ledger line at a dimension of a budget (`build_item_keys`, budget_controller.py:134). */
 function lineValue(line: LedgerLine, against: BudgetAgainst): string | null {
   if (against === 'costCenter') return line.costCenter ?? null;
   if (against === 'project') return line.project ?? null;
-  const slot = Number(against.slice('dimension'.length));
-  return line.dimensions[slot - 1] ?? null;
+  return line.dimensions[against] ?? null;
 }
 
 interface Budget {
@@ -73,7 +70,7 @@ const actionOf = (value: unknown): BudgetAction | null =>
 
 function budgetOf(row: Row): Budget | undefined {
   const against = text(row.budgetAgainst) as BudgetAgainst | null;
-  if (!against || !(BUDGET_AGAINST as readonly string[]).includes(against))
+  if (!against || !(BUDGET_AGAINST as readonly string[]).includes(against) && !isDimensionFieldname(against))
     return undefined;
   const value = text(row[against]);
   const account = text(row.account);
@@ -103,23 +100,8 @@ async function budgetsOf(
   const found: Budget[] = [];
   for (let at = 0; at < accounts.length; at += IN_BATCH) {
     const rows = (await knex(BUDGETS)
-      .select(
-        'id',
-        'number',
-        'budget_against',
-        'cost_center',
-        'project',
-        'dimension1',
-        'dimension2',
-        'dimension3',
-        'dimension4',
-        'dimension5',
-        'account',
-        'budget_amount',
-        'applicable_on_booking_actual_expenses',
-        'applicable_on_cumulative_expense',
-        ...Object.values(ACTION_FIELDS).map((column) => snake(column)),
-      )
+      // Every column: the value of a dimension is in the column of its `fieldname`, made while the application runs.
+      .select('*')
       .whereIn('account', accounts.slice(at, at + IN_BATCH))
       .where('status', 'approved')
       .where('budget_start_date', '<=', day)

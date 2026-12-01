@@ -42,7 +42,23 @@ const description = {
 const api = vi.fn(({ path }: ApiCall) => {
   if (path === 'authorization/permissions')
     return { data: { unrestricted: true, permissions: [] } };
-  if (path === 'accounting/dimensions/1/options')
+  if (path === 'accounting/dimensions')
+    return {
+      data: {
+        enabled: true,
+        dimensions: [
+          {
+            id: 'd1',
+            fieldname: 'dimension1',
+            label: 'Department',
+            documentType: 'uom',
+            active: true,
+            defaults: null,
+          },
+        ],
+      },
+    };
+  if (path === 'accounting/dimensions/dimension1/options')
     return {
       data: [{ id: 'u1', code: 'DVT1', name: 'Giờ', active: true }],
     };

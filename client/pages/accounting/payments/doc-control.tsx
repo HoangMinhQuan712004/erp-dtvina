@@ -20,6 +20,7 @@ import { MoneyInput } from '../../catalogs/money-input.js';
 import { catalogModule } from '../../catalogs/modules.js';
 import { useCatalogNoun } from '../../catalogs/noun.js';
 import { DimensionPicker } from '../dimensions/dimension-picker.js';
+import { useDimensions } from '../dimensions/use-dimensions.js';
 import { PAYMENT_TYPE } from './kinds.js';
 
 /**
@@ -80,13 +81,13 @@ export function DocControl({
 }: DocControlProps): ReactElement {
   const { t } = useTranslation();
   const noun = useCatalogNoun();
+  const { isCell } = useDimensions();
   const name = line ? `${line}.${field.name}` : field.name;
-  // A dimension cell: the values come from the catalog the dimension in that slot names (`accounting/dimensions/:slot/options`).
-  const dimension = /^dimension([1-5])$/u.exec(field.name);
-  if (dimension)
+  // A dimension cell: the values come from the catalog the dimension names (`accounting/dimensions/:fieldname/options`).
+  if (isCell(field.name))
     return (
       <DimensionPicker
-        slot={Number(dimension[1])}
+        fieldname={field.name}
         label={label}
         voucherType={docType}
         id={id}

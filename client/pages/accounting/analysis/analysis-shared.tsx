@@ -35,9 +35,9 @@ export function useDimensionChoices(): readonly DimensionChoice[] {
         source: 'accounting/reports/dimensionOptions/project',
       },
       ...active.map((item) => ({
-        value: `dimension${item.slot}`,
+        value: item.fieldname,
         label: item.label,
-        source: `accounting/reports/dimensionOptions/dimension${item.slot}`,
+        source: `accounting/reports/dimensionOptions/${item.fieldname}`,
       })),
     ],
     [t, active],

@@ -8,11 +8,11 @@ import {
 
 /**
  * The cell of an accounting dimension: a picker of the records of the catalog the dimension names. The list comes from
- * `GET /api/accounting/dimensions/:slot/options` (a voucher form's own route: the caller needs view on the voucher type, not on
+ * `GET /api/accounting/dimensions/:fieldname/options` (a voucher form's own route: the caller needs view on the voucher type, not on
  * the catalog the values come from, as every other picker of a form).
  */
 export function DimensionPicker({
-  slot,
+  fieldname,
   label,
   noun,
   voucherType,
@@ -27,7 +27,8 @@ export function DimensionPicker({
   bare,
   emptyText,
 }: {
-  readonly slot: number;
+  /** The dimension's `fieldname`: the cell of the voucher. */
+  readonly fieldname: string;
   /** The dimension's name ("Phòng ban"), which is also the field's name. */
   readonly label: string;
   /** What the empty cell asks for ("Chọn Phòng ban"): the name without the row number the accessible label may carry. */
@@ -50,7 +51,7 @@ export function DimensionPicker({
     <CatalogPicker
       label={label}
       noun={noun ?? label}
-      source={`accounting/dimensions/${slot}/options`}
+      source={`accounting/dimensions/${fieldname}/options`}
       query={{ forType: voucherType }}
       value={value || null}
       selected={selected}

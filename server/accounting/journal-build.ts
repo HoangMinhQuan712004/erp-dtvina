@@ -1,5 +1,6 @@
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 
+import { dimensionFieldnames } from './dimension-schema.js';
 import { docKey } from '../documents/registry.js';
 import type { DocumentRules } from '../documents/rules.js';
 import { companyToday } from './company-today.js';
@@ -202,11 +203,12 @@ export function reversalInput(
       account: row.account,
       costCenter: text(row.costCenter),
       project: text(row.project),
-      dimension1: text(row.dimension1),
-      dimension2: text(row.dimension2),
-      dimension3: text(row.dimension3),
-      dimension4: text(row.dimension4),
-      dimension5: text(row.dimension5),
+      // The cell of every accounting dimension the row has.
+      ...Object.fromEntries(
+        dimensionFieldnames()
+          .filter((name) => name in row)
+          .map((name) => [name, text(row[name])]),
+      ),
       partyType: text(row.partyType),
       party: text(row.party),
       // Nợ and Có swapped, in both currencies (the two pairs; the others are derived again).

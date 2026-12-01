@@ -134,7 +134,7 @@ export function world(
 }
 
 export interface Cells {
-  dimension1?: string;
+  [dimension: string]: string | undefined;
   project?: string;
   costCenter?: string;
 }

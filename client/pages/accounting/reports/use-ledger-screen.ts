@@ -1,4 +1,8 @@
-import { DIMENSION_FILTER_NAMES } from './dimension-filters.js';
+import {
+  useDimensionFilterKey,
+  writeDimensionFilters,
+  type DimensionFilters,
+} from './dimension-filters.js';
 import { FINANCE_BOOK_NAMES, writeFinanceBook } from './finance-book-filters.js';
 import { useCallback, useMemo, useState } from 'react';
 
@@ -27,7 +31,7 @@ const LISTS = [
   'accounts',
   'parties',
   'costCenters',
-  ...DIMENSION_FILTER_NAMES,
+  'projects',
 ] as const;
 
 /**
@@ -37,10 +41,11 @@ const LISTS = [
 export function useLedgerScreen(kind: LedgerScreenKind) {
   const [params, setParams] = usePageSearchParams();
   const search = params.toString();
+  const dimensionKey = useDimensionFilterKey();
   // Today's date is read once per URL, so a report left open overnight does not change under the person's hands.
   const filters = useMemo(
     () => readLedgerFilters(new URLSearchParams(search), kind),
-    [search, kind],
+    [search, kind, dimensionKey],
   );
   const query = useMemo(() => ledgerQuery(filters, kind), [filters, kind]);
   // The sort is the person's view of the lines, on the URL with the filters; the server sorts and pages it by keyset.
@@ -74,6 +79,12 @@ export function useLedgerScreen(kind: LedgerScreenKind) {
         const next = new URLSearchParams(current);
         backToFirstPage(next);
         for (const [name, value] of Object.entries(patch)) {
+          if (name === 'dimensions') {
+            writeDimensionFilters(next, {
+              dimensions: value as DimensionFilters['dimensions'],
+            });
+            continue;
+          }
           if (name === 'from' || name === 'to') {
             if (typeof value === 'string' && value) next.set(name, value);
             else next.delete(name);

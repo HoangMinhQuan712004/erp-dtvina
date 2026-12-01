@@ -1,6 +1,7 @@
 import type { DocumentTypeDescription } from '#components/document-list';
 
 import type { LineRules } from '../../catalogs/conditions.js';
+import { knownDimensionFieldnames } from '../dimensions/use-dimensions.js';
 import { isBlankLine, type LineDraft } from '../../catalogs/form-model.js';
 import type { LinesSpec, Values } from '../../catalogs/lines-editor.js';
 
@@ -33,21 +34,17 @@ export interface Head {
   /** The group of the suppliers the tool makes; asked only when it makes them. */
   readonly supplierGroup: string;
   /**
-   * The project and the dimensions of every invoice (`dimension1`..`dimension5`, `project`): what a row names none of takes the
+   * The project and the dimensions of every invoice (`project` and the `fieldname` of each dimension): what a row names none of takes the
    * tool's (`get_invoice_dict`). Empty when the company has none in use.
    */
   readonly extra?: Readonly<Record<string, string>>;
 }
 
-/** The cells of a dimension or project, in the tool's head and in a row. */
-export const EXTRA_CELLS = [
-  'dimension1',
-  'dimension2',
-  'dimension3',
-  'dimension4',
-  'dimension5',
+/** The cells of a dimension or project, in the tool's head and in a row: the project and the dimensions in use. */
+export const extraCells = (): readonly string[] => [
+  ...knownDimensionFieldnames(),
   'project',
-] as const;
+];
 
 export const partyCatalog = (type: InvoiceType): 'customer' | 'supplier' =>
   type === 'sales' ? 'customer' : 'supplier';
@@ -338,11 +335,8 @@ export interface OpeningBody {
   readonly costCenter?: string;
   readonly supplierGroup?: string;
   readonly project?: string;
-  readonly dimension1?: string;
-  readonly dimension2?: string;
-  readonly dimension3?: string;
-  readonly dimension4?: string;
-  readonly dimension5?: string;
+  /** By the `fieldname` of the dimension. */
+  readonly dimensions?: Readonly<Record<string, string>>;
   readonly invoices: readonly Record<string, unknown>[];
 }
 
@@ -351,6 +345,24 @@ const given = (value: string | undefined): string | undefined => {
   const cell = text(value);
   return cell || undefined;
 };
+
+/** The project and the dimension values a cell source holds, the way the request carries them (`project`, `dimensions` by fieldname). */
+function extrasOf(read: (name: string) => string | undefined): {
+  project?: string;
+  dimensions?: Record<string, string>;
+} {
+  const project = given(read('project'));
+  const dimensions = Object.fromEntries(
+    knownDimensionFieldnames().flatMap((name) => {
+      const value = given(read(name));
+      return value ? [[name, value] as const] : [];
+    }),
+  );
+  return {
+    ...(project ? { project } : {}),
+    ...(Object.keys(dimensions).length ? { dimensions } : {}),
+  };
+}
 
 /** The request of `POST /accounting/openingInvoices`; a row nothing was typed in is not sent. */
 export function bodyOf(head: Head, rows: readonly LineDraft[]): OpeningBody {
@@ -362,12 +374,7 @@ export function bodyOf(head: Head, rows: readonly LineDraft[]): OpeningBody {
     ...(head.createMissingParty && purchase && given(head.supplierGroup)
       ? { supplierGroup: head.supplierGroup }
       : {}),
-    ...Object.fromEntries(
-      EXTRA_CELLS.flatMap((name) => {
-        const value = given(head.extra?.[name]);
-        return value ? [[name, value] as const] : [];
-      }),
-    ),
+    ...extrasOf((name) => head.extra?.[name]),
     invoices: rows.map((row) => {
       const v = row.values;
       const amount = amountOf(v.outstandingAmount);
@@ -397,12 +404,7 @@ export function bodyOf(head: Head, rows: readonly LineDraft[]): OpeningBody {
         ...(purchase && given(v.supplierInvoiceDate)
           ? { supplierInvoiceDate: given(v.supplierInvoiceDate) }
           : {}),
-        ...Object.fromEntries(
-          EXTRA_CELLS.flatMap((name) => {
-            const value = given(v[name]);
-            return value ? [[name, value] as const] : [];
-          }),
-        ),
+        ...extrasOf((name) => v[name]),
       };
     }),
   };

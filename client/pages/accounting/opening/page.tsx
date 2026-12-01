@@ -772,7 +772,7 @@ export function OpeningInvoicesPage(): ReactElement {
         </DocField>
         {[
           ...dimensions.map((item) => ({
-            name: `dimension${item.slot}`,
+            name: item.fieldname,
             label: item.label,
           })),
           { name: 'project', label: t('accounting.dimension.fields.project') },

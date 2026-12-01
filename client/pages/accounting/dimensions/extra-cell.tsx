@@ -6,7 +6,7 @@ import { DimensionPicker } from './dimension-picker.js';
 
 /**
  * A dimension or project cell for a screen that holds its values by hand, outside the document form (the opening invoices tool):
- * a dimension is the picker of its slot, the project a picker of the project catalog. Both list through the voucher type the tool
+ * a dimension is the picker of its values, the project a picker of the project catalog. Both list through the voucher type the tool
  * makes (`salesInvoice`, `purchaseInvoice`), so the caller needs only the right to view that.
  */
 export function ExtraCell({
@@ -20,7 +20,7 @@ export function ExtraCell({
   invalid,
   id,
 }: {
-  /** `dimension1` to `dimension5`, or `project`. */
+  /** The `fieldname` of a dimension, or `project`. */
   readonly name: string;
   readonly label: string;
   /** The placeholder's noun when `label` carries a row number ("Dự án 1"): "Chọn dự án", never "Chọn dự án 1". */
@@ -32,11 +32,10 @@ export function ExtraCell({
   readonly invalid?: boolean;
   readonly id: string;
 }): ReactElement {
-  const slot = /^dimension([1-5])$/u.exec(name);
-  if (slot)
+  if (name !== 'project')
     return (
       <DimensionPicker
-        slot={Number(slot[1])}
+        fieldname={name}
         label={label}
         noun={noun}
         voucherType={voucherType}

@@ -110,12 +110,8 @@ export const CARRIED_HEAD = [
 export const CARRIED_LINE = [
   'accountCurrency',
   'exchangeRate',
-  // B11: the dimension cells are drawn by the dimension components from the company's settings, not by the line places.
-  'dimension1',
-  'dimension2',
-  'dimension3',
-  'dimension4',
-  'dimension5',
+  // B11: the dimension cells (one per dimension, named by its `fieldname`) are drawn by the dimension components from the company's
+  // settings, not by the line places.
   'project',
 ] as const;
 

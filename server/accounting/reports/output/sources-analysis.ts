@@ -1,3 +1,7 @@
+import type { DatabaseConnection } from '@nocobase/db';
+
+import type { DocumentRegistry } from '../../../documents/registry.js';
+import { dimensionRecords } from '../../financial/presentation.js';
 import {
   dayBook,
   invalidEntries,
@@ -355,9 +359,15 @@ export async function profitabilitySource(
 export async function dimensionBalanceSource(
   deps: AnalysisDeps,
   filters: DimensionBalanceFilters,
+  connection: DatabaseConnection,
+  registry: DocumentRegistry,
 ): Promise<OutSource> {
   const { ctx, t } = deps;
-  const result = await dimensionBalance(ctx, filters);
+  const result = await dimensionBalance(
+    ctx,
+    filters,
+    await dimensionRecords(ctx, connection, registry, filters.dimension),
+  );
   return {
     title: t('accountingReports.reports.dimensionBalance'),
     tree: true,

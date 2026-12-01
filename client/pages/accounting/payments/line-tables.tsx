@@ -232,7 +232,7 @@ export function DeductionsTable(props: TableProps): ReactElement {
           ? (row, index) => (
               <>
                 {dimensions.map((item) =>
-                  detail(row, index, `dimension${item.slot}`, item.label),
+                  detail(row, index, item.fieldname, item.label),
                 )}
                 {dimensionsOn
                   ? detail(
@@ -357,7 +357,7 @@ export function TaxesTable(props: TableProps): ReactElement {
         {typed('rowId')}
         {typed('description')}
         {typed('costCenter')}
-        {dimensions.map((item) => typed(`dimension${item.slot}`))}
+        {dimensions.map((item) => typed(item.fieldname))}
         {dimensionsOn ? typed('project') : null}
         {included ? (
           <DocSwitchField

@@ -60,11 +60,6 @@ export const budget = {
     budgetAgainst: {
       costCenter: 'Bộ phận',
       project: 'Dự án',
-      dimension1: 'Chiều kế toán 1',
-      dimension2: 'Chiều kế toán 2',
-      dimension3: 'Chiều kế toán 3',
-      dimension4: 'Chiều kế toán 4',
-      dimension5: 'Chiều kế toán 5',
     },
     distributionFrequency: {
       monthly: 'Hằng tháng',

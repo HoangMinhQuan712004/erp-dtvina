@@ -24,6 +24,8 @@ import {
  * it says now; the ledger matches the first posting, keeps the dimension and the project, a closed period refuses, a row a dead
  * process left running is taken again, and two processes never repost one voucher twice.
  */
+/** The column of the dimension `[e2e] Repost Department`. */
+const DEPT = 'e2erepostdepartment';
 type Row = Record<string, any>;
 const SHAPE = (rows: Row[]) =>
   rows.map((row) => ({
@@ -31,7 +33,7 @@ const SHAPE = (rows: Row[]) =>
     debit: Number(row.debit),
     credit: Number(row.credit),
     cost_center: row.cost_center,
-    dimension1: row.dimension1,
+    dimension: row.e2erepostdepartment,
     project: row.project,
   }));
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -91,19 +93,20 @@ test('a voucher is made again: the ledger is what the first posting wrote, with 
 }) => {
   const w = await world(app, testApp);
   const a = await unit(w, '[e2e] Repost dimension');
-  await create(w, 'accountingDimension', {
+  const made0 = await create(w, 'accountingDimension', {
     values: { name: '[e2e] Repost Department', documentType: 'uom' },
   });
+  expect(made0.body.data.fieldname).toBe(DEPT);
   const project = await create(w, 'project', {
     values: { name: '[e2e] Repost project' },
   });
   const id = await approvedJournal(w, '2026-06-10', [
-    ['111', 700, 0, { dimension1: a, project: project.body.data.id }],
-    ['31', 0, 700, { dimension1: a }],
+    ['111', 700, 0, { [DEPT]: a, project: project.body.data.id }],
+    ['31', 0, 700, { [DEPT]: a }],
   ]);
   const first = SHAPE(await ledgerOf(app, id));
   expect(first).toHaveLength(2);
-  expect(first[0].dimension1).toBe(a);
+  expect(first[0].dimension).toBe(a);
   expect(first[0].project).toBe(project.body.data.id);
   // The ledger is damaged (a line is gone), as after a change of setup.
   await (await knexOf(app))('gl_entries')

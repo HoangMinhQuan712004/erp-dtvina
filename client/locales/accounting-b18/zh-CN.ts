@@ -60,11 +60,6 @@ export const budget = {
     budgetAgainst: {
       costCenter: '成本中心',
       project: '项目',
-      dimension1: '会计维度 1',
-      dimension2: '会计维度 2',
-      dimension3: '会计维度 3',
-      dimension4: '会计维度 4',
-      dimension5: '会计维度 5',
     },
     distributionFrequency: {
       monthly: '每月',

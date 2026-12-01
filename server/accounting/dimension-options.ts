@@ -50,18 +50,18 @@ async function valuesOf(
 }
 
 /**
- * The values of one dimension (`dimension<slot>` of a voucher): the records of its catalog. `undefined` when no dimension holds the
- * slot or the dimension is off and no ids were asked for (a disabled dimension has no cell on a form, `get_accounting_dimensions`
+ * The values of one dimension (the cell `fieldname` of a voucher): the records of its catalog. `undefined` when no dimension has
+ * that `fieldname` or the dimension is off and no ids were asked for (a disabled dimension has no cell on a form, `get_accounting_dimensions`
  * leaves it out).
  */
 export async function dimensionOptions(
   connection: DatabaseConnection,
   registry: DocumentRegistry,
-  slot: number,
+  fieldname: string,
   input: Input,
 ): Promise<DimensionOption[] | undefined> {
   const dimension = (await readDimensions(connection)).find(
-    (entry) => entry.slot === slot,
+    (entry) => entry.fieldname === fieldname,
   );
   const target = dimension ? registry.get(dimension.documentType) : undefined;
   if (!dimension || !target) return undefined;

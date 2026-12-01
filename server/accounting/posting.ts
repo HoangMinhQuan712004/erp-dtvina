@@ -51,7 +51,6 @@ import {
   type Round,
 } from './posting-math.js';
 import {
-  DIMENSION_COLUMNS,
   NO_GUARDS,
   type DocumentAccountingDefinition,
   type GuardContext,
@@ -1636,9 +1635,8 @@ export class PostingService implements PostingGate {
         remarks,
         voucher_detail_no: line.voucherDetailNo,
       };
-      DIMENSION_COLUMNS.forEach((column, index) => {
-        row[column] = line.dimensions[index] ?? null;
-      });
+      for (const [column, value] of Object.entries(line.dimensions))
+        row[column] = value ?? null;
       rows.push(row);
     }
     return rows;
@@ -2296,9 +2294,7 @@ function normalize(
     party: line.party ?? null,
     costCenter: line.costCenter ?? null,
     project: line.project ?? null,
-    dimensions: DIMENSION_COLUMNS.map(
-      (_, index) => line.dimensions?.[index] ?? null,
-    ),
+    dimensions: { ...(line.dimensions ?? {}) },
     against: null,
     againstVoucherType: line.againstVoucherType ?? null,
     againstVoucher: line.againstVoucher ?? null,
@@ -2342,7 +2338,9 @@ function mergeSimilar(
       line.financeBook,
       line.advanceVoucherType,
       line.advanceVoucherNo,
-      ...line.dimensions,
+      ...Object.entries(line.dimensions)
+        .sort(([a], [b]) => (a < b ? -1 : 1))
+        .map(([name, value]) => `${name}=${value ?? ''}`),
     ]);
   for (const line of lines) {
     if (line.skipMerge) {

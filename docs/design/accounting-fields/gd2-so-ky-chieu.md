@@ -534,6 +534,8 @@ Danh sách đầy đủ tại `hooks.py:621-676` (53 mục). Doctype nào có "I
 
 **Erp2 phải làm bằng migration** (không tạo cột lúc chạy: [database.md](../../../.agents/rules/database.md), "A migration is immutable history", AGENTS.md mục Database):
 
+> **Đã đổi 2026-12-01 (chieu, G5):** năm khe cố định `dimension1..5` và `slot` không còn. Mỗi chiều có `fieldname` riêng (tên bỏ dấu, chữ thường) và cột cùng tên được THÊM vào 16 bảng lúc tạo chiều, GỠ lúc xoá, như ERPNext; migration `202612010400`. Các đoạn dưới nói về năm khe là lịch sử thiết kế; luật hiện hành ở `.agents/rules/accounting.md` (B11, mục 1) và `.agents/rules/database.md` (Runtime columns).
+
 1. **Năm khe cố định.** Sổ cái và sổ công nợ đã có `dimension1` đến `dimension5` và `project` ([migration 202611281000](../../../database/main/migrations/202611281000_accounting_ledger.ts)).
    Một **bảng danh mục chiều** `accountingDimensions` (phụ lục B11) ghi mỗi chiều đang dùng với `slot` (1 đến 5), `label` (Tên chiều), `documentType` (danh mục tham chiếu: khoá danh mục đã khai ở [khai-bao.md](khai-bao.md)),
    `disabled`. Khai một chiều chỉ **gán một khe còn trống**; tối đa 5 chiều tuỳ chọn (cộng Bộ phận và Dự án). Không có ALTER TABLE lúc chạy.

@@ -1,4 +1,4 @@
-import { DIMENSION_COLUMNS } from '../posting-types.js';
+import { isDimensionFieldname } from '../dimension-schema.js';
 import type { Knex } from 'knex';
 import {
   GL,
@@ -32,9 +32,10 @@ import { companyToday } from '../company-today.js';
  * docs/design/accounting-fields/gd2-bao-cao.md 9.2, 9.3, 9.4 and 9.6). R16 is a seeded template of the report engine
  * (`gross-net-template.ts`), not code here.
  */
-const ONE_DIMENSION = ['costCenter', 'project', ...DIMENSION_COLUMNS] as const;
-export type DimensionKey = (typeof ONE_DIMENSION)[number];
-export const DIMENSION_KEYS: readonly DimensionKey[] = ONE_DIMENSION;
+/** `costCenter`, `project`, or the `fieldname` of an accounting dimension. */
+export type DimensionKey = string;
+export const isDimensionKey = (name: string): boolean =>
+  name === 'costCenter' || name === 'project' || isDimensionFieldname(name);
 
 /** The ledger column of a dimension. */
 const columnOf = (dimension: DimensionKey): string =>
@@ -132,6 +133,11 @@ export interface DimensionBalance {
 export async function dimensionBalance(
   ctx: ReportContext,
   filters: DimensionBalanceFilters,
+  /**
+   * The records of the dimension's catalog, one column each (`get_dimensions`), read by the caller that knows the document types;
+   * without them the columns are the values the ledger holds.
+   */
+  records?: readonly { id: string; name: string }[],
 ): Promise<DimensionBalance> {
   const range = await yearOf(ctx, filters.fiscalYear, filters.from, filters.to);
   const column = columnOf(filters.dimension);
@@ -154,8 +160,12 @@ export async function dimensionBalance(
     ),
   );
   const lines = await rowsOf(query);
-  const valueKeys = [...new Set(lines.map((line) => str(line.dim)))].sort();
-  const labels = await labelsOf(ctx, filters.dimension, valueKeys);
+  const valueKeys = records
+    ? records.map((record) => record.id)
+    : [...new Set(lines.map((line) => str(line.dim)))].sort();
+  const labels = records
+    ? new Map(records.map((record) => [record.id, record.name]))
+    : await labelsOf(ctx, filters.dimension, valueKeys);
   const chart = await loadAccounts(ctx);
   const byId = new Map(chart.map((node) => [node.id, node]));
   const own = new Map<string, Map<string, number>>();

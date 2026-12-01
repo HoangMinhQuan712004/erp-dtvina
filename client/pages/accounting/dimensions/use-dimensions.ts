@@ -5,8 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 /** One dimension as `GET /api/accounting/dimensions` gives it. */
 export interface DimensionDefinition {
   readonly id: string;
-  /** 1 to 5: a voucher cell is `dimension<slot>`. */
-  readonly slot: number;
+  /** The cell of a voucher and the column of the ledger; the server names it from the label when the dimension is made. */
   readonly fieldname: string;
   readonly label: string;
   readonly documentType: string;
@@ -25,6 +24,12 @@ export interface DimensionsView {
 
 const NONE: DimensionsView = { enabled: false, dimensions: [] };
 
+/** The `fieldname` of every dimension the last read named (on or off): `isDimensionCell` reads it outside a component. */
+let known: ReadonlySet<string> = new Set();
+
+/** The `fieldname` of every dimension the last read named: the names of the report filters the URL may carry. */
+export const knownDimensionFieldnames = (): readonly string[] => [...known];
+
 /** One read for every form open in the page; a form does not wait on it (the cells appear when it arrives). */
 let cache: { readonly at: number; readonly view: Promise<DimensionsView> } | undefined;
 const FRESH_MS = 20_000;
@@ -36,9 +41,11 @@ const FRESH_MS = 20_000;
  */
 export function useDimensions(): {
   readonly enabled: boolean;
-  /** Dimensions that are active, by slot; empty when the company has the feature off. */
+  /** Dimensions that are active, in the order they were made; empty when the company has the feature off. */
   readonly active: readonly DimensionDefinition[];
   readonly ready: boolean;
+  /** Whether a field name is the cell of a dimension (on or off). */
+  readonly isCell: (name: string) => boolean;
 } {
   const api = useApiClient();
   const { i18n } = useTranslation();
@@ -54,13 +61,14 @@ export function useDimensions(): {
           .catch(() => NONE),
       };
     void cache.view.then((next) => {
+      known = new Set((next.dimensions ?? []).map((item) => item.fieldname));
       // A dimension is called by its own name wherever its cell is named: the cell's title is rewritten to the label (ERPNext
       // titles the field of a voucher by the dimension's label).
       for (const item of next.dimensions ?? [])
         i18n.addResource(
           i18n.language,
           (i18n.options.defaultNS as string | undefined) ?? 'translation',
-          `accounting.dimension.fields.dimension${item.slot}`,
+          `accounting.dimension.fields.cell.${item.fieldname}`,
           item.label,
         );
       if (live) setView(next);
@@ -76,19 +84,21 @@ export function useDimensions(): {
       ? (current.dimensions ?? []).filter((item) => item.active)
       : [],
     ready: view !== undefined,
+    isCell: (name) =>
+      (current.dimensions ?? []).some((item) => item.fieldname === name),
   };
 }
 
-/** The cell names of a voucher for the dimensions in use: `dimension1`.. */
-export const dimensionCell = (slot: number): string => `dimension${slot}`;
-
-/** Whether a field name is a dimension cell. */
-export const isDimensionCell = (name: string): boolean =>
-  /^dimension[1-5]$/u.test(name);
+/**
+ * Whether a field name is the cell of a dimension, by the last read of the dimensions (any component that draws a dimension has
+ * called {@link useDimensions}, so the read has arrived or is on its way; before it, nothing is a dimension).
+ */
+export const isDimensionCell = (name: string): boolean => known.has(name);
 
 /** Drops the cache; the test and the settings screen call it after a change. */
 export function resetDimensionsCache(): void {
   cache = undefined;
+  known = new Set();
 }
 
 /**
@@ -110,7 +120,7 @@ export function useDimensionDefaults(options: {
     if (doneRef.current || !ready || !isNew) return;
     doneRef.current = true;
     for (const item of active) {
-      const name = `dimension${item.slot}`;
+      const name = item.fieldname;
       const value = item.defaults?.defaultDimension;
       if (value && hasCell(name) && !values[name]) set(name, value);
     }

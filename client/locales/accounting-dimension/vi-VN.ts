@@ -13,10 +13,10 @@ export const errors = {
     'Giá trị mặc định không phải một bản ghi của danh mục của chiều.',
   ACCOUNTING_DIMENSION_OFFSETTING_ACCOUNT_REQUIRED:
     'Chọn tài khoản đối ứng để tự ghi bút toán cân bằng.',
-  ACCOUNTING_DIMENSION_NO_FREE_SLOT:
-    'Năm chỗ của chiều kế toán đã dùng hết, kể cả chiều đã tắt: chiều giữ chỗ của nó cho các bút toán đã ghi.',
-  ACCOUNTING_DIMENSION_SLOT_LOCKED:
-    'Chỗ của chiều do hệ thống cấp và không đổi được.',
+  ACCOUNTING_DIMENSION_FIELDNAME_LOCKED:
+    'Tên cột của chiều được đặt từ tên chiều lúc tạo và không đổi được.',
+  ACCOUNTING_DIMENSION_FIELDNAME_CONFLICT:
+    'Tên này không dùng làm chiều được: không có chữ cái để đặt tên cột, hoặc một chiều khác hay một cột của chứng từ đã dùng tên đó.',
   ACCOUNTING_DIMENSION_IN_USE:
     'Chiều này đã có bút toán trong sổ cái. Hãy tắt nó thay vì xoá.',
   ACCOUNTING_DIMENSION_FORBIDDEN: 'Bạn không được sửa chiều kế toán.',
@@ -64,7 +64,6 @@ export const catalogFields = {
   expectedStartDate: 'Ngày bắt đầu dự kiến',
   expectedEndDate: 'Ngày kết thúc dự kiến',
   notes: 'Ghi chú',
-  slot: 'Chỗ',
   accountingDimension: 'Chiều',
   fieldname: 'Trường',
   allowOrRestrict: 'Cho phép hay hạn chế',
@@ -107,11 +106,6 @@ export const dimension = {
     fromHead: 'Theo phần đầu',
   },
   fields: {
-    dimension1: 'Chiều 1',
-    dimension2: 'Chiều 2',
-    dimension3: 'Chiều 3',
-    dimension4: 'Chiều 4',
-    dimension5: 'Chiều 5',
     project: 'Dự án',
   },
 };
@@ -153,7 +147,7 @@ export const catalogScreens = {
   accountingDimension: {
     title: 'Chiều kế toán',
     description:
-      'Một chiều ngoài tài khoản và trung tâm chi phí (phòng ban, khu vực, kênh bán…) ghi trên chứng từ và lọc được báo cáo. Có tối đa 5 chiều.',
+      'Một chiều ngoài tài khoản và trung tâm chi phí (phòng ban, khu vực, kênh bán…) ghi trên chứng từ và lọc được báo cáo. Mỗi chiều có cột riêng trên mọi chứng từ, không giới hạn số chiều.',
     new: 'Thêm chiều',
     newTitle: 'Chiều kế toán mới',
     emptyTitle: 'Chưa có chiều kế toán',

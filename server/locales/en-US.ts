@@ -489,7 +489,6 @@ const enUS = {
       sold: 'Sold',
       scrapped: 'Scrapped',
       outOfOrder: 'Out of order',
-      inMaintenance: 'In maintenance',
       capitalized: 'Capitalized',
       workInProgress: 'Work in progress',
     },

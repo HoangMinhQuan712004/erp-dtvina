@@ -23,7 +23,6 @@ import type {
   DocumentType,
 } from '../../server/documents/registry.js';
 import { createProcessPaymentReconciliationType } from '../../server/accounting/auto-reconcile.js';
-import { createAssetMaintenanceLogType } from '../../server/accounting/maintenance-types.js';
 import { createBankTransactionType } from '../../server/accounting/bank-transaction.js';
 import { createBudgetType } from '../../server/accounting/budget-types.js';
 import { createProcessDeferredType } from '../../server/accounting/deferred-types.js';
@@ -96,7 +95,6 @@ const SPECS: readonly Spec[] = [
   { create: () => createAssetValueAdjustmentType(noop), erp: 'assets/doctype/asset_value_adjustment' },
   { create: () => createAssetCapitalizationType(noop), erp: 'assets/doctype/asset_capitalization' },
   { create: () => createAssetShiftAllocationType(noop), erp: 'assets/doctype/asset_shift_allocation' },
-  { create: () => createAssetMaintenanceLogType(noop), erp: 'assets/doctype/asset_maintenance_log' },
 ];
 
 // ------------------------------------------------------------------ words

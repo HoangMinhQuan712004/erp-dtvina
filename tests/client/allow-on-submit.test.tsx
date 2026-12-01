@@ -57,8 +57,9 @@ function View({
   );
 }
 
-// The project and the five accounting dimensions: `allow_on_submit` in both invoices and their item and tax tables.
-const CELLS = ['project', 'dimension1', 'dimension2', 'dimension3', 'dimension4', 'dimension5'];
+// The project (and, added after it by the provider, each accounting dimension in use): `allow_on_submit` in both invoices and their
+// item and tax tables.
+const CELLS = ['project'];
 
 describe('the fields ERPNext marks allow_on_submit', () => {
   it('are the ones the server accepts on an approved voucher', () => {

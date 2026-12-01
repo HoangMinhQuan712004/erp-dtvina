@@ -1,7 +1,10 @@
 import { companyDate } from '#lib/company-day';
 import {
   dimensionFilterCount,
+  useDimensionFilterKey,
   useDimensionFilters,
+  writeDimensionFilters,
+  type DimensionFilters,
 } from './dimension-filters.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Landmark, ReceiptTextIcon, UsersIcon } from 'lucide-react';
@@ -66,9 +69,10 @@ type TaxPatch = Partial<TaxFilters>;
 function useTaxScreen() {
   const [params, setParams] = usePageSearchParams();
   const search = params.toString();
+  const dimensionKey = useDimensionFilterKey();
   const filters = useMemo(
     () => readTaxFilters(new URLSearchParams(search)),
-    [search],
+    [search, dimensionKey],
   );
   const query = useMemo(() => taxQuery(filters), [filters]);
   const { page, pageSize } = useMemo(
@@ -90,6 +94,12 @@ function useTaxScreen() {
         const next = new URLSearchParams(current);
         backToFirstPage(next);
         for (const [name, value] of Object.entries(patch)) {
+          if (name === 'dimensions') {
+            writeDimensionFilters(next, {
+              dimensions: value as DimensionFilters['dimensions'],
+            });
+            continue;
+          }
           if (name === 'kind') {
             if (value === 'purchase') next.set('kind', 'purchase');
             else next.delete('kind');

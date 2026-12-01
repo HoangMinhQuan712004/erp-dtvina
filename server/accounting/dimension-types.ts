@@ -50,20 +50,16 @@ const cell = (
 ): DocumentFieldDefinition => ({ ...definition, title: `${T}.fields.${name}` });
 
 /**
- * `dimension1` to `dimension5` and `project` of a voucher table: the head and each line table of both invoices, the payment entry,
- * its deductions and advance taxes, and the lines of a journal entry. Not in the field tables the client counts (`SALES_HEADER_FIELDS`
- * and the like): a screen shows these cells by the dimensions in use (`GET /api/accounting/dimensions`), not by a fixed list.
+ * `project` of a voucher table: the head and each line table of both invoices, the payment entry, its deductions and advance taxes,
+ * and the lines of a journal entry. The cells of the dimensions are not declared here: each dimension adds its own to these tables
+ * while the application runs (`dimension-schema.ts`, `DocumentRegistry.applyExtras`), and a screen shows them by the dimensions in
+ * use (`GET /api/accounting/dimensions`). Not in the field tables the client counts (`SALES_HEADER_FIELDS` and the like).
  *
- * A dimension cell holds the id of a record of the catalog its dimension names; which catalog depends on the dimension in the slot,
- * so it is a string here and the check that it is a record of that catalog is {@link ../dimension-rules.ts}.
+ * A dimension cell holds the id of a record of the catalog its dimension names, so it is a string and the check that it is a
+ * record of that catalog is {@link ../dimension-rules.ts}.
  */
 export function dimensionFields(): DocumentTypeDefinition['fields'] {
   return {
-    dimension1: cell('dimension1', { type: 'string', maxLength: 140 }),
-    dimension2: cell('dimension2', { type: 'string', maxLength: 140 }),
-    dimension3: cell('dimension3', { type: 'string', maxLength: 140 }),
-    dimension4: cell('dimension4', { type: 'string', maxLength: 140 }),
-    dimension5: cell('dimension5', { type: 'string', maxLength: 140 }),
     project: cell('project', { type: 'catalog', catalog: PROJECT_TYPE }),
   };
 }
@@ -101,8 +97,8 @@ const project = catalog(PROJECT_TYPE, 'projects', ACCOUNTING_SUBSYSTEM, 'DA', {
 });
 
 /**
- * accounting_dimension.json: `label` is the record's `name`, `disabled` is `active` the other way round, `slot` is erp2's (the
- * column the dimension writes; the server gives the first free one, 2.6 item 1) and `document_type` is the catalog.
+ * accounting_dimension.json: `label` is the record's `name`, `disabled` is `active` the other way round, `fieldname` is the column
+ * the dimension adds to the voucher tables (set when it is created, never changed) and `document_type` is the catalog.
  */
 const accountingDimension = catalog(
   DIMENSION_TYPE,
@@ -110,7 +106,7 @@ const accountingDimension = catalog(
   ACCOUNTING_SUBSYSTEM,
   null,
   {
-    slot: field('slot', { type: 'integer', min: 1, max: 5, filterable: true }),
+    fieldname: field('fieldname', { type: 'string', maxLength: 64 }),
     documentType: field('documentType', {
       type: 'string',
       maxLength: 64,

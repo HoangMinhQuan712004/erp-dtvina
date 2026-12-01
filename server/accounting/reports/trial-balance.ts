@@ -33,11 +33,10 @@ export interface TrialBalanceInput extends FinanceBookFilters {
   readonly to?: string | undefined;
   readonly costCenters?: readonly string[] | undefined;
   readonly projects?: readonly string[] | undefined;
-  readonly dimension1?: readonly string[] | undefined;
-  readonly dimension2?: readonly string[] | undefined;
-  readonly dimension3?: readonly string[] | undefined;
-  readonly dimension4?: readonly string[] | undefined;
-  readonly dimension5?: readonly string[] | undefined;
+  /** The dimension filters, by `fieldname` of the dimension. */
+  readonly dimensions?:
+    | Readonly<Record<string, readonly string[] | undefined>>
+    | undefined;
   readonly showZeroValues?: boolean | undefined;
   /** Default true, as ERPNext's `show_net_values`: one debit or one credit per balance; false shows both. */
   readonly showNetValues?: boolean | undefined;

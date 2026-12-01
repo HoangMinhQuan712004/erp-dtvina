@@ -39,12 +39,7 @@ const MOVABLE = [
   {
     field: 'assetStatus',
     op: 'in',
-    value: [
-      'submitted',
-      'partiallyDepreciated',
-      'fullyDepreciated',
-      'inMaintenance',
-    ],
+    value: ['submitted', 'partiallyDepreciated', 'fullyDepreciated'],
   },
 ];
 

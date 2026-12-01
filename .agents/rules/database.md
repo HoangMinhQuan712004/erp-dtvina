@@ -57,3 +57,13 @@ The patch must be re-made or dropped on every `@nocobase/db` upgrade. Keep the e
    - run the test on both databases, then the Excel performance test (`tests/server/excel-performance.test.ts`, on PostgreSQL).
 
 The owner decided on 2026-11-23 not to file the issue with NocoBase (docs/design/perf-program.md, item 9): the patch stays in the application, and this rule is how it is kept.
+
+## Runtime columns (decided 2026-12-01, accounting dimensions)
+
+An application table may gain or lose a column while the application runs, but only through the Collection Builder (`tx.builder.alterCollection`), never raw DDL, and in the transaction that saves the row that asks for it. The accounting dimensions do this (`server/accounting/dimension-schema.ts`, `.agents/rules/accounting.md` B11): creating a dimension adds one nullable string column to every table in `DIMENSION_TABLES`, deleting it drops them, as ERPNext does with a custom field per doctype. This is the one place the application departs from "a schema change is a migration"; the owner ordered ERPNext's behaviour, and the builder is what makes it safe with more than one process:
+
+- A builder change moves the metadata version every transaction reads, so another process (not restarted) sees the new column on its next transaction. A second process sees the new FIELD of a registered document type only after its own `syncDimensionFields` (at most one second later, on its next `/api` request).
+- Raw DDL for the partial ledger index (`gle_budget_<fieldname>`) goes through `connection.client()`; it is an index and changes no field, so the cache needs no invalidation for it.
+- The column name is a scrubbed label (`^[a-z][a-z0-9]{0,39}$`), checked against every column the tables already have, so it is the same logical and physical name and cannot inject SQL into the index statement.
+- `down` of the migration that introduced this (`202612010400`) restores the five fixed columns; a dimension made later has no migration of its own, so its column is dropped by that `down`.
+- Tests: `tests/server/accounting-dimension-columns.test.ts` (seven dimensions, delete), `tests/server/accounting-dimension-two-process.test.ts` (a second application over the same database, started before the dimension exists), `tests/database/accounting-dimension-columns-migration.test.ts` (up, down, up).

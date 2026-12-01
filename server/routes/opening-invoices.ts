@@ -70,11 +70,10 @@ const RowBody = z
     invoiceNumber: z.string().max(140).nullish(),
     supplierInvoiceDate: day.nullish(),
     project: id.nullish(),
-    dimension1: z.string().max(140).nullish(),
-    dimension2: z.string().max(140).nullish(),
-    dimension3: z.string().max(140).nullish(),
-    dimension4: z.string().max(140).nullish(),
-    dimension5: z.string().max(140).nullish(),
+    /** By the `fieldname` of the dimension. */
+    dimensions: z
+      .record(z.string().regex(/^[a-z][a-z0-9]{0,39}$/u), z.string().max(140).nullish())
+      .optional(),
   })
   .strict();
 const Body = z
@@ -84,11 +83,10 @@ const Body = z
     costCenter: id.nullish(),
     supplierGroup: id.nullish(),
     project: id.nullish(),
-    dimension1: z.string().max(140).nullish(),
-    dimension2: z.string().max(140).nullish(),
-    dimension3: z.string().max(140).nullish(),
-    dimension4: z.string().max(140).nullish(),
-    dimension5: z.string().max(140).nullish(),
+    /** By the `fieldname` of the dimension. */
+    dimensions: z
+      .record(z.string().regex(/^[a-z][a-z0-9]{0,39}$/u), z.string().max(140).nullish())
+      .optional(),
     invoices: z.array(RowBody).min(1).max(OPENING_MAX_ROWS),
   })
   .strict();

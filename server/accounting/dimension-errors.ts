@@ -14,9 +14,10 @@ export const DIMENSION_ERRORS = {
   ACCOUNTING_DIMENSION_DEFAULTS_ONE: 'INVALID_ARGUMENT',
   ACCOUNTING_DIMENSION_DEFAULT_VALUE: 'INVALID_ARGUMENT',
   ACCOUNTING_DIMENSION_OFFSETTING_ACCOUNT_REQUIRED: 'INVALID_ARGUMENT',
-  // erp2's own: the five slots (2.6 item 1), the slot only the server gives, the delete that would orphan ledger rows (2.6 item 6).
-  ACCOUNTING_DIMENSION_NO_FREE_SLOT: 'FAILED_PRECONDITION',
-  ACCOUNTING_DIMENSION_SLOT_LOCKED: 'FAILED_PRECONDITION',
+  // The column a dimension adds is named by the server once (`set_fieldname_and_label`) and a name no column can take is refused.
+  ACCOUNTING_DIMENSION_FIELDNAME_LOCKED: 'FAILED_PRECONDITION',
+  ACCOUNTING_DIMENSION_FIELDNAME_CONFLICT: 'INVALID_ARGUMENT',
+  // erp2's own: the delete that would orphan ledger rows (2.6 item 6).
   ACCOUNTING_DIMENSION_IN_USE: 'FAILED_PRECONDITION',
   ACCOUNTING_DIMENSION_FORBIDDEN: 'FAILED_PRECONDITION',
   // The Link check Frappe makes on every dimension cell: the value is a record of the dimension's catalog.

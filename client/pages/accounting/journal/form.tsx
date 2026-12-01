@@ -912,7 +912,7 @@ export function JournalFields({
         ) : null,
         typed('partyType'),
         typed('costCenter'),
-        ...dimensions.map((item) => typed(`dimension${item.slot}`)),
+        ...dimensions.map((item) => typed(item.fieldname)),
         // The project follows the company's setting for the dimensions beside it; a line that holds one still shows it.
         dimensionsOn || v.project ? typed('project') : null,
         typed('bankAccount'),
@@ -935,12 +935,12 @@ export function JournalFields({
       ['partyType', takesParty(row) ? read('partyType') : ''],
       ['costCenter', read('costCenter')],
       ...dimensions.map((item): [string, ReactNode] => [
-        `dimension${item.slot}`,
+        item.fieldname,
         <DimensionValueName
-          key={item.slot}
-          slot={item.slot}
+          key={item.fieldname}
+          fieldname={item.fieldname}
           voucherType={JOURNAL_KEY}
-          value={v[`dimension${item.slot}`] ?? ''}
+          value={v[item.fieldname] ?? ''}
         />,
       ]),
       ['project', read('project')],

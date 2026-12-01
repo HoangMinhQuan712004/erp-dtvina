@@ -1,6 +1,12 @@
 // The pure parts of the B11 screens: the report filters of dimensions and projects, the total of an allocation, and what a change in
 // a dimension form does to the rest of it.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+// The dimensions the screen knows (its first read of them names them): the URL carries one list per `fieldname`.
+vi.mock('../../client/pages/accounting/dimensions/use-dimensions.js', () => ({
+  knownDimensionFieldnames: () => ['department', 'region'],
+  useDimensions: () => ({ active: [], enabled: true, ready: true, isCell: () => false }),
+}));
 
 import { CATALOG_CONFIGS } from '../../client/pages/catalogs/config.js';
 import { afterSet } from '../../client/pages/catalogs/form-derive.js';
@@ -23,17 +29,18 @@ const url = (text: string) => new URLSearchParams(text);
 
 describe('the project and dimension filters of the reports', () => {
   it('read from the URL and go to every report request under the same names', () => {
-    const params = url('projects=p1,p2&dimension1=d1&dimension3=d3');
+    const params = url('projects=p1,p2&department=d1&region=d3');
     const filters = readDimensionFilters(params);
     expect(filters.projects).toEqual(['p1', 'p2']);
-    expect(filters.dimension2).toEqual([]);
+    expect(filters.dimensions.department).toEqual(['d1']);
+    expect(filters.dimensions.other).toBeUndefined();
     expect(dimensionQuery(filters)).toEqual({
       projects: 'p1,p2',
-      dimension1: 'd1',
-      dimension3: 'd3',
+      department: 'd1',
+      region: 'd3',
     });
     expect(dimensionFilterCount(filters)).toBe(3);
-    const expected = { projects: 'p1,p2', dimension1: 'd1', dimension3: 'd3' };
+    const expected = { projects: 'p1,p2', department: 'd1', region: 'd3' };
     expect(ledgerQuery(readLedgerFilters(params, 'generalLedger'), 'generalLedger')).toMatchObject(expected);
     expect(trialQuery(readTrialFilters(params))).toMatchObject(expected);
     expect(agingQuery(readAgingFilters(params, 'receivable'))).toMatchObject(expected);

@@ -481,7 +481,6 @@ const zhCN: AppServerResource = {
       sold: '已出售',
       scrapped: '已报废',
       outOfOrder: '故障中',
-      inMaintenance: '维护中',
       capitalized: '已资本化',
       workInProgress: '在建',
     },

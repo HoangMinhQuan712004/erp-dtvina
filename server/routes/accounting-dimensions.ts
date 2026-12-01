@@ -43,13 +43,14 @@ const Options = z
     ids: z.string().max(4000).optional(),
   })
   .strict();
-const Slot = z
-  .object({ slot: z.coerce.number().int().min(1).max(5) })
+/** A dimension is named by the `fieldname` of its column. */
+const Fieldname = z
+  .object({ fieldname: z.string().regex(/^[a-z][a-z0-9]{0,39}$/u) })
   .strict();
 
-/** The report filters name a cell: `project` or `dimension1` to `dimension5`. */
+/** The report filters name a cell: `project` or the `fieldname` of a dimension. */
 const FilterName = z
-  .object({ name: z.string().regex(/^(project|dimension[1-5])$/u) })
+  .object({ name: z.string().regex(/^[a-z][a-z0-9]{0,39}$/u) })
   .strict();
 const FilterOptions = z
   .object({
@@ -117,14 +118,14 @@ export const accountingDimensionRoutes: AppApiRouteContribution<Application> =
     );
 
     router.get(
-      '/accounting/dimensions/:slot/options',
+      '/accounting/dimensions/:fieldname/options',
       auth.required(),
       authz.middleware(),
       describeRoute({
         tags,
         summary: 'The values of an accounting dimension',
         description:
-          'The records in use of the catalog the dimension in `slot` (1 to 5) names, by code and name, twenty at a time (`search`), or the comma-separated `ids` a form already holds. For a voucher form: the caller needs view on `forType`, the voucher type, and not on the catalog itself, as every picker of a form. 404 `ACCOUNTING_DIMENSION_NOT_FOUND` when no dimension holds the slot or it is off.',
+          'The records in use of the catalog the dimension with that `fieldname` names, by code and name, twenty at a time (`search`), or the comma-separated `ids` a form already holds. For a voucher form: the caller needs view on `forType`, the voucher type, and not on the catalog itself, as every picker of a form. 404 `ACCOUNTING_DIMENSION_NOT_FOUND` when no dimension has that `fieldname` or it is off.',
         operationId: 'listDimensionValues',
         responses: {
           '200': dataResponse(
@@ -141,7 +142,7 @@ export const accountingDimensionRoutes: AppApiRouteContribution<Application> =
           ...errors,
         },
       }),
-      apiValidator('param', Slot),
+      apiValidator('param', Fieldname),
       apiValidator('query', Options),
       async (context) => {
         const query = context.req.valid('query');
@@ -156,7 +157,7 @@ export const accountingDimensionRoutes: AppApiRouteContribution<Application> =
         const found = await dimensionOptions(
           app.container.resolve(databaseManagerToken).connection(),
           app.container.resolve(documentRegistryToken),
-          context.req.valid('param').slot,
+          context.req.valid('param').fieldname,
           { search: query.search, ids },
         );
         if (!found)
@@ -164,7 +165,7 @@ export const accountingDimensionRoutes: AppApiRouteContribution<Application> =
             status: 'NOT_FOUND',
             reason: 'ACCOUNTING_DIMENSION_NOT_FOUND',
             domain: 'accounting',
-            message: 'No accounting dimension is in use in that slot.',
+            message: 'No accounting dimension is in use with that fieldname.',
           });
         return context.json({ data: found });
       },
@@ -232,7 +233,7 @@ export const accountingDimensionRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'The values a report filter can pick for a dimension or the project',
         description:
-          'For the Filter panel of the accounting reports: the records in use of the catalog the dimension in `dimension1`..`dimension5` names, or the projects (`project`), by code and name, twenty at a time (`search`), or the comma-separated `ids` the filter already holds (in use or not). Needs `accounting.reports` view. 404 `ACCOUNTING_DIMENSION_NOT_FOUND` when no dimension holds the slot.',
+          'For the Filter panel of the accounting reports: the records in use of the catalog the dimension named by its `fieldname` has, or the projects (`project`), by code and name, twenty at a time (`search`), or the comma-separated `ids` the filter already holds (in use or not). Needs `accounting.reports` view. 404 `ACCOUNTING_DIMENSION_NOT_FOUND` when no dimension has that `fieldname`.',
         operationId: 'listReportDimensionValues',
         responses: {
           '200': dataResponse(
@@ -282,7 +283,7 @@ export const accountingDimensionRoutes: AppApiRouteContribution<Application> =
             : await dimensionOptions(
                 connection,
                 registry,
-                Number(name.slice('dimension'.length)),
+                name,
                 { search: query.search, ids },
               );
         if (!found)
@@ -290,7 +291,7 @@ export const accountingDimensionRoutes: AppApiRouteContribution<Application> =
             status: 'NOT_FOUND',
             reason: 'ACCOUNTING_DIMENSION_NOT_FOUND',
             domain: 'accounting',
-            message: 'No accounting dimension is in use in that slot.',
+            message: 'No accounting dimension is in use with that fieldname.',
           });
         return context.json({ data: found });
       },

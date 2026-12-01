@@ -19,7 +19,7 @@ import { readCompany, type CompanyView } from './company.js';
 import { AccountingError } from './errors.js';
 import { todayOf } from './invoice-build.js';
 import { numberOf, precisionOf, roundTo } from './posting-math.js';
-import { DIMENSION_COLUMNS } from './posting-types.js';
+import { dimensionFieldnames } from './dimension-schema.js';
 import { flag, text } from './records.js';
 import {
   claimReceipt,
@@ -80,11 +80,8 @@ export interface OpeningRowInput {
   supplierInvoiceDate?: string | null | undefined;
   /** B11: the project and the dimensions of the invoice (`get_invoice_dict` copies each accounting dimension of the tool or of the row). */
   project?: string | null | undefined;
-  dimension1?: string | null | undefined;
-  dimension2?: string | null | undefined;
-  dimension3?: string | null | undefined;
-  dimension4?: string | null | undefined;
-  dimension5?: string | null | undefined;
+  /** The values of the dimensions by `fieldname`. */
+  dimensions?: Readonly<Record<string, string | null | undefined>> | undefined;
 }
 
 export interface OpeningInput {
@@ -96,11 +93,8 @@ export interface OpeningInput {
   supplierGroup?: string | null | undefined;
   /** B11: the project and the dimensions of the invoice (`get_invoice_dict` copies each accounting dimension of the tool or of the row). */
   project?: string | null | undefined;
-  dimension1?: string | null | undefined;
-  dimension2?: string | null | undefined;
-  dimension3?: string | null | undefined;
-  dimension4?: string | null | undefined;
-  dimension5?: string | null | undefined;
+  /** The values of the dimensions by `fieldname`. */
+  dimensions?: Readonly<Record<string, string | null | undefined>> | undefined;
   invoices: readonly OpeningRowInput[];
 }
 
@@ -288,11 +282,12 @@ export class OpeningInvoiceService {
           identity: JSON.stringify(this.identityOf(caller)),
           input: JSON.stringify(input),
           project: text(input.project),
-          dimension1: text(input.dimension1),
-          dimension2: text(input.dimension2),
-          dimension3: text(input.dimension3),
-          dimension4: text(input.dimension4),
-          dimension5: text(input.dimension5),
+          ...Object.fromEntries(
+            dimensionFieldnames().map((column) => [
+              column,
+              text(input.dimensions?.[column]),
+            ]),
+          ),
           results: '[]',
           createdAt: now,
           updatedAt: now,
@@ -645,8 +640,10 @@ export class OpeningInvoiceService {
     };
     // The row's own value first, then the tool's: on the invoice and on its one item row.
     const carried: Record<string, unknown> = {};
-    for (const column of ['project', ...DIMENSION_COLUMNS] as const) {
-      const value = text(row[column]) ?? text(input[column]);
+    const project = text(row.project) ?? text(input.project);
+    if (project) carried.project = project;
+    for (const column of dimensionFieldnames()) {
+      const value = text(row.dimensions?.[column]) ?? text(input.dimensions?.[column]);
       if (value) carried[column] = value;
     }
     Object.assign(values, carried);

@@ -46,9 +46,6 @@ import { newMovementTo } from './movements.js';
 
 type Dialog = 'scrap' | 'split' | 'sell' | 'restore';
 
-/** The add form of the asset maintenance (a catalog page of the group "Tài sản cố định"). */
-const MAINTENANCE_NEW_PATH = '/accounting/asset-maintenances/new';
-
 /** The address of the "new" page of a document type, when the person may open it. */
 function useCreatePath(): (type: string) => string | undefined {
   const routes = useRouteTree();
@@ -120,12 +117,10 @@ export function AssetActions({
   const canSell = useDocumentCan('salesInvoice', 'create').can;
   const canAdjust = useDocumentCan('assetValueAdjustment', 'create').can;
   const canRepair = useDocumentCan('assetRepair', 'create').can;
-  const canMaintain = useDocumentCan('assetMaintenance', 'create').can;
   const createPath = useCreatePath();
   const salesPath = createPath('salesInvoice');
   const adjustPath = createPath('assetValueAdjustment');
   const repairPath = createPath('assetRepair');
-  const maintainPath = MAINTENANCE_NEW_PATH;
   const canEntry = useDocumentCan('journalEntry', 'create').can;
   const journalPath = createPath('journalEntry');
   const ledgerPath = useLedgerPath();
@@ -178,10 +173,6 @@ export function AssetActions({
     ...(live && canUpdate
       ? [{ key: 'split' as const, label: t('accounting.assetActions.split') }]
       : []),
-    // asset.js:141 `maintain_asset`: a card that needs maintenance opens a new Asset Maintenance for itself.
-    ...(live && canMaintain && record.maintenanceRequired === true
-      ? [{ key: 'maintain' as const, label: t('accounting.assetActions.maintain') }]
-      : []),
     ...(live && canMove
       ? [{ key: 'move' as const, label: t('accounting.assetActions.move') }]
       : []),
@@ -211,7 +202,6 @@ export function AssetActions({
             repair: repairPath,
             entry: journalPath,
             ledger: ledgerPath,
-            maintain: maintainPath,
           }}
           availableForUseDate={textOf(record.availableForUseDate) || null}
           onOpen={(key) => setDialog(key)}
@@ -256,14 +246,7 @@ function MenuOfActions({
   onOpen,
 }: {
   readonly items: readonly {
-    readonly key:
-      | Dialog
-      | 'move'
-      | 'adjust'
-      | 'repair'
-      | 'entry'
-      | 'ledger'
-      | 'maintain';
+    readonly key: Dialog | 'move' | 'adjust' | 'repair' | 'entry' | 'ledger';
     readonly label: string;
   }[];
   readonly assetId: string;
@@ -274,8 +257,6 @@ function MenuOfActions({
     /** The journal entry's form (Depreciation Entry) and the general ledger (Accounting Ledger). */
     entry: string | undefined;
     ledger: string | undefined;
-    /** The new maintenance form, which opens for this card (`?asset=<id>`). */
-    maintain: string | undefined;
   }>;
   readonly availableForUseDate: string | null;
   readonly onOpen: (key: Dialog) => void;
@@ -304,12 +285,7 @@ function MenuOfActions({
             data-action={`asset-${item.key}`}
             onClick={() => {
               if (item.key === 'move') void navigate(newMovementTo(assetId));
-              else if (item.key === 'maintain') {
-                if (paths.maintain)
-                  void navigate(
-                    `${paths.maintain}?referenceDoctype=asset&asset=${encodeURIComponent(assetId)}`,
-                  );
-              } else if (item.key === 'entry') {
+              else if (item.key === 'entry') {
                 if (paths.entry)
                   void navigate(depreciationEntryTo(paths.entry, assetId));
               } else if (item.key === 'ledger') {

@@ -190,51 +190,6 @@
    "catalog": "costCenter"
   },
   {
-   "name": "dimension1",
-   "type": "string",
-   "title": "accounting.dimension.fields.dimension1",
-   "common": false,
-   "filterable": false,
-   "searchable": false,
-   "maxLength": 140
-  },
-  {
-   "name": "dimension2",
-   "type": "string",
-   "title": "accounting.dimension.fields.dimension2",
-   "common": false,
-   "filterable": false,
-   "searchable": false,
-   "maxLength": 140
-  },
-  {
-   "name": "dimension3",
-   "type": "string",
-   "title": "accounting.dimension.fields.dimension3",
-   "common": false,
-   "filterable": false,
-   "searchable": false,
-   "maxLength": 140
-  },
-  {
-   "name": "dimension4",
-   "type": "string",
-   "title": "accounting.dimension.fields.dimension4",
-   "common": false,
-   "filterable": false,
-   "searchable": false,
-   "maxLength": 140
-  },
-  {
-   "name": "dimension5",
-   "type": "string",
-   "title": "accounting.dimension.fields.dimension5",
-   "common": false,
-   "filterable": false,
-   "searchable": false,
-   "maxLength": 140
-  },
-  {
    "name": "department",
    "type": "string",
    "title": "accounting.asset.fields.department",

@@ -3,7 +3,6 @@ import type { DatabaseConnection } from '@nocobase/db';
 import { AccountingError } from './errors.js';
 import { numberOf } from './posting-math.js';
 import {
-  DIMENSION_COLUMNS,
   NO_GUARDS,
   type GuardContext,
   type LedgerLine,
@@ -13,9 +12,10 @@ import { flag, text } from './records.js';
 
 /**
  * Accounting dimensions in the posting path (docs/design/accounting-fields/gd2-so-ky-chieu.md 2.1 to 2.5, 11.2). ERPNext adds one
- * column to 53 doctypes for each dimension; erp2 has five fixed slots (`dimension1..5`, the ledger's columns), and a dimension is a
- * row of `accountingDimensions` that takes a free slot. Everything below reads the rows each time it runs, in a fixed number of
- * statements, so a change of a dimension needs no cache to forget and no second process to tell.
+ * column to the doctypes of `accounting_dimension_doctypes` for each dimension, without limit; so does erp2: a dimension is a row of
+ * `accountingDimensions` whose `fieldname` is the column it adds to the ledger and to every voucher table (`dimension-schema.ts`).
+ * Everything below reads the rows each time it runs, in a fixed number of statements, so a change of a dimension needs no cache to
+ * forget and no second process to tell.
  *
  * - {@link createDimensionGuards} fills two slots of `PostingGuards`: step 2 `make_acc_dimensions_offsetting_entry`
  *   (`general_ledger.py:77-138`) and step 9 `validate_allowed_dimensions` (`services/gl_validator.py:152-187`) with
@@ -42,10 +42,8 @@ export interface DimensionDefaults {
 
 export interface DimensionInfo {
   readonly id: string;
-  /** 1 to 5: the ledger column is `dimension<slot>`. */
-  readonly slot: number;
-  /** The ledger column: `dimension1` to `dimension5`. */
-  readonly fieldname: (typeof DIMENSION_COLUMNS)[number];
+  /** The column of the ledger and of every voucher table (`get_dimension_fieldname`). */
+  readonly fieldname: string;
   /** ERPNext's `label`, the record's name. */
   readonly label: string;
   /** The catalog the values are records of. */
@@ -55,14 +53,15 @@ export interface DimensionInfo {
   readonly defaults: DimensionDefaults | null;
 }
 
-/** Every dimension (disabled ones too), with its defaults for the company, by slot. Two statements. */
+/** Every dimension (disabled ones too), with its defaults for the company, in the order they were made. Two statements. */
 export async function readDimensions(
   connection: DatabaseConnection,
 ): Promise<DimensionInfo[]> {
   const rows = await connection.query
     .selectFrom(DIMENSIONS_TABLE)
-    .select(['id', 'slot', 'name', 'documentType', 'active'])
-    .orderBy('slot')
+    .select(['id', 'fieldname', 'name', 'documentType', 'active'])
+    .orderBy('createdAt')
+    .orderBy('id')
     .execute<Row>();
   if (!rows.length) return [];
   const defaults = await connection.query
@@ -89,11 +88,9 @@ export async function readDimensions(
       byDimension.set(String(row.documentId), row);
   return rows.map((row): DimensionInfo => {
     const detail = byDimension.get(String(row.id));
-    const slot = Number(row.slot);
     return {
       id: String(row.id),
-      slot,
-      fieldname: DIMENSION_COLUMNS[slot - 1] ?? DIMENSION_COLUMNS[0],
+      fieldname: String(row.fieldname),
       label: String(row.name),
       documentType: String(row.documentType),
       active: flag(row.active),
@@ -121,10 +118,7 @@ export const activeOf = (
 export function lineValue(line: LedgerLine, fieldname: string): string | null {
   if (fieldname === 'costCenter') return line.costCenter;
   if (fieldname === 'project') return line.project;
-  const index = DIMENSION_COLUMNS.indexOf(
-    fieldname as (typeof DIMENSION_COLUMNS)[number],
-  );
-  return index >= 0 ? (line.dimensions[index] ?? null) : null;
+  return line.dimensions[fieldname] ?? null;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -213,7 +207,7 @@ export async function offsetDimensions(
   );
   const counted = dimensions.filter((dimension) => {
     const values = new Set<string | null>(
-      lines.map((line) => line.dimensions[dimension.slot - 1] ?? null),
+      lines.map((line) => line.dimensions[dimension.fieldname] ?? null),
     );
     return values.size > 1;
   });
@@ -239,7 +233,7 @@ export async function offsetDimensions(
       const credit = line.debit !== 0 ? numberOf(line.debit) / count : 0;
       offsetting.push({
         ...line,
-        dimensions: [...line.dimensions],
+        dimensions: { ...line.dimensions },
         account,
         debit,
         credit,
@@ -372,7 +366,7 @@ export async function validateDimensionsOf(
         (reportType === 'profitAndLoss' &&
           dimension.defaults?.mandatoryForPl) ||
         (reportType === 'balanceSheet' && dimension.defaults?.mandatoryForBs);
-      if (needs && !line.dimensions[dimension.slot - 1])
+      if (needs && !line.dimensions[dimension.fieldname])
         throw new AccountingError(
           reportType === 'balanceSheet'
             ? 'ACCOUNTING_DIMENSION_REQUIRED_BS'
@@ -419,13 +413,14 @@ export async function roundOffDimensions(
   connection: DatabaseConnection,
   record: Readonly<Record<string, unknown>>,
   reportType: string | null,
-): Promise<(string | null)[]> {
+): Promise<Record<string, string | null>> {
   const active = activeOf(await readDimensions(connection));
-  const values: (string | null)[] = [null, null, null, null, null];
+  const values: Record<string, string | null> = {};
   if (!active.length) return values;
-  if (DIMENSION_COLUMNS.every((column) => column in record)) {
+  // A voucher that has the cell of every dimension (every table of B11 but the journal entry's head) hands its own values over.
+  if (active.every((dimension) => dimension.fieldname in record)) {
     for (const dimension of active)
-      values[dimension.slot - 1] = text(record[dimension.fieldname]);
+      values[dimension.fieldname] = text(record[dimension.fieldname]);
     return values;
   }
   for (const dimension of active) {
@@ -435,7 +430,7 @@ export async function roundOffDimensions(
       ((reportType === 'profitAndLoss' && defaults.mandatoryForPl) ||
         (reportType === 'balanceSheet' && defaults.mandatoryForBs))
     )
-      values[dimension.slot - 1] = defaults.defaultDimension;
+      values[dimension.fieldname] = defaults.defaultDimension;
   }
   return values;
 }

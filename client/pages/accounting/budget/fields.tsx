@@ -74,7 +74,7 @@ export function BudgetFields(props: ScreenFieldsProps): ReactElement {
   const againstOptions = [
     { value: 'costCenter', label: t('accounting.budget.options.budgetAgainst.costCenter') },
     { value: 'project', label: t('accounting.budget.options.budgetAgainst.project') },
-    ...active.map((item) => ({ value: `dimension${item.slot}`, label: item.label })),
+    ...active.map((item) => ({ value: item.fieldname, label: item.label })),
   ];
   const chosen = againstOptions.find((option) => option.value === against);
   const againstShown = chosen?.label ?? againstOptions[0]?.label ?? '';
@@ -90,7 +90,6 @@ export function BudgetFields(props: ScreenFieldsProps): ReactElement {
         label: chosen?.label,
       });
     // A dimension: its own picker; read, the record's name.
-    const slot = Number(name.slice('dimension'.length));
     if (!editing && !held) return null;
     return (
       <DocField
@@ -105,7 +104,7 @@ export function BudgetFields(props: ScreenFieldsProps): ReactElement {
       >
         {editing ? (
           <DimensionPicker
-            slot={slot}
+            fieldname={name}
             id={`${idPrefix}-${name}`}
             label={chosen?.label ?? name}
             voucherType={BUDGET_KEY}
@@ -117,7 +116,7 @@ export function BudgetFields(props: ScreenFieldsProps): ReactElement {
           />
         ) : (
           <p className='min-h-8 text-sm leading-8 break-words'>
-            <DimensionValueName slot={slot} voucherType={BUDGET_KEY} value={held} />
+            <DimensionValueName fieldname={name} voucherType={BUDGET_KEY} value={held} />
           </p>
         )}
       </DocField>
@@ -128,7 +127,12 @@ export function BudgetFields(props: ScreenFieldsProps): ReactElement {
     // ERPNext `set_null_value`: the other kinds' values are not kept.
     cells.setMany({
       budgetAgainst: next,
-      ...Object.fromEntries(AGAINST_CELLS.map((cell) => [cell, ''])),
+      ...Object.fromEntries(
+        [...AGAINST_CELLS, ...active.map((item) => item.fieldname)].map((cell) => [
+          cell,
+          '',
+        ]),
+      ),
     });
   };
 

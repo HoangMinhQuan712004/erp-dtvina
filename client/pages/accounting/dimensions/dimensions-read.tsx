@@ -26,33 +26,33 @@ export function DimensionsRead({
   const api = useApiClient();
   const { active } = useDimensions();
   const [names, setNames] = useState<Readonly<Record<string, string>>>({});
-  const wanted = active.filter((item) => values[`dimension${item.slot}`]);
+  const wanted = active.filter((item) => values[item.fieldname]);
   const key = wanted
-    .map((item) => `${item.slot}:${values[`dimension${item.slot}`]}`)
+    .map((item) => `${item.fieldname}:${values[item.fieldname]}`)
     .join('|');
   useEffect(() => {
     let live = true;
     void Promise.all(
       wanted.map(async (item) => {
-        const id = values[`dimension${item.slot}`] ?? '';
+        const id = values[item.fieldname] ?? '';
         try {
           const response = await api.request<{
             data: { id: string; code: string; name: string }[];
           }>({
-            path: `accounting/dimensions/${item.slot}/options`,
+            path: `accounting/dimensions/${item.fieldname}/options`,
             query: { forType: voucherType, ids: id },
           });
           const found = response.data.find((option) => option.id === id);
-          return [item.slot, found ? found.name : id] as const;
+          return [item.fieldname, found ? found.name : id] as const;
         } catch {
-          return [item.slot, id] as const;
+          return [item.fieldname, id] as const;
         }
       }),
     ).then((pairs) => {
       if (live)
         setNames(
           Object.fromEntries(
-            pairs.map(([slot, name]) => [`dimension${slot}`, name]),
+            pairs.map(([fieldname, name]) => [fieldname, name]),
           ),
         );
     });
@@ -64,9 +64,9 @@ export function DimensionsRead({
   }, [api, key, voucherType]);
   const items: DocMetaItem[] = [
     ...wanted.map((item) => ({
-      key: `dimension${item.slot}`,
+      key: item.fieldname,
       label: item.label,
-      value: names[`dimension${item.slot}`] ?? '',
+      value: names[item.fieldname] ?? '',
     })),
     ...(values.project
       ? [
@@ -103,15 +103,15 @@ export function LineDimensionsRead({
   const { active } = useDimensions();
   const items: DocMetaItem[] = [
     ...active
-      .filter((item) => values[`dimension${item.slot}`])
+      .filter((item) => values[item.fieldname])
       .map((item) => ({
-        key: `dimension${item.slot}`,
+        key: item.fieldname,
         label: item.label,
         value: (
           <DimensionValueName
-            slot={item.slot}
+            fieldname={item.fieldname}
             voucherType={voucherType}
-            value={values[`dimension${item.slot}`] ?? ''}
+            value={values[item.fieldname] ?? ''}
           />
         ),
       })),

@@ -30,6 +30,7 @@ import { MoneyInput } from '../../catalogs/money-input.js';
 import { CurrencyField } from '../../catalogs/currency-field.js';
 import { DimensionPicker } from '../dimensions/dimension-picker.js';
 import { DimensionValueName } from '../dimensions/dimension-value-name.js';
+import { useDimensions } from '../dimensions/use-dimensions.js';
 import { NumberCell } from '../invoices/number-cell.js';
 import { useCatalogNoun } from '../../catalogs/noun.js';
 
@@ -96,6 +97,7 @@ export function useScreenCells({
   readonly idPrefix: string;
 }): ScreenCells {
   const { t, i18n } = useTranslation();
+  const { isCell: isDimension } = useDimensions();
   const noun = useCatalogNoun();
   const values = draft.values;
   const byName = new Map(description.fields.map((item) => [item.name, item]));
@@ -122,14 +124,14 @@ export function useScreenCells({
     const invalid = Boolean(problems[name]);
     const describedBy = invalid ? `${id}-error` : undefined;
     const name2 = options.label ?? t(found.title);
-    // An accounting dimension (`dimension1` to `dimension5`): the values come from the catalog the dimension in that slot names, and a
-    // saved value reads as that record's name, never as its id.
-    const dimension = /^dimension([1-5])$/u.exec(name);
+    // An accounting dimension: the values come from the catalog the dimension names, and a saved value reads as that record's name,
+    // never as its id.
+    const dimension = isDimension(name);
     if (dimension && !onChange)
       return (
         <p id={id} className='min-h-8 text-sm leading-8 break-words'>
           <DimensionValueName
-            slot={Number(dimension[1])}
+            fieldname={name}
             voucherType={typeKey}
             value={value}
           />
@@ -138,7 +140,7 @@ export function useScreenCells({
     if (dimension)
       return (
         <DimensionPicker
-          slot={Number(dimension[1])}
+          fieldname={name}
           label={name2}
           voucherType={typeKey}
           id={id}

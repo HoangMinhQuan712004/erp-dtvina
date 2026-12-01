@@ -1,7 +1,7 @@
 /** One field an approved voucher may still be edited in. */
 export interface AllowOnSubmitField {
   readonly key: string;
-  /** `extra`: the project or one of the five accounting dimensions (`dimension1` to `dimension5`), picked from their own lists. */
+  /** `extra`: the project or an accounting dimension (its `fieldname`), picked from their own lists. */
   readonly kind: 'text' | 'date' | 'costCenter' | 'account' | 'switch' | 'extra';
 }
 
@@ -17,15 +17,10 @@ const costCenter = { key: 'costCenter', kind: 'costCenter' } as const;
 /**
  * The project and the accounting dimensions of an invoice, its lines and its taxes. ERPNext marks `project` `allow_on_submit` in both
  * invoices and their item and tax tables; a dimension's field is `allow_on_submit` when the voucher type is one the Repost Accounting
- * Ledger Settings allow (`accounting_dimension.py:157`). The provider leaves out the ones the company does not use.
+ * Ledger Settings allow (`accounting_dimension.py:157`). The provider adds one cell after the project for each dimension the company has on (`allow-on-submit.tsx`).
  */
 export const EXTRA_CELLS: readonly AllowOnSubmitField[] = [
   { key: 'project', kind: 'extra' },
-  { key: 'dimension1', kind: 'extra' },
-  { key: 'dimension2', kind: 'extra' },
-  { key: 'dimension3', kind: 'extra' },
-  { key: 'dimension4', kind: 'extra' },
-  { key: 'dimension5', kind: 'extra' },
 ];
 
 /**

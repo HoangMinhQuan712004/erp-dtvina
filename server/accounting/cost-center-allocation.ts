@@ -429,7 +429,7 @@ export function createAllocationGuards(
           const share: LedgerLine = {
             ...line,
             costCenter: split.costCenter,
-            dimensions: [...line.dimensions],
+            dimensions: { ...line.dimensions },
           };
           for (const [field, digits] of fields) {
             const until = round((line[field] * cumulative) / 100, digits);

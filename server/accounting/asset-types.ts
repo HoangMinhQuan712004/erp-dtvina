@@ -6,7 +6,6 @@ import type {
   DocumentTypeDefinition,
 } from '../documents/registry.js';
 import { defineDocumentType } from '../documents/registry.js';
-import { dimensionFields } from './dimension-types.js';
 import { ACCOUNTING_SUBSYSTEM } from './types.js';
 
 /**
@@ -66,8 +65,8 @@ export const ASSET_TYPES = [
 export type AssetType = (typeof ASSET_TYPES)[number];
 
 /**
- * asset.json `status` without the two ERPNext never sets (`Issue`, `Receipt`: gd3-tai-san.md 2.1), with `cancelled` for a cancelled
- * card. `inMaintenance` is set while a maintenance log of the card is due (`get_maintenance_status`, asset.py:855). The status is worked out on every save (`get_status`, asset.py:880), never typed.
+ * asset.json `status` without the three ERPNext never sets (`In Maintenance`, `Issue`, `Receipt`: gd3-tai-san.md 2.1), with
+ * `cancelled` for a cancelled card. The status is worked out on every save (`get_status`, asset.py:880), never typed.
  */
 export const ASSET_STATUSES = [
   'draft',
@@ -78,7 +77,6 @@ export const ASSET_STATUSES = [
   'sold',
   'scrapped',
   'outOfOrder',
-  'inMaintenance',
   'capitalized',
   'workInProgress',
 ] as const;
@@ -94,7 +92,6 @@ export const DISPOSED_ASSET_STATUSES: readonly string[] = [
 export const DEPRECIATING_ASSET_STATUSES: readonly string[] = [
   'submitted',
   'partiallyDepreciated',
-  'inMaintenance',
   'outOfOrder',
 ];
 
@@ -363,7 +360,6 @@ export function createAssetType(
       }),
       costCenter: link(A, 'costCenter', 'costCenter'),
       // The accounting dimensions of the card (ERPNext's custom fields): its depreciation entries carry them.
-      ...assetDimensionFields(),
       department: am('department', {
         type: 'string',
         maxLength: 64,
@@ -390,11 +386,6 @@ export function createAssetType(
         filterable: true,
       }),
       isFullyDepreciated: am('isFullyDepreciated', {
-        type: 'boolean',
-        default: false,
-      }),
-      // asset.json `maintenance_required` (`allow_on_submit`): the card has a maintenance schedule (the "Maintain Asset" action).
-      maintenanceRequired: am('maintenanceRequired', {
         type: 'boolean',
         default: false,
       }),
@@ -467,11 +458,8 @@ export function createAssetType(
   });
 }
 
-/** What asset.json lets be changed once the card is approved (`allow_on_submit`: the name and `maintenance_required`). */
-export const ASSET_AFTER_APPROVAL_FIELDS: readonly string[] = [
-  'assetName',
-  'maintenanceRequired',
-];
+/** What asset.json lets be changed once the card is approved (`allow_on_submit`: the name). */
+export const ASSET_AFTER_APPROVAL_FIELDS: readonly string[] = ['assetName'];
 
 // -------------------------------------------------------------------------------------------------------------------- movement
 
@@ -539,14 +527,6 @@ export function createAssetMovementType(
     ],
     ...(onStep ? { onStep } : {}),
   });
-}
-
-/** `dimension1` to `dimension5` for the card (not `project`: ERPNext's Project is no dimension of the asset). */
-function assetDimensionFields(): DocumentTypeDefinition['fields'] {
-  const all = dimensionFields() ?? {};
-  const { project: _project, ...dimensions } = all;
-  void _project;
-  return dimensions;
 }
 
 // -------------------------------------------------------------------------------------------------------------------- shift allocation

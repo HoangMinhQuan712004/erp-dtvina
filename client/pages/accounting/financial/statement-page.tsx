@@ -18,7 +18,6 @@ import {
 import { StatStrip, StatTile } from '#components/stat-tile';
 import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
 import { useReportFormat } from '#components/accounting-report/format';
-import { DIMENSION_FILTER_NAMES } from '../reports/dimension-filters.js';
 
 import { FinancialToolbar } from './financial-toolbar.js';
 import {
@@ -133,10 +132,7 @@ function StatementScreen({
   );
 
   const dimensions = useMemo(
-    () =>
-      Object.fromEntries(
-        DIMENSION_FILTER_NAMES.map((name) => [name, filters[name]]),
-      ),
+    () => ({ projects: filters.projects, ...filters.dimensions }),
     [filters],
   );
   const rangeOf = useCallback(

@@ -128,12 +128,12 @@ export function useBudgetSentence(): (data: BudgetExcess) => string {
     (data: BudgetExcess): string => {
       const money = (value: number | undefined) =>
         formatAmount(String(value ?? 0), i18n.language);
-      const slot = /^dimension([1-5])$/u.exec(data.against ?? '');
-      const against = slot
-        ? (active
-            .find((item) => item.slot === Number(slot[1]))
-            ?.label.toLocaleLowerCase() ?? t('accounting.budgetNotice.against.dimension'))
-        : t(
+      const dimension = active.find((item) => item.fieldname === data.against);
+      const against = dimension
+        ? dimension.label.toLocaleLowerCase()
+        : data.against !== 'project' && data.against !== 'costCenter' && data.against
+          ? t('accounting.budgetNotice.against.dimension')
+          : t(
             data.against === 'project'
               ? 'accounting.budgetNotice.against.project'
               : 'accounting.budgetNotice.against.costCenter',

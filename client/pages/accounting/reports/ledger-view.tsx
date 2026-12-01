@@ -497,13 +497,13 @@ export function LedgerResult(props: LedgerViewProps): ReactElement {
           ),
         );
       for (const item of dimensions)
-        if (rows.some((row) => row.dimensions?.[item.slot - 1]))
+        if (rows.some((row) => row.dimensions?.[item.fieldname]))
           list.push(
             named(
-              `dimension${item.slot}`,
+              item.fieldname,
               item.label,
-              `accounting/reports/dimensionOptions/dimension${item.slot}`,
-              (row) => row.dimensions?.[item.slot - 1],
+              `accounting/reports/dimensionOptions/${item.fieldname}`,
+              (row) => row.dimensions?.[item.fieldname],
             ),
           );
     }
@@ -674,12 +674,12 @@ export function LedgerResult(props: LedgerViewProps): ReactElement {
           id: row.project,
         });
       for (const item of dimensions) {
-        const id = row.dimensions?.[item.slot - 1];
+        const id = row.dimensions?.[item.fieldname];
         if (id)
           entries.push({
-            key: `dimension${item.slot}`,
+            key: item.fieldname,
             label: item.label,
-            source: `accounting/reports/dimensionOptions/dimension${item.slot}`,
+            source: `accounting/reports/dimensionOptions/${item.fieldname}`,
             id,
           });
       }

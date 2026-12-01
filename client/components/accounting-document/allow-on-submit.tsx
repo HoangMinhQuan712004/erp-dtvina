@@ -70,17 +70,31 @@ export function AllowOnSubmitProvider({
   const { active, enabled: extrasOn } = useDimensions();
   const spec = useMemo(() => {
     if (!fixed) return fixed;
-    const keep = (field: AllowOnSubmitField): boolean =>
-      field.kind !== 'extra' ||
-      field.key === 'project' ||
-      (extrasOn &&
-        active.some((item) => `dimension${item.slot}` === field.key));
+    // The dimensions are as many as the company made: each one follows the project wherever the project is listed.
+    const withDimensions = (
+      columns: readonly AllowOnSubmitField[],
+    ): readonly AllowOnSubmitField[] =>
+      columns.flatMap((field) =>
+        field.key === 'project' && field.kind === 'extra'
+          ? [
+              field,
+              ...(extrasOn
+                ? active.map(
+                    (item): AllowOnSubmitField => ({
+                      key: item.fieldname,
+                      kind: 'extra',
+                    }),
+                  )
+                : []),
+            ]
+          : [field],
+      );
     return {
-      head: fixed.head.filter(keep),
+      head: withDimensions(fixed.head),
       lines: Object.fromEntries(
         Object.entries(fixed.lines).map(([table, columns]) => [
           table,
-          columns.filter(keep),
+          withDimensions(columns),
         ]),
       ),
     };

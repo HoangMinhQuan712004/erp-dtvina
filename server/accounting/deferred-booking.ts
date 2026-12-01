@@ -21,7 +21,8 @@ import {
 import { PROCESS_DEFERRED, type DeferredType } from './deferred-types.js';
 import { GL_TABLE } from './ledger-sql.js';
 import type { PostingService } from './posting.js';
-import type { PostingLine } from './posting-types.js';
+import { activeFieldnames } from './dimension-values.js';
+import type { DimensionValues, PostingLine } from './posting-types.js';
 import { numberOf, precisionOf, roundTo } from './posting-math.js';
 import { dateText, flag, text } from './records.js';
 import { readSettings } from './settings.js';
@@ -94,7 +95,7 @@ interface Candidate {
   readonly pnl: string;
   readonly costCenter: string | null;
   readonly project: string | null;
-  readonly dimensions: (string | null)[];
+  readonly dimensions: DimensionValues;
 }
 
 const KIND = {
@@ -121,13 +122,6 @@ const KIND = {
   },
 } as const;
 
-const DIMENSIONS = [
-  'dimension1',
-  'dimension2',
-  'dimension3',
-  'dimension4',
-  'dimension5',
-] as const;
 /** `YYYY-MM` of a date: the key of the month a job run is for. */
 export const monthOf = (date: string): string => date.slice(0, 7);
 
@@ -175,6 +169,7 @@ export class DeferredBooking {
         .execute<Row>())
         headers.set(String(header.id), header);
     }
+    const fieldnames = await activeFieldnames(tx);
     const found: Candidate[] = [];
     for (const row of filtered) {
       const header = headers.get(String(row.documentId));
@@ -206,8 +201,11 @@ export class DeferredBooking {
         pnl,
         costCenter: text(row.costCenter) ?? text(header.costCenter),
         project: text(row.project) ?? text(header.project),
-        dimensions: DIMENSIONS.map(
-          (name) => text(row[name]) ?? text(header[name]),
+        dimensions: Object.fromEntries(
+          fieldnames.map((name) => [
+            name,
+            text(row[name]) ?? text(header[name]),
+          ]),
         ),
       });
     }

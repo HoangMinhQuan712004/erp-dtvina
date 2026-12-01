@@ -1,7 +1,6 @@
 import type { Knex } from 'knex';
 
 import { numberOf } from '../posting-math.js';
-import { DIMENSION_COLUMNS } from '../posting-types.js';
 import {
   applyFinanceBook,
   financeBookCondition,
@@ -156,9 +155,9 @@ export interface LedgerRow {
   readonly group: string | null;
   /** How many ledger lines a consolidated row stands for. */
   readonly lines: number;
-  /** The project and the five dimensions of the line, when the report includes them (a consolidated row has none). */
+  /** The project and the dimensions (by `fieldname`) of the line, when the report includes them (a consolidated row has none). */
   readonly project?: string | null;
-  readonly dimensions?: readonly (string | null)[];
+  readonly dimensions?: Readonly<Record<string, string | null>>;
 }
 
 export interface LedgerGroup {
@@ -703,6 +702,7 @@ function lineOf(
   balance: number,
   group: string | null,
   dueDate: string | null,
+  columns: readonly string[],
 ): LedgerRow {
   const account = named.accounts.get(str(row.account));
   const partyType = text(row.party_type);
@@ -760,10 +760,12 @@ function lineOf(
     balance: money(balance),
     group,
     lines: numberOf(row.lines ?? 1),
-    ...(row.dimension1 !== undefined || row.project !== undefined
+    ...(row.project !== undefined
       ? {
           project: text(row.project),
-          dimensions: DIMENSION_COLUMNS.map((column) => text(row[column])),
+          dimensions: Object.fromEntries(
+            columns.map((column) => [column, text(row[column])]),
+          ),
         }
       : {}),
   };
@@ -777,7 +779,7 @@ function lineSelect(plan: Plan): (string | Knex.Raw)[] {
     knex.raw(`${dateOf(plan.ctx, 'posting_date')} as posting_date`),
     knex.raw(`${dateOf(plan.ctx, 'due_date')} as due_date`),
     knex.raw(`${VSORT} as vsort`),
-    ...(plan.includeDimensions ? ['project', ...DIMENSION_COLUMNS] : []),
+    ...(plan.includeDimensions ? ['project', ...plan.ctx.dimensionColumns] : []),
   ];
 }
 
@@ -1236,7 +1238,7 @@ async function ungrouped(
   const named = await enrich(plan, rows);
   const lines = rows.map((row) => {
     running += numberOf(row.debit) - numberOf(row.credit);
-    return lineOf(row, named, sort ? 0 : running, null, text(row.due_date));
+    return lineOf(row, named, sort ? 0 : running, null, text(row.due_date), plan.ctx.dimensionColumns);
   });
   const last = rows[rows.length - 1];
   return {
@@ -1344,6 +1346,7 @@ async function grouped(
         sort ? 0 : balances[index],
         owners[index],
         text(row.due_date),
+        plan.ctx.dimensionColumns,
       ),
     ),
   );
@@ -1448,7 +1451,7 @@ async function consolidated(
   const named = await enrich(plan, prepared);
   const rows = prepared.map((row) => {
     running += numberOf(row.debit) - numberOf(row.credit);
-    return lineOf(row, named, sort ? 0 : running, null, null);
+    return lineOf(row, named, sort ? 0 : running, null, null, plan.ctx.dimensionColumns);
   });
   const last = page[page.length - 1];
   return {

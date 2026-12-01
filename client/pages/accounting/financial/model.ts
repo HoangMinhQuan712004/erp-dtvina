@@ -1,5 +1,5 @@
 import {
-  DIMENSION_FILTER_NAMES,
+  dimensionBody,
   readDimensionFilters,
   type DimensionFilters,
 } from '../reports/dimension-filters.js';
@@ -7,6 +7,7 @@ import {
   readFinanceBook,
   type FinanceBookFilters,
 } from '../reports/finance-book-filters.js';
+import { knownDimensionFieldnames } from '../dimensions/use-dimensions.js';
 import { dayText } from '#lib/day-text';
 
 /**
@@ -204,7 +205,7 @@ export interface FinancialFilters extends DimensionFilters, FinanceBookFilters {
   /** ERPNext's `presentation_currency`: a currency code, or empty for the company's. */
   readonly presentationCurrency: string;
   /** ERPNext's `group_by_dimension`: the columns are the values of one dimension times the periods, or empty. */
-  readonly groupByDimension: '' | DimensionGroup;
+  readonly groupByDimension: DimensionGroup;
   readonly asAt: string;
   readonly compareWith: '' | CompareWith;
   /** ERPNext's `report_template`: the id of a template of the report's own type, or empty. */
@@ -222,23 +223,8 @@ export const ACCUMULATED_BY_DEFAULT: Readonly<Record<StatementKind, boolean>> =
     grossNet: false,
   };
 
-export type DimensionGroup =
-  | 'costCenter'
-  | 'project'
-  | 'dimension1'
-  | 'dimension2'
-  | 'dimension3'
-  | 'dimension4'
-  | 'dimension5';
-const DIMENSION_GROUPS: readonly string[] = [
-  'costCenter',
-  'project',
-  'dimension1',
-  'dimension2',
-  'dimension3',
-  'dimension4',
-  'dimension5',
-];
+/** `costCenter`, `project` or the `fieldname` of a dimension. */
+export type DimensionGroup = string;
 
 const PERIODICITIES: readonly Periodicity[] = [
   'yearly',
@@ -295,9 +281,11 @@ export function readFinancialFilters(
     )
       ? params.get('presentationCurrency')!
       : '',
-    groupByDimension: DIMENSION_GROUPS.includes(
-      params.get('groupByDimension') ?? '',
-    )
+    groupByDimension: [
+      'costCenter',
+      'project',
+      ...knownDimensionFieldnames(),
+    ].includes(params.get('groupByDimension') ?? '')
       ? (params.get('groupByDimension') as DimensionGroup)
       : '',
     asAt: isDay(params.get('asAt')) ? params.get('asAt')! : '',
@@ -332,8 +320,7 @@ export function financialBody(
       body.toFiscalYear = filters.toFiscalYear || filters.fromFiscalYear;
   }
   if (filters.costCenters.length) body.costCenters = [...filters.costCenters];
-  for (const name of DIMENSION_FILTER_NAMES)
-    if (filters[name].length) body[name] = [...filters[name]];
+  Object.assign(body, dimensionBody(filters));
   if (filters.financeBook) {
     body.financeBook = filters.financeBook;
     if (!filters.includeDefaultBookEntries)
@@ -390,17 +377,13 @@ export function tt99Body(
   }
   if (filters.compareWith) body.compareWith = filters.compareWith;
   if (filters.costCenters.length) body.costCenters = [...filters.costCenters];
-  for (const name of DIMENSION_FILTER_NAMES)
-    if (filters[name].length) body[name] = [...filters[name]];
+  Object.assign(body, dimensionBody(filters));
   if (filters.showZeroValues) body.showZeroValues = true;
   return body;
 }
 
 /** The names the URL carries, for the code that writes one filter at a time. */
-export const FINANCIAL_LIST_KEYS = new Set<string>([
-  'costCenters',
-  ...DIMENSION_FILTER_NAMES,
-]);
+export const FINANCIAL_LIST_KEYS = new Set<string>(['costCenters', 'projects']);
 
 const months = (from: string, to: string): number =>
   (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 +

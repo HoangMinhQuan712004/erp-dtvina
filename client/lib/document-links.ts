@@ -114,13 +114,6 @@ export const DOCUMENT_TYPE_ROUTES: readonly DocumentTypeRoutes[] = [
     create: 'accountingAssetShiftsNew',
     record: 'accountingAssetShiftsRecord',
   },
-  {
-    type: 'assetMaintenanceLog',
-    title: 'accounting.assetMaintenanceLogScreen.new',
-    list: 'accountingMaintenanceLogs',
-    create: 'accountingMaintenanceLogsNew',
-    record: 'accountingMaintenanceLogsRecord',
-  },
 ];
 
 export interface DocumentLinks {

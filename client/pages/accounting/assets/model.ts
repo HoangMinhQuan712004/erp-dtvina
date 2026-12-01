@@ -23,7 +23,6 @@ export const ASSET_WRITTEN = [
   'purchaseDate',
   'availableForUseDate',
   'calculateDepreciation',
-  'maintenanceRequired',
   'isFullyDepreciated',
   'netPurchaseAmount',
   'openingAccumulatedDepreciation',
@@ -35,11 +34,6 @@ export const ASSET_WRITTEN = [
   'insuranceStartDate',
   'insuranceEndDate',
   'comprehensiveInsurance',
-  'dimension1',
-  'dimension2',
-  'dimension3',
-  'dimension4',
-  'dimension5',
 ] as const;
 
 /** What a person writes on a card's depreciation book row; the figures the books keep themselves are left to the server. */
@@ -120,8 +114,6 @@ export const ASSET_OWN_TONES: Readonly<Record<string, string>> = {
   scrapped: 'scrapped',
   // U-B20-3: a card with a pending repair, and a card that went into a composite one.
   outOfOrder: 'broken',
-  // F100: a card with maintenance due (asset_maintenance.py / asset.py `get_maintenance_status`).
-  inMaintenance: 'maintenance',
   capitalized: 'capitalized',
 };
 /** The document colour a card's own state shares with the document (a card that is only saved, approved or cancelled). */

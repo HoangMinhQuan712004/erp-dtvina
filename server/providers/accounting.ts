@@ -1,6 +1,5 @@
 import { FX_CATALOGS } from '../accounting/fx-types.js';
 import { ASSET_CATALOGS } from '../accounting/asset-types.js';
-import { MAINTENANCE_CATALOGS } from '../accounting/maintenance-types.js';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import {
   describeNotificationTemplateChannel,
@@ -44,6 +43,7 @@ import {
   createDimensionSaveCheck,
   projectRules,
 } from '../accounting/dimension-rules.js';
+import { syncDimensionFields } from '../accounting/dimension-schema.js';
 import {
   ALLOCATION_TYPE,
   DIMENSION_TYPE,
@@ -426,8 +426,6 @@ export default class AccountingProvider extends ServiceProvider<Application> {
     for (const type of FX_CATALOGS) this.releases.push(registry.add(type));
     // B20-1: the asset category, the location and the shift factor (the items name the category, the cards name the location).
     for (const type of ASSET_CATALOGS) this.releases.push(registry.add(type));
-    // The maintenance team and the asset maintenance (the maintenance names the category and the team; the log, a document, comes with the cards).
-    for (const type of MAINTENANCE_CATALOGS) this.releases.push(registry.add(type));
     this.releases.push(registry.add(createCostCenterAllocationType()));
     // B12: the tax category (named by the templates, by `late`) and the tax rule (which names the templates).
     this.releases.push(registry.add(TAX_CATEGORY_DECLARED));
@@ -676,6 +674,12 @@ export default class AccountingProvider extends ServiceProvider<Application> {
   }
 
   override async start(): Promise<void> {
+    // The cells of the accounting dimensions that exist (their columns were added while an earlier process ran).
+    await syncDimensionFields(
+      this.app.container.resolve(databaseManagerToken).connection(),
+      this.app.container.resolve(documentRegistryToken),
+      { force: true },
+    ).catch(() => undefined);
     if (!this.app.container.has(jobExecutorServiceToken)) return;
     const service = this.app.container.resolve(accountingServiceToken);
     // Every process may run it: a year that exists is skipped and the name is unique (fiscal-year.ts).

@@ -2,15 +2,10 @@
 export const BUDGET_KEY = 'budget';
 export const BUDGET_PATH = '/budgets';
 
-/** `budgetAgainst` and the cell that holds its value (the value of `costCenter` is in `costCenter`, of `dimension3` in `dimension3`). */
+/** `budgetAgainst` and the cell that holds its value (the value of `costCenter` is in `costCenter`, of a dimension in the column named by its `fieldname`, which the dimensions in use add). */
 export const AGAINST_CELLS = [
   'costCenter',
   'project',
-  'dimension1',
-  'dimension2',
-  'dimension3',
-  'dimension4',
-  'dimension5',
 ] as const;
 
 /** The cells the server takes: the others (`budgetStartDate`, `budgetEndDate`, `budgetDistributionTotal`, `revisionOf`) are its own. */

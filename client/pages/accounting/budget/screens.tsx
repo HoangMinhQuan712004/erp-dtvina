@@ -1,5 +1,6 @@
 import { changesOf, createBody } from '../../catalogs/form-model.js';
 import type { ScreenConfig } from '../doc-screen/types.js';
+import { isDimensionCell } from '../dimensions/use-dimensions.js';
 import { BUDGET_STATIC } from './config.js';
 import { budgetValidate, DistributionTab } from './distribution.js';
 import { BudgetFields } from './fields.js';
@@ -11,7 +12,8 @@ const pick = (
 ): Record<string, unknown> =>
   Object.fromEntries(
     Object.entries(values ?? {}).filter(([name]) =>
-      (BUDGET_WRITTEN as readonly string[]).includes(name),
+      (BUDGET_WRITTEN as readonly string[]).includes(name) ||
+      isDimensionCell(name),
     ),
   );
 

@@ -779,7 +779,7 @@ test('the report sets the budget of each period against the actual, with the par
     // A dimension not in use and a year that does not exist.
     const dimension = await call(
       w.admin,
-      `/accounting/budgetVariance?fromFiscalYear=${w.years[2026]}&toFiscalYear=${w.years[2026]}&budgetAgainst=dimension1`,
+      `/accounting/budgetVariance?fromFiscalYear=${w.years[2026]}&toFiscalYear=${w.years[2026]}&budgetAgainst=notadimension`,
     );
     expect(reasonOf(dimension)).toBe('ACCOUNTING_BUDGET_REPORT_FILTER');
     const year = await call(
@@ -792,17 +792,17 @@ test('the report sets the budget of each period against the actual, with the par
   }
 });
 
-test('a budget against dimension1 stops and warns on the lines that carry that dimension value, and not on another value', async ({
+test('a budget against a dimension stops and warns on the lines that carry that dimension value, and not on another value', async ({
   app,
   testApp,
 }) => {
   const w = await world(app, testApp);
-  // The first dimension takes the slot `dimension1` (the `uom` catalog stands for any catalog); a dimension that is off has no budget.
+  // A dimension adds its own column (the `uom` catalog stands for any catalog); a dimension that is off has no budget.
   const first = await create(w, 'accountingDimension', {
     values: { name: `[e2e] Budget dimension ${randomUUID().slice(0, 6)}`, documentType: 'uom' },
   });
   expect(first.status).toBe(201);
-  expect(first.body.data.slot).toBe(1);
+  const DIM = String(first.body.data.fieldname);
   const value = async (name: string) => {
     const made = await create(w, 'uom', { values: { name: `${name} ${randomUUID().slice(0, 6)}` } });
     expect(made.status).toBe(201);
@@ -816,8 +816,8 @@ test('a budget against dimension1 stops and warns on the lines that carry that d
       values: { postingDate: date },
       lines: {
         accounts: [
-          { values: { account: w.acc['41'], costCenter: cc, dimension1: dimension, debitInAccountCurrency: amount, creditInAccountCurrency: 0 } },
-          { values: { account: w.acc['111'], costCenter: cc, dimension1: dimension, debitInAccountCurrency: 0, creditInAccountCurrency: amount } },
+          { values: { account: w.acc['41'], costCenter: cc, [DIM]: dimension, debitInAccountCurrency: amount, creditInAccountCurrency: 0 } },
+          { values: { account: w.acc['111'], costCenter: cc, [DIM]: dimension, debitInAccountCurrency: 0, creditInAccountCurrency: amount } },
         ],
       },
     });
@@ -838,7 +838,7 @@ test('a budget against dimension1 stops and warns on the lines that carry that d
     account: w.acc['41']!,
     costCenter: cc,
     amount: 12_000_000,
-    extra: { budgetAgainst: 'dimension1', costCenter: null, dimension1: north },
+    extra: { budgetAgainst: DIM, costCenter: null, [DIM]: north },
   });
   try {
     // 15 March: the accumulated budget is 3M (January to March). 3M passes, one more VND over the line is refused at Stop.

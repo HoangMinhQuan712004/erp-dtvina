@@ -486,7 +486,7 @@ export function InvoiceForm({
   ): ReactNode => (
     <>
       {kit.dimensions.map((item) => {
-        const name = `dimension${item.slot}`;
+        const name = item.fieldname;
         if (!kit.lineField(table, name)) return null;
         return kit.stripCell(table, row, name, index, {
           label: item.label,

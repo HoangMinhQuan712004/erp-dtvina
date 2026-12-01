@@ -16,6 +16,8 @@ import {
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
+import { withDimensionFilters } from '../accounting/reports/dimension-filter.js';
+
 import { PrintError, type PrintErrorReason } from '../print/errors.js';
 import { MAX_TEMPLATE_BYTES } from '../print/template-check.js';
 import {
@@ -152,7 +154,8 @@ const DocumentBody = Options.extend({
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/u);
 const idList = z.array(z.string().min(1).max(64)).max(200);
 /** The filters a report print passes to the report engine: the same set the report screens send. */
-const ReportFilters = z
+const ReportFilters = withDimensionFilters(
+  z
   .object({
     filterBasedOn: z.enum(['fiscalYear', 'dateRange']).optional(),
     fromFiscalYear: id.optional(),
@@ -165,11 +168,6 @@ const ReportFilters = z
     accumulatedValues: z.boolean().optional(),
     costCenters: idList.optional(),
     projects: idList.optional(),
-    dimension1: idList.optional(),
-    dimension2: idList.optional(),
-    dimension3: idList.optional(),
-    dimension4: idList.optional(),
-    dimension5: idList.optional(),
     showZeroValues: z.boolean().optional(),
     selectedView: z.enum(['report', 'growth', 'margin']).optional(),
     showOpeningAndClosingBalance: z.boolean().optional(),
@@ -182,7 +180,8 @@ const ReportFilters = z
     includeDefaultBookEntries: z.boolean().optional(),
   })
   // A key the report screens send that the engine does not read is dropped by the engine, not refused here.
-  .catchall(z.unknown());
+  .catchall(z.unknown()),
+);
 const ReportBody = Options.extend({
   method: z.enum(['indirect', 'direct']).optional(),
   filters: ReportFilters.default({}),

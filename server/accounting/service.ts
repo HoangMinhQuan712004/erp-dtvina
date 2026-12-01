@@ -180,7 +180,7 @@ export class AccountingService {
   }
 
   /**
-   * `get_dimensions` (accounting_dimension.py): the dimensions a voucher screen shows, by slot, with the company's defaults
+   * `get_dimensions` (accounting_dimension.py): the dimensions a voucher screen shows, in the order they were made, with the company's defaults
    * (docs/design/accounting-fields/gd2-so-ky-chieu.md 2.1). A disabled dimension is listed with `active: false`: its values are
    * in the ledger and the reports still name it.
    */

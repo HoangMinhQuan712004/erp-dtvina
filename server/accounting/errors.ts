@@ -12,7 +12,6 @@ import { REPOST_ERRORS } from './repost-errors.js';
 import { TAX_ERRORS } from './tax-errors.js';
 import { B14_ERRORS } from './b14-errors.js';
 import { ASSET_ERRORS } from './asset-errors.js';
-import { MAINTENANCE_ERRORS } from './maintenance-errors.js';
 import { BUDGET_ERRORS } from './budget-errors.js';
 import { DEFERRED_ERRORS } from './deferred-errors.js';
 import { FX_ERRORS } from './fx-errors.js';
@@ -218,8 +217,6 @@ export const ACCOUNTING_ERRORS = {
   ...DEFERRED_ERRORS,
   // The fixed assets (B20-1): `ACCOUNTING_ASSET_*`.
   ...ASSET_ERRORS,
-  // The asset maintenance: `ACCOUNTING_MAINTENANCE_*`.
-  ...MAINTENANCE_ERRORS,
   ...FINANCIAL_ERRORS,
   // The language, country, letter head and terms and conditions masters: `ACCOUNTING_LANGUAGE_*`, `ACCOUNTING_COUNTRY_*`, `ACCOUNTING_LETTER_HEAD_*`, `ACCOUNTING_TERMS_*`.
   ...MASTER_ERRORS,

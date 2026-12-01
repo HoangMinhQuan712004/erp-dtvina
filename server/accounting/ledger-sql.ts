@@ -5,7 +5,7 @@ import type { Knex } from 'knex';
 
 import { numberOf } from './posting-math.js';
 import { clearResultCache } from './reports/result-cache.js';
-import { DIMENSION_COLUMNS } from './posting-types.js';
+import type { DimensionValues } from './posting-types.js';
 
 /**
  * The statements of the ledger. They go through the transaction's knex with the physical names, as numbering and the process
@@ -85,7 +85,7 @@ export function glRow(values: {
     readonly party: string | null;
     readonly costCenter: string | null;
     readonly project: string | null;
-    readonly dimensions: readonly (string | null)[];
+    readonly dimensions: DimensionValues;
     readonly against: string | null;
     readonly againstVoucherType: string | null;
     readonly againstVoucher: string | null;
@@ -147,9 +147,9 @@ export function glRow(values: {
     sort: values.sort,
     created_at: values.createdAt,
   };
-  DIMENSION_COLUMNS.forEach((column, index) => {
-    row[column] = line.dimensions[index] ?? null;
-  });
+  // The column of a dimension is its `fieldname`; the key is lower case ASCII, so the physical column is the same.
+  for (const [column, value] of Object.entries(line.dimensions))
+    row[column] = value ?? null;
   return row;
 }
 

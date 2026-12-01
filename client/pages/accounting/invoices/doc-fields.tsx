@@ -211,7 +211,7 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
   } = options;
   const { t, i18n } = useTranslation();
   const noun = useCatalogNoun();
-  const { active: dimensions, enabled: projectOn } = useDimensions();
+  const { active: dimensions, enabled: projectOn, isCell: isDimension } = useDimensions();
   const values = draft.values;
   const config = checkConfigOf(kind);
   const head = kind.key === 'sales' ? SALES_HEAD : PURCHASE_HEAD;
@@ -346,11 +346,10 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
           className='pointer-coarse:h-11'
         />
       );
-    const dimension = /^dimension([1-5])$/u.exec(field.name);
-    if (dimension) {
+    if (isDimension(field.name)) {
       return (
         <DimensionPicker
-          slot={Number(dimension[1])}
+          fieldname={field.name}
           label={label}
           voucherType={kind.type}
           id={id}

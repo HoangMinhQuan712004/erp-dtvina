@@ -20,7 +20,13 @@ import {
 } from './dimensions.js';
 import { AccountingError } from './errors.js';
 import { GL_TABLE } from './ledger-sql.js';
-import { DIMENSION_COLUMNS } from './posting-types.js';
+import {
+  DIMENSION_TABLES,
+  addDimensionColumns,
+  dimensionsChanged,
+  dropDimensionColumns,
+  fieldnameFor,
+} from './dimension-schema.js';
 import { dateText, flag, text } from './records.js';
 
 /**
@@ -74,19 +80,23 @@ async function recordExists(
   return Boolean(row);
 }
 
-/** The slot a ledger column of a dimension holds values in, as a ledger query tells: any row with a value in it. */
-async function slotHasEntries(
+/** Whether the ledger holds a value in the column of a dimension: any row with one. */
+async function columnHasEntries(
   tx: DatabaseConnection,
-  slot: number,
+  fieldname: string,
 ): Promise<boolean> {
   const knex = await tx.client<Knex>();
-  const column = DIMENSION_COLUMNS[slot - 1] ?? DIMENSION_COLUMNS[0];
   return Boolean(
-    await knex(GL_TABLE).select('id').whereNotNull(column).first(),
+    await knex(GL_TABLE).select('id').whereNotNull(fieldname).first(),
   );
 }
 
-/** Rules of `accountingDimension`: `validate_doctype`, `validate_document_type_change`, the defaults row, and erp2's slot. */
+/**
+ * Rules of `accountingDimension`: `validate_doctype`, `validate_document_type_change`, the defaults row, and the column the
+ * dimension adds to the voucher tables (`on_update` of ERPNext's `AccountingDimension` enqueues `make_dimension_in_accounting_doctypes`,
+ * `on_trash` enqueues `delete_accounting_dimension`; both run here in the transaction that saves the row, so a refusal or a failure
+ * leaves no half-made dimension).
+ */
 export function accountingDimensionRules(
   deps: DimensionRulesDeps,
 ): DocumentRules {
@@ -119,34 +129,36 @@ export function accountingDimensionRules(
   };
   return {
     beforeCreate: async ({ tx }: DocumentRuleContext, values) => {
-      if (values.slot !== undefined && values.slot !== null)
+      if (values.fieldname !== undefined && values.fieldname !== null)
         throw new AccountingError(
-          'ACCOUNTING_DIMENSION_SLOT_LOCKED',
-          'The slot of a dimension is given by the system.',
-          'slot',
+          'ACCOUNTING_DIMENSION_FIELDNAME_LOCKED',
+          'The fieldname of a dimension is given by the system.',
+          'fieldname',
         );
       await checkType(tx, text(values.documentType), null);
-      // The first free slot of the five; a disabled dimension keeps its slot (its values are in the ledger).
-      const taken = new Set(
-        (await readDimensions(tx)).map((dimension) => dimension.slot),
-      );
-      const slot = [1, 2, 3, 4, 5].find((candidate) => !taken.has(candidate));
-      if (!slot)
-        throw new AccountingError(
-          'ACCOUNTING_DIMENSION_NO_FREE_SLOT',
-          'All five accounting dimension slots are used.',
-          'documentType',
-        );
-      values.slot = slot;
+      // `set_fieldname_and_label` (`before_insert`): the fieldname is the scrubbed label.
+      values.fieldname = await fieldnameFor(tx, text(values.name) ?? '');
+    },
+    afterCreate: async ({ tx }, { id }) => {
+      const row = await tx.query
+        .selectFrom(DIMENSIONS_TABLE)
+        .select(['fieldname'])
+        .where('id', '=', id)
+        .executeTakeFirst<Row>();
+      await addDimensionColumns(tx, String(row?.fieldname));
+      dimensionsChanged();
     },
     beforeUpdate: async (_context, { before, values }) => {
-      if ('slot' in values && Number(values.slot) !== Number(before.slot))
+      if (
+        'fieldname' in values &&
+        text(values.fieldname) !== text(before.fieldname)
+      )
         throw new AccountingError(
-          'ACCOUNTING_DIMENSION_SLOT_LOCKED',
-          'The slot of a dimension cannot be changed.',
-          'slot',
+          'ACCOUNTING_DIMENSION_FIELDNAME_LOCKED',
+          'The fieldname of a dimension cannot be changed.',
+          'fieldname',
         );
-      delete values.slot;
+      delete values.fieldname;
       if (
         'documentType' in values &&
         text(values.documentType) !== text(before.documentType)
@@ -192,14 +204,18 @@ export function accountingDimensionRules(
       }
     },
     beforeRemove: async ({ tx }, { before }) => {
-      // The ledger holds values in the slot: dropping the dimension would leave them with no name.
-      if (await slotHasEntries(tx, Number(before.slot)))
+      // The ledger holds values in the column: dropping it would lose them (ERPNext drops the field and leaves the entries
+      // with a value no field names; here the books keep their values, so a dimension with entries is turned off, not deleted).
+      if (await columnHasEntries(tx, String(before.fieldname)))
         throw new AccountingError(
           'ACCOUNTING_DIMENSION_IN_USE',
           `${String(before.name)} has entries in the ledger: disable it instead.`,
           undefined,
           { dimension: String(before.name) },
         );
+      // `delete_accounting_dimension`.
+      await dropDimensionColumns(tx, String(before.fieldname));
+      dimensionsChanged();
     },
   };
 }
@@ -323,18 +339,13 @@ export async function assertDimensionCells(
   path: string,
   dimensions?: readonly DimensionInfo[],
 ): Promise<void> {
-  const cells = DIMENSION_COLUMNS.filter((column) => text(record[column]));
-  if (!cells.length) return;
   const active = dimensions ?? activeOf(await readDimensions(tx));
-  for (const column of cells) {
-    const dimension = active.find((entry) => entry.fieldname === column);
-    const value = text(record[column]) as string;
-    const catalog = dimension ? registry.get(dimension.documentType) : undefined;
-    if (
-      dimension &&
-      catalog &&
-      !(await recordExists(tx, catalog.collection, value))
-    )
+  for (const dimension of active) {
+    const column = dimension.fieldname;
+    const value = text(record[column]);
+    if (!value) continue;
+    const catalog = registry.get(dimension.documentType);
+    if (catalog && !(await recordExists(tx, catalog.collection, value)))
       throw new AccountingError(
         'ACCOUNTING_DIMENSION_VALUE_UNKNOWN',
         `${value} is not a record of ${dimension.label}.`,
@@ -349,14 +360,14 @@ export function createDimensionSaveCheck(
 ): DocumentSaveCheck {
   return {
     run: async ({ tx, type, record }) => {
-      if (!DIMENSION_COLUMNS.every((column) => column in type.fields)) return;
+      if (!DIMENSION_TABLES.includes(type.collection)) return;
       await assertDimensionCells(tx, deps.registry, record, '');
     },
     // The rows being written: each table that carries the six cells (the lines of both invoices, the deductions and advance taxes
     // of a payment entry, the lines of a journal entry).
     lines: async ({ tx, type, lines }) => {
       const carriers = type.lines.filter((line) =>
-        DIMENSION_COLUMNS.every((column) => column in line.fields),
+        DIMENSION_TABLES.includes(line.collection),
       );
       if (!carriers.length) return;
       const dimensions = activeOf(await readDimensions(tx));

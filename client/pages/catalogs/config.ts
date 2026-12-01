@@ -18,7 +18,6 @@ import {
   CalendarX2,
   ClipboardList,
   Contact,
-  HardHat,
   FolderKanban,
   Boxes,
   Layers,
@@ -43,7 +42,6 @@ import {
   Tags,
   Timer,
   UsersRound,
-  Wrench,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -101,8 +99,6 @@ export type CatalogKey =
   | 'location'
   | 'assetShiftFactor'
   | 'assetCategory'
-  | 'maintenanceTeam'
-  | 'assetMaintenance'
   | 'language'
   | 'country'
   | 'marketSegment'
@@ -748,9 +744,9 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     icon: Layers,
     hideCode: true,
     // accounting_dimension.json: the catalog its values come from, set once, and the name (the "label"); `fieldname` of ERPNext is
-    // the ledger column the server gives (`slot`), shown as a column that starts hidden.
+    // the column the server gives the dimension on every voucher, shown as a column that starts hidden.
     columns: [{ field: 'name' }, { field: 'documentType', keep: true }],
-    hidden: ['slot'],
+    hidden: ['fieldname'],
     filters: ['documentType'],
     card: ['documentType'],
     sourceFields: { documentType: 'dimension' },
@@ -1446,38 +1442,6 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     createAs: 'drawer',
     drawer: 'record',
   },
-  // asset_maintenance_team.json: the team's name, its manager and the members with their roles.
-  maintenanceTeam: {
-    key: 'maintenanceTeam',
-    noOwner: true,
-    icon: HardHat,
-    columns: [{ field: 'name' }, { field: 'maintenanceManager', keep: true }],
-    filters: ['maintenanceManager'],
-    card: ['maintenanceManager'],
-    form: [{ rows: ['name', 'maintenanceManager'] }],
-    createAs: 'drawer',
-    drawer: 'record',
-  },
-  // asset_maintenance.json: the card kept, its team, and the tasks. The record is named by the card, so there is no code to type;
-  // the kind of link is fixed (`reference_doctype`) and the card's category and item are the server's.
-  assetMaintenance: {
-    key: 'assetMaintenance',
-    noOwner: true,
-    icon: Wrench,
-    columns: [
-      { field: 'asset' },
-      { field: 'itemName' },
-      { field: 'maintenanceTeam', keep: true },
-      { field: 'maintenanceManager' },
-    ],
-    hidden: ['referenceDoctype', 'assetCategory', 'itemCode'],
-    filters: ['maintenanceTeam', 'maintenanceManager', 'assetCategory'],
-    card: ['itemName', 'maintenanceTeam'],
-    form: [{ rows: ['referenceDoctype', 'asset', 'maintenanceTeam'] }],
-    fromParams: ['referenceDoctype', 'asset'],
-    createAs: 'drawer',
-    drawer: 'record',
-  },
   accountCategory: simple('accountCategory', Tags, {
     noOwner: true,
     columns: [{ field: 'name' }, { field: 'rootType', keep: true }],
@@ -1725,7 +1689,6 @@ const NAMED_BY_NAME: readonly CatalogKey[] = [
   'itemTaxTemplate',
   'taxCategory',
   'assetCategory',
-  'maintenanceTeam',
   'location',
   'assetShiftFactor',
   'bankTransactionRule',
@@ -1754,7 +1717,7 @@ for (const key of NAMED_BY_NAME) {
 const NO_DISABLE_FLAG: ReadonlySet<string> = new Set([
   'paymentTerm', 'paymentTermsTemplate', 'bank', 'bankAccountType', 'bankAccountSubtype', 'itemGroup', 'territory',
   'customerGroup', 'supplierGroup', 'taxRule', 'subscriptionPlan', 'journalEntryTemplate', 'bankTransactionRule',
-  'assetCategory', 'maintenanceTeam', 'assetMaintenance', 'location', 'assetShiftFactor', 'financeBook', 'accountCategory', 'currencyExchange', 'dunningType',
+  'assetCategory', 'location', 'assetShiftFactor', 'financeBook', 'accountCategory', 'currencyExchange', 'dunningType',
   'country', 'marketSegment', 'industryType', 'uomCategory', 'printHeading',
 ]);
 export const canDisableCatalog = (key: string): boolean => !NO_DISABLE_FLAG.has(key);
@@ -1804,8 +1767,6 @@ export const CATALOG_ICONS: Readonly<Record<CatalogKey, LucideIcon>> = {
   location: MapPin,
   assetShiftFactor: Timer,
   assetCategory: Boxes,
-  maintenanceTeam: HardHat,
-  assetMaintenance: Wrench,
   language: Languages,
   country: Globe,
   marketSegment: ChartPie,
@@ -1863,8 +1824,6 @@ export const CATALOG_SUBSYSTEM: Readonly<Record<CatalogKey, CatalogModuleKey>> =
     location: 'accounting',
     assetShiftFactor: 'accounting',
     assetCategory: 'accounting',
-    maintenanceTeam: 'accounting',
-    assetMaintenance: 'accounting',
     language: 'accounting',
     country: 'accounting',
     marketSegment: 'sales',

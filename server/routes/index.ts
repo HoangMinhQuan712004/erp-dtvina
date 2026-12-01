@@ -36,6 +36,7 @@ import { openingInvoiceRoutes } from './opening-invoices.js';
 import { paymentRoutes } from './payments.js';
 import { reconciliationRoutes } from './reconciliation.js';
 import { clientErrorRoutes } from './client-errors.js';
+import { dimensionSyncRoutes } from './dimension-sync.js';
 import { codeRoutes } from './codes.js';
 import { documentRoutes } from './documents.js';
 import { excelRoutes } from './excel.js';
@@ -56,6 +57,7 @@ import { usersListRoutes } from './users-list.js';
 import { backgroundJobsRoutes } from './background-jobs.js';
 
 const routes: readonly AppRouteContribution<Application>[] = [
+  dimensionSyncRoutes,
   clientErrorRoutes,
   auditRoutes,
   tableSettingsRoutes,

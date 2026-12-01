@@ -1,5 +1,9 @@
 import { FINANCE_BOOK_NAMES, writeFinanceBook } from './finance-book-filters.js';
-import { DIMENSION_FILTER_NAMES } from './dimension-filters.js';
+import {
+  useDimensionFilterKey,
+  writeDimensionFilters,
+  type DimensionFilters,
+} from './dimension-filters.js';
 import { useCallback, useMemo } from 'react';
 
 import { usePageSearchParams } from '#hooks/use-page-search';
@@ -36,7 +40,7 @@ const LISTS = [
   'costCenters',
   'ranges',
   'was',
-  ...DIMENSION_FILTER_NAMES,
+  'projects',
 ] as const;
 const TEXTS = [
   'reportDate',
@@ -57,9 +61,10 @@ const TEXTS = [
 export function useAgingScreen(kind: AgingKind) {
   const [params, setParams] = usePageSearchParams();
   const search = params.toString();
+  const dimensionKey = useDimensionFilterKey();
   const filters = useMemo(
     () => readAgingFilters(new URLSearchParams(search), kind),
-    [search, kind],
+    [search, kind, dimensionKey],
   );
   const { page, pageSize } = useMemo(
     () => readPaging(new URLSearchParams(search)),
@@ -85,8 +90,15 @@ export function useAgingScreen(kind: AgingKind) {
         const next = new URLSearchParams(current);
         backToFirstPage(next);
         for (const [name, value] of Object.entries(patch)) {
+          if (name === 'dimensions') {
+            writeDimensionFilters(next, {
+              dimensions: value as DimensionFilters['dimensions'],
+            });
+            continue;
+          }
           if (name === 'slice') {
             if (value === null || value === undefined) next.delete(name);
+            // eslint-disable-next-line @typescript-eslint/no-base-to-string -- a dimension filter is handled before this branch
             else next.set(name, String(value));
           } else if ((FINANCE_BOOK_NAMES as readonly string[]).includes(name)) {
             writeFinanceBook(next, { [name]: value });

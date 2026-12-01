@@ -117,6 +117,7 @@ const CompanyInput = z
     exceptionBudgetApproverRole: text(64),
     country: z.string().trim().min(1).max(64),
     defaultLetterHead: text(64),
+    defaultLetterHeadReport: text(64),
     defaultSellingTerms: text(64),
     defaultBuyingTerms: text(64),
     dateOfEstablishment: date.nullable(),
@@ -383,7 +384,7 @@ export const accountingRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'The accounting dimensions',
         description:
-          'The dimensions in use, by `slot` (1 to 5: a voucher cell is `dimension<slot>`): its `label`, the catalog its values come from (`documentType`), `active`, and the company defaults (`defaultDimension`, `mandatoryForBs`, `mandatoryForPl`, `automaticallyPostBalancingAccountingEntry`, `offsettingAccount`). `enabled` is Accounts Settings `enableAccountingDimensions`. Any signed-in person may read it: a voucher screen needs it to show the cells.',
+          'The dimensions in use, in the order they were made: its `fieldname` (the cell of a voucher and the column of the ledger), its `label`, the catalog its values come from (`documentType`), `active`, and the company defaults (`defaultDimension`, `mandatoryForBs`, `mandatoryForPl`, `automaticallyPostBalancingAccountingEntry`, `offsettingAccount`). `enabled` is Accounts Settings `enableAccountingDimensions`. Any signed-in person may read it: a voucher screen needs it to show the cells.',
         operationId: 'getAccountingDimensions',
         responses: { '200': dataResponse(SettingsSchema), ...errors },
       }),

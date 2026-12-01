@@ -43,14 +43,14 @@ export function DimensionsFold({
   const showProject = hasProject && (enabled || Boolean(values.project));
   if (!dimensions.length && !showProject) return null;
   const names = [
-    ...dimensions.map((item) => `dimension${item.slot}`),
+    ...dimensions.map((item) => item.fieldname),
     ...(showProject ? ['project'] : []),
   ];
   const filled = names.filter((name) => values[name]);
   const summary = filled.length
     ? [
         ...dimensions
-          .filter((item) => values[`dimension${item.slot}`])
+          .filter((item) => values[item.fieldname])
           .map((item) => item.label),
         ...(showProject && values.project ? [t('accounting.dimension.fields.project')] : []),
       ].join(', ')
@@ -67,7 +67,7 @@ export function DimensionsFold({
     >
       <DocGrid>
         {dimensions.map((item) =>
-          cell(`dimension${item.slot}`, { span: 2, label: item.label }),
+          cell(item.fieldname, { span: 2, label: item.label }),
         )}
         {showProject ? cell('project', { span: 2 }) : null}
         {children}

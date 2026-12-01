@@ -44,8 +44,6 @@ export const pagePermissionTitles: PagePermissionTitles = {
   accountingAssetCapitalizationsRecord: 'accounting.assetCapitalization.title',
   accountingAssetShiftsNew: 'accounting.assetShiftAllocation.title',
   accountingAssetShiftsRecord: 'accounting.assetShiftAllocation.title',
-  accountingMaintenanceLogsNew: 'accounting.assetMaintenanceLog.title',
-  accountingMaintenanceLogsRecord: 'accounting.assetMaintenanceLog.title',
   accountingRevaluationsNew: 'accounting.exchangeRateRevaluation.title',
   accountingRevaluationsRecord: 'accounting.exchangeRateRevaluation.title',
   // The add form and drawer of Chạy phân bổ share their list's grant.
