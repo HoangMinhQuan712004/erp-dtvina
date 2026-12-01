@@ -466,7 +466,7 @@ export function FinancialToolbar({
             label: t(`financial.periodicity.${value}`),
           }))}
           onChange={(value) => update({ periodicity: value as Periodicity })}
-          className='sm:w-40'
+          className='sm:w-52'
         />
       ),
       on: filters.periodicity !== 'yearly',
@@ -544,7 +544,7 @@ export function FinancialToolbar({
                 .map((item) => ({ value: item.code, label: item.code })),
             ]}
             onChange={(value) => update({ presentationCurrency: value })}
-            className='sm:w-40'
+            className='sm:w-52'
           />
         ),
         on: Boolean(filters.presentationCurrency),

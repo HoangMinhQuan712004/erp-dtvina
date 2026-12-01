@@ -79,7 +79,7 @@ export function RepostTypesRow({
                     type='button'
                     aria-pressed={on}
                     className={cn(
-                      'inline-flex h-8 items-center gap-1 rounded-full border px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11',
+                      'inline-flex h-8 items-center gap-1 rounded-(--radius-control) border px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11',
                       on
                         ? 'border-primary bg-primary/10 text-foreground'
                         : 'border-input text-muted-foreground hover:bg-muted',
