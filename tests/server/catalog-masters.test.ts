@@ -1,8 +1,12 @@
 // @vitest-environment node
 import { randomUUID } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 
 import { expect } from 'vitest';
 
+import { COMPANY_CATALOG_LINKS } from '../../server/accounting/company.js';
+import { documentRegistryToken } from '../../server/documents/registry.js';
 import { groupSameItems, plainText } from '../../server/print/invoice-print.js';
 import { renderTerms, termsTemplateProblem } from '../../server/accounting/terms.js';
 
@@ -289,4 +293,63 @@ test('the letter head HTML is printed as its words, one line to each block', () 
   expect(plainText('<div><b>Công ty</b> A&amp;B</div><p>12 Nguyễn Huệ<br>Quận 1</p><style>x{}</style>')).toBe(
     'Công ty A&B\n12 Nguyễn Huệ\nQuận 1',
   );
+});
+
+test('a catalog record the company names cannot be deleted, as Frappe refuses any linked record (delete_doc.py check_if_doc_is_linked)', async ({ app, testApp }) => {
+  const w = await world(app, testApp);
+  const mark = letters();
+  const head = await create(w.admin, 'letterHead', { name: `Dùng ${mark}`, source: 'html', footerSource: 'html', content: 'x' });
+  const companies = () => connectionOf(app).query.updateTable('companies').where('id', '=', 'main');
+  await companies().set({ defaultLetterHeadReport: head }).execute();
+  const refused = await w.admin.fetch(`/documents/letterHead/records/${head}`, {
+    method: 'DELETE',
+    headers: { origin: 'http://localhost', 'Idempotency-Key': `${Date.now()}.${randomUUID()}` },
+  });
+  expect(refused.status).toBe(409);
+  const body = (await refused.json()) as { error?: { reason?: string; metadata?: { usages?: unknown[] } } };
+  expect(body.error?.reason).toBe('RECORD_IN_USE');
+  expect(body.error?.metadata?.usages).toEqual([
+    { type: 'company', title: 'catalogs.types.company', line: null, field: 'defaultLetterHeadReport', count: 1 },
+  ]);
+  await companies().set({ defaultLetterHeadReport: null }).execute();
+  const removed = await w.admin.fetch(`/documents/letterHead/records/${head}`, {
+    method: 'DELETE',
+    headers: { origin: 'http://localhost', 'Idempotency-Key': `${Date.now()}.${randomUUID()}` },
+  });
+  expect(removed.status).toBeLessThan(300);
+});
+
+test('every declared link to a catalog is in the deletion check, in a document type or declared for the company', async ({ app }) => {
+  const registry = app.container.resolve(documentRegistryToken);
+  const catalogs = registry.list().filter((type) => type.kind === 'catalog');
+  const byCollection = new Map(catalogs.map((type) => [type.collection, type]));
+  const covered = new Set<string>();
+  for (const type of catalogs) {
+    for (const reference of registry.referencesTo(type.key)) covered.add(`${reference.collection}.${reference.field}`);
+    for (const link of registry.externalLinksTo(type.key)) covered.add(`${link.collection}.${link.field}`);
+  }
+  // Every belongsTo a collection declares to a catalog's table (the Collection Builder's record of a link).
+  const root = path.resolve(import.meta.dirname, '../../database/main/collections');
+  const missing: string[] = [];
+  for (const name of readdirSync(root)) {
+    const file = path.join(root, name, 'collection.json');
+    if (!existsSync(file)) continue;
+    const walk = (node: unknown): void => {
+      if (!node || typeof node !== 'object') return;
+      const found = node as { type?: string; target?: string; foreignKey?: string };
+      if (found.type === 'belongsTo' && found.target && found.foreignKey && byCollection.has(found.target))
+        if (!covered.has(`${name}.${found.foreignKey}`)) missing.push(`${name}.${found.foreignKey} -> ${found.target}`);
+      for (const value of Object.values(node)) walk(value);
+    };
+    walk(JSON.parse(readFileSync(file, 'utf8')));
+  }
+  expect(missing).toEqual([]);
+  // Each declared column exists in its table.
+  for (const link of registry.allExternalLinks()) {
+    const text = readFileSync(path.join(root, link.collection, 'collection.json'), 'utf8');
+    expect(text, `${link.collection}.${link.field}`).toContain(`"name": "${link.field}"`);
+  }
+  // The company's links are declared once, from the same list its save validates.
+  for (const [field, , catalog] of COMPANY_CATALOG_LINKS)
+    expect(registry.externalLinksTo(catalog).some((link) => link.collection === 'companies' && link.field === field)).toBe(true);
 });

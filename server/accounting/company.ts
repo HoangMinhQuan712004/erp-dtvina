@@ -105,6 +105,19 @@ export const COMPANY_LOGO_MAX_CHARS = 420_000;
 
 export type CompanyInput = Partial<CompanyView>;
 
+/**
+ * The company's columns that name a catalog record, `[field, table, catalog]`: what saving checks and what a catalog record's
+ * deletion counts (`DocumentRegistry.declareExternalLink`; Frappe `delete_doc.py check_if_doc_is_linked` refuses on any link).
+ */
+export const COMPANY_CATALOG_LINKS = [
+  ['country', 'countries', 'country'],
+  ['defaultLetterHead', 'letterHeads', 'letterHead'],
+  ['defaultLetterHeadReport', 'letterHeads', 'letterHead'],
+  ['defaultSellingTerms', 'termsAndConditions', 'termsAndConditions'],
+  ['defaultBuyingTerms', 'termsAndConditions', 'termsAndConditions'],
+  ['defaultFinanceBook', 'financeBooks', 'financeBook'],
+] as const;
+
 /** The columns a person may write: every one of the view. (`updatedById` and `updatedAt` are the row's own.) */
 export const COMPANY_FIELDS = [
   'companyName',
@@ -271,12 +284,9 @@ async function check(
   }
   // company.json `default_letter_head`, `default_selling_terms` and `default_buying_terms`: records that exist and are in use.
   // `default_letter_head_report` too; the two letter heads are told apart by what they are for (company.js:79-95 `set_query`).
-  for (const [field, table] of [
-    ['defaultLetterHead', 'letterHeads'],
-    ['defaultLetterHeadReport', 'letterHeads'],
-    ['defaultSellingTerms', 'termsAndConditions'],
-    ['defaultBuyingTerms', 'termsAndConditions'],
-  ] as const) {
+  for (const [field, table] of COMPANY_CATALOG_LINKS.filter(([, , catalog]) =>
+    ['letterHead', 'termsAndConditions'].includes(catalog),
+  )) {
     const id = next[field];
     if (!id || id === before[field]) continue;
     const row = await tx.query

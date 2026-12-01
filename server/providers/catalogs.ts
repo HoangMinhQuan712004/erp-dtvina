@@ -1,6 +1,7 @@
 import type { Application } from '@nocobase/app-server/application';
 import { ServiceProvider } from '@nocobase/service-provider';
 
+import { EXTERNAL_CATALOG_LINKS } from '../catalogs/external-links.js';
 import { CATALOG_SUBSYSTEM_TONES, CATALOG_TYPES } from '../catalogs/types.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
@@ -24,6 +25,10 @@ export default class CatalogsProvider extends ServiceProvider<Application> {
     for (const [subsystem, tone] of Object.entries(CATALOG_SUBSYSTEM_TONES))
       this.releases.push(registry.declareSubsystemTone(subsystem, tone));
     for (const type of CATALOG_TYPES) this.releases.push(registry.add(type));
+    // Tables no document type owns (the company's settings row, the dunning's text columns, an asset's depreciation schedule) name
+    // catalog records too: deleting one of those is refused like any other use (`tests/server/catalog-masters.test.ts` checks them all).
+    for (const link of EXTERNAL_CATALOG_LINKS)
+      this.releases.push(registry.declareExternalLink(link));
     // The rules of the masters ERPNext and Frappe give the catalogs (language.py, country.py, letter_head.py, terms_and_conditions.py).
     const documents = this.app.container.resolve(documentServiceToken);
     this.releases.push(

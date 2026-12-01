@@ -9,6 +9,7 @@ export const catalogTypes = {
   letterHead: '信头',
   printHeading: '打印标题',
   termsAndConditions: '条款与条件',
+  company: '公司',
 };
 
 export const catalogScreens = {

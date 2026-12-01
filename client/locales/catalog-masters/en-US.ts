@@ -10,6 +10,7 @@ export const catalogTypes = {
   letterHead: 'Letter head',
   printHeading: 'Print heading',
   termsAndConditions: 'Terms and conditions',
+  company: 'Company',
 };
 
 export const catalogScreens = {

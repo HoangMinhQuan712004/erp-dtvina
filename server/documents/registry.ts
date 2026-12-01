@@ -816,6 +816,23 @@ export interface CatalogReference {
   readonly collection: string;
 }
 
+/**
+ * A column of a table that is not a document type (the company's settings row) holding the id of a catalog record. Frappe
+ * refuses to delete anything a link field still names (`delete_doc.py check_if_doc_is_linked`), whatever table holds the
+ * link, so a catalog record's usage counts these too. Declare one with {@link DocumentRegistry.declareExternalLink}.
+ */
+export interface ExternalCatalogLink {
+  /** The table that holds the column. */
+  readonly collection: string;
+  readonly field: string;
+  /** The catalog type key the column names. */
+  readonly catalog: string;
+  /** Locale key of what the table is, shown in the delete dialog ("1 công ty"). */
+  readonly title: string;
+  /** Stable key of what the table is, for the usage rows. */
+  readonly key: string;
+}
+
 export type DocumentTypeListener = (type: DocumentType) => void;
 
 /**
@@ -834,6 +851,26 @@ export class DocumentRegistry {
   private readonly subsystemTones = new Map<string, DocumentTone>();
   /** Fields declared `late` whose catalog has not been added yet. */
   private lateLinks: { type: string; where: string; catalog: string }[] = [];
+  private readonly externalLinks: ExternalCatalogLink[] = [];
+
+  /** Declares a catalog link held by a table no document type owns; returns its release. */
+  declareExternalLink(link: ExternalCatalogLink): () => void {
+    this.externalLinks.push(link);
+    return () => {
+      const at = this.externalLinks.indexOf(link);
+      if (at >= 0) this.externalLinks.splice(at, 1);
+    };
+  }
+
+  /** The columns of tables no document type owns that name a record of the catalog `key`. */
+  externalLinksTo(key: string): readonly ExternalCatalogLink[] {
+    return this.externalLinks.filter((link) => link.catalog === key);
+  }
+
+  /** Every declared external link. */
+  allExternalLinks(): readonly ExternalCatalogLink[] {
+    return [...this.externalLinks];
+  }
 
   /**
    * The tone of a subsystem's types that declare none: the tone of the subsystem's module on the rail, declared by the

@@ -2544,6 +2544,26 @@ export class DocumentService {
         count: Math.min(found, TOTAL_CAP),
       });
     }
+    // Tables no document type owns (the company's settings row) name catalog records too; Frappe refuses on any link.
+    for (const link of this.registry.externalLinksTo(type.key)) {
+      const found = (
+        await tx.query
+          .selectFrom(link.collection)
+          .select(['id'])
+          .where(link.field, '=', id)
+          .limit(TOTAL_CAP + 1)
+          .execute()
+      ).length;
+      if (!found) continue;
+      count += found;
+      usages.push({
+        type: link.key,
+        title: this.registry.get(link.key)?.title ?? link.title,
+        line: null,
+        field: link.field,
+        count: Math.min(found, TOTAL_CAP),
+      });
+    }
     return {
       count: Math.min(count, TOTAL_CAP),
       capped: count > TOTAL_CAP,

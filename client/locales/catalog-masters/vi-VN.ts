@@ -10,6 +10,7 @@ export const catalogTypes = {
   letterHead: 'Đầu thư',
   printHeading: 'Tiêu đề in',
   termsAndConditions: 'Điều khoản và điều kiện',
+  company: 'Công ty',
 };
 
 export const catalogScreens = {
