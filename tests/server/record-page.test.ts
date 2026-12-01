@@ -307,14 +307,16 @@ test('the page bundle: permissions by grant and status, a forbidden neighbour, t
 }) => {
   const w = await world(app, testApp, database);
   await chain(w, connection);
-  // While A was a draft, Lan could do everything her role gives.
+  // While A was a draft, Lan could do everything her role gives, except cancel: Frappe refuses docstatus 0 to 2 (`document.py:1809`),
+  // a draft is deleted; and there is nothing to amend before a cancel.
   const draft = JSON.parse(docs.draftPage!) as Bundle;
   expect(draft.permissions).toEqual({
     update: true,
     delete: true,
     duplicate: true,
     changeOwner: true,
-    cancel: true,
+    cancel: false,
+    amend: false,
     comment: true,
   });
   expect(draft.related).toMatchObject({
@@ -345,6 +347,7 @@ test('the page bundle: permissions by grant and status, a forbidden neighbour, t
     duplicate: true,
     changeOwner: true,
     cancel: false,
+    amend: false,
     comment: true,
   });
   // B below moved A on to in progress; the process is the one `GET …/process` reads.
@@ -398,6 +401,7 @@ test('the page bundle: permissions by grant and status, a forbidden neighbour, t
     duplicate: false,
     changeOwner: false,
     cancel: false,
+    amend: false,
     comment: true,
   });
   // Without N1, its fields are not on the record.

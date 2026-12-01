@@ -378,6 +378,11 @@ test('every column of the schema that names an account is moved by a merge', asy
     'accounts.account_category',
     'bank_accounts.account_subtype',
     'dunnings.letter_head',
+    // `_head$` also catches a letter head (the company's default and the one an invoice prints on), and `account_manager` is a user.
+    'companies.default_letter_head',
+    'sales_invoices.letter_head',
+    'purchase_invoices.letter_head',
+    'customers.account_manager',
     'payment_requests.account',
   ]);
   const candidates = columns.filter(

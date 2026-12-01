@@ -259,12 +259,13 @@ describe('fiscal year dates', () => {
 });
 
 describe('the ageing range', () => {
-  it('is whole numbers of days that grow', () => {
+  // accounts_receivable.py:63-65: an empty text is "30, 60, 90, 120"; else the parts that are all digits, in the order written.
+  it('reads the digits as written and checks nothing else', () => {
     expect(parseAgeingRange('30, 60, 90, 120')).toEqual([30, 60, 90, 120]);
     expect(parseAgeingRange('30,60')).toEqual([30, 60]);
-    expect(parseAgeingRange('')).toBeUndefined();
-    expect(parseAgeingRange('60, 30')).toBeUndefined();
-    expect(parseAgeingRange('30, x')).toBeUndefined();
-    expect(parseAgeingRange('0, 30')).toBeUndefined();
+    expect(parseAgeingRange('')).toEqual([30, 60, 90, 120]);
+    expect(parseAgeingRange('60, 30')).toEqual([60, 30]);
+    expect(parseAgeingRange('30, x')).toEqual([30]);
+    expect(parseAgeingRange('0, 30')).toEqual([0, 30]);
   });
 });

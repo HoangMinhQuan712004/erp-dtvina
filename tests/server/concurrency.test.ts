@@ -116,10 +116,12 @@ test('the real default composition supplies one memory lock domain to two busine
   await expect(lock.lock()).rejects.toBeInstanceOf(ConcurrentAbortError);
 });
 
-it('declares only the default selector environment variable and no public configuration', () => {
+it('declares only the default selector and the Redis password as environment variables, and no public configuration', () => {
   expect(concurrency.rules?.public).toEqual([]);
+  // `server/config/concurrency.ts` maps the password of the Redis backend so that it stays out of `config.yml`.
   expect(Object.keys(concurrency.rules?.env ?? {})).toEqual([
     'CONCURRENCY_DEFAULT',
+    'CONCURRENCY_REDIS_PASSWORD',
   ]);
   expect(concurrency.rules?.validators).toHaveLength(1);
 });

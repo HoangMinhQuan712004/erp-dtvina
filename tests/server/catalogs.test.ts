@@ -322,6 +322,10 @@ test('the eight catalogs are registered under Stock and Sales, described for a f
       .filter((type) => ['stock', 'sales'].includes(type.subsystem))
       .map((type) => [type.key, type.subsystem, registry.toneOf(type)]),
   ).toEqual([
+    // The three small masters a customer or an item names (catalog-masters): they are registered before the catalogs that link them.
+    ['marketSegment', 'sales', 'orange'],
+    ['industryType', 'sales', 'orange'],
+    ['uomCategory', 'stock', 'teal'],
     ['uom', 'stock', 'teal'],
     ['itemGroup', 'stock', 'teal'],
     ['warehouse', 'stock', 'teal'],

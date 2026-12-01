@@ -37,7 +37,8 @@ test('the company keeps its country, contact, registration, description and logo
     '/accounting/company',
     send(
       {
-        country: 'vn',
+        // company.json `country` links the Country catalog: it takes the id of the record the seed gives Vietnam.
+        country: 'country-vn',
         dateOfEstablishment: '2015-03-02',
         phoneNo: '028 3822 0000',
         email: 'ketoan@example.test',
@@ -52,7 +53,7 @@ test('the company keeps its country, contact, registration, description and logo
   expect(ok.status).toBe(200);
   const read = await call(w.admin, '/accounting/company');
   expect(read.body.data).toMatchObject({
-    country: 'VN',
+    country: 'country-vn',
     dateOfEstablishment: '2015-03-02',
     phoneNo: '028 3822 0000',
     email: 'ketoan@example.test',
