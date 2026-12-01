@@ -220,7 +220,7 @@ const notificationSettings = {
     test: 'Gửi thử kênh',
     testOff: 'Bật kênh lên rồi mới gửi thử được.',
     configNote:
-      'Máy chủ gửi mail, khoá push và người gửi nằm trong file cấu hình của máy chủ, không chỉnh ở trang này.',
+      'Máy chủ gửi thư, khoá push và người gửi nằm trong tệp cấu hình của máy chủ, không chỉnh ở trang này.',
   },
   history: {
     tab: 'Lịch sử gửi',

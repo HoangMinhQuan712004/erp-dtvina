@@ -85,6 +85,8 @@ const viVN: AppResource = {
     backToModules: 'Quay lại danh sách phân hệ',
     unreadMessages: 'có thư chưa đọc',
   },
+  // Vùng chứa các thông báo nổi: Base UI tự gắn nhãn tiếng Anh nên primitive truyền nhãn này.
+  toast: { region: 'Thông báo' },
   notificationBell: {
     label: 'Thông báo',
     labelUnread: 'Thông báo, {{total}} chưa đọc',
@@ -301,10 +303,10 @@ const viVN: AppResource = {
   },
   audit: {
     title: 'Nhật ký',
-    description: 'Ai đã làm gì, ở phân hệ và module nào, lúc nào',
+    description: 'Ai đã làm gì, ở phân hệ và mô-đun nào, lúc nào',
     eventsTab: 'Hoạt động',
     retentionTab: 'Thời hạn lưu',
-    eventsDescription: 'Ai đã làm gì, ở phân hệ và module nào, lúc nào.',
+    eventsDescription: 'Ai đã làm gì, ở phân hệ và mô-đun nào, lúc nào.',
     traceNote:
       'IP có thể là IP chung của cả công ty, và User-Agent có thể bị giả. Đây là dấu vết để tra, không phải bằng chứng.',
     system: 'Hệ thống',
@@ -315,7 +317,7 @@ const viVN: AppResource = {
     search: 'Tìm trong nhật ký',
     searchPlaceholder: 'Người, đối tượng, IP',
     scope: {
-      label: 'Phân hệ / module',
+      label: 'Phân hệ / mô-đun',
     },
     subsystems: {
       settings: 'Cài đặt hệ thống',
@@ -349,7 +351,7 @@ const viVN: AppResource = {
       time: 'Thời gian',
       actor: 'Người thực hiện',
       unit: 'Đơn vị',
-      module: 'Module',
+      module: 'Mô-đun',
       action: 'Thao tác',
       object: 'Đối tượng',
       result: 'Kết quả',
@@ -457,6 +459,12 @@ const viVN: AppResource = {
       },
       jobs: { retry: 'Chạy lại việc nền bị hỏng' },
       accounting: {
+        autoEmailReportCreate: 'Tạo báo cáo gửi tự động',
+        autoEmailReportDelete: 'Xoá báo cáo gửi tự động',
+        bankClearance: 'Ghi ngày ngân hàng xác nhận',
+        bankReconcile: 'Đối chiếu giao dịch ngân hàng',
+        bankUnreconcile: 'Gỡ đối chiếu giao dịch ngân hàng',
+        reportOutput: 'Xuất báo cáo',
         companyUpdate: 'Sửa công ty',
         settingsUpdate: 'Sửa cài đặt kế toán',
         chartLoad: 'Nạp sơ đồ tài khoản',
@@ -482,7 +490,15 @@ const viVN: AppResource = {
         delete: 'Xoá người dùng',
         ban: 'Tắt người dùng',
         unban: 'Bật người dùng',
+        accept: 'Nhận lời mời',
+        invitations: 'Xem lời mời',
+        lookup: 'Tìm người dùng',
+        resend: 'Gửi lại lời mời',
+        resetPassword: 'Đặt lại mật khẩu',
+        revokeSessions: 'Thu hồi phiên đăng nhập',
       },
+      asset: { restore: 'Khôi phục tài sản', scrap: 'Loại bỏ tài sản' },
+      settings: { sellingUpdate: 'Sửa cài đặt bán hàng' },
       apiKey: {
         create: 'Tạo API key',
         update: 'Sửa API key',
@@ -562,6 +578,9 @@ const viVN: AppResource = {
     },
     objectTypes: {
       process: { parameters: 'Tham số quy trình' },
+      accounting: { autoEmailReport: 'Báo cáo gửi tự động', chart: 'Sơ đồ tài khoản', company: 'Công ty', reports: 'Báo cáo', settings: 'Cài đặt kế toán' },
+      processDeferredAccounting: 'Xử lý hạch toán trả chậm',
+      settings: { selling: 'Cài đặt bán hàng' },
       work: { step: 'Bước phân việc' },
       approval: {
         flow: 'Luồng duyệt',
@@ -977,12 +996,12 @@ const viVN: AppResource = {
     account: {
       title: 'Tài khoản kế toán',
       description:
-        'Hệ thống tài khoản (chart of accounts) của công ty, theo cây: nhóm và tài khoản chi tiết.',
+        'Hệ thống tài khoản của công ty, theo cây: nhóm và tài khoản chi tiết.',
       new: 'Thêm tài khoản',
       newTitle: 'Tài khoản mới',
       emptyTitle: 'Chưa có tài khoản',
       emptyText:
-        'Nạp sơ đồ tài khoản ở System settings, Kế toán, Sơ đồ tài khoản.',
+        'Nạp sơ đồ tài khoản ở Cài đặt hệ thống, Kế toán, Sơ đồ tài khoản.',
       searchPlaceholder: 'Tìm số hiệu hoặc tên',
     },
     costCenter: {
@@ -1541,7 +1560,7 @@ const viVN: AppResource = {
         'Phân bổ thanh toán theo từng điều khoản',
       paymentTerm: 'Điều khoản',
       swiftNumber: 'Mã SWIFT',
-      website: 'Website',
+      website: 'Trang web',
       modeType: 'Loại',
       defaultAccount: 'Tài khoản mặc định',
       bank: 'Ngân hàng',
@@ -3736,10 +3755,10 @@ const viVN: AppResource = {
         dateOfEstablishment: 'Ngày thành lập',
         phoneNo: 'Điện thoại',
         email: 'Email',
-        website: 'Website',
+        website: 'Trang web',
         registrationDetails: 'Thông tin đăng ký',
         companyDescription: 'Mô tả công ty',
-        companyLogo: 'Logo công ty',
+        companyLogo: 'Biểu trưng công ty',
         reportingCurrency: 'Tiền tệ báo cáo',
         defaultCurrency: 'Tiền tệ hạch toán',
         costCenter: 'Trung tâm chi phí mặc định',
@@ -5364,7 +5383,7 @@ const viVN: AppResource = {
   // Làm lại giao diện A1: số liệu sống trên thẻ Cài đặt hệ thống (`settings-home-figures.tsx`).
   settingsHome: {
     emptyDescription:
-      'Module sẽ hiện ở đây khi quản trị viên cấp quyền cho bạn.',
+      'Mô-đun sẽ hiện ở đây khi quản trị viên cấp quyền cho bạn.',
     figures: {
       users_one: '{{total}} người dùng',
       users_other: '{{total}} người dùng',
@@ -5422,9 +5441,9 @@ const viVN: AppResource = {
       tab: 'Cấu trúc vật lý',
       columns: 'Cột',
       primaryKey: 'Khóa chính',
-      indexes: 'Index',
+      indexes: 'Chỉ mục',
       constraints: 'Ràng buộc',
-      viewDefinition: 'Định nghĩa view',
+      viewDefinition: 'Định nghĩa khung nhìn',
       col: {
         name: 'Cột',
         type: 'Kiểu',
@@ -5436,7 +5455,7 @@ const viVN: AppResource = {
       unique: 'Duy nhất',
       partial: 'Một phần',
       foreignKey: 'Khóa ngoại',
-      check: 'Check',
+      check: 'Ràng buộc kiểm tra',
       onDelete: 'khi xoá: {{action}}',
       onUpdate: 'khi sửa: {{action}}',
       incomplete:
@@ -5449,17 +5468,17 @@ const viVN: AppResource = {
         columns: 'Cột',
         primaryKey: 'Khóa chính',
         uniqueConstraints: 'Ràng buộc duy nhất',
-        indexes: 'Index',
+        indexes: 'Chỉ mục',
         foreignKeys: 'Khóa ngoại',
-        checkConstraints: 'Ràng buộc check',
+        checkConstraints: 'Ràng buộc kiểm tra',
         comments: 'Chú thích',
-        viewDefinition: 'Định nghĩa view',
+        viewDefinition: 'Định nghĩa khung nhìn',
       },
     },
     guide: {
       noConnections:
         'Trang này liệt kê các kết nối cơ sở dữ liệu khai báo trong cấu hình của ứng dụng.',
-      noTables: 'Kết nối này truy cập được nhưng chưa có bảng hay view nào.',
+      noTables: 'Kết nối này truy cập được nhưng chưa có bảng hay khung nhìn nào.',
       noFields: 'Định nghĩa của bảng này không khai báo trường nào.',
       selectTableTitle: 'Chọn một bảng',
       tablesNoMatch: 'Không có tên hay tiêu đề bảng nào chứa “{{query}}”.',
@@ -5568,7 +5587,7 @@ const viVN: AppResource = {
       action: 'Mời',
       title: 'Mời người dùng',
       description:
-        'Người được mời nhận thư có link để tự đặt tên và mật khẩu. Link có hạn 7 ngày.',
+        'Người được mời nhận thư có liên kết để tự đặt tên và mật khẩu. Liên kết có hạn 7 ngày.',
       emails: 'Email người được mời',
       emailsPlaceholder: 'an@congty.vn, binh@congty.vn',
       emailsHint:
@@ -5597,20 +5616,20 @@ const viVN: AppResource = {
       },
       resultTitle: 'Đã tạo lời mời',
       resultDescription_one:
-        'Đã gửi thư cho {{sent}} trong {{count}} địa chỉ. Link bên dưới để gửi riêng khi cần.',
+        'Đã gửi thư cho {{sent}} trong {{count}} địa chỉ. Liên kết bên dưới để gửi riêng khi cần.',
       resultDescription_other:
-        'Đã gửi thư cho {{sent}} trong {{count}} địa chỉ. Link bên dưới để gửi riêng khi cần.',
+        'Đã gửi thư cho {{sent}} trong {{count}} địa chỉ. Liên kết bên dưới để gửi riêng khi cần.',
       result: {
         sent: 'Đã gửi email.',
-        notSent: 'Chưa gửi được email. Chép link và gửi riêng cho người này.',
-        closed: 'Lời mời vừa bị đóng ở nơi khác, không có link.',
+        notSent: 'Chưa gửi được email. Chép liên kết và gửi riêng cho người này.',
+        closed: 'Lời mời vừa bị đóng ở nơi khác, không có liên kết.',
         existing: 'Đã có tài khoản, không gửi lời mời.',
         openProfile: 'Mở hồ sơ',
       },
-      copy: 'Chép link',
+      copy: 'Chép liên kết',
       copied: 'Đã chép',
       copyFailed: 'Không chép được',
-      copyFor: 'Chép link mời cho {{email}}',
+      copyFor: 'Chép liên kết mời cho {{email}}',
       more: 'Mời thêm',
       done: 'Xong',
       openList: 'Xem lời mời',
@@ -5639,7 +5658,7 @@ const viVN: AppResource = {
       delivery: {
         sent: 'Đã gửi {{when}}',
         failed: 'Gửi không được',
-        notSent: 'Chưa gửi, chỉ có link',
+        notSent: 'Chưa gửi, chỉ có liên kết',
       },
       deadline: {
         pending: 'Đến {{date}} ({{relative}})',
@@ -5654,28 +5673,28 @@ const viVN: AppResource = {
       actionsFor: 'Thao tác cho lời mời {{email}}',
       actions: {
         resend: 'Gửi lại',
-        link: 'Tạo link mới',
+        link: 'Tạo liên kết mới',
         profile: 'Mở hồ sơ',
         revoke: 'Thu hồi',
       },
       confirm: {
         resendTitle: 'Gửi lại lời mời cho {{email}}?',
         resendHint:
-          'Thư mới có link mới và hạn thêm 7 ngày. Link trong thư cũ ngừng hoạt động.',
-        linkTitle: 'Tạo link mới cho {{email}}?',
+          'Thư mới có liên kết mới và hạn thêm 7 ngày. Liên kết trong thư cũ ngừng hoạt động.',
+        linkTitle: 'Tạo liên kết mới cho {{email}}?',
         linkHint:
-          'Không gửi email. Link cũ ngừng hoạt động; link mới có hạn 7 ngày và bạn tự gửi cho người này.',
+          'Không gửi email. Liên kết cũ ngừng hoạt động; liên kết mới có hạn 7 ngày và bạn tự gửi cho người này.',
         revokeTitle: 'Thu hồi lời mời gửi {{email}}?',
         revokeHint:
-          'Link trong thư không dùng được nữa. Muốn mời lại thì gửi lời mời mới.',
+          'Liên kết trong thư không dùng được nữa. Muốn mời lại thì gửi lời mời mới.',
       },
       revoked: 'Đã thu hồi lời mời gửi {{email}}',
       resent: 'Đã gửi lại lời mời cho {{email}}',
       resendFailed:
-        'Chưa gửi được thư cho {{email}}. Chép link mới để gửi riêng.',
-      linkTitle: 'Link mời mới',
+        'Chưa gửi được thư cho {{email}}. Chép liên kết mới để gửi riêng.',
+      linkTitle: 'Liên kết mời mới',
       linkHint:
-        'Gửi link này riêng cho {{email}}. Ai có link đều mở được trang nhận lời mời, nên đừng đăng ở nơi công khai.',
+        'Gửi liên kết này riêng cho {{email}}. Ai có liên kết đều mở được trang nhận lời mời, nên đừng đăng ở nơi công khai.',
       search: 'Tìm theo email hoặc người mời',
       empty: {
         title: 'Chưa có lời mời nào',
@@ -5687,7 +5706,7 @@ const viVN: AppResource = {
         INVITATION_CLOSED:
           'Lời mời này đã đóng (đã nhận hoặc đã thu hồi). Tải lại danh sách.',
         INVITATION_NOT_FOUND: 'Không còn lời mời này. Tải lại danh sách.',
-        INVITATION_LINK_FORBIDDEN: 'Chỉ người gửi lời mời mới lấy được link.',
+        INVITATION_LINK_FORBIDDEN: 'Chỉ người gửi lời mời mới lấy được liên kết.',
         INVALID_INVITATION: 'Có địa chỉ hoặc ngôn ngữ không hợp lệ.',
       },
     },
@@ -6351,6 +6370,27 @@ const viVN: AppResource = {
   // Phase 12 (.agents/rules/import-export.md): xuất, nhập Excel, lịch sử và cài đặt.
   // Printing by template (.agents/rules/print.md): the print screen and System settings → Mẫu in.
   print: printWords.print,
+  // The words of the submission queue's notice types (System settings › Thông báo).
+  submissionQueue: {
+    templates: {
+      category: 'Hàng đợi duyệt phiếu',
+      recipients: 'Người đã bấm duyệt hoặc huỷ',
+      finished: {
+        name: 'Duyệt hoặc huỷ chạy nền xong',
+        trigger: 'Một phiếu hơn 100 dòng đã được duyệt hoặc huỷ xong ở chế độ chạy nền',
+      },
+      failed: {
+        name: 'Duyệt hoặc huỷ chạy nền bị lỗi',
+        trigger: 'Một phiếu hơn 100 dòng không duyệt hoặc huỷ được ở chế độ chạy nền',
+      },
+      variables: {
+        action: 'Thao tác (Duyệt hoặc Huỷ)',
+        type: 'Loại phiếu',
+        number: 'Số phiếu',
+        reason: 'Lý do lỗi',
+      },
+    },
+  },
   excel: {
     auditTrail: 'Nhật ký',
     cancel: 'Huỷ',
@@ -6358,7 +6398,7 @@ const viVN: AppResource = {
     page: {
       title: 'Nhập và xuất Excel',
       description:
-        'Các lần xuất và nhập của bạn trong những ngày gần đây: tải lại file, theo dõi lần nhập đang chạy, hoàn tác một lần nhập.',
+        'Các lần xuất và nhập của bạn trong những ngày gần đây: tải lại tệp, theo dõi lần nhập đang chạy, hoàn tác một lần nhập.',
       open: 'Mở lịch sử',
       menu: 'Nhập và xuất Excel',
     },
@@ -6379,7 +6419,7 @@ const viVN: AppResource = {
       all: 'Toàn bộ kết quả lọc',
       forEditGroup: 'Để sửa rồi nhập lại',
       forEdit: 'Xuất để sửa',
-      forEditHint: 'Đúng bố cục file mẫu nhập, có sẵn cột mã',
+      forEditHint: 'Đúng bố cục tệp mẫu nhập, có sẵn cột mã',
       pageLabel: '{{title}}: trang này',
       allLabel: '{{title}}: toàn bộ kết quả',
       forEditLabel: '{{title}}: để sửa',
@@ -6388,9 +6428,9 @@ const viVN: AppResource = {
       selectedLabel_other: '{{title}}: {{count}} dòng đã chọn',
       dialogTitle: 'Xuất Excel',
       dialogDescription:
-        'File có đúng các dòng và cột bạn đang thấy, cùng thứ tự.',
+        'Tệp có đúng các dòng và cột bạn đang thấy, cùng thứ tự.',
       background:
-        'File lớn được tạo ở chế độ chạy nền: bạn có thể đóng cửa sổ này, Hộp thư sẽ báo khi file sẵn sàng.',
+        'Tệp lớn được tạo ở chế độ chạy nền: bạn có thể đóng cửa sổ này, Hộp thư sẽ báo khi tệp sẵn sàng.',
       failed: 'Lần xuất dừng vì lỗi.',
       downloaded: 'Đã tải {{name}}',
     },
@@ -6411,16 +6451,16 @@ const viVN: AppResource = {
       description:
         'Mỗi dòng được khớp theo mã: mã đã có thì cập nhật bản ghi đó, mã chưa có thì thêm mới.',
       steps: 'Các bước nhập',
-      step: { file: 'Chọn file', preview: 'Xem trước', run: 'Nhập' },
-      reading: 'Đang đọc file…',
-      drop: 'Thả file .xlsx vào đây',
+      step: { file: 'Chọn tệp', preview: 'Xem trước', run: 'Nhập' },
+      reading: 'Đang đọc tệp…',
+      drop: 'Thả tệp .xlsx vào đây',
       limits: 'Chỉ nhận .xlsx, tối đa {{max}} dòng mỗi lần',
-      choose: 'Chọn file',
-      templateTitle: 'File mẫu',
+      choose: 'Chọn tệp',
+      templateTitle: 'Tệp mẫu',
       templateHint:
         'Chỉ có những cột bạn được nhập, mỗi cột có dòng hướng dẫn và ghi rõ có bắt buộc hay không.',
-      template: 'Tải file mẫu',
-      templateSuffix: 'file-mau',
+      template: 'Tải tệp mẫu',
+      templateSuffix: 'mau-nhap',
       rulesTitle: 'Luật nhập',
       ruleKey: 'Khớp theo mã: mã đã có thì cập nhật, mã mới thì thêm.',
       ruleEmpty: 'Ô trống nghĩa là giữ nguyên giá trị cũ.',
@@ -6451,14 +6491,14 @@ const viVN: AppResource = {
         unchanged: 'Bản ghi nào cũng có thay đổi.',
         failed: 'Không có lỗi.',
       },
-      back: 'Chọn file khác',
+      back: 'Chọn tệp khác',
       submitAfter: 'Gửi duyệt ngay sau khi nhập',
       confirm_one: 'Nhập {{n}} bản ghi',
       confirm_other: 'Nhập {{n}} bản ghi',
       nothing: 'Không có gì để nhập',
       more: 'Xem thêm ({{shown}}/{{total}})',
       moreAfter: 'Đang hiện {{shown}}/{{total}}.',
-      moreInErrorFile: 'Đang hiện {{shown}}/{{total}}; file lỗi có đủ tất cả.',
+      moreInErrorFile: 'Đang hiện {{shown}}/{{total}}; tệp lỗi có đủ tất cả.',
       noKey: 'Không có mã',
       row: 'Dòng {{rows}}',
       rows: 'Dòng {{rows}}',
@@ -6471,7 +6511,7 @@ const viVN: AppResource = {
     },
     problems: {
       MISSING_KEY: 'Thiếu {{column}}',
-      DUPLICATE_IN_FILE: 'Mã lặp lại trong file',
+      DUPLICATE_IN_FILE: 'Mã lặp lại trong tệp',
       DUPLICATE_KEY: 'Có nhiều bản ghi cùng mã này',
       KEY_NOT_VISIBLE: 'Mã này đã có ở bản ghi nằm ngoài phạm vi bạn xem được',
       NOT_UPDATABLE: 'Bạn không được sửa bản ghi này',
@@ -6499,7 +6539,7 @@ const viVN: AppResource = {
         'Việc nhập chạy nền: bạn có thể rời trang này, Hộp thư sẽ báo khi xong.',
       submitted: 'Đã gửi duyệt {{submitted}}, không gửi được {{failed}}.',
       open: 'Mở lần nhập',
-      again: 'Nhập file khác',
+      again: 'Nhập tệp khác',
       leave: 'Về lịch sử',
     },
     task: {
@@ -6511,10 +6551,10 @@ const viVN: AppResource = {
       user: 'Người thực hiện',
       createdAt: 'Bắt đầu',
       finishedAt: 'Kết thúc',
-      file: 'File',
-      download: 'Tải file',
-      downloadSource: 'Tải file gốc',
-      downloadErrors: 'Tải file lỗi',
+      file: 'Tệp',
+      download: 'Tải tệp',
+      downloadSource: 'Tải tệp gốc',
+      downloadErrors: 'Tải tệp lỗi',
       open: 'Chi tiết',
       export: 'Xuất',
       exportForEdit: 'Xuất để sửa',
@@ -6527,7 +6567,7 @@ const viVN: AppResource = {
       failed: 'không nhập {{count}}',
       undoneCounts: 'hoàn tác {{undone}}, giữ nguyên {{skipped}}',
       failedMessage:
-        'Đã dừng vì lỗi. Thử lại, hoặc nhờ quản trị xem log của máy chủ.',
+        'Đã dừng vì lỗi. Thử lại, hoặc nhờ quản trị xem nhật ký của máy chủ.',
     },
     undo: {
       action: 'Hoàn tác lần nhập',
@@ -6556,26 +6596,26 @@ const viVN: AppResource = {
     },
     errors: {
       generic: 'Có lỗi xảy ra. Thử lại.',
-      download: 'Không tải được file.',
+      download: 'Không tải được tệp.',
       TASK_NOT_FOUND: 'Lần xuất hoặc nhập này không còn.',
       ACTION_DENIED: 'Bạn không được làm việc này trên loại này.',
       KEY_SCOPE_NOT_SUPPORTED:
         'Xuất và nhập cần phiên đăng nhập hoặc API key không giới hạn.',
-      FILE_MISSING: 'Hãy chọn file.',
-      FILE_UNREADABLE: 'Đây không phải file .xlsx đọc được.',
+      FILE_MISSING: 'Hãy chọn tệp.',
+      FILE_UNREADABLE: 'Đây không phải tệp .xlsx đọc được.',
       FILE_LAYOUT:
-        'File không có dòng nào ghi tên các cột của file mẫu. Hãy bắt đầu từ Tải file mẫu hoặc Xuất để sửa.',
-      FILE_EMPTY: 'File không có dòng dữ liệu nào.',
-      TOO_MANY_ROWS: 'Mỗi lần nhập tối đa {{max}} dòng. Hãy chia nhỏ file.',
-      FILE_TOO_LARGE: 'File lớn hơn {{maxMb}} MB.',
+        'Tệp không có dòng nào ghi tên các cột của tệp mẫu. Hãy bắt đầu từ Tải tệp mẫu hoặc Xuất để sửa.',
+      FILE_EMPTY: 'Tệp không có dòng dữ liệu nào.',
+      TOO_MANY_ROWS: 'Mỗi lần nhập tối đa {{max}} dòng. Hãy chia nhỏ tệp.',
+      FILE_TOO_LARGE: 'Tệp lớn hơn {{maxMb}} MB.',
       INVALID_SETTING: 'Giá trị này không được phép.',
       NOT_PREVIEWED:
-        'Lần nhập này đã chạy hoặc bản xem trước đã hết hạn. Hãy tải file lên lại.',
+        'Lần nhập này đã chạy hoặc bản xem trước đã hết hạn. Hãy tải tệp lên lại.',
       NOTHING_TO_IMPORT: 'Không có gì được thêm hay thay đổi.',
       NOT_UNDOABLE: 'Chỉ hoàn tác được lần nhập đã xong, và chỉ một lần.',
-      FILE_GONE: 'File không còn được lưu.',
+      FILE_GONE: 'Tệp không còn được lưu.',
       PREVIEW_EXPIRED:
-        'Bản xem trước này đã bị xoá vì chờ quá lâu. Hãy tải file lên lại.',
+        'Bản xem trước này đã bị xoá vì chờ quá lâu. Hãy tải tệp lên lại.',
     },
     admin: {
       title: 'Nhập và xuất Excel',
@@ -6589,7 +6629,7 @@ const viVN: AppResource = {
       maxRows: 'Số dòng tối đa mỗi lần nhập',
       maxRowsHint: 'Từ 1 đến 50.000. Mặc định 5.000.',
       maxRowsInvalid: 'Nhập số nguyên từ 1 đến 50.000.',
-      fileDays: 'File được lưu {{days}} ngày.',
+      fileDays: 'Tệp được lưu {{days}} ngày.',
       save: 'Lưu',
       saved: 'Đã lưu',
     },
@@ -6607,7 +6647,7 @@ const viVN: AppResource = {
       category: 'Nhập và xuất Excel',
       recipients: 'Người đã chạy',
       businessRule:
-        'Chỉ gửi vào Hộp thư. Chỉ có loại, các con số và link tới lần chạy, không bao giờ có giá trị trong file.',
+        'Chỉ gửi vào Hộp thư. Chỉ có loại, các con số và liên kết tới lần chạy, không bao giờ có giá trị trong tệp.',
       languagePolicy:
         'Viết bằng ngôn ngữ mặc định của ứng dụng cho mọi người nhận.',
       variables: {
@@ -6653,18 +6693,18 @@ const viVN: AppResource = {
       label: 'Thông tin backend',
       connected: 'Đã nối Redis',
       unreachable: 'Không nối được Redis',
-      memory: 'Memory',
+      memory: 'Bộ nhớ',
       server: 'Máy chủ',
-      namespace: 'Namespace',
-      concurrency: 'Concurrency',
+      namespace: 'Không gian tên',
+      concurrency: 'Số việc chạy đồng thời',
       attempts: 'Số lần thử',
       default: 'Backend mặc định',
     },
     memory: {
-      title: 'Việc nền chạy trong một process',
+      title: 'Việc nền chạy trong một tiến trình',
       description:
-        'Backend memory chạy từng việc ngay trong process của ứng dụng: không có queue dùng chung, không có worker để theo dõi và không có việc hỏng để chạy lại. Việc còn đang chờ sẽ mất khi process khởi động lại.',
-      hint: 'Muốn nhiều process dùng chung việc nền, chọn backend redis bằng {{setting}} trong cấu hình.',
+        'Backend bộ nhớ chạy từng việc ngay trong tiến trình của ứng dụng: không có queue dùng chung, không có worker để theo dõi và không có việc hỏng để chạy lại. Việc còn đang chờ sẽ mất khi tiến trình khởi động lại.',
+      hint: 'Muốn nhiều tiến trình dùng chung việc nền, chọn backend redis bằng {{setting}} trong cấu hình.',
     },
     defaultMemory:
       'Backend mặc định là memory. Các backend redis dưới đây chỉ chạy những việc chọn chúng.',
@@ -6692,7 +6732,7 @@ const viVN: AppResource = {
       viewFailed: 'Xem việc hỏng',
       emptyTitle: 'Chưa có queue',
       emptyDescription:
-        'Queue hiện ra khi một process bắt đầu chạy việc dùng nó.',
+        'Queue hiện ra khi một tiến trình bắt đầu chạy việc dùng nó.',
       filteredDescription: 'Không có queue nào khớp bộ lọc.',
     },
     schedules: {
@@ -6709,17 +6749,17 @@ const viVN: AppResource = {
       notPlanned: 'Chưa có lịch',
       emptyTitle: 'Chưa có lịch',
       emptyDescription:
-        'Chưa process nào đăng ký việc định kỳ trên backend này.',
+        'Chưa tiến trình nào đăng ký việc định kỳ trên backend này.',
     },
     workers: {
       title: 'Worker',
-      process: 'Process',
+      process: 'Tiến trình',
       queues: 'Queue',
       connected: 'Đã nối',
       idle: 'Rảnh',
       emptyTitle: 'Không có worker nào đang nối',
       emptyDescription:
-        'Không process nào nhận việc từ backend này. Việc sẽ chờ cho tới khi có process chạy.',
+        'Không tiến trình nào nhận việc từ backend này. Việc sẽ chờ cho tới khi có tiến trình chạy.',
     },
     failed: {
       title: 'Việc hỏng',
@@ -6728,7 +6768,7 @@ const viVN: AppResource = {
       attempts_one: 'Đã thử {{count}} lần',
       attempts_other: 'Đã thử {{count}} lần',
       failedAt: 'Hỏng {{time}}',
-      stack: 'Stack trace',
+      stack: 'Dấu vết lỗi',
       jobId: 'Việc {{id}}',
       retry: 'Chạy lại',
       retried: 'Việc {{name}} đã về hàng chờ',

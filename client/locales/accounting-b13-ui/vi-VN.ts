@@ -57,7 +57,7 @@ export const paymentRequestScreen = {
   save: 'Lưu nháp',
   fromRequired: {
     title: 'Yêu cầu thanh toán lập từ hoá đơn',
-    text: 'Mở hoá đơn bán hoặc hoá đơn mua đã duyệt còn nợ, rồi chọn "Yêu cầu thanh toán" ở menu của hoá đơn.',
+    text: 'Mở hoá đơn bán hoặc hoá đơn mua đã duyệt còn nợ, rồi chọn "Yêu cầu thanh toán" ở trình đơn của hoá đơn.',
   },
   toPay: 'Còn phải thanh toán {{amount}} ₫',
   createPaymentOut: 'Tạo phiếu chi',

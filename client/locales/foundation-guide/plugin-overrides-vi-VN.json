@@ -50,16 +50,16 @@
     },
     "aiAgents": {
       "name": "AI và agent",
-      "tagline": "Model service, agent và runner",
+      "tagline": "Dịch vụ model, agent và runner",
       "without": "Phải tự tích hợp từng model provider, bảo vệ khóa, ghi mức sử dụng và chạy agent an toàn.",
-      "onceInUse": "Bật model service cho OnlineAgent và model gateway, hoặc đăng ký runner để thực thi agent."
+      "onceInUse": "Bật dịch vụ model cho OnlineAgent và cổng model, hoặc đăng ký runner để thực thi agent."
     },
     "knowledge": {
-      "name": "Knowledge base",
+      "name": "Cơ sở tri thức",
       "onceInUse": "Không gian quản lý tài liệu, phiên bản và quyền cho người dùng và agent."
     },
     "mail": {
-      "without": "Phải tự kết nối từng mail provider, đồng bộ thư mục, xử lý cấp quyền và gửi lại."
+      "without": "Phải tự kết nối từng provider thư, đồng bộ thư mục, xử lý cấp quyền và gửi lại."
     },
     "operations": {
       "tagline": "Migration, tác vụ, queue và bí mật",
@@ -72,8 +72,8 @@
     "noFileCollection": "Chưa có Collection lưu tệp.",
     "noDrive": "Có Collection tệp nhưng chưa cấu hình nơi lưu.",
     "noWorkflows": "Chưa có lifecycle lưu bền hoặc lịch đã bật.",
-    "noModelOrRunner": "Chưa bật model service nào và chưa đăng ký runner.",
-    "noModelService": "Chưa bật model service nào.",
+    "noModelOrRunner": "Chưa bật dịch vụ model nào và chưa đăng ký runner.",
+    "noModelService": "Chưa bật dịch vụ model nào.",
     "noAgent": "Chưa định nghĩa agent."
   },
   "facts": {
@@ -84,14 +84,14 @@
     "fileCollections": "{{count}} Collection tệp: {{names}}.",
     "lifecyclesWithoutTransitions": "Kho lifecycle sẵn sàng, chưa có chuyển đổi.",
     "lifecycles": "{{count}} lifecycle có {{transitions}} lần chuyển đổi: {{names}}.",
-    "modelServices": "{{count}} model service đã bật hỗ trợ OnlineAgent và model gateway.",
+    "modelServices": "{{count}} dịch vụ model đã bật hỗ trợ OnlineAgent và cổng model.",
     "runners": "{{count}} runner đã đăng ký hỗ trợ thực thi agent.",
     "agents": "{{count}} agent, {{runs}} lần chạy.",
     "migrations": "Đã chạy {{count}} migration, {{own}} của ứng dụng."
   },
   "parts": {
     "lifecycles": "Lifecycle",
-    "modelServices": "Model service",
+    "modelServices": "Dịch vụ model",
     "agents": "Agent",
     "runners": "Runner",
     "migrations": "Migration",
@@ -102,7 +102,7 @@
     "fileCollections": "Bảng lưu tệp",
     "lifecycles": "Lifecycle có chuyển đổi",
     "agents": "Agent",
-    "modelServices": "Model service đã bật",
+    "modelServices": "Dịch vụ model đã bật",
     "runners": "Runner",
     "acceptedDeliveries": "Lượt chuyển phát được provider chấp nhận",
     "migrations": "Migration đã chạy",

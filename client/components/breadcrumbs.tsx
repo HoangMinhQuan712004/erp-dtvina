@@ -1,7 +1,7 @@
 import { usePageBreadcrumbLevels } from '@nocobase/app-client';
 import type { PageBreadcrumbLevel } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { ArrowLeftIcon } from 'lucide-react';
+import { ArrowLeftIcon, MoreHorizontalIcon } from 'lucide-react';
 import {
   Fragment,
   useLayoutEffect,
@@ -13,7 +13,6 @@ import { Link } from 'react-router';
 
 import {
   Breadcrumb,
-  BreadcrumbEllipsis,
   BreadcrumbItem,
   BreadcrumbLink,
   BreadcrumbList,
@@ -178,7 +177,13 @@ export function Breadcrumbs({
                         })}
                         className='rounded-sm transition-colors hover:text-foreground'
                       >
-                        <BreadcrumbEllipsis />
+                        {/* Not `BreadcrumbEllipsis`: its hidden label is the English "More"; the trigger carries the translated label. */}
+                        <span
+                          aria-hidden='true'
+                          className='flex size-5 items-center justify-center [&>svg]:size-4'
+                        >
+                          <MoreHorizontalIcon />
+                        </span>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align='start'>
                         {folded.map((middle) =>

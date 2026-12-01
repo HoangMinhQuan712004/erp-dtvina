@@ -30,7 +30,7 @@ export const errors = {
   ACCOUNTING_OPENING_ROW_ACCOUNT_REQUIRED:
     'Chưa có tài khoản tạm để ghi số dư đầu kỳ. Hãy tạo trước.',
   ACCOUNTING_OPENING_ROW_ACCOUNT_NOT_TEMPORARY:
-    'Tài khoản đầu kỳ phải thuộc loại Tạm thời (Temporary).',
+    'Tài khoản đầu kỳ phải thuộc loại Tạm thời.',
   ACCOUNTING_OPENING_ROW_COST_CENTER_REQUIRED: 'Chọn trung tâm chi phí.',
   ACCOUNTING_OPENING_SUPPLIER_GROUP_REQUIRED:
     'Muốn tạo nhà cung cấp còn thiếu, hãy chọn nhóm nhà cung cấp cho họ.',

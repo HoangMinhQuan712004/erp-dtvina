@@ -50,7 +50,7 @@ export function VoucherDialog({
   readonly onClose: () => void;
   readonly onDone: (count: number) => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
   const command = useBankCommand();
@@ -195,7 +195,7 @@ export function VoucherDialog({
       )}
       title={t(`accountingBank.voucher.${kind}.title.${flow}`)}
       note={t('accountingBank.voucher.note', {
-        amount: new Intl.NumberFormat().format(total),
+        amount: new Intl.NumberFormat(i18n.language).format(total),
       })}
       busy={busy}
       dirty={false}

@@ -57,6 +57,31 @@ export const queueDetailPath = (id: string): string =>
 export const queueListPath = (type: string, id: string): string =>
   `${QUEUE_PAGE}?${new URLSearchParams({ refType: type, refId: id })}`;
 
+/**
+ * What a failed request stored: a code and its facts as JSON (`encodeFailure` on the server), or only text (older rows). The
+ * screen says it in the person's language through `docs.errors.<code>`, and reads the stored text when no words name the code.
+ */
+export function failureText(
+  stored: string | null | undefined,
+  t: (key: string, options?: Record<string, unknown>) => string,
+): string {
+  const raw = (stored ?? '').trim();
+  if (!raw.startsWith('{')) return raw;
+  try {
+    const parsed = JSON.parse(raw) as {
+      code?: string;
+      params?: Record<string, unknown>;
+      message?: string;
+    };
+    if (!parsed.code) return parsed.message ?? raw;
+    const key = `docs.errors.${parsed.code}`;
+    const words = t(key, { ...parsed.params, defaultValue: '' });
+    return words || parsed.message || raw;
+  } catch {
+    return raw;
+  }
+}
+
 /** `format_tb`: the last line of an error. */
 export function lastLine(error: string | null | undefined): string {
   const lines = (error ?? '').trim().split('\n');

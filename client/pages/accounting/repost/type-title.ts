@@ -4,5 +4,8 @@ import { useTranslation } from '@nocobase/i18n/client';
 export function useVoucherTypeTitle(): (type: string) => string {
   const { t } = useTranslation();
   return (type) =>
-    t(`accounting.repostScreen.types.${type}`, { defaultValue: type });
+    t(`accounting.repostScreen.types.${type}`, {
+      // The types the repost screen does not name (asset, assetRepair…) read as the title of their own document.
+      defaultValue: t(`accounting.${type}.title`, { defaultValue: type }),
+    });
 }

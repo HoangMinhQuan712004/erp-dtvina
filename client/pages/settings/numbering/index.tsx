@@ -376,9 +376,11 @@ function TypesPanel({
           {[...groups].map(([subsystem, items]) => (
             <div key={subsystem} className='mb-2 last:mb-0'>
               <p className='px-2 pt-1 pb-1 text-xs font-medium text-muted-foreground'>
-                {known(subsystem)}
+                {known(`docs.subsystems.${subsystem}`, subsystem)}
               </p>
-              <ul aria-label={known(subsystem)}>
+              <ul
+                aria-label={known(`docs.subsystems.${subsystem}`, subsystem)}
+              >
                 {items.map((item) => (
                   <li key={item.type}>
                     <Link

@@ -25,7 +25,7 @@ const viVN: DeviceApprovalLocale = {
   'deviceApproval.deny': 'Từ chối',
   'deviceApproval.denying': 'Đang từ chối…',
   'deviceApproval.approved':
-    'Đã duyệt thiết bị. Quay lại terminal để tiếp tục; bạn có thể đóng trang này.',
+    'Đã duyệt thiết bị. Quay lại cửa sổ dòng lệnh để tiếp tục; bạn có thể đóng trang này.',
   'deviceApproval.denied':
     'Đã từ chối yêu cầu. Thiết bị chưa được đăng nhập; bạn có thể đóng trang này.',
   'deviceApproval.expired':

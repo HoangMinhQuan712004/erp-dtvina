@@ -19,7 +19,7 @@ export const errors = {
   ACCOUNTING_REPORT_TEMPLATE_CYCLE:
     'Các công thức tham chiếu lẫn nhau thành vòng.',
   ACCOUNTING_REPORT_TEMPLATE_SOURCE_UNKNOWN:
-    'Nguồn tuỳ biến (custom source) của dòng này chưa được đăng ký.',
+    'Nguồn tuỳ biến của dòng này chưa được đăng ký.',
   ACCOUNTING_REPORT_TEMPLATE_SOURCE_PARAMS:
     'Tham số của nguồn tuỳ biến không hợp lệ.',
   ACCOUNTING_REPORT_TEMPLATE_NOT_FOUND: 'Không tìm thấy khuôn báo cáo.',

@@ -153,7 +153,7 @@ function Candidates({
         placeholder={t('assignment.dispatch.search')}
         aria-label={t('assignment.dispatch.search')}
       />
-      <CommandList className='max-h-[60dvh]'>
+      <CommandList label={t('listToolbar.add.suggestions')} className='max-h-[60dvh]'>
         <CommandEmpty>{t('assignment.dispatch.none')}</CommandEmpty>
         {data.units.length ? (
           <CommandGroup heading={t('assignment.dispatch.units')}>

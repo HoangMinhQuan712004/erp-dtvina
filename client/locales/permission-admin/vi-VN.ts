@@ -125,7 +125,7 @@ const permissionAdmin = {
     perAction: 'Từng thao tác',
     catalogs: 'Danh mục',
     documents: 'Chứng từ',
-    module: 'Module',
+    module: 'Mô-đun',
     access: 'Quyền',
     scope: 'Phạm vi',
     groups: 'Nhóm thông tin',
@@ -411,7 +411,7 @@ const permissionAdmin = {
   },
   /** The page on the list-and-detail pattern (docs/design/roles-page-ui.md, mục 4 and 5). */
   page: {
-    byModule: 'Theo module',
+    byModule: 'Theo mô-đun',
     log: 'Nhật ký chung',
     logDescription: 'Mọi thay đổi quyền của mọi vai trò',
     switchRole: 'Chọn vai trò khác',

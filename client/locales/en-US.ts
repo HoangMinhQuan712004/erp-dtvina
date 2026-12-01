@@ -83,6 +83,8 @@ const enUS = {
     backToModules: 'Back to all modules',
     unreadMessages: 'unread messages waiting',
   },
+  // The region that holds the toasts: Base UI labels it "Notifications" itself, so the primitive passes this instead.
+  toast: { region: 'Notifications' },
   // Application change (2026-11-22): the header's notification bell (docs/design/sidebar.md, "Chuông thông báo").
   notificationBell: {
     label: 'Notifications',
@@ -456,6 +458,12 @@ const enUS = {
       },
       jobs: { retry: 'Retry a failed background job' },
       accounting: {
+        autoEmailReportCreate: 'Create an automatic e-mail report',
+        autoEmailReportDelete: 'Delete an automatic e-mail report',
+        bankClearance: 'Set the bank clearance date',
+        bankReconcile: 'Reconcile a bank transaction',
+        bankUnreconcile: 'Undo a bank reconciliation',
+        reportOutput: 'Export a report',
         companyUpdate: 'Change the company',
         settingsUpdate: 'Change Accounts Settings',
         chartLoad: 'Load a chart of accounts',
@@ -481,7 +489,15 @@ const enUS = {
         delete: 'Delete user',
         ban: 'Disable user',
         unban: 'Enable user',
+        accept: 'Accept an invitation',
+        invitations: 'View invitations',
+        lookup: 'Look up users',
+        resend: 'Resend an invitation',
+        resetPassword: 'Reset password',
+        revokeSessions: 'Revoke sessions',
       },
+      asset: { restore: 'Restore an asset', scrap: 'Scrap an asset' },
+      settings: { sellingUpdate: 'Change selling settings' },
       apiKey: {
         create: 'Create API key',
         update: 'Update API key',
@@ -561,6 +577,9 @@ const enUS = {
     },
     objectTypes: {
       process: { parameters: 'Process parameters' },
+      accounting: { autoEmailReport: 'Automatic e-mail report', chart: 'Chart of accounts', company: 'Company', reports: 'Reports', settings: 'Accounting settings' },
+      processDeferredAccounting: 'Process deferred accounting',
+      settings: { selling: 'Selling settings' },
       work: { step: 'Work assignment step' },
       approval: {
         flow: 'Approval flow',
@@ -6381,6 +6400,27 @@ const enUS = {
   // Phase 12 (.agents/rules/import-export.md): Excel export, import, their history and settings.
   // Printing by template (.agents/rules/print.md): the print screen and System settings → Mẫu in.
   print: printWords.print,
+  // The words of the submission queue's notice types (System settings › Thông báo).
+  submissionQueue: {
+    templates: {
+      category: 'Submission queue',
+      recipients: 'The person who clicked',
+      finished: {
+        name: 'Background submit or cancel finished',
+        trigger: 'A document of more than 100 lines was submitted or cancelled in the background',
+      },
+      failed: {
+        name: 'Background submit or cancel failed',
+        trigger: 'A document of more than 100 lines could not be submitted or cancelled in the background',
+      },
+      variables: {
+        action: 'Action (Submit or Cancel)',
+        type: 'Document type',
+        number: 'Document number',
+        reason: 'Reason for the failure',
+      },
+    },
+  },
   excel: {
     auditTrail: 'Audit trail',
     cancel: 'Cancel',

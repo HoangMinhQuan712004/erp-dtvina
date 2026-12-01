@@ -1,25 +1,25 @@
 /** System, Selling, Buying and Stock Settings (`client/pages/settings/general`); the three languages carry the same keys. */
 export const generalSettings = {
   title: 'Cài đặt chung',
-  description: 'Cài đặt hệ thống, bán hàng, mua hàng và kho, đặt như ERPNext.',
+  description: 'Cài đặt hệ thống, bán hàng, mua hàng và kho.',
   on: 'Bật',
   off: 'Tắt',
   unset: 'Chưa đặt',
   digitsEmpty: 'Để trống (theo định dạng số)',
   system: {
     tab: 'Hệ thống',
-    title: 'Cài đặt hệ thống (System Settings)',
+    title: 'Cài đặt hệ thống',
     description: 'Cách làm tròn tiền và số chữ số thập phân, dùng cho mọi màn hình.',
     roundingMethod: {
       label: 'Cách làm tròn',
       hint: 'Cách làm tròn khi phần lẻ đúng một nửa, trong hoá đơn và phiếu thanh toán.',
       options: {
         bankers: {
-          label: 'Làm tròn ngân hàng (Banker\'s Rounding)',
+          label: 'Làm tròn ngân hàng',
           description: 'Phần lẻ một nửa về chữ số chẵn: 2,5 thành 2, 3,5 thành 4.',
         },
         commercial: {
-          label: 'Làm tròn thương mại (Commercial Rounding)',
+          label: 'Làm tròn thương mại',
           description: 'Phần lẻ một nửa làm tròn lên, xa số 0: 2,5 thành 3.',
         },
       },
@@ -65,28 +65,28 @@ export const generalSettings = {
       hint: 'Bật: loại tiền có định dạng số riêng thì lấy số chữ số theo đó (VND không có số lẻ). Tắt: mọi loại tiền theo định dạng số ở trên.',
     },
     currencyPrecision: {
-      label: 'Số chữ số thập phân của tiền (Currency Precision)',
+      label: 'Số chữ số thập phân của tiền',
       hint: 'Để trống thì số chữ số theo định dạng số. Đã đặt thì áp cho mọi loại tiền.',
     },
     floatPrecision: {
-      label: 'Số chữ số thập phân của số thường (Float Precision)',
+      label: 'Số chữ số thập phân của số thường',
       hint: 'Số chữ số của số không phải tiền, như số lượng. Để trống là 3.',
     },
   },
   selling: {
     tab: 'Bán hàng',
-    title: 'Cài đặt bán hàng (Selling Settings)',
+    title: 'Cài đặt bán hàng',
     description: 'Cách đặt tên khách hàng và giá trị mặc định cho khách mới và bán hàng.',
     custMasterName: {
-      label: 'Đặt tên khách hàng theo (Customer Naming By)',
-      hint: 'Theo tên: khách mang chính tên của nó; khách thứ hai trùng tên thành "tên - 1". Theo series: cấp số tự động.',
+      label: 'Đặt tên khách hàng theo',
+      hint: 'Theo tên: khách mang chính tên của nó; khách thứ hai trùng tên thành "tên - 1". Theo mẫu số: cấp số tự động.',
       options: {
         name: {
-          label: 'Tên khách hàng (Customer Name)',
+          label: 'Tên khách hàng',
           description: 'Tên chính là mã của khách hàng.',
         },
         series: {
-          label: 'Theo series (Naming Series)',
+          label: 'Theo mẫu số',
           description: 'Cấp số như KH00001.',
         },
       },
@@ -97,7 +97,7 @@ export const generalSettings = {
       noun: 'nhóm khách hàng',
     },
     territory: {
-      label: 'Khu vực mặc định (Territory)',
+      label: 'Khu vực mặc định',
       hint: 'Khách hàng mới bắt đầu ở khu vực này.',
       noun: 'khu vực',
     },
@@ -109,18 +109,18 @@ export const generalSettings = {
   },
   buying: {
     tab: 'Mua hàng',
-    title: 'Cài đặt mua hàng (Buying Settings)',
+    title: 'Cài đặt mua hàng',
     description: 'Cách đặt tên nhà cung cấp và giá trị mặc định cho nhà cung cấp mới.',
     suppMasterName: {
-      label: 'Đặt tên nhà cung cấp theo (Supplier Naming By)',
-      hint: 'Theo tên: nhà cung cấp mang chính tên của nó, trùng tên thì bị chặn. Theo series: cấp số tự động.',
+      label: 'Đặt tên nhà cung cấp theo',
+      hint: 'Theo tên: nhà cung cấp mang chính tên của nó, trùng tên thì bị chặn. Theo mẫu số: cấp số tự động.',
       options: {
         name: {
-          label: 'Tên nhà cung cấp (Supplier Name)',
+          label: 'Tên nhà cung cấp',
           description: 'Tên chính là mã của nhà cung cấp.',
         },
         series: {
-          label: 'Theo series (Naming Series)',
+          label: 'Theo mẫu số',
           description: 'Cấp số như NCC00001.',
         },
       },
@@ -138,18 +138,18 @@ export const generalSettings = {
   },
   stock: {
     tab: 'Kho',
-    title: 'Cài đặt kho (Stock Settings)',
+    title: 'Cài đặt kho',
     description: 'Cách đặt tên mặt hàng và giá trị mặc định cho mặt hàng mới.',
     itemNamingBy: {
-      label: 'Đặt tên mặt hàng theo (Item Naming By)',
-      hint: 'Theo mã mặt hàng: gõ tay, bắt buộc. Theo series: cấp số tự động.',
+      label: 'Đặt tên mặt hàng theo',
+      hint: 'Theo mã mặt hàng: gõ tay, bắt buộc. Theo mẫu số: cấp số tự động.',
       options: {
         code: {
-          label: 'Mã mặt hàng (Item Code)',
+          label: 'Mã mặt hàng',
           description: 'Gõ mã khi tạo mặt hàng, không được trùng.',
         },
         series: {
-          label: 'Theo series (Naming Series)',
+          label: 'Theo mẫu số',
           description: 'Cấp số như MH00001.',
         },
       },
@@ -160,7 +160,7 @@ export const generalSettings = {
       noun: 'nhóm hàng',
     },
     stockUom: {
-      label: 'Đơn vị tính mặc định (Stock UOM)',
+      label: 'Đơn vị tính mặc định',
       hint: 'Mặt hàng mới bắt đầu với đơn vị này.',
       noun: 'đơn vị tính',
     },

@@ -204,7 +204,7 @@ function ChoiceList({
           onValueChange={setQuery}
         />
       ) : null}
-      <CommandList className='max-h-[min(18rem,40vh)] p-1'>
+      <CommandList label={t('listToolbar.add.suggestions')} className='max-h-[min(18rem,40vh)] p-1'>
         <CommandEmpty>
           {failed
             ? t('dataTable.filter.failed')
@@ -532,7 +532,7 @@ export function FieldList({
         value={query}
         onValueChange={setQuery}
       />
-      <CommandList className='max-h-[min(22rem,50vh)]'>
+      <CommandList label={t('listToolbar.add.suggestions')} className='max-h-[min(22rem,50vh)]'>
         <CommandEmpty>{t('dataTable.filter.noField')}</CommandEmpty>
         {groups.map(([group, items]) => (
           <CommandGroup key={group} heading={grouped ? group : undefined}>

@@ -393,7 +393,10 @@ function TaskRow({ task }: { readonly task: ProgressTask }): ReactElement {
         </StatusBadge>
       </div>
       <div className='grid gap-1 ps-8 text-xs text-muted-foreground'>
-        <time dateTime={when} title={new Date(when).toLocaleString()}>
+        <time
+          dateTime={when}
+          title={new Date(when).toLocaleString(i18n.language)}
+        >
           {relativeTime(when, i18n.language)}
         </time>
         {notes.map((note) => (

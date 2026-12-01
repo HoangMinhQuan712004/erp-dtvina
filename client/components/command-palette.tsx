@@ -805,7 +805,7 @@ function PaletteBody({
           {t('search.palette.close')}
         </Button>
       </div>
-      <CommandList className='max-h-none min-h-0 flex-1 p-2 sm:max-h-[min(30rem,60dvh)]'>
+      <CommandList label={t('listToolbar.add.suggestions')} className='max-h-none min-h-0 flex-1 p-2 sm:max-h-[min(30rem,60dvh)]'>
         {groups}
         {(nothingYet ?? tooShort ?? searchedNothing) ? (
           <p className='px-3 py-8 text-center text-sm text-muted-foreground'>

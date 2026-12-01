@@ -70,7 +70,7 @@ export const todo = {
     },
     assigned: {
       name: 'Được giao việc',
-      trigger: 'Có người giao một bản ghi cho một người (Assign To)',
+      trigger: 'Có người giao một bản ghi cho một người',
     },
     removed: {
       name: 'Việc được giao bị bỏ hay đã xong',

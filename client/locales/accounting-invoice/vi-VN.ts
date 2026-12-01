@@ -27,7 +27,7 @@ export const messages = {
     paymentHint:
       'Khách trả khi nào và bao nhiêu. Chọn mẫu điều khoản thì lịch trả tự chia; có thể sửa tay từng đợt.',
     advancesHint:
-      'Tiền khách đã trả trước (advance) cho hoá đơn này. Cấn vào đây thì số còn nợ giảm tương ứng.',
+      'Tiền khách đã trả trước cho hoá đơn này. Cấn vào đây thì số còn nợ giảm tương ứng.',
   },
   purchase: {
     title: 'Hoá đơn mua',
@@ -53,7 +53,7 @@ export const messages = {
     paymentHint:
       'Mình trả nhà cung cấp khi nào và bao nhiêu. Đã trả ngay thì không có lịch trả.',
     advancesHint:
-      'Tiền mình đã trả trước (advance) cho nhà cung cấp. Cấn vào đây thì số còn phải trả giảm tương ứng.',
+      'Tiền mình đã trả trước cho nhà cung cấp. Cấn vào đây thì số còn phải trả giảm tương ứng.',
   },
   paymentStatus: {
     unpaid: 'Chưa trả',
@@ -117,7 +117,7 @@ export const messages = {
   itemWiseTitle: 'Thuế theo từng dòng hàng',
   itemWiseHint:
     'Chỉ đọc: phần thuế rơi vào từng dòng hàng khi mặt hàng có mẫu thuế riêng.',
-  writeOffTitle: 'Xoá số lẻ (write-off)',
+  writeOffTitle: 'Xoá số lẻ',
   writeOffHint:
     'Bỏ qua một khoản nhỏ còn lại thay vì để nợ treo; tiền này ghi vào tài khoản xoá số lẻ.',
   paymentTitle: 'Thanh toán',

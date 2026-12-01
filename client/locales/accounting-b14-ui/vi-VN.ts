@@ -19,7 +19,7 @@ export const catalogScreens = {
     newTitle: 'Lặp lại tự động mới',
     emptyTitle: 'Chưa có lịch lặp lại',
     emptyText:
-      'Mở một bút toán hoặc phiếu thanh toán đã duyệt, chọn "Lặp định kỳ" ở menu để lập lịch.',
+      'Mở một bút toán hoặc phiếu thanh toán đã duyệt, chọn "Lặp định kỳ" ở trình đơn để lập lịch.',
     groups: {
       schedule: 'Lịch lặp',
       assignment: 'Giao việc',

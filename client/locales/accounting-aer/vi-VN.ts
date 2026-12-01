@@ -40,7 +40,7 @@ export const autoEmail = {
     'Các báo cáo tự gửi qua email: ai nhận, gửi bao lâu một lần và ở dạng nào. Việc nền hằng ngày sẽ gửi; "Gửi ngay" gửi một báo cáo tức thì.',
   add: 'Thêm',
   empty:
-    'Chưa có báo cáo nào gửi qua email. Mở một báo cáo và chọn "Thiết lập email tự động" ở menu của nó, hoặc thêm ở đây.',
+    'Chưa có báo cáo nào gửi qua email. Mở một báo cáo và chọn "Thiết lập email tự động" ở trình đơn của nó, hoặc thêm ở đây.',
   loadFailed: 'Không tải được danh sách báo cáo gửi email.',
   on: 'Bật',
   off: 'Tắt',

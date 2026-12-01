@@ -126,7 +126,7 @@ export function AddConditionList({
         value={query}
         onValueChange={setQuery}
       />
-      <CommandList className='max-h-[min(22rem,50vh)] pointer-coarse:max-h-[min(30rem,60dvh)]'>
+      <CommandList label={t('listToolbar.add.suggestions')} className='max-h-[min(22rem,50vh)] pointer-coarse:max-h-[min(30rem,60dvh)]'>
         <CommandEmpty>{t('dataTable.filter.noField')}</CommandEmpty>
         {searching ? (
           grouped(found).map(([group, items]) => (

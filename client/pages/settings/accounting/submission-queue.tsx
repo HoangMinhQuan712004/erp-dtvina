@@ -7,6 +7,7 @@ import { Link, Outlet, useSearchParams } from 'react-router';
 import {
   QUEUE_ROOT,
   QUEUE_TONE,
+  failureText,
   lastLine,
   queueDetailPath,
   type QueueRow,
@@ -298,7 +299,7 @@ export default function SubmissionQueuePage(): ReactElement {
                 </p>
                 {row.status === 'failed' && row.exception ? (
                   <p className='break-words text-sm text-destructive'>
-                    {lastLine(row.exception)}
+                    {lastLine(failureText(row.exception, t))}
                   </p>
                 ) : null}
               </Link>

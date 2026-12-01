@@ -173,7 +173,7 @@ export function ApprovalTaskPanel({
                 />
                 <time
                   dateTime={task.dueAt}
-                  title={new Date(task.dueAt).toLocaleString()}
+                  title={new Date(task.dueAt).toLocaleString(i18n.language)}
                 >
                   {new Date(task.dueAt).toLocaleString(i18n.language, {
                     dateStyle: 'medium',

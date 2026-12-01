@@ -186,7 +186,7 @@ export const financial = {
     menu: 'Lần chạy báo cáo',
     title: 'Lần chạy báo cáo',
     description:
-      'Các báo cáo máy chủ đã chuẩn bị chạy nền (Prepared Report): mở lại kết quả, chạy lại hoặc xoá.',
+      'Các báo cáo máy chủ đã chuẩn bị chạy nền: mở lại kết quả, chạy lại hoặc xoá.',
     view: 'Kết quả đã lưu',
     open: 'Mở',
     rerun: 'Chạy lại',

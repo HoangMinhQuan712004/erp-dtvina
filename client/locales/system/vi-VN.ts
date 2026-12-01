@@ -39,7 +39,7 @@ const systemViVN: SystemResource = {
     fitView: 'Vừa khung nhìn',
     fullscreen: 'Toàn màn hình',
     exitFullscreen: 'Thoát toàn màn hình',
-    escapeHint: 'Nhấn Escape để thoát',
+    escapeHint: 'Nhấn Esc để thoát',
     leavesTo: 'Chuyển tới',
     arrivesFrom: 'Đến từ',
     otherRoutes: 'Luồng khác',
@@ -151,10 +151,10 @@ const systemViVN: SystemResource = {
   'auth.marketingTitleFirst': 'AI + NocoBase',
   'auth.marketingTitleSecond': 'Xây dựng hệ thống nghiệp vụ đáng tin cậy',
   'auth.marketingDescription':
-    'Để AI dựng trải nghiệm trên một framework giao diện linh hoạt, còn NocoBase bảo đảm dữ liệu, phân quyền và quản trị bên dưới.',
+    'Để AI dựng trải nghiệm trên một bộ khung giao diện linh hoạt, còn NocoBase bảo đảm dữ liệu, phân quyền và quản trị bên dưới.',
   'auth.frontend': 'Giao diện thuần AI',
   'auth.frontendDescription':
-    'Tự do dựng giao diện trên một framework linh hoạt.',
+    'Tự do dựng giao diện trên một bộ khung linh hoạt.',
   'auth.foundation': 'Nền tảng NocoBase',
   'auth.foundationDescription':
     'Dữ liệu, kiểm soát truy cập và quản trị đáng tin cậy.',
@@ -235,11 +235,11 @@ const systemViVN: SystemResource = {
           },
           companySso: {
             label: 'SSO công ty',
-            text: 'Cho nhân viên đăng nhập bằng nền tảng định danh của công ty qua OIDC.\n\nGiữ đăng nhập bằng tài khoản và mật khẩu, thêm nút "Tài khoản công ty".\nNút này mở nền tảng định danh của công ty. Đăng nhập thành công thì quay về trang chủ ứng dụng.\n\nCho phép lần đăng nhập đầu tiên tạo tài khoản ứng dụng, nhận diện theo mã người dùng ổn định của nền tảng.\nKhông tự liên kết tài khoản theo tên hoặc email trùng nhau. Tài khoản mới dùng quyền mặc định của ứng dụng.\n\nLiệt kê thông tin quản trị viên nền tảng định danh cần cung cấp và địa chỉ callback họ cần đăng ký.',
+            text: 'Cho nhân viên đăng nhập bằng nền tảng định danh của công ty qua OIDC.\n\nGiữ đăng nhập bằng tài khoản và mật khẩu, thêm nút "Tài khoản công ty".\nNút này mở nền tảng định danh của công ty. Đăng nhập thành công thì quay về trang chủ ứng dụng.\n\nCho phép lần đăng nhập đầu tiên tạo tài khoản ứng dụng, nhận diện theo mã người dùng ổn định của nền tảng.\nKhông tự liên kết tài khoản theo tên hoặc email trùng nhau. Tài khoản mới dùng quyền mặc định của ứng dụng.\n\nLiệt kê thông tin quản trị viên nền tảng định danh cần cung cấp và địa chỉ gọi lại họ cần đăng ký.',
           },
           apiKeys: {
             label: 'API key',
-            text: 'Thêm mục "Khoá tích hợp" vào menu người dùng, dùng khả năng API key có sẵn của ứng dụng.\nNhân viên chỉ quản lý các khoá do mình tạo, khi tạo thì nhập mục đích và số ngày hiệu lực.\nChỉ hiện đầy đủ khoá một lần sau khi tạo, kèm nhắc sao chép và cất giữ ngay.\nDanh sách hiện tên, một đoạn để nhận ra khoá, trạng thái, hạn dùng và lần dùng gần nhất, cho phép thu hồi sau khi xác nhận.\nKhông bao giờ hiện đầy đủ khoá trong danh sách, nhật ký hay chi tiết.',
+            text: 'Thêm mục "Khoá tích hợp" vào trình đơn người dùng, dùng khả năng API key có sẵn của ứng dụng.\nNhân viên chỉ quản lý các khoá do mình tạo, khi tạo thì nhập mục đích và số ngày hiệu lực.\nChỉ hiện đầy đủ khoá một lần sau khi tạo, kèm nhắc sao chép và cất giữ ngay.\nDanh sách hiện tên, một đoạn để nhận ra khoá, trạng thái, hạn dùng và lần dùng gần nhất, cho phép thu hồi sau khi xác nhận.\nKhông bao giờ hiện đầy đủ khoá trong danh sách, nhật ký hay chi tiết.',
           },
         },
       },
@@ -250,11 +250,11 @@ const systemViVN: SystemResource = {
         prompts: {
           postgres: {
             label: 'Đổi cơ sở dữ liệu',
-            text: 'Chuyển cơ sở dữ liệu của ứng dụng từ SQLite sang PostgreSQL.\nĐọc thông tin kết nối từ cấu hình chạy của server, không ghi vào mã nguồn.\nGiải thích cần cài driver cơ sở dữ liệu nào và cần điền những cấu hình nào, đồng thời nhắc tôi rằng dữ liệu hiện có không tự động được chuyển sang.',
+            text: 'Chuyển cơ sở dữ liệu của ứng dụng từ SQLite sang PostgreSQL.\nĐọc thông tin kết nối từ cấu hình chạy của máy chủ, không ghi vào mã nguồn.\nGiải thích cần cài trình điều khiển cơ sở dữ liệu nào và cần điền những cấu hình nào, đồng thời nhắc tôi rằng dữ liệu hiện có không tự động được chuyển sang.',
           },
           externalDatabase: {
             label: 'Cơ sở dữ liệu ngoài',
-            text: 'Kết nối cơ sở dữ liệu tài chính sẵn có của công ty làm nguồn dữ liệu ngoài, chỉ đọc; không sửa bảng của nó.\nĐối chiếu bản ghi theo mã nhà cung cấp và thêm mục "Thanh toán" vào chi tiết nhà cung cấp, hiển thị chu kỳ thanh toán, hạn mức tín dụng và trạng thái thanh toán, có ghi rõ nguồn dữ liệu.\nThông tin liên hệ nhà cung cấp vẫn đọc từ cơ sở dữ liệu của ứng dụng, còn dữ liệu thanh toán đọc trực tiếp từ cơ sở dữ liệu ngoài, không nhập vào ứng dụng.\nĐọc thông tin đăng nhập kết nối từ cấu hình chạy của server.',
+            text: 'Kết nối cơ sở dữ liệu tài chính sẵn có của công ty làm nguồn dữ liệu ngoài, chỉ đọc; không sửa bảng của nó.\nĐối chiếu bản ghi theo mã nhà cung cấp và thêm mục "Thanh toán" vào chi tiết nhà cung cấp, hiển thị chu kỳ thanh toán, hạn mức tín dụng và trạng thái thanh toán, có ghi rõ nguồn dữ liệu.\nThông tin liên hệ nhà cung cấp vẫn đọc từ cơ sở dữ liệu của ứng dụng, còn dữ liệu thanh toán đọc trực tiếp từ cơ sở dữ liệu ngoài, không nhập vào ứng dụng.\nĐọc thông tin đăng nhập kết nối từ cấu hình chạy của máy chủ.',
           },
         },
       },
@@ -273,7 +273,7 @@ const systemViVN: SystemResource = {
           },
           restrictions: {
             label: 'Quy tắc hạn chế',
-            text: 'Bob tạm thời hỗ trợ rà soát đơn mua hàng và chỉ được xem các đơn có số tiền không quá 2.000.\nThêm giới hạn số tiền cho thao tác "Xem đơn" của anh ấy, giữ nguyên vị trí công việc và phạm vi dữ liệu hiện có.\nGiới hạn áp dụng cho cả đơn của chính anh ấy lẫn đơn được chia sẻ cho anh ấy.\nQuản trị viên có thể đổi số tiền hoặc gỡ quy tắc; trước khi gỡ, hãy giải thích rằng phạm vi anh ấy nhìn thấy có thể rộng ra.',
+            text: 'Bình tạm thời hỗ trợ rà soát đơn mua hàng và chỉ được xem các đơn có số tiền không quá 2.000.\nThêm giới hạn số tiền cho thao tác "Xem đơn" của anh ấy, giữ nguyên vị trí công việc và phạm vi dữ liệu hiện có.\nGiới hạn áp dụng cho cả đơn của chính anh ấy lẫn đơn được chia sẻ cho anh ấy.\nQuản trị viên có thể đổi số tiền hoặc gỡ quy tắc; trước khi gỡ, hãy giải thích rằng phạm vi anh ấy nhìn thấy có thể rộng ra.',
           },
         },
       },
@@ -284,7 +284,7 @@ const systemViVN: SystemResource = {
         prompts: {
           stages: {
             label: 'Giai đoạn',
-            text: 'Thêm quy trình cho đơn mua hàng: Chờ duyệt → Chờ mua → Đã nhận hàng → Hoàn tất.\nNgười duyệt duyệt hoặc từ chối; từ chối thì bắt buộc nêu lý do và đơn trả về người đề nghị để sửa rồi gửi lại.\nSau khi người mua đặt hàng, đơn ở trạng thái chờ mua; xác nhận giao hàng kèm biên nhận có chữ ký thì chuyển sang Đã nhận hàng, và người đề nghị xác nhận thì hoàn tất.\nChi tiết đơn chỉ đưa ra thao tác của giai đoạn hiện tại, sửa thông thường không được đổi giai đoạn.\nKiểm tra giai đoạn và thông tin bắt buộc ở server, và không bao giờ ghi đè kết quả người khác đã gửi.',
+            text: 'Thêm quy trình cho đơn mua hàng: Chờ duyệt → Chờ mua → Đã nhận hàng → Hoàn tất.\nNgười duyệt duyệt hoặc từ chối; từ chối thì bắt buộc nêu lý do và đơn trả về người đề nghị để sửa rồi gửi lại.\nSau khi người mua đặt hàng, đơn ở trạng thái chờ mua; xác nhận giao hàng kèm biên nhận có chữ ký thì chuyển sang Đã nhận hàng, và người đề nghị xác nhận thì hoàn tất.\nChi tiết đơn chỉ đưa ra thao tác của giai đoạn hiện tại, sửa thông thường không được đổi giai đoạn.\nKiểm tra giai đoạn và thông tin bắt buộc ở máy chủ, và không bao giờ ghi đè kết quả người khác đã gửi.',
           },
           backgroundExport: {
             label: 'Xuất chạy nền',
@@ -333,7 +333,7 @@ const systemViVN: SystemResource = {
         prompts: {
           providers: {
             label: 'Nhà cung cấp thư',
-            text: 'Cấu hình mailbox.org cho ứng dụng trong mail.providers của cấu hình server:\n- Máy chủ nhận IMAP: imap.mailbox.org, cổng 993, SSL/TLS.\n- Máy chủ gửi SMTP: smtp.mailbox.org, cổng 465, SSL/TLS.\nNgười dùng tự nhập địa chỉ email, tên đăng nhập và mật khẩu trên trang tài khoản hộp thư, và chọn ngày bắt đầu đồng bộ lần đầu; không bao giờ ghi mật khẩu hộp thư vào cấu hình hay mã nguồn.',
+            text: 'Cấu hình mailbox.org cho ứng dụng trong mail.providers của cấu hình máy chủ:\n- Máy chủ nhận IMAP: imap.mailbox.org, cổng 993, SSL/TLS.\n- Máy chủ gửi SMTP: smtp.mailbox.org, cổng 465, SSL/TLS.\nNgười dùng tự nhập địa chỉ email, tên đăng nhập và mật khẩu trên trang tài khoản hộp thư, và chọn ngày bắt đầu đồng bộ lần đầu; không bao giờ ghi mật khẩu hộp thư vào cấu hình hay mã nguồn.',
           },
           mailCenter: {
             label: 'Trung tâm thư',
@@ -366,11 +366,11 @@ const systemViVN: SystemResource = {
         prompts: {
           addLanguage: {
             label: 'Thêm ngôn ngữ',
-            text: 'Thêm tiếng Tây Ban Nha vào ứng dụng của tôi. Dịch giao diện và thông báo từ server, và thêm tiếng Tây Ban Nha vào menu ngôn ngữ.',
+            text: 'Thêm tiếng Tây Ban Nha vào ứng dụng của tôi. Dịch giao diện và thông báo từ máy chủ, và thêm tiếng Tây Ban Nha vào trình đơn ngôn ngữ.',
           },
           defaultLanguage: {
             label: 'Ngôn ngữ mặc định',
-            text: 'Đặt tiếng Việt làm ngôn ngữ mặc định của ứng dụng cho những người chưa chọn ngôn ngữ. Vẫn giữ tiếng Anh trong menu ngôn ngữ.',
+            text: 'Đặt tiếng Việt làm ngôn ngữ mặc định của ứng dụng cho những người chưa chọn ngôn ngữ. Vẫn giữ tiếng Anh trong trình đơn ngôn ngữ.',
           },
         },
       },
@@ -413,12 +413,12 @@ const systemViVN: SystemResource = {
   },
   notices: {
     serverLocaleFallback:
-      'Server không hỗ trợ ngôn ngữ này, nên thông báo từ server sẽ dùng tiếng Anh.',
+      'Máy chủ không hỗ trợ ngôn ngữ này, nên thông báo từ máy chủ sẽ dùng tiếng Anh.',
     languageChangeFailed: 'Chưa đổi được ngôn ngữ. Hãy thử lại.',
   },
   account: {
     signOutFailed: 'Không đăng xuất được. Hãy thử lại.',
-    openMenu: 'Mở menu tài khoản',
+    openMenu: 'Mở trình đơn tài khoản',
     fallback: 'Tài khoản',
     signOut: 'Đăng xuất',
     signingOut: 'Đang đăng xuất…',

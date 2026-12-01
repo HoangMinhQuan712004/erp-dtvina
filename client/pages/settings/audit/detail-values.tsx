@@ -62,7 +62,7 @@ function useWords(refs: AuditRefs, event: AuditEvent) {
       value,
     [event.objectId, event.objectLabel, refs, roleTitle, tr],
   );
-  return { t, tr, label, name, roleTitle };
+  return { t, tr, label, name, roleTitle, locale: i18n.language };
 }
 
 type Words = ReturnType<typeof useWords>;
@@ -125,7 +125,8 @@ function ValueWords({
     );
   if (typeof value === 'boolean')
     return <span>{t(value ? 'audit.detail.yes' : 'audit.detail.no')}</span>;
-  if (typeof value === 'number') return <span>{value.toLocaleString()}</span>;
+  if (typeof value === 'number')
+    return <span>{value.toLocaleString(words.locale)}</span>;
   if (typeof value === 'string')
     return (
       <span className='break-words'>

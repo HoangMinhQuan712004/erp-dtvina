@@ -76,6 +76,8 @@ const zhCN: AppResource = {
     backToModules: '返回全部模块',
     unreadMessages: '有未读消息',
   },
+  // 承载轻提示的区域：Base UI 自带英文标签，因此由组件传入此文案。
+  toast: { region: '通知' },
   notificationBell: {
     label: '通知',
     labelUnread: '通知，{{total}} 条未读',
@@ -444,6 +446,12 @@ const zhCN: AppResource = {
       },
       jobs: { retry: '重试失败的后台任务' },
       accounting: {
+        autoEmailReportCreate: '创建自动邮件报表',
+        autoEmailReportDelete: '删除自动邮件报表',
+        bankClearance: '记录银行清算日期',
+        bankReconcile: '对账银行交易',
+        bankUnreconcile: '撤销银行对账',
+        reportOutput: '导出报表',
         companyUpdate: '修改公司',
         settingsUpdate: '修改会计设置',
         chartLoad: '加载科目表',
@@ -469,7 +477,15 @@ const zhCN: AppResource = {
         delete: '删除用户',
         ban: '停用用户',
         unban: '启用用户',
+        accept: '接受邀请',
+        invitations: '查看邀请',
+        lookup: '查找用户',
+        resend: '重新发送邀请',
+        resetPassword: '重置密码',
+        revokeSessions: '撤销登录会话',
       },
+      asset: { restore: '恢复资产', scrap: '报废资产' },
+      settings: { sellingUpdate: '修改销售设置' },
       apiKey: {
         create: '创建 API key',
         update: '修改 API key',
@@ -549,6 +565,9 @@ const zhCN: AppResource = {
     },
     objectTypes: {
       process: { parameters: '流程参数' },
+      accounting: { autoEmailReport: '自动邮件报表', chart: '科目表', company: '公司', reports: '报表', settings: '会计设置' },
+      processDeferredAccounting: '处理递延会计',
+      settings: { selling: '销售设置' },
       work: { step: '分派步骤' },
       approval: {
         flow: '审批流程',
@@ -5956,6 +5975,27 @@ const zhCN: AppResource = {
   // Phase 12 (.agents/rules/import-export.md): Excel export, import, their history and settings.
   // Printing by template (.agents/rules/print.md): the print screen and System settings → Mẫu in.
   print: printWords.print,
+  // The words of the submission queue's notice types (System settings › Thông báo).
+  submissionQueue: {
+    templates: {
+      category: '提交队列',
+      recipients: '点击操作的人',
+      finished: {
+        name: '后台提交或取消已完成',
+        trigger: '超过 100 行的单据已在后台提交或取消',
+      },
+      failed: {
+        name: '后台提交或取消失败',
+        trigger: '超过 100 行的单据无法在后台提交或取消',
+      },
+      variables: {
+        action: '操作（提交或取消）',
+        type: '单据类型',
+        number: '单据编号',
+        reason: '失败原因',
+      },
+    },
+  },
   excel: {
     auditTrail: '日志',
     cancel: '取消',

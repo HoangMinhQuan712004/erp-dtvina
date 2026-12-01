@@ -200,11 +200,13 @@ function Toaster({
   toastManager = toast,
   ...props
 }: ToastPrimitive.Provider.Props) {
+  const { t } = useTranslation();
   return (
     <ToastProvider toastManager={toastManager} {...props}>
       {children}
       <ToastPortal>
-        <ToastViewport>
+        {/* Base UI labels the viewport "Notifications" in English; the label follows the interface language. */}
+        <ToastViewport aria-label={t('toast.region')}>
           <ToastList />
         </ToastViewport>
       </ToastPortal>

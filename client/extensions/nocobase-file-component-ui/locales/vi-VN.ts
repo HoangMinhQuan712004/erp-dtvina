@@ -37,7 +37,7 @@ const messages = {
     'Không thể hiển thị hình ảnh này. Nó có thể bị hỏng hoặc ở định dạng không được hỗ trợ.',
   'files.officeFailed': 'Office Online không thể tải tệp này.',
   'files.officeUrl':
-    'Office Online yêu cầu tệp tuyệt đối có thể truy cập internet URL.',
+    'Office Online yêu cầu tệp tuyệt đối có thể truy cập địa chỉ internet.',
   'files.cancelFile': 'Hủy {{filename}}',
   'files.status.uploading': 'Đang tải lên',
   'files.status.pending': 'Đang chờ',

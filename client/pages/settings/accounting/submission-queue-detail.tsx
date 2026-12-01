@@ -11,6 +11,7 @@ import {
   QUEUE_ENDED_EVENT,
   QUEUE_ROOT,
   QUEUE_TONE,
+  failureText,
   type QueueRow,
 } from '#components/submission-queue/model';
 import { Button } from '#components/ui/button';
@@ -175,7 +176,7 @@ export default function SubmissionQueueDrawer(): ReactElement {
                 data-slot='submission-queue-exception'
                 className='max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-destructive/30 bg-destructive/8 p-3 text-xs text-destructive'
               >
-                {row.exception}
+                {failureText(row.exception, t)}
               </pre>
             </div>
           ) : null}

@@ -61,8 +61,17 @@ export function useAuditLabels() {
     (code: string) => known(`audit.actions.${code}`, code),
     [known],
   );
+  // A catalog or a document type is named where its page names it (`catalogs.types.customer`,
+  // `accounting.journalEntry.title`), so a row never reads as the raw code (`journalEntry`) in Vietnamese.
   const objectType = useCallback(
-    (code: string) => known(`audit.objectTypes.${code}`, code),
+    (code: string) =>
+      known(
+        `audit.objectTypes.${code}`,
+        known(
+          `catalogs.types.${code}`,
+          known(`accounting.${code}.title`, code),
+        ),
+      ),
     [known],
   );
   // An API key call reads as the key, with its owner under it (audit.md, "Ai làm, thuộc đơn vị nào").

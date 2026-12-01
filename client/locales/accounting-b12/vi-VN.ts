@@ -30,7 +30,7 @@ export const errors = {
   ACCOUNTING_MERGE_ACCOUNT_LOCKED:
     'Không đổi được tài khoản đích sau khi đã lưu.',
   ACCOUNTING_MERGE_BALANCE:
-    'Sau khi gộp, số dư sẽ nằm sai bên so với cài đặt “Số dư phải là” (Balance must be) của tài khoản đích.',
+    'Sau khi gộp, số dư sẽ nằm sai bên so với cài đặt “Số dư phải là” của tài khoản đích.',
   ACCOUNTING_MERGE_CLOSING_RUNNING:
     'Đang xử lý một phiếu kết chuyển cuối kỳ. Đợi xong rồi mới gộp tài khoản.',
   ACCOUNTING_MERGE_IN_PROGRESS:

@@ -29,8 +29,8 @@ export default {
   selectedHidden: 'Bảng đang mở “{{table}}” không khớp với tìm kiếm.',
   kind: {
     table: 'Bảng',
-    view: 'View',
-    materializedView: 'Materialized view',
+    view: 'Khung nhìn',
+    materializedView: 'Khung nhìn vật hoá',
   },
   kindLabel: 'Loại',
   collectionName: 'Tên',

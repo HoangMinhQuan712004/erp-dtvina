@@ -124,8 +124,11 @@ export default function ProcessDefinitionPage(): ReactElement {
                       {t('process.admin.definition.followUpOn', {
                         steps: (Array.isArray(item.on) ? item.on : [item.on])
                           .map((step) =>
+                            // A follow-up waits for a transition or for a status (approved, cancelled).
                             t(`process.transitions.${step}`, {
-                              defaultValue: step,
+                              defaultValue: t(`docs.statuses.${step}`, {
+                                defaultValue: step,
+                              }),
                             }),
                           )
                           .join(', '),
