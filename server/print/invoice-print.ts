@@ -1,5 +1,7 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
+import { letterHeadParts } from './letter-head.js';
+
 /**
  * What the print of a sales or purchase invoice reads besides the fields themselves: the letter head, the print heading, the terms and
  * the grouping of equal items (sales_invoice.json, purchase_invoice.json: `letter_head`, `select_print_heading`, `tc_name`/`terms`,
@@ -55,27 +57,7 @@ export function groupSameItems(rows: readonly Row[]): Row[] {
   return out;
 }
 
-const ENTITIES: Readonly<Record<string, string>> = {
-  '&nbsp;': ' ',
-  '&amp;': '&',
-  '&lt;': '<',
-  '&gt;': '>',
-  '&quot;': '"',
-  '&#39;': "'",
-};
-
-/** The words of a letter head's HTML: a Word template cannot draw HTML, so the header is its text, one line for each block. */
-export function plainText(html: string): string {
-  return html
-    .replace(/<(style|script)\b[\s\S]*?<\/\1>/giu, '')
-    .replace(/<\s*(br|\/p|\/div|\/h[1-6]|\/tr|\/li)\b[^>]*>/giu, '\n')
-    .replace(/<[^>]*>/gu, '')
-    .replace(/&(nbsp|amp|lt|gt|quot|#39);/gu, (entity) => ENTITIES[entity] ?? entity)
-    .split('\n')
-    .map((line) => line.replace(/\s+/gu, ' ').trim())
-    .filter(Boolean)
-    .join('\n');
-}
+export { plainText } from './letter-head.js';
 
 export interface InvoiceExtras {
   readonly invoiceTitle: string;
@@ -109,21 +91,9 @@ export async function invoiceExtras(
         .where('id', '=', headId)
         .executeTakeFirst<Row>()
     : undefined;
-  const part = (kind: 'header' | 'footer'): { text: string; image: string } => {
-    if (!head) return { text: '', image: '' };
-    const source = text(kind === 'header' ? head.source : head.footerSource);
-    if (source === 'image')
-      return {
-        text: '',
-        image: text(kind === 'header' ? head.image : head.footerImage),
-      };
-    return {
-      text: plainText(text(kind === 'header' ? head.content : head.footer)),
-      image: '',
-    };
-  };
-  const top = part('header');
-  const bottom = part('footer');
+  const parts = letterHeadParts(head);
+  const top = parts.header;
+  const bottom = parts.footer;
   return {
     invoiceTitle: heading?.name ?? fallbackTitle,
     termsText: text(record.terms),

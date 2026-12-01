@@ -47,6 +47,7 @@ import {
 import type { ReportContext } from './shared.js';
 import type { AccountingReportService, PartyLedgerFilters } from './service.js';
 import type { TaxStatementFilters } from './tax-statement.js';
+import { reportLetterHead } from '../../print/letter-head.js';
 import type { RunFilters } from '../financial/engine.js';
 import type { RunReport, RunResult } from '../financial/runs.js';
 
@@ -170,7 +171,21 @@ export class AccountingReportExporter implements ReportExporter {
     };
   }
 
+  /**
+   * The source of a report. A print (PDF) carries the company's letter head for reports (`default_letter_head_report`, the one
+   * `report_print.js` takes), a file does not.
+   */
   async source(request: ReportExportRequest, t: Translate): Promise<OutSource> {
+    const source = await this.plainSource(request, t);
+    if (request.format !== 'pdf') return source;
+    const letterHead = await reportLetterHead(this.deps.connection());
+    return letterHead ? { ...source, letterHead } : source;
+  }
+
+  private async plainSource(
+    request: ReportExportRequest,
+    t: Translate,
+  ): Promise<OutSource> {
     const book = { service: this.deps.service(), t };
     const filters = request.filters;
     switch (request.report) {

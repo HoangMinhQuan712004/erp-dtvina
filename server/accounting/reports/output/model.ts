@@ -6,6 +6,8 @@
  * A date is the day text `YYYY-MM-DD` in a `date` column and is written as a date (a date cell in Excel, `dd/MM/yyyy` in
  * CSV and PDF); nothing writes the ISO text. A name is the readable name, never an id.
  */
+import type { LetterHeadParts } from '../../../print/letter-head.js';
+
 export type ColumnType = 'text' | 'money' | 'number' | 'percent' | 'date';
 
 export interface OutColumn {
@@ -45,6 +47,8 @@ export interface OutSource {
   rows(): AsyncIterable<OutRow>;
   /** A short line under the title ("01/01/2026 - 31/12/2026"), written in PDF headings only. */
   readonly period?: string;
+  /** The letter head a printed report carries (company `default_letter_head_report`); a print reads it, a file does not. */
+  readonly letterHead?: LetterHeadParts;
 }
 
 export interface OutFilter {

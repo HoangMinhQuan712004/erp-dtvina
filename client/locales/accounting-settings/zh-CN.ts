@@ -115,6 +115,7 @@ export const company = {
     taxId: '印在发票和税务报表上。',
     country: '选择公司所在的国家。',
     defaultLetterHead: '新发票使用此信头。',
+    defaultLetterHeadReport: '打印的报表使用此信头。',
     defaultSellingTerms: '新销售发票使用此条款。',
     defaultBuyingTerms: '新采购发票使用此条款。',
     dateOfEstablishment: '公司成立的日期。',

@@ -3735,6 +3735,7 @@ const enUS = {
         taxId: 'Tax ID',
         country: 'Country',
         defaultLetterHead: 'Default letter head',
+        defaultLetterHeadReport: 'Default letter head (reports)',
         defaultSellingTerms: 'Default selling terms',
         defaultBuyingTerms: 'Default buying terms',
         dateOfEstablishment: 'Date of establishment',

@@ -121,6 +121,7 @@ export const company = {
     taxId: 'Printed on invoices and tax reports.',
     country: 'Choose the country of the company.',
     defaultLetterHead: 'New invoices take this letter head.',
+    defaultLetterHeadReport: 'Printed reports carry this letter head.',
     defaultSellingTerms: 'New sales invoices take these terms.',
     defaultBuyingTerms: 'New purchase invoices take these terms.',
     dateOfEstablishment: 'The day the company was founded.',

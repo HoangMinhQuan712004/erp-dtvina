@@ -140,6 +140,15 @@ const MASTER_PICKS = {
     icon: Stamp,
     tone: 'violet',
     noun: 'letterHead',
+    // company.js:79-95: the letter head for documents, and the one for reports, are two pickers.
+    query: { letterHeadFor: 'docType' },
+  },
+  defaultLetterHeadReport: {
+    source: 'documents/salesInvoice/options/letterHead',
+    icon: Stamp,
+    tone: 'violet',
+    noun: 'letterHead',
+    query: { letterHeadFor: 'report' },
   },
   defaultSellingTerms: {
     source: 'documents/salesInvoice/options/tcName',
@@ -368,6 +377,10 @@ export default function AccountingCompanyPage(): ReactElement {
       MASTER_PICKS.defaultLetterHead.source,
       asText(current?.defaultLetterHead),
     ),
+    defaultLetterHeadReport: useOptionName(
+      MASTER_PICKS.defaultLetterHeadReport.source,
+      asText(current?.defaultLetterHeadReport),
+    ),
     defaultSellingTerms: useOptionName(
       MASTER_PICKS.defaultSellingTerms.source,
       asText(current?.defaultSellingTerms),
@@ -593,6 +606,7 @@ export default function AccountingCompanyPage(): ReactElement {
                 label={label(name)}
                 noun={t(`catalogs.types.${pick.noun}`).toLocaleLowerCase()}
                 source={pick.source}
+                {...('query' in pick ? { query: pick.query } : {})}
                 invalid={error(name) !== undefined}
                 value={(value(name) as string | null) || null}
                 icon={pick.icon}

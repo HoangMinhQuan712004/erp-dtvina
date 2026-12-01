@@ -51,6 +51,7 @@ export const COMPANY_GROUPS: readonly FieldGroup[] = [
       'companyDescription',
       'companyLogo',
       'defaultLetterHead',
+      'defaultLetterHeadReport',
     ],
   },
   // company.json "Company Info" and "Registration Info".

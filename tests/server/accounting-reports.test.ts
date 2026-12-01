@@ -1560,6 +1560,63 @@ test('the output of a report as a PDF: a print of the table with its title, its 
     (await import('node:fs')).writeFileSync(process.env.REPORT_PDF_OUT, bytes);
 }, 120_000);
 
+test('the PDF of a report carries the company\'s letter head for reports (default_letter_head_report)', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const mark = randomUUID().slice(0, 6).replace(/[^a-z]/gu, 'x');
+  const head = await create(w.admin, 'letterHead', {
+    name: `Đầu thư báo cáo ${mark}`,
+    letterHeadFor: 'report',
+    source: 'html',
+    footerSource: 'html',
+    content: `<b>DAUTHU${mark}</b>`,
+    footer: `CHANTRANG${mark}`,
+  });
+  const connection = connectionOf(app);
+  const company = await connection.query
+    .selectFrom('companies')
+    .select(['id', 'defaultLetterHeadReport'])
+    .limit(1)
+    .executeTakeFirst<{ id: string; defaultLetterHeadReport: string | null }>();
+  const request = {
+    report: 'trialBalance',
+    format: 'pdf',
+    orientation: 'landscape',
+    filters: { from: at('01', '01'), to: at('12', '31') },
+  };
+  const textOfPdf = async (bytes: Buffer): Promise<string> => {
+    const fs = await import('node:fs');
+    const os = await import('node:os');
+    const { execFileSync } = await import('node:child_process');
+    const file = path.join(os.tmpdir(), `report-head-${randomUUID()}.pdf`);
+    fs.writeFileSync(file, bytes);
+    try {
+      return execFileSync('pdftotext', [file, '-'], { encoding: 'utf8' });
+    } finally {
+      fs.rmSync(file, { force: true });
+    }
+  };
+  try {
+    // The company names it: the print carries its header, and its footer on the page.
+    await connection.query
+      .updateTable('companies')
+      .set({ defaultLetterHeadReport: head })
+      .where('id', '=', company!.id)
+      .execute();
+    const printed = await textOfPdf((await outputOf(w.viewer, request)).bytes);
+    expect(printed).toContain(`DAUTHU${mark}`);
+    expect(printed).toContain(`CHANTRANG${mark}`);
+  } finally {
+    await connection.query
+      .updateTable('companies')
+      .set({ defaultLetterHeadReport: company!.defaultLetterHeadReport })
+      .where('id', '=', company!.id)
+      .execute();
+  }
+}, 180_000);
+
 // ---------------------------------------------------------------------------------------------- the output of the other reports
 
 /** The year's id, for the reports that ask for a fiscal year. */

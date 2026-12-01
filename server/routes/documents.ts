@@ -203,6 +203,8 @@ const OptionQuery = z
       .max(200)
       .regex(/^[A-Za-z]+(,[A-Za-z]+)*$/u)
       .optional(),
+    /** A letter head picker: only the letter heads for documents or for reports. */
+    letterHeadFor: z.enum(['docType', 'report']).optional(),
   })
   .strict();
 const TreeChildrenQuery = z
@@ -545,7 +547,7 @@ export const documentRoutes: AppApiRouteContribution<Application> =
       apiValidator('query', OptionQuery),
       async (context) => {
         const { type, field } = context.req.valid('param');
-        const { search, ids, exclude, purpose, accountType } =
+        const { search, ids, exclude, purpose, accountType, letterHeadFor } =
           context.req.valid('query');
         const options = await translate(() =>
           documents().refOptions(callerOf(context), type, field, {
@@ -553,6 +555,7 @@ export const documentRoutes: AppApiRouteContribution<Application> =
             ...(exclude ? { exclude } : {}),
             ...(purpose ? { purpose } : {}),
             ...(accountType ? { accountType: accountType.split(',') } : {}),
+            ...(letterHeadFor ? { letterHeadFor } : {}),
             ids: ids
               ?.split(',')
               .map((item) => item.trim())

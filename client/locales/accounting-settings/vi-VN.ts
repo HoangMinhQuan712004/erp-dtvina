@@ -127,6 +127,7 @@ export const company = {
     taxId: 'In trên hoá đơn và báo cáo thuế.',
     country: 'Chọn quốc gia của công ty.',
     defaultLetterHead: 'Hoá đơn mới lấy đầu thư này.',
+    defaultLetterHeadReport: 'Báo cáo in ra mang đầu thư này.',
     defaultSellingTerms: 'Hoá đơn bán mới lấy điều khoản này.',
     defaultBuyingTerms: 'Hoá đơn mua mới lấy điều khoản này.',
     dateOfEstablishment: 'Ngày công ty được thành lập.',

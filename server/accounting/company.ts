@@ -85,6 +85,8 @@ export interface CompanyView {
   country: string;
   /** company.json `default_letter_head`, `default_selling_terms`, `default_buying_terms`: what a new invoice takes when it names none. */
   defaultLetterHead: string | null;
+  /** company.json `default_letter_head_report`: the letter head the printed reports carry. */
+  defaultLetterHeadReport: string | null;
   defaultSellingTerms: string | null;
   defaultBuyingTerms: string | null;
   dateOfEstablishment: string | null;
@@ -129,6 +131,7 @@ export const COMPANY_FIELDS = [
   'exceptionBudgetApproverRole',
   'country',
   'defaultLetterHead',
+  'defaultLetterHeadReport',
   'defaultSellingTerms',
   'defaultBuyingTerms',
   'dateOfEstablishment',
@@ -178,6 +181,7 @@ export function companyView(row: Record<string, unknown>): CompanyView {
     seriesForDepreciationEntry: text(row.seriesForDepreciationEntry),
     country: asString(row.country, 'country-vn'),
     defaultLetterHead: text(row.defaultLetterHead),
+    defaultLetterHeadReport: text(row.defaultLetterHeadReport),
     defaultSellingTerms: text(row.defaultSellingTerms),
     defaultBuyingTerms: text(row.defaultBuyingTerms),
     dateOfEstablishment: dateText(row.dateOfEstablishment),
@@ -266,8 +270,10 @@ async function check(
       );
   }
   // company.json `default_letter_head`, `default_selling_terms` and `default_buying_terms`: records that exist and are in use.
+  // `default_letter_head_report` too; the two letter heads are told apart by what they are for (company.js:79-95 `set_query`).
   for (const [field, table] of [
     ['defaultLetterHead', 'letterHeads'],
+    ['defaultLetterHeadReport', 'letterHeads'],
     ['defaultSellingTerms', 'termsAndConditions'],
     ['defaultBuyingTerms', 'termsAndConditions'],
   ] as const) {
@@ -275,7 +281,7 @@ async function check(
     if (!id || id === before[field]) continue;
     const row = await tx.query
       .selectFrom(table)
-      .select(['id', 'active'])
+      .selectAll()
       .where('id', '=', id)
       .executeTakeFirst<Record<string, unknown>>();
     if (!row || !flag(row.active))
@@ -284,6 +290,15 @@ async function check(
         'The record does not exist or is turned off.',
         field,
       );
+    if (field === 'defaultLetterHead' || field === 'defaultLetterHeadReport') {
+      const wanted = field === 'defaultLetterHead' ? 'docType' : 'report';
+      if (String(row.letterHeadFor ?? 'docType') !== wanted)
+        throw new AccountingError(
+          'ACCOUNTING_COMPANY_INFO_INVALID',
+          `This letter head is not for ${wanted === 'report' ? 'reports' : 'documents'}.`,
+          field,
+        );
+    }
   }
   if (next.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(next.email))
     throw new AccountingError(

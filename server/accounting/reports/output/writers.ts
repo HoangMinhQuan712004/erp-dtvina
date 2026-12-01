@@ -270,11 +270,17 @@ export async function buildPrintWorkbook(
   top.push(source.title);
   if (source.period) top.push(source.period);
   for (const filter of filters) top.push(`${filter.label}: ${filter.value}`);
+  // The letter head of the reports (`default_letter_head_report`) stands above the title, as ERPNext's report print draws it.
+  const head = source.letterHead;
+  if (head?.header.image) addLetterImage(workbook, sheet, head.header);
+  for (const line of head?.header.text.split('\n').filter(Boolean) ?? [])
+    sheet.addRow([line]).font = { bold: true };
   top.forEach((text, index) => {
     const row = sheet.addRow([text]);
     row.font = { bold: index < 2 };
   });
   sheet.addRow([]);
+  const headRow = sheet.rowCount + 1;
   let rows = 0;
   const guarded: OutSource = {
     ...source,
@@ -297,7 +303,10 @@ export async function buildPrintWorkbook(
   );
   sheet.views = [];
   const data = sheet;
-  const headRow = top.length + 2;
+  if (head?.footer.image) {
+    sheet.addRow([]);
+    addLetterImage(workbook, sheet, head.footer);
+  }
   data.pageSetup = {
     orientation: options.orientation,
     paperSize: 9,
@@ -307,11 +316,68 @@ export async function buildPrintWorkbook(
     printTitlesRow: `${headRow}:${headRow}`,
     margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.6, header: 0.2, footer: 0.3 },
   };
+  // A page footer cannot hold HTML or a picture: the footer of the letter head is its words, on every page.
+  const footerWords = (head?.footer.text ?? '')
+    .split('\n')
+    .filter(Boolean)
+    .join(' - ')
+    .replace(/&/gu, '&&');
   data.headerFooter = {
-    oddFooter: `&L${heading.printedAt}&R&P / &N`,
+    oddFooter: `&L${heading.printedAt}${footerWords ? `&C${footerWords}` : ''}&R&P / &N`,
   };
   const buffer = await workbook.xlsx.writeBuffer();
   return { bytes: new Uint8Array(buffer), rows };
+}
+
+/** The size of a PNG or JPEG data from its header; none for anything else. */
+function imageSize(bytes: Uint8Array): { width: number; height: number } | undefined {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (bytes.length > 24 && view.getUint32(0) === 0x89504e47)
+    return { width: view.getUint32(16), height: view.getUint32(20) };
+  if (bytes[0] === 0xff && bytes[1] === 0xd8) {
+    for (let at = 2; at + 9 < bytes.length; ) {
+      if (bytes[at] !== 0xff) return undefined;
+      const marker = bytes[at + 1] ?? 0;
+      const length = view.getUint16(at + 2);
+      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker))
+        return { height: view.getUint16(at + 5), width: view.getUint16(at + 7) };
+      at += 2 + length;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * A letter head's picture (a data URL) at the next free rows of the sheet, as big as the letter head says (pixels; one of the two sizes
+ * given takes the other from the picture's shape), with blank rows under it to hold it. A picture that cannot be read is left out.
+ */
+function addLetterImage(
+  workbook: ExcelJS.Workbook,
+  sheet: ExcelJS.Worksheet,
+  part: { readonly image: string; readonly height: number; readonly width: number },
+): void {
+  const match = /^data:image\/(png|jpeg|gif);base64,([A-Za-z0-9+/=]+)$/u.exec(part.image);
+  if (!match) return;
+  const bytes = Buffer.from(match[2]!, 'base64');
+  const natural = imageSize(bytes) ?? { width: 4, height: 1 };
+  let height = part.height;
+  let width = part.width;
+  if (!height && !width) {
+    height = Math.min(natural.height, 90);
+    width = (height * natural.width) / natural.height;
+  } else if (!width) width = (height * natural.width) / natural.height;
+  else if (!height) height = (width * natural.height) / natural.width;
+  const id = workbook.addImage({
+    base64: part.image,
+    extension: match[1] === 'jpeg' ? 'jpeg' : (match[1] as 'png' | 'gif'),
+  });
+  const first = sheet.rowCount;
+  sheet.addImage(id, {
+    tl: { col: 0, row: first },
+    ext: { width: Math.round(width), height: Math.round(height) },
+  });
+  // A default row is 20 pixels high.
+  for (let used = 0; used < Math.ceil(height / 20); used += 1) sheet.addRow([]);
 }
 
 export class PrintTooLarge extends Error {

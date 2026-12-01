@@ -3723,6 +3723,7 @@ const viVN: AppResource = {
         taxId: 'Mã số thuế',
         country: 'Quốc gia',
         defaultLetterHead: 'Đầu thư mặc định',
+        defaultLetterHeadReport: 'Đầu thư mặc định (báo cáo)',
         defaultSellingTerms: 'Điều khoản bán hàng mặc định',
         defaultBuyingTerms: 'Điều khoản mua hàng mặc định',
         dateOfEstablishment: 'Ngày thành lập',

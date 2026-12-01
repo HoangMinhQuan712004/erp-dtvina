@@ -3461,6 +3461,7 @@ const zhCN: AppResource = {
         taxId: '税号',
         country: '国家',
         defaultLetterHead: '默认信头',
+        defaultLetterHeadReport: '默认信头（报表）',
         defaultSellingTerms: '默认销售条款',
         defaultBuyingTerms: '默认采购条款',
         dateOfEstablishment: '成立日期',

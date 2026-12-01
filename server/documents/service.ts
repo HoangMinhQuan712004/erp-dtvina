@@ -1846,6 +1846,8 @@ export class DocumentService {
       readonly purpose?: 'edit' | 'filter';
       /** An account field only: the types of account the picker offers (the money side of a payment is cash or bank). */
       readonly accountType?: readonly string[];
+      /** A letter head field only: what the letter heads offered are for, as the company's two pickers narrow them (`company.js:79-95`). */
+      readonly letterHeadFor?: 'docType' | 'report';
     },
   ): Promise<DocumentRefOption[]> {
     const type = this.type(typeKey);
@@ -1887,7 +1889,9 @@ export class DocumentService {
           ),
           target.key === 'account' && input.accountType?.length
             ? { accountType: input.accountType }
-            : undefined,
+            : target.key === 'letterHead' && input.letterHeadFor
+              ? { letterHeadFor: input.letterHeadFor }
+              : undefined,
         ),
       );
     }
