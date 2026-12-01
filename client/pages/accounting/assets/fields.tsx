@@ -110,6 +110,7 @@ export function AssetFields(props: ScreenFieldsProps): ReactElement {
   const saved = Boolean(recordId);
   const documentStatus = textOf(record?.status, 'draft');
   const assetStatus = textOf(record?.assetStatus);
+  const documentApproved = documentStatus === 'approved';
   const existing = values.assetType === 'existingAsset';
   // asset.json `asset_type`: a composite asset is built by capitalisations (its cost starts at nothing); a component is one of its parts.
   const composite = values.assetType === 'compositeAsset';

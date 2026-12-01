@@ -40,16 +40,19 @@ const migration: MigrationDefinition = defineMigration({
       const { views: _views, ...rest } = config ?? {};
       void _views;
       const kept = Object.keys(rest).length === 0;
-      const match = (q: typeof query) =>
-        q
-          .where('userId', '=', row.userId)
-          .where('tableId', '=', row.tableId);
       if (kept)
-        await match(query.deleteFrom('userTableSettings') as never).execute();
+        await query
+          .deleteFrom('userTableSettings')
+          .where('userId', '=', row.userId)
+          .where('tableId', '=', row.tableId)
+          .execute();
       else
-        await match(
-          query.updateTable('userTableSettings').set({ config: rest }) as never,
-        ).execute();
+        await query
+          .updateTable('userTableSettings')
+          .set({ config: rest })
+          .where('userId', '=', row.userId)
+          .where('tableId', '=', row.tableId)
+          .execute();
     }
   },
   async down({ builder }) {
