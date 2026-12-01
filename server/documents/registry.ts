@@ -313,6 +313,12 @@ export interface DocumentTypeDefinition {
    * Item Group, Territory, Payment Terms Template…). On unless `false`.
    */
   readonly canDisable?: boolean;
+  /**
+   * Catalogs only: the field whose value names a record wherever another record links to it (Frappe `title_field` with
+   * `show_title_field_in_link`, language.json: `language_name`). Without it the `name` field does; the record's code stays what the
+   * picker searches and the link stores.
+   */
+  readonly titleField?: string;
   /** Type keys a document of this type can be created from. Documents only. */
   readonly sources?: readonly string[];
   /**

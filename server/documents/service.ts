@@ -1639,6 +1639,7 @@ export class DocumentService {
             'code',
             'name',
             'active',
+            ...(target.titleField ? [target.titleField] : []),
             ...(numberField ? [numberField] : []),
             ...(key === 'account' ? ['rootType'] : []),
           ])
@@ -1646,7 +1647,7 @@ export class DocumentService {
           .execute<Record<string, unknown>>())
           labels[String(row.id)] = {
             code: textOrNull(row.code),
-            name: textOrNull(row.name),
+            name: textOrNull(row[target.titleField ?? 'name']),
             active: isOn(row.active),
             ...(numberField ? { number: textOrNull(row[numberField]) } : {}),
             ...(key === 'account'
@@ -1679,6 +1680,7 @@ export class DocumentService {
           'name',
           'active',
           'searchText',
+          ...(target.titleField ? [target.titleField] : []),
           ...(NUMBER_FIELD[target.key] ? [NUMBER_FIELD[target.key]] : []),
           ...(target.key === 'account' ? ['rootType'] : []),
           ...(pick?.fields ?? []),
@@ -1719,7 +1721,11 @@ export class DocumentService {
     const numberField = NUMBER_FIELD[target.key];
     return rows.map((row) => ({
       id: String(row.id),
-      name: textOrNull(row.name) ?? textOrNull(row.code) ?? String(row.id),
+      name:
+        textOrNull(row[target.titleField ?? 'name']) ??
+        textOrNull(row.name) ??
+        textOrNull(row.code) ??
+        String(row.id),
       code: textOrNull(row.code),
       active: isOn(row.active),
       ...(numberField ? { number: textOrNull(row[numberField]) || null } : {}),

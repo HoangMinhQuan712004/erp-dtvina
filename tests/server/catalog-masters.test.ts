@@ -353,3 +353,16 @@ test('every declared link to a catalog is in the deletion check, in a document t
   for (const [field, , catalog] of COMPANY_CATALOG_LINKS)
     expect(registry.externalLinksTo(catalog).some((link) => link.collection === 'companies' && link.field === field)).toBe(true);
 });
+
+test('a link to a language is named by its language name (language.json title_field, show_title_field_in_link)', async ({ app, testApp }) => {
+  const w = await world(app, testApp);
+  const code = `qq-${letters()}`;
+  const language = await create(w.admin, 'language', { name: code, languageName: 'Tiếng thử' });
+  const patched = await call(w.admin, `/documents/customer/records/${w.customer}`, send({ values: { language } }, 'PATCH'));
+  expect(patched.status).toBe(200);
+  const one = await call(w.admin, `/documents/customer/records/${w.customer}`);
+  const refs = (one.body as { meta?: { refs?: { catalogs?: Record<string, Record<string, { code: string; name: string }>> } } }).meta?.refs;
+  expect(refs?.catalogs?.language?.[language]).toMatchObject({ code, name: 'Tiếng thử' });
+  const options = await call(w.admin, `/documents/customer/options/language?ids=${encodeURIComponent(language)}`);
+  expect((options.body as { data?: { id: string; name: string }[] }).data?.find((item) => item.id === language)?.name).toBe('Tiếng thử');
+});

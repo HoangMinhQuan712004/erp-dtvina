@@ -370,9 +370,15 @@ export const LANGUAGE_NUMBER_FORMATS = [
 const optionalChoice = (key: string, values: readonly string[], fallback?: string) =>
   choice(key, values, { required: false, ...(fallback ? { default: fallback } : {}) });
 
+/** `title_field` of the doctype (language.json: `language_name`): a link to the record shows this field's value. */
+const withTitleField = (
+  titleField: string,
+  type: DocumentTypeDefinition,
+): DocumentTypeDefinition => ({ ...type, titleField });
+
 const MASTER_TYPES: readonly DocumentTypeDefinition[] = [
   // language.json: the name is the code (`autoname: field:language_code`); `enabled` is the record's `active`.
-  catalog('language', 'languages', 'accounting', null, {
+  withTitleField('languageName', catalog('language', 'languages', 'accounting', null, {
     languageName: field('languageName', {
       type: 'string',
       required: true,
@@ -386,7 +392,7 @@ const MASTER_TYPES: readonly DocumentTypeDefinition[] = [
     timeFormat: optionalChoice('timeFormat', LANGUAGE_TIME_FORMATS),
     numberFormat: optionalChoice('numberFormat', LANGUAGE_NUMBER_FORMATS),
     firstDayOfTheWeek: optionalChoice('firstDayOfTheWeek', LANGUAGE_WEEK_DAYS),
-  }),
+  })),
   // country.json: the name is the country's name; `code` (ISO 3166 alpha-2) is required and checked (country.py:validate).
   catalog('country', 'countries', 'accounting', null, {
     countryCode: field('countryCode', {
