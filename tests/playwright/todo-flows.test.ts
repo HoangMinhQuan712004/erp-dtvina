@@ -19,11 +19,6 @@ test.skip(
 );
 
 const origin = () => new URL(applicationUrl!).origin;
-const writeHeaders = () => ({
-  origin: origin(),
-  'content-type': 'application/json',
-  'Idempotency-Key': `${Date.now()}.${crypto.randomUUID()}`,
-});
 type Row = Record<string, any>;
 
 const profiles = [1440, 1024, 768, 390].flatMap((width) =>
