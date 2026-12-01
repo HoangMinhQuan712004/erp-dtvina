@@ -36,7 +36,12 @@ vi.mock('@nocobase/app-plugin-notification-in-app/client/inbox', () => ({
   useInboxRefresh: () => {},
 }));
 
-vi.mock('../../client/theme/index.js', () => ({ ThemeSettings: () => null }));
+// The queue notices need the toaster and a realtime topic of a mounted application; submission-queue tests cover them.
+vi.mock('#components/submission-queue/notices', () => ({
+  SubmissionQueueNotices: () => null,
+}));
+
+vi.mock('../../client/theme/index.js',() => ({ ThemeSettings: () => null }));
 // The palette reads the signed-in session, which this shell harness does not mount; command-palette.test.tsx covers it.
 vi.mock('#components/command-palette', () => ({
   CommandPaletteProvider: ({ children }: { children: ReactNode }) => children,

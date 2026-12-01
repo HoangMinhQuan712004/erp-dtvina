@@ -18,7 +18,7 @@ export const page = {
   anyType: '所有类型',
   anyStatus: '所有状态',
   clear: '清除筛选',
-  numberPlaceholder: '编号开头为…',
+  numberPlaceholder: '编号开头为',
   columns: {
     number: '单据',
     type: '类型',

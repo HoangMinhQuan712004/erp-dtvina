@@ -19,7 +19,7 @@ export const page = {
   anyType: 'Mọi loại',
   anyStatus: 'Mọi trạng thái',
   clear: 'Xoá lọc',
-  numberPlaceholder: 'Số bắt đầu bằng…',
+  numberPlaceholder: 'Số bắt đầu bằng',
   columns: {
     number: 'Chứng từ',
     type: 'Loại',

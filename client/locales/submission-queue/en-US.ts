@@ -21,7 +21,7 @@ export const page = {
   anyType: 'All types',
   anyStatus: 'All states',
   clear: 'Clear filters',
-  numberPlaceholder: 'Number starts with…',
+  numberPlaceholder: 'Number starts with',
   columns: {
     number: 'Document',
     type: 'Type',
