@@ -118,7 +118,14 @@ const dunningTypeDeclared = catalog(
       collection: 'dunningLetterTexts',
       title: `${T}.lines.dunningLetterText`,
       fields: {
-        language: typeField('language', { type: 'string', maxLength: 16 }),
+        // dunning_letter_text.json `language`: a Link to Language (the list shows its name, `titleField`).
+        language: typeField('language', {
+          type: 'catalog',
+          catalog: 'language',
+          filterable: true,
+          // Language is registered by the catalogs, after the accounting.
+          late: true,
+        }),
         isDefaultLanguage: typeField('isDefaultLanguage', {
           type: 'boolean',
           default: false,
@@ -161,7 +168,8 @@ export function createDunningType(
       }),
       dunningType: catalogLink('dunningType', DUNNING_TYPE_TYPE),
       dunningFee: money('dunningFee'),
-      language: field('language', { type: 'string', maxLength: 16 }),
+      // dunning.json `language`: a Link to Language, as the letter text's.
+      language: catalogLink('language', 'language', { late: true }),
       letterHead: field('letterHead', { type: 'string', maxLength: 140 }),
       bodyText: field('bodyText', { type: 'text' }),
       closingText: field('closingText', { type: 'text' }),

@@ -77,7 +77,7 @@ async function approvedDunning(w: World): Promise<string> {
         dunningLetterText: [
           {
             values: {
-              language: 'en',
+              language: 'language-en',
               isDefaultLanguage: true,
               bodyText: 'Dear {{customerName}}, you owe {{totalOutstanding}}.',
               closingText: 'Regards',

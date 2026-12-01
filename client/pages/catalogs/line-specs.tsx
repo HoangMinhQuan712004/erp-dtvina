@@ -253,7 +253,7 @@ export const LETTER_SPEC: LinesSpec = {
   newLine: { isDefaultLanguage: 'false' },
   emptyIcon: Mail,
   cells: [
-    { fields: ['language'], width: '8rem', need: 8, main: true },
+    { fields: ['language'], width: '12rem', need: 12, main: true },
     { fields: ['isDefaultLanguage'], width: '9rem', need: 9, drop: 2 },
     { fields: ['bodyText'], width: 'minmax(0,1fr)', need: 16, main: true },
     { fields: ['closingText'], width: 'minmax(0,1fr)', need: 16, drop: 1 },

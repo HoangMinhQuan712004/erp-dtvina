@@ -366,3 +366,10 @@ test('a link to a language is named by its language name (language.json title_fi
   const options = await call(w.admin, `/documents/customer/options/language?ids=${encodeURIComponent(language)}`);
   expect((options.body as { data?: { id: string; name: string }[] }).data?.find((item) => item.id === language)?.name).toBe('Tiếng thử');
 });
+
+test('the language of a dunning and of its letter texts are links to Language, so a language they name is not deleted (dunning.json, dunning_letter_text.json)', async ({ app }) => {
+  const registry = app.container.resolve(documentRegistryToken);
+  const named = new Set(registry.referencesTo('language').map((reference) => `${reference.collection}.${reference.field}`));
+  expect(named.has('dunningLetterTexts.language')).toBe(true);
+  expect(named.has('dunnings.language')).toBe(true);
+});

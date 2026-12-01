@@ -24,8 +24,8 @@ export const EXTERNAL_CATALOG_LINKS: readonly ExternalCatalogLink[] = [
   ...COMPANY_CATALOG_LINKS.map(([field, , catalog]) =>
     link('companies', field, catalog, 'company'),
   ),
-  // dunning.json `language` and `letter_head`: text fields of the type in the form, but links to these catalogs in the table.
-  link('dunnings', 'language', 'language', 'dunning'),
+  // dunning.json `letter_head`: a text field of the type in the form, but a link to the catalog in the table. (Its `language` and the
+  // letter text's are catalog fields of their types, so the registry counts them itself.)
   link('dunnings', 'letterHead', 'letterHead', 'dunning'),
   // asset_depreciation_schedule.json `finance_book`: the schedule belongs to the asset card.
   link('assetDepreciationSchedules', 'financeBook', 'financeBook', 'asset'),
