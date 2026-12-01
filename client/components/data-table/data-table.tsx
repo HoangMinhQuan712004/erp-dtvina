@@ -146,6 +146,9 @@ const SELECT_BOX_CLASS = [
   'pointer-coarse:before:-translate-x-1/2 pointer-coarse:before:-translate-y-1/2 pointer-coarse:before:rounded-[4px]',
   'pointer-coarse:before:border pointer-coarse:before:border-input dark:pointer-coarse:before:bg-input/30',
   'pointer-coarse:data-checked:border-transparent pointer-coarse:data-checked:bg-transparent',
+  // The primitive's `dark:bg-input/30` and `dark:data-checked:bg-primary` outrank the lines above in the dark theme and filled the whole
+  // 44px hit square (a dark patch behind every card's checkbox, 2026-12-01 audit): the square stays clear in dark too.
+  'dark:pointer-coarse:bg-transparent dark:pointer-coarse:data-checked:bg-transparent dark:pointer-coarse:data-indeterminate:bg-transparent',
   'pointer-coarse:data-checked:before:border-primary pointer-coarse:data-checked:before:bg-primary',
   'pointer-coarse:data-indeterminate:border-transparent pointer-coarse:data-indeterminate:bg-transparent',
   'pointer-coarse:data-indeterminate:before:border-primary pointer-coarse:data-indeterminate:before:bg-primary',
