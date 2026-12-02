@@ -48,7 +48,8 @@ import {
   ActionMark,
   ActionName,
   ActorMark,
-  ObjectName,
+  ActionNameWith,
+  ObjectNameWith,
   ResultLabel,
   Stacked,
 } from './parts.js';
@@ -660,7 +661,7 @@ export default function AuditEventsPage(): ReactElement {
             <ActionMark event={row.original} />
             {/* A long action name may take a second line rather than push IP out of view at 1440px. */}
             <span className='min-w-32 font-medium whitespace-normal'>
-              <ActionName code={row.original.action} />
+              <ActionNameWith labels={labels} code={row.original.action} />
             </span>
           </span>
         ),
@@ -670,7 +671,9 @@ export default function AuditEventsPage(): ReactElement {
         accessorFn: (row) => row.objectLabel,
         header: t('audit.columns.object'),
         meta: { label: t('audit.columns.object') },
-        cell: ({ row }) => <ObjectName event={row.original} />,
+        cell: ({ row }) => (
+          <ObjectNameWith labels={labels} event={row.original} />
+        ),
       },
       {
         id: 'result',

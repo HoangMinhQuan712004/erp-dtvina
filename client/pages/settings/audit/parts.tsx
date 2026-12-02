@@ -26,6 +26,8 @@ import type { Tone } from '#components/tone';
 import { CATEGORY_TONE, RESULT_TONE, useAuditLabels } from './labels.js';
 import type { AuditEvent } from './model.js';
 
+type AuditLabels = ReturnType<typeof useAuditLabels>;
+
 /** The two words of a cell on separate lines, never joined by a separator (owner rule 2026-11-20). */
 export const Stacked = CellStack;
 
@@ -55,7 +57,20 @@ export function ResultLabel({
  * seen rather than passed off as a name (audit.md, "Bảng").
  */
 export function ActionName({ code }: { readonly code: string }): ReactElement {
-  const labels = useAuditLabels();
+  return <ActionNameWith labels={useAuditLabels()} code={code} />;
+}
+
+/**
+ * `ActionName` with the labels already in hand: a table cell draws this with the page's own labels, so 100 rows do not
+ * each run the hooks of `useAuditLabels` (perf-client5).
+ */
+export function ActionNameWith({
+  labels,
+  code,
+}: {
+  readonly labels: AuditLabels;
+  readonly code: string;
+}): ReactElement {
   const name = labels.action(code);
   if (name !== code) return <>{name}</>;
   return (
@@ -77,7 +92,17 @@ export function ObjectName({
 }: {
   readonly event: AuditEvent;
 }): ReactElement | null {
-  const labels = useAuditLabels();
+  return <ObjectNameWith labels={useAuditLabels()} event={event} />;
+}
+
+/** `ObjectName` with the labels already in hand (see `ActionNameWith`). */
+export function ObjectNameWith({
+  labels,
+  event,
+}: {
+  readonly labels: AuditLabels;
+  readonly event: AuditEvent;
+}): ReactElement | null {
   if (!event.objectType) return null;
   const kind = labels.objectType(event.objectType);
   if (event.objectType === 'route')

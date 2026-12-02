@@ -23,6 +23,23 @@ export const RESULT_TONE: Record<
   error: 'warning',
 };
 
+const KEPT = new WeakMap<object, Map<string, Map<string, string | null>>>();
+
+/** The answers `known` has found for one `t` in one namespace. */
+function keptAnswers(
+  t: object,
+  namespace: string | undefined,
+): Map<string, string | null> {
+  let byNamespace = KEPT.get(t);
+  if (!byNamespace)
+    KEPT.set(t, (byNamespace = new Map<string, Map<string, string | null>>()));
+  const key = namespace ?? '';
+  let answers = byNamespace.get(key);
+  if (!answers)
+    byNamespace.set(key, (answers = new Map<string, string | null>()));
+  return answers;
+}
+
 /** The readable names of the codes an audit row stores; an unknown code reads as itself. */
 export function useAuditLabels() {
   const { t, i18n } = useTranslation();
@@ -50,11 +67,21 @@ export function useAuditLabels() {
   }, [language]);
   // Codes come from every module that writes the trail, including ones added later: a code without a translation
   // reads as itself rather than as a missing key.
+  // perf-client5: a page of 100 rows asks the same few dozen keys 300 times (an action, an object type, a module);
+  // `i18n.exists` plus `t` walk the resource tree each time (~140 ms per page at CPU x1). The answers are kept per `t`
+  // and namespace (a new `t` comes with a language or a resource change), so a translation that arrives later is seen.
   const known = useCallback(
-    (key: string, code: string) =>
-      i18n.exists(key, namespace ? { ns: namespace } : undefined)
-        ? t(key)
-        : code,
+    (key: string, code: string) => {
+      const kept = keptAnswers(t, namespace);
+      let text = kept.get(key);
+      if (text === undefined) {
+        text = i18n.exists(key, namespace ? { ns: namespace } : undefined)
+          ? t(key)
+          : null;
+        kept.set(key, text);
+      }
+      return text ?? code;
+    },
     [i18n, namespace, t],
   );
   const action = useCallback(
