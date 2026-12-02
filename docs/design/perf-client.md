@@ -868,6 +868,33 @@ Số "trước" của dev đã gồm sửa đo cột vì dev chạy mã mới ng
 
 Ảnh đã xem: `/tmp/erp2-perf-client4b/` (Nhật ký, Sổ cái; 1440/1024/768/390, sáng và tối, trước và sau): bố cục và bề rộng cột giống hệt. Script mới: `column-widths.mjs`, `addline-ab.mjs`, `shots.mjs`, biến `SETTLE` và `TOPN` của `audit-interactions.mjs`.
 
+## 14. Phiên "perf-client5" (2026-12-03): đổi cả tập dòng của bảng
+
+Đo trên bản build (cổng 13210, bản chép database, Chromium headless), 100 dòng, rộng 1440, máy 8 GB dùng chung (load 0,7 đến 2,9; RAM trống 3,4 đến 4,2 GB). "Trước" là build của commit `20abc8ce` (`/tmp/erp2-perf-client4b/dist-mine`), "sau" là cùng mã cộng `3c64c281` và `894a6e8b`. `SETTLE=3000`. Số ×4 dao động mạnh, chỉ đọc xu hướng.
+
+| Nhật ký, block dài nhất (ms) | ×1 trước | ×1 sau | ×4 trước | ×4 sau | Dev ×1 (chỉ sau) |
+| --- | --- | --- | --- | --- | --- |
+| Gõ tìm | 527 | 249 | 286 | 1164 (*) | 102 |
+| Xoá tìm | 647 | 247 | 393 | 1342 (*) | 486 |
+| Sắp xếp | 584 | 343 | 242 (*) | 1344 (*) | 526 |
+| Sắp xếp lại | 546 | 225 | 2302 | 905 | 255 |
+| Trang sau | 523 | 163 | 2373 | 936 | 285 |
+| Trang trước | 528 | 177 | 2319 | 786 | 297 |
+| Đổi cỡ trang | 288 | 105 | 1325 | 405 | 158 |
+
+(*) lượt đo ×4 của gõ tìm, xoá tìm và sắp xếp lần đầu không so được (bảng "trước" ×4 đọc ít dòng hơn); các dòng trang sau/trước/cỡ trang/sắp xếp lại giảm 2,3 đến 3 lần ở cả hai tốc độ. Tải trang (long task, ×1, lạnh): Nhật ký 740 → 349, Sổ cái 799 → 682, Tuổi nợ 302 → 272, hoá đơn bán 223 → 207, bút toán 250 → 254. Đo tải ×4 không dùng được (đăng nhập bị giới hạn tốc độ, trang trả về mà không có dữ liệu).
+
+Nguyên nhân (profile Nhật ký, sắp xếp, ×1: `get offsetWidth` 338 ms của 2 s bận, `(program)` = layout/paint 680 ms, JS ~250 ms):
+1. `3c64c281`, đo cột thừa: ô bị cắt vì chỗ chật (không phải đo sai) vẫn kích một lần đo lại (hai lần layout cả bảng ở bố cục tự động, thêm một lần ở bố cục cố định). Nay chỉ đo lại khi ô cần rộng hơn `naturals` của cột. Số lần đo (`count-table-measure.mjs`, `STEPS=1`): tải Nhật ký 3 → 2, trang sau 1 → 0, trang trước 1 → 0, sắp xếp lại 1 → 0. Sắp xếp lần đầu vẫn 3: cột "Đơn vị" hiện hay ẩn tuỳ dòng có đơn vị hay không (`hasUnits`), nên bộ cột đổi; đó là đo cần thiết.
+2. `3c64c281`, vẽ hai bước: tập dòng mới trên 40 dòng, khi cột đã đo, vẽ 30 dòng trong tác vụ đầu và phần còn lại ở khung kế (`rAF` rồi `setTimeout 0`). Không áp dụng cho cây, nhóm, thẻ, khi đang chọn, và lần vẽ đầu (vẫn đo trên mọi dòng). Phản hồi bấm vẫn 32 đến 72 ms; khối chặn đầu tiên giảm còn khoảng 1/3. Kiểm: bề rộng cột Nhật ký và Sổ cái ở 1440, 1024, 768, tải và sau trang sau, giống từng pixel với bản trước (`column-widths.mjs`). Test mới trong `tests/playwright/table-measure-passes.test.ts` (đủ 100 dòng sau đổi trang, ≤ 1 lần đo, cùng bề rộng).
+3. `894a6e8b`, ô Nhật ký: `ActionName`/`ObjectName` chạy hết hook của `useAuditLabels` trong từng ô (300 lần mỗi trang), và mỗi tra cứu đi qua cây tài nguyên i18n (`labels` chiếm 66 đến 91 ms). Ô nay nhận `labels` của trang (`ActionNameWith`/`ObjectNameWith`), `known` nhớ kết quả theo `t` và namespace.
+
+Dữ kiện đo: một lần sắp xếp 100 dòng ×1 sau sửa còn ~340 ms (đo cột khi bộ cột đổi, vẽ 30 dòng đầu, layout/paint); mục tiêu 100 ms cho lần đầu thấy ngay vẫn đạt ở sự kiện bấm (32 ms) nhưng dữ liệu mới hiện sau 160 đến 340 ms. Chưa làm: ảo hoá dòng (Ctrl+F, in, chọn tất cả cần DOM đủ; `content-visibility` không áp được cho `<tr>`), vẽ hai bước cho lần mở đầu của Sổ cái (lần đo đầu phải thấy mọi dòng, nếu đo trên 30 dòng thì bề rộng khác), `startTransition`.
+
+Phản hồi tức thì: mũi tên sắp xếp, số trang và ô tìm đổi trong cùng khung với cú bấm (sự kiện 32 đến 72 ms), dữ liệu cũ giữ nguyên với `RefreshIndicator` có sẵn; không thêm kiểu mờ mới.
+
+Ảnh đã xem: `/tmp/erp2-perf-client5/shots/` (Nhật ký và Sổ cái, 1440/1024/768/390, sáng và tối, bản sau): bố cục giữ nguyên. Script: `count-table-measure.mjs` thêm `STEPS=1`.
+
 ## Nguồn
 
 - [react.dev: memo](https://react.dev/reference/react/memo)
