@@ -8,7 +8,12 @@ import {
 import type { Context, Next } from 'hono';
 
 import { clientAddressOf } from '../security/client-address.js';
-import { requestTelemetryStore, type RequestCaller } from './request-store.js';
+import {
+  requestTelemetryStore,
+  type RequestCaller,
+  type RequestTelemetry,
+} from './request-store.js';
+import { installSqlTrace, sqlTraceEnabled } from './sql-trace.js';
 
 /** A request slower than this is logged as a warning, to look up later (logging.md, "Yêu cầu chậm"). */
 export const SLOW_REQUEST_MS = 1000;
@@ -79,14 +84,32 @@ export const requestTelemetryMiddleware = defineHttpMiddleware<Application>({
       const traceId = span?.spanContext().traceId;
       if (traceId && !/^0+$/u.test(traceId)) context.set('requestId', traceId);
       const startedAt = performance.now();
-      const store = {
+      const store: RequestTelemetry = {
         caller: () => callerOf(context),
         requestId: getRequestId(context),
         ip: clientAddressOf(context),
         userAgent: context.req.header('user-agent')?.slice(0, 1024),
       };
+      // Measuring aid (sql-trace.ts), off unless PERF_SQL_TRACE=1.
+      if (sqlTraceEnabled) {
+        store.sqlTrace = { count: 0, ms: 0, slowestMs: 0 };
+        await installSqlTrace(app);
+      }
       await requestTelemetryStore.run(store, async () => {
         await next();
+        if (store.sqlTrace) {
+          context.header('x-sql-count', String(store.sqlTrace.count));
+          context.header('x-sql-ms', String(Math.round(store.sqlTrace.ms)));
+          context.header(
+            'x-sql-slowest-ms',
+            String(Math.round(store.sqlTrace.slowestMs)),
+          );
+          if (store.sqlTrace.slowest)
+            context.header(
+              'x-sql-slowest',
+              encodeURIComponent(store.sqlTrace.slowest.slice(0, 600)),
+            );
+        }
         after(context, span, startedAt);
       });
     });

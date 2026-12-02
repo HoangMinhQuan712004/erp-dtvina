@@ -17,6 +17,8 @@ export interface RequestTelemetry {
    * one request read (build-plan.md, phase 5). Created on first use.
    */
   memo?: Map<string, unknown>;
+  /** Present only while `PERF_SQL_TRACE=1` (sql-trace.ts): the request's statement count and database time. */
+  sqlTrace?: { count: number; ms: number; slowestMs: number; slowest?: string };
 }
 
 /** Runs `compute` once per request for `key` and shares its promise; outside a request it runs every time. */
