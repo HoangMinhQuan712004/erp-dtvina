@@ -296,12 +296,13 @@ export const printRoutes: AppApiRouteContribution<Application> =
       }),
       async (context) => {
         const who = actor(context);
-        return context.json({
-          data: {
-            manage: await print().can(who, 'manage'),
-            print: await print().can(who, 'print'),
-          },
-        });
+        const access = {
+          manage: await print().can(who, 'manage'),
+          print: await print().can(who, 'print'),
+        };
+        // Every page load asks this: a person who may print gets a ready converter before they press Print.
+        if (access.print) print().prime();
+        return context.json({ data: access });
       },
     );
 

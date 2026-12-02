@@ -8,6 +8,7 @@ import carbone from 'carbone';
 import { PrintError } from './errors.js';
 import { ENGINE_LANGUAGE, type PrintLanguage } from './language.js';
 import { sheetTranslations } from './sheet-words.js';
+import { sharedWarmConverter, type WarmConverter } from './warm-converter.js';
 
 /**
  * Renders a DOCX or XLSX template with data, and turns the result into a PDF (`.agents/rules/print.md`, "Dựng tệp").
@@ -44,6 +45,8 @@ export interface TemplateRenderer {
   render(request: RenderRequest): Promise<RenderedFile>;
   /** One PDF from several, in the order given. */
   mergePdf(files: readonly Buffer[]): Promise<Buffer>;
+  /** Gets the converter ready for a print that is likely soon (the warm LibreOffice); never waits, never fails. */
+  prime?(): void;
 }
 
 export const MIME: Readonly<Record<RenderedFile['extension'], string>> = {
@@ -63,6 +66,13 @@ export interface CarboneRendererOptions {
   readonly timeoutMs?: number;
   /** Conversions at once in this process (default 1). */
   readonly concurrency?: number;
+  /**
+   * Convert through a LibreOffice that stays running (warm-converter.ts), falling back to a fresh one per conversion
+   * when it cannot. Default on for the default `soffice`, off when `PRINT_WARM_CONVERTER=0`.
+   */
+  readonly warm?: boolean;
+  /** The Python program of the warm converter's UNO bridge (default `python3`). */
+  readonly python?: string;
 }
 
 const PREFIX = 'erp2-print-';
@@ -112,6 +122,7 @@ export class CarboneRenderer implements TemplateRenderer {
   private readonly timeoutMs: number;
   private readonly gate: Gate;
   private configured = false;
+  private readonly warm: WarmConverter | undefined;
 
   constructor(options: CarboneRendererOptions = {}) {
     this.root = options.tempRoot ?? tmpdir();
@@ -119,6 +130,26 @@ export class CarboneRenderer implements TemplateRenderer {
     this.pdfunite = options.pdfunite ?? 'pdfunite';
     this.timeoutMs = options.timeoutMs ?? 60_000;
     this.gate = new Gate(Math.max(1, options.concurrency ?? 1));
+    // A custom `soffice` is a test double or a special install: only the default program is kept warm.
+    if (
+      options.warm ??
+      (options.soffice === undefined && process.env.PRINT_WARM_CONVERTER !== '0')
+    )
+      this.warm = sharedWarmConverter({
+        soffice: this.soffice,
+        ...(options.python ? { python: options.python } : {}),
+        tempRoot: this.root,
+        timeoutMs: this.timeoutMs,
+      });
+  }
+
+  prime(): void {
+    this.warm?.prime();
+  }
+
+  /** Stops the warm LibreOffice, if one runs (a test that checks for leftovers, a server shutting down). */
+  stop(): void {
+    this.warm?.stop();
   }
 
   /** The directories this renderer's jobs left behind (none, when every job cleaned up); for tests and the sweep. */
@@ -216,6 +247,18 @@ export class CarboneRenderer implements TemplateRenderer {
       const profile = path.join(directory, 'profile');
       await mkdir(out);
       await writeFile(input, filled);
+      if (this.warm) {
+        try {
+          await this.warm.convert(
+            input,
+            path.join(out, 'filled.pdf'),
+            format === 'xlsx' ? 'calc_pdf_Export' : 'writer_pdf_Export',
+          );
+          return await readFile(path.join(out, 'filled.pdf'));
+        } catch {
+          // Anything wrong with the warm instance (no Python UNO, a stuck conversion) runs the cold way below.
+        }
+      }
       await this.run(
         this.soffice,
         [

@@ -1777,6 +1777,11 @@ export class PrintService {
   }
 
   /** A person's own run, for the screen that follows it. */
+  /** Warms the PDF converter for someone who may print (see `TemplateRenderer.prime`); a no-op without one. */
+  prime(): void {
+    this.deps.renderer.prime?.();
+  }
+
   async run(actor: PrintActor, id: string): Promise<RunView> {
     const row = await this.connection()
       .query.selectFrom('printRuns')
