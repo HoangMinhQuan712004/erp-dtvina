@@ -288,7 +288,7 @@ const scenarios: Scenario[] = [
     open: async (page) => {
       await rows(page);
       await select(page, 3);
-      await bulk(page, 'Gán vào đơn vị…');
+      await bulk(page, 'Gán vào đơn vị');
     },
   },
   {
@@ -296,7 +296,7 @@ const scenarios: Scenario[] = [
     open: async (page) => {
       await rows(page);
       await select(page, 3);
-      await bulk(page, 'Gán vai trò…');
+      await bulk(page, 'Gán vai trò');
     },
   },
   {
