@@ -221,3 +221,13 @@ proxy's TLS port and the app server does not pass WebSockets on to Vite; there t
 rewrites the port line of Vite's browser client (`const hmrPort = __HMR_PORT__;`) to use `APP_VITE_HMR_CLIENT_PORT` for
 an `https:` page and Vite's own port otherwise. After a Vite upgrade, check `/main/@vite/client` still shows the
 rewritten line; if not, update the matched text. That console error is not the app's realtime channel (`/main/ws`). Changing `.env` or `.env.local` restarts the whole dev stack, Vite included; batch such edits.
+
+## Dev server speed (perf-client4b, 2026-12-02)
+
+Three dev-only settings in `vite.config.ts`, none of which touch a build:
+
+- **Folders that hold no browser code are not watched** (`NO_BROWSER_CODE`: `docs`, `scripts`, `tests`, `server`, `database`, `cli`, `ops`, `patches`, `.agents`, `.claude`, `graphify-out`, `test-results`). Vite answered a change of any file it watched with a full page reload, so every agent save under `docs/` or `scripts/perf/` reloaded the owner's open tab. Client code, `packages/` and `public/` stay watched; if client code ever imports from one of the listed folders, take that folder out of the list.
+- **Fast JSX runtime** (`client/lib/dev-fast-jsx-runtime.js`, on unless `APP_DEV_FAST_JSX=0`): React's development JSX runtime captures a stack and a console task for every element, 25 to 30% of a heavy interaction on dev. The alias swaps in the production element factory; react-dom stays the development build, so its warnings stay. What is lost is the JSX runtime's own element-type messages with a component stack: set `APP_DEV_FAST_JSX=0` and restart when debugging one. Measured: Nhật ký next page 123 to 96 ms, page size 1075 to 744 ms, ledger load long tasks 1.9 to 1.4 s.
+- **`server.warmup`** transforms the entry and its static imports at start (first load after a restart 3.3 to 3.1 s).
+
+`optimizeDeps.include` was not added: the dev log shows no late "new dependencies optimized" reloads. Library modules are served `immutable`; source modules revalidate (about 110 small 304s per load, 7 ms each).

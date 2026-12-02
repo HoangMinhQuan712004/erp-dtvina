@@ -1,6 +1,7 @@
 import { createAppViteConfig } from '@nocobase/dev-config/vite/app';
 import { loadAppVitePlugins } from '@nocobase/dev-config/vite/plugins';
 import path from 'path';
+import { createRequire } from 'module';
 import type { Plugin } from 'vite';
 import {
   createDevClientConfigPlugin,
@@ -33,6 +34,42 @@ const hmrPortByProtocol = (proxyPort: number, vitePort: number): Plugin => ({
   },
 });
 
+// Application change (perf-client4b, 2026-12-02), dev only: where the folders that hold no browser code are, so saving a
+// design doc, a script, a test or a server file does not make Vite reload every open tab (it did: the owner's tab reloaded
+// each time an agent wrote docs/ or scripts/perf/). The client imports nothing from these (grep `client` for them).
+// Client code, `packages/` (plugins have client code) and `public/` stay watched. See .agents/rules/shell.md.
+const NO_BROWSER_CODE = [
+  'docs',
+  'scripts',
+  'tests',
+  'test-results',
+  'server',
+  'database',
+  'cli',
+  'ops',
+  'patches',
+  '.agents',
+  '.claude',
+  'graphify-out',
+];
+
+// Application change (perf-client4b), dev only, on unless APP_DEV_FAST_JSX=0: React's development JSX runtime captures a stack
+// (`Error('react-stack-top-frame')` and `console.createTask`) for every element it creates, 25 to 30% of a heavy
+// interaction's CPU on Vite dev (jsxDEV 2.4 s of 8 s in the Nhật ký page-change profile). This swaps in the production
+// JSX runtime for dev (client/lib/dev-fast-jsx-runtime.js); react-dom stays the development build, so its own warnings
+// (keys, hooks, hydration) stay. What is lost: the element-creation checks of the JSX runtime (invalid element type
+// messages with a component stack). Set APP_DEV_FAST_JSX=0 to get them back while debugging.
+const fastJsxAlias = (): Record<string, string> => {
+  const require = createRequire(import.meta.url);
+  const dir = path.join(path.dirname(require.resolve('react/package.json')), 'cjs');
+  const runtime = path.join(dir, 'react-jsx-runtime.production.js');
+  return {
+    'react/jsx-dev-runtime': path.join(__dirname, 'client/lib/dev-fast-jsx-runtime.js'),
+    '__react-jsx-prod': runtime,
+    'react/jsx-runtime': runtime,
+  };
+};
+
 // https://vite.dev/config/
 export default createAppViteConfig(async (environment) => {
   const command = environment.command;
@@ -61,6 +98,19 @@ export default createAppViteConfig(async (environment) => {
         : []),
     ],
     server: {
+      // Application change (perf-client4b), dev only: transform the entry and its static imports when the server starts,
+      // so the first page load after a restart does not wait for ~450 modules to be transformed on demand.
+      ...(command === 'serve'
+        ? {
+            warmup: {
+              clientFiles: [
+                './client/index.tsx',
+                './client/routes.ts',
+                './client/startup.tsx',
+              ],
+            },
+          }
+        : {}),
       proxy:
         command === 'serve'
           ? createDevProxy(appBase, env.PROXY_TARGET_URL)
@@ -75,7 +125,13 @@ export default createAppViteConfig(async (environment) => {
             const relativePath = path.relative(__dirname, filePath);
             return (
               relativePath === 'dist' ||
-              relativePath.startsWith(`dist${path.sep}`)
+              relativePath.startsWith(`dist${path.sep}`) ||
+              (command === 'serve' &&
+                NO_BROWSER_CODE.some(
+                  (folder) =>
+                    relativePath === folder ||
+                    relativePath.startsWith(`${folder}${path.sep}`),
+                ))
             );
           },
         ],
@@ -94,6 +150,9 @@ export default createAppViteConfig(async (environment) => {
     },
     resolve: {
       dedupe: ['react', 'react-dom', 'react-router'],
+      ...(command === 'serve' && env.APP_DEV_FAST_JSX !== '0'
+        ? { alias: fastJsxAlias() }
+        : {}),
     },
   };
 });
