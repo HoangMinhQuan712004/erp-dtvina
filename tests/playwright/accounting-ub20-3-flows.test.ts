@@ -419,6 +419,8 @@ test('a card is adjusted, repaired and capitalised, each approved and cancelled 
       'an approved purchase invoice with an expense line',
     ).not.toBe('');
     await page.getByRole('combobox', { name: 'Hoá đơn mua' }).click();
+    // The picker lists the twenty latest approved invoices; the chosen one may be older, so it is searched by number.
+    await page.getByPlaceholder('Tìm hoá đơn mua').fill(invoiceNumber);
     await page
       .getByRole('option', { name: new RegExp(invoiceNumber) })
       .first()
