@@ -656,7 +656,7 @@ export const excelRoutes: AppApiRouteContribution<Application> =
         tags: ['Excel'],
         summary: 'Run a previewed import',
         description:
-          'Numbers the import ("lần nhập #12") and runs it in the background: each record through the same path as by hand, one transaction per record, so a refused line drops its whole document; a record changed since the preview is not written. `submitAfter` sends each new document for approval. Only the person who uploaded it, once (400 `NOT_PREVIEWED` after); 400 `NOTHING_TO_IMPORT` when nothing is added or changed. An Inbox message says when it ends.' +
+          'Numbers the import (as "lần nhập #12") and runs it in the background: each record through the same path as by hand, one transaction per record, so a refused line drops its whole document; a record changed since the preview is not written. `submitAfter` sends each new document for approval. Only the person who uploaded it, once (400 `NOT_PREVIEWED` after); 400 `NOTHING_TO_IMPORT` when nothing is added or changed. An Inbox message says when it ends.' +
           RECEIPT_NOTE,
         operationId: 'confirmExcelImport',
         responses: { '202': dataResponse(TaskSchema), ...errors },
