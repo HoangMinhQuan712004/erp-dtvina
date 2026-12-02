@@ -93,7 +93,8 @@ export function ObjectName({
     <Stacked
       primary={
         event.objectLabel ?? (
-          <span className='text-muted-foreground'>
+          // The Vietnamese words ("Không ghi tên lúc đó") are longer than the column: they may take a second line.
+          <span className='whitespace-normal text-muted-foreground'>
             {labels.t('audit.objectUnnamed')}
           </span>
         )

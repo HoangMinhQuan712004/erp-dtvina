@@ -30,6 +30,18 @@ async function signIn(page: Page) {
   });
   expect(response.status()).toBe(200);
 }
+/** Opens a template from the list, which pages by ten: the shipped one is not always on the first page (other runs leave templates behind). */
+async function openTemplate(page: Page, name: string) {
+  await page.goto(`${applicationUrl}/settings/print/templates`);
+  const row = page.getByText(name).first();
+  await page.getByRole('row').nth(1).waitFor();
+  for (let turn = 0; turn < 10 && !(await row.isVisible()); turn += 1) {
+    await page.getByRole('button', { name: 'Tới trang sau' }).first().click();
+    await page.waitForTimeout(400);
+  }
+  await row.click();
+}
+
 async function shot(page: Page, name: string) {
   if (shots) {
     mkdirSync(shots, { recursive: true });
@@ -122,12 +134,12 @@ test('upload a revised receipt template, make it default, print a receipt on it,
 
   // 5
   await page.goto(`${applicationUrl}/settings/print/templates`);
-  await page.getByText('Phiếu thu (Mẫu số 01 - TT)').first().click();
+  await openTemplate(page, 'Phiếu thu (Mẫu số 01 - TT)');
   const shipped = page.getByRole('dialog').filter({ hasText: 'Phiếu thu (Mẫu số 01 - TT)' });
   await shipped.getByRole('button', { name: 'Đặt làm mặc định' }).click();
   await expect(shipped.getByRole('button', { name: 'Đặt làm mặc định' })).toBeDisabled();
   await page.keyboard.press('Escape');
-  await page.getByText('[e2e] Phiếu thu có dấu').first().click();
+  await openTemplate(page, '[e2e] Phiếu thu có dấu');
   const mine = page.getByRole('dialog').filter({ hasText: '[e2e] Phiếu thu có dấu' });
   await mine.getByRole('button', { name: 'Xoá mẫu' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Xoá mẫu' }).click();

@@ -78,7 +78,7 @@ const r = await page.request.post(`${base}/api/auth/sign-in/username`, {
 if (r.status() !== 200) throw new Error(`sign-in ${r.status()}`);
 // The signed-in user's saved language wins over the browser's, so answer its read with the language under test: the saved
 // preference of the test account (shared with other runs) is never changed.
-await page.route('**/api/users/me/preferences', async (route) => {
+await page.route('**/api/users/me/preferences?*', async (route) => {
   if (route.request().method() !== 'GET') return route.continue();
   const res = await route.fetch();
   const body = await res.json().catch(() => ({}));

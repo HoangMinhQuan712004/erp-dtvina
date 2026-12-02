@@ -399,8 +399,8 @@ export default function InvitationsPage(): ReactElement {
         meta: {
           label: t('userAdmin.invitations.columns.delivery'),
           wrap: true,
-          minWidth: 150,
-          fitWidth: 230,
+          minWidth: 130,
+          fitWidth: 180,
         },
         cell: ({ row }) => <Delivery row={row.original} />,
       },
