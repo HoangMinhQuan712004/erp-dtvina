@@ -23,6 +23,8 @@ type KnexQuery = {
   __knexQueryUid?: string;
 };
 type Knex = {
+  // Knex hands its listeners different argument lists per event; the callers narrow them.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   on(event: 'query' | 'query-response' | 'query-error', listener: (...args: any[]) => void): void;
 };
 

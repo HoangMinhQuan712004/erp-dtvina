@@ -1520,19 +1520,19 @@ export function DataTable<TData, TValue = unknown>({
     };
   }, [staged, rows]);
   const drawnEntries = staged ? entries.slice(0, STAGED_ROWS) : entries;
-  const rowsSeen = useRef<string | null>(null);
-  const rowsRetries = useRef(0);
-  const rowsCutWidths = useRef<string | null>(null);
+  const rowsSeenRef = useRef<string | null>(null);
+  const rowsRetriesRef = useRef(0);
+  const rowsCutWidthsRef = useRef<string | null>(null);
   useLayoutEffect(() => {
     const body = bodyRef.current;
     if (!fixedLayout || !body || selecting || cards) return;
     const signature = rows.map((item) => item.id).join('\u0000');
-    if (rowsSeen.current !== signature) {
-      rowsSeen.current = signature;
-      rowsRetries.current = 0;
-      rowsCutWidths.current = null;
+    if (rowsSeenRef.current !== signature) {
+      rowsSeenRef.current = signature;
+      rowsRetriesRef.current = 0;
+      rowsCutWidthsRef.current = null;
     }
-    if (rowsRetries.current >= 3) return;
+    if (rowsRetriesRef.current >= 3) return;
     const cut = [...body.querySelectorAll<HTMLElement>('td[data-column]')].some(
       (cell) => {
         const id = cell.dataset.column ?? '';
@@ -1554,9 +1554,9 @@ export function DataTable<TData, TValue = unknown>({
       // the table (Nhật ký measured 3 times per page change, 5 on load). The widths are what they were: a repeat that
       // changes nothing is the only kind this skips.
       const sizes = JSON.stringify(measured?.widths ?? {});
-      if (rowsCutWidths.current === sizes) return;
-      rowsCutWidths.current = sizes;
-      rowsRetries.current += 1;
+      if (rowsCutWidthsRef.current === sizes) return;
+      rowsCutWidthsRef.current = sizes;
+      rowsRetriesRef.current += 1;
       setStaleRows((count) => count + 1);
     }
     // perf-client3: this used to run after every render of the table (a selection, a hover state, a toolbar change),

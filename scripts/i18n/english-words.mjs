@@ -6,6 +6,7 @@ export const EN = new Set(`the a an and or of to in on for with from by at as is
 // A pure-ASCII word is Vietnamese-shaped when it fits Vietnamese syllable structure; anything else (f j w z, final d l r s k b f g x...) is English.
 const VN = /^(ngh|ng|gh|nh|ph|th|tr|ch|kh|gi|qu|[bcdghklmnpqrstvx])?[aeiouy]+(c|ch|m|n|ng|nh|p|t)?$/;
 export function isEnglish(w) {
+  // eslint-disable-next-line no-control-regex -- the range is the ASCII block
   if (w.length < 2 || /[^\x00-\x7f]/.test(w) || KEEP.has(w)) return false;
   if (!VN.test(w)) return true;
   return false;

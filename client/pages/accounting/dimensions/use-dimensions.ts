@@ -136,6 +136,6 @@ export function useDimensionDefaults(options: {
       if (value && hasCell(name) && !values[name]) set(name, value);
     }
     // Once per form: the values and the setter are read as they are when the dimensions arrive.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps, react-hooks/exhaustive-deps
   }, [ready, isNew, active]);
 }

@@ -1,6 +1,6 @@
 import { createApplicationConfig } from '@nocobase/dev-config/eslint';
 
-export default createApplicationConfig({
+const application = createApplicationConfig({
   tsconfigRootDir: import.meta.dirname,
   ignores: [
     '.extension-state/**',
@@ -11,3 +11,27 @@ export default createApplicationConfig({
     'packages/**',
   ],
 });
+
+// The measuring scripts in scripts/perf and scripts/i18n run page functions inside the browser (`page.evaluate`), so they name
+// the browser's own globals. Application change (2026-12-03): without this every one of them is an error.
+const browserGlobals = Object.fromEntries(
+  [
+    'window',
+    'document',
+    'requestAnimationFrame',
+    'NodeFilter',
+    'MutationObserver',
+    'getComputedStyle',
+    'OffscreenCanvas',
+    'CSSStyleDeclaration',
+    'createImageBitmap',
+  ].map((name) => [name, 'readonly']),
+);
+
+export default [
+  ...(Array.isArray(application) ? application : [application]),
+  {
+    files: ['scripts/perf/**/*.mjs', 'scripts/i18n/**/*.mjs'],
+    languageOptions: { globals: browserGlobals },
+  },
+];

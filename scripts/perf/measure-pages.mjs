@@ -67,31 +67,19 @@ try {
     if (document.documentElement) start(); else document.addEventListener('DOMContentLoaded', start);
   };
 
-  const settle = async (p, t0) => {
-    // Ổn định: DOM không đổi 400 ms và không còn request đang bay.
-    for (;;) {
-      const quiet = await p.evaluate(() => performance.now() - window.__lastMutation);
-      if (quiet > 400) return await p.evaluate((q) => Math.round(window.__lastMutation - 0), 0).then(async (last) => last);
-      await p.waitForTimeout(100);
-    }
-  };
-
   const measure = async (p, run) => {
     const reqs = [];
-    let bytes = 0;
     let js = 0;
     let jsCount = 0;
     p.on('request', (r) => { if (['fetch', 'xhr'].includes(r.resourceType()) || r.url().includes('/api/')) reqs.push({ m: r.method(), u: new URL(r.url()).pathname.replace(base, '') + new URL(r.url()).search, t: Date.now() }); });
     p.on('response', async (r) => {
       const type = r.request().resourceType();
       const len = Number(r.headers()['content-length'] ?? 0);
-      bytes += len;
       if (type === 'script') { js += len; jsCount += 1; }
     });
     const t0 = Date.now();
     await run();
     // Ổn định khi DOM yên 400 ms.
-    let lastChange = Date.now();
     for (;;) {
       const quiet = await p.evaluate(() => performance.now() - (window.__lastMutation ?? 0)).catch(() => 0);
       if (quiet > 500) break;
@@ -99,7 +87,6 @@ try {
       if (Date.now() - t0 > 30000) break;
     }
     const settled = await p.evaluate(() => Math.round(window.__lastMutation - (window.__t0 ?? 0)));
-    const nav = await p.evaluate(() => performance.timeOrigin);
     const long = await p.evaluate(() => window.__long ?? []);
     const dup = {};
     for (const r of reqs) dup[`${r.m} ${r.u}`] = (dup[`${r.m} ${r.u}`] ?? 0) + 1;

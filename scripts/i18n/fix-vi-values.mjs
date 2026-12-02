@@ -64,7 +64,7 @@ const wordRes = WORDS.map(([w, to]) => [
 
 // 1. gloss in brackets: every word English, none a kept term
 function stripGlosses(text) {
-  return text.replace(/\s*\(([A-Za-z][A-Za-z' \-]+)\)/g, (m, inner) => {
+  return text.replace(/\s*\(([A-Za-z][A-Za-z' -]+)\)/g, (m, inner) => {
     const words = inner.toLowerCase().split(/[\s-]+/).filter(Boolean);
     if (words.some((w) => KEEP.has(w))) return m;
     if (words.every((w) => EN.has(w) || isEnglish(w) || w.length > 3)) return /^[a-z]+$/.test(inner) && inner.length < 4 ? m : '';

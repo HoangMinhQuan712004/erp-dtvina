@@ -1,6 +1,6 @@
 // Static scan: vi-VN values that still read as English. Output: /tmp/erp2-tiengviet/vi-values.json
 import { writeFileSync } from 'node:fs';
-import vi from "../../client/locales/vi-VN.ts";
+import vi from '../../client/locales/vi-VN.ts';
 import { englishWordsOf } from './english-words.mjs';
 
 const out: { key: string; value: string; words: string[] }[] = [];

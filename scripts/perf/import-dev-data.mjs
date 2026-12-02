@@ -41,7 +41,7 @@ for (const name of names) {
     await pg.batchInsert(name, fixed, 500);
     console.log(`${String(rows.length).padStart(6)} ${name}`);
   } catch (error) {
-    console.log(`FAILED ${name}: ${String(error.message).split("\n").slice(0,3).join(" ").slice(-220)}`);
+    console.log(`FAILED ${name}: ${String(error.message).split('\n').slice(0,3).join(' ').slice(-220)}`);
   }
 }
 await pg.raw('ANALYZE');

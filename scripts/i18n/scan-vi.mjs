@@ -76,7 +76,9 @@ if (r.status() !== 200) throw new Error(`sign-in ${r.status()}`);
 await page.addInitScript((loc) => {
   try {
     localStorage.setItem('nocobase.locale:/main/', loc);
-  } catch {}
+  } catch {
+    // Storage is unavailable: the page keeps its own language.
+  }
 }, locale);
 
 async function collect(where, route) {

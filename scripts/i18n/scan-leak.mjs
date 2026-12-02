@@ -87,7 +87,9 @@ await page.route('**/api/users/me/preferences?*', async (route) => {
 await page.addInitScript((loc) => {
   try {
     localStorage.setItem('nocobase.locale:/main/', loc);
-  } catch {}
+  } catch {
+    // Storage is unavailable: the page keeps its own language.
+  }
 }, locale);
 
 async function collect(where, route) {

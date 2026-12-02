@@ -68,7 +68,7 @@ for (const table of ['customers', 'items', 'suppliers']) {
   if (!(await hasTable(table))) continue;
   const columns = await columnsOf(table);
   await ONE(`create temp table "src_${table}" as select * from "${table}"`);
-  const unique = new Set((await ONE("select a.attname from pg_index i join pg_attribute a on a.attrelid=i.indrelid and a.attnum = any(i.indkey) where i.indrelid=?::regclass and i.indisunique and not i.indisprimary", [table])).rows.map((r) => r.attname));
+  const unique = new Set((await ONE('select a.attname from pg_index i join pg_attribute a on a.attrelid=i.indrelid and a.attnum = any(i.indkey) where i.indrelid=?::regclass and i.indisunique and not i.indisprimary', [table])).rows.map((r) => r.attname));
   for (let k = 1; k < partyCopies; k += 1) {
     const select = columns.map((column) => {
       if (column === 'id') return `md5(id || '#p${k}')::uuid::text`;

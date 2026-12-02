@@ -89,7 +89,12 @@ export function PostingConfirmDialog({
             </p>
             <ul className='flex flex-col gap-1 pl-6 [&>li]:list-disc'>
               {warnings.map((warning, index) => (
-                <li key={index} className='break-words'>
+                <li
+                  // The warnings are plain sentences that can repeat and have no id; the list never reorders.
+                  // eslint-disable-next-line @eslint-react/no-array-index-key
+                  key={index}
+                  className='break-words'
+                >
                   {warning}
                 </li>
               ))}
