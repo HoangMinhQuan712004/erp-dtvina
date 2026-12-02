@@ -1,0 +1,82 @@
+# Performance playbook for every module
+
+Owner, 2026-12-01 to 12-03: "phải tối ưu người dùng cho trải nghiệm mượt nhất có thể", and every method found while
+optimising must be written down so later modules use it from the start. This file is the entry point: the methods
+in one place, each with where its detail, tool and guard test live. Read it before building any page, list, form,
+report or endpoint, and add to it whenever an optimisation finds a new pattern (method, number before and after,
+commit, test).
+
+Budget (Now): a click, key, hover or open paints within 100 ms on the production build at CPU x1 (over 200 ms is a
+defect; CPU x4 is the weak-machine case); an interactive read p95 under 300 ms on the server; a write p95 under 500 ms.
+Measure on the build, never judge speed on `pnpm dev` (2 to 3 times slower, about 700 modules per load against about
+50; owner 12-03: "đừng quan tâm đến bản dev").
+
+## Server and database
+
+Rules and history: [architecture.md](architecture.md) sections 7, 8, 12 and 14,
+[perf-server.md](../../docs/design/perf-server.md), [perf-database.md](../../docs/design/perf-database.md).
+
+1. **Query count does not grow with rows.** Batch lookups with `in`, never a statement per row. Guard it with a test
+   that counts knex `query` events for 2 rows and for 10 rows (`tests/server/documents-write-queries.test.ts`,
+   `tests/server/request-query-counts.test.ts`).
+2. **Read a setting once per check, not once per helper.** Defaults of an item, its taxes, the company, the fiscal year
+   are remembered for the duration of one validation or one transaction (`Memo` in `server/accounting/invoice-rules.ts`).
+   A cache that outlives the request follows architecture.md section 7 (stamp or stated TTL, cleared by the writer,
+   correct with two processes).
+3. **Every filter and sort has an index that leads with the right column**, added by a new migration with `down`;
+   check the plan with `EXPLAIN (ANALYZE, BUFFERS)` on PostgreSQL at tier-1 volume (`scripts/perf/seed-scale.mjs` on a
+   scratch database, never on dev).
+4. **Qualify `orderBy` with the table name** when the query selects every column: PostgreSQL binds a bare name to the
+   output column and sorts the whole table (audit list: 539 ms to 0.2 ms at 300 000 rows).
+5. **Bound parallel fan-out** and never take a second connection inside a read (global search:
+   `GLOBAL_SEARCH_PARALLEL`, `tests/server/global-search-fanout.test.ts`).
+6. **No deep copy or schema introspection on the hot path.** The patches to `@nocobase/authorization` (no
+   `structuredClone` per check), `@nocobase/db` (`getPhysical` from the cached resolution, memoised `snakeCase`) and
+   `@nocobase/app-plugin-authorization` (`describeCollection` once per definition) removed the top CPU costs; see
+   [database.md](database.md) before touching them.
+7. **No cold program start per request.** LibreOffice stays warm behind a UNO bridge (`server/print/warm-converter.ts`,
+   `PRINT_WARM_CONVERTER`, `PRINT_WARM_IDLE_MINUTES`); a child process dies with its owner (test kills the owner with
+   SIGKILL).
+8. **Measure**: `PERF_SQL_TRACE=1` adds `x-sql-count`, `x-sql-ms`, `x-sql-slowest` to every response;
+   `scripts/perf/measure-api.mjs` (about 55 endpoints), `measure-writes.mjs` (create, save, submit, cancel, delete),
+   `log-stats.mjs`, `cpu-profile-top.mjs`.
+
+## Browser
+
+Rules and history: [components.md](components.md) "Smooth interaction budget" and "Rows, custom properties and `:has`
+on hot paths", [perf-client.md](../../docs/design/perf-client.md) sections 9 to 14.
+
+1. **Lists use `DataTable` and `useListData`.** Rows and body cells are memoised, unchanged rows keep their reference,
+   readers that start together share one request. A new set of more than 40 rows draws in two steps; columns are
+   measured only when a cell needs more than its natural width.
+2. **A repeated element changes only `background` on hover**, with no `transition`, no `border-radius`,
+   `box-shadow` or layout change (audit list paint 4 to 10 times lower).
+3. **No `:has()`, no `mix-blend-mode` on repeated elements, no inherited CSS custom property set per frame on a
+   container.** A condition the CSS needs is a `data-*` marker set from code (`client/lib/dom-markers.ts`; guard:
+   `tests/client/dom-markers.test.tsx`; A/B: `scripts/perf/has-ab.mjs`).
+4. **A box inside a heavy form keeps its own text** and tells the form when typing pauses (`useBufferedCommit`,
+   `client/hooks/use-buffered-commit.ts`; money typing 120 ms to 16 ms a key). Never defer the form's change with
+   `startTransition`.
+5. **A multi-line form passes `cellDeps` and `rowDep` to `DocLines`**, with stable references, so adding or editing one
+   line does not redraw the others (`tests/client/*row-memo.test.tsx` count draws).
+6. **A cell never calls a hook the page already holds**: pass labels, formatters and lookups down; create
+   `Intl.*Format` once; rows naming the same record share one lookup (`useOptionNames`).
+7. **A dialog opened from a heavy page owns its state** (the page holds a ref and calls `ask(go)`, as `PostingConfirm`
+   does); never read layout in a `useSyncExternalStore` snapshot without caching.
+8. **A page load makes no request that waits for one it could run beside**; no duplicate request for the same data
+   (record page loads comments and activity beside its bundle; the locale write went from 2 to 1 per load, role reads from 3 to 2).
+9. **Measure** on the build (`pnpm build`, then `pnpm start` on an own port, stopped right after):
+   `scripts/perf/measure-interactions.mjs` (longest event, long tasks, `PROFILE=`, `TRACE=`),
+   `audit-interactions.mjs` (`SETTLE=3000`), `hover-table.mjs`, `count-table-measure.mjs`, `measure-load.mjs`,
+   `request-order.mjs`, `measure-pages-all.sh`.
+
+## Checklist for a new module
+
+- [ ] Server items 1 to 5 hold for every new endpoint, with a query-count test and an `EXPLAIN` on PostgreSQL for each
+      list.
+- [ ] Every list is a `DataTable`; every form with lines uses `DocLines` with `cellDeps`/`rowDep` and buffered number
+      boxes.
+- [ ] No new `:has()`, hover transition, blend mode or per-frame container variable.
+- [ ] Measured on the build at CPU x1 and x4: every main interaction under 100 ms, numbers written in the module's
+      perf doc section.
+- [ ] Heavy runs under `flock /tmp/erp2-heavy.lock`, one at a time.

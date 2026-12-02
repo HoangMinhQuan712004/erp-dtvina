@@ -382,6 +382,7 @@ Do not copy these patterns; each has a Target or is reported here for the coordi
 ## 14. Checklist for a new feature
 
 - [ ] Read this file, the area's rules file and the matching `perf-*.md` section; nothing relies on a Target.
+- [ ] Follow [performance.md](performance.md): its server and browser methods and its checklist.
 - [ ] Route: own `auth.required()` + `authz.middleware()` on its paths, `apiValidator()`, `describeRoute()`, logic in a
       service, no SQL in the route.
 - [ ] New imports follow the module table; no new cycle.
