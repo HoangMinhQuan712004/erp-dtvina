@@ -778,6 +778,51 @@ Phát hiện chưa sửa: 15 rule `:has` của app trong `styles.css` (`body:has
 
 Còn trên 100 ms ở ×1 (build): mở ngăn dòng, mở Lọc, chọn trường lọc, đổi cỡ trang, chọn tất cả/bỏ chọn (~270 ms; không phải do `:has` hay `selected`), thêm dòng khi 100 dòng (~140 ms), hộp thoại Duyệt/Huỷ/menu Thao tác khác (136-256 ms), đổi ngôn ngữ (320-470 ms, tổng 1 giây). Chưa đo được: hộp thoại "In theo mẫu", mở/đóng cây tài khoản (selector chưa khớp), ô số lượng hoá đơn (nút "thêm dòng" của kịch bản hoá đơn không tìm thấy).
 
+## 12. Phiên "perf-client4a" (2026-12-02): bỏ `:has()`, chọn tất cả, hộp thoại, đổi ngôn ngữ
+
+Đo bằng `scripts/perf/measure-interactions.mjs` (`SCENARIOS=select,dialogs,language`, `PATH_='/accounting/journal-entries?pageSize=100'`;
+danh sách thật có 59 dòng) trên bản build chạy từ bản chép database (cổng 13200, `publicOrigin` đặt về `http://127.0.0.1:13200`,
+namespace Redis riêng) và trên dev (13100). Máy 8 GB dùng chung, load 1,0 đến 2,7, RAM trống 2,9 đến 3,8 GB. "Trước" của
+bản build là số của mục 11 (cùng máy, cùng cách đo); chưa đo lại "trước" ở CPU ×4 trên build.
+
+| Thao tác | Build ×1 trước (mục 11) | Build ×1 sau | Build ×4 sau | Dev ×1 trước | Dev ×1 sau |
+| --- | --- | --- | --- | --- | --- |
+| Chọn tất cả | 270-300 ms | 176-256 ms | 680-730 ms | 584/496/552 ms | 280/288/280 ms |
+| Bỏ chọn tất cả | 270-300 ms | 168-200 ms | 660-710 ms | 480/472/504 ms | 280-296 ms |
+| Mở Lọc | 144 ms | 48-80 ms | 208-360 ms | 144/120/112 ms | 96-152 ms |
+| Hộp thoại Duyệt | 136 ms | 72 ms | 256 ms | 320 ms (block 1498) | 72 ms (block 402) |
+| Menu "Thao tác khác" | 176 ms | 48 ms | 224 ms | 176 ms | 80-96 ms |
+| Hộp thoại Huỷ | 256 ms | 88 ms | 336 ms | 232 ms | 128-144 ms |
+| Hộp "In theo mẫu" (từ menu) | chưa đo | 64 ms | 256 ms | lỗi selector | 96 ms |
+| Đổi ngôn ngữ (sự kiện / tới khi đổi xong) | 320-470 ms / ~1 s | 280-328 ms / 0,9-1,0 s | 1150-1180 ms / 1,9-2,0 s | 872/680 ms / 1,3-1,5 s | 408-504 ms / 1,0-2,1 s |
+
+Số ×4 chỉ có "sau", và lượt đầu ở ×4 đọc 0 dòng (danh sách chưa vẽ xong), nên hàng đầu của bảng ×4 chỉ để tham khảo.
+
+Nguyên nhân và cách sửa (mỗi cái một commit):
+1. 93f24647: 15 rule `:has()` của `styles.css` được thay bằng dấu `data-*` đặt từ mã (`client/lib/dom-markers.ts`,
+   `app-toaster.tsx`, `RecordLink`, hàng của `DataTable`, mục điều hướng, `Alert`): chi tiết ở `.agents/rules/components.md`,
+   mục "Rows, custom properties and `:has`". Hình thức y hệt: `scripts/perf/has-ab.mjs` viết lại từng rule về dạng `:has()` ngay trong
+   cùng trang, cùng trạng thái, chụp hai ảnh và so từng điểm ảnh: 0 điểm khác ở 1440, 1024, 768 và 390 (chạm), sáng và tối, với toast
+   (thành công/lỗi/cảnh báo/thông tin/đang tải, có và không có mô tả), hộp thoại kèm toast, hàng chọn liền nhau, ô tìm, thẻ nhãn
+   `.sr-only` và nhóm nhập (cả khi `aria-invalid`). Kiểm chứng ngược (rule bị tắt hẳn) cho thấy 670-21.029 điểm khác ở những trạng thái
+   có tác dụng thấy được, nên phép so có độ nhạy. Không chụp được: thanh lưu (cần phiên sửa vai trò; kiểm bằng test của hook),
+   huy hiệu đếm ở thanh bên (dữ liệu không có số đếm), ô liên kết bản ghi (chỉ là vùng bấm, không thấy; đã so danh sách phần tử khớp: 20 và 20).
+2. 8f01b893: chọn tất cả vẽ lại mọi ô của mọi dòng (59 dòng × cột × 3 component) vì `selected` đổi ở mọi hàng. Ô thân của bảng không cây
+   là một component `memo` (`DataTableBodyCell`), chỉ ô của cột chọn nhận `selected`. Test đếm 0 lần vẽ ô khi chọn một dòng hoặc tất cả.
+3. 5cd3e3eb: ba drawer (bút toán, thanh toán, hoá đơn) giữ `confirm` và `warnings` trong state của mình, nên mỗi bước mở hộp Duyệt
+   (hỏi, chờ cảnh báo, hiện cảnh báo) vẽ lại cả drawer. `PostingConfirm` giữ state đó, drawer chỉ gọi `ask()` qua ref. Phần lớn lợi ích
+   của menu "Thao tác khác" và hộp Huỷ là do mục 1 (`body:has` chạy lại ở mỗi lần đổi DOM).
+4. 87ae4d32: `useModuleSidebarDocked` gọi `getComputedStyle` trong snapshot của `useSyncExternalStore` (React gọi mỗi lần vẽ), ép tính lại
+   style; đổi ngôn ngữ vẽ lại khung vài lần, riêng hàm này 127 ms. Giờ lưu cỡ chữ gốc, đọc lại khi cửa sổ đổi cỡ hoặc `class`/`data-theme`
+   của `html` đổi.
+
+Còn trên 100 ms ở build ×1: chọn tất cả / bỏ chọn (170-250 ms; còn lại là vẽ lại 59 hàng, thay thanh tiêu đề bằng thanh thao tác, Style
+~120 ms và Paint ~120 ms khi `data-state` đổi trên mọi hàng; chưa tìm ra cách giảm mà không đổi hình), đổi ngôn ngữ (280-330 ms: vẽ lại
+cả cây khi `t` đổi, `getBoundingClientRect` của breadcrumb và bảng, `matchRoutes` lặp), mở menu tài khoản (88-160 ms). Chưa kiểm: Playwright
+của mọi trang (chỉ chạy lô ghi ở báo cáo), chế độ CPU ×4 "trước" trên build, thanh lưu và huy hiệu đếm bằng ảnh.
+
+Script để lại: `has-ab.mjs` (so `:has()` với dấu), `measure-interactions.mjs` (kịch bản `dialogs` mở In từ menu).
+
 ## Nguồn
 
 - [react.dev: memo](https://react.dev/reference/react/memo)
