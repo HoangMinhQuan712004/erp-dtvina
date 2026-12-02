@@ -1449,6 +1449,8 @@ export function DataTable<TData, TValue = unknown>({
             },
           ],
           place - total,
+          // Two or three columns cannot fill a wide screen at their caps: they take the rest too, so the filler stays small.
+          flexible.length <= 3 ? eligible : [],
         ),
       );
     }

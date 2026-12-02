@@ -45,4 +45,27 @@ describe('growColumns', () => {
       growColumns({ a: 100 }, [{ ids: ['a'], cap: () => 1000 }], 0),
     ).toEqual({});
   });
+
+  it('hands room left past every cap to the overflow columns in proportion, leaving the filler only odd pixels', () => {
+    // Two columns at their caps on a 1850px place (Tên 480 + Loại 320, minus 40 for the gear): about 1000px is left.
+    const widths = { name: 480, kind: 320 };
+    const groups = [
+      { ids: ['name'], cap: () => 480 },
+      { ids: ['kind'], cap: (_id: string, width: number) => width },
+    ];
+    const slack = 1850 - 40 - 800;
+    const grown = growColumns(widths, groups, slack, ['name', 'kind']);
+    const sum = (grown.name ?? 480) + (grown.kind ?? 320);
+    expect(1850 - 40 - sum).toBeLessThan(5);
+    expect(grown.name! / grown.kind!).toBeCloseTo(1.5, 1);
+  });
+
+  it('does the same for three columns, and leaves the table as it was without overflow columns', () => {
+    const widths = { a: 320, b: 320, c: 200 };
+    const groups = [{ ids: ['a', 'b', 'c'], cap: (_id: string, width: number) => width }];
+    const grown = growColumns(widths, groups, 1000, ['a', 'b', 'c']);
+    const total = (grown.a ?? 320) + (grown.b ?? 320) + (grown.c ?? 200);
+    expect(840 + 1000 - total).toBeLessThan(5);
+    expect(growColumns(widths, groups, 1000)).toEqual({});
+  });
 });

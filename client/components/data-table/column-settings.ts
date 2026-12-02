@@ -228,6 +228,7 @@ export function growColumns(
   widths: Readonly<Record<string, number>>,
   groups: readonly GrowGroup[],
   slack: number,
+  overflow: readonly string[] = [],
 ): Record<string, number> {
   const grown: Record<string, number> = {};
   let room = Math.floor(slack);
@@ -253,6 +254,21 @@ export function growColumns(
     }
     for (const [id, width] of current)
       if (width !== widths[id]) grown[id] = width;
+  }
+  // Every column is at its cap and room is still left (a table of two or three columns on a wide screen): the `overflow`
+  // columns take the rest past their caps, in proportion to their widths, so the filler cell keeps only the odd pixels
+  // instead of a wide empty band (owner, 2026-11-28; table.md, "Bề rộng dư").
+  const rest = overflow.filter((id) => (grown[id] ?? widths[id]) !== undefined);
+  if (room >= 1 && rest.length > 0) {
+    const base = rest.map((id) => grown[id] ?? widths[id]);
+    const sum = base.reduce((total, width) => total + width, 0);
+    if (sum > 0) {
+      const budget = room;
+      rest.forEach((id, index) => {
+        const add = Math.floor((budget * base[index]) / sum);
+        if (add > 0) grown[id] = base[index] + add;
+      });
+    }
   }
   return grown;
 }

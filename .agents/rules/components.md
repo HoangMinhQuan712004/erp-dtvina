@@ -953,6 +953,9 @@ Four defects the owner rejected in Kế toán and Mua hàng. Each is a rule for 
    (owner, 2026-11-28: "trông như nút sắp xếp và dấu ✕"); see rule 10 below.
 4. **Spare width goes to the columns, not to the filler cell**; see `docs/design/table.md` ("Bề rộng dư"). A wide
    screen (1850px) must not show a wide empty strip beside a cut heading.
+   A table of two or three columns has every column at its cap and still has room: `growColumns(…, overflow)` shares
+   the rest past the caps, in proportion, so the filler keeps only odd pixels. The filler check (under 400px) in
+   `table-wide-headings.test.ts` applies to every table; never loosen it by column count.
 5. **A heading is measured for every column, sortable or not.** Only sortable headings (`data-table-sort`) were
    measured, so a plain column (a tree's Số hiệu) was squeezed below its heading. Every heading is wrapped in
    `data-table-sort` or `data-table-heading` and counted in the column's floor.

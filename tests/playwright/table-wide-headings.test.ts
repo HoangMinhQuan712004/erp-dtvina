@@ -54,21 +54,13 @@ for (const width of [1850, 1440, 1024, 768]) {
           const filler = document.querySelector('thead [data-slot="data-table-filler"]');
           return {
             cut,
-            // Data columns drawn: the selection box, the actions and the settings cell are not counted.
-            columns: heads.filter(
-              (th) =>
-                th.querySelector('.sr-only') === null &&
-                th.getAttribute('data-column') !== 'select',
-            ).length,
             filler: filler ? Math.round(filler.getBoundingClientRect().width) : 0,
           };
         });
         expect(found.cut, `${pass} cut headings`).toEqual([]);
-        // Every column is at its reasonable maximum before the filler gets any room, so it is never a wide strip. A table of
-        // two or three short columns (the accounts tree: Tên and Loại tài khoản; Đơn vị tính: three) has every column at its
-        // maximum at 1850px and no more to give: the spare width is its filler by design, so the check needs four columns.
-        if (found.columns >= 4)
-          expect(found.filler, `${pass} filler`).toBeLessThan(400);
+        // Every column is at its reasonable maximum before the filler gets any room, and a table of two or three columns
+        // shares the rest past that maximum (growColumns, `overflow`), so the filler is never a wide strip.
+        expect(found.filler, `${pass} filler`).toBeLessThan(400);
       }
     });
   }

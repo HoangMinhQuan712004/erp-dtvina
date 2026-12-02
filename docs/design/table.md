@@ -162,6 +162,9 @@ chạy… khi các trang đó được bật) và mọi bảng sau này tự có
    nhận phần không cột nào nhận nổi: cột Tên (cột chữ đầu tiên, hoặc cột cây) lớn dần tới 480px (cây: 640px, chừa chỗ cho
    các cấp sâu), rồi các cột chữ khác tới 320px, rồi các cột còn lại tới 1,5 lần độ rộng đo được; cột canh phải và cột
    người đặt độ rộng thì không đổi. Hàm `growColumns` (`column-settings.ts`), test `tests/client/data-table-grow.test.ts`.
+   Bảng chỉ hai hoặc ba cột (cây Tài khoản, Đơn vị tính) chạm trần hết mà màn 1850px vẫn dư cả nghìn px: phần dư còn lại
+   chia tiếp cho các cột chữ theo tỉ lệ độ rộng, vượt trần (tham số `overflow` của `growColumns`), để filler chỉ còn phần
+   lẻ (sửa 2026-12-02; trước đó test được nới cho các bảng dưới bốn cột, nay đã trả lại). Bảng từ bốn cột giữ nguyên.
    Mọi cột chưa chạm trần thì không có filler. Tiêu đề cột không bao giờ bị cắt khi bảng còn chỗ (cả cột không sắp xếp được:
    chúng cũng được đo). Kéo cả ô tiêu đề sang trái hoặc phải
    để đổi thứ tự. Bàn phím đổi thứ tự trong hộp cấu hình.
