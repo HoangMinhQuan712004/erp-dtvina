@@ -1003,7 +1003,10 @@ export class AuditService {
           return after(0);
         });
       }
-      for (const key of part.keys) select = select.orderBy(key, dir);
+      // Qualified with the table: the list selects every column under its own name (a time as text), and PostgreSQL binds an
+      // unqualified ORDER BY name to that output column, so the time sort was over a computed text and never used an index.
+      for (const key of part.keys)
+        select = select.orderBy(`${AUDIT_TABLE}.${key}`, dir);
       return select.limit(take).execute<Record<string, unknown>>();
     };
     const position = (row: Record<string, unknown>): CursorPosition => {
