@@ -151,6 +151,8 @@ describe('the asset card', () => {
       />,
     );
     await user.type(await screen.findByLabelText(/Net purchase amount/u), '60000000');
+    // The box tells the card once typing pauses or the cursor leaves (perf-client.md); leaving it draws the card before the answer.
+    await user.tab();
     await waitFor(() =>
       expect(api).toHaveBeenCalledWith(
         expect.objectContaining({

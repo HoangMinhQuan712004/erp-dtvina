@@ -505,7 +505,10 @@ describe('the main button and the bar (R2-D)', () => {
       await screen.findByLabelText(cellOf('Amount owed')),
       '1500000',
     );
-    expect(primary().textContent).toMatch(/^Make invoices/u);
+    // The amount box tells the page once typing pauses (perf-client.md), so the bar follows a moment after the last key.
+    await waitFor(() =>
+      expect(primary().textContent).toMatch(/^Make invoices/u),
+    );
     expect(
       document.querySelector('[data-slot="opening-bar-missing"]'),
     ).toBeNull();

@@ -2,6 +2,8 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { useState, type ReactElement } from 'react';
 import { cn } from 'cn';
 
+import { useBufferedCommit } from '#hooks/use-buffered-commit';
+
 import { Input } from '#components/ui/input';
 
 import { formatAmount, parseAmount } from '../../catalogs/form-model.js';
@@ -32,6 +34,8 @@ export function NumberCell({
 }): ReactElement {
   const { i18n } = useTranslation();
   const [typed, setTyped] = useState<string>();
+  // The form hears the number once typing pauses (see `useBufferedCommit`), so a long voucher does not redraw on every key.
+  const commit = useBufferedCommit(onChange);
   const shown = formatAmount(value, i18n.language);
   return (
     <Input
@@ -50,10 +54,17 @@ export function NumberCell({
       )}
       value={typed ?? shown}
       onFocus={() => setTyped(shown)}
-      onBlur={() => setTyped(undefined)}
+      onBlur={() => {
+        commit.flush();
+        setTyped(undefined);
+      }}
+      onKeyDown={(event) => {
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's')
+          commit.flushNow();
+      }}
       onChange={(event) => {
         setTyped(event.target.value);
-        onChange(parseAmount(event.target.value, i18n.language));
+        commit.schedule(parseAmount(event.target.value, i18n.language));
       }}
     />
   );

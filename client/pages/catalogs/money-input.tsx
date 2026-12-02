@@ -2,6 +2,8 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { useState, type KeyboardEvent, type ReactElement } from 'react';
 import { cn } from 'cn';
 
+import { useBufferedCommit } from '#hooks/use-buffered-commit';
+
 import {
   InputGroup,
   InputGroupAddon,
@@ -48,6 +50,8 @@ export function MoneyInput({
   const unit = useMoneyUnit();
   // The text as typed while the field has focus.
   const [typed, setTyped] = useState<string>();
+  // The form hears the number once typing pauses (see `useBufferedCommit`), so a long voucher does not redraw on every key.
+  const commit = useBufferedCommit(onChange);
   return (
     <InputGroup className='pointer-coarse:h-11'>
       <InputGroupInput
@@ -63,11 +67,18 @@ export function MoneyInput({
         aria-describedby={describedBy}
         value={typed ?? formatAmount(value, i18n.language)}
         onFocus={() => setTyped(formatAmount(value, i18n.language))}
-        onBlur={() => setTyped(undefined)}
-        onKeyDown={onKeyDown}
+        onBlur={() => {
+          commit.flush();
+          setTyped(undefined);
+        }}
+        onKeyDown={(event) => {
+          if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's')
+            commit.flushNow();
+          onKeyDown?.(event);
+        }}
         onChange={(event) => {
           setTyped(event.target.value);
-          onChange(parseAmount(event.target.value, i18n.language));
+          commit.schedule(parseAmount(event.target.value, i18n.language));
         }}
       />
       <InputGroupAddon
