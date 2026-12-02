@@ -78,3 +78,34 @@ test('Nhật ký measures once when the page changes', async ({ page }) => {
     (await page.evaluate(() => window.__measurePasses)) - before,
   ).toBeLessThanOrEqual(1);
 });
+
+// perf-client5: a new set of more than 40 rows draws 30 of them in the first task and the rest in the next frame, once the
+// columns are measured. The page must still end with every row in the DOM (Ctrl+F, print, select all read the DOM), the
+// same column widths, and no further measure for the rows that came after the first 30.
+test('Nhật ký draws all 100 rows after a page change, with the same widths and at most one measure', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${applicationUrl}/settings/audit/events?pageSize=100`);
+  await page.waitForSelector('table tbody tr');
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(2500);
+  const widths = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('thead th[data-column]')].map(
+        (cell) => `${cell.dataset.column}:${cell.offsetWidth}`,
+      ),
+    );
+  const first = await widths();
+  const before = await page.evaluate(() => window.__measurePasses);
+  await page.getByRole('button', { name: 'Tới trang sau' }).click();
+  await expect(page.locator('tbody tr')).toHaveCount(100, { timeout: 5000 });
+  await page.waitForTimeout(2000);
+  expect(
+    (await page.evaluate(() => window.__measurePasses)) - before,
+  ).toBeLessThanOrEqual(1);
+  // The page may bring another set of columns (the unit column shows only when a row has a unit); the same set keeps its widths.
+  const after = await widths();
+  const ids = (list: string[]) => list.map((entry) => entry.split(':')[0]);
+  if (ids(after).join() === ids(first).join()) expect(after).toEqual(first);
+});

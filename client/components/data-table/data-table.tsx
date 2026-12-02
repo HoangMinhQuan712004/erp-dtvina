@@ -494,6 +494,9 @@ const TEXT_MAX_WIDTH = 320;
 /** The cell padding (`px-2` on both sides) and the room of the resize handle, added to a heading's own width. */
 const HEADING_PADDING = 20;
 const HEADING_SLOT = '#heading';
+/** Above this many rows, a new set draws STAGED_ROWS of them first (perf-client5). */
+const STAGE_AFTER_ROWS = 40;
+const STAGED_ROWS = 30;
 
 const metaOf = (
   column: Column<unknown, unknown>,
@@ -1492,6 +1495,31 @@ export function DataTable<TData, TValue = unknown>({
   // Owner 2026-11-28: "Còn nợ" showed "23.985…" after a filter, because the widths were measured on the first rows
   // (all zeros). A column that does not wrap and has no width a person set must never cut its cell: when a body cell is
   // cut, the columns are measured again on the rows now drawn (naturals only rise, the text columns give way first).
+  // perf-client5: a new set of many rows draws its first STAGED_ROWS in one task and the rest in the next frame, so the
+  // person sees the page they asked for (and the click's feedback) after a third of the work instead of all of it.
+  // Only once the columns are measured (the first draw measures on every row, as before), and never for a tree, groups,
+  // cards or a selection; `grown` holds the rows array that is drawn in full.
+  const [grown, setGrown] = useState<unknown>();
+  const staged =
+    fixedLayout &&
+    !selecting &&
+    !cards &&
+    tree === undefined &&
+    !groups &&
+    rows.length > STAGE_AFTER_ROWS &&
+    grown !== rows;
+  useEffect(() => {
+    if (!staged) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const frame = requestAnimationFrame(() => {
+      timer = setTimeout(() => setGrown(rows), 0);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
+  }, [staged, rows]);
+  const drawnEntries = staged ? entries.slice(0, STAGED_ROWS) : entries;
   const rowsSeen = useRef<string | null>(null);
   const rowsRetries = useRef(0);
   const rowsCutWidths = useRef<string | null>(null);
@@ -1512,7 +1540,11 @@ export function DataTable<TData, TValue = unknown>({
           declared.includes(id) &&
           widths[id] === undefined &&
           !fitInfo.get(id)?.wrap &&
-          cell.scrollWidth > cell.clientWidth + 1
+          cell.scrollWidth > cell.clientWidth + 1 &&
+          // perf-client5: a cell no wider than the column's measured natural width is cut because the place has no room
+          // (fitColumns squeezed it), not because the columns were measured on other rows; measuring again can raise
+          // no natural, so it would cost two more layouts of every row to end in the widths already there.
+          cell.scrollWidth > (naturals[naturalKey(id)] ?? 0) + 1
         );
       },
     );
@@ -1530,7 +1562,19 @@ export function DataTable<TData, TValue = unknown>({
     // perf-client3: this used to run after every render of the table (a selection, a hover state, a toolbar change),
     // reading `scrollWidth` of every body cell each time (a forced layout). A cell can only become cut when the rows,
     // the widths or the columns change, so it runs on those.
-  }, [fixedLayout, selecting, cards, rows, widths, declared, fitInfo, measured]);
+  }, [
+    fixedLayout,
+    selecting,
+    cards,
+    rows,
+    widths,
+    declared,
+    fitInfo,
+    measured,
+    naturals,
+    naturalKey,
+    staged,
+  ]);
   const widthOf = (id: string): number | undefined =>
     widths[id] ?? (fixedLayout ? measured?.widths[id] : undefined);
   // The filler stands before the row actions column, which stays at the right edge, or before the gear cell.
@@ -2202,7 +2246,7 @@ export function DataTable<TData, TValue = unknown>({
                       ))
                     : null}
                   {showRows
-                    ? entries.map((entry, at) =>
+                    ? drawnEntries.map((entry, at) =>
                         entry.kind === 'line' ? (
                           <DataTableLineRow
                             key={`line:${entry.line.key}`}

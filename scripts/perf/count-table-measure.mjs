@@ -47,6 +47,21 @@ try {
   console.log(PATH_, 'measure passes at (ms):', JSON.stringify(await page.evaluate(() => window.__passes)));
   const marks = await page.evaluate(() => window.__tableStyle);
   console.log(PATH_, `table style changes: ${marks.length} (about ${Math.ceil(marks.length / 2)} measure passes) at`, JSON.stringify(marks));
+  // STEPS=1 (perf-client5): the passes each list action costs, on a page with a pager and sortable heads (Nhật ký: PATH_=/settings/audit/events?pageSize=100).
+  if (process.env.STEPS) {
+    const steps = {
+      'next page': () => page.getByRole('button', { name: 'Tới trang sau' }).click(),
+      'previous page': () => page.getByRole('button', { name: 'Tới trang trước' }).click(),
+      'sort': () => page.locator('thead th button').first().click(),
+      'sort again': () => page.locator('thead th button').first().click(),
+    };
+    for (const [name, run] of Object.entries(steps)) {
+      await page.evaluate(() => { window.__passes = []; window.__tableStyle = []; });
+      await run();
+      await page.waitForTimeout(2500);
+      console.log(`${name}: about ${Math.ceil((await page.evaluate(() => window.__tableStyle)).length / 2)} measure passes`);
+    }
+  }
 } finally {
   await browser.close();
 }
