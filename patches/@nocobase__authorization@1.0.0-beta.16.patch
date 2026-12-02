@@ -1,0 +1,67 @@
+diff --git a/dist/core/authorization.js b/dist/core/authorization.js
+index 3784e617ceabcf0dcb6bfa12228d8d03ab5da313..ae5122ef754e88a15a66453b097f1f45e0c0379b 100644
+--- a/dist/core/authorization.js
++++ b/dist/core/authorization.js
+@@ -198,7 +198,8 @@ export class Authorization {
+     }
+     /** Checks each grant target a composite action composes, with its grants only. */
+     async composeComposite(request, decision, grants, constraints) {
+-        const action = this.compositeResourceRegistry.getAction(request.resource.id, request.action);
++        // PATCH (erp2): read only below, so no copy (see peekAction).
++        const action = this.compositeResourceRegistry.peekAction(request.resource.id, request.action);
+         if (!action)
+             return decision;
+         const fromThisAction = (grant) => grant.origin?.resource.type === COMPOSITE_RESOURCE_TYPE &&
+diff --git a/dist/core/composite.js b/dist/core/composite.js
+index 4ec85891cc6bf5780e39c9da49e61882b326ddfa..18a35048b2b1f6d316ede96bf5552b4bbf0d8bbb 100644
+--- a/dist/core/composite.js
++++ b/dist/core/composite.js
+@@ -266,6 +266,15 @@ export class CompositeResourceRegistry {
+             throw new TypeError(problems[0]);
+         this.verified.add(resource.name);
+     }
++    /**
++     * PATCH (erp2): the stored action itself, for a caller that only reads it (`composeComposite`, once per check).
++     * `getAction` deep-copies it, which was a quarter of a request's CPU. Never mutate or keep the result.
++     */
++    peekAction(id, action) {
++        return this.definitions
++            .get(id)
++            ?.actions.find((entry) => entry.name === action);
++    }
+     getAction(id, action) {
+         const found = this.definitions
+             .get(id)
+diff --git a/dist/core/resource-types.js b/dist/core/resource-types.js
+index 482cf213096033108732be79d8881b1380248aec..d56a2253b9c3c5dbb8d9810e5867a0935c1798e5 100644
+--- a/dist/core/resource-types.js
++++ b/dist/core/resource-types.js
+@@ -53,6 +53,14 @@ function validateItem(item, binding) {
+             throw new TypeError(`Resource type ${binding.type} does not declare action ${name}`);
+     }
+ }
++/** PATCH (erp2): the names of an item's actions as `resolveItem` would list them, with no copy. */
++function itemActionNames(items, id) {
++    const item = itemEntries.get(items)?.get(id);
++    if (!item)
++        return undefined;
++    const declared = itemBindings.get(items)?.actions ?? [];
++    return (item.actions ?? declared).map((action) => typeof action === 'string' ? action : action.name);
++}
+ function resolveItem(item, binding) {
+     const declared = binding?.actions ?? [];
+     const actions = (item.actions ?? declared).map((action) => {
+@@ -154,10 +162,10 @@ export class ResourceTypeRegistry {
+         const typeAuthorize = definition.authorize ?? grantBacked();
+         const unsupported = (request) => {
+             const action = request.action;
++            // PATCH (erp2): read the action names without `items.get`, which deep-copies the item for every check
++            // (structuredClone was ~40% of a request's CPU, perf-program.md). Same answer; nothing is handed out.
+             if (items
+-                ? items
+-                    .get(request.resource.id)
+-                    ?.actions.some((entry) => entry.name === action)
++                ? itemActionNames(items, request.resource.id)?.includes(action)
+                 : names.includes(action))
+                 return undefined;
+             return {

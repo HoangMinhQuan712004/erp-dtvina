@@ -67,3 +67,8 @@ An application table may gain or lose a column while the application runs, but o
 - The column name is a scrubbed label (`^[a-z][a-z0-9]{0,39}$`), checked against every column the tables already have, so it is the same logical and physical name and cannot inject SQL into the index statement.
 - `down` of the migration that introduced this (`202612010400`) restores the five fixed columns; a dimension made later has no migration of its own, so its column is dropped by that `down`.
 - Tests: `tests/server/accounting-dimension-columns.test.ts` (seven dimensions, delete), `tests/server/accounting-dimension-two-process.test.ts` (a second application over the same database, started before the dimension exists), `tests/database/accounting-dimension-columns-migration.test.ts` (up, down, up).
+
+## Other patches made for speed (2026-12-02, docs/design/perf-server.md)
+
+- `@nocobase/db` patch also memoises `snakeCase` (`dist/src/naming/utils.js`, a Map of at most 50 000 names, emptied when full): the name conversion was a top CPU line of every query build. Same output.
+- `patches/@nocobase__authorization@1.0.0-beta.16.patch` (declared with the exact version in `pnpm-workspace.yaml`): `unsupported` and `composeComposite` read a resource's actions through `itemActionNames` and `peekAction` instead of cloning `items.get` (a structured clone of the grant table on each check). Marked `PATCH (erp2)`. On an `@nocobase/authorization` upgrade, re-make it the same way as the db patch above, or drop it if upstream no longer clones; run `tests/server/authorization-assignment-safety.test.ts` and `tests/server/permissions.test.ts`.
