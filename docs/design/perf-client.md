@@ -657,6 +657,100 @@ hover), `transition: none` cho dòng và ô của `data-table`; ô ghim (nền �
 nguyên (nền xám, bo góc), chỉ mất hiệu ứng mờ dần 150 ms. Còn mở: đo lại trên bản build và trên các bảng khác; các thao
 tác khác trong brief (INP khi gõ, mở ngăn, form nhiều dòng) chưa đo.
 
+## 10. Thao tác khựng và tải trang (2026-12-02, phiên "perf-client2")
+
+Chủ app: "nhiều chỗ tôi thao tác thấy bị khựng và lag lắm". Đo bằng `scripts/perf/measure-interactions.mjs` (Event Timing,
+long task, tổng thời gian chặn), `measure-load.mjs` (tải trang) trên bản build (`dist/server/standalone.js`, bản chép
+database, cổng 13200, namespace Redis riêng) và trên dev (13100), Chromium headless, máy 8 GB dùng chung (load 0,5 đến 2,
+RAM trống 2,5 đến 3,8 GB lúc đo). Dữ liệu: 100 dòng mỗi danh sách, phiếu kế toán 20 dòng. Số ở bảng là một lần đo mỗi ô,
+dao động khoảng 20%.
+
+### Sửa: gõ số tiền trong form nhiều dòng (commit c8c1f13b)
+
+Nguyên nhân: `MoneyInput` và `NumberCell` gọi `onChange` của form ở mỗi phím; form phiếu kế toán là một component lớn giữ
+cả bản nháp, nên mỗi phím vẽ lại cả 20 dòng (mỗi dòng 6 ô, ô tài khoản là combobox). Cách sửa: hook
+`useBufferedCommit` (`client/hooks/use-buffered-commit.ts`): ô giữ chữ đang gõ trong state của nó, form nghe giá trị cuối
+sau 120 ms ngừng gõ, khi rời ô (blur) và, vẽ xong ngay (`flushSync`), trước Ctrl S. Hook luôn gọi `onChange` mới nhất, nên
+thay đổi ở ô khác chen giữa không bị ghi đè. Đã thử `startTransition` quanh `onChange` và bỏ: hai lần bấm "Thêm dòng" liền
+nhau, hoặc gõ ô này rồi Tab gõ ô kia khi lần vẽ trước chưa xong, dùng bản nháp cũ và mất một thay đổi (đo trên dev:
+20 lần bấm liền ra 12 dòng thay vì 20). Thêm `startTransition` cho nút "Thêm dòng" cũng bị loại vì lý do đó.
+
+| Thao tác (phiếu kế toán 20 dòng, `/accounting/journal-entries/new`) | Trước, build CPU x1 | Sau, build CPU x1 | Trước, build CPU x4 | Sau, build CPU x4 | Trước, dev | Sau, dev |
+| --- | --- | --- | --- | --- | --- | --- |
+| Gõ 7 phím vào ô tiền, phím chậm nhất | 120 ms | 16 ms | 472 ms | 56 ms | 320 ms | 24 ms |
+| Tổng thời gian chặn cho 7 phím | 154 ms | 0 | 1540 ms | 203 ms | 1785 ms | 173 ms |
+| Gõ 3 phím ở dòng cuối | 88 ms | 40 ms | 264 ms | 136 ms | 240 ms | 48 ms |
+
+Chức năng: tổng, cân đối, kiểm lỗi vẫn theo số vừa gõ (chậm tối đa 120 ms); bấm Lưu, Tab sang ô khác, Ctrl S đều chốt số
+trước. Test: `tests/client/money-input-buffer.test.tsx` (4 ca: một lần báo sau ngừng gõ, báo trước blur, báo và vẽ xong trước
+Ctrl S, bỏ giá trị khi ô biến mất); 45 test màn kế toán chạy lại, hai test cũ gõ rồi kiểm ngay được sửa chờ `waitFor` hoặc rời ô.
+
+### Sửa: tra tên trùng ở báo cáo (commit bd55d125)
+
+Sổ cái 100 dòng cùng một dự án gửi 4 request `dimensionOptions/project?ids=...` cùng lúc, mỗi dòng một cái
+(`useOptionNames`). Nay các dòng dùng chung một request đang bay; dòng biến mất không huỷ request của dòng khác. Test
+`tests/client/option-names-lookup.test.tsx`.
+
+### Thao tác còn chậm, chưa sửa (build, CPU x1 / x4)
+
+| Thao tác | CPU x1 | CPU x4 | Nguyên nhân đã biết |
+| --- | --- | --- | --- |
+| Thêm dòng vào phiếu 20 dòng | 72 đến 176 ms | 328 đến 656 ms | Mọi dòng cũ vẽ lại: `JournalFields` dựng `renderCell` mới mỗi lần vẽ, `DocLines` không memo được dòng |
+| Chọn một dòng ở danh sách 100 dòng | 68 ms | 392 ms | Phần lớn là Style/Paint của trình duyệt (trace x4: style 226, paint 110 ms), JS vài chục ms; chưa tách được |
+| Chọn tất cả | 112 ms | 352 ms | như trên |
+| Mở "Lọc" | 88 ms | 368 ms | chưa tách |
+| Mở trang Sổ cái (100 dòng) | 880 ms chặn một nhịp | | hàm đo cột của `DataTable` (effect `useLayoutEffect`, `table.style.width = 'max-content'` rồi đọc `offsetWidth`): 700 ms tự thân trong profile CPU của bản build, 24% tổng thời gian CPU của trang |
+| Mở trang Báo cáo tuổi nợ | 340 ms chặn | | cùng cơ chế đo cột |
+
+Hướng xử lý đề xuất (chưa làm, cần số đo từng bước): (1) thêm dòng: cho `DocLines` memo dòng khi host khai báo "chữ ký
+phụ thuộc" của ô (problems, tên bên, refs, ngôn ngữ), từng host một, bắt đầu từ phiếu kế toán; (2) `DataTable`: đếm số
+lần đo cột khi tải (script `count-table-measure.mjs` chưa bắt được vì Chrome đặt `width` ở lớp khác, cần móc
+`CSSStyleProperties`) rồi gộp các lượt đo, hoặc đo bằng một hàng mẫu thay vì cả 100 dòng; (3) chọn dòng: dùng Trace
+`TRACE="select"` để tách style/layout/paint, nghi `:has()` của `[data-slot='table-cell']:has([data-slot='record-link'])`
+(`client/styles.css`) và thanh thao tác hàng loạt làm dịch bố cục.
+
+### Tải trang: bản build và dev (CPU x1, 1440, LCP là thời gian tới phần tử lớn nhất)
+
+| Trang | Build, cache trống (LCP / API / script) | Build, ấm | Dev, cache trống | Dev, ấm (script) |
+| --- | --- | --- | --- | --- |
+| Home | 1192 ms / 9 / 34 | 848 ms | 2852 ms | 2228 ms (661) |
+| Hộp thư | 1084 / 9 / 47 | 1080 | 3124 | 2212 (686) |
+| Kế toán (home) | 952 / 14 / 40 | 908 | 3116 | 2448 (673) |
+| Phiếu kế toán (danh sách) | 968 / 11 / 52 | 928 | 2660 | 2352 (688) |
+| Phiếu thu chi | 1352 / 11 / 52 | 1308 | 3928 | 3300 (688) |
+| Bảng cân đối thử | 1344 / 12 / 53 | 1284 | 4060 | 3140 (694) |
+| Sổ cái | 884 / 16 / 55 (sau sửa: 13) | 864 | 3024 | 2304 (702) |
+| Tuổi nợ phải thu | 1632 / 12 / 55 | 1456 | 3120 | 2124 (701) |
+| Tài khoản | 1180 / 10 / 63 | 1076 | 3440 | 2648 (705) |
+| Mặt hàng | 1592 / 12 / 63 | 1096 | 3348 | 2748 (705) |
+| Cài đặt hệ thống | 852 / 11 / 32 | 924 | 2720 | 2352 (659) |
+| Cài đặt kế toán | 1132 / 12 / 46 | 1060 | 3348 | 2912 (682) |
+
+Phần chậm chỉ do chế độ dev: mỗi lần tải nạp 660 đến 700 module riêng (khoảng 210 thư viện trong `.vite/deps` và 450 đến
+490 module của app) so với 32 đến 63 tệp của bản build; React bản phát triển vẽ chậm 2 đến 3 lần (lần gõ phím trong phiếu
+320 ms trên dev so với 120 ms trên build trước khi sửa). Tải trang dev chậm hơn build khoảng 2,5 đến 3 lần ở mọi trang, kể cả
+khi cache ấm (ấm chỉ nhanh hơn trống 0,5 đến 1 s). Module thư viện ở dev được trả với `Cache-Control: no-cache` (Vite
+thường trả `immutable` cho `?v=`; chưa rõ vì sao ở đây là `no-cache`), nên trình duyệt hỏi lại từng module mỗi lần tải. Chưa
+chỉnh gì ở `vite.config.ts` (đo cần khởi động lại dev của chủ app). Kết luận cho chủ app: dùng bản build (`pnpm build` rồi
+`start`, hoặc `dist/server/standalone.js`) cho việc dùng thật; dev chỉ để sửa code.
+
+### Request thừa còn lại (không sửa vì nằm trong plugin hoặc hook chung)
+
+- `PUT /api/i18n/locale` hai lần mỗi lần tải trang (plugin `app-plugin-users` `locale-provider.js`: effect chạy lại khi
+  `identity`, `ready`, `value` đổi). Sửa cần vá plugin; mỗi request vài ms.
+- `GET /api/erp/permissions/roles` ba lần ở `/settings/accounting/settings` (ba component dùng `useRoles` cùng lúc, mỗi cái
+  một `useListData`). Cần gộp request trùng ở `useListData` (mục Q4), có rủi ro đọc phải dữ liệu cũ nếu không giới hạn
+  trong lần mount; chưa làm.
+- Log request: `PUT /api/i18n/locale` 6.879 lần mỗi ngày, `tableSettings` 5.939 là do test Playwright (mỗi lần mở trang là một
+  lần nạp app, hai PUT locale mỗi lần); một lần dùng bình thường chỉ phát sinh một lần mỗi lần tải trang. `tableSettings`
+  đã có cache một lần mỗi bảng mỗi lần tải trang (`use-table-settings.ts`), `print/access` có `staleTime` 60 s.
+
+### Chưa kiểm
+
+Hover trên bản build ở 100 dòng và ở 1024, 768, 390, chế độ tối; test Playwright của các trang bảng; mở/đóng ngăn và đổi tab
+ngăn ở CPU x4; báo cáo mở rộng cây tài khoản; hộp thoại Duyệt/Huỷ/In theo mẫu; bật tắt chế độ tối, đổi ngôn ngữ; form hoá
+đơn (ô số lượng: `locator.click` hết giờ vì ô bị che, cần chỉnh script); `server.warmup` cho dev.
+
 ## Nguồn
 
 - [react.dev: memo](https://react.dev/reference/react/memo)
