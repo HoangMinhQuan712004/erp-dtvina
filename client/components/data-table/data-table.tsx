@@ -22,6 +22,7 @@ import {
 } from '#components/ui/dropdown-menu';
 import { useTableSettings } from '#hooks/use-table-settings';
 import {
+  type Cell,
   type Column,
   type ColumnDef,
   type PaginationState,
@@ -2210,6 +2211,7 @@ export function DataTable<TData, TValue = unknown>({
                             columns={visibleColumns}
                             selected={entry.row.getIsSelected()}
                             nextSelected={isSelectedEntry(entries[at + 1])}
+                            selectionColumnId={selectionColumnId}
                             layout={rowLayout}
                             onRowClick={rowClick}
                             canClick={canClick}
@@ -2335,6 +2337,8 @@ function sameRow<TData>(
 interface DataTableRowProps<TData> extends RowIdentity<TData> {
   /** The next body row is selected too: styles.css joins a run of selected rows (it was a `:has(+ …)` rule). */
   readonly nextSelected?: boolean;
+  /** The id of the selection column, whose cell alone reads `selected`. */
+  readonly selectionColumnId?: string;
   readonly layout: RowLayout;
   readonly onRowClick?: (row: Row<TData>) => void;
   /** Which rows `onRowClick` applies to (`DataTable`'s `rowClickable`, kept stable). */
@@ -2354,6 +2358,7 @@ function DataTableRowImpl<TData>({
   row,
   selected,
   nextSelected,
+  selectionColumnId,
   layout,
   onRowClick,
   canClick,
@@ -2446,6 +2451,20 @@ function DataTableRowImpl<TData>({
     >
       {row.getVisibleCells().map((cell) => {
         const id = cell.column.id;
+        if (tree === undefined) {
+          // A cell of a plain table is its own memo: select-all or one tick redraws the selection column's cell and
+          // the row's `data-state`, not every other cell of every row (perf-client4a, perf-client.md section 12).
+          return (
+            <Fragment key={cell.id}>
+              {id === layout.fillerBefore ? filler : null}
+              <DataTableBodyCell
+                cell={cell}
+                own={layout.cells[id] ?? NO_CELL_LAYOUT}
+                selected={id === selectionColumnId ? selected : undefined}
+              />
+            </Fragment>
+          );
+        }
         const own = layout.cells[id] ?? {};
         const align = metaOf(cell.column as Column<unknown, unknown>).align;
         const treeColumn = tree !== undefined && id === tree.column;
@@ -2495,11 +2514,59 @@ function DataTableRowImpl<TData>({
   );
 }
 
+const NO_CELL_LAYOUT: RowLayout['cells'][string] = {};
+
+interface DataTableBodyCellProps<TData> {
+  readonly cell: Cell<TData, unknown>;
+  readonly own: RowLayout['cells'][string];
+  /** Only the selection column's cell reads the row's selection; every other cell gets `undefined`. */
+  readonly selected: boolean | undefined;
+}
+
+/**
+ * One body cell of a table with no tree. It draws again only when its `Cell` (a new object whenever the data, the
+ * columns or their visibility change), its layout or, for the selection column, the selection changes. A column
+ * definition's `cell` must therefore not read the row's selection (none in the application does; the selection
+ * column is the one that does, and it is given `selected`).
+ */
+function DataTableBodyCellImpl<TData>({
+  cell,
+  own,
+}: DataTableBodyCellProps<TData>): ReactElement {
+  const align = metaOf(cell.column as Column<unknown, unknown>).align;
+  return (
+    <TableCell
+      data-column={cell.column.id}
+      data-pinned={own.pinned}
+      data-first={own.first}
+      className={cn(
+        align === 'end' && 'text-right tabular-nums',
+        own.truncate && 'truncate',
+      )}
+      style={{
+        ...widthStyle(own.width),
+        ...(own.left === undefined ? {} : { left: own.left }),
+      }}
+    >
+      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+    </TableCell>
+  );
+}
+
+const DataTableBodyCell = memo(
+  DataTableBodyCellImpl,
+  (previous, next) =>
+    previous.cell === next.cell &&
+    previous.own === next.own &&
+    previous.selected === next.selected,
+) as typeof DataTableBodyCellImpl;
+
 const DataTableRow = memo(
   DataTableRowImpl,
   (previous, next) =>
     sameRow(previous, next) &&
     previous.nextSelected === next.nextSelected &&
+    previous.selectionColumnId === next.selectionColumnId &&
     previous.layout === next.layout &&
     previous.onRowClick === next.onRowClick &&
     previous.canClick === next.canClick &&

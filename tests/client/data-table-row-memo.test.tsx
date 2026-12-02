@@ -132,14 +132,36 @@ describe('DataTable rows (perf-client.md C1)', () => {
     expect(renders).toBe(0);
   });
 
-  it('draws only the row whose selection changed', async () => {
+  it('draws only the row whose selection changed, and none of its other cells', async () => {
     await renderWithApp(<Host data={items} tick={0} selectable />, options);
     renders = 0;
     const rows = screen.getAllByRole('row');
     // rows[0] is the header row.
     await userEvent.click(within(rows[3]).getByRole('checkbox'));
     expect(rows[3]).toHaveAttribute('data-state', 'selected');
-    expect(renders).toBe(PER_ROW);
+    // The row's own cells are memoised (perf-client4a): only the selection column's checkbox changes.
+    expect(renders).toBe(0);
+  });
+
+  it('selects every row at once without drawing the cells of any of them again, and joins the run', async () => {
+    await renderWithApp(<Host data={items} tick={0} selectable />, options);
+    renders = 0;
+    await userEvent.click(screen.getAllByRole('checkbox')[0]);
+    const rows = screen.getAllByRole('row').slice(1);
+    expect(rows).toHaveLength(ROWS);
+    for (const row of rows) expect(row).toHaveAttribute('data-state', 'selected');
+    // Every selected row but the last is followed by another one (styles.css joins the run through this mark).
+    rows.forEach((row, index) => {
+      if (index < ROWS - 1) expect(row).toHaveAttribute('data-next-selected');
+      else expect(row).not.toHaveAttribute('data-next-selected');
+    });
+    expect(renders).toBe(0);
+    await userEvent.click(screen.getAllByRole('checkbox')[0]);
+    for (const row of screen.getAllByRole('row').slice(1)) {
+      expect(row).not.toHaveAttribute('data-state');
+      expect(row).not.toHaveAttribute('data-next-selected');
+    }
+    expect(renders).toBe(0);
   });
 
   it('draws every row again when the columns change, and shows the new cells', async () => {
