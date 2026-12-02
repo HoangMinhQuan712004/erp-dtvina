@@ -40,9 +40,9 @@ async function open(
     isMobile: width < 768,
   });
   const response = await context.request.post(
-    `${applicationUrl}/api/auth/sign-in/email`,
+    `${applicationUrl}/api/auth/sign-in/username`,
     {
-      data: { email, password },
+      data: { username: email, password },
       headers: { origin: new URL(applicationUrl!).origin },
     },
   );
@@ -144,7 +144,8 @@ for (const width of [1440, 1024, 768, 390]) {
         const edit = page.getByRole('button', { name: EDIT });
         if (await edit.isEnabled()) {
           await edit.click();
-          const cell = page.locator('[data-cell]').first();
+          // The grid hides the rows a filter takes out (display: none, d013518e): measure a cell that is on screen.
+          const cell = page.locator('[data-cell]:visible').first();
           if (await cell.count()) {
             const box = await cell.boundingBox();
             expect(box!.width).toBeGreaterThanOrEqual(40);

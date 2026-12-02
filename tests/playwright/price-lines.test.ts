@@ -23,13 +23,17 @@ async function call(
   const response = await page.request.fetch(`${applicationUrl}/api/${path}`, {
     method,
     data,
+    timeout: 45_000,
     headers: {
       origin: new URL(applicationUrl!).origin,
       'Idempotency-Key': `${Date.now()}.${crypto.randomUUID()}`,
     },
   });
-  expect(response.ok(), `${method} ${path} ${response.status()}`).toBe(true);
   const text = await response.text();
+  expect(
+    response.ok(),
+    `${method} ${path} ${response.status()} ${text.slice(0, 400)}`,
+  ).toBe(true);
   return text ? (JSON.parse(text) as { data: { id: string } }).data : undefined;
 }
 
@@ -37,7 +41,9 @@ const create = async (
   page: Page,
   type: string,
   values: Record<string, string>,
-) => (await call(page, 'POST', `documents/${type}/records`, { values }))!.id;
+  code?: string,
+) =>
+  (await call(page, 'POST', `documents/${type}/records`, { values, code }))!.id;
 
 for (const width of [1440, 390]) {
   const phone = width < 640;
@@ -47,24 +53,35 @@ for (const width of [1440, 390]) {
       hasTouch: phone,
       isMobile: phone,
       locale: 'vi-VN',
+      // A button that never becomes clickable fails in 30 s with its name, not after the whole test timeout.
+      actionTimeout: 30_000,
     });
 
     test('adds, refuses a repeat, deletes, shows each line’s errors and saves', async ({
       page,
     }) => {
-      await call(page, 'POST', 'auth/sign-in/email', { email, password });
+      await call(page, 'POST', 'auth/sign-in/username', {
+        username: email,
+        password,
+      });
       const stamp = `E2E ${width} ${Date.now()}`;
       const uom = await create(page, 'uom', { name: stamp });
       const itemGroup = await create(page, 'itemGroup', { name: stamp });
       const items: string[] = [];
       for (const n of [1, 2, 3])
         items.push(
-          await create(page, 'item', {
-            name: `${stamp} mặt hàng ${n}`,
-            itemGroup,
-            uom,
-            itemType: 'goods',
-          }),
+          await create(
+            page,
+            'item',
+            {
+              // Item Naming By is Item Code (the ERPNext default, DEFAULT_NAMING): the code is typed and required (naming.ts itemNaming).
+              name: `${stamp} mặt hàng ${n}`,
+              itemGroup,
+              uom,
+              itemType: 'goods',
+            },
+            `${stamp} M${n}`,
+          ),
         );
       let priceList: string | undefined;
       try {
@@ -78,7 +95,10 @@ for (const width of [1440, 390]) {
             .getByRole('option')
             .filter({ hasText: `${stamp} mặt hàng ${n}` });
         const press = (name: string) => {
-          const button = drawer.getByRole('button', { name, exact: true });
+          // With a keyboard the primary button carries its shortcut ("Thêm bảng giá Ctrl Enter"); a touch screen shows none.
+          const button = drawer.getByRole('button', {
+            name: new RegExp(`^${name}( Ctrl Enter)?$`, 'u'),
+          });
           return phone ? button.tap() : button.click();
         };
         const choose = async (n: number) => {
@@ -149,14 +169,28 @@ for (const width of [1440, 390]) {
           .data.id;
         await expect(page).toHaveURL(new RegExp(`${priceList}$`, 'u'));
 
-        // Read again from the server.
+        // Read again from the server. The record's page lists its lines in the read-only table (DataTable, e6791aa4, 2026-11-28),
+        // not in the form's rows, so each line is a table row (a list item on a phone) holding the item's name and its price. The dev server compiles the
+        // page again on a reload: the first assertion after it waits long.
         await page.reload();
         await expect(
-          page.locator('[data-slot=price-lines] [data-slot=price-line]'),
-        ).toHaveCount(2);
+          page
+            .getByRole('region', { name: 'Giá mặt hàng' })
+            .locator('tr, li')
+            .filter({ hasText: `${stamp} mặt hàng 2` }),
+        ).toContainText('2.000', { timeout: 60_000 });
         await expect(
-          page.getByRole('textbox', { name: 'Giá, dòng 1', exact: true }),
-        ).toHaveValue('2.000');
+          page
+            .getByRole('region', { name: 'Giá mặt hàng' })
+            .locator('tr, li')
+            .filter({ hasText: `${stamp} mặt hàng 3` }),
+        ).toContainText('3.000');
+        await expect(
+          page
+            .getByRole('region', { name: 'Giá mặt hàng' })
+            .locator('tr, li')
+            .filter({ hasText: `${stamp} mặt hàng 1` }),
+        ).toHaveCount(0);
         expect(
           await page.evaluate(
             () =>

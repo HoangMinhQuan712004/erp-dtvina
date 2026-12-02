@@ -19,9 +19,9 @@ test.skip(
 
 async function signIn(page: Page) {
   const response = await page.request.post(
-    `${applicationUrl}/api/auth/sign-in/email`,
+    `${applicationUrl}/api/auth/sign-in/username`,
     {
-      data: { email, password },
+      data: { username: email, password },
       headers: { origin: new URL(applicationUrl!).origin },
     },
   );
@@ -55,7 +55,10 @@ for (const width of [1440, 1024, 768, 390]) {
       // A search every account matches ("@"), so the list has several people and Trước and Sau have somewhere to go.
       await page.goto(`${applicationUrl}/settings/users?q=%40`);
       const firstName = page
-        .locator('main a[href*="/settings/users/"]')
+        // A person's name, not the "Lời mời" link (invitations) or "Người dùng mới" (create) that also lie under /settings/users/.
+        .locator(
+          'main a[href*="/settings/users/"]:not([href*="/invitations"]):not([href*="/users/create"])',
+        )
         .first();
       await expect(firstName).toBeVisible();
       await press(firstName);

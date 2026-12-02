@@ -42,9 +42,9 @@ async function open(
   });
   const page = await context.newPage();
   const response = await page.request.post(
-    `${applicationUrl}/api/auth/sign-in/email`,
+    `${applicationUrl}/api/auth/sign-in/username`,
     {
-      data: { email, password },
+      data: { username: email, password },
       headers: { origin: new URL(applicationUrl!).origin },
     },
   );

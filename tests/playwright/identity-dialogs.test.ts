@@ -26,9 +26,9 @@ test.skip(
 
 async function signIn(page: Page) {
   const response = await page.request.post(
-    `${applicationUrl}/api/auth/sign-in/email`,
+    `${applicationUrl}/api/auth/sign-in/username`,
     {
-      data: { email, password },
+      data: { username: email, password },
       headers: { origin: new URL(applicationUrl!).origin },
     },
   );
@@ -180,6 +180,8 @@ function measure() {
 type Scenario = {
   name: string;
   open: (page: Page, ctx: { id: string }) => Promise<void>;
+  /** The narrowest window where the dialog can be opened (default: every width). */
+  minWidth?: number;
 };
 
 async function rowMenu(page: Page, item: string) {
@@ -431,6 +433,9 @@ const scenarios: Scenario[] = [
   },
   {
     name: 'matrix-copy',
+    // "Sao chép từ" and "Bật/tắt theo cột" are `max-md:hidden` in the save bar (role-permissions.tsx, since e65d3073): a phone
+    // shows Tổng quan only and edits through the DetailDrawer (permission-matrix.md, Look), so there is no button to press at 390.
+    minWidth: 768,
     open: async (page) => {
       await editMatrix(page);
       await page.getByRole('button', { name: 'Sao chép từ' }).click();
@@ -438,6 +443,9 @@ const scenarios: Scenario[] = [
   },
   {
     name: 'matrix-bulk',
+    // "Sao chép từ" and "Bật/tắt theo cột" are `max-md:hidden` in the save bar (role-permissions.tsx, since e65d3073): a phone
+    // shows Tổng quan only and edits through the DetailDrawer (permission-matrix.md, Look), so there is no button to press at 390.
+    minWidth: 768,
     open: async (page) => {
       await editMatrix(page);
       await page.getByRole('button', { name: 'Bật/tắt theo cột' }).click();
@@ -465,6 +473,7 @@ for (const width of [1440, 1024, 768, 390]) {
       colorScheme: scheme,
     });
     for (const scenario of scenarios) {
+      if (scenario.minWidth && width < scenario.minWidth) continue;
       test(`${scenario.name}: aligned, inside the window, footer in its place`, async ({
         page,
       }) => {

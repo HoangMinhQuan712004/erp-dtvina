@@ -93,6 +93,19 @@ test('a customer in English: the invoice carries the language', async ({ page })
   expect(made1.status(), await made1.text()).toBe(201);
   const customer = ((await made1.json()) as { data: { id: string; name: string } }).data;
   made.push({ type: 'customer', id: customer.id });
+  // The item is the test's own: a named item of the dev data may be gone (Laptop Dell was). Item Naming By is Item Code, so
+  // the code is typed (it is beside `values`, not in it).
+  const own = async (type: string, values: Row, code?: string) => {
+    const response = await send(page, 'post', `documents/${type}/records`, { values, code });
+    expect(response.status(), await response.text()).toBe(201);
+    const row = ((await response.json()) as { data: { id: string } }).data;
+    made.push({ type, id: row.id });
+    return row.id;
+  };
+  const uom = await own('uom', { name: `${mark} đơn vị ${stamp}` });
+  const itemGroup = await own('itemGroup', { name: `${mark} nhóm ${stamp}` });
+  const itemName = `${mark} mặt hàng ${stamp}`;
+  await own('item', { name: itemName, itemGroup, uom, itemType: 'goods' }, `${mark} ${stamp}`);
 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(`${applicationUrl}/sales/sales-invoices`);
@@ -105,7 +118,8 @@ test('a customer in English: the invoice carries the language', async ({ page })
   await page.waitForTimeout(1800);
   await form.getByRole('button', { name: 'Thêm dòng hàng' }).first().click();
   await form.locator('[data-doc-row]').last().getByRole('combobox').first().click();
-  await page.getByRole('option', { name: /Laptop Dell/u }).first().click();
+  await page.getByRole('combobox', { name: 'Gõ mã hoặc tên' }).fill(itemName);
+  await page.getByRole('option', { name: new RegExp(itemName.replace(/[[\]]/gu, '\\$&'), 'u') }).first().click();
   await page.waitForTimeout(1800);
   await page.screenshot({ path: `${shots}/invoice-form-language.png` });
   await press(form.getByRole('button', { name: /Lưu hoá đơn/u }).last());

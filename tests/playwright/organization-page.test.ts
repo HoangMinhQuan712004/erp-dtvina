@@ -26,9 +26,9 @@ test.skip(
 
 async function signIn(page: Page, account: string) {
   const response = await page.request.post(
-    `${applicationUrl}/api/auth/sign-in/email`,
+    `${applicationUrl}/api/auth/sign-in/username`,
     {
-      data: { email: account, password },
+      data: { username: account, password },
       headers: { origin: new URL(applicationUrl!).origin },
     },
   );
