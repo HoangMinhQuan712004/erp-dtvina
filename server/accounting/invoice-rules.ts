@@ -41,7 +41,7 @@ import {
   type Row,
 } from './invoice-store.js';
 import { INVOICE_LINE_KEYS, type InvoiceSpec } from './invoice-types.js';
-import { resolveItemDefaults } from './items.js';
+import { resolveItemDefaults, type ResolvedItemDefaults } from './items.js';
 import {
   applyDeferredRow,
   deferredSideOf,
@@ -192,6 +192,8 @@ class Memo {
   private readonly accounts = new Map<string, AccountRow | undefined>();
   private readonly items = new Map<string, Row | undefined>();
   private readonly uoms = new Map<string, boolean>();
+  private readonly defaults = new Map<string, Promise<ResolvedItemDefaults>>();
+  private readonly templates = new Map<string, Promise<string | null>>();
   constructor(private readonly tx: DatabaseConnection) {}
 
   async account(id: string): Promise<AccountRow | undefined> {
@@ -211,6 +213,38 @@ class Memo {
           .executeTakeFirst<Row>(),
       );
     return this.items.get(id);
+  }
+
+  /** The defaults of an item (own row, group, company), read once per item for the whole check. */
+  itemDefaults(
+    itemId: string,
+    company: CompanyView,
+  ): Promise<ResolvedItemDefaults> {
+    let known = this.defaults.get(itemId);
+    if (!known) {
+      known = resolveItemDefaults(
+        this.tx,
+        { item: itemId },
+        // The view holds every column the fallback reads, under the same names.
+        { company: company as unknown as Record<string, unknown> },
+      );
+      this.defaults.set(itemId, known);
+    }
+    return known;
+  }
+
+  /** The item tax template an item takes on a day, read once per item and day for the whole check. */
+  itemTaxTemplate(
+    item: { readonly id: string; readonly itemGroup: string | null },
+    day: string,
+  ): Promise<string | null> {
+    const key = `${item.id}|${day}`;
+    let known = this.templates.get(key);
+    if (!known) {
+      known = defaultItemTaxTemplate(this.tx, item, day);
+      this.templates.set(key, known);
+    }
+    return known;
   }
 
   async wholeNumberUom(id: string): Promise<boolean> {
@@ -529,7 +563,7 @@ export async function checkInvoice(
     // The account of the row: income (sales) or expense (purchase), the item's, its group's, the company's.
     let accountId = text(row[spec.itemAccountField]);
     if (!accountId && itemId) {
-      const defaults = await resolveItemDefaults(tx, { item: itemId });
+      const defaults = await memo.itemDefaults(itemId, company);
       accountId = defaults[spec.itemAccountField]?.value ?? null;
     }
     if (!accountId)
@@ -566,7 +600,7 @@ export async function checkInvoice(
     if (!text(row.costCenter)) {
       let centre = text(header.costCenter);
       if (!centre && itemId) {
-        const defaults = await resolveItemDefaults(tx, { item: itemId });
+        const defaults = await memo.itemDefaults(itemId, company);
         centre =
           defaults[
             spec.kind === 'sales' ? 'sellingCostCenter' : 'buyingCostCenter'
@@ -584,8 +618,7 @@ export async function checkInvoice(
     // The item tax template: the row's own, else the item's when Accounts Settings say so.
     let template = text(row.itemTaxTemplate);
     if (!template && settings.addTaxesFromItemTaxTemplate && item)
-      template = await defaultItemTaxTemplate(
-        tx,
+      template = await memo.itemTaxTemplate(
         { id: String(item.id), itemGroup: text(item.itemGroup) },
         postingDate,
       );
@@ -610,7 +643,7 @@ export async function checkInvoice(
       row,
       index,
       item,
-      defaults: itemId ? await resolveItemDefaults(tx, { item: itemId }) : {},
+      defaults: itemId ? await memo.itemDefaults(itemId, company) : {},
       companyDefault:
         (spec.kind === 'sales'
           ? company.defaultDeferredRevenueAccount

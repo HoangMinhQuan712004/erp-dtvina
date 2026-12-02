@@ -280,7 +280,11 @@ async function defaultsRow(
 export async function resolveItemDefaults(
   tx: DatabaseConnection,
   target: { readonly item?: string; readonly itemGroup?: string },
-  options: { readonly inherited?: boolean } = {},
+  options: {
+    readonly inherited?: boolean;
+    /** The company as the caller already read it in this check; left out, its row is read here. */
+    readonly company?: Readonly<Record<string, unknown>>;
+  } = {},
 ): Promise<ResolvedItemDefaults> {
   let groupId = target.itemGroup ?? null;
   let itemRow: Record<string, unknown> | undefined;
@@ -294,7 +298,7 @@ export async function resolveItemDefaults(
     groupId && !(options.inherited && !target.item)
       ? await defaultsRow(tx, 'itemGroupDefaultRows', groupId)
       : undefined;
-  const company = await readCompanyRow(tx);
+  const company = options.company ?? (await readCompanyRow(tx));
   const found: Partial<Record<ItemDefaultField, ResolvedItemDefault>> = {};
   for (const field of ITEM_DEFAULT_FIELDS) {
     const own = text(itemRow?.[field]);
