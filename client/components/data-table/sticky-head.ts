@@ -8,9 +8,12 @@ import { useEffect, type RefObject } from 'react';
 //    scroll box), so a phone whose toolbar wraps into four lines of filters does not lose a third of its screen to it.
 //  - `--data-table-sticky-top` on the table's wrapper: the toolbar's height when it sticks, so the heads stick right
 //    under it; 0 when it does not.
-//  - `--data-table-head-shift` on the table container, only while the table scrolls sideways (`data-scroll-x`): the
+//  - `--data-table-head-shift` on the table's `thead`, only while the table scrolls sideways (`data-scroll-x`): the
 //    container then owns a vertical scroll box too, so a sticky head would bind to it and never move. The heads are
-//    translated by hand instead, the same distance the page has scrolled past the toolbar.
+//    translated by hand instead, the same distance the page has scrolled past the toolbar. It is set on the `thead`, not
+//    on the container (perf-client3): a custom property is inherited, so a new value on the container restyled every
+//    cell of every row on every scroll frame (about 2,400 elements and 55 ms per frame on a 100-row audit list); on the
+//    `thead` only the heads read it.
 function scrollParent(element: HTMLElement): HTMLElement | undefined {
   for (
     let parent = element.parentElement;
@@ -53,14 +56,14 @@ export function useStickyHead(
       wrapper.style.setProperty('--data-table-sticky-top', `${top}px`);
       if (!container || !head) return;
       if (container.dataset.scrollX !== 'true') {
-        container.style.removeProperty('--data-table-head-shift');
+        head.style.removeProperty('--data-table-head-shift');
         return;
       }
       const edge = scroller?.getBoundingClientRect().top ?? 0;
       const tableTop = container.getBoundingClientRect().top;
       const room = container.offsetHeight - head.offsetHeight;
       const shift = Math.min(Math.max(edge + top - tableTop, 0), room);
-      container.style.setProperty('--data-table-head-shift', `${shift}px`);
+      head.style.setProperty('--data-table-head-shift', `${shift}px`);
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(place);
