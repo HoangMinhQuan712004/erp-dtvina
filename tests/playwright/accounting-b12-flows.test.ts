@@ -182,9 +182,11 @@ for (const profile of profiles)
         timeout: 20_000,
       });
       await page.getByRole('button', { name: 'Thêm dòng' }).first().click();
-      // An item that is not a fixed asset (a sale of an asset item asks for the asset, asset.py:415), found by its name.
+      // An item that is not a fixed asset (a sale of an asset item asks for the asset, asset.py:415) and has no item tax of its own (the
+      // rule's rate must be the one that counts), found by its name: the sample mouse. The unfiltered list now starts with the tests' own items.
       const plainItem = (
-        (await get(page, 'documents/item/records?limit=100')).items as Row[]
+        (await get(page, 'documents/item/records?q=Chu%E1%BB%99t&limit=100'))
+          .items as Row[]
       ).find(
         (row) =>
           !row.isFixedAsset &&

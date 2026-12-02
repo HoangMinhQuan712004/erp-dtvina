@@ -84,9 +84,10 @@ for (const profile of profiles) {
       await page.goto(
         `${applicationUrl}/accounting/reports/${REPORTS[key].path}`,
       );
+      // The first report of a session loads its code on demand, which takes longer than the 5 s of a plain wait.
       await expect(
         page.getByRole('heading', { name: REPORTS[key].heading }).first(),
-      ).toBeVisible();
+      ).toBeVisible({ timeout: 30_000 });
       // The menu is enabled once the filters are known.
       await expect(page.locator('[data-slot=report-menu]')).toBeEnabled({
         timeout: 60_000,

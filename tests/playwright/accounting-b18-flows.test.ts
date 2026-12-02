@@ -187,7 +187,7 @@ test('a budget warns, then stops, and the report shows the variance (1440 mouse,
     await ask.getByRole('button', { name: /Duyệt/ }).last().click();
     // The Warn notice is a toast of the person who pressed (ERPNext msgprint): it names the budget and the excess.
     const notice = page
-      .getByRole('region', { name: 'Notifications' })
+      .getByRole('region', { name: 'Thông báo' })
       .getByRole('dialog')
       .filter({ hasText: /Ngân sách NS-/ })
       .first();

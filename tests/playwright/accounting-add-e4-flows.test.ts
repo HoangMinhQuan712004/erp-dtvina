@@ -151,7 +151,7 @@ for (const profile of profiles) {
         await drawer.getByRole('combobox', { name: 'Tài khoản ngân hàng của công ty' }).click();
         await page.getByRole('option', { name: String(company!.name) }).first().click();
         await drawer.getByRole('button', { name: /Thông tin thêm/u }).click();
-        await drawer.getByRole('textbox', { name: 'Website' }).fill('https://e2e.example.vn');
+        await drawer.getByRole('textbox', { name: 'Trang web' }).fill('https://e2e.example.vn');
         await drawer
           .getByRole('textbox', { name: kind === 'customer' ? 'Ghi chú về khách hàng' : 'Ghi chú về nhà cung cấp' })
           .fill('Ghi chú [e2e]');
