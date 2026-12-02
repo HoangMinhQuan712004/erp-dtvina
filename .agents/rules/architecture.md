@@ -348,7 +348,12 @@ The process that writes clears its own entry at once. Permissions are never cach
   other work waits (never take a second connection inside a read; bound fan-out as global search does), structured
   clone or deep copy of shared objects on the hot path (the authorization patch avoids it), a cold program start per
   request (the print warm converter keeps LibreOffice running; set `PRINT_WARM_CONVERTER=0` to turn it off), an index
-  that leads with the wrong column (check `EXPLAIN` on PostgreSQL).
+  that leads with the wrong column (check `EXPLAIN` on PostgreSQL), an unqualified `orderBy` on a query that selects
+  every column (PostgreSQL binds the name to the output column, which holds the time as text, so the sort is computed
+  and no index serves it: qualify it with the table, as `AuditService.list` does; 539 ms to 0.2 ms at 300 000 rows),
+  and a `getPhysical`-style read of the catalog on every request (now answered from the cached resolution).
+  A child process that must not outlive its owner (LibreOffice) is taken down by its bridge when the owner's pipe
+  closes, since the idle timer dies with the owner.
 - **Re-measuring**: start the server with `PERF_SQL_TRACE=1`; every response then carries `x-sql-count`, `x-sql-ms`,
   `x-sql-slowest-ms` and `x-sql-slowest` (server/telemetry/sql-trace.ts; off otherwise). `scripts/perf/measure-api.mjs`
   walks about 55 endpoints (p50, p95, SQL count), `measure-writes.mjs` the create/save/submit/cancel/delete of an
