@@ -316,7 +316,8 @@ function NavigationItem({
 
   if (children.length === 0)
     return (
-      <SidebarMenuItem>
+      // `data-has-badge` is what styles.css reads to leave room for the count (it was a `:has()` rule, perf-client4a).
+      <SidebarMenuItem data-has-badge={badge.count > 0 ? '' : undefined}>
         <SidebarMenuButton
           render={link}
           isActive={isSelected}

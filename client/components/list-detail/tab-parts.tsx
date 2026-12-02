@@ -2,6 +2,7 @@ import { Info } from 'lucide-react';
 import { useId, useState, type ReactElement, type ReactNode } from 'react';
 import { cn } from 'cn';
 
+import { useSaveBarMarker } from '#lib/dom-markers';
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '#components/ui/toggle-group';
@@ -112,6 +113,8 @@ export function SaveBar({
   /** Discard or exit (secondary), then save (the one primary button). */
   readonly end: ReactNode;
 }): ReactElement {
+  // styles.css lifts the toasts above the bar while this is on screen (`body[data-save-bar]`).
+  useSaveBarMarker();
   return (
     <div
       data-slot='save-bar'

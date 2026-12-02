@@ -210,11 +210,11 @@
 /* A toast never covers a SaveBar (docs/design/roles-page-ui.md, mục 4): while an editing session's bar floats at the
    foot of the screen, the toasts stand above it instead of over Bỏ thay đổi and Lưu. The bar is one line (54px, 62px on
    touch) 12px off the bottom from 768px up, and two lines (114px) on a phone. */
-body:has([data-slot='save-bar']) [data-slot='toast-viewport'] {
+body[data-save-bar] [data-slot='toast-viewport'] {
   bottom: 5.5rem;
 }
 @media (width < 48rem) {
-  body:has([data-slot='save-bar']) [data-slot='toast-viewport'] {
+  body[data-save-bar] [data-slot='toast-viewport'] {
     bottom: calc(9rem + env(safe-area-inset-bottom));
   }
 }
@@ -273,14 +273,7 @@ body:has([data-slot='save-bar']) [data-slot='toast-viewport'] {
    instead. Done here because the viewport's place is a utility inside the generated `ui/toast.tsx`, which stays as the
    shadcn CLI writes it; see .agents/rules/shell.md, "Toasts". */
 @media (max-width: 1023px) {
-  body:has(
-      :is(
-        [data-slot='dialog-content'],
-        [data-slot='alert-dialog-content'],
-        [data-slot='sheet-content'][data-side='bottom']
-      )
-    )
-    [data-slot='toast-viewport'] {
+  body[data-bottom-overlay] [data-slot='toast-viewport'] {
     bottom: calc(5.5rem + env(safe-area-inset-bottom));
   }
 }
@@ -363,11 +356,9 @@ body:has([data-slot='save-bar']) [data-slot='toast-viewport'] {
     input[type='radio'],
     a[href]
   ):focus-visible:not([aria-invalid='true']),
-label:has(> .sr-only:focus-visible),
+label[data-focus-visible],
 [data-slot='rich-text-editor']:focus-within,
-[data-slot='input-group']:has(
-    [data-slot='input-group-control']:focus-visible
-  ):not(:has([aria-invalid='true'])) {
+[data-slot='input-group'][data-control-focus] {
   border-color: color-mix(in oklch, var(--ring) 50%, transparent);
   box-shadow: 0 0 0 2px color-mix(in oklch, var(--ring) 20%, transparent);
 }
@@ -589,7 +580,7 @@ label:has(> .sr-only:focus-visible),
   width: 22rem;
   max-width: calc(100vw - 2rem);
 }
-[data-slot='toast-content']:has([data-slot='toast-description']:not(:empty)) {
+[data-slot='toast-content'][data-has-description] {
   align-items: flex-start;
 }
 :is([data-slot='toast-title'], [data-slot='toast-description']) {
@@ -618,15 +609,15 @@ label:has(> .sr-only:focus-visible),
   background: var(--accent);
   color: var(--primary);
 }
-[data-slot='toast-icon']:has(.lucide-circle-check) {
+[data-slot='toast-icon'][data-tone='success'] {
   background: var(--status-success-background);
   color: var(--status-success);
 }
-[data-slot='toast-icon']:has(.lucide-octagon-x) {
+[data-slot='toast-icon'][data-tone='error'] {
   background: color-mix(in srgb, var(--destructive) 10%, var(--popover));
   color: var(--destructive);
 }
-[data-slot='toast-icon']:has(.lucide-triangle-alert) {
+[data-slot='toast-icon'][data-tone='warning'] {
   background: var(--status-warning-background);
   color: var(--status-warning);
 }
@@ -634,7 +625,7 @@ label:has(> .sr-only:focus-visible),
   background: color-mix(in srgb, var(--destructive) 5%, var(--card));
   border-color: color-mix(in srgb, var(--destructive) 20%, var(--border));
 }
-[data-slot='alert-dialog-header']:has([data-slot='alert-dialog-media']) {
+[data-slot='alert-dialog-header'][data-with-media] {
   grid-template-columns: max-content minmax(0, 1fr);
   column-gap: calc(var(--spacing) * 4);
   align-items: start;
@@ -646,14 +637,14 @@ label:has(> .sr-only:focus-visible),
   grid-row: 1 / span 2;
   margin-bottom: 0;
 }
-[data-slot='alert-dialog-header']:has([data-slot='alert-dialog-media'])
+[data-slot='alert-dialog-header'][data-with-media]
   > :is(
     [data-slot='alert-dialog-title'],
     [data-slot='alert-dialog-description']
   ) {
   grid-column: 2;
 }
-[data-slot='alert']:has([data-slot='alert-action']) {
+[data-slot='alert'][data-with-action] {
   padding-right: calc(var(--spacing) * 24);
 }
 
@@ -847,7 +838,7 @@ label:has(> .sr-only:focus-visible),
 /* An entry with a count (navigation-menu.tsx) leaves room for it at the row's end, so a long label truncates before
    reaching it. */
 .app-navigation
-  [data-slot='sidebar-menu-item']:has(> [data-slot='sidebar-menu-badge'])
+  [data-slot='sidebar-menu-item'][data-has-badge]
   > [data-slot='sidebar-menu-button'] {
   padding-right: 2.5rem;
 }
@@ -1021,8 +1012,8 @@ label:has(> .sr-only:focus-visible),
     height: 2.75rem;
   }
   [data-slot='data-table']
-    [data-slot='table-cell']:not([data-pinned]):has([data-slot='record-link']),
-  [data-slot='data-table-card']:has([data-slot='record-link']) {
+    [data-slot='table-cell']:not([data-pinned])[data-has-record-link],
+  [data-slot='data-table-card'][data-has-record-link] {
     position: relative;
   }
   :is(
@@ -1191,15 +1182,11 @@ label:has(> .sr-only:focus-visible),
   border-start-end-radius: 0;
 }
 [data-slot='table-body']
-  [data-slot='table-row'][data-state='selected']:has(
-    + [data-slot='table-row'][data-state='selected']
-  ) {
+  [data-slot='table-row'][data-state='selected'][data-next-selected] {
   border-bottom-color: var(--row-surface);
 }
 [data-slot='table-body']
-  [data-slot='table-row'][data-state='selected']:has(
-    + [data-slot='table-row'][data-state='selected']
-  )
+  [data-slot='table-row'][data-state='selected'][data-next-selected]
   > [data-slot='table-cell'] {
   border-end-start-radius: 0;
   border-end-end-radius: 0;

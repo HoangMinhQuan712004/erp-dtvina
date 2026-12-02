@@ -170,7 +170,7 @@ export function InboxList({
   else if (query.isError && !loaded)
     content = (
       <div className='px-1'>
-        <Alert variant='destructive'>
+        <Alert variant='destructive' data-with-action=''>
           <AlertCircleIcon />
           <AlertTitle>
             {t('inbox.loadFailed', {

@@ -405,7 +405,7 @@ function BackendView({
           </Alert>
         ) : null}
         {unreachable ? (
-          <Alert variant='destructive'>
+          <Alert variant='destructive' data-with-action=''>
             <TriangleAlertIcon aria-hidden />
             <AlertTitle>{t('backgroundJobs.unavailable.title')}</AlertTitle>
             <AlertDescription>

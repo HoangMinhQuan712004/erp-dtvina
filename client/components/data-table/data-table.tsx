@@ -2192,7 +2192,7 @@ export function DataTable<TData, TValue = unknown>({
                       ))
                     : null}
                   {showRows
-                    ? entries.map((entry) =>
+                    ? entries.map((entry, at) =>
                         entry.kind === 'line' ? (
                           <DataTableLineRow
                             key={`line:${entry.line.key}`}
@@ -2209,6 +2209,7 @@ export function DataTable<TData, TValue = unknown>({
                             index={entry.row.index}
                             columns={visibleColumns}
                             selected={entry.row.getIsSelected()}
+                            nextSelected={isSelectedEntry(entries[at + 1])}
                             layout={rowLayout}
                             onRowClick={rowClick}
                             canClick={canClick}
@@ -2332,6 +2333,8 @@ function sameRow<TData>(
 }
 
 interface DataTableRowProps<TData> extends RowIdentity<TData> {
+  /** The next body row is selected too: styles.css joins a run of selected rows (it was a `:has(+ …)` rule). */
+  readonly nextSelected?: boolean;
   readonly layout: RowLayout;
   readonly onRowClick?: (row: Row<TData>) => void;
   /** Which rows `onRowClick` applies to (`DataTable`'s `rowClickable`, kept stable). */
@@ -2350,6 +2353,7 @@ interface DataTableRowProps<TData> extends RowIdentity<TData> {
 function DataTableRowImpl<TData>({
   row,
   selected,
+  nextSelected,
   layout,
   onRowClick,
   canClick,
@@ -2367,6 +2371,7 @@ function DataTableRowImpl<TData>({
   return (
     <TableRow
       data-state={selected ? 'selected' : undefined}
+      data-next-selected={selected && nextSelected ? '' : undefined}
       className={cn(
         clickable && 'cursor-pointer',
         info?.tinted && 'bg-accent hover:bg-accent',
@@ -2494,6 +2499,7 @@ const DataTableRow = memo(
   DataTableRowImpl,
   (previous, next) =>
     sameRow(previous, next) &&
+    previous.nextSelected === next.nextSelected &&
     previous.layout === next.layout &&
     previous.onRowClick === next.onRowClick &&
     previous.canClick === next.canClick &&
@@ -2506,6 +2512,10 @@ const DataTableRow = memo(
 type BodyEntry<TData> =
   | { readonly kind: 'row'; readonly row: Row<TData> }
   | { readonly kind: 'line'; readonly line: DataTableLine };
+
+function isSelectedEntry<TData>(entry: BodyEntry<TData> | undefined): boolean {
+  return entry?.kind === 'row' && entry.row.getIsSelected();
+}
 
 const LINE_TONE: Record<NonNullable<DataTableLine['tone']>, string> = {
   plain: 'font-medium hover:bg-transparent',
