@@ -34,6 +34,7 @@ export default defineConfig({
           root,
           name: 'node',
           env: testEnv,
+          setupFiles: ['./tests/setup/node-config.ts'],
           include: ['tests/{server,database,cli,project}/**/*.test.{ts,tsx}'],
         },
       }),

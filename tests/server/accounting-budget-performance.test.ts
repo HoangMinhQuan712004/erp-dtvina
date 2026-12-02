@@ -13,6 +13,7 @@ import type { Knex } from 'knex';
 import { expect } from 'vitest';
 
 import { accountingServiceToken } from '../../server/accounting/service.js';
+import { printServiceToken } from '../../server/print/service.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 
 /**
@@ -181,6 +182,10 @@ test('the budget check on a ledger of a million lines: time, statements, plans',
       )
     ).status,
   ).toBe(200);
+
+  // The print templates the application ships are added by a task that starts with the server; it must be over before the
+  // statements are counted, or its inserts are counted as the cost of the check.
+  await app.container.resolve(printServiceToken).seed();
 
   // Statements counted through the connection's query events.
   let statements = 0;

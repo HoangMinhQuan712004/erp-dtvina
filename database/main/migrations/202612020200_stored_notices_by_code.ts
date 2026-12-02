@@ -1,4 +1,5 @@
 import { defineMigration, type MigrationDefinition } from '@nocobase/db';
+import type { Knex } from 'knex';
 
 /**
  * Words the screen reads from the database in the person's own language (owner order, 2026-12-02).
@@ -30,7 +31,7 @@ interface Row {
 
 const migration: MigrationDefinition = defineMigration({
   name: '202612020200_stored_notices_by_code',
-  async up({ query }) {
+  async up({ query, connection }) {
     const queued = await query
       .selectFrom('submissionQueues')
       .select(['id', 'exception'])
@@ -59,6 +60,8 @@ const migration: MigrationDefinition = defineMigration({
           .where('id', '=', row.id)
           .execute();
     }
+    // An application without the in-app notification plugin has no inbox table and no messages to reword.
+    if (!(await hasInbox(connection))) return;
     const items = await query
       .selectFrom('notificationInAppItems')
       .select(['id', 'title', 'body'])
@@ -74,7 +77,7 @@ const migration: MigrationDefinition = defineMigration({
           .execute();
     }
   },
-  async down({ query }) {
+  async down({ query, connection }) {
     const queued = await query
       .selectFrom('submissionQueues')
       .select(['id', 'exception'])
@@ -94,6 +97,8 @@ const migration: MigrationDefinition = defineMigration({
         // Not JSON: left as it is.
       }
     }
+    // An application without the in-app notification plugin has no inbox table and no messages to reword.
+    if (!(await hasInbox(connection))) return;
     const items = await query
       .selectFrom('notificationInAppItems')
       .select(['id', 'title', 'body'])
@@ -110,6 +115,13 @@ const migration: MigrationDefinition = defineMigration({
     }
   },
 });
+
+async function hasInbox(connection: {
+  client<T>(): Promise<T>;
+}): Promise<boolean> {
+  const knex = await connection.client<Knex>();
+  return knex.schema.hasTable('notification_in_app_items');
+}
 
 /** The key of a type in the sentences that named it that way, and the Vietnamese name (or the reverse). */
 function swap(text: string, direction: 'forward' | 'back'): string {
