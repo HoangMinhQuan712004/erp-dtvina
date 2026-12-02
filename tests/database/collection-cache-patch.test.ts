@@ -377,3 +377,46 @@ test('a definition is frozen; getResolution still hands out a copy', async ({
   expect(Object.isFrozen(resolution)).toBe(false);
   expect(resolution?.collection).toEqual(definition);
 });
+
+test('getPhysical answers from the cached resolution, without inspecting the table again', async ({
+  connection,
+}) => {
+  await createProbe(connection);
+  await write(connection, { id: 'a', name: 'A' });
+  const fresh = await connection.collections.getPhysical('cacheProbe');
+  expect(fresh?.tableName).toBeTruthy();
+  const knex = await connection.client<{
+    on(event: 'query', listener: (query: { sql: string }) => void): void;
+    removeListener(event: 'query', listener: (query: { sql: string }) => void): void;
+  }>();
+  const seen: string[] = [];
+  const listener = (query: { sql: string }) => seen.push(query.sql);
+  knex.on('query', listener);
+  try {
+    // Inside a transaction, twice: neither call reads the catalog or the metadata document.
+    const inside = await connection.transaction(async (tx) => {
+      const first = await tx.collections.getPhysical('cacheProbe');
+      const second = await tx.collections.getPhysical('cacheProbe');
+      expect(second).not.toBe(first);
+      return first;
+    });
+    expect(inside).toEqual(fresh);
+    expect(
+      seen.filter((sql) => /information_schema|pg_catalog|pragma_|sqlite_schema|sqlite_master|__nocobase_collection_metadata\b/iu.test(sql)),
+    ).toEqual([]);
+  } finally {
+    knex.removeListener('query', listener);
+  }
+  // A copy: changing it changes nothing the next caller sees.
+  (fresh as { tableName: string }).tableName = 'changed';
+  expect((await connection.collections.getPhysical('cacheProbe'))?.tableName).not.toBe('changed');
+  // A column the builder adds shows in the next answer.
+  await connection.builder.alterCollection('cacheProbe', (c) => {
+    c.string('later', { length: 50 }).nullable();
+  });
+  const columns = (await connection.collections.getPhysical('cacheProbe')) as {
+    columns?: { name: string }[];
+  };
+  expect(JSON.stringify(columns)).toContain('later');
+  expect(await connection.collections.getPhysical('noSuchCollection')).toBeUndefined();
+});

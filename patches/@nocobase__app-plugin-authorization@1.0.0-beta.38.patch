@@ -1,0 +1,42 @@
+diff --git a/dist/server/database/collections.js b/dist/server/database/collections.js
+index c46969b80bd33f089d4c0f0ecbb64c6a6260e268..a3b87ada29ff2b48ad1c9c342bb592dd044d3fbe 100644
+--- a/dist/server/database/collections.js
++++ b/dist/server/database/collections.js
+@@ -32,10 +32,37 @@ export function collectionResolver(connection, database) {
+         });
+     };
+ }
++// PATCH (erp2): the description of a Collection depends on nothing but its definition, and `collections.get()` hands back
++// the same frozen object for as long as the registry keeps it, so the description is made once per definition (it was
++// rebuilt on every check, about a third of the time of GET /api/documents). A changed Collection is a new definition.
++const described = new WeakMap();
+ export async function describeCollection(connection, name) {
+     const definition = await connection.collections.get(name);
+     if (!definition)
+         return undefined;
++    if (Object.isFrozen(definition)) {
++        const known = described.get(definition);
++        if (known && known.name === name)
++            return known;
++        const made = freezeDescription(buildDescription(definition, name));
++        described.set(definition, made);
++        return made;
++    }
++    return buildDescription(definition, name);
++}
++function freezeDescription(value) {
++    const stack = [value];
++    while (stack.length) {
++        const item = stack.pop();
++        if (item && typeof item === 'object' && !Object.isFrozen(item)) {
++            Object.freeze(item);
++            for (const key of Object.keys(item))
++                stack.push(item[key]);
++        }
++    }
++    return value;
++}
++function buildDescription(definition, name) {
+     // A relation is governed by a Policy's `relations`, never by a field list.
+     const fields = (definition.fields ?? [])
+         .filter((field) => !relationTypes.has(field.type))

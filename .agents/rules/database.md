@@ -72,3 +72,11 @@ An application table may gain or lose a column while the application runs, but o
 
 - `@nocobase/db` patch also memoises `snakeCase` (`dist/src/naming/utils.js`, a Map of at most 50 000 names, emptied when full): the name conversion was a top CPU line of every query build. Same output.
 - `patches/@nocobase__authorization@1.0.0-beta.16.patch` (declared with the exact version in `pnpm-workspace.yaml`): `unsupported` and `composeComposite` read a resource's actions through `itemActionNames` and `peekAction` instead of cloning `items.get` (a structured clone of the grant table on each check). Marked `PATCH (erp2)`. On an `@nocobase/authorization` upgrade, re-make it the same way as the db patch above, or drop it if upstream no longer clones; run `tests/server/authorization-assignment-safety.test.ts` and `tests/server/permissions.test.ts`.
+- `@nocobase/db` patch (2026-12-02): `getPhysical()` answers from the cached resolution instead of inspecting the table on every
+  call (two statements on PostgreSQL; `lockRecords` did it for each catalog on every write). `load()` keeps the physical table in a
+  non-enumerable `physicalSnapshot` of the resolution (copied and frozen by `freezeResolution`, so `getResolution()` is unchanged);
+  a Collection that does not resolve falls back to the old inspection. Test: `tests/database/collection-cache-patch.test.ts`.
+- `patches/@nocobase__app-plugin-authorization@1.0.0-beta.38.patch`: `describeCollection` (per-check metadata of a Collection) is made once
+  per frozen definition (a `WeakMap`) and deep-frozen; it was the top line of `GET /api/documents`. A changed Collection is a new
+  definition, so nothing goes stale. On upgrade re-make it like the others, or drop it if upstream caches; run
+  `tests/server/documents-viewable.test.ts` and `tests/server/permissions.test.ts`.

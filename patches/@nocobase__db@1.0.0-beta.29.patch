@@ -1,5 +1,5 @@
 diff --git a/dist/src/collection/registry/registry.js b/dist/src/collection/registry/registry.js
-index 15d044bf95a01a159bc33ba2da3f8faa607a3d0e..62dce974a46c670d06f3dc1c84d236e824007535 100644
+index 15d044bf95a01a159bc33ba2da3f8faa607a3d0e..6c919874195693d82a482365c6e55d0ea7d86d79 100644
 --- a/dist/src/collection/registry/registry.js
 +++ b/dist/src/collection/registry/registry.js
 @@ -4,6 +4,9 @@ import { invalidateMetadataNamingSnapshot } from '../../metadata/internal/naming
@@ -34,7 +34,25 @@ index 15d044bf95a01a159bc33ba2da3f8faa607a3d0e..62dce974a46c670d06f3dc1c84d236e8
      }
      /** Resolve Query's relative table identifiers without treating them as logical names. */
      async getForQuery(name) {
-@@ -62,10 +71,17 @@ export class CollectionRegistry {
+@@ -46,6 +55,17 @@ export class CollectionRegistry {
+     }
+     async getPhysical(name) {
+         validateName(name);
++        // PATCH (erp2): answer from the cached resolution, which keeps the physical table it was built from. Upstream
++        // inspected the table (two statements on PostgreSQL) on every call, in a transaction too.
++        try {
++            const resolved = await this.getResolutionInternal(name);
++            const snapshot = resolved?.physicalSnapshot;
++            if (snapshot)
++                return structuredClone(snapshot);
++        }
++        catch {
++            // A Collection that does not resolve is inspected the upstream way below.
++        }
+         const index = await this.namingIndex();
+         const inspected = await this.inspectLogicalCollection(name, index);
+         return inspected ? structuredClone(inspected.physical) : undefined;
+@@ -62,10 +82,17 @@ export class CollectionRegistry {
          const loading = this.inFlight.get(name);
          if (loading)
              return loading;
@@ -53,7 +71,7 @@ index 15d044bf95a01a159bc33ba2da3f8faa607a3d0e..62dce974a46c670d06f3dc1c84d236e8
              }
              return result;
          });
-@@ -142,7 +158,8 @@ export class CollectionRegistry {
+@@ -142,7 +169,8 @@ export class CollectionRegistry {
                  context: index,
              });
              if (this.sameGeneration(identity.name, token)) {
@@ -63,7 +81,7 @@ index 15d044bf95a01a159bc33ba2da3f8faa607a3d0e..62dce974a46c670d06f3dc1c84d236e8
              }
              yield structuredClone(result.collection);
          }
-@@ -152,6 +169,7 @@ export class CollectionRegistry {
+@@ -152,6 +180,7 @@ export class CollectionRegistry {
          return this.get(name);
      }
      invalidate(input) {
@@ -71,7 +89,7 @@ index 15d044bf95a01a159bc33ba2da3f8faa607a3d0e..62dce974a46c670d06f3dc1c84d236e8
          if (typeof input === 'string') {
              this.bumpCollectionGeneration(input);
              this.cache.delete(input);
-@@ -171,6 +189,7 @@ export class CollectionRegistry {
+@@ -171,6 +200,7 @@ export class CollectionRegistry {
          this.invalidateAll();
      }
      invalidateAll() {
@@ -79,7 +97,24 @@ index 15d044bf95a01a159bc33ba2da3f8faa607a3d0e..62dce974a46c670d06f3dc1c84d236e8
          invalidateMetadataNamingSnapshot(this.options.metadataStore);
          this.generation += 1;
          this.collectionGenerations.clear();
-@@ -361,3 +380,5 @@ function logicalNameConflict(name, first, second) {
+@@ -234,12 +264,15 @@ export class CollectionRegistry {
+         const inspected = await this.inspectLogicalCollection(name, index);
+         if (!inspected)
+             return undefined;
+-        return this.resolver.resolve({
++        const resolved = this.resolver.resolve({
+             physical: inspected.physical,
+             metadata: inspected.stored?.document,
+             naming: this.options.naming,
+             context: index,
+         });
++        // PATCH (erp2): keep the physical table for getPhysical(); not enumerable, so clones and getResolution() are unchanged.
++        Object.defineProperty(resolved, 'physicalSnapshot', { value: inspected.physical, enumerable: false });
++        return resolved;
+     }
+     async inspectLogicalCollection(name, index) {
+         const identity = index.resolveLogicalCollection(name);
+@@ -361,3 +394,5 @@ function logicalNameConflict(name, first, second) {
          },
      ]);
  }
@@ -87,10 +122,10 @@ index 15d044bf95a01a159bc33ba2da3f8faa607a3d0e..62dce974a46c670d06f3dc1c84d236e8
 +installSharedResolutions(CollectionRegistry);
 diff --git a/dist/src/collection/registry/shared-resolutions.js b/dist/src/collection/registry/shared-resolutions.js
 new file mode 100644
-index 0000000000000000000000000000000000000000..afde559e82c912ce1b255959351ea2d5466e3fa1
+index 0000000000000000000000000000000000000000..e01052487eb2954ab91bead323fdef695cc1c2c7
 --- /dev/null
 +++ b/dist/src/collection/registry/shared-resolutions.js
-@@ -0,0 +1,228 @@
+@@ -0,0 +1,235 @@
 +/*
 + * PATCH (erp2, patches/@nocobase__db@1.0.0-beta.29.patch; see .agents/rules/database.md). A file the patch adds: all
 + * of its logic lives here, so the hunks on upstream files are only the hooks that call it.
@@ -107,7 +142,7 @@ index 0000000000000000000000000000000000000000..afde559e82c912ce1b255959351ea2d5
 + * everything shared. A savepoint reads what its enclosing transactions resolved, and on RELEASE hands its own loads to
 + * the enclosing transaction, which publishes them with its own. Resolutions are cloned once when loaded and deep-frozen,
 + * so `get()` returns the cached definition instead of a structured clone per call (no caller mutates it; a mutation
-+ * now throws instead of silently changing a private copy). `getResolution()`, `getPhysical()` and `scan()` still clone.
++ * now throws instead of silently changing a private copy). `getResolution()`, `getPhysical()` and `scan()` still clone (`getPhysical()` now answers from the cached resolution's physicalSnapshot).
 + * Upstream should own this: share the root registry's cache with transaction registries, keyed by the metadata
 + * version, and drop this patch.
 + *
@@ -124,7 +159,14 @@ index 0000000000000000000000000000000000000000..afde559e82c912ce1b255959351ea2d5
 +/** A private, deep-frozen copy of a resolution, made once when it is loaded. */
 +export function freezeResolution(result) {
 +    const copy = structuredClone(result);
++    // PATCH (erp2): the physical table a resolution was built from travels with it (not enumerable), for getPhysical().
++    const physical = result?.physicalSnapshot;
 +    const stack = [copy];
++    if (physical) {
++        const own = structuredClone(physical);
++        Object.defineProperty(copy, 'physicalSnapshot', { value: own, enumerable: false });
++        stack.push(own);
++    }
 +    while (stack.length) {
 +        const value = stack.pop();
 +        if (value && typeof value === 'object' && !Object.isFrozen(value)) {
