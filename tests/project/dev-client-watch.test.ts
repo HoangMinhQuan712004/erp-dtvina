@@ -49,7 +49,13 @@ describe('development client file watching', () => {
       await mkdir(path.dirname(file), { recursive: true });
       await writeFile(file, 'export const value = 1;\n');
     }
-    for (const file of ['vite.config.ts', 'package.json']) {
+    // vite.config.ts aliases the dev JSX runtime to client/lib/dev-fast-jsx-runtime.js, so the fixture needs that file too.
+    for (const file of [
+      'vite.config.ts',
+      'package.json',
+      'client/lib/dev-fast-jsx-runtime.js',
+    ]) {
+      await mkdir(path.dirname(path.join(root, file)), { recursive: true });
       await copyFile(path.join(appRoot, file), path.join(root, file));
     }
     await symlink(

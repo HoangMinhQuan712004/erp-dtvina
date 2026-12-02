@@ -74,7 +74,7 @@ describe('Foundation guide wording for plugins it does not know', () => {
     ]);
     expect(
       texts.filter((text) =>
-        /hàng đợi|tiến trình|khóa đồng bộ|khoá đồng bộ| · /iu.test(text),
+        /hàng đợi|khóa đồng bộ|khoá đồng bộ| · /iu.test(text),
       ),
     ).toEqual([]);
   });

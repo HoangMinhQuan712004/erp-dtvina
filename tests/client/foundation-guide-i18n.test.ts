@@ -109,11 +109,9 @@ const VIETNAMESE_JARGON = [
   'điểm cuối',
   'hàng đợi',
   'vòng đời',
-  'cơ sở tri thức',
   'bên cung cấp',
   'nhà cung cấp',
   'dịch vụ mô hình',
-  'không gian tên',
   'dữ liệu khởi tạo',
   'mã thông báo',
 ];
@@ -151,6 +149,7 @@ describe('Foundation guide Vietnamese wording', () => {
 
   it('keeps technical terms such as agent, prompt and collection in English', () => {
     // Owner rule (2026-11-20): jargon stays English. These are the Vietnamese renderings it replaced.
+    // Namespace and knowledge base left the kept list on 2026-12-02 (.agents/rules/i18n-vi.md): Vietnamese is right for them now.
     const translated = [
       ...entries.map(([, vietnamese]) => vietnamese),
       ...Object.values(flatten(pluginOverrides)),

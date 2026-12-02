@@ -1,4 +1,4 @@
-import { beforeEach } from 'vitest';
+import { beforeEach, vi } from 'vitest';
 
 const RUNTIME_CONFIG_ELEMENT_ID = 'nocobase-runtime-config';
 
@@ -23,3 +23,10 @@ function renderClientConfig(): void {
 // URLs at the top level.
 renderClientConfig();
 beforeEach(renderClientConfig);
+
+/**
+ * Many client tests boot a real application (database install with every migration), which takes 30-40 s on a busy
+ * machine, longer than the shared 30 s limit of `@nocobase/dev-config`; server tests already use 280 s for the same reason.
+ * A project-level value beats the command line, so it is set here, not with `--hookTimeout`.
+ */
+vi.setConfig({ hookTimeout: 280_000, testTimeout: 280_000 });
