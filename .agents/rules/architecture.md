@@ -341,6 +341,20 @@ The process that writes clears its own entry at once. Permissions are never cach
   does with knex query events); for a list, check the plan with `EXPLAIN (ANALYZE, BUFFERS)` on PostgreSQL at the data
   size of tier 1 (100 000 documents); write down p95 and the query count. **Target**: the k6 harness of perf-database.md
   section 9 for end-to-end numbers.
+- **Smoothness budget (Now, owner 2026-12-01: "the smoothest experience possible")**: a click or a key answers in under
+  100 ms on screen; server time of an interactive read p95 under 300 ms; a write p95 under 500 ms; a page load makes
+  no request that waits for another it could run beside. Jank patterns and how to avoid them: a statement per row
+  (batch with `in`), a read per request that changes rarely (cache it per section 7, stamped), a connection held while
+  other work waits (never take a second connection inside a read; bound fan-out as global search does), structured
+  clone or deep copy of shared objects on the hot path (the authorization patch avoids it), a cold program start per
+  request (the print warm converter keeps LibreOffice running; set `PRINT_WARM_CONVERTER=0` to turn it off), an index
+  that leads with the wrong column (check `EXPLAIN` on PostgreSQL).
+- **Re-measuring**: start the server with `PERF_SQL_TRACE=1`; every response then carries `x-sql-count`, `x-sql-ms`,
+  `x-sql-slowest-ms` and `x-sql-slowest` (server/telemetry/sql-trace.ts; off otherwise). `scripts/perf/measure-api.mjs`
+  walks about 55 endpoints (p50, p95, SQL count), `measure-writes.mjs` the create/save/submit/cancel/delete of an
+  invoice, `log-stats.mjs` summarises the request log, `cpu-profile-top.mjs` reads a `node --cpu-prof` file,
+  `import-dev-data.mjs` and `seed-scale.mjs` build a scratch PostgreSQL at tier-1 volume (never run them on dev data).
+  Record free RAM and load beside every number; results are in [perf-server.md](../../docs/design/perf-server.md).
 - **Heavy commands (Now)**: every vitest, tsc, broad eslint, Playwright or performance run goes under
   `flock /tmp/erp2-heavy.lock`, one at a time, vitest `--maxWorkers=1` ([workspace.md](workspace.md)). Scope checks to
   the affected files ([testing](../skills/nocobase-app-development/references/testing.md)).
@@ -352,8 +366,8 @@ Do not copy these patterns; each has a Target or is reported here for the coordi
 - Sessions, verification values and Better Auth's rate counter live in per-process memory; every process uses snowflake
   worker 0 (the worker id has 5 bits, 0 to 31) (#2, D1, D3).
 - One default pool of 10 serves everything (#3, D6); Excel runs one task at a time per process (#4, B3).
-- Global search runs every type at once with `Promise.all` (`server/documents/global-search.ts:170`), its 500 ms
-  clock starting before a connection is taken (#5, B4).
+- Global search is bounded now (B4: `GLOBAL_SEARCH_PARALLEL`, default 3, clock from the connection, 1.2 s total on
+  PostgreSQL); on SQLite it stays sequential. At about 80 types it still costs 0.8 to 0.9 s and about 500 statements.
 - The user directory holds the whole user table in each process's memory (#8); its stamp is a counter row raised by
   triggers on PostgreSQL and SQLite (`erpCacheStamps`), but another dialect still runs the full-table aggregate.
 - Export reads every matching id into one array (`server/documents/service.ts:986`) (#9, Target 5).
