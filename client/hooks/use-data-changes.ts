@@ -23,6 +23,12 @@ export interface DataChange {
 
 type Listener = (change: DataChange) => void;
 const listeners = new Set<Listener>();
+let epoch = 0;
+
+/** Counts the announced writes: a read started before one must not be joined by a read that starts after it. */
+export function dataChangeEpoch(): number {
+  return epoch;
+}
 
 export function scopesOverlap(a: DataScope, b: DataScope): boolean {
   const left = a.split('/').filter(Boolean);
@@ -40,6 +46,7 @@ export function scopesOverlap(a: DataScope, b: DataScope): boolean {
  * before the request settles. Unmounted views read fresh data when they mount.
  */
 export function announceDataChange(change: DataChange): void {
+  epoch += 1;
   for (const listener of [...listeners]) listener(change);
 }
 

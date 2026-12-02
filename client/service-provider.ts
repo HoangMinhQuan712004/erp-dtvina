@@ -12,6 +12,43 @@ import {
 } from './lib/error-reporter.js';
 import { createToaster } from './lib/toaster.js';
 
+type ApiRequest = (options: never) => Promise<unknown>;
+
+// Application change (perf-client3, docs/design/perf-client.md): app-plugin-users' locale provider writes
+// `PUT i18n/locale` twice on every page load (its effect runs once when the identity is known and again when the
+// language settles), with the same language in the same session; the server only stores the language in the
+// session, so the second write is a pure repeat. `request-order.mjs` shows both answered 200 within 200 ms of each
+// other. Rather than patch the plugin, the api client answers a repeat of the last successful write with that
+// write's response. The memory is dropped by any non-GET request under `auth/` (sign in, out, up: another session)
+// and by a different language, so a changed language or a new session is always written.
+export function skipRepeatedLocaleWrite(api: { request: unknown }): void {
+  const original = api.request as ApiRequest;
+  let last: { locale: string; response: Promise<unknown> } | undefined;
+  api.request = (options: {
+    path?: string;
+    method?: string;
+    json?: { locale?: unknown };
+  }): Promise<unknown> => {
+    const method = (options.method ?? 'GET').toUpperCase();
+    const path = options.path ?? '';
+    if (method !== 'GET' && /^\/?auth(\/|$)/.test(path)) last = undefined;
+    if (method === 'PUT' && /^\/?i18n\/locale$/.test(path)) {
+      const locale = options.json?.locale;
+      if (typeof locale !== 'string') return original(options as never);
+      if (last?.locale === locale) return last.response;
+      const response = original(options as never);
+      const mine = { locale, response };
+      last = mine;
+      // A failed write is not remembered: the next one asks again.
+      response.catch(() => {
+        if (last === mine) last = undefined;
+      });
+      return response;
+    }
+    return original(options as never);
+  };
+}
+
 export class DefaultClientServiceProvider extends ServiceProvider<ClientApplication> {
   public readonly name: string = 'erp2/client';
   private previousDocumentTitle: string | undefined;
@@ -32,6 +69,7 @@ export class DefaultClientServiceProvider extends ServiceProvider<ClientApplicat
     document.title = title;
     // Application change (docs/design/logging.md): browser errors reach the technical log with the page and version.
     const api = this.app.container.resolve(apiClientToken);
+    skipRepeatedLocaleWrite(api);
     const appVersion = this.app.config.public.get('app.version', '');
     this.errorReporter = installErrorReporter({
       appVersion: appVersion || undefined,

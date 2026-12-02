@@ -2,6 +2,7 @@ import { ApiClientError, useApiClient } from '@nocobase/app-client';
 import { replaceEqualDeep } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  dataChangeEpoch,
   useDataChange,
   type DataChange,
   type DataScope,
@@ -45,6 +46,67 @@ export function buildListPath(
   return search ? `${path}?${search}` : path;
 }
 
+/**
+ * First reads of the same path that start together share one request (perf-client.md section 11: three components of
+ * "Cài đặt kế toán" each asked for the roles, three identical requests in 50 ms). Only a read that starts while an
+ * identical one started at most `JOIN_WINDOW_MS` ago and no write was announced since: a read that follows a write (a
+ * reload) always asks the server again, so nothing older than the write is ever shown. The request is cancelled only when
+ * every view that joined it has left.
+ */
+const JOIN_WINDOW_MS = 100;
+interface SharedRead {
+  readonly promise: Promise<unknown>;
+  readonly controller: AbortController;
+  readonly epoch: number;
+  readonly startedAt: number;
+  users: number;
+}
+const shared = new WeakMap<object, Map<string, SharedRead>>();
+
+function startRead<T>(
+  api: ReturnType<typeof useApiClient>,
+  path: string,
+  join: boolean,
+  signal: AbortSignal,
+): Promise<T> {
+  if (!join) return api.request<T>({ path, signal });
+  let reads = shared.get(api);
+  if (!reads) shared.set(api, (reads = new Map<string, SharedRead>()));
+  let read = reads.get(path);
+  const now = Date.now();
+  if (
+    !read ||
+    read.epoch !== dataChangeEpoch() ||
+    now - read.startedAt > JOIN_WINDOW_MS
+  ) {
+    const controller = new AbortController();
+    const made: SharedRead = {
+      promise: api.request<T>({ path, signal: controller.signal }),
+      controller,
+      epoch: dataChangeEpoch(),
+      startedAt: now,
+      users: 0,
+    };
+    reads.set(path, made);
+    void made.promise
+      .finally(() => {
+        if (reads.get(path) === made) reads.delete(path);
+      })
+      .catch(() => undefined);
+    read = made;
+  }
+  const mine = read;
+  mine.users += 1;
+  signal.addEventListener('abort', () => {
+    mine.users -= 1;
+    if (mine.users > 0) return;
+    // Nobody waits for it any more: it is cancelled and no later read joins it.
+    if (reads.get(path) === mine) reads.delete(path);
+    mine.controller.abort();
+  });
+  return mine.promise as Promise<T>;
+}
+
 /** What a view reading a record shows once a confirmed write removed it. */
 function removedError(path: string): ApiClientError {
   return new ApiClientError('The record no longer exists.', {
@@ -85,7 +147,7 @@ export function useListData<T>(
     const request = new AbortController();
     controllerRef.current = request;
     const ticket = generationRef.current;
-    void api.request<T>({ path, signal: request.signal }).then(
+    void startRead<T>(api, path, revision === 0, request.signal).then(
       (data) => {
         if (!request.signal.aborted && ticket === generationRef.current)
           // perf-client.md C2: parts equal to what is shown keep their references (structural sharing, as React
@@ -117,7 +179,7 @@ export function useListData<T>(
       },
     );
     return () => request.abort();
-  }, [api, path, key, active]);
+  }, [api, path, key, active, revision]);
   const invalidate = useCallback(() => {
     // Invalidate synchronously, before React commits the next request effect.
     generationRef.current += 1;
