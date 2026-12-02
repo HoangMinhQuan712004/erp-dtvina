@@ -751,6 +751,33 @@ Hover trên bản build ở 100 dòng và ở 1024, 768, 390, chế độ tối;
 ngăn ở CPU x4; báo cáo mở rộng cây tài khoản; hộp thoại Duyệt/Huỷ/In theo mẫu; bật tắt chế độ tối, đổi ngôn ngữ; form hoá
 đơn (ô số lượng: `locator.click` hết giờ vì ô bị che, cần chỉnh script); `server.warmup` cho dev.
 
+## 11. Phiên "perf-client3" (2026-12-02): Nhật ký, thêm dòng, yêu cầu thừa
+
+Đo trên bản build (cùng máy, cùng dữ liệu, `scripts/perf/audit-interactions.mjs` và `measure-interactions.mjs`), 100 dòng, rộng 1440. "Trước" là bản build ngay trước phiên, "sau" là bản build có 4 commit dưới đây. Lưu ý: trước đó ghi "module thư viện của dev là no-cache" là SAI; đã kiểm, chúng là `immutable`, nên không làm plugin Vite nào.
+
+| Thao tác (build) | CPU ×1 trước | CPU ×1 sau | CPU ×4 trước | CPU ×4 sau |
+| --- | --- | --- | --- | --- |
+| Nhật ký: cuộn trang xuống (khung >50 ms) | 8 khung, block 1376 ms | 0 khung, block 0 | 9 khung, block 7907 ms | 9 khung, block 2449 ms |
+| Nhật ký: cuộn bảng ngang (block) | 419 ms | 148 ms | 1817 ms | 989 ms |
+| Nhật ký: mở ngăn dòng (block) | 847 ms | 292 ms | 1238 ms | 1389 ms |
+| Nhật ký: đóng ngăn (block) | 801 ms | 298 ms | 2974 ms | 2828 ms |
+| Nhật ký: mở Lọc (sự kiện) | 272 ms | 144 ms | 936 ms | 792 ms |
+| Nhật ký: đổi cỡ trang (block) | 1933 ms | 1319 ms | 5085 ms | 7191 ms |
+| Phiếu bút toán: thêm dòng khi có 20 dòng (long task) | 129-134 ms | 63-77 ms | | 265-323 ms |
+| Phiếu bút toán: thêm dòng khi có 100 dòng | 274-310 ms | 132-146 ms | | 603-732 ms |
+
+Số ×4 ở các dòng ngăn/đổi cỡ trang dao động theo tải máy (máy 8 GB dùng chung), không nên đọc từng chữ số.
+
+Nguyên nhân và cách sửa (mỗi cái một commit):
+1. 758c3cbf: `useStickyHead` đặt `--data-table-head-shift` trên container mỗi khung cuộn; biến CSS được kế thừa nên mọi ô (~2400 phần tử) tính lại style mỗi khung. Giờ đặt trên `thead`. Avatar của shadcn vẽ viền bằng `mix-blend-mode: darken` nên mỗi avatar thành một nhóm paint riêng; `styles.css` ghi đè `normal`. Bỏ `[&:has([role=checkbox])]:pr-0` khỏi `ui/table.tsx` (được thử trên từng ô ở mỗi thay đổi), cột chọn lấy padding từ rule trong `styles.css`.
+2. ff7d5334: `DocLines` có `cellDeps` và `rowDep`, mỗi dòng là một `RowSlot` memo; phiếu bút toán và hoá đơn mua/bán dùng. Dòng bị bỏ qua giữ closure cũ nên host phải ghi qua bản nháp mới nhất (`useLatest`, `engine.latest`). `engine.change` ổn định, `applyComputed` trả nguyên `row` khi không đổi, `useDimensions` trả mảng ổn định. Test đếm số lần vẽ ô.
+3. 4b8a1919: `useListData` dùng chung lần đọc đầu đang bay (cửa sổ 100 ms, tính theo `announceDataChange`); `PUT /i18n/locale` chỉ một lần mỗi phiên (`skipRepeatedLocaleWrite`). `permissions/roles` ở `/settings/accounting/settings`: 3 yêu cầu còn 2 (hai yêu cầu còn lại bắt đầu cách nhau 160 ms nên không gộp).
+4. 50ef60c6: effect `rowsSeen` của `DataTable` chỉ chạy khi hàng, độ rộng, cột đổi. Số lần đo cột (hai pass chính) không đổi: sổ cái 3, tuổi nợ 4, bút toán 2. Chưa giảm được mà vẫn giữ nguyên độ rộng cột.
+
+Phát hiện chưa sửa: 15 rule `:has` của app trong `styles.css` (`body:has(thanh lưu)`, hộp thoại, toast, alert, sidebar, hàng chọn) làm các thao tác mở ngăn, mở Lọc, chọn trường lọc, đổi cỡ trang chậm gấp đôi trên dev (bỏ HẾT mới có tác dụng; bỏ một phần hay một cặp thì không). Sửa cần đặt dấu từ JS và viết lại các rule đó, kiểm lại hình ảnh; chờ chủ dự án quyết.
+
+Còn trên 100 ms ở ×1 (build): mở ngăn dòng, mở Lọc, chọn trường lọc, đổi cỡ trang, chọn tất cả/bỏ chọn (~270 ms; không phải do `:has` hay `selected`), thêm dòng khi 100 dòng (~140 ms), hộp thoại Duyệt/Huỷ/menu Thao tác khác (136-256 ms), đổi ngôn ngữ (320-470 ms, tổng 1 giây). Chưa đo được: hộp thoại "In theo mẫu", mở/đóng cây tài khoản (selector chưa khớp), ô số lượng hoá đơn (nút "thêm dòng" của kịch bản hoá đơn không tìm thấy).
+
 ## Nguồn
 
 - [react.dev: memo](https://react.dev/reference/react/memo)
