@@ -36,6 +36,13 @@ import { FilterChip } from './filter-bar.js';
 /** Names already read, so a chip shows its record's name at once after it is picked or the page is reopened. */
 const known = new Map<string, CatalogOption>();
 
+/**
+ * Lookups on their way, by source and ids: a ledger of 100 lines whose rows share one project asked for it once per row
+ * (4 requests in the same 50 ms on the general ledger); the rows now share one request, and a row that goes away does not
+ * cancel what another still waits for.
+ */
+const lookups = new Map<string, Promise<readonly CatalogOption[]>>();
+
 /** The records `ids` name, looked up from the options endpoint when a chip has no name yet. */
 // eslint-disable-next-line react-refresh/only-export-components -- a hook shared with the cells that show a chosen record's name
 export function useOptionNames(
@@ -48,21 +55,31 @@ export function useOptionNames(
   const missingKey = missing.join(',');
   useEffect(() => {
     if (!missingKey) return;
-    const controller = new AbortController();
-    void api
-      .request<{ data: CatalogOption[] }>({
-        path: source,
-        query: { ids: missingKey },
-        signal: controller.signal,
-      })
-      .then(
-        ({ data }) => {
+    let live = true;
+    const key = `${source}?${missingKey}`;
+    let lookup = lookups.get(key);
+    if (!lookup) {
+      lookup = api
+        .request<{ data: CatalogOption[] }>({
+          path: source,
+          query: { ids: missingKey },
+        })
+        .then(({ data }) => {
           for (const option of data) known.set(`${source}|${option.id}`, option);
-          bump();
-        },
-        () => undefined,
-      );
-    return () => controller.abort();
+          return data;
+        })
+        .finally(() => lookups.delete(key));
+      lookups.set(key, lookup);
+    }
+    lookup.then(
+      () => {
+        if (live) bump();
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
   }, [api, source, missingKey]);
   return new Map(
     ids.flatMap((id) => {
