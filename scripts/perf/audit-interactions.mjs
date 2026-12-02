@@ -46,6 +46,7 @@ try {
   // ONLY=<part of a label>[,<part>]: runs just those steps (the ones that need an open drawer or a typed search fail alone).
   const only = process.env.ONLY ? process.env.ONLY.split(',') : undefined;
   const op = async (label, fn, settleMs = 700) => {
+    settleMs = Math.max(settleMs, Number(process.env.SETTLE ?? 0)); // SETTLE=<ms>: wait at least this long after each step, so work that lands late is counted in its own step
     if (only && !only.some((part) => label.includes(part))) return;
     await page.evaluate(() => { window.__ev = []; window.__long = []; window.__frames = []; });
     const tracing = process.env.TRACE && label.includes(process.env.TRACE);
@@ -108,6 +109,12 @@ try {
           why.set(key, (why.get(key) ?? 0) + 1);
         }
         for (const [key, count] of [...why].sort((a, b) => b[1] - a[1]).slice(0, 14)) console.log(`      ${count}x ${key.slice(0, 190)}`);
+      }
+      if (process.env.TOPN) {
+        // TOPN=1: the trace events with the longest total time (nested ones count again inside their parents).
+        const names = new Map();
+        for (const e of events) if (e.ph === 'X' && e.dur) names.set(e.name, (names.get(e.name) ?? 0) + e.dur / 1000);
+        for (const [name, ms] of [...names].sort((x, y) => y[1] - x[1]).slice(0, 14)) console.log(`      ${Math.round(ms)} ms  ${name}`);
       }
       console.log(`   trace ${label}: ${Object.entries(sum).map(([k, v]) => `${k} ${Math.round(v)} ms`).join(', ')}, ${counts.recalcs} style recalcs, ${counts.elements} elements restyled`);
     }

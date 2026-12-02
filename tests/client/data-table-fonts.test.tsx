@@ -48,6 +48,42 @@ describe('useFontEpoch', () => {
     expect(result.current).toBeGreaterThan(first);
   });
 
+  // perf-client4b: a table mounted after the fonts are done used to measure its columns a second time for nothing, when
+  // `ready` resolved a microtask later (the ledger measured 3 times on load, one of them this).
+  it('does not go up for a table mounted after the fonts are done', async () => {
+    const fonts = Object.assign(new EventTarget(), {
+      ready: Promise.resolve(),
+      status: 'loaded',
+    });
+    Object.defineProperty(document, 'fonts', {
+      value: fonts,
+      configurable: true,
+    });
+    const { result } = renderHook(() => useFontEpoch());
+    const first = result.current;
+    await act(async () => {
+      await fonts.ready;
+    });
+    expect(result.current).toBe(first);
+  });
+
+  it('still goes up when `ready` settles for a table mounted while a font loads', async () => {
+    const fonts = Object.assign(new EventTarget(), {
+      ready: Promise.resolve(),
+      status: 'loading',
+    });
+    Object.defineProperty(document, 'fonts', {
+      value: fonts,
+      configurable: true,
+    });
+    const { result } = renderHook(() => useFontEpoch());
+    const first = result.current;
+    await act(async () => {
+      await fonts.ready;
+    });
+    expect(result.current).toBeGreaterThan(first);
+  });
+
   it('stays still where the document has no font set', () => {
     Object.defineProperty(document, 'fonts', {
       value: undefined,

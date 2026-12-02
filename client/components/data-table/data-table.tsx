@@ -1494,6 +1494,7 @@ export function DataTable<TData, TValue = unknown>({
   // cut, the columns are measured again on the rows now drawn (naturals only rise, the text columns give way first).
   const rowsSeen = useRef<string | null>(null);
   const rowsRetries = useRef(0);
+  const rowsCutWidths = useRef<string | null>(null);
   useLayoutEffect(() => {
     const body = bodyRef.current;
     if (!fixedLayout || !body || selecting || cards) return;
@@ -1501,6 +1502,7 @@ export function DataTable<TData, TValue = unknown>({
     if (rowsSeen.current !== signature) {
       rowsSeen.current = signature;
       rowsRetries.current = 0;
+      rowsCutWidths.current = null;
     }
     if (rowsRetries.current >= 3) return;
     const cut = [...body.querySelectorAll<HTMLElement>('td[data-column]')].some(
@@ -1515,6 +1517,13 @@ export function DataTable<TData, TValue = unknown>({
       },
     );
     if (cut) {
+      // perf-client4b: a measure that ends in the same widths as the one that found the cut (a column with no room to
+      // widen: Nhật ký, the ledger) gives the same widths again, so it is not repeated; each repeat was a full layout of
+      // the table (Nhật ký measured 3 times per page change, 5 on load). The widths are what they were: a repeat that
+      // changes nothing is the only kind this skips.
+      const sizes = JSON.stringify(measured?.widths ?? {});
+      if (rowsCutWidths.current === sizes) return;
+      rowsCutWidths.current = sizes;
       rowsRetries.current += 1;
       setStaleRows((count) => count + 1);
     }

@@ -62,7 +62,14 @@ export function useFontEpoch(): number {
   // `loadingdone` is missed when the font finishes (a cached file does, within a frame) before this hook has subscribed,
   // which left a table measured in the fallback font for good (owner, 2026-11-28). The `ready` promise settles whenever
   // the fonts are done, however early, so each table measures once more after it.
-  const [settled, setSettled] = useState(0);
+  // perf-client4b: a table mounted after the fonts are done started at 0 and measured a second time for nothing when `ready`
+  // resolved a microtask later (sổ cái 3 passes, one of them this). It starts at 1 then; a font still loading keeps 0, and
+  // `loadingdone` / `ready` bump it as before.
+  const [settled, setSettled] = useState(() =>
+    typeof document !== 'undefined' && document.fonts?.status === 'loaded'
+      ? 1
+      : 0,
+  );
   useEffect(() => {
     let live = true;
     void document.fonts?.ready?.then(() => {
