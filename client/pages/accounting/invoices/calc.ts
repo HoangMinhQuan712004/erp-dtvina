@@ -315,7 +315,13 @@ export function applyComputed(
       item.conversionFactor ? item.rate / item.conversionFactor : item.rate,
     );
     next.itemTaxRate = JSON.stringify(item.itemTaxRate);
-    return { ...row, values: next };
+    // A row whose figures came out as they stood is returned as it is: the line table draws a row again only when its
+    // object changed (`DocLines` `cellDeps`), so a new object for every row on every change would redraw them all.
+    const before = row.values;
+    const same =
+      Object.keys(next).length === Object.keys(before).length &&
+      Object.keys(next).every((name) => next[name] === before[name]);
+    return same ? row : { ...row, values: next };
   });
 
   const taxRows = filled(draft.lines.taxes);

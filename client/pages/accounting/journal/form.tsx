@@ -49,6 +49,7 @@ import { Button } from '#components/ui/button';
 import { DocCurrencyProvider } from '#hooks/doc-currency';
 import { COMPANY_CURRENCY } from '#hooks/use-currencies';
 import { useRateLocked } from '#hooks/use-rate-lock';
+import { useLatest } from '#hooks/use-latest';
 import { useListData } from '#hooks/use-list-data';
 import { NumberCell } from '../invoices/number-cell.js';
 
@@ -184,6 +185,9 @@ export function JournalFields({
   useEffect(() => {
     latestRef.current = draft;
   });
+  // A row that was not drawn again (`cellDeps` below) answers a click with the handlers of an older render: they read the
+  // draft the last change made, whatever the render they were made in.
+  const draftNow = useLatest(draft);
   // The row whose party cell opens by itself once the account has told what it is for.
   const [partyRow, setPartyRow] = useState<string | null>(null);
 
@@ -214,7 +218,7 @@ export function JournalFields({
   /** What a change of the type of entry does to the rest: the opening flag, and the company's account on a bank entry. */
   const commit = (next: CatalogDraft): void => {
     if (!onChange) return;
-    const before = draft.values.voucherType;
+    const before = draftNow().values.voucherType;
     const now = next.values.voucherType;
     if (now === before) return onChange(next);
     const nextValues: Record<string, string> = { ...next.values };
@@ -246,15 +250,18 @@ export function JournalFields({
   };
 
   const set = (name: string, value: string): void =>
-    commit({ ...draft, values: { ...draft.values, [name]: value } });
-  const setRows = (next: readonly LineDraft[], from = draft): void =>
+    commit({
+      ...draftNow(),
+      values: { ...draftNow().values, [name]: value },
+    });
+  const setRows = (next: readonly LineDraft[], from = draftNow()): void =>
     commit({ ...from, lines: { ...from.lines, accounts: next } });
   const patchRow = (
     key: string,
     change: (
       values: Readonly<Record<string, string>>,
     ) => Record<string, string>,
-    from = draft,
+    from = draftNow(),
   ): void =>
     setRows(
       (from.lines.accounts ?? []).map((row) =>
@@ -606,7 +613,9 @@ export function JournalFields({
     return id ? (refs?.account?.[id]?.number ?? '') : '';
   };
   // The answer of a journal names its accounts but not its parties: a party of a saved line is read by its own record, once.
-  const [partyNames, setPartyNames] = useState<Readonly<Record<string, string>>>({});
+  const [partyNames, setPartyNames] = useState<
+    Readonly<Record<string, string>>
+  >({});
   const wanted = useMemo(
     () =>
       editing
@@ -616,7 +625,9 @@ export function JournalFields({
               rows.flatMap((row) => {
                 const type = row.values.partyType;
                 const id = row.values.party;
-                return type && id && !refs?.[type]?.[id]?.name ? [`${type}:${id}`] : [];
+                return type && id && !refs?.[type]?.[id]?.name
+                  ? [`${type}:${id}`]
+                  : [];
               }),
             ),
           ],
@@ -633,12 +644,15 @@ export function JournalFields({
           .request<{ data: { name?: unknown } }>({
             path: `documents/${type}/records/${encodeURIComponent(id)}`,
           })
-          .then((got) => (typeof got.data.name === 'string' ? got.data.name : ''))
+          .then((got) =>
+            typeof got.data.name === 'string' ? got.data.name : '',
+          )
           .catch(() => '');
         return [key, name] as const;
       }),
     ).then((found) => {
-      if (live) setPartyNames((now) => ({ ...now, ...Object.fromEntries(found) }));
+      if (live)
+        setPartyNames((now) => ({ ...now, ...Object.fromEntries(found) }));
     });
     return () => {
       live = false;
@@ -1290,6 +1304,22 @@ export function JournalFields({
             renderCell(row, column, index, shape)
           }
           renderExpansion={(row, index) => expansion(row, index)}
+          // Everything the cells and the strip read besides the row, so adding a line, or typing in the head, does not
+          // redraw the old rows. JOURNAL_LINE_RULES has no `parent` condition, so the head's values are not among them.
+          cellDeps={[
+            t,
+            language,
+            lineFields,
+            refs,
+            partyNames,
+            dimensions,
+            dimensionsOn,
+            rateLocked,
+            rateMissing,
+            allow,
+            idPrefix,
+            editing,
+          ]}
           addLabel={editing ? t('accountingJournal.addLine') : undefined}
           onAdd={editing ? () => addRow(startOf(rows)) : undefined}
           onRemove={

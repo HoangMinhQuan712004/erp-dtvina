@@ -331,6 +331,7 @@ export function InvoiceForm({
     idPrefix,
     parent,
     autoFocus,
+    latest: engine.latest,
   });
   useDimensionDefaults({
     isNew: !recordId,
@@ -392,6 +393,26 @@ export function InvoiceForm({
     }
     return result;
   }, [problems, itemRows]);
+  // Every problem of an item row (not only the first one `rowErrors` shows): a cell that turns red or clean is a change of the
+  // row, and the row's last place matters to its quantity box (Tab in the last row adds a line).
+  const itemProblems = useMemo(() => {
+    const result: Record<number, string> = {};
+    for (const [path, text] of Object.entries(problems)) {
+      const line = /^lines\.items\.(\d+)\.(\w+)$/u.exec(path);
+      if (line)
+        result[Number(line[1])] =
+          `${result[Number(line[1])] ?? ''}${line[2]}:${text}\u0001`;
+    }
+    return result;
+  }, [problems]);
+  const rowDep = (_row: unknown, index: number): string =>
+    `${index === itemRows.length - 1}|${itemProblems[index] ?? ''}`;
+  // The assets the lines hold, empty ones left out, so adding an empty line does not change it (a join over every line gave a
+  // new text for each added line, and every old line drew again).
+  const assetsHeld = itemRows
+    .map((row) => row.values.asset ?? '')
+    .filter(Boolean)
+    .join('\u0001');
 
   const failed = (names: readonly string[]): boolean =>
     names.some((name) => Boolean(problems[name]));
@@ -442,41 +463,45 @@ export function InvoiceForm({
       lines: { ...draft.lines, items: [...itemRows, row] },
     });
   };
-  const itemColumns: DocLineColumn[] = [
-    {
-      key: 'item',
-      header: t('accountingInvoice.doc.columns.item'),
-      role: 'name',
-      width: 'minmax(9rem,1fr)',
-    },
-    {
-      key: 'qty',
-      header: t('accountingInvoice.doc.columns.qty'),
-      // `rate`, not `quantity`: a card gives the quantity 5.5rem, too little for the number and its unit side by side.
-      role: 'rate',
-      // The quantity and its unit share the cell: a unit box of 4.25rem and a number of five digits; the rest goes to the item.
-      width: '9rem',
-    },
-    {
-      key: 'rate',
-      header: t('accountingInvoice.doc.columns.rate'),
-      role: 'rate',
-      // Room for a ten-figure price (13.791.000) in its box; the item's name takes what the other columns leave.
-      width: '8rem',
-    },
-    {
-      key: 'percent',
-      header: t('accountingInvoice.doc.columns.percent'),
-      role: 'percent',
-      width: '4.25rem',
-    },
-    {
-      key: 'amount',
-      header: t('accountingInvoice.doc.columns.amount'),
-      role: 'amount',
-      width: 'minmax(7rem,max-content)',
-    },
-  ];
+  // Kept between draws: `DocLines` compares it to tell whether an old line must be drawn again (`cellDeps`).
+  const itemColumns = useMemo<DocLineColumn[]>(
+    () => [
+      {
+        key: 'item',
+        header: t('accountingInvoice.doc.columns.item'),
+        role: 'name',
+        width: 'minmax(9rem,1fr)',
+      },
+      {
+        key: 'qty',
+        header: t('accountingInvoice.doc.columns.qty'),
+        // `rate`, not `quantity`: a card gives the quantity 5.5rem, too little for the number and its unit side by side.
+        role: 'rate',
+        // The quantity and its unit share the cell: a unit box of 4.25rem and a number of five digits; the rest goes to the item.
+        width: '9rem',
+      },
+      {
+        key: 'rate',
+        header: t('accountingInvoice.doc.columns.rate'),
+        role: 'rate',
+        // Room for a ten-figure price (13.791.000) in its box; the item's name takes what the other columns leave.
+        width: '8rem',
+      },
+      {
+        key: 'percent',
+        header: t('accountingInvoice.doc.columns.percent'),
+        role: 'percent',
+        width: '4.25rem',
+      },
+      {
+        key: 'amount',
+        header: t('accountingInvoice.doc.columns.amount'),
+        role: 'amount',
+        width: 'minmax(7rem,max-content)',
+      },
+    ],
+    [t],
+  );
   const itemHolds = (row: LineDraft, name: string): boolean => {
     const rule = rules.items?.depends?.[name];
     return !rule || kitHolds(rule, row.values, parent);
@@ -821,6 +846,30 @@ export function InvoiceForm({
           );
         }}
         renderExpansion={(row, index) => itemStrip(row, index)}
+        // Rows are drawn again only when they change (adding a line drew every old one: 20 lines, 72 to 176 ms a click). What a
+        // cell reads besides its row: the text and lists, the settings and head flags the rules look at, the head's
+        // dimension values (a strip cell says "from the head"), the assets the other rows hold (an asset is picked once),
+        // and the way to write, so an older cell never writes through an old function (the kit writes onto the newest draft).
+        cellDeps={[
+          t,
+          language,
+          kind,
+          description,
+          refs,
+          engine.change,
+          kit.dimensions,
+          kit.projectOn,
+          kit.dimensions
+            .map((item) => values[item.fieldname] ?? '')
+            .join('\u0001'),
+          settings.enableDiscountAccounting,
+          parent.discountAccounting,
+          parent.discountsAndMargin,
+          idPrefix,
+          layoutFor(740),
+          assetsHeld,
+        ]}
+        rowDep={rowDep}
       />
     </DocSection>
   );

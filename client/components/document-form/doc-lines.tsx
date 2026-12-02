@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import {
   Fragment,
+  memo,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -161,6 +162,41 @@ export interface DocLinesProps<Row extends DocLineRow> {
   /** What a row is called in the buttons' names ("Mặt hàng 2"). */
   readonly rowLabel?: (row: Row, index: number) => string;
   readonly className?: string;
+  /**
+   * Opts in to drawing only the rows that changed. Everything besides the row itself, its index, its error text and the
+   * open state that `renderCell`, `renderExpansion` and `rowLabel` read (the language, the lists a cell names things by,
+   * the document's own fields, a flag a cell shows) goes in this list; a row whose own data and this list are the same
+   * as at its last drawing is not drawn again, so adding a line no longer redraws every old one (20 lines: 72 to 176 ms
+   * a click on the build, 328 to 656 ms at CPU x4). Without it every row is drawn on every render, as before.
+   *
+   * A cell kept this way is an old closure: the handlers inside it must read the newest draft (a ref), never the draft
+   * of the render that made them. `onDuplicate` and `onRemove` here are called through a ref, so they are always the
+   * newest.
+   */
+  readonly cellDeps?: readonly unknown[];
+  /**
+   * What one row's cells read that is not the row itself, for a host that gave `cellDeps` (whether it is the last row, every
+   * error of its fields): the row is drawn again when it changes.
+   */
+  readonly rowDep?: (row: Row, index: number) => unknown;
+}
+
+/** A row of the table or a card, drawn again only when its signature changes (`cellDeps`), else every time. */
+const RowSlot = memo(
+  function RowSlot({ render }: RowSlotProps): ReactElement {
+    return <>{render()}</>;
+  },
+  (before, after) =>
+    before.sig !== null &&
+    after.sig !== null &&
+    before.sig.length === after.sig.length &&
+    before.sig.every((item, at) => Object.is(item, after.sig![at])),
+);
+
+interface RowSlotProps {
+  /** What the row's drawing depends on; `null` draws it every time. */
+  readonly sig: readonly unknown[] | null;
+  readonly render: () => ReactNode;
 }
 
 /**
@@ -191,9 +227,16 @@ export function DocLines<Row extends DocLineRow>({
   layout,
   rowLabel,
   className,
+  cellDeps,
+  rowDep,
 }: DocLinesProps<Row>): ReactElement {
   const { t } = useTranslation();
   const rootRef = useRef<HTMLDivElement | null>(null);
+  // The newest handlers, for a row that was not drawn again (its buttons were made by an older render).
+  const latestRef = useRef({ onDuplicate, onRemove, onOpenRowChange });
+  useLayoutEffect(() => {
+    latestRef.current = { onDuplicate, onRemove, onOpenRowChange };
+  });
   const editing = mode === 'edit';
   const wide = useWideEnough(
     rootRef,
@@ -203,13 +246,10 @@ export function DocLines<Row extends DocLineRow>({
   const cards = !wide;
   const [ownOpen, setOwnOpen] = useState<string | null>(null);
   const open = openRowId !== undefined ? openRowId : ownOpen;
-  const setOpen = useCallback(
-    (id: string | null) => {
-      setOwnOpen(id);
-      onOpenRowChange?.(id);
-    },
-    [onOpenRowChange],
-  );
+  const setOpen = useCallback((id: string | null) => {
+    setOwnOpen(id);
+    latestRef.current.onOpenRowChange?.(id);
+  }, []);
   // A Tab off the last cell adds a row; once it exists the cursor goes to its first cell.
   const focusNewRef = useRef<number | null>(null);
   useEffect(() => {
@@ -310,7 +350,7 @@ export function DocLines<Row extends DocLineRow>({
         label={t('doc.lines.remove')}
         suffix={rowName(row, index)}
         shortcut='Alt Delete'
-        onClick={() => onRemove(row, index)}
+        onClick={() => latestRef.current.onRemove?.(row, index)}
       >
         <Trash2 />
       </IconAction>
@@ -339,7 +379,7 @@ export function DocLines<Row extends DocLineRow>({
               variant='secondary'
               size='sm'
               className='pointer-coarse:h-11'
-              onClick={() => onDuplicate(row, index)}
+              onClick={() => latestRef.current.onDuplicate?.(row, index)}
             >
               <Copy data-icon='inline-start' />
               {t('doc.lines.duplicate')}
@@ -413,6 +453,24 @@ export function DocLines<Row extends DocLineRow>({
       </div>
     ) : null;
 
+  /** What one row's drawing depends on (`cellDeps`); `null` when the host did not opt in. */
+  const signature = (row: Row, index: number): readonly unknown[] | null =>
+    cellDeps
+      ? [
+          cards,
+          editing,
+          mode,
+          index,
+          open === row.id,
+          rowErrors?.[row.id],
+          columns,
+          Object.keys(row).length,
+          ...(Object.values(row) as unknown[]),
+          rowDep?.(row, index),
+          ...cellDeps,
+        ]
+      : null;
+
   if (cards) {
     return (
       <div
@@ -423,97 +481,101 @@ export function DocLines<Row extends DocLineRow>({
         onKeyDown={onKeyDown}
         className={cn('grid gap-2', className)}
       >
-        {rows.map((row, index) => {
-          const name = columns.find((column) => column.role === 'name');
-          const amount = columns.find((column) => column.role === 'amount');
-          const amountContent = amount
-            ? renderCell(row, amount, index, 'card')
-            : null;
-          const others = columns.filter(
-            (column) =>
-              column !== name && column !== amount && !column.cardHidden,
-          );
-          return (
-            <div
-              key={row.id}
-              data-doc-row={row.id}
-              data-invalid={rowErrors?.[row.id] ? true : undefined}
-              className={cn(
-                'rounded-xl border bg-card',
-                rowErrors?.[row.id] && 'border-destructive/60 bg-destructive/5',
-              )}
-            >
-              <div className='grid gap-2 p-3'>
-                <div className='flex items-start gap-2'>
-                  <span className='mt-2 w-5 shrink-0 text-xs text-muted-foreground tabular-nums'>
-                    {index + 1}
-                  </span>
-                  <div
-                    data-doc-cell
-                    data-doc-first
-                    data-doc-name
-                    className='min-w-0 flex-1 text-sm'
-                  >
-                    {name ? renderCell(row, name, index, 'card') : null}
-                  </div>
-                </div>
-                {others.length ? (
-                  <div className='flex flex-wrap gap-x-2 gap-y-2'>
-                    {others.map((column) => {
-                      const content = renderCell(row, column, index, 'card');
-                      // A cell that has nothing for this row (a party on a cash line) leaves no empty label behind.
-                      if (content === null || content === false) return null;
-                      return (
-                        <div
-                          key={column.key}
-                          data-doc-cell
-                          data-card-role={column.role}
-                          className={cn(
-                            'min-w-0',
-                            column.card === 'pair'
-                              ? 'grow basis-[9rem]'
-                              : column.card === 'full'
-                                ? 'basis-full'
-                                : CARD_CELL[column.role],
-                          )}
-                        >
-                          <div className='mb-1 text-xs text-muted-foreground'>
-                            {column.header}
-                          </div>
-                          <div className='text-sm tabular-nums'>{content}</div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                ) : null}
-                <div className='flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t pt-2'>
-                  {amount &&
-                  amountContent !== null &&
-                  amountContent !== false ? (
-                    <div
-                      data-doc-cell
-                      className='flex min-w-[11.5rem] flex-1 items-baseline justify-between gap-3'
-                    >
-                      <span className='text-xs text-muted-foreground'>
-                        {amount.header}
-                      </span>
-                      <span className='text-sm font-semibold whitespace-nowrap tabular-nums'>
-                        {amountContent}
-                      </span>
-                    </div>
-                  ) : null}
-                  <div className='ml-auto flex items-center gap-0.5'>
-                    {expander(row, index)}
-                    {remover(row, index)}
-                  </div>
-                </div>
-              </div>
-              {errorLine(row)}
-              {strip(row, index)}
-            </div>
-          );
-        })}
+        {rows.map((row, index) => (
+          <RowSlot
+            key={row.id}
+            sig={signature(row, index)}
+            render={() => cardRow(row, index)}
+          />
+        ))}
         {addRow}
+      </div>
+    );
+  }
+
+  function cardRow(row: Row, index: number): ReactNode {
+    const name = columns.find((column) => column.role === 'name');
+    const amount = columns.find((column) => column.role === 'amount');
+    const amountContent = amount
+      ? renderCell(row, amount, index, 'card')
+      : null;
+    const others = columns.filter(
+      (column) => column !== name && column !== amount && !column.cardHidden,
+    );
+    return (
+      <div
+        data-doc-row={row.id}
+        data-invalid={rowErrors?.[row.id] ? true : undefined}
+        className={cn(
+          'rounded-xl border bg-card',
+          rowErrors?.[row.id] && 'border-destructive/60 bg-destructive/5',
+        )}
+      >
+        <div className='grid gap-2 p-3'>
+          <div className='flex items-start gap-2'>
+            <span className='mt-2 w-5 shrink-0 text-xs text-muted-foreground tabular-nums'>
+              {index + 1}
+            </span>
+            <div
+              data-doc-cell
+              data-doc-first
+              data-doc-name
+              className='min-w-0 flex-1 text-sm'
+            >
+              {name ? renderCell(row, name, index, 'card') : null}
+            </div>
+          </div>
+          {others.length ? (
+            <div className='flex flex-wrap gap-x-2 gap-y-2'>
+              {others.map((column) => {
+                const content = renderCell(row, column, index, 'card');
+                // A cell that has nothing for this row (a party on a cash line) leaves no empty label behind.
+                if (content === null || content === false) return null;
+                return (
+                  <div
+                    key={column.key}
+                    data-doc-cell
+                    data-card-role={column.role}
+                    className={cn(
+                      'min-w-0',
+                      column.card === 'pair'
+                        ? 'grow basis-[9rem]'
+                        : column.card === 'full'
+                          ? 'basis-full'
+                          : CARD_CELL[column.role],
+                    )}
+                  >
+                    <div className='mb-1 text-xs text-muted-foreground'>
+                      {column.header}
+                    </div>
+                    <div className='text-sm tabular-nums'>{content}</div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : null}
+          <div className='flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t pt-2'>
+            {amount && amountContent !== null && amountContent !== false ? (
+              <div
+                data-doc-cell
+                className='flex min-w-[11.5rem] flex-1 items-baseline justify-between gap-3'
+              >
+                <span className='text-xs text-muted-foreground'>
+                  {amount.header}
+                </span>
+                <span className='text-sm font-semibold whitespace-nowrap tabular-nums'>
+                  {amountContent}
+                </span>
+              </div>
+            ) : null}
+            <div className='ml-auto flex items-center gap-0.5'>
+              {expander(row, index)}
+              {remover(row, index)}
+            </div>
+          </div>
+        </div>
+        {errorLine(row)}
+        {strip(row, index)}
       </div>
     );
   }
@@ -551,54 +613,60 @@ export function DocLines<Row extends DocLineRow>({
         ) : null}
       </div>
       {rows.map((row, index) => (
-        <Fragment key={row.id}>
-          <div
-            role='row'
-            data-doc-row={row.id}
-            data-invalid={rowErrors?.[row.id] ? true : undefined}
-            className='contents'
-          >
-            <Cell
-              className='justify-center text-muted-foreground tabular-nums'
-              error={!!rowErrors?.[row.id]}
-            >
-              {index + 1}
-            </Cell>
-            {columns.map((column) => (
-              <Cell
-                key={column.key}
-                data-doc-cell
-                data-doc-first={column.role === 'name' ? true : undefined}
-                className={cn(
-                  ALIGN[column.role],
-                  column.role === 'amount' &&
-                    'justify-end font-semibold whitespace-nowrap tabular-nums',
-                  // A control in the name cell (the item picker) takes the whole cell, not the width of what it shows.
-                  column.role === 'name' && '[&>*]:w-full',
-                  column.role !== 'name' &&
-                    column.role !== 'amount' &&
-                    'tabular-nums',
-                )}
-                error={!!rowErrors?.[row.id]}
-                column
+        <RowSlot
+          key={row.id}
+          sig={signature(row, index)}
+          render={() => (
+            <Fragment>
+              <div
+                role='row'
+                data-doc-row={row.id}
+                data-invalid={rowErrors?.[row.id] ? true : undefined}
+                className='contents'
               >
-                {renderCell(row, column, index, 'table')}
-              </Cell>
-            ))}
-            {actionsColumn ? (
-              <Cell
-                className='justify-end gap-0.5 px-1'
-                error={!!rowErrors?.[row.id]}
-                column
-              >
-                {expander(row, index)}
-                {remover(row, index)}
-              </Cell>
-            ) : null}
-          </div>
-          {errorLine(row)}
-          {strip(row, index)}
-        </Fragment>
+                <Cell
+                  className='justify-center text-muted-foreground tabular-nums'
+                  error={!!rowErrors?.[row.id]}
+                >
+                  {index + 1}
+                </Cell>
+                {columns.map((column) => (
+                  <Cell
+                    key={column.key}
+                    data-doc-cell
+                    data-doc-first={column.role === 'name' ? true : undefined}
+                    className={cn(
+                      ALIGN[column.role],
+                      column.role === 'amount' &&
+                        'justify-end font-semibold whitespace-nowrap tabular-nums',
+                      // A control in the name cell (the item picker) takes the whole cell, not the width of what it shows.
+                      column.role === 'name' && '[&>*]:w-full',
+                      column.role !== 'name' &&
+                        column.role !== 'amount' &&
+                        'tabular-nums',
+                    )}
+                    error={!!rowErrors?.[row.id]}
+                    column
+                  >
+                    {renderCell(row, column, index, 'table')}
+                  </Cell>
+                ))}
+                {actionsColumn ? (
+                  <Cell
+                    className='justify-end gap-0.5 px-1'
+                    error={!!rowErrors?.[row.id]}
+                    column
+                  >
+                    {expander(row, index)}
+                    {remover(row, index)}
+                  </Cell>
+                ) : null}
+              </div>
+              {errorLine(row)}
+              {strip(row, index)}
+            </Fragment>
+          )}
+        />
       ))}
       {addRow}
     </div>

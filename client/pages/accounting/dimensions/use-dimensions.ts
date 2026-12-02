@@ -1,6 +1,6 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 /** One dimension as `GET /api/accounting/dimensions` gives it. */
 export interface DimensionDefinition {
@@ -78,14 +78,25 @@ export function useDimensions(): {
     };
   }, [api, i18n]);
   const current = view ?? NONE;
+  // Kept by the answer they come from: a form whose line cells list what they read (`DocLines` `cellDeps`) draws its old lines
+  // again only when this changes, so a new array on every draw would defeat it.
+  const active = useMemo(
+    () =>
+      current.enabled
+        ? (current.dimensions ?? []).filter((item) => item.active)
+        : [],
+    [current],
+  );
+  const isCell = useCallback(
+    (name: string) =>
+      (current.dimensions ?? []).some((item) => item.fieldname === name),
+    [current],
+  );
   return {
     enabled: current.enabled,
-    active: current.enabled
-      ? (current.dimensions ?? []).filter((item) => item.active)
-      : [],
+    active,
     ready: view !== undefined,
-    isCell: (name) =>
-      (current.dimensions ?? []).some((item) => item.fieldname === name),
+    isCell,
   };
 }
 

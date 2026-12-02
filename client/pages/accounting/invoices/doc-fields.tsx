@@ -105,6 +105,11 @@ export interface FieldKitOptions {
   /** What the accounting settings say that a rule reads (`discountAccounting`). */
   readonly parent?: Readonly<Record<string, string>>;
   readonly autoFocus?: string;
+  /**
+   * The newest draft. A line cell kept from an older render (`DocLines` `cellDeps`) writes onto this, not onto the draft of
+   * the render that made it, so a change to another row in between is not undone.
+   */
+  readonly latest?: () => CatalogDraft;
 }
 
 export interface FieldKit {
@@ -208,6 +213,7 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
     idPrefix,
     parent,
     autoFocus,
+    latest,
   } = options;
   const { t, i18n } = useTranslation();
   const noun = useCatalogNoun();
@@ -240,10 +246,11 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
 
   const set = (name: string, value: string): void => {
     if (!onChange) return;
-    const next = { ...values, [name]: value };
+    const now = latest?.() ?? draft;
+    const next = { ...now.values, [name]: value };
     for (const dependent of byName.values())
       if (dependent.dynamicLink?.typeField === name) next[dependent.name] = '';
-    onChange({ ...draft, values: next });
+    onChange({ ...now, values: next });
   };
 
   /** Several cells of one row at once (a sale row's card brings its two values with it). */
@@ -253,11 +260,12 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
     patch: Readonly<Record<string, string>>,
   ): void => {
     if (!onChange) return;
+    const now = latest?.() ?? draft;
     onChange({
-      ...draft,
+      ...now,
       lines: {
-        ...draft.lines,
-        [table]: (draft.lines[table] ?? []).map((row) =>
+        ...now.lines,
+        [table]: (now.lines[table] ?? []).map((row) =>
           row.key === rowKey
             ? { ...row, values: { ...row.values, ...patch } }
             : row,

@@ -20,6 +20,7 @@ import type { CatalogDraft, LineDraft } from '../../catalogs/form-model.js';
 import { NO_CONTEXT, recalculate, type CalcContext } from './calc.js';
 import { deferredFromItem, deferredSideOf, endFromStart } from './deferred.js';
 import { today } from './draft.js';
+import { useLatest } from '#hooks/use-latest';
 import { renderTermsText } from './terms-text.js';
 import type { InvoiceKind } from './kinds.js';
 
@@ -126,6 +127,11 @@ export interface InvoiceEngine {
   readonly commit: (next: CatalogDraft) => void;
   /** The rate of the invoice's currency on its date is not entered (`ACCOUNTING_FX_RATE_MISSING`): the rate cell says so. */
   readonly rateMissing: boolean;
+  /**
+   * The draft as the last change left it, even before the form drew it. A cell that was not drawn again (`DocLines`
+   * `cellDeps`) writes through this, not through the draft of the render that made it.
+   */
+  readonly latest: () => CatalogDraft;
 }
 
 /** The invoice's working: the context the calculation needs, and the autofill on a pick. */
@@ -754,8 +760,18 @@ export function useInvoiceEngine({
         void fillItem(row.key, row.values.itemCode);
   }, [fillItem, onChange]);
 
+  const latest = useCallback(() => draftRef.current, []);
+  // `change` is made again whenever a step it calls is (the party's, the item's, the tax's): the form hands it to the cells of
+  // its line table, which `DocLines` draws again only when something they read changed (`cellDeps`), so what the cells get
+  // is one function that calls the newest.
+  const changeNow = useLatest(change);
+  const stableChange = useCallback(
+    (next: CatalogDraft) => changeNow()(next),
+    [changeNow],
+  );
   return {
-    change,
+    change: stableChange,
+    latest,
     refusal,
     manualSchedule: manual,
     terms,
