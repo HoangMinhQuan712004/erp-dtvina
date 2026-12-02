@@ -823,6 +823,51 @@ của mọi trang (chỉ chạy lô ghi ở báo cáo), chế độ CPU ×4 "tr�
 
 Script để lại: `has-ab.mjs` (so `:has()` với dấu), `measure-interactions.mjs` (kịch bản `dialogs` mở In từ menu).
 
+## 13. Phiên "perf-client4b" (2026-12-03): đo cột, cách đo, bản dev
+
+Đo trên bản build (cổng 13210, bản chép database, Chromium headless), 100 dòng, rộng 1440, máy 8 GB dùng chung (load 1 đến 2,
+RAM trống 3 GB). **A/B sạch:** "trước" là build của HEAD `4109d5e7` (đã có phần của phiên 4a), "sau" là cùng HEAD cộng commit `33ecf68e`.
+
+**Sửa cách đo (quan trọng):** `audit-interactions.mjs` chờ 700 ms sau mỗi thao tác. Việc xong muộn hơn (phản hồi máy chủ, vẽ lại 100 dòng)
+rơi vào bước kế tiếp: bản trước hiện "sắp xếp 53 ms" và "trang sau 950 ms" trong khi sắp xếp thật ra mất 1,1 s. Dùng `SETTLE=3000` cho mọi
+số đo hàng loạt; các bảng "trước" ở mục 11 và 12 cho các bước đổi dòng (sắp xếp, tìm, đổi trang) có thể thấp hơn thực tế.
+
+| Nhật ký, build, block (ms), SETTLE=3000 | ×1 trước | ×1 sau | ×4 trước | ×4 sau |
+| --- | --- | --- | --- | --- |
+| Trang sau | 1211 | 744 | 5706 | 768 |
+| Trang trước | 1091 | 614 | 6095 | 3533 |
+| Đổi cỡ trang | 620 | 362 | 3707 | 2655 |
+| Sắp xếp | 1294 | 783 | 462 | 355 |
+| Gõ tìm / xoá tìm | 1339 / 1195 | 828 / 734 | 453 / 312 | 436 / 345 |
+| Mở ngăn dòng | 97 | 96 | 1427 | 1071 |
+| Chọn trường lọc | 119 | 92 | 622 | 569 |
+
+Số ×4 dao động mạnh (một lần đo lệch cả giây), chỉ đọc xu hướng.
+
+Số lần đo cột (`scripts/perf/count-table-measure.mjs`, bản build): Sổ cái 3 → 2, Nhật ký khi tải 5 → 3, mỗi lần đổi trang 3 → 1,
+Tuổi nợ còn 3 (con số 4 trước phiên: nay lượt font không còn; ba lượt còn lại đều cần: số đo lần một quyết định cột nào ẩn, lần hai đo bộ cột mới, lần ba nâng thêm một cột bị ẩn). Hai nguyên nhân (commit `33ecf68e`):
+1. `useFontEpoch` tính `document.fonts.ready` là một lần đổi font kể cả khi font đã tải xong trước khi bảng gắn: mỗi bảng đo thêm một lần vô ích. Nay `settled` bắt đầu bằng 1 khi `document.fonts.status === 'loaded'`.
+2. Ô bị cắt mà không còn chỗ nới (Nhật ký, Sổ cái) bị đo lại tối đa 3 lần cho mỗi tập dòng. Nay vòng đo lại dừng khi lần đo ra đúng bề rộng của lần đã thấy ô bị cắt (một lần lặp không đổi gì mới bị bỏ). **Bề rộng cột giữ y hệt**: so `scripts/perf/column-widths.mjs` trước và sau, Nhật ký/Sổ cái/Tuổi nợ ở 1440, Nhật ký sau khi sang trang: giống từng pixel. Test: `tests/playwright/table-measure-passes.test.ts` (trên bản cũ hỏng: 3 lần và 5 lần), `tests/client/data-table-fonts.test.tsx`.
+
+Mở Sổ cái khi tải (block dài nhất, ×1): 938 → 823 ms (lạnh). Khối chặn 880 ms trước đây KHÔNG chủ yếu do số lần đo: phần lớn là vẽ 100 dòng và layout bắt buộc của lần đo đầu. Còn trên 100 ms: mọi bước đổi cả tập dòng của Nhật ký (sắp xếp, tìm, đổi trang, ~600 đến 800 ms ×1: một lần đo cột còn lại và vẽ 100 dòng mới); đổi cỡ trang.
+
+**Thêm dòng khi có 100 dòng:** không đổi (130 đến 200 ms ×1). Profile: JS chỉ 27 ms; còn lại là layout/paint của lưới 100 dòng một CSS grid (paint 90 đến 140 ms). `contain: layout style` trên ô giảm paint ~35% nhưng không giảm khối JS và có nguy cơ cắt phần tràn của ô; không áp dụng. Chưa chuyển các host `DocLines` nhỏ (thuế, lịch thanh toán, tạm ứng, tham chiếu thanh toán, tài sản, ngân sách) sang row memo: chúng chỉ có vài dòng (không đo được lợi) và mỗi ô đóng trên `update(row, …)` của bản nháp ở lần vẽ đó, nên chuyển mà không sửa từng host sang `useLatest` sẽ cho thấy dữ liệu cũ. Bút toán và hoá đơn (nơi có thể có 100 dòng) đã memo từ phiên 3. Kịch bản hoá đơn nay chạy được (chọn nhà cung cấp trước khi bấm "Thêm dòng hàng"): thêm dòng 71 ms với 1 dòng, 51 ms với 10 dòng, gõ số lượng 24 ms (dev). Cây tài khoản đo trong `measure-interactions.mjs` (nút `data-table-tree-toggle`): mở nhánh 72 ms, "Mở hết" ở Tài khoản 596 ms (dev), Bảng cân đối 108 ms; "Thu gọn hết" chưa bấm được.
+
+**Bản dev** (chi tiết và lý do ở `.agents/rules/shell.md`, commit `9b1f7990`): không theo dõi thư mục không có mã trình duyệt (trước đây lưu một tệp docs/ hoặc scripts/ làm mọi tab đang mở tải lại), JSX runtime sản xuất cho dev (`APP_DEV_FAST_JSX=0` để tắt), `server.warmup`. `optimizeDeps.include` không thêm: log dev không có lần "optimized dependencies changed". Dev, ×1:
+
+| Dev, ×1 | Trước | Sau |
+| --- | --- | --- |
+| Nhật ký trang sau (block) | 123 | 96 |
+| Nhật ký đổi cỡ trang (block) | 1075 | 744 |
+| Tải Sổ cái, tổng long task | 1,9 s | 1,4 s |
+| Tải Nhật ký, tổng long task | 1,4 s | 0,85 s |
+| LCP trang chủ, ấm | 2,3 đến 2,7 s | 2,0 đến 2,2 s |
+| LCP sau khi khởi động lại dev (cache biến đổi trống) | 3,2 đến 3,4 s | 3,1 s |
+
+Số "trước" của dev đã gồm sửa đo cột vì dev chạy mã mới ngay (A/B riêng JSX: trang sau 123 → 96 ms, cùng mã). Module nạp: khoảng 250 module chặn script, 137 từ cache, 113 hỏi lại 304 (mỗi cái 7 ms); chi phí chính của dev là React dev vẽ (jsxDEV chiếm 30% CPU), không phải số module.
+
+Ảnh đã xem: `/tmp/erp2-perf-client4b/` (Nhật ký, Sổ cái; 1440/1024/768/390, sáng và tối, trước và sau): bố cục và bề rộng cột giống hệt. Script mới: `column-widths.mjs`, `addline-ab.mjs`, `shots.mjs`, biến `SETTLE` và `TOPN` của `audit-interactions.mjs`.
+
 ## Nguồn
 
 - [react.dev: memo](https://react.dev/reference/react/memo)
