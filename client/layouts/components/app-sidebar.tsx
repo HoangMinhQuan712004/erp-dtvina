@@ -54,20 +54,39 @@ const MIN_CONTENT_WIDTH = 998;
 const DOCKED_SIDEBAR_REM = 3.5 + 14;
 const DOCKED_SIDEBAR_HAIRLINES = 2;
 
+// The root font size is read once and again only after the window resizes or the root's own attributes change (the
+// density switch sets them). `useSyncExternalStore` asks for the snapshot on every render, and `getComputedStyle` right
+// after the DOM changed forces a style recalculation: switching language drew the shell several times and this call
+// alone took about 130ms of it (perf-client4a, docs/design/perf-client.md section 12).
+let rootRem: number | null = null;
+
 function dockedSnapshot(): boolean {
   if (typeof window === 'undefined') return true;
-  const rem =
+  rootRem ??=
     Number.parseFloat(getComputedStyle(document.documentElement).fontSize) ||
     16;
   return (
-    window.innerWidth - (DOCKED_SIDEBAR_REM * rem + DOCKED_SIDEBAR_HAIRLINES) >=
+    window.innerWidth -
+      (DOCKED_SIDEBAR_REM * rootRem + DOCKED_SIDEBAR_HAIRLINES) >=
     MIN_CONTENT_WIDTH
   );
 }
 
 function subscribeToWidth(notify: () => void): () => void {
-  window.addEventListener('resize', notify);
-  return () => window.removeEventListener('resize', notify);
+  const changed = (): void => {
+    rootRem = null;
+    notify();
+  };
+  const observer = new MutationObserver(changed);
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['class', 'data-theme'],
+  });
+  window.addEventListener('resize', changed);
+  return () => {
+    observer.disconnect();
+    window.removeEventListener('resize', changed);
+  };
 }
 
 /** Whether the open module's sidebar fits beside the page, leaving it `MIN_CONTENT_WIDTH`. */
