@@ -89,4 +89,40 @@ describe.skipIf(!ready)('warm LibreOffice conversion', () => {
       renderer.stop();
     }
   }, 120_000);
+
+  it('takes LibreOffice down when the process that owns it is killed', async () => {
+    const { spawn } = await import('node:child_process');
+    const script = `
+      import { WarmConverter } from './server/print/warm-converter.ts';
+      const converter = new WarmConverter({ soffice: 'soffice', tempRoot: ${JSON.stringify(root)} });
+      converter.prime();
+      setInterval(() => {}, 1000);
+      console.log('pid ' + process.pid);
+    `;
+    const owner = spawn('node', ['--import', 'tsx', '--input-type=module', '-e', script], {
+      cwd: path.resolve(import.meta.dirname, '../..'),
+      stdio: ['ignore', 'pipe', 'inherit'],
+    });
+    const ownerPid = await new Promise<number>((resolve, reject) => {
+      owner.stdout.on('data', (chunk: Buffer) => {
+        const found = /pid (\d+)/u.exec(chunk.toString());
+        if (found) resolve(Number(found[1]));
+      });
+      owner.once('exit', () => reject(new Error('the owner stopped early')));
+    });
+    const running = () => {
+      try {
+        return execFileSync('pgrep', ['-f', `erp2-warm-${ownerPid}/`], { encoding: 'utf8' }).trim() !== '';
+      } catch {
+        return false;
+      }
+    };
+    // Wait until LibreOffice is up, then kill the owner without a chance to clean up.
+    for (let i = 0; i < 60 && !running(); i += 1) await new Promise((r) => setTimeout(r, 500));
+    expect(running()).toBe(true);
+    owner.kill('SIGKILL');
+    for (let i = 0; i < 40 && running(); i += 1) await new Promise((r) => setTimeout(r, 500));
+    const left = (() => { try { return execFileSync('pgrep', ['-af', `erp2-warm-${ownerPid}/`], { encoding: 'utf8' }); } catch { return ''; } })();
+    expect(left).toBe('');
+  }, 120_000);
 });

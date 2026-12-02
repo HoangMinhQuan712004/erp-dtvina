@@ -140,6 +140,10 @@ export class CarboneRenderer implements TemplateRenderer {
         ...(options.python ? { python: options.python } : {}),
         tempRoot: this.root,
         timeoutMs: this.timeoutMs,
+        // How long an idle instance stays in memory (about 100 MB with its Python bridge); default 10 minutes.
+        ...(Number(process.env.PRINT_WARM_IDLE_MINUTES) > 0
+          ? { idleMs: Number(process.env.PRINT_WARM_IDLE_MINUTES) * 60_000 }
+          : {}),
       });
   }
 

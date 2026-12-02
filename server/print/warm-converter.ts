@@ -45,6 +45,18 @@ except Exception:
     sys.exit(3)
 
 pipe = sys.argv[1]
+
+# However this program ends (its owner closed our stdin or the pipe broke because the owner was killed, an error, a normal
+# end), LibreOffice goes with it: nothing here needs saving, and without this it would stay in memory for good, since the
+# idle timer lives in the owner. terminate() is not used; it can block on a busy office.
+import atexit, os, signal
+def stop_office():
+    if len(sys.argv) > 2:
+        try:
+            os.killpg(int(sys.argv[2]), signal.SIGKILL)
+        except Exception:
+            pass
+atexit.register(stop_office)
 local = uno.getComponentContext()
 resolver = local.ServiceManager.createInstanceWithContext("com.sun.star.bridge.UnoUrlResolver", local)
 desktop = None
@@ -87,6 +99,7 @@ for line in sys.stdin:
                 doc.close(True)
             except Exception:
                 pass
+
 `;
 
 interface Pending {
@@ -246,7 +259,7 @@ export class WarmConverter {
       ],
       { stdio: 'ignore', detached: true, env: { ...process.env, HOME: base } },
     );
-    const bridge = spawn(this.python, ['-u', '-c', BRIDGE, name], {
+    const bridge = spawn(this.python, ['-u', '-c', BRIDGE, name, String(soffice.pid ?? '')], {
       stdio: ['pipe', 'pipe', 'ignore'],
       detached: true,
     });
@@ -267,7 +280,7 @@ export class WarmConverter {
     soffice.once('exit', () => dead('LibreOffice exited.'));
     bridge.once('exit', () => dead('The converter bridge exited.'));
     const ready = await new Promise<void>((resolve, reject) => {
-      const lines = createInterface({ input: bridge.stdout! });
+      const lines = createInterface({ input: bridge.stdout });
       const failed = (message: string): void => {
         lines.close();
         reject(new WarmConverterUnavailable(message));
