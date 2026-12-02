@@ -61,6 +61,38 @@ export interface GlobalSearchResult {
 
 class Timeout extends Error {}
 
+/** The most types one process searches at once on PostgreSQL (each holds a pool connection; the pool is 10). */
+export const GLOBAL_SEARCH_PARALLEL = Number(process.env.GLOBAL_SEARCH_PARALLEL) || 3;
+/** The whole request's limit: types that have not started by then answer "not loaded" (perf-background.md, B4). */
+export const GLOBAL_SEARCH_DEADLINE_MS = 1200;
+
+/** A counting semaphore; the place is handed to the first waiter when freed. */
+class Slots {
+  private active = 0;
+  private readonly waiting: (() => void)[] = [];
+  constructor(private readonly limit: number) {}
+  async acquire(): Promise<() => void> {
+    if (this.active >= this.limit)
+      await new Promise<void>((resolve) => this.waiting.push(resolve));
+    else this.active += 1;
+    let done = false;
+    return () => {
+      if (done) return;
+      done = true;
+      const next = this.waiting.shift();
+      if (next) next();
+      else this.active -= 1;
+    };
+  }
+}
+
+/**
+ * Shared by the whole process, so concurrent searches together never hold more than {@link GLOBAL_SEARCH_PARALLEL}
+ * connections. Unbounded fan-out (one transaction per type, about 80 types, a pool of 10) left every connection
+ * waiting for another one inside the type's own read and starved the process for the pool's acquire timeout.
+ */
+const slots = new Slots(GLOBAL_SEARCH_PARALLEL);
+
 export class GlobalSearch {
   constructor(
     private readonly database: DatabaseManager,
@@ -95,6 +127,7 @@ export class GlobalSearch {
     type: DocumentType,
     q: string,
     limit: number,
+    deadlineAt: number,
   ): Promise<GlobalSearchGroup | undefined> {
     const base = {
       type: type.key,
@@ -113,6 +146,14 @@ export class GlobalSearch {
         connection ? { connection } : {},
       );
     };
+    // The clock starts when a place is free, not when the request began; a place freed after the request's own limit
+    // is not used.
+    const release = await slots.acquire();
+    if (Date.now() > deadlineAt) {
+      release();
+      return { ...base, state: 'timeout', items: [], total: 0, totalCapped: false };
+    }
+    let handed = false;
     let timer: NodeJS.Timeout | undefined;
     const deadline = new Promise<never>((_, reject) => {
       timer = setTimeout(() => reject(new Timeout()), this.timeoutMs);
@@ -130,7 +171,10 @@ export class GlobalSearch {
               return read(tx);
             })
           : read(this.slow ? this.database.connection() : undefined);
-      work.catch(() => undefined);
+      // The place is freed when the read itself ends (the database stops it at the time limit), not when the caller
+      // gave up waiting.
+      handed = true;
+      work.then(release, release);
       const page = await Promise.race([work, deadline]);
       return {
         ...base,
@@ -155,6 +199,7 @@ export class GlobalSearch {
       };
     } finally {
       clearTimeout(timer);
+      if (!handed) release();
     }
   }
 
@@ -167,14 +212,18 @@ export class GlobalSearch {
       .list()
       .filter((type) => type.globalSearch !== false);
     const parallel = this.database.connection().dialect === 'postgres';
+    // SQLite has one connection and searches one type after another, as before: no whole-request limit there.
+    const deadlineAt = parallel
+      ? Date.now() + GLOBAL_SEARCH_DEADLINE_MS
+      : Number.POSITIVE_INFINITY;
     const groups: (GlobalSearchGroup | undefined)[] = parallel
       ? await Promise.all(
-          types.map((type) => this.searchType(caller, type, q, limit)),
+          types.map((type) => this.searchType(caller, type, q, limit, deadlineAt)),
         )
       : [];
     if (!parallel)
       for (const type of types)
-        groups.push(await this.searchType(caller, type, q, limit));
+        groups.push(await this.searchType(caller, type, q, limit, deadlineAt));
     // Only groups with results, or that did not answer: the palette and the tabs show nothing for an empty type.
     const found = groups.filter(
       (group): group is GlobalSearchGroup =>
