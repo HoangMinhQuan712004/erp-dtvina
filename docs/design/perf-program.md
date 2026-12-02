@@ -120,3 +120,18 @@ chạy thật; từ dưới 3 ký tự chờ Enter khi làm bậc 2.
    vá `@nocobase/db` trong app.
 10. Nơi chạy thật cài được `pg_bigm` không (chỉ cần ở bậc 3), và từ ngắn dưới 3 ký tự chờ Enter ở bậc 2 (perf-database.md
     mục 6).
+
+## Kiểm chức năng sau bốn phiên tối ưu (2026-12-02, phiên kiểm)
+
+Chạy Playwright trên dev (127.0.0.1:13100) theo lô dưới `flock`, mỗi lô tối đa 25 phút, một worker. Kết quả theo tệp trong `tests/playwright/`:
+
+- Form chứng từ có ô tiền và bảng dòng: `accounting-journal-flows`, `-journal-extra-flows`, `-invoices-flows`, `-payments-flows`, `-opening-flows`, `-ub19-flows`, `-ub20-1/2/3-flows`, `-add-e2/e3/e4-flows`, `-p3-flows`, `-p5-flows`: xanh, trừ hai ca ở dưới.
+- Báo cáo và bộ lọc: `accounting-a1-filters`, `-reports-filters`, `-reports-flows`, `-report-output`, `-report-output2`: xanh. In: `print-flows`, `print-language-flows`, `accounting-inan-flows`: xanh.
+- Bảng: `table-wide-headings`, `table-sticky-head`, `table-heading-font`, `catalog-list-fit`, `control-shape`, `dialog-footer`, `touch-focus`; Người dùng, vai trò, lưới quyền: `identity-dialogs`, `roles-page`, `user-profile`, `permission-alignment`, `permission-matrix`, `price-lines`, `todo-flows`: xanh, trừ `permission-matrix` ca "stays smooth on 50 modules".
+- Ca đỏ do test, đã sửa: `accounting-ub20-3-flows` chọn hoá đơn mua từ 50 dòng đầu của API, còn ô chọn chỉ liệt kê 20 hoá đơn mới nhất đã duyệt; nay test gõ số hoá đơn vào ô tìm. Không liên quan thay đổi hiệu năng.
+- Ca chập chờn, không do hiệu năng: `accounting-ub20-3-flows` (một trong ba lần chạy lại hỏng ở bước cuối, giá trị còn lại lệch đúng hai kỳ khấu hao đang đến hạn; nguyên nhân chưa xác định, mã tài sản không nằm trong các tệp bị đợt hiệu năng sửa), `accounting-inan-flows` "send now… no rows" (hỏng một lần lúc máy tải, chạy lại xanh).
+- Còn đỏ: `permission-matrix.test.ts:288` đòi ô tick trung vị dưới 100 ms trên bản dev; đo được 102, 104, 122 ms khi tải máy 1,5 đến 2,6. Lưới quyền không dùng `DataTable` và các thay đổi hiệu năng không chạm nó; chưa so được với trước đợt vì không dựng được bản cũ cạnh bản đang chạy. Quy tắc `.agents/rules/permission-matrix.md` đòi đo trên bản production; cần đo lại ở đó.
+
+Ô tiền giữ chữ riêng (`useBufferedCommit`), bấm tay bằng script ở 1440 chuột và 390 chạm trên phiếu kế toán mới: gõ rồi Lưu nháp ngay, gõ rồi Ctrl S, gõ rồi Tab, gõ rồi "Thêm dòng" liền, gõ rồi đóng form: số lưu đúng, dòng mới nhận đúng phần chênh (3.456.678 sau khi gõ 111 ở dòng 2), hộp "Còn 3 ô chưa lưu" hiện.
+
+In theo mẫu khi LibreOffice giữ nóng: hoá đơn bán, phiếu thu, ba báo cáo (bảng cân đối, kết quả kinh doanh, B01): PDF đọc bằng `pdftotext` có đúng số chứng từ; in liền hai lần cho cùng chữ (lần đầu 1,2 s, lần sau 0,23 s); ba yêu cầu song song xong 0,3 đến 0,6 s. Không còn LibreOffice mồ côi sau khi giết tiến trình chủ: `tests/server/print-warm-converter.test.ts` xanh.
