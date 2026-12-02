@@ -634,6 +634,29 @@ Cần người điều phối giao hay quyết:
 - Locale: client nạp mọi ngôn ngữ hay chỉ ngôn ngữ đang dùng (mục 2).
 - Nơi đặt `dist/client` để Caddy đọc được (S2) là việc triển khai, cần thống nhất với [perf-multiprocess.md](perf-multiprocess.md).
 
+## 9. Rê chuột trên bảng (2026-12-02)
+
+Chủ app: rê chuột xuống các dòng Nhật ký rất lag. Đo bằng `scripts/perf/hover-table.mjs` (Chrome trace qua CDP, tách
+Style/Layout/Paint/Composite/Script, thời gian khung hình), Nhật ký 50 dòng, Vite dev, Chromium headless, máy 8 GB đang
+tải (load 2–5, nên số dao động; đã lặp 3 lần).
+
+Nguyên nhân (A/B bằng cách tiêm CSS): khi rê, mỗi dòng đi qua đổi `border-radius` của ô đầu và ô cuối sang 8px đúng lúc
+hover, và `transition-colors` 150 ms của `TableRow` làm nền mờ dần; mỗi dòng bị vẽ lại nhiều khung và Layerize tới ~100 ms
+ở CPU ×4. Style (`:has`, `color-mix`), Layout (0) và React (không có component nào vẽ lại khi hover) không phải thủ phạm;
+ô ghim `position: sticky` góp một phần nhỏ (không sửa).
+
+| Phép đo (CPU ×4, một lượt rê) | Trước | Sau |
+| --- | --- | --- |
+| Paint | 1.431–2.195 ms | 344–422 ms |
+| Khung hình trên 50 ms | 15–43 | 6–7 |
+| Khung hình p95 | 33–67 ms | 16,8 ms |
+| CPU ×1: Paint / khung trên 50 ms | 1.328 ms / 0 | 104 ms / 0 |
+
+Sửa ở `client/styles.css` (dùng chung mọi bảng): bo góc cố định trên ô cuộn được (trong suốt nên không thấy khi chưa
+hover), `transition: none` cho dòng và ô của `data-table`; ô ghim (nền đặc) vẫn chỉ bo khi hover. Hình thức khi hover giữ
+nguyên (nền xám, bo góc), chỉ mất hiệu ứng mờ dần 150 ms. Còn mở: đo lại trên bản build và trên các bảng khác; các thao
+tác khác trong brief (INP khi gõ, mở ngăn, form nhiều dòng) chưa đo.
+
 ## Nguồn
 
 - [react.dev: memo](https://react.dev/reference/react/memo)

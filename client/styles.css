@@ -1146,6 +1146,29 @@ label:has(> .sr-only:focus-visible),
   --row-surface: color-mix(in srgb, var(--foreground) 6%, var(--hover));
   background: var(--row-surface);
 }
+/* Perf (docs/design/perf-client.md, "Rê chuột trên bảng"): the rounded ends are always there on the scrolling cells
+   (they are transparent, so nothing shows until the row takes a background) and the row has no colour transition.
+   Switching the radius on hover and fading the background for 150 ms made every row the pointer crossed repaint for
+   several frames; measured on the audit list (50 rows, CPU x4) paint fell from 1.4-2.2 s to 0.35-0.42 s per sweep and
+   frames over 50 ms from 15-43 to 6-7. Pinned cells are opaque, so they keep the radius on hover only (below). */
+[data-slot='data-table'] [data-slot='table-row'] {
+  transition: none;
+}
+[data-slot='data-table'] [data-slot='table-cell'] {
+  transition: none;
+}
+[data-slot='table-body']
+  [data-slot='table-row']
+  > [data-slot='table-cell']:first-child:not([data-pinned]) {
+  border-start-start-radius: 8px;
+  border-end-start-radius: 8px;
+}
+[data-slot='table-body']
+  [data-slot='table-row']
+  > [data-slot='table-cell']:last-child:not([data-pinned]) {
+  border-start-end-radius: 8px;
+  border-end-end-radius: 8px;
+}
 [data-slot='table-body']
   [data-slot='table-row']:is(:hover, [data-state='selected'])
   > [data-slot='table-cell']:first-child {

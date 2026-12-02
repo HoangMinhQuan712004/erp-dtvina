@@ -1614,3 +1614,10 @@ Three defects the audit of 2026-12-01 found in the pictures at 390:
 3. **A strip of tabs that can overflow is a `ScrollTabs`.** The tabs of a settings module (`settings-module-page.tsx`) were a plain scrolling box and read "Kh" at the edge with no sign. `ScrollTabs` draws the › on the side that has more.
 
 **States to open:** every report at 390 with one and with three conditions (one "⋯", the head not wider than the page); a card list in dark at 390 with and without a selected card; Cài đặt kế toán at 768 and 390 (the strip ends in › or fits).
+
+## Smooth interaction budget (owner, 2026-12-02: "mượt nhất có thể")
+
+A click, key, hover or open answers within 100 ms (next frame painted); over 200 ms is a defect. Measure with `scripts/perf/` (run under `flock /tmp/erp2-heavy.lock`, one browser at a time; CPU x4 is the weak-machine case).
+
+1. **A row hover changes only `background`.** Never switch `border-radius`, `box-shadow`, borders or layout on `:hover` of something repeated 50-100 times, and no `transition` on table rows or cells. The audit list (50 rows, CPU x4) lagged because the hover rounded the first and last cell and faded the row for 150 ms: every row the pointer crossed repainted for several frames. Rounded ends are now always on the scrolling cells (transparent until the row takes a background); paint per sweep fell from 1.4-2.2 s to 0.35-0.42 s. Measure with `node scripts/perf/hover-table.mjs` (`PATH_=/settings/audit/events`, `CPU=1,4`, `INJECT_CSS=...` for an A/B of a rule).
+2. A selector of the form `body:has(...)` or `:has()` on a hot path is rechecked on every DOM change; keep it to rare, small subtrees.
