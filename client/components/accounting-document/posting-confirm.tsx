@@ -1,6 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { BookCheck, TriangleAlert } from 'lucide-react';
-import { useState, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactElement, type ReactNode, type Ref, useImperativeHandle } from 'react';
 
 import {
   FormDialog,
@@ -98,5 +98,70 @@ export function PostingConfirmDialog({
         ) : null}
       </FormSection>
     </FormDialog>
+  );
+}
+
+export interface PostingConfirmHandle {
+  /** Asks the question; `go` sends the step when the person confirms. */
+  readonly ask: (go: () => Promise<void>) => void;
+}
+
+/**
+ * `PostingConfirmDialog` with the question's own state (perf-client4a): the host page holds only a ref and calls
+ * `ask`, so opening the question draws this dialog and nothing else. When the host held `confirm` and `warnings` in
+ * its own state, each of the three steps of opening (asking, waiting for the cautions, showing them) drew the
+ * whole record drawer again. `load` reads the cautions the server gives for the document (`format` words each);
+ * without it the host passes `warnings` itself.
+ */
+export function PostingConfirm<W = never>({
+  ref,
+  number,
+  warnings,
+  load,
+  format,
+}: {
+  readonly ref: Ref<PostingConfirmHandle>;
+  readonly number: string;
+  readonly warnings?: readonly ReactNode[];
+  readonly load?: () => Promise<readonly W[]>;
+  readonly format?: (warning: W) => ReactNode;
+}): ReactElement {
+  const [confirm, setConfirm] = useState<{
+    readonly go: () => Promise<void>;
+  }>();
+  const [loaded, setLoaded] = useState<readonly W[] | null>(null);
+  // The host's words and reader change on its every render; the question keeps the latest.
+  const latestRef = useRef({ load, format });
+  useEffect(() => {
+    latestRef.current = { load, format };
+  });
+  useImperativeHandle(ref, () => ({
+    ask: (go) => {
+      setLoaded(null);
+      setConfirm({ go });
+      const read = latestRef.current.load;
+      if (!read) return;
+      // The cautions are only advice: the question is asked without them when they cannot be read.
+      read().then(setLoaded, () => setLoaded([]));
+    },
+  }));
+  return (
+    <PostingConfirmDialog
+      open={confirm !== undefined}
+      number={number}
+      warnings={
+        load
+          ? loaded === null
+            ? null
+            : loaded.map((warning) => format?.(warning) ?? null)
+          : warnings
+      }
+      onConfirm={async () => {
+        const pending = confirm;
+        setConfirm(undefined);
+        await pending?.go();
+      }}
+      onClose={() => setConfirm(undefined)}
+    />
   );
 }

@@ -197,7 +197,7 @@ try {
       await op('open Huỷ dialog', async () => { await page.getByRole('menuitem', { name: 'Huỷ', exact: true }).click(); await page.getByRole('alertdialog').last().waitFor(); }, 400);
       await page.keyboard.press('Escape');
       await page.waitForTimeout(400);
-      await op('open In (print) screen', async () => { await page.getByRole('button', { name: 'In', exact: true }).first().click(); await page.getByRole('dialog').last().waitFor(); }, 600);
+      await op('open In (print) screen', async () => { await page.getByRole('button', { name: 'Thao tác khác' }).first().click(); await page.getByRole('menuitem', { name: /^In/u }).first().click(); await page.getByRole('dialog').last().waitFor(); }, 600);
     } else console.log('no approved voucher in this database');
   }
 
@@ -262,9 +262,15 @@ try {
     if (await combos.count()) {
       await op('open first select', () => combos.first().click());
       await op('type to filter (3 keys)', async () => { await page.keyboard.type('Cty', { delay: 60 }); });
+      await page.keyboard.press('Control+A');
+      await page.keyboard.press('Backspace'); // the typed text matched nothing, so no option was there to pick and the supplier stayed empty
+      await page.waitForTimeout(500);
       await op('pick first option', async () => { const o = page.locator('[role=option]').first(); if (await o.count()) await o.click(); });
     }
+    // The form's lines load after the overlay opens; the add button is there only once the supplier is chosen.
     const add = page.locator(`${overlay} [data-slot=doc-lines] [data-slot=doc-line-add] button`).first();
+    await add.waitFor({ timeout: 20000 }).catch(() => undefined);
+    await page.waitForTimeout(1500);
     await op('add item line (1st)', () => add.click(), 500);
     for (let i = 0; i < 9; i++) await add.click().catch(() => undefined);
     await page.waitForTimeout(500);
@@ -278,10 +284,14 @@ try {
 
   if (pick.includes('report')) {
     console.log('## reports');
-    for (const path of ['/accounting/reports/trial-balance', '/accounting/reports/general-ledger', '/accounting/reports/balance-sheet']) {
+    for (const path of ['/accounting/reports/trial-balance', '/accounting/accounts', '/accounting/reports/general-ledger', '/accounting/reports/balance-sheet']) {
       await go(path);
       console.log(`# ${path} rows`, await page.locator('tbody tr').count());
-      await op('expand first row', async () => { const b = page.locator('tbody tr button[aria-expanded]').first(); if (await b.count()) await b.click(); });
+      // The tree toggle is `data-table-tree-toggle` (its row, not the button, carries aria-expanded); "Mở hết" / "Thu gọn hết" open and close every branch.
+      await op('expand first branch', async () => { const b = page.locator('tbody [data-slot=data-table-tree-toggle]').first(); if (await b.count()) await b.click({ timeout: 5000 }); else throw new Error('no tree toggle on this page'); });
+      await op('collapse first branch', async () => { const b = page.locator('tbody [data-slot=data-table-tree-toggle]').first(); if (await b.count()) await b.click({ timeout: 5000 }); else throw new Error('no tree toggle on this page'); });
+      await op('expand all', async () => { await page.getByRole('button', { name: /Mở hết/ }).first().click({ timeout: 5000 }); }, 1200);
+      await op('collapse all', async () => { await page.getByRole('button', { name: /Thu gọn hết/ }).first().click({ timeout: 5000 }); }, 1200);
       await op('scroll report', async () => { await page.mouse.move(700, 500); for (let i = 0; i < 8; i++) { await page.mouse.wheel(0, 400); await page.waitForTimeout(40); } });
     }
   }

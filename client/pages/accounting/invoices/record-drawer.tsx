@@ -21,7 +21,10 @@ import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { AccountingDocumentBadges } from '#components/accounting-document/document-badges';
 import { AllowOnSubmitProvider } from '#components/accounting-document/allow-on-submit';
 import { LedgerTab } from '#components/accounting-document/ledger-tab';
-import { PostingConfirmDialog } from '#components/accounting-document/posting-confirm';
+import {
+  PostingConfirm,
+  type PostingConfirmHandle,
+} from '#components/accounting-document/posting-confirm';
 import { UnreconcileDialog } from '#components/accounting-document/unreconcile-dialog';
 import type { SubmitGate } from '#components/approval/submit-actions';
 import { DatePicker } from '#components/date-picker';
@@ -502,9 +505,7 @@ function InvoiceRecord({
   }, [api, description, edits, id, kind, problems, submission, t]);
 
   // ---- "Duyệt": ask before posting, with the cautions in front of the person.
-  const [confirm, setConfirm] = useState<{
-    readonly go: () => Promise<void>;
-  }>();
+  const postingRef = useRef<PostingConfirmHandle>(null);
 
   /** Shows a refusal at its cell: the errors go to the form, and the person is taken to the tab that holds it. */
   const showErrors = useCallback(
@@ -567,7 +568,7 @@ function InvoiceRecord({
         }
         setRefused(undefined);
         // Credit limit (customer.py:644-685): the server decides on approving, the credit controller passes, anyone else is refused.
-        setConfirm({ go });
+        postingRef.current?.ask(go);
       })();
     },
     onError: showErrors,
@@ -874,16 +875,10 @@ function InvoiceRecord({
         onDiscard={() => setEdits(undefined)}
         watch={[`documents/${kind.type}`]}
       />
-      <PostingConfirmDialog
-        open={confirm !== undefined}
+      <PostingConfirm
+        ref={postingRef}
         number={number}
         warnings={creditOnly.map(creditText)}
-        onConfirm={async () => {
-          const pending = confirm;
-          setConfirm(undefined);
-          await pending?.go();
-        }}
-        onClose={() => setConfirm(undefined)}
       />
       <HoldDialog
         key={String(bundle?.record.onHold === true)}

@@ -13,7 +13,10 @@ import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { AllowOnSubmitProvider } from '#components/accounting-document/allow-on-submit';
 import { AccountingDocumentBadges } from '#components/accounting-document/document-badges';
 import { LedgerTab } from '#components/accounting-document/ledger-tab';
-import { PostingConfirmDialog } from '#components/accounting-document/posting-confirm';
+import {
+  PostingConfirm,
+  type PostingConfirmHandle,
+} from '#components/accounting-document/posting-confirm';
 import { UnreconcileDialog } from '#components/accounting-document/unreconcile-dialog';
 import type { SubmitGate } from '#components/approval/submit-actions';
 import type { DocumentTypeDescription } from '#components/document-list';
@@ -289,9 +292,7 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
     announceDataChange({ scopes: [`documents/${PAYMENT_TYPE}`] });
   }, [api, description, edits, i18n.language, id, problems, submission, t]);
 
-  const [confirm, setConfirm] = useState<{
-    readonly go: () => Promise<void>;
-  }>();
+  const postingRef = useRef<PostingConfirmHandle>(null);
 
   /** Shows a refusal at its cell and takes the person to the tab that holds it. */
   const showErrors = useCallback(
@@ -332,7 +333,7 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
             return;
           }
         }
-        setConfirm({ go });
+        postingRef.current?.ask(go);
       })();
     },
     onError: showErrors,
@@ -457,16 +458,7 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
         watch={[`documents/${PAYMENT_TYPE}`]}
       />
       {repeat.dialog}
-      <PostingConfirmDialog
-        open={confirm !== undefined}
-        number={number}
-        onConfirm={async () => {
-          const pending = confirm;
-          setConfirm(undefined);
-          await pending?.go();
-        }}
-        onClose={() => setConfirm(undefined)}
-      />
+      <PostingConfirm ref={postingRef} number={number} />
       <UnreconcileDialog
         open={unreconciling && approved}
         voucher={{ type: 'paymentEntry', id, number }}

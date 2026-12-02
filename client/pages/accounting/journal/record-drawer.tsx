@@ -14,7 +14,10 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import type { DocumentTypeDescription } from '#components/document-list';
 import { AllowOnSubmitProvider } from '#components/accounting-document/allow-on-submit';
 import { LedgerTab } from '#components/accounting-document/ledger-tab';
-import { PostingConfirmDialog } from '#components/accounting-document/posting-confirm';
+import {
+  PostingConfirm,
+  type PostingConfirmHandle,
+} from '#components/accounting-document/posting-confirm';
 import { AccountingDocumentBadges } from '#components/accounting-document/document-badges';
 import { DRAWER_WIDTH } from '#components/drawer-widths';
 import type { RecordPageContextValue } from '#components/record-page/context';
@@ -309,10 +312,7 @@ function JournalRecord({ id }: { readonly id: string }): ReactElement {
   }, [api, description, edits, id, problems, submission, t]);
 
   // ---- "Xác nhận": ask before posting, with the server's cautions in front of the person.
-  const [confirm, setConfirm] = useState<{
-    readonly go: () => Promise<void>;
-  }>();
-  const [warnings, setWarnings] = useState<readonly Warning[] | null>(null);
+  const postingRef = useRef<PostingConfirmHandle>(null);
 
   /** Shows a refusal at its cell: the errors go to the form, and the person is taken to the tab that holds it. */
   const showErrors = useCallback(
@@ -354,19 +354,7 @@ function JournalRecord({ id }: { readonly id: string }): ReactElement {
             return;
           }
         }
-        setWarnings(null);
-        setConfirm({ go });
-        try {
-          const { data } = await api.request<{
-            data: { warnings: Warning[] };
-          }>({
-            path: `accounting/journalEntries/${encodeURIComponent(id)}/warnings`,
-          });
-          setWarnings(data.warnings);
-        } catch {
-          // The cautions are only advice: the question is asked without them.
-          setWarnings([]);
-        }
+        postingRef.current?.ask(go);
       })();
     },
     onError: showErrors,
@@ -509,18 +497,17 @@ function JournalRecord({ id }: { readonly id: string }): ReactElement {
         watch={[`documents/${JOURNAL_KEY}`]}
       />
       {repeat.dialog}
-      <PostingConfirmDialog
-        open={confirm !== undefined}
+      <PostingConfirm<Warning>
+        ref={postingRef}
         number={number}
-        warnings={
-          warnings === null ? null : warnings.map(warningText)
+        load={async () =>
+          (
+            await api.request<{ data: { warnings: Warning[] } }>({
+              path: `accounting/journalEntries/${encodeURIComponent(id)}/warnings`,
+            })
+          ).data.warnings
         }
-        onConfirm={async () => {
-          const pending = confirm;
-          setConfirm(undefined);
-          await pending?.go();
-        }}
-        onClose={() => setConfirm(undefined)}
+        format={warningText}
       />
     </>
   );
