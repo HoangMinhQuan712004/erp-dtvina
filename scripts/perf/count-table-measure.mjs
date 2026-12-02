@@ -13,6 +13,13 @@ try {
   const context = await browser.newContext({ locale: 'vi-VN', viewport: { width: 1440, height: 900 } });
   await context.addInitScript(() => {
     window.__passes = [];
+    // The accessor below is not reachable in every Chrome build, so the style attribute of every <table> is watched too: a measure
+    // pass sets `width: max-content` and puts the old value back in the same task, which are two attribute records.
+    window.__tableStyle = [];
+    new MutationObserver((records) => {
+      for (const record of records)
+        if (record.target.tagName === 'TABLE') window.__tableStyle.push(Math.round(performance.now()));
+    }).observe(document, { attributes: true, attributeFilter: ['style'], subtree: true });
     // Chrome 135+ defines `width` on CSSStyleProperties, older ones on CSSStyleDeclaration.
     for (const proto of [window.CSSStyleProperties?.prototype, CSSStyleDeclaration.prototype]) {
       const desc = proto && Object.getOwnPropertyDescriptor(proto, 'width');
@@ -33,11 +40,13 @@ try {
   await page.locator('button[type=submit]').click();
   await page.waitForURL((u) => !u.pathname.endsWith('/login'), { timeout: 90000 });
   await page.waitForLoadState('networkidle');
-  await page.evaluate(() => { window.__passes = []; });
+  await page.evaluate(() => { window.__passes = []; window.__tableStyle = []; });
   await page.goto(`${BASE}${PATH_}`);
   await page.waitForLoadState('networkidle');
   await page.waitForTimeout(1500);
   console.log(PATH_, 'measure passes at (ms):', JSON.stringify(await page.evaluate(() => window.__passes)));
+  const marks = await page.evaluate(() => window.__tableStyle);
+  console.log(PATH_, `table style changes: ${marks.length} (about ${Math.ceil(marks.length / 2)} measure passes) at`, JSON.stringify(marks));
 } finally {
   await browser.close();
 }

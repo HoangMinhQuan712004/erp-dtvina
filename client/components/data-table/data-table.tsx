@@ -1517,7 +1517,10 @@ export function DataTable<TData, TValue = unknown>({
       rowsRetries.current += 1;
       setStaleRows((count) => count + 1);
     }
-  });
+    // perf-client3: this used to run after every render of the table (a selection, a hover state, a toolbar change),
+    // reading `scrollWidth` of every body cell each time (a forced layout). A cell can only become cut when the rows,
+    // the widths or the columns change, so it runs on those.
+  }, [fixedLayout, selecting, cards, rows, widths, declared, fitInfo, measured]);
   const widthOf = (id: string): number | undefined =>
     widths[id] ?? (fixedLayout ? measured?.widths[id] : undefined);
   // The filler stands before the row actions column, which stays at the right edge, or before the gear cell.
