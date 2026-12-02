@@ -96,7 +96,7 @@ export function useAnalysisPeriod(
   const from = url.text('from');
   const to = url.text('to');
   const main = (
-    <div className='flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center'>
+    <div className='flex min-w-0 flex-col gap-3 sm:shrink-0 sm:flex-row sm:items-center'>
       <SelectField
         named
         label={t('analysis.filters.fiscalYear')}

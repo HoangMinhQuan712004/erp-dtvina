@@ -179,7 +179,7 @@ export function DimensionBalancePage(): ReactElement {
         <ReportToolbar
           reportKey='accounting.reports.dimensionBalance'
           main={
-            <div className='flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center'>
+            <div className='flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center'>
               {period.main}
               <SelectField
                 named
