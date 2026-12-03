@@ -47,9 +47,22 @@ changing `client/pages/inbox.tsx`, `client/extensions/nocobase-inbox/` or what t
    a row pushes one history entry, so Back closes the drawer and keeps the scroll place.
 6. **One unread number.** Anything that shows it uses `useInboxCounts`; never read the plugin's count again beside it.
 7. **A row stays cheap**: `memo`, `content-visibility: auto`, hover changes only the background, the list loads more
-   near the bottom (IntersectionObserver) rather than rendering everything. Windowed virtualization for 200+ rows and the
-   "N tin mới" banner for arrivals are not built yet (Pending).
-8. **Words**: the Inbox's copy is `client/locales/inbox-page/` (merged as `inboxPage`); a document field that has no
+   near the bottom (IntersectionObserver). From `WINDOW_FROM` (200) rows each day is cut into blocks of `BLOCK_ROWS` (40)
+   and `WindowedBlock` (`windowed-block.tsx`) draws only the blocks within 900 px of the screen, an empty box of the
+   measured height elsewhere; the block holding the open or keyboard-selected row is forced drawn. The search box is its
+   own component (`SearchBox`): a keystroke redraws only it, and the page filters only on the text settled after 250 ms.
+   New messages that arrive while the person is scrolled down more than 80 px (and not from their own read, unread or
+   delete) show the "N tin mới" banner (`inbox-new-banner`) instead of moving the list.
+8. **Every row has a left column**: the checkbox on desktop (always drawn, never only on hover), the unread dot beside
+   it; on a phone only the dot. A row's action is the same kind of thing for the same kind of row (see `RowAction`):
+   approval Xem + Duyệt, pool work Nhận việc, assigned work "Đã nhận" + Xem, Excel Tải tệp, a handled or sent row Xem,
+   a plain notice none. The filter chips are Duyệt, Việc được giao, Nhắc hạn (Quá hạn), Excel, Hệ thống, each with its
+   coloured tile (`kindIdentity`) and its count (`chipCounts`); a phone scrolls the chip row, so "Quá hạn" stays last.
+9. **Type names are Vietnamese, never a code or an English fallback**: `typeLabel` returns the translated type name or
+   nothing, `typeWord` falls back to "chứng từ". Never build a title from the type code.
+10. **The approval drawer has one title** (the row's), the subtitle "Chờ bạn duyệt, cấp N trên M", the amount big, the
+   lines table, the levels with their state, and omits every block that is empty (`approval-drawer.tsx`).
+11. **Words**: the Inbox's copy is `client/locales/inbox-page/` (merged as `inboxPage`); a document field that has no
    translated title shows through `inboxPage.fieldNames` or its spaced name, never the raw key.
 
 ## Checking by hand
@@ -57,4 +70,4 @@ changing `client/pages/inbox.tsx`, `client/extensions/nocobase-inbox/` or what t
 `storage/ui-workflow/inbox-build/check.mjs` operates the page in one Chromium at a given width
 (`WIDTH=390 HEIGHT=844 TOUCH=1 node …`) with the test account of `/root/.config/erp2-e2e.env`; approvals and work are a
 stateful stand-in with the real shapes (the dev database has no document type that starts an approval cheaply), the
-messages are real. Timings: `scripts/perf/measure-inbox.mjs` on the build.
+messages are real. Timings: `scripts/perf/measure-inbox.mjs` on the build (numbers in `docs/design/inbox-redo.md`, section 8).

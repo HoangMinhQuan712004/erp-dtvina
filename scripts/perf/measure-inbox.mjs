@@ -88,11 +88,11 @@ try {
   const tab = (name) => page.getByRole('tab', { name }).first();
   await op('đổi tab Tất cả → Chưa đọc → Tất cả', async (i) => { await tab(/Chưa đọc/u).click(); await page.waitForTimeout(250); await tab(/Tất cả/u).click(); });
   await op('đổi tab sang Cần xử lý', async () => { await tab(/Cần xử lý/u).click(); });
-  await op('bấm chip Duyệt', async () => { await page.getByRole('button', { name: /^Duyệt$/u }).first().click(); await page.waitForTimeout(250); await page.getByRole('button', { name: /Tất cả loại/u }).click(); });
+  await op('bấm chip Duyệt', async () => { const chip = page.getByTestId('inbox-chips').getByRole('button', { name: /^Duyệt/u }).first(); await chip.click(); await page.waitForTimeout(250); await chip.click(); });
   await op('chọn một dòng (hộp chọn)', async (i) => { await page.locator('[data-inbox-row] [role=checkbox]').nth(i).click(); });
   await op('chọn thêm dòng thứ 5', async () => { await page.locator('[data-inbox-row] [role=checkbox]').nth(5).click(); });
   await page.keyboard.press('Escape');
-  await op('mở ngăn kéo của một dòng', async (i) => { await page.locator('[data-inbox-row] button').nth(i * 2).click(); await page.waitForTimeout(500); await page.keyboard.press('Escape'); }, 900);
+  await op('mở ngăn kéo của một dòng', async (i) => { await page.locator('[data-inbox-row] > button.flex-1').nth(i).click(); await page.waitForTimeout(500); await page.keyboard.press('Escape'); }, 900);
   await op('gõ 8 chữ vào ô tìm', async () => { await page.getByPlaceholder(/Tìm trong hộp thư/u).pressSequentially('mua hang', { delay: 40 }); }, 1200);
   await page.getByPlaceholder(/Tìm trong hộp thư/u).fill('');
   await op('cuộn danh sách 1200px', async () => { await page.locator('[data-inbox-row]').first().locator('xpath=ancestor::*[contains(@class,"overflow-y-auto")][1]').evaluate((el) => { el.scrollTop = el.scrollTop > 0 ? 0 : 1200; }); });

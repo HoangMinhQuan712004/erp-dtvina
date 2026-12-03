@@ -159,3 +159,22 @@ Mọi thao tác dưới 100 ms ở CPU ×1. Ở ×4 (máy chậm gấp 4) chọn
 Ba sửa tạo ra mức này, đều ghi trong `.agents/rules/inbox.md`: selector truy vấn ổn định và `useMemo` cho dữ liệu của `useInboxData`; hàm gán cho
 dòng ổn định (`useCallback`) và ô chọn ẩn/hiện bằng `data-picking` trên danh sách thay vì prop; vẽ 60 dòng đầu rồi thêm khi cuộn (`ROW_CHUNK`),
 và `useDeferredValue` cho từ khoá lọc.
+
+#### Đo lại sau bản sửa lỗi (2026-12-03, ngăn kéo duyệt mới, ô tìm tách riêng, cửa sổ hoá từ 200 dòng)
+
+Cùng cách đo (bản build, cổng 13210, 150 dòng duyệt giả, 3 lần, load 1,4 đến 2,0). Sự kiện dài nhất, ms:
+
+| Thao tác | ×1 | ×4 |
+| --- | --- | --- |
+| Chọn một dòng | 48/40/24 | 144/120/88 |
+| Chọn thêm dòng thứ 5 | 40/24/32 | 128/80/96 |
+| Mở ngăn kéo | 24/32/24 | 248/208/112 |
+| Gõ 8 chữ vào ô tìm | 24/24/16 | 56/40/24 |
+| Đổi tab | 16/16/16 | 56/80/48 |
+| Bấm chip Duyệt | 16/16/16 | 48/32/24 |
+| Cuộn 1200px | 16 | 40 |
+
+Gõ tìm ở ×4 giảm từ 328/368/400 xuống 56/40/24 vì ô gõ nằm trong `SearchBox` riêng (chỉ nó vẽ lại theo từng phím; trang chỉ lọc
+sau 250 ms ngừng gõ). Ở ×1 mọi thao tác dưới 50 ms. Ở ×4 chọn dòng còn 88 đến 144 ms và mở ngăn kéo lần đầu 248 ms (ngăn kéo mới
+vẽ bảng dòng hàng, các cấp duyệt, nhiều khối hơn bản trước); chưa dưới 100 ms ở ×4, còn ghi nợ.
+

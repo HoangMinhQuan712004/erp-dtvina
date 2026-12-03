@@ -1642,3 +1642,16 @@ A click, key, hover or open answers within 100 ms (next frame painted); over 200
 5c. A question dialog opened from a heavy page (record drawer, long form) keeps its open state and what it loads in its own component; the page holds a ref and calls `ask()` (`PostingConfirm`). State in the page draws the whole page on each step of opening (the drawer drew three times per Duyệt). `useSyncExternalStore` snapshots run on every render: never call `getComputedStyle` or read layout in one without caching (`dockedSnapshot`).
 5b. A cell of a plain table must not read the row's selection: body cells are memoised and only the selection column's cell is given `selected` (`DataTableBodyCell`); a cell that needs it would not update on select-all.
 5. Readers that start together (`useListData`) share one in-flight request; a write announces `announceDataChange`, which starts a new epoch so nobody reads stale data.
+
+## Inbox rows and chips (2026-12-03, `.agents/rules/inbox.md`)
+
+- A list row whose rows can be picked keeps its checkbox column drawn at rest (desktop), with the unread dot slot
+  beside it; an empty left column reads as a missing control. Hiding it until hover is a defect.
+- A filter chip that stands for a kind of thing is a coloured icon tile plus the label plus its count (the same
+  `chipCounts` that feeds the rows, so chip and list never disagree). A chip row that can overflow scrolls sideways with
+  the last chip ("Quá hạn") still reachable.
+- A long list (200 rows and more) draws blocks near the screen only (`WindowedBlock`); the open row's block stays drawn.
+- A text box that filters a long list lives in its own component and hands the page its text only after the typing
+  pauses; a keystroke redraws the box, not the list.
+- A drawer repeats nothing its header says: one title, one subtitle line, then blocks; a block with nothing to show is
+  not drawn.
