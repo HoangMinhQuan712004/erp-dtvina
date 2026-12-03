@@ -117,6 +117,31 @@ All commands from `/root/jobs/erp2`; `ENV=staging` (or `production`).
 - **Stop without losing data:** `docker compose -p erp-$ENV ... stop` (volumes stay). `down -v` deletes the data; never run it on production.
 - **No backups yet** (owner's decision, 2026-12-03): the `db-data`, `redis-data` and `storage-data` volumes are the only copy.
 
+### Client address behind the proxy (2026-12-03)
+
+Browser, then Caddy on the host, then the published port `127.0.0.1:<APP_PORT>`, then the container. Through that port the
+application's socket peer is always the compose network's gateway (first address of `NET_SUBNET`), the same for every
+person. Three places count "per client":
+
+- **Better Auth's limiter** (sign-in 3 per 10 s, everything else 100 per 10 s, per address and path; on in production
+  only) reads the address from `X-Forwarded-For` (`getIP`, not the socket). Caddy sets it to the real address, so
+  this limit already counts each person alone. A request with **no** header (a script on the host calling the port
+  directly, as Playwright did) or a chain of several addresses with no trusted proxy falls into one shared
+  `no-trusted-ip` bucket per path: that was the 429 wave of the first staging Playwright run.
+- **The password-reset limit** (3 per minute) of `@nocobase/app-plugin-authentication` uses the socket peer and believes
+  a forwarded header only through `auth.advanced.ipAddress.trustedProxies`. Without it the whole company shared one
+  reset bucket.
+- **`api.rateLimit`** (off unless `config.yml` sets it) counts `getClientAddress` = the socket peer, with no trusted
+  proxy setting. Behind Caddy it would count everyone as the gateway. Leave it off until the framework can read a
+  forwarded address; Better Auth's limiter protects sign-in.
+
+`AUTH_TRUSTED_PROXIES` (`.env`, comma-separated addresses or CIDR ranges, mapped to `auth.advanced.ipAddress.trustedProxies`
+in `server/config/auth.ts`) lists the proxies whose `X-Forwarded-For` is believed; empty trusts nobody. Set it to
+`NET_SUBNET`, which compose pins (`deploy/compose.yml`) so the range cannot change under it. A new environment gets a
+free `10.77.N.0/24` from `new-env.sh`, and measured on staging 2026-12-03: a connection through `127.0.0.1:13400` shows in the container as `172.21.0.1`; for an existing one add both lines to its `.env` (staging: `172.21.0.0/16`, the
+range it already used) and recreate the app. Never list a range a client can send from. Test:
+`tests/server/auth-client-address.test.ts`.
+
 ### Measured (staging on this VPS, 2026-12-03, image 1.4 GB)
 
 - First start on an empty PostgreSQL 17: about 83 s to healthy (248 tables, 140 migrations, 6 seeds). An upgrade start with one new migration: about 15 s. The only PostgreSQL-specific failure found was `accounts.code` as `varchar(100)` (the chart load failed); migration `202612030200_accounts_code_length` widens it to 400. Other PostgreSQL-only limits (varchar lengths) may exist in rarely used paths.
