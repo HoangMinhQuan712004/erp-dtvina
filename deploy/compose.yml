@@ -147,6 +147,15 @@ services:
       S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY}
     mem_limit: 64m
 
+# The network is pinned so the address range the application sees its proxy and its neighbours from is known and can be
+# listed in AUTH_TRUSTED_PROXIES (a connection through the published port arrives from the network's gateway address,
+# the first address of this range). Choose a range no other Docker network uses: `docker network ls`.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${NET_SUBNET:?set NET_SUBNET in .env (a free /24 or /16, for example 172.21.0.0/16)}
+
 volumes:
   app-storage:
   db-data:

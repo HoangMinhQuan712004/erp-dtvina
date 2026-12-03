@@ -1,4 +1,4 @@
-import type { AppConfigFactory } from '@nocobase/app-server/config';
+import { envStrings, type AppConfigFactory } from '@nocobase/app-server/config';
 import { apiKey } from '@nocobase/app-plugin-api-keys/server';
 import {
   defineAuthConfig,
@@ -15,6 +15,17 @@ const CLI_CLIENT_IDS: readonly string[] = ['nocobase-cli'];
 // Select a named sender with passwordReset.mailer; defineAuthConfig retains AUTH_EMAIL_* for legacy inline senders.
 // Automatic recovery requires passwordReset.enabled: true; leave the switch absent for custom callback compatibility.
 const auth: AppConfigFactory<AuthConfig> = defineAuthConfig({
+  // Behind a reverse proxy the application sees the proxy's address, not the person's. AUTH_TRUSTED_PROXIES lists the
+  // proxies (comma-separated addresses or CIDR ranges) whose X-Forwarded-For is believed: password-reset limits and
+  // session addresses then count each person on their own. Empty by default: nobody is trusted, so a forwarded header
+  // can never choose the address a limit is counted under. Docker deployments set it to the compose network
+  // (docs: .agents/rules/build-and-deploy.md, "Client address behind the proxy").
+  env: {
+    AUTH_TRUSTED_PROXIES: envStrings('advanced.ipAddress.trustedProxies', ',', {
+      description:
+        'Addresses or CIDR ranges of the reverse proxies whose X-Forwarded-For header is trusted; empty trusts none.',
+    }),
+  },
   defaults: {
     plugins: [
       username({ displayUsername: false }),

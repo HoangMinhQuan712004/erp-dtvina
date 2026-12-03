@@ -23,6 +23,19 @@ fi
 umask 077
 mkdir -p "$dir"
 
+# A /24 in 10.77.0.0/16 that overlaps no existing Docker network, for this environment's pinned compose network.
+used_nets="$(docker network inspect $(docker network ls -q) --format '{{range .IPAM.Config}}{{.Subnet}} {{end}}' 2>/dev/null || true)"
+net_subnet="$(USED="$used_nets" python3 - <<'PY'
+import ipaddress, os
+used = [ipaddress.ip_network(x) for x in os.environ["USED"].split() if ":" not in x]
+for n in range(1, 255):
+    c = ipaddress.ip_network(f"10.77.{n}.0/24")
+    if not any(c.overlaps(u) for u in used):
+        print(c); break
+PY
+)"
+[ -n "$net_subnet" ] || { echo "No free Docker subnet found." >&2; exit 1; }
+
 gen() { openssl rand -hex "${1:-24}"; }
 admin_password="$(gen 12)"
 
@@ -40,6 +53,8 @@ mail_pass="$(grep -E '^MAILERS_SYSTEM_PASSWORD=' "$root/.env.local" 2>/dev/null 
   echo "ENV_DIR=$dir"
   echo "ERP_TAG=$tag"
   echo "APP_PORT=$port"
+  echo "NET_SUBNET=$net_subnet"
+  echo "AUTH_TRUSTED_PROXIES=$net_subnet"
   echo "APP_BASE_PATH=/main"
   echo "APP_PUBLIC_ORIGIN=$origin"
   echo "POSTGRES_DB=erp"
