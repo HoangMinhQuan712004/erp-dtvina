@@ -15,9 +15,11 @@ import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
 import { relativeTime } from '#extensions/nocobase-inbox/model';
+import { documentTitle } from '#extensions/nocobase-inbox/rows';
 import { useListData } from '#hooks/use-list-data';
 
 import { ApprovalProgress } from './approval-progress.js';
+import { formatMoney, isMoneyField } from './money.js';
 import { ApprovalDecisionBar } from './decision-bar.js';
 import {
   isOverdue,
@@ -43,7 +45,14 @@ export function ApprovalTaskPanel({
   taskId,
   header,
   onDecided,
+  deferApprove,
+  hasNext,
+  approved,
 }: {
+  /** The Inbox's deferred Duyệt (`ApprovalDecisionBar`): takes the comment and whether to go to the next task. */
+  readonly deferApprove?: (comment: string, andNext: boolean) => void;
+  readonly hasNext?: boolean;
+  readonly approved?: boolean;
   readonly taskId: string;
   /** After a decision, such as to refresh the list the task came from. */
   readonly onDecided?: () => void;
@@ -91,8 +100,7 @@ export function ApprovalTaskPanel({
         <Skeleton className='h-40 w-full' />
       </div>
     );
-  const title =
-    `${t(task.typeTitle, { defaultValue: task.type })} ${task.number ?? ''}`.trim();
+  const title = documentTitle(task.type, task.typeTitle, task.number, t);
   const overdue = task.status === 'pending' && isOverdue(task.dueAt);
   return (
     <div className='flex min-h-full flex-col'>
@@ -227,6 +235,9 @@ export function ApprovalTaskPanel({
         key={task.taskId}
         task={task}
         sticky
+        deferApprove={deferApprove}
+        hasNext={hasNext}
+        approved={approved}
         onDecided={() => {
           detail.reload();
           setRevision((value) => value + 1);
@@ -282,6 +293,25 @@ function DocumentSummary({
   );
 }
 
+/**
+ * A field's label. A type that has not translated its title leaves the key itself ("title", "amount"), which would
+ * show raw: the field's common names read in words, anything else as its name spaced out ("deliveryDate" as "Delivery date").
+ */
+function fieldLabel(
+  field: DocumentFieldInfo,
+  t: (key: string, options?: Record<string, unknown>) => string,
+): string {
+  const label = t(field.title, { defaultValue: '' });
+  if (label && label !== field.title) return label;
+  const spaced = field.name
+    .replace(/([a-z0-9])([A-Z])/gu, '$1 $2')
+    .replace(/[_-]+/gu, ' ')
+    .toLowerCase();
+  return t(`inboxPage.fieldNames.${field.name}`, {
+    defaultValue: spaced.charAt(0).toUpperCase() + spaced.slice(1),
+  });
+}
+
 function FieldRow({
   field,
   value,
@@ -293,10 +323,12 @@ function FieldRow({
   return (
     <>
       <dt className='text-muted-foreground break-words'>
-        {t(field.title, { defaultValue: field.name })}
+        {fieldLabel(field, t)}
       </dt>
       <dd className='min-w-0 break-words'>
-        {formatValue(value, field.type, i18n.language, t)}
+        {isMoneyField(field) && Number.isFinite(Number(value))
+          ? formatMoney(Number(value), i18n.language)
+          : formatValue(value, field.type, i18n.language, t)}
       </dd>
     </>
   );

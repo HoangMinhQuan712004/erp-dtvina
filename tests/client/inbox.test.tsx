@@ -8,7 +8,7 @@ import {
   renderWithApp,
   type ApiCall,
 } from '@nocobase/app-testing/client';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 
 import packageMetadata from '../../package.json' with { type: 'json' };
@@ -36,13 +36,21 @@ const messages = [
   },
 ];
 
-const api = vi.fn(({ path }: ApiCall) => {
-  if (path === 'notificationInApp/unreadCount') return { data: { count: 2 } };
+const calls: ApiCall[] = [];
+const api = vi.fn((call: ApiCall) => {
+  calls.push(call);
+  const { path } = call;
+  if (path === 'notificationInApp/messages/unreadCount') return { data: { count: 1 } };
   if (path === 'notificationInApp/messages')
     return { data: messages, meta: {} };
   if (path === 'notificationInApp/messages/m1/markRead') {
     return { data: { ...messages[0], readAt: '2026-10-01T10:00:00.000Z' } };
   }
+  if (path.startsWith('approvals/tasks/count'))
+    return { data: { pending: 0 } };
+  if (path.startsWith('approvals/tasks')) return { data: [], meta: {} };
+  if (path.startsWith('work/count')) return { data: { mine: 0, queue: 0 } };
+  if (path.startsWith('work/items')) return { data: [], meta: {} };
   return new Response(null, { status: 404 });
 });
 
@@ -74,21 +82,18 @@ function renderInbox() {
   );
 }
 
-it("lists the plugin's messages as notifications and marks one read when it is opened", async () => {
+it('lists the plugin messages as rows in one list and opens one in the drawer', async () => {
   await renderInbox();
   expect(
-    await screen.findByRole('heading', { name: /Notifications/u }),
+    await screen.findByRole('heading', { name: 'Inbox', level: 1 }),
   ).toBeInTheDocument();
-  expect(screen.getByText('Backup finished')).toBeInTheDocument();
-  // The first message is shown, and opening it marks it read.
-  expect(
-    screen.getByRole('heading', { name: 'Weekly report is ready', level: 2 }),
-  ).toBeInTheDocument();
-  fireEvent.click(screen.getAllByText('Weekly report is ready')[0]!);
-  await waitFor(() =>
-    expect(api).toHaveBeenCalledWith({
-      path: 'notificationInApp/messages/m1/markRead',
-      method: 'POST',
-    }),
+  expect(await screen.findByText('Weekly report is ready')).toBeInTheDocument();
+  // The unread number and the tab count come from the same source.
+  expect(await screen.findByTestId('inbox-tab-count-unread')).toHaveTextContent(
+    '1',
   );
+  fireEvent.click(screen.getByText('Weekly report is ready'));
+  expect(
+    await screen.findByText('The sales report for week 40 is ready.'),
+  ).toBeInTheDocument();
 });

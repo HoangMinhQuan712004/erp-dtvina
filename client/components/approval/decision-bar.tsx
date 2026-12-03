@@ -3,6 +3,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import {
   ArrowRightLeft,
   Check,
+  ChevronsRight,
   MessageCircleQuestion,
   MoreHorizontal,
   UserPlus,
@@ -56,8 +57,19 @@ export function ApprovalDecisionBar({
   sticky = false,
   variant = 'block',
   className,
+  deferApprove,
+  hasNext = false,
+  approved = false,
 }: {
   readonly task: TaskDetail;
+  /**
+   * Application change (docs/design/inbox-redo.md, "Duyệt nhanh"): the Inbox approves after a five-second undo window,
+   * so it takes Duyệt over: the bar hands it the comment instead of sending, and with `hasNext` offers "Duyệt và
+   * sang việc kế tiếp" as the main button. `approved` shows the task as approved while the window is open.
+   */
+  readonly deferApprove?: (comment: string, andNext: boolean) => void;
+  readonly hasNext?: boolean;
+  readonly approved?: boolean;
   /** After a decision (or after finding someone decided first): read the task and the progress again. */
   readonly onDecided: () => void;
   readonly sticky?: boolean;
@@ -128,6 +140,11 @@ export function ApprovalDecisionBar({
   const trimmed = comment.trim();
   /** Block: send at once with the comment typed in the bar. Compact: ask for the comment first. */
   function decide(action: CommentAction): void {
+    if (action === 'approve' && deferApprove) {
+      deferApprove(trimmed, false);
+      setComment('');
+      return;
+    }
     if (compact) setConfirming(action);
     else void send(...COMMENT_ACTIONS[action](trimmed));
   }
@@ -231,14 +248,38 @@ export function ApprovalDecisionBar({
             {t('approval.decide.reject')}
           </Button>
         ) : null}
-        {actions.approve ? (
+        {actions.approve && approved ? (
+          <span
+            role='status'
+            className='text-sm font-medium text-muted-foreground'
+          >
+            {t('inboxPage.decide.approvedHint')}
+          </span>
+        ) : null}
+        {actions.approve && !approved ? (
           <Button
+            variant={deferApprove && hasNext ? 'outline' : 'default'}
             className='min-w-28 pointer-coarse:min-h-11'
             disabled={busy}
+            data-action='approve'
             onClick={() => decide('approve')}
           >
             <Check aria-hidden />
             {t('approval.decide.approve')}
+          </Button>
+        ) : null}
+        {actions.approve && !approved && deferApprove && hasNext ? (
+          <Button
+            className='pointer-coarse:min-h-11'
+            disabled={busy}
+            data-action='approve-next'
+            onClick={() => {
+              deferApprove(trimmed, true);
+              setComment('');
+            }}
+          >
+            <ChevronsRight aria-hidden />
+            {t('inboxPage.decide.approveNext')}
           </Button>
         ) : null}
       </div>

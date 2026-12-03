@@ -16,6 +16,7 @@ import {
   type ReactNode,
 } from 'react';
 import { Link } from 'react-router';
+import { capCount } from '#extensions/nocobase-inbox/use-inbox-data';
 
 import { IconTile } from '#components/icon-tile';
 import { Button } from '#components/ui/button';
@@ -126,7 +127,7 @@ function RootTier({
       ?.focus();
   }, [focusRow]);
   const unread = inbox?.unread ?? 0;
-  const unreadText = unread > 99 ? '99+' : String(unread);
+  const unreadText = capCount(unread);
   const close = () => setOpenMobile(false);
   return (
     <div data-slot='phone-navigation' data-tier='root' className={TIER}>

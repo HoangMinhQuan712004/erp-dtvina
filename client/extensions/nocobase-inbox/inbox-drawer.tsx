@@ -1,0 +1,310 @@
+import { useApiClient, useToaster } from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import {
+  ArrowUpRightIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  DownloadIcon,
+  FileSpreadsheetIcon,
+  MailIcon,
+  MailOpenIcon,
+  Trash2Icon,
+} from 'lucide-react';
+import { useState, type ReactElement, type ReactNode } from 'react';
+import { Link, useLocation } from 'react-router';
+
+import { ApprovalProgress } from '#components/approval/approval-progress';
+import { ApprovalTaskPanel } from '#components/approval/task-panel';
+import { WorkPanel } from '#components/assignment/work-panel';
+import { downloadTaskFile, type ExcelTask } from '#components/excel/model';
+import { useDrawerHeadControls } from '#components/drawer-head';
+import { RouteDrawer } from '#components/route-drawer';
+import { Button } from '#components/ui/button';
+import { Skeleton } from '#components/ui/skeleton';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '#components/ui/tooltip';
+import { useListData } from '#hooks/use-list-data';
+
+import { useRefreshApprovals } from '../../pages/approval/inbox-model.js';
+import { useRefreshWork } from '#components/assignment/model';
+import { relativeTime } from './model.js';
+import { RowTile } from './inbox-row.js';
+import { excelTaskOf, type InboxRow } from './rows.js';
+
+export interface InboxDrawerProps {
+  readonly row: InboxRow;
+  /** Where closing goes: the page's address without the selection. */
+  readonly closeTo: string;
+  readonly hasPrevious: boolean;
+  readonly hasNext: boolean;
+  readonly onStep: (step: -1 | 1) => void;
+  /** The task is already approved and waits out its undo window. */
+  readonly approved: boolean;
+  readonly onApprove: (comment: string, andNext: boolean) => void;
+  readonly onRead: (row: InboxRow, read: boolean) => void;
+  readonly onDelete: (row: InboxRow) => void;
+  /** Whether a decision on the next task exists to move to. */
+  readonly canGoNext: boolean;
+}
+
+/**
+ * What a row opens: the detail in a drawer docked to the right (docs/design/drawer.md), with ‹ › to step through the
+ * list, the read and delete actions of the messages behind the row, and the body of what it is about. The address
+ * keeps `?approvalTask=`, `?workItem=` or `?item=`, so a link opens the same drawer.
+ */
+export function InboxDrawer({
+  row,
+  closeTo,
+  ...props
+}: InboxDrawerProps): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <RouteDrawer
+      bare
+      title={row.title}
+      description={t('inboxPage.drawer.description')}
+      closeTo={closeTo}
+      resizeKey='inbox'
+    >
+      <DrawerBody row={row} {...props} />
+    </RouteDrawer>
+  );
+}
+
+function DrawerBody({
+  row,
+  hasPrevious,
+  hasNext,
+  onStep,
+  approved,
+  onApprove,
+  canGoNext,
+  onRead,
+  onDelete,
+}: Omit<InboxDrawerProps, 'closeTo'>): ReactElement {
+  const { t, i18n } = useTranslation();
+  const drawer = useDrawerHeadControls();
+  const refreshApprovals = useRefreshApprovals();
+  const refreshWork = useRefreshWork();
+  const hasMessages = row.itemIds.length > 0;
+  let body: ReactNode;
+  if (row.selection.kind === 'task')
+    body = (
+      <ApprovalTaskPanel
+        key={row.selection.id}
+        taskId={row.selection.id}
+        deferApprove={onApprove}
+        hasNext={canGoNext}
+        approved={approved}
+        onDecided={refreshApprovals}
+      />
+    );
+  else if (row.selection.kind === 'work')
+    body = (
+      <WorkPanel
+        key={row.selection.id}
+        itemId={row.selection.id}
+        onChanged={refreshWork}
+      />
+    );
+  else if (row.selection.kind === 'run')
+    body = (
+      <div className='grid content-start gap-4 p-4'>
+        <ApprovalProgress
+          type={row.selection.type}
+          recordId={row.selection.recordId}
+          runId={row.selection.runId}
+        />
+      </div>
+    );
+  else body = <MessageBody row={row} />;
+  return (
+    <div className='flex h-full min-h-0 flex-col'>
+      <header
+        data-slot='inbox-drawer-head'
+        className='flex shrink-0 items-center gap-2 border-b px-3 py-3 md:px-4'
+      >
+        {drawer?.start}
+        <RowTile row={row} />
+        <div className='flex min-w-0 flex-1 flex-col'>
+          <h2 className='truncate text-base leading-snug font-semibold'>
+            {row.title}
+          </h2>
+          <span className='truncate text-xs text-muted-foreground'>
+            {t(`inboxPage.kinds.${row.kind}`)}
+            {' '}
+            <time dateTime={row.at}>{relativeTime(row.at, i18n.language)}</time>
+          </span>
+        </div>
+        <div className='flex shrink-0 items-center gap-0.5'>
+          <HeadAction
+            label={t('inboxPage.drawer.previous')}
+            disabled={!hasPrevious}
+            onClick={() => onStep(-1)}
+          >
+            <ChevronUpIcon />
+          </HeadAction>
+          <HeadAction
+            label={t('inboxPage.drawer.next')}
+            disabled={!hasNext}
+            onClick={() => onStep(1)}
+          >
+            <ChevronDownIcon />
+          </HeadAction>
+          {hasMessages ? (
+            <>
+              <HeadAction
+                label={
+                  row.unread
+                    ? t('inboxPage.actions.markRead')
+                    : t('inboxPage.actions.markUnread')
+                }
+                onClick={() => onRead(row, row.unread)}
+              >
+                {row.unread ? <MailOpenIcon /> : <MailIcon />}
+              </HeadAction>
+              <HeadAction
+                label={t('inboxPage.actions.delete')}
+                onClick={() => onDelete(row)}
+              >
+                <Trash2Icon />
+              </HeadAction>
+            </>
+          ) : null}
+          {drawer?.end}
+        </div>
+      </header>
+      <div className='min-h-0 flex-1 overflow-y-auto'>{body}</div>
+    </div>
+  );
+}
+
+function HeadAction({
+  label,
+  disabled,
+  onClick,
+  children,
+}: {
+  readonly label: string;
+  readonly disabled?: boolean;
+  readonly onClick: () => void;
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant='ghost'
+            size='icon-sm'
+            className='pointer-coarse:size-11'
+            aria-label={label}
+            disabled={disabled}
+            onClick={onClick}
+          />
+        }
+      >
+        {children}
+      </TooltipTrigger>
+      <TooltipContent side='bottom'>{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** A plain notification: what it says, the way to what it is about, and the file card of an export. */
+function MessageBody({ row }: { readonly row: InboxRow }): ReactElement {
+  const { t, i18n } = useTranslation();
+  const location = useLocation();
+  const item = row.item;
+  const excel = item ? excelTaskOf(item) : null;
+  return (
+    <div className='grid min-w-0 grid-cols-1 content-start gap-4 p-5'>
+      <p className='text-sm leading-relaxed whitespace-pre-wrap wrap-anywhere'>
+        {item?.body && item.body !== item.title ? item.body : row.title}
+      </p>
+      <dl className='grid gap-x-4 gap-y-1 text-sm text-muted-foreground sm:grid-cols-[auto_1fr]'>
+        <dt>{t('inboxPage.drawer.received')}</dt>
+        <dd>
+          <time dateTime={row.at}>
+            {new Date(row.at).toLocaleString(i18n.language)}
+          </time>
+        </dd>
+        {row.count > 1 ? (
+          <>
+            <dt>{t('inboxPage.drawer.repeated')}</dt>
+            <dd>{t('inboxPage.row.times', { count: row.count })}</dd>
+          </>
+        ) : null}
+      </dl>
+      {excel ? <FileCard taskId={excel} /> : null}
+      {row.link && !excel ? (
+        <div>
+          <Button
+            variant='outline'
+            render={<Link to={row.link} state={{ from: location.pathname }} />}
+          >
+            {t('inboxPage.drawer.open')}
+            <ArrowUpRightIcon data-icon='inline-end' />
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** An export's file: its name, size in rows and a "Tải tệp" button (the Hộp thư mockup's file card). */
+function FileCard({ taskId }: { readonly taskId: string }): ReactElement {
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const toaster = useToaster();
+  const [busy, setBusy] = useState(false);
+  const task = useListData<{ data: ExcelTask }>(
+    `excel/tasks/${encodeURIComponent(taskId)}`,
+  );
+  const data = task.data?.data;
+  if (task.error && !data)
+    return (
+      <p role='alert' className='text-sm text-muted-foreground'>
+        {t('inboxPage.drawer.fileFailed')}
+      </p>
+    );
+  if (!data) return <Skeleton className='h-16 w-full' />;
+  return (
+    <div className='flex min-w-0 items-center gap-3 rounded-lg border p-3'>
+      <span
+        aria-hidden='true'
+        className='inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-tone-teal-surface text-tone-teal-foreground [&_svg]:size-5'
+      >
+        <FileSpreadsheetIcon />
+      </span>
+      <div className='flex min-w-0 flex-1 flex-col'>
+        <span className='truncate text-sm font-medium'>
+          {data.fileName ?? t('inboxPage.drawer.noFileName')}
+        </span>
+        <span className='text-xs text-muted-foreground'>
+          {data.total !== null
+            ? t('inboxPage.drawer.rows', { count: data.total })
+            : ''}
+        </span>
+      </div>
+      <Button
+        disabled={busy || !data.hasFile}
+        data-action='download'
+        onClick={() => {
+          setBusy(true);
+          void downloadTaskFile(api, data, 'file')
+            .catch(() =>
+              toaster.show({ type: 'error', title: t('excel.errors.download') }),
+            )
+            .finally(() => setBusy(false));
+        }}
+      >
+        <DownloadIcon data-icon='inline-start' />
+        {t('inboxPage.row.download')}
+      </Button>
+    </div>
+  );
+}

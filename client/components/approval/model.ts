@@ -46,6 +46,8 @@ export interface TaskItem {
   readonly addedBy: PersonRef | null;
   readonly dueAt: string | null;
   readonly overdue: boolean;
+  /** What the document costs, when its type has an amount field (`server/approval/money.ts`). */
+  readonly amount?: number | null;
   readonly createdAt: string;
   readonly decidedAt: string | null;
 }

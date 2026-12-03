@@ -1,5 +1,4 @@
 import { useCan } from '@nocobase/app-plugin-authorization/client';
-import { useInboxUnreadCount } from '@nocobase/app-plugin-notification-in-app/client/inbox';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   ClockIcon,
@@ -26,10 +25,7 @@ import { IconTile } from '#components/icon-tile';
 import { StatStrip, StatTile } from '#components/stat-tile';
 import { StatusBadge } from '#components/status-badge';
 import type { Tone } from '#components/tone';
-import {
-  defaultInboxSource,
-  useInboxPending,
-} from '#extensions/nocobase-inbox/source';
+import { useInboxCounts } from '#extensions/nocobase-inbox/use-inbox-data';
 import { buildListPath, useListData } from '#hooks/use-list-data';
 import type { RecentItems } from '#hooks/use-recent-items';
 import { resolveDocumentLinks, searchPagePath } from '#lib/document-links';
@@ -87,13 +83,8 @@ function useNumber(): (value: number | undefined) => string {
 function HomeFigures(): ReactElement {
   const { t } = useTranslation();
   const number = useNumber();
-  const unread = useInboxUnreadCount();
-  const pending = useInboxPending(defaultInboxSource);
-  const todo = pending.data
-    ? Object.values(pending.data).reduce((sum, count) => sum + count, 0)
-    : pending.isError
-      ? 0
-      : undefined;
+  // The figures are the inbox's own, the same ones the bell, the sidebar and the page's tabs show.
+  const { unread: unreadCount, todo } = useInboxCounts();
   const users = useCan(USERS_READ);
   const units = useCan(UNITS_READ);
   const usersCount = useListData<{ meta?: { total?: number } }>(
@@ -112,7 +103,6 @@ function HomeFigures(): ReactElement {
     (unit) => unit.active !== false && !unit.head,
   ).length;
   const locked = lockedCount.data?.meta?.total;
-  const unreadCount = unread.data;
 
   return (
     <StatStrip label={t('homeDashboard.stats.label')}>
@@ -131,7 +121,7 @@ function HomeFigures(): ReactElement {
         }
       />
       <FigureLink
-        to='/inbox?view=todo'
+        to='/inbox?tab=todo'
         icon={ListTodoIcon}
         tone='amber'
         label={t('homeDashboard.stats.todo')}

@@ -12,6 +12,7 @@ import * as catalogMasters from './catalog-masters/en-US.js';
 import * as accountingB13 from './accounting-b13/en-US.js';
 import * as accountingB13Ui from './accounting-b13-ui/en-US.js';
 import { todo as todoWords } from './todo/en-US.js';
+import { inboxPage as inboxPageWords } from './inbox-page/en-US.js';
 import * as accountingAer from './accounting-aer/en-US.js';
 import * as submissionQueue from './submission-queue/en-US.js';
 import * as accountingB14 from './accounting-b14/en-US.js';
@@ -6361,6 +6362,7 @@ const enUS = {
   },
   // Assign To (docs/design/assign-to.md).
   todo: todoWords,
+  inboxPage: inboxPageWords,
   recordAttachments: {
     title: 'Attachments',
     add: 'Add files',

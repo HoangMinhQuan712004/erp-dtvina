@@ -122,12 +122,12 @@ it('shows the unread count, loads the latest messages only when opened, and open
   );
 });
 
-it('caps the badge at 9+ and shows the empty state and the inbox link', async () => {
-  await renderBell(12, answer([]));
+it('caps the badge at 99+ and shows the empty state and the inbox link', async () => {
+  await renderBell(120, answer([]));
   const bell = await screen.findByRole('button', {
-    name: 'Notifications, 9+ unread',
+    name: 'Notifications, 99+ unread',
   });
-  expect(bell).toHaveTextContent('9+');
+  expect(bell).toHaveTextContent('99+');
   fireEvent.click(bell);
   expect(await screen.findByText('No notifications yet')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('link', { name: 'Open the inbox' }));

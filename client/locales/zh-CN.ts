@@ -12,6 +12,7 @@ import * as catalogMasters from './catalog-masters/zh-CN.js';
 import * as accountingB13 from './accounting-b13/zh-CN.js';
 import * as accountingB13Ui from './accounting-b13-ui/zh-CN.js';
 import { todo as todoWords } from './todo/zh-CN.js';
+import { inboxPage as inboxPageWords } from './inbox-page/zh-CN.js';
 import * as accountingAer from './accounting-aer/zh-CN.js';
 import * as submissionQueue from './submission-queue/zh-CN.js';
 import * as accountingB14 from './accounting-b14/zh-CN.js';
@@ -5937,6 +5938,7 @@ const zhCN: AppResource = {
   },
   // Assign To (docs/design/assign-to.md).
   todo: todoWords,
+  inboxPage: inboxPageWords,
   recordAttachments: {
     title: '附件',
     add: '添加文件',

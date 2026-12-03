@@ -14,6 +14,7 @@ import * as catalogMasters from './catalog-masters/vi-VN.js';
 import * as accountingB13 from './accounting-b13/vi-VN.js';
 import * as accountingB13Ui from './accounting-b13-ui/vi-VN.js';
 import { todo as todoWords } from './todo/vi-VN.js';
+import { inboxPage as inboxPageWords } from './inbox-page/vi-VN.js';
 import * as accountingAer from './accounting-aer/vi-VN.js';
 import * as submissionQueue from './submission-queue/vi-VN.js';
 import * as accountingB14 from './accounting-b14/vi-VN.js';
@@ -6331,6 +6332,7 @@ const viVN: AppResource = {
   },
   // Assign To (docs/design/assign-to.md).
   todo: todoWords,
+  inboxPage: inboxPageWords,
   recordAttachments: {
     title: 'Tệp đính kèm',
     add: 'Thêm tệp',

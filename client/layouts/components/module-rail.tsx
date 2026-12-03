@@ -1,5 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { Inbox, Search } from 'lucide-react';
+import { capCount } from '#extensions/nocobase-inbox/use-inbox-data';
 import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router';
 
@@ -54,7 +55,7 @@ export function ModuleRail({
 }): ReactElement {
   const { t } = useTranslation();
   const search = useCommandPalette();
-  const unreadText = (inbox?.unread ?? 0) > 99 ? '99+' : String(inbox?.unread);
+  const unreadText = capCount(inbox?.unread ?? 0);
   return (
     <div data-slot='app-rail' className='app-rail'>
       <div className='app-rail-top'>

@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 
 import { relativeTime } from '#extensions/nocobase-inbox/model';
+import { capCount } from '#extensions/nocobase-inbox/use-inbox-data';
 import { Button } from '#components/ui/button';
 import {
   Popover,
@@ -28,10 +29,8 @@ export interface NotificationBellProps {
   readonly unread: number;
 }
 
-/** "9+" past nine, so the badge stays one small pill. */
-function bellCount(unread: number): string {
-  return unread > 9 ? '9+' : String(unread);
-}
+/** The same cap as every other badge of the shell ("99+"), so the bell never reads differently from the sidebar. */
+const bellCount = capCount;
 
 /**
  * The header's notification bell (docs/design/sidebar.md, "Chuông thông báo"): the unread count on the bell, and a
@@ -102,7 +101,12 @@ function BellPanel({
     // The inbox marks a message read when it is chosen there, not when it arrives selected through `?item=`.
     if (!item.readAt) void actions.mark(item.id, 'read').catch(() => undefined);
     close();
-    void navigate(`${inboxPath}?item=${encodeURIComponent(item.id)}`);
+    // A message about an approval or a work item opens that task or item; any other opens the message itself.
+    const own =
+      item.target?.type === 'route' && item.target.path.startsWith(`${inboxPath}?`)
+        ? item.target.path
+        : `${inboxPath}?item=${encodeURIComponent(item.id)}`;
+    void navigate(own);
   }
 
   return (
