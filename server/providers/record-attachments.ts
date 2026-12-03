@@ -29,11 +29,15 @@ export default class RecordAttachmentsProvider extends ServiceProvider<Applicati
         ? container.resolve(loggingToken).getLogger('record-attachments')
         : undefined;
       const drive = () => container.resolve(driveManagerToken);
+      // The configured default disk (DRIVE_DEFAULT), falling back to the file system disk.
+      const diskName = () =>
+        app.config.get<{ default?: string }>('drive')?.default || ATTACHMENT_DISK;
       return new RecordAttachmentService({
         database: container.resolve(databaseManagerToken),
         documents: () => container.resolve(documentServiceToken),
         files: () => container.resolve(serverFileRepositoryManagerToken),
-        uploadLimit: () => drive().getUploadLimit(ATTACHMENT_DISK),
+        diskName: () => diskName(),
+        uploadLimit: () => drive().getUploadLimit(diskName()),
         disk: (name) => drive().use(name),
         deleteObject: (disk, key) => drive().use(disk).delete(key),
         audit: () =>

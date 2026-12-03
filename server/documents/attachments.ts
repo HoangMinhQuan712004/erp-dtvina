@@ -30,7 +30,11 @@ import {
 
 /** The File Repository collection of every record's files (migration 202611221100). */
 export const ATTACHMENTS_COLLECTION = 'recordAttachments';
-/** The configured Drive disk (server/config/drive.ts) and the directory inside it. */
+/**
+ * The Drive disk new attachments go to when the service is given no `diskName`: the file system disk. The application
+ * passes the configured default disk (`drive.default`, DRIVE_DEFAULT), so a deployment on an object store keeps the
+ * files there; each row records its own disk, so files written earlier stay readable after the default changes.
+ */
 export const ATTACHMENT_DISK = 'local';
 export const ATTACHMENT_STORAGE_PREFIX = 'record-attachments';
 /**
@@ -298,6 +302,8 @@ export interface RecordAttachmentDependencies {
   readonly files: () => ServerFileRepositoryManager;
   /** The disk's upload limit (`drive.disks.local.maxFileSizeMb`, 20 MiB by default). */
   readonly uploadLimit: () => DriveUploadLimit;
+  /** The disk new attachments are written to; `ATTACHMENT_DISK` when omitted. */
+  readonly diskName?: () => string;
   /** A Drive disk by name, to check and stream a stored object (ranged reads included). */
   readonly disk: (name: string) => StoredFileDisk & {
     exists(key: string): Promise<boolean>;
@@ -477,7 +483,7 @@ export class RecordAttachmentService {
         );
       const files = this.deps.files().repository(ATTACHMENTS_COLLECTION, {
         transaction: tx,
-        disk: ATTACHMENT_DISK,
+        disk: this.deps.diskName?.() ?? ATTACHMENT_DISK,
         storagePrefix: ATTACHMENT_STORAGE_PREFIX,
         accessPath: UNMOUNTED_ACCESS_PATH,
         // The record and the uploader are stamped by the server; the browser sends only the file.
