@@ -333,7 +333,10 @@ The process that writes clears its own entry at once. Permissions are never cach
 
 ## 12. Observing and measuring
 
-- **Now**: the Logfire SDK traces HTTP, database and pino automatically and sends traces and metrics to SigNoz; the
+- **Now**: the Logfire SDK traces HTTP, database and pino automatically and sends traces and metrics to SigNoz, **only
+  when a collector is named**: `OTEL_COLLECTOR_ENDPOINT` set (or `OTEL_SDK_DISABLED=false` for `127.0.0.1:4318`); with
+  neither, which is every development machine and every Docker environment by default, the SDK is not loaded and log
+  files and console output carry on unchanged (`server/telemetry/enabled.ts`, 2026-12-03); the
   trace id is the request id across log, trace and audit; logs carry ids, never business values or bodies
   ([logging.md](../../docs/design/logging.md)). Long-running paths are exempt from the slow-request warning
   (`server/telemetry/middleware.ts:20-25`); add a new long-running endpoint there.

@@ -7,16 +7,21 @@
  * - Development: `NODE_OPTIONS="--import tsx --import ./server/telemetry/instrument.ts" pnpm dev`. `pnpm dev` starts
  *   Vite and a tsx watcher with the same environment, so the SDK starts only in the process running standalone.
  *
+ * Off by default. It starts only when `OTEL_COLLECTOR_ENDPOINT` names a collector (or `OTEL_SDK_DISABLED=false` asks
+ * for the default `http://127.0.0.1:4318`); with neither, nothing is loaded and no exporter opens a connection, so an
+ * image or a development machine with no collector behaves as if this file did not exist. Log files and console
+ * output are not part of it and stay as they are. `OTEL_SDK_DISABLED=true` turns it off even when an endpoint is set.
+ *
  * Nothing goes to Logfire: `sendToLogfire: false`, no token. Traces and metrics go over OTLP/HTTP to the collector
- * beside the application (`OTEL_COLLECTOR_ENDPOINT`, default `http://127.0.0.1:4318`); the collector reads the log
- * files itself and adds the installation labels. With the collector down the application runs on: the exporters drop
- * batches after their timeout. `OTEL_SDK_DISABLED=true` turns all of it off.
+ * (`OTEL_COLLECTOR_ENDPOINT`); the collector reads the log files itself and adds the installation labels. With the
+ * collector down the application runs on: the exporters drop batches after their timeout.
  */
 import { register } from 'node:module';
 import { readFileSync } from 'node:fs';
+import { telemetryEnabled } from './enabled.js';
 
 const entry = process.argv[1] ?? '';
-const disabled = /^(1|true|yes)$/iu.test(process.env.OTEL_SDK_DISABLED ?? '');
+const disabled = !telemetryEnabled();
 // The server process only: `node standalone.js`, tsx running `standalone.ts`, or `nocobase start`, which imports
 // standalone.js in its own process. Vite, the dev supervisor and other CLI commands inherit NODE_OPTIONS and skip.
 const isServer =
@@ -47,7 +52,7 @@ if (!disabled && isServer) {
   ]);
 
   const endpoint = (
-    process.env.OTEL_COLLECTOR_ENDPOINT ?? 'http://127.0.0.1:4318'
+    process.env.OTEL_COLLECTOR_ENDPOINT?.trim() || 'http://127.0.0.1:4318'
   ).replace(/\/+$/u, '');
   logfire.configure({
     sendToLogfire: false,

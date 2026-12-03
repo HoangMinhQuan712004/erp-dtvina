@@ -189,6 +189,13 @@ Thử trên máy dev: app chạy trên Postgres 17, SDK gửi tới một bộ t
    danh sách dao động trong sai số đo. Mức này chấp nhận được.
    `OTEL_SDK_DISABLED=true` tắt hẳn SDK nếu cần.
 
+   **Mặc định tắt (2026-12-03).** SDK chỉ khởi động khi có bộ thu được chỉ tên: đặt `OTEL_COLLECTOR_ENDPOINT`
+   (ví dụ `http://127.0.0.1:4318`), hoặc `OTEL_SDK_DISABLED=false` để dùng địa chỉ mặc định đó. Không đặt biến nào thì
+   `server/telemetry/instrument.ts` không nạp gì và không mở kết nối nào, nên máy dev (bộ thu vốn không chạy) và mọi
+   môi trường Docker chạy y như chưa có telemetry; log ra tệp và console không đổi. `OTEL_SDK_DISABLED=true` luôn thắng.
+   Máy nào đã chạy bộ thu cạnh app (PM2 trên VPS) phải đặt `OTEL_COLLECTOR_ENDPOINT` trong môi trường của tiến trình.
+   Điều kiện nằm ở `server/telemetry/enabled.ts`, kiểm bởi `tests/project/telemetry-default-off.test.ts`.
+
 4. **Mẫu email của SigNoz** (đọc mã nguồn SigNoz v0.151.0, chưa chạy SigNoz):
    - Đưa được nhãn vào tiêu đề và nội dung: tiêu đề đặt bằng header `Subject` của kênh email, nội dung bằng mẫu HTML;
      nhãn có dấu chấm đọc bằng `{{ index .CommonLabels "erp.customer" }}`.
