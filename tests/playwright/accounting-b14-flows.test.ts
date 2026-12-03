@@ -113,7 +113,7 @@ test.beforeAll(async ({ browser }) => {
   const plan = (
     await write(page, 'post', 'documents/subscriptionPlan/records', {
       values: {
-        name: `[e2e] Gói b14 flows ${Date.now()}`, // a subscription cannot be deleted, so its plan stays: the name is new each run
+        name: '[e2e] Gói b14 flows',
         currency: 'VND',
         item,
         priceDetermination: 'fixedRate',
