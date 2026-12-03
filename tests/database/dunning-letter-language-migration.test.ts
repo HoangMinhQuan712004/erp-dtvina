@@ -42,13 +42,13 @@ describeMigration('202612011300_dunning_letter_text_language', {
   sources,
   before: async ({ connection }) => {
     for (const row of [
-      language('dlt-en', 'language-dlt-en'),
-      language('dlt-en-US', 'language-dlt-en-us'),
+      language('x-en', 'language-x-en'),
+      language('x-en-US', 'language-x-en-us'),
     ])
       await connection.query.insertInto('languages').values(row).execute();
     for (const row of [
-      letter('dlt-a', 'DLT-EN'),
-      letter('dlt-b', 'dlt_en_us'),
+      letter('dlt-a', 'X-EN'),
+      letter('dlt-b', 'x_en_us'),
       letter('dlt-c', 'klingon'),
       letter('dlt-d', null),
     ])
@@ -66,8 +66,8 @@ describeMigration('202612011300_dunning_letter_text_language', {
       .execute<{ id: string; language: string | null }>();
     // A code matches whatever its case or separator; a text that names no language is emptied.
     expect(rows).toEqual([
-      { id: 'dlt-a', language: 'language-dlt-en' },
-      { id: 'dlt-b', language: 'language-dlt-en-us' },
+      { id: 'dlt-a', language: 'language-x-en' },
+      { id: 'dlt-b', language: 'language-x-en-us' },
       { id: 'dlt-c', language: null },
       { id: 'dlt-d', language: null },
     ]);
@@ -80,8 +80,8 @@ describeMigration('202612011300_dunning_letter_text_language', {
       .orderBy('id')
       .execute<{ id: string; language: string | null }>();
     expect(rows).toEqual([
-      { id: 'dlt-a', language: 'dlt-en' },
-      { id: 'dlt-b', language: 'dlt-en-US' },
+      { id: 'dlt-a', language: 'x-en' },
+      { id: 'dlt-b', language: 'x-en-US' },
     ]);
   },
 });

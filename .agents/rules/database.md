@@ -80,3 +80,7 @@ An application table may gain or lose a column while the application runs, but o
   per frozen definition (a `WeakMap`) and deep-frozen; it was the top line of `GET /api/documents`. A changed Collection is a new
   definition, so nothing goes stale. On upgrade re-make it like the others, or drop it if upstream caches; run
   `tests/server/documents-viewable.test.ts` and `tests/server/permissions.test.ts`.
+
+## Running the tests on PostgreSQL
+
+`NOCOBASE_TEST_DB_DIALECT=postgres` with a PostgreSQL 17 on `127.0.0.1:15432` (user and password `nocobase`, database `nocobase_collection_builder`; the defaults of `@nocobase/db-testing`). The harness gives every test file a schema of its own in that one database, but an extension belongs to the database, so test files running in parallel race on `CREATE EXTENSION IF NOT EXISTS pg_trgm` in the migrations ("duplicate key value violates unique constraint pg_extension_name_index"). Create it once before the run: `psql -c 'CREATE EXTENSION IF NOT EXISTS pg_trgm'`. Production is not affected: one process runs the migrations. Migration tests take 60 to 90 s each on PostgreSQL (the whole history is applied first), so run `tests/database` in shards (`--shard=i/6`), each under the 25-minute lock. A column that SQLite lets grow past its `length` fails here ("value too long for type character varying(n)"): a Link column is as wide as the id it links to (64).

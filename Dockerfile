@@ -120,10 +120,12 @@ ENV NODE_ENV=production \
 
 # "In theo mẫu" turns Word and Excel templates into PDF with LibreOffice (Writer for .docx, Calc for .xlsx), joins several
 # PDFs with pdfunite (poppler-utils), and needs fonts with Vietnamese diacritics (Liberation stands in for Times New
-# Roman, Arial and Courier). Without them printing to PDF fails with CONVERTER_MISSING. See .agents/rules/print.md.
+# Roman, Arial and Courier). Without them printing to PDF fails with CONVERTER_MISSING. python3-uno is the UNO bridge that
+# server/print/warm-converter.ts drives to keep one LibreOffice running; without it each print starts LibreOffice cold.
+# See .agents/rules/print.md.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libreoffice-writer-nogui libreoffice-calc-nogui poppler-utils \
-        fonts-liberation fonts-dejavu-core \
+        fonts-liberation fonts-dejavu-core python3-uno \
     && rm -rf /var/lib/apt/lists/*
 
 # The runtime takes the directory above `dist` as its deployment root, so storage resolves to /app/storage.
