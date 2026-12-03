@@ -94,6 +94,7 @@ import {
   type InboxTab,
 } from './rows.js';
 import { capCount, useInboxCounts, useInboxData } from './use-inbox-data.js';
+import { useDocumentHref } from './use-document-href.js';
 import { BLOCK_ROWS, WINDOW_FROM, WindowedBlock } from './windowed-block.js';
 
 export interface InboxPageProps {
@@ -103,6 +104,9 @@ export interface InboxPageProps {
 }
 
 const STORAGE_KEY = 'erp2.inbox.filters';
+
+/** Where the list was scrolled when a row's link was followed, by history entry, so Back returns to the same place. */
+const SCROLL_KEY = 'erp2.inbox.scroll:';
 
 interface Remembered {
   readonly tab?: InboxTab;
@@ -339,6 +343,8 @@ function InboxContent({
       overdue: false,
       sender: null,
       link: null,
+      href: null,
+      doc: null,
       statusKey: null,
     } satisfies InboxRow;
   }, [selection, selectedKey, rows, t]);
@@ -379,6 +385,55 @@ function InboxContent({
     },
     [act, setParams],
   );
+
+  /** A row's link was followed: it counts as read, the cursor stays on it, and the scroll place is kept for Back. */
+  const follow = useCallback(
+    (row: InboxRow) => {
+      setCursor(row.key);
+      if (row.unread) act(row, 'read');
+      try {
+        sessionStorage.setItem(
+          `${SCROLL_KEY}${location.key}`,
+          String(scrollerRef.current?.scrollTop ?? 0),
+        );
+      } catch {
+        // The place is a convenience: Back still returns to the same tab and filters.
+      }
+    },
+    [act, location.key],
+  );
+
+  // Back from a followed link: the same history entry comes back with its tab and filters in the address; the list
+  // scrolls to where it was once its rows are drawn.
+  const scrollRestored = useRef(false);
+  useEffect(() => {
+    if (scrollRestored.current || visible.length === 0) return;
+    scrollRestored.current = true;
+    try {
+      const top = Number(
+        sessionStorage.getItem(`${SCROLL_KEY}${location.key}`),
+      );
+      if (top > 0)
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => scrollerRef.current?.scrollTo({ top })),
+        );
+    } catch {
+      // Without the saved place the list opens at the top.
+    }
+  }, [visible.length, location.key]);
+
+  /** Enter: a row with a page of its own goes there, any other opens the drawer (Shift+Enter always opens it). */
+  const activate = useCallback(
+    (row: InboxRow, peek: boolean) => {
+      if (row.href && !peek) {
+        follow(row);
+        void navigate(row.href, { state: { from: location.pathname } });
+      } else open(row);
+    },
+    [follow, navigate, open, location.pathname],
+  );
+
+  const docHref = useDocumentHref();
 
   function closeDrawerTo(): string {
     const next = selectionParams(params, null).toString();
@@ -502,9 +557,23 @@ function InboxContent({
   useEffect(() => {
     keys.current = { visible, cursor, selectedKey, checked };
   });
-  const handlers = useRef({ open, act, approveRows, setChecked, approvable });
+  const handlers = useRef({
+    open,
+    activate,
+    act,
+    approveRows,
+    setChecked,
+    approvable,
+  });
   useEffect(() => {
-    handlers.current = { open, act, approveRows, setChecked, approvable };
+    handlers.current = {
+      open,
+      activate,
+      act,
+      approveRows,
+      setChecked,
+      approvable,
+    };
   });
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent): void {
@@ -539,7 +608,7 @@ function InboxContent({
         );
       } else if (key === 'enter' && current && !state.selectedKey) {
         event.preventDefault();
-        handlers.current.open(current);
+        handlers.current.activate(current, event.shiftKey);
       } else if (key === 'x' && current) {
         handlers.current.setChecked((value) => {
           const next = new Set(value);
@@ -573,6 +642,12 @@ function InboxContent({
   }, []);
 
   const searching = settled.trim().length > 0;
+
+  // Nothing of the loaded pages passes the tab or chip while older pages remain: load them until something does.
+  const emptyButMore = visible.length === 0 && hasMore && !searching;
+  useEffect(() => {
+    if (emptyButMore && data.loaded && !loadingMore) fetchMore();
+  }, [emptyButMore, data.loaded, loadingMore, fetchMore]);
   const pickedTotal = selectionTotal(checkedRows);
   const batchApproval = allApprovable(checkedRows);
 
@@ -823,7 +898,7 @@ function InboxContent({
         ) : null}
         <div
           ref={scrollerRef}
-          className='min-h-0 flex-1 overflow-y-auto'
+          className='min-h-0 flex-1 scroll-pt-10 overflow-y-auto'
           onScroll={(event) => {
             if (arrived > 0 && event.currentTarget.scrollTop <= 80)
               setArrived(0);
@@ -861,6 +936,27 @@ function InboxContent({
                     <Skeleton className='h-3 w-1/2' />
                   </div>
                   <Skeleton className='hidden h-8 w-20 md:block' />
+                </div>
+              ))}
+            </div>
+          ) : visible.length === 0 && hasMore && !searching ? (
+            // A chip or tab shows nothing of what is loaded yet while older messages are still unloaded: keep loading
+            // them (effect above) instead of claiming the filter is empty (owner 2026-12-04: "Nhắc đến" showed none).
+            <div
+              role='status'
+              aria-label={t('inboxPage.loading')}
+              className='divide-y'
+            >
+              {Array.from({ length: 3 }, (_, index) => (
+                <div
+                  key={index}
+                  className='flex items-center gap-3 px-4 py-3 md:px-6'
+                >
+                  <Skeleton className='size-11 rounded-lg' />
+                  <div className='grid flex-1 gap-2'>
+                    <Skeleton className='h-4 w-2/3' />
+                    <Skeleton className='h-3 w-1/2' />
+                  </div>
                 </div>
               ))}
             </div>
@@ -912,8 +1008,10 @@ function InboxContent({
                 const slices: InboxRow[][] = [];
                 for (let at = 0; at < group.rows.length; at += BLOCK_ROWS)
                   slices.push(group.rows.slice(at, at + BLOCK_ROWS));
+                // Each day is a section: its header sticks only while its own rows pass, so two headers never stack and
+                // hide the first row under them (owner 2026-12-04, shots: "Thứ Năm 26/11" over a row's title).
                 return (
-                  <Fragment key={group.id}>
+                  <section key={group.id} data-day-group={group.id}>
                     {slices.map((slice, sliceIndex) => {
                       const content = (
                         <>
@@ -969,6 +1067,8 @@ function InboxContent({
                                 selected={row.key === (selectedKey ?? cursor)}
                                 checked={checked.has(row.key)}
                                 onOpen={open}
+                                onFollow={follow}
+                                docHref={docHref}
                                 onCheck={onCheck}
                                 onApprove={onApproveRow}
                                 onChanged={onWorkChanged}
@@ -998,7 +1098,7 @@ function InboxContent({
                         </WindowedBlock>
                       );
                     })}
-                  </Fragment>
+                  </section>
                 );
               })}
               <div ref={sentinel} aria-hidden='true' className='h-px' />

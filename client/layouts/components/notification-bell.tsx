@@ -35,7 +35,7 @@ const bellCount = capCount;
 /**
  * The header's notification bell (docs/design/sidebar.md, "Chuông thông báo"): the unread count on the bell, and a
  * panel of the latest messages, unread ones first in weight and tint. Choosing one marks it read and opens it
- * in the inbox (`?item=`), which shows it in full; "Đọc hết" marks every message read; the footer opens the inbox.
+ * what it is about (a record, a document; the inbox's drawer for a task or a message with no page); "Đọc hết" marks every message read; the footer opens the inbox.
  * The list mounts only while the panel is open, so a closed bell costs the one unread-count query the shell already has.
  */
 export function NotificationBell({
@@ -101,11 +101,15 @@ function BellPanel({
     // The inbox marks a message read when it is chosen there, not when it arrives selected through `?item=`.
     if (!item.readAt) void actions.mark(item.id, 'read').catch(() => undefined);
     close();
-    // A message about an approval or a work item opens that task or item; any other opens the message itself.
-    const own =
-      item.target?.type === 'route' && item.target.path.startsWith(`${inboxPath}?`)
-        ? item.target.path
-        : `${inboxPath}?item=${encodeURIComponent(item.id)}`;
+    // One action to what a message is about (owner 2026-12-04): a message about an approval or a work item opens that
+    // task or item in the inbox, where it is decided; a message with a page of its own (a record, a document) goes
+    // straight there; only a message with no route opens itself in the inbox.
+    const path = item.target?.type === 'route' ? item.target.path : null;
+    const own = !path
+      ? `${inboxPath}?item=${encodeURIComponent(item.id)}`
+      : path === inboxPath || path.startsWith('/excel/')
+        ? `${inboxPath}?item=${encodeURIComponent(item.id)}`
+        : path;
     void navigate(own);
   }
 

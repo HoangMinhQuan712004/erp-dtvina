@@ -178,3 +178,37 @@ Gõ tìm ở ×4 giảm từ 328/368/400 xuống 56/40/24 vì ô gõ nằm trong
 sau 250 ms ngừng gõ). Ở ×1 mọi thao tác dưới 50 ms. Ở ×4 chọn dòng còn 88 đến 144 ms và mở ngăn kéo lần đầu 248 ms (ngăn kéo mới
 vẽ bảng dòng hàng, các cấp duyệt, nhiều khối hơn bản trước); chưa dưới 100 ms ở ×4, còn ghi nợ.
 
+
+## 9. Mở bản ghi ngay từ dòng (2026-12-04)
+
+Chủ app: "phải vào mãi bên trong để mở được bản ghi thì bất tiện, nhiều cái phải thao tác 2 lần mới mở được bản ghi tương ứng".
+Luật mới trong `.agents/rules/inbox.md` (mục 12 đến 15): **bản ghi tương ứng của một dòng luôn cách một thao tác.**
+
+Từng loại dòng, số bước tới bản ghi/chứng từ/file:
+
+| Loại dòng | Trước | Sau |
+| --- | --- | --- |
+| Nhắc đến trong bình luận | 3 (bấm dòng, ngăn kéo gần trống, nút "Mở" nhỏ) | **1**: cả dòng là liên kết thật, thêm nút "Mở" và mũi tên xem nội dung; Ctrl-click, chuột giữa mở tab mới |
+| Thông báo khác có trang riêng (cài đặt, chứng từ trả lại…) | 3 | **1** như trên |
+| Thông báo không có trang | 1 (ngăn kéo là nội dung) | giữ 1 |
+| Excel | 2 (ngăn kéo rồi Tải tệp) hoặc 1 bằng nút Tải tệp trên dòng | giữ: nút Tải tệp trên dòng là 1 bước; bấm thân dòng mở thẻ tệp |
+| Duyệt (đang chờ, đã xử lý) | 2 (ngăn kéo rồi mở chứng từ), không có nút mở | **1**: mã/tên chứng từ trên dòng là liên kết thật; ngăn kéo vẫn là nơi quyết định, có nút "Mở chứng từ" ở đầu |
+| Việc được giao, hàng chờ, đã xong | 2 | **1** tới chứng từ nguồn qua tiêu đề; ngăn kéo giữ Lập B/Nhận việc |
+| Tôi đã gửi | 2 | **1** tiêu đề là liên kết tới chứng từ |
+| Tin đã gộp "N lần" | như loại của nó | như loại của nó (đánh dấu đọc cả N tin) |
+| Bảng chuông | 2 (vào Hộp thư rồi bấm tiếp) | **1** tin có trang mở thẳng trang; tin duyệt/việc mở ngăn kéo Hộp thư |
+
+Lựa chọn và lý do:
+
+- Tin có đích: dòng là `<a href>`; Enter đi theo liên kết, Shift+Enter mở ngăn kéo. Nút xem nội dung là mũi tên cạnh "Mở" (1 bước,
+  không bắt học phím), phím cho người dùng bàn phím.
+- Duyệt và việc được giao **không** mở thẳng trang chứng từ khi bấm dòng: thanh quyết định của trang bản ghi chưa có cửa sổ hoàn tác 5
+  giây, duyệt hàng loạt, "Duyệt và sang việc kế tiếp", cấp duyệt và dòng hàng như ngăn kéo; bấm dòng vẫn tới nơi quyết định, còn
+  chứng từ cách một thao tác qua tiêu đề và nút ở đầu ngăn kéo.
+- "Nhắc đến" thành loại riêng (icon @, tông magenta, chip có số). Đoạn trích bình luận **chưa có**: máy chủ cố ý không đưa nội dung bình
+  luận vào thông báo (`server/record-page/notify.ts`), nên dòng hiện câu thông báo.
+- Chip hoặc tab chưa có dòng nào trong số trang đã tải thì tải tiếp trang cũ thay vì báo "không có tin" (tin nhắc đến nằm sau 30 tin đầu).
+- Mỗi ngày là một `<section>`, đầu nhóm chỉ dính trong ngày đó, cuộn có `scroll-padding`; sửa lỗi dòng đầu bị đầu nhóm đè.
+
+Đo: bấm dòng tới đổi địa chỉ 79 đến 92 ms ở 1440, 1024, 768 và 390 (cảm ứng); trang đích mở theo cách app đang mở bản ghi đó (ngăn kéo).
+Script: `storage/ui-workflow/inbox-open/`; ảnh trong `storage/ui-workflow/inbox-open/shots/`.

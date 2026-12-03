@@ -28,6 +28,7 @@ export const inboxPage = {
   kinds: {
     approval: 'Duyệt',
     work: 'Việc được giao',
+    mention: 'Nhắc đến',
     excel: 'Excel',
     system: 'Hệ thống',
     sent: 'Tôi đã gửi',
@@ -46,6 +47,9 @@ export const inboxPage = {
     searching: 'Đang tìm trong các tin cũ hơn…',
   },
   row: {
+    open: 'Mở',
+    peek: 'Xem nội dung',
+    openDocument: 'Mở chứng từ',
     view: 'Xem',
     claim: 'Nhận việc',
     received: 'Đã nhận',
@@ -125,6 +129,10 @@ export const inboxPage = {
     received: 'Nhận lúc',
     repeated: 'Đã gửi',
     open: 'Mở',
+    openTarget: {
+      mention: 'Mở bản ghi được nhắc',
+      other: 'Mở nơi thông báo nhắc tới',
+    },
     fileFailed: 'Không tải được tệp.',
     noFileName: 'Tệp xuất',
     rows_one: '{{count}} dòng',

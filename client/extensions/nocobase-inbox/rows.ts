@@ -27,12 +27,13 @@ export const INBOX_TABS = ['all', 'todo', 'unread', 'done'] as const;
 export type InboxTab = (typeof INBOX_TABS)[number];
 
 /**
- * The chips: a row is an approval, assigned work, an Excel notice, any other (system) notice, or (in Done) a round I
- * sent. The older `?kind=info` meant every notice and now reads as `system`.
+ * The chips: a row is an approval, assigned work, a mention in a comment, an Excel notice, any other (system) notice,
+ * or (in Done) a round I sent. The older `?kind=info` meant every notice and now reads as `system`.
  */
 export const INBOX_KINDS = [
   'approval',
   'work',
+  'mention',
   'excel',
   'system',
   'sent',
@@ -74,6 +75,14 @@ export interface InboxRow {
   readonly sender: { readonly id: string; readonly name: string | null } | null;
   /** Where the message's own route goes, for a plain notification. */
   readonly link: string | null;
+  /**
+   * Where the row itself leads when it has a target page of its own (owner 2026-12-04: the record of a row is always
+   * one action away): a notice whose route is not the Inbox's and not a file. A row with an `href` is a real link;
+   * rows without one open the drawer.
+   */
+  readonly href: string | null;
+  /** The document or record the row is about, so its title can lead to it (tasks, work, rounds I sent). */
+  readonly doc: { readonly type: string; readonly id: string } | null;
   /** The status word key of a handled row, such as `approval.taskStatus.approved`. */
   readonly statusKey: string | null;
   /** Set while an approval waits out its undo window: the row already reads approved. */
@@ -98,6 +107,23 @@ export function classifyItem(
   const work = params.get('workItem');
   if (work) return { kind: 'work', id: work };
   return null;
+}
+
+/** A notice of the record page's comments: `/records/<type>/<id>?comment=<id>` (server/record-page/notify.ts). */
+export function isMention(item: InboxItem): boolean {
+  const path = itemLink(item);
+  return (
+    path !== null &&
+    /^\/records\/[^/?#]+\/[^/?#]+\?(?:.*&)?comment=/u.test(path)
+  );
+}
+
+/** The page a notice leads to, or null when it is the Inbox's own, a file, or has no route. */
+export function itemHref(item: InboxItem): string | null {
+  const path = itemLink(item);
+  if (!path || excelTaskOf(item)) return null;
+  if (path === '/inbox' || path.startsWith('/inbox?')) return null;
+  return path;
 }
 
 export function itemLink(item: InboxItem): string | null {
@@ -201,6 +227,8 @@ export function buildRows(sources: RowSources): InboxRow[] {
       overdue: !handled && task.overdue,
       sender: task.submitter,
       link: null,
+      href: null,
+      doc: { type: task.type, id: task.recordId },
       statusKey: handled ? taskStatusKey(task.status) : null,
       task,
     };
@@ -231,6 +259,8 @@ export function buildRows(sources: RowSources): InboxRow[] {
       overdue: !done && item.overdue,
       sender: null,
       link: null,
+      href: null,
+      doc: { type: item.source.type, id: item.source.id },
       statusKey: done ? `assignment.status.${item.status}` : null,
       work: item,
     };
@@ -259,6 +289,8 @@ export function buildRows(sources: RowSources): InboxRow[] {
       overdue: false,
       sender: null,
       link: null,
+      href: null,
+      doc: { type: run.type, id: run.recordId },
       statusKey: runStatusKey(run.status),
       run,
     });
@@ -280,7 +312,11 @@ export function buildRows(sources: RowSources): InboxRow[] {
     }
     merged.set(group, {
       key: `item:${item.id}`,
-      kind: excelTaskOf(item) ? 'excel' : 'system',
+      kind: excelTaskOf(item)
+        ? 'excel'
+        : isMention(item)
+          ? 'mention'
+          : 'system',
       selection: about
         ? { kind: about.kind, id: about.id }
         : { kind: 'item', id: item.id },
@@ -296,6 +332,8 @@ export function buildRows(sources: RowSources): InboxRow[] {
       overdue: false,
       sender: null,
       link,
+      href: about ? null : itemHref(item),
+      doc: null,
       statusKey: null,
       item,
     });
@@ -378,6 +416,7 @@ export function chipCounts(
   const byKind: Record<InboxKind, number> = {
     approval: 0,
     work: 0,
+    mention: 0,
     excel: 0,
     system: 0,
     sent: 0,

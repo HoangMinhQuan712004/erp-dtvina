@@ -28,6 +28,7 @@ export const inboxPage = {
   kinds: {
     approval: 'Approvals',
     work: 'Assigned work',
+    mention: 'Mentions',
     excel: 'Excel',
     system: 'System',
     sent: 'Sent by me',
@@ -46,6 +47,9 @@ export const inboxPage = {
     searching: 'Searching older messages…',
   },
   row: {
+    open: 'Open',
+    peek: 'Show the message',
+    openDocument: 'Open the document',
     view: 'View',
     claim: 'Take it',
     received: 'Taken',
@@ -125,6 +129,10 @@ export const inboxPage = {
     received: 'Received',
     repeated: 'Sent',
     open: 'Open',
+    openTarget: {
+      mention: 'Open the record',
+      other: 'Open what it is about',
+    },
     fileFailed: 'The file could not be loaded.',
     noFileName: 'Export',
     rows_one: '{{count}} row',

@@ -9,6 +9,7 @@ import {
   filterParams,
   filterRows,
   groupByDay,
+  isMention,
   neighbour,
   readFilters,
   readSelection,
@@ -508,5 +509,75 @@ describe('time and deadline words', () => {
       overdue: true,
     });
     expect(dueWords(null, false, now, 'en-GB', words)).toBeNull();
+  });
+
+  it('puts a mention in a comment under its own chip and gives it the record as its page', () => {
+    const mention = message(
+      'm1',
+      'An nhắc đến bạn: khách hàng KH1',
+      '2026-12-03T08:00:00.000Z',
+      {
+        target: { type: 'route', path: '/records/customer/c1?comment=k1' },
+      },
+    );
+    expect(isMention(mention as never)).toBe(true);
+    const [row] = buildRows({ ...empty, items: [mention] as never });
+    expect(row).toMatchObject({
+      kind: 'mention',
+      href: '/records/customer/c1?comment=k1',
+      selection: { kind: 'item', id: 'm1' },
+    });
+    const rows = buildRows({
+      ...empty,
+      items: [
+        mention,
+        message('m2', 'Backup finished', '2026-12-03T07:00:00.000Z'),
+      ] as never,
+    });
+    expect(chipCounts(rows, filters({ tab: 'all' })).byKind).toMatchObject({
+      mention: 1,
+      system: 1,
+    });
+    expect(
+      filterRows(rows, filters({ tab: 'all', kind: 'mention' })).map(
+        (row) => row.key,
+      ),
+    ).toEqual(['item:m1']);
+  });
+
+  it('leads a notice to its page only when it has one: not a file, not the inbox, not a task', () => {
+    const rows = buildRows({
+      ...empty,
+      items: [
+        message('a', 'A', '2026-12-03T08:05:00.000Z', {
+          target: { type: 'route', path: '/settings/notifications/types/x' },
+        }),
+        message('b', 'B', '2026-12-03T08:04:00.000Z', {
+          target: { type: 'route', path: '/excel/tasks/t1' },
+        }),
+        message('c', 'C', '2026-12-03T08:03:00.000Z', {
+          target: { type: 'route', path: '/inbox?approvalView=pending' },
+        }),
+        message('d', 'D', '2026-12-03T08:02:00.000Z', {
+          target: { type: 'route', path: '/inbox?approvalTask=gone' },
+        }),
+        message('e', 'E', '2026-12-03T08:01:00.000Z'),
+      ] as never,
+    });
+    expect(Object.fromEntries(rows.map((row) => [row.key, row.href]))).toEqual({
+      'item:a': '/settings/notifications/types/x',
+      'item:b': null,
+      'item:c': null,
+      'item:d': null,
+      'item:e': null,
+    });
+  });
+
+  it('knows which document a task, a work item and a round are about, so its title can lead there', () => {
+    const rows = buildRows({
+      ...empty,
+      tasks: [task('1', { type: 'customer', recordId: 'r1' })] as never,
+    });
+    expect(rows[0]?.doc).toEqual({ type: 'customer', id: 'r1' });
   });
 });

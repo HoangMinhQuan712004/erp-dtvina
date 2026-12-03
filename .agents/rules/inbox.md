@@ -67,9 +67,37 @@ changing `client/pages/inbox.tsx`, `client/extensions/nocobase-inbox/` or what t
 11. **Words**: the Inbox's copy is `client/locales/inbox-page/` (merged as `inboxPage`); a document field that has no
    translated title shows through `inboxPage.fieldNames` or its spaced name, never the raw key.
 
+12. **A row's record is always one action away** (owner 2026-12-04: "phải vào mãi bên trong để mở được bản ghi"; two
+    clicks to reach a record is a defect). By kind of row:
+    - A notice with a page of its own (`row.href`: its route is not the Inbox's and not a file; `itemHref` in `rows.ts`)
+      **is a real `<a href>`** (`Link`): click, Enter, a tap, Ctrl/Cmd-click and the middle button all open the page, and
+      the row counts as read (`follow` in `inbox-page.tsx`, which also keeps the list's scroll place per history entry
+      for Back). The desktop action column adds "Mở" and an arrow that reads the message in the drawer (`peek`;
+      Shift+Enter does the same). A row with no page opens the drawer as before.
+    - A row about a document (approval, work, a round I sent) keeps the drawer, because the decision is made there
+      (the drawer holds levels, lines and the 5-second window); its **title is a real link to the document**
+      (`row.doc`, `useDocumentHref`, the same resolution as the work panel) and the drawer has a clear "Mở chứng từ"
+      button right under its head. Do not open the document page on a row click: the record page's decision bar has no
+      undo window, no batch and no "sang việc kế tiếp".
+    - The bell opens a message with a page straight there (not the Inbox first); a task or work message opens its
+      drawer in the Inbox, an Excel notice its file card.
+    - Any new kind of row must say how its record is reached in one action, and a test says so.
+13. **"Nhắc đến" (a mention in a comment) is its own kind** (`mention`, `@` icon, magenta tone, chip with count),
+    recognised by its route `/records/<type>/<id>?comment=` (`isMention`); it is not "Hệ thống". Other notices that
+    still land in "Hệ thống" and may deserve their own kind later: returned-document and approval-result notices,
+    Assign To (todo) notices, accounting mail, the submission queue's notices, and the settings' test message. The
+    mention's text is not in the notice (server/record-page/notify.ts keeps the comment out of it on purpose), so the
+    row shows the notice's own sentence, not an excerpt.
+14. **A chip or tab that shows nothing of the loaded pages while older pages remain keeps loading** instead of saying
+    "empty" (`emptyButMore`); the older mentions sit beyond the first 30 messages.
+15. **Each day is a `<section>`**: its header is sticky only inside it. With all days in one box, headers piled up and
+    the first row's title slid under one (owner screenshots 2026-12-04); the scroller also has `scroll-pt-10` so a row
+    scrolled into view (j/k) is never left under a header.
+
 ## Checking by hand
 
 `storage/ui-workflow/inbox-build/check.mjs` operates the page in one Chromium at a given width
 (`WIDTH=390 HEIGHT=844 TOUCH=1 node …`) with the test account of `/root/.config/erp2-e2e.env`; approvals and work are a
 stateful stand-in with the real shapes (the dev database has no document type that starts an approval cheaply), the
-messages are real. Timings: `scripts/perf/measure-inbox.mjs` on the build (numbers in `docs/design/inbox-redo.md`, section 8).
+messages are real. `storage/ui-workflow/inbox-open/` (`check.mjs`, `check2.mjs`, `check-bell.mjs`, `check-header.mjs`)
+operates rule 12 against the dev account's real mentions. Timings: `scripts/perf/measure-inbox.mjs` on the build (numbers in `docs/design/inbox-redo.md`, section 8).

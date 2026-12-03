@@ -141,3 +141,36 @@ it('has no badge when everything is read', async () => {
   const bell = await screen.findByRole('button', { name: 'Notifications' });
   expect(bell).not.toHaveTextContent(/\d/u);
 });
+
+it('opens a message that has a page of its own straight on that page, and still marks it read', async () => {
+  const mention = {
+    ...messages[0],
+    title: 'An nhắc đến bạn: khách hàng KH00001',
+    target: {
+      type: 'route',
+      path: '/records/customer/c1?comment=k1',
+    },
+  };
+  const api = answer([mention]);
+  await renderBell(1, api);
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Notifications, 1 unread' }),
+  );
+  fireEvent.click(
+    await screen.findByRole('button', { name: /khách hàng KH00001/u }),
+  );
+  // One action to the record: not the inbox first and then a second click (inbox.md, "one action away").
+  await waitFor(() =>
+    expect(screen.getByTestId('location')).toHaveTextContent(
+      '/records/customer/c1?comment=k1',
+    ),
+  );
+  await waitFor(() =>
+    expect(api).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: 'notificationInApp/messages/m1/markRead',
+        method: 'POST',
+      }),
+    ),
+  );
+});

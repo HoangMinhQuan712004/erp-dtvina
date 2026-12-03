@@ -1,7 +1,14 @@
 import { createUuid, useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { CheckIcon, ClockIcon, DownloadIcon } from 'lucide-react';
+import {
+  ArrowUpRightIcon,
+  CheckIcon,
+  ClockIcon,
+  DownloadIcon,
+  PanelRightOpenIcon,
+} from 'lucide-react';
 import { memo, useState, type ReactElement, type ReactNode } from 'react';
+import { Link, useLocation } from 'react-router';
 
 import { formatMoney } from '#components/approval/money';
 import { workRefusal } from '#components/assignment/model';
@@ -50,6 +57,10 @@ export interface InboxRowViewProps {
   readonly selected: boolean;
   readonly checked: boolean;
   readonly onOpen: (row: InboxRow) => void;
+  /** The row's link was followed (click, Ctrl-click, middle click): mark it read, remember the place. */
+  readonly onFollow: (row: InboxRow) => void;
+  /** Where the document a task, work item or round is about opens; undefined when it has no page. */
+  readonly docHref: (type: string, id: string) => string | undefined;
   readonly onCheck: (row: InboxRow, checked: boolean) => void;
   readonly onApprove: (row: InboxRow) => void;
   readonly onChanged: () => void;
@@ -94,16 +105,135 @@ function InboxRowViewBase({
   selected,
   checked,
   onOpen,
+  onFollow,
+  docHref,
   onCheck,
   onApprove,
   onChanged,
 }: InboxRowViewProps): ReactElement {
   const { t, i18n } = useTranslation();
+  const location = useLocation();
   const language = i18n.language;
   const handled = row.statusKey !== null || row.decision === 'approved';
   const emphasised = row.unread || row.needsAction;
   const [now] = useState(Date.now);
   const due = dueWords(row.dueAt, row.overdue, now, language, t);
+  const overlay =
+    "after:absolute after:inset-0 after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset";
+  const docLink = row.doc ? docHref(row.doc.type, row.doc.id) : undefined;
+  const titleText = (
+    <>
+      {row.title}
+      {row.unread ? (
+        <span className='sr-only'> {t('inboxPage.row.unread')}</span>
+      ) : null}
+    </>
+  );
+  const titleClass = cn(
+    'line-clamp-2 min-w-0 text-[0.9375rem] leading-snug wrap-anywhere',
+    emphasised ? 'font-semibold' : 'font-medium',
+    handled && 'text-muted-foreground',
+  );
+  const countChip =
+    row.count > 1 ? (
+      <MetaChip strong>
+        {t('inboxPage.row.times', { count: row.count })}
+      </MetaChip>
+    ) : null;
+  const meta = (
+    <span className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[0.8125rem] text-muted-foreground'>
+      {row.sentence ? (
+        <span className='max-w-full min-w-0 truncate'>{row.sentence}</span>
+      ) : null}
+      {row.decision === 'approved' ? (
+        <StatusBadge tone='success' size='sm'>
+          {t('approval.taskStatus.approved')}
+        </StatusBadge>
+      ) : null}
+      {row.statusKey ? (
+        <StatusBadge tone='neutral' size='sm'>
+          {t(row.statusKey)}
+        </StatusBadge>
+      ) : null}
+      {row.amount !== null ? (
+        <MetaChip strong>{formatMoney(row.amount, language)}</MetaChip>
+      ) : null}
+      {due && (row.needsAction || due.overdue) ? (
+        <MetaChip tone={due.overdue ? 'danger' : undefined}>
+          <ClockIcon className='size-3' aria-hidden='true' />
+          {due.text}
+        </MetaChip>
+      ) : null}
+      {row.work?.status === 'queued' ? (
+        <StatusBadge tone='info' size='sm'>
+          {t('inboxPage.row.queue')}
+        </StatusBadge>
+      ) : null}
+    </span>
+  );
+  // A notice with a page of its own is a real link (owner 2026-12-04: the record of a row is one action away): Enter,
+  // a tap, Ctrl/Cmd-click and the middle button all follow it. A row about a document keeps the drawer, where the
+  // decision is made, and its title is the real link to the document. Anything else opens the drawer.
+  const mainClass = cn(
+    'grid min-w-0 flex-1 cursor-pointer gap-1 text-left outline-none',
+    overlay,
+  );
+  const main = row.href ? (
+    <Link
+      to={row.href}
+      state={{ from: location.pathname }}
+      data-slot='row-link'
+      aria-current={selected ? 'true' : undefined}
+      className={mainClass}
+      onClick={() => onFollow(row)}
+    >
+      <span className='flex min-w-0 items-baseline gap-2'>
+        <span className={titleClass}>{titleText}</span>
+        {countChip}
+      </span>
+      {meta}
+    </Link>
+  ) : docLink ? (
+    <div className='grid min-w-0 flex-1 gap-1'>
+      <span className='flex min-w-0 items-baseline gap-2'>
+        <Link
+          to={docLink}
+          state={{ from: location.pathname }}
+          data-slot='document-link'
+          className={cn(
+            titleClass,
+            'relative z-10 rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring',
+          )}
+          onClick={() => onFollow(row)}
+        >
+          {titleText}
+        </Link>
+        {countChip}
+      </span>
+      <button
+        type='button'
+        aria-current={selected ? 'true' : undefined}
+        aria-label={row.title}
+        className={mainClass}
+        onClick={() => onOpen(row)}
+      >
+        {meta}
+      </button>
+    </div>
+  ) : (
+    <button
+      type='button'
+      aria-current={selected ? 'true' : undefined}
+      className={mainClass}
+      onClick={() => onOpen(row)}
+    >
+      <span className='flex min-w-0 items-baseline gap-2'>
+        <span className={titleClass}>{titleText}</span>
+        {countChip}
+      </span>
+      {meta}
+    </button>
+  );
   return (
     <li
       data-inbox-row={row.key}
@@ -132,61 +262,7 @@ function InboxRowViewBase({
         )}
       />
       <RowTile row={row} />
-      <button
-        type='button'
-        aria-current={selected ? 'true' : undefined}
-        className="grid min-w-0 flex-1 cursor-pointer gap-1 text-left outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
-        onClick={() => onOpen(row)}
-      >
-        <span className='flex min-w-0 items-baseline gap-2'>
-          <span
-            className={cn(
-              'line-clamp-2 min-w-0 text-[0.9375rem] leading-snug wrap-anywhere',
-              emphasised ? 'font-semibold' : 'font-medium',
-              handled && 'text-muted-foreground',
-            )}
-          >
-            {row.title}
-            {row.unread ? (
-              <span className='sr-only'> {t('inboxPage.row.unread')}</span>
-            ) : null}
-          </span>
-          {row.count > 1 ? (
-            <MetaChip strong>
-              {t('inboxPage.row.times', { count: row.count })}
-            </MetaChip>
-          ) : null}
-        </span>
-        <span className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[0.8125rem] text-muted-foreground'>
-          {row.sentence ? (
-            <span className='max-w-full min-w-0 truncate'>{row.sentence}</span>
-          ) : null}
-          {row.decision === 'approved' ? (
-            <StatusBadge tone='success' size='sm'>
-              {t('approval.taskStatus.approved')}
-            </StatusBadge>
-          ) : null}
-          {row.statusKey ? (
-            <StatusBadge tone='neutral' size='sm'>
-              {t(row.statusKey)}
-            </StatusBadge>
-          ) : null}
-          {row.amount !== null ? (
-            <MetaChip strong>{formatMoney(row.amount, language)}</MetaChip>
-          ) : null}
-          {due && (row.needsAction || due.overdue) ? (
-            <MetaChip tone={due.overdue ? 'danger' : undefined}>
-              <ClockIcon className='size-3' aria-hidden='true' />
-              {due.text}
-            </MetaChip>
-          ) : null}
-          {row.work?.status === 'queued' ? (
-            <StatusBadge tone='info' size='sm'>
-              {t('inboxPage.row.queue')}
-            </StatusBadge>
-          ) : null}
-        </span>
-      </button>
+      {main}
       <div className='flex shrink-0 flex-col items-end gap-1.5 self-center md:min-w-[9.5rem] md:self-center'>
         <time
           className='text-xs text-muted-foreground tabular-nums max-md:self-start'
@@ -199,6 +275,7 @@ function InboxRowViewBase({
           <RowAction
             row={row}
             onOpen={onOpen}
+            onFollow={onFollow}
             onApprove={onApprove}
             onChanged={onChanged}
           />
@@ -214,23 +291,59 @@ export const InboxRowView = memo(InboxRowViewBase);
  * The row's one action on a desktop. Every kind has a clear one or says why it has none: an approval waiting on me
  * offers Xem and Duyệt; one already approved (inside its undo window) says "Đã duyệt"; pool work offers Nhận việc and
  * work I already hold says "Đã nhận"; an export offers Tải tệp; what is done offers Xem. A plain notice has nothing
- * to do, the row itself opens it.
+ * to do, the row itself opens it. A notice with a page of its own offers Mở (and an arrow to read it in the drawer).
  */
 function RowAction({
   row,
   onOpen,
+  onFollow,
   onApprove,
   onChanged,
 }: {
   readonly row: InboxRow;
   readonly onOpen: (row: InboxRow) => void;
+  readonly onFollow: (row: InboxRow) => void;
   readonly onApprove: (row: InboxRow) => void;
   readonly onChanged: () => void;
 }): ReactElement | null {
   const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
+  const location = useLocation();
   const [busy, setBusy] = useState(false);
+  // A notice with a page of its own: "Mở" leads there (the row does too); the arrow shows the message in the drawer
+  // for the one that is long, without leaving the list.
+  if (row.href)
+    return (
+      <>
+        <Button
+          size='icon-sm'
+          variant='ghost'
+          data-action='peek'
+          aria-label={t('inboxPage.row.peek')}
+          title={t('inboxPage.row.peek')}
+          onClick={() => onOpen(row)}
+        >
+          <PanelRightOpenIcon />
+        </Button>
+        <Button
+          size='sm'
+          variant='outline'
+          data-action='open'
+          nativeButton={false}
+          render={
+            <Link
+              to={row.href}
+              state={{ from: location.pathname }}
+              onClick={() => onFollow(row)}
+            />
+          }
+        >
+          {t('inboxPage.row.open')}
+          <ArrowUpRightIcon data-icon='inline-end' />
+        </Button>
+      </>
+    );
   const view = (
     <Button
       size='sm'

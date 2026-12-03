@@ -28,6 +28,7 @@ export const inboxPage = {
   kinds: {
     approval: '审批',
     work: '分派工作',
+    mention: '提及',
     excel: 'Excel',
     system: '系统',
     sent: '我提交的',
@@ -46,6 +47,9 @@ export const inboxPage = {
     searching: '正在搜索更早的消息…',
   },
   row: {
+    open: '打开',
+    peek: '查看内容',
+    openDocument: '打开单据',
     view: '查看',
     claim: '接手',
     received: '已接手',
@@ -124,6 +128,10 @@ export const inboxPage = {
     received: '收到时间',
     repeated: '已发送',
     open: '打开',
+    openTarget: {
+      mention: '打开被提及的记录',
+      other: '打开相关页面',
+    },
     fileFailed: '无法加载文件。',
     noFileName: '导出文件',
     rows_one: '{{count}} 行',
