@@ -6,6 +6,7 @@ import type {
 } from '@nocobase/app-plugin-concurrency/server';
 
 import { validateRedisConnection } from './connection.js';
+import { connectionOrRedisUrl } from './redis-url.js';
 import type { RedisConcurrencyReporter } from './diagnostics.js';
 import { RedisConcurrencyInstance } from './instance.js';
 
@@ -18,13 +19,26 @@ export class RedisConcurrencyImplementation implements ConcurrencyImplementation
     private readonly report: RedisConcurrencyReporter | undefined = undefined,
   ) {}
 
+  /** The entry's own `connection`, else the one `REDIS_URL` describes. */
+  private connectionOf(entry: ResolvedConcurrencyConfig): unknown {
+    try {
+      return connectionOrRedisUrl(
+        (entry as { connection?: unknown }).connection,
+      );
+    } catch (error) {
+      throw new ConcurrentConfigurationError(
+        `backends.${entry.key}.connection: ${(error as Error).message}`,
+      );
+    }
+  }
+
   public validate(entry: ResolvedConcurrencyConfig): void {
     if (entry.adapter !== REDIS_CONCURRENCY_ADAPTER)
       throw new ConcurrentConfigurationError(
         `backends.${entry.key}.adapter: Expected redis.`,
       );
     validateRedisConnection(
-      (entry as { connection?: unknown }).connection,
+      this.connectionOf(entry),
       `backends.${entry.key}.connection`,
     );
   }
@@ -36,7 +50,7 @@ export class RedisConcurrencyImplementation implements ConcurrencyImplementation
       {
         ...entry,
         connection: validateRedisConnection(
-          (entry as { connection?: unknown }).connection,
+          this.connectionOf(entry),
           `backends.${entry.key}.connection`,
         ),
       } as ResolvedConcurrencyConfig,

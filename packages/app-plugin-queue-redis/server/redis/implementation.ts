@@ -8,6 +8,7 @@ import type {
 
 import {
   redisQueueEntryIssues,
+  resolveRedisQueueConnection,
   type RedisQueueConnectionConfig,
 } from '../../config/index.js';
 import { RedisQueueRuntime } from './runtime.js';
@@ -33,8 +34,9 @@ export class RedisQueueImplementation implements QueueImplementation {
 
   public createRuntime(context: QueueRuntimeContext): QueueRuntime {
     this.validateConfig(context.config);
-    const { tls, ...rest } = context.config
-      .connection as RedisQueueConnectionConfig;
+    const { tls, ...rest } = resolveRedisQueueConnection(
+      context.config,
+    ) as RedisQueueConnectionConfig;
     return new RedisQueueRuntime(context, createRedisBackend, {
       ...rest,
       ...(tls === undefined || tls === false

@@ -5,6 +5,10 @@ import {
 } from '@nocobase/app-server/config';
 import type { AppQueueConfig } from '@nocobase/app-server/queue';
 
+import { connectionOrRedisUrl } from './redis-url.js';
+
+export * from './redis-url.js';
+
 /** The `adapter` of a `queue.backends.<name>` entry that runs on BullMQ. */
 export const QUEUE_REDIS_ADAPTER = 'redis';
 /** The only `queueBackend` accepted: BullMQ's own Redis backend, which is also used when none is named. */
@@ -76,11 +80,18 @@ export function redisQueueEntryIssues(entry: {
       path: 'queueBackend',
       message: `must be "${QUEUE_REDIS_BACKEND}" or left out: no other BullMQ backend is registered.`,
     });
-  const connection = entry.connection;
+  let connection: unknown;
+  try {
+    // A backend without its own connection uses REDIS_URL.
+    connection = connectionOrRedisUrl(entry.connection);
+  } catch (error) {
+    issues.push({ path: 'connection', message: (error as Error).message });
+    return issues;
+  }
   if (!record(connection)) {
     issues.push({
       path: 'connection',
-      message: 'is required and must be an object of Redis connection options.',
+      message: 'is required and must be an object of Redis connection options (or set REDIS_URL).',
     });
     return issues;
   }
@@ -120,6 +131,15 @@ export const validateAppRedisQueueConfig: ConfigValidator<AppQueueConfig> = (
       context.error(`backends.${name}.${issue.path}`, issue.message);
   }
 };
+
+/** The connection a queue backend entry runs on: its own `connection`, else the one `REDIS_URL` describes. */
+export function resolveRedisQueueConnection(entry: {
+  readonly connection?: unknown;
+}): RedisQueueConnectionConfig {
+  return connectionOrRedisUrl(
+    entry.connection as RedisQueueConnectionConfig | undefined,
+  ) as RedisQueueConnectionConfig;
+}
 
 /**
  * The password variable of one Redis backend entry, to spread into the `queue` section's `env`:

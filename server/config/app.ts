@@ -18,6 +18,15 @@ const app: AppConfigFactory<AppIdentityConfig> = defineAppConfig({
         'The origin browsers reach the application at, such as https://apps.example.com, for callbacks and redirects.',
       required: false,
     }),
+    // Listed here so `pnpm nocobase config env` shows it. The jobs, queue, realtime and concurrency Redis plugins read
+    // REDIS_URL from the environment themselves for a backend that declares no `connection` (redis-plugins.md); the
+    // value stored at `app.redisUrl` is not read.
+    REDIS_URL: envString('redisUrl', {
+      description:
+        'Address of the Redis server every jobs, queue, realtime and concurrency backend without its own connection uses: redis://:password@host:port/db (rediss:// for TLS).',
+      secret: true,
+      required: false,
+    }),
     APP_SAMPLE_DATA: envBoolean('sampleData', {
       description:
         'Load sample data while the database is first installed: seeds declared with sample: true and sampleDataToken registrations.',

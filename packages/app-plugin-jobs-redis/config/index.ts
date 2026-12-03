@@ -126,6 +126,13 @@ function retention(
   });
 }
 
+function redisUrlConnection(
+  env: Readonly<Record<string, string | undefined>>,
+): { url: string } | undefined {
+  const url = env.REDIS_URL?.trim();
+  return url ? { url } : undefined;
+}
+
 /** Splits `redis://user:pass@host:port/db` into ioredis options; explicit options win over the URL. */
 function connectionOf(value: unknown, key: string): ResolvedRedisConnection {
   if (!isPlainObject(value))
@@ -213,6 +220,7 @@ export function resolveRedisJobsConfig(
   config: JobsAdapterConfig,
   base: ResolvedJobsConfig,
   _defaults?: JobsConfigDefaults,
+  env: Readonly<Record<string, string | undefined>> = process.env,
 ): ResolvedRedisJobsConfig {
   for (const option of Object.keys(config))
     if (!KNOWN_OPTIONS.has(option))
@@ -222,7 +230,11 @@ export function resolveRedisJobsConfig(
   return Object.freeze({
     ...base,
     adapter: 'redis' as const,
-    connection: connectionOf(config.connection, base.key),
+    // A backend without its own connection uses REDIS_URL (the shared Redis address of the deployment).
+    connection: connectionOf(
+      config.connection ?? redisUrlConnection(env),
+      base.key,
+    ),
     removeOnComplete: retention(
       config.removeOnComplete,
       `Jobs configuration "${base.key}" removeOnComplete`,

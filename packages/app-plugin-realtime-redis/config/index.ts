@@ -10,6 +10,9 @@ import {
 } from '@nocobase/app-server/realtime';
 
 import type { RedisRealtimeConnectionOptions } from '../broker/redis-broker.js';
+import { connectionOrRedisUrl } from './redis-url.js';
+
+export * from './redis-url.js';
 
 /** The `realtime.broker.adapter` this plugin registers. */
 export const REALTIME_REDIS_ADAPTER = 'redis';
@@ -105,7 +108,17 @@ export function realtimeRedisBrokerIssues(
     const problem = positiveInteger(broker[key]);
     if (problem) issues.push({ path: `broker.${key}`, message: problem });
   }
-  const connection = broker.connection;
+  let connection: unknown;
+  try {
+    // Without its own connection the broker uses REDIS_URL, when set.
+    connection = connectionOrRedisUrl(broker.connection);
+  } catch (error) {
+    issues.push({
+      path: 'broker.connection',
+      message: (error as Error).message,
+    });
+    return issues;
+  }
   if (connection === undefined) return issues;
   if (!record(connection)) {
     issues.push({ path: 'broker.connection', message: 'must be an object.' });
@@ -185,7 +198,8 @@ export function resolveRealtimeRedisBrokerOptions(
         .map(({ path, message }) => `realtime.${path} ${message}`)
         .join(' '),
     );
-  const connection = (broker.connection ?? {}) as RealtimeRedisConnectionConfig;
+  const connection = (connectionOrRedisUrl(broker.connection) ??
+    {}) as RealtimeRedisConnectionConfig;
   const { tls, ...rest } = connection;
   return {
     connection: {

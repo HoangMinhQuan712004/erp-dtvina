@@ -201,6 +201,10 @@ snowflake:
 # Install the commercial @nocobase/app-plugin-jobs-redis package and register its Server plugin
 # from @nocobase/app-plugin-jobs-redis/server in server/plugins.ts on every producer and consumer.
 # Upgrading deployments must set adapter: redis explicitly; templates no longer supply Redis defaults.
+# One shared address (application change): a Redis backend of jobs, queue, realtime or concurrency that declares no
+# `connection` uses REDIS_URL from the environment, written redis://:password@host:port/db (rediss:// for TLS). A
+# backend that declares `connection` keeps it, so the entries below keep working. deploy/config.example.yml, the
+# Docker setup's file, declares none and sets only adapter and namespace.
 # jobs:
 #   default: redis
 #   backends:
