@@ -47,6 +47,7 @@ import {
   type NoticeKind,
 } from './notify.js';
 import { candidatesOf, groupMembers, roleHolders } from './sources.js';
+import { moneyFieldOf } from './money.js';
 import {
   receiptCall,
   replayReceipt,
@@ -3295,6 +3296,7 @@ export class ApprovalService implements ApprovalGate {
         task.addedById ?? '',
       ]),
     ]);
+    const amounts = await this.amounts(page);
     return {
       items: page.map((task) => {
         const run = runs.get(task.runId);
@@ -3323,6 +3325,7 @@ export class ApprovalService implements ApprovalGate {
             ? { id: task.addedById, name: names.get(task.addedById) ?? null }
             : null,
           comment: task.comment,
+          amount: amounts.get(task.recordId) ?? null,
           dueAt: isoOrNull(task.dueAt),
           overdue:
             task.status === 'pending' &&
@@ -3337,6 +3340,40 @@ export class ApprovalService implements ApprovalGate {
           ? encodeCursor(iso(page.at(-1)![order]), page.at(-1)!.id)
           : null,
     };
+  }
+
+  /**
+   * The amount of the documents of these tasks, by record id (the Inbox's amount chip and batch total): one query per
+   * document type on the page, never one per task. A type without an amount field, or a record that is gone, has none.
+   */
+  private async amounts(
+    tasks: readonly { readonly type: string; readonly recordId: string }[],
+  ): Promise<Map<string, number>> {
+    const byType = new Map<string, string[]>();
+    for (const task of tasks)
+      byType.set(task.type, [...(byType.get(task.type) ?? []), task.recordId]);
+    const found = new Map<string, number>();
+    for (const [key, ids] of byType) {
+      const type = this.deps.registry.get(key);
+      const field = type?.kind === 'document' ? moneyFieldOf(type) : null;
+      if (!type || !field) continue;
+      try {
+        const rows = await this.database
+          .connection()
+          .query.selectFrom(type.collection)
+          .select(['id', field])
+          .where('id', 'in', [...new Set(ids)])
+          .execute<Record<string, unknown>>();
+        for (const row of rows) {
+          const value = Number(row[field]);
+          if (row[field] !== null && Number.isFinite(value))
+            found.set(String(row.id), value);
+        }
+      } catch {
+        // A table that cannot be read leaves its rows without an amount; the list still opens.
+      }
+    }
+    return found;
   }
 
   /** One of my tasks with what I may do on it now; the document itself is read by the route, as me. */

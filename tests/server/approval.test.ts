@@ -276,6 +276,7 @@ interface InboxItem {
   kind: string;
   status: string;
   delegatedFrom: { id: string } | null;
+  amount?: number | null;
 }
 
 async function inbox(
@@ -439,6 +440,10 @@ test(
       lan: 'pending',
       minh: 'pending',
     });
+    // The list rows carry the document's money (inbox-redo.md, "Duyệt hàng loạt"): Hộp thư totals them without opening each.
+    expect(
+      (await inbox(as.lan, a)).map((item) => Number(item.amount)),
+    ).toEqual([80_000_000]);
     await approves(as.minh, a);
     expect(await holders(connection, w, a, 1)).toEqual({
       lan: 'notNeeded',
