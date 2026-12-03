@@ -13,8 +13,11 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircleIcon,
+  ArrowUpIcon,
+  CalendarIcon,
   CheckCheckIcon,
   CheckIcon,
+  ClockIcon,
   InboxIcon,
   MailOpenIcon,
   MoreHorizontalIcon,
@@ -26,7 +29,6 @@ import {
 import {
   Fragment,
   useCallback,
-  useDeferredValue,
   useEffect,
   useMemo,
   useRef,
@@ -34,6 +36,7 @@ import {
   type ComponentType,
   type ReactElement,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
@@ -42,7 +45,12 @@ import { WORK_QUERY } from '#components/assignment/model';
 import { EmptyState } from '#components/empty-state';
 import { ConfirmDialog } from '#components/overlay';
 import type { Tone } from '#components/tone';
-import { Alert, AlertAction, AlertDescription, AlertTitle } from '#components/ui/alert';
+import {
+  Alert,
+  AlertAction,
+  AlertDescription,
+  AlertTitle,
+} from '#components/ui/alert';
 import { Button } from '#components/ui/button';
 import {
   DropdownMenu,
@@ -55,7 +63,7 @@ import { Kbd } from '#components/ui/kbd';
 import { Skeleton } from '#components/ui/skeleton';
 import { Spinner } from '#components/ui/spinner';
 import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
-import { IconTile } from '#components/icon-tile';
+import { TONE_CLASSES } from '#components/tone';
 import { cn } from 'cn';
 
 import { DelegationsSheet } from '../../pages/approval/inbox.js';
@@ -65,11 +73,13 @@ import { useDeferredApprovals } from './deferred-context.js';
 import { DeferredApprovalsProvider } from './deferred-decisions.js';
 import { InboxDrawer } from './inbox-drawer.js';
 import { InboxRowView } from './inbox-row.js';
+import { kindIdentity } from './kind-identity.js';
 import {
   INBOX_KINDS,
   INBOX_TABS,
   allApprovable,
   buildRows,
+  chipCounts,
   filterParams,
   filterRows,
   groupByDay,
@@ -83,7 +93,8 @@ import {
   type InboxRow,
   type InboxTab,
 } from './rows.js';
-import { useInboxCounts, useInboxData } from './use-inbox-data.js';
+import { capCount, useInboxCounts, useInboxData } from './use-inbox-data.js';
+import { BLOCK_ROWS, WINDOW_FROM, WindowedBlock } from './windowed-block.js';
 
 export interface InboxPageProps {
   /** The page's tile in the header; without one the header has none. */
@@ -101,10 +112,15 @@ interface Remembered {
 /** How many rows are drawn at first, and added each time the end of the list nears. */
 const ROW_CHUNK = 60;
 
+/** A row's height before it was drawn once (the row is 76 px; the window measures the real one). */
+const ROW_ESTIMATE = 76;
+
 /** The tab and chip the person last used, kept in the browser (a convenience: the page works without it). */
 function readRemembered(): Remembered {
   try {
-    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Remembered;
+    const parsed = JSON.parse(
+      localStorage.getItem(STORAGE_KEY) ?? '{}',
+    ) as Remembered;
     return {
       tab: (INBOX_TABS as readonly string[]).includes(parsed.tab ?? '')
         ? parsed.tab
@@ -144,7 +160,6 @@ export function InboxPage(props: InboxPageProps): ReactElement {
 }
 
 function InboxContent({
-  icon,
   tone = 'slate',
   failed,
 }: InboxPageProps & { readonly failed: readonly string[] }): ReactElement {
@@ -170,39 +185,57 @@ function InboxContent({
   });
   const { tab, kind, overdue } = filters;
 
-  // The search box is local and instant; the address and the server's search follow it after a pause.
-  const [typed, setTyped] = useState(filters.q);
+  // The box keeps its own letters (`SearchBox`) so typing redraws only the box; the list, the address and the server's
+  // search follow once the person pauses.
   const [settled, setSettled] = useState(filters.q);
+  const [searchReset, setSearchReset] = useState(0);
   const searchRef = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    const handle = setTimeout(() => setSettled(typed), 250);
-    return () => clearTimeout(handle);
-  }, [typed]);
   const paramsRef = useRef(params);
   useEffect(() => {
     paramsRef.current = params;
   });
   useEffect(() => {
     if ((paramsRef.current.get('q') ?? '') === settled) return;
-    setParams(filterParams(paramsRef.current, { q: settled }), { replace: true });
+    setParams(filterParams(paramsRef.current, { q: settled }), {
+      replace: true,
+    });
   }, [settled, setParams]);
 
   const data = useInboxData({ done: tab === 'done', q: settled });
 
   // A new message may announce a new task or work item: read those lists again when the unread count moves.
   const seenUnread = useRef(counts.unread);
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  // When the person did something to a message themselves (read, unread, delete), a change of the count is theirs.
+  const lastOwnActionRef = useRef(0);
+  // New messages that arrived while the person was reading further down: a banner says how many, so the list never
+  // jumps under them (docs/design/inbox-redo.md, section 5).
+  const [arrived, setArrived] = useState(0);
   useEffect(() => {
-    if (seenUnread.current === counts.unread) return;
-    seenUnread.current = counts.unread;
+    const before = seenUnread.current;
+    const now = counts.unread;
+    if (before === now) return;
+    seenUnread.current = now;
+    if (
+      now !== undefined &&
+      before !== undefined &&
+      now > before &&
+      Date.now() - lastOwnActionRef.current > 3000 &&
+      (scrollerRef.current?.scrollTop ?? 0) > 80
+    )
+      setArrived((value) => value + (now - before));
     void queryClient.invalidateQueries({ queryKey: APPROVAL_QUERY });
     void queryClient.invalidateQueries({ queryKey: WORK_QUERY });
   }, [counts.unread, queryClient]);
 
   const rows = useMemo(() => {
     const byId = new Map(data.items.map((item) => [item.id, item]));
-    for (const item of data.found) if (!byId.has(item.id)) byId.set(item.id, item);
+    for (const item of data.found)
+      if (!byId.has(item.id)) byId.set(item.id, item);
     const built = buildRows({
-      items: [...byId.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+      items: [...byId.values()].sort((a, b) =>
+        b.createdAt.localeCompare(a.createdAt),
+      ),
       tasks: data.tasks,
       work: data.work,
       handled: data.handled,
@@ -213,7 +246,12 @@ function InboxContent({
     // An approval in its undo window already reads approved and no longer waits.
     return built.map((row) =>
       row.task && deferred.waiting.has(row.task.taskId)
-        ? { ...row, needsAction: false, overdue: false, decision: 'approved' as const }
+        ? {
+            ...row,
+            needsAction: false,
+            overdue: false,
+            decision: 'approved' as const,
+          }
         : row,
     );
   }, [
@@ -228,25 +266,32 @@ function InboxContent({
     t,
   ]);
 
-  // The box stays instant; the list follows at lower priority so typing is never held up by redrawing rows.
-  const typedLate = useDeferredValue(typed);
   const visible = useMemo(
-    () => filterRows(rows, { ...filters, q: typedLate }),
-    [rows, filters.tab, filters.kind, filters.overdue, typedLate],
+    () => filterRows(rows, { ...filters, q: settled }),
+    [rows, filters.tab, filters.kind, filters.overdue, settled],
+  );
+  const counted = useMemo(
+    () => chipCounts(rows, { ...filters, q: settled }),
+    [rows, filters.tab, settled],
   );
   // Only the first rows are drawn at once and more as the person scrolls: a tab or chip change mounts about 60 rows
   // instead of every loaded one (inbox.md, rule 7).
-  const filterKey = `${filters.tab}|${filters.kind ?? ''}|${filters.overdue}|${typedLate}`;
+  const filterKey = `${filters.tab}|${filters.kind ?? ''}|${filters.overdue}|${settled}`;
   const [shown, setShown] = useState({ key: filterKey, count: ROW_CHUNK });
   if (shown.key !== filterKey) setShown({ key: filterKey, count: ROW_CHUNK });
   const shownCount = shown.key === filterKey ? shown.count : ROW_CHUNK;
+  // From WINDOW_FROM rows the list is windowed (`WindowedBlock`), so every loaded row is a block; shorter lists draw
+  // 60 rows at a time as the end nears.
+  const windowed = visible.length >= WINDOW_FROM;
   const drawn = useMemo(
-    () => (visible.length > shownCount ? visible.slice(0, shownCount) : visible),
-    [visible, shownCount],
+    () =>
+      !windowed && visible.length > shownCount
+        ? visible.slice(0, shownCount)
+        : visible,
+    [visible, shownCount, windowed],
   );
   const groups = useMemo(() => groupByDay(drawn), [drawn]);
   const moreToDraw = drawn.length < visible.length;
-  const anyOverdue = rows.some((row) => row.overdue);
 
   const todoCount =
     counts.todo === undefined
@@ -280,7 +325,7 @@ function InboxContent({
             ? 'work'
             : selection.kind === 'run'
               ? 'sent'
-              : 'info',
+              : 'system',
       selection,
       at: new Date().toISOString(),
       title: t('inboxPage.drawer.untitled'),
@@ -319,6 +364,7 @@ function InboxContent({
 
   const act = useCallback(
     (row: InboxRow, action: 'read' | 'unread' | 'delete') => {
+      lastOwnActionRef.current = Date.now();
       for (const id of row.itemIds)
         void actions.mark(id, action).catch(() => undefined);
     },
@@ -417,7 +463,8 @@ function InboxContent({
 
   // Reading everything marks every message; with a filter it marks what the list shows.
   const unreadShown = visible.filter((row) => row.unread);
-  const everything = (tab === 'all' || tab === 'unread') && !kind && !overdue && !typed;
+  const everything =
+    (tab === 'all' || tab === 'unread') && !kind && !overdue && !settled;
   const readAll = async (): Promise<void> => {
     if (everything) await actions.readAll().catch(() => undefined);
     else for (const row of unreadShown) act(row, 'read');
@@ -425,7 +472,6 @@ function InboxContent({
 
   // The loaded list grows as the person scrolls: a sentinel near the bottom loads the next page.
   const sentinel = useRef<HTMLDivElement>(null);
-  const scroller = useRef<HTMLDivElement>(null);
   const { hasMore, loadingMore, fetchMore } = data;
   useEffect(() => {
     const node = sentinel.current;
@@ -445,7 +491,7 @@ function InboxContent({
           }));
         else if (!loadingMore) fetchMore();
       },
-      { root: scroller.current, rootMargin: '400px 0px' },
+      { root: scrollerRef.current, rootMargin: '400px 0px' },
     );
     observer.observe(node);
     return () => observer.disconnect();
@@ -485,9 +531,12 @@ function InboxContent({
         event.preventDefault();
         setCursor(target.key);
         if (state.selectedKey) handlers.current.open(target, true);
-        document
-          .querySelector(`[data-inbox-row="${CSS.escape(target.key)}"]`)
-          ?.scrollIntoView?.({ block: 'nearest' });
+        // The row's block may not be drawn yet in a long list: wait a frame for it.
+        requestAnimationFrame(() =>
+          document
+            .querySelector(`[data-inbox-row="${CSS.escape(target.key)}"]`)
+            ?.scrollIntoView?.({ block: 'nearest' }),
+        );
       } else if (key === 'enter' && current && !state.selectedKey) {
         event.preventDefault();
         handlers.current.open(current);
@@ -500,7 +549,11 @@ function InboxContent({
         });
       } else if (key === 'u' && current && current.itemIds.length > 0) {
         handlers.current.act(current, current.unread ? 'read' : 'unread');
-      } else if (key === 'e' && current && handlers.current.approvable(current)) {
+      } else if (
+        key === 'e' &&
+        current &&
+        handlers.current.approvable(current)
+      ) {
         handlers.current.approveRows([current]);
       } else if (key === '/') {
         event.preventDefault();
@@ -519,84 +572,67 @@ function InboxContent({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const searching = typed.trim().length > 0;
+  const searching = settled.trim().length > 0;
   const pickedTotal = selectionTotal(checkedRows);
   const batchApproval = allApprovable(checkedRows);
 
   const tabLabel = (value: InboxTab): string => t(`inboxPage.tabs.${value}`);
   const tabCount = (value: InboxTab): number | undefined =>
-    value === 'todo' ? todoCount : value === 'unread' ? counts.unread : undefined;
+    value === 'todo'
+      ? todoCount
+      : value === 'unread'
+        ? counts.unread
+        : undefined;
 
   return (
     <div className='flex h-full min-h-0 flex-col'>
-      <header className='flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-3 md:px-6'>
-        <div className='flex min-w-0 items-center gap-3'>
-          {icon ? <IconTile icon={icon} tone={tone} size={32} /> : null}
-          <h1 className='font-heading text-lg font-semibold tracking-tight'>
-            {t('inboxPage.title')}
-          </h1>
-          {todoCount !== undefined ? (
-            <span
-              data-testid='inbox-todo-label'
-              className='text-sm text-muted-foreground tabular-nums'
-            >
-              {todoCount > 0
-                ? t('inboxPage.todoLabel', { count: todoCount })
-                : t('inboxPage.todoNone')}
+      <header className='flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-3 pb-3 md:px-6'>
+        <h1 className='font-heading text-xl font-semibold tracking-tight'>
+          {t('inboxPage.title')}
+        </h1>
+        {todoCount !== undefined && todoCount > 0 ? (
+          <span
+            data-testid='inbox-todo-label'
+            className='inline-flex h-[1.375rem] items-center gap-1.5 rounded-full bg-tone-amber-surface px-2.5 text-xs font-semibold whitespace-nowrap text-tone-amber-foreground tabular-nums before:size-1.5 before:rounded-full before:bg-current before:content-[""]'
+          >
+            <span className='max-md:hidden'>
+              {t('inboxPage.todoLabel', { count: todoCount })}
             </span>
-          ) : null}
-          {data.refreshing && data.loaded ? (
-            <Spinner
-              className='size-4 text-muted-foreground'
-              aria-label={t('inboxPage.loading')}
-            />
-          ) : null}
-        </div>
-        <div className='flex w-full min-w-0 items-center justify-end gap-2 sm:ml-auto sm:w-auto'>
-          <div className='relative min-w-0 flex-1 sm:w-64 sm:flex-none'>
-            <SearchIcon
-              aria-hidden='true'
-              className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground'
-            />
-            <Input
-              ref={searchRef}
-              type='search'
-              value={typed}
-              placeholder={t('inboxPage.search.placeholder')}
-              aria-label={t('inboxPage.search.label')}
-              className='pr-9 pl-8 pointer-coarse:h-11'
-              onChange={(event) => setTyped(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Escape') {
-                  setTyped('');
-                  setSettled('');
-                  event.currentTarget.blur();
-                }
-              }}
-            />
-            {searching ? (
-              <button
-                type='button'
-                aria-label={t('inboxPage.search.clear')}
-                className='absolute top-1/2 right-1 grid size-7 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:bg-hover pointer-coarse:size-9'
-                onClick={() => {
-                  setTyped('');
-                  setSettled('');
-                  searchRef.current?.focus();
-                }}
-              >
-                <XIcon className='size-4' aria-hidden='true' />
-              </button>
-            ) : null}
-          </div>
+            <span className='md:hidden'>
+              {t('inboxPage.todoShort', { count: todoCount })}
+            </span>
+          </span>
+        ) : todoCount === 0 ? (
+          <span
+            data-testid='inbox-todo-label'
+            className='text-sm text-muted-foreground'
+          >
+            {t('inboxPage.todoNone')}
+          </span>
+        ) : null}
+        {data.refreshing && data.loaded ? (
+          <Spinner
+            className='size-4 text-muted-foreground'
+            aria-label={t('inboxPage.loading')}
+          />
+        ) : null}
+        <div className='ml-auto flex min-w-0 items-center gap-2 max-md:contents'>
+          <SearchBox
+            key={searchReset}
+            initial={settled}
+            settled={settled}
+            inputRef={searchRef}
+            onSettled={setSettled}
+          />
           <Button
             variant='outline'
-            className='pointer-coarse:min-h-11'
+            className='pointer-coarse:min-h-11 max-md:size-11 max-md:px-0'
             disabled={actions.pending || unreadShown.length === 0}
+            aria-label={t('inboxPage.readAll')}
             onClick={() => void readAll()}
           >
             <CheckCheckIcon data-icon='inline-start' />
-            <span className='max-sm:sr-only'>{t('inboxPage.readAll')}</span>
+            <span className='max-md:sr-only'>{t('inboxPage.readAll')}</span>
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger
@@ -650,7 +686,9 @@ function InboxContent({
                 onClick={() => setConfirming(true)}
               >
                 <CheckIcon data-icon='inline-start' />
-                {t('inboxPage.selection.approve', { count: checkedRows.length })}
+                {t('inboxPage.selection.approve', {
+                  count: checkedRows.length,
+                })}
               </Button>
             ) : null}
             {checkedRows.some((row) => row.itemIds.length > 0) ? (
@@ -691,227 +729,346 @@ function InboxContent({
           </span>
         </div>
       ) : (
-        <div className='shrink-0 border-b'>
-          <Tabs
-            value={tab}
-            onValueChange={(value) => setFilter({ tab: value as InboxTab })}
-          >
-            <TabsList
-              variant='line'
-              className='shrink-0 overflow-x-auto [--tabs-inset:--spacing(4)] md:[--tabs-inset:--spacing(6)]'
+        <div className='shrink-0'>
+          <div className='flex items-center gap-4 px-4 pb-3 md:px-6'>
+            <Tabs
+              value={tab}
+              className='min-w-0 max-w-full'
+              onValueChange={(value) => setFilter({ tab: value as InboxTab })}
             >
-              {INBOX_TABS.map((value) => {
-                const count = tabCount(value);
-                return (
-                  <TabsTrigger key={value} value={value}>
-                    {tabLabel(value)}
-                    {count !== undefined && count > 0 ? (
-                      <span
-                        data-testid={`inbox-tab-count-${value}`}
-                        className='text-xs text-muted-foreground tabular-nums'
-                      >
-                        {count}
-                      </span>
-                    ) : null}
-                  </TabsTrigger>
-                );
-              })}
-            </TabsList>
-          </Tabs>
-          <div
-            role='group'
-            aria-label={t('inboxPage.chips.label')}
-            className='flex gap-2 overflow-x-auto px-4 pt-3 pb-3 md:px-6'
-          >
-            <Chip
-              pressed={kind === null}
-              onClick={() => setFilter({ kind: null })}
+              <TabsList className='h-9 max-w-full justify-start overflow-x-auto bg-muted pointer-coarse:h-11'>
+                {INBOX_TABS.map((value) => {
+                  const count = tabCount(value);
+                  return (
+                    <TabsTrigger
+                      key={value}
+                      value={value}
+                      className='h-[1.875rem] flex-none shrink-0 gap-1.5 px-3 pointer-coarse:h-9'
+                    >
+                      {tabLabel(value)}
+                      {count !== undefined && count > 0 ? (
+                        <span
+                          data-testid={`inbox-tab-count-${value}`}
+                          className={cn(
+                            'inline-flex h-[1.125rem] min-w-5 items-center justify-center rounded-full px-1.5 text-[0.6875rem] font-semibold tabular-nums',
+                            value === 'todo'
+                              ? 'bg-primary text-primary-foreground'
+                              : 'bg-muted-foreground/20 text-foreground/80',
+                          )}
+                        >
+                          {capCount(count)}
+                        </span>
+                      ) : null}
+                    </TabsTrigger>
+                  );
+                })}
+              </TabsList>
+            </Tabs>
+            <span className='ml-auto hidden text-[0.8125rem] whitespace-nowrap text-muted-foreground md:inline'>
+              {t('inboxPage.sort')}
+            </span>
+          </div>
+          <div className='relative'>
+            <div
+              role='group'
+              aria-label={t('inboxPage.chips.label')}
+              data-testid='inbox-chips'
+              className='flex gap-2 overflow-x-auto px-4 pb-3 [scrollbar-width:none] md:px-6 [&::-webkit-scrollbar]:hidden'
             >
-              {t('inboxPage.chips.all')}
-            </Chip>
-            {INBOX_KINDS.filter((value) => value !== 'sent' || tab === 'done').map(
-              (value) => (
+              {INBOX_KINDS.filter(
+                (value) => value !== 'sent' || tab === 'done',
+              ).map((value) => (
                 <Chip
                   key={value}
+                  kind={value}
+                  count={counted.byKind[value]}
                   pressed={kind === value}
-                  onClick={() => setFilter({ kind: kind === value ? null : value })}
+                  onClick={() =>
+                    setFilter({ kind: kind === value ? null : value })
+                  }
                 >
                   {t(`inboxPage.kinds.${value}`)}
                 </Chip>
-              ),
-            )}
-            {anyOverdue || overdue ? (
+              ))}
               <Chip
+                kind='overdue'
+                count={counted.overdue}
                 pressed={overdue}
                 onClick={() => setFilter({ overdue: !overdue })}
               >
                 {t('inboxPage.chips.overdue')}
               </Chip>
-            ) : null}
+            </div>
+            <span
+              aria-hidden='true'
+              className='pointer-events-none absolute top-0 right-0 bottom-3 w-10 bg-gradient-to-l from-background to-transparent md:hidden'
+            />
           </div>
         </div>
       )}
 
-      <div ref={scroller} className='min-h-0 flex-1 overflow-y-auto'>
-        {data.failed ? (
-          <div className='p-4 md:px-6'>
-            <Alert variant='destructive' data-with-action=''>
-              <AlertCircleIcon />
-              <AlertTitle>{t('inboxPage.error.title')}</AlertTitle>
-              <AlertDescription>{t('inboxPage.error.description')}</AlertDescription>
-              <AlertAction>
-                <Button variant='outline' size='sm' onClick={data.retry}>
-                  {t('inboxPage.error.retry')}
-                </Button>
-              </AlertAction>
-            </Alert>
-          </div>
-        ) : !data.loaded ? (
-          <div
-            role='status'
-            aria-label={t('inboxPage.loading')}
-            className='divide-y'
+      <div className='relative flex min-h-0 flex-1 flex-col border-t'>
+        {arrived > 0 ? (
+          <Button
+            data-testid='inbox-new-banner'
+            className='absolute top-3 left-1/2 z-10 -translate-x-1/2 rounded-full shadow-md pointer-coarse:min-h-11'
+            onClick={() => {
+              scrollerRef.current?.scrollTo({ top: 0 });
+              setArrived(0);
+            }}
           >
-            {Array.from({ length: 6 }, (_, index) => (
-              <div key={index} className='flex items-center gap-3 px-4 py-3 md:px-6'>
-                <Skeleton className='size-11 rounded-lg' />
-                <div className='grid flex-1 gap-2'>
-                  <Skeleton className='h-4 w-2/3' />
-                  <Skeleton className='h-3 w-1/2' />
+            <ArrowUpIcon data-icon='inline-start' />
+            {t('inboxPage.newMessages', { count: arrived })}
+          </Button>
+        ) : null}
+        <div
+          ref={scrollerRef}
+          className='min-h-0 flex-1 overflow-y-auto'
+          onScroll={(event) => {
+            if (arrived > 0 && event.currentTarget.scrollTop <= 80)
+              setArrived(0);
+          }}
+        >
+          {data.failed ? (
+            <div className='p-4 md:px-6'>
+              <Alert variant='destructive' data-with-action=''>
+                <AlertCircleIcon />
+                <AlertTitle>{t('inboxPage.error.title')}</AlertTitle>
+                <AlertDescription>
+                  {t('inboxPage.error.description')}
+                </AlertDescription>
+                <AlertAction>
+                  <Button variant='outline' size='sm' onClick={data.retry}>
+                    {t('inboxPage.error.retry')}
+                  </Button>
+                </AlertAction>
+              </Alert>
+            </div>
+          ) : !data.loaded ? (
+            <div
+              role='status'
+              aria-label={t('inboxPage.loading')}
+              className='divide-y'
+            >
+              {Array.from({ length: 6 }, (_, index) => (
+                <div
+                  key={index}
+                  className='flex items-center gap-3 px-4 py-3 md:px-6'
+                >
+                  <Skeleton className='size-11 rounded-lg' />
+                  <div className='grid flex-1 gap-2'>
+                    <Skeleton className='h-4 w-2/3' />
+                    <Skeleton className='h-3 w-1/2' />
+                  </div>
+                  <Skeleton className='hidden h-8 w-20 md:block' />
                 </div>
-                <Skeleton className='hidden h-8 w-20 md:block' />
-              </div>
-            ))}
-          </div>
-        ) : visible.length === 0 ? (
-          <div className='grid place-items-center px-4 py-10'>
-            {searching && data.searching ? (
-              <p role='status' className='text-sm text-muted-foreground'>
-                {t('inboxPage.search.searching')}
-              </p>
-            ) : searching || kind || overdue ? (
-              <EmptyState
-                variant='filtered'
-                icon={InboxIcon}
-                tone={tone}
-                title={
-                  searching
-                    ? t('inboxPage.empty.noMatch', { query: typed.trim() })
-                    : t('inboxPage.empty.noMatchFilter')
-                }
-                description={t('inboxPage.empty.noMatchDescription')}
-                onClearFilters={() => {
-                  setTyped('');
-                  setSettled('');
-                  setFilter({ kind: null, overdue: false, q: '' });
-                }}
-              />
-            ) : (
-              <EmptyState
-                icon={InboxIcon}
-                tone={tone}
-                title={t(`inboxPage.empty.${tab}.title`)}
-                description={t(`inboxPage.empty.${tab}.description`)}
-                action={
-                  tab === 'todo' || tab === 'unread' ? (
-                    <Button
-                      variant='outline'
-                      onClick={() => setFilter({ tab: 'all' })}
-                    >
-                      {t('inboxPage.empty.seeAll')}
-                    </Button>
-                  ) : undefined
-                }
-              />
-            )}
-          </div>
-        ) : (
-          <div data-picking={checked.size > 0} className='group/list'>
-            {groups.map((group) => (
-              <Fragment key={group.id}>
-                <h2
-                  className='sticky top-0 z-[1] bg-background/95 px-4 py-1.5 text-xs font-medium tracking-wider text-muted-foreground uppercase backdrop-blur-sm md:px-6'
-                >
-                  {group.kind === 'earlier'
-                    ? new Date(group.day).toLocaleDateString(language, {
-                        weekday: 'long',
-                        day: 'numeric',
-                        month: 'numeric',
-                        year: 'numeric',
-                      })
-                    : t(`inboxPage.days.${group.kind}`)}
-                </h2>
-                <ul className='divide-y'>
-                  {group.rows.map((row) => (
-                    <InboxRowView
-                      key={row.key}
-                      row={row}
-                      selected={row.key === (selectedKey ?? cursor)}
-                      checked={checked.has(row.key)}
-                      onOpen={open}
-                      onCheck={onCheck}
-                      onApprove={onApproveRow}
-                      onChanged={onWorkChanged}
-                    />
-                  ))}
-                </ul>
-              </Fragment>
-            ))}
-            <div ref={sentinel} aria-hidden='true' className='h-px' />
-            {data.hasMore ? (
-              <div className='flex justify-center p-3'>
-                <Button
-                  variant='ghost'
-                  size='sm'
-                  disabled={data.loadingMore}
-                  onClick={data.fetchMore}
-                >
-                  {data.loadingMore ? <Spinner data-icon='inline-start' /> : null}
-                  {t('inboxPage.loadMore')}
-                </Button>
-              </div>
-            ) : (
-              <p className='px-4 py-3 text-center text-xs text-muted-foreground'>
-                {t('inboxPage.end')}
-              </p>
-            )}
-          </div>
-        )}
+              ))}
+            </div>
+          ) : visible.length === 0 ? (
+            <div className='grid place-items-center px-4 py-10'>
+              {searching && data.searching ? (
+                <p role='status' className='text-sm text-muted-foreground'>
+                  {t('inboxPage.search.searching')}
+                </p>
+              ) : searching || kind || overdue ? (
+                <EmptyState
+                  variant='filtered'
+                  icon={InboxIcon}
+                  tone={tone}
+                  title={
+                    searching
+                      ? t('inboxPage.empty.noMatch', { query: settled.trim() })
+                      : t('inboxPage.empty.noMatchFilter')
+                  }
+                  description={t('inboxPage.empty.noMatchDescription')}
+                  onClearFilters={() => {
+                    setSettled('');
+                    setSearchReset((value) => value + 1);
+                    setFilter({ kind: null, overdue: false, q: '' });
+                  }}
+                />
+              ) : (
+                <EmptyState
+                  icon={InboxIcon}
+                  tone={tone}
+                  title={t(`inboxPage.empty.${tab}.title`)}
+                  description={t(`inboxPage.empty.${tab}.description`)}
+                  action={
+                    tab === 'todo' || tab === 'unread' ? (
+                      <Button
+                        variant='outline'
+                        onClick={() => setFilter({ tab: 'all' })}
+                      >
+                        {t('inboxPage.empty.seeAll')}
+                      </Button>
+                    ) : undefined
+                  }
+                />
+              )}
+            </div>
+          ) : (
+            <div data-picking={checked.size > 0} className='group/list'>
+              {groups.map((group, groupIndex) => {
+                const slices: InboxRow[][] = [];
+                for (let at = 0; at < group.rows.length; at += BLOCK_ROWS)
+                  slices.push(group.rows.slice(at, at + BLOCK_ROWS));
+                return (
+                  <Fragment key={group.id}>
+                    {slices.map((slice, sliceIndex) => {
+                      const content = (
+                        <>
+                          {sliceIndex === 0 ? (
+                            <div className='sticky top-0 z-[1] flex items-center gap-2 bg-background/95 px-4 pt-3.5 pb-1.5 text-xs backdrop-blur-sm md:px-6'>
+                              <h2 className='flex items-center gap-2 font-semibold tracking-wider text-muted-foreground uppercase'>
+                                <CalendarIcon
+                                  className='size-3.5'
+                                  aria-hidden='true'
+                                />
+                                {group.kind === 'earlier'
+                                  ? new Date(group.day).toLocaleDateString(
+                                      language,
+                                      {
+                                        weekday: 'long',
+                                        day: 'numeric',
+                                        month: 'numeric',
+                                        year: 'numeric',
+                                      },
+                                    )
+                                  : t(`inboxPage.days.${group.kind}`)}
+                                <span className='font-normal tracking-normal normal-case'>
+                                  {t('inboxPage.days.count', {
+                                    count: group.rows.length,
+                                  })}
+                                </span>
+                              </h2>
+                              <span
+                                aria-hidden='true'
+                                className='h-px flex-1 bg-border'
+                              />
+                              {group.rows.some((row) => row.unread) ? (
+                                <Button
+                                  variant='ghost'
+                                  size='sm'
+                                  className='bg-muted font-medium pointer-coarse:min-h-11'
+                                  data-action='read-group'
+                                  onClick={() => {
+                                    for (const row of group.rows)
+                                      if (row.unread) act(row, 'read');
+                                  }}
+                                >
+                                  {t('inboxPage.readGroup')}
+                                </Button>
+                              ) : null}
+                            </div>
+                          ) : null}
+                          <ul className='divide-y'>
+                            {slice.map((row) => (
+                              <InboxRowView
+                                key={row.key}
+                                row={row}
+                                selected={row.key === (selectedKey ?? cursor)}
+                                checked={checked.has(row.key)}
+                                onOpen={open}
+                                onCheck={onCheck}
+                                onApprove={onApproveRow}
+                                onChanged={onWorkChanged}
+                              />
+                            ))}
+                          </ul>
+                        </>
+                      );
+                      if (!windowed)
+                        return <Fragment key={sliceIndex}>{content}</Fragment>;
+                      const heldKey = selectedKey ?? cursor;
+                      return (
+                        <WindowedBlock
+                          key={sliceIndex}
+                          root={scrollerRef}
+                          estimate={
+                            slice.length * ROW_ESTIMATE +
+                            (sliceIndex === 0 ? 44 : 0)
+                          }
+                          eager={groupIndex === 0 && sliceIndex < 3}
+                          force={
+                            heldKey !== null &&
+                            slice.some((row) => row.key === heldKey)
+                          }
+                        >
+                          {content}
+                        </WindowedBlock>
+                      );
+                    })}
+                  </Fragment>
+                );
+              })}
+              <div ref={sentinel} aria-hidden='true' className='h-px' />
+              {data.hasMore ? (
+                <div className='flex justify-center p-3'>
+                  <Button
+                    variant='ghost'
+                    size='sm'
+                    disabled={data.loadingMore}
+                    onClick={data.fetchMore}
+                  >
+                    {data.loadingMore ? (
+                      <Spinner data-icon='inline-start' />
+                    ) : null}
+                    {t('inboxPage.loadMore')}
+                  </Button>
+                </div>
+              ) : (
+                <p className='px-4 py-3 text-center text-xs text-muted-foreground'>
+                  {t('inboxPage.end')}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
       </div>
-      <p className='hidden shrink-0 items-center gap-4 border-t px-6 py-2 text-xs text-muted-foreground lg:flex'>
-        <span className='inline-flex items-center gap-1'>
+      <p className='hidden shrink-0 items-center gap-4 border-t bg-muted/60 px-6 py-2 text-xs text-muted-foreground lg:flex'>
+        <span className='inline-flex items-center gap-1.5'>
           <Kbd>J</Kbd>
           <Kbd>K</Kbd>
           {t('inboxPage.keys.move')}
         </span>
-        <span className='inline-flex items-center gap-1'>
-          <Kbd>Enter</Kbd>
-          {t('inboxPage.keys.open')}
-        </span>
-        <span className='inline-flex items-center gap-1'>
+        <span className='inline-flex items-center gap-1.5'>
           <Kbd>X</Kbd>
           {t('inboxPage.keys.pick')}
         </span>
-        <span className='inline-flex items-center gap-1'>
+        <span className='inline-flex items-center gap-1.5'>
           <Kbd>E</Kbd>
           {t('inboxPage.keys.approve')}
         </span>
-        <span className='inline-flex items-center gap-1'>
+        <span className='inline-flex items-center gap-1.5'>
+          <Kbd>U</Kbd>
+          {t('inboxPage.keys.toggleRead')}
+        </span>
+        <span className='inline-flex items-center gap-1.5'>
           <Kbd>/</Kbd>
           {t('inboxPage.keys.search')}
+        </span>
+        <span className='inline-flex items-center gap-1.5'>
+          <Kbd>Backspace</Kbd>
+          {t('inboxPage.keys.delete')}
         </span>
       </p>
 
       {selectedRow ? (
         <InboxDrawer
-          key={selectedRow.selection.kind === 'run' ? selectedRow.key : 'drawer'}
+          key={
+            selectedRow.selection.kind === 'run' ? selectedRow.key : 'drawer'
+          }
           row={selectedRow}
           closeTo={closeDrawerTo()}
           hasPrevious={position > 0}
           hasNext={position !== -1 && position < visible.length - 1}
+          position={position + 1}
+          total={visible.length}
           onStep={(by) => step(by)}
           approved={
-            selectedRow.task ? deferred.waiting.has(selectedRow.task.taskId) : false
+            selectedRow.task
+              ? deferred.waiting.has(selectedRow.task.taskId)
+              : false
           }
           onApprove={approveFromDrawer}
           canGoNext={visible.some(
@@ -931,7 +1088,9 @@ function InboxContent({
         tone='neutral'
         title={t('inboxPage.confirm.title', { count: checkedRows.length })}
         description={t('inboxPage.confirm.description')}
-        confirmLabel={t('inboxPage.confirm.confirm', { count: checkedRows.length })}
+        confirmLabel={t('inboxPage.confirm.confirm', {
+          count: checkedRows.length,
+        })}
         onConfirm={() => {
           setConfirming(false);
           approveRows(checkedRows);
@@ -942,7 +1101,10 @@ function InboxContent({
           className='grid max-h-64 gap-1 overflow-y-auto text-sm'
         >
           {checkedRows.map((row) => (
-            <li key={row.key} className='flex items-baseline justify-between gap-3'>
+            <li
+              key={row.key}
+              className='flex items-baseline justify-between gap-3'
+            >
               <span className='min-w-0 break-words'>{row.title}</span>
               <span className='shrink-0 text-muted-foreground tabular-nums'>
                 {row.amount !== null ? formatMoney(row.amount, language) : ''}
@@ -975,29 +1137,145 @@ function InboxContent({
   );
 }
 
-/** A chip of the type filter: an outlined button that is pressed while its type shows. */
+/**
+ * A chip of the type filter (the mockup's): a square icon in the type's colour, its name and how many rows it holds
+ * under the open tab. Pressed while its type shows; pressing it again shows every type.
+ */
 function Chip({
+  kind,
+  count,
   pressed,
   onClick,
   children,
 }: {
+  readonly kind: InboxKind | 'overdue';
+  readonly count: number;
   readonly pressed: boolean;
   readonly onClick: () => void;
   readonly children: ReactNode;
 }): ReactElement {
+  const { tone, icon } =
+    kind === 'overdue'
+      ? { tone: 'rose' as const, icon: <ClockIcon /> }
+      : kindIdentity(kind);
   return (
     <button
       type='button'
       aria-pressed={pressed}
+      data-chip={kind}
       onClick={onClick}
       className={cn(
-        'inline-flex h-8 shrink-0 cursor-pointer items-center rounded-md border px-3 text-sm font-medium whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:h-11',
+        'inline-flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-lg border py-0 pr-2.5 pl-1.5 text-sm font-medium whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:h-11',
         pressed
-          ? 'border-primary bg-primary/8 text-primary'
-          : 'border-border text-muted-foreground hover:bg-hover hover:text-foreground',
+          ? 'border-primary bg-accent'
+          : 'border-border bg-background hover:bg-hover',
       )}
     >
+      <span
+        aria-hidden='true'
+        className={cn(
+          'inline-flex size-6 items-center justify-center rounded-md [&_svg]:size-3.5',
+          TONE_CLASSES[tone].soft,
+        )}
+      >
+        {icon}
+      </span>
       {children}
+      {count > 0 ? (
+        <span className='inline-flex h-[1.125rem] min-w-5 items-center justify-center rounded-full bg-muted-foreground/20 px-1.5 text-[0.6875rem] font-semibold text-foreground/80 tabular-nums'>
+          {capCount(count)}
+        </span>
+      ) : null}
     </button>
+  );
+}
+
+/**
+ * The search box. It keeps its own letters, so each keystroke redraws only this component; the page hears the word
+ * once the person pauses (250 ms) or clears it. On a phone the box hides behind a button (the mockup's), opened to a
+ * full row.
+ */
+function SearchBox({
+  initial,
+  settled,
+  inputRef,
+  onSettled,
+}: {
+  readonly initial: string;
+  /** What the page already searches for: the box says its word once it differs from this. */
+  readonly settled: string;
+  readonly inputRef: RefObject<HTMLInputElement | null>;
+  readonly onSettled: (value: string) => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const [typed, setTyped] = useState(initial);
+  const [open, setOpen] = useState(initial.length > 0);
+  useEffect(() => {
+    if (typed === settled) return;
+    const handle = setTimeout(() => onSettled(typed), 250);
+    return () => clearTimeout(handle);
+  }, [typed, settled, onSettled]);
+  const clear = (): void => {
+    setTyped('');
+    onSettled('');
+  };
+  return (
+    <>
+      <Button
+        variant='outline'
+        className='size-11 px-0 md:hidden'
+        aria-label={t('inboxPage.search.open')}
+        aria-expanded={open}
+        onClick={() => {
+          setOpen((value) => !value);
+          requestAnimationFrame(() => inputRef.current?.focus());
+        }}
+      >
+        <SearchIcon />
+      </Button>
+      <div
+        className={cn(
+          'relative min-w-0 md:block md:w-[21rem] md:flex-none',
+          open ? 'block max-md:order-last max-md:w-full' : 'hidden',
+        )}
+      >
+        <SearchIcon
+          aria-hidden='true'
+          className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground'
+        />
+        <Input
+          ref={inputRef}
+          type='search'
+          value={typed}
+          placeholder={t('inboxPage.search.placeholder')}
+          aria-label={t('inboxPage.search.label')}
+          className='pr-9 pl-8 pointer-coarse:h-11 [&::-webkit-search-cancel-button]:hidden'
+          onChange={(event) => setTyped(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              clear();
+              event.currentTarget.blur();
+            }
+          }}
+        />
+        {typed.trim().length > 0 ? (
+          <button
+            type='button'
+            aria-label={t('inboxPage.search.clear')}
+            className='absolute top-1/2 right-1 grid size-7 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:bg-hover pointer-coarse:size-9'
+            onClick={() => {
+              clear();
+              inputRef.current?.focus();
+            }}
+          >
+            <XIcon className='size-4' aria-hidden='true' />
+          </button>
+        ) : (
+          <Kbd className='pointer-events-none absolute top-1/2 right-2 hidden -translate-y-1/2 lg:inline-flex'>
+            /
+          </Kbd>
+        )}
+      </div>
+    </>
   );
 }

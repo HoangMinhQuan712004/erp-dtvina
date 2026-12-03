@@ -12,15 +12,28 @@ import {
   type SubmittedItem,
   type TaskItem,
 } from '#components/approval/model';
-import type { WorkItem } from '#components/assignment/model';
+import {
+  typeLabel,
+  typeWord,
+  type WorkItem,
+} from '#components/assignment/model';
 import { searchWords, foldSearchText } from '#lib/search-text';
 
 /** The tabs of the page: what needs me, what is unread, everything, and what is done. */
 export const INBOX_TABS = ['todo', 'unread', 'all', 'done'] as const;
 export type InboxTab = (typeof INBOX_TABS)[number];
 
-/** The chips: a row is an approval, assigned work, a notification, or (in Done) a round I sent. */
-export const INBOX_KINDS = ['approval', 'work', 'info', 'sent'] as const;
+/**
+ * The chips: a row is an approval, assigned work, an Excel notice, any other (system) notice, or (in Done) a round I
+ * sent. The older `?kind=info` meant every notice and now reads as `system`.
+ */
+export const INBOX_KINDS = [
+  'approval',
+  'work',
+  'excel',
+  'system',
+  'sent',
+] as const;
 export type InboxKind = (typeof INBOX_KINDS)[number];
 
 /** What opens in the drawer for a row. */
@@ -107,15 +120,13 @@ export function documentTitle(
   number: string | null,
   t: Translate,
 ): string {
-  const label = t(typeTitle, { defaultValue: typeTitle }).trim();
-  const bare =
-    !label ||
-    label === type ||
-    /^[\w-]+(\.[\w-]+)+$/u.test(label) ||
-    (number !== null && number.startsWith(`${label}-`));
+  const label = typeLabel(type, typeTitle, t);
+  const bare = !label || (number !== null && number.startsWith(`${label}-`));
   const parts = [bare ? '' : label, number ?? ''].filter(Boolean);
   return parts.length ? parts.join(' ') : type;
 }
+
+export { typeLabel };
 
 export interface RowSources {
   readonly items: readonly InboxItem[];
@@ -129,12 +140,13 @@ export interface RowSources {
 
 /** The label of a work item: "Lập B từ A-001". */
 function workTitle(item: WorkItem, t: Translate): string {
-  return t('assignment.make', {
-    target: t(item.target.typeTitle, { defaultValue: item.target.type }),
+  const parts = {
+    target: typeWord(item.target.type, item.target.typeTitle, t),
     source:
       item.source.number ??
-      t(item.source.typeTitle, { defaultValue: item.source.type }),
-  });
+      typeWord(item.source.type, item.source.typeTitle, t),
+  };
+  return t('assignment.make', parts);
 }
 
 /**
@@ -143,8 +155,12 @@ function workTitle(item: WorkItem, t: Translate): string {
  */
 export function buildRows(sources: RowSources): InboxRow[] {
   const { items, t } = sources;
-  const taskIds = new Set([...sources.tasks, ...sources.handled].map((task) => task.taskId));
-  const workIds = new Set([...sources.work, ...sources.doneWork].map((item) => item.id));
+  const taskIds = new Set(
+    [...sources.tasks, ...sources.handled].map((task) => task.taskId),
+  );
+  const workIds = new Set(
+    [...sources.work, ...sources.doneWork].map((item) => item.id),
+  );
   const linked = new Map<string, InboxItem[]>();
   const notices: InboxItem[] = [];
   for (const item of items) {
@@ -170,7 +186,9 @@ export function buildRows(sources: RowSources): InboxRow[] {
       selection: { kind: 'task', id: task.taskId },
       at: handled ? (task.decidedAt ?? task.createdAt) : task.createdAt,
       title: documentTitle(task.type, task.typeTitle, task.number, t),
-      sentence: task.level?.title ?? null,
+      sentence: task.submitter?.name
+        ? t('inboxPage.row.sentBy', { name: task.submitter.name })
+        : (task.level?.title ?? null),
       needsAction: !handled && task.status === 'pending',
       unread: messages.some((message) => !message.readAt),
       itemIds: messages.map((message) => message.id),
@@ -197,8 +215,11 @@ export function buildRows(sources: RowSources): InboxRow[] {
         ? (item.doneAt ?? item.cancelledAt ?? item.updatedAt)
         : (item.assignedAt ?? item.arrivedAt),
       title: workTitle(item, t),
-      sentence: item.unit?.title ?? null,
-      needsAction: !done && (item.status === 'assigned' || item.status === 'queued'),
+      sentence: item.unit?.title
+        ? t('inboxPage.row.assignedTo', { unit: item.unit.title })
+        : null,
+      needsAction:
+        !done && (item.status === 'assigned' || item.status === 'queued'),
       unread: messages.some((message) => !message.readAt),
       itemIds: messages.map((message) => message.id),
       count: 1,
@@ -256,7 +277,7 @@ export function buildRows(sources: RowSources): InboxRow[] {
     }
     merged.set(group, {
       key: `item:${item.id}`,
-      kind: 'info',
+      kind: excelTaskOf(item) ? 'excel' : 'system',
       selection: about
         ? { kind: about.kind, id: about.id }
         : { kind: 'item', id: item.id },
@@ -340,6 +361,34 @@ export function matchesRow(row: InboxRow, q: string): boolean {
   return words.every((word) => text.includes(word));
 }
 
+/**
+ * How many rows each chip would show under the tab (and search) of `filters`, ignoring the chip and overdue choice:
+ * the number on each chip, so a chip says what it holds before it is pressed.
+ */
+export function chipCounts(
+  rows: readonly InboxRow[],
+  filters: InboxFilters,
+): {
+  readonly byKind: Readonly<Record<InboxKind, number>>;
+  readonly overdue: number;
+} {
+  const byKind: Record<InboxKind, number> = {
+    approval: 0,
+    work: 0,
+    excel: 0,
+    system: 0,
+    sent: 0,
+  };
+  let overdue = 0;
+  const base: InboxFilters = { ...filters, kind: null, overdue: false };
+  for (const row of rows) {
+    if (!rowInFilters(row, base) || !matchesRow(row, filters.q)) continue;
+    byKind[row.kind] += 1;
+    if (row.overdue) overdue += 1;
+  }
+  return { byKind, overdue };
+}
+
 export function filterRows(
   rows: readonly InboxRow[],
   filters: InboxFilters,
@@ -376,7 +425,8 @@ export function groupByDay(
     }
     groups.push({
       id: String(day),
-      kind: day === today ? 'today' : day === yesterday ? 'yesterday' : 'earlier',
+      kind:
+        day === today ? 'today' : day === yesterday ? 'yesterday' : 'earlier',
       day,
       rows: [row],
     });
@@ -488,13 +538,16 @@ export function readFilters(
   params: URLSearchParams,
   fallback: { tab: InboxTab; kind: InboxKind | null },
 ): InboxFilters {
-  const requestedTab = params.get('tab') ?? (params.get('view') === 'todo' ? 'todo' : null);
+  const requestedTab =
+    params.get('tab') ?? (params.get('view') === 'todo' ? 'todo' : null);
   const tab = (INBOX_TABS as readonly string[]).includes(requestedTab ?? '')
     ? (requestedTab as InboxTab)
     : params.has('tab') || params.has('view')
       ? 'all'
       : fallback.tab;
-  const requestedKind = params.get('kind');
+  const asked = params.get('kind');
+  // The older chip "Thông báo" (`info`) held every notice; the nearest chip now is "Hệ thống".
+  const requestedKind = asked === 'info' ? 'system' : asked;
   const kind = (INBOX_KINDS as readonly string[]).includes(requestedKind ?? '')
     ? (requestedKind as InboxKind)
     : requestedKind

@@ -1,51 +1,25 @@
 import { createUuid, useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import {
-  BellIcon,
-  CheckIcon,
-  ClipboardCheckIcon,
-  ClipboardListIcon,
-  DownloadIcon,
-  FileSpreadsheetIcon,
-  SendIcon,
-} from 'lucide-react';
-import { memo, useState, type ReactElement } from 'react';
+import { CheckIcon, ClockIcon, DownloadIcon } from 'lucide-react';
+import { memo, useState, type ReactElement, type ReactNode } from 'react';
 
 import { formatMoney } from '#components/approval/money';
 import { workRefusal } from '#components/assignment/model';
 import { downloadTaskFile, type ExcelTask } from '#components/excel/model';
 import { PersonAvatar } from '#components/person-avatar';
 import { StatusBadge } from '#components/status-badge';
-import { TONE_CLASSES, type Tone } from '#components/tone';
+import { TONE_CLASSES } from '#components/tone';
 import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
 import { cn } from 'cn';
 
-import { relativeTime } from './model.js';
+import { dueWords, rowTime } from './row-format.js';
+import { kindIdentity } from './kind-identity.js';
 import { excelTaskOf, type InboxRow } from './rows.js';
-
-/** The tone and icon of a row's type: Duyệt amber, Phân việc blue, Excel teal, the rest violet, "Đã gửi" lime. */
-function rowIdentity(row: InboxRow): {
-  readonly tone: Tone;
-  readonly icon: ReactElement;
-} {
-  switch (row.kind) {
-    case 'approval':
-      return { tone: 'amber', icon: <ClipboardCheckIcon /> };
-    case 'work':
-      return { tone: 'blue', icon: <ClipboardListIcon /> };
-    case 'sent':
-      return { tone: 'lime', icon: <SendIcon /> };
-    case 'info':
-      return row.item && excelTaskOf(row.item)
-        ? { tone: 'teal', icon: <FileSpreadsheetIcon /> }
-        : { tone: 'violet', icon: <BellIcon /> };
-  }
-}
 
 /** The square icon of a row, with the sender's initials at its corner when a person sent it. */
 export function RowTile({ row }: { readonly row: InboxRow }): ReactElement {
-  const { tone, icon } = rowIdentity(row);
+  const { tone, icon } = kindIdentity(row.kind);
   return (
     <span className='relative shrink-0'>
       <span
@@ -81,11 +55,39 @@ export interface InboxRowViewProps {
   readonly onChanged: () => void;
 }
 
+/** A small grey particular under a title: the amount, a deadline, "N lần". */
+function MetaChip({
+  tone,
+  strong,
+  className,
+  children,
+}: {
+  readonly tone?: 'danger';
+  readonly strong?: boolean;
+  readonly className?: string;
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <span
+      className={cn(
+        'inline-flex h-[1.375rem] shrink-0 items-center gap-1 rounded-md px-1.5 text-xs whitespace-nowrap',
+        tone === 'danger'
+          ? 'bg-destructive/10 font-semibold text-destructive'
+          : 'bg-muted text-foreground/80',
+        strong && 'font-semibold tabular-nums',
+        className,
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
 /**
  * One row of the list (docs/design/inbox-redo.md, direction A): the checkbox and unread dot, the type's icon, the
  * title with its particulars (amount, due, how many times), the time and the one action the row offers on a desktop
- * (Duyệt, Nhận việc, Tải tệp). Hover only changes the background; a phone has no action here, the row opens the
- * detail where the buttons are.
+ * (Duyệt, Nhận việc, Tải tệp) or, when nothing is left to do, its state. Hover only changes the background; a phone
+ * has no action here, the row opens the detail where the buttons are.
  */
 function InboxRowViewBase({
   row,
@@ -100,35 +102,32 @@ function InboxRowViewBase({
   const language = i18n.language;
   const handled = row.statusKey !== null || row.decision === 'approved';
   const emphasised = row.unread || row.needsAction;
+  const [now] = useState(Date.now);
+  const due = dueWords(row.dueAt, row.overdue, now, language, t);
   return (
     <li
       data-inbox-row={row.key}
       data-selected={selected ? 'true' : undefined}
       data-unread={row.unread ? 'true' : undefined}
       className={cn(
-        'group relative flex min-h-[4.5rem] items-center gap-3 px-3 py-2.5 [content-visibility:auto] [contain-intrinsic-size:auto_72px] md:px-5',
-        selected ? 'bg-hover' : 'hover:bg-hover',
-        checked && !selected && 'bg-hover',
+        'group relative flex min-h-[4.75rem] items-center gap-3 px-4 py-3 [content-visibility:auto] [contain-intrinsic-size:auto_76px] md:gap-3.5 md:px-6',
+        selected ? 'bg-accent' : 'hover:bg-hover',
+        checked && !selected && 'bg-accent',
       )}
     >
-      <span className='hidden w-5 shrink-0 md:block'>
+      <span className='hidden shrink-0 md:block'>
         <Checkbox
           checked={checked}
           aria-label={t('inboxPage.row.select', { title: row.title })}
-          className={cn(
-            'relative z-10',
-            // Anything checked (`data-picking` on the list) keeps every checkbox visible, without a prop that would redraw each row.
-            checked
-              ? undefined
-              : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 group-data-[picking=true]/list:opacity-100',
-          )}
+          className='relative z-10'
           onCheckedChange={(value) => onCheck(row, value === true)}
         />
       </span>
       <span
         aria-hidden='true'
+        data-slot='unread-dot'
         className={cn(
-          'size-2 shrink-0 rounded-full',
+          'absolute top-3 left-2 size-2 rounded-full md:static md:shrink-0',
           row.unread ? 'bg-primary' : 'bg-transparent',
         )}
       />
@@ -149,19 +148,13 @@ function InboxRowViewBase({
           >
             {row.title}
             {row.unread ? (
-              <span className='sr-only'>
-                {' '}
-                {t('inboxPage.row.unread')}
-              </span>
+              <span className='sr-only'> {t('inboxPage.row.unread')}</span>
             ) : null}
           </span>
           {row.count > 1 ? (
-            <span
-              className='shrink-0 text-xs text-muted-foreground tabular-nums'
-              title={t('inboxPage.row.times', { count: row.count })}
-            >
+            <MetaChip strong>
               {t('inboxPage.row.times', { count: row.count })}
-            </span>
+            </MetaChip>
           ) : null}
         </span>
         <span className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[0.8125rem] text-muted-foreground'>
@@ -174,28 +167,18 @@ function InboxRowViewBase({
             </StatusBadge>
           ) : null}
           {row.statusKey ? (
-            <StatusBadge
-              tone={row.task ? 'neutral' : 'neutral'}
-              size='sm'
-            >
+            <StatusBadge tone='neutral' size='sm'>
               {t(row.statusKey)}
             </StatusBadge>
           ) : null}
           {row.amount !== null ? (
-            <StatusBadge tone='neutral' size='sm' className='tabular-nums'>
-              {formatMoney(row.amount, language)}
-            </StatusBadge>
+            <MetaChip strong>{formatMoney(row.amount, language)}</MetaChip>
           ) : null}
-          {row.overdue ? (
-            <StatusBadge tone='danger' size='sm'>
-              {t('inboxPage.row.overdue')}
-            </StatusBadge>
-          ) : row.dueAt && row.needsAction ? (
-            <StatusBadge tone='warning' size='sm'>
-              {t('inboxPage.row.due', {
-                when: new Date(row.dueAt).toLocaleDateString(language),
-              })}
-            </StatusBadge>
+          {due && (row.needsAction || due.overdue) ? (
+            <MetaChip tone={due.overdue ? 'danger' : undefined}>
+              <ClockIcon className='size-3' aria-hidden='true' />
+              {due.text}
+            </MetaChip>
           ) : null}
           {row.work?.status === 'queued' ? (
             <StatusBadge tone='info' size='sm'>
@@ -204,29 +187,43 @@ function InboxRowViewBase({
           ) : null}
         </span>
       </button>
-      <time
-        className='shrink-0 self-start pt-0.5 text-xs text-muted-foreground tabular-nums'
-        dateTime={row.at}
-        title={new Date(row.at).toLocaleString(language)}
-      >
-        {relativeTime(row.at, language)}
-      </time>
-      <span className='relative z-10 hidden shrink-0 md:block md:min-w-[5.5rem] md:text-right'>
-        <RowAction row={row} onApprove={onApprove} onChanged={onChanged} />
-      </span>
+      <div className='flex shrink-0 flex-col items-end gap-1.5 self-center md:min-w-[9.5rem] md:self-center'>
+        <time
+          className='text-xs text-muted-foreground tabular-nums max-md:self-start'
+          dateTime={row.at}
+          title={new Date(row.at).toLocaleString(language)}
+        >
+          {rowTime(row.at, now, language, t)}
+        </time>
+        <span className='relative z-10 hidden min-h-[1.875rem] items-center justify-end gap-1.5 md:flex'>
+          <RowAction
+            row={row}
+            onOpen={onOpen}
+            onApprove={onApprove}
+            onChanged={onChanged}
+          />
+        </span>
+      </div>
     </li>
   );
 }
 
 export const InboxRowView = memo(InboxRowViewBase);
 
-/** The row's one action on a desktop: Duyệt, Nhận việc or Tải tệp; nothing for the rest (the row opens the detail). */
+/**
+ * The row's one action on a desktop. Every kind has a clear one or says why it has none: an approval waiting on me
+ * offers Xem and Duyệt; one already approved (inside its undo window) says "Đã duyệt"; pool work offers Nhận việc and
+ * work I already hold says "Đã nhận"; an export offers Tải tệp; what is done offers Xem. A plain notice has nothing
+ * to do, the row itself opens it.
+ */
 function RowAction({
   row,
+  onOpen,
   onApprove,
   onChanged,
 }: {
   readonly row: InboxRow;
+  readonly onOpen: (row: InboxRow) => void;
   readonly onApprove: (row: InboxRow) => void;
   readonly onChanged: () => void;
 }): ReactElement | null {
@@ -234,59 +231,87 @@ function RowAction({
   const api = useApiClient();
   const toaster = useToaster();
   const [busy, setBusy] = useState(false);
-  if (
-    row.kind === 'approval' &&
-    row.needsAction &&
-    row.decision !== 'approved' &&
-    row.task?.kind !== 'consult'
-  )
-    return (
-      <Button size='sm' data-action='approve' onClick={() => onApprove(row)}>
-        <CheckIcon data-icon='inline-start' />
-        {t('approval.decide.approve')}
-      </Button>
-    );
-  if (
-    row.kind === 'work' &&
-    row.work?.status === 'queued' &&
-    row.work.queueKind === 'pool'
-  )
-    return (
-      <Button
-        size='sm'
-        variant='outline'
-        disabled={busy}
-        data-action='claim'
-        onClick={() => {
-          setBusy(true);
-          void api
-            .request({
-              path: `work/items/${encodeURIComponent(row.work!.id)}/claim`,
-              method: 'POST',
-              json: {},
-              headers: { 'Idempotency-Key': `${Date.now()}.${createUuid()}` },
-            })
-            .then(() => {
-              toaster.show({
-                type: 'success',
-                title: t('assignment.done.claim'),
+  const view = (
+    <Button
+      size='sm'
+      variant='outline'
+      data-action='view'
+      onClick={() => onOpen(row)}
+    >
+      {t('inboxPage.row.view')}
+    </Button>
+  );
+  if (row.kind === 'approval') {
+    if (row.decision === 'approved')
+      return (
+        <StatusBadge tone='success'>
+          {t('approval.taskStatus.approved')}
+        </StatusBadge>
+      );
+    if (row.needsAction && row.task?.kind !== 'consult')
+      return (
+        <>
+          {view}
+          <Button
+            size='sm'
+            data-action='approve'
+            onClick={() => onApprove(row)}
+          >
+            <CheckIcon data-icon='inline-start' />
+            {t('approval.decide.approve')}
+          </Button>
+        </>
+      );
+    return view;
+  }
+  if (row.kind === 'work' && row.work) {
+    const work = row.work;
+    if (work.status === 'queued' && work.queueKind === 'pool')
+      return (
+        <Button
+          size='sm'
+          disabled={busy}
+          data-action='claim'
+          onClick={() => {
+            setBusy(true);
+            void api
+              .request({
+                path: `work/items/${encodeURIComponent(work.id)}/claim`,
+                method: 'POST',
+                json: {},
+                headers: { 'Idempotency-Key': `${Date.now()}.${createUuid()}` },
+              })
+              .then(() => {
+                toaster.show({
+                  type: 'success',
+                  title: t('assignment.done.claim'),
+                });
+              })
+              .catch((error: unknown) =>
+                toaster.show({
+                  type: 'error',
+                  title: t(workRefusal(error).key),
+                }),
+              )
+              .finally(() => {
+                setBusy(false);
+                onChanged();
               });
-            })
-            .catch((error: unknown) =>
-              toaster.show({
-                type: 'error',
-                title: t(workRefusal(error).key),
-              }),
-            )
-            .finally(() => {
-              setBusy(false);
-              onChanged();
-            });
-        }}
-      >
-        {t('assignment.actions.claim')}
-      </Button>
-    );
+          }}
+        >
+          {t('inboxPage.row.claim')}
+        </Button>
+      );
+    if (work.status === 'assigned')
+      return (
+        <>
+          <StatusBadge tone='info'>{t('inboxPage.row.received')}</StatusBadge>
+          {view}
+        </>
+      );
+    return view;
+  }
+  if (row.kind === 'sent') return view;
   const excel = row.item ? excelTaskOf(row.item) : null;
   if (excel)
     return (

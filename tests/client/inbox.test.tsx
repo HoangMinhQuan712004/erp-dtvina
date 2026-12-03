@@ -8,7 +8,7 @@ import {
   renderWithApp,
   type ApiCall,
 } from '@nocobase/app-testing/client';
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 
 import packageMetadata from '../../package.json' with { type: 'json' };
@@ -40,14 +40,14 @@ const calls: ApiCall[] = [];
 const api = vi.fn((call: ApiCall) => {
   calls.push(call);
   const { path } = call;
-  if (path === 'notificationInApp/messages/unreadCount') return { data: { count: 1 } };
+  if (path === 'notificationInApp/messages/unreadCount')
+    return { data: { count: 1 } };
   if (path === 'notificationInApp/messages')
     return { data: messages, meta: {} };
   if (path === 'notificationInApp/messages/m1/markRead') {
     return { data: { ...messages[0], readAt: '2026-10-01T10:00:00.000Z' } };
   }
-  if (path.startsWith('approvals/tasks/count'))
-    return { data: { pending: 0 } };
+  if (path.startsWith('approvals/tasks/count')) return { data: { pending: 0 } };
   if (path.startsWith('approvals/tasks')) return { data: [], meta: {} };
   if (path.startsWith('work/count')) return { data: { mine: 0, queue: 0 } };
   if (path.startsWith('work/items')) return { data: [], meta: {} };
@@ -96,4 +96,32 @@ it('lists the plugin messages as rows in one list and opens one in the drawer', 
   expect(
     await screen.findByText('The sales report for week 40 is ready.'),
   ).toBeInTheDocument();
+});
+
+it('selecting rows shows the selection bar and clearing hides it', async () => {
+  await renderInbox();
+  await screen.findByText('Weekly report is ready');
+  fireEvent.click(
+    screen.getByRole('checkbox', { name: 'Select Weekly report is ready' }),
+  );
+  const bar = await screen.findByTestId('inbox-selection-bar');
+  expect(bar).toHaveTextContent('1 selected');
+  fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
+  await waitFor(() =>
+    expect(screen.queryByTestId('inbox-selection-bar')).toBeNull(),
+  );
+});
+
+it('typing in the search box narrows the list after the pause', async () => {
+  await renderInbox();
+  await screen.findByText('Backup finished');
+  const box = await screen.findByRole('searchbox', {
+    name: 'Search every message',
+  });
+  fireEvent.change(box, { target: { value: 'weekly' } });
+  await waitFor(
+    () => expect(screen.queryByText('Backup finished')).toBeNull(),
+    { timeout: 3000 },
+  );
+  expect(screen.getByText('Weekly report is ready')).toBeInTheDocument();
 });

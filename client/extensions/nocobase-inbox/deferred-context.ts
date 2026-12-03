@@ -27,4 +27,3 @@ export function useDeferredApprovals(): DeferredApi {
     throw new Error('useDeferredApprovals needs a DeferredApprovalsProvider.');
   return value;
 }
-

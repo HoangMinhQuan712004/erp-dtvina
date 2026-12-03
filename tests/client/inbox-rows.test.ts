@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   allApprovable,
   buildRows,
+  chipCounts,
   classifyItem,
   documentTitle,
   filterParams,
@@ -12,10 +13,15 @@ import {
   readFilters,
   readSelection,
   selectionParams,
+  typeLabel,
   selectionTotal,
   type InboxFilters,
   type InboxRow,
 } from '../../client/extensions/nocobase-inbox/rows.ts';
+import {
+  dueWords,
+  rowTime,
+} from '../../client/extensions/nocobase-inbox/row-format.ts';
 
 const t = (key: string, options?: Record<string, unknown>): string =>
   key === 'assignment.make'
@@ -85,9 +91,9 @@ describe('documentTitle', () => {
     expect(documentTitle('A', 'docs.types.a', 'A-2026-00002', t)).toBe(
       'A-2026-00002',
     );
-    expect(
-      documentTitle('purchaseOrder', 'Purchase order', 'PO-1', t),
-    ).toBe('Purchase order PO-1');
+    expect(documentTitle('purchaseOrder', 'Purchase order', 'PO-1', t)).toBe(
+      'Purchase order PO-1',
+    );
     expect(documentTitle('A', 'A', null, t)).toBe('A');
   });
 });
@@ -144,7 +150,7 @@ describe('buildRows', () => {
       ],
     });
     expect(rows[0]).toMatchObject({
-      kind: 'info',
+      kind: 'system',
       selection: { kind: 'task', id: 'gone' },
     });
   });
@@ -163,7 +169,9 @@ describe('filters', () => {
   const rows = buildRows({
     ...empty,
     tasks: [task('1'), task('2', { overdue: true })],
-    handled: [task('3', { status: 'approved', decidedAt: '2026-12-02T08:00:00.000Z' })],
+    handled: [
+      task('3', { status: 'approved', decidedAt: '2026-12-02T08:00:00.000Z' }),
+    ],
     items: [
       message('r', 'Read one', '2026-12-03T07:00:00.000Z', {
         readAt: '2026-12-03T07:30:00.000Z',
@@ -194,7 +202,7 @@ describe('filters', () => {
 
   it('narrows by chip and by overdue', () => {
     expect(
-      keys(filterRows(rows, filters({ tab: 'all', kind: 'info' }))),
+      keys(filterRows(rows, filters({ tab: 'all', kind: 'system' }))),
     ).toEqual(['item:r', 'item:u']);
     expect(
       keys(filterRows(rows, filters({ tab: 'all', overdue: true }))),
@@ -205,7 +213,11 @@ describe('filters', () => {
     const list = buildRows({
       ...empty,
       items: [
-        message('1', 'Đã xuất xong: Sổ cái chi tiết', '2026-12-03T08:00:00.000Z'),
+        message(
+          '1',
+          'Đã xuất xong: Sổ cái chi tiết',
+          '2026-12-03T08:00:00.000Z',
+        ),
         message('2', 'Backup finished', '2026-12-03T07:00:00.000Z'),
       ],
     });
@@ -216,7 +228,11 @@ describe('filters', () => {
   });
 
   it('shows an approval in its undo window as approved, not waiting', () => {
-    const waitingRow = { ...rows.find((row) => row.key === 'task:1')!, needsAction: false, decision: 'approved' as const };
+    const waitingRow = {
+      ...rows.find((row) => row.key === 'task:1')!,
+      needsAction: false,
+      decision: 'approved' as const,
+    };
     expect(filterRows([waitingRow], filters({ tab: 'todo' }))).toHaveLength(0);
     expect(filterRows([waitingRow], filters({ tab: 'all' }))).toHaveLength(1);
   });
@@ -327,16 +343,26 @@ describe('the address', () => {
 
   it('keeps the old ?view=todo and ?kind= links working', () => {
     const fallback = { tab: 'all' as const, kind: null };
-    expect(readFilters(new URLSearchParams('view=todo'), fallback)).toMatchObject({
+    expect(
+      readFilters(new URLSearchParams('view=todo'), fallback),
+    ).toMatchObject({
       tab: 'todo',
       kind: null,
     });
-    expect(readFilters(new URLSearchParams('kind=info'), fallback)).toMatchObject({
+    // The older "Thông báo" chip held every notice; the nearest chip now is "Hệ thống".
+    expect(
+      readFilters(new URLSearchParams('kind=info'), fallback),
+    ).toMatchObject({
       tab: 'all',
-      kind: 'info',
+      kind: 'system',
     });
+    expect(readFilters(new URLSearchParams('kind=excel'), fallback).kind).toBe(
+      'excel',
+    );
     // A kind the page no longer has reads as every kind rather than as an empty page.
-    expect(readFilters(new URLSearchParams('kind=decision'), fallback).kind).toBeNull();
+    expect(
+      readFilters(new URLSearchParams('kind=decision'), fallback).kind,
+    ).toBeNull();
     // Nothing in the address: what the person used last.
     expect(
       readFilters(new URLSearchParams(''), { tab: 'done', kind: 'work' }),
@@ -367,5 +393,120 @@ describe('classifyItem', () => {
     expect(
       classifyItem(message('1', 'x', '2026-12-03T08:00:00.000Z') as never),
     ).toBeNull();
+  });
+});
+
+describe('Excel notices and chip counts', () => {
+  const rows = buildRows({
+    ...empty,
+    tasks: [task('1'), task('2', { overdue: true })],
+    items: [
+      message('x', 'Nhập Excel xong', '2026-12-03T07:00:00.000Z', {
+        target: { type: 'route', path: '/excel/tasks/abc' },
+      }),
+      message('s', 'Bạn vừa được thêm vai', '2026-12-03T06:00:00.000Z'),
+    ],
+  });
+
+  it('puts a notice about an Excel task under Excel and the others under Hệ thống', () => {
+    expect(rows.find((row) => row.key === 'item:x')?.kind).toBe('excel');
+    expect(rows.find((row) => row.key === 'item:s')?.kind).toBe('system');
+  });
+
+  it('counts each chip under the open tab, ignoring the chip pressed', () => {
+    const counted = chipCounts(rows, filters({ tab: 'all', kind: 'approval' }));
+    expect(counted.byKind).toMatchObject({
+      approval: 2,
+      excel: 1,
+      system: 1,
+      work: 0,
+    });
+    expect(counted.overdue).toBe(1);
+    // Under To do only what waits counts.
+    expect(chipCounts(rows, filters({ tab: 'todo' })).byKind).toMatchObject({
+      approval: 2,
+      excel: 0,
+      system: 0,
+    });
+  });
+});
+
+describe('type names', () => {
+  it('never returns a key or a code nobody translated', () => {
+    expect(typeLabel('receipt', 'receipt', t)).toBe('');
+    expect(typeLabel('x', 'accounting.x.title', t)).toBe('');
+    expect(typeLabel('purchaseOrder', 'Đơn mua hàng', t)).toBe('Đơn mua hàng');
+  });
+
+  it('words a work item with the plain word for a type it cannot name', () => {
+    const word = (key: string, options?: Record<string, unknown>): string =>
+      key === 'inboxPage.row.document'
+        ? 'chứng từ'
+        : key === 'assignment.make'
+          ? `Lập ${String(options?.target)} từ ${String(options?.source)}`
+          : String(options?.defaultValue ?? key);
+    const rows = buildRows({
+      ...empty,
+      t: word,
+      work: [
+        {
+          id: 'w1',
+          stepId: 's',
+          status: 'queued',
+          queueKind: 'pool',
+          source: {
+            id: 'a',
+            type: 'A',
+            typeTitle: 'A',
+            number: null,
+            tone: 'blue',
+          },
+          target: { type: 'receipt', typeTitle: 'receipt', tone: 'blue' },
+          arrivedAt: '2026-12-03T08:00:00.000Z',
+          assignedAt: null,
+          dueAt: null,
+          overdue: false,
+          unit: { id: 'u', title: 'Phòng Kho' },
+          updatedAt: '2026-12-03T08:00:00.000Z',
+        },
+      ] as never,
+    });
+    expect(rows[0]?.title).toBe('Lập chứng từ từ chứng từ');
+  });
+});
+
+describe('time and deadline words', () => {
+  const words = (key: string, options?: Record<string, unknown>): string =>
+    `${key}${options ? JSON.stringify(options) : ''}`;
+  const now = new Date(2026, 11, 3, 12, 0).getTime();
+
+  it('reads a clock time today, yesterday with the word, and the date before', () => {
+    expect(
+      rowTime(new Date(2026, 11, 3, 9, 12).toISOString(), now, 'en-GB', words),
+    ).toBe('09:12');
+    expect(
+      rowTime(new Date(2026, 11, 2, 16, 20).toISOString(), now, 'en-GB', words),
+    ).toBe('inboxPage.row.yesterdayAt{"time":"16:20"}');
+    expect(
+      rowTime(new Date(2026, 10, 28, 8, 5).toISOString(), now, 'en-GB', words),
+    ).toBe('28/11 08:05');
+  });
+
+  it('words a deadline: today with the hour, later by date, late by days', () => {
+    const at = (day: number, hour: number) =>
+      new Date(2026, 11, day, hour, 0).toISOString();
+    expect(dueWords(at(3, 17), false, now, 'en-GB', words)).toEqual({
+      text: 'inboxPage.row.dueToday{"time":"17:00"}',
+      overdue: false,
+    });
+    expect(dueWords(at(5, 9), false, now, 'en-GB', words)).toEqual({
+      text: 'inboxPage.row.due{"when":"05/12"}',
+      overdue: false,
+    });
+    expect(dueWords(at(2, 9), true, now, 'en-GB', words)).toEqual({
+      text: 'inboxPage.row.overdueDays{"count":1}',
+      overdue: true,
+    });
+    expect(dueWords(null, false, now, 'en-GB', words)).toBeNull();
   });
 });

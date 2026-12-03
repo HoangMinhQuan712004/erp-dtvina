@@ -14,7 +14,6 @@ import { useState, type ReactElement, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 
 import { ApprovalProgress } from '#components/approval/approval-progress';
-import { ApprovalTaskPanel } from '#components/approval/task-panel';
 import { WorkPanel } from '#components/assignment/work-panel';
 import { downloadTaskFile, type ExcelTask } from '#components/excel/model';
 import { useDrawerHeadControls } from '#components/drawer-head';
@@ -28,9 +27,10 @@ import {
 } from '#components/ui/tooltip';
 import { useListData } from '#hooks/use-list-data';
 
-import { useRefreshApprovals } from '../../pages/approval/inbox-model.js';
 import { useRefreshWork } from '#components/assignment/model';
-import { relativeTime } from './model.js';
+import { useRefreshApprovals } from '../../pages/approval/inbox-model.js';
+import { ApprovalDrawerContent } from './approval-drawer.js';
+import { rowTime } from './row-format.js';
 import { RowTile } from './inbox-row.js';
 import { excelTaskOf, type InboxRow } from './rows.js';
 
@@ -40,6 +40,9 @@ export interface InboxDrawerProps {
   readonly closeTo: string;
   readonly hasPrevious: boolean;
   readonly hasNext: boolean;
+  /** Where the row stands in the list the person sees ("1 trên 4"); 0 when it is not in it. */
+  readonly position: number;
+  readonly total: number;
   readonly onStep: (step: -1 | 1) => void;
   /** The task is already approved and waits out its undo window. */
   readonly approved: boolean;
@@ -78,6 +81,8 @@ function DrawerBody({
   row,
   hasPrevious,
   hasNext,
+  position,
+  total,
   onStep,
   approved,
   onApprove,
@@ -87,22 +92,95 @@ function DrawerBody({
 }: Omit<InboxDrawerProps, 'closeTo'>): ReactElement {
   const { t, i18n } = useTranslation();
   const drawer = useDrawerHeadControls();
+  const [now] = useState(Date.now);
   const refreshApprovals = useRefreshApprovals();
   const refreshWork = useRefreshWork();
   const hasMessages = row.itemIds.length > 0;
-  let body: ReactNode;
+  const head = (subtitle: string | null): ReactNode => (
+    <header
+      data-slot='inbox-drawer-head'
+      className='flex shrink-0 items-center gap-2 border-b px-3 py-3 md:px-4'
+    >
+      {drawer?.start}
+      <span className='max-sm:hidden'>
+        <RowTile row={row} />
+      </span>
+      <div className='flex min-w-0 flex-1 flex-col'>
+        <h2 className='truncate text-base leading-snug font-semibold'>
+          {row.title}
+        </h2>
+        <span className='truncate text-xs text-muted-foreground'>
+          {subtitle ?? (
+            <>
+              {t(`inboxPage.kinds.${row.kind}`)}{' '}
+              <time dateTime={row.at}>
+                {rowTime(row.at, now, i18n.language, t)}
+              </time>
+            </>
+          )}
+        </span>
+      </div>
+      <div className='flex shrink-0 items-center gap-0.5'>
+        {position > 0 && total > 1 ? (
+          <span
+            data-testid='inbox-drawer-position'
+            className='mr-1 hidden text-xs whitespace-nowrap text-muted-foreground tabular-nums sm:inline'
+          >
+            {t('inboxPage.drawer.position', { index: position, total })}
+          </span>
+        ) : null}
+        <HeadAction
+          label={t('inboxPage.drawer.previous')}
+          disabled={!hasPrevious}
+          onClick={() => onStep(-1)}
+        >
+          <ChevronUpIcon />
+        </HeadAction>
+        <HeadAction
+          label={t('inboxPage.drawer.next')}
+          disabled={!hasNext}
+          onClick={() => onStep(1)}
+        >
+          <ChevronDownIcon />
+        </HeadAction>
+        {hasMessages ? (
+          <>
+            <HeadAction
+              label={
+                row.unread
+                  ? t('inboxPage.actions.markRead')
+                  : t('inboxPage.actions.markUnread')
+              }
+              onClick={() => onRead(row, row.unread)}
+            >
+              {row.unread ? <MailOpenIcon /> : <MailIcon />}
+            </HeadAction>
+            <HeadAction
+              label={t('inboxPage.actions.delete')}
+              onClick={() => onDelete(row)}
+            >
+              <Trash2Icon />
+            </HeadAction>
+          </>
+        ) : null}
+        {drawer?.end}
+      </div>
+    </header>
+  );
   if (row.selection.kind === 'task')
-    body = (
-      <ApprovalTaskPanel
+    return (
+      <ApprovalDrawerContent
         key={row.selection.id}
-        taskId={row.selection.id}
-        deferApprove={onApprove}
-        hasNext={canGoNext}
+        row={row}
         approved={approved}
+        hasNext={canGoNext}
+        onApprove={onApprove}
         onDecided={refreshApprovals}
+        head={head}
       />
     );
-  else if (row.selection.kind === 'work')
+  let body: ReactNode;
+  if (row.selection.kind === 'work')
     body = (
       <WorkPanel
         key={row.selection.id}
@@ -123,60 +201,7 @@ function DrawerBody({
   else body = <MessageBody row={row} />;
   return (
     <div className='flex h-full min-h-0 flex-col'>
-      <header
-        data-slot='inbox-drawer-head'
-        className='flex shrink-0 items-center gap-2 border-b px-3 py-3 md:px-4'
-      >
-        {drawer?.start}
-        <RowTile row={row} />
-        <div className='flex min-w-0 flex-1 flex-col'>
-          <h2 className='truncate text-base leading-snug font-semibold'>
-            {row.title}
-          </h2>
-          <span className='truncate text-xs text-muted-foreground'>
-            {t(`inboxPage.kinds.${row.kind}`)}
-            {' '}
-            <time dateTime={row.at}>{relativeTime(row.at, i18n.language)}</time>
-          </span>
-        </div>
-        <div className='flex shrink-0 items-center gap-0.5'>
-          <HeadAction
-            label={t('inboxPage.drawer.previous')}
-            disabled={!hasPrevious}
-            onClick={() => onStep(-1)}
-          >
-            <ChevronUpIcon />
-          </HeadAction>
-          <HeadAction
-            label={t('inboxPage.drawer.next')}
-            disabled={!hasNext}
-            onClick={() => onStep(1)}
-          >
-            <ChevronDownIcon />
-          </HeadAction>
-          {hasMessages ? (
-            <>
-              <HeadAction
-                label={
-                  row.unread
-                    ? t('inboxPage.actions.markRead')
-                    : t('inboxPage.actions.markUnread')
-                }
-                onClick={() => onRead(row, row.unread)}
-              >
-                {row.unread ? <MailOpenIcon /> : <MailIcon />}
-              </HeadAction>
-              <HeadAction
-                label={t('inboxPage.actions.delete')}
-                onClick={() => onDelete(row)}
-              >
-                <Trash2Icon />
-              </HeadAction>
-            </>
-          ) : null}
-          {drawer?.end}
-        </div>
-      </header>
+      {head(null)}
       <div className='min-h-0 flex-1 overflow-y-auto'>{body}</div>
     </div>
   );
@@ -244,6 +269,7 @@ function MessageBody({ row }: { readonly row: InboxRow }): ReactElement {
         <div>
           <Button
             variant='outline'
+            nativeButton={false}
             render={<Link to={row.link} state={{ from: location.pathname }} />}
           >
             {t('inboxPage.drawer.open')}
@@ -297,7 +323,10 @@ function FileCard({ taskId }: { readonly taskId: string }): ReactElement {
           setBusy(true);
           void downloadTaskFile(api, data, 'file')
             .catch(() =>
-              toaster.show({ type: 'error', title: t('excel.errors.download') }),
+              toaster.show({
+                type: 'error',
+                title: t('excel.errors.download'),
+              }),
             )
             .finally(() => setBusy(false));
         }}

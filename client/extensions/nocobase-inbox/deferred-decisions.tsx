@@ -107,7 +107,8 @@ export function DeferredApprovalsProvider({
         }),
       );
       release(group.items.map((item) => item.taskId));
-      if (!keepalive) void queryClient.invalidateQueries({ queryKey: APPROVAL_QUERY });
+      if (!keepalive)
+        void queryClient.invalidateQueries({ queryKey: APPROVAL_QUERY });
       if (failed.length > 0 && !keepalive) {
         toaster.show({
           type: 'error',
@@ -130,19 +131,28 @@ export function DeferredApprovalsProvider({
 
   const defer = useCallback(
     (approvals: readonly DeferredApproval[]) => {
-      const fresh = approvals.filter((item) => !groups.current.has(`one:${item.taskId}`));
+      const fresh = approvals.filter(
+        (item) => !groups.current.has(`one:${item.taskId}`),
+      );
       if (fresh.length === 0) return;
       const group: Group = {
         id: `g${Date.now()}.${Math.random().toString(36).slice(2)}`,
-        items: fresh.map((item) => ({ ...item, key: `${Date.now()}.${createUuid()}` })),
+        items: fresh.map((item) => ({
+          ...item,
+          key: `${Date.now()}.${createUuid()}`,
+        })),
         timer: null,
         toast: null,
       };
-      for (const item of group.items) groups.current.set(`one:${item.taskId}`, group);
+      for (const item of group.items)
+        groups.current.set(`one:${item.taskId}`, group);
       groups.current.set(group.id, group);
-      setWaiting((current) => new Set([...current, ...fresh.map((item) => item.taskId)]));
+      setWaiting(
+        (current) => new Set([...current, ...fresh.map((item) => item.taskId)]),
+      );
       group.timer = setTimeout(() => {
-        for (const item of group.items) groups.current.delete(`one:${item.taskId}`);
+        for (const item of group.items)
+          groups.current.delete(`one:${item.taskId}`);
         void sendGroup(group, false);
       }, UNDO_MS);
       group.toast = toaster.show({
@@ -174,7 +184,8 @@ export function DeferredApprovalsProvider({
     for (const [key, group] of groups.current)
       if (key === group.id) pending.add(group);
     for (const group of pending) {
-      for (const item of group.items) groups.current.delete(`one:${item.taskId}`);
+      for (const item of group.items)
+        groups.current.delete(`one:${item.taskId}`);
       void sendGroup(group, true);
     }
   }, [sendGroup]);
