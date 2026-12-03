@@ -43,7 +43,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { cn } from 'cn';
 
 import { ApprovalDecisionBar } from '#components/approval/decision-bar';
@@ -80,6 +80,7 @@ import {
 } from '#hooks/use-submissions';
 import { useIsMobile } from '#hooks/use-mobile';
 import { resolveDocumentLinks } from '#lib/document-links';
+import { useGoOrigin, useReturnOrigin } from '#lib/return-origin';
 
 import { useRouteAccess, useRouteTree } from '../../routing/route-context.js';
 import { usePageLeave } from '../../routing/route-leave-boundary.js';
@@ -436,6 +437,8 @@ function ErrorPage({
   readonly list?: RecordPageProps['list'];
 }): ReactElement {
   const { t } = useTranslation();
+  const origin = useReturnOrigin();
+  const goOrigin = useGoOrigin();
   const status = (error as { status?: number } | null)?.status;
   const key =
     status === 404 ? 'notFound' : status === 403 ? 'forbidden' : 'failed';
@@ -453,7 +456,11 @@ function ErrorPage({
             {t('recordPage.retry')}
           </Button>
         ) : null}
-        {list ? (
+        {origin ? (
+          <Button variant='outline' onClick={() => void goOrigin(origin)}>
+            {t('recordPage.backToList', { list: origin.label })}
+          </Button>
+        ) : list ? (
           <Button
             variant='outline'
             render={<Link to={list.to} />}
@@ -527,7 +534,9 @@ export function RecordPage(props: RecordPageProps): ReactElement {
 
 /** The name of a step inside a sentence: Vietnamese puts it after "Đã", where it reads as a verb in lower case ("Đã huỷ"). */
 function stepWord(label: string, language: string): string {
-  return language.startsWith('vi') ? label.charAt(0).toLocaleLowerCase('vi') + label.slice(1) : label;
+  return language.startsWith('vi')
+    ? label.charAt(0).toLocaleLowerCase('vi') + label.slice(1)
+    : label;
 }
 
 function LoadedRecordPage({
@@ -583,6 +592,9 @@ function LoadedRecordPage({
   const drawerStart = drawerHead?.start ?? null;
   const closeOnly = !drawerStart && Boolean(drawerHead?.end);
   const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const origin = useReturnOrigin();
+  const goOrigin = useGoOrigin();
   const linkTo = useLinkTo();
   const createPath = useCreateLinks();
   const {
@@ -658,10 +670,11 @@ function LoadedRecordPage({
           else next.set('detailTab', value);
           return next;
         },
-        { replace: true },
+        // The history state carries where the record was opened from (`#lib/return-origin`); a tab is not a new place.
+        { replace: true, state: location.state },
       );
     },
-    [leave, setSearchParams, tabs],
+    [leave, location.state, setSearchParams, tabs],
   );
 
   const save = useCallback(async () => {
@@ -977,7 +990,8 @@ function LoadedRecordPage({
       announceDataChange({ scopes: [`documents/${type}`] });
       toaster.show({ type: 'success', title: t('recordPage.deleted') });
       leave.allow();
-      void navigate(list?.to ?? '/');
+      if (origin) void goOrigin(origin);
+      else void navigate(list?.to ?? '/');
     } catch (error) {
       settleSubmission(removeSubmission, error);
       const why = (error as { reason?: string } | null)?.reason;
@@ -1204,7 +1218,7 @@ function LoadedRecordPage({
         )}
       >
         <p className='text-xs text-muted-foreground'>
-          {list ? (
+          {list && !origin ? (
             <Link
               to={list.to}
               // Under a finger the link itself is 44px tall (padding paid back by a negative margin, so the header does not grow).
@@ -1432,7 +1446,9 @@ function LoadedRecordPage({
                   />
                 </div>
               ) : null}
-              {!wide && !documentFrame && summaryFold ? <RecordSummaryFold /> : null}
+              {!wide && !documentFrame && summaryFold ? (
+                <RecordSummaryFold />
+              ) : null}
               {isDocument &&
               !editable &&
               data.permissions.update &&

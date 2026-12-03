@@ -11,7 +11,9 @@ import {
   Trash2Icon,
 } from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
-import { Link, useLocation } from 'react-router';
+import { Link } from 'react-router';
+
+import { useOriginState } from '#lib/return-origin';
 
 import { ApprovalProgress } from '#components/approval/approval-progress';
 import { WorkPanel } from '#components/assignment/work-panel';
@@ -99,7 +101,7 @@ function DrawerBody({
   const hasMessages = row.itemIds.length > 0;
   const docHref = useDocumentHref();
   const docLink = row.doc ? docHref(row.doc.type, row.doc.id) : undefined;
-  const location = useLocation();
+  const origin = useOriginState(t('inboxPage.title'));
   // The document's own page is one clear button right under the head (owner 2026-12-04): the drawer is where the
   // decision is made, the page is where the document is read in full.
   const openDocument = docLink ? (
@@ -111,7 +113,7 @@ function DrawerBody({
         variant='outline'
         className='w-full pointer-coarse:min-h-11 sm:w-auto'
         nativeButton={false}
-        render={<Link to={docLink} state={{ from: location.pathname }} />}
+        render={<Link to={docLink} state={origin} />}
       >
         {t('inboxPage.row.openDocument')}
         <ArrowUpRightIcon data-icon='inline-end' />
@@ -267,7 +269,7 @@ function HeadAction({
 /** A plain notification: what it says, the way to what it is about, and the file card of an export. */
 function MessageBody({ row }: { readonly row: InboxRow }): ReactElement {
   const { t, i18n } = useTranslation();
-  const location = useLocation();
+  const origin = useOriginState(t('inboxPage.title'));
   const item = row.item;
   const excel = item ? excelTaskOf(item) : null;
   return (
@@ -278,7 +280,7 @@ function MessageBody({ row }: { readonly row: InboxRow }): ReactElement {
           data-action='open-target'
           className='w-full pointer-coarse:min-h-12 sm:w-fit'
           nativeButton={false}
-          render={<Link to={row.href} state={{ from: location.pathname }} />}
+          render={<Link to={row.href} state={origin} />}
         >
           {t(
             `inboxPage.drawer.openTarget.${row.kind === 'mention' ? 'mention' : 'other'}`,

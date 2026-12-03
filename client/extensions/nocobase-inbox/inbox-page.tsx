@@ -39,6 +39,7 @@ import {
   type RefObject,
 } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
+import { originState } from '#lib/return-origin';
 
 import { formatMoney } from '#components/approval/money';
 import { WORK_QUERY } from '#components/assignment/model';
@@ -427,10 +428,12 @@ function InboxContent({
     (row: InboxRow, peek: boolean) => {
       if (row.href && !peek) {
         follow(row);
-        void navigate(row.href, { state: { from: location.pathname } });
+        void navigate(row.href, {
+          state: originState(location, t('inboxPage.title')),
+        });
       } else open(row);
     },
-    [follow, navigate, open, location.pathname],
+    [follow, navigate, open, location, t],
   );
 
   const docHref = useDocumentHref();

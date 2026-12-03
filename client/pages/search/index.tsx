@@ -36,6 +36,7 @@ import { Kbd } from '#components/ui/kbd';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '#components/ui/tabs';
 import { buildListPath, useListData } from '#hooks/use-list-data';
 import { useTableFilterUrlState } from '#hooks/use-table-url-state';
+import { useOriginState } from '#lib/return-origin';
 import { resolveDocumentLinks, searchPagePath } from '#lib/document-links';
 import { SHELL_PAGE_TONES } from '#lib/module-tone';
 import { cn } from 'cn';
@@ -405,6 +406,7 @@ function ResultRows({
 }): ReactElement {
   const { t } = useTranslation();
   const date = useDateFormat();
+  const origin = useOriginState(t('search.page.title'));
   return (
     <ul className='divide-y divide-border border-y border-border'>
       {rows.map((row) => (
@@ -415,6 +417,7 @@ function ResultRows({
           {/* The whole row opens the record: the link's ::after covers it, a 44px target under a finger. */}
           <RecordLink
             to={row.href}
+            state={origin}
             className='truncate font-normal tabular-nums after:absolute after:inset-x-0 after:-inset-y-px'
           >
             <SearchHighlight text={row.number ?? row.label ?? ''} query={q} />

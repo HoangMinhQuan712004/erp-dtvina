@@ -6106,6 +6106,8 @@ const enUS = {
     },
   },
   // The shared record page `#components/record-page/record-page` (phase 11, docs/design/record-page.md).
+  // Label of the place a record returns to when it was opened from the bell (`#lib/return-origin`).
+  returnOrigin: { previous: 'Previous page' },
   recordPage: {
     drawerTitle: 'Record',
     tabs: 'Record sections',

@@ -6,7 +6,9 @@ import {
 import { BellIcon, CheckCheckIcon, InboxIcon } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
+
+import { originState } from '#lib/return-origin';
 
 import { relativeTime } from '#extensions/nocobase-inbox/model';
 import { capCount } from '#extensions/nocobase-inbox/use-inbox-data';
@@ -90,6 +92,7 @@ function BellPanel({
 }: NotificationBellProps & { readonly close: () => void }): ReactElement {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
+  const location = useLocation();
   const pages = useInboxItems(BELL_PAGE_SIZE);
   const actions = useInboxActions();
   const items: readonly InboxItem[] = (pages.data?.pages[0]?.data ?? []).slice(
@@ -110,7 +113,20 @@ function BellPanel({
       : path === inboxPath || path.startsWith('/excel/')
         ? `${inboxPath}?item=${encodeURIComponent(item.id)}`
         : path;
-    void navigate(own);
+    // A record opened from the bell returns here, to the page the person was on (`#lib/return-origin`).
+    void navigate(
+      own,
+      own === path
+        ? {
+            state: originState(
+              location,
+              location.pathname === inboxPath
+                ? t('inboxPage.title')
+                : t('returnOrigin.previous'),
+            ),
+          }
+        : undefined,
+    );
   }
 
   return (

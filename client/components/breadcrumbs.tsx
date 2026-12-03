@@ -11,6 +11,8 @@ import {
 } from 'react';
 import { Link } from 'react-router';
 
+import { useGoOrigin, useReturnOrigin } from '#lib/return-origin';
+
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -79,6 +81,8 @@ export function Breadcrumbs({
   const searches = useRouteSearches();
   const declared = usePageBreadcrumbLevels();
   const { t } = useTranslation();
+  const origin = useReturnOrigin();
+  const goOrigin = useGoOrigin();
   const candidates =
     declared ??
     trail.flatMap((entry): PageBreadcrumbLevel[] => {
@@ -130,11 +134,27 @@ export function Breadcrumbs({
   );
 
   if (trailLevels.length === 0) return null;
+  // Application change (.agents/rules/record-page.md, "Where a record returns to"): a record opened from the Inbox or
+  // the bell (a history state, `#lib/return-origin`) is not under its module, so the trail is that place, then the
+  // current title; its link goes back through history like the browser's Back.
+  const shownLevels =
+    origin && trailLevels.length > 0
+      ? [
+          { label: origin.label, to: origin.to },
+          trailLevels[trailLevels.length - 1],
+        ]
+      : trailLevels;
   // A level is told apart by its depth and label; two levels may share either alone.
-  const levels = trailLevels.map((level, depth) => ({
+  const levels = shownLevels.map((level, depth) => ({
     ...level,
     key: `${depth}:${level.label}`,
   }));
+  const leaveTo = (to: unknown) => (event: { preventDefault(): void }) => {
+    if (origin && to === levels[0]?.to) {
+      event.preventDefault();
+      void goOrigin(origin);
+    }
+  };
   const last = levels.length - 1;
   const folded = levels.slice(1, last);
   const parent = levels.slice(0, last).findLast((level) => level.to);
@@ -157,7 +177,9 @@ export function Breadcrumbs({
                 })}
                 title={parent.label}
                 className='inline-flex size-9 items-center justify-center rounded-sm focus-visible:outline-2 focus-visible:outline-ring'
-                render={<Link to={parent.to!} replace />}
+                render={
+                  <Link to={parent.to!} replace onClick={leaveTo(parent.to)} />
+                }
               >
                 <ArrowLeftIcon aria-hidden='true' className='size-4' />
               </BreadcrumbLink>
@@ -228,7 +250,7 @@ export function Breadcrumbs({
                 ) : level.to ? (
                   <BreadcrumbLink
                     className='whitespace-nowrap'
-                    render={<Link to={level.to} />}
+                    render={<Link to={level.to} onClick={leaveTo(level.to)} />}
                   >
                     {level.label}
                   </BreadcrumbLink>

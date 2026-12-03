@@ -19,6 +19,7 @@ import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import { useKeptCount, useShownCount } from '#hooks/use-kept-count';
 import { buildListPath, useListData } from '#hooks/use-list-data';
+import { useOriginState } from '#lib/return-origin';
 import { useTableUrlState } from '#hooks/use-table-url-state';
 
 const PAGE_SIZES = [20, 50, 100] as const;
@@ -73,6 +74,7 @@ export function SearchTypeResults({
   readonly recordPath: (id: string) => string | undefined;
 }): ReactElement {
   const { t } = useTranslation();
+  const origin = useOriginState(t('search.page.title'));
   const date = useDateFormat();
   const described = useListData<{ data: DocumentTypeDescription }>(
     `documents/${encodeURIComponent(type)}`,
@@ -165,7 +167,11 @@ export function SearchTypeResults({
           const href = recordPath(record.id);
           const shown = <SearchHighlight text={value} query={q} />;
           return href ? (
-            <RecordLink to={href} className='font-normal tabular-nums'>
+            <RecordLink
+              to={href}
+              state={origin}
+              className='font-normal tabular-nums'
+            >
               {shown}
             </RecordLink>
           ) : (
@@ -219,7 +225,7 @@ export function SearchTypeResults({
       meta: { label: column.header, plain: column.plain },
       cell: ({ row }) => column.cell(row.original),
     }));
-  }, [numberField, labelField, catalog, q, recordPath, t, date]);
+  }, [numberField, labelField, catalog, q, recordPath, t, date, origin]);
 
   const listState = resolveListState(
     {
@@ -287,7 +293,11 @@ export function SearchTypeResults({
               <span className='flex items-start justify-between gap-2'>
                 <span className='tabular-nums'>
                   {href ? (
-                    <RecordLink to={href} className='font-normal'>
+                    <RecordLink
+                      to={href}
+                      state={origin}
+                      className='font-normal'
+                    >
                       {number}
                     </RecordLink>
                   ) : (

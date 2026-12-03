@@ -51,6 +51,7 @@ import {
   type RouteOverlayHostValue,
 } from '@nocobase/app-client/route-containers';
 import { cn } from 'cn';
+import { useGoOrigin, useReturnOrigin } from '#lib/return-origin';
 
 // The template's own forms that ask their own question render it inside the overlay; see `discard-guard.tsx`.
 export { OwnDiscardQuestion } from '#components/discard-guard';
@@ -346,6 +347,8 @@ function RouteOverlayFrame({
   }, []);
   const navigate = useNavigate();
   const location = useLocation();
+  const origin = useReturnOrigin();
+  const goOrigin = useGoOrigin();
   const closeScope = useMemo(
     () => ({ location, closeBlocked }),
     [location, closeBlocked],
@@ -379,10 +382,14 @@ function RouteOverlayFrame({
         if (generationRef.current !== requestGeneration) return;
         const allowed = beforeClose ? await beforeClose() : true;
         if (allowed && generationRef.current === requestGeneration) {
-          await navigate(
-            closeTo ?? { pathname: '..', search: location.search, hash: '' },
-            { relative: 'route', replace: true },
-          );
+          // Opened from somewhere that is not the module (the Inbox, the bell): × / Esc / backdrop return there, to the
+          // same history entry (`#lib/return-origin`). A dialog opened over the drawer has no origin of its own.
+          if (origin) await goOrigin(origin);
+          else
+            await navigate(
+              closeTo ?? { pathname: '..', search: location.search, hash: '' },
+              { relative: 'route', replace: true },
+            );
         }
       })
       .finally(() => {
@@ -393,7 +400,16 @@ function RouteOverlayFrame({
       });
     pendingRef.current = request;
     return request;
-  }, [beforeClose, closeBlocked, closeScope, closeTo, location, navigate]);
+  }, [
+    beforeClose,
+    closeBlocked,
+    closeScope,
+    closeTo,
+    goOrigin,
+    location,
+    navigate,
+    origin,
+  ]);
   const value = useMemo(() => ({ close, isClosing }), [close, isClosing]);
   const overlayClose = useMemo(
     () => ({

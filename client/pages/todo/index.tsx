@@ -17,6 +17,7 @@ import {
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '#components/ui/toggle-group';
+import { useOriginState } from '#lib/return-origin';
 import { SHELL_PAGE_TONES } from '#lib/module-tone';
 
 const STATUSES = ['open', 'closed', 'cancelled'] as const;
@@ -58,6 +59,7 @@ function todayText(): string {
  */
 export default function TodoPage(): ReactElement {
   const { t, i18n } = useTranslation();
+  const origin = useOriginState(t('todo.page.title'));
   const api = useApiClient();
   const toaster = useToaster();
   const [params, setParams] = useSearchParams();
@@ -195,6 +197,7 @@ export default function TodoPage(): ReactElement {
                   <p className='mt-0.5 text-sm break-words'>
                     <Link
                       to={`/records/${encodeURIComponent(todo.record.type)}/${encodeURIComponent(todo.record.id)}`}
+                      state={origin}
                       className='text-primary underline-offset-2 hover:underline'
                     >
                       {t(todo.record.titleKey, {

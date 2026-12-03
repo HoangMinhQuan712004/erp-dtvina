@@ -5699,6 +5699,8 @@ const zhCN: AppResource = {
     },
   },
   // The shared record page `#components/record-page/record-page` (phase 11, docs/design/record-page.md).
+  // Label of the place a record returns to when it was opened from the bell (`#lib/return-origin`).
+  returnOrigin: { previous: '上一页' },
   recordPage: {
     drawerTitle: '记录',
     tabs: '记录分区',

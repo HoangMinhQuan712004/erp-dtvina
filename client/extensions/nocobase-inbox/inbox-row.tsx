@@ -8,7 +8,9 @@ import {
   PanelRightOpenIcon,
 } from 'lucide-react';
 import { memo, useState, type ReactElement, type ReactNode } from 'react';
-import { Link, useLocation } from 'react-router';
+import { Link } from 'react-router';
+
+import { useOriginState } from '#lib/return-origin';
 
 import { formatMoney } from '#components/approval/money';
 import { workRefusal } from '#components/assignment/model';
@@ -112,7 +114,7 @@ function InboxRowViewBase({
   onChanged,
 }: InboxRowViewProps): ReactElement {
   const { t, i18n } = useTranslation();
-  const location = useLocation();
+  const origin = useOriginState(t('inboxPage.title'));
   const language = i18n.language;
   const handled = row.statusKey !== null || row.decision === 'approved';
   const emphasised = row.unread || row.needsAction;
@@ -181,7 +183,7 @@ function InboxRowViewBase({
   const main = row.href ? (
     <Link
       to={row.href}
-      state={{ from: location.pathname }}
+      state={origin}
       data-slot='row-link'
       aria-current={selected ? 'true' : undefined}
       className={mainClass}
@@ -198,7 +200,7 @@ function InboxRowViewBase({
       <span className='flex min-w-0 items-baseline gap-2'>
         <Link
           to={docLink}
-          state={{ from: location.pathname }}
+          state={origin}
           data-slot='document-link'
           className={cn(
             titleClass,
@@ -309,7 +311,7 @@ function RowAction({
   const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
-  const location = useLocation();
+  const origin = useOriginState(t('inboxPage.title'));
   const [busy, setBusy] = useState(false);
   // A notice with a page of its own: "Mở" leads there (the row does too); the arrow shows the message in the drawer
   // for the one that is long, without leaving the list.
@@ -334,7 +336,7 @@ function RowAction({
           render={
             <Link
               to={row.href}
-              state={{ from: location.pathname }}
+              state={origin}
               onClick={() => onFollow(row)}
             />
           }

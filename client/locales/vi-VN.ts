@@ -6085,6 +6085,8 @@ const viVN: AppResource = {
     },
   },
   // The shared record page `#components/record-page/record-page` (phase 11, docs/design/record-page.md).
+  // Label of the place a record returns to when it was opened from the bell (`#lib/return-origin`).
+  returnOrigin: { previous: 'Trang trước' },
   recordPage: {
     drawerTitle: 'Bản ghi',
     tabs: 'Các phần của bản ghi',

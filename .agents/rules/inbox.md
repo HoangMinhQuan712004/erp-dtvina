@@ -94,10 +94,16 @@ changing `client/pages/inbox.tsx`, `client/extensions/nocobase-inbox/` or what t
     the first row's title slid under one (owner screenshots 2026-12-04); the scroller also has `scroll-pt-10` so a row
     scrolled into view (j/k) is never left under a header.
 
+16. **A record opened from the Inbox or the bell returns there** (owner 2026-12-04: × sent the person to the Khách hàng
+    list). Every link that opens a record (`row.href`, the document title, "Mở chứng từ", the drawer's "Mở", Enter,
+    the bell's items) carries `originState(...)` (`#lib/return-origin`); the record's ×, Esc, backdrop, breadcrumb and
+    Xoá go back through history to the same Inbox entry (tab, chips, scroll). Mechanism and the rule for new openers:
+    `record-page.md`, "Where a record returns to". The bell's label is "Hộp thư" on the Inbox page, else "Trang trước".
+
 ## Checking by hand
 
 `storage/ui-workflow/inbox-build/check.mjs` operates the page in one Chromium at a given width
 (`WIDTH=390 HEIGHT=844 TOUCH=1 node …`) with the test account of `/root/.config/erp2-e2e.env`; approvals and work are a
 stateful stand-in with the real shapes (the dev database has no document type that starts an approval cheaply), the
 messages are real. `storage/ui-workflow/inbox-open/` (`check.mjs`, `check2.mjs`, `check-bell.mjs`, `check-header.mjs`)
-operates rule 12 against the dev account's real mentions. Timings: `scripts/perf/measure-inbox.mjs` on the build (numbers in `docs/design/inbox-redo.md`, section 8).
+operates rule 12 against the dev account's real mentions; `storage/ui-workflow/inbox-return/` (`check.mjs`, `check2.mjs`) operates rule 16. Timings: `scripts/perf/measure-inbox.mjs` on the build (numbers in `docs/design/inbox-redo.md`, section 8).

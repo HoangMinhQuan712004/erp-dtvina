@@ -26,6 +26,8 @@ export default function RecordForwardPage(): ReactElement {
   return (
     <Navigate
       replace
+      // The opener's origin (`#lib/return-origin`) must survive the forward.
+      state={location.state as unknown}
       to={target ? `${target}${location.search}` : searchPagePath('', type)}
     />
   );

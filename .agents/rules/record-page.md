@@ -74,6 +74,29 @@ The design is [docs/design/record-page.md](../../docs/design/record-page.md); wh
 - "Chứng từ liên quan" draws each pending part's open work from the bundle (`related.pending[].work`, sentence by
   `pendingWorkSentence`); never fetch `GET /api/work/documents/…` from the page for it.
 
+### Where a record returns to (owner 2026-12-04)
+
+A record opened from somewhere that is not its module (the Inbox, the bell, later global search, "Việc của tôi") must
+close back to that place, not to the module's list (the person was lost in Bán hàng after × on a mention). The
+mechanism is `client/lib/return-origin.ts`:
+
+- The **opener** puts `state: originState(location, label)` on the link or `navigate` it uses (`useOriginState(label)`
+  for a `<Link state>`): `{ origin: { to, label, idx } }`, `to` being the opener's own address (checked by `safeReturnTo`:
+  an application path only, never `//host` or a scheme) and `idx` its `history.state.idx`.
+- The **record** side reads it with `useReturnOrigin()` and leaves with `useGoOrigin()`, which goes back through
+  history by the entries since `idx` (`navigate(-n)`), so the opener returns as the same entry, with its tab, filters and
+  scroll place, exactly like the browser's Back; only when history no longer holds it does it `navigate(to, replace)`.
+  `RouteOverlay` does this for ×, Esc and the backdrop of every drawer; `Breadcrumbs` shows "label / current title" and
+  its arrow and link use it; `RecordPage` uses it for Xoá, the error page's button and shows its eyebrow as plain text.
+- The state must survive the page's own rewrites of the address: `/records/:type/:id` forwards with
+  `state={location.state}`, and `showTab` passes `state: location.state`. A new `setSearchParams`/`navigate(replace)`
+  inside a record must do the same, or the origin is lost and × falls back to the list.
+- No origin (typed link, reload, a link from the module's own list) keeps the old behaviour: back to the list.
+- A **new way of opening a record** (search results, Việc của tôi, a link in a comment) gives its links
+  `state={useOriginState(label)}` and nothing else; a test in the style of `tests/client/return-origin.test.tsx` says
+  the record comes back to it. The drawer is modal, so its shell breadcrumb sits under the overlay and only ×, Esc and
+  the backdrop are reachable there; the breadcrumb and its phone arrow matter for a record shown as a page.
+
 ## Attachments
 
 - A record's files are `recordAttachments` (migration `202611221100`), one File Repository collection for every
