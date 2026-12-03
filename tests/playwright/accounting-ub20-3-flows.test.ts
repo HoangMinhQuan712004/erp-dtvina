@@ -86,6 +86,22 @@ async function firstOf(page: Page, type: string): Promise<Row> {
  * over 60 months, approved, and keeps them: an approved card cannot be removed and the flow leaves it as it found it.
  */
 async function findCard(page: Page): Promise<Row> {
+  const card = await findOrMakeCard(page);
+  // The depreciation that is due is booked first, as the daily job does at 01:20 (the "Ghi khấu hao" button of the card). Capitalising
+  // a card books its depreciation up to the capitalization date and cancelling it does not take that back (asset_capitalization.py), so a
+  // card with due rows nobody has booked yet ends the flow two periods lower than it started: the value the flow compares with is
+  // read after the due rows are booked. Booking again books nothing.
+  const booked = await send(
+    page,
+    'post',
+    `accounting/assets/${card.id}/bookDepreciation`,
+    {},
+  );
+  expect(booked.status, JSON.stringify(booked.body).slice(0, 300)).toBeLessThan(300);
+  return card;
+}
+
+async function findOrMakeCard(page: Page): Promise<Row> {
   const search = () =>
     get(
       page,
