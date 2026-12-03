@@ -52,7 +52,7 @@ exact shapes.
   `ref` (`user`/`unit`). `GET /approvals/userOptions?search=`: people for add, transfer and delegate, for anyone signed in.
 - Notices open `/inbox?approvalTask=<taskId>` (an approver's feed item) or
   `/inbox?kind=approval&approvalItem=run:<type>:<recordId>:<runId>` (the submitter's round), or
-  `/inbox?approvalView=pending` (a delegation starting). `server/approval/service.ts` (`taskPath`, `runPath`) and
+  `/inbox?approvalView=pending` (a delegation starting); the Inbox still reads all of these (`readSelection`, `readFilters`). `server/approval/service.ts` (`taskPath`, `runPath`) and
   `client/pages/approval/inbox-model.ts` (`readSelection`) must change together.
 - The in-app inbox refreshes itself when a notice arrives; there is no separate realtime topic for task lists.
 
@@ -110,11 +110,9 @@ record page, so keep their props stable and tell its owner before changing one):
   `process` endpoint, or nothing.
 - `ChoiceSelect`: the Base UI Select needs `items` to show labels; use this wrapper for a plain value list.
 
-The Inbox: `client/pages/inbox.tsx` composes `INBOX_REGISTRY` (feeds and categories) for the Inbox block. Approval
-adds `approvalFeed` (pending tasks first, `?approvalTask=`) and `approvalCategory` ("Duyệt" in the kind filter with the
-views Chờ tôi duyệt, Tôi đã xử lý, Tôi đã gửi: `?approvalItem=`, `?approvalView=`, `?approvalType=`,
-`?approvalOverdue=`), both from `client/pages/approval/inbox-registry.tsx`. Assignment (phase 10) adds its own feed
-and category there; do not edit `client/extensions/nocobase-inbox/` for a new kind.
+The Inbox is one list of rows (`client/extensions/nocobase-inbox/`, [inbox.md](inbox.md)): a pending task is a row that
+opens `?approvalTask=` in a drawer, with Duyệt deferred 5 seconds and "Duyệt N đơn" for several. Approval registers
+nothing there any more; list rows carry `amount` (`server/approval/money.ts`).
 
 System settings › Quy trình (`client/pages/settings/process/`, tone lime, settings item `process`): tabs Quy trình
 (type list, then a type's diagram with parameter bindings, follow-ups, parameters dialog, flows and parameter

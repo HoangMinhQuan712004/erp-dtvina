@@ -93,11 +93,9 @@ in `client/pages/settings/audit/model.ts` and a name in the three client locales
 
 ## The screens
 
-- Inbox (`client/pages/assignment/inbox-registry.tsx` adds `workFeed` and `workCategory` to `INBOX_REGISTRY` in
-  `client/pages/inbox.tsx`): the work assigned to me is a feed beside the approval tasks (`?workItem=`); "Phân việc" in
-  the kind filter has the views Của tôi, Hàng chờ (only for dispatchers and pool members) and Đã xong (`?workView=`,
-  `?workUnit=`, `?workEntry=`). The Inbox shell's own tabs stay Tất cả / Cần làm, so Hàng chờ is a view of the
-  category, as approval's views are.
+- Inbox ([inbox.md](inbox.md)): the work assigned to me and my queue are rows of the one Inbox list (`?workItem=` opens the
+  drawer with `WorkPanel`); a pool item has "Nhận việc" on the row (desktop) and in the drawer. The old bulk dispatch table
+  of the queue is gone; "Chia cho…" is in the drawer of one item.
 - Shared components in `client/components/assignment/`: `WorkPanel` (an item with its action bar: Lập B, Trả lại,
   Nhận, Chia cho…, Tự làm, Tách dòng, Chia lại), `DispatchDialog`, `SplitDialog`, `model.ts` (shapes, query keys,
   `useRefreshWork`, `workRefusal`). A work item's status is a grey `StatusBadge tone='neutral'`, never the document
@@ -119,6 +117,6 @@ selfAssign, claim, return, takeBack and split under `/api/work/items`, and `PUT 
 comes before the version check). A retried Trả lại notifies once. The receipt helper and its rules are in `server/shared/operation-receipt.ts` and [architecture.md](architecture.md), section 5.
 
 - Left out, naturally idempotent: `PUT /api/work/units/:unitId/intake` (sets a value).
-- Client: the work panel, the Chia cho dialog, the queue (`client/pages/assignment/inbox.tsx`) and the work-step
+- Client: the work panel, the Chia cho dialog, the queue actions and the work-step
   editor send the key from `useSubmission`.
 - Tests: the last test of `tests/server/assignment.test.ts`.

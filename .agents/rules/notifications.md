@@ -137,3 +137,7 @@ The only sender today is the Auto Email Report (`server/accounting/auto-email-re
   stand-in push service (`push-fake-service.mjs`, `push-stand-in.ts`) with fake subscription keys. Slow: run it alone
   under the heavy lock with `--maxWorkers=1`; its header lists the environment variables (sizes, simulated round trip,
   jobs backend, baseline).
+
+## The Inbox reads these messages
+
+The Inbox page ([inbox.md](inbox.md)) lists the plugin's in-app messages with the other work of a person, shows one unread number everywhere (`useInboxCounts`, capped "99+", also on the bell) and searches them through `GET /api/inbox/search`, which reads only the viewer's rows. A notice that wants to open an Inbox row links `/inbox?approvalTask=`, `?workItem=` or `?item=`.

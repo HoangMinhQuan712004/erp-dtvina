@@ -1,0 +1,48 @@
+1024x768: mở /inbox -> 12 dòng, nhãn "12 việc cần bạn"
+ảnh trang mở -> /root/jobs/erp2/storage/ui-workflow/inbox-build/shots/1024x768-01-open.png
+chữ các dòng đầu -> ["Đề nghị mua hàng A-2026-00001Trưởng phòng12.000.000 ₫Hạn 4/12/2026","Duyệt","Lập receipt từ A-2026-00009Phòng KhoHạn 4/12/2026","Đề nghị mua hàng A-2026-00002Trưởng phòng30.000.000 ₫Hạn 4/12/2026","Duyệt","Đề nghị mua hàng A-2026-00003Trưởng phòng45.000.000 ₫Quá hạn"]
+bấm tab "Chưa đọc" -> 0 dòng; địa chỉ ?tab=unread
+bấm tab "Tất cả" -> 42 dòng; địa chỉ ?tab=all
+bấm tab "Đã xử lý" -> 0 dòng; địa chỉ ?tab=done
+bấm tab "Cần xử lý" -> 12 dòng; địa chỉ ?tab=todo
+ảnh tab Cần xử lý -> /root/jobs/erp2/storage/ui-workflow/inbox-build/shots/1024x768-02-todo.png
+bấm chip "Quá hạn" -> 1 dòng
+gõ "mua hàng" vào ô tìm -> 10 dòng
+bấm dòng đầu -> địa chỉ ?tab=todo&approvalTask=task-1; ngăn kéo mở
+ảnh ngăn kéo -> /root/jobs/erp2/storage/ui-workflow/inbox-build/shots/1024x768-03-drawer.png
+chữ trong ngăn kéo (có nhãn tiếng Việt, tiền có đơn vị?) -> "L Đề nghị mua hàng A-2026-00001 Duyệt 1 giờ trước Đóng Đề nghị mua hàng A-2026-00001 Chờ duyệt Người gửi L Nguyễn Thị Lan, 1 giờ trước Cấp duyệt 1. Trưởng phòng Hạn 21:44 4 thg 12, 2026 Chứng từ Tiêu đề Mua hàng A-2026-00001 Số tiền 12.000.000 ₫ Ghi chú Cần trước cuối tuần Tiến trình duyệt Chưa gửi duyệt Khi gửi duyệt, các cấp và người quyết sẽ hiện ở đây. Ý kiến Từ chối Duyệt Duyệt và sang việc k"
+bấm mũi tên xuống -> địa chỉ ?tab=todo&workItem=work-1
+bấm "Duyệt" trên dòng -> lời gọi tới server ngay: 0; hàng hiện chữ "Đã duyệt": true
+ảnh sau Duyệt (hộp Hoàn tác) -> /root/jobs/erp2/storage/ui-workflow/inbox-build/shots/1024x768-04-approve-undo.png
+bấm "Hoàn tác", chờ 6,5 giây -> lời gọi duyệt tới server: 0 (phải là 0)
+bấm "Duyệt" rồi chờ 5,8 giây -> lời gọi duyệt: 1, rời đi sau 4.9 giây
+chọn 2 dòng -> thanh chọn: "Đã chọn 2 75.000.000 ₫ Duyệt 2 đơn Bỏ chọn"; tổng tiền: "75.000.000 ₫"
+ảnh thanh chọn -> /root/jobs/erp2/storage/ui-workflow/inbox-build/shots/1024x768-05-selection.png
+bấm "Duyệt N đơn" -> hộp xác nhận liệt kê: "Đề nghị mua hàng A-2026-00002 30.000.000 ₫ Đề nghị mua hàng A-2026-00003 45.000.000 ₫"
+ảnh hộp xác nhận -> /root/jobs/erp2/storage/ui-workflow/inbox-build/shots/1024x768-06-confirm.png
+xác nhận duyệt hàng loạt, chờ 6,5 giây -> lời gọi duyệt tổng cộng: 3
+mở một đơn ở ngăn kéo -> nút "Duyệt và sang việc kế tiếp": có; số dòng khi đó 17
+ảnh ngăn kéo có thanh duyệt -> /root/jobs/erp2/storage/ui-workflow/inbox-build/shots/1024x768-07-drawer-approve.png
+bấm "Duyệt và sang việc kế tiếp" -> địa chỉ ?tab=todo&approvalTask=task-5; lời gọi ngay 0
+chờ 5,6 giây -> lời gọi duyệt: 1
+bấm "Từ chối" trong ngăn kéo -> hộp từ chối hiện: true
+ảnh từ chối -> /root/jobs/erp2/storage/ui-workflow/inbox-build/shots/1024x768-08-reject.png
+bấm gửi từ chối khi chưa gõ ý kiến -> lời gọi từ chối: 0 (phải là 0, ý kiến bắt buộc)
+gõ ý kiến và gửi từ chối -> lời gọi từ chối: 1
+máy chủ báo lỗi khi gửi duyệt -> số đơn chờ duyệt 5 -> 5 (phải giữ nguyên); thông báo lỗi: true
+ảnh lỗi gửi duyệt -> /root/jobs/erp2/storage/ui-workflow/inbox-build/shots/1024x768-08b-approve-failed.png
+sau lỗi gửi duyệt -> dòng hỏng được chọn lại, thanh chọn: "Đã chọn 1 6.000.000 ₫ Duyệt 1 đơn Bỏ chọn"
+mở dòng thứ 10 -> địa chỉ ?tab=all -> ?tab=all&item=8ba00c59-ec0a-47e8-9986-5abaa6ed7bd1
+cuộn 600px, mở dòng thứ 13 rồi bấm Quay lại -> vị trí cuộn 600 -> 600; địa chỉ ?tab=all
+bấm "Nhận việc" -> lời gọi nhận: 1
+mở một tin, bấm "Đánh dấu chưa đọc" -> số dòng chưa đọc: 1
+ảnh tin chưa đọc -> /root/jobs/erp2/storage/ui-workflow/inbox-build/shots/1024x768-09a-unread.png
+bấm "Đọc hết" -> dòng chưa đọc 1 -> 0
+ảnh sau Đọc hết -> /root/jobs/erp2/storage/ui-workflow/inbox-build/shots/1024x768-09-read-all.png
+tab Chưa đọc sau Đọc hết -> 0 dòng; trống hiện: true
+ảnh trạng thái trống -> /root/jobs/erp2/storage/ui-workflow/inbox-build/shots/1024x768-10-empty.png
+chặn mạng tin nhắn rồi tải lại -> báo lỗi hiện: true
+ảnh lỗi mạng -> /root/jobs/erp2/storage/ui-workflow/inbox-build/shots/1024x768-11-error.png
+bấm chuông -> bảng hiện có liên kết "Mở hộp thư"
+ảnh chuông -> /root/jobs/erp2/storage/ui-workflow/inbox-build/shots/1024x768-12-bell.png
+lỗi trình duyệt -> ["Failed to load resource: the server responded with a status of 500 (Internal Server Error)","Failed to load resource: net::ERR_FAILED","Failed to load resource: net::ERR_FAILED","Failed to load resource: net::ERR_FAILED","Failed to load resource: net::ERR_FAILED"]

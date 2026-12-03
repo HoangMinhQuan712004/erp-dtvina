@@ -69,6 +69,11 @@ on hot paths", [perf-client.md](../../docs/design/perf-client.md) sections 9 to 
    `scripts/perf/measure-interactions.mjs` (longest event, long tasks, `PROFILE=`, `TRACE=`),
    `audit-interactions.mjs` (`SETTLE=3000`), `hover-table.mjs`, `count-table-measure.mjs`, `measure-load.mjs`,
    `request-order.mjs`, `measure-pages-all.sh`.
+10. **A list of rows keeps its rows memoised for real** (the Inbox): a query's `select` is a module-level function, derived arrays are
+   `useMemo`, callbacks given to a memoised row are `useCallback`, state that every row would read (anything checked) travels as a
+   `data-*` attribute on the list and a `group-data-[…]` class instead of a prop, the first 60 rows are drawn and more as the end nears,
+   and a filter text goes through `useDeferredValue`. Without these every click redrew all rows (160 ms to select one, now under 90 ms at
+   CPU x1; table in `docs/design/inbox-redo.md`, section 8). Measure with `scripts/perf/measure-inbox.mjs`.
 
 ## Checklist for a new module
 

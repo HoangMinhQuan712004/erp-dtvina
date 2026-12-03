@@ -1,0 +1,38 @@
+390x844: mở /inbox -> 12 dòng, nhãn "12 việc cần bạn"
+ảnh trang mở -> /root/jobs/erp2/storage/ui-workflow/inbox-build/shots/390x844-01-open.png
+chữ các dòng đầu -> ["Đề nghị mua hàng A-2026-00001Trưởng phòng12.000.000 ₫Hạn 4/12/2026","Duyệt","Đề nghị mua hàng A-2026-00002Trưởng phòng30.000.000 ₫Hạn 4/12/2026","Duyệt","Lập receipt từ A-2026-00009Phòng KhoHạn 4/12/2026","Đề nghị mua hàng A-2026-00003Trưởng phòng45.000.000 ₫Quá hạn"]
+bấm tab "Chưa đọc" -> 0 dòng; địa chỉ ?tab=unread
+bấm tab "Tất cả" -> 42 dòng; địa chỉ ?tab=all
+bấm tab "Đã xử lý" -> 0 dòng; địa chỉ ?tab=done
+bấm tab "Cần xử lý" -> 12 dòng; địa chỉ ?tab=todo
+ảnh tab Cần xử lý -> /root/jobs/erp2/storage/ui-workflow/inbox-build/shots/390x844-02-todo.png
+bấm chip "Quá hạn" -> 1 dòng
+gõ "mua hàng" vào ô tìm -> 10 dòng
+bấm dòng đầu -> địa chỉ ?tab=todo&approvalTask=task-1; ngăn kéo mở
+ảnh ngăn kéo -> /root/jobs/erp2/storage/ui-workflow/inbox-build/shots/390x844-03-drawer.png
+chữ trong ngăn kéo (có nhãn tiếng Việt, tiền có đơn vị?) -> "L Đề nghị mua hàng A-2026-00001 Duyệt 1 giờ trước Đóng Đề nghị mua hàng A-2026-00001 Chờ duyệt Người gửi L Nguyễn Thị Lan, 1 giờ trước Cấp duyệt 1. Trưởng phòng Hạn 21:43 4 thg 12, 2026 Chứng từ Tiêu đề Mua hàng A-2026-00001 Số tiền 12.000.000 ₫ Ghi chú Cần trước cuối tuần Tiến trình duyệt Chưa gửi duyệt Khi gửi duyệt, các cấp và người quyết sẽ hiện ở đây. Ý kiến Từ chối Duyệt Duyệt và sang việc k"
+bấm mũi tên xuống -> địa chỉ ?tab=todo&approvalTask=task-2
+mở một đơn ở ngăn kéo -> nút "Duyệt và sang việc kế tiếp": có; số dòng khi đó 23
+ảnh ngăn kéo có thanh duyệt -> /root/jobs/erp2/storage/ui-workflow/inbox-build/shots/390x844-07-drawer-approve.png
+bấm "Duyệt và sang việc kế tiếp" -> địa chỉ ?tab=todo&approvalTask=task-2; lời gọi ngay 0
+chờ 5,6 giây -> lời gọi duyệt: 1
+bấm "Từ chối" trong ngăn kéo -> hộp từ chối hiện: true
+ảnh từ chối -> /root/jobs/erp2/storage/ui-workflow/inbox-build/shots/390x844-08-reject.png
+bấm gửi từ chối khi chưa gõ ý kiến -> lời gọi từ chối: 0 (phải là 0, ý kiến bắt buộc)
+gõ ý kiến và gửi từ chối -> lời gọi từ chối: 1
+mở dòng thứ 10 -> địa chỉ ?tab=all -> ?tab=all&approvalTask=task-10
+cuộn 600px, mở dòng thứ 13 rồi bấm Quay lại -> vị trí cuộn 600 -> 600; địa chỉ ?tab=all
+điện thoại: mở dòng việc ở hàng chờ -> ngăn kéo hiện nút nhận việc: true
+ảnh việc ở hàng chờ -> /root/jobs/erp2/storage/ui-workflow/inbox-build/shots/390x844-08a-work-drawer.png
+bấm "Nhận" trong ngăn kéo -> lời gọi nhận: 1
+mở một tin, bấm "Đánh dấu chưa đọc" -> số dòng chưa đọc: 1
+ảnh tin chưa đọc -> /root/jobs/erp2/storage/ui-workflow/inbox-build/shots/390x844-09a-unread.png
+bấm "Đọc hết" -> dòng chưa đọc 1 -> 0
+ảnh sau Đọc hết -> /root/jobs/erp2/storage/ui-workflow/inbox-build/shots/390x844-09-read-all.png
+tab Chưa đọc sau Đọc hết -> 0 dòng; trống hiện: true
+ảnh trạng thái trống -> /root/jobs/erp2/storage/ui-workflow/inbox-build/shots/390x844-10-empty.png
+chặn mạng tin nhắn rồi tải lại -> báo lỗi hiện: true
+ảnh lỗi mạng -> /root/jobs/erp2/storage/ui-workflow/inbox-build/shots/390x844-11-error.png
+bấm chuông -> bảng hiện có liên kết "Mở hộp thư"
+ảnh chuông -> /root/jobs/erp2/storage/ui-workflow/inbox-build/shots/390x844-12-bell.png
+lỗi trình duyệt -> ["Failed to load resource: net::ERR_FAILED","Failed to load resource: net::ERR_FAILED","Failed to load resource: net::ERR_FAILED","Failed to load resource: net::ERR_FAILED"]

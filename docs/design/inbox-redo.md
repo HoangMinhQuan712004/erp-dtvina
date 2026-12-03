@@ -111,3 +111,51 @@ Giới hạn: tìm kiếm trên toàn bộ tin (không chỉ phần đã tải) 
 3. Có cho nút "Duyệt" ngay trên hàng ở máy tính không? Đề xuất: có (có hoàn tác); điện thoại không.
 
 Các điểm khác tôi tự chốt: duyệt hàng loạt chỉ cho việc duyệt và có xác nhận một lần, từ chối luôn từng việc; không có vuốt trên điện thoại ở đợt đầu; có nhớ bộ lọc; có tải tự động kèm nút dự phòng.
+
+## 8. Đã làm (2026-12-03, hướng A mượn hai ý)
+
+Mã nằm ở `client/extensions/nocobase-inbox/` (trang, dòng, ngăn kéo, duyệt hoãn 5 giây, mô hình `rows.ts`), `server/routes/inbox.ts`
+(tìm trong mọi tin) và `server/approval/money.ts` (số tiền của đơn trên dòng). Quy tắc để người sau đọc: `.agents/rules/inbox.md`.
+
+- Một danh sách dòng cho mọi thứ tới người dùng (duyệt, việc được giao, hàng chờ, thông báo, "Tôi đã gửi"), chia theo ngày; tab
+  Cần xử lý / Chưa đọc / Tất cả / Đã xử lý có số đếm; chip loại và Quá hạn; ô tìm tức thì trên tin đã tải, sau 250 ms hỏi máy chủ
+  tìm trong mọi tin. Bộ lọc nhớ trong trình duyệt; địa chỉ cũ (`?approvalTask=`, `?workItem=`, `?item=`, `?view=todo`…) vẫn mở đúng.
+- Bấm dòng mở ngăn kéo bên phải (có ‹ › lên xuống, Đọc/Chưa đọc, Xoá). Đơn duyệt có "Duyệt", "Từ chối" (ý kiến bắt buộc) và
+  "Duyệt và sang việc kế tiếp"; việc có panel Phân việc; thông báo xuất Excel có thẻ tệp với nút "Tải tệp".
+- Duyệt (trên dòng, trong ngăn kéo, hàng loạt) hoãn 5 giây, hiện "Đã duyệt" ngay và hộp "Hoàn tác"; rời trang thì gửi ngay (`keepalive`);
+  gửi lỗi thì dòng trở lại và báo. Chọn nhiều dòng: thanh chọn ghi tổng tiền và hộp "Duyệt N đơn" liệt kê từng đơn (chỉ khi mọi dòng
+  chọn đều là đơn duyệt được). Từ chối luôn từng đơn. Điện thoại: dòng chỉ mở chi tiết, nút nằm trong ngăn kéo; chưa có vuốt.
+- Một con số chưa đọc cho chuông, bảng chuông, thanh bên/điện thoại, Trang chủ và tab (`useInboxCounts`, trần "99+").
+- Sửa lỗi chữ: "A A-2026-…" lặp mã loại, nhãn thô "title"/"amount", tiền không đơn vị; tin giống hệt trong một ngày gộp "7 lần".
+- Bỏ: sổ đăng ký feed/category cũ, bảng chia việc hàng loạt của hàng chờ (thay bằng dòng hàng chờ + thao tác trong ngăn kéo), mã chết của
+  `pages/approval/inbox.tsx` và `pages/assignment/inbox.tsx`.
+- Chưa làm: ảo hoá danh sách từ 200 dòng (hiện vẽ từng 60 dòng theo cuộn), biểu ngữ "N tin mới" khi có tin tới.
+
+Kiểm bằng thao tác thật ở 1440, 1024×768, 768×1024 và 390 (cảm ứng): `storage/ui-workflow/inbox-build/check.mjs`, ảnh ở
+`storage/ui-workflow/inbox-build/shots/`, nhật ký từng bước ở `*-log.txt` cùng thư mục. Tin nhắn là thật; đơn duyệt và việc được giao là
+dữ liệu giả có hình dạng thật (dev chưa có loại chứng từ nào gửi duyệt dễ dàng), nên "Duyệt/Từ chối/Nhận việc" được bấm thật nhưng ghi vào
+bản giả, không vào database.
+
+### Số đo hiệu năng
+
+Đo trên bản build (cổng 13210, bản chép database, Chromium headless, rộng 1440, 150 dòng duyệt giả hình dạng thật + tin thật, ba lần mỗi
+thao tác, máy 8 GB dùng chung load 1,4 đến 2,0) bằng `scripts/perf/measure-inbox.mjs`. Số là "sự kiện dài nhất" (từ lúc bấm tới khung hình kế),
+ba lần, đơn vị ms. Hộp thư cũ không có ô chọn, tìm trong mọi tin hay ngăn kéo nên không có "trước" cùng thao tác (bản build của commit cũ không
+dựng được ngoài cây làm việc: các gói `packages/*` cần `node_modules` riêng). "Vòng 1" là trang mới trước khi tối ưu: mọi dòng vẽ lại ở mỗi
+lần bấm vì `select` của truy vấn là hàm mới mỗi lần vẽ, nên `rows` và mọi dòng là đối tượng mới, và các hàm gán cho dòng là hàm inline.
+
+| Thao tác | Vòng 1 ×1 | Sau ×1 | Sau ×4 |
+| --- | --- | --- | --- |
+| Chọn một dòng (hộp chọn) | 168/160/144 | 88/88/32 | 152/112/144 |
+| Chọn thêm dòng thứ 5 | 128/120/120 | 48/40/40 | 128/96/96 |
+| Mở ngăn kéo | 136/184/128 | 24/24/24 | 240/120/192 |
+| Gõ 8 chữ vào ô tìm | 216/232/128 | 64/64/64 | 328/368/400 |
+| Đổi tab | 16/0/16 | 16/0/16 | 88/40/72 |
+| Bấm chip Duyệt | 16/16/16 | 16/16/16 | 64/48/56 |
+| Cuộn 1200px | 256 | 40 | 832 (lần đầu) |
+
+Mọi thao tác dưới 100 ms ở CPU ×1. Ở ×4 (máy chậm gấp 4) chọn dòng, mở ngăn kéo, gõ tìm và cuộn lần đầu vượt 100 ms (đọc xu hướng, số ×4 dao
+động mạnh); khối chặn sau đổi tab còn 105 đến 157 ms ở ×1 (trước đó 217 đến 283 ms) nhờ chỉ vẽ 60 dòng đầu.
+Ba sửa tạo ra mức này, đều ghi trong `.agents/rules/inbox.md`: selector truy vấn ổn định và `useMemo` cho dữ liệu của `useInboxData`; hàm gán cho
+dòng ổn định (`useCallback`) và ô chọn ẩn/hiện bằng `data-picking` trên danh sách thay vì prop; vẽ 60 dòng đầu rồi thêm khi cuộn (`ROW_CHUNK`),
+và `useDeferredValue` cho từ khoá lọc.

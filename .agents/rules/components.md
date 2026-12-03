@@ -797,7 +797,9 @@ columns, `orgUnits.tone` (migration 202611212000) and `erpRoleProfiles.tone` (20
   there by route name or route id; a module without one shows none.
 - Home (`client/pages/home/dashboard.tsx`): linked `StatTile`s (unread, to do, and users and units for a viewer who
   may read them) and recent pages and documents, read from `useCommandPalette().pages` and `.recent`.
-- The inbox block (`client/extensions/nocobase-inbox/`) takes `icon` and `tone` for its header and empty states.
+- The inbox (`client/extensions/nocobase-inbox/`, [inbox.md](inbox.md)) takes `icon` and `tone` for its header and empty states. A row's
+  title wraps to two lines (`line-clamp-2`), never truncates a document number on a phone; the page header's search takes
+  its own row on a phone so it is never overlapped by the buttons beside it.
 
 Visual redo A2 (2026-11-21, `storage/ui-workflow/visual-redo-a2/design.md`) added:
 
