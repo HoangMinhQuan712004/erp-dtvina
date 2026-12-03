@@ -1,5 +1,5 @@
-import { createReadStream, createWriteStream } from 'node:fs';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { createReadStream, createWriteStream, mkdtempSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
@@ -39,10 +39,12 @@ export function withSizedStreams<T extends StreamingDisk>(disk: T): StreamingDis
     driver: disk.driver,
     async putStream(key, contents) {
       if (isLocal(disk)) return disk.putStream(key, contents);
-      const directory = await mkdtemp(path.join(tmpdir(), 'erp-put-'));
+      // Synchronous, so the source is piped in the same tick: a source that errors before a handler is attached
+      // would be an unhandled 'error' event and end the process.
+      const directory = mkdtempSync(path.join(tmpdir(), 'erp-put-'));
       const file = path.join(directory, 'body');
       try {
-        await pipeline(contents as NodeJS.ReadableStream, createWriteStream(file));
+        await pipeline(contents, createWriteStream(file));
         await disk.putStream(key, createReadStream(file));
       } finally {
         await rm(directory, { recursive: true, force: true });

@@ -29,7 +29,8 @@ test('the migration widens accounts.code up, down and up again, and the real cha
   connection,
 }) => {
   const length = async () => {
-    const rows = (await connection.client<any>()('information_schema.columns' as never)
+    const knex = await connection.client<any>();
+    const rows = (await knex('information_schema.columns')
       .select('character_maximum_length')
       .where({ table_name: 'accounts', column_name: 'code' })) as {
       character_maximum_length: number | null;
