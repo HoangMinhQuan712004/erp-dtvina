@@ -45,7 +45,9 @@ changing `client/pages/inbox.tsx`, `client/extensions/nocobase-inbox/` or what t
 5. **The address keeps the old links**: `?approvalTask=`, `?workItem=`, `?item=`, `?tab=`, `?kind=`, `?q=`, and the
    older `?view=todo`, `approvalItem`, `workEntry`. Notices already sent must keep opening. Push replaces nothing: opening
    a row pushes one history entry, so Back closes the drawer and keeps the scroll place.
-6. **One unread number.** Anything that shows it uses `useInboxCounts`; never read the plugin's count again beside it.
+6. **Tabs read Tất cả, Cần xử lý, Chưa đọc, Đã xử lý, left to right** (owner 2026-12-03: "Tất cả" stands first;
+   `INBOX_TABS`). The tab that opens is still Cần xử lý while anything waits, else Tất cả, or the one remembered.
+   **One unread number.** Anything that shows it uses `useInboxCounts`; never read the plugin's count again beside it.
 7. **A row stays cheap**: `memo`, `content-visibility: auto`, hover changes only the background, the list loads more
    near the bottom (IntersectionObserver). From `WINDOW_FROM` (200) rows each day is cut into blocks of `BLOCK_ROWS` (40)
    and `WindowedBlock` (`windowed-block.tsx`) draws only the blocks within 900 px of the screen, an empty box of the

@@ -19,8 +19,11 @@ import {
 } from '#components/assignment/model';
 import { searchWords, foldSearchText } from '#lib/search-text';
 
-/** The tabs of the page: what needs me, what is unread, everything, and what is done. */
-export const INBOX_TABS = ['todo', 'unread', 'all', 'done'] as const;
+/**
+ * The tabs of the page, left to right: everything, what needs me, what is unread, and what is done. Owner 2026-12-03:
+ * "Tất cả" stands first. Which tab opens is decided by the page (what needs me when anything waits), not by this order.
+ */
+export const INBOX_TABS = ['all', 'todo', 'unread', 'done'] as const;
 export type InboxTab = (typeof INBOX_TABS)[number];
 
 /**
