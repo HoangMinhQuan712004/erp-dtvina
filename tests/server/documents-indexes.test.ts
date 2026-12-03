@@ -164,15 +164,24 @@ test('every filterable column of every registered type has an index', async ({
   expect(gaps).toEqual([]);
   // The check finds what it should on the fakes: indexed as the rule asks, apart from Postgres-only trigram indexes.
   const fakes = await registerFakeTypes(app, database);
+  // The fake types are tables made at run time without the PostgreSQL-only trigram indexes, so those entries are set aside here;
+  // the registered types above are held to them.
+  const withoutTrigram = (list: string[]) =>
+    list.filter((entry) => !entry.endsWith('(trigram)'));
   for (const type of fakes)
-    expect(await missingIndexes(connection, type)).toEqual([]);
+    expect(withoutTrigram(await missingIndexes(connection, type))).toEqual([]);
   // And reports a filterable column without one.
   const a = fakes[0]!;
   expect(
-    await missingIndexes(connection, {
-      ...a,
-      fields: { ...a.fields, price: { ...a.fields.price!, filterable: true } },
-    }),
+    withoutTrigram(
+      await missingIndexes(connection, {
+        ...a,
+        fields: {
+          ...a.fields,
+          price: { ...a.fields.price!, filterable: true },
+        },
+      }),
+    ),
   ).toEqual(['testDocA.price']);
   // And a table whose `(created_at, id)` index is a plain `(created_at)` one.
   const physical = (await connection.collections.getPhysical(a.collection))!;
@@ -185,7 +194,7 @@ test('every filterable column of every registered type has an index', async ({
   await database.builder().alterCollection(a.collection, (c) => {
     c.dropIndex(created.name);
   });
-  expect(await missingIndexes(connection, a)).toEqual([
+  expect(withoutTrigram(await missingIndexes(connection, a))).toEqual([
     'testDocA: (created_at, id)',
   ]);
 });

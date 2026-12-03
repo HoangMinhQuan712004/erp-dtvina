@@ -319,7 +319,9 @@ export const backgroundJobsRoutes: AppApiRouteContribution<Application> =
             category: 'admin',
             action: 'jobs.retry',
             objectType: 'jobs.backend',
-            objectId: `${backend} ${queue} ${jobId}`,
+            // `audit_events.object_id` is 64 characters wide, and a queue name plus a job id is longer than that on PostgreSQL;
+            // the queue is the label and the whole of it is in `details`.
+            objectId: jobId.slice(0, 64),
             objectLabel: queueScope(queue),
             changes: { details: { backend, queue, jobId } },
           });

@@ -218,7 +218,8 @@ test('an empty account cell says the group it takes its account from, else the c
       },
       'creditLimits.creditLimit': {
         kind: 'amount',
-        amount: '7000000',
+        // A decimal column reads back padded to its scale on PostgreSQL ("7000000.00"), unpadded on SQLite.
+        amount: expect.stringMatching(/^7000000(\.0+)?$/u),
         from: 'group',
       },
     },

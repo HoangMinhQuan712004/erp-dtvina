@@ -32,7 +32,10 @@ test('the migration widens accounts.code up, down and up again, and the real cha
     const knex = await connection.client<any>();
     const rows = (await knex('information_schema.columns')
       .select('character_maximum_length')
-      .where({ table_name: 'accounts', column_name: 'code' })) as {
+      .where({ table_name: 'accounts', column_name: 'code' })
+      // PostgreSQL gives each test file a schema of its own in one database; without this the first `accounts` of
+      // any file running in parallel answers.
+      .whereRaw('table_schema = current_schema()')) as {
       character_maximum_length: number | null;
     }[];
     return rows[0]?.character_maximum_length;
