@@ -122,7 +122,7 @@ All commands from `/root/jobs/erp2`; `ENV=staging` (or `production`).
 - First start on an empty PostgreSQL 17: about 83 s to healthy (248 tables, 140 migrations, 6 seeds). An upgrade start with one new migration: about 15 s. The only PostgreSQL-specific failure found was `accounts.code` as `varchar(100)` (the chart load failed); migration `202612030200_accounts_code_length` widens it to 400. Other PostgreSQL-only limits (varchar lengths) may exist in rarely used paths.
 - Memory at idle: app about 270 to 310 MiB, db 62 to 98 MiB, redis 8 MiB, storage (RustFS) 40 to 58 MiB. During PDF printing plus an Excel export the app peaked at about 460 MiB (limit 1200 MiB).
 - `docker compose restart` of the whole stack and of `app` alone: Redis keys (schedules, pending jobs), invoices, numbering and stored objects all survived; the smoke test passed 9/9 afterwards.
-- The image has no python `uno`, so the print warm converter is only an accelerator; printing still works through the LibreOffice command line.
+- The image carries `python3-uno` (since `c9363b65`), so the print warm converter runs: after an app restart the first PDF print of an invoice takes about 2.5 s (it starts LibreOffice), the next ones 0.17 to 0.25 s. Without the package every print starts LibreOffice cold; printing still works through the command line.
 - Production under PM2 (`ecosystem.config.js`) no longer exports telemetry unless `OTEL_COLLECTOR_ENDPOINT` is set in its environment.
 
 ### Not safe with more than one replica yet
