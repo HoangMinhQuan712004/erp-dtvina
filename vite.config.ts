@@ -66,7 +66,8 @@ const fastJsxAlias = (): Record<string, string> => {
   return {
     'react/jsx-dev-runtime': path.join(__dirname, 'client/lib/dev-fast-jsx-runtime.js'),
     '__react-jsx-prod': runtime,
-    'react/jsx-runtime': runtime,
+    // Also the plain runtime (pre-bundled dependencies import it): the wrapper marks static children as the development factory does.
+    'react/jsx-runtime': path.join(__dirname, 'client/lib/dev-fast-jsx-runtime.js'),
   };
 };
 

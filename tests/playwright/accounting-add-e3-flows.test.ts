@@ -147,7 +147,8 @@ async function cwipCardOf(page: Page, categoryId: string): Promise<string> {
   const { hall, cost } = await placeOf(page);
   const supplier = (await first(page, 'supplier')).id;
   const bill = await post(page, 'documents/purchaseInvoice/records', {
-    values: { supplier, postingDate: '2026-08-31' },
+    // The company's currency: the first supplier of the development database may bill in USD, which needs an exchange rate the test does not own.
+    values: { supplier, postingDate: '2026-08-31', currency: 'VND' },
     lines: { items: [{ values: { itemCode: item, qty: 1, rate: 5_000_000, assetLocation: hall, costCenter: cost } }] },
   });
   made.push({ type: 'purchaseInvoice', id: bill.id as string });
