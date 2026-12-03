@@ -213,16 +213,40 @@ export function workRefusal(error: unknown): {
   };
 }
 
+/**
+ * The Vietnamese name of a document type: its title key translated. A key nobody translated (it comes back as the key,
+ * as the type's own code, or as a dotted path) is never shown to a person: the empty word is returned and the caller
+ * leaves the type out or says "chứng từ" (`typeWord`).
+ */
+export function typeLabel(
+  type: string,
+  typeTitle: string,
+  t: (key: string, options?: Record<string, unknown>) => string,
+): string {
+  const label = t(typeTitle, { defaultValue: typeTitle }).trim();
+  if (!label || label === type || /^[\w-]+(\.[\w-]+)+$/u.test(label)) return '';
+  return label;
+}
+
+/** The type's name, or the plain word "chứng từ" for a type nobody has named: never its code ("receipt"). */
+export function typeWord(
+  type: string,
+  typeTitle: string,
+  t: (key: string, options?: Record<string, unknown>) => string,
+): string {
+  return typeLabel(type, typeTitle, t) || t('inboxPage.row.document');
+}
+
 /** "Lập B từ A-001": the type to create, then the source's number (or its type when it has none). */
 export function workTitleParts(
   item: Pick<WorkItem, 'source' | 'target'>,
   t: (key: string, options?: Record<string, unknown>) => string,
 ): { target: string; source: string } {
   return {
-    target: t(item.target.typeTitle, { defaultValue: item.target.type }),
+    target: typeWord(item.target.type, item.target.typeTitle, t),
     source:
       item.source.number ??
-      t(item.source.typeTitle, { defaultValue: item.source.type }),
+      typeWord(item.source.type, item.source.typeTitle, t),
   };
 }
 

@@ -32,6 +32,7 @@ import {
   type DocumentFieldInfo,
   type TaskDetail,
 } from './model.js';
+import { fieldLabel } from './field-label.js';
 
 /** The fields the summary shows at most: the gist, not the document page. */
 const SUMMARY_FIELDS = 8;
@@ -291,25 +292,6 @@ function DocumentSummary({
       </dl>
     </section>
   );
-}
-
-/**
- * A field's label. A type that has not translated its title leaves the key itself ("title", "amount"), which would
- * show raw: the field's common names read in words, anything else as its name spaced out ("deliveryDate" as "Delivery date").
- */
-function fieldLabel(
-  field: DocumentFieldInfo,
-  t: (key: string, options?: Record<string, unknown>) => string,
-): string {
-  const label = t(field.title, { defaultValue: '' });
-  if (label && label !== field.title) return label;
-  const spaced = field.name
-    .replace(/([a-z0-9])([A-Z])/gu, '$1 $2')
-    .replace(/[_-]+/gu, ' ')
-    .toLowerCase();
-  return t(`inboxPage.fieldNames.${field.name}`, {
-    defaultValue: spaced.charAt(0).toUpperCase() + spaced.slice(1),
-  });
 }
 
 function FieldRow({

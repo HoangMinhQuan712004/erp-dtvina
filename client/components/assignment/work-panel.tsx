@@ -51,6 +51,7 @@ import { routeKey } from '../../routing/route-navigation.js';
 import { DispatchDialog } from './dispatch-dialog.js';
 import {
   itemPath,
+  typeWord,
   workRefusal,
   workTitleParts,
   type WorkDetail,
@@ -191,7 +192,7 @@ export function WorkPanel({
                 item.source.number,
               )}
             >
-              {t(item.source.typeTitle, { defaultValue: item.source.type })}{' '}
+              {typeWord(item.source.type, item.source.typeTitle, t)}{' '}
               {item.source.number ?? ''}
             </Link>
           </dd>
