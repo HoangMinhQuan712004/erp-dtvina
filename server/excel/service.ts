@@ -1179,6 +1179,9 @@ export class ExcelService {
     const key = `excel/exports/${id}.xlsx`;
     const stream = new PassThrough();
     const upload = this.deps.disk().putStream(key, stream);
+    // A write that fails while the workbook is still being produced would be an unhandled rejection (it is awaited
+    // only afterwards) and end the process; the later await still throws it.
+    upload.catch(() => undefined);
     const workbook = new ExcelJS.stream.xlsx.WorkbookWriter({
       stream,
       useStyles: true,
@@ -1608,6 +1611,9 @@ export class ExcelService {
       if (request.format === 'xlsx') {
         const stream = new PassThrough();
         const upload = this.deps.disk().putStream(key, stream);
+        // A write that fails while the workbook is still being produced would be an unhandled rejection (it is awaited
+        // only afterwards) and end the process; the later await still throws it.
+        upload.catch(() => undefined);
         const workbook = new ExcelJS.stream.xlsx.WorkbookWriter({
           stream,
           useStyles: true,
@@ -1625,6 +1631,9 @@ export class ExcelService {
       } else if (request.format === 'csv') {
         const stream = new PassThrough();
         const upload = this.deps.disk().putStream(key, stream);
+        // A write that fails while the workbook is still being produced would be an unhandled rejection (it is awaited
+        // only afterwards) and end the process; the later await still throws it.
+        upload.catch(() => undefined);
         try {
           rows = await writeCsv(
             (chunk) =>

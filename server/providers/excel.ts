@@ -1,3 +1,4 @@
+import { withSizedStreams } from '../shared/sized-stream-disk.js';
 import { userAdministrationServiceToken } from '@nocobase/app-plugin-authentication/server';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import {
@@ -170,7 +171,8 @@ export default class ExcelProvider extends ServiceProvider<Application> {
           container.has(numberingServiceToken)
             ? container.resolve(numberingServiceToken)
             : undefined,
-        disk: () => container.resolve(driveManagerToken).use(),
+        // An object store needs a body's length up front: a stream is spooled to a file first (sized-stream-disk.ts).
+        disk: () => withSizedStreams(container.resolve(driveManagerToken).use()),
         translator,
         dispatch: (taskId) => this.dispatch(taskId),
         notify: (notice) => notifier.send(notice),
