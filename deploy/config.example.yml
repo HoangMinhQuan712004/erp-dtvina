@@ -1,0 +1,104 @@
+# Configuration of one environment: copy to /srv/erp/<env>/config.yml (mounted read-only at /app/config.yml) and
+# replace `staging` with the environment's name. It holds no secret and no address: the database, Redis and object
+# store addresses and every password come from the environment file (deploy/env.example), so this file is the same in
+# every environment except the namespace below. Values are literal; `${VAR}` is not expanded here.
+
+i18n:
+  defaultLocale: vi-VN
+
+client:
+  app:
+    title: NocoBase
+    defaultTheme: default
+
+auth:
+  emailAndPassword:
+    enabled: true
+    autoSignIn: true
+  session:
+    storeSessionInDatabase: true
+
+mailers:
+  default: system
+
+notification:
+  jobs: notifications
+  outboxJobs: noticeOutbox
+  channels:
+    inbox:
+      type: in-app
+    webPush:
+      type: web-push
+    systemEmail:
+      type: email
+      mailer: system
+
+database:
+  default: main
+  connections:
+    main:
+      schemaManagement: managed
+      migrations:
+        autoRun: true
+      seeds:
+        autoRun: true
+
+snowflake:
+  workerId: 0
+  epoch: 1605024000
+
+logging:
+  level: info
+  file:
+    enabled: true
+    retentionDays: 7
+    name: app
+    maxFileSizeMB: 10
+    maxTotalSizeMB: 500
+  loggers:
+    request:
+      file:
+        name: request
+  console:
+    enabled: true
+    pretty: false
+
+# The Redis backends carry no `connection`: they use REDIS_URL from the environment file. The namespace keeps
+# environments that share one Redis apart; change it with the environment's name.
+jobs:
+  default: redis
+  backends:
+    redis:
+      adapter: redis
+      namespace: erp-staging
+    notifications:
+      adapter: redis
+      namespace: erp-staging
+      concurrency: 8
+    noticeOutbox:
+      adapter: redis
+      namespace: erp-staging
+      concurrency: 2
+
+queue:
+  default: redis
+  backends:
+    redis:
+      adapter: redis
+      namespace: erp-staging
+
+realtime:
+  namespace: erp-staging
+  broker:
+    adapter: redis
+    setupTimeoutMs: 5000
+    maxReconnectDelayMs: 2000
+
+concurrency:
+  default: redis
+  backends:
+    memory:
+      adapter: mutex
+    redis:
+      adapter: redis
+      ttl: 30000

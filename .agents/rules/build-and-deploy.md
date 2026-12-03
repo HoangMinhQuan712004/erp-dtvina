@@ -79,3 +79,52 @@ and the person can still download Word or Excel. Check with `soffice --version`,
 ## Server start log
 
 `pnpm dev` owns the ready banner and public URL; `APP_SERVER_START_LOG=false` suppresses the underlying listener announcement through the `env` of `server/config/server.ts`. Keep that mapping when editing deployment environment settings. Request starts, request headers and config diagnostics use DEBUG; the normal INFO output contains completion summaries. See the shared application development Skill for hosted logging and upgrade limits.
+
+## One image, many environments (Docker, since 2026-12-03)
+
+Every environment (staging, production, later others) and every role (the application now, a `worker` later) runs the **same image**, `superbai/erp:<git-sha>`, and differs only in the configuration loaded when it starts. PostgreSQL 17, Redis 7 and RustFS (S3-compatible object storage, pinned `rustfs/rustfs:1.0.7`, Docker Hub, 2026-11-26) are the official images, also told apart only by configuration. The application reaches each service by an address in its configuration (`DB_HOST`, `REDIS_URL`, `S3_ENDPOINT`), so moving a service to another VPS changes an address, never the image. Never bake a value into the image: `CDN_BASE_URL` is read at build time and therefore is not used. Names follow product, environment and role, not the repository folder: image `superbai/erp`, Compose projects `erp-staging` and `erp-production`, services `app`, `db`, `redis`, `storage`, database and user `erp`, Redis namespace `erp-<env>`, bucket `erp-files`.
+
+Files: `deploy/compose.yml` (all environments), `deploy/env.example` and `deploy/config.example.yml` (what an environment's `.env` and `config.yml` hold), `scripts/deploy/` (`build-image.sh`, `new-env.sh`, `smoke.mjs`). The real `.env` (every secret and address), `config.yml` and `admin.txt` of an environment live in `/srv/erp/<env>/`, mode 600, outside git; nothing under `/srv/erp/` is ever committed. The image contains no `config.yml`, `.env`, `storage/` or database (`build-image.sh` checks).
+
+### Environment variables by service
+
+Listed by `pnpm nocobase config env`; the ones the Docker setup sets:
+
+| Service | Variable | Meaning |
+| --- | --- | --- |
+| app | `APP_BASE_PATH`, `APP_PUBLIC_ORIGIN`, `APP_SERVER_HOST/PORT` | Path served under (`/main`), public origin, listen address (the image sets 0.0.0.0:13000) |
+| app | `SECRETS_KEYS` (secret) | Master keys, `1:<hex>`; losing them loses stored credentials |
+| app | `WEB_PUSH_PRIVATE_KEY` (secret), `WEB_PUSH_CONTACT` | VAPID key and contact |
+| app | `INITIAL_ADMIN_USERNAME/EMAIL/PASSWORD` | First administrator, read on the first start only |
+| app | `MAILERS_SYSTEM_*` | The mail sender (SMTP host, port, secure, user, password, from) |
+| app | `OTEL_COLLECTOR_ENDPOINT` | Traces and metrics to SigNoz; telemetry is **off** while unset |
+| db (PostgreSQL) | `DB_DIALECT=postgres`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` (secret) | The main connection; the service takes `POSTGRES_DB/USER/PASSWORD` |
+| redis | `REDIS_URL` (secret) | `redis://:password@host:port/db`, used by every jobs, queue, realtime and concurrency backend that declares no `connection` ([redis-plugins.md](redis-plugins.md)); the service takes `REDIS_PASSWORD` |
+| storage (RustFS) | `DRIVE_DEFAULT=s3`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` (secret), `S3_FORCE_PATH_STYLE`, `S3_SUPPORTS_ACL` | The `s3` disk ([files.md](files.md)); the service takes the key pair as `RUSTFS_ACCESS_KEY/SECRET_KEY` |
+
+Sizing knobs (`APP_MEM_LIMIT`, `APP_HEAP_MB`, `DB_MEM_LIMIT`, `PG_*`, `REDIS_MAXMEMORY`, `STORAGE_MEM_LIMIT`) are in `deploy/env.example`.
+
+### Runbook on this machine
+
+All commands from `/root/jobs/erp2`; `ENV=staging` (or `production`).
+
+- **Build an image** from committed code, never from the working directory (other sessions leave unfinished edits there): `flock /tmp/erp2-heavy.lock scripts/deploy/build-image.sh [commit]`. It adds a worktree at `/root/jobs/erp-build` (detached at the commit), runs `pnpm install --frozen-lockfile` and `pnpm build --target linux-x64 --node-version 24` there, then `docker build --platform linux/amd64 --build-arg DIST=prebuilt -t superbai/erp:<sha> .` and checks the image carries no configuration. `DIST=prebuilt` is used because the machine has 8 GB of RAM and a source build inside Docker would build twice.
+- **New environment:** `scripts/deploy/new-env.sh <env> <port>` writes `/srv/erp/<env>/` with fresh passwords and keys (the mail sender is copied from the development checkout). The first administrator's password is in `/srv/erp/<env>/admin.txt`. Ports: staging `13400`, production `13300`, both bound to `127.0.0.1`.
+- **Start or update:** set `ERP_TAG=<sha>` in `/srv/erp/$ENV/.env`, then `docker compose -p erp-$ENV -f deploy/compose.yml --env-file /srv/erp/$ENV/.env up -d`. Migrations and seeds run when the application starts; with one replica the site is down for about 30 to 60 seconds while the old container stops and the new one starts. The first start on an empty database takes the longest (see "Measured" below).
+- **Roll back:** set `ERP_TAG` to the previous sha and `up -d` again. A migration that already ran is not undone: roll back only to an image whose code understands the current schema, or restore the data.
+- **Logs:** `docker compose -p erp-$ENV -f deploy/compose.yml --env-file /srv/erp/$ENV/.env logs -f app` (JSON lines; `request` log files are in the `app-storage` volume at `/app/storage/logs`).
+- **Bucket:** the one-shot service `storage-init` creates `erp-files` on every `up`; by hand: `curl -X PUT --aws-sigv4 "aws:amz:us-east-1:s3" --user "$S3_ACCESS_KEY_ID:$S3_SECRET_ACCESS_KEY" http://storage:9000/erp-files` from inside the network.
+- **Stop without losing data:** `docker compose -p erp-$ENV ... stop` (volumes stay). `down -v` deletes the data; never run it on production.
+- **No backups yet** (owner's decision, 2026-12-03): the `db-data`, `redis-data` and `storage-data` volumes are the only copy.
+
+### Measured (staging on this VPS, 2026-12-03, image 1.4 GB)
+
+- First start on an empty PostgreSQL 17: about 83 s to healthy (248 tables, 140 migrations, 6 seeds). An upgrade start with one new migration: about 15 s. The only PostgreSQL-specific failure found was `accounts.code` as `varchar(100)` (the chart load failed); migration `202612030200_accounts_code_length` widens it to 400. Other PostgreSQL-only limits (varchar lengths) may exist in rarely used paths.
+- Memory at idle: app about 270 to 310 MiB, db 62 to 98 MiB, redis 8 MiB, storage (RustFS) 40 to 58 MiB. During PDF printing plus an Excel export the app peaked at about 460 MiB (limit 1200 MiB).
+- `docker compose restart` of the whole stack and of `app` alone: Redis keys (schedules, pending jobs), invoices, numbering and stored objects all survived; the smoke test passed 9/9 afterwards.
+- The image has no python `uno`, so the print warm converter is only an accelerator; printing still works through the LibreOffice command line.
+- Production under PM2 (`ecosystem.config.js`) no longer exports telemetry unless `OTEL_COLLECTOR_ENDPOINT` is set in its environment.
+
+### Not safe with more than one replica yet
+
+One `app` container is the supported shape. Before a second replica or a separate `worker`, the items of [perf-multiprocess.md](../../docs/design/perf-multiprocess.md) are still to do, and none is done: D1 the caching, session and verification-code stores are in process memory (a session revoked on one replica still works on another; `caching.default: redis` needs the unwritten `@erp2/app-plugin-caching-redis`); D2 no test of two applications on one database; D3 `snowflake.workerId` is fixed at 0 in `config.yml`, so two replicas would mint equal ids; D4 no load balancing in front (Caddy still points at one port); D5 no process that only runs background jobs (every replica would also take jobs); D6 database pool sizes; D7 PgBouncer, not needed at this scale; D8 cache-invalidation messages between processes (denominators, notification settings, API key names); D9 two in-process rate counters (test notifications, browser errors) count per replica; D10 migrations run in every starting process (the migration lock covers the race, but the plan is one `db apply` first). Do not start a second `app` container for the same environment until D1, D3, D5 and D10 at least are done.

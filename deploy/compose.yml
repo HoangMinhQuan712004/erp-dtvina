@@ -1,0 +1,154 @@
+# One Docker setup for every environment (staging, production, and later others). The image is the same everywhere;
+# an environment differs only by the files in its directory, `/srv/erp/<env>/` on this machine:
+#
+#   docker compose -p erp-<env> -f deploy/compose.yml --env-file /srv/erp/<env>/.env up -d
+#
+# `.env` holds every secret and every address (deploy/env.example lists them), `config.yml` the non-secret
+# application configuration (deploy/config.example.yml). Services reach each other by service name; to move one to
+# another VPS, change its address in `.env` (DB_HOST, REDIS_URL, S3_ENDPOINT) and drop the service from this file.
+# Runbook: .agents/rules/build-and-deploy.md.
+
+name: ${COMPOSE_PROJECT_NAME:-erp}
+
+x-restart: &restart
+  restart: unless-stopped
+
+services:
+  app:
+    <<: *restart
+    image: superbai/erp:${ERP_TAG:?set ERP_TAG to the image tag (the git sha) in .env}
+    # Only the loopback address: a reverse proxy on the host (Caddy) is the way in.
+    ports:
+      - '${APP_BIND:-127.0.0.1}:${APP_PORT:?set APP_PORT in .env}:13000'
+    volumes:
+      - ${ENV_DIR}/config.yml:/app/config.yml:ro
+      # Logs, temporary upload and print files. Stored files are not here: they live in the object store.
+      - app-storage:/app/storage
+    # Everything the environment chooses that is not derived below (SECRETS_KEYS, APP_PUBLIC_ORIGIN, WEB_PUSH_*,
+    # INITIAL_ADMIN_*, MAILERS_SYSTEM_*, OTEL_COLLECTOR_ENDPOINT, ...) goes in as written in `.env`; a variable left out
+    # stays unset in the container, which an empty `${VAR:-}` would not.
+    env_file:
+      - ${ENV_DIR:?set ENV_DIR to the directory of this environment in .env}/.env
+    environment:
+      TZ: ${TZ:-Asia/Ho_Chi_Minh}
+      APP_BASE_PATH: ${APP_BASE_PATH:-/main}
+      NODE_OPTIONS: --max-old-space-size=${APP_HEAP_MB:-900}
+      DB_DIALECT: postgres
+      DB_HOST: ${DB_HOST:-db}
+      DB_PORT: ${DB_PORT:-5432}
+      DB_DATABASE: ${POSTGRES_DB:-erp}
+      DB_USERNAME: ${POSTGRES_USER:-erp}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      REDIS_URL: ${REDIS_URL:-redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}@redis:6379/0}
+      DRIVE_DEFAULT: s3
+      S3_ENDPOINT: ${S3_ENDPOINT:-http://storage:9000}
+      S3_BUCKET: ${S3_BUCKET:-erp-files}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?set S3_ACCESS_KEY_ID in .env}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?set S3_SECRET_ACCESS_KEY in .env}
+      # The AWS SDK's default is to add a checksum trailer (aws-chunked), which needs the body length up front and
+      # fails for a stream of unknown length (Excel export) on a store reached over plain HTTP.
+      AWS_REQUEST_CHECKSUM_CALCULATION: WHEN_REQUIRED
+      AWS_RESPONSE_CHECKSUM_VALIDATION: WHEN_REQUIRED
+      S3_FORCE_PATH_STYLE: 'true'
+      S3_SUPPORTS_ACL: 'false'
+    mem_limit: ${APP_MEM_LIMIT:-1200m}
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      storage-init:
+        condition: service_completed_successfully
+
+  db:
+    <<: *restart
+    image: postgres:17-alpine
+    environment:
+      TZ: ${TZ:-Asia/Ho_Chi_Minh}
+      POSTGRES_DB: ${POSTGRES_DB:-erp}
+      POSTGRES_USER: ${POSTGRES_USER:-erp}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    command:
+      - postgres
+      - -c
+      - shared_buffers=${PG_SHARED_BUFFERS:-128MB}
+      - -c
+      - max_connections=${PG_MAX_CONNECTIONS:-100}
+      - -c
+      - effective_cache_size=${PG_EFFECTIVE_CACHE_SIZE:-256MB}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    mem_limit: ${DB_MEM_LIMIT:-512m}
+
+  redis:
+    <<: *restart
+    image: redis:7-alpine
+    # Jobs, queue and locks need AOF and `noeviction` (.agents/rules/redis-plugins.md): losing a key loses a schedule.
+    command:
+      - sh
+      - -c
+      - exec redis-server --appendonly yes --appendfsync everysec --maxmemory ${REDIS_MAXMEMORY:-100mb} --maxmemory-policy noeviction --requirepass "$$REDIS_PASSWORD"
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli ping | grep -q PONG']
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    mem_limit: ${REDIS_MEM_LIMIT:-128m}
+
+  # RustFS, an S3-compatible object store. The tag is pinned: 1.0.7, Docker Hub rustfs/rustfs, released 2026-11-26.
+  storage:
+    <<: *restart
+    image: rustfs/rustfs:1.0.7
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY_ID:?set S3_ACCESS_KEY_ID in .env}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_ACCESS_KEY:?set S3_SECRET_ACCESS_KEY in .env}
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: ':9000'
+      RUSTFS_CONSOLE_ENABLE: 'false'
+    volumes:
+      - storage-data:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'curl -fs http://127.0.0.1:9000/health || exit 1']
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+    mem_limit: ${STORAGE_MEM_LIMIT:-256m}
+
+  # Creates the bucket once the store is up, then exits; "already exists" is fine. The same step by hand is in the runbook.
+  storage-init:
+    image: rustfs/rustfs:1.0.7
+    restart: 'no'
+    depends_on:
+      storage:
+        condition: service_healthy
+    entrypoint: ['/bin/sh', '-c']
+    command:
+      - |
+        code=$$(curl -s -o /dev/null -w '%{http_code}' -X PUT --aws-sigv4 "aws:amz:$$S3_REGION:s3" --user "$$S3_ACCESS_KEY_ID:$$S3_SECRET_ACCESS_KEY" "http://storage:9000/$$S3_BUCKET")
+        echo "create bucket $$S3_BUCKET: HTTP $$code"
+        [ "$$code" = 200 ] || [ "$$code" = 409 ]
+    environment:
+      S3_BUCKET: ${S3_BUCKET:-erp-files}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY}
+    mem_limit: 64m
+
+volumes:
+  app-storage:
+  db-data:
+  redis-data:
+  storage-data:
