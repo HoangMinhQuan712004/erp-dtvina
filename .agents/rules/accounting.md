@@ -1277,7 +1277,7 @@ Kết luận ở `/tmp/erp2-audit-erpnext/pwcu.md`. Mọi ca đỏ hoá ra là t
 
 ## Xoá chứng từ đã huỷ (2026-12-05)
 
-Chứng từ đã huỷ có nút **Xoá** như bản nháp (cùng chỗ, đúng quyền `delete` của loại chứng từ: `canDelete` ở `client/components/record-page/record-page.tsx`). Chứng từ đã duyệt thì không (phải huỷ trước). Frappe chỉ chặn docstatus 1 (`delete_doc.py` `check_permission_and_not_submitted`); bản nháp và bản huỷ xoá được.
+Chứng từ đã huỷ có nút **Xoá** như bản nháp (cùng chỗ, đúng quyền `delete` của loại chứng từ: `canDelete` ở `client/components/record-page/record-page.tsx`). Nút nằm trong menu "Thao tác khác" (⋯) của trang bản ghi; máy chủ quyết định qua `permissions.delete` của bundle trang (`server/record-page/service.ts`: nháp, trả về hoặc đã huỷ), nên đổi luật xoá thì sửa CẢ hai nơi. Chứng từ đã duyệt thì không (phải huỷ trước). Frappe chỉ chặn docstatus 1 (`delete_doc.py` `check_permission_and_not_submitted`); bản nháp và bản huỷ xoá được.
 
 **Máy chủ.** `DocumentService.remove` cho xoá khi trạng thái là nháp, trả về hoặc đã huỷ (`removeDocument`, `server/documents/service.ts`). Chứng từ đã huỷ chạy các móc `onTrash` TRƯỚC khi xoá dòng (`on_trash` của Frappe); móc ném lỗi thì cả giao dịch lùi, móc trả về danh sách chứng từ khác thì xoá luôn trong giao dịch ấy, mỗi cái một dòng nhật ký `record.delete`. Móc của kế toán là `accountingTrash` (`server/accounting/trash.ts`, đăng ký ở `server/providers/accounting.ts`), theo thứ tự:
 
