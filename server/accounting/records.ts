@@ -133,7 +133,9 @@ export function readCompanyRow(
  * rolls back (a read between the two saw the unsaved row).
  */
 export function forgetCompanyRow(tx: DatabaseConnection): void {
-  const drop = () => requestTelemetryStore.getStore()?.memo?.delete(COMPANY_MEMO_KEY);
+  const drop = (): void => {
+    requestTelemetryStore.getStore()?.memo?.delete(COMPANY_MEMO_KEY);
+  };
   drop();
   tx.afterRollback(drop);
 }
