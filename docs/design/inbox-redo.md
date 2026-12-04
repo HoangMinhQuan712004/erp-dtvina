@@ -265,3 +265,12 @@ Chủ app chê bản hai cột ("ui/ux thấy khó chịu ghê ta") vì: mỗi d
 - **Gộp loại tin vào chip**: bảng ở `.agents/rules/inbox.md` mục 24. Chỉ thêm một chip, "Kế toán"; kết quả duyệt vào "Duyệt", giao tay (Assign To) vào "Việc được giao"; "Hệ thống" chỉ còn tin thử của cài đặt thông báo.
 - **Nhỏ**: bỏ nhánh khung đọc trong `DrawerBody`; bảng lệnh mở bản ghi mang `originState`; tiêu đề ngăn kéo xuống dòng tối đa 3 dòng; dòng dưới tiêu đề nhóm ngày chỉ ghi giờ.
 - Ảnh và script: `storage/ui-workflow/inbox-v3b/` (`check.mjs` kiểm trình duyệt, `real-approval.mjs` lần thử vòng duyệt thật).
+
+### 12c. Ngăn kéo dưới 1024 px dùng chung thân tin với khung đọc (2026-12-04)
+
+Trước đây ngăn kéo (768, điện thoại) là bản cũ: năm nút icon cùng hàng với tiêu đề nên tiêu đề bị ép vào cột khoảng 140 px, xuống 3 dòng rồi bị cắt; không có thẻ lý do, thẻ chứng từ, danh sách tệp gộp; nút chính không ghi đích. Nay `DrawerBody` chỉ còn dựng một hàng mỏng rồi giao cho `PaneBody` (cùng thân với khung đọc laptop), nên hai nơi không thể lệch nhau nữa.
+
+- Hàng mỏng đầu ngăn kéo (`data-slot=inbox-drawer-bar`) chỉ có nút icon: nút mở rộng (nếu có), ‹ › bên trái, "1 trên N" và × bên phải. Nó nằm trong vùng cuộn, nên trôi đi cùng nội dung, không ghim. Nút chạm 44 px.
+- Tiêu đề nằm dưới hàng đó, chiếm hết bề ngang, xuống dòng tự do (không `line-clamp`, không `truncate`).
+- Nút chính ("Mở PDN-2026-00042", "Tải tệp") chiếm hết một dòng trên điện thoại và được xuống chữ; "Đánh dấu chưa đọc" và "Xoá" chia đều dòng kế. Thẻ chứng từ chuyển nhãn và giá trị thành hai dòng dưới 640 px.
+- Từ 1024 px không đổi: mọi lớp mới đều là `max-sm:` hoặc `max-lg:`.

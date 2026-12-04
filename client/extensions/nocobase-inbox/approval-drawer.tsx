@@ -139,7 +139,7 @@ function Shell({
 }): ReactElement {
   return pane ? (
     <div className='h-full min-h-0 overflow-y-auto bg-muted/40'>
-      <div className='mx-auto w-full max-w-[47.5rem] px-5 py-6 xl:px-8 xl:py-7'>
+      <div className='mx-auto w-full max-w-[47.5rem] px-5 py-6 max-lg:px-4 max-lg:pt-2 max-lg:pb-6 xl:px-8 xl:py-7'>
         {children}
       </div>
     </div>
@@ -232,7 +232,7 @@ function Loaded({
         <div
           className={
             pane
-              ? 'mx-auto w-full max-w-[47.5rem] px-5 py-6 xl:px-8 xl:py-7'
+              ? 'mx-auto w-full max-w-[47.5rem] px-5 py-6 max-lg:px-4 max-lg:pt-2 max-lg:pb-6 xl:px-8 xl:py-7'
               : undefined
           }
         >

@@ -235,8 +235,21 @@ operates rule 12 against the dev account's real mentions; `storage/ui-workflow/i
 25. **Small rules of the same pass** (owner 2026-12-04):
     - A row under its day header says only the clock (`rowTime(…, inDayGroup = true)` in `row-format.ts`); the day stays
       in the pane's file list and the drawer, which are not under a header.
-    - The drawer's title wraps up to three lines (`line-clamp-3 wrap-anywhere`, `data-slot=inbox-drawer-title`), never
-      `truncate`: on a phone a cut title hid what the message was. `DrawerBody` is the drawer's only (no pane branch:
-      the pane is `PaneBody`).
+    - The drawer's title never gets cut (rule 26 replaced the three-line clamp: `data-slot=inbox-drawer-title`, no
+      `truncate`, no `line-clamp`): on a phone a cut title hid what the message was.
     - The command palette opens a record with `originState` (`client/components/command-palette.tsx`, `go(path, true)`),
       so closing the record returns to the page the palette was opened on, as the Inbox, the bell and "Việc của tôi" do.
+
+26. **The drawer below 1024 px is the pane's body in a thinner frame** (owner 2026-12-04, "làm nốt các phần còn dở"; the
+    drawer had been the old head with five icon buttons squeezing the title into a 140 px column, and none of rule 21's
+    cards). `DrawerBody` (`inbox-drawer.tsx`) only builds `bar` and renders `PaneBody` with it; **there is one body**
+    (`pane-bodies.tsx`) for every width, so a new card or button is added there once. Differences are only the frame:
+    - `bar` (`data-slot=inbox-drawer-bar`) is the first thing in `PaneHead`, inside the scrolling column (it is not
+      pinned, as rule 17 wants a thin top): the drawer's expand button when it has one, ‹ › on the left, "1 trên N" and
+      × on the right, nothing else, 44 px on touch. Read/unread and Xoá are the head's own text buttons, as in the pane.
+    - The title is under it across the whole width (`data-slot=inbox-drawer-title`, wraps, never cut).
+    - Links carry `originState` (`PaneBody` reads it; the pane passes `onGo` instead), so × on the record returns here.
+    - Phone only (`max-sm:`): the main button takes a whole line and may wrap its words, the two others share the next
+      line, `PaneFacts` stack label above value. `max-lg:` trims the frame's padding. From 1024 px none of this applies.
+    Tests: `tests/client/inbox-v3.test.tsx` ("the drawer of …"), `tests/client/inbox.test.tsx` (title not cut).
+    Checked by hand with `storage/ui-workflow/inbox-v3c/check.mjs` (390, 768, 1440).

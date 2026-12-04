@@ -323,3 +323,72 @@ it('shows the shortcuts through "…" and the ? key instead of a strip under the
   const list = await screen.findByTestId('inbox-shortcuts');
   expect(list).toHaveTextContent('Backspace');
 });
+
+/** Below 1024 px the drawer reads the same body as the pane (inbox.md rule 26). */
+it('the drawer of a returned document has the main button that names its goal, the reason and document cards, and a thin row of icon buttons above the title', async () => {
+  await renderInbox();
+  // A row about a document: its title is the link to the document, the rest of the row reads it in the drawer.
+  const select = (await screen.findByText('Returned: Customer KH00002')).closest('[data-inbox-row]')!.querySelector('[data-slot=row-select]')!;
+  fireEvent.click(select);
+  const dialog = await screen.findByRole('dialog');
+  await waitFor(() =>
+    expect(
+      dialog.querySelector('[data-slot="result-reason"]'),
+    ).toHaveTextContent('The second supplier quote is missing.'),
+  );
+  const document_ = dialog.querySelector('[data-slot="result-document"]')!;
+  await waitFor(() => expect(document_).toHaveTextContent('KH00002'));
+  const open = dialog.querySelector('[data-action="open-target"]')!;
+  expect(open).toHaveTextContent('Open KH00002');
+  expect(open).toHaveAttribute('href', '/records/customer/c9');
+  expect(within(dialog).getByRole('button', { name: 'Mark as unread' })).toBeVisible();
+  expect(within(dialog).getByRole('button', { name: 'Delete' })).toBeVisible();
+  // The thin row holds only icon buttons and comes before the title, which is not cut.
+  const bar = dialog.querySelector('[data-slot="inbox-drawer-bar"]')!;
+  expect(within(bar as HTMLElement).getByRole('button', { name: 'Previous item' })).toBeInTheDocument();
+  expect(within(bar as HTMLElement).getByRole('button', { name: 'Next item' })).toBeInTheDocument();
+  const barButtons = [...bar.querySelectorAll('button')];
+  expect(barButtons.length).toBeGreaterThanOrEqual(3);
+  for (const button of barButtons) {
+    expect(button.querySelector('svg')).not.toBeNull();
+  }
+  const title = dialog.querySelector('[data-slot="inbox-drawer-title"]')!;
+  expect(title).toHaveTextContent('Returned: Customer KH00002');
+  expect(title.className).not.toMatch(/truncate|line-clamp/u);
+  expect(
+    bar.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+});
+
+it('the drawer of merged exports lists every file with its own button and downloads the newest from the main one', async () => {
+  await renderInbox();
+  fireEvent.click(await screen.findByText('Export finished: General ledger'));
+  const dialog = await screen.findByRole('dialog');
+  await waitFor(() =>
+    expect(dialog.querySelectorAll('[data-slot="file-row"]')).toHaveLength(3),
+  );
+  expect(dialog).toHaveTextContent('Files (3)');
+  expect(
+    dialog.querySelectorAll('[data-action="download-file"]'),
+  ).toHaveLength(3);
+  const main = within(dialog).getByRole('button', {
+    name: 'Download latest file',
+  });
+  await waitFor(() => expect(main).toBeEnabled());
+});
+
+it('the drawer of a mention keeps its comment and record cards and the button that names the record', async () => {
+  await renderInbox();
+  // A row with a page opens it on a tap; its "Show the message" button reads it in the drawer (rule 18).
+  const peek = (await screen.findByText('Mai mentioned you')).closest('[data-inbox-row]')!.querySelector('[data-action=peek]')!;
+  fireEvent.click(peek);
+  const dialog = await screen.findByRole('dialog');
+  await waitFor(() =>
+    expect(dialog).toHaveTextContent('Please check the credit limit'),
+  );
+  await waitFor(() =>
+    expect(dialog.querySelector('[data-action="open-target"]')).toHaveTextContent(
+      /KH00002/u,
+    ),
+  );
+});

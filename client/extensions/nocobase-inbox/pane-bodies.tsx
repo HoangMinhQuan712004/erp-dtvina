@@ -38,6 +38,7 @@ import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
 import { useListData } from '#hooks/use-list-data';
 import { cn } from 'cn';
+import { useOriginState } from '#lib/return-origin';
 
 import { useRefreshApprovals } from '../../pages/approval/inbox-model.js';
 import { ApprovalDrawerContent } from './approval-drawer.js';
@@ -62,7 +63,7 @@ export function PaneFrame({
       data-testid='inbox-pane-frame'
       className='h-full min-h-0 overflow-y-auto bg-muted/40'
     >
-      <div className='mx-auto w-full max-w-[47.5rem] px-5 py-6 xl:px-8 xl:py-7'>
+      <div className='mx-auto w-full max-w-[47.5rem] px-5 py-6 max-lg:px-4 max-lg:pt-2 max-lg:pb-6 xl:px-8 xl:py-7'>
         {children}
       </div>
     </div>
@@ -101,7 +102,7 @@ export function PaneFacts({
   readonly children: ReactNode;
 }): ReactElement {
   return (
-    <dl className='grid grid-cols-[minmax(6rem,9.5rem)_1fr] gap-x-3 gap-y-2 text-sm'>
+    <dl className='grid grid-cols-[minmax(6rem,9.5rem)_1fr] gap-x-3 gap-y-2 text-sm max-sm:grid-cols-1 max-sm:gap-y-0'>
       {children}
     </dl>
   );
@@ -117,7 +118,9 @@ export function PaneFact({
   return (
     <>
       <dt className='text-muted-foreground'>{label}</dt>
-      <dd className='min-w-0 wrap-anywhere'>{children}</dd>
+      <dd className='min-w-0 wrap-anywhere max-sm:mb-2.5 max-sm:last:mb-0'>
+        {children}
+      </dd>
     </>
   );
 }
@@ -140,12 +143,27 @@ export interface PaneHeadProps {
         readonly busy?: boolean;
         readonly disabled?: boolean;
       };
-  readonly onGo: (row: InboxRow, to: string) => void;
+  /** Two-column pane: a link selects the record in place. Without it (the drawer) a link carries `origin`. */
+  readonly onGo?: ((row: InboxRow, to: string) => void) | undefined;
+  readonly origin?: ReturnType<typeof useOriginState> | undefined;
   readonly onRead: (row: InboxRow, read: boolean) => void;
   readonly onDelete: (row: InboxRow) => void;
   /** Where the title leads, when the row has a record. */
   readonly titleTo?: string | undefined;
+  /**
+   * The drawer's thin row of icon buttons (‹ › ×), drawn above everything (inbox.md rule 26). Present only when the
+   * body is read in the drawer below 1024 px; the title then has the full width under it.
+   */
+  readonly bar?: ReactNode;
 }
+
+/**
+ * Below 1024 px (the drawer) the main button takes the whole line on a phone and may wrap its words, and the other
+ * two share the next one, all at touch size; from 1024 px nothing here applies.
+ */
+const PRIMARY_CLASS =
+  'max-sm:h-auto max-sm:w-full max-sm:py-2 max-sm:whitespace-normal max-lg:pointer-coarse:min-h-11';
+const SECONDARY_CLASS = 'max-sm:flex-1 max-lg:pointer-coarse:min-h-11';
 
 /** The top of the pane (mockup v3): kind and time, the title, who from, the buttons. */
 export function PaneHead({
@@ -154,15 +172,18 @@ export function PaneHead({
   meta,
   primary,
   onGo,
+  origin,
   onRead,
   onDelete,
   titleTo,
+  bar,
 }: PaneHeadProps): ReactElement {
   const { t, i18n } = useTranslation();
   const { tone, icon } = rowIdentity(row);
   const hasMessages = row.itemIds.length > 0;
   return (
     <header data-slot='inbox-pane-head' className='mb-4'>
+      {bar}
       <div className='flex items-center gap-2 text-[0.78125rem] text-muted-foreground'>
         <span
           aria-hidden='true'
@@ -186,12 +207,16 @@ export function PaneHead({
           })}
         </time>
       </div>
-      <h2 className='mt-2.5 mb-1 text-[1.3125rem] leading-snug font-semibold tracking-tight wrap-anywhere'>
+      <h2
+        data-slot={bar ? 'inbox-drawer-title' : undefined}
+        className='mt-2.5 mb-1 text-[1.3125rem] leading-snug font-semibold tracking-tight wrap-anywhere max-lg:text-xl'
+      >
         {titleTo ? (
           <RecordLink
             to={titleTo}
             row={row}
-                        onGo={onGo}
+            origin={origin}
+            onGo={onGo}
             className='rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring'
           >
             {row.title}
@@ -203,16 +228,18 @@ export function PaneHead({
       {meta ? (
         <p className='text-[0.8125rem] text-muted-foreground'>{meta}</p>
       ) : null}
-      <div className='mt-4 flex flex-wrap items-center gap-2'>
+      <div className='mt-4 flex flex-wrap items-center gap-2 max-sm:[&>*]:min-w-0'>
         {primary && 'to' in primary ? (
           <Button
             data-action='open-target'
+            className={PRIMARY_CLASS}
             nativeButton={false}
             render={
               <RecordLink
                 to={primary.to}
                 row={row}
-                                onGo={onGo}
+                origin={origin}
+                onGo={onGo}
               />
             }
           >
@@ -222,6 +249,7 @@ export function PaneHead({
         ) : primary ? (
           <Button
             data-action='download'
+            className={PRIMARY_CLASS}
             disabled={primary.disabled || primary.busy}
             onClick={primary.onClick}
           >
@@ -232,6 +260,7 @@ export function PaneHead({
         {hasMessages ? (
           <Button
             variant='outline'
+            className={SECONDARY_CLASS}
             data-action={row.unread ? 'mark-read' : 'mark-unread'}
             onClick={() => onRead(row, row.unread)}
           >
@@ -248,6 +277,7 @@ export function PaneHead({
         {hasMessages && !row.needsAction ? (
           <Button
             variant='outline'
+            className={SECONDARY_CLASS}
             data-action='delete'
             onClick={() => onDelete(row)}
           >
@@ -291,7 +321,10 @@ export type PaneBodyProps = Pick<
   | 'onRead'
   | 'onDelete'
 > & {
-  readonly onGo: (row: InboxRow, to: string) => void;
+  /** The two-column pane's way to a record; the drawer leaves it out and links carry the origin instead. */
+  readonly onGo?: ((row: InboxRow, to: string) => void) | undefined;
+  /** The drawer's thin row of icon buttons (see `PaneHeadProps.bar`); makes this the drawer's body. */
+  readonly bar?: ReactNode;
 };
 
 /** The reading pane's content for `row`: the same frame for approvals, work, rounds, mentions, results and notices. */
@@ -303,8 +336,10 @@ export function PaneBody({
   onRead,
   onDelete,
   onGo,
+  bar,
 }: PaneBodyProps): ReactElement {
   const { t } = useTranslation();
+  const origin = useOriginState(t('inboxPage.title'));
   const refreshApprovals = useRefreshApprovals();
   const refreshWork = useRefreshWork();
   const docHref = useDocumentHref();
@@ -320,7 +355,7 @@ export function PaneBody({
           to: docLink,
         }
       : undefined;
-  const common = { row, onGo, onRead, onDelete };
+  const common = { row, onGo, origin, onRead, onDelete, bar };
 
   if (row.selection.kind === 'task')
     return (
@@ -425,12 +460,16 @@ function ResultBody({
   row,
   docLink,
   onGo,
+  origin,
+  bar,
   onRead,
   onDelete,
 }: {
   readonly row: InboxRow;
   readonly docLink: string | undefined;
-  readonly onGo: (row: InboxRow, to: string) => void;
+  readonly onGo?: ((row: InboxRow, to: string) => void) | undefined;
+  readonly origin?: ReturnType<typeof useOriginState> | undefined;
+  readonly bar?: ReactNode;
   readonly onRead: (row: InboxRow, read: boolean) => void;
   readonly onDelete: (row: InboxRow) => void;
 }): ReactElement {
@@ -496,6 +535,8 @@ function ResultBody({
       <PaneHead
         row={row}
         onGo={onGo}
+        origin={origin}
+        bar={bar}
         onRead={onRead}
         onDelete={onDelete}
         kindLabel={
@@ -592,12 +633,16 @@ function NoticeBody({
   row,
   target,
   onGo,
+  origin,
+  bar,
   onRead,
   onDelete,
 }: {
   readonly row: InboxRow;
   readonly target: string | undefined;
-  readonly onGo: (row: InboxRow, to: string) => void;
+  readonly onGo?: ((row: InboxRow, to: string) => void) | undefined;
+  readonly origin?: ReturnType<typeof useOriginState> | undefined;
+  readonly bar?: ReactNode;
   readonly onRead: (row: InboxRow, read: boolean) => void;
   readonly onDelete: (row: InboxRow) => void;
 }): ReactElement {
@@ -634,6 +679,8 @@ function NoticeBody({
       <PaneHead
         row={row}
         onGo={onGo}
+        origin={origin}
+        bar={bar}
         onRead={onRead}
         onDelete={onDelete}
         kindLabel={t(`inboxPage.kinds.${row.kind}`)}
