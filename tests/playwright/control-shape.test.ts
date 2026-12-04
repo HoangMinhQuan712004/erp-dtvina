@@ -8,7 +8,7 @@ import { expect, test } from '@playwright/test';
 // APP_URL=http://127.0.0.1:13100/main pnpm exec playwright test tests/playwright/control-shape.test.ts
 const applicationUrl = process.env.APP_URL;
 test.skip(!applicationUrl, 'Set APP_URL to the running application entry.');
-const fixture = `${applicationUrl?.replace(/\/$/, '')}/tests/fixtures/control-shape.html`;
+const fixture = `${(process.env.FIXTURE_URL ?? applicationUrl)?.replace(/\/$/, '')}/tests/fixtures/control-shape.html`;
 
 for (const preset of ['default', 'compact'])
   for (const mode of ['', '&dark'])

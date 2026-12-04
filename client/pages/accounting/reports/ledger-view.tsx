@@ -313,7 +313,7 @@ export function LedgerResult(props: LedgerViewProps): ReactElement {
   const opener = useVoucherOpener();
   const parts = useMemo(() => ledgerParts(view), [view]);
   const hideBalance = breaksBalance(sort);
-  const [placeRef, width] = useElementWidth<HTMLDivElement>();
+  const [placeRef, width, placeKnown] = useElementWidth<HTMLDivElement>();
   const layout = layoutOf(width);
   const { active: dimensions } = useDimensions();
 
@@ -665,7 +665,12 @@ export function LedgerResult(props: LedgerViewProps): ReactElement {
   /** The project and the dimensions of a line on its phone card, one small "name: value" line each (a card has no columns). */
   const cardDimensions = useCallback(
     (row: LedgerRow): ReactNode => {
-      const entries: { key: string; label: string; source: string; id: string }[] = [];
+      const entries: {
+        key: string;
+        label: string;
+        source: string;
+        id: string;
+      }[] = [];
       if (row.project)
         entries.push({
           key: 'project',
@@ -684,7 +689,10 @@ export function LedgerResult(props: LedgerViewProps): ReactElement {
           });
       }
       return entries.length ? (
-        <span data-slot='ledger-card-dimensions' className='flex flex-col gap-0.5 text-xs text-muted-foreground'>
+        <span
+          data-slot='ledger-card-dimensions'
+          className='flex flex-col gap-0.5 text-xs text-muted-foreground'
+        >
           {entries.map((entry) => (
             <span key={entry.key} className='flex min-w-0 gap-1'>
               <span className='shrink-0'>{entry.label}:</span>
@@ -722,7 +730,10 @@ export function LedgerResult(props: LedgerViewProps): ReactElement {
             </span>
           ) : null}
           {view.groupBy !== 'party' && row.partyName ? (
-            <CutText className='text-xs text-muted-foreground' text={row.partyName} />
+            <CutText
+              className='text-xs text-muted-foreground'
+              text={row.partyName}
+            />
           ) : null}
           {cardDimensions(row)}
           {/* Each amount has a third of the row under its own small name, so none is ever cut. */}
@@ -792,35 +803,37 @@ export function LedgerResult(props: LedgerViewProps): ReactElement {
           {t('accountingReports.rows.dimensionsNeedLines')}
         </p>
       ) : null}
-      <DataTable
-        tableId={`accounting.reports.${kind}`}
-        columns={columns}
-        data={view.allRows}
-        manualPagination
-        numberedPages
-        rowCount={view.total}
-        paginationState={paginationState}
-        onPaginationChange={onPaginationChange}
-        pageSizeOptions={REPORT_PAGE_SIZES}
-        pageBounds={{
-          hasPrevious: view.hasPrevious,
-          hasNext: view.hasNext,
-          countCapped: view.totalCapped,
-        }}
-        showSelectedCount={false}
-        getRowId={(row) => row.id}
-        manualSorting
-        sortingState={sorting}
-        onSortingChange={onSortingChange}
-        sortableColumns={allowed}
-        getColumnLabel={(column) => column.columnDef.meta?.label ?? column.id}
-        topLines={top}
-        groups={groups}
-        renderCard={renderCard}
-        actionsColumnId={null}
-        rowClickable={(row) => opener.access(row.original) !== 'none'}
-        onRowClick={(row) => opener.open(row.original)}
-      />
+      {placeKnown ? (
+        <DataTable
+          tableId={`accounting.reports.${kind}`}
+          columns={columns}
+          data={view.allRows}
+          manualPagination
+          numberedPages
+          rowCount={view.total}
+          paginationState={paginationState}
+          onPaginationChange={onPaginationChange}
+          pageSizeOptions={REPORT_PAGE_SIZES}
+          pageBounds={{
+            hasPrevious: view.hasPrevious,
+            hasNext: view.hasNext,
+            countCapped: view.totalCapped,
+          }}
+          showSelectedCount={false}
+          getRowId={(row) => row.id}
+          manualSorting
+          sortingState={sorting}
+          onSortingChange={onSortingChange}
+          sortableColumns={allowed}
+          getColumnLabel={(column) => column.columnDef.meta?.label ?? column.id}
+          topLines={top}
+          groups={groups}
+          renderCard={renderCard}
+          actionsColumnId={null}
+          rowClickable={(row) => opener.access(row.original) !== 'none'}
+          onRowClick={(row) => opener.open(row.original)}
+        />
+      ) : null}
     </div>
   );
 }

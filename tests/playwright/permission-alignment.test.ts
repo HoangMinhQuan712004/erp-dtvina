@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 const applicationUrl = process.env.APP_URL;
 test.skip(!applicationUrl, 'Set APP_URL to the running application entry.');
-const fixture = `${applicationUrl?.replace(/\/$/, '')}/tests/fixtures/permission-alignment.html`;
+const fixture = `${(process.env.FIXTURE_URL ?? applicationUrl)?.replace(/\/$/, '')}/tests/fixtures/permission-alignment.html`;
 
 for (const width of [1440, 1024, 768, 390, 375, 360]) {
   test(`aligns scopes across groups and actions at ${width}px`, async ({

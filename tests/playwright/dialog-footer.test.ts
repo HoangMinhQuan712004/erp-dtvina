@@ -4,7 +4,7 @@ import path from 'node:path';
 
 const applicationUrl = process.env.APP_URL;
 test.skip(!applicationUrl, 'Set APP_URL to the running application entry.');
-const fixture = `${applicationUrl?.replace(/\/$/, '')}/tests/fixtures/dialog-footer.html`;
+const fixture = `${(process.env.FIXTURE_URL ?? applicationUrl)?.replace(/\/$/, '')}/tests/fixtures/dialog-footer.html`;
 
 async function geometry(page: Page) {
   return page.getByTestId('cancel').evaluate((cancel) => {

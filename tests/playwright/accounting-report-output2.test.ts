@@ -20,6 +20,17 @@ test.describe.configure({ mode: 'serial' });
 test.setTimeout(240_000);
 
 const origin = () => new URL(applicationUrl!).origin;
+// A menu or dialog opens with a zoom-in-95 animation, and boundingBox reports the scaled box (44px at 95% is 42px; a
+// slower machine caught it mid-way at 42.3 and 43.1). Measure after every running animation has finished.
+const settled = (page: Page) =>
+  page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .map((animation) => animation.finished.catch(() => undefined)),
+    ),
+  );
+
 async function signIn(page: Page) {
   const response = await page.request.post(
     `${applicationUrl}/api/auth/sign-in/username`,
@@ -144,10 +155,12 @@ for (const profile of profiles) {
       await signIn(page);
       for (const key of ['dayBook', 'vat', 'assets'] as const) {
         await open(page, key);
+        await settled(page);
         const box = await page.locator('[data-slot=report-menu]').boundingBox();
         expect(box?.height, key).toBeGreaterThanOrEqual(43.5);
         await menu(page);
         for (const name of ['In', 'Xuất']) {
+          await settled(page);
           const item = await page.getByRole('menuitem', { name, exact: true }).boundingBox();
           expect(item?.height, `${key} ${name}`).toBeGreaterThanOrEqual(43.5);
         }

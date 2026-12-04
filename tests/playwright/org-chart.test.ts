@@ -17,6 +17,9 @@ import {
 // build is several times slower. Run with APP_URL=http://127.0.0.1:5191/main E2E_EMAIL=… E2E_PASSWORD=… [SCREENSHOTS=dir]
 //   pnpm exec playwright test tests/playwright/org-chart.test.ts
 const applicationUrl = process.env.APP_URL?.replace(/\/$/, '');
+// FIXTURE_URL: where the fixture page is served when the application under APP_URL is a build (staging), which does
+// not carry tests/fixtures: a Vite dev server started for them (.agents/rules/build-and-deploy.md).
+const fixtureUrl = (process.env.FIXTURE_URL ?? process.env.APP_URL)?.replace(/\/$/, '');
 const email = process.env.E2E_EMAIL;
 const password = process.env.E2E_PASSWORD;
 const screenshots = process.env.SCREENSHOTS;
@@ -50,7 +53,7 @@ async function open(
   );
   expect(response.status()).toBe(200);
   await page.goto(
-    `${applicationUrl}/tests/fixtures/org-chart.html?data=big${query}`,
+    `${fixtureUrl}/tests/fixtures/org-chart.html?data=big${query}`,
   );
   await page
     .locator('section[aria-label]')

@@ -304,17 +304,25 @@ export function useReportExport(
 export function useElementWidth<T extends HTMLElement>(): readonly [
   RefObject<T | null>,
   number,
+  boolean,
 ] {
   const ref = useRef<T | null>(null);
   const [width, setWidth] = useState(0);
+  // True once the width has been read (before the first paint). A child that lays itself out from the width, such as a
+  // table choosing its columns, waits for it instead of drawing and measuring once at width 0 (ledger: 3 measures, not 2).
+  const [ready, setReady] = useState(false);
   useLayoutEffect(() => {
     const element = ref.current;
-    if (!element || typeof ResizeObserver === 'undefined') return;
+    if (!element || typeof ResizeObserver === 'undefined') {
+      setReady(true);
+      return;
+    }
     const measure = () => setWidth(element.clientWidth);
+    setReady(true);
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  return [ref, width];
+  return [ref, width, ready];
 }

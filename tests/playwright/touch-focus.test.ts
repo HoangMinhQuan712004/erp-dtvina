@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 // Run with APP_URL=http://127.0.0.1:13100/main pnpm exec playwright test tests/playwright/touch-focus.test.ts
 const applicationUrl = process.env.APP_URL;
 test.skip(!applicationUrl, 'Set APP_URL to the running application entry.');
-const fixture = `${applicationUrl?.replace(/\/$/, '')}/tests/fixtures/touch-focus.html`;
+const fixture = `${(process.env.FIXTURE_URL ?? applicationUrl)?.replace(/\/$/, '')}/tests/fixtures/touch-focus.html`;
 
 const panels = [
   ['Open dialog', 'dialog-content'],

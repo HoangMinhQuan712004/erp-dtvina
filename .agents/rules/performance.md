@@ -61,6 +61,7 @@ on hot paths", [perf-client.md](../../docs/design/perf-client.md) sections 9 to 
 1. **Lists use `DataTable` and `useListData`.** Rows and body cells are memoised, unchanged rows keep their reference,
    readers that start together share one request. A new set of more than 40 rows draws in two steps; columns are
    measured only when a cell needs more than its natural width, and the measure is reused while rows, font and place stay the same.
+   A page that chooses its columns from the width of its own wrapper (`useElementWidth`) draws the table only once that width is known (`placeKnown`): drawn at width 0 first, the table measured once for the wrong columns and again for the right ones (the ledger, 3 passes instead of 2; `tests/playwright/table-measure-passes.test.ts`).
    **No `transition` inside a list or a lines grid** (`[data-slot='data-table'] *`, `doc-lines`, unlayered rule in
    `styles.css`): a state change on 100 rows started 100s of fades (select all 108 to 94 ms, add a line 138 to 48 ms).
 2. **A repeated element changes only `background` on hover**, with no `transition`, no `border-radius`,
