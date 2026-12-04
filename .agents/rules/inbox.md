@@ -16,7 +16,9 @@ changing `client/pages/inbox.tsx`, `client/extensions/nocobase-inbox/` or what t
     work only on the Đã xử lý tab; `inbox/search` from two characters) and `useInboxCounts`, the one source of every
     unread and to-do number (bell, bell panel, sidebar, phone bar, Home, tab counts), capped by `capCount` ("99+").
   - `inbox-page.tsx` the page (header, tabs with counts, chips, selection bar, day groups, auto-load with a fallback
-    button, keyboard keys, the confirm box, delegations); `inbox-row.tsx` one row; `inbox-drawer.tsx` the detail.
+    button, keyboard keys, the confirm box, delegations); `inbox-row.tsx` one row; `inbox-drawer.tsx` the detail (drawer body, also the pane's);
+    `inbox-pane.tsx` the reading pane and its summary; `mention-body.tsx` the mention's pane; `inbox-link.tsx` a link to a record
+    from the detail.
   - `deferred-decisions.tsx` + `deferred-context.ts` the 5-second approval window (see below).
 - `server/routes/inbox.ts` `GET /api/inbox/search?q&offset&pageSize`: the viewer's own messages (taken from the
   session), words in any order without case or accents, newest first, reading at most the newest 3 000 rows with one
@@ -70,17 +72,20 @@ changing `client/pages/inbox.tsx`, `client/extensions/nocobase-inbox/` or what t
 12. **A row's record is always one action away** (owner 2026-12-04: "phải vào mãi bên trong để mở được bản ghi"; two
     clicks to reach a record is a defect). By kind of row:
     - A notice with a page of its own (`row.href`: its route is not the Inbox's and not a file; `itemHref` in `rows.ts`)
-      **is a real `<a href>`** (`Link`): click, Enter, a tap, Ctrl/Cmd-click and the middle button all open the page, and
-      the row counts as read (`follow` in `inbox-page.tsx`, which also keeps the list's scroll place per history entry
-      for Back). The desktop action column adds "Mở" and an arrow that reads the message in the drawer (`peek`;
-      Shift+Enter does the same). A row with no page opens the drawer as before.
-    - A row about a document (approval, work, a round I sent) keeps the drawer, because the decision is made there
-      (the drawer holds levels, lines and the 5-second window); its **title is a real link to the document**
-      (`row.doc`, `useDocumentHref`, the same resolution as the work panel) and the drawer has a clear "Mở chứng từ"
-      button right under its head. Do not open the document page on a row click: the record page's decision bar has no
-      undo window, no batch and no "sang việc kế tiếp".
+      **is a real `<a href>`** (`Link`): Ctrl/Cmd-click and the middle button open it in a new tab (the row counts as
+      read, `follow`). A plain click is the page's (`go` in `inbox-page.tsx`: marks read, keeps the list's scroll place
+      per history entry, makes the row the selected one, then navigates with `originState`): below 1024 px it opens the
+      page, from 1024 px (rule 19) it selects the row into the reading pane. "Mở" on the row opens the page at every
+      width; Enter does too. Below 1024 px the desktop action column also has an ⓘ arrow that reads the message in
+      the drawer (`peek`; Shift+Enter does the same); the two-column layout has no ⓘ, the pane is the reading.
+      A row with no page selects/opens its detail as before.
+    - A row about a document (approval, work, a round I sent) keeps the drawer or pane, because the decision is made
+      there (levels, lines and the 5-second window); its **title is a real link to the document** (`row.doc`,
+      `useDocumentHref`), the detail has a clear "Mở chứng từ" button under its head, and the two-column row has "Mở".
+      Do not open the document page on a row click: the record page's decision bar has no undo window, no batch and
+      no "sang việc kế tiếp".
     - The bell opens a message with a page straight there (not the Inbox first); a task or work message opens its
-      drawer in the Inbox, an Excel notice its file card.
+      detail in the Inbox, an Excel notice its file card.
     - Any new kind of row must say how its record is reached in one action, and a test says so.
 13. **"Nhắc đến" (a mention in a comment) is its own kind** (`mention`, `@` icon, magenta tone, chip with count),
     recognised by its route `/records/<type>/<id>?comment=` (`isMention`); it is not "Hệ thống". Other notices that
@@ -115,10 +120,39 @@ changing `client/pages/inbox.tsx`, `client/extensions/nocobase-inbox/` or what t
     the drawer is the existing full-width right drawer (Back closes it), not a new bottom sheet: one pattern for every
     record detail.
 
+19. **Laptop and wider reads in two columns** (owner 2026-12-04: the drawer "chiếm gần nửa màn, làm mờ và che danh sách";
+    he chose the Gmail/Outlook way on a laptop). From **1024 px** (`WIDE_QUERY`, `useWide`: the app's `lg`, where the
+    shell's sidebar sits beside the content; a portrait tablet 768 to 1023 is too narrow for a list plus a reading pane
+    of a useful width) the page is the list column (`clamp(22rem, 40%, 34rem)`: 387 px at 1024, 489 at 1280, 544 from
+    1440) and the reading pane (`inbox-pane.tsx`, always there, scrolls on its own, no overlay, nothing covered).
+    Below 1024 px and on phones the drawer of commit `64e6618c` stays unchanged (rules 15 to 18). This is a deliberate
+    exception to "a record's detail opens in a drawer" (components.md): only the Inbox, only on wide screens; every other
+    module's record still opens in a drawer.
+    - A click on a row shows it in the pane at once and marks it read; J/K move the selection (also with none yet) and
+      the pane follows; Enter opens the record (not on a button of the pane or header). The address keeps
+      `?item=`/`?approvalTask=`/`?workItem=` so old links and Back still work; **a selection never pushes history**
+      (`replace` always), so Back leaves the Inbox in one press and the list's history is not filled by J/K. Going to a
+      record first replaces the entry with the clicked row selected, then pushes the record, so ×/Esc/Back return with
+      that row open.
+    - The row is narrow: smaller tile, time at the corner, its actions on a line under it (Mở, Duyệt, Nhận việc,
+      Tải tệp; no "Xem": the row itself shows it). Rows do not read the address (no `useLocation` inside a row): the
+      origin is made when a link is followed, and every callback handed to a row is stable (`useStable`), so a
+      selection redraws two rows.
+    - The pane is `DrawerBody` (`inbox-drawer.tsx`) with `onGo` set: the same content as the drawer (approval, work,
+      round, message, Excel card), its title a real link to the record, no ‹ › (J/K). Nothing selected: a summary (waiting
+      on you, unread, the keys), never an empty box. Loading and errors are inside the pane; the list never jumps.
+20. **A mention's pane shows the comment** (`mention-body.tsx`): the comment the notice names (`?comment=` of its route),
+    read when the pane opens from `GET /api/documents/:type/records/:id/comments?limit=50` (the viewer's own right to
+    the record is checked there, as when opening it; the notice still never holds the text), a short summary of the
+    record from `…/page` (type, code, name, status: the page API has no field labels, so no other fields), and the
+    big "Mở <loại> <mã>" button. The two requests load apart. No right (401/403/404): "Bạn không còn quyền xem bản ghi
+    này." and the button stays; a comment not among the newest 50 (deleted or old): the latest three, with a line
+    saying so. Tests: `tests/client/inbox.test.tsx` (wide screen).
+
 ## Checking by hand
 
 `storage/ui-workflow/inbox-build/check.mjs` operates the page in one Chromium at a given width
 (`WIDTH=390 HEIGHT=844 TOUCH=1 node …`) with the test account of `/root/.config/erp2-e2e.env`; approvals and work are a
 stateful stand-in with the real shapes (the dev database has no document type that starts an approval cheaply), the
 messages are real. `storage/ui-workflow/inbox-open/` (`check.mjs`, `check2.mjs`, `check-bell.mjs`, `check-header.mjs`)
-operates rule 12 against the dev account's real mentions; `storage/ui-workflow/inbox-return/` (`check.mjs`, `check2.mjs`) operates rule 16; `storage/ui-workflow/inbox-phone/` (`check.mjs` for 360 to 1440 widths, `flow.mjs` for rule 18) operates rules 15, 17, 18. Timings: `scripts/perf/measure-inbox.mjs` on the build (numbers in `docs/design/inbox-redo.md`, section 8).
+operates rule 12 against the dev account's real mentions; `storage/ui-workflow/inbox-return/` (`check.mjs`, `check2.mjs`) operates rule 16; `storage/ui-workflow/inbox-phone/` (`check.mjs` for 360 to 1440 widths, `flow.mjs` for rule 18) operates rules 15, 17, 18; `storage/ui-workflow/inbox-pane/` (`check.mjs`, `WIDTH=1440 HEIGHT=900 node …`, `TOUCH=1` for 768 and 390; `measure.mjs` click-to-pane) operates rules 19 and 20. Timings: `scripts/perf/measure-inbox.mjs` on the build (numbers in `docs/design/inbox-redo.md`, section 8).

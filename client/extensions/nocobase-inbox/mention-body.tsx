@@ -1,0 +1,280 @@
+import { useTranslation } from '@nocobase/i18n/client';
+import { AlertCircleIcon, ArrowUpRightIcon } from 'lucide-react';
+import type { ReactElement } from 'react';
+
+import { PersonAvatar } from '#components/person-avatar';
+import {
+  bundlePath,
+  commentParts,
+  isStatus,
+  recordPath,
+  type RecordComment,
+  type RecordPageBundle,
+} from '#components/record-page/model';
+import { StatusBadge } from '#components/status-badge';
+import { Button } from '#components/ui/button';
+import { Skeleton } from '#components/ui/skeleton';
+import { useListData } from '#hooks/use-list-data';
+import { useOriginState } from '#lib/return-origin';
+import { ApiClientError } from '@nocobase/app-client';
+
+import { RecordLink } from './inbox-link.js';
+import { relativeTime } from './model.js';
+import type { InboxRow } from './rows.js';
+
+/** How many comments the pane reads: the one the notice names is in the newest of them or it is gone or older. */
+const COMMENT_WINDOW = 50;
+
+/** `/records/<type>/<id>?comment=<id>`, the address a mention notice carries (server/record-page/notify.ts). */
+function parseMention(
+  href: string,
+): { type: string; id: string; commentId: string | null } | null {
+  const match = /^\/records\/([^/?#]+)\/([^/?#]+)(?:\?([^#]*))?/u.exec(href);
+  if (!match) return null;
+  return {
+    type: decodeURIComponent(match[1]),
+    id: decodeURIComponent(match[2]),
+    commentId: new URLSearchParams(match[3] ?? '').get('comment'),
+  };
+}
+
+function field(record: Readonly<Record<string, unknown>>, names: string[]) {
+  for (const name of names) {
+    const value = record[name];
+    if (typeof value === 'string' && value) return value;
+  }
+  return undefined;
+}
+
+function CommentView({
+  comment,
+  highlighted,
+}: {
+  readonly comment: RecordComment;
+  readonly highlighted: boolean;
+}): ReactElement {
+  const { i18n } = useTranslation();
+  return (
+    <li
+      data-slot='mention-comment'
+      data-target={highlighted || undefined}
+      className='grid gap-1.5 rounded-lg border bg-card p-4 data-[target]:border-primary/40 data-[target]:bg-accent'
+    >
+      <div className='flex min-w-0 items-center gap-2'>
+        <PersonAvatar
+          id={comment.author.id}
+          name={comment.author.name}
+          size={32}
+          decorative
+        />
+        <span className='min-w-0 truncate text-sm font-semibold'>
+          {comment.author.name}
+        </span>
+        <time
+          dateTime={comment.createdAt}
+          title={new Date(comment.createdAt).toLocaleString(i18n.language)}
+          className='shrink-0 text-xs text-muted-foreground'
+        >
+          {relativeTime(comment.createdAt, i18n.language)}
+        </time>
+      </div>
+      <p className='text-sm leading-6 whitespace-pre-wrap wrap-anywhere'>
+        {commentParts(comment.body, comment.mentions).map((part) =>
+          part.kind === 'text' ? (
+            <span key={part.at}>{part.text}</span>
+          ) : (
+            <span key={part.at} className='font-medium text-primary'>
+              @{part.person.name}
+            </span>
+          ),
+        )}
+      </p>
+    </li>
+  );
+}
+
+/**
+ * A mention's reading pane (inbox.md rule 20): the comment that named the viewer, read now from the record's own
+ * comments API (the notice never holds the text), a short summary of the record and a big button to open it. The
+ * record and the comments load apart, so each shows when it arrives; no right to the record, or a deleted comment,
+ * is said in words and the button stays.
+ */
+export function MentionBody({
+  row,
+  onGo,
+}: {
+  readonly row: InboxRow;
+  readonly onGo?: ((row: InboxRow, to: string) => void) | undefined;
+}): ReactElement {
+  const { t, i18n } = useTranslation();
+  const origin = useOriginState(t('inboxPage.title'));
+  const target = row.href ? parseMention(row.href) : null;
+  const type = target?.type ?? '';
+  const id = target?.id ?? '';
+  const bundle = useListData<{ data: RecordPageBundle }>(bundlePath(type, id), {
+    active: target !== null,
+  });
+  const comments = useListData<{
+    data: { items: readonly RecordComment[]; nextCursor: string | null };
+  }>(`${recordPath(type, id)}/comments?limit=${COMMENT_WINDOW}`, {
+    active: target !== null,
+  });
+  const record = bundle.data?.data;
+  const typeName = record
+    ? t(record.type.title, { defaultValue: record.type.title })
+    : null;
+  const label = record
+    ? (field(record.record, ['number', 'code']) ?? undefined)
+    : undefined;
+  const name = record
+    ? field(record.record, ['name', 'title', 'fullName', 'displayName'])
+    : undefined;
+  const status = record ? record.record.status : undefined;
+  const forbidden = (error: unknown): boolean =>
+    error instanceof ApiClientError && [401, 403, 404].includes(error.status);
+
+  const items = comments.data?.data.items;
+  const named = target?.commentId
+    ? items?.find((comment) => comment.id === target.commentId)
+    : undefined;
+  const shown = named ? [named] : (items ?? []).slice(0, 3);
+
+  const openLabel =
+    typeName && label
+      ? t('inboxPage.pane.openNamed', { type: typeName, label })
+      : t(
+          `inboxPage.drawer.openTarget.${row.kind === 'mention' ? 'mention' : 'other'}`,
+        );
+
+  return (
+    <div
+      data-slot='mention-body'
+      className='grid min-w-0 grid-cols-1 content-start gap-4 p-5'
+    >
+      {row.href ? (
+        <Button
+          size='lg'
+          data-action='open-target'
+          className='w-full pointer-coarse:min-h-12 sm:w-fit'
+          nativeButton={false}
+          render={
+            <RecordLink to={row.href} row={row} origin={origin} onGo={onGo} />
+          }
+        >
+          {openLabel}
+          <ArrowUpRightIcon data-icon='inline-end' />
+        </Button>
+      ) : null}
+
+      <section aria-label={t('inboxPage.pane.comment')} className='grid gap-2'>
+        <h3 className='text-xs font-semibold tracking-wider text-muted-foreground uppercase'>
+          {t('inboxPage.pane.comment')}
+        </h3>
+        {comments.error && !items ? (
+          <p
+            role='status'
+            data-slot='mention-comment-missing'
+            className='flex items-center gap-2 rounded-lg border p-3 text-sm text-muted-foreground'
+          >
+            <AlertCircleIcon className='size-4 shrink-0' aria-hidden='true' />
+            {forbidden(comments.error)
+              ? t('inboxPage.pane.noAccess')
+              : t('inboxPage.pane.commentFailed')}
+          </p>
+        ) : !items ? (
+          <Skeleton className='h-24 w-full' />
+        ) : shown.length === 0 ? (
+          <p
+            role='status'
+            data-slot='mention-comment-missing'
+            className='rounded-lg border p-3 text-sm text-muted-foreground'
+          >
+            {t('inboxPage.pane.commentGone')}
+          </p>
+        ) : (
+          <>
+            {!named && target?.commentId ? (
+              <p
+                data-slot='mention-comment-missing'
+                className='text-sm text-muted-foreground'
+              >
+                {t('inboxPage.pane.commentGoneLatest')}
+              </p>
+            ) : null}
+            <ul className='grid gap-2'>
+              {shown.map((comment) => (
+                <CommentView
+                  key={comment.id}
+                  comment={comment}
+                  highlighted={comment === named}
+                />
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
+
+      <section
+        aria-label={t('inboxPage.pane.record')}
+        className='grid gap-2'
+        data-slot='mention-record'
+      >
+        <h3 className='text-xs font-semibold tracking-wider text-muted-foreground uppercase'>
+          {t('inboxPage.pane.record')}
+        </h3>
+        {bundle.error && !record ? (
+          <p className='text-sm text-muted-foreground'>
+            {forbidden(bundle.error)
+              ? t('inboxPage.pane.noAccess')
+              : t('inboxPage.pane.recordFailed')}
+          </p>
+        ) : !record ? (
+          <Skeleton className='h-16 w-full' />
+        ) : (
+          <dl className='grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[auto_1fr]'>
+            <dt className='text-muted-foreground'>
+              {t('inboxPage.pane.type')}
+            </dt>
+            <dd>{typeName}</dd>
+            {label ? (
+              <>
+                <dt className='text-muted-foreground'>
+                  {t('inboxPage.pane.code')}
+                </dt>
+                <dd className='font-medium'>{label}</dd>
+              </>
+            ) : null}
+            {name && name !== label ? (
+              <>
+                <dt className='text-muted-foreground'>
+                  {t('inboxPage.pane.name')}
+                </dt>
+                <dd className='wrap-anywhere'>{name}</dd>
+              </>
+            ) : null}
+            {isStatus(status) ? (
+              <>
+                <dt className='text-muted-foreground'>
+                  {t('inboxPage.pane.status')}
+                </dt>
+                <dd>
+                  <StatusBadge status={status} size='sm'>
+                    {t(`docs.statuses.${status}`)}
+                  </StatusBadge>
+                </dd>
+              </>
+            ) : null}
+            <dt className='text-muted-foreground'>
+              {t('inboxPage.drawer.received')}
+            </dt>
+            <dd>
+              <time dateTime={row.at}>
+                {new Date(row.at).toLocaleString(i18n.language)}
+              </time>
+            </dd>
+          </dl>
+        )}
+      </section>
+    </div>
+  );
+}

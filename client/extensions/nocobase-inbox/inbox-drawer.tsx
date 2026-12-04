@@ -11,7 +11,6 @@ import {
   Trash2Icon,
 } from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
-import { Link } from 'react-router';
 
 import { useOriginState } from '#lib/return-origin';
 
@@ -33,6 +32,8 @@ import { useRefreshWork } from '#components/assignment/model';
 import { useRefreshApprovals } from '../../pages/approval/inbox-model.js';
 import { ApprovalDrawerContent } from './approval-drawer.js';
 import { rowTime } from './row-format.js';
+import { RecordLink } from './inbox-link.js';
+import { MentionBody } from './mention-body.js';
 import { RowTile } from './inbox-row.js';
 import { useDocumentHref } from './use-document-href.js';
 import { excelTaskOf, type InboxRow } from './rows.js';
@@ -54,6 +55,11 @@ export interface InboxDrawerProps {
   readonly onDelete: (row: InboxRow) => void;
   /** Whether a decision on the next task exists to move to. */
   readonly canGoNext: boolean;
+  /**
+   * Set in the two-column layout, where this body fills the reading pane instead of a drawer: links to the record go
+   * through the page (so Back returns to this row), the title is a link and the step arrows are left out (J and K).
+   */
+  readonly onGo?: (row: InboxRow, to: string) => void;
 }
 
 /**
@@ -80,7 +86,7 @@ export function InboxDrawer({
   );
 }
 
-function DrawerBody({
+export function DrawerBody({
   row,
   hasPrevious,
   hasNext,
@@ -92,6 +98,7 @@ function DrawerBody({
   canGoNext,
   onRead,
   onDelete,
+  onGo,
 }: Omit<InboxDrawerProps, 'closeTo'>): ReactElement {
   const { t, i18n } = useTranslation();
   const drawer = useDrawerHeadControls();
@@ -102,6 +109,20 @@ function DrawerBody({
   const docHref = useDocumentHref();
   const docLink = row.doc ? docHref(row.doc.type, row.doc.id) : undefined;
   const origin = useOriginState(t('inboxPage.title'));
+  const pane = onGo !== undefined;
+  // A link to the record: in a drawer it carries the origin; in the pane the page makes the origin (the row stays
+  // selected), and a click with a modifier is left to the browser.
+  const recordLink = (to: string, className?: string, children?: ReactNode) => (
+    <RecordLink
+      to={to}
+      row={row}
+      origin={origin}
+      onGo={onGo}
+      className={className}
+    >
+      {children}
+    </RecordLink>
+  );
   // The document's own page is one clear button right under the head (owner 2026-12-04): the drawer is where the
   // decision is made, the page is where the document is read in full.
   const openDocument = docLink ? (
@@ -113,7 +134,7 @@ function DrawerBody({
         variant='outline'
         className='w-full pointer-coarse:min-h-11 sm:w-auto'
         nativeButton={false}
-        render={<Link to={docLink} state={origin} />}
+        render={recordLink(docLink)}
       >
         {t('inboxPage.row.openDocument')}
         <ArrowUpRightIcon data-icon='inline-end' />
@@ -132,7 +153,13 @@ function DrawerBody({
         </span>
         <div className='flex min-w-0 flex-1 flex-col'>
           <h2 className='truncate text-base leading-snug font-semibold'>
-            {row.title}
+            {pane && (row.href ?? docLink)
+              ? recordLink(
+                  (row.href ?? docLink)!,
+                  'rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring',
+                  row.title,
+                )
+              : row.title}
           </h2>
           <span className='truncate text-xs text-muted-foreground'>
             {subtitle ?? (
@@ -146,7 +173,7 @@ function DrawerBody({
           </span>
         </div>
         <div className='flex shrink-0 items-center gap-0.5'>
-          {position > 0 && total > 1 ? (
+          {!pane && position > 0 && total > 1 ? (
             <span
               data-testid='inbox-drawer-position'
               className='mr-1 hidden text-xs whitespace-nowrap text-muted-foreground tabular-nums sm:inline'
@@ -154,20 +181,24 @@ function DrawerBody({
               {t('inboxPage.drawer.position', { index: position, total })}
             </span>
           ) : null}
-          <HeadAction
-            label={t('inboxPage.drawer.previous')}
-            disabled={!hasPrevious}
-            onClick={() => onStep(-1)}
-          >
-            <ChevronUpIcon />
-          </HeadAction>
-          <HeadAction
-            label={t('inboxPage.drawer.next')}
-            disabled={!hasNext}
-            onClick={() => onStep(1)}
-          >
-            <ChevronDownIcon />
-          </HeadAction>
+          {pane ? null : (
+            <>
+              <HeadAction
+                label={t('inboxPage.drawer.previous')}
+                disabled={!hasPrevious}
+                onClick={() => onStep(-1)}
+              >
+                <ChevronUpIcon />
+              </HeadAction>
+              <HeadAction
+                label={t('inboxPage.drawer.next')}
+                disabled={!hasNext}
+                onClick={() => onStep(1)}
+              >
+                <ChevronDownIcon />
+              </HeadAction>
+            </>
+          )}
           {hasMessages ? (
             <>
               <HeadAction
@@ -225,7 +256,9 @@ function DrawerBody({
         />
       </div>
     );
-  else body = <MessageBody row={row} />;
+  else if (row.kind === 'mention' && row.href)
+    body = <MentionBody key={row.key} row={row} onGo={onGo} />;
+  else body = <MessageBody row={row} onGo={onGo} />;
   return (
     <div className='flex h-full min-h-0 flex-col'>
       {head(null)}
@@ -267,7 +300,13 @@ function HeadAction({
 }
 
 /** A plain notification: what it says, the way to what it is about, and the file card of an export. */
-function MessageBody({ row }: { readonly row: InboxRow }): ReactElement {
+function MessageBody({
+  row,
+  onGo,
+}: {
+  readonly row: InboxRow;
+  readonly onGo?: (row: InboxRow, to: string) => void;
+}): ReactElement {
   const { t, i18n } = useTranslation();
   const origin = useOriginState(t('inboxPage.title'));
   const item = row.item;
@@ -280,7 +319,9 @@ function MessageBody({ row }: { readonly row: InboxRow }): ReactElement {
           data-action='open-target'
           className='w-full pointer-coarse:min-h-12 sm:w-fit'
           nativeButton={false}
-          render={<Link to={row.href} state={origin} />}
+          render={
+            <RecordLink to={row.href} row={row} origin={origin} onGo={onGo} />
+          }
         >
           {t(
             `inboxPage.drawer.openTarget.${row.kind === 'mention' ? 'mention' : 'other'}`,

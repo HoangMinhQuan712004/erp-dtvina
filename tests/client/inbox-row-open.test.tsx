@@ -34,10 +34,11 @@ const message = (id: string, path: string | null): never =>
     ...(path ? { target: { type: 'route', path } } : {}),
   }) as never;
 
-function show(row: InboxRow) {
+function show(row: InboxRow, pane = false) {
   const handlers = {
     onOpen: vi.fn(),
     onFollow: vi.fn(),
+    onGo: vi.fn(),
     onCheck: vi.fn(),
     onApprove: vi.fn(),
     onChanged: vi.fn(),
@@ -48,6 +49,7 @@ function show(row: InboxRow) {
         row={row}
         selected={false}
         checked={false}
+        pane={pane}
         docHref={(type, id) => (type === 'customer' ? `/c/${id}` : undefined)}
         {...handlers}
       />
@@ -72,8 +74,14 @@ it('makes a notice with a page of its own a real link that marks it read when fo
   expect(link).toHaveAttribute('href', '/records/customer/c1?comment=k1');
   expect(row!.kind).toBe('mention');
   fireEvent.click(link);
-  expect(handlers.onFollow).toHaveBeenCalledWith(row);
+  expect(handlers.onGo).toHaveBeenCalledWith(
+    row,
+    '/records/customer/c1?comment=k1',
+  );
   expect(handlers.onOpen).not.toHaveBeenCalled();
+  // Ctrl/Cmd-click is left to the browser (a new tab); the row still counts as read.
+  fireEvent.click(link, { ctrlKey: true });
+  expect(handlers.onFollow).toHaveBeenCalledWith(row);
   // The desktop action column offers "Mở" to the same page, and an arrow that reads the message in the drawer.
   expect(document.querySelector('[data-action=open]')).toHaveAttribute(
     'href',
@@ -125,7 +133,7 @@ it('gives a document row its document as a real link and keeps the drawer for th
   const link = await screen.findByRole('link', { name: /KH0001/u });
   expect(link).toHaveAttribute('href', '/c/r1');
   fireEvent.click(link);
-  expect(handlers.onFollow).toHaveBeenCalledWith(row);
+  expect(handlers.onGo).toHaveBeenCalledWith(row, '/c/r1');
   fireEvent.click(screen.getAllByRole('button', { name: /KH0001/u })[0]!);
   expect(handlers.onOpen).toHaveBeenCalledWith(row);
 });
@@ -153,4 +161,29 @@ it('gives a row with no page no peek button: the row itself opens the message', 
   show(row!);
   await screen.findByText(/Title m3/u);
   expect(document.querySelector('[data-slot=peek-phone]')).toBeNull();
+});
+
+it('two-column layout: a click on a row with a page selects it into the pane, "Mở" goes to the record, no peek arrow', async () => {
+  const [row] = buildRows({
+    ...empty,
+    items: [message('m4', '/records/customer/c1?comment=k1')],
+  });
+  const handlers = show(row!, true);
+  fireEvent.click(await screen.findByRole('link', { name: /Title m4/u }));
+  expect(handlers.onOpen).toHaveBeenCalledWith(row);
+  expect(handlers.onGo).not.toHaveBeenCalled();
+  expect(document.querySelector('[data-action=peek]')).toBeNull();
+  const open = document.querySelector('[data-action=open]')!;
+  expect(open).toHaveAttribute('href', '/records/customer/c1?comment=k1');
+  fireEvent.click(open);
+  expect(handlers.onGo).toHaveBeenCalledWith(
+    row,
+    '/records/customer/c1?comment=k1',
+  );
+  // Ctrl-click on the row opens a new tab and counts as read: the browser, not the pane, handles it.
+  fireEvent.click(screen.getByRole('link', { name: /Title m4/u }), {
+    ctrlKey: true,
+  });
+  expect(handlers.onFollow).toHaveBeenCalledWith(row);
+  expect(handlers.onOpen).toHaveBeenCalledTimes(1);
 });

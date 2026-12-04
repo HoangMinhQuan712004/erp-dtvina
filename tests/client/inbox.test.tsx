@@ -8,7 +8,7 @@ import {
   renderWithApp,
   type ApiCall,
 } from '@nocobase/app-testing/client';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 
 import packageMetadata from '../../package.json' with { type: 'json' };
@@ -34,6 +34,15 @@ const messages = [
     readAt: '2026-10-01T09:00:00.000Z',
     createdAt: '2026-10-01T07:00:00.000Z',
   },
+  {
+    id: 'm3',
+    deliveryId: 'd3',
+    notificationId: 'n3',
+    title: 'Mai mentioned you',
+    body: 'Mai mentioned you in KH00002.',
+    createdAt: '2026-10-01T06:00:00.000Z',
+    target: { type: 'route', path: '/records/customer/c9?comment=k1' },
+  },
 ];
 
 const calls: ApiCall[] = [];
@@ -47,6 +56,40 @@ const api = vi.fn((call: ApiCall) => {
   if (path === 'notificationInApp/messages/m1/markRead') {
     return { data: { ...messages[0], readAt: '2026-10-01T10:00:00.000Z' } };
   }
+  if (path.startsWith('documents/customer/records/c9/comments'))
+    return {
+      data: {
+        items: [
+          {
+            id: 'k1',
+            author: { id: 'u2', name: 'Mai' },
+            body: 'Please check the credit limit @Linh',
+            mentions: [{ id: 'user-1', name: 'Linh' }],
+            createdAt: '2026-10-01T06:00:00.000Z',
+            updatedAt: '2026-10-01T06:00:00.000Z',
+            mine: false,
+          },
+        ],
+        nextCursor: null,
+      },
+    };
+  if (path.startsWith('documents/customer/records/c9/page'))
+    return {
+      data: {
+        record: {
+          id: 'c9',
+          code: 'KH00002',
+          name: 'Acme Trading',
+          status: 'active',
+        },
+        type: {
+          key: 'customer',
+          kind: 'catalog',
+          title: 'catalogs.customer.title',
+          tone: 'teal',
+        },
+      },
+    };
   if (path.startsWith('approvals/tasks/count')) return { data: { pending: 0 } };
   if (path.startsWith('approvals/tasks')) return { data: [], meta: {} };
   if (path.startsWith('work/count')) return { data: { mine: 0, queue: 0 } };
@@ -124,4 +167,71 @@ it('typing in the search box narrows the list after the pause', async () => {
     { timeout: 3000 },
   );
   expect(screen.getByText('Weekly report is ready')).toBeInTheDocument();
+});
+
+/** Laptop and wider: the list and a reading pane side by side (inbox.md rule 19), the drawer left for narrower screens. */
+function wideScreen(): void {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query.includes('min-width: 1024px'),
+    media: query,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+}
+
+it('on a wide screen shows a summary in the pane until a row is picked, then its content with no drawer', async () => {
+  wideScreen();
+  try {
+    await renderInbox();
+    const summary = await screen.findByTestId('inbox-pane-summary');
+    expect(summary).toHaveTextContent('Pick a message to read');
+    await waitFor(() =>
+      expect(screen.getByTestId('inbox-pane-unread')).toHaveTextContent('1'),
+    );
+    fireEvent.click(await screen.findByText('Weekly report is ready'));
+    const pane = await screen.findByTestId('inbox-pane');
+    expect(
+      await within(pane).findByText('The sales report for week 40 is ready.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId('inbox-pane-summary')).toBeNull();
+    // No overlay: the list stays reachable.
+    expect(
+      document.querySelector('[data-slot="route-overlay-content"]'),
+    ).toBeNull();
+    // The row is the selected one.
+    expect(
+      document.querySelector('[data-inbox-row][data-selected="true"]'),
+    ).toHaveTextContent('Weekly report is ready');
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it('on a wide screen a mention shows the comment, the record summary and a button to open it', async () => {
+  wideScreen();
+  try {
+    await renderInbox();
+    fireEvent.click(await screen.findByText('Mai mentioned you'));
+    const pane = await screen.findByTestId('inbox-pane');
+    await waitFor(() =>
+      expect(pane).toHaveTextContent('Please check the credit limit'),
+    );
+    expect(pane).toHaveTextContent('Mai');
+    await waitFor(() => expect(pane).toHaveTextContent('Acme Trading'));
+    expect(pane.querySelector('[data-action="open-target"]')).toHaveTextContent(
+      'Open Customers KH00002',
+    );
+    expect(pane.querySelector('[data-action="open-target"]')).toHaveAttribute(
+      'href',
+      '/records/customer/c9?comment=k1',
+    );
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it('below 1024 px there is no pane: a row opens the drawer as before', async () => {
+  await renderInbox();
+  await screen.findByText('Weekly report is ready');
+  expect(screen.queryByTestId('inbox-pane')).toBeNull();
 });

@@ -166,6 +166,27 @@ export const inboxPage = {
     description: 'Check your connection and try again.',
     retry: 'Retry',
   },
+  pane: {
+    label: 'Reading pane',
+    openNamed: 'Open {{type}} {{label}}',
+    comment: 'Comment',
+    record: 'Record',
+    noAccess: 'You no longer have access to this record.',
+    commentFailed:
+      'The comment could not be loaded. You can still open the record.',
+    commentGone: 'This comment was deleted.',
+    commentGoneLatest:
+      'The comment that mentioned you was not found (deleted or too old). These are the latest comments.',
+    recordFailed: 'The record summary could not be loaded.',
+    type: 'Type',
+    code: 'Code',
+    name: 'Name',
+    status: 'Status',
+    emptyTitle: 'Pick a message to read',
+    emptyHint: 'Its content shows right here, with nothing more to open.',
+    todo: 'Waiting on you',
+    unread: 'Unread',
+  },
   keys: {
     move: 'Move',
     open: 'Open',

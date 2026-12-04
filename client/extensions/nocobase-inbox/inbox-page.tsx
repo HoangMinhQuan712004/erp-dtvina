@@ -74,6 +74,7 @@ import { APPROVAL_QUERY } from '../../pages/approval/inbox-model.js';
 import { useDeferredApprovals } from './deferred-context.js';
 import { DeferredApprovalsProvider } from './deferred-decisions.js';
 import { InboxDrawer } from './inbox-drawer.js';
+import { InboxPane } from './inbox-pane.js';
 import { InboxRowView } from './inbox-row.js';
 import { kindIdentity } from './kind-identity.js';
 import {
@@ -148,6 +149,15 @@ function remember(value: Remembered): void {
   }
 }
 
+/** Enter on the page itself or on a row's own main control (not on a button of the pane or the header). */
+function onRowOrPage(target: EventTarget | null): boolean {
+  return (
+    !(target instanceof HTMLElement) ||
+    target === document.body ||
+    target.closest('[data-slot="row-link"], [data-slot="row-select"]') !== null
+  );
+}
+
 function isTyping(target: EventTarget | null): boolean {
   return (
     target instanceof HTMLElement &&
@@ -163,6 +173,36 @@ export function InboxPage(props: InboxPageProps): ReactElement {
       <InboxContent {...props} failed={failed} />
     </DeferredApprovalsProvider>
   );
+}
+
+/**
+ * A laptop and wider (inbox.md rule 19): the list and the reading pane stand side by side. 1024 px is where the app's
+ * own `lg` breakpoint puts the shell's sidebar beside the content; below it a tablet (portrait, 768 to 1023) is too
+ * narrow for a list and a reading pane of a useful width, so it keeps the drawer.
+ */
+const WIDE_QUERY = '(min-width: 1024px)';
+function subscribeWide(notify: () => void): () => void {
+  const list = window.matchMedia?.(WIDE_QUERY);
+  list?.addEventListener('change', notify);
+  return () => list?.removeEventListener('change', notify);
+}
+function useWide(): boolean {
+  return useSyncExternalStore(
+    subscribeWide,
+    () => window.matchMedia?.(WIDE_QUERY).matches ?? false,
+    () => false,
+  );
+}
+
+/** A function with a fixed identity that always runs the latest one: the memoised rows are handed these. */
+function useStable<A extends unknown[], R>(
+  fn: (...args: A) => R,
+): (...args: A) => R {
+  const ref = useRef(fn);
+  useEffect(() => {
+    ref.current = fn;
+  });
+  return useCallback((...args: A) => ref.current(...args), []);
 }
 
 const PHONE_QUERY = '(max-width: 767px)';
@@ -194,6 +234,7 @@ function InboxContent({
   const deferred = useDeferredApprovals();
   const counts = useInboxCounts();
   const phone = usePhone();
+  const wide = useWide();
   useInboxRefresh();
 
   // The tab and chip: the address, else what the person used last, else To do when something waits.
@@ -395,31 +436,46 @@ function InboxContent({
     [actions],
   );
 
-  const open = useCallback(
-    (row: InboxRow, replace = false) => {
-      setCursor(row.key);
-      if (row.unread) act(row, 'read');
-      setParams(selectionParams(paramsRef.current, row.selection), { replace });
-    },
-    [act, setParams],
-  );
+  // The two-column layout never pushes history for a selection (inbox.md rule 19): J and K and a click would otherwise
+  // fill the history and Back would need as many presses. The drawer's layouts push one entry, so Back closes it.
+  const open = useStable((row: InboxRow, replace: boolean = false) => {
+    setCursor(row.key);
+    if (row.unread) act(row, 'read');
+    setParams(selectionParams(paramsRef.current, row.selection), {
+      replace: replace || wide,
+    });
+  });
 
-  /** A row's link was followed: it counts as read, the cursor stays on it, and the scroll place is kept for Back. */
-  const follow = useCallback(
-    (row: InboxRow) => {
-      setCursor(row.key);
-      if (row.unread) act(row, 'read');
-      try {
-        sessionStorage.setItem(
-          `${SCROLL_KEY}${location.key}`,
-          String(scrollerRef.current?.scrollTop ?? 0),
-        );
-      } catch {
-        // The place is a convenience: Back still returns to the same tab and filters.
-      }
-    },
-    [act, location.key],
-  );
+  /** A row's link opened in a new tab: it counts as read and the scroll place is kept. */
+  const follow = useStable((row: InboxRow) => {
+    setCursor(row.key);
+    if (row.unread) act(row, 'read');
+    try {
+      sessionStorage.setItem(
+        `${SCROLL_KEY}${location.key}`,
+        String(scrollerRef.current?.scrollTop ?? 0),
+      );
+    } catch {
+      // The place is a convenience: Back still returns to the same tab and filters.
+    }
+  });
+
+  /**
+   * Goes to a row's record. The row is first made the selected one (replacing the entry, no new history), so the
+   * record's ×, Esc and Back return to the Inbox with this row open in the pane; the origin is read from the address
+   * as it then stands.
+   */
+  const go = useStable((row: InboxRow, to: string) => {
+    follow(row);
+    const next = selectionParams(paramsRef.current, row.selection).toString();
+    const here = {
+      pathname: location.pathname,
+      search: wide && next ? `?${next}` : location.search,
+      hash: location.hash,
+    };
+    if (wide) void navigate(here.pathname + here.search, { replace: true });
+    void navigate(to, { state: originState(here, t('inboxPage.title')) });
+  });
 
   // Back from a followed link: the same history entry comes back with its tab and filters in the address; the list
   // scrolls to where it was once its rows are drawn.
@@ -440,20 +496,18 @@ function InboxContent({
     }
   }, [visible.length, location.key]);
 
-  /** Enter: a row with a page of its own goes there, any other opens the drawer (Shift+Enter always opens it). */
-  const activate = useCallback(
-    (row: InboxRow, peek: boolean) => {
-      if (row.href && !peek) {
-        follow(row);
-        void navigate(row.href, {
-          state: originState(location, t('inboxPage.title')),
-        });
-      } else open(row);
-    },
-    [follow, navigate, open, location, t],
-  );
-
   const docHref = useDocumentHref();
+
+  /**
+   * Enter: the row's record opens (a notice's page, a document's page); a row with none opens the drawer, or in the
+   * two-column layout shows in the pane. Shift+Enter reads the message in the drawer (the narrow layouts only).
+   */
+  const activate = useStable((row: InboxRow, peek: boolean) => {
+    const target =
+      row.href ?? (row.doc ? docHref(row.doc.type, row.doc.id) : undefined);
+    if (target && !peek) go(row, target);
+    else open(row);
+  });
 
   function closeDrawerTo(): string {
     const next = selectionParams(params, null).toString();
@@ -476,19 +530,16 @@ function InboxContent({
     row.task?.kind !== 'consult';
 
   const defer = deferred.defer;
-  const approveRows = useCallback(
-    (list: readonly InboxRow[]): void => {
-      defer(
-        list.map((row) => ({
-          taskId: row.task!.taskId,
-          title: row.title,
-          comment: '',
-        })),
-      );
-      setChecked(new Set());
-    },
-    [defer],
-  );
+  const approveRows = useStable((list: readonly InboxRow[]): void => {
+    defer(
+      list.map((row) => ({
+        taskId: row.task!.taskId,
+        title: row.title,
+        comment: '',
+      })),
+    );
+    setChecked(new Set());
+  });
   // Stable for the rows (`InboxRowView` is memoised): a new function per render would redraw every row on each click.
   const onCheck = useCallback((target: InboxRow, value: boolean): void => {
     setChecked((current) => {
@@ -573,9 +624,9 @@ function InboxContent({
   }, [hasMore, moreToDraw, loadingMore, fetchMore, drawn.length]);
 
   // Keys: j / k move, Enter opens, x picks, u toggles read, e approves, / searches, Backspace deletes.
-  const keys = useRef({ visible, cursor, selectedKey, checked });
+  const keys = useRef({ visible, cursor, selectedKey, checked, wide });
   useEffect(() => {
-    keys.current = { visible, cursor, selectedKey, checked };
+    keys.current = { visible, cursor, selectedKey, checked, wide };
   });
   const handlers = useRef({
     open,
@@ -619,14 +670,19 @@ function InboxContent({
         if (!target) return;
         event.preventDefault();
         setCursor(target.key);
-        if (state.selectedKey) handlers.current.open(target, true);
+        if (state.selectedKey || state.wide)
+          handlers.current.open(target, true);
         // The row's block may not be drawn yet in a long list: wait a frame for it.
         requestAnimationFrame(() =>
           document
             .querySelector(`[data-inbox-row="${CSS.escape(target.key)}"]`)
             ?.scrollIntoView?.({ block: 'nearest' }),
         );
-      } else if (key === 'enter' && current && !state.selectedKey) {
+      } else if (
+        key === 'enter' &&
+        current &&
+        (state.wide ? onRowOrPage(event.target) : !state.selectedKey)
+      ) {
         event.preventDefault();
         handlers.current.activate(current, event.shiftKey);
       } else if (key === 'x' && current) {
@@ -711,10 +767,16 @@ function InboxContent({
             aria-label={t('inboxPage.loading')}
           />
         ) : null}
-        <div className='ml-auto flex min-w-0 items-center gap-2 max-md:contents'>
+        <div
+          className={cn(
+            'ml-auto flex min-w-0 items-center gap-2 max-md:contents',
+            wide && 'w-full',
+          )}
+        >
           <SearchBox
             key={searchReset}
             initial={settled}
+            narrow={wide}
             settled={settled}
             inputRef={searchRef}
             onSettled={setSettled}
@@ -859,7 +921,12 @@ function InboxContent({
                 })}
               </TabsList>
             </Tabs>
-            <span className='ml-auto hidden text-[0.8125rem] whitespace-nowrap text-muted-foreground md:inline'>
+            <span
+              className={cn(
+                'ml-auto hidden text-[0.8125rem] whitespace-nowrap text-muted-foreground md:inline',
+                wide && 'md:hidden',
+              )}
+            >
               {t('inboxPage.sort')}
             </span>
           </div>
@@ -906,251 +973,306 @@ function InboxContent({
 
   return (
     <div className='flex h-full min-h-0 flex-col'>
-      {phone ? null : topBlock}
-
-      <div className='relative flex min-h-0 flex-1 flex-col border-t'>
-        {arrived > 0 ? (
-          <Button
-            data-testid='inbox-new-banner'
-            className='absolute top-3 left-1/2 z-10 -translate-x-1/2 rounded-full shadow-md pointer-coarse:min-h-11'
-            onClick={() => {
-              scrollerRef.current?.scrollTo({ top: 0 });
-              setArrived(0);
-            }}
-          >
-            <ArrowUpIcon data-icon='inline-start' />
-            {t('inboxPage.newMessages', { count: arrived })}
-          </Button>
-        ) : null}
+      <div className='flex min-h-0 flex-1'>
         <div
-          ref={scrollerRef}
-          className='min-h-0 flex-1 overflow-y-auto scroll-pt-2 max-md:scroll-pt-14'
-          onScroll={(event) => {
-            if (arrived > 0 && event.currentTarget.scrollTop <= 80)
-              setArrived(0);
-          }}
-        >
-          {phone ? topBlock : null}
-          {data.failed ? (
-            <div className='p-4 md:px-6'>
-              <Alert variant='destructive' data-with-action=''>
-                <AlertCircleIcon />
-                <AlertTitle>{t('inboxPage.error.title')}</AlertTitle>
-                <AlertDescription>
-                  {t('inboxPage.error.description')}
-                </AlertDescription>
-                <AlertAction>
-                  <Button variant='outline' size='sm' onClick={data.retry}>
-                    {t('inboxPage.error.retry')}
-                  </Button>
-                </AlertAction>
-              </Alert>
-            </div>
-          ) : !data.loaded ? (
-            <div
-              role='status'
-              aria-label={t('inboxPage.loading')}
-              className='divide-y'
-            >
-              {Array.from({ length: 6 }, (_, index) => (
-                <div
-                  key={index}
-                  className='flex items-center gap-3 px-4 py-3 md:px-6'
-                >
-                  <Skeleton className='size-11 rounded-lg' />
-                  <div className='grid flex-1 gap-2'>
-                    <Skeleton className='h-4 w-2/3' />
-                    <Skeleton className='h-3 w-1/2' />
-                  </div>
-                  <Skeleton className='hidden h-8 w-20 md:block' />
-                </div>
-              ))}
-            </div>
-          ) : visible.length === 0 && hasMore && !searching ? (
-            // A chip or tab shows nothing of what is loaded yet while older messages are still unloaded: keep loading
-            // them (effect above) instead of claiming the filter is empty (owner 2026-12-04: "Nhắc đến" showed none).
-            <div
-              role='status'
-              aria-label={t('inboxPage.loading')}
-              className='divide-y'
-            >
-              {Array.from({ length: 3 }, (_, index) => (
-                <div
-                  key={index}
-                  className='flex items-center gap-3 px-4 py-3 md:px-6'
-                >
-                  <Skeleton className='size-11 rounded-lg' />
-                  <div className='grid flex-1 gap-2'>
-                    <Skeleton className='h-4 w-2/3' />
-                    <Skeleton className='h-3 w-1/2' />
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : visible.length === 0 ? (
-            <div className='grid place-items-center px-4 py-10'>
-              {searching && data.searching ? (
-                <p role='status' className='text-sm text-muted-foreground'>
-                  {t('inboxPage.search.searching')}
-                </p>
-              ) : searching || kind || overdue ? (
-                <EmptyState
-                  variant='filtered'
-                  icon={InboxIcon}
-                  tone={tone}
-                  title={
-                    searching
-                      ? t('inboxPage.empty.noMatch', { query: settled.trim() })
-                      : t('inboxPage.empty.noMatchFilter')
-                  }
-                  description={t('inboxPage.empty.noMatchDescription')}
-                  onClearFilters={() => {
-                    setSettled('');
-                    setSearchReset((value) => value + 1);
-                    setFilter({ kind: null, overdue: false, q: '' });
-                  }}
-                />
-              ) : (
-                <EmptyState
-                  icon={InboxIcon}
-                  tone={tone}
-                  title={t(`inboxPage.empty.${tab}.title`)}
-                  description={t(`inboxPage.empty.${tab}.description`)}
-                  action={
-                    tab === 'todo' || tab === 'unread' ? (
-                      <Button
-                        variant='outline'
-                        onClick={() => setFilter({ tab: 'all' })}
-                      >
-                        {t('inboxPage.empty.seeAll')}
-                      </Button>
-                    ) : undefined
-                  }
-                />
-              )}
-            </div>
-          ) : (
-            <div data-picking={checked.size > 0} className='group/list'>
-              {groups.map((group, groupIndex) => {
-                const slices: InboxRow[][] = [];
-                for (let at = 0; at < group.rows.length; at += BLOCK_ROWS)
-                  slices.push(group.rows.slice(at, at + BLOCK_ROWS));
-                // A day's header scrolls with its rows and never sticks (owner 2026-12-04, iPhone shot: a pinned header
-                // hid the only row of its day, and two headers stacked).
-                return (
-                  <section key={group.id} data-day-group={group.id}>
-                    {slices.map((slice, sliceIndex) => {
-                      const content = (
-                        <>
-                          {sliceIndex === 0 ? (
-                            <div className='flex items-center gap-2 px-4 pt-3.5 pb-1.5 text-xs md:px-6'>
-                              <h2 className='flex items-center gap-2 font-semibold tracking-wider text-muted-foreground uppercase'>
-                                <CalendarIcon
-                                  className='size-3.5'
-                                  aria-hidden='true'
-                                />
-                                {group.kind === 'earlier'
-                                  ? new Date(group.day).toLocaleDateString(
-                                      language,
-                                      {
-                                        weekday: 'long',
-                                        day: 'numeric',
-                                        month: 'numeric',
-                                        year: 'numeric',
-                                      },
-                                    )
-                                  : t(`inboxPage.days.${group.kind}`)}
-                                <span className='font-normal tracking-normal normal-case'>
-                                  {t('inboxPage.days.count', {
-                                    count: group.rows.length,
-                                  })}
-                                </span>
-                              </h2>
-                              <span
-                                aria-hidden='true'
-                                className='h-px flex-1 bg-border'
-                              />
-                              {group.rows.some((row) => row.unread) ? (
-                                <Button
-                                  variant='ghost'
-                                  size='sm'
-                                  className='bg-muted font-medium pointer-coarse:min-h-11'
-                                  data-action='read-group'
-                                  onClick={() => {
-                                    for (const row of group.rows)
-                                      if (row.unread) act(row, 'read');
-                                  }}
-                                >
-                                  {t('inboxPage.readGroup')}
-                                </Button>
-                              ) : null}
-                            </div>
-                          ) : null}
-                          <ul className='divide-y'>
-                            {slice.map((row) => (
-                              <InboxRowView
-                                key={row.key}
-                                row={row}
-                                selected={row.key === (selectedKey ?? cursor)}
-                                checked={checked.has(row.key)}
-                                onOpen={open}
-                                onFollow={follow}
-                                docHref={docHref}
-                                onCheck={onCheck}
-                                onApprove={onApproveRow}
-                                onChanged={onWorkChanged}
-                              />
-                            ))}
-                          </ul>
-                        </>
-                      );
-                      if (!windowed)
-                        return <Fragment key={sliceIndex}>{content}</Fragment>;
-                      const heldKey = selectedKey ?? cursor;
-                      return (
-                        <WindowedBlock
-                          key={sliceIndex}
-                          root={scrollerRef}
-                          estimate={
-                            slice.length * ROW_ESTIMATE +
-                            (sliceIndex === 0 ? 44 : 0)
-                          }
-                          eager={groupIndex === 0 && sliceIndex < 3}
-                          force={
-                            heldKey !== null &&
-                            slice.some((row) => row.key === heldKey)
-                          }
-                        >
-                          {content}
-                        </WindowedBlock>
-                      );
-                    })}
-                  </section>
-                );
-              })}
-              <div ref={sentinel} aria-hidden='true' className='h-px' />
-              {data.hasMore ? (
-                <div className='flex justify-center p-3'>
-                  <Button
-                    variant='ghost'
-                    size='sm'
-                    disabled={data.loadingMore}
-                    onClick={data.fetchMore}
-                  >
-                    {data.loadingMore ? (
-                      <Spinner data-icon='inline-start' />
-                    ) : null}
-                    {t('inboxPage.loadMore')}
-                  </Button>
-                </div>
-              ) : (
-                <p className='px-4 py-3 text-center text-xs text-muted-foreground'>
-                  {t('inboxPage.end')}
-                </p>
-              )}
-            </div>
+          data-testid='inbox-list-column'
+          className={cn(
+            'flex min-h-0 min-w-0 flex-col',
+            wide ? 'w-[clamp(22rem,40%,34rem)] shrink-0 border-r' : 'flex-1',
           )}
+        >
+          {phone ? null : topBlock}
+
+          <div className='relative flex min-h-0 flex-1 flex-col border-t'>
+            {arrived > 0 ? (
+              <Button
+                data-testid='inbox-new-banner'
+                className='absolute top-3 left-1/2 z-10 -translate-x-1/2 rounded-full shadow-md pointer-coarse:min-h-11'
+                onClick={() => {
+                  scrollerRef.current?.scrollTo({ top: 0 });
+                  setArrived(0);
+                }}
+              >
+                <ArrowUpIcon data-icon='inline-start' />
+                {t('inboxPage.newMessages', { count: arrived })}
+              </Button>
+            ) : null}
+            <div
+              ref={scrollerRef}
+              className='min-h-0 flex-1 overflow-y-auto scroll-pt-2 max-md:scroll-pt-14'
+              onScroll={(event) => {
+                if (arrived > 0 && event.currentTarget.scrollTop <= 80)
+                  setArrived(0);
+              }}
+            >
+              {phone ? topBlock : null}
+              {data.failed ? (
+                <div className='p-4 md:px-6'>
+                  <Alert variant='destructive' data-with-action=''>
+                    <AlertCircleIcon />
+                    <AlertTitle>{t('inboxPage.error.title')}</AlertTitle>
+                    <AlertDescription>
+                      {t('inboxPage.error.description')}
+                    </AlertDescription>
+                    <AlertAction>
+                      <Button variant='outline' size='sm' onClick={data.retry}>
+                        {t('inboxPage.error.retry')}
+                      </Button>
+                    </AlertAction>
+                  </Alert>
+                </div>
+              ) : !data.loaded ? (
+                <div
+                  role='status'
+                  aria-label={t('inboxPage.loading')}
+                  className='divide-y'
+                >
+                  {Array.from({ length: 6 }, (_, index) => (
+                    <div
+                      key={index}
+                      className='flex items-center gap-3 px-4 py-3 md:px-6'
+                    >
+                      <Skeleton className='size-11 rounded-lg' />
+                      <div className='grid flex-1 gap-2'>
+                        <Skeleton className='h-4 w-2/3' />
+                        <Skeleton className='h-3 w-1/2' />
+                      </div>
+                      <Skeleton className='hidden h-8 w-20 md:block' />
+                    </div>
+                  ))}
+                </div>
+              ) : visible.length === 0 && hasMore && !searching ? (
+                // A chip or tab shows nothing of what is loaded yet while older messages are still unloaded: keep loading
+                // them (effect above) instead of claiming the filter is empty (owner 2026-12-04: "Nhắc đến" showed none).
+                <div
+                  role='status'
+                  aria-label={t('inboxPage.loading')}
+                  className='divide-y'
+                >
+                  {Array.from({ length: 3 }, (_, index) => (
+                    <div
+                      key={index}
+                      className='flex items-center gap-3 px-4 py-3 md:px-6'
+                    >
+                      <Skeleton className='size-11 rounded-lg' />
+                      <div className='grid flex-1 gap-2'>
+                        <Skeleton className='h-4 w-2/3' />
+                        <Skeleton className='h-3 w-1/2' />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : visible.length === 0 ? (
+                <div className='grid place-items-center px-4 py-10'>
+                  {searching && data.searching ? (
+                    <p role='status' className='text-sm text-muted-foreground'>
+                      {t('inboxPage.search.searching')}
+                    </p>
+                  ) : searching || kind || overdue ? (
+                    <EmptyState
+                      variant='filtered'
+                      icon={InboxIcon}
+                      tone={tone}
+                      title={
+                        searching
+                          ? t('inboxPage.empty.noMatch', {
+                              query: settled.trim(),
+                            })
+                          : t('inboxPage.empty.noMatchFilter')
+                      }
+                      description={t('inboxPage.empty.noMatchDescription')}
+                      onClearFilters={() => {
+                        setSettled('');
+                        setSearchReset((value) => value + 1);
+                        setFilter({ kind: null, overdue: false, q: '' });
+                      }}
+                    />
+                  ) : (
+                    <EmptyState
+                      icon={InboxIcon}
+                      tone={tone}
+                      title={t(`inboxPage.empty.${tab}.title`)}
+                      description={t(`inboxPage.empty.${tab}.description`)}
+                      action={
+                        tab === 'todo' || tab === 'unread' ? (
+                          <Button
+                            variant='outline'
+                            onClick={() => setFilter({ tab: 'all' })}
+                          >
+                            {t('inboxPage.empty.seeAll')}
+                          </Button>
+                        ) : undefined
+                      }
+                    />
+                  )}
+                </div>
+              ) : (
+                <div data-picking={checked.size > 0} className='group/list'>
+                  {groups.map((group, groupIndex) => {
+                    const slices: InboxRow[][] = [];
+                    for (let at = 0; at < group.rows.length; at += BLOCK_ROWS)
+                      slices.push(group.rows.slice(at, at + BLOCK_ROWS));
+                    // A day's header scrolls with its rows and never sticks (owner 2026-12-04, iPhone shot: a pinned header
+                    // hid the only row of its day, and two headers stacked).
+                    return (
+                      <section key={group.id} data-day-group={group.id}>
+                        {slices.map((slice, sliceIndex) => {
+                          const content = (
+                            <>
+                              {sliceIndex === 0 ? (
+                                <div className='flex items-center gap-2 px-4 pt-3.5 pb-1.5 text-xs md:px-6'>
+                                  <h2 className='flex items-center gap-2 font-semibold tracking-wider text-muted-foreground uppercase'>
+                                    <CalendarIcon
+                                      className='size-3.5'
+                                      aria-hidden='true'
+                                    />
+                                    {group.kind === 'earlier'
+                                      ? new Date(group.day).toLocaleDateString(
+                                          language,
+                                          {
+                                            weekday: 'long',
+                                            day: 'numeric',
+                                            month: 'numeric',
+                                            year: 'numeric',
+                                          },
+                                        )
+                                      : t(`inboxPage.days.${group.kind}`)}
+                                    <span className='font-normal tracking-normal normal-case'>
+                                      {t('inboxPage.days.count', {
+                                        count: group.rows.length,
+                                      })}
+                                    </span>
+                                  </h2>
+                                  <span
+                                    aria-hidden='true'
+                                    className='h-px flex-1 bg-border'
+                                  />
+                                  {group.rows.some((row) => row.unread) ? (
+                                    <Button
+                                      variant='ghost'
+                                      size='sm'
+                                      className='bg-muted font-medium pointer-coarse:min-h-11'
+                                      data-action='read-group'
+                                      onClick={() => {
+                                        for (const row of group.rows)
+                                          if (row.unread) act(row, 'read');
+                                      }}
+                                    >
+                                      {t('inboxPage.readGroup')}
+                                    </Button>
+                                  ) : null}
+                                </div>
+                              ) : null}
+                              <ul className='divide-y'>
+                                {slice.map((row) => (
+                                  <InboxRowView
+                                    key={row.key}
+                                    row={row}
+                                    selected={
+                                      row.key === (selectedKey ?? cursor)
+                                    }
+                                    checked={checked.has(row.key)}
+                                    onOpen={open}
+                                    onFollow={follow}
+                                    onGo={go}
+                                    pane={wide}
+                                    docHref={docHref}
+                                    onCheck={onCheck}
+                                    onApprove={onApproveRow}
+                                    onChanged={onWorkChanged}
+                                  />
+                                ))}
+                              </ul>
+                            </>
+                          );
+                          if (!windowed)
+                            return (
+                              <Fragment key={sliceIndex}>{content}</Fragment>
+                            );
+                          const heldKey = selectedKey ?? cursor;
+                          return (
+                            <WindowedBlock
+                              key={sliceIndex}
+                              root={scrollerRef}
+                              estimate={
+                                slice.length * ROW_ESTIMATE +
+                                (sliceIndex === 0 ? 44 : 0)
+                              }
+                              eager={groupIndex === 0 && sliceIndex < 3}
+                              force={
+                                heldKey !== null &&
+                                slice.some((row) => row.key === heldKey)
+                              }
+                            >
+                              {content}
+                            </WindowedBlock>
+                          );
+                        })}
+                      </section>
+                    );
+                  })}
+                  <div ref={sentinel} aria-hidden='true' className='h-px' />
+                  {data.hasMore ? (
+                    <div className='flex justify-center p-3'>
+                      <Button
+                        variant='ghost'
+                        size='sm'
+                        disabled={data.loadingMore}
+                        onClick={data.fetchMore}
+                      >
+                        {data.loadingMore ? (
+                          <Spinner data-icon='inline-start' />
+                        ) : null}
+                        {t('inboxPage.loadMore')}
+                      </Button>
+                    </div>
+                  ) : (
+                    <p className='px-4 py-3 text-center text-xs text-muted-foreground'>
+                      {t('inboxPage.end')}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
         </div>
+        {wide ? (
+          <section
+            data-testid='inbox-pane'
+            aria-label={t('inboxPage.pane.label')}
+            className='flex min-h-0 min-w-0 flex-1 flex-col bg-background'
+          >
+            <InboxPane
+              row={selectedRow}
+              hasPrevious={position > 0}
+              hasNext={position !== -1 && position < visible.length - 1}
+              position={position + 1}
+              total={visible.length}
+              onStep={(by) => step(by)}
+              approved={
+                selectedRow?.task
+                  ? deferred.waiting.has(selectedRow.task.taskId)
+                  : false
+              }
+              onApprove={approveFromDrawer}
+              canGoNext={
+                selectedRow
+                  ? visible.some(
+                      (row) => row.key !== selectedRow.key && approvable(row),
+                    )
+                  : false
+              }
+              onRead={(row, read) => act(row, read ? 'read' : 'unread')}
+              onDelete={(row) => {
+                act(row, 'delete');
+                if (!step(1)) void navigate(closeDrawerTo(), { replace: true });
+              }}
+              onGo={go}
+              todo={todoCount}
+              unread={counts.unread}
+            />
+          </section>
+        ) : null}
       </div>
       <p className='hidden shrink-0 items-center gap-4 border-t bg-muted/60 px-6 py-2 text-xs text-muted-foreground lg:flex'>
         <span className='inline-flex items-center gap-1.5'>
@@ -1180,7 +1302,7 @@ function InboxContent({
         </span>
       </p>
 
-      {selectedRow ? (
+      {selectedRow && !wide ? (
         <InboxDrawer
           key={
             selectedRow.selection.kind === 'run' ? selectedRow.key : 'drawer'
@@ -1324,11 +1446,14 @@ function Chip({
  */
 function SearchBox({
   initial,
+  narrow,
   settled,
   inputRef,
   onSettled,
 }: {
   readonly initial: string;
+  /** The two-column layout's list column: the box takes the column's width instead of 21 rem. */
+  readonly narrow: boolean;
   /** What the page already searches for: the box says its word once it differs from this. */
   readonly settled: string;
   readonly inputRef: RefObject<HTMLInputElement | null>;
@@ -1362,7 +1487,8 @@ function SearchBox({
       </Button>
       <div
         className={cn(
-          'relative min-w-0 md:block md:w-[21rem] md:flex-none',
+          'relative min-w-0 md:block',
+          narrow ? 'md:flex-1' : 'md:w-[21rem] md:flex-none',
           open ? 'block max-md:order-last max-md:w-full' : 'hidden',
         )}
       >
