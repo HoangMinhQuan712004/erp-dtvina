@@ -77,6 +77,20 @@ on hot paths", [perf-client.md](../../docs/design/perf-client.md) sections 9 to 
    does); never read layout in a `useSyncExternalStore` snapshot without caching.
 8. **A page load makes no request that waits for one it could run beside**; no duplicate request for the same data
    (record page loads comments and activity beside its bundle; the locale write went from 2 to 1 per load, role reads from 3 to 2).
+   The chain every page starts with is measured in "rounds" (`scripts/perf/measure-waterfall.mjs`, `summarize-waterfall.mjs`, added round
+   trip with `RTT=0,50,100,200`, `REPS=3` because the count wobbles by one): html, bundle, session, permissions, the page's chunk,
+   its API, its list. What shortened it (perf-server.md, "Đợt 4"): the session is asked for by a preload in `index.html` before the
+   bundle runs; `ClientRoute` requests the page's chunk while the permission snapshot is still on its way and only draws it once
+   access is allowed; a list with a plain address asks for its first page and the person's table settings beside the type's
+   description. A new page keeps to it: nothing it asks for waits for an answer it does not need.
+   The start-up locale files (vi-VN, en-US and their static imports) are `modulepreload`ed in the built html by the `preloadStartupLocales`
+   plugin in `vite.config.ts`, so they load beside the bundle instead of after it. **Measure rounds through an own h2 Caddy**
+   (`tls internal`, `skip_install_trust`, `admin off`, `publicOrigin` equal to the Caddy origin): HTTP/1.1 straight to the server splits
+   many parallel files into waves and adds fake rounds. For a fair before/after build HEAD and HEAD plus the change in two git worktrees
+   (the worktree needs the main checkout's `packages/*/node_modules`), same machine, 3 reps, compare medians; time to quiet wobbles
+   with other sessions' load, rounds do not.
+   Do not preload an address that is not used on every page (the browser warns and the request is wasted); a preload only matches a
+   later `fetch` made with the same credentials mode, so check the request count in the waterfall after adding one.
 9. **Measure** on the build (`pnpm build`, then `pnpm start` on an own port, stopped right after):
    `scripts/perf/measure-interactions.mjs` (longest event, long tasks, `PROFILE=`, `TRACE=`),
    `audit-interactions.mjs` (`SETTLE=3000`), `hover-table.mjs`, `count-table-measure.mjs`, `measure-load.mjs`,

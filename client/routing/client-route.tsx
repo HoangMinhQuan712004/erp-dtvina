@@ -11,6 +11,7 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -31,6 +32,7 @@ import { cn } from 'cn';
 
 import { useRouteCan } from './document-view-access.js';
 import { PageRouteScope } from './page-route-scope.js';
+import { loadRouteModule } from './route-modules.js';
 
 export interface ClientRouteProps {
   readonly route: AppClientRegisteredRoute;
@@ -66,6 +68,17 @@ export function ClientRoute({ route }: ClientRouteProps): ReactElement {
     | undefined
   >(undefined);
 
+  // Application change (docs/design/perf-server.md, "Đợt 4"): the page's module is requested while the permission
+  // snapshot is still on its way, not after it arrived. The snapshot waits for the realtime subscription, so loading the
+  // module behind it made every page wait one more round trip (its chunk) after the permissions. The module is only
+  // handed to the render below once access is allowed, so what a viewer sees and what runs is unchanged; a viewer
+  // who is denied has fetched a public static file for nothing. `route-modules.ts` keeps one request per loader (the
+  // router also asks for the routes of the address ahead). See .agents/rules/performance.md, item 8.
+  const modulePromise = useMemo(
+    () => loadRouteModule(componentLoader!, attempt),
+    [componentLoader, attempt],
+  );
+
   useEffect(() => {
     if (checkAccess && !allowed) return;
     // Activity reconnects Effects after a parent permission recheck. Keep the loaded component's identity:
@@ -79,7 +92,7 @@ export function ClientRoute({ route }: ClientRouteProps): ReactElement {
     loadedRef.current = undefined;
     let active = true;
 
-    componentLoader!().then(
+    modulePromise.then(
       (module) => {
         if (active) {
           loadedRef.current = { loader: componentLoader, attempt };
@@ -97,7 +110,7 @@ export function ClientRoute({ route }: ClientRouteProps): ReactElement {
     return () => {
       active = false;
     };
-  }, [allowed, attempt, checkAccess, componentLoader]);
+  }, [allowed, attempt, checkAccess, componentLoader, modulePromise]);
 
   // Retries only this route's module, so the pages around it keep their drafts and scroll positions.
   const retryLoad = useCallback(() => {

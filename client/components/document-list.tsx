@@ -1,4 +1,4 @@
-import { resolveListState } from '@nocobase/app-client';
+import { resolveListState, useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef, Table as TableInstance } from '@tanstack/react-table';
 import {
@@ -56,6 +56,7 @@ import { useKeptCount, useShownCount } from '#hooks/use-kept-count';
 import { buildListPath, useListData } from '#hooks/use-list-data';
 import { usePageNavigate } from '#hooks/use-page-navigate';
 import { usePageSearch, usePageSearchParams } from '#hooks/use-page-search';
+import { prefetchTableSettings } from '#hooks/use-table-settings';
 import { useDocumentSources } from '#hooks/use-organization-sources';
 import {
   readTableUrlState,
@@ -346,6 +347,13 @@ export function DocumentListPage({
   const describe = useListData<{ data: DocumentTypeDescription }>(
     `documents/${encodeURIComponent(type)}`,
   );
+  // Application change (docs/design/perf-server.md, "Đợt 4"): the person's table settings are read beside the type's
+  // description, not after it. The table id is `documents.<key>` and a type's key is the one in the request path.
+  const api = useApiClient();
+  const settingsTableId = view?.tableId ?? `documents.${type}`;
+  useEffect(() => {
+    prefetchTableSettings(api, settingsTableId);
+  }, [api, settingsTableId]);
   const description = describe.data?.data;
   // The unit picker reads the document's unit, or the first unit field a catalog declares.
   const unitField = description?.fields.some((field) => field.name === 'unitId')
@@ -498,10 +506,16 @@ export function DocumentListPage({
   const [params] = usePageSearchParams();
   const listSearch = usePageSearch();
   const navigate = usePageNavigate();
+  // Before the description arrives no column is known, so the list's own default sort counts as a column: the early
+  // first page (see `active` below) then asks exactly what the page will ask once the description is there.
+  const defaultSortColumns = useMemo(
+    () => (view?.defaultSorting ?? []).map((sort) => sort.id),
+    [view?.defaultSorting],
+  );
   const urlTable = readTableUrlState(params, {
     defaultPageSize: 20,
     pageSizeOptions: PAGE_SIZES,
-    sortColumns,
+    sortColumns: description ? sortColumns : defaultSortColumns,
     // No sort until the person picks one: the server then lists newest first, or ranks a search's best matches first.
     defaultSorting: view?.defaultSorting ?? [],
   });
@@ -539,7 +553,10 @@ export function DocumentListPage({
   });
   const records = useListData<{ data: RecordsPage }>(requestPath, {
     keepPreviousData: true,
-    active: description !== undefined,
+    // Application change (docs/design/perf-server.md, "Đợt 4"): a list opened with nothing in its address (no search,
+    // sort, filter or page) asks for its first page beside the type's description, as it would after it; the
+    // description is only needed to read those parts of the address. An address with parts waits as before.
+    active: description !== undefined || params.size === 0,
     // A confirmed write anywhere to a record of this type reads the page again.
     scopes: [`documents/${type}`],
   });

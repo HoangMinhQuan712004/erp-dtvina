@@ -1,4 +1,4 @@
-import { useApiClient } from '@nocobase/app-client';
+import { useApiClient, type ApiClient } from '@nocobase/app-client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { TableSettings } from '#components/data-table/column-settings';
@@ -14,6 +14,31 @@ const known = new Map<string, TableSettings | null>();
 export function clearTableSettingsCache(): void {
   cache.clear();
   known.clear();
+}
+
+/**
+ * Starts the first read of a table's settings now, before its table is on the screen, and keeps the answer for
+ * `useTableSettings`. A list page calls it as soon as it knows its table id, so the read runs beside the requests the
+ * page makes for its own description instead of after them (docs/design/perf-server.md, "Đợt 4").
+ */
+export function prefetchTableSettings(api: ApiClient, tableId: string): void {
+  if (known.has(tableId) || cache.has(tableId)) return;
+  cache.set(tableId, readTableSettings(api, tableId));
+}
+
+function readTableSettings(
+  api: ApiClient,
+  tableId: string,
+): Promise<TableSettings | null> {
+  return (
+    api
+      .request<{ data: TableSettings | null }>({
+        path: `me/tableSettings/${encodeURIComponent(tableId)}`,
+      })
+      .then((response) => response.data ?? null)
+      // A table whose settings cannot be read shows the code's columns rather than nothing.
+      .catch(() => null)
+  );
 }
 
 /** How long changes gather before one write: a drag fires many changes and must not write each pixel. */
@@ -46,13 +71,7 @@ export function useTableSettings(tableId: string | null): TableSettingsState {
     let current = true;
     let read = cache.get(tableId);
     if (!read) {
-      read = api
-        .request<{ data: TableSettings | null }>({
-          path: `me/tableSettings/${encodeURIComponent(tableId)}`,
-        })
-        .then((response) => response.data ?? null)
-        // A table whose settings cannot be read shows the code's columns rather than nothing.
-        .catch(() => null);
+      read = readTableSettings(api, tableId);
       cache.set(tableId, read);
     }
     void read.then((settings) => {

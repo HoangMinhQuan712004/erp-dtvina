@@ -71,6 +71,50 @@ const fastJsxAlias = (): Record<string, string> => {
   };
 };
 
+// Application change (perf-server round 4, 2026-12-04), build only: the client starts by loading the language files of
+// its plugins (about 26 small files for vi-VN and en-US, reached by `import()` from the entry), so on every page load they
+// were asked for only after the entry had been downloaded and run, one round trip behind it. This lists them in
+// `index.html` as `modulepreload`, so the browser asks for them beside the entry and the later `import()` takes what it
+// has. Only the two languages the client loads at start; the others (zh-CN) stay on demand, which is where the language
+// switcher asks for them. Nothing in the client changes. See .agents/rules/performance.md, item 8.
+const preloadStartupLocales = (): Plugin => {
+  let base = './';
+  return {
+    name: 'erp2:preload-startup-locales',
+    apply: 'build',
+    configResolved(config) {
+      base = config.base.endsWith('/') ? config.base : `${config.base}/`;
+    },
+    transformIndexHtml: {
+      order: 'post',
+      handler(_html, context) {
+        const bundle = context.bundle ?? {};
+        const entry = context.chunk?.fileName;
+        const wanted = new Set<string>();
+        const add = (file: string): void => {
+          if (wanted.has(file) || file === entry) return;
+          const chunk = bundle[file];
+          if (!chunk || chunk.type !== 'chunk') return;
+          wanted.add(file);
+          for (const imported of chunk.imports) add(imported);
+        };
+        for (const file of Object.keys(bundle)) {
+          if (
+            /^assets\/locales\/.+\.(vi-VN|en-US)-[\w-]+\.js$/u.test(file) ||
+            /^assets\/(unlisted-entries|locale-dictionary)-[\w-]+\.js$/u.test(file)
+          )
+            add(file);
+        }
+        return [...wanted].map((file) => ({
+          tag: 'link',
+          attrs: { rel: 'modulepreload', crossorigin: '', href: `${base}${file}` },
+          injectTo: 'head' as const,
+        }));
+      },
+    },
+  };
+};
+
 // https://vite.dev/config/
 export default createAppViteConfig(async (environment) => {
   const command = environment.command;
@@ -94,6 +138,7 @@ export default createAppViteConfig(async (environment) => {
     plugins: [
       ...(await loadAppVitePlugins({ appRoot: __dirname, environment })),
       ...(devClientConfig ? [devClientConfig] : []),
+      preloadStartupLocales(),
       ...(command === 'serve' && hmrClientPort !== undefined
         ? [hmrPortByProtocol(hmrClientPort, viteDevPort)]
         : []),

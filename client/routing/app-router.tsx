@@ -1,13 +1,15 @@
 import {
   GuestAuthentication,
   RequiredAuthentication,
+  useAuthentication,
 } from '@nocobase/app-plugin-authentication/client';
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
-import { useMemo, type ReactElement } from 'react';
-import { Navigate, Outlet, Route, Routes } from 'react-router';
+import { useEffect, useMemo, type ReactElement } from 'react';
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
 
 import { AppLayout } from '../layouts/app-layout.js';
 import { filterRouteTree } from './route-navigation.js';
+import { prefetchRouteModules } from './route-modules.js';
 import { renderRouteTree } from './route-tree.js';
 import { StandalonePageLayout } from './standalone-page-layout.js';
 import { SessionPreparation } from './session-preparation.js';
@@ -28,6 +30,15 @@ export function AppRouter({ clientRoutes }: AppRouterProps): ReactElement {
     }),
     [clientRoutes],
   );
+
+  // Application change (docs/design/perf-server.md, "Đợt 4"): once the session is known, the modules of the pages the
+  // address names start loading, beside the permissions, not after them and their parents are drawn.
+  const { session } = useAuthentication();
+  const { pathname } = useLocation();
+  const signedIn = session !== null;
+  useEffect(() => {
+    if (signedIn) prefetchRouteModules(routeGroups.required, pathname);
+  }, [signedIn, pathname, routeGroups]);
 
   return (
     <Routes>

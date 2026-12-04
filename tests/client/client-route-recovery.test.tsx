@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ClientRoute } from '../../client/routing/client-route.tsx';
 
-import { renderWithApp } from '@nocobase/app-testing/client';
+import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
 import { apiClientToken } from '@nocobase/app-client';
 import {
   AuthorizationClient,
@@ -188,5 +188,44 @@ describe('client route loading recovery', () => {
     });
     expect(screen.getByText('Recovered page')).toBeVisible();
     expect(screen.queryByText('Unable to load page')).not.toBeInTheDocument();
+  });
+
+  // perf-server.md, "Đợt 4": the module is requested while the permission snapshot is on its way, and drawn only
+  // when the snapshot allows the page.
+  it('requests the page module before its permissions arrive and draws it only when allowed', async () => {
+    const gate = Promise.withResolvers<void>();
+    let loads = 0;
+    const guarded: AppClientRegisteredRoute = {
+      ...route,
+      authz: { resource: { type: 'page', id: 'guarded' }, action: 'access' },
+      componentLoader: async () => {
+        loads += 1;
+        return healthyModule;
+      },
+    };
+    const make = (allowed: boolean) => ({
+      ...options,
+      fetch: answerApi(async ({ path }) => {
+        if (path !== 'authorization/permissions')
+          return new Response(null, { status: 404 });
+        await gate.promise;
+        return {
+          data: {
+            unrestricted: false,
+            permissions: allowed
+              ? [{ resource: { type: 'page', id: 'guarded' }, actions: ['access'] }]
+              : [],
+          },
+        };
+      }),
+    });
+    await renderWithApp(<ClientRoute route={guarded} />, make(true));
+    await waitFor(() => expect(loads).toBe(1));
+    expect(screen.queryByText('Recovered page')).toBeNull();
+    await act(async () => gate.resolve());
+    expect(
+      await screen.findByText('Recovered page', {}, ROUTE_LOAD_TIMEOUT),
+    ).toBeVisible();
+    expect(loads).toBe(1);
   });
 });

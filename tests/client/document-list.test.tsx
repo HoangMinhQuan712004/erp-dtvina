@@ -16,6 +16,7 @@ import {
   DocumentListPage,
   type DocumentTypeDescription,
 } from '../../client/components/document-list.js';
+import { clearTableSettingsCache } from '../../client/hooks/use-table-settings.js';
 import enUS from '../../client/locales/en-US.js';
 import { addFilter, chipTexts, openChip } from './filter-chips.js';
 import packageMetadata from '../../package.json' with { type: 'json' };
@@ -681,6 +682,31 @@ describe('document list page', () => {
         )
         .map((call) => call.query?.count),
     ).toEqual([undefined, 'true']);
+  });
+
+  // perf-server.md, "Đợt 4": a list with nothing in its address reads its first page and the person's table settings
+  // beside the type's description, not after it, so the description never holds them back.
+  it('asks for the first page and the table settings while the description is still on its way', async () => {
+    clearTableSettingsCache();
+    const hold = Promise.withResolvers<void>();
+    const calls: string[] = [];
+    await renderWithApp(<DocumentListPage type='orders' />, {
+      route: '/',
+      namespace: packageMetadata.name,
+      namespaces: { [packageMetadata.name]: copy },
+      fetch: answerApi(async (call: ApiCall) => {
+        calls.push(call.path);
+        if (call.path === 'documents/orders') await hold.promise;
+        return api(call);
+      }),
+    });
+    await waitFor(() => {
+      expect(calls).toContain('documents/orders/records');
+      expect(calls).toContain('me/tableSettings/documents.orders');
+    });
+    hold.resolve();
+    expect(await screen.findByText('SO-1')).toBeInTheDocument();
+    expect(calls.filter((path) => path === 'documents/orders/records')).toHaveLength(1);
   });
 
   it('shows a 403 on the type without a list', async () => {

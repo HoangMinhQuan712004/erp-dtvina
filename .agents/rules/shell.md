@@ -47,6 +47,15 @@ The authorization provider clears the permission snapshot before rendering a new
 
 The account menu language control in `client/layouts/components/language-switcher.tsx` uses a shadcn submenu with radio items. Render it inside `DropdownMenuContent` to preserve menu keyboard navigation and selection semantics.
 
+## Opening a page: preloads (changed shell, 2026-12-04)
+
+Three places outside the usual mechanisms exist only to shorten the chain of waits when a page opens (numbers in
+`docs/design/perf-server.md`, "Đợt 4"). A template upgrade must keep them or the page gains rounds back:
+`index.html` (a classic inline script that preloads `auth/get-session` with credentials), `client/routing/route-modules.ts`
+with `client-route.tsx` and `app-router.tsx` (the page's chunk and its parents' load while the permission snapshot is on its way; the
+chunk is only drawn after access is allowed), and `vite.config.ts` (`preloadStartupLocales`). Each has a comment saying why the built-in
+path did not fit.
+
 ## Branded loading
 
 Follow [pending feedback](../skills/nocobase-app-development/references/pending-feedback.md) for shared 300ms display and 10s long-wait guidance. Use `PendingButton` with real `submitting` for native form actions; preserve the shared submission lock. Use `Loading` for page or panel waits and `Spinner` (the shadcn-compatible adapter to `BrandSpinner`) for inline pending actions, uploads, and refresh indicators. Both share the stable NocoBase mark and orbit animation; do not introduce independent Lucide spinners for application loading. Keep skeletons for content placeholders and progress bars for determinate progress. `index.html` has the matching pre-JavaScript mark and must stay visually consistent. All animations respect reduced motion.

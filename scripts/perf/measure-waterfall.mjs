@@ -3,6 +3,7 @@
 // A request's round is 1 + the largest round among the requests that had finished when it began; the page's rounds are
 // the largest of them. Cold = browser cache cleared (a first visit), warm = the second load in the same context.
 //   BASE=http://127.0.0.1:13220/main RTT=0,100 PATHS=/,/accounting/sales-invoices node scripts/perf/measure-waterfall.mjs
+//   MODES=cold (default cold,warm) and REPS=3 repeat each load, since the rounds vary from run to run.
 //   DETAIL=1 prints every request of the cold load of each page (start, end, round, bytes, URL).
 import fs from 'node:fs';
 import os from 'node:os';
@@ -13,6 +14,8 @@ const BASE = process.env.BASE ?? 'http://127.0.0.1:13220/main';
 const rtts = (process.env.RTT ?? '0,100').split(',').map(Number);
 const paths = (process.env.PATHS ?? '/').split(',');
 const DETAIL = process.env.DETAIL === '1';
+const modes = (process.env.MODES ?? 'cold,warm').split(',');
+const reps = Number(process.env.REPS ?? 1);
 const admin = YAML.parse(fs.readFileSync('config.yml', 'utf8')).users.initialAdmin;
 const avail = Number(fs.readFileSync('/proc/meminfo', 'utf8').match(/MemAvailable:\s+(\d+)/)[1]) / 1024;
 console.log(`# waterfall base ${BASE} load ${os.loadavg().map((n) => n.toFixed(1)).join('/')} MemAvailable ${avail | 0} MB`);
@@ -20,7 +23,7 @@ console.log('page\trtt\tmode\tquiet ms\trequests\tapi\tKB (wire)\trounds\tapi ro
 
 const browser = await chromium.launch();
 try {
-  const context = await browser.newContext({ locale: 'vi-VN', viewport: { width: 1440, height: 900 } });
+  const context = await browser.newContext({ locale: 'vi-VN', viewport: { width: 1440, height: 900 }, ignoreHTTPSErrors: true });
   const login = await context.newPage();
   await login.goto(`${BASE}/login`);
   await login.locator('input[name=identifier]').fill(admin.username);
@@ -31,7 +34,8 @@ try {
   await login.close();
   for (const path of paths) {
     for (const rtt of rtts) {
-      for (const mode of ['cold', 'warm']) {
+      for (const mode of modes)
+      for (let rep = 0; rep < reps; rep++) {
         const page = await context.newPage();
         const cdp = await context.newCDPSession(page);
         await cdp.send('Network.enable');
