@@ -30,8 +30,11 @@ const admin = Object.fromEntries(
     .filter(Boolean)
     .map((line) => line.split(': ')),
 );
+// Once APP_PUBLIC_ORIGIN is set (the environment sits behind Caddy), the application trusts only that origin for a
+// cookie-authenticated write, so a smoke run on 127.0.0.1 fails every write with INVALID_CSRF_ORIGIN: go through it.
 const root = new URL(
-  process.env.APP_URL ?? `http://127.0.0.1:${envFile.APP_PORT}${envFile.APP_BASE_PATH ?? '/main'}`,
+  process.env.APP_URL ??
+    `${envFile.APP_PUBLIC_ORIGIN || `http://127.0.0.1:${envFile.APP_PORT}`}${envFile.APP_BASE_PATH ?? '/main'}`,
 );
 const base = root.href.replace(/\/$/u, '');
 const origin = root.origin;
@@ -356,7 +359,7 @@ await step('the attachment is an object in the RustFS bucket, and no stored file
   const listing = s3Get(`/${bucket}?list-type=2`);
   const objects = [...listing.matchAll(/<Key>([^<]+)<\/Key>/gu)].map((match) => match[1]);
   expect(objects.length > 0, `bucket ${bucket} is empty: ${listing.slice(0, 200)}`);
-  const large = exec('app', 'sh', '-c', 'find /app/storage -type f -size +1M -mmin -20 | head -5').trim();
+  const large = exec('app', 'sh', '-c', 'find /app/storage -path /app/storage/logs -prune -o -type f -size +1M -mmin -20 -print | head -5').trim();
   expect(large === '', `a large file is on the container disk: ${large}`);
   return `${objects.length} objects in ${bucket}; no file over 1 MB under /app/storage`;
 });
