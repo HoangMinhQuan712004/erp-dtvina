@@ -247,9 +247,12 @@ test('a subscription is cancelled from its "Thao tác" menu after a confirmation
   await expect(page.getByText('Đã huỷ').first()).toBeVisible({
     timeout: 30_000,
   });
-  const record = await get(
-    page,
-    `documents/subscription/records/${subscription}`,
-  );
-  expect(record.subscriptionStatus).toBe('cancelled');
+  // The page shows "Đã huỷ" as the request goes out; the stored status follows a moment later (PostgreSQL in Docker, 2026-12-04).
+  await expect(async () => {
+    const record = await get(
+      page,
+      `documents/subscription/records/${subscription}`,
+    );
+    expect(record.subscriptionStatus).toBe('cancelled');
+  }).toPass({ timeout: 20_000 });
 });

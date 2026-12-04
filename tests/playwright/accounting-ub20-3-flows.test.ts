@@ -360,8 +360,11 @@ test('a card is adjusted, repaired and capitalised, each approved and cancelled 
     made.push({ type: 'assetValueAdjustment', id: adjustmentId });
     await page.waitForLoadState('networkidle');
     await page.screenshot({ path: `${SHOTS}/flow-1-approved.png` });
-    const adjusted = await cardNow(page, id);
-    expect(Number(adjusted.valueAfterDepreciation)).toBe(current - 1_000_000);
+    // The card follows the approval a moment later (an effect after the commit): read until it did, as the cancel below does.
+    await expect(async () => {
+      const adjusted = await cardNow(page, id);
+      expect(Number(adjusted.valueAfterDepreciation)).toBe(current - 1_000_000);
+    }).toPass({ timeout: 20_000 });
     const scheduleAfter = await scheduleText(page, id);
     expect(scheduleAfter).not.toBe(scheduleBefore);
     await page.screenshot({ path: `${SHOTS}/flow-1-card-schedule.png` });
@@ -669,9 +672,11 @@ test('the adjustment and the repair are typed by touch (390)', async ({
       timeout: 30_000,
     });
     await page.screenshot({ path: `${SHOTS}/touch-1-approved.png` });
-    expect(Number((await cardNow(page, id)).valueAfterDepreciation)).toBe(
-      current - 1_000_000,
-    );
+    await expect(async () => {
+      expect(Number((await cardNow(page, id)).valueAfterDepreciation)).toBe(
+        current - 1_000_000,
+      );
+    }).toPass({ timeout: 20_000 });
     await send(
       page,
       'post',

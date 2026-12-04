@@ -270,8 +270,12 @@ test('the same invoice asks for a payment; an inward request offers the email, n
   });
   const request = idOfUrl(page);
   made.push({ type: 'paymentRequest', id: request });
-  const record = await get(page, `documents/paymentRequest/records/${request}`);
-  expect(record.status).toBe('approved');
+  // The page shows "Đã duyệt" as the save starts; the stored status follows a moment later (PostgreSQL in Docker, 2026-12-04).
+  let record: Row = {};
+  await expect(async () => {
+    record = await get(page, `documents/paymentRequest/records/${request}`);
+    expect(record.status).toBe('approved');
+  }).toPass({ timeout: 20_000 });
   expect(Number(record.outstandingAmount)).toBe(2_000_000);
   // ERPNext shows "Create Payment Entry" for an Outward request only; an Inward one has "Resend Payment Email".
   await expect(
