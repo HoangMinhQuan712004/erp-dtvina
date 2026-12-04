@@ -296,12 +296,20 @@ for (const profile of profiles) {
         await shot(page, 'drawer-typed');
         await press(page, update);
         await expect(update).toHaveCount(0, { timeout: 15_000 });
-        const after = await page.request.get(
-          `${applicationUrl}/api/documents/salesInvoice/records/${target!.id}`,
-        );
-        expect(
-          ((await after.json()) as { data: { poNo: string } }).data.poNo,
-        ).toBe('PO-A1-[e2e]');
+        // The button goes as the save starts, not when it is stored (194 ms on PostgreSQL in Docker, 2026-12-04; faster on
+        // SQLite, which hid the race): read until the stored value is the typed one.
+        await expect
+          .poll(
+            async () => {
+              const after = await page.request.get(
+                `${applicationUrl}/api/documents/salesInvoice/records/${target!.id}`,
+              );
+              return ((await after.json()) as { data: { poNo: string } }).data
+                .poNo;
+            },
+            { timeout: 10_000 },
+          )
+          .toBe('PO-A1-[e2e]');
         await shot(page, 'drawer-saved');
       } finally {
         await send(before);

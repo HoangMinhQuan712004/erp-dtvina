@@ -134,9 +134,15 @@ await step('health: GET /api/healthz is ok and the home page loads', async () =>
 });
 
 await step('sign in as the first administrator', async () => {
+  // After the development data was copied in, the first administrator of `admin.txt` no longer exists: SMOKE_USERNAME and
+  // SMOKE_PASSWORD (from the environment, never printed) name an account of the copied data instead.
+  const other = process.env.SMOKE_USERNAME && process.env.SMOKE_PASSWORD;
   const reply = await json('/auth/sign-in/username', {
     method: 'POST',
-    body: { username: admin.username, password: admin.password },
+    body: {
+      username: other ? process.env.SMOKE_USERNAME : admin.username,
+      password: other ? process.env.SMOKE_PASSWORD : admin.password,
+    },
   });
   must(reply, 200, 'sign-in');
   const me = await json('/auth/get-session');
