@@ -895,6 +895,32 @@ Phản hồi tức thì: mũi tên sắp xếp, số trang và ô tìm đổi tr
 
 Ảnh đã xem: `/tmp/erp2-perf-client5/shots/` (Nhật ký và Sổ cái, 1440/1024/768/390, sáng và tối, bản sau): bố cục giữ nguyên. Script: `count-table-measure.mjs` thêm `STEPS=1`.
 
+## 15. Phiên "perf-client7" (2026-12-04): chọn tất cả, thêm dòng, đo cột, đổi ngôn ngữ
+
+Đo trên bản build (cổng 13210), máy cùng trạng thái, xen kẽ trước/sau (`scripts/perf/ab-summary.mjs`, trung vị 3 vòng ×1, 2 vòng ×4; "sau" = `mine3`).
+
+| Bước (dài nhất, ms) | ×1 trước | ×1 sau | ×4 trước | ×4 sau |
+| --- | --- | --- | --- | --- |
+| Chọn tất cả 100 dòng (bút toán) | 108 | 94 | 570 | 442 |
+| Bỏ chọn tất cả | 104 | 74 | 478 | 368 |
+| Chọn một dòng | 63 | 57 | 320 | 289 |
+| Mở bộ lọc | 0 | 0 | 196 | 154 |
+| Thêm dòng khi đã có 100 dòng (style + layout + paint) | 138 | 48 | 403 | 239 |
+| Gõ tìm (Nhật ký) | 286 | 241 | không so được | |
+| Sắp xếp lần đầu (Nhật ký) | 369 | 333 | không so được | |
+| Trang sau / trước / cỡ trang | 194 / 166 / 99 | 193 / 179 / 98 | | |
+| Tải Sổ cái (lạnh) | 814 | 776 | | |
+| Đổi ngôn ngữ (thời gian tới khi đổi xong) | 202 | 200 | | |
+
+Nguyên nhân và sửa:
+1. **Chọn tất cả và thêm dòng: `transition-colors` trên mọi primitive.** Mỗi ô, nút, checkbox trong bảng và lưới dòng chứng từ mang `transition-colors`; đổi trạng thái 100 dòng khởi động hàng trăm hiệu ứng mờ, trình duyệt vẽ từng khung của chúng. Thử trên bản base bằng cách xoá/thêm luật qua CSSOM (`sort-probe.mjs` với `RMRULES`, `ADDCSS`): chỉ luật `transition` là đáng kể (giả thuyết `:has()`, `--row-surface`, `animation` đã loại bằng số đo). Sửa: một luật không nằm trong layer ở `client/styles.css` (nên không cần `!important`) tắt `transition` cho mọi phần tử và `::before`/`::after` dưới `data-table` và `doc-lines`. Test: `tests/client/list-no-transitions.test.ts`. Hiệu ứng mờ vẫn có ở nơi khác (nút, ô nhập ngoài bảng).
+2. **Đo cột: lần layout thứ ba.** `clientWidth` của chỗ chứa đọc sau khi trả `width` bảng về auto ép layout đầy đủ lần ba; nay đọc trước khi đặt `max-content` (kết quả giống hệt vì chỗ chứa không phụ thuộc bề rộng bảng). Thêm tái dùng `naturals` giữa các lần đo khi cùng dòng, font, chỗ chứa, cột đầu/cuối, một tầng đầu bảng, không cây/nhóm và mọi cột đã có bề rộng tự nhiên (`measureCacheRef`); khi đó bỏ lượt `max-content`. Test: `tests/client/data-table-measure-reuse.test.tsx` (bản cũ: 2 lượt, bản mới: 1 lượt; trên cây trước test này đỏ). Hiệu quả đo được nhỏ và nằm gần ngưỡng nhiễu (gõ tìm 286 → 241, sắp xếp 369 → 333); giữ vì bề rộng cột giống từng pixel (`column-widths.mjs`, 7 bảng × 1440/1024/768/390, trước/sau diff rỗng).
+3. **Sắp xếp lần đầu của Nhật ký không đổi về bản chất.** Cột "Đơn vị" (`hasUnits`) hiện/ẩn theo dữ liệu nên bộ cột đổi và khoá đo đổi; lần đo lại đó cần thiết nếu muốn bề rộng đúng, và cột trống cố định sẽ làm đổi giao diện, nên không làm.
+4. **Đổi ngôn ngữ: tải sẵn không có lợi, đã bỏ.** Tải sẵn các ngôn ngữ khác sau 400 ms khi mở menu: ở lần dừng 1500 ms thời gian tới khi đổi xong 211 → 199 ms (trước 202, sau 200 khi không dừng), trong nhiễu; diff đã bỏ lưu ở `/tmp/erp2-perf-client7/language-prefetch.diff`. Phần lớn 200 ms là dựng lại giao diện, không phải tải.
+
+Còn trên 100 ms: sắp xếp/phân trang/gõ tìm trên 100 dòng (170 đến 330 ms ×1; layout và vẽ 100 dòng, đã nêu ở mục 14), tải Sổ cái (~780 ms), đổi ngôn ngữ (~200 ms), thêm dòng ×4 (239 ms), chọn tất cả ×4 (442 ms).
+Chưa kiểm: số lượt đo cột sau sửa (probe `sort-probe.mjs` không bắt được lượt trên bản build), bút toán với 100 dòng ở ×4 khi nhiều người dùng, Inbox (phiên khác phụ trách).
+
 ## Nguồn
 
 - [react.dev: memo](https://react.dev/reference/react/memo)

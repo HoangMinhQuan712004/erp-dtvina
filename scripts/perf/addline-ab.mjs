@@ -53,10 +53,14 @@ try {
       if (e.ph !== 'X' || !e.dur) continue;
       if (e.name === 'UpdateLayoutTree' || e.name === 'RecalculateStyles') sum.style += e.dur / 1000;
       else if (e.name === 'Layout') sum.layout += e.dur / 1000;
-      else if (e.name === 'Paint' || e.name === 'PrePaint' || e.name === 'Layerize') sum.paint += e.dur / 1000;
+      else if (e.name === 'Paint' || e.name === 'PrePaint' || e.name === 'Layerize') {
+        sum.paint += e.dur / 1000;
+        // BREAK=1: the split of the paint time by event (the pre-paint walk, the display list, the layer tree).
+        sum[e.name] = (sum[e.name] ?? 0) + e.dur / 1000;
+      }
     }
     const long = await page.evaluate(() => window.__long.map(Math.round));
-    console.log(`click ${i}: lines ${await rowsNow()} long ${JSON.stringify(long)} style ${Math.round(sum.style)} layout ${Math.round(sum.layout)} paint ${Math.round(sum.paint)} ms`);
+    console.log(`click ${i}: lines ${await rowsNow()} long ${JSON.stringify(long)} style ${Math.round(sum.style)} layout ${Math.round(sum.layout)} paint ${Math.round(sum.paint)} ms${process.env.BREAK ? ` (PrePaint ${Math.round(sum.PrePaint ?? 0)}, Paint ${Math.round(sum.Paint ?? 0)}, Layerize ${Math.round(sum.Layerize ?? 0)})` : ''}`);
   }
 } finally {
   await browser.close();

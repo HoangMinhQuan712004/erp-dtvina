@@ -56,11 +56,13 @@ Rules and history: [architecture.md](architecture.md) sections 7, 8, 12 and 14,
 ## Browser
 
 Rules and history: [components.md](components.md) "Smooth interaction budget" and "Rows, custom properties and `:has`
-on hot paths", [perf-client.md](../../docs/design/perf-client.md) sections 9 to 14.
+on hot paths", [perf-client.md](../../docs/design/perf-client.md) sections 9 to 15.
 
 1. **Lists use `DataTable` and `useListData`.** Rows and body cells are memoised, unchanged rows keep their reference,
    readers that start together share one request. A new set of more than 40 rows draws in two steps; columns are
-   measured only when a cell needs more than its natural width.
+   measured only when a cell needs more than its natural width, and the measure is reused while rows, font and place stay the same.
+   **No `transition` inside a list or a lines grid** (`[data-slot='data-table'] *`, `doc-lines`, unlayered rule in
+   `styles.css`): a state change on 100 rows started 100s of fades (select all 108 to 94 ms, add a line 138 to 48 ms).
 2. **A repeated element changes only `background` on hover**, with no `transition`, no `border-radius`,
    `box-shadow` or layout change (audit list paint 4 to 10 times lower).
 3. **No `:has()`, no `mix-blend-mode` on repeated elements, no inherited CSS custom property set per frame on a

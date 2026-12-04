@@ -208,9 +208,23 @@ try {
     for (const [name, probe] of [['English', /Journal entr/iu], ['Tiếng Việt', /Phiếu kế toán/u]]) {
       await op(`open account menu`, () => page.getByRole('button', { name: /account menu|tài khoản/iu }).first().click(), 300);
       await op(`open language submenu`, () => page.getByRole('menuitem', { name: /Language|Ngôn ngữ/u }).first().hover(), 300);
+      // LANG_DWELL=<ms>: the person reads the language list before choosing (the other languages load while the menu is open).
+      await page.waitForTimeout(Number(process.env.LANG_DWELL ?? 0));
+      // The time is taken in the page: from the pointerdown to the first heading in the new language, not from Playwright's polling.
+      await page.evaluate((source) => {
+        const re = new RegExp(source, 'iu');
+        window.__langAt = 0;
+        window.__langT0 = 0;
+        document.addEventListener('pointerdown', () => { window.__langT0 = performance.now(); }, { capture: true, once: true });
+        const check = () => {
+          if (window.__langAt || !window.__langT0) return;
+          if ([...document.querySelectorAll('h1,h2,[role=heading]')].some((h) => re.test(h.textContent ?? ''))) window.__langAt = performance.now() - window.__langT0;
+        };
+        new MutationObserver(check).observe(document.body, { childList: true, subtree: true, characterData: true });
+      }, probe.source);
       const started = Date.now();
       await op(`switch to ${name}`, async () => { await page.getByRole('menuitemradio', { name }).click(); await page.getByRole('heading', { name: probe }).first().waitFor({ timeout: 15000 }); }, 600);
-      console.log(`   wall time to the new language: ${Date.now() - started} ms`);
+      console.log(`   wall time to the new language: ${Date.now() - started} ms, in the page ${Math.round(await page.evaluate(() => window.__langAt))} ms`);
     }
   }
 

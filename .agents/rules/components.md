@@ -1633,6 +1633,7 @@ A click, key, hover or open answers within 100 ms (next frame painted); over 200
 
 6. **A new set of more than 40 rows draws in two steps** (perf-client5, `data-table.tsx`, `STAGED_ROWS`): 30 rows in the first task, the rest in the next frame, only once the columns are measured and never for a tree, groups, cards or a selection. A host or test that reads the table must wait for the second step (`toHaveCount`); anything that reads the DOM of every row (a cut-cell check, the measure) depends on `staged` and runs again when it ends. The first draw of a table still measures on every row. A cut body cell no wider than its column's `naturals` entry does not start another measure (it is the place squeezing it, not a wrong measurement).
 7. **A table cell never calls a hook that the page already holds.** Nhật ký passes its `labels` to `ActionNameWith` / `ObjectNameWith`; `ActionName` / `ObjectName` (own hooks) stay for single uses. `known()` in `useAuditLabels` caches per `t` and namespace.
+8. **No `transition` anywhere under a list (`data-table`) or a lines grid (`doc-lines`)** (perf-client7): primitives carry `transition-colors`, so selecting 100 rows or adding a line started hundreds of fades. `styles.css` turns them off with one unlayered rule; a new primitive used inside a list needs nothing more. Guard: `tests/client/list-no-transitions.test.ts`.
 
 ## Rows, custom properties and `:has` on hot paths (perf-client3, 2026-12-02)
 
