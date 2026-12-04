@@ -240,3 +240,7 @@ Three dev-only settings in `vite.config.ts`, none of which touch a build:
 - **`server.warmup`** transforms the entry and its static imports at start (first load after a restart 3.3 to 3.1 s).
 
 `optimizeDeps.include` was not added: the dev log shows no late "new dependencies optimized" reloads. Library modules are served `immutable`; source modules revalidate (about 110 small 304s per load, 7 ms each).
+
+### The account menu never opens by itself (2026-12-04)
+
+The avatar opens its menu on hover (`openOnHover`, no delay). A drawer's × sits exactly over the avatar, so after the drawer closes under a still pointer the browser sends `pointerenter` (`movementX/Y` = 0) to the avatar and the menu used to open by itself (seen after closing a record opened from the Inbox; 1440 px: 2 of 3 closes with the × button). `UserMenu` now cancels a `trigger-hover` open unless a real pointer move (non-zero movement) happened in the last 250 ms with no press or key since (`useRealHover` in `client/layouts/components/user-menu.tsx`). Any new hover-opened control that can sit under a close button needs the same guard. `tests/client/user-menu.test.tsx` covers it; `storage/ui-workflow/account-menu/repro.mjs` reproduces it in the browser.

@@ -20,7 +20,7 @@ import {
   LogOut,
   UserRound,
 } from 'lucide-react';
-import { useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { Link, useHref } from 'react-router';
 
 import {
@@ -54,7 +54,42 @@ async function unsubscribePushDevice(
   }
 }
 
+// A pointer that really moved this recently counts as the cause of a hover. 250 ms covers a move that crosses the
+// avatar and the browser's delivery of the enter event; a layout change under a still pointer arrives much later.
+const HOVER_MOVE_WINDOW_MS = 250;
+
+/**
+ * Application change (account menu opened by itself after closing a record): the avatar opens its menu on hover
+ * (`openOnHover`, no delay). A drawer's × sits exactly over the avatar, so when the drawer closes and unmounts, the
+ * browser sends `pointerenter` to the avatar for a pointer that has not moved (`movementX/Y` = 0), and the menu opened
+ * by itself. Hover counts only when the pointer really moved just before; a click, a key or the touch tap still open it.
+ */
+function useRealHover(): () => boolean {
+  const lastMoveRef = useRef(Number.NEGATIVE_INFINITY);
+  useEffect(() => {
+    const onMove = (event: PointerEvent): void => {
+      if (event.movementX !== 0 || event.movementY !== 0)
+        lastMoveRef.current = performance.now();
+    };
+    // A press or a key is the person acting on something else (the × that closes a record): the pointer that rests on
+    // it has not "moved to" whatever appears under it afterwards, however soon.
+    const onAct = (): void => {
+      lastMoveRef.current = Number.NEGATIVE_INFINITY;
+    };
+    window.addEventListener('pointermove', onMove, true);
+    window.addEventListener('pointerdown', onAct, true);
+    window.addEventListener('keydown', onAct, true);
+    return () => {
+      window.removeEventListener('pointermove', onMove, true);
+      window.removeEventListener('pointerdown', onAct, true);
+      window.removeEventListener('keydown', onAct, true);
+    };
+  }, []);
+  return () => performance.now() - lastMoveRef.current <= HOVER_MOVE_WINDOW_MS;
+}
+
 export function UserMenu(): ReactElement {
+  const pointerMovedJustNow = useRealHover();
   const {
     client,
     session,
@@ -90,7 +125,11 @@ export function UserMenu(): ReactElement {
 
   return (
     <DropdownMenu
-      onOpenChange={(open) => {
+      onOpenChange={(open, details) => {
+        if (open && details.reason === 'trigger-hover') {
+          if (!pointerMovedJustNow()) details.cancel();
+          return;
+        }
         if (!open) setPanel(null);
       }}
     >

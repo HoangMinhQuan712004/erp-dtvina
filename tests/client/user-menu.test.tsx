@@ -92,3 +92,51 @@ it('uses CJK name endings in the avatar while retaining the full account name an
   );
   expect(trigger).not.toHaveTextContent('周');
 });
+
+// The avatar opens on hover, and a drawer's × sits right over it: when the drawer closes under a still pointer the
+// browser sends `pointerenter` with `movementX/Y` 0, and the menu used to open by itself.
+function movePointer(target: Element, movement: number): void {
+  const move = new MouseEvent('pointermove', { bubbles: true });
+  Object.defineProperty(move, 'movementX', { value: movement });
+  Object.defineProperty(move, 'movementY', { value: 0 });
+  act(() => {
+    target.dispatchEvent(move);
+  });
+}
+
+it('does not open the account menu when the avatar appears under a pointer that did not move', async () => {
+  await renderAuthenticatedClient(
+    <AppThemeProvider>
+      <UserMenu />
+    </AppThemeProvider>,
+  );
+  const user = userEvent.setup();
+  const trigger = screen.getByRole('button', { name: 'Open account menu' });
+  await user.hover(trigger);
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(screen.queryByRole('menu')).toBeNull();
+  // A press (the click on ×) also cancels an earlier move: the pointer resting on it has not "moved to" the avatar.
+  await user.unhover(trigger);
+  movePointer(document.body, 5);
+  await user.pointer({ keys: '[MouseLeft]', target: document.body });
+  await user.hover(trigger);
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(screen.queryByRole('menu')).toBeNull();
+});
+
+it('still opens the account menu when the pointer moves onto the avatar, and on a click', async () => {
+  await renderAuthenticatedClient(
+    <AppThemeProvider>
+      <UserMenu />
+    </AppThemeProvider>,
+  );
+  const user = userEvent.setup();
+  const trigger = screen.getByRole('button', { name: 'Open account menu' });
+  movePointer(trigger, 5);
+  await user.hover(trigger);
+  expect(await screen.findByRole('menu')).toBeVisible();
+  await user.keyboard('{Escape}');
+  await user.unhover(trigger);
+  await user.click(trigger);
+  expect(await screen.findByRole('menu')).toBeVisible();
+});

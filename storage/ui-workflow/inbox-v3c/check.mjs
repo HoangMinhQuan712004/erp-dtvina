@@ -71,7 +71,8 @@ try {
   const shot = async (name) => { const f = `${OUT}${tag}-${name}.png`; await page.screenshot({ path: f }); log('ảnh', f); };
   const overflow = async (name) => log(`${name}: tràn ngang =`, await panel().evaluate((el) => { const s = el.querySelector('.overflow-y-auto') ?? el; return s.scrollWidth > s.clientWidth + 1; }));
   const open = async (text) => { await page.locator('[data-inbox-row]', { hasText: text }).first().click(); await page.waitForTimeout(1200); };
-  const close = async () => { if (wide && await page.locator('[role=menu]').count()) { log('(menu tài khoản đang mở; đóng)'); await page.keyboard.press('Escape'); await page.waitForTimeout(400); } if (!wide) { await page.locator('[role=dialog]').last().waitFor({ timeout: 5000 }).catch(() => undefined); await page.keyboard.press('Escape'); await page.waitForTimeout(600); await page.locator('[role=dialog]').waitFor({ state: 'detached', timeout: 3000 }).catch(() => undefined); if (await page.locator('[role=menu]').count()) { log('(menu của tài khoản đang mở sau khi đóng; đóng nó)'); await page.keyboard.press('Escape'); await page.waitForTimeout(400); } } };
+  // Menu tài khoản không còn tự mở sau khi đóng (user-menu.tsx useRealHover); script không đóng hộ nữa, nên menus phải = 0.
+  const close = async () => { if (!wide) { await page.locator('[role=dialog]').last().waitFor({ timeout: 5000 }).catch(() => undefined); await page.keyboard.press('Escape'); await page.waitForTimeout(600); await page.locator('[role=dialog]').waitFor({ state: 'detached', timeout: 3000 }).catch(() => undefined); } };
 
   await open('Bị trả lại: Khách hàng KH00002');
   await page.locator('[data-slot=result-document]').waitFor({ timeout: 20000 });
