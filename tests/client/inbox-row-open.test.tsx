@@ -80,10 +80,10 @@ it('makes a notice with a page of its own a real link that marks it read when fo
     '/records/customer/c1?comment=k1',
   );
   fireEvent.click(
-    screen.getByRole('button', {
+    screen.getAllByRole('button', {
       name: /Show the message|Xem nội dung/u,
       hidden: true,
-    }),
+    })[0]!,
   );
   expect(handlers.onOpen).toHaveBeenCalledWith(row);
 });
@@ -128,4 +128,29 @@ it('gives a document row its document as a real link and keeps the drawer for th
   expect(handlers.onFollow).toHaveBeenCalledWith(row);
   fireEvent.click(screen.getAllByRole('button', { name: /KH0001/u })[0]!);
   expect(handlers.onOpen).toHaveBeenCalledWith(row);
+});
+
+it('gives a row with a page a touch-size button that reads its message, beside the row that opens the page', async () => {
+  const [row] = buildRows({
+    ...empty,
+    items: [message('m2', '/records/customer/c1?comment=k1')],
+  });
+  const handlers = show(row!);
+  await screen.findByRole('link', { name: /Title m2/u });
+  const phonePeek = document.querySelector('[data-slot=peek-phone]');
+  expect(phonePeek).not.toBeNull();
+  expect(phonePeek!.getAttribute('aria-label')).toMatch(
+    /Show the message|Xem nội dung/u,
+  );
+  expect(phonePeek!.className).toContain('size-11');
+  fireEvent.click(phonePeek!);
+  expect(handlers.onOpen).toHaveBeenCalledWith(row);
+  expect(handlers.onFollow).not.toHaveBeenCalled();
+});
+
+it('gives a row with no page no peek button: the row itself opens the message', async () => {
+  const [row] = buildRows({ ...empty, items: [message('m3', null)] });
+  show(row!);
+  await screen.findByText(/Title m3/u);
+  expect(document.querySelector('[data-slot=peek-phone]')).toBeNull();
 });

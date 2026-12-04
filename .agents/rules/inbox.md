@@ -90,9 +90,10 @@ changing `client/pages/inbox.tsx`, `client/extensions/nocobase-inbox/` or what t
     row shows the notice's own sentence, not an excerpt.
 14. **A chip or tab that shows nothing of the loaded pages while older pages remain keeps loading** instead of saying
     "empty" (`emptyButMore`); the older mentions sit beyond the first 30 messages.
-15. **Each day is a `<section>`**: its header is sticky only inside it. With all days in one box, headers piled up and
-    the first row's title slid under one (owner screenshots 2026-12-04); the scroller also has `scroll-pt-10` so a row
-    scrolled into view (j/k) is never left under a header.
+15. **Nothing in the list is pinned** (owner 2026-12-04, iPhone shot: a sticky day header hid the only row of its day and
+    two headers stacked; the earlier per-day `<section>` fix was a guess). A day header is an ordinary block that scrolls
+    with its rows at every width. A pinned title may never cover a row; if some other page pins one, it must show the
+    row under it (scroll padding) and a test must say so (`tests/client/inbox-day-header.test.ts`).
 
 16. **A record opened from the Inbox or the bell returns there** (owner 2026-12-04: × sent the person to the Khách hàng
     list). Every link that opens a record (`row.href`, the document title, "Mở chứng từ", the drawer's "Mở", Enter,
@@ -100,10 +101,24 @@ changing `client/pages/inbox.tsx`, `client/extensions/nocobase-inbox/` or what t
     Xoá go back through history to the same Inbox entry (tab, chips, scroll). Mechanism and the rule for new openers:
     `record-page.md`, "Where a record returns to". The bell's label is "Hộp thư" on the Inbox page, else "Trang trước".
 
+17. **The phone's top is thin** (owner 2026-12-04: "nhiều diện tích trống"). Below `md` the header (title only for screen
+    readers, since the app bar already says "Hộp thư"; the to-do label, search, "Đọc hết", "…" on one line), the tabs
+    and the chips are the first things *inside* the scroller (`usePhone`, `topBlock` in `inbox-page.tsx`), so they scroll
+    away with the list; only the tab row stays, 48 px (`max-md:sticky`, the one `sticky` in the file). The search button
+    stays here because the app bar's search is the app-wide one, not the messages'. From `md` up the block is outside
+    the scroller as before. Measured at 390×844: pinned part 217 px + a pinned day header before, 48 px after; rows
+    fully visible at first paint 2 before, 7 after.
+18. **A phone reads a message with one touch-size button** (owner 2026-12-04: "làm như nào để vào xem chi tiết 1 cái hộp
+    thư"). A row with a page keeps "tap = open the page"; it gets an ⓘ button (44×44, label "Xem nội dung",
+    `data-slot=peek-phone`) at its end that opens the drawer, whose first control is the big "Mở …" button. The desktop
+    arrow is the same icon and handler. A row with no page opens the drawer on tap. No swipe, no long press. On a phone
+    the drawer is the existing full-width right drawer (Back closes it), not a new bottom sheet: one pattern for every
+    record detail.
+
 ## Checking by hand
 
 `storage/ui-workflow/inbox-build/check.mjs` operates the page in one Chromium at a given width
 (`WIDTH=390 HEIGHT=844 TOUCH=1 node …`) with the test account of `/root/.config/erp2-e2e.env`; approvals and work are a
 stateful stand-in with the real shapes (the dev database has no document type that starts an approval cheaply), the
 messages are real. `storage/ui-workflow/inbox-open/` (`check.mjs`, `check2.mjs`, `check-bell.mjs`, `check-header.mjs`)
-operates rule 12 against the dev account's real mentions; `storage/ui-workflow/inbox-return/` (`check.mjs`, `check2.mjs`) operates rule 16. Timings: `scripts/perf/measure-inbox.mjs` on the build (numbers in `docs/design/inbox-redo.md`, section 8).
+operates rule 12 against the dev account's real mentions; `storage/ui-workflow/inbox-return/` (`check.mjs`, `check2.mjs`) operates rule 16; `storage/ui-workflow/inbox-phone/` (`check.mjs` for 360 to 1440 widths, `flow.mjs` for rule 18) operates rules 15, 17, 18. Timings: `scripts/perf/measure-inbox.mjs` on the build (numbers in `docs/design/inbox-redo.md`, section 8).

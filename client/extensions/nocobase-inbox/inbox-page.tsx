@@ -33,6 +33,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ComponentType,
   type ReactElement,
   type ReactNode,
@@ -164,6 +165,21 @@ export function InboxPage(props: InboxPageProps): ReactElement {
   );
 }
 
+const PHONE_QUERY = '(max-width: 767px)';
+function subscribePhone(notify: () => void): () => void {
+  const list = window.matchMedia?.(PHONE_QUERY);
+  list?.addEventListener('change', notify);
+  return () => list?.removeEventListener('change', notify);
+}
+/** Below `md`: right on the first frame (no flash of the desktop layout), unlike `useIsMobile`. */
+function usePhone(): boolean {
+  return useSyncExternalStore(
+    subscribePhone,
+    () => window.matchMedia?.(PHONE_QUERY).matches ?? false,
+    () => false,
+  );
+}
+
 function InboxContent({
   tone = 'slate',
   failed,
@@ -177,6 +193,7 @@ function InboxContent({
   const actions = useInboxActions();
   const deferred = useDeferredApprovals();
   const counts = useInboxCounts();
+  const phone = usePhone();
   useInboxRefresh();
 
   // The tab and chip: the address, else what the person used last, else To do when something waits.
@@ -662,16 +679,16 @@ function InboxContent({
         ? counts.unread
         : undefined;
 
-  return (
-    <div className='flex h-full min-h-0 flex-col'>
-      <header className='flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-3 pb-3 md:px-6'>
-        <h1 className='font-heading text-xl font-semibold tracking-tight'>
+  const topBlock = (
+    <>
+      <header className='flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-2 pb-1 md:px-6 md:pt-3 md:pb-3'>
+        <h1 className='font-heading text-xl font-semibold tracking-tight max-md:sr-only'>
           {t('inboxPage.title')}
         </h1>
         {todoCount !== undefined && todoCount > 0 ? (
           <span
             data-testid='inbox-todo-label'
-            className='inline-flex h-[1.375rem] items-center gap-1.5 rounded-full bg-tone-amber-surface px-2.5 text-xs font-semibold whitespace-nowrap text-tone-amber-foreground tabular-nums before:size-1.5 before:rounded-full before:bg-current before:content-[""]'
+            className='inline-flex h-[1.375rem] items-center gap-1.5 rounded-full bg-tone-amber-surface max-md:mr-auto px-2.5 text-xs font-semibold whitespace-nowrap text-tone-amber-foreground tabular-nums before:size-1.5 before:rounded-full before:bg-current before:content-[""]'
           >
             <span className='max-md:hidden'>
               {t('inboxPage.todoLabel', { count: todoCount })}
@@ -683,7 +700,7 @@ function InboxContent({
         ) : todoCount === 0 ? (
           <span
             data-testid='inbox-todo-label'
-            className='text-sm text-muted-foreground'
+            className='text-sm text-muted-foreground max-md:min-w-0 max-md:flex-1 max-md:basis-0 max-md:truncate'
           >
             {t('inboxPage.todoNone')}
           </span>
@@ -807,21 +824,21 @@ function InboxContent({
           </span>
         </div>
       ) : (
-        <div className='shrink-0'>
-          <div className='flex items-center gap-4 px-4 pb-3 md:px-6'>
+        <div className='shrink-0 max-md:contents'>
+          <div className='flex items-center gap-4 bg-background px-4 py-0 max-md:sticky max-md:top-0 max-md:z-[2] md:px-6 md:pt-0 md:pb-3'>
             <Tabs
               value={tab}
               className='min-w-0 max-w-full'
               onValueChange={(value) => setFilter({ tab: value as InboxTab })}
             >
-              <TabsList className='h-9 max-w-full justify-start overflow-x-auto bg-muted pointer-coarse:h-11'>
+              <TabsList className='h-9 max-w-full justify-start overflow-x-auto bg-muted pointer-coarse:h-11 max-md:pointer-coarse:h-10 max-md:p-0.5'>
                 {INBOX_TABS.map((value) => {
                   const count = tabCount(value);
                   return (
                     <TabsTrigger
                       key={value}
                       value={value}
-                      className='h-[1.875rem] flex-none shrink-0 gap-1.5 px-3 pointer-coarse:h-9'
+                      className='h-[1.875rem] flex-none shrink-0 gap-1.5 px-3 pointer-coarse:h-9 max-md:pointer-coarse:h-[2.125rem]'
                     >
                       {tabLabel(value)}
                       {count !== undefined && count > 0 ? (
@@ -851,7 +868,7 @@ function InboxContent({
               role='group'
               aria-label={t('inboxPage.chips.label')}
               data-testid='inbox-chips'
-              className='flex gap-2 overflow-x-auto px-4 pb-3 [scrollbar-width:none] md:px-6 [&::-webkit-scrollbar]:hidden'
+              className='flex gap-2 overflow-x-auto px-4 pt-1.5 pb-2 [scrollbar-width:none] md:pt-0 md:pb-3 md:px-6 [&::-webkit-scrollbar]:hidden'
             >
               {INBOX_KINDS.filter(
                 (value) => value !== 'sent' || tab === 'done',
@@ -879,11 +896,17 @@ function InboxContent({
             </div>
             <span
               aria-hidden='true'
-              className='pointer-events-none absolute top-0 right-0 bottom-3 w-10 bg-gradient-to-l from-background to-transparent md:hidden'
+              className='pointer-events-none absolute top-0 right-0 bottom-2 w-10 md:bottom-3 bg-gradient-to-l from-background to-transparent md:hidden'
             />
           </div>
         </div>
       )}
+    </>
+  );
+
+  return (
+    <div className='flex h-full min-h-0 flex-col'>
+      {phone ? null : topBlock}
 
       <div className='relative flex min-h-0 flex-1 flex-col border-t'>
         {arrived > 0 ? (
@@ -901,12 +924,13 @@ function InboxContent({
         ) : null}
         <div
           ref={scrollerRef}
-          className='min-h-0 flex-1 scroll-pt-10 overflow-y-auto'
+          className='min-h-0 flex-1 overflow-y-auto scroll-pt-2 max-md:scroll-pt-14'
           onScroll={(event) => {
             if (arrived > 0 && event.currentTarget.scrollTop <= 80)
               setArrived(0);
           }}
         >
+          {phone ? topBlock : null}
           {data.failed ? (
             <div className='p-4 md:px-6'>
               <Alert variant='destructive' data-with-action=''>
@@ -1011,15 +1035,15 @@ function InboxContent({
                 const slices: InboxRow[][] = [];
                 for (let at = 0; at < group.rows.length; at += BLOCK_ROWS)
                   slices.push(group.rows.slice(at, at + BLOCK_ROWS));
-                // Each day is a section: its header sticks only while its own rows pass, so two headers never stack and
-                // hide the first row under them (owner 2026-12-04, shots: "Thứ Năm 26/11" over a row's title).
+                // A day's header scrolls with its rows and never sticks (owner 2026-12-04, iPhone shot: a pinned header
+                // hid the only row of its day, and two headers stacked).
                 return (
                   <section key={group.id} data-day-group={group.id}>
                     {slices.map((slice, sliceIndex) => {
                       const content = (
                         <>
                           {sliceIndex === 0 ? (
-                            <div className='sticky top-0 z-[1] flex items-center gap-2 bg-background/95 px-4 pt-3.5 pb-1.5 text-xs backdrop-blur-sm md:px-6'>
+                            <div className='flex items-center gap-2 px-4 pt-3.5 pb-1.5 text-xs md:px-6'>
                               <h2 className='flex items-center gap-2 font-semibold tracking-wider text-muted-foreground uppercase'>
                                 <CalendarIcon
                                   className='size-3.5'

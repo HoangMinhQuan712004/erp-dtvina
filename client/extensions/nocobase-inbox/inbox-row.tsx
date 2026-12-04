@@ -5,7 +5,7 @@ import {
   CheckIcon,
   ClockIcon,
   DownloadIcon,
-  PanelRightOpenIcon,
+  InfoIcon,
 } from 'lucide-react';
 import { memo, useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -273,6 +273,21 @@ function InboxRowViewBase({
         >
           {rowTime(row.at, now, language, t)}
         </time>
+        {row.href ? (
+          // A phone's way to read the message of a row whose tap opens its page (owner 2026-12-04): one button of a
+          // touch size at the end of the row; the same peek the desktop arrow does.
+          <Button
+            size='icon'
+            variant='ghost'
+            data-action='peek'
+            data-slot='peek-phone'
+            className='relative z-10 -mt-1 -mr-2 size-11 md:hidden'
+            aria-label={t('inboxPage.row.peek')}
+            onClick={() => onOpen(row)}
+          >
+            <InfoIcon />
+          </Button>
+        ) : null}
         <span className='relative z-10 hidden min-h-[1.875rem] items-center justify-end gap-1.5 md:flex'>
           <RowAction
             row={row}
@@ -326,7 +341,7 @@ function RowAction({
           title={t('inboxPage.row.peek')}
           onClick={() => onOpen(row)}
         >
-          <PanelRightOpenIcon />
+          <InfoIcon />
         </Button>
         <Button
           size='sm'
@@ -334,11 +349,7 @@ function RowAction({
           data-action='open'
           nativeButton={false}
           render={
-            <Link
-              to={row.href}
-              state={origin}
-              onClick={() => onFollow(row)}
-            />
+            <Link to={row.href} state={origin} onClick={() => onFollow(row)} />
           }
         >
           {t('inboxPage.row.open')}

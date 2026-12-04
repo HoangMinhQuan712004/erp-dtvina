@@ -1655,3 +1655,7 @@ A click, key, hover or open answers within 100 ms (next frame painted); over 200
   pauses; a keystroke redraws the box, not the list.
 - A drawer repeats nothing its header says: one title, one subtitle line, then blocks; a block with nothing to show is
   not drawn.
+- Never pin a group title inside a list (owner defect 2026-12-04, Inbox on iPhone: a sticky day header hid the only row
+  of its day). Group titles scroll with their rows. On a phone the fixed top of a list page is at most one thin row (48 px);
+  the page title, filters and chips scroll away with the list. A row whose tap goes to its page gets a 44 px button to read
+  its message. States to open: a list with several groups of one row each, scrolled at 360, 390 and 430.

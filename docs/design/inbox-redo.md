@@ -208,7 +208,19 @@ Lựa chọn và lý do:
 - "Nhắc đến" thành loại riêng (icon @, tông magenta, chip có số). Đoạn trích bình luận **chưa có**: máy chủ cố ý không đưa nội dung bình
   luận vào thông báo (`server/record-page/notify.ts`), nên dòng hiện câu thông báo.
 - Chip hoặc tab chưa có dòng nào trong số trang đã tải thì tải tiếp trang cũ thay vì báo "không có tin" (tin nhắc đến nằm sau 30 tin đầu).
-- Mỗi ngày là một `<section>`, đầu nhóm chỉ dính trong ngày đó, cuộn có `scroll-padding`; sửa lỗi dòng đầu bị đầu nhóm đè.
+- Mỗi ngày là một `<section>`; đầu nhóm dính đã bị bỏ ở mục 10.
 
 Đo: bấm dòng tới đổi địa chỉ 79 đến 92 ms ở 1440, 1024, 768 và 390 (cảm ứng); trang đích mở theo cách app đang mở bản ghi đó (ngăn kéo).
 Script: `storage/ui-workflow/inbox-open/`; ảnh trong `storage/ui-workflow/inbox-open/shots/`.
+
+## 10. Điện thoại gọn hơn (2026-12-04)
+
+Chủ app (ảnh iPhone): "không thích cái này bị ghim lên đầu, rồi làm như nào để vào xem chi tiết 1 cái hộp thư" và "nhiều diện tích trống quá".
+Luật: `.agents/rules/inbox.md` mục 15, 17, 18.
+
+- **Bỏ đầu nhóm ngày dính ở mọi cỡ**: trong ảnh đầu nhóm "Thứ Năm 26/11" đè mất dòng duy nhất của ngày đó. Đầu nhóm giờ cuộn như một khối thường.
+- **Phần ghim trên đầu**: trước là đầu trang (tiêu đề, dòng phụ, nút tìm, "Đọc hết", "…" rơi dòng) + tab + chip, khoảng 217 px ở 390, chỉ thấy khoảng 2 dòng tin đầy đủ. Sau: đầu trang một dòng, tab và chip nằm trong vùng cuộn và cuộn đi; chỉ hàng tab còn dính, cao 48 px. Ở 390×844 thấy đủ 7 dòng tin khi mở trang (360×780: 5, 430×932: 8). Tiêu đề lớn chỉ còn cho trình đọc màn hình vì thanh trên cùng đã ghi "Hộp thư".
+- **Nút tìm giữ lại** ở đầu trang: nút tìm ở thanh trên cùng là tìm toàn app, không tìm trong tin Hộp thư.
+- **Xem nội dung một tin trên điện thoại**: bấm dòng vẫn mở thẳng bản ghi; cuối dòng có nút ⓘ 44×44 "Xem nội dung" mở ngăn kéo (toàn bề ngang trên điện thoại, như mọi ngăn bản ghi, không làm thêm kiểu sheet từ dưới) với nội dung và nút "Mở bản ghi được nhắc" to. Dòng không có đích: bấm dòng mở ngăn kéo. Máy tính dùng cùng biểu tượng và cùng hành vi.
+- Đo (cảm ứng): chạm nút ⓘ tới ngăn hiện 230 đến 310 ms (có tải lớp ngăn lần đầu), chạm thân dòng tới đổi địa chỉ 80 ms. Back từ bản ghi về đúng Hộp thư và ngăn đang mở; Back thêm một lần đóng ngăn.
+- Script và ảnh: `storage/ui-workflow/inbox-phone/`.
