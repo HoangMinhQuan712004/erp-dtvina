@@ -580,6 +580,18 @@ test('cancelling an asset cancels its depreciation entries and its schedule', as
   expect(entries.every((item) => item.status === 'cancelled')).toBe(true);
   expect((await schedule(app, id)).every((item) => item.status === 'cancelled')).toBe(true);
   expect((await row(app, 'assets', id)).assetStatus).toBe('cancelled');
+  // The ledger: each depreciation entry is reversed, so every account nets to nothing (`make_reverse_gl_entries`), and the lines
+  // of the entries are marked cancelled.
+  const net: Record<string, number> = {};
+  for (const item of booked.body.data.booked as Row[])
+    for (const line of await glOf(app, String(item.journalEntry))) {
+      net[String(line.account)] = (net[String(line.account)] ?? 0) + Number(line.debit) - Number(line.credit);
+      expect(line.isCancelled).toBeTruthy();
+    }
+  expect(Object.keys(net).length).toBeGreaterThan(0);
+  for (const [account, amount] of Object.entries(net)) expect({ account, amount }).toEqual({ account, amount: 0 });
+  // The card is cancelled: booked and not depreciated any more, as the ledger says.
+  expect((await row(app, 'assets', id)).bookedFixedAsset).toBeFalsy();
 });
 
 test('a Manual book takes the rows a person types, and refuses rows that do not add up', async ({ app, testApp }) => {

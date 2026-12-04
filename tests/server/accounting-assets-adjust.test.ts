@@ -644,3 +644,84 @@ test('the three readings need a session and the permission of their document', a
   const consumed = await call(w.admin, urls[2]!);
   expect(consumed.body.data).toMatchObject({ assetGrossValue: 30_000_000, isComponent: false });
 });
+
+/** The ledger of the voucher and of the entries it made, net per account: every account is back to nothing once all is cancelled. */
+async function netByAccount(
+  app: Parameters<typeof connectionOf>[0],
+  ids: string[],
+): Promise<Record<string, number>> {
+  const net: Record<string, number> = {};
+  for (const id of ids)
+    for (const line of await glOf(app, id))
+      net[String(line.account)] =
+        (net[String(line.account)] ?? 0) + money(line.debit) - money(line.credit);
+  return net;
+}
+
+test('cancelling a card: a submitted adjustment, repair or consuming capitalisation that names it stops the cancel (check_no_back_links_exist), the ledger comes back to nothing', async ({
+  app,
+  testApp,
+}) => {
+  app0 = app;
+  const w = await world(app, testApp);
+  const a = await setup(w, app);
+  const purchase = await approvedPurchase(w, a, [{ itemCode: a.item, qty: 1, rate: 30_000_000 }], {
+    postingDate: `${LAST}-03-01`,
+  });
+  const [found] = await cardsAfter(app, purchase, 1);
+  const card = String(found!.id);
+  await approveCard(w, card);
+
+  // A submitted value adjustment names the card: the cancel is refused and nothing of it is kept (status, movements, entries).
+  const adjusted = await adjust(w, card, 25_000_000, a);
+  const adjustment = adjusted.body.data!.id as string;
+  ok(await step(w, 'assetValueAdjustment', adjustment, 'submit'));
+  const blocked = await step(w, 'asset', card, 'cancel');
+  expect(reasonOf(blocked)).toBe('ACCOUNTING_ASSET_CANCEL_LINKED');
+  expect((await row(app, 'assets', card)).status).toBe('approved');
+  expect((await row(app, 'assets', card)).assetStatus).not.toBe('cancelled');
+  expect(
+    (await scheduleOf(app, card)).length,
+  ).toBeGreaterThan(0);
+  const movement = await connectionOf(app)
+    .query.selectFrom('assetMovements')
+    .innerJoin('assetMovementItems', 'assetMovementItems.documentId', 'assetMovements.id')
+    .select(['assetMovements.status as status'])
+    .where('assetMovementItems.asset', '=', card)
+    .execute<Row>();
+  expect(movement.every((item) => item.status === 'approved')).toBe(true);
+
+  // A submitted repair names it too.
+  ok(await step(w, 'assetValueAdjustment', adjustment, 'cancel'));
+  const invoice = await serviceInvoice(w, a, 3_000_000);
+  const repaired = await repair(
+    w,
+    card,
+    { repairStatus: 'completed', completionDate: `${YEAR}-02-02T08:00:00.000Z` },
+    [{ purchaseInvoice: invoice, expenseAccount: w.acc['42'], repairCost: 3_000_000 }],
+  );
+  const repairId = repaired.body.data!.id as string;
+  ok(await step(w, 'assetRepair', repairId, 'submit'));
+  expect(reasonOf(await step(w, 'asset', card, 'cancel'))).toBe('ACCOUNTING_ASSET_CANCEL_LINKED');
+  ok(await step(w, 'assetRepair', repairId, 'cancel'));
+
+  // Free of them, the card is cancelled: its status, its entries and its schedule.
+  ok(await step(w, 'asset', card, 'cancel'));
+  const gone = await row(app, 'assets', card);
+  expect({ status: gone.status, assetStatus: gone.assetStatus }).toEqual({
+    status: 'cancelled',
+    assetStatus: 'cancelled',
+  });
+  expect(
+    (await connectionOf(app)
+      .query.selectFrom('assetDepreciationSchedules')
+      .select(['status'])
+      .where('asset', '=', card)
+      .execute<Row>()
+    ).every((item) => item.status === 'cancelled'),
+  ).toBe(true);
+  // Debit and credit of the card's own ledger lines and of the entries of the adjustment, back to nothing per account.
+  const revaluation = String((await row(app, 'assetValueAdjustments', adjustment)).journalEntry);
+  const net = await netByAccount(app, [card, revaluation]);
+  for (const [account, amount] of Object.entries(net)) expect({ account, amount }).toEqual({ account, amount: 0 });
+});

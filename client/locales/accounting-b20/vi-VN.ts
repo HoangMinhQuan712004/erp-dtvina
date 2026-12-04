@@ -52,6 +52,7 @@ export const errors = {
   ACCOUNTING_ASSET_CAPITALIZE_FIRST: 'Tài sản gộp phải được vốn hóa trước khi duyệt.',
   ACCOUNTING_ASSET_CANCEL_MAINTENANCE: 'Tài sản đang hỏng hoặc đang bảo trì. Hoàn tất sửa chữa và bảo trì rồi mới huỷ được thẻ.',
   ACCOUNTING_ASSET_CANCEL_STATUS: 'Không huỷ được thẻ tài sản ở trạng thái hiện tại.',
+  ACCOUNTING_ASSET_CANCEL_LINKED: 'Không huỷ được thẻ tài sản: còn chứng từ đã duyệt gắn với nó. Huỷ chứng từ đó trước.',
   ACCOUNTING_ASSET_MOVEMENT_ASSET_STATE: 'Tài sản chưa được duyệt, đã bán, đã thanh lý hoặc đã vốn hóa, hoặc bị chọn hai lần, nên không điều chuyển được.',
   ACCOUNTING_ASSET_MOVEMENT_TARGET_LOCATION: 'Chọn vị trí đến.',
   ACCOUNTING_ASSET_MOVEMENT_SOURCE_LOCATION_WRONG: 'Tài sản không ở vị trí đi đã chọn.',

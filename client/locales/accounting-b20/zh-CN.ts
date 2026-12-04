@@ -52,6 +52,7 @@ export const errors = {
   ACCOUNTING_ASSET_CAPITALIZE_FIRST: '组合资产须先资本化才能审批。',
   ACCOUNTING_ASSET_CANCEL_MAINTENANCE: '资产处于故障或维护中。请先完成维修和维护再取消资产卡。',
   ACCOUNTING_ASSET_CANCEL_STATUS: '资产卡在当前状态下不能取消。',
+  ACCOUNTING_ASSET_CANCEL_LINKED: '无法作废资产卡:仍有已提交的单据与其关联。请先作废该单据。',
   ACCOUNTING_ASSET_MOVEMENT_ASSET_STATE: '资产未审批、已出售、已报废或已资本化,或被重复选择,不能调拨。',
   ACCOUNTING_ASSET_MOVEMENT_TARGET_LOCATION: '请选择目标位置。',
   ACCOUNTING_ASSET_MOVEMENT_SOURCE_LOCATION_WRONG: '资产不在所选的源位置。',

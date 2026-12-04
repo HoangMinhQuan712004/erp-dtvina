@@ -26,6 +26,12 @@ import {
 } from './asset-types.js';
 import { linkCardToPurchaseRow } from './asset-purchase-link.js';
 import { activateSchedules, cancelSchedules, syncDraftSchedules } from './asset-schedule.js';
+import {
+  ASSET_CAPITALIZATION_ASSET_ITEMS_COLLECTION,
+  ASSET_CAPITALIZATION_COLLECTION,
+  ASSET_REPAIR_COLLECTION,
+  ASSET_VALUE_ADJUSTMENT_COLLECTION,
+} from './asset-adjust-names.js';
 import { companyToday } from './company-today.js';
 import { readCompany } from './company.js';
 import { AccountingError } from './errors.js';
@@ -863,6 +869,8 @@ async function cancel(
       input: { reason: 'The asset was cancelled.' },
     });
   }
+  // cancel_asset_depr_schedules (:280), then set_status (:281), both before the capitalisations (:282) as in ERPNext.
+  await cancelSchedules(tx, step.id);
   // cancel_capitalization (asset.py:785): the capitalisations of this target card go with it.
   if (deps.capitalizationType) {
     const capitalizations = await tx.query
@@ -877,10 +885,73 @@ async function cancel(
         input: { reason: 'The asset was cancelled.' },
       });
   }
-  await cancelSchedules(tx, step.id);
   await tx.query
     .updateTable(ASSET_COLLECTION)
     .set({ assetStatus: 'cancelled', bookedFixedAsset: false })
     .where('id', '=', step.id)
     .execute();
+  // `check_no_back_links_exist` (frappe document.py, run after `on_cancel`): a submitted document that still links to the card stops
+  // the cancel, and the whole cancel is rolled back. The movements, depreciation entries and capitalisations of this target card were
+  // cancelled above (`ignore_linked_doctypes` leaves out the ledger only).
+  await refuseWhileLinked(tx, step.id);
+}
+
+/** The submitted documents that name a card (asset_value_adjustment, asset_repair, asset_shift_allocation, asset_capitalization_asset_item, journal entry account). */
+async function refuseWhileLinked(tx: DatabaseConnection, assetId: string): Promise<void> {
+  const linked = async (
+    collection: string,
+    field = 'asset',
+  ): Promise<Row | undefined> =>
+    tx.query
+      .selectFrom(collection)
+      .select(['id', 'number'])
+      .where(field, '=', assetId)
+      .where('status', '=', 'approved')
+      .executeTakeFirst<Row>();
+  const found: [string, Row | undefined][] = [
+    ['assetValueAdjustment', await linked(ASSET_VALUE_ADJUSTMENT_COLLECTION)],
+    ['assetRepair', await linked(ASSET_REPAIR_COLLECTION)],
+    ['assetShiftAllocation', await linked('assetShiftAllocations')],
+    [
+      'assetCapitalization',
+      await tx.query
+        .selectFrom(ASSET_CAPITALIZATION_ASSET_ITEMS_COLLECTION)
+        .innerJoin(
+          ASSET_CAPITALIZATION_COLLECTION,
+          `${ASSET_CAPITALIZATION_COLLECTION}.id`,
+          `${ASSET_CAPITALIZATION_ASSET_ITEMS_COLLECTION}.documentId`,
+        )
+        .select([
+          `${ASSET_CAPITALIZATION_COLLECTION}.id as id`,
+          `${ASSET_CAPITALIZATION_COLLECTION}.number as number`,
+        ])
+        .where(`${ASSET_CAPITALIZATION_ASSET_ITEMS_COLLECTION}.asset`, '=', assetId)
+        .where(`${ASSET_CAPITALIZATION_COLLECTION}.status`, '=', 'approved')
+        .executeTakeFirst<Row>(),
+    ],
+    [
+      'journalEntry',
+      await tx.query
+        .selectFrom(JOURNAL_COLLECTION)
+        .innerJoin(
+          JOURNAL_LINES_COLLECTION,
+          `${JOURNAL_LINES_COLLECTION}.documentId`,
+          `${JOURNAL_COLLECTION}.id`,
+        )
+        .select([`${JOURNAL_COLLECTION}.id as id`, `${JOURNAL_COLLECTION}.number as number`])
+        .where(`${JOURNAL_LINES_COLLECTION}.referenceType`, '=', 'asset')
+        .where(`${JOURNAL_LINES_COLLECTION}.referenceName`, '=', assetId)
+        .where(`${JOURNAL_COLLECTION}.status`, '=', 'approved')
+        .executeTakeFirst<Row>(),
+    ],
+  ];
+  const first = found.find(([, row]) => row);
+  if (!first) return;
+  const [documentType, row] = first;
+  refuse(
+    'ACCOUNTING_ASSET_CANCEL_LINKED',
+    `Cannot cancel the asset because ${documentType} ${text(row!.number) ?? String(row!.id)} is linked with it.`,
+    undefined,
+    { documentType, documentId: String(row!.id), number: text(row!.number) },
+  );
 }
