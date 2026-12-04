@@ -204,6 +204,9 @@ test('deleting a cancelled document keeps its cancelled ledger rows while delete
   expect((await setSettings(w, { deleteLinkedLedgerEntries: false })).status).toBe(200);
   const id = await cancelledJournal(w, '2026-03-10');
   expect(await rowsOf(app, 'gl_entries', id)).toBe(4);
+  // The page offers Xoá on a cancelled document (`permissions.delete` of the bundle the record page reads).
+  const page = await call(w.admin, `/documents/journalEntry/records/${id}/page`);
+  expect(page.body.data.permissions.delete).toBe(true);
   const removed = await remove(w.admin, id);
   expect(removed.status).toBeLessThan(300);
   expect(await rowsOf(app, 'journal_entries', id)).toBe(0);
@@ -244,6 +247,11 @@ test('an approved document is not deleted, and the immutable ledger refuses a ca
   ]);
   const approvedId: string = approved.body.data.id;
   expect((await transition(w, approvedId, 'submit')).status).toBe(200);
+  const approvedPage = await call(
+    w.admin,
+    `/documents/journalEntry/records/${approvedId}/page`,
+  );
+  expect(approvedPage.body.data.permissions.delete).toBe(false);
   const refused = await remove(w.admin, approvedId);
   expect(refused.status).toBeGreaterThanOrEqual(400);
   expect(reasonOf(refused)).toBe('NOT_EDITABLE');

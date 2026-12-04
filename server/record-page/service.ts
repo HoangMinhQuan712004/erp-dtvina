@@ -242,8 +242,11 @@ export class RecordPageService {
         (!isDocument || isStatus(status, EDITABLE_STATUSES)) &&
         (await can('update')),
       // A turned-off catalog record may still be deleted; one in use is refused by the delete itself.
+      // A document is deleted as a draft, returned or cancelled (Frappe `delete_doc`); an approved one is cancelled first.
       delete:
-        (!isDocument || isStatus(status, EDITABLE_STATUSES)) &&
+        (!isDocument ||
+          isStatus(status, EDITABLE_STATUSES) ||
+          status === 'cancelled') &&
         (await can('delete')),
       duplicate:
         (await documents.roleScope(caller, type, 'create')) !== false &&
