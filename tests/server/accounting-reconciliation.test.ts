@@ -806,7 +806,7 @@ test('the reconciliation routes need a session and the permission item', async (
   expect(reasonOf(noAccount)).toBe('ACCOUNTING_RECON_ACCOUNT_INVALID');
 });
 
-test('a return invoice that cannot become a note stops the whole reconciliation before anything is applied (B8)', async ({
+test('a return invoice that cannot become a note undoes the whole reconciliation, the receipt applied before it too (B8)', async ({
   app,
   testApp,
 }) => {
@@ -866,22 +866,18 @@ test('a return invoice that cannot become a note stops the whole reconciliation 
   };
   const forbidden = await call(limited, RECONCILE, send(body));
   expect(forbidden.status).toBeGreaterThanOrEqual(400);
-  expect(reasonOf(forbidden)).toBe('ACCOUNTING_RECON_NOTE_FORBIDDEN');
-  expect(forbidden.body.error?.fieldViolations?.[0]?.field).toBe(
-    'lines.allocations.1.referenceName',
-  );
+  // The note is made in the reconciliation's own transaction (ERPNext `reconcile_dr_cr_note`): the refusal undoes the receipt.
+  expect(reasonOf(forbidden)).toBe('ACTION_DENIED');
   await untouched();
 
-  // The note's date falls in the frozen period nobody here may write to: refused before the receipt is applied.
+  // The note's date falls in the frozen period nobody here may write to: the note is refused when it is approved, and the receipt
+  // applied before it goes back with it.
   const company = (body: Row) =>
     call(w.admin, '/accounting/company', send(body, 'PUT'));
   expect((await company({ accountsFrozenTillDate: TODAY })).status).toBe(200);
   try {
     const frozen = await call(w.admin, RECONCILE, send(body));
     expect(reasonOf(frozen)).toBe('ACCOUNTING_FROZEN_POSTING');
-    expect(frozen.body.error?.fieldViolations?.[0]?.field).toBe(
-      'lines.allocations.1.debitOrCreditNotePostingDate',
-    );
     await untouched();
   } finally {
     expect((await company({ accountsFrozenTillDate: null })).status).toBe(200);

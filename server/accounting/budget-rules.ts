@@ -11,7 +11,6 @@ import {
   treeOf,
 } from './budget-actual.js';
 import {
-  BUDGET_AGAINST,
   BUDGET_COLLECTION,
   BUDGET_DISTRIBUTION,
   BUDGET_DISTRIBUTION_COLLECTION,
@@ -257,7 +256,7 @@ export function budgetRules(deps: {
         'costCenter') as BudgetAgainst;
       const targets = await againstTargets(tx);
       const target = targets.get(against);
-      if (!(BUDGET_AGAINST as readonly string[]).includes(against) || !target?.active)
+      if (!target?.active)
         fail(
           'ACCOUNTING_BUDGET_AGAINST_INVALID',
           'Budget Against is not a cost centre, a project or an accounting dimension in use.',

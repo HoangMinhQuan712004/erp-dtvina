@@ -10,7 +10,6 @@ import {
   type AgainstTarget,
 } from './budget-actual.js';
 import {
-  BUDGET_AGAINST,
   type BudgetAgainst,
 } from './budget-types.js';
 import { AccountingError } from './errors.js';
@@ -135,7 +134,7 @@ export async function budgetReport(
   const knex = await tx.client<Knex>();
   const targets = await againstTargets(tx);
   const target = targets.get(filters.budgetAgainst);
-  if (!(BUDGET_AGAINST as readonly string[]).includes(filters.budgetAgainst) || !target?.active)
+  if (!target?.active)
     return fail(
       'ACCOUNTING_BUDGET_REPORT_FILTER',
       `${filters.budgetAgainst} is not a valid Accounting Dimension.`,
