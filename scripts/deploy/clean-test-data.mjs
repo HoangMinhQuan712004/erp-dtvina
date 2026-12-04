@@ -2,7 +2,7 @@
 /**
  * Removes the test data that Playwright runs, the smoke test and hand checks leave on a Docker environment.
  *
- *   node scripts/deploy/clean-test-data.mjs [staging] [--apply] [--json <file>]
+ *   node scripts/deploy/clean-test-data.mjs [staging] [--apply] [--keep-ledger] [--json <file>]
  *
  * Dry run by default: it only prints what it would do. `--apply` does it. Safe to run again: with nothing left it
  * prints 0 and exits 0.
@@ -16,12 +16,18 @@
  *      name or title starts with the prefix.
  * Lines are not read: a real document whose lines name a test item is kept, and the item stays ("in use").
  *
- * It goes through the application like a person: `DELETE /api/documents/:type/records/:id` for a draft, returned
- * document or catalog record; `POST .../cancel` for a submitted one (that posts the reversing ledger entries). The
- * application never deletes a cancelled document (its entries and number stay for the audit trail), so these are
- * reported as "stay", and the catalog records they name stay too (409 RECORD_IN_USE). Nothing is written to the
- * database by SQL. Deleting a record removes its attachments and their objects in the bucket through the same service.
- * Passes repeat until one deletes nothing, because a record can only go after the records that name it.
+ * It goes through the application like a person: `POST .../cancel` for a submitted document (that posts the reversing
+ * ledger entries), then `DELETE /api/documents/:type/records/:id` for a draft, returned or cancelled document and for a
+ * catalog record (the cancelled-document delete is ERPNext's `on_trash`, `.agents/rules/accounting.md`). Nothing is
+ * written to the database by SQL. Deleting a record removes its attachments and their objects in the bucket through the
+ * same service. Passes repeat until one deletes nothing, because a record can only go after the records that name it
+ * (a catalog record after the documents that name it).
+ *
+ * Accounts Settings `deleteLinkedLedgerEntries` decides whether deleting a cancelled voucher also deletes its general
+ * ledger, payment ledger and advance rows. `--apply` turns it ON for the run, so the test entries leave the ledger with
+ * their documents, and puts the value it found back when the run ends (also when it fails or is interrupted); with
+ * `--keep-ledger` it leaves the setting as it is. It stops before deleting anything when the ledger is immutable
+ * (`enableImmutableLedger`: a cancelled document cannot be deleted then).
  *
  * Sign-in: SMOKE_USERNAME / SMOKE_PASSWORD, or E2E_EMAIL / E2E_PASSWORD (both from the environment, never printed).
  * The account must hold the delete and cancel actions (the test account is a super administrator).
@@ -30,6 +36,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 
 const args = process.argv.slice(2);
 const apply = args.includes('--apply');
+const keepLedger = args.includes('--keep-ledger');
 const jsonIndex = args.indexOf('--json');
 const jsonFile = jsonIndex >= 0 ? args[jsonIndex + 1] : undefined;
 const envName =
@@ -205,16 +212,8 @@ const bump = (table, key, n = 1) => {
 };
 
 const found = await inventory();
-// A cancelled document can never be deleted by the application; it is reported, not counted as work to do.
-const isStay = (record) => record.status === 'cancelled' && !record.isCatalog;
-const total = [...found.values()]
-  .flat()
-  .filter((record) => !isStay(record)).length;
-const cancelledStay = [...found.values()].flat().filter(isStay).length;
+const total = [...found.values()].flat().length;
 console.log(`${apply ? 'APPLY' : 'DRY RUN'} on ${envName} (${base})`);
-console.log(
-  `  already cancelled, the application keeps them: ${cancelledStay}`,
-);
 for (const [type, list] of found) {
   const byStatus = {};
   for (const record of list) bump(byStatus, record.status);
@@ -283,21 +282,57 @@ if (!apply) {
 }
 
 // --- Apply ---------------------------------------------------------------------------------------------------------
+// The setting that makes deleting a cancelled voucher delete its ledger rows too: on for the run, put back at the end.
+const SETTINGS = '/accounting/settings';
+const before = await json(SETTINGS);
+if (before.status !== 200) {
+  console.error(`Cannot read the accounting settings: HTTP ${before.status}`);
+  process.exit(2);
+}
+if (before.data.enableImmutableLedger === true) {
+  console.error(
+    'The ledger is immutable: the application does not delete cancelled documents then. Nothing was changed.',
+  );
+  process.exit(2);
+}
+const ledgerWas = before.data.deleteLinkedLedgerEntries === true;
+let ledgerSwitched = false;
+async function putLedger(value) {
+  const reply = await json(SETTINGS, {
+    method: 'PUT',
+    body: { deleteLinkedLedgerEntries: value },
+  });
+  if (reply.status >= 300)
+    throw new Error(`deleteLinkedLedgerEntries=${value}: HTTP ${reply.status}`);
+}
+async function restoreLedger() {
+  if (!ledgerSwitched) return;
+  ledgerSwitched = false;
+  await putLedger(ledgerWas);
+  console.log(`deleteLinkedLedgerEntries put back to ${ledgerWas}`);
+}
+for (const signal of ['SIGINT', 'SIGTERM'])
+  process.once(signal, () => {
+    void restoreLedger().finally(() => process.exit(130));
+  });
+if (!keepLedger && !ledgerWas) {
+  await putLedger(true);
+  ledgerSwitched = true;
+  console.log('deleteLinkedLedgerEntries turned on for this run (it was off)');
+}
+
 let pending = [...found.values()].flat();
 const stay = new Map(); // `${type}:${id}` -> reason
-for (let pass = 1; pending.length && pass <= 30; pass += 1) {
+try {
+for (let pass = 1; pending.length && pass <= 60; pass += 1) {
   let progress = 0;
   const next = [];
   for (const record of pending) {
     const where = `/documents/${record.type}/records/${record.id}`;
-    if (record.status === 'cancelled') {
-      stay.set(`${record.type}:${record.id}`, {
-        record,
-        why: 'cancelled documents cannot be deleted',
-      });
-      continue;
-    }
-    if (!record.isCatalog && !['draft', 'returned'].includes(record.status)) {
+    if (
+      !record.isCatalog &&
+      !['draft', 'returned', 'cancelled'].includes(record.status)
+    ) {
       const cancelled = await json(`${where}/cancel`, {
         method: 'POST',
         body: { reason: 'Test data cleanup' },
@@ -305,14 +340,12 @@ for (let pass = 1; pending.length && pass <= 30; pass += 1) {
       if (cancelled.status < 300) {
         bump(summary.cancelled, record.type);
         progress += 1;
-        stay.set(`${record.type}:${record.id}`, {
-          record,
-          why: 'cancelled documents cannot be deleted',
-        });
+        // Deleted in the next pass: the documents below it go first.
+        record.status = 'cancelled';
       } else {
-        next.push(record);
         record.lastError = `cancel HTTP ${cancelled.status} ${cancelled.error?.reason ?? ''}`;
       }
+      next.push(record);
       continue;
     }
     const reply = await json(where, { method: 'DELETE' });
@@ -327,6 +360,9 @@ for (let pass = 1; pending.length && pass <= 30; pass += 1) {
   pending = next;
   console.log(`pass ${pass}: ${progress} done, ${pending.length} waiting`);
   if (!progress) break;
+}
+} finally {
+  await restoreLedger();
 }
 for (const record of pending)
   stay.set(`${record.type}:${record.id}`, {
@@ -348,6 +384,6 @@ for (const row of extraRows) {
 for (const { record, why } of stay.values())
   bump(summary.stay, `${record.type ?? record.kind}: ${why}`);
 console.log('deleted:', JSON.stringify(summary.deleted));
-console.log('cancelled (stay in the list):', JSON.stringify(summary.cancelled));
+console.log('cancelled first:', JSON.stringify(summary.cancelled));
 console.log('stay:', JSON.stringify(summary.stay));
 if (jsonFile) writeFileSync(jsonFile, JSON.stringify(summary, null, 1));

@@ -30,6 +30,8 @@ export const SETTINGS_CHECKS = [
   ['previewMode', false],
   // Not in the stage-1 field list: the ledger's cancel path reads it (accounts_settings.json `enable_immutable_ledger`).
   ['enableImmutableLedger', false],
+  // accounts_settings.json `delete_linked_ledger_entries` (default 0): deleting a cancelled voucher also deletes its ledger rows.
+  ['deleteLinkedLedgerEntries', false],
   // B10 (gd2-so-ky-chieu.md 8.1): the reports read the ledger itself, not the closing balances of the period closing vouchers.
   ['ignoreAccountClosingBalance', false],
   // B11 (gd2-so-ky-chieu.md 2.6 item 7): a form shows the dimension cells only when this is on; the posting path never reads it.

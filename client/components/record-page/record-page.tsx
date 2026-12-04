@@ -831,8 +831,10 @@ function LoadedRecordPage({
     (process?.transitions ?? []).some(
       (item) => item.name === 'cancel' && item.allowed,
     );
+  // Frappe deletes a draft and a cancelled document (delete_doc.py); a submitted one is cancelled first.
   const canDelete =
-    data.permissions.delete && (data.type.kind === 'catalog' || editable);
+    data.permissions.delete &&
+    (data.type.kind === 'catalog' || editable || record.status === 'cancelled');
 
   async function runStep(name: string, reason: string): Promise<void> {
     setStepBusy(true);

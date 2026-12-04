@@ -3831,6 +3831,8 @@ const viVN: AppResource = {
         mergeSimilarAccountHeads: 'Gộp các dòng cùng tài khoản khi ghi sổ',
         ignoreIsOpeningCheckForReporting: 'Bỏ cờ "đầu kỳ" cũ khi lập báo cáo',
         enableImmutableLedger: 'Bật sổ bất biến',
+        deleteLinkedLedgerEntries:
+          'Xoá luôn bút toán sổ cái khi xoá chứng từ đã huỷ',
         defaultAgeingRange: 'Khoảng tuổi nợ mặc định',
         generalLedgerRemarksLength: 'Độ dài ghi chú trong sổ cái',
         receivablePayableRemarksLength: 'Độ dài ghi chú trong sổ công nợ',

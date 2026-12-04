@@ -65,6 +65,7 @@ const SWITCHES = new Set([
   'mergeSimilarAccountHeads',
   'ignoreIsOpeningCheckForReporting',
   'enableImmutableLedger',
+  'deleteLinkedLedgerEntries',
   'ignoreAccountClosingBalance',
   'enableAccountingDimensions',
   'disableIncludeDimensions',

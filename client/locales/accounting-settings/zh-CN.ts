@@ -350,6 +350,8 @@ export const settings = {
     enableOverdueBillingThreshold: '客户逾期欠款超过阈值就不能再开销售发票。',
     ignoreIsOpeningCheckForReporting: '报表忽略旧分录的“期初”标记。',
     enableImmutableLedger: '作废单据时保留旧分录并追加冲销分录。',
+    deleteLinkedLedgerEntries:
+      '删除已作废单据时，同时删除其总账、往来账和预付款分录。关闭时已作废的分录保留。不可变账簿开启时不可用。',
   },
 };
 
@@ -427,6 +429,7 @@ export const search = {
     enableOverdueBillingThreshold: '往来, 逾期, 拦截销售',
     roleAllowedToBypassOverdueBilling: '往来, 逾期, 拦截销售',
     enableImmutableLedger: '不可变账簿, 冲销, 作废',
+    deleteLinkedLedgerEntries: '删除, 已作废, 分录',
     ignoreAccountClosingBalance: '结转, 关账余额, 报表, 试算平衡表',
     enableAccountingDimensions: '会计维度, 部门, 项目, 单据',
     disableIncludeDimensions: '会计维度, 总账, 列',

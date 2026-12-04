@@ -138,6 +138,20 @@ export type DocumentRemovedHook = (
   record: { readonly type: string; readonly id: string },
 ) => Promise<void>;
 
+/**
+ * Told inside the transaction that deletes a CANCELLED document (`DocumentService.onTrash`), before its row goes: Frappe's
+ * `on_trash` (the controller of a voucher, `accounts_controller.py:530`). It refuses by throwing, and may name other documents
+ * that go with this one (`also`: the exchange gain or loss journals of a voucher, its unreconcile documents).
+ */
+export type DocumentTrashHook = (
+  tx: DatabaseConnection,
+  record: {
+    readonly type: DocumentType;
+    readonly id: string;
+    readonly before: Readonly<Record<string, unknown>>;
+  },
+) => Promise<readonly { readonly type: string; readonly id: string }[] | void>;
+
 /** The request's authorization and the person it is for. */
 export interface DocumentCaller {
   readonly authz: AuthorizationContext;
@@ -562,6 +576,17 @@ export class DocumentService {
   onRemoved(hook: DocumentRemovedHook): () => void {
     this.removedHooks.add(hook);
     return () => this.removedHooks.delete(hook);
+  }
+
+  private readonly trashHooks = new Set<DocumentTrashHook>();
+
+  /**
+   * Runs `hook` inside the transaction that deletes a cancelled document (`remove`), before its row goes (Frappe's `on_trash`).
+   * Throwing refuses the deletion; the documents it returns are deleted in the same transaction. Returns the unregistration.
+   */
+  onTrash(hook: DocumentTrashHook): () => void {
+    this.trashHooks.add(hook);
+    return () => this.trashHooks.delete(hook);
   }
 
   private readonly beforeApprovals = new Map<string, BeforeApprovalHook[]>();
@@ -3718,38 +3743,16 @@ export class DocumentService {
           for (const hook of this.removedHooks)
             await hook(tx, { type: type.key, id });
         } else {
-          if (!isStatus(before.status, EDITABLE_STATUSES))
+          // Frappe deletes a draft and a cancelled document, never a submitted one (`delete_doc.py`, check_permission_and_not_submitted).
+          if (
+            !isStatus(before.status, EDITABLE_STATUSES) &&
+            before.status !== 'cancelled'
+          )
             throw new DocumentError(
               'NOT_EDITABLE',
-              'Only a draft or returned document can be deleted.',
+              'Only a draft, returned or cancelled document can be deleted.',
             );
-          // Its sources, before the links go: they get back what it took (process.md, "Huỷ, Đóng, Xoá").
-          const sources = await this.process.sourcesOf(tx, type, id);
-          const above = await this.chain.unlink(tx, docKey(type.key, id));
-          await this.process.deleteLines(tx, type, id);
-          const result = await tx.query
-            .deleteFrom(type.collection)
-            .where('id', '=', id)
-            .where('status', '=', String(before.status))
-            .execute();
-          if (!deleted(result))
-            throw new DocumentError(
-              'CONFLICT',
-              'The record changed meanwhile; reload it.',
-            );
-          await this.chain.recompute(tx, above);
-          await this.engine()?.workGate()?.removed(tx, { type: type.key, id });
-          for (const hook of this.removedHooks)
-            await hook(tx, { type: type.key, id });
-          await this.process.settle(
-            tx,
-            sources.map((source) => docKey(source.type, source.id)),
-            {
-              type: type.key,
-              id,
-              number: typeof before.number === 'string' ? before.number : null,
-            },
-          );
+          await this.removeDocument(tx, type, id, before);
         }
         await this.audit()?.record(tx, {
           category: 'data',
@@ -3767,6 +3770,74 @@ export class DocumentService {
         });
       }),
     );
+  }
+
+  /**
+   * Deletes one document row with everything the chain and the process keep about it: a draft or returned document, or a
+   * cancelled one (then the `onTrash` hooks run first, and the documents they name go in the same transaction, each with its own
+   * audit row). The caller has checked the permission and the status; a document a trash hook named is deleted whatever its status
+   * (Frappe deletes the unreconcile documents of a voucher after cancelling them). A cancelled document with documents below it stays (`HAS_DESCENDANTS`): the chain closure cannot lose a middle node.
+   */
+  private async removeDocument(
+    tx: DatabaseConnection,
+    type: DocumentType,
+    id: string,
+    before: DocumentRecord,
+    depth = 0,
+  ): Promise<void> {
+    const cancelled = before.status === 'cancelled';
+    let also: readonly { readonly type: string; readonly id: string }[] = [];
+    if (cancelled)
+      for (const hook of this.trashHooks)
+        also = [...also, ...((await hook(tx, { type, id, before })) ?? [])];
+    // Its sources, before the links go: they get back what it took (process.md, "Huỷ, Đóng, Xoá").
+    const sources = await this.process.sourcesOf(tx, type, id);
+    const above = await this.chain.unlink(tx, docKey(type.key, id));
+    await this.process.deleteLines(tx, type, id);
+    const result = await tx.query
+      .deleteFrom(type.collection)
+      .where('id', '=', id)
+      .where('status', '=', String(before.status))
+      .execute();
+    if (!deleted(result))
+      throw new DocumentError(
+        'CONFLICT',
+        'The record changed meanwhile; reload it.',
+      );
+    await this.chain.recompute(tx, above);
+    await this.engine()?.workGate()?.removed(tx, { type: type.key, id });
+    for (const hook of this.removedHooks)
+      await hook(tx, { type: type.key, id });
+    await this.process.settle(
+      tx,
+      sources.map((source) => docKey(source.type, source.id)),
+      {
+        type: type.key,
+        id,
+        number: typeof before.number === 'string' ? before.number : null,
+      },
+    );
+    if (depth > 0)
+      await this.audit()?.record(tx, {
+        category: 'data',
+        action: 'record.delete',
+        objectType: type.key,
+        objectId: id,
+        objectLabel:
+          typeof before.number === 'string' ? before.number : undefined,
+        changes: { snapshot: this.stripInternal(before) },
+      });
+    for (const item of also) {
+      const named = this.type(item.type);
+      const row = await tx.query
+        .selectFrom(named.collection)
+        .selectAll()
+        .where('id', '=', item.id)
+        .executeTakeFirst<DocumentRecord>();
+      // Named twice, or gone with another: nothing left to do.
+      if (!row) continue;
+      await this.removeDocument(tx, named, item.id, row, depth + 1);
+    }
   }
 
   /**

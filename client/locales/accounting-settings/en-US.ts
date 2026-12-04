@@ -388,6 +388,8 @@ export const settings = {
       'Reports ignore the “opening” flag of old entries.',
     enableImmutableLedger:
       'Cancelling a document keeps the old entries and adds reversing ones.',
+    deleteLinkedLedgerEntries:
+      'Deleting a cancelled document also deletes its general ledger, payment ledger and advance entries. Off, the cancelled entries stay. Not possible while the ledger is immutable.',
   },
 };
 
@@ -465,6 +467,7 @@ export const search = {
     enableOverdueBillingThreshold: 'debt, overdue, block sales',
     roleAllowedToBypassOverdueBilling: 'debt, overdue, block sales',
     enableImmutableLedger: 'immutable ledger, reversal, cancel',
+    deleteLinkedLedgerEntries: 'delete, cancelled, ledger entries',
     ignoreAccountClosingBalance:
       'closing, closing balance, report, trial balance',
     enableAccountingDimensions:

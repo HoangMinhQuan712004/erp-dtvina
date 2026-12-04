@@ -159,6 +159,7 @@ import {
   paymentRequestRules,
 } from '../accounting/payment-request.js';
 import { PostingService, postingServiceToken } from '../accounting/posting.js';
+import { accountingTrash } from '../accounting/trash.js';
 import {
   accountingPeriodRules,
   createPeriodSaveCheck,
@@ -535,6 +536,8 @@ export default class AccountingProvider extends ServiceProvider<Application> {
       mayFreeze: (userId: string) => service.mayFreeze(userId),
     };
     this.releases.push(
+      // Frappe's on_trash of a voucher: what deleting a cancelled document does to the ledger and to what names it.
+      documents.onTrash(accountingTrash()),
       documents.useRules('account', accountRules(deps)),
       documents.useRules('costCenter', costCenterRules(deps)),
       documents.useRules('fiscalYear', fiscalYearRules()),

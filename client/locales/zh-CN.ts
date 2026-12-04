@@ -3558,6 +3558,7 @@ const zhCN: AppResource = {
         mergeSimilarAccountHeads: '记账时合并相同科目的行',
         ignoreIsOpeningCheckForReporting: '报表忽略旧的“期初”标记',
         enableImmutableLedger: '启用不可变账簿',
+        deleteLinkedLedgerEntries: '删除已作废单据时同时删除其分录',
         defaultAgeingRange: '默认账龄区间',
         generalLedgerRemarksLength: '总账备注长度',
         receivablePayableRemarksLength: '往来账备注长度',

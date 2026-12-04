@@ -153,6 +153,7 @@ const SettingsInput = z
     enableDiscountAccounting: z.boolean(),
     previewMode: z.boolean(),
     enableImmutableLedger: z.boolean(),
+    deleteLinkedLedgerEntries: z.boolean(),
     ignoreAccountClosingBalance: z.boolean(),
     enableAccountingDimensions: z.boolean(),
     disableIncludeDimensions: z.boolean(),

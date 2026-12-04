@@ -202,6 +202,7 @@ export const SETTINGS_GROUPS: readonly FieldGroup[] = [
       'mergeSimilarAccountHeads',
       'ignoreIsOpeningCheckForReporting',
       'enableImmutableLedger',
+      'deleteLinkedLedgerEntries',
       'ignoreAccountClosingBalance',
       'enableAccountingDimensions',
       'disableIncludeDimensions',

@@ -29,4 +29,7 @@ export const PERIOD_ERRORS = {
   ACCOUNTING_PERIOD_CLOSING_OPENING: 'FAILED_PRECONDITION',
   // 8.2: the immutable ledger.
   ACCOUNTING_IMMUTABLE_DELETE: 'FAILED_PRECONDITION',
+  // Frappe's LinkExistsError when a cancelled voucher is deleted (delete_doc.py `check_if_doc_is_linked`), and the cancelled repost
+  // document that still names it (accounts_controller.py `_remove_references_in_repost_doctypes`).
+  ACCOUNTING_VOUCHER_LINKED: 'FAILED_PRECONDITION',
 } as const satisfies Record<string, Category>;

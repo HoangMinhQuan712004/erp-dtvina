@@ -386,6 +386,8 @@ export const settings = {
       'Báo cáo bỏ qua cờ “đầu kỳ” của các bút toán cũ.',
     enableImmutableLedger:
       'Huỷ chứng từ thì giữ bút toán cũ và thêm bút toán đảo.',
+    deleteLinkedLedgerEntries:
+      'Xoá chứng từ đã huỷ thì xoá luôn bút toán sổ cái, sổ công nợ và sổ tạm ứng của nó. Tắt thì các bút toán đã huỷ ở lại. Không dùng được khi sổ bất biến đang bật.',
   },
 };
 
@@ -465,6 +467,7 @@ export const search = {
     enableOverdueBillingThreshold: 'công nợ, quá hạn, chặn bán, nợ xấu',
     roleAllowedToBypassOverdueBilling: 'công nợ, quá hạn, chặn bán',
     enableImmutableLedger: 'sổ bất biến, đảo bút toán, huỷ chứng từ',
+    deleteLinkedLedgerEntries: 'xoá chứng từ, đã huỷ, bút toán sổ cái',
     ignoreAccountClosingBalance:
       'kết chuyển, số dư đóng sổ, báo cáo, bảng cân đối thử',
     enableAccountingDimensions: 'chiều kế toán, phòng ban, dự án, chứng từ',

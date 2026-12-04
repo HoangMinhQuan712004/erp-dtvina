@@ -3843,6 +3843,8 @@ const enUS = {
         ignoreIsOpeningCheckForReporting:
           'Ignore the old "opening" flag in reports',
         enableImmutableLedger: 'Enable immutable ledger',
+        deleteLinkedLedgerEntries:
+          'Delete ledger entries when a cancelled document is deleted',
         defaultAgeingRange: 'Default ageing range',
         generalLedgerRemarksLength: 'Remarks length in the general ledger',
         receivablePayableRemarksLength:

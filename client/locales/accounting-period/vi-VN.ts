@@ -32,7 +32,9 @@ export const errors = {
   ACCOUNTING_PERIOD_CLOSING_OPENING:
     'Đã kết chuyển một kỳ thì không thêm được bút toán số dư đầu kỳ.',
   ACCOUNTING_IMMUTABLE_DELETE:
-    'Khi bật sổ bất biến, không xoá được bút toán của chứng từ đã huỷ.',
+    'Khi bật sổ bất biến, không xoá được chứng từ đã huỷ.',
+  ACCOUNTING_VOUCHER_LINKED:
+    'Còn chứng từ khác chưa huỷ đang nhắc tới chứng từ này. Huỷ hoặc xoá chứng từ đó trước.',
 };
 
 export const catalogType = 'Kỳ kế toán';
