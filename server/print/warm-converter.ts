@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
@@ -30,6 +30,11 @@ export interface WarmConverterOptions {
   readonly idleMs?: number;
   /** The instance is replaced after this many conversions, so a leak in a long run stays small (default 300). */
   readonly maxConversions?: number;
+  /**
+   * Never stop for idleness: the instance starts when asked to ({@link WarmConverter.prime}) and stays, so the first print
+   * after the application started pays no 3 to 5 s start. A recycle or a failure still replaces it. Default off.
+   */
+  readonly keepWarm?: boolean;
 }
 
 export type WarmFilter = 'writer_pdf_Export' | 'calc_pdf_Export';
@@ -136,7 +141,15 @@ export class WarmConverter {
     this.idleMs = options.idleMs ?? 10 * 60_000;
     this.maxConversions = options.maxConversions ?? 300;
     // A server that stops takes its LibreOffice with it.
-    process.once('exit', () => this.killNow());
+    process.once('exit', () => {
+      this.killNow();
+      // The profile and pipe directory of this process (about 0.5 MB each start) would stay in the temporary directory for good.
+      try {
+        rmSync(path.join(this.root, `erp2-warm-${process.pid}`), { recursive: true, force: true });
+      } catch {
+        // Nothing to clean, or a file still held: the next reboot clears the temporary directory.
+      }
+    });
   }
 
   /** Converts `input` to the PDF at `output` through the running instance (started on first use). */
@@ -165,7 +178,11 @@ export class WarmConverter {
         instance.bridge.stdin?.write(`${JSON.stringify({ id, input, output, filter })}\n`);
       });
       instance.conversions += 1;
-      if (instance.conversions >= this.maxConversions) this.killNow();
+      if (instance.conversions >= this.maxConversions) {
+        this.killNow();
+        // A recycle is not idleness: the replacement starts at once, so a kept-warm instance is never missing.
+        if (this.options.keepWarm) this.prime();
+      }
     } catch (error) {
       // A failed conversion may leave the instance in a bad state: stop it, the next one starts afresh.
       this.killNow();
@@ -198,7 +215,7 @@ export class WarmConverter {
 
   private armIdle(): void {
     clearTimeout(this.idleTimer);
-    if (!this.instance) return;
+    if (!this.instance || this.options.keepWarm) return;
     this.idleTimer = setTimeout(() => this.killNow(), this.idleMs);
     this.idleTimer.unref();
   }

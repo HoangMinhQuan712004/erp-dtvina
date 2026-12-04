@@ -6,7 +6,8 @@ import path from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { CarboneRenderer } from '../../server/print/renderer.js';
+import { CarboneRenderer, printWarmAlways } from '../../server/print/renderer.js';
+import { WarmConverter } from '../../server/print/warm-converter.js';
 import { templatesDirectory } from '../../server/print/seeds.js';
 
 /**
@@ -125,4 +126,48 @@ describe.skipIf(!ready)('warm LibreOffice conversion', () => {
     const left = (() => { try { return execFileSync('pgrep', ['-af', `erp2-warm-${ownerPid}/`], { encoding: 'utf8' }); } catch { return ''; } })();
     expect(left).toBe('');
   }, 120_000);
+
+  describe('kept warm', () => {
+    const mine = () => {
+      try {
+        return execFileSync('pgrep', ['-f', `erp2-warm-${process.pid}/`], { encoding: 'utf8' }).trim() !== '';
+      } catch {
+        return false;
+      }
+    };
+    const waitFor = async (want: boolean, ms: number) => {
+      for (let i = 0; i < ms / 250 && mine() !== want; i += 1) await new Promise((r) => setTimeout(r, 250));
+      return mine();
+    };
+
+    it('stays after the idle time with keepWarm, and goes without it', async () => {
+      const kept = new WarmConverter({ soffice: 'soffice', tempRoot: root, idleMs: 1500, keepWarm: true });
+      kept.prime();
+      try {
+        expect(await waitFor(true, 30_000)).toBe(true);
+        await new Promise((r) => setTimeout(r, 4000));
+        expect(mine()).toBe(true);
+      } finally {
+        kept.stop();
+      }
+      expect(await waitFor(false, 20_000)).toBe(false);
+      const idle = new WarmConverter({ soffice: 'soffice', tempRoot: root, idleMs: 1500 });
+      idle.prime();
+      try {
+        expect(await waitFor(true, 30_000)).toBe(true);
+        expect(await waitFor(false, 20_000)).toBe(false);
+      } finally {
+        idle.stop();
+      }
+    }, 120_000);
+
+    it('is on in production, off in development and off by setting', () => {
+      expect(printWarmAlways({ NODE_ENV: 'production' })).toBe(true);
+      expect(printWarmAlways({ NODE_ENV: 'development' })).toBe(false);
+      expect(printWarmAlways({})).toBe(false);
+      expect(printWarmAlways({ NODE_ENV: 'production', PRINT_WARM_ALWAYS: '0' })).toBe(false);
+      expect(printWarmAlways({ NODE_ENV: 'production', PRINT_WARM_CONVERTER: '0' })).toBe(false);
+      expect(printWarmAlways({ PRINT_WARM_ALWAYS: '1' })).toBe(true);
+    });
+  });
 });

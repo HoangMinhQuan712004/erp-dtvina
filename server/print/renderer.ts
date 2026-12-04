@@ -77,6 +77,17 @@ export interface CarboneRendererOptions {
 
 const PREFIX = 'erp2-print-';
 
+/**
+ * Whether the warm LibreOffice starts with the application and is never stopped for idleness (about 100 MB per server
+ * process). On in production (`NODE_ENV=production`, the built application); the development server keeps starting it
+ * on the first need and stopping it after the idle time. `PRINT_WARM_ALWAYS=0` turns it off, `PRINT_WARM_ALWAYS=1` on.
+ */
+export function printWarmAlways(env: NodeJS.ProcessEnv = process.env): boolean {
+  if (env.PRINT_WARM_CONVERTER === '0') return false;
+  if (env.PRINT_WARM_ALWAYS === '0') return false;
+  return env.PRINT_WARM_ALWAYS === '1' || env.NODE_ENV === 'production';
+}
+
 /** A counting semaphore: `acquire` waits for a place and gives back the way to free it. */
 class Gate {
   private active = 0;
@@ -140,6 +151,7 @@ export class CarboneRenderer implements TemplateRenderer {
         ...(options.python ? { python: options.python } : {}),
         tempRoot: this.root,
         timeoutMs: this.timeoutMs,
+        keepWarm: printWarmAlways(),
         // How long an idle instance stays in memory (about 100 MB with its Python bridge); default 10 minutes.
         ...(Number(process.env.PRINT_WARM_IDLE_MINUTES) > 0
           ? { idleMs: Number(process.env.PRINT_WARM_IDLE_MINUTES) * 60_000 }

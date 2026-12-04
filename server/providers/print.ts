@@ -21,7 +21,7 @@ import { SETTINGS_SUBSYSTEM } from '../audit/modules.js';
 import { auditServiceToken } from '../audit/service.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
-import { CarboneRenderer } from '../print/renderer.js';
+import { CarboneRenderer, printWarmAlways } from '../print/renderer.js';
 import {
   PRINT_ACCESS,
   PrintService,
@@ -160,6 +160,8 @@ export default class PrintProvider extends ServiceProvider<Application> {
     const service = container.resolve(printServiceToken);
     // The templates the application ships are added at once, so the first screen already lists them.
     void service.seed();
+    // The built application starts LibreOffice now and keeps it (renderer.ts, `printWarmAlways`): the first print is quick.
+    if (printWarmAlways()) service.prime();
     if (!container.has(jobExecutorServiceToken)) {
       this.started = true;
       return;
