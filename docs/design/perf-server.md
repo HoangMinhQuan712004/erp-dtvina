@@ -82,3 +82,108 @@ Lần in đầu 3 đến 5 s là thời gian khởi động LibreOffice; không 
 Redis và nhiều tiến trình không được thử; PostgreSQL chạy trên máy đang tải; trang Người dùng chưa đo lại trên PostgreSQL riêng
 sau migration chỉ mục (không dựng lại được bản dữ liệu lớn trong đợt này); số đo ghi dùng test trong tiến trình, chưa đo qua
 HTTP bằng `measure-writes.mjs` trên PostgreSQL riêng.
+
+## Đợt 3 (2026-12-04): mạng, Duyệt, lần in đầu, tìm chung
+
+Mọi số đo ở đợt này lấy trên bản build (`pnpm build`, `pnpm start` cổng 13220, bản chép database dev SQLite, `NODE_ENV=production`,
+`PERF_SQL_TRACE=1`), máy 8 GB đang chạy nhiều phiên (load 1,2 đến 2,2, RAM trống 2,5 đến 3,2 GB). Script mới:
+`scripts/perf/measure-waterfall.mjs` (số request, byte, số "vòng chờ" = độ sâu chuỗi request chờ nhau, ở RTT thêm vào bằng CDP) và
+`scripts/perf/measure-first-print.mjs` (lần in đầu và các lần sau).
+
+### Lần in đầu sau khi khởi động (commit trong đợt này)
+
+Bản build (production) khởi động LibreOffice cùng app và giữ luôn, không tắt khi rảnh (`printWarmAlways` trong
+`server/print/renderer.ts`, `keepWarm` trong `warm-converter.ts`, gọi `prime()` ở `PrintProvider.start`). Tắt bằng `PRINT_WARM_ALWAYS=0`
+(về cách cũ: khởi động lúc cần, tắt sau `PRINT_WARM_IDLE_MINUTES`), `PRINT_WARM_CONVERTER=0` tắt hẳn bộ chuyển. Bản dev giữ cách cũ.
+Mỗi tiến trình app có LibreOffice riêng (pipe và hồ sơ đặt tên theo pid) nên hai tiến trình không tranh nhau; khoảng 100 MB mỗi tiến trình.
+
+| Lần in hoá đơn, bản build, 20 giây sau khi app lên | Trước (`PRINT_WARM_ALWAYS=0`) | Sau (mặc định production) |
+| --- | --- | --- |
+| lần 1 | 4 015 ms | 706 ms |
+| lần 2, 3, 4 | 222, 214, 227 ms | 281, 247, 209 ms |
+
+Kiểm: sau khi dừng app (SIGTERM rồi SIGKILL) không còn `soffice.bin` nào của app (còn một `soffice.bin` 14 ngày tuổi của cách in cũ,
+không phải của app này). Thư mục `erp2-warm-<pid>` trong `/tmp` trước đây ở lại mãi (khoảng 0,5 MB mỗi lần khởi động, 49 MB
+đã tích); nay được xoá khi tiến trình thoát. Test: `tests/server/print-warm-converter.test.ts` (giữ nóng qua thời gian rảnh, không giữ khi
+không bật, quy tắc bật theo môi trường). Biến môi trường ghi ở `deploy/env.example` và `.agents/rules/build-and-deploy.md`.
+
+### Duyệt và Huỷ: hàng công ty đọc một lần mỗi request
+
+Nguyên nhân: `readCompanyRow` được gọi từ khoảng 20 chỗ trong một lần Duyệt (6 lần chạy thật, mỗi lần một câu `select` cả hàng).
+Cách sửa: `memoizePerRequest` (đã có cho ảnh chụp tổ chức) trong `server/accounting/records.ts`; ngoài request (việc nền) vẫn đọc
+mỗi lần; ghi vào hàng công ty (`updateCompany`, hai chỗ của `chart-load`, `account-merge`) gọi `forgetCompanyRow`, và nếu giao dịch ghi
+bị huỷ thì quên lần nữa. Không nhớ giữa các request nên đúng với nhiều tiến trình.
+
+| SQLite, hoá đơn 2 dòng, số câu `query` | Trước | Sau |
+| --- | --- | --- |
+| Tạo | 49 | 49 |
+| Duyệt | 89 | 85 |
+| Huỷ | 63 | 61 |
+
+Số câu "công ty" trong một lần Duyệt: 6 xuống 1 (test `documents-write-queries.test.ts`, "the company row is read once..."). Còn lặp
+trong Duyệt (chưa gộp, mỗi cái 1 đến 2 câu): hoá đơn được nạp lại 5 lần, mặc định mặt hàng 2 lần, năm tài chính 2 lần, tài khoản 2 lần,
+chiều kế toán 2 lần.
+
+### Mạng: số vòng chờ (RTT 100 ms, bản build, trang tải lần đầu, cache trống)
+
+"Vòng" = độ sâu chuỗi request chờ nhau (đếm cả tệp tĩnh). Số liệu thô của cả RTT 0, 50, 100, 200 chạy trong cùng lần đo; ở đây các
+trang chính. Đường tới Caddy (HTTP/2, `encode zstd gzip`, h3 quảng bá) đã có; bản build trả `index.html` `no-cache` và tệp có hash
+`public, max-age=31536000, immutable`; cả hai đúng, không cần đổi.
+
+| Trang | request | API | vòng (tất cả / API) | thời gian tới mạng yên, RTT 0 | RTT 100 | RTT 200 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Trang chủ `/` | 47 | 10 | 6 / 4 | 1,0 s | 1,9 s | 3,1 s |
+| Danh sách hoá đơn bán `/sales/sales-invoices` | 66 | 10 | 8 / 5 | (chưa đo) | 3,2 s | (chưa đo) |
+| Mở một hoá đơn (ngăn bên) | 129 | 23 | 10 / 7 | (chưa đo) | 3,8 s | (chưa đo) |
+| Form tạo hoá đơn | 96 | 22 | 9 / 6 | (chưa đo) | 3,0 s | (chưa đo) |
+| Người dùng `/settings/users` | 79 | 11 | 7 / 4 | (chưa đo) | 2,8 s | (chưa đo) |
+| Nhật ký `/settings/audit/events` | 65 | 9 | 8 / 4 | (chưa đo) | 2,8 s | (chưa đo) |
+| Sổ cái chung | 71 | 12 | 8 / 5 | 2,0 s | 3,4 s | 4,1 s |
+
+(Lần đo đầu dùng đường dẫn sai cho một số trang nên chúng quay về trang chủ; bảng ghi số của lần đo đúng đường dẫn. Cache ấm: 20 đến 190 KB,
+cùng số vòng nhưng nhanh hơn 35 đến 45%.)
+
+Chuỗi chờ của mọi trang (RTT 100): `index.html` + `index.js` + css (vòng 1) → các tệp chuỗi ngôn ngữ của plugin, 26 tệp (vòng 2) → khoảng
+450 ms chạy bundle 1,8 MB → `GET /api/auth/get-session` (vòng 3) → `users/me/preferences` và `PUT i18n/locale` (vòng 4, chờ mã người dùng) →
+`authorization/permissions` và `unreadCount` (vòng 5) → các chunk của trang (vòng 6, chờ quyền) → các API của trang (vòng 7: `documents/<type>`
+là siêu dữ liệu 36 KB, `print/access`, `excel/types`) → vòng 8: danh sách bản ghi và `tableSettings` (chờ siêu dữ liệu loại chứng từ).
+Mở một hoá đơn thêm vòng 9 (`page`, `comments`, `activity`) và vòng 10 (sổ cái, quy trình, tệp đính kèm).
+
+Chưa sửa (nằm ở phía trình duyệt hoặc lõi khởi động, thuộc phiên tối ưu trình duyệt; mỗi vòng mất đúng một RTT):
+1. Bắt đầu `get-session` và `permissions` ngay trong `index.html` (`<link rel=preload as=fetch crossorigin>`), hoặc cho bộ khởi động
+   chạy song song với nạp chuỗi ngôn ngữ: bỏ được 2 vòng (khoảng 2 RTT ở mọi trang). Chưa thử: cần biết client dùng `fetch` hay XHR (preload
+   chỉ khớp với `fetch`) và đường dẫn nền được viết vào `index.html` lúc build.
+2. `GET /api/documents/<type>` (36 KB, danh sách loại chứng từ) chặn danh sách bản ghi: đặt `records` chạy cạnh nó (1 vòng ở mọi danh sách và form).
+3. `approvals/tasks/count`, `work/count`, `erp/users?pageSize=1`, `org/units` của trang chủ chờ `permissions` (vòng 6 thay vì 5).
+4. 26 tệp chuỗi ngôn ngữ (cả vi-VN và en-US) cho một trang: gộp thành một tệp theo ngôn ngữ giảm 50 request ở lần tải đầu (không đổi số vòng).
+
+Đề xuất Caddy: không có gì bắt buộc. Tuỳ chọn: thêm `br` vào `encode` chỉ khi Caddy có mô-đun brotli (bản 2.11.9 hiện chạy không có), nên giữ
+`zstd gzip`.
+
+### Tìm chung ở 80 loại
+
+Bản build, SQLite dev (dữ liệu dev, một người): `GET /api/search?q=khach` p50 470 ms, p95 536 ms, 340 câu SQL (118 ms trong database).
+Trên PostgreSQL ở dữ liệu lớn đo hôm 12-02: 682 ms p50, 501 câu. Cả hai trên 300 ms nên theo bản giao việc không dựng chỉ mục tìm kiếm
+ở đây; không tìm được cách rẻ an toàn: mỗi loại cần tối thiểu 6 câu (BEGIN, `SET LOCAL statement_timeout`, phiên bản metadata, danh sách, đếm,
+COMMIT) và gộp `UNION ALL` giữa các loại đi ngược quy tắc "dùng đúng đường đọc danh sách của từng loại để phạm vi dữ liệu và nhóm ẩn đúng
+như trong danh sách".
+
+**Thiết kế đề xuất (chờ chủ app quyết):** bảng `search_entries(type, record_id, text, number, label, status, created_at)` với khoá
+(type, record_id); `text` là các cột `searchFields` nối lại và bỏ dấu tiếng Việt, thường hoá. PostgreSQL: chỉ mục GIN `gin_trgm_ops` trên
+`text` (extension `pg_trgm` đã dùng cho sáu cột lọc, commit `0d205e54`); SQLite: bảng ảo FTS5 trigram. Giữ đồng bộ: ghi trong **cùng giao dịch** với
+bản ghi (một `upsert` mỗi lần tạo, sửa, đổi trạng thái; một `delete` khi xoá), qua cùng điểm móc ghi của dịch vụ chứng từ, nên đúng với nhiều tiến
+trình mà không cần cache hay thông báo giữa tiến trình; một việc nền `reindex` dựng lại từ đầu (migration chỉ tạo bảng; dựng lại chạy một lần
+khi cài và là lệnh `pnpm nocobase search reindex`). Quyền: chỉ mục chỉ **tìm ứng viên** (một câu: top 200 theo loại và độ khớp, bỏ các loại người
+dùng không có quyền xem); mỗi loại có ứng viên rồi đọc lại bằng đường danh sách hiện có theo danh sách `id` (một giao dịch, phạm vi dữ liệu và
+nhóm ẩn áp như cũ), nên không chỉ mục nào lộ bản ghi người dùng không được xem. Chi phí: khoảng 200 byte mỗi bản ghi cộng chỉ mục GIN khoảng 2 lần
+(2 triệu chứng từ: khoảng 1,2 GB), thêm một câu SQL mỗi lần ghi (1 đến 2 ms), dựng lại lần đầu vài phút. Kết quả mong đợi: 1 câu tìm ứng viên
+(vài chục ms) và 1 đọc lại cho mỗi loại có kết quả (thường dưới 6 loại): khoảng 15 đến 40 câu SQL, dưới 100 ms. Rủi ro: một chỗ ghi quên gọi móc
+thì chỉ mục lệch (cần test "mọi loại chứng từ ghi đều cập nhật chỉ mục" chạy qua bộ đăng ký loại) và chỉ mục chứa nội dung của mọi loại
+nên cần cùng bảo vệ như bảng gốc (sao lưu, xoá khi xoá bản ghi).
+
+### Đo lại API (bản build, SQLite dev, p50/p95 ms, số SQL; 10 lần mỗi API)
+
+danh sách hoá đơn bán 29/40 (17); mở bản ghi 25/27 (18); `/page` 51/56 (39); `/activity` 78/98 (12); `/comments` 25/27 (13); `documents types` 26/38 (4);
+`homeSummary` 79/100 (44); sổ cái chung 33/38 (20); bảng cân đối thử 23/29 (17); aging 9 (9); nhật ký 9/11 (6); người dùng 11/12 (10).
+Các API mỗi lần tải app (session, permissions, preferences, tableSettings, print access, unreadCount, locale) 3 đến 8 ms. Không có API đọc
+nào trên 100 ms trừ tìm chung. Chưa đo lại tạo/sửa/duyệt/huỷ qua HTTP (`measure-writes.mjs`) trên bản build: đo bằng test trong tiến trình ở trên.

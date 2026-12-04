@@ -35,7 +35,8 @@ Rules and history: [architecture.md](architecture.md) sections 7, 8, 12 and 14,
    `@nocobase/app-plugin-authorization` (`describeCollection` once per definition) removed the top CPU costs; see
    [database.md](database.md) before touching them.
 7. **No cold program start per request.** LibreOffice stays warm behind a UNO bridge (`server/print/warm-converter.ts`,
-   `PRINT_WARM_CONVERTER`, `PRINT_WARM_IDLE_MINUTES`); a child process dies with its owner (test kills the owner with
+   `PRINT_WARM_CONVERTER`, `PRINT_WARM_IDLE_MINUTES`); the production build starts it with the application and keeps it
+   (`PRINT_WARM_ALWAYS=0` turns that off; first print 4.0 s to 0.7 s); a child process dies with its owner (test kills the owner with
    SIGKILL).
 8. **A page plus a footer over one large period**: order the page by the raw indexed columns (qualified, rule 4) with a
    partial index in that order so the grouping stops after the page, and run the independent footer statements together
@@ -44,9 +45,13 @@ Rules and history: [architecture.md](architecture.md) sections 7, 8, 12 and 14,
    others it does not need adds its whole time (VAT return).
 9. **Row mapping is hot code too**: hundreds of wide rows through a regular expression per column cost tens of
     milliseconds; remember the converted name (`camelOf` in `server/accounting/budget-check.ts`).
-10. **Measure**: `PERF_SQL_TRACE=1` adds `x-sql-count`, `x-sql-ms`, `x-sql-slowest` to every response;
+10. **A row read by many helpers of one request is read once per request** with `memoizePerRequest`
+    (`server/telemetry/request-store.ts`), and every writer of the row drops it (`forgetCompanyRow`, also on rollback); never a
+    cache that outlives the request unless architecture.md section 7 allows it. Approval read the company 6 times, now once.
+11. **Measure**: `PERF_SQL_TRACE=1` adds `x-sql-count`, `x-sql-ms`, `x-sql-slowest` to every response;
    `scripts/perf/measure-api.mjs` (about 55 endpoints), `measure-writes.mjs` (create, save, submit, cancel, delete),
-   `log-stats.mjs`, `cpu-profile-top.mjs`.
+   `log-stats.mjs`, `cpu-profile-top.mjs`; network rounds of a page at added RTT: `measure-waterfall.mjs`; first print:
+    `measure-first-print.mjs`.
 
 ## Browser
 
