@@ -8,6 +8,7 @@ import { expect, it, vi } from 'vitest';
 import packageMetadata from '../../package.json' with { type: 'json' };
 import locales from '../../client/locales/index.js';
 import { InboxRowView } from '../../client/extensions/nocobase-inbox/inbox-row.tsx';
+import { PaneRowView } from '../../client/extensions/nocobase-inbox/pane-row.tsx';
 import {
   buildRows,
   type InboxRow,
@@ -45,14 +46,25 @@ function show(row: InboxRow, pane = false) {
   };
   void renderWithApp(
     <ul>
-      <InboxRowView
-        row={row}
-        selected={false}
-        checked={false}
-        pane={pane}
-        docHref={(type, id) => (type === 'customer' ? `/c/${id}` : undefined)}
-        {...handlers}
-      />
+      {pane ? (
+        <PaneRowView
+          row={row}
+          selected={false}
+          checked={false}
+          pane
+          docHref={(type, id) => (type === 'customer' ? `/c/${id}` : undefined)}
+          {...handlers}
+        />
+      ) : (
+        <InboxRowView
+          row={row}
+          selected={false}
+          checked={false}
+          pane={false}
+          docHref={(type, id) => (type === 'customer' ? `/c/${id}` : undefined)}
+          {...handlers}
+        />
+      )}
     </ul>,
     {
       route: '/inbox',

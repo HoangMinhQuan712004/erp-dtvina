@@ -20,7 +20,7 @@ export function RecordLink({
 > & {
   readonly to: string;
   readonly row: InboxRow;
-  readonly origin: ReturnType<typeof useOriginState>;
+  readonly origin?: ReturnType<typeof useOriginState> | undefined;
   readonly onGo?: ((row: InboxRow, to: string) => void) | undefined;
   readonly className?: string | undefined;
   readonly children?: ReactNode;

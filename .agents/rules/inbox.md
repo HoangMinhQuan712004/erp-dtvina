@@ -15,6 +15,9 @@ changing `client/pages/inbox.tsx`, `client/extensions/nocobase-inbox/` or what t
   - `use-inbox-data.ts` the queries (plugin messages, pending tasks, my work, my queue; handled, submitted and done
     work only on the Đã xử lý tab; `inbox/search` from two characters) and `useInboxCounts`, the one source of every
     unread and to-do number (bell, bell panel, sidebar, phone bar, Home, tab counts), capped by `capCount` ("99+").
+  - `pane-row.tsx` the 56 px row of the two-column list (`PaneRowView`); `pane-bodies.tsx` the reading pane's frame and
+    its bodies (`PaneBody`: approval, work, round, mention, result of an approval, notice and export files);
+    `inbox-row.tsx` is the taller row of the drawer layouts (below 1024 px).
   - `inbox-page.tsx` the page (header, tabs with counts, chips, selection bar, day groups, auto-load with a fallback
     button, keyboard keys, the confirm box, delegations); `inbox-row.tsx` one row; `inbox-drawer.tsx` the detail (drawer body, also the pane's);
     `inbox-pane.tsx` the reading pane and its summary; `mention-body.tsx` the mention's pane; `inbox-link.tsx` a link to a record
@@ -42,7 +45,7 @@ changing `client/pages/inbox.tsx`, `client/extensions/nocobase-inbox/` or what t
 3. **Bulk approve is approvals only**, with one confirm box that lists each document with its amount and the total.
    The selection bar shows the money total only when every checked row is an approvable approval; a mixed
    selection offers read and delete instead.
-4. **A phone has no action on the row**; the row opens the drawer where the buttons are. A desktop row has one: Duyệt,
+4. **A phone has no action on the row** (the 1024 px and wider list is rule 21: icon buttons on hover only); the row opens the drawer where the buttons are. A desktop row has one: Duyệt,
    Nhận việc (`work/items/:id/claim`) or Tải tệp. No swipe.
 5. **The address keeps the old links**: `?approvalTask=`, `?workItem=`, `?item=`, `?tab=`, `?kind=`, `?q=`, and the
    older `?view=todo`, `approvalItem`, `workEntry`. Notices already sent must keep opening. Push replaces nothing: opening
@@ -57,8 +60,8 @@ changing `client/pages/inbox.tsx`, `client/extensions/nocobase-inbox/` or what t
    own component (`SearchBox`): a keystroke redraws only it, and the page filters only on the text settled after 250 ms.
    New messages that arrive while the person is scrolled down more than 80 px (and not from their own read, unread or
    delete) show the "N tin mới" banner (`inbox-new-banner`) instead of moving the list.
-8. **Every row has a left column**: the checkbox on desktop (always drawn, never only on hover), the unread dot beside
-   it; on a phone only the dot. A row's action is the same kind of thing for the same kind of row (see `RowAction`):
+8. **Every row has a left column**: below 1024 px the checkbox on desktop (always drawn) and the unread dot beside
+   it, on a phone only the dot; from 1024 px see rule 21 (the box takes the icon tile's place on hover or while picking). A row's action is the same kind of thing for the same kind of row (see `RowAction`):
    approval Xem + Duyệt, pool work Nhận việc, assigned work "Đã nhận" + Xem, Excel Tải tệp, a handled or sent row Xem,
    a plain notice none. The filter chips are Duyệt, Việc được giao, Nhắc hạn (Quá hạn), Excel, Hệ thống, each with its
    coloured tile (`kindIdentity`) and its count (`chipCounts`); a phone scrolls the chip row, so "Quá hạn" stays last.
@@ -134,8 +137,8 @@ changing `client/pages/inbox.tsx`, `client/extensions/nocobase-inbox/` or what t
       (`replace` always), so Back leaves the Inbox in one press and the list's history is not filled by J/K. Going to a
       record first replaces the entry with the clicked row selected, then pushes the record, so ×/Esc/Back return with
       that row open.
-    - The row is narrow: smaller tile, time at the corner, its actions on a line under it (Mở, Duyệt, Nhận việc,
-      Tải tệp; no "Xem": the row itself shows it). Rows do not read the address (no `useLocation` inside a row): the
+    - The row is narrow (rule 21 draws it: 56 px, icon buttons only on hover; the older "actions on a line under it" is
+      gone). Rows do not read the address (no `useLocation` inside a row): the
       origin is made when a link is followed, and every callback handed to a row is stable (`useStable`), so a
       selection redraws two rows.
     - The pane is `DrawerBody` (`inbox-drawer.tsx`) with `onGo` set: the same content as the drawer (approval, work,
@@ -156,3 +159,55 @@ changing `client/pages/inbox.tsx`, `client/extensions/nocobase-inbox/` or what t
 stateful stand-in with the real shapes (the dev database has no document type that starts an approval cheaply), the
 messages are real. `storage/ui-workflow/inbox-open/` (`check.mjs`, `check2.mjs`, `check-bell.mjs`, `check-header.mjs`)
 operates rule 12 against the dev account's real mentions; `storage/ui-workflow/inbox-return/` (`check.mjs`, `check2.mjs`) operates rule 16; `storage/ui-workflow/inbox-phone/` (`check.mjs` for 360 to 1440 widths, `flow.mjs` for rule 18) operates rules 15, 17, 18; `storage/ui-workflow/inbox-pane/` (`check.mjs`, `WIDTH=1440 HEIGHT=900 node …`, `TOUCH=1` for 768 and 390; `measure.mjs` click-to-pane) operates rules 19 and 20. Timings: `scripts/perf/measure-inbox.mjs` on the build (numbers in `docs/design/inbox-redo.md`, section 8).
+
+21. **The laptop list is the v3 mockup** (owner 2026-12-04, "ổn rồi đó làm đi"; mockup
+    `docs/design/mockups/inbox-redo/v3-laptop.html`, shot `storage/ui-workflow/inbox-redo/v3-laptop.png`; reason: the
+    earlier two-column list showed six 120 px rows with a permanent "Tải tệp"/"Mở" on each, seven identical export
+    notices, an unlit open row and a bottom strip of keys). From 1024 px (`wide`):
+    - **The head** (`wideTop`): no title and no to-do sentence (the app bar says "Hộp thư", the "Cần xử lý" tab carries
+      the count); one line of tabs with small counts, the "Đọc hết" icon button and "…" (delegations, keyboard
+      shortcuts); then the search; then 26 px chips with a colour dot and a count that **wrap** onto a second line.
+      The `?` key and "…" open the shortcuts dialog; **there is no permanent strip of keys**.
+    - **The row** (`PaneRowView`, 56 px, `data-slot=row-link|row-select`): the unread dot, a 32 px tile, the title (bold
+      while unread) and one line under it (who or what, then the amount and deadline chips), the time at the right and
+      "N lần" under it. The icon buttons (Duyệt, Nhận việc, Tải tệp, Mở; `aria-label` and `title`) take the time's place
+      only on hover, on the selected row and under keyboard focus; the checkbox takes the tile's place on hover, on a
+      checked row and while any row is checked (`data-picking` of the list); the key X still picks. Hover changes only the
+      background, no `:has()`.
+    - **A click shows the row in the pane**; a row with a record is a real `<a>` to it, so Ctrl/Cmd-click and the middle
+      button open the record in a new tab (the row counts as read); the "↗" button goes to the record in the same tab with
+      the origin kept (rule 16). The title of a document row is no longer a separate link: the whole row is the link.
+    - **Notices merge by kind, title and source in one day** (`mergeKey` in `rows.ts`): an export merges with its
+      siblings though each has its own file; any other notice only when it leads to the same place (or, with none, says
+      the same words), so two comments of one person stay two rows. The row carries `members` (its notices, newest
+      first); read, unread and delete act on every `itemIds`; the pane lists each file with its time, row count and its
+      own "Tải" and the main button downloads the newest; the drawer lists a file card per member. (This replaces the old
+      rule that merged only notices with the same link.)
+    - **The pane** (`PaneBody`): soft `muted` ground, a column at most 760 px wide; on top the kind and the time, then the
+      large title (a link to the record), the sender or state line, and one row of buttons: the main one names its goal
+      ("Mở PDN-2026-00042", "Mở Khách hàng KH00002", "Tải tệp", "Tải tệp mới nhất", "Mở trang liên quan"), then "Đánh
+      dấu chưa đọc/đã đọc" and "Xoá" (not for a row that waits on the viewer). Content is cards: the reason and the
+      document of a returned notice (rule 22), the comment and record summary of a mention (rule 20), the files of an
+      export, the words of any other notice; approvals keep their detail (levels, lines, decision bar), work its panel
+      and a round I sent its progress, in the same frame. No empty card is drawn.
+22. **A notice of an approval's end is a returned/approved document** (`resultOf` in `rows.ts`): the notice's route is
+    `/inbox?kind=approval&approvalItem=run:<type>:<record>:<run>&result=returned|approved` (`runPath` in
+    `server/approval/service.ts` adds `result`; older notices lack it and read the outcome from the title's first
+    words, used only for the icon). Its row keeps the kind `system` (so the chips are unchanged: a separate chip for it was
+    not worth a seventh) but has its own tile (`rowIdentity`: rose "↩" returned, green check approved), `doc` (so "Mở"
+    and the pane's main button lead to the document) and `result`. The pane reads, when it opens and with the viewer's own
+    rights, `GET /approvals/documents/:type/:id/progress` (the round with that `runId`: the last no (or last yes) task gives
+    the person, their level title as the role and their comment: the card "Lý do trả lại" / "Ý kiến khi duyệt", hidden
+    when there is no comment) and the record page bundle (type, number or code, status badge, amount from the first of
+    `MONEY_FIELD_NAMES`, creator "Bạn" when the creator is the round's submitter). No right: the document card says so
+    and the button stays. Tests: `tests/client/inbox-v3.test.tsx`, `tests/client/inbox-rows.test.ts`.
+23. **The open message is always on the list and in view** (owner 2026-12-04: the earlier build did not light the open
+    row and the pane lost its place in the list): `activeKey` is the key of the row the pane shows (found by `?item=`
+    among every merged row's `itemIds`, so a merged row is lit though the address names an older message); the row is
+    highlighted and an effect scrolls it into view (`scrollIntoView({ block: 'nearest' })`, retried a few frames until the
+    row exists) when the address, J/K, a click at the edge or Back from a record makes it the open one. A list that draws
+    60 rows at a time first draws as far as that row. An address naming a message that is not on the loaded pages loads the
+    next page one after another (at most 20, `MAX_FIND_PAGES`) until it shows; one the tab, chip or search hides makes
+    those filters step aside once (to "Tất cả", else "Đã xử lý", chip and search cleared; `reconciled`) so the list and the
+    pane never disagree. Clicking a row later never moves the filters: an approved row leaving "Cần xử lý" stays open in
+    the pane.

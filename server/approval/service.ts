@@ -302,12 +302,19 @@ function taskOf(row: Record<string, unknown>): TaskRow {
 
 const taskPath = (taskId: string) => `/inbox?approvalTask=${taskId}`;
 /** A round I sent, in the Inbox's approval view: `run:<type>:<record>:<run>`, so the page reads its progress at once. */
-const runPath = (run: {
-  readonly id: string;
-  readonly type: string;
-  readonly recordId: string;
-}) =>
-  `/inbox?kind=approval&approvalItem=${encodeURIComponent(`run:${run.type}:${run.recordId}:${run.id}`)}`;
+/**
+ * The Inbox address of a round. A notice of the round's end adds `result` (`returned` or `approved`), so the Inbox can
+ * draw its icon without guessing from the words of the title (inbox.md, rule 22).
+ */
+const runPath = (
+  run: {
+    readonly id: string;
+    readonly type: string;
+    readonly recordId: string;
+  },
+  result?: 'returned' | 'approved',
+) =>
+  `/inbox?kind=approval&approvalItem=${encodeURIComponent(`run:${run.type}:${run.recordId}:${run.id}`)}${result ? `&result=${result}` : ''}`;
 
 /**
  * The approval engine (approval.md; build-plan.md, phase 9), behind the process's `ApprovalGate`: the flows an
@@ -1645,7 +1652,7 @@ export class ApprovalService implements ApprovalGate {
           type: work.type.key,
           number: work.run.number,
           submitterId: work.run.submitterId,
-          path: runPath(work.run),
+          path: runPath(work.run, 'approved'),
           runId: work.run.id,
         });
         return;
@@ -1747,7 +1754,7 @@ export class ApprovalService implements ApprovalGate {
         number: work.run.number,
         submitterId: work.run.submitterId,
         ...(work.returnedBy ? { actorId: work.returnedBy } : {}),
-        path: runPath(work.run),
+        path: runPath(work.run, 'returned'),
         runId: work.run.id,
       });
       return false;
@@ -2958,7 +2965,7 @@ export class ApprovalService implements ApprovalGate {
         type: run.type,
         number: run.number,
         submitterId: run.submitterId,
-        path: runPath(run),
+        path: runPath(run, run.status === 'approved' ? 'approved' : 'returned'),
         runId: run.id,
       });
     // A run whose notices are still in the outbox is left to its job, so the two never send at once.

@@ -1,6 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { AlertCircleIcon, ArrowUpRightIcon } from 'lucide-react';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 
 import { PersonAvatar } from '#components/person-avatar';
 import {
@@ -16,6 +16,7 @@ import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
 import { useListData } from '#hooks/use-list-data';
 import { useOriginState } from '#lib/return-origin';
+import { cn } from 'cn';
 import { ApiClientError } from '@nocobase/app-client';
 
 import { RecordLink } from './inbox-link.js';
@@ -49,16 +50,23 @@ function field(record: Readonly<Record<string, unknown>>, names: string[]) {
 function CommentView({
   comment,
   highlighted,
+  flat = false,
 }: {
   readonly comment: RecordComment;
   readonly highlighted: boolean;
+  /** Inside a card of the pane: no frame of its own. */
+  readonly flat?: boolean;
 }): ReactElement {
   const { i18n } = useTranslation();
   return (
     <li
       data-slot='mention-comment'
       data-target={highlighted || undefined}
-      className='grid gap-1.5 rounded-lg border bg-card p-4 data-[target]:border-primary/40 data-[target]:bg-accent'
+      className={
+        flat
+          ? 'grid gap-1.5'
+          : 'grid gap-1.5 rounded-lg border bg-card p-4 data-[target]:border-primary/40 data-[target]:bg-accent'
+      }
     >
       <div className='flex min-w-0 items-center gap-2'>
         <PersonAvatar
@@ -102,10 +110,18 @@ function CommentView({
 export function MentionBody({
   row,
   onGo,
+  head,
 }: {
   readonly row: InboxRow;
   readonly onGo?: ((row: InboxRow, to: string) => void) | undefined;
+  /**
+   * The two-column pane's head (inbox.md rule 21), given the label of the button that opens the record ("Mở khách hàng
+   * KH00002"): the pane draws its own frame, so the big button and the padding of the drawer's body are left out and
+   * the sections become cards.
+   */
+  readonly head?: ((openLabel: string) => ReactNode) | undefined;
 }): ReactElement {
+  const flat = head !== undefined;
   const { t, i18n } = useTranslation();
   const origin = useOriginState(t('inboxPage.title'));
   const target = row.href ? parseMention(row.href) : null;
@@ -146,12 +162,20 @@ export function MentionBody({
           `inboxPage.drawer.openTarget.${row.kind === 'mention' ? 'mention' : 'other'}`,
         );
 
+  const cardClass = flat
+    ? 'rounded-xl border bg-card px-[1.125rem] py-4'
+    : undefined;
   return (
     <div
       data-slot='mention-body'
-      className='grid min-w-0 grid-cols-1 content-start gap-4 p-5'
+      className={
+        flat
+          ? 'grid min-w-0 grid-cols-1 content-start gap-3.5'
+          : 'grid min-w-0 grid-cols-1 content-start gap-4 p-5'
+      }
     >
-      {row.href ? (
+      {head ? head(openLabel) : null}
+      {row.href && !flat ? (
         <Button
           size='lg'
           data-action='open-target'
@@ -166,7 +190,10 @@ export function MentionBody({
         </Button>
       ) : null}
 
-      <section aria-label={t('inboxPage.pane.comment')} className='grid gap-2'>
+      <section
+        aria-label={t('inboxPage.pane.comment')}
+        className={cn('grid gap-2', cardClass)}
+      >
         <h3 className='text-xs font-semibold tracking-wider text-muted-foreground uppercase'>
           {t('inboxPage.pane.comment')}
         </h3>
@@ -207,6 +234,7 @@ export function MentionBody({
                   key={comment.id}
                   comment={comment}
                   highlighted={comment === named}
+                  flat={flat}
                 />
               ))}
             </ul>
@@ -216,7 +244,7 @@ export function MentionBody({
 
       <section
         aria-label={t('inboxPage.pane.record')}
-        className='grid gap-2'
+        className={cn('grid gap-2', cardClass)}
         data-slot='mention-record'
       >
         <h3 className='text-xs font-semibold tracking-wider text-muted-foreground uppercase'>

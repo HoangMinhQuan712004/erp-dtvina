@@ -1365,6 +1365,8 @@ test('UI routes: fields, people, the record summary, names in a flow and the run
     expect(approved.messages.inbox.target.path).toMatch(
       new RegExp(`^/inbox\\?kind=approval&approvalItem=run%3AA%3A${a}%3A`, 'u'),
     );
+    // And says how it ended, so the Inbox draws its icon without reading the words (inbox.md rule 22).
+    expect(approved.messages.inbox.target.path).toMatch(/&result=approved$/u);
   } finally {
     sent.mockRestore();
   }

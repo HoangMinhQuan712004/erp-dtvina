@@ -1,16 +1,18 @@
 import {
   AtSignIcon,
+  CheckCircle2Icon,
   ClipboardCheckIcon,
   ClipboardListIcon,
   FileSpreadsheetIcon,
   SendIcon,
+  Undo2Icon,
   ShieldIcon,
 } from 'lucide-react';
 import type { ReactElement } from 'react';
 
 import type { Tone } from '#components/tone';
 
-import type { InboxKind } from './rows.js';
+import type { InboxKind, InboxRow } from './rows.js';
 
 /** The tone and icon of a type: Duyệt amber, Việc được giao blue, Nhắc đến magenta, Excel teal, Hệ thống violet, "Đã gửi" lime. */
 export function kindIdentity(kind: InboxKind): {
@@ -31,4 +33,19 @@ export function kindIdentity(kind: InboxKind): {
     case 'system':
       return { tone: 'violet', icon: <ShieldIcon /> };
   }
+}
+
+/**
+ * The tile of one row. A notice of an approval's end has an icon of its own though it stays under the "Hệ thống" chip
+ * (inbox.md rule 22): a returned document is a rose arrow back, an approved one a green check.
+ */
+export function rowIdentity(row: InboxRow): {
+  readonly tone: Tone;
+  readonly icon: ReactElement;
+} {
+  if (row.result?.outcome === 'returned')
+    return { tone: 'rose', icon: <Undo2Icon /> };
+  if (row.result?.outcome === 'approved')
+    return { tone: 'green', icon: <CheckCircle2Icon /> };
+  return kindIdentity(row.kind);
 }

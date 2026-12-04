@@ -1,3 +1,5 @@
+import type { MouseEvent as ReactMouseEvent } from 'react';
+
 /**
  * How a row words its time and its deadline (docs/design/inbox-redo.md, direction A). Pure, so the words are tested
  * without a page: a clock time for today, "Hôm qua 16:20" for yesterday, the date before that; a deadline reads
@@ -137,4 +139,15 @@ export function readLines(record: unknown): readonly LineRow[] {
     if (mapped.length > 0) return mapped;
   }
   return [];
+}
+
+/** A click the page handles itself: the main button without a modifier (those open a new tab in the browser). */
+export function plainClick(event: ReactMouseEvent): boolean {
+  return (
+    event.button === 0 &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.shiftKey &&
+    !event.altKey
+  );
 }

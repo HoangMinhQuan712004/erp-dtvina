@@ -4,7 +4,8 @@ import type { ReactElement } from 'react';
 
 import { Kbd } from '#components/ui/kbd';
 
-import { DrawerBody, type InboxDrawerProps } from './inbox-drawer.js';
+import type { InboxDrawerProps } from './inbox-drawer.js';
+import { PaneBody } from './pane-bodies.js';
 import type { InboxRow } from './rows.js';
 import { capCount } from './use-inbox-data.js';
 
@@ -21,9 +22,9 @@ export interface InboxPaneProps extends Omit<
 }
 
 /**
- * The reading pane of the two-column Inbox (laptop and wider, inbox.md rule 19): the body of whatever the selected
- * row is about, the same content the drawer shows on a narrower screen, or, with no row selected, a short summary
- * instead of an empty box.
+ * The reading pane of the two-column Inbox (laptop and wider, inbox.md rules 19 and 21): the content of whatever the
+ * selected row is about in the v3 frame (`pane-bodies.tsx`), or, with no row selected, a short summary instead of an
+ * empty box.
  */
 export function InboxPane({
   row,
@@ -33,7 +34,7 @@ export function InboxPane({
 }: InboxPaneProps): ReactElement {
   if (!row) return <PaneSummary todo={todo} unread={unread} />;
   return (
-    <DrawerBody
+    <PaneBody
       // A task, a work item or a round is read again when another is chosen; a message re-keys on its own.
       key={row.key}
       row={row}
@@ -114,6 +115,10 @@ function PaneSummary({
               {t(`inboxPage.keys.${label}`)}
             </li>
           ))}
+          <li className='flex items-center gap-2'>
+            <Kbd>?</Kbd>
+            {t('inboxPage.shortcuts.menu')}
+          </li>
         </ul>
       </div>
     </div>

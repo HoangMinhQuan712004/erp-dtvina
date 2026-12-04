@@ -310,7 +310,11 @@ function MessageBody({
   const { t, i18n } = useTranslation();
   const origin = useOriginState(t('inboxPage.title'));
   const item = row.item;
-  const excel = item ? excelTaskOf(item) : null;
+  // Notices merged into one row (inbox.md rule 21) each hold a file: the drawer lists them all, newest first.
+  const excelIds = (row.members ?? (item ? [item] : []))
+    .map((member) => excelTaskOf(member))
+    .filter((id): id is string => id !== null)
+    .slice(0, 20);
   return (
     <div className='grid min-w-0 grid-cols-1 content-start gap-4 p-5'>
       {row.href ? (
@@ -346,7 +350,9 @@ function MessageBody({
           </>
         ) : null}
       </dl>
-      {excel ? <FileCard taskId={excel} /> : null}
+      {excelIds.map((id) => (
+        <FileCard key={id} taskId={id} />
+      ))}
     </div>
   );
 }

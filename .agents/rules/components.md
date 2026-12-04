@@ -1646,8 +1646,10 @@ A click, key, hover or open answers within 100 ms (next frame painted); over 200
 
 ## Inbox rows and chips (2026-12-03, `.agents/rules/inbox.md`)
 
-- A list row whose rows can be picked keeps its checkbox column drawn at rest (desktop), with the unread dot slot
-  beside it; an empty left column reads as a missing control. Hiding it until hover is a defect.
+- A list row whose rows can be picked keeps its checkbox column drawn at rest in the roomy desktop and drawer layouts,
+  with the unread dot slot beside it; an empty left column reads as a missing control. **Exception, the dense two-column
+  list (Inbox from 1024 px, owner 2026-12-04 "ổn rồi đó làm đi")**: the box takes the place of the row's icon tile on
+  hover, on a checked row and while any row is checked (as Gmail does), so no empty column stays; the key X still picks.
 - A filter chip that stands for a kind of thing is a coloured icon tile plus the label plus its count (the same
   `chipCounts` that feeds the rows, so chip and list never disagree). A chip row that can overflow scrolls sideways with
   the last chip ("Quá hạn") still reachable.
@@ -1660,3 +1662,25 @@ A click, key, hover or open answers within 100 ms (next frame painted); over 200
   of its day). Group titles scroll with their rows. On a phone the fixed top of a list page is at most one thin row (48 px);
   the page title, filters and chips scroll away with the list. A row whose tap goes to its page gets a 44 px button to read
   its message. States to open: a list with several groups of one row each, scrolled at 360, 390 and 430.
+
+## Dense list rows: no permanent buttons, repeated notices merged, the open row always shown (Inbox v3, owner 2026-12-04)
+
+Defects the owner named on the Inbox shot ("ui/ux thấy khó chịu ghê ta"), now rules for any dense list:
+
+- **A dense list row (about 56 px, two lines of text) carries no permanent button.** Its actions are small icon buttons
+  with a name and a tooltip, drawn in the time's place only on hover, on the selected row and while a button has the
+  keyboard (`group-hover:visible`, `group-data-[selected=true]:visible`, `group-focus-within:visible`; never `:has()`).
+  A "Tải tệp" or "Mở" on every row made rows 120 px tall and showed six rows per screen.
+- **Notices that repeat merge.** The same kind, the same title and the same source on the same day are one row with an
+  "N lần" label and the newest time; reading or deleting acts on all of them and the reading pane lists each one. Seven
+  "Đã xuất xong: Sổ cái chi tiết" rows in a column is a defect.
+- **The open item is always drawn open and in view.** The list and the pane never disagree: the open row is highlighted
+  (also when it is a merged row), scrolls into view when opened by address, J/K or Back from a record, and a filter,
+  tab or unloaded page that hides it steps aside (`inbox.md` rule 23). States to open: `?item=` of an old message of a
+  merged row, of a message several pages down, and of one the current tab hides.
+- **A reading pane is never nearly empty.** It has the kind and time, the large title, who it is from, one row of
+  buttons whose first says where it leads ("Mở PDN-2026-00042", "Tải tệp"; never "Mở nơi thông báo nhắc tới"), then the
+  real content as cards; a card with nothing to say is not drawn.
+- **The head of a list column is thin**: tabs with small counts and the icon buttons on one line, the search, then small
+  chips that wrap onto the next line (never cut). No title (the app bar has it), no sentence repeating a tab's count, and
+  no permanent strip of keyboard shortcuts at the bottom (they live behind "…" and the `?` key).

@@ -51,7 +51,13 @@ export function ApprovalDrawerContent({
   onApprove,
   onDecided,
   head,
+  pane = false,
 }: {
+  /**
+   * The two-column pane (inbox.md rule 21): the head is drawn at the top of the scrolling column, which sits on the
+   * pane's soft ground and is at most 760 px wide, instead of being a fixed bar above the scroller.
+   */
+  readonly pane?: boolean;
   readonly row: InboxRow;
   readonly approved: boolean;
   readonly hasNext: boolean;
@@ -68,9 +74,9 @@ export function ApprovalDrawerContent({
   if (detail.error && !task) {
     const refusal = refusalOf(detail.error);
     return (
-      <div className='flex h-full min-h-0 flex-col'>
+      <Shell pane={pane}>
         {head(null)}
-        <div className='p-4'>
+        <div className={pane ? '' : 'p-4'}>
           <div
             role='alert'
             className='flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm'
@@ -92,12 +98,12 @@ export function ApprovalDrawerContent({
             )}
           </div>
         </div>
-      </div>
+      </Shell>
     );
   }
   if (!task)
     return (
-      <div className='flex h-full min-h-0 flex-col'>
+      <Shell pane={pane}>
         {head(null)}
         <div className='grid content-start gap-3 p-5' aria-busy='true'>
           <Skeleton className='h-4 w-20' />
@@ -105,7 +111,7 @@ export function ApprovalDrawerContent({
           <Skeleton className='h-24 w-full' />
           <Skeleton className='h-32 w-full' />
         </div>
-      </div>
+      </Shell>
     );
   return (
     <Loaded
@@ -117,8 +123,28 @@ export function ApprovalDrawerContent({
       onApprove={onApprove}
       onDecided={onDecided}
       head={head}
+      pane={pane}
       reload={detail.reload}
     />
+  );
+}
+
+/** The approval's frame while it loads or fails: the pane's soft ground and 760 px column, or the drawer's plain column. */
+function Shell({
+  pane,
+  children,
+}: {
+  readonly pane: boolean;
+  readonly children: ReactNode;
+}): ReactElement {
+  return pane ? (
+    <div className='h-full min-h-0 overflow-y-auto bg-muted/40'>
+      <div className='mx-auto w-full max-w-[47.5rem] px-5 py-6 xl:px-8 xl:py-7'>
+        {children}
+      </div>
+    </div>
+  ) : (
+    <div className='flex h-full min-h-0 flex-col'>{children}</div>
   );
 }
 
@@ -130,8 +156,10 @@ function Loaded({
   onApprove,
   onDecided,
   head,
+  pane,
   reload,
 }: {
+  readonly pane: boolean;
   readonly task: TaskDetail;
   readonly row: InboxRow;
   readonly approved: boolean;
@@ -198,10 +226,24 @@ function Loaded({
     : t(taskStatusKey(approved ? 'approved' : task.status));
 
   return (
-    <div className='flex h-full min-h-0 flex-col'>
-      {head(subtitle)}
+    <div className={cn('flex h-full min-h-0 flex-col', pane && 'bg-muted/40')}>
+      {pane ? null : head(subtitle)}
       <div className='min-h-0 flex-1 overflow-y-auto'>
-        <div className='grid content-start gap-5 p-5 md:px-6'>
+        <div
+          className={
+            pane
+              ? 'mx-auto w-full max-w-[47.5rem] px-5 py-6 xl:px-8 xl:py-7'
+              : undefined
+          }
+        >
+        {pane ? head(subtitle) : null}
+        <div
+          className={
+            pane
+              ? 'grid content-start gap-5 rounded-xl border bg-card p-5'
+              : 'grid content-start gap-5 p-5 md:px-6'
+          }
+        >
           <div className='grid gap-2'>
             {amount !== null && Number.isFinite(amount) ? (
               <div className='grid gap-1'>
@@ -349,6 +391,7 @@ function Loaded({
               {task.comment}
             </blockquote>
           ) : null}
+        </div>
         </div>
       </div>
       <ApprovalDecisionBar

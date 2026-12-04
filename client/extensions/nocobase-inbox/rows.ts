@@ -91,6 +91,21 @@ export interface InboxRow {
   readonly work?: WorkItem;
   readonly run?: SubmittedItem;
   readonly item?: InboxItem;
+  /**
+   * The notices a merged row stands for, newest first (inbox.md rule 21): the pane lists each of them. Only a row of
+   * plain notices has it; `item` is the newest of them.
+   */
+  readonly members?: readonly InboxItem[];
+  /** A notice of an approval's end (`result` of its route): how it ended, and the round it is about. */
+  readonly result?: ApprovalResult;
+}
+
+/** What an approval's own end notice says: the round and how it ended (`approved`, or `returned` to the submitter). */
+export interface ApprovalResult {
+  readonly type: string;
+  readonly recordId: string;
+  readonly runId: string;
+  readonly outcome: 'returned' | 'approved' | null;
 }
 
 /** What a message's route says it is about: `?approvalTask=<id>`, `?workItem=<id>`. */
@@ -124,6 +139,31 @@ export function itemHref(item: InboxItem): string | null {
   if (!path || excelTaskOf(item)) return null;
   if (path === '/inbox' || path.startsWith('/inbox?')) return null;
   return path;
+}
+
+/**
+ * The end of an approval round as a notice names it: `/inbox?kind=approval&approvalItem=run:<type>:<record>:<run>` with
+ * `&result=returned|approved` (server/approval/service.ts `runPath`). Notices sent before `result` existed carry only the
+ * run, so their outcome is read from the title's first words, which is only ever used to pick the icon: the pane reads
+ * the true state of the round when it opens.
+ */
+export function resultOf(item: InboxItem): ApprovalResult | null {
+  const path = itemLink(item);
+  const query = path?.split('?')[1];
+  if (!query) return null;
+  const params = new URLSearchParams(query);
+  const parts = (params.get('approvalItem') ?? '').split(':');
+  if (parts[0] !== 'run' || !parts[1] || !parts[2] || !parts[3]) return null;
+  const named = params.get('result');
+  const outcome =
+    named === 'returned' || named === 'approved'
+      ? named
+      : /^(bị trả lại|returned|已退回)/iu.test(item.title)
+        ? 'returned'
+        : /^(đã duyệt|approved|已审批通过)/iu.test(item.title)
+          ? 'approved'
+          : null;
+  return { type: parts[1], recordId: parts[2], runId: parts[3], outcome };
 }
 
 export function itemLink(item: InboxItem): string | null {
@@ -294,22 +334,22 @@ export function buildRows(sources: RowSources): InboxRow[] {
       statusKey: runStatusKey(run.status),
       run,
     });
-  // Identical messages of one day, one row; messages about a task or work item that is gone keep their own.
-  const merged = new Map<string, InboxRow>();
+  // Identical notices of one day, one row (inbox.md rule 21): the same kind, the same title and the same source, even
+  // when each carries its own file. Messages about a task or work item that is gone keep their own.
+  const grouped = new Map<string, InboxItem[]>();
   for (const item of notices) {
+    const group = mergeKey(item);
+    grouped.set(group, [...(grouped.get(group) ?? []), item]);
+  }
+  const merged = new Map<string, InboxRow>();
+  for (const [group, members] of grouped) {
+    const sorted = [...members].sort((a, b) =>
+      b.createdAt.localeCompare(a.createdAt),
+    );
+    const item = sorted[0];
     const about = classifyItem(item);
     const link = itemLink(item);
-    const group = `${dayStart(item.createdAt)}|${item.title}|${item.body}|${link ?? ''}`;
-    const existing = merged.get(group);
-    if (existing) {
-      merged.set(group, {
-        ...existing,
-        count: existing.count + 1,
-        unread: existing.unread || !item.readAt,
-        itemIds: [...existing.itemIds, item.id],
-      });
-      continue;
-    }
+    const result = resultOf(item);
     merged.set(group, {
       key: `item:${item.id}`,
       kind: excelTaskOf(item)
@@ -324,24 +364,38 @@ export function buildRows(sources: RowSources): InboxRow[] {
       title: item.title,
       sentence: item.body && item.body !== item.title ? item.body : null,
       needsAction: false,
-      unread: !item.readAt,
-      itemIds: [item.id],
-      count: 1,
+      unread: sorted.some((member) => !member.readAt),
+      itemIds: sorted.map((member) => member.id),
+      count: sorted.length,
       amount: null,
       dueAt: null,
       overdue: false,
       sender: null,
       link,
-      href: about ? null : itemHref(item),
-      doc: null,
+      href: about || result ? null : itemHref(item),
+      doc: result ? { type: result.type, id: result.recordId } : null,
       statusKey: null,
       item,
+      ...(sorted.length > 1 ? { members: sorted } : {}),
+      ...(result ? { result } : {}),
     });
   }
   rows.push(...merged.values());
   return rows.sort(
     (a, b) => b.at.localeCompare(a.at) || a.key.localeCompare(b.key),
   );
+}
+
+/**
+ * What makes two notices one row: the same local day, the same kind and title, and the same source. A file of an export
+ * is its own address, so exports merge by title alone; any other notice merges only when it leads to the same place
+ * (or, with none, says the same words), so two different comments of one person stay two rows.
+ */
+export function mergeKey(item: InboxItem): string {
+  const day = dayStart(item.createdAt);
+  if (excelTaskOf(item)) return `${day}|excel|${item.title}`;
+  const link = itemLink(item) ?? '';
+  return `${day}|${item.title}|${link}|${link ? '' : item.body}`;
 }
 
 /** The local day of a time, as a number that sorts. */

@@ -13,6 +13,7 @@ import {
   neighbour,
   readFilters,
   readSelection,
+  resultOf,
   selectionParams,
   typeLabel,
   selectionTotal,
@@ -579,5 +580,77 @@ describe('time and deadline words', () => {
       tasks: [task('1', { type: 'customer', recordId: 'r1' })] as never,
     });
     expect(rows[0]?.doc).toEqual({ type: 'customer', id: 'r1' });
+  });
+});
+
+describe('merging notices across files (inbox.md rule 21)', () => {
+  const exportOf = (id: string, at: string, task: string, title = 'Export finished: Ledger') =>
+    message(id, title, at, {
+      body: `File ${task}`,
+      target: { type: 'route', path: `/excel/tasks/${task}` },
+    });
+
+  it('merges exports of one day with the same title though each has its own file, newest first', () => {
+    const rows = buildRows({
+      ...empty,
+      items: [
+        exportOf('a', '2026-12-03T04:00:00.000Z', 't1'),
+        exportOf('c', '2026-12-03T06:00:00.000Z', 't3'),
+        exportOf('b', '2026-12-03T05:00:00.000Z', 't2'),
+      ] as never,
+    });
+    expect(rows).toHaveLength(1);
+    const [row] = rows;
+    expect(row?.count).toBe(3);
+    expect(row?.kind).toBe('excel');
+    expect(row?.at).toBe('2026-12-03T06:00:00.000Z');
+    expect(row?.item?.id).toBe('c');
+    expect(row?.members?.map((member) => member.id)).toEqual(['c', 'b', 'a']);
+    expect(row?.itemIds).toEqual(['c', 'b', 'a']);
+  });
+
+  it('keeps exports with different titles, other days, or two different comments of one person apart', () => {
+    const mention = (id: string, comment: string) =>
+      message(id, 'Mai mentioned you', '2026-12-03T05:00:00.000Z', {
+        target: { type: 'route', path: `/records/customer/c1?comment=${comment}` },
+      });
+    expect(
+      buildRows({
+        ...empty,
+        items: [
+          exportOf('a', '2026-12-03T04:00:00.000Z', 't1'),
+          exportOf('b', '2026-12-03T05:00:00.000Z', 't2', 'Export finished: Trial balance'),
+          exportOf('c', '2026-12-02T05:00:00.000Z', 't3'),
+          mention('m1', 'k1'),
+          mention('m2', 'k2'),
+        ] as never,
+      }),
+    ).toHaveLength(5);
+  });
+
+  it('reads the end of an approval round from a notice: the document, the round and how it ended', () => {
+    const item = message('r1', 'Returned: Request PDN-1', '2026-12-03T05:00:00.000Z', {
+      target: {
+        type: 'route',
+        path: '/inbox?kind=approval&approvalItem=run%3AprRequest%3Arec1%3Arun1&result=returned',
+      },
+    });
+    expect(resultOf(item as never)).toEqual({
+      type: 'prRequest',
+      recordId: 'rec1',
+      runId: 'run1',
+      outcome: 'returned',
+    });
+    const [row] = buildRows({ ...empty, items: [item] as never });
+    expect(row?.doc).toEqual({ type: 'prRequest', id: 'rec1' });
+    expect(row?.kind).toBe('system');
+    // An older notice without `result` still reads its outcome from the first words of the title.
+    const older = message('r2', 'Bị trả lại: Phiếu PDN-1', '2026-12-03T05:00:00.000Z', {
+      target: {
+        type: 'route',
+        path: '/inbox?kind=approval&approvalItem=run%3AprRequest%3Arec1%3Arun1',
+      },
+    });
+    expect(resultOf(older as never)?.outcome).toBe('returned');
   });
 });

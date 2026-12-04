@@ -1,0 +1,95 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hộp thư v3 laptop</title><style>
+:root{--font:-apple-system,BlinkMacSystemFont,'Inter','Segoe UI',sans-serif;--bg:#fff;--fg:#1d1d1f;--muted:#f5f5f7;--muted-fg:#6e6e73;--border:rgba(0,0,0,.08);--primary:#0066cc;--accent:#e8f0fb;--rc:8px;
+--teal-s:#dcf5f2;--teal-f:#115e59;--violet-s:#ede6fe;--violet-f:#5b21b6;--mag-s:#fae8ff;--mag-f:#86198f;--amber-s:#fdf0d9;--amber-f:#92400e;--blue-s:#e2ecfe;--blue-f:#1e40af;--rose-s:#fde2e7;--rose-f:#9f1239}
+*{box-sizing:border-box}body{margin:0;font:14px/1.4 var(--font);color:var(--fg);background:var(--bg)}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
+.app{display:grid;grid-template-columns:56px 1fr;height:900px;width:1440px}
+.rail{background:var(--muted);border-right:1px solid var(--border);display:flex;flex-direction:column;align-items:center;gap:14px;padding-top:12px}
+.rail i{width:28px;height:28px;border-radius:8px;background:#e4e4e9;display:block}.rail i.on{background:var(--rose-s)}
+.main{display:grid;grid-template-rows:48px 1fr;min-width:0}
+.top{border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 16px;gap:12px}
+.top b{font-weight:500}.top .sp{flex:1}.av{width:30px;height:30px;border-radius:50%;background:var(--muted);display:grid;place-items:center;font-size:12px;color:var(--muted-fg)}
+.body{display:grid;grid-template-columns:480px 1fr;min-height:0}
+.list{border-right:1px solid var(--border);display:flex;flex-direction:column;min-height:0}
+.bar{padding:10px 12px 8px;display:flex;flex-direction:column;gap:8px;border-bottom:1px solid var(--border)}
+.row1{display:flex;align-items:center;gap:8px}
+.tabs{display:flex;gap:2px;flex:1}
+.tab{padding:5px 10px;border-radius:7px;color:var(--muted-fg);font-size:13.5px;display:flex;gap:6px;align-items:center}
+.tab.on{background:var(--muted);color:var(--fg);font-weight:600}
+.n{font-size:11.5px;color:var(--muted-fg);font-variant-numeric:tabular-nums}.tab.on .n{color:var(--primary)}
+.ib{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;color:var(--muted-fg)}.ib:hover{background:var(--muted)}
+.search{display:flex;align-items:center;gap:8px;height:32px;border:1px solid var(--border);border-radius:8px;padding:0 10px;color:var(--muted-fg);font-size:13px;flex:1}
+.search kbd{margin-left:auto;font:11px var(--font);border:1px solid var(--border);border-radius:4px;padding:0 5px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{height:26px;padding:0 9px;border-radius:7px;border:1px solid var(--border);display:flex;align-items:center;gap:6px;font-size:12.5px;white-space:nowrap}
+.chip .d{width:8px;height:8px;border-radius:3px}.chip.on{border-color:var(--primary);background:var(--accent);color:var(--primary)}
+.rows{overflow:hidden;flex:1}
+.day{padding:12px 16px 4px;font-size:11.5px;font-weight:600;color:var(--muted-fg);letter-spacing:.02em}
+.r{display:grid;grid-template-columns:8px 32px 1fr auto;gap:10px;align-items:start;padding:9px 14px 9px 10px;border-radius:8px;margin:0 6px}
+.r:hover{background:var(--muted)}.r.sel{background:var(--accent)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--primary);margin-top:13px}.dot.no{background:transparent}
+.ic{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;font-size:14px;font-weight:600}
+.t{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.r.unread .t{font-weight:600}
+.s{font-size:12.5px;color:var(--muted-fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.m{display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-size:12px;color:var(--muted-fg);white-space:nowrap}
+.cnt{font-size:11px;background:var(--muted);color:var(--muted-fg);border-radius:5px;padding:0 6px;font-weight:600}
+.hov{display:none;gap:2px}.r:hover .hov,.r.sel .hov{display:flex}.r:hover .tm,.r.sel .tm{display:none}
+.hov .ib{width:28px;height:28px;background:#fff;border:1px solid var(--border)}
+.amt{font-size:11.5px;font-weight:600;color:var(--fg);background:var(--muted);border-radius:5px;padding:0 6px}
+.due{font-size:11.5px;color:var(--amber-f);background:var(--amber-s);border-radius:5px;padding:0 6px}
+.pane{overflow:hidden;display:flex;justify-content:center;background:#fbfbfc}
+.doc{width:100%;max-width:760px;padding:28px 32px}
+.kind{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted-fg)}
+h1{font-size:21px;margin:10px 0 4px;letter-spacing:-.01em}
+.meta{color:var(--muted-fg);font-size:13px}
+.acts{display:flex;gap:8px;margin:18px 0 22px}
+.btn{height:34px;padding:0 14px;border-radius:8px;border:1px solid var(--border);background:#fff;display:inline-flex;align-items:center;gap:6px;font-size:13.5px}
+.btn.p{background:var(--primary);color:#fff;border-color:var(--primary)}
+.card{background:#fff;border:1px solid var(--border);border-radius:12px;padding:16px 18px;margin-bottom:14px}
+.card h3{margin:0 0 10px;font-size:12px;color:var(--muted-fg);font-weight:600;letter-spacing:.02em}
+.kv{display:grid;grid-template-columns:150px 1fr;gap:8px 12px;font-size:13.5px}.kv span:nth-child(odd){color:var(--muted-fg)}
+.msg{font-size:14.5px;line-height:1.55}
+.st{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:1px 9px;background:var(--rose-s);color:var(--rose-f)}
+.files .f{display:grid;grid-template-columns:28px 1fr auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--border);font-size:13px}.files .f:first-of-type{border-top:0}
+.cap{font:12px var(--font);color:#888;margin:8px 0 0 70px}
+</style></head><body>
+<div class="app">
+ <div class="rail"><i></i><i class="on"></i><i></i><i></i><i></i><i></i></div>
+ <div class="main">
+  <div class="top"><b>Hộp thư</b><span class="sp"></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6e6e73" stroke-width="2"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/></svg><span class="av">SA</span></div>
+  <div class="body">
+   <section class="list">
+    <div class="bar">
+     <div class="row1">
+      <div class="tabs"><span class="tab on">Tất cả</span><span class="tab">Cần xử lý <span class="n">12</span></span><span class="tab">Chưa đọc <span class="n">4</span></span><span class="tab">Đã xử lý</span></div>
+      <button class="ib" title="Đọc hết"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12l5 5L18 6M12 17l10-11"/></svg></button>
+      <button class="ib" title="Thêm">⋯</button>
+     </div>
+     <div class="row1"><div class="search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Tìm trong hộp thư<kbd>/</kbd></div></div>
+     <div class="chips"><span class="chip"><span class="d" style="background:#f59e0b"></span>Duyệt 10</span><span class="chip"><span class="d" style="background:#3b82f6"></span>Việc giao 2</span><span class="chip"><span class="d" style="background:#d946ef"></span>Nhắc đến 2</span><span class="chip"><span class="d" style="background:#14b8a6"></span>Excel 38</span><span class="chip"><span class="d" style="background:#8b5cf6"></span>Hệ thống 3</span></div>
+    </div>
+    <div class="rows">
+     <div class="day">HÔM NAY</div>
+     <div class="r unread"><span class="dot"></span><span class="ic" style="background:var(--amber-s);color:var(--amber-f)">₫</span><div><div class="t">Đơn mua hàng PO-2026-00418</div><div class="s">Nguyễn Thị Mai gửi duyệt <span class="amt">186.500.000 ₫</span> <span class="due">Hạn 17:00</span></div></div><div class="m"><span class="tm">09:12</span><span class="hov"><button class="ib">✓</button><button class="ib">↗</button></span></div></div>
+     <div class="r unread"><span class="dot"></span><span class="ic" style="background:var(--mag-s);color:var(--mag-f)">@</span><div><div class="t">lvthong nhắc đến bạn ở khách hàng KH00002</div><div class="s">“@Super Admin alo, kiểm lại hạn mức công nợ giúp em”</div></div><div class="m"><span class="tm">08:40</span><span class="hov"><button class="ib">↗</button></span></div></div>
+     <div class="r"><span class="dot no"></span><span class="ic" style="background:var(--teal-s);color:var(--teal-f)">⇩</span><div><div class="t">Đã xuất xong: Sổ cái chi tiết</div><div class="s">Tệp 3.834 dòng, sẵn sàng để tải</div></div><div class="m"><span class="tm">04:41</span><span class="cnt">7 lần</span><span class="hov"><button class="ib">⇩</button></span></div></div>
+     <div class="day">THỨ BẢY, 22/11</div>
+     <div class="r sel"><span class="dot no"></span><span class="ic" style="background:var(--rose-s);color:var(--rose-f)">↩</span><div><div class="t">Bị trả lại: Phiếu đề nghị PDN-2026-00042</div><div class="s">Phiếu đề nghị đã bị trả lại cho bạn. Mở chứng từ để xem lý do.</div></div><div class="m"><span class="tm">12:42</span><span class="hov"><button class="ib">↗</button></span></div></div>
+     <div class="r"><span class="dot no"></span><span class="ic" style="background:var(--amber-s);color:var(--amber-f)">₫</span><div><div class="t">Cần duyệt: Phiếu đề nghị PDN-2026-00042</div><div class="s">Nguyễn Văn A gửi duyệt (uỷ quyền từ Lê Văn C)</div></div><div class="m"><span class="tm">05:46</span><span class="hov"><button class="ib">↗</button></span></div></div>
+     <div class="r"><span class="dot no"></span><span class="ic" style="background:var(--blue-s);color:var(--blue-f)">☰</span><div><div class="t">Lập Phiếu nhập kho từ PO-2026-00397</div><div class="s">Giao cho Tổ Kho Bình Dương <span class="due">Hạn 05/12</span></div></div><div class="m"><span class="tm">04:10</span><span class="hov"><button class="ib">↗</button></span></div></div>
+     <div class="r"><span class="dot no"></span><span class="ic" style="background:var(--violet-s);color:var(--violet-f)">i</span><div><div class="t">Tin thử của kênh Hộp thư</div><div class="s">Bạn đọc được tin này nghĩa là kênh Hộp thư đang chạy.</div></div><div class="m"><span class="tm">03:57</span></div></div>
+     <div class="r"><span class="dot no"></span><span class="ic" style="background:var(--teal-s);color:var(--teal-f)">⇩</span><div><div class="t">Đã xuất xong: Bảng cân đối số phát sinh</div><div class="s">Tệp 412 dòng, sẵn sàng để tải</div></div><div class="m"><span class="tm">02:15</span></div></div>
+    </div>
+   </section>
+   <section class="pane"><div class="doc">
+    <div class="kind"><span class="ic" style="width:24px;height:24px;font-size:12px;background:var(--rose-s);color:var(--rose-f)">↩</span>Trả lại chứng từ<span style="margin-left:auto">22/11/2026 12:42</span></div>
+    <h1>Bị trả lại: Phiếu đề nghị PDN-2026-00042</h1>
+    <div class="meta">Trần Văn Hùng (Trưởng phòng Mua hàng) trả lại cho bạn</div>
+    <div class="acts"><button class="btn p">Mở PDN-2026-00042 ↗</button><button class="btn">Đánh dấu chưa đọc</button><button class="btn">Xoá</button></div>
+    <div class="card"><h3>LÝ DO TRẢ LẠI</h3><div class="msg">“Thiếu báo giá của nhà cung cấp thứ hai. Bổ sung rồi gửi lại giúp anh.”</div></div>
+    <div class="card"><h3>CHỨNG TỪ</h3><div class="kv"><span>Loại</span><span>Phiếu đề nghị</span><span>Số</span><span>PDN-2026-00042</span><span>Trạng thái</span><span><span class="st">Bị trả lại</span></span><span>Số tiền</span><span>45.000.000 ₫</span><span>Người lập</span><span>Bạn, 21/11/2026</span></div></div>
+   </div></section>
+  </div>
+ </div>
+</div>
+</body></html>

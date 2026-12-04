@@ -26,33 +26,40 @@ import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
 import { cn } from 'cn';
 
-import { dueWords, rowTime } from './row-format.js';
-import { kindIdentity } from './kind-identity.js';
+import { dueWords, rowTime, plainClick } from './row-format.js';
+import { rowIdentity } from './kind-identity.js';
 import { excelTaskOf, type InboxRow } from './rows.js';
 
 /** The square icon of a row, with the sender's initials at its corner when a person sent it. */
 export function RowTile({
   row,
   compact = false,
+  bare = false,
 }: {
   readonly row: InboxRow;
-  /** The two-column list's narrow row: a smaller tile. */
+  /** A smaller tile. */
   readonly compact?: boolean;
+  /** The two-column list's row (inbox.md rule 21): 32 px, no sender badge at its corner. */
+  readonly bare?: boolean;
 }): ReactElement {
-  const { tone, icon } = kindIdentity(row.kind);
+  const { tone, icon } = rowIdentity(row);
   return (
     <span className='relative shrink-0'>
       <span
         aria-hidden='true'
         className={cn(
           'inline-flex items-center justify-center rounded-lg',
-          compact ? 'size-9 [&_svg]:size-4' : 'size-11 [&_svg]:size-5',
+          bare
+            ? 'size-8 [&_svg]:size-4'
+            : compact
+              ? 'size-9 [&_svg]:size-4'
+              : 'size-11 [&_svg]:size-5',
           TONE_CLASSES[tone].soft,
         )}
       >
         {icon}
       </span>
-      {row.sender ? (
+      {row.sender && !bare ? (
         <span className='absolute -right-1 -bottom-1 rounded-full ring-2 ring-background'>
           <PersonAvatar
             id={row.sender.id}
@@ -76,8 +83,8 @@ export interface InboxRowViewProps {
   /** Goes to a record from the row (marks it read, remembers the place, keeps the row as the one Back returns to). */
   readonly onGo: (row: InboxRow, to: string) => void;
   /**
-   * The Inbox's two-column layout (laptop and wider, inbox.md rule 19): a row selects into the reading pane, its
-   * actions sit under it, nothing of the row depends on the address, so a selection redraws two rows.
+   * The Inbox's two-column layout (laptop and wider, inbox.md rule 19): the page draws `PaneRowView` then, whose
+   * rows select into the reading pane and depend on nothing of the address, so a selection redraws two rows.
    */
   readonly pane: boolean;
   /** Where the document a task, work item or round is about opens; undefined when it has no page. */
@@ -87,19 +94,8 @@ export interface InboxRowViewProps {
   readonly onChanged: () => void;
 }
 
-/** A click the page handles itself: the main button without a modifier (those open a new tab in the browser). */
-function plainClick(event: ReactMouseEvent): boolean {
-  return (
-    event.button === 0 &&
-    !event.metaKey &&
-    !event.ctrlKey &&
-    !event.shiftKey &&
-    !event.altKey
-  );
-}
-
 /** A small grey particular under a title: the amount, a deadline, "N lần". */
-function MetaChip({
+export function MetaChip({
   tone,
   strong,
   className,
@@ -132,14 +128,13 @@ function MetaChip({
  * (Duyệt, Nhận việc, Tải tệp) or, when nothing is left to do, its state. Hover only changes the background; a phone
  * has no action here, the row opens the detail where the buttons are.
  */
-function InboxRowViewBase({
+function ListRow({
   row,
   selected,
   checked,
   onOpen,
   onFollow,
   onGo,
-  pane,
   docHref,
   onCheck,
   onApprove,
@@ -229,12 +224,7 @@ function InboxRowViewBase({
       data-slot='row-link'
       aria-current={selected ? 'true' : undefined}
       className={mainClass}
-      onClick={(event) => {
-        if (pane && plainClick(event)) {
-          event.preventDefault();
-          onOpen(row);
-        } else go(row.href!)(event);
-      }}
+      onClick={go(row.href)}
     >
       <span className='flex min-w-0 items-baseline gap-2'>
         <span className={titleClass}>{titleText}</span>
@@ -296,7 +286,6 @@ function InboxRowViewBase({
   const action = (
     <RowAction
       row={row}
-      pane={pane}
       docLink={docLink}
       onOpen={onOpen}
       onGo={onGo}
@@ -310,15 +299,12 @@ function InboxRowViewBase({
       data-selected={selected ? 'true' : undefined}
       data-unread={row.unread ? 'true' : undefined}
       className={cn(
-        'group relative flex min-h-[4.75rem] gap-3 py-3 [content-visibility:auto] [contain-intrinsic-size:auto_76px]',
-        pane
-          ? 'items-start gap-2.5 px-3'
-          : 'items-center px-4 md:gap-3.5 md:px-6',
+        'group relative flex min-h-[4.75rem] items-center gap-3 px-4 py-3 [content-visibility:auto] [contain-intrinsic-size:auto_76px] md:gap-3.5 md:px-6',
         selected ? 'bg-accent' : 'hover:bg-hover',
         checked && !selected && 'bg-accent',
       )}
     >
-      <span className={cn('hidden shrink-0 md:block', pane && 'pt-2.5')}>
+      <span className='hidden shrink-0 md:block'>
         <Checkbox
           checked={checked}
           aria-label={t('inboxPage.row.select', { title: row.title })}
@@ -331,55 +317,38 @@ function InboxRowViewBase({
         data-slot='unread-dot'
         className={cn(
           'absolute top-3 left-2 size-2 rounded-full md:static md:shrink-0',
-          pane && 'md:mt-4',
           row.unread ? 'bg-primary' : 'bg-transparent',
         )}
       />
-      <RowTile row={row} compact={pane} />
-      {pane ? (
-        // The narrow row: the title and what it says, then its actions under them; the time stays at the corner.
-        <div className='grid min-w-0 flex-1 gap-1.5'>
-          {main}
-          <span
-            data-slot='row-actions'
-            className='relative z-10 flex min-h-0 flex-wrap items-center gap-1.5 empty:hidden'
+      <RowTile row={row} />
+      {main}
+      <div className='flex shrink-0 flex-col items-end gap-1.5 self-center md:min-w-[9.5rem] md:self-center'>
+        {timeNode}
+        {row.href ? (
+          // A phone's way to read the message of a row whose tap opens its page (owner 2026-12-04): one button of a
+          // touch size at the end of the row; the same peek the desktop arrow does.
+          <Button
+            size='icon'
+            variant='ghost'
+            data-action='peek'
+            data-slot='peek-phone'
+            className='relative z-10 -mt-1 -mr-2 size-11 md:hidden'
+            aria-label={t('inboxPage.row.peek')}
+            onClick={() => onOpen(row)}
           >
-            {action}
-          </span>
-        </div>
-      ) : (
-        main
-      )}
-      {pane ? (
-        timeNode
-      ) : (
-        <div className='flex shrink-0 flex-col items-end gap-1.5 self-center md:min-w-[9.5rem] md:self-center'>
-          {timeNode}
-          {row.href ? (
-            // A phone's way to read the message of a row whose tap opens its page (owner 2026-12-04): one button of a
-            // touch size at the end of the row; the same peek the desktop arrow does.
-            <Button
-              size='icon'
-              variant='ghost'
-              data-action='peek'
-              data-slot='peek-phone'
-              className='relative z-10 -mt-1 -mr-2 size-11 md:hidden'
-              aria-label={t('inboxPage.row.peek')}
-              onClick={() => onOpen(row)}
-            >
-              <InfoIcon />
-            </Button>
-          ) : null}
-          <span className='relative z-10 hidden min-h-[1.875rem] items-center justify-end gap-1.5 md:flex'>
-            {action}
-          </span>
-        </div>
-      )}
+            <InfoIcon />
+          </Button>
+        ) : null}
+        <span className='relative z-10 hidden min-h-[1.875rem] items-center justify-end gap-1.5 md:flex'>
+          {action}
+        </span>
+      </div>
     </li>
   );
 }
 
-export const InboxRowView = memo(InboxRowViewBase);
+/** The row of the drawer layouts (below 1024 px); the two-column list draws `PaneRowView` (`pane-row.tsx`). */
+export const InboxRowView = memo(ListRow);
 
 /**
  * The row's one action on a desktop. Every kind has a clear one or says why it has none: an approval waiting on me
@@ -389,7 +358,6 @@ export const InboxRowView = memo(InboxRowViewBase);
  */
 function RowAction({
   row,
-  pane,
   docLink,
   onOpen,
   onGo,
@@ -397,7 +365,6 @@ function RowAction({
   onChanged,
 }: {
   readonly row: InboxRow;
-  readonly pane: boolean;
   /** Where the document of an approval, work item or round opens, when it has a page. */
   readonly docLink: string | undefined;
   readonly onOpen: (row: InboxRow) => void;
@@ -433,8 +400,7 @@ function RowAction({
     </Button>
   ) : null;
   // A notice with a page of its own: "Mở" leads there (the row does too); the arrow shows the message in the drawer
-  // for the one that is long, without leaving the list. In the two-column layout the row itself shows it in the pane.
-  if (row.href && pane) return openButton;
+  // for the one that is long, without leaving the list.
   if (row.href)
     return (
       <>
@@ -451,10 +417,7 @@ function RowAction({
         {openButton}
       </>
     );
-  // The row itself shows its content in the pane, so "Xem" gives way to "Mở" (the record) there.
-  const view = pane ? (
-    openButton
-  ) : (
+  const view = (
     <Button
       size='sm'
       variant='outline'
