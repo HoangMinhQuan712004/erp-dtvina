@@ -1,0 +1,353 @@
+#!/usr/bin/env node
+/**
+ * Removes the test data that Playwright runs, the smoke test and hand checks leave on a Docker environment.
+ *
+ *   node scripts/deploy/clean-test-data.mjs [staging] [--apply] [--json <file>]
+ *
+ * Dry run by default: it only prints what it would do. `--apply` does it. Safe to run again: with nothing left it
+ * prints 0 and exits 0.
+ *
+ * What counts as test data (nothing else is touched):
+ *   1. a record of a document type or catalog (GET /api/documents) with a text field that starts with "[e2e]" or
+ *      "[smoke]" (the prefix every test writes), and
+ *   2. a document that names such a catalog record in one of its header fields (a test invoice for a test customer
+ *      whose own fields carry no prefix), and
+ *   3. a print template, saved financial report run, custom report or Inbox message of the signed-in account whose
+ *      name or title starts with the prefix.
+ * Lines are not read: a real document whose lines name a test item is kept, and the item stays ("in use").
+ *
+ * It goes through the application like a person: `DELETE /api/documents/:type/records/:id` for a draft, returned
+ * document or catalog record; `POST .../cancel` for a submitted one (that posts the reversing ledger entries). The
+ * application never deletes a cancelled document (its entries and number stay for the audit trail), so these are
+ * reported as "stay", and the catalog records they name stay too (409 RECORD_IN_USE). Nothing is written to the
+ * database by SQL. Deleting a record removes its attachments and their objects in the bucket through the same service.
+ * Passes repeat until one deletes nothing, because a record can only go after the records that name it.
+ *
+ * Sign-in: SMOKE_USERNAME / SMOKE_PASSWORD, or E2E_EMAIL / E2E_PASSWORD (both from the environment, never printed).
+ * The account must hold the delete and cancel actions (the test account is a super administrator).
+ */
+import { readFileSync, writeFileSync } from 'node:fs';
+
+const args = process.argv.slice(2);
+const apply = args.includes('--apply');
+const jsonIndex = args.indexOf('--json');
+const jsonFile = jsonIndex >= 0 ? args[jsonIndex + 1] : undefined;
+const envName =
+  args.find((arg, index) => !arg.startsWith('--') && index !== jsonIndex + 1) ??
+  'staging';
+const envDir = process.env.ENV_DIR ?? `/srv/erp/${envName}`;
+const envFile = Object.fromEntries(
+  readFileSync(`${envDir}/.env`, 'utf8')
+    .split('\n')
+    .filter((line) => /^[A-Z_0-9]+=/u.test(line))
+    .map((line) => [
+      line.slice(0, line.indexOf('=')),
+      line.slice(line.indexOf('=') + 1),
+    ]),
+);
+const root = new URL(
+  process.env.APP_URL ??
+    `${envFile.APP_PUBLIC_ORIGIN || `http://127.0.0.1:${envFile.APP_PORT}`}${envFile.APP_BASE_PATH ?? '/main'}`,
+);
+const base = root.href.replace(/\/$/u, '');
+const origin = root.origin;
+
+/** The prefix every test writes. */
+const TEST_PREFIX = /^\s*\[(?:e2e|smoke)\]/iu;
+const isTestText = (value) =>
+  typeof value === 'string' && TEST_PREFIX.test(value);
+
+// --- HTTP with a cookie jar ---------------------------------------------------------------------------------------
+let cookie = '';
+async function http(url, init = {}, attempt = 0) {
+  const headers = { origin, ...(cookie ? { cookie } : {}), ...init.headers };
+  const response = await fetch(
+    url.startsWith('http') ? url : `${base}/api${url}`,
+    { ...init, headers },
+  );
+  const set = response.headers.getSetCookie?.() ?? [];
+  if (set.length) {
+    const jar = new Map(
+      cookie
+        .split('; ')
+        .filter(Boolean)
+        .map((pair) => pair.split(/=(.*)/su).slice(0, 2)),
+    );
+    for (const line of set) {
+      const [pair] = line.split(';');
+      const [name, value] = pair.split(/=(.*)/su);
+      jar.set(name, value);
+    }
+    cookie = [...jar].map(([name, value]) => `${name}=${value}`).join('; ');
+  }
+  if (response.status === 429 && attempt < 6) {
+    const wait = Number(response.headers.get('retry-after')) || 2 ** attempt;
+    await new Promise((resolve) => setTimeout(resolve, wait * 1000));
+    return http(url, init, attempt + 1);
+  }
+  return response;
+}
+async function json(url, { method = 'GET', body } = {}) {
+  const response = await http(url, {
+    method,
+    headers: {
+      ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+      ...(method === 'GET'
+        ? {}
+        : { 'Idempotency-Key': `${Date.now()}.${crypto.randomUUID()}` }),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await response.text();
+  let parsed = {};
+  try {
+    parsed = text ? JSON.parse(text) : {};
+  } catch {
+    parsed = { raw: text.slice(0, 200) };
+  }
+  return { status: response.status, data: parsed.data, error: parsed.error };
+}
+
+const username = process.env.SMOKE_USERNAME ?? process.env.E2E_EMAIL;
+const password = process.env.SMOKE_PASSWORD ?? process.env.E2E_PASSWORD;
+if (!username || !password) {
+  console.error(
+    'Set SMOKE_USERNAME and SMOKE_PASSWORD (or E2E_EMAIL and E2E_PASSWORD).',
+  );
+  process.exit(2);
+}
+const signIn = await json('/auth/sign-in/username', {
+  method: 'POST',
+  body: { username, password },
+});
+if (signIn.status !== 200) {
+  console.error(`Sign-in failed: HTTP ${signIn.status}`);
+  process.exit(2);
+}
+
+// --- Read everything ----------------------------------------------------------------------------------------------
+async function listAll(type) {
+  const items = [];
+  for (let offset = 0; ; offset += 200) {
+    const reply = await json(
+      `/documents/${type}/records?limit=200&offset=${offset}&includeCancelled=true`,
+    );
+    if (reply.status !== 200)
+      return {
+        items,
+        error: `HTTP ${reply.status} ${reply.error?.reason ?? ''}`,
+      };
+    items.push(...reply.data.items);
+    if (!reply.data.hasMore) return { items };
+  }
+}
+
+const typesReply = await json('/documents');
+if (typesReply.status !== 200) {
+  console.error(`Cannot list the document types: HTTP ${typesReply.status}`);
+  process.exit(2);
+}
+const typeKeys = typesReply.data.map((type) => type.key);
+
+/** Test records found, by type: { id, label, status, reason, isCatalog }. */
+async function inventory() {
+  const found = new Map();
+  const testIds = new Set();
+  const records = new Map();
+  for (const type of typeKeys) {
+    const { items, error } = await listAll(type);
+    if (error) console.log(`skip ${type}: ${error}`);
+    records.set(type, items);
+    for (const item of items) {
+      if (Object.values(item).some(isTestText)) testIds.add(item.id);
+    }
+  }
+  for (const [type, items] of records) {
+    for (const item of items) {
+      const own = Object.entries(item).find(([, value]) => isTestText(value));
+      let reason = own ? `${own[0]} starts with the test prefix` : undefined;
+      if (!reason) {
+        const named = Object.entries(item).find(
+          ([key, value]) =>
+            typeof value === 'string' &&
+            value !== item.id &&
+            key !== 'id' &&
+            testIds.has(value),
+        );
+        if (named) reason = `${named[0]} names a test record`;
+      }
+      if (!reason) continue;
+      const list = found.get(type) ?? [];
+      list.push({
+        type,
+        id: item.id,
+        label: item.number ?? item.code ?? item.name ?? item.id,
+        status: item.status ?? (item.active === false ? 'off' : 'catalog'),
+        isCatalog: item.status === undefined,
+        reason,
+      });
+      found.set(type, list);
+    }
+  }
+  return found;
+}
+
+const summary = {
+  apply,
+  env: envName,
+  deleted: {},
+  cancelled: {},
+  stay: {},
+  extras: {},
+};
+const bump = (table, key, n = 1) => {
+  table[key] = (table[key] ?? 0) + n;
+};
+
+const found = await inventory();
+// A cancelled document can never be deleted by the application; it is reported, not counted as work to do.
+const isStay = (record) => record.status === 'cancelled' && !record.isCatalog;
+const total = [...found.values()]
+  .flat()
+  .filter((record) => !isStay(record)).length;
+const cancelledStay = [...found.values()].flat().filter(isStay).length;
+console.log(`${apply ? 'APPLY' : 'DRY RUN'} on ${envName} (${base})`);
+console.log(
+  `  already cancelled, the application keeps them: ${cancelledStay}`,
+);
+for (const [type, list] of found) {
+  const byStatus = {};
+  for (const record of list) bump(byStatus, record.status);
+  console.log(
+    `  ${type}: ${list.length} (${Object.entries(byStatus)
+      .map(([s, n]) => `${s} ${n}`)
+      .join(', ')})`,
+  );
+}
+
+// --- Extras outside the document service ---------------------------------------------------------------------------
+async function extras() {
+  const out = [];
+  const templates = await json('/print/templates');
+  for (const row of templates.data?.items ?? templates.data ?? [])
+    if (isTestText(row.name) || isTestText(row.title))
+      out.push({
+        kind: 'printTemplate',
+        id: row.id,
+        label: row.name ?? row.title,
+        path: `/print/templates/${row.id}`,
+      });
+  const runs = await json('/accounting/financial/runs');
+  for (const row of runs.data?.items ?? runs.data ?? [])
+    if (isTestText(row.name) || isTestText(row.title))
+      out.push({
+        kind: 'financialRun',
+        id: row.id,
+        label: row.name ?? row.title,
+        path: `/accounting/financial/runs/${row.id}`,
+      });
+  const reports = await json('/accounting/customReports');
+  for (const row of reports.data?.items ?? reports.data ?? [])
+    if (isTestText(row.name))
+      out.push({
+        kind: 'customReport',
+        id: row.id,
+        label: row.name,
+        path: `/accounting/customReports/${row.id}`,
+      });
+  const inbox = await json('/notificationInApp/messages?limit=200');
+  for (const row of inbox.data?.items ?? inbox.data ?? [])
+    if (isTestText(row.title) || isTestText(row.subject))
+      out.push({
+        kind: 'inboxMessage',
+        id: row.id,
+        label: row.title ?? row.subject,
+        path: `/notificationInApp/messages/${row.id}`,
+      });
+  return out;
+}
+const extraRows = await extras();
+for (const row of extraRows) bump(summary.extras, row.kind);
+if (extraRows.length) console.log(`  other: ${JSON.stringify(summary.extras)}`);
+
+if (!apply) {
+  console.log(
+    `Would handle ${total + extraRows.length} records.${total + extraRows.length ? ' Run again with --apply.' : ''}`,
+  );
+  if (jsonFile)
+    writeFileSync(
+      jsonFile,
+      JSON.stringify({ ...summary, found: Object.fromEntries(found) }, null, 1),
+    );
+  process.exit(0);
+}
+
+// --- Apply ---------------------------------------------------------------------------------------------------------
+let pending = [...found.values()].flat();
+const stay = new Map(); // `${type}:${id}` -> reason
+for (let pass = 1; pending.length && pass <= 30; pass += 1) {
+  let progress = 0;
+  const next = [];
+  for (const record of pending) {
+    const where = `/documents/${record.type}/records/${record.id}`;
+    if (record.status === 'cancelled') {
+      stay.set(`${record.type}:${record.id}`, {
+        record,
+        why: 'cancelled documents cannot be deleted',
+      });
+      continue;
+    }
+    if (!record.isCatalog && !['draft', 'returned'].includes(record.status)) {
+      const cancelled = await json(`${where}/cancel`, {
+        method: 'POST',
+        body: { reason: 'Test data cleanup' },
+      });
+      if (cancelled.status < 300) {
+        bump(summary.cancelled, record.type);
+        progress += 1;
+        stay.set(`${record.type}:${record.id}`, {
+          record,
+          why: 'cancelled documents cannot be deleted',
+        });
+      } else {
+        next.push(record);
+        record.lastError = `cancel HTTP ${cancelled.status} ${cancelled.error?.reason ?? ''}`;
+      }
+      continue;
+    }
+    const reply = await json(where, { method: 'DELETE' });
+    if (reply.status === 204 || reply.status === 404) {
+      bump(summary.deleted, record.type);
+      progress += 1;
+    } else {
+      next.push(record);
+      record.lastError = `delete HTTP ${reply.status} ${reply.error?.reason ?? ''}`;
+    }
+  }
+  pending = next;
+  console.log(`pass ${pass}: ${progress} done, ${pending.length} waiting`);
+  if (!progress) break;
+}
+for (const record of pending)
+  stay.set(`${record.type}:${record.id}`, {
+    record,
+    why: record.lastError ?? 'not removed',
+  });
+
+for (const row of extraRows) {
+  const reply = await json(row.path, { method: 'DELETE' });
+  if (reply.status < 300 || reply.status === 404)
+    bump(summary.deleted, row.kind);
+  else
+    stay.set(`${row.kind}:${row.id}`, {
+      record: row,
+      why: `HTTP ${reply.status} ${reply.error?.reason ?? ''}`,
+    });
+}
+
+for (const { record, why } of stay.values())
+  bump(summary.stay, `${record.type ?? record.kind}: ${why}`);
+console.log('deleted:', JSON.stringify(summary.deleted));
+console.log('cancelled (stay in the list):', JSON.stringify(summary.cancelled));
+console.log('stay:', JSON.stringify(summary.stay));
+if (jsonFile) writeFileSync(jsonFile, JSON.stringify(summary, null, 1));
