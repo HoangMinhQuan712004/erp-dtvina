@@ -1,5 +1,6 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
+import { requestTelemetryStore, memoizePerRequest } from '../telemetry/request-store.js';
 import { COMPANY_ACCOUNT_FIELDS } from './constants.js';
 
 /** A boolean column as the three dialects return it. */
@@ -106,17 +107,35 @@ export async function accountNumbered(
   return row ? accountOf(row) : undefined;
 }
 
-/** The company's row: the one company (`id` `main`), as the columns hold it. */
-export async function readCompanyRow(
+const COMPANY_MEMO_KEY = 'erp2.accounting.companyRow';
+
+/**
+ * The company's row: the one company (`id` `main`), as the columns hold it. Read once per request (a submit read it
+ * six times), so every check in one request sees the same row; outside a request (a job) every call reads. A write to
+ * the row calls {@link forgetCompanyRow}.
+ */
+export function readCompanyRow(
   tx: DatabaseConnection,
 ): Promise<Record<string, unknown>> {
-  const row = await tx.query
-    .selectFrom('companies')
-    .selectAll()
-    .where('id', '=', 'main')
-    .executeTakeFirst<Record<string, unknown>>();
-  if (!row) throw new Error('The company row is missing.');
-  return row;
+  return memoizePerRequest(COMPANY_MEMO_KEY, async () => {
+    const row = await tx.query
+      .selectFrom('companies')
+      .selectAll()
+      .where('id', '=', 'main')
+      .executeTakeFirst<Record<string, unknown>>();
+    if (!row) throw new Error('The company row is missing.');
+    return row;
+  }).then((row) => ({ ...row }));
+}
+
+/**
+ * Drops the request's remembered company row; called after a write to the row, and again if that write's transaction
+ * rolls back (a read between the two saw the unsaved row).
+ */
+export function forgetCompanyRow(tx: DatabaseConnection): void {
+  const drop = () => requestTelemetryStore.getStore()?.memo?.delete(COMPANY_MEMO_KEY);
+  drop();
+  tx.afterRollback(drop);
 }
 
 /** The record as it will be once the write's `values` are applied to what was stored. */

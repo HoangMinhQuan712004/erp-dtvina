@@ -8,7 +8,7 @@ import { COMPANY_ACCOUNT_FIELDS } from './constants.js';
 import { REVALUATION_FREQUENCIES } from './fx-types.js';
 import { AccountingError } from './errors.js';
 import type { LedgerProbe } from './ledger.js';
-import { asString, dateText, flag, readCompanyRow, text } from './records.js';
+import { asString, dateText, flag, forgetCompanyRow, readCompanyRow, text } from './records.js';
 
 /**
  * The one company (accounts/doctype company/company.py, the accounting part: docs/design/accounting-fields/khai-bao.md,
@@ -480,6 +480,7 @@ export async function updateCompany(
     .set(values)
     .where('id', '=', 'main')
     .execute();
+  forgetCompanyRow(tx);
   if (next.companyName !== before.companyName) {
     const roots = await tx.query
       .selectFrom('costCenters')

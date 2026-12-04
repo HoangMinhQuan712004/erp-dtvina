@@ -14,7 +14,7 @@ import {
 import { COMPANY_ACCOUNT_FIELDS } from './constants.js';
 import { AccountingError } from './errors.js';
 import { GL_TABLE, PLE_TABLE } from './ledger-sql.js';
-import { readAccount } from './records.js';
+import { forgetCompanyRow, readAccount } from './records.js';
 
 /**
  * `merge_account` of account.py (669 to 799) and what `frappe.rename_doc(merge=1)` does around it: the account `fromId` goes and the
@@ -275,6 +275,8 @@ export async function mergeAccountIn(
       await knex(table).where(column, fromId).update({ [column]: intoId }),
     );
   }
+  // The company's account fields may have moved: the request's remembered company row is out of date.
+  forgetCompanyRow(tx);
   const gone = (await readNode(sql, fromId))!;
   await tx.query.deleteFrom('accounts').where('id', '=', fromId).execute();
   await closeGap(sql, gone);

@@ -13,7 +13,7 @@ import {
 } from './constants.js';
 import { AccountingError } from './errors.js';
 import type { LedgerProbe } from './ledger.js';
-import { asString, readCompanyRow, text } from './records.js';
+import { asString, forgetCompanyRow, readCompanyRow, text } from './records.js';
 import {
   createTaxTemplates,
   releaseAccountReferences,
@@ -118,6 +118,7 @@ export async function loadChart(
     .set(cleared)
     .where('id', '=', 'main')
     .execute();
+  forgetCompanyRow(tx);
   // What names an account or a cost centre goes first: the tax templates, the modes of payment's accounts, the party rows.
   await releaseAccountReferences(tx);
   await tx.query.deleteFrom('costCenters').allowAllRows().execute();
@@ -233,6 +234,7 @@ export async function loadChart(
     })
     .where('id', '=', 'main')
     .execute();
+  forgetCompanyRow(tx);
 
   // The tax templates of the chart, as ERPNext makes them when it sets a company up (taxes_setup.py 12 to 31).
   const taxTemplates = source.taxes

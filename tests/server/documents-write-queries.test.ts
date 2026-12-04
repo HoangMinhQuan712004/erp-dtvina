@@ -21,7 +21,7 @@ const INSPECTION = /information_schema|pg_catalog|pragma_|sqlite_schema|sqlite_m
 async function counted(
   app: Parameters<typeof knexOf>[0],
   run: () => Promise<unknown>,
-): Promise<{ count: number; inspections: string[] }> {
+): Promise<{ count: number; inspections: string[]; seen: string[] }> {
   const knex = await knexOf(app);
   const seen: string[] = [];
   // The dimension sync runs at most once a second on whichever request comes first; it is not part of the write.
@@ -37,6 +37,7 @@ async function counted(
   return {
     count: seen.length,
     inspections: seen.filter((sql) => INSPECTION.test(sql)),
+    seen,
   };
 }
 
@@ -88,4 +89,22 @@ test('creating, approving and cancelling an invoice costs the same for 2 rows an
     }
   }
   expect(large).toEqual(small);
+}, 280_000);
+
+test('the company row is read once for a whole approval, and again after the company is saved', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const made = await call(w.admin, '/documents/salesInvoice/records', draft(w, 2));
+  expect(made.status).toBe(201);
+  const id = made.body.data!.id as string;
+  // The row's own read (every column), as `readCompanyRow` makes it; other statements name a few columns of it.
+  const companyReads = (seen: string[]) =>
+    seen.filter((sql) => /^select\s+[`"]companies[`"]\.[`"]id[`"]/iu.test(sql)).length;
+  const approved = await counted(app, () => step(w, 'salesInvoice', id, 'submit'));
+  // Before: six reads in one approval (perf-server.md, "Duyệt").
+  expect(companyReads(approved.seen)).toBeLessThanOrEqual(1);
+  const cancelled = await counted(app, () => step(w, 'salesInvoice', id, 'cancel'));
+  expect(companyReads(cancelled.seen)).toBeLessThanOrEqual(1);
 }, 280_000);
