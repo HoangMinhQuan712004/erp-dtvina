@@ -795,7 +795,9 @@ sổ cái**, nên chặn được ở mọi chứng từ. Người có vai trò 
 ngân sách và có lập phiên bản sửa ngân sách.
 
 Demo: 6 ngân sách cho 2025 và 2026 (6418 ở Kinh doanh Miền Nam 900 triệu, Miền Bắc 500 triệu; 6428 ở Văn phòng 600
-triệu), chia đều theo tháng. Chi phí thực tế vượt thì cảnh báo. Đơn mua và yêu cầu vật tư vượt ngân sách năm thì chặn.
+triệu), chia đều theo tháng. Chi phí thực tế vượt thì cảnh báo. Cả 6 ngân sách đều tắt cờ áp dụng cho yêu cầu vật tư và
+đơn mua, nên hành động "Chặn" đặt sẵn cho hai loại này không có hiệu lực (kiểm lại 2026-12-04, xem
+[báo cáo Mua hàng](erpnext-mua-hang.md)).
 
 ### 15.2 Doanh thu, chi phí phân bổ nhiều kỳ (deferred)
 
