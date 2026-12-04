@@ -807,8 +807,12 @@ export const fxRevaluation: CustomSource<z.infer<typeof fxSchema>> = {
     const read = await env.once('fxRevaluation', async () => {
       const company = await env.ctx
         .knex('companies')
-        .first<Record<string, unknown> | undefined>('unrealized_exchange_gain_loss_account');
-      const unrealized = (company?.unrealized_exchange_gain_loss_account as string | null) ?? null;
+        .first<Record<string, unknown> | undefined>(
+          'unrealized_exchange_gain_loss_account',
+        );
+      const unrealized =
+        (company?.unrealized_exchange_gain_loss_account as string | null) ??
+        null;
       const cashJournals = env.ctx
         .knex('journal_entry_accounts as jea')
         .join('accounts as ca', 'ca.id', 'jea.account')
@@ -819,7 +823,10 @@ export const fxRevaluation: CustomSource<z.infer<typeof fxSchema>> = {
         .join('journal_entries as je', 'je.id', 'g.voucher_no')
         .where('g.voucher_type', 'journalEntry')
         .where('g.is_cancelled', false)
-        .whereIn('je.voucher_type', ['exchangeRateRevaluation', 'exchangeGainOrLoss'])
+        .whereIn('je.voucher_type', [
+          'exchangeRateRevaluation',
+          'exchangeGainOrLoss',
+        ])
         .whereIn(
           'g.account',
           env.ctx
@@ -827,12 +834,19 @@ export const fxRevaluation: CustomSource<z.infer<typeof fxSchema>> = {
             .select('id')
             .where('is_group', false)
             .where(function () {
-              this.where('account_number', 'like', '515%').orWhere('account_number', 'like', '635%');
+              this.where('account_number', 'like', '515%').orWhere(
+                'account_number',
+                'like',
+                '635%',
+              );
               if (unrealized) this.orWhere('id', unrealized);
             }),
         )
         .select(
-          env.ctx.knex.raw('CASE WHEN g.voucher_no IN (?) THEN 1 ELSE 0 END AS is_cash', [cashJournals]),
+          env.ctx.knex.raw(
+            'CASE WHEN g.voucher_no IN (?) THEN 1 ELSE 0 END AS is_cash',
+            [cashJournals],
+          ),
         );
       for (const column of env.columns)
         query.select(
@@ -858,7 +872,12 @@ export const fxRevaluation: CustomSource<z.infer<typeof fxSchema>> = {
         gain += Number(row[`g_${column.key}`] ?? 0);
         loss += Number(row[`l_${column.key}`] ?? 0);
       }
-      const value = params.kind === 'gain' ? gain : params.kind === 'loss' ? loss : gain - loss;
+      const value =
+        params.kind === 'gain'
+          ? gain
+          : params.kind === 'loss'
+            ? loss
+            : gain - loss;
       out[column.key] = { value: env.round(value) };
     }
     return out;

@@ -1,6 +1,10 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef, Row } from '@tanstack/react-table';
-import { AlertTriangleIcon, ChevronDownIcon, ChevronRightIcon } from 'lucide-react';
+import {
+  AlertTriangleIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
+} from 'lucide-react';
 import { useCallback, useMemo, type ReactElement, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { cn } from 'cn';
@@ -40,8 +44,7 @@ const TOTAL_KINDS: ReadonlySet<StatementRow['kind']> = new Set([
 ]);
 
 /** A row that sums others: it is drawn bold, on a tint. */
-const isTotalRow = (row: StatementRow): boolean =>
-  TOTAL_KINDS.has(row.kind);
+const isTotalRow = (row: StatementRow): boolean => TOTAL_KINDS.has(row.kind);
 
 function Figure({
   value,
@@ -221,45 +224,43 @@ export function StatementTable({
         );
       },
     };
-    const periods = columns.map(
-      (column): ColumnDef<StatementRow> => ({
-        id: `c:${column.key}`,
-        accessorFn: (row) => row.values[column.key] ?? null,
-        header: heading(column),
-        enableSorting: false,
-        meta: {
-          label: heading(column),
-          align: 'end',
-          fitWidth: 150,
-          minWidth: 120,
-        },
-        cell: ({ row }) => {
-          const item = row.original;
-          const href = item.kind === 'account' ? linkOf(item, column) : null;
-          const figure = (
-            <Figure
-              value={item.values[column.key]}
-              view={view}
-              format={format}
-              warn={item.warnIfNegative}
-              dash={item.kind === 'account'}
-            />
-          );
-          return href && hasValue(item.values[column.key]) ? (
-            <Link
-              to={href}
-              data-slot='figure-link'
-              onClick={(event) => event.stopPropagation()}
-              className='pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
-            >
-              {figure}
-            </Link>
-          ) : (
-            figure
-          );
-        },
-      }),
-    );
+    const periods = columns.map((column): ColumnDef<StatementRow> => ({
+      id: `c:${column.key}`,
+      accessorFn: (row) => row.values[column.key] ?? null,
+      header: heading(column),
+      enableSorting: false,
+      meta: {
+        label: heading(column),
+        align: 'end',
+        fitWidth: 150,
+        minWidth: 120,
+      },
+      cell: ({ row }) => {
+        const item = row.original;
+        const href = item.kind === 'account' ? linkOf(item, column) : null;
+        const figure = (
+          <Figure
+            value={item.values[column.key]}
+            view={view}
+            format={format}
+            warn={item.warnIfNegative}
+            dash={item.kind === 'account'}
+          />
+        );
+        return href && hasValue(item.values[column.key]) ? (
+          <Link
+            to={href}
+            data-slot='figure-link'
+            onClick={(event) => event.stopPropagation()}
+            className='pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+          >
+            {figure}
+          </Link>
+        ) : (
+          figure
+        );
+      },
+    }));
     const total: ColumnDef<StatementRow>[] = showTotal
       ? [
           {
@@ -430,7 +431,18 @@ export function StatementTable({
         </div>
       );
     },
-    [columns, linkOf, nameOf, open, onToggle, heading, view, format, showTotal, t],
+    [
+      columns,
+      linkOf,
+      nameOf,
+      open,
+      onToggle,
+      heading,
+      view,
+      format,
+      showTotal,
+      t,
+    ],
   );
 
   return (

@@ -55,7 +55,9 @@ function useHeadings(
   return useMemo(() => {
     const out: Record<string, { title: string; sub: string }> = {};
     for (const column of result.columns) {
-      const year = years.find((item) => item.start <= column.to && column.to <= item.end);
+      const year = years.find(
+        (item) => item.start <= column.to && column.to <= item.end,
+      );
       const wholeYear = Boolean(
         year && column.from === year.start && column.to === year.end,
       );
@@ -65,7 +67,11 @@ function useHeadings(
         out[column.key] =
           column.role === 'main'
             ? {
-                title: t(wholeYear || (year && column.to === year.end) ? 'financial.tt99.closingYear' : 'financial.tt99.closingDay'),
+                title: t(
+                  wholeYear || (year && column.to === year.end)
+                    ? 'financial.tt99.closingYear'
+                    : 'financial.tt99.closingDay',
+                ),
                 sub: dayText(column.to),
               }
             : {
@@ -76,11 +82,19 @@ function useHeadings(
         out[column.key] =
           column.role === 'main'
             ? {
-                title: t(wholeYear ? 'financial.tt99.thisYear' : 'financial.tt99.thisPeriod'),
+                title: t(
+                  wholeYear
+                    ? 'financial.tt99.thisYear'
+                    : 'financial.tt99.thisPeriod',
+                ),
                 sub: `${dayText(column.from)} – ${dayText(column.to)}`,
               }
             : {
-                title: t(wholeYear ? 'financial.tt99.lastYear' : 'financial.tt99.lastPeriod'),
+                title: t(
+                  wholeYear
+                    ? 'financial.tt99.lastYear'
+                    : 'financial.tt99.lastPeriod',
+                ),
                 sub: `${dayText(column.from)} – ${dayText(column.to)}`,
               };
       }
@@ -134,11 +148,12 @@ export function Tt99Table({
     (row: TemplateRow, column: EngineColumn): string | null => {
       const drill = row.drill;
       if (!drill) return null;
-      const dims = (result.drillFilters ?? {});
+      const dims = result.drillFilters ?? {};
       const costCenters = (dims.costCenters as string[] | undefined) ?? [];
       if (drill.screen === 'generalLedger') {
         const accounts = (drill.accounts as string[] | undefined) ?? [];
-        if (!accounts.length || accounts.length > MAX_LEDGER_ACCOUNTS) return null;
+        if (!accounts.length || accounts.length > MAX_LEDGER_ACCOUNTS)
+          return null;
         return `${sibling('general-ledger')}?${ledgerQuery({
           accounts,
           from: column.from,
@@ -148,13 +163,14 @@ export function Tt99Table({
         })}`;
       }
       if (drill.screen === 'source') {
-        const target = (drill.columns as Record<string, Record<string, unknown> | null>)[
-          column.key
-        ];
+        const target = (
+          drill.columns as Record<string, Record<string, unknown> | null>
+        )[column.key];
         if (!target) return null;
         if (target.screen === 'aging') {
           const filters = (target.filters ?? {}) as Record<string, unknown>;
-          const page = filters.side === 'credit' ? 'aging-payable' : 'aging-receivable';
+          const page =
+            filters.side === 'credit' ? 'aging-payable' : 'aging-receivable';
           return `${sibling(page)}?${new URLSearchParams({
             reportDate: textOf(filters.asAt) || column.to,
           })}`;
@@ -162,7 +178,8 @@ export function Tt99Table({
         if (target.screen === 'generalLedger') {
           const filters = (target.filters ?? {}) as Record<string, unknown>;
           const accounts = (filters.accounts as string[] | undefined) ?? [];
-          if (!accounts.length || accounts.length > MAX_LEDGER_ACCOUNTS) return null;
+          if (!accounts.length || accounts.length > MAX_LEDGER_ACCOUNTS)
+            return null;
           return `${sibling('general-ledger')}?${ledgerQuery({
             accounts,
             from: column.from,
@@ -182,7 +199,12 @@ export function Tt99Table({
       accessorFn: (row) => row.label,
       header: t('financial.tt99.item'),
       enableSorting: false,
-      meta: { label: t('financial.tt99.item'), wrap: true, fitWidth: 360, minWidth: 220 },
+      meta: {
+        label: t('financial.tt99.item'),
+        wrap: true,
+        fitWidth: 360,
+        minWidth: 220,
+      },
       cell: ({ row }) => (
         <span
           className={cn(
@@ -203,61 +225,61 @@ export function Tt99Table({
       enableSorting: false,
       meta: { label: t('financial.tt99.code'), fitWidth: 80, minWidth: 64 },
       cell: ({ row }) => (
-        <span className={cn('tabular-nums', row.original.bold && 'font-semibold')}>
+        <span
+          className={cn('tabular-nums', row.original.bold && 'font-semibold')}
+        >
           {row.original.indicator ?? ''}
         </span>
       ),
     };
-    const figures = result.columns.map(
-      (column): ColumnDef<TemplateRow> => {
-        const heading = headings[column.key];
-        return {
-          id: `c:${column.key}`,
-          accessorFn: (row) => row.values[column.key] ?? null,
-          header: () => (
-            <span className='flex flex-col items-end leading-tight'>
-              <span>{heading?.title}</span>
-              <span className='text-xs font-normal whitespace-nowrap text-muted-foreground'>
-                {heading?.sub}
-              </span>
+    const figures = result.columns.map((column): ColumnDef<TemplateRow> => {
+      const heading = headings[column.key];
+      return {
+        id: `c:${column.key}`,
+        accessorFn: (row) => row.values[column.key] ?? null,
+        header: () => (
+          <span className='flex flex-col items-end leading-tight'>
+            <span>{heading?.title}</span>
+            <span className='text-xs font-normal whitespace-nowrap text-muted-foreground'>
+              {heading?.sub}
             </span>
-          ),
-          enableSorting: false,
-          meta: {
-            label: `${heading?.title ?? ''} ${heading?.sub ?? ''}`.trim(),
-            align: 'end',
-            fitWidth: kind === 'b01' ? 150 : 190,
-            minWidth: 130,
-          },
-          cell: ({ row }) => {
-            const item = row.original;
-            const text = (
-              <span
-                className={cn(
-                  'whitespace-nowrap tabular-nums',
-                  item.bold && 'font-semibold',
-                  (item.values[column.key] ?? 0) === 0 && 'text-muted-foreground',
-                )}
-              >
-                {formatFigure(item.values[column.key], format, style)}
-              </span>
-            );
-            const href = ledgerLink(item, column);
-            return href && (item.values[column.key] ?? 0) !== 0 ? (
-              <Link
-                to={href}
-                data-slot='figure-link'
-                className='pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
-              >
-                {text}
-              </Link>
-            ) : (
-              text
-            );
-          },
-        };
-      },
-    );
+          </span>
+        ),
+        enableSorting: false,
+        meta: {
+          label: `${heading?.title ?? ''} ${heading?.sub ?? ''}`.trim(),
+          align: 'end',
+          fitWidth: kind === 'b01' ? 150 : 190,
+          minWidth: 130,
+        },
+        cell: ({ row }) => {
+          const item = row.original;
+          const text = (
+            <span
+              className={cn(
+                'whitespace-nowrap tabular-nums',
+                item.bold && 'font-semibold',
+                (item.values[column.key] ?? 0) === 0 && 'text-muted-foreground',
+              )}
+            >
+              {formatFigure(item.values[column.key], format, style)}
+            </span>
+          );
+          const href = ledgerLink(item, column);
+          return href && (item.values[column.key] ?? 0) !== 0 ? (
+            <Link
+              to={href}
+              data-slot='figure-link'
+              className='pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+            >
+              {text}
+            </Link>
+          ) : (
+            text
+          );
+        },
+      };
+    });
     return [label, code, ...figures];
   }, [t, result.columns, headings, kind, format, style, ledgerLink]);
 
@@ -295,7 +317,8 @@ export function Tt99Table({
                 className={cn(
                   'tabular-nums',
                   item.bold && 'font-semibold',
-                  (item.values[column.key] ?? 0) === 0 && 'text-muted-foreground',
+                  (item.values[column.key] ?? 0) === 0 &&
+                    'text-muted-foreground',
                 )}
               >
                 {formatFigure(item.values[column.key], format, style)}
@@ -308,7 +331,8 @@ export function Tt99Table({
                 className='mt-0.5 flex items-baseline justify-between gap-3 text-sm'
               >
                 <span className='text-xs text-muted-foreground'>
-                  {heading?.title} <span className='whitespace-nowrap'>{heading?.sub}</span>
+                  {heading?.title}{' '}
+                  <span className='whitespace-nowrap'>{heading?.sub}</span>
                 </span>
                 {href && (item.values[column.key] ?? 0) !== 0 ? (
                   <Link
@@ -348,4 +372,3 @@ export function Tt99Table({
     </div>
   );
 }
-
