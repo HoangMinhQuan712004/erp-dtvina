@@ -186,6 +186,10 @@ export default class PrintProvider extends ServiceProvider<Application> {
   }
 
   override async shutdown(): Promise<void> {
+    // LibreOffice, oosplash and the Python bridge are detached children kept warm in production; left running they hold
+    // the process open after the application stopped, so `docker stop` waited for SIGKILL.
+    if (this.app.container.has(printServiceToken))
+      this.app.container.resolve(printServiceToken).stop();
     await this.schedule?.shutdown();
     await this.jobs?.shutdown();
   }

@@ -1782,6 +1782,11 @@ export class PrintService {
     this.deps.renderer.prime?.();
   }
 
+  /** Stops the renderer's long-running programs (LibreOffice and its bridge); a server shutting down calls it. */
+  stop(): void {
+    this.deps.renderer.stop?.();
+  }
+
   async run(actor: PrintActor, id: string): Promise<RunView> {
     const row = await this.connection()
       .query.selectFrom('printRuns')

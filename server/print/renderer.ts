@@ -47,6 +47,8 @@ export interface TemplateRenderer {
   mergePdf(files: readonly Buffer[]): Promise<Buffer>;
   /** Gets the converter ready for a print that is likely soon (the warm LibreOffice); never waits, never fails. */
   prime?(): void;
+  /** Stops what the renderer keeps running (the warm LibreOffice); the application calls it as it shuts down. */
+  stop?(): void;
 }
 
 export const MIME: Readonly<Record<RenderedFile['extension'], string>> = {

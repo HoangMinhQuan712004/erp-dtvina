@@ -127,6 +127,8 @@ export class WarmConverter {
   private readonly idleMs: number;
   private readonly maxConversions: number;
   private instance: Promise<Instance> | undefined;
+  /** The started instance itself, so the 'exit' hook can end it without waiting for a promise (microtasks do not run there). */
+  private live: Instance | undefined;
   private disabled = false;
   /** When the last start failed for a reason that may pass; conversions run cold for a minute after it. */
   private failedAt = 0;
@@ -143,6 +145,7 @@ export class WarmConverter {
     // A server that stops takes its LibreOffice with it.
     process.once('exit', () => {
       this.killNow();
+      this.killLive();
       // The profile and pipe directory of this process (about 0.5 MB each start) would stay in the temporary directory for good.
       try {
         rmSync(path.join(this.root, `erp2-warm-${process.pid}`), { recursive: true, force: true });
@@ -224,25 +227,35 @@ export class WarmConverter {
     clearTimeout(this.idleTimer);
     const pending = this.instance;
     this.instance = undefined;
+    // Ended at once when it is already up, so a stop followed by an exit leaves nothing for a microtask to do.
+    this.killLive();
     if (!pending) return;
     this.generation += 1;
     void pending.then(
-      (instance) => {
-        for (const entry of instance.pending.values()) {
-          clearTimeout(entry.timer);
-          entry.reject(new WarmConverterUnavailable('The warm converter stopped.'));
-        }
-        instance.pending.clear();
-        for (const child of [instance.bridge, instance.soffice]) {
-          try {
-            if (child.pid) process.kill(-child.pid, 'SIGKILL');
-          } catch {
-            child.kill('SIGKILL');
-          }
-        }
-      },
+      (instance) => this.killInstance(instance),
       () => undefined,
     );
+  }
+
+  private killLive(): void {
+    const live = this.live;
+    this.live = undefined;
+    if (live) this.killInstance(live);
+  }
+
+  private killInstance(instance: Instance): void {
+    for (const entry of instance.pending.values()) {
+      clearTimeout(entry.timer);
+      entry.reject(new WarmConverterUnavailable('The warm converter stopped.'));
+    }
+    instance.pending.clear();
+    for (const child of [instance.bridge, instance.soffice]) {
+      try {
+        if (child.pid) process.kill(-child.pid, 'SIGKILL');
+      } catch {
+        child.kill('SIGKILL');
+      }
+    }
   }
 
   private start(): Promise<Instance> {
@@ -280,8 +293,17 @@ export class WarmConverter {
       stdio: ['pipe', 'pipe', 'ignore'],
       detached: true,
     });
+    // None of these may keep Node alive. They are detached and the bridge holds two pipes; as handles of the event loop they
+    // kept `node start.mjs` running after the application stopped, and the 'exit' hook below only runs once the loop is
+    // empty, so nobody ever killed them (the orphaned oosplash and python3 of 2026-12-04). The application stops them
+    // itself (PrintProvider.shutdown); this makes a missed stop harmless too.
+    soffice.unref();
+    bridge.unref();
+    (bridge.stdin as unknown as { unref?: () => void } | null)?.unref?.();
+    (bridge.stdout as unknown as { unref?: () => void } | null)?.unref?.();
     const instance: Instance = { soffice, bridge, pending: new Map(), conversions: 0 };
     const dead = (reason: string): void => {
+      if (this.live === instance) this.live = undefined;
       if (this.instance) {
         // This instance died on its own: forget it so the next conversion starts another.
         void this.instance.then((current) => {
@@ -296,6 +318,9 @@ export class WarmConverter {
     };
     soffice.once('exit', () => dead('LibreOffice exited.'));
     bridge.once('exit', () => dead('The converter bridge exited.'));
+    // The children no longer keep Node alive (above), so the start itself must: a process whose only work is this wait
+    // would otherwise end before LibreOffice answers.
+    const keepAlive = setInterval(() => undefined, 1000);
     const ready = await new Promise<void>((resolve, reject) => {
       const lines = createInterface({ input: bridge.stdout });
       const failed = (message: string): void => {
@@ -364,8 +389,9 @@ export class WarmConverter {
         }
         throw error;
       },
-    );
+    ).finally(() => clearInterval(keepAlive));
     void ready;
+    this.live = instance;
     return instance;
   }
 }
