@@ -16,6 +16,7 @@ import {
   FILTER_ACCOUNTS_TABLE,
   activeOf,
   readDimensions,
+  readDimensionsInRequest,
   type DimensionInfo,
 } from './dimensions.js';
 import { AccountingError } from './errors.js';
@@ -339,7 +340,7 @@ export async function assertDimensionCells(
   path: string,
   dimensions?: readonly DimensionInfo[],
 ): Promise<void> {
-  const active = dimensions ?? activeOf(await readDimensions(tx));
+  const active = dimensions ?? activeOf(await readDimensionsInRequest(tx));
   for (const dimension of active) {
     const column = dimension.fieldname;
     const value = text(record[column]);
@@ -370,7 +371,7 @@ export function createDimensionSaveCheck(
         DIMENSION_TABLES.includes(line.collection),
       );
       if (!carriers.length) return;
-      const dimensions = activeOf(await readDimensions(tx));
+      const dimensions = activeOf(await readDimensionsInRequest(tx));
       for (const line of carriers)
         for (const [index, row] of (lines[line.key] ?? []).entries())
           await assertDimensionCells(

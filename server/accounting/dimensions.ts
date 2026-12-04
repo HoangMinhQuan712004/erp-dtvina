@@ -9,6 +9,7 @@ import {
   type PostingGuards,
 } from './posting-types.js';
 import { flag, text } from './records.js';
+import { memoizePerRequest } from '../telemetry/request-store.js';
 
 /**
  * Accounting dimensions in the posting path (docs/design/accounting-fields/gd2-so-ky-chieu.md 2.1 to 2.5, 11.2). ERPNext adds one
@@ -51,6 +52,20 @@ export interface DimensionInfo {
   /** ERPNext's `disabled` the other way round. */
   readonly active: boolean;
   readonly defaults: DimensionDefaults | null;
+}
+
+const DIMENSIONS_MEMO_KEY = 'erp2.accounting.dimensions';
+
+/**
+ * {@link readDimensions}, read once per request, for the checks and the posting of a voucher write (a submit asked for
+ * the dimensions three times; perf-server.md, "Đợt 4"). Nothing in such a write changes a dimension. The code that
+ * saves a dimension (its catalog hooks, `dimension-rules.ts`) keeps reading through {@link readDimensions}. Outside a
+ * request (a job) every call reads. The list is shared: do not change it.
+ */
+export function readDimensionsInRequest(
+  connection: DatabaseConnection,
+): Promise<DimensionInfo[]> {
+  return memoizePerRequest(DIMENSIONS_MEMO_KEY, () => readDimensions(connection));
 }
 
 /** Every dimension (disabled ones too), with its defaults for the company, in the order they were made. Two statements. */
@@ -200,7 +215,7 @@ export async function offsetDimensions(
   lines: LedgerLine[],
 ): Promise<LedgerLine[]> {
   if (!lines.length) return lines;
-  const dimensions = activeOf(await readDimensions(connection)).filter(
+  const dimensions = activeOf(await readDimensionsInRequest(connection)).filter(
     (dimension) =>
       dimension.defaults?.automaticallyPostBalancingAccountingEntry &&
       dimension.defaults.offsettingAccount,
@@ -303,7 +318,7 @@ export async function validateDimensionsOf(
   if (!lines.length) return;
   const connection = context.connection;
   // One after the other: inside a transaction SQLite has a single connection.
-  const all = await readDimensions(connection);
+  const all = await readDimensionsInRequest(connection);
   const filters = await readFilterMap(connection);
   const required = activeOf(all).filter(
     (dimension) =>

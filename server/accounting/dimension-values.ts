@@ -1,7 +1,8 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
 import type { DimensionValues } from './posting-types.js';
-import { flag, text } from './records.js';
+import { readDimensionsInRequest } from './dimensions.js';
+import { text } from './records.js';
 
 /**
  * Which dimension and project a line of the ledger takes from the voucher (docs/design/accounting-fields/gd2-so-ky-chieu.md 2.1:
@@ -20,13 +21,10 @@ type Row = Readonly<Record<string, unknown>>;
 export async function activeFieldnames(
   connection: DatabaseConnection,
 ): Promise<string[]> {
-  const rows = await connection.query
-    .selectFrom('accountingDimensions')
-    .select(['fieldname', 'active'])
-    .execute<{ fieldname: string | null; active: unknown }>();
-  return rows
-    .filter((row) => row.fieldname && flag(row.active))
-    .map((row) => String(row.fieldname));
+  // The list of the request's other reads (perf-server.md, "Đợt 4"), not a statement of its own.
+  return (await readDimensionsInRequest(connection))
+    .filter((dimension) => dimension.fieldname && dimension.active)
+    .map((dimension) => dimension.fieldname);
 }
 
 export interface CarriedDimensions {

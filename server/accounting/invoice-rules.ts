@@ -61,6 +61,7 @@ import {
   type AccountRow,
 } from './records.js';
 import type { SettingsView } from './settings.js';
+import { requestTelemetryStore } from '../telemetry/request-store.js';
 import {
   checkTermsFor,
   readTerms,
@@ -187,14 +188,76 @@ function fromCalc(ctx: InvoiceContext, error: AccountingCalcError): never {
   );
 }
 
-/** Reads a catalog row once per check. */
+const MEMO_KEY = 'erp2.accounting.invoiceMemo';
+
+interface MemoStore {
+  readonly accounts: Map<string, AccountRow | undefined>;
+  readonly items: Map<string, Row | undefined>;
+  readonly uoms: Map<string, boolean>;
+  readonly defaults: Map<string, Promise<ResolvedItemDefaults>>;
+  readonly templates: Map<string, Promise<string | null>>;
+  readonly fiscalYears: Map<string, Promise<Row | undefined>>;
+}
+
+/**
+ * The rows of the catalogs a check reads, kept for the request: a submit checks the invoice twice, and each check read the
+ * same accounts, item defaults, item tax templates and fiscal year (perf-server.md, "Đợt 4"). Nothing in a check writes a
+ * catalog, so the second check sees what the first read. Outside a request (a job) each check has its own store.
+ */
+function memoStore(): MemoStore {
+  const fresh = (): MemoStore => ({
+    accounts: new Map(),
+    items: new Map(),
+    uoms: new Map(),
+    defaults: new Map(),
+    templates: new Map(),
+    fiscalYears: new Map(),
+  });
+  const request = requestTelemetryStore.getStore();
+  if (!request) return fresh();
+  request.memo ??= new Map();
+  let store = request.memo.get(MEMO_KEY) as MemoStore | undefined;
+  if (!store) {
+    store = fresh();
+    request.memo.set(MEMO_KEY, store);
+  }
+  return store;
+}
+
+/** Reads a catalog row once per request (see {@link memoStore}); each read goes through the check's own transaction. */
 class Memo {
-  private readonly accounts = new Map<string, AccountRow | undefined>();
-  private readonly items = new Map<string, Row | undefined>();
-  private readonly uoms = new Map<string, boolean>();
-  private readonly defaults = new Map<string, Promise<ResolvedItemDefaults>>();
-  private readonly templates = new Map<string, Promise<string | null>>();
-  constructor(private readonly tx: DatabaseConnection) {}
+  private readonly accounts: MemoStore['accounts'];
+  private readonly items: MemoStore['items'];
+  private readonly uoms: MemoStore['uoms'];
+  private readonly defaults: MemoStore['defaults'];
+  private readonly templates: MemoStore['templates'];
+  private readonly fiscalYears: MemoStore['fiscalYears'];
+  constructor(private readonly tx: DatabaseConnection) {
+    const store = memoStore();
+    this.accounts = store.accounts;
+    this.items = store.items;
+    this.uoms = store.uoms;
+    this.defaults = store.defaults;
+    this.templates = store.templates;
+    this.fiscalYears = store.fiscalYears;
+  }
+
+  /** The fiscal year that holds a day, read once per day. */
+  fiscalYear(day: string): Promise<Row | undefined> {
+    let known = this.fiscalYears.get(day);
+    if (!known) {
+      known = this.tx.query
+        .selectFrom('fiscalYears')
+        .select(['id'])
+        .where('yearStartDate', '<=', day)
+        .where('yearEndDate', '>=', day)
+        .executeTakeFirst<Row>();
+      // A failed read is not kept.
+      known.catch(() => this.fiscalYears.delete(day));
+      this.fiscalYears.set(day, known);
+    }
+    return known;
+  }
 
   async account(id: string): Promise<AccountRow | undefined> {
     if (!this.accounts.has(id))
@@ -374,12 +437,7 @@ export async function checkInvoice(
     );
 
   // ---- 2.1 step 4: the fiscal year ---------------------------------------------------------------------------------------
-  const fiscalYear = await tx.query
-    .selectFrom('fiscalYears')
-    .select(['id'])
-    .where('yearStartDate', '<=', postingDate)
-    .where('yearEndDate', '>=', postingDate)
-    .executeTakeFirst<Row>();
+  const fiscalYear = await memo.fiscalYear(postingDate);
   if (!fiscalYear)
     refuse(
       ctx,

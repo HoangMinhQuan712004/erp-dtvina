@@ -187,3 +187,76 @@ danh sách hoá đơn bán 29/40 (17); mở bản ghi 25/27 (18); `/page` 51/56 
 `homeSummary` 79/100 (44); sổ cái chung 33/38 (20); bảng cân đối thử 23/29 (17); aging 9 (9); nhật ký 9/11 (6); người dùng 11/12 (10).
 Các API mỗi lần tải app (session, permissions, preferences, tableSettings, print access, unreadCount, locale) 3 đến 8 ms. Không có API đọc
 nào trên 100 ms trừ tìm chung. Chưa đo lại tạo/sửa/duyệt/huỷ qua HTTP (`measure-writes.mjs`) trên bản build: đo bằng test trong tiến trình ở trên.
+
+## Đợt 4 (2026-12-04): bớt vòng chờ lúc mở trang, gộp đọc lặp khi ghi
+
+### Vòng chờ khi mở trang
+
+Đo bằng `scripts/perf/measure-waterfall.mjs` qua Caddy riêng (h2, `tls internal`) vì HTTP/1.1 trực tiếp chia nhiều tệp song song thành từng
+đợt và làm số vòng ảo. Trước = HEAD (git worktree), sau = HEAD + sửa, cùng máy, cùng dữ liệu, 3 lần mỗi ô, lấy trung vị; máy đang bị các phiên
+khác dùng chung nên **thời gian tới lúc yên nhiễu** (±30%), số vòng ổn định hơn. `node scripts/perf/summarize-waterfall.mjs trước.txt sau.txt`.
+
+Chuỗi chờ trước: html, js/css, 26 tệp chuỗi ngôn ngữ, `get-session`, `preferences`, `permissions`, chunk trang, API trang, danh sách bản ghi.
+Đã làm:
+
+1. **`get-session` bắt đầu cùng bản js** (`index.html`: `link rel=preload as=fetch crossorigin=use-credentials` tới `<api.baseURL>/auth/get-session`).
+   Bớt 1 vòng ở mọi trang.
+2. **Chuỗi ngôn ngữ khởi động được `modulepreload`** (`vite.config.ts`, plugin `preloadStartupLocales`, chỉ khi build): vi-VN/en-US và các
+   chunk tĩnh của chúng nằm trong html nên tải cùng js. Bớt 1 vòng. Không gộp 26 tệp: `language-switcher.tsx` đang do phiên khác giữ.
+3. **Chunk trang tải song song với `permissions`** (`client/routing/route-modules.ts`, `client-route.tsx`, `app-router.tsx`): sau khi có
+   session, nạp trước chunk của trang khớp đường dẫn và các trang cha; `ClientRoute` dùng lại cùng lời hứa (cache theo `componentLoader`). Quyền
+   vẫn kiểm trước khi hiển thị, chunk chỉ là mã (không dữ liệu). Bớt 1 vòng.
+4. **Danh sách bản ghi không chờ `GET /api/documents/<type>`** (`document-list.tsx`, `use-table-settings.ts`): trang đầu theo sắp xếp mặc định
+   và cài đặt bảng chạy song song với mô tả loại. Bớt 1 vòng ở danh sách.
+
+Không đổi (và lý do): `permissions` vẫn chờ realtime xác nhận đăng ký (đúng đắn của snapshot; muốn bỏ phải vá plugin); `preferences`/đổi ngôn ngữ
+vẫn chờ id người dùng từ session; số đếm trang chủ chờ trang gắn vào nhưng chunk đã có sẵn nên chạy song song với `permissions`.
+
+Thay đổi khung (client/routing, index.html, vite.config.ts) ghi ở `.agents/rules/shell.md` mục "Mở trang".
+
+### Trước / sau ở RTT 100 ms và 200 ms (thời gian tới lúc yên ms / vòng)
+
+Lần đo sau chạy khi máy yên hơn lần đầu (số trong ngoặc là RTT 200).
+
+| Trang | Trước | Sau |
+|---|---|---|
+| Trang chủ | 1554 / 8 (2290 / 7) | 1318 / 6 (1798 / 5) |
+| Danh sách hoá đơn | 1882 / 9 (2984 / 8) | 1657 / 6 (2050 / 5) |
+| Mở một hoá đơn | 2033 / 9 (2982 / 9) | 1731 / 6 (2185 / 6) |
+| Form hoá đơn mới | 2423 / 10 (3490 / 10) | 1858 / 7 (2657 / 6) |
+| Người dùng | 1812 / 8 (2597 / 7) | 1617 / 6 (1987 / 5) |
+| Nhật ký | 1962 / 10 (2869 / 8) | 1641 / 8 (2284 / 6) |
+| Sổ cái chung | 1804 / 8 (2573 / 8) | 1603 / 6 (1937 / 5) |
+
+Ở RTT 0 và 50 số vòng cũng giảm 1 đến 3 ở mọi trang nhưng thời gian nhiễu theo tải chung của máy (ở RTT 0 vài ô còn chậm hơn trước), nên chỉ
+số vòng đáng tin ở mức này. Số request không đổi, trừ form mới thêm 0 đến 1.
+
+### Đo lại đủ (bản build)
+
+- **Tạo, sửa, duyệt, huỷ qua HTTP** (bản build, SQLite dev, 6 vòng, p50/p95 ms): tạo 64/106, sửa 75/95, duyệt 157/348, huỷ 121/130, tạo nháp 67/80,
+  xoá 49/59. Số câu SQL của từng thao tác ở bảng bên dưới (đếm bằng test, vì bản build không bật vết SQL).
+- **PostgreSQL 17 (container tạm 127.0.0.1:55434, đã xoá)**, dữ liệu dev nhập vào, nhật ký nhân lên 34 878 dòng: danh sách nhật ký p50 14 ms / p95 17
+  (6 câu SQL); danh sách người dùng p50 15 / 18 (10 câu); tóm tắt người dùng 17 / 22; danh sách hoá đơn 49 / 62 (14 câu); mở bản ghi 33 / 38 (18).
+- **Hai tiến trình app thật cùng in** (cổng 13220 và 13222, một database): mỗi app khởi động đúng một LibreOffice của riêng nó (2 `soffice.bin`
+  mới); lần in đầu 1020 ms và 579 ms, các lần sau 240 đến 275 ms, HTTP 200, cùng 64 997 byte. Ngay sau khi dừng cả hai, kiểm còn 2 `soffice.bin` mới so với trước khi chạy; kiểm lại sau đó thì cả hai
+  đã tự thoát (không còn tiến trình nào), nên chúng thoát chậm vài giây sau app (máy dùng chung có phiên khác cũng khởi LibreOffice, nên không
+  phân biệt chắc chắn là của app nào).
+- **Playwright** (3 tệp đã đụng: `accounting-journal-flows`, `accounting-read-screens`, `catalog-list-fit`): 19 qua, 1 bỏ qua, 0 lỗi.
+- **Test client** `route-modules`, `document-list`: 21 qua.
+
+### Gộp đọc lặp khi ghi (một request, không cache giữa các request)
+
+Chiều kế toán, năm tài chính, tài khoản và mặc định mặt hàng đọc một lần mỗi request qua kho theo request (`memoizePerRequest`, `readDimensionsInRequest`,
+`memoStore()` trong `invoice-rules.ts`). Hoá đơn nạp lại nhiều lần khi Duyệt do các bản ghi sau-ghi nằm ở các hook khác nhau nên đọc lại là
+đúng đắn (đọc sau khi ghi) và để nguyên.
+
+Số câu SQL (test `tests/server/documents-write-queries.test.ts`, `SQL_COUNTS_OUT`), trước → sau, SQLite và PostgreSQL cùng số:
+
+| Thao tác | Trước | Sau |
+|---|---|---|
+| Tạo | 49 | 48 |
+| Sửa | 59 | 58 |
+| Duyệt | 85 | 83 |
+| Huỷ | 61 | 61 |
+
+Test mới khoá: chiều kế toán và năm tài chính mỗi thứ đọc đúng một lần trong một lần Duyệt.
