@@ -1148,6 +1148,20 @@ label[data-focus-visible],
 [data-slot='data-table'] [data-slot='table-cell'] {
   transition: none;
 }
+/* Perf (docs/design/perf-client.md, section 15): nothing inside a list or a lines grid fades. Every primitive carries a
+   `transition-colors` (checkbox, badge, button, input); a state change on a row or a new row started one fade on each of
+   them, and the browser drew every frame of them for 150 ms. Measured on the build, CPU x1: choosing all 54 rows of a
+   list restyled 4576 elements in 17 recalculations and 123 ms of style, now 1866 in 6 and 55 ms; adding a line to a
+   voucher of 100 lines painted for 90-143 ms, now 25-68 ms. A colour that changed by hovering or focusing now changes at
+   once, as the rows' own already did. Unlayered, so it wins over the utilities without `!important`. */
+[data-slot='data-table'] *,
+[data-slot='data-table'] *::before,
+[data-slot='data-table'] *::after,
+[data-slot='doc-lines'] *,
+[data-slot='doc-lines'] *::before,
+[data-slot='doc-lines'] *::after {
+  transition: none;
+}
 [data-slot='table-body']
   [data-slot='table-row']
   > [data-slot='table-cell']:first-child:not([data-pinned]) {
