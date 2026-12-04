@@ -16,6 +16,7 @@ import { expect, vi } from 'vitest';
 
 import { reportRunServiceToken } from '../../server/accounting/financial/runs.js';
 import { reportSourceRegistryToken } from '../../server/accounting/financial/sources.js';
+import { seedTt99 } from '../../server/accounting/financial/template.js';
 import { TT99_TEMPLATES } from '../../server/accounting/financial/tt99-templates.js';
 import { validateRows } from '../../server/accounting/financial/validate.js';
 import { createStandaloneServer } from '../../server/standalone.js';
@@ -1098,4 +1099,20 @@ test('the statements take "Currency" and "Group by Dimension" as ERPNext does (F
   const dollarsByCentre = await ok(w.plain, 'profitAndLoss', { ...FISCAL, groupByDimension: 'costCenter', presentationCurrency: 'USD' });
   expect(dollarsByCentre.currency).toBe('USD');
   expect(income(dollarsByCentre)?.total).toBeCloseTo(income(dollars)?.total ?? 0, 2);
+});
+
+test('the seeded categories and report templates are named by their name field, their code is that name (ERPNext autoname field:)', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  await connectionOf(app).transaction((tx) => seedTt99(tx, null));
+  for (const table of ['account_categories', 'financial_report_templates']) {
+    const rows = (await w.knex(table).select('code', 'name')) as {
+      code: string;
+      name: string;
+    }[];
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.filter((row) => row.code !== row.name)).toEqual([]);
+  }
 });

@@ -88,7 +88,7 @@ const categoryDeclared = catalog(
   ACCOUNT_CATEGORY_TYPE,
   ACCOUNT_CATEGORY_COLLECTION,
   ACCOUNTING_SUBSYSTEM,
-  'NTK',
+  null,
   {
     description: own('description', { type: 'text' }),
     rootType: pick('rootType', ROOT_KEYS, { required: false }),
@@ -101,7 +101,7 @@ const templateDeclared = catalog(
   TEMPLATE_TYPE,
   TEMPLATE_COLLECTION,
   ACCOUNTING_SUBSYSTEM,
-  'KBC',
+  null,
   {
     reportType: pick('reportType', REPORT_TYPES),
     columnLayout: pick('columnLayout', COLUMN_LAYOUTS, { default: 'period' }),
@@ -294,7 +294,7 @@ export async function seedTt99(
       .values(
         fresh.slice(at, at + 100).map((category) => ({
           id: randomUUID(),
-          code: `NTK-${category.name.split(' ')[0]}`,
+          code: category.name,
           ...catalogRow(userId, now),
           name: category.name,
           rootType: category.rootType,
@@ -319,7 +319,7 @@ export async function seedTt99(
       .insertInto(TEMPLATE_COLLECTION)
       .values({
         id,
-        code: `KBC-${template.key}`,
+        code: template.templateName,
         ...catalogRow(userId, now),
         name: template.templateName,
         reportType: template.reportType,
