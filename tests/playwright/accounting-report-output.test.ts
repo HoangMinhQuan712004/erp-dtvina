@@ -29,13 +29,16 @@ const origin = () => new URL(applicationUrl!).origin;
 // A menu or dialog opens with a zoom-in-95 animation, and boundingBox reports the scaled box (44px at 95% is 42px; a
 // slower machine caught it mid-way at 42.3 and 43.1). Measure after every running animation has finished.
 const settled = (page: Page) =>
-  page.evaluate(() =>
-    Promise.all(
+  page.evaluate(async () => {
+    // Two frames first: a popup just mounted has not started its animation yet, so the list would still be empty.
+    for (let frame = 0; frame < 2; frame += 1)
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    await Promise.all(
       document
         .getAnimations()
         .map((animation) => animation.finished.catch(() => undefined)),
-    ),
-  );
+    );
+  });
 
 async function signIn(page: Page) {
   const response = await page.request.post(
