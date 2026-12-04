@@ -485,7 +485,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       {
         title: 'catalogForm.groups.moreInfo',
         fold: true,
-        rows: ['accountManager', 'website', 'customerDetails'],
+        rows: ['accountManager', 'marketSegment', 'industry', 'website', 'customerDetails'],
       },
     ],
     span: { phone: 2 },
