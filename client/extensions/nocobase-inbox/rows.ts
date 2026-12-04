@@ -27,14 +27,17 @@ export const INBOX_TABS = ['all', 'todo', 'unread', 'done'] as const;
 export type InboxTab = (typeof INBOX_TABS)[number];
 
 /**
- * The chips: a row is an approval, assigned work, a mention in a comment, an Excel notice, any other (system) notice,
- * or (in Done) a round I sent. The older `?kind=info` meant every notice and now reads as `system`.
+ * The chips: a row is an approval (a task, or a notice about one: forwarded, reminder, result), assigned work (a task
+ * or a notice of work or of a record handed over by Assign To), a mention in a comment, an Excel notice, an accounting
+ * notice (mail, repeats, depreciation, posting queue), any other (system) notice, or (in Done) a round I sent
+ * (inbox.md rule 24). The older `?kind=info` meant every notice and now reads as `system`.
  */
 export const INBOX_KINDS = [
   'approval',
   'work',
   'mention',
   'excel',
+  'accounting',
   'system',
   'sent',
 ] as const;
@@ -164,6 +167,32 @@ export function resultOf(item: InboxItem): ApprovalResult | null {
           ? 'approved'
           : null;
   return { type: parts[1], recordId: parts[2], runId: parts[3], outcome };
+}
+
+/**
+ * Which chip a plain notice belongs to, from its route alone (the notice carries no other mark): an approval's notice
+ * names `approvalTask`, `approvalItem` or `approvalView`; a work notice `workItem`, and an Assign To notice is a plain
+ * record route (`/records/<type>/<id>`, with no `?comment=` which is a mention); accounting leads under `/accounting/`
+ * or `/settings/accounting`. Everything else (the settings' test messages…) is the system's.
+ */
+export function noticeKind(item: InboxItem): InboxKind {
+  if (excelTaskOf(item)) return 'excel';
+  if (isMention(item)) return 'mention';
+  const path = itemLink(item);
+  if (!path) return 'system';
+  const [route = '', query = ''] = path.split('?');
+  const params = new URLSearchParams(query);
+  if (
+    params.has('approvalTask') ||
+    params.has('approvalItem') ||
+    params.has('approvalView')
+  )
+    return 'approval';
+  if (params.has('workItem') || params.has('workEntry')) return 'work';
+  if (/^\/records\/[^/]+\/[^/]+\/?$/u.test(route)) return 'work';
+  if (route.startsWith('/accounting/') || route.startsWith('/settings/accounting'))
+    return 'accounting';
+  return 'system';
 }
 
 export function itemLink(item: InboxItem): string | null {
@@ -352,11 +381,7 @@ export function buildRows(sources: RowSources): InboxRow[] {
     const result = resultOf(item);
     merged.set(group, {
       key: `item:${item.id}`,
-      kind: excelTaskOf(item)
-        ? 'excel'
-        : isMention(item)
-          ? 'mention'
-          : 'system',
+      kind: noticeKind(item),
       selection: about
         ? { kind: about.kind, id: about.id }
         : { kind: 'item', id: item.id },
@@ -472,6 +497,7 @@ export function chipCounts(
     work: 0,
     mention: 0,
     excel: 0,
+    accounting: 0,
     system: 0,
     sent: 0,
   };

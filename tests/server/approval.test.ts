@@ -1972,3 +1972,119 @@ test('a notice already in the notification log with other content counts as sent
     sent.mockRestore();
   }
 });
+
+test('the end of a round: the notices of "bị trả lại" and "đã duyệt" and what the Inbox pane reads for them (inbox.md rule 22)', async ({
+  app,
+  testApp,
+  database,
+}) => {
+  const { admin, as, ids } = await world(app, testApp, database);
+  const notifications = app.container.resolve(notificationServiceToken);
+  const sent = vi.spyOn(notifications, 'send');
+  try {
+    await flow(admin, 'SEND', [
+      { title: 'Trưởng phòng', groups: [{ sources: [users(ids.p28)] }] },
+    ]);
+    const returned = await submitted(as.dat, 'SEND', { amount: 12_500_000 });
+    const reject = await act(
+      as.p28,
+      await taskOf(as.p28, returned),
+      'reject',
+      { reason: 'thiếu chữ ký của kế toán', returnTo: 'submitter' },
+    );
+    expect(reject.status).toBe(200);
+    // A second document of the same flow, approved with a remark.
+    const approved = await submitted(as.dat, 'SEND', { amount: 3_000_000 });
+    const yes = await act(as.p28, await taskOf(as.p28, approved), 'approve', {
+      comment: 'đã đối chiếu hợp đồng',
+    });
+    expect(yes.status).toBe(200);
+    await settle(app);
+
+    for (const [recordId, outcome] of [
+      [returned, 'returned'],
+      [approved, 'approved'],
+    ] as const) {
+      // The submitter is told once, in the Inbox, with the outcome in the route (the client draws the tile from it).
+      const notice = sent.mock.calls.find(([input]) =>
+        input.idempotencyKey.endsWith(`:${outcome}`) &&
+        (
+          input.messages as { inbox?: { target?: { path?: string } } }
+        ).inbox?.target?.path?.includes(`${recordId}`),
+      )?.[0] as {
+        messages: {
+          inbox: { to: string; title: string; target: { path: string } };
+        };
+      };
+      expect(notice).toBeDefined();
+      expect(notice.messages.inbox.to).toBe(ids.dat);
+      const path = notice.messages.inbox.target.path;
+      expect(path).toMatch(
+        new RegExp(
+          `^/inbox\\?kind=approval&approvalItem=run%3AA%3A${recordId}%3A[^&]+&result=${outcome}$`,
+          'u',
+        ),
+      );
+      const runId = decodeURIComponent(
+        new URLSearchParams(path.split('?')[1]).get('approvalItem')!,
+      ).split(':')[3]!;
+
+      // What the pane reads when it opens: the round with that run id, the person, their level and their remark.
+      const progress = await api(
+        as.dat,
+        `/approvals/documents/A/${recordId}/progress`,
+      );
+      expect(progress.status).toBe(200);
+      const round = (
+        progress.body.data as {
+          runId: string;
+          status: string;
+          submitter: { id: string } | null;
+          levels: {
+            title: string;
+            tasks: {
+              status: string;
+              decidedAt: string | null;
+              comment: string | null;
+              assignee: { name: string } | null;
+            }[];
+          }[];
+        }[]
+      ).find((item) => item.runId === runId)!;
+      expect(round).toMatchObject({
+        status: outcome,
+        submitter: { id: ids.dat },
+      });
+      const decided = round.levels
+        .flatMap((level) =>
+          level.tasks.map((task) => ({ task, level: level.title })),
+        )
+        .find(({ task }) => task.decidedAt);
+      expect(decided).toMatchObject({
+        level: 'Trưởng phòng',
+        task: {
+          status: outcome === 'returned' ? 'rejected' : 'approved',
+          assignee: { name: 'Người p28' },
+          comment:
+            outcome === 'returned'
+              ? 'thiếu chữ ký của kế toán'
+              : 'đã đối chiếu hợp đồng',
+        },
+      });
+
+      // The document card: the record page bundle for the submitter, with the status and the money field.
+      const bundle = await api(as.dat, `/documents/A/records/${recordId}/page`);
+      expect(bundle.status).toBe(200);
+      expect(bundle.body.data).toMatchObject({
+        type: { title: expect.any(String) },
+        record: {
+          id: recordId,
+          status: outcome,
+          amount: expect.anything(),
+        },
+      });
+    }
+  } finally {
+    sent.mockRestore();
+  }
+});

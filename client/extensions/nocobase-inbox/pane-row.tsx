@@ -348,7 +348,7 @@ function PaneRow({
             dateTime={row.at}
             title={new Date(row.at).toLocaleString(language)}
           >
-            {rowTime(row.at, now, language, t)}
+            {rowTime(row.at, now, language, t, true)}
           </time>
           {hasActions ? (
             <span

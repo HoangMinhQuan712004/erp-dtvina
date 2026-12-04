@@ -30,6 +30,7 @@ export const inboxPage = {
     work: 'Assigned work',
     mention: 'Mentions',
     excel: 'Excel',
+    accounting: 'Accounting',
     system: 'System',
     sent: 'Sent by me',
   },

@@ -280,7 +280,7 @@ function ListRow({
       dateTime={row.at}
       title={new Date(row.at).toLocaleString(language)}
     >
-      {rowTime(row.at, now, language, t)}
+      {rowTime(row.at, now, language, t, true)}
     </time>
   );
   const action = (
@@ -427,7 +427,7 @@ function RowAction({
       {t('inboxPage.row.view')}
     </Button>
   );
-  if (row.kind === 'approval') {
+  if (row.kind === 'approval' && row.task) {
     if (row.decision === 'approved')
       return (
         <StatusBadge tone='success'>

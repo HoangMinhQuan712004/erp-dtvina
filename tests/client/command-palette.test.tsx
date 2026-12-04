@@ -230,7 +230,14 @@ const api = vi.fn(({ method, path, query }: ApiCall) => {
 function LocationProbe(): ReactElement {
   const location = useLocation();
   return (
-    <span data-testid='location'>{location.pathname + location.search}</span>
+    <span
+      data-testid='location'
+      data-origin={JSON.stringify(
+        (location.state as { origin?: unknown } | null)?.origin ?? null,
+      )}
+    >
+      {location.pathname + location.search}
+    </span>
   );
 }
 
@@ -494,6 +501,33 @@ describe('command palette', () => {
     const pages = await screen.findByRole('group', { name: 'Recent pages' });
     expect(within(pages).queryByText('Order reports')).toBeNull();
     expect(within(pages).getByText('Home')).toBeInTheDocument();
+  });
+
+  it('opens a record with the page it was opened from as its origin, so closing it returns there (inbox.md rule 16)', async () => {
+    const user = userEvent.setup();
+    // The memory router keeps no `history.state.idx`; the opener's index is read from the browser's own entry.
+    const state = vi
+      .spyOn(window.history, 'state', 'get')
+      .mockReturnValue({ idx: 4 });
+    try {
+      await renderShell('/sales/reports');
+      await screen.findByText('Reports');
+      const input = await openPalette(user);
+      await user.type(input, 'first');
+      await user.click(
+        await screen.findByRole('option', { name: /First order/u }),
+      );
+      await waitFor(() =>
+        expect(screen.getByTestId('location')).toHaveTextContent(
+          '/sales/orders/1',
+        ),
+      );
+      expect(
+        JSON.parse(screen.getByTestId('location').dataset.origin ?? 'null'),
+      ).toEqual({ to: '/sales/reports', label: 'Previous page', idx: 4 });
+    } finally {
+      state.mockRestore();
+    }
   });
 
   it('opens the search page with "See all results"', async () => {

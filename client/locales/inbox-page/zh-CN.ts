@@ -30,6 +30,7 @@ export const inboxPage = {
     work: '分派工作',
     mention: '提及',
     excel: 'Excel',
+    accounting: '会计',
     system: '系统',
     sent: '我提交的',
   },

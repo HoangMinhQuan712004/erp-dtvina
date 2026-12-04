@@ -10,6 +10,7 @@ import {
   filterRows,
   groupByDay,
   isMention,
+  noticeKind,
   neighbour,
   readFilters,
   readSelection,
@@ -151,8 +152,10 @@ describe('buildRows', () => {
         }),
       ],
     });
+    // Under the Duyệt chip (inbox.md rule 24), but a notice: no task, nothing to approve.
     expect(rows[0]).toMatchObject({
-      kind: 'system',
+      kind: 'approval',
+      needsAction: false,
       selection: { kind: 'task', id: 'gone' },
     });
   });
@@ -643,7 +646,7 @@ describe('merging notices across files (inbox.md rule 21)', () => {
     });
     const [row] = buildRows({ ...empty, items: [item] as never });
     expect(row?.doc).toEqual({ type: 'prRequest', id: 'rec1' });
-    expect(row?.kind).toBe('system');
+    expect(row?.kind).toBe('approval');
     // An older notice without `result` still reads its outcome from the first words of the title.
     const older = message('r2', 'Bị trả lại: Phiếu PDN-1', '2026-12-03T05:00:00.000Z', {
       target: {
@@ -652,5 +655,85 @@ describe('merging notices across files (inbox.md rule 21)', () => {
       },
     });
     expect(resultOf(older as never)?.outcome).toBe('returned');
+  });
+});
+
+describe('which chip a notice belongs to (inbox.md rule 24)', () => {
+  const notice = (id: string, path: string | null, title = `n${id}`) =>
+    message(id, title, '2026-12-03T08:00:00.000Z', {
+      target: path ? { type: 'route', path } : undefined,
+    }) as never;
+  const at = (path: string | null) => noticeKind(notice('x', path));
+
+  it('puts approval results, forwards and reminders under Duyệt', () => {
+    expect(at('/inbox?approvalTask=t1')).toBe('approval');
+    expect(
+      at('/inbox?kind=approval&approvalItem=run%3AA%3Ar1%3Arun1&result=returned'),
+    ).toBe('approval');
+    expect(at('/inbox?kind=approval&approvalView=pending')).toBe('approval');
+  });
+
+  it('puts work notices and Assign To (a plain record route) under Việc được giao', () => {
+    expect(at('/inbox?workItem=w1')).toBe('work');
+    expect(at('/records/customer/c1')).toBe('work');
+    // A comment on the record is a mention, not a hand-over.
+    expect(at('/records/customer/c1?comment=k1')).toBe('mention');
+  });
+
+  it('puts accounting mail and the posting queue under Kế toán, and only what is nobody\'s under Hệ thống', () => {
+    expect(at('/accounting/auto-repeats/a1')).toBe('accounting');
+    expect(at('/accounting/process-deferred/r1')).toBe('accounting');
+    expect(at('/settings/accounting/submission-queue/q1')).toBe('accounting');
+    expect(at('/excel/tasks/e1')).toBe('excel');
+    expect(at('/settings/notifications/channels')).toBe('system');
+    expect(at(null)).toBe('system');
+  });
+
+  it('counts each notice under its chip and a result row under Duyệt without an approve button', () => {
+    const rows = buildRows({
+      ...empty,
+      items: [
+        notice(
+          'r',
+          '/inbox?kind=approval&approvalItem=run%3AA%3Ar1%3Arun1&result=returned',
+          'Bị trả lại: A-1',
+        ),
+        notice('t', '/records/customer/c1', 'Việc mới'),
+        notice('m', '/accounting/auto-repeats/a1', 'Lặp lại'),
+        notice('s', '/settings/notifications/channels', 'Thử'),
+      ],
+    });
+    const counts = chipCounts(rows, filters());
+    expect(counts.byKind).toMatchObject({
+      approval: 1,
+      work: 1,
+      accounting: 1,
+      system: 1,
+    });
+    const result = rows.find((row) => row.result)!;
+    expect(result.kind).toBe('approval');
+    expect(result.needsAction).toBe(false);
+    expect(result.task).toBeUndefined();
+    expect(allApprovable([result])).toBe(false);
+    // The "Cần xử lý" tab never lists a result.
+    expect(
+      filterRows(rows, filters({ tab: 'todo' })).map((row) => row.key),
+    ).toEqual([]);
+  });
+});
+
+describe('a row under its day header says only the clock (owner 2026-12-04)', () => {
+  const words = (key: string, options?: Record<string, unknown>): string =>
+    `${key}${options ? JSON.stringify(options) : ''}`;
+  const now = new Date(2026, 11, 3, 12, 0).getTime();
+  it('drops "Hôm qua" and the date when the group already names the day', () => {
+    const yesterday = new Date(2026, 11, 2, 7, 33).toISOString();
+    const older = new Date(2026, 10, 28, 8, 5).toISOString();
+    expect(rowTime(yesterday, now, 'en-GB', words, true)).toBe('07:33');
+    expect(rowTime(older, now, 'en-GB', words, true)).toBe('08:05');
+    // Outside a group (the pane's file list, the drawer) the day stays.
+    expect(rowTime(yesterday, now, 'en-GB', words)).toBe(
+      'inboxPage.row.yesterdayAt{"time":"07:33"}',
+    );
   });
 });

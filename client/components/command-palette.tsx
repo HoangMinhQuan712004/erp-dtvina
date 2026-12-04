@@ -70,6 +70,7 @@ import {
   type DocumentLinks,
 } from '#lib/document-links';
 import { SHELL_PAGE_TONES } from '#lib/module-tone';
+import { originState } from '#lib/return-origin';
 import { matchesSearch } from '#lib/search-text';
 
 import { useRouteAccess, useRouteTree } from '../routing/route-context.js';
@@ -400,6 +401,7 @@ function PaletteBody({
 }): ReactElement {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const here = useLocation();
   const [text, setText] = useState('');
   const [composing, setComposing] = useState(false);
   // An IME's unfinished syllable is not searched: the query waits for the composed text.
@@ -432,15 +434,24 @@ function PaletteBody({
     return entries.filter((item) => found.has(item.entry)).slice(0, 6);
   }, [q, pages, t]);
 
-  const go = (path: string) => {
+  const go = (path: string, fromHere = false) => {
     close(true);
-    void navigate(path);
+    // A record opened from the palette returns to the page the palette was opened on, with its tab, filters and
+    // scroll place (inbox.md rule 16; `client/lib/return-origin.ts`).
+    void navigate(
+      path,
+      fromHere
+        ? { state: originState(here, t('returnOrigin.previous')) }
+        : undefined,
+    );
   };
   const openDocument = (document: RecentDocument) => {
     recent.rememberDocument(document);
+    const record = links.recordPath(document.type, document.id);
     go(
-      links.recordPath(document.type, document.id) ??
+      record ??
         searchPagePath(document.number ?? document.label ?? q, document.type),
+      record !== undefined,
     );
   };
   const asRecent = (

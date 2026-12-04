@@ -248,3 +248,20 @@ Chủ app chê bản hai cột ("ui/ux thấy khó chịu ghê ta") vì: mỗi d
 - **Khác bản phác**: cột danh sách rộng 544 px ở 1440 (luật 19: `clamp(22rem, 40%, 34rem)`, bản phác 480); chip giữ tên đang dùng ("Việc được giao", không phải "Việc giao") và thêm "Quá hạn"; không có nút "Đọc nhóm này" ở đầu nhóm ngày (đã có "Đọc hết"); thẻ "Chứng từ" chỉ hiện trường bản ghi có (loại, số, trạng thái, số tiền, người lập), khách hàng không có trạng thái hay số tiền nên bỏ dòng đó; tooltip của nút dòng là thuộc tính `title` (một Tooltip cho mỗi dòng của danh sách dài quá nặng).
 - **Đo**: chọn dòng tới khi dòng được tô và đầu khung đọc có, trên `pnpm dev` ở 1440, CPU x1, 3 lần: lần đầu 16 đến 20 ms, các lần sau 86 đến 181 ms (giữa 100 và 120 ms thường gặp), tương đương bản trước (99 đến 174 ms). **Chưa đo trên bản build** (cả cây còn sửa dở của phiên khác, không dựng được build sạch); bản dev chậm 2 đến 3 lần nên chưa kết luận được là dưới 100 ms. Rê chuột chỉ đổi nền, không `:has()`.
 - Script và ảnh: `storage/ui-workflow/inbox-v3/` (`check.mjs` dữ liệu thật; `returned.mjs` tin trả lại bằng dữ liệu giả vì dev không có vòng duyệt bị trả lại thật; `compose.mjs` ghép ảnh bản phác với bản làm).
+
+### 12b. Làm nốt bản v3 (2026-12-04)
+
+- **Số đo trên bản build** (cổng 13230, bản chép database, `scripts/perf/measure-inbox-v3.mjs`, 1440 px, 150 dòng duyệt giả + tin thật + 6 tin xuất Excel giống nhau gộp thành "6 lần", 5 lần mỗi thao tác, load 1,8 đến 2,3). Sự kiện dài nhất, ms, tệ nhất trong 5 lần:
+
+  | Thao tác | CPU x1 | CPU x4 |
+  | --- | --- | --- |
+  | bấm chọn một dòng | 40 (24 từ lần hai) | 176 (88 đến 104 từ lần ba) |
+  | J / K | 16 / 16 | 96 / 72 |
+  | mở dòng gộp "N lần" | 32 | 112 |
+  | rê chuột qua 8 dòng | 32 | 176 lần đầu, 56 đến 72 sau đó |
+
+  Mốc dưới 100 ms ở CPU x1 đạt với mọi thao tác, không cần trace. Ở x4 lần chạm đầu của mỗi thao tác chậm hơn các lần sau (mã và kiểu chưa nóng); mốc x4 chỉ để tham khảo máy yếu. Trước đó chưa có số đo trên bản build (bản v3 đo trên `pnpm dev`: 86 đến 181 ms).
+- **Tin "bị trả lại" / "đã duyệt" thật**: dev chỉ có luồng mặc định không có cấp duyệt của hoá đơn mua (296 vòng tự duyệt). Đã thử thêm một luồng tạm chỉ khớp một hoá đơn nháp (điều kiện số hoá đơn nhà cung cấp) với chính tài khoản thử là người duyệt: server từ chối gửi duyệt (`APPROVERS_NOT_FOUND`, người gửi không được tự duyệt), mà không có tài khoản thứ hai để đăng nhập và chủ app chưa cho tạo tài khoản. Luồng tạm đã xoá, hoá đơn vẫn nháp. Thay bằng test server chạy hai vòng thật (một trả lại, một duyệt) rồi kiểm tin sinh ra (người nhận, đường dẫn có `result=`) và đúng dữ liệu khung đọc đọc (`progress`: người, cấp, ý kiến; `…/page`: trạng thái, số tiền): `tests/server/approval.test.ts`, "the end of a round". Ảnh trình duyệt dùng tin giả chèn vào danh sách với dữ liệu giả cùng hình dạng.
+- **Gộp loại tin vào chip**: bảng ở `.agents/rules/inbox.md` mục 24. Chỉ thêm một chip, "Kế toán"; kết quả duyệt vào "Duyệt", giao tay (Assign To) vào "Việc được giao"; "Hệ thống" chỉ còn tin thử của cài đặt thông báo.
+- **Nhỏ**: bỏ nhánh khung đọc trong `DrawerBody`; bảng lệnh mở bản ghi mang `originState`; tiêu đề ngăn kéo xuống dòng tối đa 3 dòng; dòng dưới tiêu đề nhóm ngày chỉ ghi giờ.
+- Ảnh và script: `storage/ui-workflow/inbox-v3b/` (`check.mjs` kiểm trình duyệt, `real-approval.mjs` lần thử vòng duyệt thật).

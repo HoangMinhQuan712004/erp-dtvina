@@ -4,6 +4,7 @@ import {
   ClipboardCheckIcon,
   ClipboardListIcon,
   FileSpreadsheetIcon,
+  ReceiptTextIcon,
   SendIcon,
   Undo2Icon,
   ShieldIcon,
@@ -14,7 +15,7 @@ import type { Tone } from '#components/tone';
 
 import type { InboxKind, InboxRow } from './rows.js';
 
-/** The tone and icon of a type: Duyệt amber, Việc được giao blue, Nhắc đến magenta, Excel teal, Hệ thống violet, "Đã gửi" lime. */
+/** The tone and icon of a type: Duyệt amber, Việc được giao blue, Nhắc đến magenta, Excel teal, Kế toán cyan, Hệ thống violet, "Đã gửi" lime. */
 export function kindIdentity(kind: InboxKind): {
   readonly tone: Tone;
   readonly icon: ReactElement;
@@ -30,14 +31,16 @@ export function kindIdentity(kind: InboxKind): {
       return { tone: 'lime', icon: <SendIcon /> };
     case 'excel':
       return { tone: 'teal', icon: <FileSpreadsheetIcon /> };
+    case 'accounting':
+      return { tone: 'cyan', icon: <ReceiptTextIcon /> };
     case 'system':
       return { tone: 'violet', icon: <ShieldIcon /> };
   }
 }
 
 /**
- * The tile of one row. A notice of an approval's end has an icon of its own though it stays under the "Hệ thống" chip
- * (inbox.md rule 22): a returned document is a rose arrow back, an approved one a green check.
+ * The tile of one row. A notice of an approval's end has an icon of its own though it sits under the "Duyệt" chip
+ * (inbox.md rules 22 and 24): a returned document is a rose arrow back, an approved one a green check.
  */
 export function rowIdentity(row: InboxRow): {
   readonly tone: Tone;

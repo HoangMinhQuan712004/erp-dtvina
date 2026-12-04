@@ -30,6 +30,7 @@ export const inboxPage = {
     work: 'Việc được giao',
     mention: 'Nhắc đến',
     excel: 'Excel',
+    accounting: 'Kế toán',
     system: 'Hệ thống',
     sent: 'Tôi đã gửi',
   },

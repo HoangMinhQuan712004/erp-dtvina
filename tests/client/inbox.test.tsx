@@ -141,6 +141,18 @@ it('lists the plugin messages as rows in one list and opens one in the drawer', 
   ).toBeInTheDocument();
 });
 
+it('the drawer wraps a long title instead of cutting it', async () => {
+  await renderInbox();
+  await screen.findByText('Weekly report is ready');
+  fireEvent.click(screen.getByText('Weekly report is ready'));
+  await screen.findByText('The sales report for week 40 is ready.');
+  const title = document.querySelector('[data-slot=inbox-drawer-title]')!;
+  expect(title).toHaveTextContent('Weekly report is ready');
+  // A phone cut it to one line before (inbox.md rule 25): up to three lines, never `truncate`.
+  expect(title.className).toContain('line-clamp-3');
+  expect(title.className).not.toContain('truncate');
+});
+
 it('selecting rows shows the selection bar and clearing hides it', async () => {
   await renderInbox();
   await screen.findByText('Weekly report is ready');

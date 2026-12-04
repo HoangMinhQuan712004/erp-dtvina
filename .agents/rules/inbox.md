@@ -63,7 +63,7 @@ changing `client/pages/inbox.tsx`, `client/extensions/nocobase-inbox/` or what t
 8. **Every row has a left column**: below 1024 px the checkbox on desktop (always drawn) and the unread dot beside
    it, on a phone only the dot; from 1024 px see rule 21 (the box takes the icon tile's place on hover or while picking). A row's action is the same kind of thing for the same kind of row (see `RowAction`):
    approval Xem + Duyệt, pool work Nhận việc, assigned work "Đã nhận" + Xem, Excel Tải tệp, a handled or sent row Xem,
-   a plain notice none. The filter chips are Duyệt, Việc được giao, Nhắc hạn (Quá hạn), Excel, Hệ thống, each with its
+   a plain notice none. The filter chips are Duyệt, Việc được giao, Nhắc đến, Excel, Kế toán, Hệ thống (rule 24) and Quá hạn, each with its
    coloured tile (`kindIdentity`) and its count (`chipCounts`); a phone scrolls the chip row, so "Quá hạn" stays last.
 9. **Type names are Vietnamese, never a code or an English fallback**: `typeLabel` returns the translated type name or
    nothing, `typeWord` falls back to "chứng từ". Never build a title from the type code.
@@ -91,9 +91,8 @@ changing `client/pages/inbox.tsx`, `client/extensions/nocobase-inbox/` or what t
       detail in the Inbox, an Excel notice its file card.
     - Any new kind of row must say how its record is reached in one action, and a test says so.
 13. **"Nhắc đến" (a mention in a comment) is its own kind** (`mention`, `@` icon, magenta tone, chip with count),
-    recognised by its route `/records/<type>/<id>?comment=` (`isMention`); it is not "Hệ thống". Other notices that
-    still land in "Hệ thống" and may deserve their own kind later: returned-document and approval-result notices,
-    Assign To (todo) notices, accounting mail, the submission queue's notices, and the settings' test message. The
+    recognised by its route `/records/<type>/<id>?comment=` (`isMention`); it is not "Hệ thống". The other notices that
+    used to pile into "Hệ thống" now have their chips (rule 24). The
     mention's text is not in the notice (server/record-page/notify.ts keeps the comment out of it on purpose), so the
     row shows the notice's own sentence, not an excerpt.
 14. **A chip or tab that shows nothing of the loaded pages while older pages remain keeps loading** instead of saying
@@ -193,8 +192,7 @@ operates rule 12 against the dev account's real mentions; `storage/ui-workflow/i
 22. **A notice of an approval's end is a returned/approved document** (`resultOf` in `rows.ts`): the notice's route is
     `/inbox?kind=approval&approvalItem=run:<type>:<record>:<run>&result=returned|approved` (`runPath` in
     `server/approval/service.ts` adds `result`; older notices lack it and read the outcome from the title's first
-    words, used only for the icon). Its row keeps the kind `system` (so the chips are unchanged: a separate chip for it was
-    not worth a seventh) but has its own tile (`rowIdentity`: rose "↩" returned, green check approved), `doc` (so "Mở"
+    words, used only for the icon). Its row is of the kind `approval` (rule 24: it sits under the "Duyệt" chip) and has its own tile (`rowIdentity`: rose "↩" returned, green check approved), `doc` (so "Mở"
     and the pane's main button lead to the document) and `result`. The pane reads, when it opens and with the viewer's own
     rights, `GET /approvals/documents/:type/:id/progress` (the round with that `runId`: the last no (or last yes) task gives
     the person, their level title as the role and their comment: the card "Lý do trả lại" / "Ý kiến khi duyệt", hidden
@@ -211,3 +209,34 @@ operates rule 12 against the dev account's real mentions; `storage/ui-workflow/i
     those filters step aside once (to "Tất cả", else "Đã xử lý", chip and search cleared; `reconciled`) so the list and the
     pane never disagree. Clicking a row later never moves the filters: an approved row leaving "Cần xử lý" stays open in
     the pane.
+
+24. **Every notice lands under the chip a person would look for** (owner 2026-12-04: "Hệ thống" held approval results,
+    hand-over notices and accounting mail). `noticeKind` (`rows.ts`) decides from the notice's route alone, since that
+    is the only mark a notice carries. All emitters, found by searching `target: { type: 'route'` in `server/`:
+
+    | Emitter (`server/…`) | Route | Chip |
+    | --- | --- | --- |
+    | `approval/notify.ts`: assigned, forwarded, consulted, reminder, delegation, returned, approved (and the end of a round, `approval/service.ts` `runPath`) | `/inbox?approvalTask=`, `?approvalItem=run:…&result=`, `?approvalView=` | **Duyệt** (`approval`, amber) |
+    | `assignment/notify.ts`: queued, assigned, returned, takenBack, cancelled, dispatchOverdue, workOverdue, escalated | `/inbox?workItem=` | **Việc được giao** (`work`, blue) |
+    | `todo/notify.ts` (Assign To by hand): assigned, removed | `/records/<type>/<id>` with no `?comment=` | **Việc được giao** |
+    | `record-page/notify.ts`: a mention | `/records/<type>/<id>?comment=` | **Nhắc đến** (`mention`, magenta) |
+    | `excel/notify.ts`: finished, failed | `/excel/tasks/<id>` | **Excel** (`excel`, teal) |
+    | `accounting/accounting-mail.ts` (dunning letter, payment request, auto repeat, deferrals, depreciation, auto-email report) and `documents/submission-queue.ts` (a posting that finished at `/accounting/…` or failed at `/settings/accounting/submission-queue/…`) | `/accounting/…`, `/settings/accounting…` | **Kế toán** (`accounting`, cyan, receipt icon) |
+    | `notification-settings/service.ts`: the test messages | `/settings/notifications/…` | **Hệ thống** (`system`, violet) |
+
+    Only what belongs to nobody else stays "Hệ thống" (a route the table above does not name, or no route). A new
+    emitter either uses a route that already lands in a chip or adds its case to `noticeKind`, this table and a test
+    (`tests/client/inbox-rows.test.ts`). **A notice is a row of its chip without being a task**: a notice of kind
+    `approval` has no `task`, so it gets no Duyệt button and `allApprovable` is false; the tile (`rowIdentity`) still
+    shows a returned or approved result. Seven chips (six and "Quá hạn") still fit on one line at 1024 px, wrapping onto
+    a second line as rule 21 says. A posting-queue notice that finished leads to the document's own page, which may
+    not be under `/accounting/` (a non-accounting document): it then stays "Hệ thống" until its route says otherwise.
+
+25. **Small rules of the same pass** (owner 2026-12-04):
+    - A row under its day header says only the clock (`rowTime(…, inDayGroup = true)` in `row-format.ts`); the day stays
+      in the pane's file list and the drawer, which are not under a header.
+    - The drawer's title wraps up to three lines (`line-clamp-3 wrap-anywhere`, `data-slot=inbox-drawer-title`), never
+      `truncate`: on a phone a cut title hid what the message was. `DrawerBody` is the drawer's only (no pane branch:
+      the pane is `PaneBody`).
+    - The command palette opens a record with `originState` (`client/components/command-palette.tsx`, `go(path, true)`),
+      so closing the record returns to the page the palette was opened on, as the Inbox, the bell and "Việc của tôi" do.

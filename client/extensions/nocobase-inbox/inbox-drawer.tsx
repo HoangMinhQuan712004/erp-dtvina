@@ -55,11 +55,6 @@ export interface InboxDrawerProps {
   readonly onDelete: (row: InboxRow) => void;
   /** Whether a decision on the next task exists to move to. */
   readonly canGoNext: boolean;
-  /**
-   * Set in the two-column layout, where this body fills the reading pane instead of a drawer: links to the record go
-   * through the page (so Back returns to this row), the title is a link and the step arrows are left out (J and K).
-   */
-  readonly onGo?: (row: InboxRow, to: string) => void;
 }
 
 /**
@@ -98,7 +93,6 @@ export function DrawerBody({
   canGoNext,
   onRead,
   onDelete,
-  onGo,
 }: Omit<InboxDrawerProps, 'closeTo'>): ReactElement {
   const { t, i18n } = useTranslation();
   const drawer = useDrawerHeadControls();
@@ -109,15 +103,13 @@ export function DrawerBody({
   const docHref = useDocumentHref();
   const docLink = row.doc ? docHref(row.doc.type, row.doc.id) : undefined;
   const origin = useOriginState(t('inboxPage.title'));
-  const pane = onGo !== undefined;
-  // A link to the record: in a drawer it carries the origin; in the pane the page makes the origin (the row stays
-  // selected), and a click with a modifier is left to the browser.
+  // A link to the record from the drawer carries the origin (`originState`), so closing the record returns here. The
+  // two-column pane is `PaneBody` (pane-bodies.tsx), not this body.
   const recordLink = (to: string, className?: string, children?: ReactNode) => (
     <RecordLink
       to={to}
       row={row}
       origin={origin}
-      onGo={onGo}
       className={className}
     >
       {children}
@@ -152,14 +144,12 @@ export function DrawerBody({
           <RowTile row={row} />
         </span>
         <div className='flex min-w-0 flex-1 flex-col'>
-          <h2 className='truncate text-base leading-snug font-semibold'>
-            {pane && (row.href ?? docLink)
-              ? recordLink(
-                  (row.href ?? docLink)!,
-                  'rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring',
-                  row.title,
-                )
-              : row.title}
+          {/* The title wraps (up to three lines) instead of being cut: on a phone a cut title hid what the message is. */}
+          <h2
+            data-slot='inbox-drawer-title'
+            className='line-clamp-3 text-base leading-snug font-semibold wrap-anywhere'
+          >
+            {row.title}
           </h2>
           <span className='truncate text-xs text-muted-foreground'>
             {subtitle ?? (
@@ -173,7 +163,7 @@ export function DrawerBody({
           </span>
         </div>
         <div className='flex shrink-0 items-center gap-0.5'>
-          {!pane && position > 0 && total > 1 ? (
+          {position > 0 && total > 1 ? (
             <span
               data-testid='inbox-drawer-position'
               className='mr-1 hidden text-xs whitespace-nowrap text-muted-foreground tabular-nums sm:inline'
@@ -181,24 +171,20 @@ export function DrawerBody({
               {t('inboxPage.drawer.position', { index: position, total })}
             </span>
           ) : null}
-          {pane ? null : (
-            <>
-              <HeadAction
-                label={t('inboxPage.drawer.previous')}
-                disabled={!hasPrevious}
-                onClick={() => onStep(-1)}
-              >
-                <ChevronUpIcon />
-              </HeadAction>
-              <HeadAction
-                label={t('inboxPage.drawer.next')}
-                disabled={!hasNext}
-                onClick={() => onStep(1)}
-              >
-                <ChevronDownIcon />
-              </HeadAction>
-            </>
-          )}
+          <HeadAction
+            label={t('inboxPage.drawer.previous')}
+            disabled={!hasPrevious}
+            onClick={() => onStep(-1)}
+          >
+            <ChevronUpIcon />
+          </HeadAction>
+          <HeadAction
+            label={t('inboxPage.drawer.next')}
+            disabled={!hasNext}
+            onClick={() => onStep(1)}
+          >
+            <ChevronDownIcon />
+          </HeadAction>
           {hasMessages ? (
             <>
               <HeadAction
@@ -257,8 +243,8 @@ export function DrawerBody({
       </div>
     );
   else if (row.kind === 'mention' && row.href)
-    body = <MentionBody key={row.key} row={row} onGo={onGo} />;
-  else body = <MessageBody row={row} onGo={onGo} />;
+    body = <MentionBody key={row.key} row={row} />;
+  else body = <MessageBody row={row} />;
   return (
     <div className='flex h-full min-h-0 flex-col'>
       {head(null)}
@@ -300,13 +286,7 @@ function HeadAction({
 }
 
 /** A plain notification: what it says, the way to what it is about, and the file card of an export. */
-function MessageBody({
-  row,
-  onGo,
-}: {
-  readonly row: InboxRow;
-  readonly onGo?: (row: InboxRow, to: string) => void;
-}): ReactElement {
+function MessageBody({ row }: { readonly row: InboxRow }): ReactElement {
   const { t, i18n } = useTranslation();
   const origin = useOriginState(t('inboxPage.title'));
   const item = row.item;
@@ -324,7 +304,7 @@ function MessageBody({
           className='w-full pointer-coarse:min-h-12 sm:w-fit'
           nativeButton={false}
           render={
-            <RecordLink to={row.href} row={row} origin={origin} onGo={onGo} />
+            <RecordLink to={row.href} row={row} origin={origin} />
           }
         >
           {t(

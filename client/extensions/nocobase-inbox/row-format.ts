@@ -32,14 +32,19 @@ function shortDate(date: Date): string {
   return `${two(date.getDate())}/${two(date.getMonth() + 1)}`;
 }
 
-/** "09:12" today, "Hôm qua 16:20" yesterday, "02/12 09:12" before, with the year once it is not this year's. */
+/**
+ * "09:12" today, "Hôm qua 16:20" yesterday, "02/12 09:12" before, with the year once it is not this year's. A row under
+ * its day's own header (`inDayGroup`, owner 2026-12-04: "HÔM QUA" then "Hôm qua 07:33") says only the clock.
+ */
 export function rowTime(
   at: string,
   now: number,
   language: string,
   t: Translate,
+  inDayGroup = false,
 ): string {
   const date = new Date(at);
+  if (inDayGroup) return clock(date, language);
   const days = Math.round((localDay(now) - localDay(date.getTime())) / DAY);
   if (days <= 0) return clock(date, language);
   if (days === 1)
