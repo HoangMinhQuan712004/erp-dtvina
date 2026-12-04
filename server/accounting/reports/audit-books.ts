@@ -25,7 +25,7 @@ import { applyFinanceBook, financeBookCondition } from './finance-book.js';
  * ERPNext `day_book.py`, `voucher_wise_balance.py` and `invalid_ledger_entries.py`.
  *
  * The Day Book lists the ledger lines by voucher in the order of the day, with a page of whole vouchers (never a voucher cut in
- * the middle). Three statements a page: the keys of the vouchers of the page, their lines, and one `SUM` for the footer.
+ * the middle). Three statements a page: the keys of the vouchers of the page, their lines, and one grouped `SUM` for the footer.
  */
 export interface DayBookFilters {
   readonly from: string;
@@ -155,10 +155,11 @@ export async function dayBook(
       'voucher_no',
     )
     .groupBy('posting_date', 'voucher_type', 'voucher_no')
+    // Qualified: a bare `posting_date` is the output column (the text of the date) and the index could not give the order.
     .orderBy([
-      { column: 'posting_date' },
-      { column: 'voucher_type' },
-      { column: 'voucher_no' },
+      { column: `${GL}.posting_date` },
+      { column: `${GL}.voucher_type` },
+      { column: `${GL}.voucher_no` },
     ])
     .limit(limit + 1);
   if (skip) keys.offset(skip);
@@ -179,15 +180,14 @@ export async function dayBook(
             .where('voucher_no', '>', after.n);
         });
     });
-  const keyRows = await rowsOf(keys);
-  const more = keyRows.length > limit;
-  const page = keyRows.slice(0, limit);
 
+  // The footer: the sums and the number of vouchers of the whole period (two scans that read the period, 230 ms on 60.000
+  // lines), asked together with the keys of the page on their own connections, so the report costs the longest of them and
+  // not their sum.
   const totalQuery = knex(GL)
     .sum({ debit: 'debit', credit: 'credit' })
     .count({ lines: 'id' });
   base(totalQuery);
-  const [total] = await rowsOf(totalQuery);
   const voucherKeys = knex(GL)
     .select('posting_date', 'voucher_type', 'voucher_no')
     .groupBy('posting_date', 'voucher_type', 'voucher_no');
@@ -195,7 +195,13 @@ export async function dayBook(
   const voucherCount = knex
     .count({ vouchers: '*' })
     .from(voucherKeys.as('keys'));
-  const [counted] = await rowsOf(voucherCount);
+  const [keyRows, [total], [counted]] = await Promise.all([
+    rowsOf(keys),
+    rowsOf(totalQuery),
+    rowsOf(voucherCount),
+  ]);
+  const more = keyRows.length > limit;
+  const page = keyRows.slice(0, limit);
 
   const vouchers: DayBookMutable[] = [];
   if (page.length) {

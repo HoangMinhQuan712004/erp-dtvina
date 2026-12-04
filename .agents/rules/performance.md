@@ -37,7 +37,14 @@ Rules and history: [architecture.md](architecture.md) sections 7, 8, 12 and 14,
 7. **No cold program start per request.** LibreOffice stays warm behind a UNO bridge (`server/print/warm-converter.ts`,
    `PRINT_WARM_CONVERTER`, `PRINT_WARM_IDLE_MINUTES`); a child process dies with its owner (test kills the owner with
    SIGKILL).
-8. **Measure**: `PERF_SQL_TRACE=1` adds `x-sql-count`, `x-sql-ms`, `x-sql-slowest` to every response;
+8. **A page plus a footer over one large period**: order the page by the raw indexed columns (qualified, rule 4) with a
+   partial index in that order so the grouping stops after the page, and run the independent footer statements together
+   (`Promise.all`), not one after the other. Do not fold the footer into the page with window functions or a grouped
+   subquery: PostgreSQL then sorts 60 000 rows on disk (Day Book, 500 ms against 140). A statement that waits for two
+   others it does not need adds its whole time (VAT return).
+9. **Row mapping is hot code too**: hundreds of wide rows through a regular expression per column cost tens of
+    milliseconds; remember the converted name (`camelOf` in `server/accounting/budget-check.ts`).
+10. **Measure**: `PERF_SQL_TRACE=1` adds `x-sql-count`, `x-sql-ms`, `x-sql-slowest` to every response;
    `scripts/perf/measure-api.mjs` (about 55 endpoints), `measure-writes.mjs` (create, save, submit, cancel, delete),
    `log-stats.mjs`, `cpu-profile-top.mjs`.
 

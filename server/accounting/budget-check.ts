@@ -91,6 +91,20 @@ function budgetOf(row: Row): Budget | undefined {
   };
 }
 
+/**
+ * snake_case to camelCase, remembered: a budget row has some eighty columns and a day may be covered by hundreds of budgets, so
+ * the regular expression ran tens of thousands of times for each posting (about 15 ms with 300 budgets on one account).
+ */
+const CAMEL = new Map<string, string>();
+function camelOf(key: string): string {
+  let name = CAMEL.get(key);
+  if (name === undefined) {
+    name = key.replace(/_([a-z0-9])/gu, (_m, c: string) => c.toUpperCase());
+    CAMEL.set(key, name);
+  }
+  return name;
+}
+
 /** The approved budgets that cover a day, of the accounts a voucher touches (`get_budget_records`, budget_controller.py:164). */
 async function budgetsOf(
   knex: Knex,
@@ -109,9 +123,7 @@ async function budgetsOf(
     for (const row of rows) {
       // The query answers snake case; the rest of the file reads the camel case names.
       const camel: Row = {};
-      for (const [key, value] of Object.entries(row))
-        camel[key.replace(/_([a-z0-9])/gu, (_m, c: string) => c.toUpperCase())] =
-          value;
+      for (const [key, value] of Object.entries(row)) camel[camelOf(key)] = value;
       const budget = budgetOf(camel);
       if (budget) found.push(budget);
     }

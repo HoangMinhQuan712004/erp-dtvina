@@ -688,6 +688,24 @@ Công cụ tải: k6 chạy bằng container `grafana/k6` mạng host, không th
 Đạt khi: p95 phía server dưới 300 ms ở số người của bậc, phần SQL của danh sách p95 dưới 50 ms, event loop không bị giữ
 quá 100 ms, lỗi bằng 0 (ngân sách chung của perf-program.md). S5 ghi thêm p99 để thấy lần dọn pending list của GIN.
 
+## 10. Ba báo cáo kế toán trên PostgreSQL 17 (2026-12-04)
+
+Ba test ngưỡng (`accounting-budget-performance`, `accounting-reports-b16-performance`) đỏ khi chạy cả bộ trên PostgreSQL lúc máy tải nặng. Đo lại trên PostgreSQL 17 tạm, máy rảnh (tải 1,2, không phiên vitest khác), mỗi test 5 lần.
+
+| Báo cáo (ngưỡng) | Trước (máy rảnh) | Sau, 5 lần PostgreSQL | SQLite |
+| --- | --- | --- | --- |
+| Sổ nhật ký, 60.000 dòng (p95 < 300 ms) | p50 414, p95 441 | p50 102 đến 124, p95 133 đến 149 | xanh |
+| Tờ khai GTGT, 20.000 hoá đơn (p95 < 400 ms) | p50 352, p95 470 | p50 243 đến 263, p95 287 đến 320 | xanh |
+| Ngân sách, 1 triệu dòng (chênh < 100 ms) | p50 chênh 75, p95 chênh 97 đến 105, 3 trong 5 lần vượt | p50 chênh 50 đến 55, p95 chênh 33 đến 91, 5 trong 5 lần đạt | xanh |
+
+Sổ nhật ký: ba truy vấn đọc cả tháng (hash aggregate 181 ms, SUM 91 ms, đếm chứng từ 141 ms) chạy lần lượt, trang khoá chỉ cần 101 khoá nhưng nhóm cả 60.000 dòng. Sửa: chỉ mục từng phần `gle_day_book (posting_date, voucher_type, voucher_no) WHERE is_cancelled = false` (migration 202612040100, có `down`), `orderBy` ghi tên bảng để chỉ mục cho đúng thứ tự (trang khoá còn 0,5 ms), và hai câu chân trang chạy song song với trang khoá. Thử gộp chân trang bằng hàm cửa sổ hoặc một truy vấn nhóm: PostgreSQL chuyển sang sort ra đĩa (500 ms), đã bỏ.
+
+Tờ khai GTGT: câu tiền thuế không khấu trừ (65 ms) chờ hai câu kia xong mới chạy; nay chạy cùng. Đếm số hoá đơn mỗi nhóm bằng `COUNT(DISTINCT h.id)` thay vì nhóm hai tầng (bớt một lần sort 20.000 dòng). Kết quả giống nhau (test b16 trên cả hai loại CSDL).
+
+Ngân sách: truy vấn chính (tổng thực chi của một tài khoản và trung tâm chi phí, 50.000 dòng) đã đi `Index Only Scan` 22 đến 33 ms, không đổi. Phần thừa là chuyển tên cột của 301 dòng ngân sách (khoảng 80 cột) từ snake_case sang camelCase bằng regex hàng chục nghìn lần; nay nhớ kết quả theo tên cột (`camelOf`).
+
+Phép đo trước đây trên máy tải nặng (125 đến 145 ms, 500 ms, 395 đến 431 ms) cao hơn cả số máy rảnh; ngưỡng không đổi.
+
 ## Bản vá đề xuất
 
 Chỉ làm khi số đo đòi (2b, 7) hoặc khi chủ dự án nói "làm đi" (8).

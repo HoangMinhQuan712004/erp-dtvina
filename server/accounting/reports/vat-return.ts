@@ -3,6 +3,7 @@ import {
   costCentersWithChildren,
   money,
   rowsOf,
+  type Row,
   str,
   sumOf,
   type ReportContext,
@@ -125,14 +126,11 @@ export async function taxGroups(
   const imp = purchase
     ? ', COALESCE(SUM(CASE WHEN h.is_import = ? THEN i.base_net_amount ELSE 0 END), 0) AS imp_taxable, COALESCE(SUM(CASE WHEN h.is_import = ? THEN COALESCE(k.amount, 0) ELSE 0 END), 0) AS imp_tax'
     : '';
-  const outer = `SELECT grp, SUM(lines) AS lines, COUNT(*) AS invoices, SUM(taxable) AS taxable, SUM(tax) AS tax${
-    purchase ? ', SUM(imp_taxable) AS imp_taxable, SUM(imp_tax) AS imp_tax' : ''
-  } FROM`;
   // The fast statement joins each line to its detail row (an invoice line has one: the VAT row) and groups by invoice and group, then by
   // group. A line with two detail rows (two tax rows) would be counted twice, so the guard below looks for one first and, if there is,
   // the exact statement adds the rates of the rows of a line before it takes the group (as `taxStatement` does), at the price of one more
   // pass over the detail lines.
-  const fast = `${outer} (SELECT h.id AS id, COUNT(*) AS lines, ${kind('k.rate')} AS grp, COALESCE(SUM(i.base_net_amount), 0) AS taxable, COALESCE(SUM(k.amount), 0) AS tax${imp} FROM ${t.header} h JOIN ${t.items} i ON i.document_id = h.id LEFT JOIN item_tax_templates v ON v.id = i.item_tax_template LEFT JOIN ${t.details} k ON k.document_id = i.document_id AND k.item_row = CAST(i.sort + 1 AS VARCHAR(64)) WHERE ${filterSql} GROUP BY h.id, ${kind('k.rate')}) per_invoice GROUP BY grp`;
+  const fast = `SELECT ${kind('k.rate')} AS grp, COUNT(*) AS lines, COUNT(DISTINCT h.id) AS invoices, COALESCE(SUM(i.base_net_amount), 0) AS taxable, COALESCE(SUM(k.amount), 0) AS tax${imp} FROM ${t.header} h JOIN ${t.items} i ON i.document_id = h.id LEFT JOIN item_tax_templates v ON v.id = i.item_tax_template LEFT JOIN ${t.details} k ON k.document_id = i.document_id AND k.item_row = CAST(i.sort + 1 AS VARCHAR(64)) WHERE ${filterSql} GROUP BY ${kind('k.rate')}`;
   const fastBindings = [...(purchase ? [true, true] : []), ...filterBindings];
   // The number of lines the invoices have: the fast statement counts a line twice when it has two detail rows, so a different count
   // sends the statement to the exact way (one cheap pass, instead of grouping the detail rows to look for a repeat).
@@ -141,18 +139,20 @@ export async function taxGroups(
   const notDeducted = purchase
     ? `SELECT COALESCE(SUM(k.amount), 0) AS n FROM ${t.details} k JOIN purchase_invoice_taxes x ON x.document_id = k.document_id AND x.sort + 1 = CAST(k.tax_row AS INTEGER) AND x.vat_deductible = ? JOIN ${t.header} h ON h.id = k.document_id WHERE ${filterSql}`
     : null;
-  const [fastRows, guarded] = await Promise.all([
+  // The three statements read different tables and need nothing from each other, so they run together (the deductible-tax
+  // statement used to wait for the other two: its 65 ms on 20.000 lines were added to the time of the return).
+  const [fastRows, guarded, notDeductedRows] = await Promise.all([
     run(fast, fastBindings),
     run(guard, filterBindings),
+    notDeducted
+      ? run(notDeducted, [false, ...filterBindings])
+      : Promise.resolve([] as Row[]),
   ]);
-  const notDeductedRows = notDeducted
-    ? await run(notDeducted, [false, ...filterBindings])
-    : [];
   let rows = fastRows;
   const joined = fastRows.reduce((sum, row) => sum + Number(row.lines), 0);
   if (joined !== Number(guarded[0]?.n ?? 0)) {
     const detailSql = `SELECT k.document_id AS document_id, CAST(k.item_row AS INTEGER) AS item_no, SUM(k.rate) AS rate, SUM(k.amount) AS amount FROM ${t.details} k WHERE k.document_id IN (${scopeSql.sql}) GROUP BY k.document_id, CAST(k.item_row AS INTEGER)`;
-    const exact = `${outer} (SELECT h.id AS id, COUNT(*) AS lines, ${kind('d.rate')} AS grp, COALESCE(SUM(i.base_net_amount), 0) AS taxable, COALESCE(SUM(d.amount), 0) AS tax${imp.replaceAll('k.amount', 'd.amount')} FROM ${t.header} h JOIN ${t.items} i ON i.document_id = h.id LEFT JOIN item_tax_templates v ON v.id = i.item_tax_template LEFT JOIN (${detailSql}) d ON d.document_id = i.document_id AND d.item_no = i.sort + 1 WHERE ${filterSql} GROUP BY h.id, ${kind('d.rate')}) per_invoice GROUP BY grp`;
+    const exact = `SELECT ${kind('d.rate')} AS grp, COUNT(*) AS lines, COUNT(DISTINCT h.id) AS invoices, COALESCE(SUM(i.base_net_amount), 0) AS taxable, COALESCE(SUM(d.amount), 0) AS tax${imp.replaceAll('k.amount', 'd.amount')} FROM ${t.header} h JOIN ${t.items} i ON i.document_id = h.id LEFT JOIN item_tax_templates v ON v.id = i.item_tax_template LEFT JOIN (${detailSql}) d ON d.document_id = i.document_id AND d.item_no = i.sort + 1 WHERE ${filterSql} GROUP BY ${kind('d.rate')}`;
     rows = await run(exact, [
       ...(purchase ? [true, true] : []),
       ...scopeSql.bindings,
