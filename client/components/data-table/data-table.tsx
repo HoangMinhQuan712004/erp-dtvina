@@ -1327,38 +1327,112 @@ export function DataTable<TData, TValue = unknown>({
     widths: Readonly<Record<string, number>>;
   }>();
   const fixedLayout = measured?.key === measureKey;
+  // The numbers the last measure read from the DOM, and what they were read on (see the measure below).
+  const measureCacheRef = useRef<{
+    rows: unknown;
+    defs: unknown;
+    font: number;
+    stale: number;
+    staleRows: number;
+    place: number;
+    first: string | undefined;
+    last: string | undefined;
+    natural: Record<string, number>;
+    heading: Record<string, number>;
+  } | null>(null);
   useLayoutEffect(() => {
     const head = headerRef.current;
     if (!head || !showRows || selecting || cards || fixedLayout) return;
     // Every leaf heading, wherever its row is: under a two-tier head some stand in the first row, spanning both.
     const cells = head.querySelectorAll<HTMLElement>('th[data-leaf]');
+    // perf-client7: what each column needs (below) does not depend on the other columns, so when the columns change and
+    // nothing else does (a table first drawn with every column, before the place is known, then drawn again without the
+    // ones it has no room for) the numbers of the last pass are used again and no row is laid out for them. Only for
+    // the same rows, columns, font, place, first and last column (the first is bold, the last keeps room for the gear),
+    // a one-tier head (a spanning heading shares its width with the columns under it), and no tree or groups.
+    const cache = measureCacheRef.current;
+    const reuse =
+      cache !== null &&
+      cache.rows === rows &&
+      cache.defs === withSelection &&
+      cache.font === fontEpoch &&
+      cache.stale === stale &&
+      cache.staleRows === staleRows &&
+      cache.place > 0 &&
+      cache.place === placeWidth &&
+      cache.first === firstDataColumn &&
+      cache.last === lastVisibleId &&
+      tree === undefined &&
+      !groups &&
+      head.querySelectorAll('tr').length === 1 &&
+      cells.length === visibleIds.length &&
+      visibleIds.every((id) => (cache.natural[id] ?? 0) > 0);
+    // The width the automatic layout gave a column is read only for a column nothing else decides: one the person gave
+    // a width, or one that declares neither `fitWidth` nor `autoHide`. Every other column takes its natural width below.
+    const needsAuto =
+      !reuse ||
+      visibleIds.some(
+        (id) =>
+          declared.includes(id) &&
+          !(
+            widths[id] === undefined &&
+            (fitInfo.get(id)?.fitWidth !== undefined ||
+              fitInfo.get(id)?.autoHide !== undefined)
+          ),
+      );
     const next: Record<string, number> = {};
-    for (const cell of cells) next[cell.dataset.column!] = cell.offsetWidth;
-    // A table not laid out yet (hidden, or a test document) measures zero; it keeps the automatic layout.
-    if (!visibleIds.every((id) => (next[id] ?? 0) > 0)) {
-      setUnmeasurable(true);
-      return;
-    }
-    // What each column needs is its width when the table is as wide as its content (`max-content`): in the table's
-    // own automatic layout a column is stretched to fill the place, or squeezed to its longest word.
-    const tableElement = head.closest('table');
     const natural: Record<string, number> = {};
     const heading: Record<string, number> = {};
-    if (tableElement) {
-      const before = tableElement.style.width;
-      tableElement.style.width = 'max-content';
-      for (const cell of cells) {
-        const id = cell.dataset.column!;
-        natural[id] = cell.offsetWidth;
-        // The heading alone (its text and sort mark, with the cell's padding): no column is squeezed below it.
-        // A heading that cannot sort is measured too (`data-table-heading`): only the sortable ones used to be, so a plain
-        // column such as a tree's number was squeezed below its heading (owner, 2026-11-28).
-        const sort = cell.querySelector<HTMLElement>(
-          '[data-slot="data-table-sort"], [data-slot="data-table-heading"]',
-        );
-        if (sort) heading[id] = sort.offsetWidth + HEADING_PADDING;
+    let place = cache?.place ?? 0;
+    if (needsAuto) {
+      for (const cell of cells) next[cell.dataset.column!] = cell.offsetWidth;
+      // A table not laid out yet (hidden, or a test document) measures zero; it keeps the automatic layout.
+      if (!visibleIds.every((id) => (next[id] ?? 0) > 0)) {
+        setUnmeasurable(true);
+        return;
       }
-      tableElement.style.width = before;
+      // perf-client7: the place is read here, in the layout the cells above were read in. It used to be read after the
+      // table's width was put back, which made the browser lay out every row a third time (the table in its automatic
+      // layout again) only to answer `clientWidth`; the place does not depend on the table's width, so the value is the same.
+      place = wrapperRef.current?.clientWidth ?? 0;
+    } else {
+      for (const cell of cells) next[cell.dataset.column!] = 0;
+    }
+    if (reuse) {
+      Object.assign(natural, cache.natural);
+      Object.assign(heading, cache.heading);
+    } else {
+      // What each column needs is its width when the table is as wide as its content (`max-content`): in the table's
+      // own automatic layout a column is stretched to fill the place, or squeezed to its longest word.
+      const tableElement = head.closest('table');
+      if (tableElement) {
+        const before = tableElement.style.width;
+        tableElement.style.width = 'max-content';
+        for (const cell of cells) {
+          const id = cell.dataset.column!;
+          natural[id] = cell.offsetWidth;
+          // The heading alone (its text and sort mark, with the cell's padding): no column is squeezed below it.
+          // A heading that cannot sort is measured too (`data-table-heading`): only the sortable ones used to be, so a plain
+          // column such as a tree's number was squeezed below its heading (owner, 2026-11-28).
+          const sort = cell.querySelector<HTMLElement>(
+            '[data-slot="data-table-sort"], [data-slot="data-table-heading"]',
+          );
+          if (sort) heading[id] = sort.offsetWidth + HEADING_PADDING;
+        }
+        tableElement.style.width = before;
+      }
+      measureCacheRef.current = {
+        rows,
+        defs: withSelection,
+        font: fontEpoch,
+        stale,
+        staleRows,
+        place,
+        first: firstDataColumn,
+        last: lastVisibleId,
+        natural: { ...natural },
+        heading: { ...heading },
+      };
     }
     setNaturals((old) => {
       let changed = false;
@@ -1377,7 +1451,6 @@ export function DataTable<TData, TValue = unknown>({
       }
       return changed ? merged : old;
     });
-    const place = wrapperRef.current?.clientWidth ?? 0;
     const flexible = visibleIds.filter(
       (id) =>
         widths[id] === undefined &&
@@ -1475,6 +1548,16 @@ export function DataTable<TData, TValue = unknown>({
     naturalKey,
     treeColumn,
     hasActionsColumn,
+    rows,
+    withSelection,
+    fontEpoch,
+    stale,
+    staleRows,
+    placeWidth,
+    firstDataColumn,
+    lastVisibleId,
+    tree,
+    groups,
   ]);
   useEffect(() => {
     const head = headerRef.current;
