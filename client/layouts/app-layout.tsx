@@ -15,6 +15,7 @@ import {
   CommandPaletteProvider,
 } from '#components/command-palette';
 import { SETTINGS_HOME } from '#lib/navigation-transform';
+import { ReturnFocus } from '#lib/return-focus';
 import { routeTone } from '#lib/module-tone';
 
 import { RouteTreeProvider } from '../routing/route-context.js';
@@ -300,7 +301,13 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
                   />
                 </div>
               </LayoutHeader>
-              <main className='app-brand-surface relative isolate min-w-0 flex-1 overflow-hidden'>
+              {/* Application change (.agents/rules/inbox.md, "Focus and Esc after a record"): closing a record opened from
+                elsewhere puts focus back on the row that opened it, or on this region when that row is gone. */}
+              <ReturnFocus />
+              <main
+                tabIndex={-1}
+                className='app-brand-surface relative isolate min-w-0 flex-1 overflow-hidden outline-none'
+              >
                 {/* Application change: the template's faint NocoBase watermark (`BrandWatermark`) is removed from the
                   page background at the owner's request. See .agents/rules/shell.md#brand-watermark. */}
                 {/* main only positions; the page scrolls in here, so a child page layer laid over main is neither

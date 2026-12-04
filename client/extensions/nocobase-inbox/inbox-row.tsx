@@ -251,6 +251,7 @@ function ListRow({
       <button
         type='button'
         data-slot='row-select'
+        data-return-focus-target=''
         aria-current={selected ? 'true' : undefined}
         aria-label={row.title}
         className={mainClass}
@@ -263,6 +264,7 @@ function ListRow({
     <button
       type='button'
       data-slot='row-select'
+      data-return-focus-target=''
       aria-current={selected ? 'true' : undefined}
       className={mainClass}
       onClick={() => onOpen(row)}
@@ -296,6 +298,7 @@ function ListRow({
   return (
     <li
       data-inbox-row={row.key}
+      data-return-focus={row.key}
       data-selected={selected ? 'true' : undefined}
       data-unread={row.unread ? 'true' : undefined}
       className={cn(

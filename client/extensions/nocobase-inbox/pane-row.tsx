@@ -291,6 +291,7 @@ function PaneRow({
     <button
       type='button'
       data-slot='row-select'
+      data-return-focus-target=''
       aria-current={selected ? 'true' : undefined}
       className={mainClass}
       onClick={() => onOpen(row)}
@@ -301,6 +302,7 @@ function PaneRow({
   return (
     <li
       data-inbox-row={row.key}
+      data-return-focus={row.key}
       data-selected={selected ? 'true' : undefined}
       data-unread={row.unread ? 'true' : undefined}
       data-checked={checked ? 'true' : undefined}

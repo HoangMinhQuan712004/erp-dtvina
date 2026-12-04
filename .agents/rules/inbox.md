@@ -151,6 +151,10 @@ changing `client/pages/inbox.tsx`, `client/extensions/nocobase-inbox/` or what t
     này." and the button stays; a comment not among the newest 50 (deleted or old): the latest three, with a line
     saying so. Tests: `tests/client/inbox.test.tsx` (wide screen).
 
+Focus after a record closes: both row components carry `data-return-focus={row.key}` and their main button
+`data-return-focus-target`, so ×, Esc and Back put focus back on the row that opened it (mechanism and Esc while
+loading: record-page.md, "Focus and Esc after a record"). Keep both attributes on any new row layout.
+
 ## Checking by hand
 
 `storage/ui-workflow/inbox-build/check.mjs` operates the page in one Chromium at a given width

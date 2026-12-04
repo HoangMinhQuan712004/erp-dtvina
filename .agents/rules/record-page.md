@@ -92,6 +92,21 @@ mechanism is `client/lib/return-origin.ts`:
   `state={location.state}`, and `showTab` passes `state: location.state`. A new `setSearchParams`/`navigate(replace)`
   inside a record must do the same, or the origin is lost and × falls back to the list.
 - No origin (typed link, reload, a link from the module's own list) keeps the old behaviour: back to the list.
+- **Focus and Esc after a record** (`client/lib/return-focus.tsx`, `<ReturnFocus />` in `AppLayout`, one place for every
+  opener; measured 2026-12-04 on the Inbox):
+  - Coming back, the opener page is rebuilt, so the element that opened the record is gone and focus fell to `<body>`.
+    An opener marks the element the person acts on with `data-return-focus="<stable key>"` (an Inbox row: its row key) and
+    the thing to focus inside it with `data-return-focus-target`. `ReturnFocus` remembers the last marked click on the
+    page (clicks inside a dialog, such as the Inbox drawer's own open button, keep it; clicks in the layout header, a
+    menu or Ctrl+K clear it), and when the origin entry returns it waits up to ~4 s for the rebuilt marker, focuses it
+    and scrolls it into view. No marker, or the row is gone (the bell, the palette, a filtered row): focus goes to
+    `<main>` (`tabIndex=-1`), never `<body>`. It never takes focus the person has already moved elsewhere.
+  - Esc: the panel (`RouteOverlay`, base-ui) owns Esc once it exists. A record under a lazy parent page has no panel
+    while that parent loads (1 Esc in 3 did nothing at 900 ms after the click), so while an origin is set, no dialog,
+    menu or listbox is open, focus is not in a text field and `main` still shows a `[data-slot=loading]`, `ReturnFocus`
+    sends Esc to `useGoOrigin()`. Nothing can be dirty before the page exists; once it does, the overlay's own guard
+    runs as before.
+  - A new opener only adds the two `data-return-focus*` attributes to its rows; test in `tests/client/return-focus.test.tsx`.
 - A **new way of opening a record** (search results, Việc của tôi, a link in a comment) gives its links
   `state={useOriginState(label)}` and nothing else; a test in the style of `tests/client/return-origin.test.tsx` says
   the record comes back to it. The drawer is modal, so its shell breadcrumb sits under the overlay and only ×, Esc and
