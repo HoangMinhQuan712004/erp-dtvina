@@ -13,6 +13,7 @@ import {
   type DocLineColumn,
 } from '../../client/components/document-form/index.js';
 import enUS from '../../client/locales/en-US.js';
+import { linkTitle } from '../../client/pages/accounting/line-title.js';
 
 const namespace = '@nocobase/doc-line-title-test';
 const namespaces = {
@@ -79,5 +80,31 @@ describe('a line card and the head of its panel', () => {
     expect(region.querySelector('header')).toHaveTextContent(
       '1121 Tiền gửi ngân hàng Vietcombank',
     );
+  });
+});
+
+describe('linkTitle: the name a line carries at the head of its panel', () => {
+  const field = { type: 'catalog', catalog: 'account' } as never;
+  const refs = {
+    account: {
+      a1: {
+        code: 'a1',
+        name: 'Tiền gửi ngân hàng Vietcombank',
+        active: true,
+        number: '1121',
+      },
+      a2: { code: 'a2', name: 'Phải thu', active: true, number: null },
+    },
+  };
+  it('is the account number then its name, the name alone without a number, empty while unknown', () => {
+    expect(linkTitle(field, 'a1', refs)).toBe(
+      '1121 Tiền gửi ngân hàng Vietcombank',
+    );
+    expect(linkTitle(field, 'a2', refs)).toBe('Phải thu');
+    expect(linkTitle(field, 'zz', refs)).toBe('');
+    expect(linkTitle(field, '', refs)).toBe('');
+  });
+  it('is the text itself for a field that is not a link', () => {
+    expect(linkTitle({ type: 'string' } as never, 'ABC-1', refs)).toBe('ABC-1');
   });
 });

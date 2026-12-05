@@ -56,7 +56,7 @@ import {
   type InvoiceKind,
 } from './kinds.js';
 import { invoiceTotals, shownValue } from './totals.js';
-import { linkTitle } from '../line-title.js';
+import { useLinkTitles } from '../line-title.js';
 
 /**
  * The invoice's form on the shared document frame (docs/design/accounting-ui.md "Làm lại 2", "Hoá đơn bán", "Hoá đơn mua"): the
@@ -348,6 +348,14 @@ export function InvoiceForm({
   const purchase = kind.key === 'purchase';
   const itemRows = useMemo(() => draft.lines.items ?? [], [draft.lines.items]);
   const taxRows = draft.lines.taxes ?? [];
+  // The tax row's panel is headed by its tax account, also one just picked on a draft (not in the form's refs yet).
+  const taxTitle = useLinkTitles(
+    refs,
+    taxRows.map((row) => ({
+      field: kit.lineField('taxes', 'accountHead'),
+      value: row.values.accountHead,
+    })),
+  );
   const wise = draft.lines.itemWiseTaxDetails ?? [];
   const scheduled = hasSchedule(kind, values);
   const language = i18n.language;
@@ -1074,10 +1082,9 @@ export function InvoiceForm({
           }
           rowTitle={(row) =>
             row.values.description ||
-            linkTitle(
+            taxTitle(
               kit.lineField('taxes', 'accountHead'),
               row.values.accountHead,
-              refs,
             )
           }
           renderCell={(row, column, index) => {

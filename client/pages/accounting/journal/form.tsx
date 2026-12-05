@@ -67,6 +67,7 @@ import { readValue } from '../payments/read-value.js';
 import { DimensionValueName } from '../dimensions/dimension-value-name.js';
 import { useDimensions } from '../dimensions/use-dimensions.js';
 import { today } from '../invoices/draft.js';
+import { useLinkTitles } from '../line-title.js';
 import {
   DEFAULT_ACCOUNT_BY_TYPE,
   JOURNAL_HEAD,
@@ -603,6 +604,14 @@ export function JournalFields({
     [t, editing, showParty],
   );
 
+  // The panel's head names a line by its account; an account picked on a draft is not in the entry's answer, so it is read.
+  const accountTitle = useLinkTitles(
+    refs,
+    rows.map((row) => ({
+      field: lineField('account'),
+      value: row.values.account,
+    })),
+  );
   const accountName = (row: LineDraft): string => {
     const id = row.values.account;
     if (!id) return '';
@@ -1363,7 +1372,7 @@ export function JournalFields({
             t('accountingJournal.rowLabel', { number: index + 1 })
           }
           rowTitle={(row) =>
-            [accountNumber(row), accountName(row)].filter(Boolean).join(' ')
+            accountTitle(lineField('account'), row.values.account)
           }
         />
       </div>

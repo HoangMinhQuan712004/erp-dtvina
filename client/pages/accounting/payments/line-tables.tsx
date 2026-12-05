@@ -17,7 +17,7 @@ import { formatAmount, type LineDraft } from '../../catalogs/form-model.js';
 import { fieldId } from '../../catalogs/noun.js';
 import { DocControl } from './doc-control.js';
 import { DEDUCTION_RULES, TAX_RULES } from './kinds.js';
-import { linkTitle } from '../line-title.js';
+import { useLinkTitles } from '../line-title.js';
 import { readValue } from './read-value.js';
 import { useDimensions } from '../dimensions/use-dimensions.js';
 
@@ -154,6 +154,14 @@ export function DeductionsTable(props: TableProps): ReactElement {
   );
   const { active: dimensions, enabled: dimensionsOn } = useDimensions();
   const allow = useAllowOnSubmit();
+  // The panel's head names the line by its account, also one just picked on a draft.
+  const titleOf = useLinkTitles(
+    props.refs,
+    props.rows.map((row) => ({
+      field: fieldOf('account'),
+      value: row.values.account,
+    })),
+  );
   /** A dimension or project cell of a row's details: an input while the payment is edited, else its value as text. */
   const detail = (
     row: LineDraft,
@@ -240,9 +248,7 @@ export function DeductionsTable(props: TableProps): ReactElement {
       rowLabel={(_row, index) =>
         t('accountingPayment.deductionRow', { index: index + 1 })
       }
-      rowTitle={(row) =>
-        linkTitle(fieldOf('account'), row.values.account, props.refs)
-      }
+      rowTitle={(row) => titleOf(fieldOf('account'), row.values.account)}
       renderCell={(row, column, index) =>
         cell(row, index, column.key, { money: column.key === 'amount' })
       }
@@ -300,6 +306,13 @@ export function TaxesTable(props: TableProps): ReactElement {
     props,
   );
   const { active: dimensions, enabled: dimensionsOn } = useDimensions();
+  const titleOf = useLinkTitles(
+    refs,
+    props.rows.map((row) => ({
+      field: fieldOf('accountHead'),
+      value: row.values.accountHead,
+    })),
+  );
   const columns = useMemo<readonly DocLineColumn[]>(
     () => [
       {
@@ -450,7 +463,7 @@ export function TaxesTable(props: TableProps): ReactElement {
         t('accountingPayment.taxRow', { index: index + 1 })
       }
       rowTitle={(row) =>
-        linkTitle(fieldOf('accountHead'), row.values.accountHead, props.refs)
+        titleOf(fieldOf('accountHead'), row.values.accountHead)
       }
       renderCell={(row, column, index) =>
         cell(row, index, column.key, {
