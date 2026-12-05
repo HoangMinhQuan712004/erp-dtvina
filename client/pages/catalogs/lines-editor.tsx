@@ -1,3 +1,5 @@
+/* eslint-disable react-hooks/refs -- the React Compiler lint takes `labelled` (and what calls it) for a reader of `rowsRef`/`rootRef`
+   because its handlers reach them; nothing here reads a ref while drawing: they are read in handlers and effects only. */
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMoneyUnit } from '../../hooks/use-money-unit.js';
@@ -9,6 +11,7 @@ import {
   Copy,
   EllipsisVertical,
   ListPlus,
+  PanelRightOpen,
   Plus,
   Search,
   Trash2,
@@ -35,7 +38,14 @@ import type {
   DescribedField,
   DocumentTypeDescription,
 } from '#components/document-list';
-import { DocFold } from '#components/document-form';
+import {
+  DocDetailsHost,
+  DocFold,
+  DocSubline,
+  planDetails,
+  useDocDetailSlot,
+  type DocDetail,
+} from '#components/document-form';
 import { CatalogFold } from './catalog-fold.js';
 import {
   FIELD_GRID,
@@ -406,6 +416,8 @@ export function LinesEditor({
   const wide = width === 0 || width >= (viewing ? viewSpec.from : spec.tableFrom);
   // The reading table: the view's columns, a chevron per row, a foot row (`LinesView`).
   const reading = viewing && wide;
+  // The dense list of a `compact` table under its `tableFrom`: first cell as text on the left, second as a box on the right.
+  const compactList = Boolean(spec.compact) && !wide && !reading && rows.length > 0;
   const copy = spec.copy ?? 'catalogs.linesEditor';
   // The words around the table: the catalog's own where it has them, else the shared ones.
   const w = (name: string, options?: Record<string, unknown>): string =>
@@ -426,20 +438,18 @@ export function LinesEditor({
   };
   const [adding, setAdding] = useState(false);
   const [opening, setOpening] = useState<string>();
-  // The line whose cells the reading table's click opens, all of them, in a dialog.
-  const [lineOpen, setLineOpen] = useState<string>();
-  // The in-place line panel of the reading table shuts on Escape, like every other overlay (no dialog traps the focus here).
-  useEffect(() => {
-    if (!lineOpen) return undefined;
-    const onKey = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'Escape') setLineOpen(undefined);
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [lineOpen]);
-  const [details, setDetails] = useState<ReadonlySet<string>>(() => new Set());
-  // The cards of saved lines that were opened (`LinesSpec.collapse`).
-  const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set());
+  // The line whose details are open in the panel (the frame's right column or a sheet, see `DocDetailsHost`).
+  const [panelKey, setPanelKey] = useState<string>();
+  // The panel was opened from the keyboard: the cursor goes to its first input.
+  const [focusFirst, setFocusFirst] = useState(false);
+  const openPanel = (key: string, byKeyboard: boolean) => {
+    setFocusFirst(byKeyboard);
+    setPanelKey(key);
+  };
+  const detailSlot = useDocDetailSlot();
+  // The panel stands in the right column only where the table sits in a document frame that is wide enough; a catalog's
+  // record drawer has no such column, so its details are the sheet.
+  const [paneWide, setPaneWide] = useState(false);
   const [taken, setTaken] = useState<Readonly<Record<string, Label>>>({});
   const focusRef = useRef<{ key?: string; part: string }>(undefined);
   // The newest lines, for an answer that comes after the person has gone on typing.
@@ -447,6 +457,18 @@ export function LinesEditor({
   useEffect(() => {
     rowsRef.current = rows;
   }, [rows]);
+  useLayoutEffect(() => {
+    const frame = rootRef.current?.closest<HTMLElement>(
+      '[data-slot="document-frame"]',
+    );
+    if (!frame) return undefined;
+    const measure = () => setPaneWide(frame.clientWidth >= 1024);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(frame);
+    return () => observer.disconnect();
+  }, []);
 
   const fields = new Map(line.fields.map((field) => [field.name, field]));
   const problemAt = (index: number, field: string) =>
@@ -577,29 +599,29 @@ export function LinesEditor({
     ? visible.slice((here - 1) * pageSize, here * pageSize)
     : visible;
 
-  const detailFields = detailCells.flatMap((cell) => cell.fields).join(',');
-  // A problem in a cell that lives in the line's details opens them, so the cell and its words are on screen.
+  // The cells a line's details hold; a refusal on one of them selects its line and opens the panel, so the cell and its words
+  // are on screen (docs/design/line-details.md). It fires when the set of such refusals changes, not on every render.
+  const hiddenFields = new Set(
+    (compactList ? spec.cells.filter((_, at) => at !== 1) : detailCells).flatMap(
+      (cell) => cell.fields,
+    ),
+  );
+  const hiddenProblems = Object.keys(problems)
+    .filter((path) => {
+      const match = new RegExp(`^lines\\.${line.key}\\.(\\d+)\\.(.+)$`, 'u').exec(path);
+      return match !== null && hiddenFields.has(match[2]);
+    })
+    .sort()
+    .join('|');
   useEffect(() => {
-    const hidden = new Set(detailFields.split(','));
-    const open = new Set<string>();
-    for (const path of Object.keys(problems)) {
-      const match = new RegExp(
-        `^lines\\.${line.key}\\.(\\d+)\\.(.+)$`,
-        'u',
-      ).exec(path);
-      const key = match ? rowsRef.current[Number(match[1])]?.key : undefined;
-      if (key && match && hidden.has(match[2])) open.add(key);
-    }
-    // Opening the card follows a prop (the server's refusal): that is what this effect synchronises.
-    /* eslint-disable react-hooks/set-state-in-effect, @eslint-react/set-state-in-effect */
-    if (open.size)
-      setDetails((held) =>
-        [...open].every((key) => held.has(key))
-          ? held
-          : new Set([...held, ...open]),
-      );
-    /* eslint-enable react-hooks/set-state-in-effect, @eslint-react/set-state-in-effect */
-  }, [problems, detailFields, line.key]);
+    if (!hiddenProblems) return;
+    const at = Math.min(
+      ...hiddenProblems.split('|').map((path) => Number(path.split('.')[2])),
+    );
+    const key = rowsRef.current[at]?.key;
+    // Selecting the line follows a prop (the server's refusal): that is what this effect synchronises.
+    if (key) setPanelKey(key);
+  }, [hiddenProblems]);
 
   const element = useCallback((key: string | undefined, part: string) => {
     const scope = key
@@ -677,8 +699,8 @@ export function LinesEditor({
           ? Math.floor(at / pageSize) + 1
           : 1,
     );
-    // A compact line is a row of text until it is opened: the new one is open, so its first cell can be chosen.
-    if (spec.compact) setOpened((open) => new Set([...open, next.key]));
+    // A compact line is a row of text: the new one opens its panel, so its first cell can be chosen.
+    if (spec.compact && !wide && !reading) openPanel(next.key, false);
     const first = spec.cells[0]?.fields[0];
     if (fields.get(first ?? '')?.type === 'catalog') setOpening(next.key);
     else focusRef.current = { key: next.key, part: first ?? '' };
@@ -707,18 +729,6 @@ export function LinesEditor({
     [list[index], list[to]] = [list[to], list[index]];
     change(list);
   };
-  const toggleCard = (key: string) =>
-    setOpened((open) => {
-      const next = new Set(open);
-      if (!next.delete(key)) next.add(key);
-      return next;
-    });
-  const toggleDetails = (key: string) =>
-    setDetails((open) => {
-      const next = new Set(open);
-      if (!next.delete(key)) next.add(key);
-      return next;
-    });
   const addMany = (options: readonly CatalogOption[]) => {
     const many = spec.addMany;
     if (!many) return;
@@ -1190,6 +1200,7 @@ export function LinesEditor({
         key={name}
         data-part={name}
         data-field={name}
+        data-invalid={problemAt(index, name) ? 'true' : undefined}
         className={cn('min-w-0', gridSpan && FIELD_SPAN[spanOfCell(cell, field)])}
         onFocusCapture={() => setFocused(name)}
         onBlurCapture={() => setFocused(undefined)}
@@ -1383,14 +1394,79 @@ export function LinesEditor({
 
   const footer = spec.footer?.(rows, t);
 
-  // The dense list of a `compact` table under its `tableFrom`: first cell as text on the left, second as a box on the right.
-  const compactList = Boolean(spec.compact) && !wide && !reading && rows.length > 0;
   const compactLeft = spec.cells[0];
   const compactRight = spec.cells[1];
   const headingOf = (cell: LineCell) =>
     cell.heading ? t(cell.heading) : fieldLabel(cell.fields[0]);
+  // ------------------------------------------------------------------ a line's details: sub-line, panel, sheet
+
+  const hasProblemAt = (index: number): boolean =>
+    Object.keys(problems).some((path) =>
+      path.startsWith(`lines.${line.key}.${index}.`),
+    );
+  /** A saved card of a `collapse` table is read as words; all of its cells are typed in its panel. */
+  const isFolded = (row: LineDraft, index: number): boolean =>
+    editable &&
+    Boolean(spec.collapse) &&
+    !wide &&
+    !compactList &&
+    !row.key.startsWith('new-line-') &&
+    !hasProblemAt(index);
+  /**
+   * The cells the line's panel holds: those that have no place on the line itself. A compact line has its name and its
+   * second cell on the row; a folded card has only words, so every cell is typed in the panel.
+   */
+  const panelCells = (row: LineDraft, index: number): readonly LineCell[] => {
+    const cells = compactList
+      ? editable
+        ? spec.cells.filter((_, at) => at !== 1)
+        : spec.cells.slice(2)
+      : isFolded(row, index)
+        ? spec.cells
+        : detailCells;
+    return cells.filter((cell) => cellField(cell, row.values));
+  };
+  /** The line's details as the shared panel reads them: inputs where the table is edited, text where it is read. */
+  const detailsOf = (row: LineDraft, index: number): DocDetail[] =>
+    panelCells(row, index).flatMap((cell): DocDetail[] => {
+      const name = cellField(cell, row.values);
+      const field = name ? fields.get(name) : undefined;
+      if (!name || !field) return [];
+      const key = cell.fields.join();
+      const label = cell.heading ? t(cell.heading) : fieldLabel(name);
+      if (editable) {
+        const node = labelled(row, index, cell);
+        return node ? [{ key, label, kind: 'edit', node }] : [];
+      }
+      return row.values[name]
+        ? [{ key, label, kind: 'info', value: textOf(field, row.values) }]
+        : [];
+    });
+  const planOf = (row: LineDraft, index: number) =>
+    planDetails(detailsOf(row, index));
+  /** The line's name: its first cell in words, else "Line 3". */
+  const rowTitle = (row: LineDraft, index: number): string => {
+    const cell = spec.cells[0];
+    const name = cell ? cellField(cell, row.values) : undefined;
+    const value = name ? (row.values[name] ?? '') : '';
+    const field = name ? fields.get(name) : undefined;
+    if (!value) return w('line', { line: index + 1 });
+    if (field?.type === 'catalog' && field.catalog) {
+      const known = labelOf(field.catalog, value);
+      return known
+        ? known.number
+          ? `${known.number} ${known.name}`
+          : known.name
+        : value;
+    }
+    if (field?.type === 'choice') {
+      const option = field.options?.find((item) => item.value === value);
+      return option ? t(option.title) : value;
+    }
+    return value;
+  };
+
   const compactRow = (row: LineDraft, index: number): ReactElement => {
-    const open = opened.has(row.key);
     const leftName = compactLeft ? cellField(compactLeft, row.values) : undefined;
     const leftField = leftName ? fields.get(leftName) : undefined;
     const rightName = compactRight ? cellField(compactRight, row.values) : undefined;
@@ -1403,57 +1479,63 @@ export function LinesEditor({
         ? `${known.number} ${known.name}`
         : known.name
       : (leftName && row.values[leftName]) || '';
-    const restCells = spec.cells.slice(2);
-    const hasProblem = Object.keys(problems).some((path) =>
-      path.startsWith(`lines.${line.key}.${index}.`),
-    );
+    const hasProblem = hasProblemAt(index);
+    const hasPanel = panelCells(row, index).length > 0;
+    const selected = panelKey === row.key;
+    const label =
+      name ||
+      (leftName && spec.emptyText?.[leftName]
+        ? t(spec.emptyText[leftName])
+        : t('catalogForm.lines.openLineOf', { line: index + 1 }));
     return (
       <li
         key={row.key}
         data-slot={rowSlot}
         data-line-key={row.key}
         data-compact
+        aria-selected={hasPanel ? selected : undefined}
         className='min-w-0'
       >
         <div
           className={cn(
             'grid min-h-[52px] items-center gap-2 py-1',
-            open
+            editable
               ? 'grid-cols-[minmax(0,1fr)_8rem_auto]'
               : 'grid-cols-[minmax(0,1fr)_8rem]',
+            selected && 'rounded-md bg-accent outline-2 -outline-offset-2 outline-primary',
           )}
         >
-          <button
-            type='button'
-            data-part='name'
-            aria-expanded={open}
-            aria-label={t('catalogForm.lines.openLineOf', { line: index + 1 })}
-            onClick={() => toggleCard(row.key)}
-            className={cn(
-              'min-h-11 min-w-0 cursor-pointer rounded-md px-1 text-left text-sm leading-5 break-words line-clamp-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-              !name && 'text-muted-foreground',
-              hasProblem && 'text-destructive',
-            )}
-          >
-            {name ||
-              (leftName && spec.emptyText?.[leftName]
-                ? t(spec.emptyText[leftName])
-                : t('catalogForm.lines.openLineOf', { line: index + 1 }))}
-          </button>
+          {hasPanel ? (
+            <button
+              type='button'
+              data-part='details'
+              aria-haspopup='dialog'
+              aria-label={t('catalogForm.lines.openLineOf', { line: index + 1 })}
+              onClick={(event) => openPanel(row.key, event.detail === 0)}
+              className={cn(
+                'min-h-11 min-w-0 cursor-pointer rounded-md px-1 text-left text-sm leading-5 break-words line-clamp-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                !name && 'text-muted-foreground',
+                hasProblem && 'text-destructive',
+              )}
+            >
+              {label}
+            </button>
+          ) : (
+            <span
+              data-part='name'
+              className={cn(
+                'min-w-0 px-1 text-sm leading-5 break-words line-clamp-2',
+                !name && 'text-muted-foreground',
+              )}
+            >
+              {label}
+            </span>
+          )}
           <div data-part={rightName} className='min-w-0'>
             {compactRight ? cellBody(row, index, compactRight, true) : null}
           </div>
-          {open && editable ? rowMenu(row, index) : null}
+          {editable ? rowMenu(row, index) : null}
         </div>
-        {open ? (
-          <div
-            data-slot='lines-open'
-            className={cn('mb-2 grid min-w-0 gap-3 rounded-lg bg-muted/30 p-3', 'grid-cols-1')}
-          >
-            {compactLeft ? labelled(row, index, compactLeft) : null}
-            {restCells.map((cell) => labelled(row, index, cell))}
-          </div>
-        ) : null}
       </li>
     );
   };
@@ -1538,12 +1620,13 @@ export function LinesEditor({
           <EllipsisVertical />
         </DropdownMenuTrigger>
         <DropdownMenuContent align='end' className='w-52'>
-          {detailCells.length ? (
+          {panelCells(row, index).length ? (
             <DropdownMenuItem
               className='pointer-coarse:min-h-11'
-              onClick={() => toggleDetails(row.key)}
+              onClick={() => openPanel(row.key, false)}
             >
-              {details.has(row.key) ? w('hideDetails') : w('showDetails')}
+              <PanelRightOpen aria-hidden />
+              {w('showDetails')}
             </DropdownMenuItem>
           ) : null}
           {spec.noAdd ? null : (
@@ -1594,17 +1677,6 @@ export function LinesEditor({
     );
   };
 
-  const detailPanel = (row: LineDraft, index: number) =>
-    detailCells.length && details.has(row.key) ? (
-      <div
-        data-slot='lines-details'
-        className='grid min-w-0 gap-4 border-t bg-muted/30 p-3 @[28rem]/lines:grid-cols-2'
-        style={wide ? { gridColumn: '1 / -1' } : undefined}
-      >
-        {detailCells.map((cell) => labelled(row, index, cell))}
-      </div>
-    ) : null;
-
   // The table a record's view reads: the shared DataTable of the columns, and a click on a line for the rest of its cells.
   const readingTable = reading ? (
     <LinesReadingTable
@@ -1620,12 +1692,18 @@ export function LinesEditor({
       isNumber={isNumberCell}
       render={(entry, cell) =>
         cell.read || cellField(cell, entry.line.values) || !spec.dashWhenHidden ? (
-          <span
-            data-part={cellField(cell, entry.line.values)}
-            className='line-clamp-3 min-w-0 break-words whitespace-normal'
-          >
-            {cellBody(entry.line, entry.index, cell, true)}
-          </span>
+          <>
+            <span
+              data-part={cellField(cell, entry.line.values)}
+              className='line-clamp-3 min-w-0 break-words whitespace-normal'
+            >
+              {cellBody(entry.line, entry.index, cell, true)}
+            </span>
+            {/* One to three details to read stand under the name as small text; four or more open the panel. */}
+            {cell === viewSpec.cells[0] ? (
+              <DocSubline items={planOf(entry.line, entry.index).sub} />
+            ) : null}
+          </>
         ) : (
           <span data-slot='lines-dash' className='text-muted-foreground'>
             –
@@ -1657,7 +1735,9 @@ export function LinesEditor({
             }
           : undefined
       }
-      onOpen={(entry) => setLineOpen(entry.line.key)}
+      canOpen={(entry) => planOf(entry.line, entry.index).panel}
+      selectedKey={panelKey}
+      onOpen={(entry) => openPanel(entry.line.key, false)}
     />
   ) : null;
 
@@ -1742,14 +1822,6 @@ export function LinesEditor({
           {onPage.map(({ row, index }) => {
             const number = index + 1;
             const summary = spec.summary?.(row.values, t);
-            // A saved line without problems is a short card; one added now, or one that is wrong, is open.
-            const foldable =
-              Boolean(spec.collapse) &&
-              !row.key.startsWith('new-line-') &&
-              !Object.keys(problems).some((path) =>
-                path.startsWith(`lines.${line.key}.${index}.`),
-              );
-            const folded = foldable && !opened.has(row.key);
             const mainCells = spec.cells.some((cell) => cell.main)
               ? spec.cells.filter((cell) => cell.main)
               : listed.slice(0, 1);
@@ -1774,33 +1846,23 @@ export function LinesEditor({
                   key={row.key}
                   data-slot={rowSlot}
                   data-line-key={row.key}
+                  aria-selected={
+                    panelCells(row, index).length ? panelKey === row.key : undefined
+                  }
                   className='min-w-0'
                 >
                   <div
                     data-column-grid={hasActions ? 'actions' : 'plain'}
                     className={cn(
                       'grid min-w-0 items-start gap-2 py-1 pr-1',
-                      reading && 'cursor-pointer hover:bg-muted/40',
+                      panelKey === row.key &&
+                        'bg-accent outline-2 -outline-offset-2 outline-primary',
                     )}
                     style={{
                       gridTemplateColumns: gridColumns(
                         hasActions ? actionsWidth : '0px',
                       ),
                     }}
-                    // A click anywhere on a reading row opens its details, but not one on a link or button inside it.
-                    onClick={
-                      reading && detailCells.length
-                        ? (event) => {
-                            if (
-                              (event.target as HTMLElement).closest(
-                                'a,button',
-                              )
-                            )
-                              return;
-                            toggleDetails(row.key);
-                          }
-                        : undefined
-                    }
                   >
                     <div className='flex min-h-8 items-center justify-center pointer-coarse:min-h-11'>
                       {numberText}
@@ -1849,62 +1911,60 @@ export function LinesEditor({
                             <XIcon />
                           </Button>
                         ) : null}
-                        {detailCells.length ? (
+                        {panelCells(row, index).length ? (
                           <Button
                             type='button'
                             variant='ghost'
                             size='icon'
-                            aria-expanded={details.has(row.key)}
+                            data-part='details'
+                            aria-haspopup='dialog'
                             className='pointer-coarse:size-11'
                             aria-label={w('detailsOf', {
                               line: number,
                             })}
                             title={w('detailsOf', { line: number })}
-                            onClick={() => toggleDetails(row.key)}
+                            onClick={(event) =>
+                              openPanel(row.key, event.detail === 0)
+                            }
                           >
-                            {details.has(row.key) ? (
-                              <ChevronUp />
-                            ) : (
-                              <ChevronDown />
-                            )}
+                            <PanelRightOpen />
                           </Button>
                         ) : null}
                         {rowMenu(row, index)}
                       </div>
-                    ) : reading ? (
-                      <div className='flex items-center justify-end'>
-                        {detailCells.length ? (
-                          <Button
-                            type='button'
-                            variant='ghost'
-                            size='icon'
-                            aria-expanded={details.has(row.key)}
-                            className='size-8 pointer-coarse:size-11'
-                            aria-label={w('detailsOf', { line: number })}
-                            title={w('detailsOf', { line: number })}
-                            onClick={() => toggleDetails(row.key)}
-                          >
-                            {details.has(row.key) ? (
-                              <ChevronUp />
-                            ) : (
-                              <ChevronDown />
-                            )}
-                          </Button>
-                        ) : null}
-                      </div>
                     ) : (
                       <span />
                     )}
-                    {detailPanel(row, index)}
                   </div>
                 </li>
               );
+            const folded = isFolded(row, index);
+            // Reading, the details are words under the card (one to three) or a panel (four or more); editing, a panel of inputs.
+            const plan = editable ? undefined : planOf(row, index);
+            const hasPanel = editable
+              ? panelCells(row, index).length > 0
+              : Boolean(plan?.panel);
+            const selected = panelKey === row.key;
             return (
               <li
                 key={row.key}
                 data-slot={rowSlot}
                 data-line-key={row.key}
-                className='flex min-w-0 flex-col gap-3 rounded-lg border p-3'
+                aria-selected={hasPanel ? selected : undefined}
+                onClick={
+                  !editable && hasPanel
+                    ? (event) => {
+                        if ((event.target as HTMLElement).closest('a,button'))
+                          return;
+                        openPanel(row.key, false);
+                      }
+                    : undefined
+                }
+                className={cn(
+                  'flex min-w-0 flex-col gap-3 rounded-lg border p-3',
+                  !editable && hasPanel && 'cursor-pointer',
+                  selected && 'border-primary bg-accent',
+                )}
               >
                 <div className='flex min-w-0 items-center justify-between gap-2'>
                   {numberText}
@@ -1930,46 +1990,19 @@ export function LinesEditor({
                     {tableCells.map((cell) => labelled(row, index, cell))}
                   </div>
                 )}
-                {folded ? (
+                {plan ? <DocSubline items={plan.sub} /> : null}
+                {hasPanel ? (
                   <Button
                     type='button'
                     variant='ghost'
-                    aria-expanded={false}
+                    data-part='details'
+                    aria-haspopup='dialog'
                     className='self-start pointer-coarse:min-h-11'
-                    onClick={() => toggleCard(row.key)}
+                    onClick={(event) => openPanel(row.key, event.detail === 0)}
                   >
-                    <ChevronDown />
-                    {w('openLine')}
+                    <PanelRightOpen aria-hidden />
+                    {folded ? w('editLine') : w('showDetails')}
                   </Button>
-                ) : null}
-                {!folded && foldable ? (
-                  <Button
-                    type='button'
-                    variant='ghost'
-                    aria-expanded
-                    className='self-start pointer-coarse:min-h-11'
-                    onClick={() => toggleCard(row.key)}
-                  >
-                    <ChevronUp />
-                    {w('closeLine')}
-                  </Button>
-                ) : null}
-                {!folded && detailCells.length ? (
-                  <>
-                    <Button
-                      type='button'
-                      variant='ghost'
-                      aria-expanded={details.has(row.key)}
-                      className='self-start pointer-coarse:min-h-11'
-                      onClick={() => toggleDetails(row.key)}
-                    >
-                      {details.has(row.key) ? <ChevronUp /> : <ChevronDown />}
-                      {details.has(row.key)
-                        ? w('hideDetails')
-                        : w('showDetails')}
-                    </Button>
-                    {detailPanel(row, index)}
-                  </>
                 ) : null}
               </li>
             );
@@ -2022,6 +2055,66 @@ export function LinesEditor({
     </>
   );
 
+  // The panel of the one selected line, drawn once. Moving to another line changes its data, not the table.
+  const panelIndex = panelKey ? rows.findIndex((row) => row.key === panelKey) : -1;
+  const panelRow = panelIndex >= 0 ? rows[panelIndex] : undefined;
+  const panelPlan = panelRow ? planOf(panelRow, panelIndex) : undefined;
+  const stops = panelRow
+    ? visible
+        .filter(({ row, index }) => panelCells(row, index).length > 0)
+        .map(({ index }) => index)
+    : [];
+  const stopAt = stops.indexOf(panelIndex);
+  const moveTo = (step: -1 | 1) => {
+    const target = stops[stopAt + step];
+    const row = target === undefined ? undefined : rows[target];
+    if (!row || target === undefined) return;
+    if (pageSize)
+      setPage(
+        Math.floor(visible.findIndex((entry) => entry.index === target) / pageSize) + 1,
+      );
+    setPanelKey(row.key);
+  };
+  const panelError =
+    panelRow && panelPlan
+      ? panelCells(panelRow, panelIndex)
+          .map((cell) => cellField(cell, panelRow.values))
+          .map((name) => (name ? problemAt(panelIndex, name) : undefined))
+          .find(Boolean)
+      : undefined;
+  const panelHost =
+    panelRow && panelPlan?.panel ? (
+      <DocDetailsHost
+        plan={panelPlan}
+        position={t('doc.details.position', {
+          number: panelIndex + 1,
+          total: rows.length,
+        })}
+        regionLabel={`${t('doc.details.region')} ${panelIndex + 1}`}
+        title={rowTitle(panelRow, panelIndex)}
+        hasPrev={stopAt > 0}
+        hasNext={stopAt >= 0 && stopAt < stops.length - 1}
+        onMove={moveTo}
+        onClose={() => setPanelKey(undefined)}
+        onDuplicate={
+          editable && !spec.noAdd ? () => duplicate(panelIndex) : undefined
+        }
+        slot={detailSlot}
+        wide={paneWide}
+        error={panelError}
+        focusFirst={focusFirst}
+        onFocused={() => setFocusFirst(false)}
+        returnTo={() => {
+          const back =
+            element(panelRow.key, 'details') ??
+            rootRef.current?.querySelector<HTMLElement>(
+              `[data-line-key="${panelRow.key}"]`,
+            );
+          back?.focus();
+        }}
+      />
+    ) : null;
+
   const section = (
     <section
       ref={rootRef}
@@ -2060,43 +2153,7 @@ export function LinesEditor({
         ) : null}
       </div>
       {body}
-      {reading && lineOpen
-        ? (() => {
-            const index = rows.findIndex((row) => row.key === lineOpen);
-            const row = rows[index];
-            // Opened in place under the table, not in a dialog (docs/design/accounting-ui.md, "Làm lại 4"): the line's own
-            // cells, with the table still on screen to pick another one.
-            return row ? (
-              <section
-                data-slot='lines-line-panel'
-                aria-label={`${t(line.title)} ${index + 1}`}
-                className='grid min-w-0 gap-3 rounded-xl border bg-card p-4'
-              >
-                <div className='flex items-center justify-between gap-2'>
-                  <h4 className='text-sm font-semibold'>
-                    {t(line.title)} {index + 1}
-                  </h4>
-                  <Button
-                    type='button'
-                    variant='ghost'
-                    size='icon-sm'
-                    aria-label={t('catalogForm.delete.close')}
-                    className='pointer-coarse:size-11'
-                    onClick={() => setLineOpen(undefined)}
-                  >
-                    <XIcon aria-hidden />
-                  </Button>
-                </div>
-                <div
-                  data-slot='lines-details'
-                  className='grid min-w-0 gap-4 @[28rem]/lines:grid-cols-2'
-                >
-                  {spec.cells.map((cell) => labelled(row, index, cell))}
-                </div>
-              </section>
-            ) : null;
-          })()
-        : null}
+      {panelHost}
       {tableProblem && !rows.length ? (
         <FieldError id={`lines-${line.key}-error`}>{tableProblem}</FieldError>
       ) : null}

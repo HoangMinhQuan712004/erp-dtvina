@@ -106,7 +106,7 @@ async function renderTable(onChange?: () => void) {
 }
 
 describe('the reading table of the item rows', () => {
-  it('is the shared DataTable of the main columns with a foot row, and a click on a row opens every cell of the line', async () => {
+  it('is the shared DataTable of the main columns with a foot row, and the details of a line as a sub-line under its name', async () => {
     const user = await renderTable();
     const slot = document.querySelector<HTMLElement>('[data-slot="lines-editor"]')!;
     // The shared table, one row per line, no cards and no frame of its own.
@@ -121,19 +121,17 @@ describe('the reading table of the item rows', () => {
     // The tax rate is worked out from the item-wise detail: 10 % and 5 % on row 1, none on row 2.
     expect(rowsEls[0]!.textContent).toContain('15%');
     expect(rowsEls[1]!.textContent).toContain('–');
-    // The details of a line stay shut until its row is pressed, and a read-only table has no editing controls.
-    expect(document.querySelector('[data-slot="lines-details"]')).toBeNull();
+    // A read-only table has no editing controls; the details of a line (two texts here) are a sub-line under its name,
+    // always there: no button, no strip, no panel (docs/design/line-details.md).
     expect(within(slot).queryByRole('textbox')).toBeNull();
-    await user.click(rowsEls[0]!.querySelector('[data-part="qty"]')!);
-    const details = document.querySelector<HTMLElement>('[data-slot="lines-details"]');
-    expect(details).not.toBeNull();
-    expect(details!.textContent).toContain('Mô tả 1');
-    // The keyboard reaches the same details: the row is a tab stop and Enter opens it.
-    await user.keyboard('{Escape}');
     expect(document.querySelector('[data-slot="lines-details"]')).toBeNull();
-    rowsEls[1]!.focus();
-    await user.keyboard('{Enter}');
-    expect(document.querySelector('[data-slot="lines-details"]')!.textContent).toContain('Mô tả 2');
+    expect(document.querySelector('[data-slot="lines-line-panel"]')).toBeNull();
+    const sub = rowsEls[0]!.querySelector('[data-slot="doc-subline"]');
+    expect(sub?.textContent).toContain('Mô tả 1');
+    expect(rowsEls[1]!.querySelector('[data-slot="doc-subline"]')?.textContent).toContain('Mô tả 2');
+    // Clicking the row opens nothing: a line whose details are all in the sub-line has no panel.
+    await user.click(rowsEls[0]!.querySelector('[data-part="qty"]')!);
+    expect(document.querySelector('[data-slot="doc-line-details"]')).toBeNull();
   });
 
   it('sorts a column from its heading on the screen, never touching the saved order', async () => {

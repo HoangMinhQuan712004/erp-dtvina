@@ -10,6 +10,7 @@ export {
   DocSubline,
   SUBLINE_MAX,
   planDetails,
+  useDocDetailSlot,
   type DocDetail,
   type DocDetailKind,
   type DocDetailsPlan,

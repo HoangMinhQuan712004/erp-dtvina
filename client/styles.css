@@ -1583,3 +1583,14 @@ tr[data-fin='total'] > td {
 [data-slot='data-table'] :is(th, td)[data-column='select'] {
   padding-right: 0;
 }
+
+/* A line of a read-only line table whose details are open (docs/design/line-details.md): framed on all four sides in the
+   primary colour with the accent fill. `data-selected` is set on the row by `LinesReadingTable` through DataTable's `rowData`.
+   Outline, not a border: the table's own column lines stay and nothing moves. */
+tr[data-selected='true'] {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+tr[data-selected='true'] > td {
+  background: var(--accent);
+}

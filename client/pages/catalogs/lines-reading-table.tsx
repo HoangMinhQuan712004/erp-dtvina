@@ -32,6 +32,10 @@ export interface LinesReadingTableProps {
   };
   /** A click on a line, to read the rest of its cells; none means a line is not clickable. */
   readonly onOpen?: (row: ReadingRow) => void;
+  /** Which rows `onOpen` applies to (a line with nothing more to show is not clickable); left out, every row. */
+  readonly canOpen?: (row: ReadingRow) => boolean;
+  /** The line whose details are open: it is framed (`data-selected`, drawn by `styles.css`). */
+  readonly selectedKey?: string;
   readonly rowSlot: string;
   /** Rows a page holds; the pager shows only when there are more rows than this. Left out, every row is drawn. */
   readonly pageSize?: number;
@@ -53,6 +57,8 @@ export function LinesReadingTable({
   sortValue,
   total,
   onOpen,
+  canOpen,
+  selectedKey,
   rowSlot,
   pageSize,
 }: LinesReadingTableProps): ReactElement {
@@ -86,8 +92,12 @@ export function LinesReadingTable({
     [cells, headingOf, isNumber, render, sortValue],
   );
   const rowData = useCallback(
-    (row: ReadingRow) => ({ 'line-slot': rowSlot, 'line-key': row.line.key }),
-    [rowSlot],
+    (row: ReadingRow) => ({
+      'line-slot': rowSlot,
+      'line-key': row.line.key,
+      selected: row.line.key === selectedKey ? 'true' : undefined,
+    }),
+    [rowSlot, selectedKey],
   );
   const bottom = useMemo<DataTableLine[]>(
     () =>
@@ -116,7 +126,7 @@ export function LinesReadingTable({
         getColumnLabel={(column) => column.columnDef.meta?.label ?? column.id}
         actionsColumnId={null}
         bottomLines={bottom}
-        rowClickable={onOpen ? () => true : () => false}
+        rowClickable={onOpen ? (row) => canOpen?.(row.original) ?? true : () => false}
         rowKeyboard
         rowData={rowData}
         onRowClick={onOpen ? (row) => onOpen(row.original) : undefined}
