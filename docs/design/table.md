@@ -232,6 +232,8 @@ Theo ERPNext, áp cho mọi bảng có thao tác hàng loạt:
 
 ## Bề mặt của bảng
 
+> **Thay bằng (2026-12-06, đợt 1a của record layout):** hàng 40 px, thanh tiêu đề `--muted` và bảng không khung ở mục này được thay bằng khung 1 px `--border` bo 8, tiêu đề 30 px nền `--table-head` chữ 12, ô chữ 13 đệm 10, hàng 32 px (44 px khi chạm), đường dọc `--table-column-line`. Xem `.agents/rules/components.md`, "DataTable look, record layout wave 1a". Phần giải thích dưới đây là lịch sử.
+
 Trạng thái: đã chốt và đã làm (2026-11-21, lần làm lại UI/UX các trang đã build; chi tiết ở
 [build-decisions.md](build-decisions.md), mục "Làm lại UI/UX các trang đã build").
 

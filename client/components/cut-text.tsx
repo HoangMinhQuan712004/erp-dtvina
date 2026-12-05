@@ -17,9 +17,10 @@ import {
 } from '#components/ui/tooltip';
 
 /**
- * Text on one line, cut with `…` when its place is narrower, and whole in a tooltip: on hover with a mouse, on a press
- * held for half a second with a finger (a `title` never shows under a finger). The tooltip opens only while the text is
- * really cut, so a cell that fits shows nothing. Used by tables that give a long text one line (the ledgers).
+ * Text on up to two lines (record layout, wave 1a: a name or a description wraps, it is not cut while there is room),
+ * then cut with `…` and whole in a tooltip: on hover with a mouse, on a press held for half a second with a finger (a
+ * `title` never shows under a finger). `lines={1}` keeps the old single line for a cell that must stay one row. The
+ * tooltip opens only while the text is really cut, so a cell that fits shows nothing. Used by the ledgers.
  *
  * `children` is what is drawn (it may carry small marks); `text` is the whole text the tooltip and the accessible name say.
  */
@@ -35,11 +36,14 @@ export function CutText({
   children,
   className,
   as: Tag = 'span',
+  lines = 2,
 }: {
   readonly text: string;
   readonly children?: ReactNode;
   readonly className?: string;
   readonly as?: ElementType;
+  /** How many lines the text may take before it is cut; default 2. */
+  readonly lines?: 1 | 2;
 }) {
   const ref = useRef<HTMLElement | null>(null);
   const [open, setOpen] = useState(false);
@@ -48,7 +52,11 @@ export function CutText({
   const start = useRef<{ x: number; y: number } | null>(null);
   const isCut = useCallback((): boolean => {
     const element = ref.current;
-    return element !== null && element.scrollWidth > element.clientWidth + 1;
+    return (
+      element !== null &&
+      (element.scrollWidth > element.clientWidth + 1 ||
+        element.scrollHeight > element.clientHeight + 1)
+    );
   }, []);
   const release = useCallback(() => {
     clearTimeout(hold.current);
@@ -77,7 +85,8 @@ export function CutText({
             data-slot='cut-text'
             data-cut-text={text}
             className={cn(
-              'block min-w-0 truncate [-webkit-touch-callout:none]',
+              'min-w-0 [-webkit-touch-callout:none]',
+              lines === 1 ? 'block truncate' : 'line-clamp-2 break-words',
               className,
             )}
             onPointerDown={(event: ReactPointerEvent) => {

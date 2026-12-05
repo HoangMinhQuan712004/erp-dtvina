@@ -38,6 +38,7 @@ export function InvoiceStatusBadge({
           variant='outline'
           data-size={size}
           data-status='payment'
+          data-dot=''
           data-payment={view.payment.key}
           style={style(view.payment.tone)}
         >

@@ -182,6 +182,13 @@ Owner's changes of 2026-11-21 (docs/design/table.md items 1, 2 and 4):
 8. Test: `tests/playwright/accounting-table-figures.test.ts`.
 **States to open:** each invoice list with the "Chưa trả" chip at 1440 and 1024; the tax statement at 1440 with a long party name; the invoice list at 390 dark; run the in-page check "a body cell of a figure column has `scrollWidth > clientWidth`" on every accounting list and report.
 
+### DataTable look, record layout wave 1a (2026-12-06; replaces the 40px row, the `--muted` head bar and the unframed table of "Data table" above)
+
+`DataTable` is a 1px `--border` frame with 8px corners (on `table-container`, which clips the head), a 30px head bar on `--table-head` with 12px lower-case muted text, cells of 13px with 10px side padding, rows 32px (44px by touch; `height` on a row is a minimum, so a two-line cell grows it), square row ends, and column lines in `--table-column-line` (`--column-line` is now that token, for every table). The rules are scoped to `[data-slot='data-table']` at the end of `client/styles.css`; the line tables of a document and of a catalog are waves 1b and 1c. Test: `tests/client/data-table-look.test.ts`.
+
+- **Every status chip carries the dot**: a chip that is not `StatusBadge` (the invoice payment chip, the asset's own states) sets `data-dot=''` itself next to `--badge-status`; a chip drawn without it beside "Nháp" is a defect.
+- **Long text in a ledger cell wraps to two lines, then "…" with the whole text in a tooltip** (`CutText` takes `lines`, default 2; `lines={1}` only for a cell that must stay one row). It is never cut to one line while there is room.
+
 ### Column lines: every table has them, drawn in one place (owner, 2026-11-28; reverses table.md's old "no vertical rules")
 
 1. **Every table draws a 1px `--border` line between each two columns**, from the head bar through the rows to the totals row, and none at the outer left and right edges. The rule lives once in `client/styles.css` ("Column lines"), as a `::after` on `[data-slot='table-head']` and `[data-slot='table-cell']` that are not `:last-child`. A table built from the `Table` primitives or `DataTable` gets it for free.

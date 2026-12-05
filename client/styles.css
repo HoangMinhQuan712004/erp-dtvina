@@ -1379,7 +1379,8 @@ label[data-focus-visible],
    The line is --border at 60% (owner, 2026-11-28: "hơi đậm, cho nhạt thêm tí"), lighter than the row rules, in both
    themes since it is mixed from the theme's own --border. */
 :root {
-  --column-line: color-mix(in oklab, var(--border) 60%, transparent);
+  /* Record layout wave 1a: the thin slate line of the design (`--table-column-line`), no longer 60% of --border. */
+  --column-line: var(--table-column-line);
 }
 :where(
     [data-slot='table-head'],
@@ -1659,5 +1660,52 @@ html[data-phone-picker] [data-doc-detail-sheet] {
     [data-doc-chain] {
       height: 100%;
     }
+  }
+}
+
+/* Record layout, wave 1a (docs/design/record-layout.md section 3; rule 22 of .agents/rules/record-layout.md): the look of
+   `DataTable` only, every behaviour stays. A 1px --border frame with 8px corners round the whole table (the container clips
+   the head's corners), a head bar of 30px on --table-head with 12px lower-case muted text, cells of 13px with 10px side
+   padding on rows of 32px (44px by touch, set above), square row ends (the frame already rounds the table). A cell with
+   two lines (a name and its sub-line) grows the row, since `height` on a row is a minimum. Scoped to `data-table`: the
+   other tables (line tables of a document, a catalog's lines) are waves 1b and 1c. */
+[data-slot='data-table'] [data-slot='table-container'] {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+[data-slot='data-table'] [data-slot='table-head'],
+[data-slot='data-table'] [data-slot='table-header'] [data-slot='data-table-filler'] {
+  background: var(--table-head);
+}
+[data-slot='data-table'] [data-slot='table-head'] {
+  padding-inline: 10px;
+  font-size: var(--text-12);
+  line-height: 1rem;
+}
+[data-slot='data-table'] [data-slot='table-head'][data-gear] {
+  padding-inline-end: calc(var(--spacing) * 9);
+}
+[data-slot='data-table'] [data-slot='table-body'] [data-slot='table-row'] {
+  height: 32px;
+}
+[data-slot='data-table'] [data-slot='table-cell'] {
+  padding-inline: 10px;
+  padding-block: 4px;
+  font-size: var(--text-13);
+}
+[data-slot='data-table']
+  [data-slot='table-body']
+  [data-slot='table-row']
+  > [data-slot='table-cell']:is(:first-child, :last-child) {
+  border-radius: 0;
+}
+[data-slot='data-table']
+  [data-slot='table-body']
+  [data-slot='table-row']:last-child {
+  border-bottom-width: 0;
+}
+@media (pointer: coarse) {
+  [data-slot='data-table'] [data-slot='table-body'] [data-slot='table-row'] {
+    height: 2.75rem;
   }
 }

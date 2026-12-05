@@ -171,11 +171,11 @@ describe('cut text', () => {
     Object.defineProperty(element, 'clientWidth', { configurable: true, value: 100 });
   };
 
-  it('keeps the whole text for the accessible name and one line for the eye', async () => {
+  it('keeps the whole text for the accessible name and two lines for the eye', async () => {
     await render(<CutText text='A long description of the entry' />);
     const node = await screen.findByText('A long description of the entry');
     expect(node.getAttribute('data-cut-text')).toBe('A long description of the entry');
-    expect(node.className).toContain('truncate');
+    expect(node.className).toContain('line-clamp-2');
   });
 
   it('says itself whole after a long press, when it is really cut, and not before', async () => {

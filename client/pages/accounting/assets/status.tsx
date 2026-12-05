@@ -37,6 +37,7 @@ export function AssetStatusBadge({
         variant='outline'
         data-size={size}
         data-status='asset'
+        data-dot=''
         data-asset-status={status}
         style={
           {
