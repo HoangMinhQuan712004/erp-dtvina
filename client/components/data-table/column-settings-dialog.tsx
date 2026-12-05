@@ -17,6 +17,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useTranslation } from '@nocobase/i18n/client';
+import { cn } from 'cn';
 import { Columns3, GripVerticalIcon } from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
 
@@ -50,12 +51,14 @@ function ColumnRow({
   label,
   draft,
   canHide,
+  pinnable,
   onChange,
 }: {
   readonly id: string;
   readonly label: ReactNode;
   readonly draft: Draft;
   readonly canHide: boolean;
+  readonly pinnable: boolean;
   readonly onChange: (next: Draft) => void;
 }): ReactElement {
   const { t } = useTranslation();
@@ -84,7 +87,12 @@ function ColumnRow({
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       data-dragging={isDragging || undefined}
-      className='grid grid-cols-[auto_auto_1fr_6rem_auto] items-center gap-3 rounded-md px-1 py-1.5 data-dragging:relative data-dragging:z-10 data-dragging:bg-card data-dragging:shadow-md'
+      className={cn(
+        'grid items-center gap-3 rounded-md px-1 py-1.5 data-dragging:relative data-dragging:z-10 data-dragging:bg-card data-dragging:shadow-md',
+        pinnable
+          ? 'grid-cols-[auto_auto_1fr_6rem_auto]'
+          : 'grid-cols-[auto_auto_1fr_6rem]',
+      )}
     >
       <button
         type='button'
@@ -121,15 +129,17 @@ function ColumnRow({
           })
         }
       />
-      <label className='flex items-center gap-2 text-sm'>
-        <Checkbox
-          checked={draft.pinned.has(id)}
-          onCheckedChange={(checked) =>
-            onChange({ ...draft, pinned: toggle(draft.pinned, checked) })
-          }
-        />
-        {t('dataTable.columns.pin', { defaultValue: 'Pin' })}
-      </label>
+      {pinnable ? (
+        <label className='flex items-center gap-2 text-sm'>
+          <Checkbox
+            checked={draft.pinned.has(id)}
+            onCheckedChange={(checked) =>
+              onChange({ ...draft, pinned: toggle(draft.pinned, checked) })
+            }
+          />
+          {t('dataTable.columns.pin', { defaultValue: 'Pin' })}
+        </label>
+      ) : null}
     </li>
   );
 }
@@ -146,6 +156,7 @@ export function ColumnSettingsDialog({
   measured = {},
   labelOf,
   canHide,
+  pinnable = true,
   onUpdate,
   onReset,
 }: {
@@ -159,6 +170,8 @@ export function ColumnSettingsDialog({
   readonly measured?: Readonly<Record<string, number>>;
   readonly labelOf: (id: string) => ReactNode;
   readonly canHide: (id: string) => boolean;
+  /** Whether a column can be pinned while scrolling; a line table has no pinned columns. */
+  readonly pinnable?: boolean;
   readonly onUpdate: (next: ResolvedColumns) => void;
   readonly onReset: () => void;
 }): ReactElement {
@@ -286,6 +299,7 @@ export function ColumnSettingsDialog({
                 label={labelOf(id)}
                 draft={value}
                 canHide={canHide(id)}
+                pinnable={pinnable}
                 onChange={change}
               />
             ))}

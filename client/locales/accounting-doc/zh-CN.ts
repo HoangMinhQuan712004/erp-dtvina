@@ -23,6 +23,11 @@ export const messages: DocMessages = {
     stay: '留在此处',
   },
   lines: {
+    hiddenColumns: '已隐藏的列',
+    columns: {
+      open: '列设置',
+      resize: '拖动以调整列宽',
+    },
     add: '添加一行',
     addHint: '在最后一格按 Tab 也会新增一行',
     expand: '展开行详情',

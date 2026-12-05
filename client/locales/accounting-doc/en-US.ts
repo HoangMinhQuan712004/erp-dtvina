@@ -22,6 +22,11 @@ export const messages = {
     stay: 'Stay',
   },
   lines: {
+    hiddenColumns: 'Hidden columns',
+    columns: {
+      open: 'Column settings',
+      resize: 'Drag to resize column',
+    },
     add: 'Add row',
     addHint: 'Tab in the last cell also adds a row',
     expand: 'Open row details',

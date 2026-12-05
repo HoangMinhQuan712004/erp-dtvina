@@ -32,6 +32,7 @@ export {
   DocLines,
   DocShortcuts,
   EDIT_CARD_BELOW_PX,
+  ColumnResizer,
   PANEL_SIDE_FROM_PX,
   VIEW_CARD_BELOW_PX,
   type DocLineColumn,
@@ -56,3 +57,15 @@ export {
   DocumentFrame,
   LockedDate,
 } from './document-form.js';
+export {
+  arrangeLineColumns,
+  clampLineWidth,
+  isRequiredColumn,
+  lineSettingsOf,
+  lineTableId,
+  MAX_LINE_COLUMN_PX,
+  MIN_LINE_COLUMN_PX,
+  MIN_NAME_COLUMN_PX,
+  RESIZE_BIG_STEP_PX,
+  RESIZE_STEP_PX,
+} from './doc-lines-columns.js';

@@ -361,8 +361,10 @@ export function CatalogPicker({
         className={cn(
           'min-w-0',
           clamp === 1 && 'truncate',
-          clamp === 2 && 'line-clamp-2 break-words in-data-[layout=card]:line-clamp-none',
-          clamp === 3 && 'line-clamp-3 break-words in-data-[layout=card]:line-clamp-none',
+          clamp === 2 &&
+            'line-clamp-2 break-words in-data-[layout=card]:line-clamp-none',
+          clamp === 3 &&
+            'line-clamp-3 break-words in-data-[layout=card]:line-clamp-none',
           !clamp && 'break-words',
         )}
       >
@@ -426,6 +428,10 @@ export function CatalogPicker({
         '[&>svg]:absolute [&>svg]:top-2 [&>svg]:right-2.5 pointer-coarse:[&>svg]:top-3.5 relative h-auto min-h-8 w-full min-w-0 flex-1 justify-between py-1 pr-9 font-normal whitespace-normal pointer-coarse:min-h-11 pointer-coarse:py-2.5',
         hasClear && 'pr-[3.75rem] pointer-coarse:pr-[4.5rem]',
         clamp === 1 && 'whitespace-nowrap',
+        // A chosen value of a bare cell reads as text: its arrow shows only on hover or focus (always faint under a finger).
+        bare &&
+          current &&
+          '[&>svg]:opacity-0 hover:[&>svg]:opacity-100 focus-visible:[&>svg]:opacity-100 pointer-coarse:[&>svg]:opacity-60',
         bare &&
           'border-transparent bg-transparent hover:border-input focus-visible:border-ring aria-invalid:border-destructive',
         emptyText && !current && 'min-h-9',

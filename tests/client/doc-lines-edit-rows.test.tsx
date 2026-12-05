@@ -118,16 +118,16 @@ describe('the actions column is as wide as its buttons', () => {
     expect(ACTION_BUTTON_REM).toBe(1.75);
     expect(ACTION_BUTTON_TOUCH_REM).toBe(2.75);
     expect(lines).toContain(
-      "className='size-7 shrink-0 text-muted-foreground pointer-coarse:size-11'",
+      "'size-7 shrink-0 text-muted-foreground pointer-coarse:size-11'",
     );
     expect(lines).toContain("className='justify-end gap-0.5 px-1'");
     expect(lines).toContain('[--doc-action:1.75rem] pointer-coarse:[--doc-action:2.75rem]');
     // The track is made from the count of buttons, never a typed 4.5rem.
     expect(lines).not.toMatch(/\['4\.5rem'\]|'4\.5rem'/);
-    expect(actionsTrack(2)).toContain('2 * var(--doc-action)');
+    expect(actionsTrack(1)).toContain('1 * var(--doc-action)');
   });
 
-  it('draws the column for the buttons the table has: the arrow and the bin', async () => {
+  it('draws a column for the bin only: the arrow to the panel stands before the name', async () => {
     await render(
       <DocLines<Row>
         mode='edit'
@@ -141,15 +141,20 @@ describe('the actions column is as wide as its buttons', () => {
       />,
     );
     const table = document.querySelector<HTMLElement>('[data-slot="doc-lines"]');
-    expect(table?.style.gridTemplateColumns).toContain(actionsTrack(2));
+    expect(table?.style.gridTemplateColumns).toContain(actionsTrack(1));
+    // The arrow is in the name cell, before the name, never in the last column.
+    const first = document.querySelector('[data-doc-first]');
+    expect(first?.querySelector('[aria-expanded]')).not.toBeNull();
+    const last = document.querySelectorAll('[role=row] > *');
+    expect(last.length).toBeGreaterThan(0);
   });
 });
 
 describe('a unit never loses its name', () => {
-  it('has a column measured by its content, and a box as wide as its text', () => {
+  it('has a capped column, so a long unit wraps in its own box and never squeezes the name', () => {
     const form = source('client/pages/accounting/invoices/form.tsx');
-    expect(form).toContain("width: 'minmax(9rem,max-content)'");
-    expect(form).toContain('w-max max-w-[12rem] min-w-[4.25rem]');
+    expect(form).toContain("width: 'minmax(9rem,11rem)'");
+    expect(form).not.toContain('w-max max-w-[12rem]');
     // A fixed 4.25rem box was what cut "[smoke] Cái" to "[sm…".
     expect(form).not.toContain("'w-[4.25rem]'");
   });

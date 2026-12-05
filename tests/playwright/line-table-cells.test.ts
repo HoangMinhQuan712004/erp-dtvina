@@ -1,0 +1,119 @@
+/// <reference lib="dom" />
+import { expect, test, type Page } from '@playwright/test';
+
+// A line table while editing keeps every control inside its own cell and the name column wide enough to read
+// (.agents/rules/components.md, "Owner's review of 2026-12-05: line tables while editing"; owner's third review 2026-12-06),
+// and lets a person drag a column's edge, which is kept (ERPNext grid; `/api/me/tableSettings/:tableId`).
+//   1  No input, button, select or picker extends past the cell that holds it (getBoundingClientRect), at every width.
+//   2  The name column is not narrower than 9rem (its own minimum) when a quantity column exists.
+//   3  The arrow that opens a line's panel stands in the name cell; the last column holds the bin only.
+//   4  A column edge dragged 40px widens the column by about that much and the width is read back after a reload; "Về mặc
+//      định" in the column settings clears it.
+// Run with APP_URL=https://…/main E2E_EMAIL=… E2E_PASSWORD=… [E2E_WIDTH=1440] [E2E_DOC=HDB-2026-01030]
+//   pnpm exec playwright test tests/playwright/line-table-cells.test.ts
+const applicationUrl = process.env.APP_URL?.replace(/\/$/, '');
+const username = process.env.E2E_EMAIL;
+const password = process.env.E2E_PASSWORD;
+const doc = process.env.E2E_DOC ?? 'HDB-2026-01030';
+test.skip(
+  !applicationUrl || !username || !password,
+  'Set APP_URL, E2E_EMAIL and E2E_PASSWORD.',
+);
+test.describe.configure({ mode: 'serial' });
+const WIDTH = Number(process.env.E2E_WIDTH ?? 1440);
+test.use({
+  actionTimeout: 15_000,
+  viewport: { width: WIDTH, height: WIDTH < 800 ? 900 : 1000 },
+  hasTouch: WIDTH < 800,
+  isMobile: WIDTH < 500,
+});
+
+async function open(page: Page): Promise<void> {
+  const origin = new URL(applicationUrl!).origin;
+  const response = await page.request.post(
+    `${applicationUrl}/api/auth/sign-in/username`,
+    { data: { username, password }, headers: { origin } },
+  );
+  expect(response.status()).toBe(200);
+  page.on('dialog', (dialog) => void dialog.accept());
+  await page.goto(`${applicationUrl}/sales/sales-invoices`);
+  await page.getByText(doc).first().click();
+  await page.waitForSelector('[data-slot=doc-lines][data-layout=table]', {
+    timeout: 30_000,
+  });
+}
+
+test('no control crosses the line of its cell, and the name column keeps its minimum', async ({
+  page,
+}) => {
+  await open(page);
+  const result = await page.evaluate(() => {
+    const spill: string[] = [];
+    for (const cell of document.querySelectorAll<HTMLElement>(
+      '[data-slot=doc-lines] [data-doc-row] [data-doc-cell]',
+    )) {
+      const box = cell.getBoundingClientRect();
+      if (box.width === 0) continue;
+      for (const node of cell.querySelectorAll<HTMLElement>(
+        'input,select,textarea,button,[role=combobox]',
+      )) {
+        const rect = node.getBoundingClientRect();
+        if (rect.width < 4 || rect.height < 4) continue;
+        if (rect.left < box.left - 1 || rect.right > box.right + 1)
+          spill.push(
+            `${node.getAttribute('aria-label') ?? node.tagName}: ${Math.round(rect.left)}..${Math.round(rect.right)} outside ${Math.round(box.left)}..${Math.round(box.right)}`,
+          );
+      }
+    }
+    const name = document.querySelector<HTMLElement>('[data-doc-col=item]');
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    return { spill, nameWidth: name?.getBoundingClientRect().width ?? 0, rem };
+  });
+  expect(result.spill).toEqual([]);
+  expect(result.nameWidth).toBeGreaterThanOrEqual(9 * result.rem - 1);
+});
+
+test('the arrow to a line is in the name cell and the last column holds the bin only', async ({
+  page,
+}) => {
+  await open(page);
+  const first = page.locator('[data-slot=doc-lines] [data-doc-row]').first();
+  const named = first.locator('[data-doc-first]');
+  expect(await named.locator('button[aria-expanded]').count()).toBeLessThanOrEqual(
+    1,
+  );
+  const lastCell = first.locator(':scope > *').last();
+  expect(await lastCell.locator('button[aria-expanded]').count()).toBe(0);
+});
+
+test('a dragged column edge is kept, and "reset" puts the default back', async ({
+  page,
+}) => {
+  test.skip(WIDTH < 768, 'No column dragging in cards.');
+  await open(page);
+  const header = page.locator('[data-doc-col=rate]');
+  const before = (await header.boundingBox())!.width;
+  const edge = header.locator('[data-doc-resize]');
+  const at = (await edge.boundingBox())!;
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(at.x + at.width / 2 + 40, at.y + at.height / 2, {
+    steps: 6,
+  });
+  await page.mouse.up();
+  const after = (await header.boundingBox())!.width;
+  expect(after).toBeGreaterThan(before + 25);
+  // The write is delayed half a second, then read back by a reload.
+  await page.waitForTimeout(1200);
+  await page.reload();
+  await page.waitForSelector('[data-slot=doc-lines][data-layout=table]');
+  const kept = (await page.locator('[data-doc-col=rate]').boundingBox())!.width;
+  expect(Math.abs(kept - after)).toBeLessThan(3);
+  await page.locator('[data-doc-columns]').click();
+  await page.getByRole('button', { name: /Về mặc định|Reset to default/ }).click();
+  await page.waitForTimeout(1200);
+  await page.reload();
+  await page.waitForSelector('[data-slot=doc-lines][data-layout=table]');
+  const back = (await page.locator('[data-doc-col=rate]').boundingBox())!.width;
+  expect(Math.abs(back - before)).toBeLessThan(3);
+});

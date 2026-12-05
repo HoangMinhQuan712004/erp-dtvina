@@ -23,6 +23,11 @@ export const messages: DocMessages = {
     stay: 'Ở lại',
   },
   lines: {
+    hiddenColumns: 'Cột bị ẩn',
+    columns: {
+      open: 'Cấu hình cột',
+      resize: 'Kéo để đổi độ rộng cột',
+    },
     add: 'Thêm dòng',
     addHint: 'Tab ở ô cuối cũng thêm dòng',
     expand: 'Mở chi tiết dòng',

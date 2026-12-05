@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  Columns3,
   Copy,
   EllipsisVertical,
   ListPlus,
@@ -28,6 +29,8 @@ import {
   type ReactNode,
 } from 'react';
 import { cn } from 'cn';
+import { ColumnSettingsDialog } from '#components/data-table/column-settings-dialog';
+import { useTableSettings } from '#hooks/use-table-settings';
 
 import type { CatalogOption } from '#components/catalog-picker';
 import { DatePicker } from '#components/date-picker';
@@ -40,9 +43,16 @@ import {
   DocDetailsHost,
   DocFold,
   DocSubline,
+  ColumnResizer,
+  arrangeLineColumns,
+  clampLineWidth,
+  isRequiredColumn,
+  lineSettingsOf,
+  lineTableId,
   planDetails,
   useDocDetailSlot,
   type DocDetail,
+  type DocLineColumn,
 } from '#components/document-form';
 import { CatalogFold } from './catalog-fold.js';
 import {
@@ -510,7 +520,40 @@ export function LinesEditor({
   // The columns the table has room for: a cell that does not fit moves to the line's details, the one with the highest `drop`
   // first, so no value is cut and no heading wraps.
   const sourceCells = reading ? viewSpec.cells : spec.cells;
-  const listed = sourceCells.filter((cell) => cell.width);
+  const declaredCells = sourceCells.filter((cell) => cell.width);
+  // The person's arrangement of an editing table's columns (width, order, hidden), kept like a list's. The first column (the
+  // line's name) is required and never hides; a hidden column's cell moves to the line's details, so it is still reachable.
+  const cellKey = (cell: LineCell): string => cell.fields.join();
+  const lineColumns: readonly DocLineColumn[] = declaredCells.map(
+    (cell, at): DocLineColumn => ({
+      key: cellKey(cell),
+      header: cell.heading ? t(cell.heading) : fieldLabel(cell.fields[0]),
+      role: at === 0 ? 'name' : 'rate',
+      required: at === 0,
+    }),
+  );
+  const { settings: savedColumns, save: saveColumns } = useTableSettings(
+    reading || !editable
+      ? null
+      : lineTableId(lineColumns, `lines.catalog.${line.key}`),
+  );
+  const arranged = arrangeLineColumns(
+    lineColumns,
+    reading || !editable ? null : savedColumns,
+  );
+  const [dragWidths, setDragWidths] = useState<Readonly<Record<string, number>>>({});
+  const [columnsOpen, setColumnsOpen] = useState(false);
+  const [measured, setMeasured] = useState<Readonly<Record<string, number>>>({});
+  const cellOf = (key: string) =>
+    declaredCells.find((cell) => cellKey(cell) === key);
+  const listed = arranged.shown.flatMap((column) => {
+    const cell = cellOf(column.key);
+    return cell ? [cell] : [];
+  });
+  const hiddenCells = arranged.hidden.flatMap((column) => {
+    const cell = cellOf(column.key);
+    return cell ? [cell] : [];
+  });
   const tableCells = [...listed];
   if (width > 0 && !reading) {
     const room = (cells: readonly LineCell[]) =>
@@ -547,6 +590,7 @@ export function LinesEditor({
       ]
     : [
         ...listed.filter((cell) => !tableCells.includes(cell)),
+        ...hiddenCells,
         ...spec.cells.filter((cell) => !cell.width),
       ];
   const cellField = (cell: LineCell, values: Values) =>
@@ -1390,7 +1434,10 @@ export function LinesEditor({
 
   // A flexible column keeps at least the room its values need.
   const track = (cell: LineCell) =>
-    cell.need && cell.width === 'minmax(0,1fr)'
+    dragWidths[cellKey(cell)] !== undefined ||
+    arranged.widths[cellKey(cell)] !== undefined
+      ? `${dragWidths[cellKey(cell)] ?? arranged.widths[cellKey(cell)]}px`
+      : cell.need && cell.width === 'minmax(0,1fr)'
       ? `minmax(${cell.need}rem,1fr)`
       : cell.width;
   const gridColumns = (extra: string) =>
@@ -1776,17 +1823,41 @@ export function LinesEditor({
       >
         {wide ? (
           <div
-            aria-hidden
+            // An editing header holds the column-settings button and the edges that resize: it must stay in the tree.
+            aria-hidden={editable ? undefined : true}
             data-column-grid={hasActions ? 'actions' : 'plain'}
             className='grid min-h-[30px] items-center gap-2 rounded-t-lg bg-muted py-1 pr-1 text-sm leading-4 text-muted-foreground'
             style={{
               gridTemplateColumns: gridColumns(hasActions ? actionsWidth : '0px'),
             }}
           >
-            <span className='text-center'>#</span>
+            {editable ? (
+              <button
+                type='button'
+                data-line-columns
+                aria-label={t('doc.lines.columns.open')}
+                title={t('doc.lines.columns.open')}
+                className='flex min-h-8 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-(--hover) focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11'
+                onClick={() => {
+                  const sizes: Record<string, number> = {};
+                  for (const node of rootRef.current?.querySelectorAll<HTMLElement>(
+                    '[data-line-col]',
+                  ) ?? [])
+                    if (node.dataset.lineCol)
+                      sizes[node.dataset.lineCol] = node.offsetWidth;
+                  setMeasured(sizes);
+                  setColumnsOpen(true);
+                }}
+              >
+                <Columns3 aria-hidden className='size-3.5' />
+              </button>
+            ) : (
+              <span className='text-center'>#</span>
+            )}
             {tableCells.map((cell) => (
               <span
                 key={cell.fields.join()}
+                data-line-col={cellKey(cell)}
                 // A heading stays on one line: the column's `need` includes it.
                 className={cn(
                   // A reading table's headings may take two lines; an editing table's never wrap.
@@ -1796,10 +1867,54 @@ export function LinesEditor({
                 )}
               >
                 {cell.heading ? t(cell.heading) : fieldLabel(cell.fields[0])}
+                {editable ? (
+                  <ColumnResizer
+                    label={`${t('doc.lines.columns.resize')} ${cell.heading ? t(cell.heading) : fieldLabel(cell.fields[0])}`}
+                    measure={(node) => node.offsetWidth}
+                    clamp={(px) =>
+                      clampLineWidth(
+                        lineColumns.find((item) => item.key === cellKey(cell)) ??
+                          lineColumns[0],
+                        px,
+                      )
+                    }
+                    onLive={(px) =>
+                      setDragWidths((held) => ({ ...held, [cellKey(cell)]: px }))
+                    }
+                    onEnd={(px) => {
+                      setDragWidths({});
+                      if (px === undefined) return;
+                      saveColumns(
+                        lineSettingsOf(lineColumns, {
+                          ...arranged.resolved,
+                          widths: { ...arranged.widths, [cellKey(cell)]: px },
+                        }),
+                      );
+                    }}
+                  />
+                ) : null}
               </span>
             ))}
             <span />
           </div>
+        ) : null}
+        {wide && editable ? (
+          <ColumnSettingsDialog
+            open={columnsOpen}
+            onOpenChange={setColumnsOpen}
+            pinnable={false}
+            resolved={{ ...arranged.resolved, widths: arranged.widths }}
+            measured={measured}
+            labelOf={(key) =>
+              lineColumns.find((column) => column.key === key)?.header ?? key
+            }
+            canHide={(key) => {
+              const column = lineColumns.find((item) => item.key === key);
+              return column ? !isRequiredColumn(column) : true;
+            }}
+            onUpdate={(next) => saveColumns(lineSettingsOf(lineColumns, next))}
+            onReset={() => saveColumns(null)}
+          />
         ) : null}
         {compactList ? (
           <div

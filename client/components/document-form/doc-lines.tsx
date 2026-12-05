@@ -1,22 +1,27 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { ChevronRight, Keyboard, Plus, Trash2 } from 'lucide-react';
+import { ChevronRight, Columns3, Keyboard, Plus, Trash2 } from 'lucide-react';
 import {
   Fragment,
   memo,
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
   type KeyboardEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
   type MouseEvent,
   type ReactElement,
   type ReactNode,
 } from 'react';
 import { cn } from 'cn';
 
+import { ColumnSettingsDialog } from '#components/data-table/column-settings-dialog';
 import { ToneChip } from '#components/tone-chip';
+import { useTableSettings } from '#hooks/use-table-settings';
 import { Button } from '#components/ui/button';
 import {
   Popover,
@@ -30,10 +35,16 @@ import {
 } from '#components/ui/tooltip';
 
 import type { OpenRowControl } from './open-row-control.js';
+import { actionsTrack, trackOf } from './doc-lines-track.js';
 import {
-  actionsTrack,
-  trackOf,
-} from './doc-lines-track.js';
+  arrangeLineColumns,
+  clampLineWidth,
+  isRequiredColumn,
+  lineSettingsOf,
+  lineTableId,
+  RESIZE_BIG_STEP_PX,
+  RESIZE_STEP_PX,
+} from './doc-lines-columns.js';
 import {
   DocDetailsHost,
   DocSubline,
@@ -62,6 +73,8 @@ export interface DocLineColumn {
    * figure of at most 13 digits), `full` takes a row of its own. Without it the role decides (`CARD_CELL`).
    */
   readonly card?: 'pair' | 'full';
+  /** A column the line cannot do without (the quantity): the column settings never hide it. The name column is always so. */
+  readonly required?: boolean;
 }
 
 export interface DocLineRow {
@@ -147,6 +160,11 @@ export interface DocLinesProps<Row extends DocLineRow> {
     row: Row,
     index: number,
   ) => readonly DocDetail[] | null;
+  /**
+   * The id a person's column widths, order and hidden columns are kept under (`/api/me/tableSettings/:tableId`, like a list's).
+   * Without it the id is made from the column keys, so tables of one kind share an arrangement.
+   */
+  readonly tableId?: string;
   /** Fixes where the panel stands (tests): `side` (the frame's right column) or `sheet`; otherwise the pane's width decides. */
   readonly panelPlacement?: 'side' | 'sheet';
   /** Drops what was typed in the row's after-approval cells; offered when a panel closes with one changed. */
@@ -196,6 +214,7 @@ export interface DocLinesProps<Row extends DocLineRow> {
   readonly rowDep?: (row: Row, index: number) => unknown;
 }
 
+const NO_COLUMNS: readonly DocLineColumn[] = [];
 const noSubscribe = (): (() => void) => () => undefined;
 const noneOpen = (): null => null;
 
@@ -235,9 +254,10 @@ interface RowSlotProps {
 export function DocLines<Row extends DocLineRow>({
   mode,
   rows,
-  columns,
+  columns: allColumns,
   renderCell,
-  renderDetails,
+  renderDetails: ownDetails,
+  tableId,
   panelPlacement,
   onDiscardRow,
   detailsLocked,
@@ -284,6 +304,57 @@ export function DocLines<Row extends DocLineRow>({
     layout === undefined ? undefined : layout === 'table',
   );
   const cards = !wide;
+  // The person's arrangement of the columns (width, order, hidden), as a list's: never in a card, which shows every column.
+  const settingsId = lineTableId(allColumns, tableId);
+  const { settings: savedColumns, save: saveColumns } =
+    useTableSettings(settingsId);
+  const arranged = useMemo(
+    () => arrangeLineColumns(allColumns, savedColumns),
+    [allColumns, savedColumns],
+  );
+  const [dragWidths, setDragWidths] = useState<
+    Readonly<Record<string, number>>
+  >({});
+  const [columnsOpen, setColumnsOpen] = useState(false);
+  const [measuredWidths, setMeasuredWidths] = useState<
+    Readonly<Record<string, number>>
+  >({});
+  const columns = cards ? allColumns : arranged.shown;
+  const hiddenColumns = cards ? NO_COLUMNS : arranged.hidden;
+  const widthOf = (column: DocLineColumn): string | undefined => {
+    const px = dragWidths[column.key] ?? arranged.widths[column.key];
+    return px === undefined ? undefined : `${px}px`;
+  };
+  /** A hidden column's cell is not gone: it stands in the line's panel, so a required or wrong value can still be reached. */
+  const renderDetails =
+    ownDetails || hiddenColumns.length
+      ? (row: Row, index: number): readonly DocDetail[] => [
+          ...(ownDetails?.(row, index) ?? []),
+          ...hiddenColumns.map((column): DocDetail =>
+            mode === 'edit'
+              ? {
+                  key: `column-${column.key}`,
+                  label: column.header,
+                  kind: 'edit',
+                  group: t('doc.lines.hiddenColumns'),
+                  node: (
+                    <div className='grid gap-1'>
+                      <span className='text-xs text-muted-foreground'>
+                        {column.header}
+                      </span>
+                      {renderCell(row, column, index, 'card')}
+                    </div>
+                  ),
+                }
+              : {
+                  key: `column-${column.key}`,
+                  label: column.header,
+                  kind: 'info',
+                  value: renderCell(row, column, index, 'card'),
+                },
+          ),
+        ]
+      : undefined;
   const paneWide = useWideEnough(
     rootRef,
     PANEL_SIDE_FROM_PX,
@@ -352,7 +423,10 @@ export function DocLines<Row extends DocLineRow>({
     )
       return;
     const index = rows.findIndex((row) => row.id === id);
-    if (index < 0 || !planDetails(renderDetails?.(rows[index], index), { editing }).panel)
+    if (
+      index < 0 ||
+      !planDetails(renderDetails?.(rows[index], index), { editing }).panel
+    )
       return;
     const timer = setTimeout(() => setOpen(id));
     return () => clearTimeout(timer);
@@ -360,13 +434,14 @@ export function DocLines<Row extends DocLineRow>({
   }, [errorSig]);
 
   const dataColumns = columns;
-  // The buttons the column holds: the arrow when the table has details, the bin when rows can be removed.
-  const actionButtons =
-    (renderDetails ? 1 : 0) + (editing && onRemove ? 1 : 0);
+  const trackWithWidth = (column: DocLineColumn): string =>
+    widthOf(column) ?? trackOf(column);
+  // The last column holds the bin only; the way into a line's panel is the small arrow BEFORE the name (owner 2026-12-05).
+  const actionButtons = editing && onRemove ? 1 : 0;
   const actionsColumn = actionButtons > 0;
   const template = [
     '2.25rem',
-    ...dataColumns.map(trackOf),
+    ...dataColumns.map(trackWithWidth),
     ...(actionsColumn ? [actionsTrack(actionButtons)] : []),
   ].join(' ');
 
@@ -497,6 +572,7 @@ export function DocLines<Row extends DocLineRow>({
   ): ReactNode =>
     plan.panel ? (
       <IconAction
+        className='size-6 pointer-coarse:size-11'
         label={t('doc.lines.expand')}
         suffix={rowName(row, index)}
         shortcut='Ctrl Enter'
@@ -510,6 +586,7 @@ export function DocLines<Row extends DocLineRow>({
   const remover = (row: Row, index: number): ReactNode =>
     editing && onRemove ? (
       <IconAction
+        className='opacity-40 transition-opacity group-hover/row:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100'
         label={t('doc.lines.remove')}
         suffix={rowName(row, index)}
         shortcut='Alt Delete'
@@ -642,6 +719,36 @@ export function DocLines<Row extends DocLineRow>({
       : rows.findIndex((row) => row.id === open);
   const openRow = openIndex >= 0 ? rows[openIndex] : undefined;
   const openPlan = openRow ? planOf(openRow, openIndex) : null;
+  const columnsDialog = (
+    <ColumnSettingsDialog
+      open={columnsOpen}
+      onOpenChange={setColumnsOpen}
+      pinnable={false}
+      resolved={{
+        ...arranged.resolved,
+        widths: arranged.widths,
+        hidden: new Set(
+          allColumns
+            .filter(
+              (column) =>
+                arranged.resolved.hidden.has(column.key) &&
+                !isRequiredColumn(column),
+            )
+            .map((column) => column.key),
+        ),
+      }}
+      measured={measuredWidths}
+      labelOf={(key) =>
+        allColumns.find((column) => column.key === key)?.header ?? key
+      }
+      canHide={(key) => {
+        const column = allColumns.find((item) => item.key === key);
+        return column ? !isRequiredColumn(column) : true;
+      }}
+      onUpdate={(next) => saveColumns(lineSettingsOf(allColumns, next))}
+      onReset={() => saveColumns(null)}
+    />
+  );
   const hostNode =
     openRow && openPlan?.panel ? (
       <DocDetailsHost
@@ -733,6 +840,7 @@ export function DocLines<Row extends DocLineRow>({
             <span className='mt-2 w-5 shrink-0 text-xs text-muted-foreground tabular-nums'>
               {index + 1}
             </span>
+            {expander(row, index, plan)}
             <div
               data-doc-cell
               data-doc-first
@@ -745,7 +853,6 @@ export function DocLines<Row extends DocLineRow>({
             {/* The way into the panel sits in the first row, beside the number: a bar of its own would be an empty row. A card with
                 no amount has no bottom bar at all (owner 2026-12-05 sweep: a bar holding only the bin is a tall empty strip), so
                 its bin stands here too. */}
-            {expander(row, index, plan)}
             {!hasAmount ? remover(row, index) : null}
           </div>
           {others.length ? (
@@ -818,20 +925,60 @@ export function DocLines<Row extends DocLineRow>({
       style={{ gridTemplateColumns: template }}
     >
       <div role='row' className='contents'>
-        <HeaderCell>{t('doc.lines.index')}</HeaderCell>
+        <HeaderCell>
+          <button
+            type='button'
+            data-doc-columns
+            aria-label={t('doc.lines.columns.open')}
+            title={t('doc.lines.columns.open')}
+            className='flex h-full min-h-8 w-full items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-(--hover) focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11'
+            onClick={() => {
+              const measured: Record<string, number> = {};
+              for (const node of rootRef.current?.querySelectorAll<HTMLElement>(
+                '[data-doc-col]',
+              ) ?? [])
+                if (node.dataset.docCol)
+                  measured[node.dataset.docCol] = node.offsetWidth;
+              setMeasuredWidths(measured);
+              setColumnsOpen(true);
+            }}
+          >
+            <Columns3 className='size-3.5' />
+            <span className='sr-only'>{t('doc.lines.index')}</span>
+          </button>
+        </HeaderCell>
         {columns.map((column) => (
           <HeaderCell
             key={column.key}
+            colKey={column.key}
             className={ALIGN[column.role]}
             title={column.hint}
             column
           >
             {column.header}
+            <ColumnResizer
+              label={`${t('doc.lines.columns.resize')} ${column.header}`}
+              measure={(node) => node.offsetWidth}
+              clamp={(px) => clampLineWidth(column, px)}
+              onLive={(px) =>
+                setDragWidths((held) => ({ ...held, [column.key]: px }))
+              }
+              onEnd={(px) => {
+                setDragWidths({});
+                if (px === undefined) return;
+                saveColumns(
+                  lineSettingsOf(allColumns, {
+                    ...arranged.resolved,
+                    widths: { ...arranged.widths, [column.key]: px },
+                  }),
+                );
+              }}
+            />
           </HeaderCell>
         ))}
         {actionsColumn ? (
           <HeaderCell column>
-            <span className='sr-only'>{t('doc.lines.expand')}</span>
+            <span className='sr-only'>{t('doc.lines.remove')}</span>
           </HeaderCell>
         ) : null}
       </div>
@@ -858,7 +1005,7 @@ export function DocLines<Row extends DocLineRow>({
                   data-invalid={rowErrors?.[row.id] ? true : undefined}
                   aria-selected={plan.panel ? selected : undefined}
                   onClick={(event) => onRowClick(event, row, plan)}
-                  className='contents'
+                  className='group/row contents'
                 >
                   <Cell
                     className='justify-center text-muted-foreground tabular-nums'
@@ -899,9 +1046,14 @@ export function DocLines<Row extends DocLineRow>({
                       column
                     >
                       {column.role === 'name' ? (
-                        <div className='flex min-w-0 flex-col'>
-                          {renderCell(row, column, index, 'table')}
-                          {nameExtras(row, plan)}
+                        <div className='flex min-w-0 items-start gap-0.5'>
+                          <span className='flex w-6 shrink-0 justify-center pointer-coarse:w-11'>
+                            {expander(row, index, plan)}
+                          </span>
+                          <div className='flex min-w-0 flex-1 flex-col'>
+                            {renderCell(row, column, index, 'table')}
+                            {nameExtras(row, plan)}
+                          </div>
                         </div>
                       ) : (
                         renderCell(row, column, index, 'table')
@@ -915,7 +1067,6 @@ export function DocLines<Row extends DocLineRow>({
                       edge={edge(columns.length + 1)}
                       column
                     >
-                      {expander(row, index, plan)}
                       {remover(row, index)}
                     </Cell>
                   ) : null}
@@ -928,6 +1079,7 @@ export function DocLines<Row extends DocLineRow>({
       ))}
       {addRow}
       {hostNode}
+      {columnsDialog}
     </div>
   );
 }
@@ -936,8 +1088,10 @@ function HeaderCell({
   children,
   className,
   column,
+  colKey,
   title,
 }: {
+  readonly colKey?: string;
   readonly children?: ReactNode;
   readonly className?: string;
   readonly column?: boolean;
@@ -946,9 +1100,10 @@ function HeaderCell({
   return (
     <div
       role='columnheader'
+      data-doc-col={colKey}
       title={title}
       className={cn(
-        'flex min-h-8 min-w-0 items-center bg-muted px-3 py-1 text-xs leading-tight whitespace-nowrap font-medium text-muted-foreground first:justify-center first:rounded-tl-xl last:rounded-tr-xl',
+        'relative flex min-h-8 pointer-coarse:min-h-11 min-w-0 items-center bg-muted px-3 py-1 text-xs leading-tight whitespace-nowrap font-medium text-muted-foreground first:justify-center first:rounded-tl-xl last:rounded-tr-xl',
         column && 'border-l border-(--column-line)',
         className?.includes('text-right') && 'justify-end',
         className,
@@ -956,6 +1111,79 @@ function HeaderCell({
     >
       {children}
     </div>
+  );
+}
+
+/**
+ * The edge of a header cell that drags a column's width, by pointer (a 24px strip under a finger, so the 44px header is one
+ * touch target tall) and by Left/Right arrow (Shift: bigger step) once focused, as ERPNext's grid and `DataTable` do. A press
+ * that never moved is not a resize and saves nothing.
+ */
+export function ColumnResizer({
+  label,
+  measure,
+  clamp,
+  onLive,
+  onEnd,
+}: {
+  readonly label: string;
+  readonly measure: (header: HTMLElement) => number;
+  readonly clamp: (px: number) => number;
+  readonly onLive: (px: number) => void;
+  readonly onEnd: (px: number | undefined) => void;
+}): ReactElement {
+  const [now, setNow] = useState<number | undefined>(undefined);
+  const start = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const header = event.currentTarget.parentElement;
+    if (!header) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const from = event.clientX;
+    const width = measure(header);
+    let latest = width;
+    let dragged = false;
+    const move = (moved: PointerEvent) => {
+      dragged = true;
+      latest = clamp(width + moved.clientX - from);
+      onLive(latest);
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      onEnd(dragged ? latest : undefined);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+  };
+  const key = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const header = event.currentTarget.parentElement;
+    if (!header || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight'))
+      return;
+    event.preventDefault();
+    event.stopPropagation();
+    const step = event.shiftKey ? RESIZE_BIG_STEP_PX : RESIZE_STEP_PX;
+    const next = clamp(
+      measure(header) + (event.key === 'ArrowRight' ? step : -step),
+    );
+    setNow(next);
+    onEnd(next);
+  };
+  return (
+    <div
+      role='separator'
+      aria-orientation='vertical'
+      aria-label={label}
+      aria-valuenow={now}
+      tabIndex={0}
+      data-doc-resize
+      title={label}
+      className='absolute inset-y-0 -right-1.5 z-10 w-3 cursor-col-resize touch-none rounded-full outline-none after:absolute after:inset-y-1 after:left-1/2 after:w-0.5 after:-translate-x-1/2 after:rounded-full hover:after:bg-primary/40 focus-visible:after:bg-primary pointer-coarse:-right-3 pointer-coarse:w-6 in-[[role=columnheader]:last-child]:right-0'
+      onPointerDown={start}
+      onKeyDown={key}
+      onClick={(event) => event.stopPropagation()}
+    />
   );
 }
 
@@ -1003,6 +1231,7 @@ function Cell({
 
 /** A square ghost button of a row: 28px, 44px under a finger, named, with its shortcut after the name. */
 function IconAction({
+  className,
   label,
   suffix,
   shortcut,
@@ -1010,6 +1239,7 @@ function IconAction({
   onClick,
   children,
 }: {
+  readonly className?: string;
   readonly label: string;
   readonly suffix: string;
   readonly shortcut: string;
@@ -1027,7 +1257,10 @@ function IconAction({
             size='icon-sm'
             aria-label={`${label} ${suffix}`}
             aria-expanded={expanded}
-            className='size-7 shrink-0 text-muted-foreground pointer-coarse:size-11'
+            className={cn(
+              'size-7 shrink-0 text-muted-foreground pointer-coarse:size-11',
+              className,
+            )}
             onClick={onClick}
           />
         }

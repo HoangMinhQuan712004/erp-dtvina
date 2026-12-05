@@ -486,12 +486,13 @@ export function InvoiceForm({
       },
       {
         key: 'qty',
+        required: true,
         header: t('accountingInvoice.doc.columns.qty'),
         // `rate`, not `quantity`: a card gives the quantity 5.5rem, too little for the number and its unit side by side.
         role: 'rate',
-        // The quantity and its unit share the cell: the column is as wide as its widest unit ("[smoke] Cái") needs, never a cut
-        // "[sm…" (owner 2026-12-05), and no narrower than a number of five digits and a short unit; the rest goes to the item.
-        width: 'minmax(9rem,max-content)',
+        // The quantity and its unit share the cell. The column is capped (owner 2026-12-05, third review): a long unit wraps inside
+        // its own box and never takes room from the item's name or crosses a column line.
+        width: 'minmax(9rem,11rem)',
       },
       {
         key: 'rate',
@@ -831,7 +832,11 @@ export function InvoiceForm({
         renderCell={(row, column, index) => {
           const last = index === itemRows.length - 1;
           if (column.key === 'item')
-            return kit.cell('items', row, 'itemCode', index);
+            // A line whose item is chosen shows its name as text (click to change it); only a new line shows the framed picker
+            // (owner 2026-12-05, third review; record-layout.md rule 23).
+            return kit.cell('items', row, 'itemCode', index, {
+              bare: layoutFor(740) === 'table' && Boolean(row.values.itemCode),
+            });
           if (column.key === 'qty')
             return (
               <span className='flex w-full min-w-0 items-center gap-1.5'>
@@ -844,11 +849,11 @@ export function InvoiceForm({
                 >
                   {kit.cell('items', row, 'qty', index)}
                 </span>
-                {/* The unit box is as wide as its text (the column measures it), at most 12rem, then the tooltip; a card has room for two lines. */}
-                <span className='w-max max-w-[12rem] min-w-[4.25rem] shrink-0'>
+                {/* The unit box takes what the number box leaves and wraps a long unit onto a second line, tooltip for the rest. */}
+                <span className='min-w-0 flex-1'>
                   {kit.cell('items', row, 'uom', index, {
                     bare: layoutFor(740) === 'table',
-                    clamp: layoutFor(740) === 'table' ? 1 : 2,
+                    clamp: 2,
                   })}
                 </span>
               </span>
