@@ -25,6 +25,7 @@ export const messages: DocMessages = {
   lines: {
     hiddenColumns: '已隐藏的列',
     columns: {
+      description: '拖动以调整列的顺序，选择显示哪些列及其宽度。',
       open: '列设置',
       resize: '拖动以调整列宽',
     },

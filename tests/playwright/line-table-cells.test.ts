@@ -70,7 +70,7 @@ test('no control crosses the line of its cell, and the name column keeps its min
   expect(result.spill).toEqual([]);
   // A card has no header: the name column's minimum is the table's.
   if (result.nameWidth > 0)
-    expect(result.nameWidth).toBeGreaterThanOrEqual(9 * result.rem - 1);
+    expect(result.nameWidth).toBeGreaterThanOrEqual(13 * result.rem - 1);
 });
 
 test('the arrow to a line is in the name cell and the last column holds the bin only', async ({
@@ -131,4 +131,41 @@ test('a dragged column edge is kept, and "reset" puts the default back', async (
   await page.waitForSelector('[data-slot=doc-lines]');
   const back = (await page.locator('[data-doc-col=rate]').boundingBox())!.width;
   expect(Math.abs(back - before)).toBeLessThan(3);
+});
+
+test("a usual unit stays on one line, and the column-settings button is at the head's right corner", async ({
+  page,
+}) => {
+  await open(page);
+  test.skip(
+    (await page.locator('[data-slot=doc-lines][data-layout=table]').count()) ===
+      0,
+    'A card has no head.',
+  );
+  const probe = await page.evaluate(() => {
+    const table = document.querySelector<HTMLElement>(
+      '[data-slot=doc-lines][data-layout=table]',
+    )!;
+    const row = table.querySelector<HTMLElement>('[data-doc-row]')!;
+    // The quantity cell: the number and the unit side by side, one line high when the unit is a usual one (16 characters).
+    const qty = row
+      .querySelector<HTMLElement>('input[inputmode], input')
+      ?.closest<HTMLElement>('[data-doc-cell]');
+    const unit = qty?.textContent?.trim() ?? '';
+    const box = table.getBoundingClientRect();
+    const gear = table
+      .querySelector<HTMLElement>('[data-doc-columns]')
+      ?.getBoundingClientRect();
+    return {
+      unitLength: unit.length,
+      qtyHeight: qty?.getBoundingClientRect().height ?? 0,
+      gearRight: gear ? box.right - gear.right : null,
+      gearLeft: gear ? gear.left - box.left : null,
+    };
+  });
+  // Row height: 32px with a mouse (1280 and up is never touch); a wrapped unit makes it taller.
+  if (WIDTH >= 1280 && probe.unitLength <= 16)
+    expect(probe.qtyHeight).toBeLessThanOrEqual(36);
+  expect(probe.gearRight).not.toBeNull();
+  expect(probe.gearRight!).toBeLessThan(probe.gearLeft!);
 });

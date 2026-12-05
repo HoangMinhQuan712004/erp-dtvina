@@ -25,6 +25,7 @@ export const messages: DocMessages = {
   lines: {
     hiddenColumns: 'Cột bị ẩn',
     columns: {
+      description: 'Kéo để đổi thứ tự, chọn cột hiện và độ rộng cột.',
       open: 'Cấu hình cột',
       resize: 'Kéo để đổi độ rộng cột',
     },

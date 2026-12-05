@@ -1831,29 +1831,7 @@ export function LinesEditor({
               gridTemplateColumns: gridColumns(hasActions ? actionsWidth : '0px'),
             }}
           >
-            {editable ? (
-              <button
-                type='button'
-                data-line-columns
-                aria-label={t('doc.lines.columns.open')}
-                title={t('doc.lines.columns.open')}
-                className='flex min-h-8 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-(--hover) focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11'
-                onClick={() => {
-                  const sizes: Record<string, number> = {};
-                  for (const node of rootRef.current?.querySelectorAll<HTMLElement>(
-                    '[data-line-col]',
-                  ) ?? [])
-                    if (node.dataset.lineCol)
-                      sizes[node.dataset.lineCol] = node.offsetWidth;
-                  setMeasured(sizes);
-                  setColumnsOpen(true);
-                }}
-              >
-                <Settings2 aria-hidden className='size-3.5' />
-              </button>
-            ) : (
-              <span className='text-center'>#</span>
-            )}
+            <span className='text-center'>#</span>
             {tableCells.map((cell) => (
               <span
                 key={cell.fields.join()}
@@ -1895,7 +1873,33 @@ export function LinesEditor({
                 ) : null}
               </span>
             ))}
-            <span />
+            {/* The column settings stand at the head's right corner, as in a list (DataTable): same icon, size and style. */}
+            <span className='flex items-center justify-center'>
+              {editable ? (
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='icon-sm'
+                  data-line-columns
+                  data-slot='doc-lines-settings'
+                  aria-label={t('doc.lines.columns.open')}
+                  title={t('doc.lines.columns.open')}
+                  className='shrink-0 pointer-coarse:size-11'
+                  onClick={() => {
+                    const sizes: Record<string, number> = {};
+                    for (const node of rootRef.current?.querySelectorAll<HTMLElement>(
+                      '[data-line-col]',
+                    ) ?? [])
+                      if (node.dataset.lineCol)
+                        sizes[node.dataset.lineCol] = node.offsetWidth;
+                    setMeasured(sizes);
+                    setColumnsOpen(true);
+                  }}
+                >
+                  <Settings2 aria-hidden />
+                </Button>
+              ) : null}
+            </span>
           </div>
         ) : null}
         {wide && editable ? (
@@ -1903,6 +1907,7 @@ export function LinesEditor({
             open={columnsOpen}
             onOpenChange={setColumnsOpen}
             pinnable={false}
+            description={t('doc.lines.columns.description')}
             resolved={{ ...arranged.resolved, widths: arranged.widths }}
             measured={measured}
             labelOf={(key) =>

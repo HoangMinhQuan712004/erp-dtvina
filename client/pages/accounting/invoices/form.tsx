@@ -482,7 +482,8 @@ export function InvoiceForm({
         key: 'item',
         header: t('accountingInvoice.doc.columns.item'),
         role: 'name',
-        width: 'minmax(9rem,1fr)',
+        // The item's name keeps room to read: never under 13rem (owner 2026-12-06).
+        width: 'minmax(13rem,1fr)',
       },
       {
         key: 'qty',
@@ -490,9 +491,10 @@ export function InvoiceForm({
         header: t('accountingInvoice.doc.columns.qty'),
         // `rate`, not `quantity`: a card gives the quantity 5.5rem, too little for the number and its unit side by side.
         role: 'rate',
-        // The quantity and its unit share the cell. The column is capped (owner 2026-12-05, third review): a long unit wraps inside
-        // its own box and never takes room from the item's name or crosses a column line.
-        width: 'minmax(9rem,12rem)',
+        // The quantity and its unit share the cell. The column is as wide as its unit needs (a usual unit, "[smoke] Cái", on one
+        // line: owner 2026-12-06) and the cap is the unit box's own `max-w-[8.5rem]`, so the column tops out near 14rem; a longer
+        // unit wraps inside that box and never takes room from the item's name or crosses a column line.
+        width: 'minmax(9rem,max-content)',
       },
       {
         key: 'rate',
@@ -849,8 +851,14 @@ export function InvoiceForm({
                 >
                   {kit.cell('items', row, 'qty', index)}
                 </span>
-                {/* The unit box takes what the number box leaves and wraps a long unit onto a second line, tooltip for the rest. */}
-                <span className='min-w-0 flex-1'>
+                {/* The unit box is as wide as its text up to 8.5rem (the column measures it), then wraps on a second line with the tooltip. */}
+                <span
+                  className={
+                    layoutFor(740) === 'table'
+                      ? 'w-max max-w-[8.5rem] min-w-[3rem] shrink-0'
+                      : 'min-w-0 flex-1'
+                  }
+                >
                   {kit.cell('items', row, 'uom', index, {
                     bare: layoutFor(740) === 'table',
                     clamp: 2,

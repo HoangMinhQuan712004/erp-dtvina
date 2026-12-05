@@ -157,6 +157,7 @@ export function ColumnSettingsDialog({
   labelOf,
   canHide,
   pinnable = true,
+  description,
   onUpdate,
   onReset,
 }: {
@@ -172,6 +173,8 @@ export function ColumnSettingsDialog({
   readonly canHide: (id: string) => boolean;
   /** Whether a column can be pinned while scrolling; a line table has no pinned columns. */
   readonly pinnable?: boolean;
+  /** The footer's line, when the default one (which mentions pinning) does not fit the table. */
+  readonly description?: string;
   readonly onUpdate: (next: ResolvedColumns) => void;
   readonly onReset: () => void;
 }): ReactElement {
@@ -254,10 +257,13 @@ export function ColumnSettingsDialog({
       }
       footer={
         <OverlayFooter
-          cleanText={t('dataTable.columns.description', {
-            defaultValue:
-              'Drag to reorder, choose which columns show, their width and which stay pinned while scrolling.',
-          })}
+          cleanText={
+            description ??
+            t('dataTable.columns.description', {
+              defaultValue:
+                'Drag to reorder, choose which columns show, their width and which stay pinned while scrolling.',
+            })
+          }
           errorCount={invalid ? 1 : 0}
           extra={
             <Button

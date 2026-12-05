@@ -723,11 +723,38 @@ export function DocLines<Row extends DocLineRow>({
       : rows.findIndex((row) => row.id === open);
   const openRow = openIndex >= 0 ? rows[openIndex] : undefined;
   const openPlan = openRow ? planOf(openRow, openIndex) : null;
+  // The column-settings button stands at the head's right corner, in the same icon, size and style as a list's (`DataTable`):
+  // in the actions column's head when the table has one, else over the last column's head, which keeps room for it.
+  const columnsButton = (
+    <Button
+      type='button'
+      variant='ghost'
+      size='icon-sm'
+      data-doc-columns
+      data-slot='doc-lines-settings'
+      aria-label={t('doc.lines.columns.open')}
+      title={t('doc.lines.columns.open')}
+      className='shrink-0 pointer-coarse:size-11'
+      onClick={() => {
+        const measured: Record<string, number> = {};
+        for (const node of rootRef.current?.querySelectorAll<HTMLElement>(
+          '[data-doc-col]',
+        ) ?? [])
+          if (node.dataset.docCol)
+            measured[node.dataset.docCol] = node.offsetWidth;
+        setMeasuredWidths(measured);
+        setColumnsOpen(true);
+      }}
+    >
+      <Settings2 />
+    </Button>
+  );
   const columnsDialog = (
     <ColumnSettingsDialog
       open={columnsOpen}
       onOpenChange={setColumnsOpen}
       pinnable={false}
+      description={t('doc.lines.columns.description')}
       resolved={{
         ...arranged.resolved,
         widths: arranged.widths,
@@ -929,37 +956,26 @@ export function DocLines<Row extends DocLineRow>({
       style={{ gridTemplateColumns: template }}
     >
       <div role='row' className='contents'>
-        <HeaderCell>
-          <button
-            type='button'
-            data-doc-columns
-            aria-label={t('doc.lines.columns.open')}
-            title={t('doc.lines.columns.open')}
-            className='flex h-full min-h-8 w-full items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-(--hover) focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11'
-            onClick={() => {
-              const measured: Record<string, number> = {};
-              for (const node of rootRef.current?.querySelectorAll<HTMLElement>(
-                '[data-doc-col]',
-              ) ?? [])
-                if (node.dataset.docCol)
-                  measured[node.dataset.docCol] = node.offsetWidth;
-              setMeasuredWidths(measured);
-              setColumnsOpen(true);
-            }}
-          >
-            <Settings2 className='size-3.5' />
-            <span className='sr-only'>{t('doc.lines.index')}</span>
-          </button>
-        </HeaderCell>
+        <HeaderCell>{t('doc.lines.index')}</HeaderCell>
         {columns.map((column) => (
           <HeaderCell
             key={column.key}
             colKey={column.key}
-            className={ALIGN[column.role]}
+            className={cn(
+              ALIGN[column.role],
+              !actionsColumn &&
+                column.key === columns[columns.length - 1]?.key &&
+                'pr-9',
+            )}
             title={column.hint}
             column
           >
             {column.header}
+            {!actionsColumn && column.key === columns[columns.length - 1]?.key ? (
+              <span className='absolute top-1/2 right-0.5 z-20 -translate-y-1/2'>
+                {columnsButton}
+              </span>
+            ) : null}
             <ColumnResizer
               label={`${t('doc.lines.columns.resize')} ${column.header}`}
               measure={(node) => node.offsetWidth}
@@ -981,8 +997,8 @@ export function DocLines<Row extends DocLineRow>({
           </HeaderCell>
         ))}
         {actionsColumn ? (
-          <HeaderCell column>
-            <span className='sr-only'>{t('doc.lines.remove')}</span>
+          <HeaderCell column className='justify-center px-0'>
+            {columnsButton}
           </HeaderCell>
         ) : null}
       </div>
