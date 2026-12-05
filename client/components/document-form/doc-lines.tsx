@@ -8,6 +8,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type KeyboardEvent,
   type MouseEvent,
   type ReactElement,
@@ -28,6 +29,7 @@ import {
   TooltipTrigger,
 } from '#components/ui/tooltip';
 
+import type { OpenRowControl } from './open-row-control.js';
 import {
   DocDetailsHost,
   DocSubline,
@@ -175,6 +177,8 @@ export interface DocLinesProps<Row extends DocLineRow> {
   /** The row whose panel is open (and which is framed); controlled, so the error strip can open the row of an error. */
   readonly openRowId?: string | null;
   readonly onOpenRowChange?: (id: string | null) => void;
+  /** The same, held outside the host so choosing a line does not draw the host (`useOpenRowControl`); wins over `openRowId`. */
+  readonly openControl?: OpenRowControl;
   /** Fixes the layout (tests); otherwise it follows the table's own width. */
   readonly layout?: 'table' | 'card';
   /** What a row is called in the buttons' names ("Mặt hàng 2"). */
@@ -203,6 +207,9 @@ export interface DocLinesProps<Row extends DocLineRow> {
    */
   readonly rowDep?: (row: Row, index: number) => unknown;
 }
+
+const noSubscribe = (): (() => void) => () => undefined;
+const noneOpen = (): null => null;
 
 const textOf = (value: ReactNode): string =>
   typeof value === 'string' ? value : '';
@@ -254,6 +261,7 @@ export function DocLines<Row extends DocLineRow>({
   rowErrors,
   openRowId,
   onOpenRowChange,
+  openControl,
   layout,
   rowLabel,
   rowTitle,
@@ -269,6 +277,7 @@ export function DocLines<Row extends DocLineRow>({
     onRemove,
     onOpenRowChange,
     onDiscardRow,
+    openControl,
   });
   useLayoutEffect(() => {
     latestRef.current = {
@@ -276,6 +285,7 @@ export function DocLines<Row extends DocLineRow>({
       onRemove,
       onOpenRowChange,
       onDiscardRow,
+      openControl,
     };
   });
   const slot = useDocDetailSlot();
@@ -293,9 +303,19 @@ export function DocLines<Row extends DocLineRow>({
   );
   const [focusFirst, setFocusFirst] = useState(false);
   const [ownOpen, setOwnOpen] = useState<string | null>(null);
-  const open = openRowId !== undefined ? openRowId : ownOpen;
+  const heard = useSyncExternalStore(
+    openControl?.subscribe ?? noSubscribe,
+    openControl?.get ?? noneOpen,
+    noneOpen,
+  );
+  const open = openControl
+    ? heard
+    : openRowId !== undefined
+      ? openRowId
+      : ownOpen;
   const setOpen = useCallback((id: string | null) => {
-    setOwnOpen(id);
+    if (latestRef.current.openControl) latestRef.current.openControl.set(id);
+    else setOwnOpen(id);
     latestRef.current.onOpenRowChange?.(id);
   }, []);
   // A Tab off the last cell adds a row; once it exists the cursor goes to its first cell.
@@ -362,8 +382,31 @@ export function DocLines<Row extends DocLineRow>({
   /** How one row's details show. */
   const planOf = (row: Row, index: number): DocDetailsPlan =>
     planDetails(renderDetails?.(row, index));
-  const panelRows = (): number[] =>
-    rows.flatMap((row, index) => (planOf(row, index).panel ? [index] : []));
+  // Whether a line has a panel, worked out once for as long as the line's signature (`cellDeps`) stays the same: moving the panel
+  // asked every one of the 20 lines for all its details at each step (43 plans for one click on "next", 22 to open).
+  const [panelFlags] = useState(
+    () => new Map<string, { sig: readonly unknown[]; panel: boolean }>(),
+  );
+  const hasPanel = (row: Row, index: number): boolean => {
+    const sig = signature(row, index);
+    if (!sig) return planOf(row, index).panel;
+    const held = panelFlags.get(row.id);
+    if (
+      held &&
+      held.sig.length === sig.length &&
+      held.sig.every((item, at) => Object.is(item, sig[at]))
+    )
+      return held.panel;
+    const panel = planOf(row, index).panel;
+    panelFlags.set(row.id, { sig, panel });
+    return panel;
+  };
+  /** The nearest line before or after `from` that has a panel, looking no further than it must (`-1` when there is none). */
+  const panelNear = (from: number, step: -1 | 1): number => {
+    for (let at = from + step; at >= 0 && at < rows.length; at += step)
+      if (hasPanel(rows[at], at)) return at;
+    return -1;
+  };
   const focusSelect = (id: string): void => {
     const escaped =
       typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(id) : id;
@@ -375,9 +418,8 @@ export function DocLines<Row extends DocLineRow>({
   };
   /** The panel moves to the next row that has one; the framed row follows. */
   const moveTo = (from: number, step: -1 | 1): void => {
-    const list = panelRows();
-    const next = list[list.indexOf(from) + step];
-    if (next === undefined) return;
+    const next = panelNear(from, step);
+    if (next < 0) return;
     const id = rows[next].id;
     if (open !== null) setOpen(id);
     focusSelect(id);
@@ -609,8 +651,6 @@ export function DocLines<Row extends DocLineRow>({
       : rows.findIndex((row) => row.id === open);
   const openRow = openIndex >= 0 ? rows[openIndex] : undefined;
   const openPlan = openRow ? planOf(openRow, openIndex) : null;
-  const panelList = openRow ? panelRows() : [];
-  const at = panelList.indexOf(openIndex);
   const hostNode =
     openRow && openPlan?.panel ? (
       <DocDetailsHost
@@ -621,8 +661,8 @@ export function DocLines<Row extends DocLineRow>({
         })}
         regionLabel={`${t('doc.details.region')} ${openIndex + 1}`}
         title={rowTitle?.(openRow, openIndex) || rowName(openRow, openIndex)}
-        hasPrev={at > 0}
-        hasNext={at >= 0 && at < panelList.length - 1}
+        hasPrev={panelNear(openIndex, -1) >= 0}
+        hasNext={panelNear(openIndex, 1) >= 0}
         onMove={(step) => moveTo(openIndex, step)}
         onClose={() => setOpen(null)}
         onDiscard={

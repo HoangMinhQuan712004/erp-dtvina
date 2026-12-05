@@ -27,6 +27,7 @@ export {
   type DocLineRow,
   type DocLinesProps,
 } from './doc-lines.js';
+export { useOpenRowControl, type OpenRowControl } from './open-row-control.js';
 export { DocTotals, type DocTotalLine } from './doc-totals.js';
 export {
   DocCancelledNote,

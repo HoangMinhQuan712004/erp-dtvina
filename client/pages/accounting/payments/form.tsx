@@ -29,6 +29,7 @@ import {
   type DocError,
   type DocMetaItem,
   type DocTotalLine,
+  useOpenRowControl,
 } from '#components/document-form';
 import { DatePicker } from '#components/date-picker';
 import type {
@@ -164,7 +165,8 @@ export function PaymentFields({
   const party = Boolean(values.partyType && values.party);
   const [taking, setTaking] = useState(false);
   const [writeOffNote, setWriteOffNote] = useState(false);
-  const [openRow, setOpenRow] = useState<string | null>(null);
+  // Held outside the form: choosing a line or moving the panel does not draw the form (doc-lines.tsx, `OpenRowControl`).
+  const openRow = useOpenRowControl();
   // "Cho sửa ngày hạch toán": the date starts as today and is locked until the padlock is opened; a saved draft on another day
   // starts open.
   const [unlocked, setUnlocked] = useState(
@@ -955,8 +957,7 @@ export function PaymentFields({
             problems={subset(problems, 'lines.references.')}
             language={language}
             idPrefix={idPrefix}
-            openRowId={openRow}
-            onOpenRowChange={setOpenRow}
+            openControl={openRow}
           />
         </div>
       ) : null}
@@ -1072,7 +1073,7 @@ export function PaymentFields({
         field: row?.key ?? path,
         label: `${wherever ? `${wherever}, ` : ''}${name ? t(name.title) : line[3]}: ${message}`,
         reveal: () => {
-          if (row && line[3] === 'paymentTerm') setOpenRow(row.key);
+          if (row && line[3] === 'paymentTerm') openRow.set(row.key);
         },
       };
     }

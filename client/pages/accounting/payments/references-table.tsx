@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { useMemo, useState, type ReactElement } from 'react';
+import { useMemo, type ReactElement } from 'react';
 
 import { DocControl } from './doc-control.js';
 import { overAllocated } from './allocation.js';
@@ -7,6 +7,8 @@ import { readValue } from './read-value.js';
 import {
   DocField,
   DocLines,
+  useOpenRowControl,
+  type OpenRowControl,
   type DocDetail,
   type DocLineColumn,
 } from '#components/document-form';
@@ -42,8 +44,8 @@ export interface ReferencesTableProps {
   readonly problems: Readonly<Record<string, string>>;
   readonly language: string;
   readonly idPrefix: string;
-  readonly openRowId?: string | null;
-  readonly onOpenRowChange?: (id: string | null) => void;
+  /** Which line's panel is open, held by the page so an error can show a line; without it the table keeps its own. */
+  readonly openControl?: OpenRowControl;
 }
 
 export function ReferencesTable({
@@ -57,8 +59,7 @@ export function ReferencesTable({
   problems,
   language,
   idPrefix,
-  openRowId,
-  onOpenRowChange,
+  openControl,
 }: ReferencesTableProps): ReactElement {
   const { t } = useTranslation();
   const editing = Boolean(onChange);
@@ -72,8 +73,7 @@ export function ReferencesTable({
     const match = /^(\d{4})-(\d{2})-(\d{2})/u.exec(value ?? '');
     return match ? `${match[3]}/${match[2]}/${match[1]}` : '';
   };
-  const [ownOpen, setOwnOpen] = useState<string | null>(null);
-  const open = openRowId !== undefined ? openRowId : ownOpen;
+  const ownControl = useOpenRowControl();
 
   const columns = useMemo<readonly DocLineColumn[]>(
     () => [
@@ -299,11 +299,7 @@ export function ReferencesTable({
           : undefined
       }
       rowErrors={rowErrors}
-      openRowId={open}
-      onOpenRowChange={(id) => {
-        setOwnOpen(id);
-        onOpenRowChange?.(id);
-      }}
+      openControl={openControl ?? ownControl}
       rowLabel={(row) => numbers[row.values.referenceName ?? ''] || row.key}
     />
   );

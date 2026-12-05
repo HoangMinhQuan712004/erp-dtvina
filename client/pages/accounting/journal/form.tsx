@@ -40,6 +40,7 @@ import {
   type DocError,
   type DocLineColumn,
   type DocMetaItem,
+  useOpenRowControl,
 } from '#components/document-form';
 import type {
   CatalogRefs,
@@ -181,7 +182,8 @@ export function JournalFields({
     otherOpen || !(MAIN_KINDS as readonly string[]).includes(kind)
       ? 'other'
       : kind;
-  const [openRow, setOpenRow] = useState<string | null>(null);
+  // Held outside the form: choosing a line or moving the panel does not draw the form (doc-lines.tsx, `OpenRowControl`).
+  const openRow = useOpenRowControl();
   // The newest draft, for the one answer that arrives after the render that asked (the account the person picked).
   const latestRef = useRef(draft);
   useEffect(() => {
@@ -1365,8 +1367,7 @@ export function JournalFields({
               : undefined
           }
           rowErrors={rowErrors}
-          openRowId={openRow}
-          onOpenRowChange={setOpenRow}
+          openControl={openRow}
           rowLabel={(row, index) =>
             accountName(row) ||
             t('accountingJournal.rowLabel', { number: index + 1 })
@@ -1419,7 +1420,7 @@ export function JournalFields({
               'creditInAccountCurrency',
             ].includes(line[2])
           )
-            setOpenRow(row.key);
+            openRow.set(row.key);
         },
       };
     }

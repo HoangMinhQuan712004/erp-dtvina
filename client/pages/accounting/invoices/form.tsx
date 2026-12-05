@@ -34,6 +34,7 @@ import {
   LockedDate,
   type DocError,
   type DocLineColumn,
+  useOpenRowControl,
 } from '#components/document-form';
 import { Alert, AlertTitle } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
@@ -342,7 +343,8 @@ export function InvoiceForm({
   });
   const { attach: attachColumn, layoutFor } = useColumnWidth();
   const rules = checkConfigOf(kind).lineRules ?? {};
-  const [open, setOpen] = useState<string | null>(null);
+  // Held outside the form: choosing a line or moving the panel does not draw the form (doc-lines.tsx, `OpenRowControl`).
+  const openRow = useOpenRowControl();
   const [advanceBusy, setAdvanceBusy] = useState(false);
   const [advanceNote, setAdvanceNote] = useState<string>();
   const purchase = kind.key === 'purchase';
@@ -379,7 +381,7 @@ export function InvoiceForm({
             row: Number(index) + 1,
           })}: ${field ? t(field.title).toLocaleLowerCase(language) : name}, ${text}`,
           reveal: () => {
-            if (table === 'items' && row) setOpen(row.key);
+            if (table === 'items' && row) openRow.set(row.key);
           },
         });
         continue;
@@ -391,7 +393,7 @@ export function InvoiceForm({
       });
     }
     return list;
-  }, [problems, draft.lines, description.lines, kit, t, language]);
+  }, [problems, draft.lines, description.lines, kit, t, language, openRow]);
 
   const rowErrors = useMemo(() => {
     const result: Record<string, string> = {};
@@ -807,8 +809,7 @@ export function InvoiceForm({
         rows={itemRows.map((row) => ({ ...row, id: row.key }))}
         columns={itemColumns}
         addLabel={t('accountingInvoice.doc.items.add')}
-        openRowId={open}
-        onOpenRowChange={setOpen}
+        openControl={openRow}
         rowLabel={(_row, index) =>
           t('accountingInvoice.doc.items.row', { row: index + 1 })
         }

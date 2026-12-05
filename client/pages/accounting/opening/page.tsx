@@ -34,6 +34,7 @@ import {
   DocField,
   DocLines,
   DocSection,
+  useOpenRowControl,
   EDIT_CARD_BELOW_PX,
   numberInputProps,
   DocDetailSlotContext,
@@ -173,7 +174,8 @@ export function OpeningInvoicesPage(): ReactElement {
   // Set by the first press of "Tạo" with a row that lacks something; from then on the red bar and the red cells follow the rows.
   const [attempted, setAttempted] = useState(false);
   const [detailSlot, setDetailSlot] = useState<HTMLElement | null>(null);
-  const [openRow, setOpenRow] = useState<string | null>(null);
+  // Held outside the page: choosing a line or moving the panel does not draw the page (doc-lines.tsx, `OpenRowControl`).
+  const openRow = useOpenRowControl();
   const [column, setColumn] = useState<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
   const sentRef = useRef<readonly LineDraft[]>([]);
@@ -995,8 +997,7 @@ export function OpeningInvoicesPage(): ReactElement {
               : (row) => changeRows(rows.filter((item) => item.key !== row.id))
           }
           rowErrors={rowErrors}
-          openRowId={openRow}
-          onOpenRowChange={setOpenRow}
+          openControl={openRow}
           rowLabel={(_row, index) =>
             t('accountingOpening.rowLabel', { number: index + 1 })
           }
