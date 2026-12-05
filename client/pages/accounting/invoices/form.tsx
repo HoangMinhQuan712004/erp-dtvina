@@ -489,8 +489,9 @@ export function InvoiceForm({
         header: t('accountingInvoice.doc.columns.qty'),
         // `rate`, not `quantity`: a card gives the quantity 5.5rem, too little for the number and its unit side by side.
         role: 'rate',
-        // The quantity and its unit share the cell: a unit box of 4.25rem and a number of five digits; the rest goes to the item.
-        width: '9rem',
+        // The quantity and its unit share the cell: the column is as wide as its widest unit ("[smoke] Cái") needs, never a cut
+        // "[sm…" (owner 2026-12-05), and no narrower than a number of five digits and a short unit; the rest goes to the item.
+        width: 'minmax(9rem,max-content)',
       },
       {
         key: 'rate',
@@ -834,18 +835,20 @@ export function InvoiceForm({
           if (column.key === 'qty')
             return (
               <span className='flex w-full min-w-0 items-center gap-1.5'>
-                <span className='min-w-0 flex-1'>
-                  {kit.cell('items', row, 'qty', index)}
-                </span>
-                {/* A card has room for a whole unit ("Thùng", "Hộp"); a table cell keeps the box small for the item's name. */}
+                {/* A table's number box is a fixed size so the column's width is the unit's; a card's takes what is left. */}
                 <span
                   className={cn(
-                    'shrink-0',
-                    layoutFor(740) === 'table' ? 'w-[4.25rem]' : 'w-[6.5rem]',
+                    'min-w-0',
+                    layoutFor(740) === 'table' ? 'w-20 shrink-0' : 'flex-1',
                   )}
                 >
+                  {kit.cell('items', row, 'qty', index)}
+                </span>
+                {/* The unit box is as wide as its text (the column measures it), at most 12rem, then the tooltip; a card has room for two lines. */}
+                <span className='w-max max-w-[12rem] min-w-[4.25rem] shrink-0'>
                   {kit.cell('items', row, 'uom', index, {
                     bare: layoutFor(740) === 'table',
+                    clamp: layoutFor(740) === 'table' ? 1 : 2,
                   })}
                 </span>
               </span>
@@ -1096,11 +1099,12 @@ export function InvoiceForm({
                 row.values.chargeType === 'actual';
               if (editable) return kit.cell('taxes', row, 'taxAmount', index);
               return (
-                <span className='tabular-nums'>
-                  {row.values[column.key]
-                    ? money(amountOf(row.values[column.key]))
-                    : ''}
-                </span>
+                // A figure not worked out yet has no cell at all: a card would show its label over nothing.
+                row.values[column.key] ? (
+                  <span className='tabular-nums'>
+                    {money(amountOf(row.values[column.key]))}
+                  </span>
+                ) : null
               );
             }
             return kit.cell('taxes', row, column.key, index, {

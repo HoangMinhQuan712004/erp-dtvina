@@ -181,6 +181,8 @@ export interface FieldKit {
       readonly readOnly?: boolean;
       /** The cell's name when it is not the field's title: the column's heading. */
       readonly label?: string;
+      /** How many lines a chosen record may take in the closed box (a unit in a card: two, a table: one, its column fits it). */
+      readonly clamp?: 1 | 2 | 3;
     },
   ) => ReactNode;
   /** A line cell inside a labelled `DocField`, for the strip under a row. */
@@ -471,8 +473,14 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
       return (
         <Textarea
           id={id}
-          rows={2}
-          className={cn('min-h-14', invalid && DOC_INVALID_CLASS)}
+          rows={options2.compact ? 1 : 2}
+          // A cell of a line table is one line high like the inputs beside it (it grows with what is typed); a form field is two.
+          className={cn(
+            options2.compact
+              ? 'min-h-8 py-1 pointer-coarse:min-h-11 pointer-coarse:py-2.5'
+              : 'min-h-14',
+            invalid && DOC_INVALID_CLASS,
+          )}
           maxLength={field.maxLength}
           readOnly={readOnly}
           aria-invalid={invalid || undefined}
@@ -652,7 +660,7 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
         bare: extra.bare ?? false,
         // An item's name gets three lines (a long name such as "Laptop Dell Inspiron 15 3520" is read whole, else by the tooltip); a
         // unit is one short word, in a box with little padding at every width (a card too).
-        clamp: name === 'uom' ? 1 : name === 'itemCode' ? 3 : 2,
+        clamp: extra.clamp ?? (name === 'uom' ? 1 : name === 'itemCode' ? 3 : 2),
         narrow: name === 'uom',
         label,
         last: extra.last,

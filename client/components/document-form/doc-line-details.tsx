@@ -44,7 +44,8 @@ import { Sheet, SheetContent, SheetTitle } from '#components/ui/sheet';
  * - `edit`: an input on a draft; `afterSubmit`: an input on an approved document (`allow_on_submit`); `info`: text;
  *   `error`: the text of a background job's failure (one short red line under the name, "Xem đầy đủ" opens it whole).
  * - nothing, or only empty text: no button, no click target;
- * - text only, 1 to 3 with a value: a sub-line under the line's name cell, always shown;
+ * - text only, 1 to 3 with a value: a sub-line under the line's name cell, always shown (a table being edited has none:
+ *   the texts are the panel's "Thông tin");
  * - at least one input, or 4 or more texts: the detail panel (right column from 64rem of pane, a sheet below).
  */
 export type DocDetailKind = 'edit' | 'afterSubmit' | 'info' | 'error';
@@ -92,9 +93,14 @@ const filled = (value: ReactNode): boolean =>
   value !== '' &&
   !(Array.isArray(value) && value.length === 0);
 
-/** The pure choice of how a line's details show; a test reads it. */
+/**
+ * The pure choice of how a line's details show; a test reads it. `editing` is a table whose cells are inputs: its rows
+ * never carry a sub-line (owner 2026-12-05, a line of the item's group under the picker lifted the picker off the row's
+ * other inputs), so every text goes to the panel's "Thông tin" however few they are.
+ */
 export function planDetails(
   details: readonly DocDetail[] | null | undefined,
+  options?: { readonly editing?: boolean },
 ): DocDetailsPlan {
   const seen = new Set<string>();
   // An input already shows its own value, so a text with the same key is not said again beside it.
@@ -118,8 +124,9 @@ export function planDetails(
   );
   const texts = all.filter((item) => item.kind === 'info');
   const errors = all.filter((item) => item.kind === 'error');
-  const sub = texts.length <= SUBLINE_MAX ? texts : [];
-  const info = texts.length > SUBLINE_MAX ? texts : [];
+  const asSub = !options?.editing && texts.length <= SUBLINE_MAX;
+  const sub = asSub ? texts : [];
+  const info = asSub ? [] : texts;
   const groups: DocDetailsPlan['groups'][number][] = [];
   for (const item of inputs) {
     const title = item.kind === 'edit' ? (item.group ?? null) : null;

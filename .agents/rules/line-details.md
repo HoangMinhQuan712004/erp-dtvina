@@ -16,6 +16,8 @@ Count only the fields not already in a column of the table, and only those with 
 | at least one editable field (draft, or `allow_on_submit` on an approved document) | the **detail panel** with inputs                                                                                             | right column, under the totals | sheet: from the bottom under 640px, from the right (24rem) from 640px to 64rem |
 | a background job's error                                                          | one short red line under the row; "Xem đầy đủ" opens the read-only panel (the full text scrolls)                             | same                           | same                                                                           |
 
+**A table being edited has no sub-line under an input** (record-layout.md, "Ô tên dòng khi soạn": a line whose item is chosen shows its name as text, and a grey chip naming what identifies the line, e.g. source request or specification, may sit under that text; a new line with an empty picker has nothing under it) (owner 2026-12-05: "Nhóm mặt hàng: [smoke] Nhóm" under the item picker lifted it off the row's other inputs). On a draft the read-only texts of a line, one or many, are the panel's "Thông tin" group (`planDetails(details, { editing: true })`); the sub-line is for a table that is read. The line then has the arrow and a click target even with only texts.
+
 Widths are the pane's (container queries), as everywhere in `DocumentFrame`, so a record in a narrow drawer gets the sheet.
 
 ## The detail panel

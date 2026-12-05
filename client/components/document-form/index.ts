@@ -17,6 +17,17 @@ export {
 } from './doc-line-details.js';
 export { DocFold } from './doc-fold.js';
 export {
+  ACTION_BORDER_REM,
+  ACTION_BUTTON_REM,
+  ACTION_BUTTON_TOUCH_REM,
+  ACTION_GAP_REM,
+  ACTION_PAD_REM,
+  actionsTrack,
+  actionsWidthRem,
+  TEXT_COLUMN_MIN_REM,
+  trackOf,
+} from './doc-lines-track.js';
+export {
   DocLines,
   DocShortcuts,
   EDIT_CARD_BELOW_PX,

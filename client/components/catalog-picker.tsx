@@ -361,8 +361,8 @@ export function CatalogPicker({
         className={cn(
           'min-w-0',
           clamp === 1 && 'truncate',
-          clamp === 2 && 'line-clamp-2 break-words',
-          clamp === 3 && 'line-clamp-3 break-words',
+          clamp === 2 && 'line-clamp-2 break-words in-data-[layout=card]:line-clamp-none',
+          clamp === 3 && 'line-clamp-3 break-words in-data-[layout=card]:line-clamp-none',
           !clamp && 'break-words',
         )}
       >
@@ -420,9 +420,10 @@ export function CatalogPicker({
       type='button'
       variant='outline'
       className={cn(
-        // The box grows with the chosen value (h-auto) instead of cutting it with an ellipsis.
+        // The box grows with the chosen value (h-auto) instead of cutting it with an ellipsis. One line is exactly the 32px
+        // (44px touch) of the inputs beside it (py-1 / py-2.5 + a 20px line + the border stay under the minimum).
         // The arrow, and the × when there is one, sit inside the box at its right edge: the text leaves room for them.
-        '[&>svg]:absolute [&>svg]:top-2 [&>svg]:right-2.5 pointer-coarse:[&>svg]:top-3.5 relative h-auto min-h-8 w-full min-w-0 flex-1 justify-between py-1.5 pr-9 font-normal whitespace-normal pointer-coarse:min-h-11 pointer-coarse:py-3',
+        '[&>svg]:absolute [&>svg]:top-2 [&>svg]:right-2.5 pointer-coarse:[&>svg]:top-3.5 relative h-auto min-h-8 w-full min-w-0 flex-1 justify-between py-1 pr-9 font-normal whitespace-normal pointer-coarse:min-h-11 pointer-coarse:py-2.5',
         hasClear && 'pr-[3.75rem] pointer-coarse:pr-[4.5rem]',
         clamp === 1 && 'whitespace-nowrap',
         bare &&

@@ -31,6 +31,10 @@ import {
 
 import type { OpenRowControl } from './open-row-control.js';
 import {
+  actionsTrack,
+  trackOf,
+} from './doc-lines-track.js';
+import {
   DocDetailsHost,
   DocSubline,
   planDetails,
@@ -69,22 +73,6 @@ export const EDIT_CARD_BELOW_PX = 768;
 export const VIEW_CARD_BELOW_PX = 640;
 /** The detail panel stands in the frame's right column from 64rem of pane, else it is a sheet. */
 export const PANEL_SIDE_FROM_PX = 1024;
-
-/**
- * Default tracks. Number columns never cut a figure: the amount column is as wide as its widest figure
- * (`max-content`, at least 8.5rem, room for 15 digits and their dots), and the grid is one grid for every row, so the
- * track is the widest row's. Input columns have fixed widths so the controls stay a size.
- */
-const TRACK: Record<DocLineRole, string> = {
-  // The text column gives first only what the figures cannot spare, then takes every pixel left: a chosen item or
-  // account wraps inside it (a link box grows) rather than being cut, so it must not start narrow.
-  name: 'minmax(13rem,1fr)',
-  quantity: '6rem',
-  rate: '7.5rem',
-  percent: '3.25rem',
-  amount: 'minmax(7.5rem,max-content)',
-  text: '8rem',
-};
 
 /**
  * The cells of a card's figure rows (flex, wrapping). A money cell asks for 11.5rem (room for 15 digits and their dots)
@@ -364,7 +352,7 @@ export function DocLines<Row extends DocLineRow>({
     )
       return;
     const index = rows.findIndex((row) => row.id === id);
-    if (index < 0 || !planDetails(renderDetails?.(rows[index], index)).panel)
+    if (index < 0 || !planDetails(renderDetails?.(rows[index], index), { editing }).panel)
       return;
     const timer = setTimeout(() => setOpen(id));
     return () => clearTimeout(timer);
@@ -372,16 +360,19 @@ export function DocLines<Row extends DocLineRow>({
   }, [errorSig]);
 
   const dataColumns = columns;
+  // The buttons the column holds: the arrow when the table has details, the bin when rows can be removed.
+  const actionButtons =
+    (renderDetails ? 1 : 0) + (editing && onRemove ? 1 : 0);
+  const actionsColumn = actionButtons > 0;
   const template = [
     '2.25rem',
-    ...dataColumns.map((column) => column.width ?? TRACK[column.role]),
-    ...(editing ? ['4.5rem'] : renderDetails ? ['2.75rem'] : []),
+    ...dataColumns.map(trackOf),
+    ...(actionsColumn ? [actionsTrack(actionButtons)] : []),
   ].join(' ');
-  const actionsColumn = editing || Boolean(renderDetails);
 
   /** How one row's details show. */
   const planOf = (row: Row, index: number): DocDetailsPlan =>
-    planDetails(renderDetails?.(row, index));
+    planDetails(renderDetails?.(row, index), { editing });
   // Whether a line has a panel, worked out once for as long as the line's signature (`cellDeps`) stays the same: moving the panel
   // asked every one of the 20 lines for all its details at each step (43 plans for one click on "next", 22 to open).
   const [panelFlags] = useState(
@@ -749,8 +740,11 @@ export function DocLines<Row extends DocLineRow>({
               {name ? renderCell(row, name, index, 'card') : null}
               {nameExtras(row, plan)}
             </div>
-            {/* The way into the panel sits in the first row, beside the number: a bar of its own would be an empty row. */}
+            {/* The way into the panel sits in the first row, beside the number: a bar of its own would be an empty row. A card with
+                no amount has no bottom bar at all (owner 2026-12-05 sweep: a bar holding only the bin is a tall empty strip), so
+                its bin stands here too. */}
             {expander(row, index, plan)}
+            {!hasAmount ? remover(row, index) : null}
           </div>
           {others.length ? (
             <div className='flex flex-wrap gap-x-2 gap-y-2'>
@@ -781,7 +775,7 @@ export function DocLines<Row extends DocLineRow>({
               })}
             </div>
           ) : null}
-          {hasAmount || (editing && onRemove) ? (
+          {hasAmount ? (
             <div className='flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t pt-2'>
               {amount && hasAmount ? (
                 <div
@@ -816,7 +810,7 @@ export function DocLines<Row extends DocLineRow>({
       role='table'
       onKeyDown={onKeyDown}
       className={cn(
-        'grid overflow-x-auto rounded-xl border bg-card text-sm',
+        'grid overflow-x-auto rounded-xl border bg-card text-sm [--doc-action:1.75rem] pointer-coarse:[--doc-action:2.75rem]',
         className,
       )}
       style={{ gridTemplateColumns: template }}

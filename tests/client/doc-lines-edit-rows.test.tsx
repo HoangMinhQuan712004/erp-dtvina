@@ -1,0 +1,211 @@
+// What the owner rejected on 2026-12-05 in a draft's line table (.agents/rules/components.md, "Owner's review of
+// 2026-12-05: line tables while editing"): a sub-line under the item picker, an actions column too narrow for its
+// buttons, a unit box that cut its value. Each is held here in code, not by eye.
+import { renderWithApp } from '@nocobase/app-testing/client';
+import '@testing-library/jest-dom/vitest';
+import { screen } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import type { ReactElement } from 'react';
+import { describe, expect, it } from 'vitest';
+
+import {
+  ACTION_BORDER_REM,
+  ACTION_BUTTON_REM,
+  ACTION_BUTTON_TOUCH_REM,
+  ACTION_GAP_REM,
+  ACTION_PAD_REM,
+  DocLines,
+  actionsTrack,
+  actionsWidthRem,
+  planDetails,
+  TEXT_COLUMN_MIN_REM,
+  trackOf,
+  type DocDetail,
+  type DocLineColumn,
+} from '../../client/components/document-form/index.js';
+import enUS from '../../client/locales/en-US.js';
+
+const namespace = '@nocobase/doc-lines-edit-rows-test';
+const namespaces = {
+  [namespace]: { 'en-US': async () => ({ default: enUS }) },
+};
+const render = (ui: ReactElement) =>
+  renderWithApp(ui, { namespace, namespaces });
+
+const source = (file: string): string =>
+  readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
+
+const info = (key: string, value: string): DocDetail => ({
+  key,
+  label: key,
+  kind: 'info',
+  value,
+});
+
+interface Row {
+  readonly id: string;
+}
+const COLUMNS: readonly DocLineColumn[] = [
+  { key: 'name', header: 'Item', role: 'name' },
+  { key: 'amount', header: 'Amount', role: 'amount' },
+];
+
+describe('a table being edited has no sub-line', () => {
+  it('sends every text to the panel, however few', () => {
+    const plan = planDetails([info('itemGroup', '[smoke] Nhóm')], {
+      editing: true,
+    });
+    expect(plan.sub).toHaveLength(0);
+    expect(plan.info).toHaveLength(1);
+    expect(plan.panel).toBe(true);
+  });
+
+  it('still shows 1 to 3 texts as a sub-line when the table is only read', () => {
+    const plan = planDetails([info('itemGroup', '[smoke] Nhóm')]);
+    expect(plan.sub).toHaveLength(1);
+    expect(plan.panel).toBe(false);
+  });
+
+  it('draws no DocSubline under an editing row, and opens the group in the panel', async () => {
+    await render(
+      <DocLines<Row>
+        mode='edit'
+        layout='table'
+        panelPlacement='sheet'
+        rows={[{ id: 'a' }]}
+        columns={COLUMNS}
+        renderCell={(_row, column) =>
+          column.key === 'name' ? 'Picker' : '1.000'
+        }
+        renderDetails={() => [info('itemGroup', '[smoke] Nhóm')]}
+        onRemove={() => undefined}
+      />,
+    );
+    expect(document.querySelector('[data-slot="doc-subline"]')).toBeNull();
+    expect(screen.queryByText(/\[smoke\] Nhóm/)).toBeNull();
+    expect(document.querySelectorAll('[data-doc-select]')).toHaveLength(1);
+  });
+
+  it('no editing table of the application draws a DocSubline itself', () => {
+    // The sub-line is the reading table's; an editing cell never carries one (`nameExtras` is fed `plan.sub`, empty here).
+    const lines = source('client/components/document-form/doc-lines.tsx');
+    expect(lines).toContain('planDetails(renderDetails?.(row, index), { editing })');
+  });
+});
+
+describe('the actions column is as wide as its buttons', () => {
+  it('holds every button, with its padding and the cell border, with a mouse and under a finger', () => {
+    for (const buttons of [1, 2, 3]) {
+      const mouse =
+        buttons * ACTION_BUTTON_REM +
+        (buttons - 1) * ACTION_GAP_REM +
+        2 * ACTION_PAD_REM +
+        ACTION_BORDER_REM;
+      const touch =
+        buttons * ACTION_BUTTON_TOUCH_REM +
+        (buttons - 1) * ACTION_GAP_REM +
+        2 * ACTION_PAD_REM +
+        ACTION_BORDER_REM;
+      expect(actionsWidthRem(buttons, false)).toBeGreaterThanOrEqual(mouse);
+      expect(actionsWidthRem(buttons, true)).toBeGreaterThanOrEqual(touch);
+    }
+    expect(actionsWidthRem(0, false)).toBe(0);
+  });
+
+  it('uses the button size the buttons really have, and the padding and gap the cell really has', () => {
+    const lines = source('client/components/document-form/doc-lines.tsx');
+    // 28px = size-7 = 1.75rem; 44px = size-11 = 2.75rem.
+    expect(ACTION_BUTTON_REM).toBe(1.75);
+    expect(ACTION_BUTTON_TOUCH_REM).toBe(2.75);
+    expect(lines).toContain(
+      "className='size-7 shrink-0 text-muted-foreground pointer-coarse:size-11'",
+    );
+    expect(lines).toContain("className='justify-end gap-0.5 px-1'");
+    expect(lines).toContain('[--doc-action:1.75rem] pointer-coarse:[--doc-action:2.75rem]');
+    // The track is made from the count of buttons, never a typed 4.5rem.
+    expect(lines).not.toMatch(/\['4\.5rem'\]|'4\.5rem'/);
+    expect(actionsTrack(2)).toContain('2 * var(--doc-action)');
+  });
+
+  it('draws the column for the buttons the table has: the arrow and the bin', async () => {
+    await render(
+      <DocLines<Row>
+        mode='edit'
+        layout='table'
+        panelPlacement='sheet'
+        rows={[{ id: 'a' }]}
+        columns={COLUMNS}
+        renderCell={() => 'x'}
+        renderDetails={() => [info('a', 'b')]}
+        onRemove={() => undefined}
+      />,
+    );
+    const table = document.querySelector<HTMLElement>('[data-slot="doc-lines"]');
+    expect(table?.style.gridTemplateColumns).toContain(actionsTrack(2));
+  });
+});
+
+describe('a unit never loses its name', () => {
+  it('has a column measured by its content, and a box as wide as its text', () => {
+    const form = source('client/pages/accounting/invoices/form.tsx');
+    expect(form).toContain("width: 'minmax(9rem,max-content)'");
+    expect(form).toContain('w-max max-w-[12rem] min-w-[4.25rem]');
+    // A fixed 4.25rem box was what cut "[smoke] Cái" to "[sm…".
+    expect(form).not.toContain("'w-[4.25rem]'");
+  });
+});
+
+describe('a picker or a select in a text column is never in a sliver', () => {
+  const column = (width?: string): DocLineColumn => ({
+    key: 'k',
+    header: 'K',
+    role: 'text',
+    width,
+  });
+
+  it('raises a fixed or minmax text track under 11rem to 11rem', () => {
+    expect(TEXT_COLUMN_MIN_REM).toBe(11);
+    expect(trackOf(column('8rem'))).toBe('minmax(11rem,1fr)');
+    expect(trackOf(column()))
+      .toBe('minmax(11rem,1fr)');
+    expect(trackOf(column('minmax(9rem,1.2fr)'))).toBe('minmax(11rem,1.2fr)');
+  });
+
+  it('leaves wide tracks and other roles alone', () => {
+    expect(trackOf(column('14rem'))).toBe('14rem');
+    expect(trackOf(column('minmax(12rem,1fr)'))).toBe('minmax(12rem,1fr)');
+    expect(trackOf({ key: 'a', header: 'A', role: 'amount', width: '8.5rem' })).toBe(
+      '8.5rem',
+    );
+  });
+
+  it('has a one-line picker exactly as high as an input beside it', () => {
+    const picker = source('client/components/catalog-picker.tsx');
+    expect(picker).toContain('py-1 pr-9');
+    expect(picker).toContain('pointer-coarse:py-2.5');
+    expect(picker).not.toContain('py-1.5 pr-9');
+  });
+
+  it('gives a note cell of a line table one line, not two', () => {
+    const fields = source('client/pages/accounting/invoices/doc-fields.tsx');
+    expect(fields).toContain('rows={options2.compact ? 1 : 2}');
+  });
+});
+
+describe('a card with no amount has no empty bottom bar', () => {
+  it('stands the bin beside the number and draws no bar of its own', async () => {
+    await render(
+      <DocLines<Row>
+        mode='edit'
+        layout='card'
+        rows={[{ id: 'a' }]}
+        columns={[{ key: 'name', header: 'Account', role: 'name' }]}
+        renderCell={() => 'Cash'}
+        onRemove={() => undefined}
+      />,
+    );
+    expect(document.querySelector('.border-t.pt-2')).toBeNull();
+    const first = document.querySelector('[data-doc-row] > div > div');
+    expect(first?.querySelector('button')).not.toBeNull();
+  });
+});
