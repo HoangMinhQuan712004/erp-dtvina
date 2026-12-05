@@ -7,7 +7,7 @@ import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
 import type { LineDraft } from '../../client/pages/catalogs/form-model.js';
@@ -151,5 +151,37 @@ describe('a catalog line table opens the rest of a line in a panel', () => {
     const panel = await within(document.body).findByRole('region', { name: /details 3$/iu });
     expect(panel.textContent).toContain('Giá trị này đã có.');
     expect(document.querySelector('[data-line-key="row-3"]')?.getAttribute('aria-selected')).toBe('true');
+  });
+});
+
+describe('a table inside a closed fold is measured when the fold opens', () => {
+  it('draws cards, not the wide table, in a narrow pane', async () => {
+    const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
+    class Observer {
+      constructor(private readonly callback: () => void) {}
+      observe() {
+        this.callback();
+      }
+      disconnect() {}
+    }
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 300 });
+    vi.stubGlobal('ResizeObserver', Observer);
+    try {
+      const user = await show({
+        spec: { ...spec, tableFrom: 600, fold: true },
+        editable: true,
+        rows: [make(1)],
+      });
+      // The fold is closed: the table is not drawn yet, so nothing was measured at the first render.
+      expect(document.querySelector('[data-slot="lines-editor"]')).toBeNull();
+      await user.click(document.querySelector<HTMLElement>('button[aria-expanded]')!);
+      const section = document.querySelector('[data-slot="lines-editor"]');
+      expect(section).not.toBeNull();
+      expect(section!.getAttribute('data-wide')).toBeNull();
+    } finally {
+      if (original) Object.defineProperty(HTMLElement.prototype, 'clientWidth', original);
+      else delete (HTMLElement.prototype as unknown as Record<string, unknown>).clientWidth;
+      vi.unstubAllGlobals();
+    }
   });
 });

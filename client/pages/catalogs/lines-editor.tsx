@@ -334,18 +334,19 @@ type Label = Omit<CatalogOption, 'id'>;
 
 const REM = 16;
 
-/** The width of the box in px, kept up to date; 0 before it is measured (a test without layout). */
-function useWidth(ref: React.RefObject<HTMLElement | null>): number {
+/**
+ * The width of the box in px, kept up to date; 0 before it is measured (a test without layout). The box is passed as state,
+ * not read from a ref: a table inside a closed fold is drawn only once the fold opens, and it is measured then.
+ */
+function useWidth(node: HTMLElement | null): number {
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
-    const node = ref.current;
-    if (!node) return;
-    setWidth(node.clientWidth);
-    if (typeof ResizeObserver === 'undefined') return;
+    if (!node || typeof ResizeObserver === 'undefined') return;
+    // An observer reports the size once as soon as it watches, so the first measure needs no call of its own.
     const observer = new ResizeObserver(() => setWidth(node.clientWidth));
     observer.observe(node);
     return () => observer.disconnect();
-  }, [ref]);
+  }, [node]);
   return width;
 }
 
@@ -375,8 +376,14 @@ export function LinesEditor({
   const noun = useCatalogNoun();
   const links = useCatalogLinks(place.module);
   const pageSearch = usePageSearch();
-  const rootRef = useRef<HTMLElement>(null);
-  const width = useWidth(rootRef);
+  const rootRef = useRef<HTMLElement | null>(null);
+  // The table's box, as state so that a box drawn later (inside a fold that opens) is measured when it appears.
+  const [box, setBox] = useState<HTMLElement | null>(null);
+  const bindRoot = useCallback((node: HTMLElement | null) => {
+    rootRef.current = node;
+    setBox(node);
+  }, []);
+  const width = useWidth(box);
   const editable = Boolean(onChange);
   // Before it is measured (and where nothing is laid out, as in a test) the table is drawn.
   const viewing = !editable && !spec.single;
@@ -458,9 +465,7 @@ export function LinesEditor({
     rowsRef.current = rows;
   }, [rows]);
   useLayoutEffect(() => {
-    const frame = rootRef.current?.closest<HTMLElement>(
-      '[data-slot="document-frame"]',
-    );
+    const frame = box?.closest<HTMLElement>('[data-slot="document-frame"]');
     if (!frame) return undefined;
     const measure = () => setPaneWide(frame.clientWidth >= 1024);
     measure();
@@ -468,7 +473,7 @@ export function LinesEditor({
     const observer = new ResizeObserver(measure);
     observer.observe(frame);
     return () => observer.disconnect();
-  }, []);
+  }, [box]);
 
   const fields = new Map(line.fields.map((field) => [field.name, field]));
   const problemAt = (index: number, field: string) =>
@@ -1313,7 +1318,7 @@ export function LinesEditor({
     if (spec.fold)
       return (
         <section
-          ref={rootRef}
+          ref={bindRoot}
           data-slot='lines-single'
           aria-label={title}
           className='@container/overlay @container/lines min-w-0'
@@ -1340,7 +1345,7 @@ export function LinesEditor({
       );
     return (
       <section
-        ref={rootRef}
+        ref={bindRoot}
         data-slot='lines-single'
         aria-label={title}
         className='@container/overlay @container/lines flex min-w-0 flex-col gap-3'
@@ -2117,7 +2122,7 @@ export function LinesEditor({
 
   const section = (
     <section
-      ref={rootRef}
+      ref={bindRoot}
       data-slot='lines-editor'
       data-wide={wide || undefined}
       aria-label={t(line.title)}

@@ -1016,8 +1016,8 @@ Each item is a defect the owner rejected; none may ship again. The code is `clie
    server checks again (the server decides). A hidden field is never required and never sent as an error. The unit
    beside a number follows another field's value (`units`, `UnitRule`).
 7. **A line table is `LinesEditor` with a `LinesSpec`, never a hand-drawn table per catalog.** Wide: a table of the main
-   cells with the other fields of the line opened under it ("Mở chi tiết dòng"); narrow (under `tableFrom`, measured, not
-   guessed): a card per line with the same fields. The ⋮ menu has open/close details, insert above, duplicate, move up and
+   cells; the other fields of the line open in the line's panel (a button at the end of the row, or "Mở chi tiết dòng" in its menu; never a strip under the row, [line-details.md](line-details.md)); narrow (under `tableFrom`, measured, not
+   guessed): a card per line with the same fields. The ⋮ menu has open details, insert above, duplicate, move up and
    down, remove. A one-field table is `single`: no heading when it repeats the label. A heading never wraps to two lines
    (U3 supersedes the earlier "may wrap"): `LineCell.need` (rem) says how wide a cell must be, the table keeps the cells
    that fit the measured width and moves the highest `drop` first into the line's details.
@@ -1052,8 +1052,9 @@ save, and put it back.
    reads "Chọn…", never the long field label. A date cell reads "Chọn ngày".
 4. **One word per field in a placeholder.** A combobox's trigger, search box and empty text use the field's own label
    (`{{field}}`), so "Loại tài khoản" never asks for "loại gốc".
-5. **A saved line is a summary, an unsaved one is open.** `LinesSpec.collapse` folds a saved card into one line plus its
-   `main` cells; "Mở đủ ô" opens it. Cards with problems and new lines stay open.
+5. **A saved line is a summary, an unsaved one is open.** `LinesSpec.collapse` makes a saved card one line plus its
+   `main` cells as words; its "Sửa dòng" button opens the panel with every cell as input (the old "Mở đủ ô" tier is gone, 2026-12-05).
+   Cards with problems and new lines show their inputs on the card.
 6. **A link column is text, number first, never a chip** ("112 Tiền gửi ngân hàng"). The shared renderer in `list-page.tsx`
    does it; `CatalogLabel.number` carries the number of an account or cost centre. There is no `chip` config any more.
 7. **A field whose target depends on another field is a dynamic link** (`dynamicLink {typeField, targets}`, options at
@@ -1286,7 +1287,7 @@ The Opening balances screen (`client/pages/accounting/opening/`) is a line table
 - **Results keep the refused rows**: a row the server made leaves the table and joins the "Đã tạo" list (each a link that opens the invoice in a drawer); a refused row stays with its reason on the cell it names and in a list by row number. The next press makes only what is left, so rows already made are not made twice.
 - **Changing the head with rows in the table asks first** (`FormDialog`, `role=alertdialog`; "Giữ nguyên" keeps the table, the other button clears it), because the rows mean something different under the other type. Leaving with rows not made is blocked with `usePageLeave`.
 - **A note under a field** is `CatalogFields.notes` (`{ [field]: ReactNode }`): shown under the control, in the hint's place, in `role=status`. The closing-date note under every accounting posting date is made once, by `frozenNotes(...)` in `#components/accounting-document/frozen-notes`, and used by the invoice, payment and journal forms; never write the note in a form.
-- On a phone a line is a card and the less used cells sit under "Mở chi tiết dòng"; a test or a person looks there for them (the supplier invoice date, the cost centre).
+- On a phone a line is a card and the less used cells are in the line's sheet ("Mở chi tiết dòng" button, 2026-12-05); a test or a person looks there for them (the supplier invoice date, the cost centre).
 
 ## Read-only line tables in a record's view (2026-11-28)
 
@@ -1294,7 +1295,7 @@ Every read-only table of an accounting record is the shared `DataTable`, never a
 
 - **Lines of a record:** `LinesEditor` without `onChange` draws `LinesReadingTable` (`catalogs/lines-reading-table.tsx`) from the spec's `view.cells`, or from the cells that have a `width`. A cell's `drop` becomes `autoHide`, its `need` the column's `fitWidth`, a flexible `width` (`minmax`) makes the column `wrap`. The foot row is the table's `bottomLines` (`data-line="total"`). The table code is `<module>.<catalog>.view.<line key>` (`accounting.salesInvoice.view.items`), so each person's columns are saved under it. A row carries `data-line-slot` (the spec's `rowSlot`) and `data-line-key` for tests: `data-slot` stays the table's own.
 - **Sorting is on the screen only:** the saved order of the lines is never touched; a sort is only how they are drawn.
-- **A click on a row** opens a dialog (`data-slot="lines-details"`) with every cell of the line, labelled; the row is a tab stop (`rowKeyboard`) and Enter or Space does the same. The old chevron under the row is gone from the wide table; at 390 the cards keep their own "Hiện chi tiết".
+- **A click on a row** (2026-12-05, [line-details.md](line-details.md)): the cells that are not columns of the table are the line's details. One to three with a value are a sub-line under the first column (`DocSubline`, no click target); four or more open the read-only panel (`region` "Chi tiết dòng N", a sheet in a record drawer) and the row is framed (`data-selected`, `styles.css`). The row is a tab stop (`rowKeyboard`), Enter or Space does the same. No block under the table, no dialog.
 - **A picker table** (the two lists of the debt reconciliation) is a `DataTable` with `bulkActions={() => []}` for its checkboxes and `onSelectionChange` to hand the ticked records to the page, which counts them in its dock (not in the table's head). Its pair table keeps hand-written rows: it is being edited (an amount to type, a pair to drop) and the pairs are not a stored line, so `LinesEditor` does not fit; this is the editing exception.
 - **A ledger whose lines say whose they are:** the account column of a general ledger and the party column of a party ledger do not leave by width unless the filter names exactly one (`reports/ledger-ranks.ts`); the remarks shrink and leave first.
 - **A phone sheet of filters** ends in a foot of its own (`data-slot="report-filter-foot"`: full width, its own background, a line on top, "Xoá bộ lọc" and "Xong"), outside the part that scrolls.
@@ -1377,7 +1378,7 @@ The coordinator confirmed the six rules below ("Luật đề xuất", 2026-11-29
 - **Folds** (`CatalogFormGroup.fold` with a `title`, `LinesSpec.fold`): a closed group with its title and, at the right, one line of what it holds ("Doanh thu 511, Chi phí 6417, +2", "Chưa có"). It opens at the start only while a required box in it is empty or it has an error, and **stays as the person left it** (`CatalogFold` keeps the start value; `DocFold` alone would close under the hands of someone who has just filled the required box). Read-only, a fold is not a fold: the title and an open grid when it has content, nothing when it has none. Nothing of a fold is removed: `tests/client/catalog-form-layout.test.ts` holds the fields of every catalog form and the cells of every line table by count and name.
 - **A switch is a grid cell**: its label inside a bordered box as tall as a text box, the switch at the right, no "Có" or "Không" (`data-slot="switch-cell"`). Detected by `isSwitch` (a `boolean`, a yes/no choice or a name in `config.switches`).
 - **What an empty box will take** (rule 7 of the design, **built**): the box says "Mặc định công ty" (`catalogForm.inheritedShort`), one line at the head of the fold says "Ô để trống thì dùng mặc định của công ty.", and the real value ("635 Chi phí tài chính") is written once, under the box the cursor is in.
-- **`LinesEditor compact`** (`LinesSpec.compact`, set for the price lines): under `tableFrom` a line is 52px: its first cell as text on the left (two lines at most), its second as a box on the right (8rem), the labels once above; a tap on the name opens the other cells under the line (`data-slot="lines-open"`) with its ⋮ menu; a new line is open. The lines are paged by 12 (10 under 640px) with a numbered pager (`pageSlots`); the search box is there from the first line; Enter in the price box goes to the next line, across pages. A `LinesSpec` that does not set `compact` is unchanged. The dialog the reading table opens for a line in a record view is not replaced yet.
+- **`LinesEditor compact`** (`LinesSpec.compact`, set for the price lines): under `tableFrom` a line is 52px: its first cell as text on the left (two lines at most), its second as a box on the right (8rem), the labels once above; a tap on the name opens the line's sheet (the item, and the cells after the second) and the ⋮ menu is always on the line; a new line opens its sheet. No block under the line. The lines are paged by 12 (10 under 640px) with a numbered pager (`pageSlots`); the search box is there from the first line; Enter in the price box goes to the next line, across pages. A `LinesSpec` that does not set `compact` is unchanged.
 - **A date box says how a day is written** ("dd/mm/yyyy", from `Intl`), never its label again (`DatePicker` no longer falls back to `label`).
 - **An item with no picture draws no picture block** (`ItemImage`): the 80px tile and its sentence pushed the fields down by 100px; the file is added in "Tệp đính kèm".
 - **Touch size without a bigger look** (R4 step 0): the picker's × is a 44px button whose visible chip stays 28px; the record header's list link and status button are 44px tall under a finger by padding paid back with a negative margin, so the header does not grow. Measure the rectangle, not a pseudo-element.

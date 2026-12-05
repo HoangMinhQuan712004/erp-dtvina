@@ -33,7 +33,7 @@ Widths are the pane's (container queries), as everywhere in `DocumentFrame`, so 
 
 ## Where it is built
 
-Built 2026-12-05 for the accounting documents (build 1); the catalogs (`LinesEditor` / `LinesReadingTable`, build 2) reuse it.
+Built 2026-12-05 for the accounting documents (build 1) and the catalogs (`LinesEditor` / `LinesReadingTable`, build 2).
 
 - `client/components/document-form/doc-line-details.tsx`: `DocDetail`, `planDetails` (the pure choice, tested), `DocSubline`, `DocDetailsHost` (the panel: in the frame's right column through `DocDetailSlotContext`, else a `Sheet`; the discard question; the grab handle) and the `DocDetailSlotContext` the frame fills.
 - `DocLines` (`doc-lines.tsx`): `renderDetails(row, index) => DocDetail[] | null` replaces `renderExpansion`; `openRowId` / `onOpenRowChange` now mean "the framed line whose panel is open"; `onDiscardRow`, `detailsLocked`, `panelPlacement` (`'side' | 'sheet'`, tests only). The number of a line that has a panel is a button (`data-doc-select`): ↑ ↓ move, Enter opens and focuses the first input.
@@ -57,3 +57,12 @@ detailsLocked={Boolean(allow) && !allow?.canUpdate}
 ```
 
 A detail with an empty `info` value is dropped (so a line with nothing has no button). `edit` / `afterSubmit` are always counted. A cell already in a column is not declared again. The invoice form's `kit.detail(table, row, name, index, { group, readOnly })` and `kit.info(...)` build these from the type's description. `AllowOnSubmitProvider` takes `canUpdate` (`bundle.permissions.update`): without it the after-approval cells come back as `info` text and the panel says "Chứng từ đã duyệt, bạn không sửa được".
+
+## Catalogs (`LinesEditor`, build 2)
+
+`LinesEditor` and `LinesReadingTable` (every catalog child table: payment terms, asset categories, item taxes, price lists, tax and journal templates, dimensions, periods, maintenance…) use the shared parts above; one `panelKey` selects the line.
+
+- What the panel holds (`panelCells`): the cells with no column on the line (`detailCells`: no `width`, or dropped by `drop`). A compact line (price list under 640px) has its name and second cell on the row, so the panel holds the first cell and those after the second (reading: only those after the second). A saved card of a `collapse` table is read as words, so its panel holds every cell. Editing the cells are `edit` details (`labelled`: label, control, its error); reading they are `info` text, planned by `planDetails` (one to three: sub-line under the first column or the card; four or more: panel from a click).
+- Ways in: editing, the `PanelRightOpen` button at the end of the row (`data-part="details"`, `aria-label` "Chi tiết dòng N"), the line's menu, the name of a compact line, the "Sửa dòng" / "Mở chi tiết dòng" button of a card; reading, a click or Enter on the row or card. The line is framed (outline plus `--accent`, `aria-selected` on the line, `data-selected` on a `DataTable` row).
+- Where it stands: the frame's right column only when the table sits in a `DocumentFrame` at least 64rem wide (Phân bổ, Tài sản); a catalog's record drawer has no such column and is usually narrower, so it is **always the sheet** (right, 24rem, from 640px; bottom under it). Deviation from the table above, on purpose: a `DocDetailSlotContext` is a document frame's, and a catalog record has no right column to give. The sheet opens over the record drawer; this is the one place a sheet is over a drawer, and the owner's rule "expanded drawer stays an overlay" holds.
+- A refusal (the server's "Giá trị này đã có", a rule) on a cell that is in the panel selects its line and opens the panel once per set of refusals (`hiddenProblems`), the sentence is in the error box on top, the field is red and has the cursor. Paging, search, paste, add, insert, duplicate, move and delete are unchanged; the panel has "Nhân dòng" and ‹ › over the lines that have a panel (the page turns to follow).
