@@ -1,0 +1,56 @@
+# A record's screen: head, facts line, compact body, property column (owner rule 2026-12-05)
+
+Every screen that shows one record (an accounting document, a catalog record, a user, a role, a unit, any module built later) follows these rules. The owner gave two reference screens of a purchase order (in the coordinator's session; their reading is in [docs/design/record-layout.md](../../docs/design/record-layout.md)) and ordered: "mấy cái thiết kế tốt nó là luật và chỉnh lại tất cả toàn bộ bên erp2". The detailed design, the field mapping per screen and the mockups are in [docs/design/record-layout.md](../../docs/design/record-layout.md) ([mockup](../../docs/design/mockups/record-layout.html)). Where an older rule in [components.md](components.md) or a design doc says otherwise (the `--accent` totals card, the green "Cân" block, the side column as cards, inputs always framed, a grid of head fields), this file wins.
+
+## Head
+
+1. **The code, then one chip per status dimension.** A record that has two independent states (received and paid, delivered and invoiced) shows two chips, each its own bright colour with a dot; never two chips for one fact, never a step path repeating a chip.
+2. **One muted purpose line** under the code when the record has a title or remark that says what it is for. One sentence, no chaining of fragments with long dashes.
+3. **One facts line**: the record's main facts as muted label + dark value pairs on one wrapping line (party, linked source records, the dates that matter). A linked record is a blue link; a record of another kind it serves (a production order, a project) is a coloured chip. No input grid in the head of a record being read.
+4. **The next action stays a primary button in the head** (for example "Ghi nhận thanh toán" while unpaid). The reference had none; erp2 keeps it.
+
+## Tabs
+
+5. **A tab says its count** ("Thanh toán 2", "Lịch sử 5"). A tab whose count is 0 is muted (still reachable). Related records live in tabs so the main tab stays short.
+
+## Left: the body
+
+6. **Line tables are dense text, not boxes**: no input frame while reading; numbers right-aligned in tabular figures; thin vertical column lines; a ▸ before the line name opens its details ([line-details.md](line-details.md)). Editing a draft keeps the same density (see the design doc for how an input shows its frame).
+7. **A derived cell says the meaning, not a zero**: "Đủ" in green when nothing is missing, a red figure when something is.
+8. **Status filter chips above a table** (coloured dot and count, "Còn thiếu 1", "Đã đủ 0") only when the table has a real per-line status from ERPNext and enough lines to need it (6 or more). Never with one line.
+9. Groups that used to be big folded cards (taxes, terms, accounting, more information) become compact sections or move to the right column; a group with nothing to show is not drawn.
+
+## Right: the property column
+
+10. **No cards.** The column is separated from the body by one thin vertical line and scrolls on its own. It holds titled groups ("Tiền", "Thanh toán", "Điều khoản", "Kế toán", "Liên quan"…), small muted titles.
+11. **Each row is label left, value right**; figures right-aligned; the totals that matter (total, outstanding) one step larger and bold; the currency sign on every amount or on none, never on some.
+12. **Progress is a thin bar under its row**, coloured by level (amber while partial, green when complete, red when overdue). Every progress of the same kind is drawn the same way (received and paid both get a bar).
+13. **A deadline that is near or past is red** and says how many days it is past.
+14. **A locked term shows a padlock and "đã duyệt"**; a deadline derived per delivery or per instalment is a small framed chip on its own row ("Đợt 1, nhận 29/10, hạn 25/12/2026").
+15. **An editable empty field is a dashed inline box with a hint** ("Gõ số hợp đồng"), not a full-size empty input; on an approved document this is how an `allow_on_submit` field that is still empty shows.
+16. **Long text is left-aligned under its label**, never right-aligned in the value column; a one-line value is right-aligned.
+
+## One fact once (applies everywhere)
+
+17. **Every figure and every fact appears in exactly one place on the screen.** When two different facts are equal (total = received = outstanding), they are merged into one statement (a full bar and "Đủ", "Chưa trả gì") rather than the same number printed again. A calculation (tax = base × rate) is one row that opens to show its working, not a sentence, a table and a second table.
+18. **A field that has no meaning in the record's state is not drawn**: an ERPNext field whose `depends_on` is false (for example `paid_amount` without `is_paid`), a zero that only restates another row, an empty optional field in a read view.
+19. Two rows that say almost the same thing (a payment rule and a payment term restating it) are one row.
+
+No ERPNext field is dropped: a field still exists, can be read where it means something and edited where ERPNext allows; it is only not repeated and not drawn when it means nothing. No button, flow or field ERPNext lacks is added (fields peculiar to the reference's trade, such as paper size, are not copied).
+
+## Type, size and colour (measured on the owner's two reference screens, 2026-12-05; method and evidence in the design doc, section 2)
+
+20. **Font: Inter, unchanged** (the reference is Inter; no new font package). **Sizes, px:** 12 (column heads, group titles, tab counts, chips, small lines), 13 (table cells, property rows), 14 (tabs, buttons, facts labels, section titles), 15 (purpose line, facts values), 16 bold (total rows), 20 bold, tracking -0.01em (record code). Muted text is 400, values 500.
+21. **Colour is the slate scale, set in the theme tokens for the whole app, never per screen:** text `#0f172a`, muted text `#64748b`, table head `#f8fafc`, border and table frame `#e2e8f0`, column lines and tab count pill `#f1f5f9`, link and primary `#1d4ed8`, bars green `#22c55e` / orange `#f97316` / red `#ef4444`. Dark uses the same scale derived (not measured). Status chips keep their own bright colours and gain a 6 px dot.
+
+## Tables (look only; every DataTable behaviour stays)
+
+22. **Row 32 px (44 px by touch), head row 30 px, cell padding 10 px, cell text 13, head text 12/500 muted, lower case, frame radius 8 px with the 1 px border colour, thin column lines (kept), ▸ before a line's name when it opens details.** A cell that derives a meaning says it ("Đủ" green, a red shortfall, "Chưa tính" muted). A name wraps (up to 3 lines), never "…". Column settings, sort, filter, selection, paging, Excel, sticky head, tree, width measuring and number columns are unchanged.
+
+## Entry (a draft, a form)
+
+23. **Inputs have a thin 1 px frame, one height (32 px; 44 px by touch), centred in the row; the page ground is the light grey of the table head and the table or card is white.** Labels sit above, 13/500, red star when required; a hint line below an input is muted. Numbers are right-aligned and formatted with thousands dots in an input too. One select style only (the app's, never the browser's). A unit with one choice is plain text. A derived cell with no value says "Chưa tính". A line whose item is chosen shows its name as text (a grey chip may sit under it); a new line shows the picker and nothing under it.
+
+## Checking a screen
+
+Open the screen at 1780 (drawer expanded), 1440, 1024, 768 and 390 with long real names, and for each figure on it point at its one place. A screen that prints the same value twice, draws a card in the property column, right-aligns a paragraph or shows a full-size empty input on an approved record breaks these rules.

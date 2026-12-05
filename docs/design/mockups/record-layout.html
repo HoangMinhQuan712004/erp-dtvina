@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Màn một bản ghi: đầu trang, dòng thông tin, thân gọn, cột thuộc tính</title>
+<link rel="stylesheet" href="../../../node_modules/@fontsource-variable/inter/index.css">
+<style>
+/* Bản phác tĩnh (2026-12-05) của docs/design/record-layout.md. Xem bằng tham số:
+     ?v=hdb-draft   hoá đơn bán nháp đang soạn (HDB-2026-01030)
+     ?v=hdb-paid    hoá đơn bán đã duyệt, thanh toán một phần (HDB-2026-00003)
+     ?v=hdm-00003   hoá đơn mua đã duyệt, trả một phần, quá hạn (HDM-2026-00003)
+     ?v=pkt         phiếu kế toán đã duyệt, khung chi tiết dòng mở (PKT-2026-00383)
+     ?v=pay         chứng từ thanh toán đã duyệt (PT-2026-00002)
+     ?v=item        danh mục Mặt hàng (SMOKE-001)
+     ?v=list        danh sách Hoá đơn bán (bảng danh sách)
+     ?v=ledger      Sổ cái chi tiết (bảng báo cáo)
+   Thêm ?theme=dark cho nền tối. Bề rộng lấy từ cửa sổ (1780, 1440, 1024, 390): bên trái là cột menu giả, phần còn lại là ngăn.
+   Dữ liệu đọc từ staging (chỉ đọc). Phông Inter của app. Màu: bảng slate đã đo trên hai ảnh mẫu (record-layout.md, mục "Chữ và màu"). */
+:root{
+  --fg:#0f172a; --mut:#64748b; --bg:#fff; --card:#fff; --th:#f8fafc; --b:#e2e8f0; --bl:#f1f5f9; --sel:#eff6ff;
+  --pri:#1d4ed8; --pri-fg:#fff; --red:#b91c1c; --green:#15803d; --amber:#b45309; --input:#cbd5e1;
+  --bar-ok:#22c55e; --bar-part:#f97316; --bar-late:#ef4444;
+  --mix:18%;
+  --c-draft:#0ea5e9; --f-draft:#075985; --c-appr:#6366f1; --f-appr:#3730a3; --c-part:#06b6d4; --f-part:#155e75;
+  --c-paid:#84cc16; --f-paid:#3f6212; --c-unpaid:#3b82f6; --f-unpaid:#1e40af; --c-ok:#22c55e; --f-ok:#166534;
+  --c-warn:#f59e0b; --f-warn:#92400e; --c-violet:#8b5cf6; --f-violet:#5b21b6; --c-red:#ef4444; --f-red:#991b1b; --c-slate:#64748b; --f-slate:#334155;
+  --side:#f8fafc;
+}
+:root.dark{
+  --fg:#f1f5f9; --mut:#94a3b8; --bg:#0b1120; --card:#0f172a; --th:#111c30; --b:#263247; --bl:#182235; --sel:#13233f;
+  --pri:#60a5fa; --pri-fg:#0b1120; --red:#fca5a5; --green:#86efac; --amber:#fcd34d; --input:#3b4a63;
+  --mix:24%;
+  --f-draft:#7dd3fc; --f-appr:#a5b4fc; --f-part:#67e8f9; --f-paid:#bef264; --f-unpaid:#93c5fd; --f-ok:#86efac; --f-warn:#fcd34d; --f-violet:#c4b5fd; --f-red:#fca5a5; --f-slate:#cbd5e1;
+  --side:#0f172a;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:'Inter Variable',Inter,system-ui,sans-serif;color:var(--fg);background:var(--bg);font-size:13px;line-height:1.45;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+.app{display:flex;min-height:100vh}
+.side{flex:none;width:280px;background:var(--side);border-right:1px solid var(--b);padding:14px 12px;color:var(--mut);font-size:14px}
+.side b{display:block;color:var(--fg);font-size:15px;margin-bottom:14px}
+.side div{padding:6px 8px;border-radius:8px}
+.side .on{background:var(--bl);color:var(--fg);font-weight:500}
+.pane{flex:1;min-width:0;background:var(--bg)}
+@media (max-width:1279px){.side{width:56px;padding:12px 8px}.side b,.side div{display:none}}
+@media (max-width:767px){.side{display:none}}
+.pad{padding:12px 24px 0}
+/* ---------- head ---------- */
+.hd{display:flex;align-items:flex-start;gap:12px}
+.hd .ex{width:28px;height:28px;border:0;background:none;color:var(--mut);margin-top:6px}
+.tile{width:40px;height:40px;border-radius:12px;background:color-mix(in srgb,var(--c-ok) 14%,var(--card));flex:none;display:grid;place-items:center;color:var(--f-ok);font-size:18px}
+.hd .t{min-width:0;flex:1}
+.kind{font-size:12px;color:var(--mut);line-height:16px}
+.code{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.code h1{margin:0;font-size:20px;line-height:28px;font-weight:700;letter-spacing:-.01em;white-space:nowrap}
+.chip{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 9px;border-radius:99px;font-size:12px;font-weight:500;background:color-mix(in srgb,var(--c) var(--mix),var(--card));color:var(--f);white-space:nowrap}
+.chip i{width:6px;height:6px;border-radius:50%;background:var(--c)}
+.chip.nodot{padding:0 9px}
+.acts{display:flex;gap:8px;align-items:center;flex:none;margin-left:auto}
+.nav{display:flex;gap:8px;align-items:center;flex:none}
+.btn{height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--b);background:var(--card);font-size:14px;font-weight:500;display:inline-flex;align-items:center;gap:6px}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:var(--pri-fg)}
+.btn.ic{width:32px;padding:0;justify-content:center}
+.purpose{margin:6px 0 0;font-size:15px;color:var(--mut)}
+.facts{display:flex;flex-wrap:wrap;gap:8px 28px;margin:10px 0 0;font-size:14px;align-items:center}
+.facts .k{color:var(--mut);margin-right:8px}
+.facts .v{font-size:15px;font-weight:500}
+.facts .sm{font-size:12px;color:var(--mut);font-weight:400;margin-left:6px}
+.lnk{color:var(--pri)}
+/* an input shows no frame until it is hovered or has the cursor; an empty one is a dashed box with a hint */
+.ed{display:inline-flex;align-items:center;gap:6px;min-height:26px;padding:1px 7px;margin:-2px -7px;border:1px solid transparent;border-radius:6px;font:inherit;background:none;color:inherit}
+.ed:hover,.ed.hov{border-color:var(--input)}
+.ed.foc{border-color:var(--pri);box-shadow:0 0 0 3px color-mix(in srgb,var(--pri) 18%,transparent)}
+.ed.empty{border:1px dashed var(--input);color:var(--mut);font-weight:400;margin:-2px 0;padding:1px 9px}
+.ed.empty.req{border-color:color-mix(in srgb,var(--red) 60%,var(--card))}
+.ed .car{color:var(--mut);font-size:10px}
+.req-star{color:var(--red);margin-left:3px}
+.lock{display:inline-flex;gap:4px;align-items:center;font-size:12px;color:var(--mut)}
+/* ---------- tabs ---------- */
+.tabs{display:flex;gap:24px;border-bottom:1px solid var(--b);margin:12px 0 0;overflow-x:auto;scrollbar-width:none}
+.tab{padding:9px 0;font-size:14px;font-weight:500;color:var(--mut);white-space:nowrap;display:flex;gap:6px;align-items:center;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tab.on{color:var(--fg);border-color:var(--fg)}
+.tab .n{min-width:20px;height:18px;padding:0 6px;border-radius:99px;background:var(--bl);font-size:12px;display:grid;place-items:center;color:var(--mut)}
+.tab.zero{opacity:.55}
+/* ---------- columns ---------- */
+.cols{display:grid;grid-template-columns:minmax(0,1fr);}
+.wide .cols{grid-template-columns:minmax(0,1fr) 20rem}
+.main{padding:16px 24px 24px 0;min-width:0}
+.col{border-left:1px solid var(--b);padding:12px 0 24px 20px;font-size:13px;min-width:0}
+.col .g{margin-bottom:18px}
+.col .g>h4{margin:0 0 4px;font-size:12px;font-weight:500;color:var(--mut);display:flex;justify-content:space-between;align-items:center}
+.col .g>h4 .go{font-size:11px}
+.r{display:flex;justify-content:space-between;gap:12px;align-items:center;min-height:28px}
+.r .l{color:var(--mut);min-width:0}
+.r .vv{text-align:right;font-variant-numeric:tabular-nums;font-weight:500;min-width:0}
+.r.big{min-height:36px}
+.r.big .l{color:var(--fg);font-weight:500;font-size:14px}
+.r.big .vv{font-size:16px;font-weight:700}
+.r.blk{display:block;padding:3px 0 5px}
+.r.blk .vv{display:block;text-align:left;font-weight:400;margin-top:1px}
+.sep{border-top:1px solid var(--b);margin:6px 0}
+.bar{height:4px;border-radius:2px;background:var(--bl);margin:1px 0 6px;overflow:hidden}
+.bar b{display:block;height:100%;background:var(--c);border-radius:2px}
+.red{color:var(--red)}
+.green{color:var(--green)}
+.muted{color:var(--mut)}
+.small{font-size:12px}
+.inst{display:flex;justify-content:space-between;gap:8px;border:1px solid var(--b);border-radius:8px;padding:4px 10px;margin:2px 0 6px;font-size:12px}
+.inst span:first-child{color:var(--mut)}
+.chev{display:inline-block;width:12px;color:var(--mut);font-size:10px}
+.words{font-size:12px;color:var(--mut);margin:2px 0 0}
+.addrow{display:flex;gap:8px;align-items:center;color:var(--mut);padding:4px 0}
+.comp{height:32px;border:1px solid var(--input);border-radius:8px;display:flex;align-items:center;padding:0 10px;color:var(--mut);margin-top:6px}
+.sw{width:30px;height:18px;border-radius:99px;background:var(--input);position:relative;display:inline-block;flex:none}
+.sw::after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff}
+/* ---------- tables ---------- */
+.sec{display:flex;align-items:baseline;gap:8px;margin:0 0 8px}
+.sec h3{margin:0;font-size:14px;font-weight:600}
+.tbl{border:1px solid var(--b);border-radius:8px;overflow:hidden;background:var(--card);font-variant-numeric:tabular-nums}
+.tr{display:grid;align-items:stretch;min-height:32px;border-top:1px solid var(--b);position:relative}
+.tr.hd2{background:var(--th);border-top:0;min-height:30px;color:var(--mut);font-size:12px;font-weight:500}
+.tr>div{padding:5px 10px;display:flex;align-items:center;min-width:0;box-shadow:inset 1px 0 var(--bl)}
+.tr>div:first-child{box-shadow:none}
+.tr.hd2>div{box-shadow:inset 1px 0 var(--bl)}
+.tr>div.num{justify-content:flex-end;text-align:right}
+.tr>div.nm{flex-direction:column;align-items:flex-start;justify-content:center;gap:1px}
+.tr.sel{background:var(--sel);box-shadow:inset 0 0 0 2px var(--pri);border-radius:6px}
+.tr.edit>div.num .in,.in{width:100%;text-align:right}
+.arr{color:var(--mut);font-size:9px;margin-right:6px;flex:none}
+.sub{font-size:12px;color:var(--mut)}
+.bold{font-weight:600}
+.tbl .addr{border-top:1px solid var(--b);padding:6px 10px;color:var(--pri);font-size:13px;display:flex;gap:10px;align-items:center}
+.tbl .addr small{color:var(--mut);font-size:12px}
+.acts2{display:flex;gap:2px;opacity:0;color:var(--mut)}
+.tr:hover .acts2,.tr.sel .acts2,.touch .acts2{opacity:1}
+.cards .card{border:1px solid var(--b);border-radius:10px;padding:10px 12px;margin-bottom:8px;background:var(--card)}
+.card .nm{font-weight:600;font-size:14px;display:flex;justify-content:space-between;gap:8px}
+.card .fig{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.card .fig small{display:block;color:var(--mut);font-size:12px}
+.chips{display:flex;gap:8px;margin:0 0 10px}
+.fchip{display:inline-flex;gap:6px;align-items:center;height:26px;padding:0 10px;border-radius:8px;border:1px solid transparent;font-size:13px;color:var(--mut)}
+.fchip.on{border-color:var(--b);color:var(--fg);font-weight:500}
+.fchip i{width:6px;height:6px;border-radius:50%;background:var(--c)}
+/* list + report */
+.tool{display:flex;gap:8px;align-items:center;margin:0 0 10px;flex-wrap:wrap}
+.search{height:32px;border:1px solid var(--input);border-radius:8px;padding:0 10px;display:flex;align-items:center;color:var(--mut);width:260px}
+.stat{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin:0 0 14px;border:1px solid var(--b);border-radius:8px;padding:8px 12px}
+.stat small{display:block;color:var(--mut);font-size:12px}
+.stat b{font-size:16px}
+.bottom{position:sticky;bottom:0;background:var(--card);border-top:1px solid var(--b);padding:10px 24px;display:flex;justify-content:space-between;align-items:center;font-size:14px}
+.note{font-size:12px;color:var(--mut)}
+.panelhd{display:flex;align-items:center;gap:8px;margin:0 0 8px}
+.panelhd .tt{flex:1;min-width:0}
+.panelhd small{display:block;color:var(--mut);font-size:12px}
+.panelhd b{font-size:14px}
+.pgroup{font-size:12px;font-weight:500;color:var(--mut);margin:12px 0 4px}
+.mini{display:flex;justify-content:space-between;align-items:baseline;padding:2px 0 10px;border-bottom:1px solid var(--b);margin-bottom:10px}
+.mini span{color:var(--mut)}
+.mini b{font-size:16px}
+/* narrow pane */
+.narrow .pad{padding:10px 16px 0}
+.narrow .main{padding:14px 16px 16px}
+.narrow .hd{flex-wrap:wrap}
+@media (max-width:639px){.narrow .acts{flex-basis:100%;order:3;margin-left:0}.narrow .nav .pn,.narrow .ex{display:none}}
+.narrow .hd .t{flex:1 1 0}
+@media (max-width:639px){.narrow .acts .btn.pri{flex:1;justify-content:center;height:44px}}
+.narrow .btn.ic{width:44px;height:44px}
+.narrow .code h1{font-size:20px}
+.narrow .facts{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px}
+.narrow .facts>div{display:flex;flex-direction:column;gap:0}
+.narrow .facts .k{margin:0;font-size:12px}
+.narrow .sumsec{padding:10px 16px 0}
+.narrow .sumsec .g{margin-bottom:6px}
+.narrow .r{min-height:32px}
+.narrow .ed{margin:0}
+.narrow .bottom{padding:8px 16px;gap:8px}
+.narrow .bottom .kbd{display:none}
+.bottom .btn{white-space:nowrap}
+.touch .bottom{position:static}
+.narrow .cards .card .nm{font-size:14px}
+.cards .card .acts2{display:none}
+/* entry (draft): thin framed inputs of one height, label above (owner's third reference, owner-ref-entry.png) */
+.edit .cols,.edit .sumsec,.edit .main{background:var(--th)}
+.frm{display:flex;flex-wrap:wrap;gap:12px 20px;margin:12px 0 0}
+.frm .f{display:flex;flex-direction:column;gap:4px;min-width:0}
+.frm label{font-size:13px;font-weight:500}
+.frm .hint{font-size:12px;color:var(--mut)}
+.fi{height:32px;border:1px solid var(--input);border-radius:8px;background:var(--card);display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 10px;font-size:13px;min-width:0;white-space:nowrap}
+.fi.ph{color:var(--mut)}
+.fi.foc{border-color:var(--pri);box-shadow:0 0 0 3px color-mix(in srgb,var(--pri) 18%,transparent)}
+.fi .car{color:var(--mut);font-size:10px}
+.fi.num{justify-content:flex-end}
+.tr.edit>div{padding:5px 8px}
+.txtname{display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+.gchip{display:inline-block;font-size:12px;color:var(--mut);background:var(--bl);border-radius:6px;padding:0 6px}
+.calc{color:var(--mut)}
+.annot{font-size:11px;color:var(--mut);border-top:1px dashed var(--b);padding-top:6px;margin:10px 0 8px}
+</style>
+</head>
+<body>
+<div class="app"><aside class="side"><b>Mock</b><div>Trang chủ</div><div class="on">Màn đang xem</div><div>Danh mục</div></aside><main class="pane" id="pane"></main></div>
+<script>
+const Q = new URLSearchParams(location.search);
+const V = Q.get('v') || 'hdm-00003';
+if (Q.get('theme') === 'dark') document.documentElement.classList.add('dark');
+if (Q.get('touch')) document.documentElement.classList.add('touch');
+const pane = document.getElementById('pane');
+const W = pane.clientWidth;
+const wide = W >= 1024;
+document.body.classList.add(wide ? 'wide' : 'narrow');
+pane.classList.add(wide ? 'wide' : 'narrow');
+const ch = (t, c, f, dot = true) => `<span class="chip${dot ? '' : ' nodot'}" style="--c:var(--c-${c});--f:var(--f-${f || c})">${dot ? '<i></i>' : ''}${t}</span>`;
+const fact = (k, v) => `<div><span class="k">${k}</span><span class="v">${v}</span></div>`;
+const ed = (v, o = {}) => `<span class="ed${o.empty ? ' empty' : ''}${o.req ? ' req' : ''}${o.hov ? ' hov' : ''}${o.foc ? ' foc' : ''}">${v}${o.car ? '<span class="car">▾</span>' : ''}</span>`;
+const plain = (h) => String(h).replace(/<[^>]*>/g, '');
+/* a long value is left-aligned under its label (rule 16), a short one is right-aligned */
+const row = (l, v, o = {}) => { const blk = o.blk !== undefined ? o.blk : (!o.big && plain(v).length > 26); return `<div class="r${o.big ? ' big' : ''}${blk ? ' blk' : ''}"><span class="l">${l}</span><span class="vv ${o.cls || ''}">${v}</span></div>`; };
+const bar = (pct, c) => `<div class="bar" style="--c:${c}"><b style="width:${pct}%"></b></div>`;
+const grp = (t, inner, act = '') => `<div class="g"><h4><span>${t}</span>${act}</h4>${inner}</div>`;
+const tabsHtml = (list, on) => `<div class="tabs">${list.map((t, i) => `<div class="tab${i === on ? ' on' : ''}${t[1] === 0 ? ' zero' : ''}">${t[0]}${t[1] === undefined ? '' : `<span class="n">${t[1]}</span>`}</div>`).join('')}</div>`;
+const head = (o) => `<div class="pad"><div class="hd"><button class="ex btn" style="border:0">⤡</button><div class="tile">${o.tile || '▤'}</div><div class="t"><div class="kind">${o.kind}</div><div class="code"><h1>${o.code}</h1>${o.chips || ''}</div></div><div class="acts">${o.acts || ''}</div><div class="nav"><button class="btn ic pn">‹</button><button class="btn ic pn">›</button><button class="btn ic">⋯</button><button class="btn ic" style="border:0">✕</button></div></div>${o.purpose ? `<p class="purpose">${o.purpose}</p>` : ''}${o.factsHtml || `<div class="facts">${o.facts}</div>`}${o.tabs}</div>`;
+const tbl = (cols, head2, rows, o = {}) => `<div class="tbl" style="--g:${cols}"><div class="tr hd2" style="grid-template-columns:${cols}">${head2.map((h, i) => `<div class="${h[1] || ''}">${h[0]}</div>`).join('')}</div>${rows}</div>`;
+const tr = (cols, cells, o = {}) => `<div class="tr${o.sel ? ' sel' : ''}" style="grid-template-columns:${cols}">${cells.map((c, i) => `<div class="${(c && c.cls) || ''}">${c && c.h !== undefined ? c.h : c}</div>`).join('')}</div>`;
+const N = (h) => ({ cls: 'num', h });
+const NM = (h) => ({ cls: 'nm', h });
+
+const MORE = '<span class="muted">▸</span>';
+const layout = (o) => {
+  const sum = o.col.filter(g => g.sum).map(g => g.html).join('');
+  const rest = o.col.filter(g => !g.sum).map(g => g.html).join('');
+  if (wide) {
+    if (o.edit) pane.classList.add('edit'); pane.innerHTML = `${o.head}<div class="pad" style="padding-top:0"><div class="cols${o.edit ? ' edit' : ''}"><section class="main">${o.main}</section><aside class="col">${o.colTop || ''}${sum}${rest}</aside></div></div>${o.bottom || ''}`;
+  } else {
+    const tabsFix = o.head.replace(/<div class="tabs">([\s\S]*?)<\/div><\/div>$/, (m, inner) => `<div class="tabs">${inner}<div class="tab">Thông tin</div></div></div>`);
+    pane.innerHTML = `${tabsFix}<div class="sumsec"><div class="g"><h4 style="margin:0 0 4px;font-size:12px;font-weight:500;color:var(--mut)">Tóm tắt</h4>${o.summaryNarrow || sum.replace(/<h4>[\s\S]*?<\/h4>/g, '')}</div></div><section class="main">${o.main}</section><div class="pad"><div class="annot">Tab "Thông tin" (cuộn ngang ở hàng tab) giữ các nhóm còn lại của cột phải</div><div class="col" style="border-left:0;padding-left:0">${rest}</div></div>${o.bottom || ''}`;
+  }
+};
+
+/* ============ variants ============ */
+const COLS_ITEMS_VIEW = '2.25rem minmax(14rem,1fr) 6rem 9rem 5rem 9rem 2.25rem';
+const variants = {
+ 'hdm-00003': () => {
+  const cols = COLS_ITEMS_VIEW;
+  const main = `<div class="sec"><h3>Dòng hàng</h3></div>` + tbl(cols, [['#'], ['Mặt hàng'], ['Số lượng', 'num'], ['Đơn giá', 'num'], ['CK %', 'num'], ['Thành tiền', 'num'], ['']],
+     tr(cols, [{ cls: 'num', h: '1' }, `<span class="arr">▸</span>Máy tính All-in-One Asus V440VAK 23.8 inch`, N('3 Cái'), N('16.900.000'), N('0%'), N('<b>50.700.000</b>'), '']));
+  const col = [
+   { sum: 1, html: grp('Tiền', row('Tiền hàng', '50.700.000') + row(`<span class="chev">▸</span>Thuế GTGT được khấu trừ 10%`, '5.070.000') + '<div class="sep"></div>' + row('Tổng cộng', '55.770.000 đ', { big: 1 }) + `<div class="words">Bằng chữ: Năm mươi lăm triệu bảy trăm bảy mươi nghìn đồng chẵn</div>`) },
+   { sum: 1, html: grp('Thanh toán', row('Đã thanh toán', '1.000.000') + bar(2, 'var(--bar-part)') + row('Còn nợ', '54.770.000 đ', { big: 1 }) + row('Hạn thanh toán', `<span class="red">18/06/2026</span><div class="small red" style="font-weight:400">quá 170 ngày</div>`)) },
+   { html: grp('Điều khoản', row('Mẫu điều khoản', 'Công nợ 30 ngày')) },
+   { html: grp('Kế toán', row('Tài khoản phải trả', '331 Phải trả cho người bán') + row('Chi phí đối ứng', '6321 Giá vốn hàng bán (chi tiết)') + row('Bộ phận', ed('Chính', { car: 1 })) + row('Dự án', ed('Chọn dự án', { empty: 1 })) + row('Số dư đầu kỳ', '<span class="sw"></span>')) },
+   { html: grp('Khác', row('Bảng giá', 'Bảng giá mua') + row('Nhóm nhà cung cấp', 'Nhà phân phối')) },
+   { html: grp('Được giao', `<div class="addrow">＋ Giao cho…</div>`) },
+   { html: grp('Tệp đính kèm', `<div class="addrow">＋ Thêm tệp</div>`) },
+   { html: grp('Bình luận', `<div class="comp">Viết bình luận</div>`) },
+  ];
+  layout({
+   head: head({ kind: 'Hoá đơn mua', code: 'HDM-2026-00003', chips: ch('Trả một phần', 'part'), acts: '<button class="btn pri">Ghi nhận thanh toán</button>', purpose: 'Hoá đơn mua mẫu 03: quá hạn',
+     facts: fact('Nhà cung cấp', `<span class="lnk">Công ty TNHH Điện tử Điện máy Thái Dương</span><span class="sm">MST 0106869255</span>`) + fact('Số hoá đơn NCC', 'MS-ạn-05') + fact('Ngày hoá đơn NCC', '19/05/2026') + fact('Ngày hạch toán', '20/05/2026'),
+     tabs: tabsHtml([['Dòng hàng', 1], ['Thanh toán', 1], ['Bút toán', 3], ['Nhật ký', 2]], 0) }),
+   main, col });
+ },
+ 'hdb-paid': () => {
+  const cols = COLS_ITEMS_VIEW;
+  const main = `<div class="sec"><h3>Dòng hàng</h3></div>` + tbl(cols, [['#'], ['Mặt hàng'], ['Số lượng', 'num'], ['Đơn giá', 'num'], ['CK %', 'num'], ['Thành tiền', 'num'], ['']],
+     tr(cols, [{ cls: 'num', h: '1' }, `<span class="arr">▸</span>Máy tính All-in-One Asus V440VAK 23.8 inch`, N('1 Cái'), N('16.900.000'), N('0%'), N('<b>16.900.000</b>'), '']) +
+     tr(cols, [{ cls: 'num', h: '2' }, `<span class="arr">▸</span>Bàn phím cơ không dây Keychron K2 V2`, N('5 Cái'), N('1.890.000'), N('0%'), N('<b>9.450.000</b>'), '']));
+  const col = [
+   { sum: 1, html: grp('Tiền', row('Tiền hàng', '26.350.000') + row(`<span class="chev">▸</span>Thuế GTGT 10%`, '2.635.000') + '<div class="sep"></div>' + row('Tổng cộng', '28.985.000 đ', { big: 1 }) + `<div class="words">Bằng chữ: Hai mươi tám triệu chín trăm tám mươi lăm nghìn đồng chẵn</div>`) },
+   { sum: 1, html: grp('Thanh toán', row('Đã thanh toán', '5.000.000') + bar(17, 'var(--bar-part)') + row('Còn nợ', '23.985.000 đ', { big: 1 }) + row('Hạn thanh toán', '25/12/2026')) },
+   { html: grp('Điều khoản', row('Mẫu điều khoản', 'Thanh toán 30 ngày')) },
+   { html: grp('Kế toán', row('Bộ phận', ed('Chính', { car: 1 })) + row('Dự án', ed('Chọn dự án', { empty: 1 })) + row('Tài khoản chiết khấu thêm', ed('Chọn tài khoản', { empty: 1 })) + row('Đơn đặt hàng khách', ed('Gõ số đơn', { empty: 1 }))) },
+   { html: grp('Liên hệ', row('Địa chỉ', '', { blk: 1 }).replace('<span class="vv ">', '<span class="vv ">48 Nguyễn Thị Minh Khai, Phường 6, Quận 3, TP. Hồ Chí Minh')) },
+   { html: grp('Được giao', `<div class="addrow">＋ Giao cho…</div>`) },
+   { html: grp('Tệp đính kèm', `<div class="addrow">＋ Thêm tệp</div>`) },
+   { html: grp('Bình luận', `<div class="comp">Viết bình luận</div>`) },
+  ];
+  layout({
+   head: head({ kind: 'Hoá đơn bán', code: 'HDB-2026-00003', chips: ch('Trả một phần', 'part'), acts: '<button class="btn pri">Ghi nhận thanh toán</button>',
+     facts: fact('Khách hàng', `<span class="lnk">Công ty TNHH Một thành viên Phân phối Điện máy Sao Mai</span><span class="sm">MST 0112953177</span>`) + fact('Ngày hạch toán', '25/11/2026') + fact('Tiền tệ', 'VND'),
+     tabs: tabsHtml([['Dòng hàng', 2], ['Thanh toán', 1], ['Bút toán', 3], ['Nhật ký', 2]], 0) }),
+   main, col });
+ },
+ 'hdb-draft': () => {
+  const cols = '2.25rem minmax(8rem,1fr) 11.5rem 5rem 7rem 6rem 3.5rem';
+  const fi = (v, o = {}) => `<span class="fi${o.num ? ' num' : ''}${o.ph ? ' ph' : ''}${o.foc ? ' foc' : ''}" style="${o.w ? 'width:' + o.w : ''}">${v}${o.car ? '<span class="car">▾</span>' : ''}</span>`;
+  const fld = (l, c, o = {}) => `<div class="f" style="${o.w ? 'width:' + o.w : ''}"><label>${l}${o.req ? '<span class="req-star">*</span>' : ''}</label>${c}${o.hint ? `<span class="hint">${o.hint}</span>` : ''}</div>`;
+  const main = `<div class="sec"><h3>Dòng hàng</h3><span class="muted">1</span></div>` + `<div class="tbl"><div class="tr hd2" style="grid-template-columns:${cols}">${['#', 'Mặt hàng', 'Số lượng', 'CK %', 'Đơn giá', 'Thành tiền', ''].map((h, i) => `<div class="${i >= 2 && i < 6 ? 'num' : ''}">${h}</div>`).join('')}</div>` +
+     tr(cols, [{ cls: 'num', h: '1' }, `<span class="txtname"><span>[smoke] Mặt hàng</span></span>`, { cls: 'num', h: `<span style="display:flex;gap:8px;width:100%;justify-content:flex-end;align-items:center">${fi('1', { num: 1, w: '4rem', foc: 1 })}<span style="white-space:nowrap">[smoke] Cái</span></span>` }, N(fi('0 %', { num: 1, w: '100%' })), N(fi('1.000', { num: 1, w: '100%' })), N('<b>1.000</b>'), { cls: 'num', h: '<span class="acts2">▸ ✕</span>' }], { sel: 1 }) +
+     tr(cols, [{ cls: 'num', h: '2' }, fi('Chọn mặt hàng', { ph: 1, car: 1, w: '100%' }), { cls: 'num', h: '' }, N(fi('0 %', { num: 1, w: '100%' })), N(fi('', { num: 1, w: '100%' })), N('<span class="calc">Chưa tính</span>'), { cls: 'num', h: '<span class="acts2">▸ ✕</span>' }]) +
+     `<div class="addr">＋ Thêm dòng hàng <small>Tab ở ô cuối cũng thêm dòng</small></div></div>`;
+  const col = [
+   { sum: 1, html: grp('Tiền', row('Chiết khấu thêm', `<span style="display:flex;gap:6px;justify-content:flex-end">${fi('0 %', { num: 1, w: '4rem' })}${fi('0', { num: 1, w: '5rem' })}</span>`) + row('Không làm tròn tổng', '<span class="sw"></span>') + '<div class="sep"></div>' + row('Phải trả', '1.000 đ', { big: 1 }) + `<div class="words">Bằng chữ: Một nghìn đồng chẵn</div>`) },
+   { sum: 1, html: grp('Điều khoản', row('Hạn thanh toán', fi('05/12/2026', { car: 1, w: '8.5rem' })) + row('Mẫu điều khoản', fi('Chọn mẫu', { ph: 1, car: 1, w: '8.5rem' })) + row('Tự phân bổ tiền trả trước', '<span class="sw"></span>')) },
+   { html: grp('Kế toán', row('Bộ phận', fi('Chính', { car: 1, w: '8.5rem' })) + row('Trung tâm chi phí', fi('Chọn', { ph: 1, car: 1, w: '8.5rem' })) + row('Tài khoản phải thu', fi('Phải thu của khách hàng', { car: 1, w: '100%' }), { blk: 1 }) + row('Dự án', fi('Chọn dự án', { ph: 1, car: 1, w: '8.5rem' })) + row('Số dư đầu kỳ', '<span class="sw"></span>')) },
+   { html: grp('Thuế và phí', row('Mẫu thuế và phí', fi('Chọn mẫu', { ph: 1, car: 1, w: '8.5rem' })), '<span class="go muted">▸ mở</span>') },
+   { html: grp('In ấn', '<div class="muted" style="padding:4px 0">Đầu thư, tiêu đề in, ngôn ngữ, điều khoản và điều kiện: 0 trong 6 đã nhập</div>', '<span class="go muted">▸ mở</span>') },
+   { html: grp('Khác', row('Bảng giá', fi('Chọn bảng giá', { ph: 1, car: 1, w: '8.5rem' }))) },
+   { html: grp('Được giao', `<div class="addrow">＋ Giao cho…</div>`) },
+  ];
+  layout({ edit: 1,
+   head: head({ kind: 'Hoá đơn bán', code: 'HDB-2026-01030', chips: ch('Nháp', 'draft'), acts: '<button class="btn pri">Xác nhận</button>',
+     facts: '', factsHtml: `<div class="frm">${fld('Khách hàng', fi('[smoke] Khách hàng', { car: 1, w: '17rem' }), { req: 1 })}${fld('Ngày hạch toán', fi('05/12/2026 <span class="lock">🔒</span>', { w: '10rem' }), { req: 1, hint: 'Hôm nay' })}${fld('Tiền tệ', fi('VND, Đồng Việt Nam', { car: 1, w: '12rem' }))}${fld('Số đơn đặt hàng khách', fi('Gõ số đơn', { ph: 1, w: '11rem' }))}${fld('Ngày đơn đặt hàng', fi('Chọn ngày', { ph: 1, w: '8.5rem' }))}</div>`,
+     tabs: tabsHtml([['Dòng hàng', 2], ['Thanh toán', 0], ['Bút toán'], ['Nhật ký']], 0) }),
+   main, col, bottom: `<div class="bottom"><span class="muted">2 dòng hàng</span><span style="display:flex;gap:12px;align-items:center">Bỏ thay đổi <span class="note kbd">Esc</span><button class="btn pri">Lưu hoá đơn <span class="kbd">&nbsp;Ctrl S</span></button></span></div>` });
+ },
+ 'pkt': () => {
+  const cols = '2.25rem minmax(14rem,1fr) 9rem 9rem 2.25rem';
+  const main = `<div class="sec"><h3>Dòng bút toán</h3><span class="muted">2</span></div>` + tbl(cols, [['#'], ['Tài khoản'], ['Nợ', 'num'], ['Có', 'num'], ['']],
+     tr(cols, [{ cls: 'num', h: '1' }, `<span class="arr">▾</span><b>211</b>&nbsp;Tài sản cố định hữu hình`, N(''), N('<b>10.000.000</b>'), ''], { sel: 1 }) +
+     tr(cols, [{ cls: 'num', h: '2' }, `<span class="arr">▸</span><b>811</b>&nbsp;Chi phí khác`, N('<b>10.000.000</b>'), N(''), '']));
+  const col = [
+   { sum: 1, html: `<div class="mini"><span>Tổng</span><b>10.000.000 đ</b></div>` },
+   { html: `<div class="g"><div class="panelhd"><div class="tt"><small>Dòng 1 của 2</small><b>211 Tài sản cố định hữu hình</b></div><button class="btn ic" style="width:28px;height:28px;border:0">↑</button><button class="btn ic" style="width:28px;height:28px;border:0">↓</button><button class="btn ic" style="width:28px;height:28px;border:0">✕</button></div><div class="pgroup">Thông tin</div>${row('Đối ứng', '811 Chi phí khác')}${row('Loại chứng từ tham chiếu', 'Tài sản')}${row('Chứng từ tham chiếu', '<span class="lnk">TS-2026-00168</span>')}</div>` },
+  ];
+  layout({
+   head: head({ kind: 'Phiếu kế toán', code: 'PKT-2026-00383', chips: ch('Đã duyệt', 'appr') + ch('Phiếu thanh lý tài sản', 'slate', 'slate', false), purpose: 'Scrap Entry for asset TS-2026-00168',
+     facts: fact('Ngày hạch toán', '02/12/2026') + fact('Tiêu đề', '211 Tài sản cố định hữu hình'),
+     tabs: tabsHtml([['Dòng bút toán', 2], ['Bút toán', 2], ['Nhật ký', 2]], 0) }),
+   main, col,
+   summaryNarrow: `<div class="mini" style="border:0;margin:0;padding-bottom:4px"><span>Tổng</span><b>10.000.000 đ</b></div>` });
+ },
+ 'pay': () => {
+  const cols = '2.25rem minmax(12rem,1fr) 7rem 8rem 8rem 8rem';
+  const main = `<div class="sec"><h3>Phân bổ vào chứng từ</h3><span class="muted">1</span></div>` + tbl(cols, [['#'], ['Chứng từ'], ['Đến hạn', 'num'], ['Tổng tiền', 'num'], ['Nợ lúc lập', 'num'], ['Phân bổ', 'num']],
+     tr(cols, [{ cls: 'num', h: '1' }, { cls: 'nm', h: `<span><b class="lnk">HDB-2026-00004</b> <span class="sub">Hoá đơn bán</span></span>` }, N('01/07/2026'), N('13.500.000'), N('13.500.000'), N('<b>2.000.000</b>')]));
+  const col = [
+   { sum: 1, html: grp('Tiền', row('Số tiền thu', '2.000.000 đ', { big: 1 }) + `<div class="words">Bằng chữ: Hai triệu đồng chẵn</div>`) },
+   { sum: 1, html: grp('Phân bổ', row('Đã phân bổ', '2.000.000') + bar(100, 'var(--bar-ok)') + row('Chưa phân bổ', '<span class="green">Đủ</span>')) },
+   { html: grp('Tài khoản', row('Thu vào tài khoản', '111 Tiền mặt') + row('Tài khoản công nợ', '131 Phải thu của khách hàng') + row('Trung tâm chi phí', ed('Chọn', { empty: 1 }))) },
+   { html: grp('Được giao', `<div class="addrow">＋ Giao cho…</div>`) },
+   { html: grp('Tệp đính kèm', `<div class="addrow">＋ Thêm tệp</div>`) },
+   { html: grp('Bình luận', `<div class="comp">Viết bình luận</div>`) },
+  ];
+  layout({
+   head: head({ kind: 'Chứng từ thanh toán', code: 'PT-2026-00002', chips: ch('Đã duyệt', 'appr') + ch('Thu tiền', 'slate', 'slate', false), purpose: 'Phiếu thu mẫu 02: khách trả trước, chưa cấn',
+     facts: fact('Đối tượng', '<span class="lnk">Công ty TNHH Thương mại Tổng hợp Đại Phát</span>') + fact('Ngày hạch toán', '26/11/2026'),
+     tabs: tabsHtml([['Phân bổ', 1], ['Khấu trừ', 0], ['Thuế', 0], ['Bút toán', 2], ['Nhật ký', 5]], 0) }),
+   main, col });
+ },
+ 'item': () => {
+  const main = `<div class="muted" style="padding:6px 0 0">Mặt hàng này chưa có trong bảng giá nào.</div>`;
+  const col = [
+   { sum: 1, html: grp('Thuộc tính', row('Người phụ trách', '<span style="display:inline-flex;gap:6px;align-items:center"><span class="tile" style="width:20px;height:20px;border-radius:50%;font-size:11px">A</span>Super Admin</span>')) },
+   { html: grp('Được giao', `<div class="addrow">＋ Giao cho…</div>`) },
+   { html: grp('Tệp đính kèm', `<div class="addrow">＋ Thêm tệp</div>`) },
+   { html: grp('Bình luận', `<div class="comp">Viết bình luận</div><div class="muted" style="padding:6px 0">Chưa có bình luận.</div>`) },
+  ];
+  layout({
+   head: head({ kind: 'Mặt hàng SMOKE-001', code: '[smoke] Mặt hàng', tile: '▣', chips: '', acts: '<button class="btn pri">Sửa &nbsp;E</button>',
+     facts: fact('Loại', 'Hàng hoá') + fact('Nhóm hàng', '<span class="lnk">[smoke] Nhóm</span>') + fact('Đơn vị tính', '[smoke] Cái') + fact('', ch('Được bán', 'ok')) + fact('', ch('Được mua', 'ok')),
+     tabs: tabsHtml([['Bảng giá', 0], ['Nhật ký', 2]], 0) }),
+   main, col, summaryNarrow: '' });
+ },
+};
+/* list and report */
+const listRows = [
+ ['HDB-2026-01033', 'Nháp', 'draft', '05/12/2026', '[smoke] Khách hàng', '05/12/2026', '1.000', '1.000'],
+ ['HDB-2026-01029', 'Chưa trả', 'unpaid', '05/12/2026', '[smoke] Khách hàng', '05/12/2026', '3.750.000', '3.750.000'],
+ ['HDB-2026-01035', 'Chưa trả', 'unpaid', '05/12/2026', '[smoke] Khách hàng', '05/12/2026', '3.750.000', '3.750.000'],
+ ['HDB-2026-01030', 'Nháp', 'draft', '05/12/2026', '[smoke] Khách hàng', '05/12/2026', '1.000', '1.000'],
+ ['HDB-2026-00865', 'Nháp', 'draft', '04/12/2026', 'Công ty TNHH Thương mại An Phát', '03/01/2027', '1.000.000', '1.000.000'],
+ ['HDB-2026-00006', 'Nháp', 'draft', '27/11/2026', 'Công ty Cổ phần Công nghệ và Thiết bị Văn phòng Minh Phát', '11/01/2027', '12.936.000', '12.936.000'],
+ ['HDB-2026-00007', 'Trả hàng', 'return', '25/11/2026', 'Công ty Cổ phần Công nghệ và Thiết bị Văn phòng Minh Phát', '25/11/2026', '-13.739.000', '-13.739.000'],
+ ['HDB-2026-00003', 'Trả một phần', 'part', '25/11/2026', 'Công ty TNHH Một thành viên Phân phối Điện máy Sao Mai', '25/12/2026', '28.985.000', '23.985.000'],
+ ['HDB-2026-00002', 'Chưa trả', 'unpaid', '20/11/2026', 'Công ty Cổ phần Công nghệ và Thiết bị Văn phòng Minh Phát', '04/01/2027', '41.217.000', '41.217.000'],
+ ['HDB-2026-00005', 'Đã trả', 'paid', '02/11/2026', 'Công ty TNHH Thương mại và Dịch vụ Hoàng Long', '02/12/2026', '82.764.000', '0'],
+ ['HDB-2026-00001', 'Chưa trả', 'unpaid', '05/10/2026', 'Công ty TNHH Thương mại và Dịch vụ Hoàng Long', '04/11/2026', '34.254.000', '34.254.000', 214],
+ ['HDB-2026-00004', 'Trả một phần', 'part', '01/06/2026', 'Công ty TNHH Thương mại Tổng hợp Đại Phát', '01/07/2026', '13.500.000', '11.500.000', 157],
+];
+const retC = 'return';
+variants.list = () => {
+  const cols = '2rem 8.5rem 15rem 7.5rem minmax(10rem,1fr) 7.5rem 8rem 8rem';
+  const chipC = { draft: ['draft'], unpaid: ['unpaid'], part: ['part'], paid: ['paid'], return: ['returnx'] };
+  document.documentElement.style.setProperty('--c-returnx', '#d946ef'); document.documentElement.style.setProperty('--f-returnx', document.documentElement.classList.contains('dark') ? '#f0abfc' : '#86198f');
+  const rows = listRows.map(r => tr(cols, [`<span style="width:14px;height:14px;border:1px solid var(--input);border-radius:4px;display:block"></span>`, `<b>${r[0]}</b>`, ch(r[1], chipC[r[2]][0]) + (r[8] ? `&nbsp;<span class="red small" style="font-weight:500;white-space:nowrap">Quá hạn ${r[8]} ngày</span>` : ''), r[3], r[4], r[5], N(r[6].startsWith('-') ? `<span class="red">${r[6]}</span>` : r[6]), N(r[7].startsWith('-') ? `<span class="red">${r[7]}</span>` : r[7] === '0' ? '<span class="green">Đủ</span>' : r[7])])).join('');
+  const body = `<div class="pad" style="padding-bottom:24px"><div class="hd" style="align-items:center"><div class="tile" style="background:color-mix(in srgb,var(--c-warn) 14%,var(--card));color:var(--f-warn)">▤</div><div class="t"><div class="code"><h1>Hoá đơn bán</h1></div></div><div class="acts"><button class="btn pri">＋ Lập hoá đơn bán</button></div></div>` +
+   tabsHtml([['Tất cả'], ['Nháp'], ['Chưa trả'], ['Quá hạn'], ['Đã trả']], 0) +
+   `<div class="tool" style="margin-top:12px"><div class="search">Số HĐ, khách hàng</div><button class="btn">Lọc</button><button class="btn">Bộ lọc đã lưu</button><button class="btn">Xuất Excel</button></div>` +
+   tbl(cols, [[''], ['Số'], ['Trạng thái'], ['Ngày hạch toán'], ['Khách hàng'], ['Hạn thanh toán'], ['Tổng thanh toán', 'num'], ['Còn nợ', 'num']], rows) + '</div>';
+  pane.innerHTML = body;
+};
+variants.ledger = () => {
+  const cols = '8rem minmax(16rem,1fr) 12rem 9rem 9rem 12rem';
+  const rows = [
+   ['15/01/2026', 'PKT-2026-00003', '', '111', 'Tiền mặt', '–', '12.500.000', '937.500.000'],
+   ['10/11/2026', 'HDM-2026-00002', 'Hoá đơn mua mẫu 02: trả ngay bằng tiền mặt', '111', 'Tiền mặt', '–', '2.320.000', '935.180.000'],
+   ['20/11/2026', 'PT-2026-00001', 'Phiếu thu mẫu 01: thu đủ hoá đơn bán 05', '111', 'Tiền mặt', '82.764.000', '–', '1.017.944.000'],
+   ['24/11/2026', 'PC-2026-00001', 'Phiếu chi mẫu 01: trả một phần hoá đơn mua 03', '111', 'Tiền mặt', '–', '1.000.000', '1.016.944.000'],
+   ['26/11/2026', 'PT-2026-00002', 'Phiếu thu mẫu 02: khách trả trước, chưa cấn', '111', 'Tiền mặt', '2.000.000', '–', '1.018.944.000'],
+   ['27/11/2026', 'PKT-2026-00007', '5000000 theo hoá đơn bán HDB-2026-00003', '111', 'Tiền mặt', '5.000.000', '–', '1.023.944.000'],
+  ].map(r => tr(cols, [r[0], NM(`<span class="bold lnk">${r[1]}</span>${r[2] ? `<span class="sub">${r[2]}</span>` : ''}`), `<b>${r[3]}</b>&nbsp;<span class="muted">${r[4]}</span>`, N(r[5]), N(r[6]), N(`<b>${r[7]}</b>&nbsp;<span class="muted small">Nợ</span>`)])).join('');
+  pane.innerHTML = `<div class="pad" style="padding-bottom:24px"><div class="hd" style="align-items:center"><div class="tile">▤</div><div class="t"><div class="code"><h1>Sổ cái chi tiết</h1></div></div><div class="acts"><button class="btn ic">⟳</button><button class="btn ic">⎙</button><button class="btn ic">⋯</button></div></div>
+   <div class="tool" style="margin-top:12px"><div class="search" style="width:240px">01/01/2026 – 05/12/2026</div><button class="btn">Lọc</button><button class="btn">Báo cáo đã lưu</button></div>
+   <div class="stat"><div><small>Số dư đầu kỳ</small><b>950.000.000 Nợ</b></div><div><small>Phát sinh Nợ (VND)</small><b>89.764.000</b></div><div><small>Phát sinh Có (VND)</small><b>15.820.000</b></div><div><small>Số dư cuối kỳ</small><b>1.023.944.000 Nợ</b></div></div>` +
+   tbl(cols, [['Ngày'], ['Chứng từ'], ['Tài khoản'], ['Nợ (VND)', 'num'], ['Có (VND)', 'num'], ['Số dư', 'num']], tr(cols, ['<b>Số dư đầu kỳ</b>', '', '', '', '', N('<b>950.000.000</b>&nbsp;<span class="muted small">Nợ</span>')]) + rows) + '</div>';
+};
+window.KEEP = (V === 'list' || V === 'ledger');
+variants[V] ? variants[V]() : (pane.innerHTML = 'Biến thể không có: ' + V);
+/* below 700px a line table is a card per line (the app's DocLines does the same below 48rem of pane) */
+if (W < 700 && !window.KEEP) document.querySelectorAll('.tbl').forEach(t => {
+  const heads = [...t.querySelectorAll('.hd2>div')].map(d => d.textContent.trim());
+  const cards = document.createElement('div'); cards.className = 'cards';
+  t.querySelectorAll('.tr:not(.hd2)').forEach(r => {
+    const cs = [...r.children]; const c = document.createElement('div'); c.className = 'card' + (r.classList.contains('sel') ? ' sel' : '');
+    const figs = cs.slice(2).map((d, i) => [heads[i + 2], d.innerHTML]).filter(f => f[0] && f[1].trim());
+    c.innerHTML = '<div class="nm"><span>' + cs[0].textContent + '&nbsp;&nbsp;' + cs[1].innerHTML + '</span></div>' + (figs.length ? '<div class="fig" style="grid-template-columns:repeat(' + (figs.length === 4 ? 2 : Math.min(figs.length, 3)) + ',1fr)">' + figs.map(f => '<div><small>' + f[0] + '</small>' + f[1] + '</div>').join('') + '</div>' : '');
+    cards.appendChild(c);
+  });
+  const add = t.querySelector('.addr'); if (add) cards.appendChild(add.cloneNode(true));
+  t.replaceWith(cards);
+});
+document.title = 'record-layout ' + V;
+</script>
+</body>
+</html>
