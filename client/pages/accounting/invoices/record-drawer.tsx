@@ -746,6 +746,7 @@ function InvoiceRecord({
               pageRef.current = page;
               return (
                 <LedgerTab
+                  kind='invoice'
                   type={kind.type}
                   recordId={id}
                   status={textOf(page.bundle.record.status)}

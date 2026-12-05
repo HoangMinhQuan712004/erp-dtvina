@@ -528,6 +528,18 @@ function tabletMedia(): MediaQueryList | undefined {
  * `table.getColumn(id)?.setFilterValue(...)`, and select rows with a display
  * column that renders a `Checkbox`.
  */
+/**
+ * The width the columns share: the table container's inner width, not the wrapper's. The container has its own 1px frame
+ * (styles.css, record layout wave 1a), so the wrapper is 2px wider than the room inside it; sizing the columns to the wrapper
+ * made every table 2px too wide, which showed a sideways scrollbar and the ‹ › buttons on a table that fits.
+ */
+function placeOf(wrapper: HTMLElement): number {
+  const box = wrapper.querySelector<HTMLElement>(
+    '[data-slot="table-container"]',
+  );
+  return (box ?? wrapper).clientWidth;
+}
+
 export function DataTable<TData, TValue = unknown>({
   tableId,
   columns,
@@ -736,7 +748,7 @@ export function DataTable<TData, TValue = unknown>({
     const wrapper = wrapperRef.current;
     if (!wrapper || typeof ResizeObserver === 'undefined') return;
     const read = () => {
-      const next = Math.round(wrapper.clientWidth);
+      const next = Math.round(placeOf(wrapper));
       setPlaceWidth((old) => (Math.abs(old - next) > 1 ? next : old));
     };
     read();
@@ -1394,7 +1406,7 @@ export function DataTable<TData, TValue = unknown>({
       // perf-client7: the place is read here, in the layout the cells above were read in. It used to be read after the
       // table's width was put back, which made the browser lay out every row a third time (the table in its automatic
       // layout again) only to answer `clientWidth`; the place does not depend on the table's width, so the value is the same.
-      place = wrapperRef.current?.clientWidth ?? 0;
+      place = wrapperRef.current ? placeOf(wrapperRef.current) : 0;
     } else {
       for (const cell of cells) next[cell.dataset.column!] = 0;
     }

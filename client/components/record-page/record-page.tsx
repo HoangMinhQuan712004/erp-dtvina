@@ -1542,10 +1542,11 @@ function LoadedRecordPage({
                       // The tab that holds the document frame fills the body under the strips (the frame bounds its columns by it).
                       documentFrame &&
                         '@min-[64rem]/record:[&:has([data-slot=document-frame])]:min-h-0 @min-[64rem]/record:[&:has([data-slot=document-frame])]:flex-1 [@media(max-height:35rem)]:@min-[64rem]/record:[&:has([data-slot=document-frame])]:flex-none',
-                      // The frame pads its own tabs; the log is the page's, so it takes the page's padding.
+                      // The frame pads its own tab; every other tab of a document (Bút toán, Thanh toán, Nhật ký, a table of
+                      // related records) has the page's padding, the same edge as the head and the tab strip (owner, 2026-12-06:
+                      // the Bút toán table stuck to the drawer's left edge).
                       documentFrame &&
-                        tab.value === LOG_TAB &&
-                        'p-4 @xl/record:p-6',
+                        '[&:not(:has([data-slot=document-frame]))]:p-4 @xl/record:[&:not(:has([data-slot=document-frame]))]:p-6',
                     )}
                   >
                     {tab.value === LOG_TAB ? (

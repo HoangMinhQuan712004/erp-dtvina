@@ -777,10 +777,16 @@ const enUS = {
       issueLine: 'Line {{line}}: ',
       failed: 'Could not load the entries',
       previewHint:
-        'These are the entries the ledger will receive when the document is confirmed. Nothing is posted yet.',
-      previewDirty:
-        'You are editing: save the document and the preview will follow.',
-      previewEmpty: 'The document has no lines to post yet.',
+        'Preview of the entries, posted to the ledger when the {{kind}} is confirmed.',
+      previewDirty: 'Save to update.',
+      previewEmpty: 'There are no lines to post yet.',
+      kinds: {
+        invoice: 'invoice',
+        journal: 'journal entry',
+        payment: 'payment',
+        closing: 'closing entry',
+        other: 'document',
+      },
       pending: 'Posting',
       pendingText:
         'The document has many lines, so it is posted in the background. The entries appear here as soon as it is done.',

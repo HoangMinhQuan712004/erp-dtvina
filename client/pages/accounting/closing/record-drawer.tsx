@@ -263,6 +263,7 @@ function ClosingRecord({ id }: { readonly id: string }): ReactElement {
               </p>
             ) : (
               <LedgerTab
+                kind='closing'
                 type={CLOSING_KEY}
                 recordId={id}
                 status={textOf(page.bundle.record.status)}

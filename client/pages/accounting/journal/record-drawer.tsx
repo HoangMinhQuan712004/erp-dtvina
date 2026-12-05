@@ -462,6 +462,7 @@ function JournalRecord({ id }: { readonly id: string }): ReactElement {
               pageRef.current = page;
               return (
                 <LedgerTab
+                  kind='journal'
                   type={JOURNAL_KEY}
                   recordId={id}
                   status={textOf(page.bundle.record.status)}

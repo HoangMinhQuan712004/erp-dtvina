@@ -423,6 +423,7 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
               pageRef.current = page;
               return (
                 <LedgerTab
+                  kind='payment'
                   type={PAYMENT_TYPE}
                   recordId={id}
                   status={textOf(page.bundle.record.status)}

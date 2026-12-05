@@ -778,11 +778,16 @@ const viVN: AppResource = {
       issuesTitle: 'Chưa ghi sổ được vì',
       issueLine: 'Dòng {{line}}: ',
       failed: 'Không tải được bút toán',
-      previewHint:
-        'Đây là bút toán sẽ được ghi vào sổ khi phiếu được xác nhận. Chưa có gì được ghi.',
-      previewDirty:
-        'Bạn đang sửa phiếu: lưu phiếu rồi bút toán xem trước mới cập nhật.',
-      previewEmpty: 'Phiếu chưa có dòng nào để ghi sổ.',
+      previewHint: 'Bút toán xem trước, ghi vào sổ khi {{kind}} được xác nhận.',
+      previewDirty: 'Lưu để cập nhật.',
+      previewEmpty: 'Chưa có dòng nào để ghi sổ.',
+      kinds: {
+        invoice: 'hoá đơn',
+        journal: 'phiếu kế toán',
+        payment: 'chứng từ thanh toán',
+        closing: 'chứng từ kết chuyển',
+        other: 'chứng từ',
+      },
       pending: 'Đang ghi sổ',
       pendingText:
         'Phiếu có nhiều dòng nên được ghi sổ ở nền. Bút toán sẽ hiện ở đây ngay khi xong.',

@@ -349,6 +349,8 @@ export interface LedgerTabProps {
   readonly version: number;
   /** The form has changes not saved: the preview is of the saved document. */
   readonly dirty?: boolean;
+  /** What the document is called in the preview line: `invoice`, `journal`, `payment`, `closing`; else "document". */
+  readonly kind?: 'invoice' | 'journal' | 'payment' | 'closing';
   /** A footer under the table, such as a link to the general ledger. */
   readonly footer?: ReactNode;
 }
@@ -365,6 +367,7 @@ export function LedgerTab({
   status,
   version,
   dirty = false,
+  kind,
   footer,
 }: LedgerTabProps): ReactElement {
   const { t } = useTranslation();
@@ -382,14 +385,13 @@ export function LedgerTab({
     const data = preview.data?.data;
     return (
       <div className='flex min-w-0 flex-col gap-3' data-slot='ledger-preview'>
+        {/* One short line, in the name of the document that is open; while editing, the way to refresh is said after it. */}
         <p className='text-sm text-muted-foreground'>
-          {t('accountingDocument.ledger.previewHint')}
+          {t('accountingDocument.ledger.previewHint', {
+            kind: t(`accountingDocument.ledger.kinds.${kind ?? 'other'}`),
+          })}
+          {dirty ? ` ${t('accountingDocument.ledger.previewDirty')}` : ''}
         </p>
-        {dirty ? (
-          <p className='text-sm text-muted-foreground'>
-            {t('accountingDocument.ledger.previewDirty')}
-          </p>
-        ) : null}
         {preview.error ? (
           (() => {
             const refused = issuesOfError(preview.error);
