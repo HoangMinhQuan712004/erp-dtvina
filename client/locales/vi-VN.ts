@@ -3710,6 +3710,8 @@ const viVN: AppResource = {
           salesOrder: 'Đơn bán',
           purchaseOrder: 'Đơn mua',
           paymentEntry: 'Chứng từ thanh toán',
+          exchangeRateRevaluation: 'Đánh giá lại tỷ giá',
+          asset: 'Tài sản',
         },
         isAdvance: {
           no: 'Không',

@@ -684,7 +684,9 @@ export function DocLines<Row extends DocLineRow>({
         data-layout='card'
         data-mode={mode}
         onKeyDown={onKeyDown}
-        className={cn('grid gap-2', className)}
+        // One column that may shrink to the pane (`minmax(0,1fr)`): a word that cannot break (an id, a key) must not widen the cards past
+        // the right edge (owner 2026-12-05, a journal line card at 390 lost its right border).
+        className={cn('grid grid-cols-[minmax(0,1fr)] gap-2', className)}
       >
         {rows.map((row, index) => (
           <RowSlot

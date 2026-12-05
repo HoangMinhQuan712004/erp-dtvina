@@ -9,6 +9,7 @@ export {
   DocDetailsHost,
   DocSubline,
   SUBLINE_MAX,
+  looksRaw,
   planDetails,
   useDocDetailSlot,
   type DocDetail,

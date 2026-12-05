@@ -68,7 +68,7 @@ import { readValue } from '../payments/read-value.js';
 import { DimensionValueName } from '../dimensions/dimension-value-name.js';
 import { useDimensions } from '../dimensions/use-dimensions.js';
 import { today } from '../invoices/draft.js';
-import { useLinkTitles } from '../line-title.js';
+import { useLinkTitles, useReferenceTitles } from '../line-title.js';
 import {
   DEFAULT_ACCOUNT_BY_TYPE,
   JOURNAL_HEAD,
@@ -614,6 +614,13 @@ export function JournalFields({
       value: row.values.account,
     })),
   );
+  // The reference of a line is stored as an id; the sub-line and the panel say its number ("TS-2026-00168 Máy tiện").
+  const referenceTitle = useReferenceTitles(
+    rows.map((row) => ({
+      type: row.values.referenceType,
+      value: row.values.referenceName,
+    })),
+  );
   const accountName = (row: LineDraft): string => {
     const id = row.values.account;
     if (!id) return '';
@@ -997,7 +1004,7 @@ export function JournalFields({
       ['project', read('project')],
       ['bankAccount', read('bankAccount')],
       ['referenceType', read('referenceType')],
-      ['referenceName', v.referenceName ?? ''],
+      ['referenceName', referenceTitle(v.referenceType, v.referenceName)],
       ['referenceDueDate', dateText(v.referenceDueDate)],
       ['isAdvance', v.isAdvance === 'yes' ? read('isAdvance') : ''],
       ['userRemark', v.userRemark ?? ''],
@@ -1350,6 +1357,7 @@ export function JournalFields({
             language,
             lineFields,
             refs,
+            referenceTitle,
             partyNames,
             dimensions,
             dimensionsOn,

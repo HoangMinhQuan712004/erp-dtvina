@@ -86,6 +86,19 @@ export interface DocDetailsPlan {
 
 export const SUBLINE_MAX = 3;
 
+const UUID_TEXT = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/iu;
+const LOCALE_KEY = /^[a-z][A-Za-z0-9]*(\.[A-Za-z0-9_]+){3,}$/u;
+
+/**
+ * Text that is a stored id or an untranslated key ("accounting.journalEntry.options.referenceType.asset", "2fa5c581-e444-…")
+ * says nothing to a reader: a detail whose text is one is left out, as an empty one is (owner 2026-12-05, a journal line's
+ * sub-line printed both). The cell that made it should have asked for the words; `tests/client/doc-line-details-words.test.tsx`
+ * holds the locales and the places that name a stored id.
+ */
+export const looksRaw = (value: ReactNode): boolean =>
+  typeof value === 'string' &&
+  (UUID_TEXT.test(value) || LOCALE_KEY.test(value.trim()));
+
 const filled = (value: ReactNode): boolean =>
   value !== null &&
   value !== undefined &&
@@ -114,7 +127,8 @@ export function planDetails(
     if (item.kind === 'info' || item.kind === 'error') {
       // A text said twice (a column both the type's read list and the after-approval cells name) shows once.
       const id = `${item.kind}:${item.key}`;
-      if (!filled(item.value) || seen.has(id)) return false;
+      if (!filled(item.value) || looksRaw(item.value) || seen.has(id))
+        return false;
       seen.add(id);
     }
     return true;
@@ -165,7 +179,7 @@ export function DocSubline({
       className='mt-0.5 flex min-w-0 flex-wrap gap-x-3 gap-y-0.5 text-xs leading-4 font-normal text-muted-foreground'
     >
       {items.map((item) => (
-        <span key={item.key} className='min-w-0 break-words'>
+        <span key={item.key} className='min-w-0 break-words [overflow-wrap:anywhere]'>
           {item.label ? `${item.label}: ` : ''}
           {item.value}
         </span>

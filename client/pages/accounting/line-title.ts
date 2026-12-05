@@ -89,3 +89,70 @@ export function useLinkTitles(
     [refs, found],
   );
 }
+
+/** The document types a journal line's reference can name (`JOURNAL_REFERENCE_TYPES`); the type's key is the record's. */
+const REFERENCE_DOCUMENTS = new Set([
+  'salesInvoice',
+  'purchaseInvoice',
+  'journalEntry',
+  'paymentEntry',
+  'exchangeRateRevaluation',
+  'asset',
+]);
+
+export interface WantedReference {
+  readonly type: string | undefined;
+  readonly value: string | undefined;
+}
+
+/**
+ * The words for a line's "Chứng từ tham chiếu": its document number and, for an asset, its name ("TS-2026-00168 Máy tiện"),
+ * never the id the line stores. Each missing record is read once; until it arrives the answer is empty, so a sub-line or
+ * panel leaves the row out instead of printing an id (owner 2026-12-05, sweep of line tables).
+ */
+export function useReferenceTitles(
+  wanted: readonly WantedReference[],
+): (type: string | undefined, value: string | undefined) => string {
+  const api = useApiClient();
+  const [found, setFound] = useState<Readonly<Record<string, string>>>({});
+  const missing = wanted
+    .flatMap(({ type, value }) =>
+      type &&
+      value &&
+      REFERENCE_DOCUMENTS.has(type) &&
+      !found[`${type}/${value}`]
+        ? [`${type}/${value}`]
+        : [],
+    )
+    .filter((key, at, all) => all.indexOf(key) === at)
+    .join(',');
+  useEffect(() => {
+    if (!missing) return;
+    let live = true;
+    for (const key of missing.split(',')) {
+      const at = key.indexOf('/');
+      void api
+        .request<{ data: Record<string, unknown> }>({
+          path: `documents/${key.slice(0, at)}/records/${encodeURIComponent(key.slice(at + 1))}`,
+        })
+        .then(({ data }) => {
+          const number = typeof data.number === 'string' ? data.number : '';
+          if (!live || !number) return;
+          const name = typeof data.assetName === 'string' ? data.assetName : '';
+          setFound((held) => ({
+            ...held,
+            [key]: name ? `${number} ${name}` : number,
+          }));
+        })
+        .catch(() => undefined);
+    }
+    return () => {
+      live = false;
+    };
+  }, [missing, api]);
+  return useMemo(
+    () => (type, value) =>
+      type && value ? (found[`${type}/${value}`] ?? '') : '',
+    [found],
+  );
+}

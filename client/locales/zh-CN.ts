@@ -3449,6 +3449,8 @@ const zhCN: AppResource = {
           salesOrder: '销售订单',
           purchaseOrder: '采购订单',
           paymentEntry: '付款凭证',
+          exchangeRateRevaluation: '汇率重估',
+          asset: '资产',
         },
         isAdvance: {
           no: '否',

@@ -3723,6 +3723,8 @@ const enUS = {
           salesOrder: 'Sales order',
           purchaseOrder: 'Purchase order',
           paymentEntry: 'Payment entry',
+          exchangeRateRevaluation: 'Exchange rate revaluation',
+          asset: 'Asset',
         },
         isAdvance: {
           no: 'No',
