@@ -86,7 +86,9 @@ export function CutText({
             data-cut-text={text}
             className={cn(
               'min-w-0 [-webkit-touch-callout:none]',
-              lines === 1 ? 'block truncate' : 'line-clamp-2 break-words',
+              lines === 1
+                ? 'block truncate'
+                : 'line-clamp-2 break-words whitespace-normal',
               className,
             )}
             onPointerDown={(event: ReactPointerEvent) => {
