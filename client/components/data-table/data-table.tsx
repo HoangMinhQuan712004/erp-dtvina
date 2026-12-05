@@ -2286,16 +2286,39 @@ export function DataTable<TData, TValue = unknown>({
                                   overlay={
                                     leaf &&
                                     !hasActionsColumn &&
-                                    id === lastVisibleId
+                                    id === lastVisibleId &&
+                                    !filler
                                       ? settingsButton
                                       : undefined
+                                  }
+                                  gearRoom={
+                                    leaf &&
+                                    !hasActionsColumn &&
+                                    id === lastVisibleId &&
+                                    !!filler
                                   }
                                 />
                               </Fragment>
                             );
                           })}
                           {!hasActionsColumn && groupIndex === all.length - 1
-                            ? filler
+                            ? filler && (
+                                // The gear is the head's corner: in the filler cell that ends the row (a column left out for
+                                // width leaves a wide filler, and the gear over "Có" read as that column's button), and the
+                                // filler is not a nameless column then. A filler narrower than the gear spills over the last
+                                // cell's reserved 28px.
+                                <TableHead
+                                  data-slot='data-table-filler'
+                                  className='relative p-0'
+                                >
+                                  <span
+                                    data-slot='data-table-settings-overlay'
+                                    className='absolute top-1/2 right-0.5 z-20 -translate-y-1/2'
+                                  >
+                                    {settingsButton}
+                                  </span>
+                                </TableHead>
+                              )
                             : null}
                         </TableRow>
                       ))
@@ -2990,6 +3013,7 @@ function HeaderCell<TData>({
   onResizeEnd,
   settings,
   overlay,
+  gearRoom,
 }: {
   readonly header: Header<TData, unknown>;
   /** A column without a group of a two-tier head spans both rows. */
@@ -3015,6 +3039,8 @@ function HeaderCell<TData>({
    * keeps 28px free for it: the gear has no column of its own (docs/design/accounting-ui.md, "Làm lại 3").
    */
   readonly overlay?: ReactNode;
+  /** The gear stands in the filler cell after this (last) cell, not over it: the cell still keeps the 28px free for it. */
+  readonly gearRoom?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const column = header.column;
@@ -3100,7 +3126,7 @@ function HeaderCell<TData>({
         grouped && 'text-center',
         movable && 'cursor-grab active:cursor-grabbing',
       )}
-      data-gear={overlay ? '' : undefined}
+      data-gear={overlay || gearRoom ? '' : undefined}
       style={{ ...widthStyle(width), ...style }}
       onPointerDown={startMove}
     >

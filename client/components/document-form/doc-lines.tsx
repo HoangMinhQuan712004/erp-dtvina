@@ -387,8 +387,11 @@ export function DocLines<Row extends DocLineRow>({
       rootRef.current?.querySelectorAll<HTMLElement>('[data-doc-row]');
     const cell =
       last?.[last.length - 1]?.querySelector<HTMLElement>('[data-doc-first]');
+    // The ▸ before the name is a button too, but the cursor goes to the cell's field, not to it.
     cell
-      ?.querySelector<HTMLElement>('input,select,textarea,button,[tabindex]')
+      ?.querySelector<HTMLElement>(
+        'input,select,textarea,button:not([data-doc-expander]),[tabindex]:not([data-doc-expander])',
+      )
       ?.focus();
   }, [rows.length]);
 
@@ -572,6 +575,7 @@ export function DocLines<Row extends DocLineRow>({
   ): ReactNode =>
     plan.panel ? (
       <IconAction
+        expander
         className='size-6 pointer-coarse:size-11'
         label={t('doc.lines.expand')}
         suffix={rowName(row, index)}
@@ -1231,6 +1235,7 @@ function Cell({
 
 /** A square ghost button of a row: 28px, 44px under a finger, named, with its shortcut after the name. */
 function IconAction({
+  expander,
   className,
   label,
   suffix,
@@ -1239,6 +1244,7 @@ function IconAction({
   onClick,
   children,
 }: {
+  readonly expander?: boolean;
   readonly className?: string;
   readonly label: string;
   readonly suffix: string;
@@ -1257,6 +1263,7 @@ function IconAction({
             size='icon-sm'
             aria-label={`${label} ${suffix}`}
             aria-expanded={expanded}
+            data-doc-expander={expander ? '' : undefined}
             className={cn(
               'size-7 shrink-0 text-muted-foreground pointer-coarse:size-11',
               className,
