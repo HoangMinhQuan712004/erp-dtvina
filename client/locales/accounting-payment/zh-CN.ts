@@ -39,7 +39,6 @@ export const messages = {
     update: '更新',
     saved: '已更新。需要时已重记总账。',
     failed: '无法更新',
-    deduction: '扣减项 {{row}}',
   },
   columns: {
     kind: '类型',

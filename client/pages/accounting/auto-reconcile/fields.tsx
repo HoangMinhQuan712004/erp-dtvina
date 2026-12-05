@@ -388,12 +388,17 @@ export function AutoReconcileFields(props: ScreenFieldsProps): ReactElement {
             rows={allocations}
             columns={columns}
             rowLabel={(row) => numbers[row.referenceName] ?? row.referenceName}
-            renderExpansion={(row) =>
-              row.lastError ? (
-                <pre className='col-span-full max-h-48 overflow-auto rounded-lg bg-card p-3 text-xs break-words whitespace-pre-wrap'>
-                  {row.lastError}
-                </pre>
-              ) : null
+            renderDetails={(row) =>
+              row.lastError
+                ? [
+                    {
+                      key: 'lastError',
+                      label: '',
+                      kind: 'error',
+                      value: row.lastError,
+                    },
+                  ]
+                : null
             }
             renderCell={(row, column) => {
               if (column.key === 'payment')

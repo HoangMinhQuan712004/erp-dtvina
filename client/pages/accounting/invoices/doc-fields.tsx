@@ -13,7 +13,9 @@ import {
   DocField,
   DocSwitchField,
   DOC_INVALID_CLASS,
+  type DocDetail,
 } from '#components/document-form';
+import { CatalogText } from './catalog-text.js';
 import { Input } from '#components/ui/input';
 import { Textarea } from '#components/ui/textarea';
 
@@ -183,6 +185,29 @@ export interface FieldKit {
       readonly readOnly?: boolean;
     },
   ) => ReactNode;
+  /**
+   * A line cell as a detail of the line (`DocLines` `renderDetails`): an input (`edit`, in the panel) while the form edits,
+   * its value as text (`info`) while the invoice reads or `readOnly` is given. `null` when the type has no such field.
+   */
+  readonly detail: (
+    table: LineTable,
+    row: LineDraft,
+    name: string,
+    index: number,
+    options?: {
+      readonly label?: string;
+      readonly emptyText?: string;
+      readonly readOnly?: boolean;
+      /** The panel's group for an input ("Tài khoản và thuế"). */
+      readonly group?: string;
+    },
+  ) => DocDetail | null;
+  /** A cell that is only read, as text: `null` when it holds nothing. */
+  readonly info: (
+    table: LineTable,
+    row: LineDraft,
+    name: string,
+  ) => DocDetail | null;
   readonly setCell: (
     table: LineTable,
     rowKey: string,
@@ -539,7 +564,7 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
     });
   };
 
-  return {
+  const kit: FieldKit = {
     values,
     field: (name) => byName.get(name),
     lineField: (table, name) =>
@@ -739,7 +764,50 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
         </DocField>
       );
     },
+    info: (table, row, name) => {
+      const field = lineOf(table)?.fields.find((item) => item.name === name);
+      if (!field) return null;
+      const value = row.values[name] ?? '';
+      if (!value) return null;
+      const unit = cellUnit(table, name, row.values);
+      return {
+        key: name,
+        label: t(field.title),
+        kind: 'info',
+        // A catalog record the page holds no name for (a new draft's item group) is read once, never shown as its id.
+        value:
+          field.type === 'catalog' && field.catalog && !refs?.[field.catalog]?.[value] ? (
+            <CatalogText type={field.catalog} id={value} />
+          ) : (
+            readText(field, value, unit, i18n.language, t, refs)
+          ),
+      };
+    },
+    detail: (table, row, name, index, extra = {}) => {
+      const field = lineOf(table)?.fields.find((item) => item.name === name);
+      if (!field) return null;
+      const label = extra.label ?? t(field.title);
+      if (!onChange || extra.readOnly === true) {
+        const value = row.values[name] ?? '';
+        return {
+          key: name,
+          label,
+          kind: 'info',
+          value: readText(
+            field,
+            value,
+            cellUnit(table, name, row.values),
+            i18n.language,
+            t,
+            refs,
+          ),
+        };
+      }
+      const node = kit.stripCell(table, row, name, index, extra);
+      return node ? { key: name, label, kind: 'edit', group: extra.group, node } : null;
+    },
   };
+  return kit;
 }
 
 /** A key handler for a text box in a cell that wants Enter to leave it (a note box keeps Enter for a new line). */

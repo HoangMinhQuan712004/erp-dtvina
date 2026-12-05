@@ -1,12 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import {
-  ChevronDown,
-  ChevronUp,
-  Copy,
-  Keyboard,
-  Plus,
-  Trash2,
-} from 'lucide-react';
+import { ChevronRight, Keyboard, Plus, Trash2 } from 'lucide-react';
 import {
   Fragment,
   memo,
@@ -16,11 +9,13 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type MouseEvent,
   type ReactElement,
   type ReactNode,
 } from 'react';
 import { cn } from 'cn';
 
+import { ToneChip } from '#components/tone-chip';
 import { Button } from '#components/ui/button';
 import {
   Popover,
@@ -32,6 +27,15 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '#components/ui/tooltip';
+
+import {
+  DocDetailsHost,
+  DocSubline,
+  planDetails,
+  useDocDetailSlot,
+  type DocDetail,
+  type DocDetailsPlan,
+} from './doc-line-details.js';
 
 /** What a column holds; the card of a narrow screen lays them out by it. */
 export type DocLineRole =
@@ -61,6 +65,8 @@ export interface DocLineRow {
 /** The edit table turns into cards below 48rem of its own width, the read table below 40rem. */
 export const EDIT_CARD_BELOW_PX = 768;
 export const VIEW_CARD_BELOW_PX = 640;
+/** The detail panel stands in the frame's right column from 64rem of pane, else it is a sheet. */
+export const PANEL_SIDE_FROM_PX = 1024;
 
 /**
  * Default tracks. Number columns never cut a figure: the amount column is as wide as its widest figure
@@ -143,8 +149,20 @@ export interface DocLinesProps<Row extends DocLineRow> {
     index: number,
     layout: 'table' | 'card',
   ) => ReactNode;
-  /** The ⌄ strip's fields; `null` when this row has nothing more. */
-  readonly renderExpansion?: (row: Row, index: number) => ReactNode;
+  /**
+   * What a row has besides its columns, cell by cell (`DocDetail`): `planDetails` picks how it shows (nothing, a sub-line
+   * under the name, or the detail panel in the frame's right column / a sheet). `null` or empty: nothing at all.
+   */
+  readonly renderDetails?: (
+    row: Row,
+    index: number,
+  ) => readonly DocDetail[] | null;
+  /** Fixes where the panel stands (tests): `side` (the frame's right column) or `sheet`; otherwise the pane's width decides. */
+  readonly panelPlacement?: 'side' | 'sheet';
+  /** Drops what was typed in the row's after-approval cells; offered when a panel closes with one changed. */
+  readonly onDiscardRow?: (row: Row, index: number) => void;
+  /** An approved document whose line fields this person may not change: the panel says so in one line. */
+  readonly detailsLocked?: boolean;
   /** The label of the add row ("Thêm mặt hàng"); without `onAdd` the row is not drawn. */
   readonly addLabel?: string;
   readonly onAdd?: () => void;
@@ -154,7 +172,7 @@ export interface DocLinesProps<Row extends DocLineRow> {
   readonly onRemove?: (row: Row, index: number) => void;
   /** Error text by row id; the row tints and the text sits under it. */
   readonly rowErrors?: Readonly<Record<string, string>>;
-  /** One row open at a time; controlled, so the error strip can open the row of an error. */
+  /** The row whose panel is open (and which is framed); controlled, so the error strip can open the row of an error. */
   readonly openRowId?: string | null;
   readonly onOpenRowChange?: (id: string | null) => void;
   /** Fixes the layout (tests); otherwise it follows the table's own width. */
@@ -181,6 +199,9 @@ export interface DocLinesProps<Row extends DocLineRow> {
   readonly rowDep?: (row: Row, index: number) => unknown;
 }
 
+const textOf = (value: ReactNode): string =>
+  typeof value === 'string' ? value : '';
+
 /** A row of the table or a card, drawn again only when its signature changes (`cellDeps`), else every time. */
 const RowSlot = memo(
   function RowSlot({ render }: RowSlotProps): ReactElement {
@@ -202,12 +223,13 @@ interface RowSlotProps {
 /**
  * The editable lines of a document (docs/design/accounting-ui.md, "Bảng dòng sửa tại chỗ"). One CSS grid for every row,
  * so the figure columns are as wide as their widest figure and never cut a digit; hairline column rules; no EmptyState:
- * an empty table is its header and one 40px add row. A row opens in place, not in a dialog: ⌄ (or Ctrl Enter) opens a
- * `--muted` strip under it with the rarely used fields, one strip at a time. Below 48rem (read: 40rem) every row is a
- * card.
+ * an empty table is its header and one 40px add row. What a line has besides its columns is declared per cell
+ * (`renderDetails`, see `doc-line-details.tsx`): text of 1 to 3 cells is a sub-line under the name; an input, or 4 texts
+ * or more, is the detail panel of the framed line (the frame's right column from 64rem, else a sheet). Nothing opens
+ * between rows. Below 48rem (read: 40rem) every row is a card.
  *
  * Keys: Tab in the last cell of the last row adds a row and puts the cursor in its first cell; Enter in a cell marked
- * `data-doc-next` goes to the next such cell, like a sheet; Ctrl Enter opens or closes the row; Ctrl D copies it;
+ * `data-doc-next` goes to the next such cell, like a sheet; Ctrl Enter opens or closes the panel of the row; ↑ ↓ on a line's number move to the next line that has one, Enter opens it; Ctrl D copies it;
  * Alt Delete removes it.
  */
 export function DocLines<Row extends DocLineRow>({
@@ -215,7 +237,10 @@ export function DocLines<Row extends DocLineRow>({
   rows,
   columns,
   renderCell,
-  renderExpansion,
+  renderDetails,
+  panelPlacement,
+  onDiscardRow,
+  detailsLocked,
   addLabel,
   onAdd,
   addBlockedReason,
@@ -233,10 +258,21 @@ export function DocLines<Row extends DocLineRow>({
   const { t } = useTranslation();
   const rootRef = useRef<HTMLDivElement | null>(null);
   // The newest handlers, for a row that was not drawn again (its buttons were made by an older render).
-  const latestRef = useRef({ onDuplicate, onRemove, onOpenRowChange });
-  useLayoutEffect(() => {
-    latestRef.current = { onDuplicate, onRemove, onOpenRowChange };
+  const latestRef = useRef({
+    onDuplicate,
+    onRemove,
+    onOpenRowChange,
+    onDiscardRow,
   });
+  useLayoutEffect(() => {
+    latestRef.current = {
+      onDuplicate,
+      onRemove,
+      onOpenRowChange,
+      onDiscardRow,
+    };
+  });
+  const slot = useDocDetailSlot();
   const editing = mode === 'edit';
   const wide = useWideEnough(
     rootRef,
@@ -244,6 +280,12 @@ export function DocLines<Row extends DocLineRow>({
     layout === undefined ? undefined : layout === 'table',
   );
   const cards = !wide;
+  const paneWide = useWideEnough(
+    rootRef,
+    PANEL_SIDE_FROM_PX,
+    panelPlacement === undefined ? undefined : panelPlacement === 'side',
+  );
+  const [focusFirst, setFocusFirst] = useState(false);
   const [ownOpen, setOwnOpen] = useState<string | null>(null);
   const open = openRowId !== undefined ? openRowId : ownOpen;
   const setOpen = useCallback((id: string | null) => {
@@ -269,9 +311,33 @@ export function DocLines<Row extends DocLineRow>({
   const template = [
     '2.25rem',
     ...dataColumns.map((column) => column.width ?? TRACK[column.role]),
-    ...(editing ? ['4.5rem'] : renderExpansion ? ['2.75rem'] : []),
+    ...(editing ? ['4.5rem'] : renderDetails ? ['2.75rem'] : []),
   ].join(' ');
-  const actionsColumn = editing || Boolean(renderExpansion);
+  const actionsColumn = editing || Boolean(renderDetails);
+
+  /** How one row's details show. */
+  const planOf = (row: Row, index: number): DocDetailsPlan =>
+    planDetails(renderDetails?.(row, index));
+  const panelRows = (): number[] =>
+    rows.flatMap((row, index) => (planOf(row, index).panel ? [index] : []));
+  const focusSelect = (id: string): void => {
+    const escaped =
+      typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(id) : id;
+    rootRef.current
+      ?.querySelector<HTMLElement>(
+        `[data-doc-row="${escaped}"] [data-doc-select]`,
+      )
+      ?.focus();
+  };
+  /** The panel moves to the next row that has one; the framed row follows. */
+  const moveTo = (from: number, step: -1 | 1): void => {
+    const list = panelRows();
+    const next = list[list.indexOf(from) + step];
+    if (next === undefined) return;
+    const id = rows[next].id;
+    if (open !== null) setOpen(id);
+    focusSelect(id);
+  };
 
   const add = useCallback(() => {
     focusNewRef.current = rows.length;
@@ -284,6 +350,20 @@ export function DocLines<Row extends DocLineRow>({
     const id = rowNode?.dataset.docRow;
     const index = rows.findIndex((row) => row.id === id);
     const row = index >= 0 ? rows[index] : undefined;
+    // The number of a line that has details is its handle: ↑ ↓ move to the next such line, Enter opens its panel.
+    if (row && target.matches('[data-doc-select]') && !event.ctrlKey) {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        moveTo(index, event.key === 'ArrowDown' ? 1 : -1);
+        return;
+      }
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        setFocusFirst(true);
+        setOpen(row.id);
+        return;
+      }
+    }
     if (event.key === 'Tab' && !event.shiftKey && editing && onAdd && row) {
       const lastRow = index === rows.length - 1;
       // The last cell is the last field of the row (the amount and the buttons are not fields to type in).
@@ -312,6 +392,7 @@ export function DocLines<Row extends DocLineRow>({
     }
     if (!row) return;
     if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+      if (!planOf(row, index).panel) return;
       event.preventDefault();
       setOpen(open === row.id ? null : row.id);
     } else if (
@@ -331,16 +412,21 @@ export function DocLines<Row extends DocLineRow>({
   const rowName = (row: Row, index: number): string =>
     rowLabel?.(row, index) ?? String(index + 1);
 
-  const expander = (row: Row, index: number): ReactNode =>
-    renderExpansion ? (
+  /** A line that has a panel gets a button that opens it (the click on the line does too); a line without one, none. */
+  const expander = (
+    row: Row,
+    index: number,
+    plan: DocDetailsPlan,
+  ): ReactNode =>
+    plan.panel ? (
       <IconAction
-        label={t(open === row.id ? 'doc.lines.collapse' : 'doc.lines.expand')}
+        label={t('doc.lines.expand')}
         suffix={rowName(row, index)}
         shortcut='Ctrl Enter'
         expanded={open === row.id}
         onClick={() => setOpen(open === row.id ? null : row.id)}
       >
-        {open === row.id ? <ChevronUp /> : <ChevronDown />}
+        <ChevronRight />
       </IconAction>
     ) : null;
 
@@ -356,47 +442,49 @@ export function DocLines<Row extends DocLineRow>({
       </IconAction>
     ) : null;
 
-  const strip = (row: Row, index: number): ReactNode => {
-    if (open !== row.id || !renderExpansion) return null;
-    const content = renderExpansion(row, index);
-    if (content === null || content === undefined) return null;
-    return (
-      <div
-        data-slot='doc-line-strip'
-        className={cn(
-          'bg-muted p-4 [&_[data-slot=input]]:bg-card',
-          cards ? 'rounded-b-xl' : 'border-t border-(--column-line)',
-          !cards && '[grid-column:1/-1]',
-        )}
-      >
-        <div className='grid gap-x-4 gap-y-3.5 @min-[56rem]/doc:grid-cols-4 @min-[40rem]/doc:grid-cols-3 grid-cols-2'>
-          {content}
-        </div>
-        <div className='mt-3 flex flex-wrap items-center justify-end gap-2'>
-          {editing && onDuplicate ? (
-            <Button
-              type='button'
-              variant='secondary'
-              size='sm'
-              className='pointer-coarse:h-11'
-              onClick={() => latestRef.current.onDuplicate?.(row, index)}
-            >
-              <Copy data-icon='inline-start' />
-              {t('doc.lines.duplicate')}
-            </Button>
-          ) : null}
-          <Button
+  /** The name cell's extras: the sub-line and, while an after-approval cell is typed and not saved, "Đã sửa". */
+  const nameExtras = (row: Row, plan: DocDetailsPlan): ReactNode => (
+    <>
+      <DocSubline items={plan.sub} />
+      {plan.errors.length ? (
+        <span
+          data-slot='doc-line-failure'
+          className='mt-0.5 flex min-w-0 items-baseline gap-2 text-xs text-destructive'
+        >
+          <span className='min-w-0 truncate'>
+            {textOf(plan.errors[0]?.value).split('\n')[0]}
+          </span>
+          <button
             type='button'
-            variant='ghost'
-            size='sm'
-            className='pointer-coarse:h-11'
-            onClick={() => setOpen(null)}
+            className='shrink-0 text-primary underline-offset-2 hover:underline pointer-coarse:min-h-11'
+            onClick={() => setOpen(row.id)}
           >
-            {t('doc.lines.collapse')}
-          </Button>
-        </div>
-      </div>
-    );
+            {t('doc.details.seeAll')}
+          </button>
+        </span>
+      ) : null}
+      {plan.changed ? (
+        <ToneChip tone='orange' className='mt-1 h-5 w-fit'>
+          {t('doc.details.changedChip')}
+        </ToneChip>
+      ) : null}
+    </>
+  );
+
+  /** A click on the line (not on a control in it) opens its panel and frames it. */
+  const onRowClick = (
+    event: MouseEvent<HTMLElement>,
+    row: Row,
+    plan: DocDetailsPlan,
+  ): void => {
+    if (!plan.panel) return;
+    if (
+      (event.target as HTMLElement).closest(
+        'input,select,textarea,button,a,label,[role="combobox"],[role="option"],[role="switch"],[role="checkbox"],[data-doc-noopen]',
+      )
+    )
+      return;
+    setOpen(row.id);
   };
 
   const errorLine = (row: Row): ReactNode =>
@@ -471,6 +559,48 @@ export function DocLines<Row extends DocLineRow>({
         ]
       : null;
 
+  const openIndex =
+    open === null || open === undefined
+      ? -1
+      : rows.findIndex((row) => row.id === open);
+  const openRow = openIndex >= 0 ? rows[openIndex] : undefined;
+  const openPlan = openRow ? planOf(openRow, openIndex) : null;
+  const panelList = openRow ? panelRows() : [];
+  const at = panelList.indexOf(openIndex);
+  const hostNode =
+    openRow && openPlan?.panel ? (
+      <DocDetailsHost
+        plan={openPlan}
+        position={t('doc.details.position', {
+          number: openIndex + 1,
+          total: rows.length,
+        })}
+        regionLabel={`${t('doc.details.region')} ${openIndex + 1}`}
+        title={rowName(openRow, openIndex)}
+        hasPrev={at > 0}
+        hasNext={at >= 0 && at < panelList.length - 1}
+        onMove={(step) => moveTo(openIndex, step)}
+        onClose={() => setOpen(null)}
+        onDiscard={
+          onDiscardRow
+            ? () => latestRef.current.onDiscardRow?.(openRow, openIndex)
+            : undefined
+        }
+        onDuplicate={
+          editing && onDuplicate
+            ? () => latestRef.current.onDuplicate?.(openRow, openIndex)
+            : undefined
+        }
+        slot={slot}
+        wide={paneWide}
+        locked={detailsLocked}
+        error={rowErrors?.[openRow.id]}
+        focusFirst={focusFirst}
+        onFocused={() => setFocusFirst(false)}
+        returnTo={() => focusSelect(openRow.id)}
+      />
+    ) : null;
+
   if (cards) {
     return (
       <div
@@ -489,6 +619,7 @@ export function DocLines<Row extends DocLineRow>({
           />
         ))}
         {addRow}
+        {hostNode}
       </div>
     );
   }
@@ -502,12 +633,18 @@ export function DocLines<Row extends DocLineRow>({
     const others = columns.filter(
       (column) => column !== name && column !== amount && !column.cardHidden,
     );
+    const plan = planOf(row, index);
+    const selected = open === row.id && plan.panel;
     return (
       <div
         data-doc-row={row.id}
         data-invalid={rowErrors?.[row.id] ? true : undefined}
+        aria-selected={plan.panel ? selected : undefined}
+        onClick={(event) => onRowClick(event, row, plan)}
         className={cn(
           'rounded-xl border bg-card',
+          plan.panel && 'cursor-pointer',
+          selected && 'border-primary bg-accent',
           rowErrors?.[row.id] && 'border-destructive/60 bg-destructive/5',
         )}
       >
@@ -523,6 +660,7 @@ export function DocLines<Row extends DocLineRow>({
               className='min-w-0 flex-1 text-sm'
             >
               {name ? renderCell(row, name, index, 'card') : null}
+              {nameExtras(row, plan)}
             </div>
           </div>
           {others.length ? (
@@ -569,13 +707,12 @@ export function DocLines<Row extends DocLineRow>({
               </div>
             ) : null}
             <div className='ml-auto flex items-center gap-0.5'>
-              {expander(row, index)}
+              {expander(row, index, plan)}
               {remover(row, index)}
             </div>
           </div>
         </div>
         {errorLine(row)}
-        {strip(row, index)}
       </div>
     );
   }
@@ -616,59 +753,95 @@ export function DocLines<Row extends DocLineRow>({
         <RowSlot
           key={row.id}
           sig={signature(row, index)}
-          render={() => (
-            <Fragment>
-              <div
-                role='row'
-                data-doc-row={row.id}
-                data-invalid={rowErrors?.[row.id] ? true : undefined}
-                className='contents'
-              >
-                <Cell
-                  className='justify-center text-muted-foreground tabular-nums'
-                  error={!!rowErrors?.[row.id]}
+          render={() => {
+            const plan = planOf(row, index);
+            const selected = open === row.id && plan.panel;
+            const edge = (at: number): CellEdge | undefined =>
+              selected
+                ? at === 0
+                  ? 'first'
+                  : at === columns.length + (actionsColumn ? 1 : 0)
+                    ? 'last'
+                    : 'mid'
+                : undefined;
+            return (
+              <Fragment>
+                <div
+                  role='row'
+                  data-doc-row={row.id}
+                  data-invalid={rowErrors?.[row.id] ? true : undefined}
+                  aria-selected={plan.panel ? selected : undefined}
+                  onClick={(event) => onRowClick(event, row, plan)}
+                  className='contents'
                 >
-                  {index + 1}
-                </Cell>
-                {columns.map((column) => (
                   <Cell
-                    key={column.key}
-                    data-doc-cell
-                    data-doc-first={column.role === 'name' ? true : undefined}
-                    className={cn(
-                      ALIGN[column.role],
-                      column.role === 'amount' &&
-                        'justify-end font-semibold whitespace-nowrap tabular-nums',
-                      // A control in the name cell (the item picker) takes the whole cell, not the width of what it shows.
-                      column.role === 'name' && '[&>*]:w-full',
-                      column.role !== 'name' &&
-                        column.role !== 'amount' &&
-                        'tabular-nums',
+                    className='justify-center text-muted-foreground tabular-nums'
+                    error={!!rowErrors?.[row.id]}
+                    edge={edge(0)}
+                  >
+                    {plan.panel ? (
+                      <button
+                        type='button'
+                        data-doc-select
+                        aria-label={`${t('doc.details.region')} ${index + 1}`}
+                        className='flex h-full min-h-9 w-full items-center justify-center rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11'
+                        onClick={() => setOpen(open === row.id ? null : row.id)}
+                      >
+                        {index + 1}
+                      </button>
+                    ) : (
+                      index + 1
                     )}
-                    error={!!rowErrors?.[row.id]}
-                    column
-                  >
-                    {renderCell(row, column, index, 'table')}
                   </Cell>
-                ))}
-                {actionsColumn ? (
-                  <Cell
-                    className='justify-end gap-0.5 px-1'
-                    error={!!rowErrors?.[row.id]}
-                    column
-                  >
-                    {expander(row, index)}
-                    {remover(row, index)}
-                  </Cell>
-                ) : null}
-              </div>
-              {errorLine(row)}
-              {strip(row, index)}
-            </Fragment>
-          )}
+                  {columns.map((column, at) => (
+                    <Cell
+                      key={column.key}
+                      data-doc-cell
+                      data-doc-first={column.role === 'name' ? true : undefined}
+                      className={cn(
+                        ALIGN[column.role],
+                        column.role === 'amount' &&
+                          'justify-end font-semibold whitespace-nowrap tabular-nums',
+                        // A control in the name cell (the item picker) takes the whole cell, not the width of what it shows.
+                        column.role === 'name' && '[&>*]:w-full',
+                        column.role !== 'name' &&
+                          column.role !== 'amount' &&
+                          'tabular-nums',
+                      )}
+                      error={!!rowErrors?.[row.id]}
+                      edge={edge(at + 1)}
+                      column
+                    >
+                      {column.role === 'name' ? (
+                        <div className='flex min-w-0 flex-col'>
+                          {renderCell(row, column, index, 'table')}
+                          {nameExtras(row, plan)}
+                        </div>
+                      ) : (
+                        renderCell(row, column, index, 'table')
+                      )}
+                    </Cell>
+                  ))}
+                  {actionsColumn ? (
+                    <Cell
+                      className='justify-end gap-0.5 px-1'
+                      error={!!rowErrors?.[row.id]}
+                      edge={edge(columns.length + 1)}
+                      column
+                    >
+                      {expander(row, index, plan)}
+                      {remover(row, index)}
+                    </Cell>
+                  ) : null}
+                </div>
+                {errorLine(row)}
+              </Fragment>
+            );
+          }}
         />
       ))}
       {addRow}
+      {hostNode}
     </div>
   );
 }
@@ -700,26 +873,40 @@ function HeaderCell({
   );
 }
 
+/** Where a cell of the framed row sits: the frame is four-sided (top and bottom on every cell, a side on each end). */
+type CellEdge = 'first' | 'mid' | 'last';
+
+const FRAME = 'var(--primary)';
+const EDGE_SHADOW: Record<CellEdge, string> = {
+  first: `inset 2px 2px 0 0 ${FRAME}, inset 0 -2px 0 0 ${FRAME}`,
+  mid: `inset 0 2px 0 0 ${FRAME}, inset 0 -2px 0 0 ${FRAME}`,
+  last: `inset -2px 2px 0 0 ${FRAME}, inset 0 -2px 0 0 ${FRAME}`,
+};
+
 function Cell({
   children,
   className,
   column,
   error,
+  edge,
   ...rest
 }: {
   readonly children?: ReactNode;
   readonly className?: string;
   readonly column?: boolean;
   readonly error?: boolean;
+  readonly edge?: CellEdge;
 } & Record<string, unknown>): ReactElement {
   return (
     <div
       role='cell'
+      style={edge ? { boxShadow: EDGE_SHADOW[edge] } : undefined}
       {...rest}
       className={cn(
         'flex min-h-11 items-center border-t px-2 py-1',
         column && 'border-l border-(--column-line)',
         error && 'bg-destructive/5',
+        edge && 'bg-accent',
         className,
       )}
     >

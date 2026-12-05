@@ -1,6 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { Info } from 'lucide-react';
-import { useId, type ReactElement, type ReactNode } from 'react';
+import { useId, useState, type ReactElement, type ReactNode } from 'react';
 import { cn } from 'cn';
 
 import { DatePicker } from '#components/date-picker';
@@ -13,6 +13,7 @@ import {
   TooltipTrigger,
 } from '#components/ui/tooltip';
 
+import { DocDetailSlotContext } from './doc-line-details.js';
 import { DOC_INVALID_CLASS } from './field-props.js';
 
 /**
@@ -24,6 +25,9 @@ import { DOC_INVALID_CLASS } from './field-props.js';
  * From 64rem the totals stand in a right column that sticks while the left scrolls; narrower they sit under the lines,
  * right-aligned and at most 24rem wide. The totals are drawn once, in one place or the other, never twice.
  * `bar` is the sticky bottom bar and `strip` the error strip above everything.
+ *
+ * The right column also holds, under the totals, the slot the lines' detail panel is drawn into (`DocDetailSlotContext`,
+ * `doc-line-details.tsx`): one panel for the one framed line, from 64rem of pane. Under 64rem it is a sheet instead.
  */
 export function DocumentFrame({
   strip,
@@ -48,50 +52,59 @@ export function DocumentFrame({
   readonly bar?: ReactNode;
   readonly className?: string;
 }): ReactElement {
+  const [detailSlot, setDetailSlot] = useState<HTMLElement | null>(null);
   return (
-    <div
-      data-slot='document-frame'
-      className={cn(
-        '@container/doc flex min-h-full flex-1 flex-col',
-        className,
-      )}
-    >
-      <div className='flex-1 px-3 py-3 @min-[40rem]/doc:px-6 @min-[40rem]/doc:py-5'>
-        {strip}
-        <div
-          data-slot='document-body'
-          className={cn(
-            'grid gap-x-8 gap-y-[22px]',
-            // The right column exists only from 64rem of pane; the rows are the left column's blocks.
-            '@min-[64rem]/doc:grid-cols-[minmax(0,1fr)_20rem] @min-[64rem]/doc:grid-rows-[auto_auto_1fr]',
-          )}
-        >
-          {top ? (
-            <div className='min-w-0 @min-[64rem]/doc:col-start-1'>{top}</div>
-          ) : null}
-          {lines ? (
-            <div className='min-w-0 @min-[64rem]/doc:col-start-1'>{lines}</div>
-          ) : null}
-          {totals ? (
+    <DocDetailSlotContext.Provider value={detailSlot}>
+      <div
+        data-slot='document-frame'
+        className={cn(
+          '@container/doc flex min-h-full flex-1 flex-col',
+          className,
+        )}
+      >
+        <div className='flex-1 px-3 py-3 @min-[40rem]/doc:px-6 @min-[40rem]/doc:py-5'>
+          {strip}
+          <div
+            data-slot='document-body'
+            className={cn(
+              'grid gap-x-8 gap-y-[22px]',
+              // The right column exists only from 64rem of pane; the rows are the left column's blocks.
+              '@min-[64rem]/doc:grid-cols-[minmax(0,1fr)_20rem] @min-[64rem]/doc:grid-rows-[auto_auto_1fr]',
+            )}
+          >
+            {top ? (
+              <div className='min-w-0 @min-[64rem]/doc:col-start-1'>{top}</div>
+            ) : null}
+            {lines ? (
+              <div className='min-w-0 @min-[64rem]/doc:col-start-1'>
+                {lines}
+              </div>
+            ) : null}
             <div
               data-slot='document-totals-slot'
               className={cn(
                 'min-w-0 w-full justify-self-end @min-[64rem]/doc:sticky @min-[64rem]/doc:top-4 @min-[64rem]/doc:col-start-2 @min-[64rem]/doc:row-span-3 @min-[64rem]/doc:row-start-1 @min-[64rem]/doc:max-w-none @min-[64rem]/doc:self-start',
                 !totalsWide && 'max-w-[24rem]',
+                !totals && 'hidden @min-[64rem]/doc:block',
               )}
             >
               {totals}
+              <div
+                ref={setDetailSlot}
+                data-slot='doc-detail-slot'
+                className='empty:hidden'
+              />
             </div>
-          ) : null}
-          {after ? (
-            <div className='grid min-w-0 content-start gap-3 @min-[64rem]/doc:col-start-1'>
-              {after}
-            </div>
-          ) : null}
+            {after ? (
+              <div className='grid min-w-0 content-start gap-3 @min-[64rem]/doc:col-start-1'>
+                {after}
+              </div>
+            ) : null}
+          </div>
         </div>
+        {bar}
       </div>
-      {bar}
-    </div>
+    </DocDetailSlotContext.Provider>
   );
 }
 

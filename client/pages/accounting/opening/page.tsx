@@ -36,6 +36,8 @@ import {
   DocSection,
   EDIT_CARD_BELOW_PX,
   numberInputProps,
+  DocDetailSlotContext,
+  type DocDetail,
   type DocLineColumn,
 } from '#components/document-form';
 import { ConfirmDialog } from '#components/overlay';
@@ -170,6 +172,7 @@ export function OpeningInvoicesPage(): ReactElement {
   const [asking, setAsking] = useState<InvoiceType>();
   // Set by the first press of "Tạo" with a row that lacks something; from then on the red bar and the red cells follow the rows.
   const [attempted, setAttempted] = useState(false);
+  const [detailSlot, setDetailSlot] = useState<HTMLElement | null>(null);
   const [openRow, setOpenRow] = useState<string | null>(null);
   const [column, setColumn] = useState<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
@@ -646,10 +649,16 @@ export function OpeningInvoicesPage(): ReactElement {
     }
   };
 
-  /** The strip of a row: what 7.2 has besides the table's cells (and the dates, when the rows are cards). */
-  const expansion = (row: LineDraft, index: number): ReactNode => {
+  /** The panel of a row: what 7.2 has besides the table's cells (and the dates, when the rows are cards). */
+  const details = (row: LineDraft, index: number): DocDetail[] => {
     const v = row.values;
     const refusedCell = refused[row.key]?.cell;
+    const wrap = (key: string, node: ReactNode): DocDetail => ({
+      key,
+      label: t(`accountingOpening.fields.${key}`),
+      kind: 'edit',
+      node,
+    });
     const text = (
       name: 'itemName' | 'qty',
       props: { readonly inputMode?: 'decimal'; readonly max: number },
@@ -697,114 +706,126 @@ export function OpeningInvoicesPage(): ReactElement {
         />
       </DocField>
     );
-    return (
-      <>
-        {layout === 'card' ? dateField('postingDate') : null}
-        {layout === 'card' ? dateField('dueDate') : null}
-        {purchase && (layout === 'card' || !dateColumn)
-          ? dateField('supplierInvoiceDate')
-          : null}
-        <DocField
-          label={t('accountingOpening.fields.temporaryOpeningAccount')}
-          htmlFor={cellId(row, 'temporaryOpeningAccount')}
-          span={2}
-          hint={
-            v.temporaryOpeningAccount
-              ? undefined
-              : account
-                ? t('accountingOpening.row.accountDefault', {
-                    account: accountText,
-                  })
-                : t('accountingOpening.row.accountNone')
-          }
-        >
-          <div data-opening-cell='temporaryOpeningAccount'>
-            <LinkPicker
-              target='account'
-              id={cellId(row, 'temporaryOpeningAccount')}
-              label={`${t('accountingOpening.fields.temporaryOpeningAccount')} ${index + 1}`}
-              noun={t('accountingOpening.row.accountNoun')}
-              source={
-                sourceOf(head.invoiceType, 'temporaryOpeningAccount') ?? ''
-              }
-              query={{ accountType: 'temporary' }}
-              noCreate
-              value={v.temporaryOpeningAccount || null}
-              onChange={(next) =>
-                setCell(row, 'temporaryOpeningAccount', next ?? '')
-              }
-              disabled={locked}
-              clearable
-              invalid={refusedCell === 'temporaryOpeningAccount'}
-              icon={CATALOG_ICONS.account}
-              tone='green'
-            />
-          </div>
-        </DocField>
-        {text('itemName', { max: 140 })}
-        {text('qty', { inputMode: 'decimal', max: 20 })}
-        <DocField
-          label={t('accountingOpening.fields.costCenter')}
-          htmlFor={cellId(row, 'costCenter')}
-          span={2}
-          hint={
-            v.costCenter
-              ? undefined
-              : t('accountingOpening.row.costCenterDefault')
-          }
-        >
-          <div data-opening-cell='costCenter'>
-            <LinkPicker
-              target='costCenter'
-              id={cellId(row, 'costCenter')}
-              label={`${t('accountingOpening.fields.costCenter')} ${index + 1}`}
-              noun={t('accountingOpening.head.costCenterNoun')}
-              source={sourceOf(head.invoiceType, 'costCenter') ?? ''}
-              noCreate
-              value={v.costCenter || null}
-              onChange={(next) => setCell(row, 'costCenter', next ?? '')}
-              disabled={locked}
-              clearable
-              icon={CATALOG_ICONS.costCenter}
-              tone='green'
-            />
-          </div>
-        </DocField>
-        {[
-          ...dimensions.map((item) => ({
-            name: item.fieldname,
-            label: item.label,
-          })),
-          { name: 'project', label: t('accounting.dimension.fields.project') },
-        ].map(({ name, label }) => (
-          <DocField
-            key={name}
-            label={label}
-            htmlFor={cellId(row, name)}
-            span={2}
-            hint={
-              v[name] || !head.extra?.[name]
-                ? undefined
-                : t('accounting.dimension.fold.fromHead')
+    const accountField = (
+      <DocField
+        label={t('accountingOpening.fields.temporaryOpeningAccount')}
+        htmlFor={cellId(row, 'temporaryOpeningAccount')}
+        span={2}
+        hint={
+          v.temporaryOpeningAccount
+            ? undefined
+            : account
+              ? t('accountingOpening.row.accountDefault', {
+                  account: accountText,
+                })
+              : t('accountingOpening.row.accountNone')
+        }
+      >
+        <div data-opening-cell='temporaryOpeningAccount'>
+          <LinkPicker
+            target='account'
+            id={cellId(row, 'temporaryOpeningAccount')}
+            label={`${t('accountingOpening.fields.temporaryOpeningAccount')} ${index + 1}`}
+            noun={t('accountingOpening.row.accountNoun')}
+            source={sourceOf(head.invoiceType, 'temporaryOpeningAccount') ?? ''}
+            query={{ accountType: 'temporary' }}
+            noCreate
+            value={v.temporaryOpeningAccount || null}
+            onChange={(next) =>
+              setCell(row, 'temporaryOpeningAccount', next ?? '')
             }
-          >
-            <div data-opening-cell={name}>
-              <ExtraCell
-                id={cellId(row, name)}
-                name={name}
-                label={`${label} ${index + 1}`}
-                noun={label}
-                voucherType={kindKey}
-                value={v[name] ?? ''}
-                onChange={(next) => setCell(row, name, next)}
-                disabled={locked}
-                invalid={refusedCell === name}
-              />
-            </div>
-          </DocField>
-        ))}
-      </>
+            disabled={locked}
+            clearable
+            invalid={refusedCell === 'temporaryOpeningAccount'}
+            icon={CATALOG_ICONS.account}
+            tone='green'
+          />
+        </div>
+      </DocField>
     );
+    const costCenterField = (
+      <DocField
+        label={t('accountingOpening.fields.costCenter')}
+        htmlFor={cellId(row, 'costCenter')}
+        span={2}
+        hint={
+          v.costCenter
+            ? undefined
+            : t('accountingOpening.row.costCenterDefault')
+        }
+      >
+        <div data-opening-cell='costCenter'>
+          <LinkPicker
+            target='costCenter'
+            id={cellId(row, 'costCenter')}
+            label={`${t('accountingOpening.fields.costCenter')} ${index + 1}`}
+            noun={t('accountingOpening.head.costCenterNoun')}
+            source={sourceOf(head.invoiceType, 'costCenter') ?? ''}
+            noCreate
+            value={v.costCenter || null}
+            onChange={(next) => setCell(row, 'costCenter', next ?? '')}
+            disabled={locked}
+            clearable
+            icon={CATALOG_ICONS.costCenter}
+            tone='green'
+          />
+        </div>
+      </DocField>
+    );
+    const extras: DocDetail[] = [
+      ...dimensions.map((item) => ({
+        name: item.fieldname,
+        label: item.label,
+      })),
+      { name: 'project', label: t('accounting.dimension.fields.project') },
+    ].map(({ name, label }) => ({
+      key: name,
+      label,
+      kind: 'edit' as const,
+      node: (
+        <DocField
+          key={name}
+          label={label}
+          htmlFor={cellId(row, name)}
+          span={2}
+          hint={
+            v[name] || !head.extra?.[name]
+              ? undefined
+              : t('accounting.dimension.fold.fromHead')
+          }
+        >
+          <div data-opening-cell={name}>
+            <ExtraCell
+              id={cellId(row, name)}
+              name={name}
+              label={`${label} ${index + 1}`}
+              noun={label}
+              voucherType={kindKey}
+              value={v[name] ?? ''}
+              onChange={(next) => setCell(row, name, next)}
+              disabled={locked}
+              invalid={refusedCell === name}
+            />
+          </div>
+        </DocField>
+      ),
+    }));
+    return [
+      ...(layout === 'card'
+        ? [
+            wrap('postingDate', dateField('postingDate')),
+            wrap('dueDate', dateField('dueDate')),
+          ]
+        : []),
+      ...(purchase && (layout === 'card' || !dateColumn)
+        ? [wrap('supplierInvoiceDate', dateField('supplierInvoiceDate'))]
+        : []),
+      wrap('temporaryOpeningAccount', accountField),
+      wrap('itemName', text('itemName', { max: 140 })),
+      wrap('qty', text('qty', { inputMode: 'decimal', max: 20 })),
+      wrap('costCenter', costCenterField),
+      ...extras,
+    ];
   };
 
   // Error text of a row, under it: a refusal of the server, or what the row still lacks once "Tạo" was pressed.
@@ -961,7 +982,7 @@ export function OpeningInvoicesPage(): ReactElement {
           renderCell={(row, col, index, shape) =>
             renderCell(row, col, index, shape)
           }
-          renderExpansion={(row, index) => expansion(row, index)}
+          renderDetails={(row, index) => details(row, index)}
           addLabel={t('accountingOpening.addRow')}
           onAdd={
             locked
@@ -1199,46 +1220,59 @@ export function OpeningInvoicesPage(): ReactElement {
       <div data-slot='opening-tool' className='min-w-0'>
         {/* The frame's own body reserves a 20rem column for totals from 64rem; this screen has none, so it keeps the frame's
             container (`@container/doc`, which `DocLines`, `DocBar` and the head answer to) and lays its blocks out in one column. */}
-        <div
-          data-slot='document-frame'
-          className='@container/doc flex min-h-0 flex-col'
-        >
-          <div className='grid min-w-0 gap-y-[22px] pb-4'>
-            {top}
-            {dimensions.length ? (
-              <DimensionsFold
-                dimensions={dimensions}
-                hasProject
-                values={head.extra ?? {}}
-                failed={() => false}
-                cell={(name, extra) => (
-                  <DocField
-                    key={name}
-                    label={
-                      extra.label ?? t('accounting.dimension.fields.project')
-                    }
-                    htmlFor={`opening-${name}`}
-                  >
-                    <ExtraCell
-                      id={`opening-${name}`}
-                      name={name}
-                      label={
-                        extra.label ?? t('accounting.dimension.fields.project')
-                      }
-                      voucherType={kindKey}
-                      value={head.extra?.[name] ?? ''}
-                      onChange={(next) => setExtra(name, next)}
-                      disabled={locked}
-                    />
-                  </DocField>
-                )}
+        <DocDetailSlotContext.Provider value={detailSlot}>
+          <div
+            data-slot='document-frame'
+            className='@container/doc flex min-h-0 flex-col'
+          >
+            {/* From 64rem the lines' detail panel stands in a right column (the frame's own slot, `doc-line-details.tsx`);
+              narrower it is a sheet. */}
+            <div className='grid min-w-0 gap-x-8 pb-4 @min-[64rem]/doc:has-[[data-slot=doc-detail-slot]:not(:empty)]:grid-cols-[minmax(0,1fr)_20rem]'>
+              <div className='grid min-w-0 content-start gap-y-[22px]'>
+                {top}
+                {dimensions.length ? (
+                  <DimensionsFold
+                    dimensions={dimensions}
+                    hasProject
+                    values={head.extra ?? {}}
+                    failed={() => false}
+                    cell={(name, extra) => (
+                      <DocField
+                        key={name}
+                        label={
+                          extra.label ??
+                          t('accounting.dimension.fields.project')
+                        }
+                        htmlFor={`opening-${name}`}
+                      >
+                        <ExtraCell
+                          id={`opening-${name}`}
+                          name={name}
+                          label={
+                            extra.label ??
+                            t('accounting.dimension.fields.project')
+                          }
+                          voucherType={kindKey}
+                          value={head.extra?.[name] ?? ''}
+                          onChange={(next) => setExtra(name, next)}
+                          disabled={locked}
+                        />
+                      </DocField>
+                    )}
+                  />
+                ) : null}
+                {lines}
+                {after}
+              </div>
+              <div
+                ref={setDetailSlot}
+                data-slot='doc-detail-slot'
+                className='hidden self-start empty:hidden @min-[64rem]/doc:sticky @min-[64rem]/doc:top-4 @min-[64rem]/doc:block'
               />
-            ) : null}
-            {lines}
-            {after}
+            </div>
+            {bar}
           </div>
-          {bar}
-        </div>
+        </DocDetailSlotContext.Provider>
         <Outlet />
       </div>
 

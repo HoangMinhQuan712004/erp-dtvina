@@ -14,6 +14,8 @@ import type {
 export interface AllowOnSubmit {
   /** The voucher type: the project and dimension pickers list through it. */
   readonly type: string;
+  /** The person's role may change the document; `false`: the fields are read as text. */
+  readonly canUpdate: boolean;
   readonly spec: AllowOnSubmitSpec;
   readonly label: (key: string) => string;
   /** The typed value of a head field, or the stored one. */
@@ -31,6 +33,8 @@ export interface AllowOnSubmit {
     column: string,
     value: string,
   ) => void;
+  /** Drops what was typed in one line's cells. */
+  readonly discardRow: (table: string, rowId: string) => void;
   /** How many cells differ from what is stored. */
   readonly dirty: number;
   readonly saving: boolean;

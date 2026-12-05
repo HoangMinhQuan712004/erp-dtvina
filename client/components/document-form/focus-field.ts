@@ -14,7 +14,15 @@ export function focusDocField(name: string, reveal?: () => void): void {
     );
     if (!field) return;
     field.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
-    field.querySelector<HTMLElement>(FOCUSABLE)?.focus({ preventScroll: true });
+    // A line's error opens that line's panel: the field the server refused, framed in red there, takes the cursor.
+    const refused = field.matches('[data-doc-row]')
+      ? document.querySelector<HTMLElement>(
+          '[data-slot="doc-line-details"] [data-invalid="true"] :is(input,select,textarea,[role="combobox"])',
+        )
+      : null;
+    (refused ?? field.querySelector<HTMLElement>(FOCUSABLE))?.focus({
+      preventScroll: true,
+    });
   };
   if (reveal && typeof requestAnimationFrame === 'function')
     requestAnimationFrame(() => requestAnimationFrame(go));

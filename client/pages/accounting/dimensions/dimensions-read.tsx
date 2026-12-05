@@ -2,9 +2,13 @@ import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useEffect, useState, type ReactElement } from 'react';
 
-import { DocFold, DocMeta, type DocMetaItem } from '#components/document-form';
+import {
+  DocFold,
+  DocMeta,
+  type DocMetaItem,
+} from '#components/document-form';
 
-import { DimensionValueName } from './dimension-value-name.js';
+import { lineDimensionDetails } from './line-dimension-details.js';
 import { useDimensions } from './use-dimensions.js';
 
 /**
@@ -101,29 +105,17 @@ export function LineDimensionsRead({
 }): ReactElement | null {
   const { t } = useTranslation();
   const { active } = useDimensions();
-  const items: DocMetaItem[] = [
-    ...active
-      .filter((item) => values[item.fieldname])
-      .map((item) => ({
-        key: item.fieldname,
-        label: item.label,
-        value: (
-          <DimensionValueName
-            fieldname={item.fieldname}
-            voucherType={voucherType}
-            value={values[item.fieldname] ?? ''}
-          />
-        ),
-      })),
-    ...(values.project
-      ? [
-          {
-            key: 'project',
-            label: t('accounting.dimension.fields.project'),
-            value: projectName ?? values.project,
-          },
-        ]
-      : []),
-  ];
+  const details = lineDimensionDetails(
+    values,
+    voucherType,
+    projectName,
+    active,
+    t,
+  );
+  const items: DocMetaItem[] = details.map((item) => ({
+    key: item.key,
+    label: item.label,
+    value: item.value,
+  }));
   return items.length ? <DocMeta items={items} className='col-span-full' /> : null;
 }

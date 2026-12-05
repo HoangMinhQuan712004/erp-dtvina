@@ -44,7 +44,6 @@ export const messages = {
     update: 'Update',
     saved: 'Updated',
     failed: 'Could not update',
-    deduction: 'Deduction {{row}}',
   },
   columns: {
     kind: 'Kind',

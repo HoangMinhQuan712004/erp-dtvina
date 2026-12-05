@@ -55,6 +55,13 @@ export const doc = {
     advances: 'Advance {{row}}',
   },
   referenceRow: 'Row {{row}} of the source document',
+  rowGroups: {
+    accountsTax: 'Accounts and tax',
+    asset: 'Asset',
+    deferredRevenue: 'Deferred revenue',
+    deferredExpense: 'Deferred expense',
+    dimensions: 'Departments and projects',
+  },
   bar: {
     summary: '{{count}} items',
   },

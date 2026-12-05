@@ -1,5 +1,5 @@
 import {
-  AllowCells,
+  allowCellDetails,
   AllowUpdateBar,
 } from '#components/accounting-document/allow-on-submit';
 import { useAllowOnSubmit } from '#components/accounting-document/allow-on-submit-context';
@@ -36,6 +36,7 @@ import {
   DocView,
   DocumentFrame,
   focusDocField,
+  type DocDetail,
   type DocError,
   type DocLineColumn,
   type DocMetaItem,
@@ -805,16 +806,18 @@ export function JournalFields({
       ? row.values.accountCurrency
       : undefined;
 
-  const expansion = (row: LineDraft, index: number): ReactNode => {
+  /** What a line has besides its columns (`doc-line-details.tsx` picks the sub-line, the panel or nothing). */
+  const details = (row: LineDraft, index: number): DocDetail[] => {
     const v = row.values;
-    const shown: ReactElement[] = [];
+    const found: DocDetail[] = [];
     const readOnly = (name: string, text: ReactNode): void => {
       if (!text) return;
-      shown.push(
-        <DocField key={name} label={lineLabel(name)}>
-          <p className='min-h-8 text-sm leading-8 break-words'>{text}</p>
-        </DocField>,
-      );
+      found.push({
+        key: name,
+        label: lineLabel(name),
+        kind: 'info',
+        value: text,
+      });
     };
     const typed = (name: string, span?: 1 | 2 | 4): ReactElement | null => {
       const field = lineField(name);
@@ -893,57 +896,65 @@ export function JournalFields({
     const code = foreignCode(row);
     if (editing) {
       const rateId = fieldId(idPrefix, `accounts-${index}-exchangeRate`);
-      const out: (ReactElement | null)[] = [
-        code ? (
-          <DocField
-            key='exchangeRate'
+      const rateNode: ReactElement | null = code ? (
+        <DocField
+          key='exchangeRate'
+          label={lineLabel('exchangeRate')}
+          sub={t('accounting.invoiceFx.rateSub', {
+            from: code,
+            to: COMPANY_CURRENCY,
+          })}
+          error={
+            problems[`lines.accounts.${index}.exchangeRate`] ??
+            (rateMissing.has(row.key)
+              ? t('docs.errors.ACCOUNTING_FX_RATE_MISSING')
+              : undefined)
+          }
+          htmlFor={rateId}
+        >
+          <NumberCell
+            id={rateId}
+            value={v.exchangeRate ?? ''}
+            onChange={(next) => setCell(row, 'exchangeRate', next)}
+            unit='number'
             label={lineLabel('exchangeRate')}
-            sub={t('accounting.invoiceFx.rateSub', {
-              from: code,
-              to: COMPANY_CURRENCY,
-            })}
-            error={
-              problems[`lines.accounts.${index}.exchangeRate`] ??
-              (rateMissing.has(row.key)
-                ? t('docs.errors.ACCOUNTING_FX_RATE_MISSING')
-                : undefined)
-            }
-            htmlFor={rateId}
-          >
-            <NumberCell
-              id={rateId}
-              value={v.exchangeRate ?? ''}
-              onChange={(next) => setCell(row, 'exchangeRate', next)}
-              unit='number'
-              label={lineLabel('exchangeRate')}
-              invalid={Boolean(
-                problems[`lines.accounts.${index}.exchangeRate`],
-              )}
-              readOnly={rateLocked}
-              className='pointer-coarse:h-11'
-            />
-          </DocField>
-        ) : null,
-        typed('partyType'),
-        typed('costCenter'),
-        ...dimensions.map((item) => typed(item.fieldname)),
-        // The project follows the company's setting for the dimensions beside it; a line that holds one still shows it.
-        dimensionsOn || v.project ? typed('project') : null,
-        typed('bankAccount'),
-        typed('referenceType'),
-        typed('referenceName'),
-        typed('referenceDueDate'),
-        typed('isAdvance'),
-        typed('userRemark', 2),
-      ];
+            invalid={Boolean(problems[`lines.accounts.${index}.exchangeRate`])}
+            readOnly={rateLocked}
+            className='pointer-coarse:h-11'
+          />
+        </DocField>
+      ) : null;
+      if (rateNode)
+        found.push({
+          key: 'exchangeRate',
+          label: lineLabel('exchangeRate'),
+          kind: 'edit',
+          node: rateNode,
+        });
+      const add = (name: string, span?: 1 | 2 | 4): void => {
+        const node = typed(name, span);
+        if (node)
+          found.push({
+            key: name,
+            label: lineField(name) ? t(lineField(name)!.title) : name,
+            kind: 'edit',
+            node,
+          });
+      };
+      add('partyType');
+      add('costCenter');
+      for (const item of dimensions) add(item.fieldname);
+      // The project follows the company's setting for the dimensions beside it; a line that holds one still shows it.
+      if (dimensionsOn || v.project) add('project');
+      add('bankAccount');
+      add('referenceType');
+      add('referenceName');
+      add('referenceDueDate');
+      add('isAdvance');
+      add('userRemark', 2);
       readOnly('accountType', v.accountType ? String(v.accountType) : '');
       readOnly('againstAccount', v.againstAccount ?? '');
-      return (
-        <>
-          {out}
-          {shown}
-        </>
-      );
+      return found;
     }
     const pairs: [string, ReactNode][] = [
       ['partyType', takesParty(row) ? read('partyType') : ''],
@@ -971,24 +982,24 @@ export function JournalFields({
         'exchangeRate',
         `1 ${code} = ${money(v.exchangeRate ?? '')} ${COMPANY_CURRENCY}`,
       ]);
-    // On an approved entry the line's cost centre is an input (`journal_entry_account.cost_center` is `allow_on_submit`).
+    // On an approved entry the line's cost centre is an input (`journal_entry_account.cost_center` is `allow_on_submit`):
+    // a person who may change the entry gets it in the panel; one who may not reads it as text.
     const editable = allow?.spec.lines.accounts?.some(
       (item) => item.key === 'costCenter',
     );
     for (const [name, text] of pairs)
       if (!(editable && name === 'costCenter')) readOnly(name, text);
-    return shown.length || editable ? (
-      <>
-        {editable ? (
-          <AllowCells
-            table='accounts'
-            row={{ id: row.key, values: row.values }}
-            labels={lineLabel}
-          />
-        ) : null}
-        {shown}
-      </>
-    ) : null;
+    if (editable)
+      found.push(
+        ...allowCellDetails(
+          allow,
+          'accounts',
+          { id: row.key, values: row.values },
+          lineLabel,
+          read,
+        ),
+      );
+    return found;
   };
 
   const kindOptions = (
@@ -1303,7 +1314,9 @@ export function JournalFields({
           renderCell={(row, column, index, shape) =>
             renderCell(row, column, index, shape)
           }
-          renderExpansion={(row, index) => expansion(row, index)}
+          renderDetails={(row, index) => details(row, index)}
+          onDiscardRow={(row) => allow?.discardRow('accounts', row.id)}
+          detailsLocked={Boolean(allow) && !allow?.canUpdate}
           // Everything the cells and the strip read besides the row, so adding a line, or typing in the head, does not
           // redraw the old rows. JOURNAL_LINE_RULES has no `parent` condition, so the head's values are not among them.
           cellDeps={[

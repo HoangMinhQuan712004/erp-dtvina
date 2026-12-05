@@ -39,10 +39,7 @@ import type {
 import { Alert, AlertTitle } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
 
-import {
-  AllowCells,
-  AllowUpdateBar,
-} from '#components/accounting-document/allow-on-submit';
+import { AllowUpdateBar } from '#components/accounting-document/allow-on-submit';
 import { useAllowOnSubmit } from '#components/accounting-document/allow-on-submit-context';
 import { allowMeta } from '#components/accounting-document/allow-on-submit-meta';
 import { useAccountingControls } from '#components/accounting-document/frozen-controls';
@@ -705,22 +702,6 @@ export function PaymentFields({
           language={language}
           idPrefix={idPrefix}
         />
-        {!editing && allow
-          ? deductions.map((row, index) => (
-              <div key={row.key} className='grid gap-1.5'>
-                <p className='text-xs font-medium text-muted-foreground'>
-                  {t('accountingPayment.allowOnSubmit.deduction', {
-                    row: index + 1,
-                  })}
-                </p>
-                <AllowCells
-                  table='deductions'
-                  row={{ id: row.key, values: row.values }}
-                  labels={() => label('costCenter')}
-                />
-              </div>
-            ))
-          : null}
         {editing && difference !== 0 ? (
           <div
             role='status'

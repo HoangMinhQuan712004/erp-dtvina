@@ -1,0 +1,567 @@
+import { useTranslation } from '@nocobase/i18n/client';
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  Copy,
+  X,
+} from 'lucide-react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
+import { createPortal } from 'react-dom';
+import { cn } from 'cn';
+
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '#components/ui/alert-dialog';
+import { Button } from '#components/ui/button';
+import { Sheet, SheetContent, SheetTitle } from '#components/ui/sheet';
+
+/* eslint-disable react-refresh/only-export-components -- the slot context, its plan and its parts are one unit */
+
+/**
+ * What a line's details are (docs/design/line-details.md, .agents/rules/line-details.md): the fields of a line that are not
+ * in a column of the table. A table declares them per line, cell by cell, and `planDetails` picks how they show:
+ *
+ * - `edit`: an input on a draft; `afterSubmit`: an input on an approved document (`allow_on_submit`); `info`: text;
+ *   `error`: the text of a background job's failure (one short red line under the name, "Xem đầy đủ" opens it whole).
+ * - nothing, or only empty text: no button, no click target;
+ * - text only, 1 to 3 with a value: a sub-line under the line's name cell, always shown;
+ * - at least one input, or 4 or more texts: the detail panel (right column from 64rem of pane, a sheet below).
+ */
+export type DocDetailKind = 'edit' | 'afterSubmit' | 'info' | 'error';
+
+export interface DocDetail {
+  readonly key: string;
+  /** The field's name: the sub-line's label and the panel's. */
+  readonly label: string;
+  readonly kind: DocDetailKind;
+  /** `edit` and `afterSubmit`: the labelled control (a `DocField`) as the form draws it. */
+  readonly node?: ReactNode;
+  /** `info`: what it says. A detail with an empty value is not counted and not drawn. */
+  readonly value?: ReactNode;
+  /** `edit`: the group it stands in ("Tài khoản và thuế"); without it the group is "Sửa được". */
+  readonly group?: string;
+  /** `afterSubmit`: typed and not yet saved; the line shows "Đã sửa". */
+  readonly changed?: boolean;
+}
+
+export interface DocDetailsPlan {
+  /** The texts that stand under the name cell. */
+  readonly sub: readonly DocDetail[];
+  /** The inputs, as groups in order. */
+  readonly groups: readonly {
+    readonly title: string | null;
+    readonly kind: DocDetailKind;
+    readonly items: readonly DocDetail[];
+  }[];
+  /** The texts the panel reads (4 or more texts). */
+  readonly info: readonly DocDetail[];
+  /** A job's failure texts. */
+  readonly errors: readonly DocDetail[];
+  /** The line opens a panel. */
+  readonly panel: boolean;
+  /** A field of it holds a value not saved yet. */
+  readonly changed: boolean;
+}
+
+export const SUBLINE_MAX = 3;
+
+const filled = (value: ReactNode): boolean =>
+  value !== null &&
+  value !== undefined &&
+  value !== false &&
+  value !== '' &&
+  !(Array.isArray(value) && value.length === 0);
+
+/** The pure choice of how a line's details show; a test reads it. */
+export function planDetails(
+  details: readonly DocDetail[] | null | undefined,
+): DocDetailsPlan {
+  const all = (details ?? []).filter(
+    (item) =>
+      (item.kind !== 'info' && item.kind !== 'error') || filled(item.value),
+  );
+  const inputs = all.filter(
+    (item) => item.kind === 'edit' || item.kind === 'afterSubmit',
+  );
+  const texts = all.filter((item) => item.kind === 'info');
+  const errors = all.filter((item) => item.kind === 'error');
+  const sub = texts.length <= SUBLINE_MAX ? texts : [];
+  const info = texts.length > SUBLINE_MAX ? texts : [];
+  const groups: DocDetailsPlan['groups'][number][] = [];
+  for (const item of inputs) {
+    const title = item.kind === 'edit' ? (item.group ?? null) : null;
+    const last = groups[groups.length - 1];
+    if (last && last.kind === item.kind && last.title === title)
+      (last.items as DocDetail[]).push(item);
+    else groups.push({ title, kind: item.kind, items: [item] });
+  }
+  return {
+    sub,
+    groups,
+    info,
+    errors,
+    panel: inputs.length > 0 || info.length > 0 || errors.length > 0,
+    changed: all.some((item) => item.changed),
+  };
+}
+
+/** The element of the frame's right column the panel is drawn into; `null` when the table is not in a frame. */
+export const DocDetailSlotContext = createContext<HTMLElement | null>(null);
+
+export function useDocDetailSlot(): HTMLElement | null {
+  return useContext(DocDetailSlotContext);
+}
+
+/** The small muted line under a line's name: "Đối ứng: 33882 Tài khoản tạm đầu kỳ". */
+export function DocSubline({
+  items,
+}: {
+  readonly items: readonly DocDetail[];
+}): ReactElement | null {
+  if (!items.length) return null;
+  return (
+    <span
+      data-slot='doc-subline'
+      className='mt-0.5 flex min-w-0 flex-wrap gap-x-3 gap-y-0.5 text-xs leading-4 font-normal text-muted-foreground'
+    >
+      {items.map((item) => (
+        <span key={item.key} className='min-w-0 break-words'>
+          {item.label ? `${item.label}: ` : ''}
+          {item.value}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** Whether the screen (not the pane) is `px` wide or more, kept up to date. */
+function useScreenMin(px: number): boolean {
+  return useSyncExternalStore(
+    (notify) => {
+      if (typeof window.matchMedia !== 'function') return () => undefined;
+      const query = window.matchMedia(`(min-width: ${px}px)`);
+      query.addEventListener('change', notify);
+      return () => query.removeEventListener('change', notify);
+    },
+    () =>
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia(`(min-width: ${px}px)`).matches,
+    () => true,
+  );
+}
+
+export interface DocDetailsHostProps {
+  readonly plan: DocDetailsPlan;
+  /** "Dòng 1 của 2". */
+  readonly position: string;
+  /** The region's name: "Chi tiết dòng 1". */
+  readonly regionLabel: string;
+  /** The line's name. */
+  readonly title: string;
+  readonly hasPrev: boolean;
+  readonly hasNext: boolean;
+  readonly onMove: (step: -1 | 1) => void;
+  /** Close: asks first while a field is changed (`discard` is then offered). */
+  readonly onClose: () => void;
+  /** Drop what is typed in this line's after-approval fields. */
+  readonly onDiscard?: () => void;
+  /** Copy the line (a draft's table). */
+  readonly onDuplicate?: () => void;
+  /** Where the panel stands: the frame's right column, or a sheet. */
+  readonly slot: HTMLElement | null;
+  /** The pane is 64rem wide or more. */
+  readonly wide: boolean;
+  /** An approved document whose line fields this person may not change. */
+  readonly locked?: boolean;
+  /** The server's sentence for this line, as a box at the top of the panel. */
+  readonly error?: string;
+  /** Focus the first input once drawn (Enter on the line). */
+  readonly focusFirst?: boolean;
+  readonly onFocused?: () => void;
+  /** The line's own cell the focus goes back to on close. */
+  readonly returnTo?: () => void;
+}
+
+/**
+ * The detail panel of the one selected line, drawn once: in the frame's right column from 64rem of pane, else a sheet
+ * (bottom under 640px of screen, right 24rem from there). Switching line changes its data only.
+ */
+export function DocDetailsHost(
+  props: DocDetailsHostProps,
+): ReactElement | null {
+  const { t } = useTranslation();
+  const { plan, slot, wide, onClose, onDiscard, returnTo } = props;
+  const [asking, setAsking] = useState(false);
+  const bottom = !useScreenMin(640);
+  const side = wide && slot !== null;
+
+  const requestClose = (): void => {
+    if (plan.changed && onDiscard) setAsking(true);
+    else {
+      onClose();
+      returnTo?.();
+    }
+  };
+  const finish = (): void => {
+    onClose();
+    returnTo?.();
+  };
+
+  const ask = (
+    <AlertDialog open={asking} onOpenChange={setAsking}>
+      <AlertDialogContent size='sm'>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{t('doc.details.discardTitle')}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {t('doc.details.discardText')}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{t('doc.details.keep')}</AlertDialogCancel>
+          <AlertDialogAction
+            variant='destructive'
+            onClick={() => {
+              onDiscard?.();
+              setAsking(false);
+              finish();
+            }}
+          >
+            {t('doc.details.discard')}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+
+  if (side)
+    return (
+      <>
+        {createPortal(
+          <PanelBody {...props} sheet={false} onRequestClose={requestClose} />,
+          slot,
+        )}
+        {ask}
+      </>
+    );
+  return (
+    <>
+      <Sheet
+        open
+        onOpenChange={(next) => {
+          if (!next) requestClose();
+        }}
+      >
+        <SheetContent
+          side={bottom ? 'bottom' : 'right'}
+          showCloseButton={false}
+          initialFocus={false}
+          className={cn(
+            'gap-0 p-0',
+            bottom
+              ? 'max-h-[85dvh] rounded-t-2xl'
+              : 'w-[24rem] max-w-[24rem] sm:max-w-[24rem]',
+          )}
+        >
+          <SheetTitle className='sr-only'>{props.title}</SheetTitle>
+          <PanelBody
+            {...props}
+            sheet
+            grab={bottom}
+            onRequestClose={requestClose}
+            onDone={finish}
+          />
+        </SheetContent>
+      </Sheet>
+      {ask}
+    </>
+  );
+}
+
+function PanelBody({
+  plan,
+  position,
+  regionLabel,
+  title,
+  hasPrev,
+  hasNext,
+  onMove,
+  onDuplicate,
+  locked,
+  error,
+  focusFirst,
+  onFocused,
+  sheet,
+  grab,
+  onRequestClose,
+  onDone,
+}: DocDetailsHostProps & {
+  readonly sheet: boolean;
+  readonly grab?: boolean;
+  readonly onRequestClose: () => void;
+  readonly onDone?: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const regionRef = useRef<HTMLElement | null>(null);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+
+  // Enter on the line: the cursor goes to the first input once the panel is drawn.
+  useEffect(() => {
+    if (!focusFirst) return;
+    const input = bodyRef.current?.querySelector<HTMLElement>(
+      'input:not([disabled]),select,textarea,[role="combobox"],button',
+    );
+    input?.focus({ preventScroll: true });
+    onFocused?.();
+  }, [focusFirst, onFocused, position]);
+
+  // A line with an error: the first invalid field takes the cursor.
+  useEffect(() => {
+    if (!error) return;
+    bodyRef.current
+      ?.querySelector<HTMLElement>(
+        '[data-invalid="true"] :is(input,select,textarea,[role="combobox"])',
+      )
+      ?.focus({ preventScroll: true });
+  }, [error, position]);
+
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
+    if (event.key === 'Escape' && !event.defaultPrevented) {
+      event.preventDefault();
+      event.stopPropagation();
+      onRequestClose();
+      return;
+    }
+    const target = event.target as HTMLElement;
+    const onHead =
+      target === regionRef.current || target.closest('[data-doc-details-head]');
+    if (onHead && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+      event.preventDefault();
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      if (step === 1 ? hasNext : hasPrev) onMove(step);
+    }
+  };
+
+  // The grab handle of a bottom sheet: a pull down by more than 72px closes it.
+  const pullRef = useRef<number | null>(null);
+  const onGrabDown = (event: ReactPointerEvent<HTMLDivElement>): void => {
+    pullRef.current = event.clientY;
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+  const onGrabUp = (event: ReactPointerEvent<HTMLDivElement>): void => {
+    if (pullRef.current !== null && event.clientY - pullRef.current > 72)
+      onRequestClose();
+    pullRef.current = null;
+  };
+
+  const nothing =
+    plan.groups.length === 0 &&
+    plan.info.length === 0 &&
+    plan.errors.length === 0 &&
+    !error &&
+    !locked;
+  return (
+    <section
+      ref={regionRef}
+      role='region'
+      aria-label={regionLabel}
+      data-slot='doc-line-details'
+      data-sheet={sheet || undefined}
+      tabIndex={-1}
+      onKeyDown={onKeyDown}
+      className={cn(
+        'flex min-h-0 flex-col bg-card text-sm outline-none',
+        sheet
+          ? 'h-full max-h-[85dvh]'
+          : 'mt-4 max-h-[calc(100dvh-7rem)] rounded-xl border',
+      )}
+    >
+      {grab ? (
+        <div
+          data-doc-grab
+          className='flex h-6 shrink-0 touch-none items-center justify-center'
+          onPointerDown={onGrabDown}
+          onPointerUp={onGrabUp}
+        >
+          <span className='h-1 w-10 rounded-full bg-muted-foreground/30' />
+        </div>
+      ) : null}
+      <header
+        data-doc-details-head
+        className='flex shrink-0 items-start gap-2 border-b px-3 py-2.5'
+      >
+        <div className='min-w-0 flex-1'>
+          <p className='text-xs text-muted-foreground'>{position}</p>
+          <p className='font-semibold break-words'>{title}</p>
+        </div>
+        {onDuplicate ? (
+          <Button
+            type='button'
+            variant='ghost'
+            size='icon-sm'
+            aria-label={t('doc.lines.duplicate')}
+            className='size-7 pointer-coarse:size-11'
+            onClick={onDuplicate}
+          >
+            <Copy />
+          </Button>
+        ) : null}
+        <Button
+          type='button'
+          variant='ghost'
+          size='icon-sm'
+          aria-label={t('doc.details.prev')}
+          disabled={!hasPrev}
+          className='size-7 pointer-coarse:size-11'
+          onClick={() => onMove(-1)}
+        >
+          {sheet && grab ? <ChevronLeft /> : <ChevronUp />}
+        </Button>
+        <Button
+          type='button'
+          variant='ghost'
+          size='icon-sm'
+          aria-label={t('doc.details.next')}
+          disabled={!hasNext}
+          className='size-7 pointer-coarse:size-11'
+          onClick={() => onMove(1)}
+        >
+          {sheet && grab ? <ChevronRight /> : <ChevronDown />}
+        </Button>
+        <Button
+          type='button'
+          variant='ghost'
+          size='icon-sm'
+          aria-label={t('doc.details.close')}
+          className='size-7 pointer-coarse:size-11'
+          onClick={onRequestClose}
+        >
+          <X />
+        </Button>
+      </header>
+      <div
+        ref={bodyRef}
+        data-slot='doc-line-details-body'
+        className='grid min-h-0 flex-1 content-start gap-4 overflow-y-auto overscroll-contain p-3'
+      >
+        {error ? (
+          <p
+            role='alert'
+            data-slot='doc-line-details-error'
+            className='rounded-lg border border-destructive/60 bg-destructive/5 px-3 py-2 text-sm break-words text-destructive'
+          >
+            {error}
+          </p>
+        ) : null}
+        {plan.errors.length ? (
+          <fieldset
+            data-slot='doc-details-group'
+            data-kind='error'
+            className='grid min-w-0 gap-2 border-0 p-0'
+          >
+            <legend className='mb-2 p-0 text-xs font-medium text-muted-foreground'>
+              {t('doc.details.failure')}
+            </legend>
+            {plan.errors.map((item) => (
+              <pre
+                key={item.key}
+                data-slot='doc-detail-failure'
+                className='max-h-[50dvh] overflow-auto rounded-lg border border-destructive/60 bg-destructive/5 p-3 text-xs break-words whitespace-pre-wrap text-destructive'
+              >
+                {item.value}
+              </pre>
+            ))}
+          </fieldset>
+        ) : null}
+        {plan.groups.map((group) => (
+          <fieldset
+            key={`${group.kind}-${group.title ?? ''}-${group.items[0]?.key ?? ''}`}
+            data-slot='doc-details-group'
+            data-kind={group.kind}
+            className='grid min-w-0 gap-3 border-0 p-0'
+          >
+            <legend className='mb-2 p-0 text-xs font-medium text-muted-foreground'>
+              {group.title ??
+                t(
+                  group.kind === 'afterSubmit'
+                    ? 'doc.details.afterSubmit'
+                    : 'doc.details.editable',
+                )}
+            </legend>
+            <div className='grid grid-cols-1 gap-x-3 gap-y-3.5'>
+              {group.items.map((item) => (
+                <div key={item.key} className='min-w-0'>
+                  {item.node}
+                </div>
+              ))}
+            </div>
+          </fieldset>
+        ))}
+        {plan.info.length ? (
+          <fieldset
+            data-slot='doc-details-group'
+            data-kind='info'
+            className='grid min-w-0 gap-3 border-0 p-0'
+          >
+            <legend className='mb-2 p-0 text-xs font-medium text-muted-foreground'>
+              {t('doc.details.info')}
+            </legend>
+            <dl className='grid gap-3'>
+              {plan.info.map((item) => (
+                <div key={item.key} className='min-w-0'>
+                  <dt className='text-xs text-muted-foreground'>
+                    {item.label}
+                  </dt>
+                  <dd className='text-sm break-words'>{item.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </fieldset>
+        ) : null}
+        {locked ? (
+          <p
+            data-slot='doc-details-locked'
+            className='text-xs text-muted-foreground'
+          >
+            {t('doc.details.locked')}
+          </p>
+        ) : null}
+        {nothing ? (
+          <p className='text-xs text-muted-foreground'>
+            {t('doc.details.empty')}
+          </p>
+        ) : null}
+      </div>
+      {sheet ? (
+        <footer className='flex shrink-0 justify-end border-t p-3'>
+          <Button
+            type='button'
+            className='pointer-coarse:h-11'
+            onClick={onDone}
+          >
+            {t('doc.details.done')}
+          </Button>
+        </footer>
+      ) : null}
+    </section>
+  );
+}

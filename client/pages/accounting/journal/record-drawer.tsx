@@ -201,6 +201,7 @@ function InfoTab({
         type={JOURNAL_KEY}
         record={record}
         enabled={approved}
+        canUpdate={page.bundle.permissions.update}
         label={(key) => {
           const field = description.fields.find((item) => item.name === key);
           return field ? t(field.title) : key;

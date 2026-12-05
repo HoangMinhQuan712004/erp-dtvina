@@ -33,4 +33,27 @@ Widths are the pane's (container queries), as everywhere in `DocumentFrame`, so 
 
 ## Where it is built
 
-One shared component for both tables: `DocLines` (`client/components/document-form/`) for every accounting document line table, and `LinesEditor` / `LinesReadingTable` (`client/pages/catalogs/`) for catalog child tables, which drop their two-level "Mở đủ ô" / "Mở chi tiết dòng" and the reading panel under the table (`lines-line-panel`). A new module's line table uses the same component and declares, per field, whether it is a column, a sub-line field, a panel field, editable, or `allow_on_submit`; it never draws its own expansion.
+Built 2026-12-05 for the accounting documents (build 1); the catalogs (`LinesEditor` / `LinesReadingTable`, build 2) reuse it.
+
+- `client/components/document-form/doc-line-details.tsx`: `DocDetail`, `planDetails` (the pure choice, tested), `DocSubline`, `DocDetailsHost` (the panel: in the frame's right column through `DocDetailSlotContext`, else a `Sheet`; the discard question; the grab handle) and the `DocDetailSlotContext` the frame fills.
+- `DocLines` (`doc-lines.tsx`): `renderDetails(row, index) => DocDetail[] | null` replaces `renderExpansion`; `openRowId` / `onOpenRowChange` now mean "the framed line whose panel is open"; `onDiscardRow`, `detailsLocked`, `panelPlacement` (`'side' | 'sheet'`, tests only). The number of a line that has a panel is a button (`data-doc-select`): ↑ ↓ move, Enter opens and focuses the first input.
+- `DocumentFrame`: the right column holds the totals and, under them, `<div data-slot="doc-detail-slot">`. A screen that draws its own frame (Công nợ đầu kỳ) provides `DocDetailSlotContext` itself.
+
+A table declares each cell of the line once, as a `DocDetail`:
+
+```tsx
+renderDetails={(row, index) => [
+  // text: 1 to 3 of them are the sub-line "Đối ứng: 33882 …"; 4 or more go to the panel's "Thông tin"
+  { key: 'againstAccount', label: t('…againstAccount'), kind: 'info', value: row.values.againstAccount },
+  // an input on a draft: the panel's "Sửa được" (or its own `group`)
+  { key: 'costCenter', label: '…', kind: 'edit', group: 'Tài khoản và thuế', node: <DocField …><DocControl …/></DocField> },
+  // an input on an approved document: from `allowCellDetails(allow, 'accounts', {id, values}, labels, read)`
+  ...allowCellDetails(allow, 'accounts', { id: row.key, values: row.values }, label, read),
+  // a background job's failure: one red line under the name, "Xem đầy đủ" opens it whole
+  { key: 'error', label: '', kind: 'error', value: row.values.traceback },
+]}
+onDiscardRow={(row) => allow?.discardRow('accounts', row.id)}
+detailsLocked={Boolean(allow) && !allow?.canUpdate}
+```
+
+A detail with an empty `info` value is dropped (so a line with nothing has no button). `edit` / `afterSubmit` are always counted. A cell already in a column is not declared again. The invoice form's `kit.detail(table, row, name, index, { group, readOnly })` and `kit.info(...)` build these from the type's description. `AllowOnSubmitProvider` takes `canUpdate` (`bundle.permissions.update`): without it the after-approval cells come back as `info` text and the panel says "Chứng từ đã duyệt, bạn không sửa được".

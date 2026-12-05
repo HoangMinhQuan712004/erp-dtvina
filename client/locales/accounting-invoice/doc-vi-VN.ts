@@ -55,6 +55,13 @@ export const doc = {
     advances: 'Khoản trả trước {{row}}',
   },
   referenceRow: 'Dòng {{row}} của chứng từ gốc',
+  rowGroups: {
+    accountsTax: 'Tài khoản và thuế',
+    asset: 'Tài sản',
+    deferredRevenue: 'Doanh thu hoãn',
+    deferredExpense: 'Chi phí hoãn',
+    dimensions: 'Bộ phận và dự án',
+  },
   bar: {
     summary: '{{count}} dòng hàng',
   },

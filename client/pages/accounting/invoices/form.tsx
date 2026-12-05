@@ -508,33 +508,35 @@ export function InvoiceForm({
   };
 
   /**
-   * The dimension and project cells of a line, in the strip under it (not columns of the table): a cell left empty says what it
-   * takes from the head, as `get_gl_dict` does when the ledger line is made.
+   * The dimension and project cells of a line, in its panel (not columns of the table): a cell left empty says what it takes
+   * from the head, as `get_gl_dict` does when the ledger line is made.
    */
-  const dimensionStrip = (
+  const dimensionDetails = (
     table: LineTable,
     row: LineDraft,
     index: number,
-  ): ReactNode => (
-    <>
-      {kit.dimensions.map((item) => {
-        const name = item.fieldname;
-        if (!kit.lineField(table, name)) return null;
-        return kit.stripCell(table, row, name, index, {
-          label: item.label,
-          emptyText: values[name]
-            ? t('accounting.dimension.fold.fromHead')
-            : undefined,
-        });
-      })}
-      {kit.projectOn && kit.lineField(table, 'project')
-        ? kit.stripCell(table, row, 'project', index)
-        : null}
-    </>
-  );
+  ): DocDetail[] =>
+    [
+      ...kit.dimensions.map((item) =>
+        kit.lineField(table, item.fieldname)
+          ? kit.detail(table, row, item.fieldname, index, {
+              label: item.label,
+              group: t('accountingInvoice.doc.rowGroups.dimensions'),
+              emptyText: values[item.fieldname]
+                ? t('accounting.dimension.fold.fromHead')
+                : undefined,
+            })
+          : null,
+      ),
+      kit.projectOn && kit.lineField(table, 'project')
+        ? kit.detail(table, row, 'project', index, {
+            group: t('accountingInvoice.doc.rowGroups.dimensions'),
+          })
+        : null,
+    ].filter((item): item is DocDetail => item !== null);
 
-  /** The cells of the strip under an item row, typed ones first, as the rules let them show. */
-  const itemStrip = (row: LineDraft, index: number): ReactNode => {
+  /** The cells of an item row's panel, typed ones first, as the rules let them show. */
+  const itemDetails = (row: LineDraft, index: number): DocDetail[] => {
     const typed = [
       'conversionFactor',
       'discountAmount',
@@ -578,31 +580,34 @@ export function InvoiceForm({
         ? ['assetGrossValue', 'assetValueAfterDepreciation']
         : []),
     ];
-    return (
-      <>
-        <div className='col-span-full'>
-          {kit.stripCell('items', row, 'description', index, { span: 4 })}
-        </div>
-        {typed.map((name) =>
-          kit.stripCell('items', row, name, index, {
-            span: name === kind.itemAccount ? 2 : 1,
-          }),
-        )}
-        {assetNames.map((name) =>
-          kit.stripCell('items', row, name, index, {
-            span: 2,
-            readOnly: name === 'assetCategory',
-          }),
-        )}
-        {deferredNames.map((name) =>
-          kit.stripCell('items', row, name, index, {
-            span: name === deferred[1] ? 2 : 1,
-          }),
-        )}
-        {dimensionStrip('items', row, index)}
-        <ItemDiffs kit={kit} row={row} names={diff} refs={refs} />
-      </>
-    );
+    const group = (key: string): string =>
+      t(`accountingInvoice.doc.rowGroups.${key}`);
+    const found: (DocDetail | null)[] = [
+      kit.detail('items', row, 'description', index),
+      ...typed.map((name) =>
+        kit.detail('items', row, name, index, {
+          group: group('accountsTax'),
+        }),
+      ),
+      ...assetNames.map((name) =>
+        kit.detail('items', row, name, index, {
+          readOnly: name === 'assetCategory',
+          group: group('asset'),
+        }),
+      ),
+      ...deferredNames.map((name) =>
+        kit.detail('items', row, name, index, {
+          group: group(
+            kind.key === 'sales' ? 'deferredRevenue' : 'deferredExpense',
+          ),
+        }),
+      ),
+      ...dimensionDetails('items', row, index),
+      ...diff
+        .filter((name) => itemDiffShown(name, row.values))
+        .map((name) => kit.info('items', row, name)),
+    ];
+    return found.filter((item): item is DocDetail => item !== null);
   };
 
   // ---- Lines of the folds.
@@ -845,7 +850,7 @@ export function InvoiceForm({
             </span>
           );
         }}
-        renderExpansion={(row, index) => itemStrip(row, index)}
+        renderDetails={(row, index) => itemDetails(row, index)}
         // Rows are drawn again only when they change (adding a line drew every old one: 20 lines, 72 to 176 ms a click). What a
         // cell reads besides its row: the text and lists, the settings and head flags the rules look at, the head's
         // dimension values (a strip cell says "from the head"), the assets the other rows hold (an asset is picked once),
@@ -1083,9 +1088,9 @@ export function InvoiceForm({
               label: column.header,
             });
           }}
-          renderExpansion={(row, index) => (
-            <>
-              {[
+          renderDetails={(row, index) =>
+            [
+              ...[
                 'category',
                 'rowId',
                 'costCenter',
@@ -1096,12 +1101,12 @@ export function InvoiceForm({
                 .filter(
                   (name) => kit.lineField('taxes', name) && taxHolds(row, name),
                 )
-                .map((name) => kit.stripCell('taxes', row, name, index))}
-              {['total', 'taxAmountAfterDiscountAmount'].map((name) =>
-                plainDiff(kit, 'taxes', row, name, refs),
-              )}
-            </>
-          )}
+                .map((name) => kit.detail('taxes', row, name, index)),
+              ...['total', 'taxAmountAfterDiscountAmount']
+                .filter((name) => plainDiffShown(name, row.values))
+                .map((name) => kit.info('taxes', row, name)),
+            ].filter((item): item is DocDetail => item !== null)
+          }
         />
         {wise.length ? (
           <DocFold
@@ -1263,9 +1268,9 @@ export function InvoiceForm({
                   kit.cell('paymentSchedule', row, column.key, index)
                 )
               }
-              renderExpansion={(row, index) => (
-                <>
-                  {[
+              renderDetails={(row, index) =>
+                [
+                  ...[
                     'modeOfPayment',
                     'description',
                     'discountType',
@@ -1287,14 +1292,13 @@ export function InvoiceForm({
                         ),
                     )
                     .map((name) =>
-                      kit.stripCell('paymentSchedule', row, name, index),
-                    )}
-                  {['paidAmount', 'outstanding', 'discountedAmount'].map(
-                    (name) =>
-                      plainDiff(kit, 'paymentSchedule', row, name, refs),
-                  )}
-                </>
-              )}
+                      kit.detail('paymentSchedule', row, name, index),
+                    ),
+                  ...['paidAmount', 'outstanding', 'discountedAmount']
+                    .filter((name) => plainDiffShown(name, row.values))
+                    .map((name) => kit.info('paymentSchedule', row, name)),
+                ].filter((item): item is DocDetail => item !== null)
+              }
             />
           </>
         ) : (
@@ -1376,14 +1380,19 @@ export function InvoiceForm({
                   (row.values.remarks ?? '')
                 )
               }
-              renderExpansion={(row) =>
-                row.values.referenceRow ? (
-                  <p className='col-span-full text-[12.5px] text-muted-foreground'>
-                    {t('accountingInvoice.doc.referenceRow', {
-                      row: row.values.referenceRow,
-                    })}
-                  </p>
-                ) : null
+              renderDetails={(row) =>
+                row.values.referenceRow
+                  ? [
+                      {
+                        key: 'referenceRow',
+                        label: '',
+                        kind: 'info',
+                        value: t('accountingInvoice.doc.referenceRow', {
+                          row: row.values.referenceRow,
+                        }),
+                      },
+                    ]
+                  : null
               }
             />
           ) : (
@@ -1598,7 +1607,8 @@ export function InvoiceForm({
   );
 }
 
-import { focusDocField } from '#components/document-form';
+import { focusDocField, type DocDetail } from '#components/document-form';
+import { itemDiffShown, plainDiffShown, type LineTable } from './row-rules.js';
 import { holds, type Rule } from '../../catalogs/conditions.js';
 
 function focusFirst(error: DocError): void {
@@ -1623,136 +1633,6 @@ interface Advance {
   readonly postingDate: string | null;
   readonly remarks: string | null;
   readonly unallocatedAmount: number;
-}
-
-/** The read-only cells of an item row's strip: each drawn only when it holds something that differs from its source. */
-function ItemDiffs({
-  kit,
-  row,
-  names,
-  refs,
-}: {
-  readonly kit: FieldKit;
-  readonly row: LineDraft;
-  readonly names: readonly string[];
-  readonly refs?: CatalogRefs;
-}): ReactElement | null {
-  const { t, i18n } = useTranslation();
-  const shown = names.filter((name) => itemDiffShown(name, row.values));
-  // A catalog value the page holds no name for (a new draft's item group) is read once; the cell is empty until then, never the id.
-  const unknown = shown.flatMap((name) => {
-    const field = kit.lineField('items', name);
-    const value = row.values[name] ?? '';
-    return field?.type === 'catalog' &&
-      field.catalog &&
-      value &&
-      !refs?.[field.catalog]?.[value]
-      ? [{ type: field.catalog, id: value }]
-      : [];
-  });
-  const found = useRecordTexts(unknown);
-  const named: CatalogRefs = Object.fromEntries(
-    [
-      ...new Set([
-        ...Object.keys(refs ?? {}),
-        ...unknown.map((item) => item.type),
-      ]),
-    ].map((type) => [
-      type,
-      {
-        ...(refs?.[type] ?? {}),
-        ...Object.fromEntries(
-          unknown
-            .filter((item) => item.type === type)
-            .map((item) => [
-              item.id,
-              { name: found.get(`${type}:${item.id}`) ?? '' },
-            ]),
-        ),
-      },
-    ]),
-  ) as CatalogRefs;
-  if (!shown.length) return null;
-  return (
-    <>
-      {shown.map((name) => {
-        const field = kit.lineField('items', name);
-        if (!field) return null;
-        return (
-          <DocField
-            key={name}
-            label={t(field.title)}
-            htmlFor={`diff-${row.key}-${name}`}
-          >
-            <p
-              id={`diff-${row.key}-${name}`}
-              className='min-h-8 text-sm leading-8 tabular-nums'
-            >
-              {readText(
-                field,
-                row.values[name] ?? '',
-                cellUnit('items', name, row.values),
-                i18n.language,
-                t,
-                named,
-              )}
-            </p>
-          </DocField>
-        );
-      })}
-    </>
-  );
-}
-
-import { useRecordTexts } from '../deferred/use-record-texts.js';
-import {
-  itemDiffShown,
-  plainDiffShown,
-  cellUnit,
-  type LineTable,
-} from './row-rules.js';
-
-/** One read-only cell of a tax or schedule row's strip, drawn when it holds something. */
-function plainDiff(
-  kit: FieldKit,
-  table: LineTable,
-  row: LineDraft,
-  name: string,
-  refs?: CatalogRefs,
-): ReactNode {
-  if (!plainDiffShown(name, row.values)) return null;
-  const field = kit.lineField(table, name);
-  if (!field) return null;
-  return (
-    <PlainDiff
-      key={name}
-      field={field}
-      value={row.values[name] ?? ''}
-      unit={cellUnit(table, name, row.values)}
-      refs={refs}
-    />
-  );
-}
-
-function PlainDiff({
-  field,
-  value,
-  unit,
-  refs,
-}: {
-  readonly field: NonNullable<ReturnType<FieldKit['lineField']>>;
-  readonly value: string;
-  readonly unit: ReturnType<typeof cellUnit>;
-  readonly refs?: CatalogRefs;
-}): ReactElement {
-  const { t, i18n } = useTranslation();
-  return (
-    <DocField label={t(field.title)}>
-      <p className='min-h-8 text-sm leading-8 tabular-nums'>
-        {readText(field, value, unit, i18n.language, t, refs)}
-      </p>
-    </DocField>
-  );
 }
 
 /**

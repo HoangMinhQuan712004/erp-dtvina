@@ -12,6 +12,7 @@ import {
 import { PickField, SwitchFilter } from '#components/accounting-report/filters';
 import { DatePicker } from '#components/date-picker';
 import { DocBar } from '#components/document-form/doc-bar';
+import type { DocDetail } from '#components/document-form/doc-line-details';
 import { recordPath } from '#components/record-page/model';
 import { Textarea } from '#components/ui/textarea';
 import { announceDataChange } from '#hooks/use-data-changes';
@@ -39,6 +40,7 @@ export function AllowOnSubmitProvider({
   lines = {},
   label,
   enabled = true,
+  canUpdate = true,
   onSaved,
   children,
 }: {
@@ -58,6 +60,8 @@ export function AllowOnSubmitProvider({
   readonly label: (key: string) => string;
   /** `false` for anyone but an approved voucher: the children are drawn as they are. */
   readonly enabled?: boolean;
+  /** The person may change the document (`permissions.update`); `false`: its fields read as text and "Cập nhật" never shows. */
+  readonly canUpdate?: boolean;
   readonly onSaved?: () => void;
   readonly children: ReactNode;
 }): ReactElement {
@@ -203,6 +207,7 @@ export function AllowOnSubmitProvider({
     enabled && spec
       ? {
           type,
+          canUpdate,
           spec,
           label,
           head,
@@ -217,6 +222,14 @@ export function AllowOnSubmitProvider({
               ...held,
               [cellKey(table, rowId, column)]: next,
             }));
+          },
+          discardRow: (table, rowId) => {
+            const prefix = `${table}\u0000${rowId}\u0000`;
+            setCells((held) =>
+              Object.fromEntries(
+                Object.entries(held).filter(([key]) => !key.startsWith(prefix)),
+              ),
+            );
           },
           dirty,
           saving,
@@ -335,52 +348,94 @@ export function AllowHead({
 }
 
 /**
- * The editable columns of one line row, as labelled boxes: where a row opens (its expansion) they stand with the row's other
- * cells. `null` for a row of a table that has none.
+ * The editable columns of one line row, as details of the line (`kind: 'afterSubmit'`): the detail panel draws them under
+ * "Sửa được sau khi duyệt". A cell typed and not saved marks the line "Đã sửa". `[]` for a row of a table that has none.
  */
-export function AllowCells({
+// eslint-disable-next-line react-refresh/only-export-components -- the cell details sit beside the provider and the cells they draw
+export function allowCellDetails(
+  allow: AllowOnSubmit | null,
+  table: string,
+  row: {
+    readonly id: string;
+    readonly values: Readonly<Record<string, string>>;
+  },
+  labels: (column: string) => string,
+  /** The stored value of a column as text, for a person who may not change the document. */
+  read: (column: string) => ReactNode,
+  skip: readonly string[] = [],
+): DocDetail[] {
+  const columns = allow?.spec.lines[table];
+  if (!allow || !columns?.length) return [];
+  return columns
+    .filter((column) => !skip.includes(column.key))
+    .map((column): DocDetail => {
+      if (!allow.canUpdate)
+        return {
+          key: column.key,
+          label: labels(column.key),
+          kind: 'info',
+          value: read(column.key),
+        };
+      const value = allow.cell(table, row, column.key);
+      const changed = value !== (row.values[column.key] ?? '');
+      return {
+        key: column.key,
+        label: labels(column.key),
+        kind: 'afterSubmit',
+        changed,
+        node: (
+          <AllowCellField
+            allow={allow}
+            table={table}
+            row={row}
+            column={column}
+            label={labels(column.key)}
+            changed={changed}
+          />
+        ),
+      };
+    });
+}
+
+function AllowCellField({
+  allow,
   table,
   row,
-  labels,
+  column,
+  label,
+  changed,
 }: {
+  readonly allow: AllowOnSubmit;
   readonly table: string;
   readonly row: {
     readonly id: string;
     readonly values: Readonly<Record<string, string>>;
   };
-  /** The heading of a column, as the table calls it. */
-  readonly labels: (column: string) => string;
-}): ReactElement | null {
-  const allow = useAllowOnSubmit();
-  const baseId = useId();
-  const columns = allow?.spec.lines[table];
-  if (!allow || !columns?.length) return null;
+  readonly column: AllowOnSubmitField;
+  readonly label: string;
+  readonly changed: boolean;
+}): ReactElement {
   return (
     <div
-      data-slot='allow-on-submit-cells'
-      className='col-span-full grid gap-3 @min-[34rem]/doc:grid-cols-2'
+      data-slot='allow-on-submit-cell'
+      data-changed={changed || undefined}
+      className={
+        changed
+          ? 'flex min-w-0 flex-col gap-1 rounded-lg border border-primary p-1.5'
+          : 'flex min-w-0 flex-col gap-1 p-1.5 border border-transparent'
+      }
     >
-      {columns.map((column) => (
-        <div
-          key={column.key}
-          className='flex min-w-0 flex-col gap-1'
-          id={`${baseId}-${column.key}`}
-        >
-          <span className='text-xs text-muted-foreground'>
-            {labels(column.key)}
-          </span>
-          <Control
-            type={allow.type}
-            field={column}
-            name={`${labels(column.key)}`}
-            value={allow.cell(table, row, column.key)}
-            clamp={1}
-            onChange={(next) =>
-              allow.setCell(table, row.id, column.key, String(next))
-            }
-          />
-        </div>
-      ))}
+      <span className='text-xs text-muted-foreground'>{label}</span>
+      <Control
+        type={allow.type}
+        field={column}
+        name={label}
+        value={allow.cell(table, row, column.key)}
+        clamp={1}
+        onChange={(next) =>
+          allow.setCell(table, row.id, column.key, String(next))
+        }
+      />
     </div>
   );
 }

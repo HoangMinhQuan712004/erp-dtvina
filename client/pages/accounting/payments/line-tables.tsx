@@ -1,10 +1,13 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMemo, type ReactElement } from 'react';
 
+import { allowCellDetails } from '#components/accounting-document/allow-on-submit';
+import { useAllowOnSubmit } from '#components/accounting-document/allow-on-submit-context';
 import {
   DocField,
   DocLines,
   DocSwitchField,
+  type DocDetail,
   type DocLineColumn,
 } from '#components/document-form';
 import type { CatalogRefs, DescribedField } from '#components/document-list';
@@ -14,6 +17,7 @@ import { formatAmount, type LineDraft } from '../../catalogs/form-model.js';
 import { fieldId } from '../../catalogs/noun.js';
 import { DocControl } from './doc-control.js';
 import { DEDUCTION_RULES, TAX_RULES } from './kinds.js';
+import { readValue } from './read-value.js';
 import { useDimensions } from '../dimensions/use-dimensions.js';
 
 /**
@@ -148,31 +152,43 @@ export function DeductionsTable(props: TableProps): ReactElement {
     props,
   );
   const { active: dimensions, enabled: dimensionsOn } = useDimensions();
-  /** A dimension or project cell of a row's details, in the frame's field (a dimension is called by its own name). */
+  const allow = useAllowOnSubmit();
+  /** A dimension or project cell of a row's details: an input while the payment is edited, else its value as text. */
   const detail = (
     row: LineDraft,
     index: number,
     name: string,
     label: string,
-  ): ReactElement | null => {
+  ): DocDetail | null => {
     const field = fieldOf(name);
     if (!field) return null;
+    if (!editing)
+      return {
+        key: name,
+        label,
+        kind: 'info',
+        value: readValue(field, row.values[name] ?? '', props.refs, t),
+      };
     const id = fieldId(props.idPrefix, `deductions-${index}-${name}`);
-    return (
-      <DocField key={name} label={label} htmlFor={id}>
-        <DocControl
-          field={field}
-          line='deductions'
-          id={id}
-          label={label}
-          value={row.values[name] ?? ''}
-          onChange={(next) => update(row, name, next)}
-          head={props.head}
-          refs={props.refs}
-          disabled={!editing}
-        />
-      </DocField>
-    );
+    return {
+      key: name,
+      label,
+      kind: 'edit',
+      node: (
+        <DocField key={name} label={label} htmlFor={id}>
+          <DocControl
+            field={field}
+            line='deductions'
+            id={id}
+            label={label}
+            value={row.values[name] ?? ''}
+            onChange={(next) => update(row, name, next)}
+            head={props.head}
+            refs={props.refs}
+          />
+        </DocField>
+      ),
+    };
   };
   const columns = useMemo<readonly DocLineColumn[]>(
     () => [
@@ -226,26 +242,38 @@ export function DeductionsTable(props: TableProps): ReactElement {
       renderCell={(row, column, index) =>
         cell(row, index, column.key, { money: column.key === 'amount' })
       }
-      renderExpansion={
-        // The dimensions and the project of the row, in its details, not columns (ERPNext shows them in the row's form).
-        dimensions.length || (dimensionsOn && fieldOf('project'))
-          ? (row, index) => (
-              <>
-                {dimensions.map((item) =>
-                  detail(row, index, item.fieldname, item.label),
-                )}
-                {dimensionsOn
-                  ? detail(
-                      row,
-                      index,
-                      'project',
-                      t('accounting.dimension.fields.project'),
-                    )
-                  : null}
-              </>
-            )
-          : undefined
+      renderDetails={(row, index) =>
+        // The dimensions and the project of the row, in its details, not columns (ERPNext shows them in the row's form); on an
+        // approved payment the cost centre is an after-approval cell.
+        [
+          ...allowCellDetails(
+            allow,
+            'deductions',
+            { id: row.key, values: row.values },
+            () => t('accountingPayment.columns.costCenter'),
+            (column) =>
+              readValue(
+                fieldOf(column),
+                row.values[column] ?? '',
+                props.refs,
+                t,
+              ),
+          ),
+          ...dimensions.map((item) =>
+            detail(row, index, item.fieldname, item.label),
+          ),
+          dimensionsOn
+            ? detail(
+                row,
+                index,
+                'project',
+                t('accounting.dimension.fields.project'),
+              )
+            : null,
+        ].filter((item): item is DocDetail => item !== null)
       }
+      onDiscardRow={(row) => allow?.discardRow('deductions', row.id)}
+      detailsLocked={Boolean(allow) && !allow?.canUpdate}
     />
   );
 }
@@ -303,76 +331,99 @@ export function TaxesTable(props: TableProps): ReactElement {
     ],
     [t, editing],
   );
-  const expansion = (row: LineDraft, index: number): ReactElement => {
+  const details = (row: LineDraft, index: number): DocDetail[] => {
     const values = row.values;
     const idOf = (name: string) => fieldId(idPrefix, `taxes-${index}-${name}`);
-    const typed = (name: string): ReactElement | null => {
+    const typed = (name: string): DocDetail | null => {
       const field = fieldOf(name);
       if (!field) return null;
       if (!holds(TAX_RULES.depends?.[name], { values, parent: head }, true))
         return null;
       const label = t(field.title);
+      if (!editing)
+        return {
+          key: name,
+          label,
+          kind: 'info',
+          value: readValue(field, values[name] ?? '', refs, t),
+        };
       const needed = holds(TAX_RULES.mandatory?.[name], {
         values,
         parent: head,
       });
-      return (
-        <DocField
-          key={name}
-          label={label}
-          required={needed}
-          htmlFor={idOf(name)}
-          span={name === 'description' ? 2 : 1}
-        >
-          <DocControl
-            field={field}
-            line='taxes'
-            id={idOf(name)}
+      return {
+        key: name,
+        label,
+        kind: 'edit',
+        node: (
+          <DocField
+            key={name}
             label={label}
-            value={values[name] ?? ''}
-            onChange={(next) => update(row, name, next)}
-            head={head}
-            refs={refs}
-            clearable={!needed}
-            disabled={!editing}
-          />
-        </DocField>
-      );
+            required={needed}
+            htmlFor={idOf(name)}
+          >
+            <DocControl
+              field={field}
+              line='taxes'
+              id={idOf(name)}
+              label={label}
+              value={values[name] ?? ''}
+              onChange={(next) => update(row, name, next)}
+              head={head}
+              refs={refs}
+              clearable={!needed}
+            />
+          </DocField>
+        ),
+      };
     };
-    const shown = (name: string): ReactElement | null => {
+    const shown = (name: string): DocDetail | null => {
       const field = fieldOf(name);
       const value = values[name];
       if (!field || !value || Number(value) === 0) return null;
-      return (
-        <DocField key={name} label={t(field.title)}>
-          <p className='min-h-8 text-sm leading-8 tabular-nums'>
-            {formatAmount(value, language)}
-          </p>
-        </DocField>
-      );
+      return {
+        key: name,
+        label: t(field.title),
+        kind: 'info',
+        value: formatAmount(value, language),
+      };
     };
     const included = fieldOf('includedInPaidAmount');
-    return (
-      <>
-        {typed('rowId')}
-        {typed('description')}
-        {typed('costCenter')}
-        {dimensions.map((item) => typed(item.fieldname))}
-        {dimensionsOn ? typed('project') : null}
-        {included ? (
-          <DocSwitchField
-            label={t(included.title)}
-            checked={values.includedInPaidAmount === 'true'}
-            disabled={!editing}
-            onCheckedChange={(next) =>
-              update(row, 'includedInPaidAmount', next ? 'true' : '')
+    const includedDetail: DocDetail | null = included
+      ? editing
+        ? {
+            key: 'includedInPaidAmount',
+            label: t(included.title),
+            kind: 'edit',
+            node: (
+              <DocSwitchField
+                label={t(included.title)}
+                checked={values.includedInPaidAmount === 'true'}
+                onCheckedChange={(next) =>
+                  update(row, 'includedInPaidAmount', next ? 'true' : '')
+                }
+              />
+            ),
+          }
+        : values.includedInPaidAmount === 'true'
+          ? {
+              key: 'includedInPaidAmount',
+              label: t(included.title),
+              kind: 'info',
+              value: t('dataTable.filter.yes'),
             }
-          />
-        ) : null}
-        {shown('total')}
-        {shown('netAmount')}
-      </>
-    );
+          : null
+      : null;
+    return [
+      typed('rowId'),
+      typed('description'),
+      typed('costCenter'),
+      ...dimensions.map((item) => typed(item.fieldname)),
+      dimensionsOn ? typed('project') : null,
+      includedDetail,
+      shown('total'),
+      shown('netAmount'),
+    ].filter((item): item is DocDetail => item !== null);
   };
   return (
     <DocLines<Row>
@@ -400,7 +451,7 @@ export function TaxesTable(props: TableProps): ReactElement {
           percent: column.key === 'rate',
         })
       }
-      renderExpansion={(row, index) => expansion(row, index)}
+      renderDetails={(row, index) => details(row, index)}
     />
   );
 }

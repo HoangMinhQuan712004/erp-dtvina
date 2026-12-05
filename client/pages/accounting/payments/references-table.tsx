@@ -7,6 +7,7 @@ import { readValue } from './read-value.js';
 import {
   DocField,
   DocLines,
+  type DocDetail,
   type DocLineColumn,
 } from '#components/document-form';
 import { documentKindKey } from '#components/accounting-document/kind-label';
@@ -232,20 +233,22 @@ export function ReferencesTable({
     );
   };
 
-  const expansion = (row: LineDraft, index: number) => {
+  /** What an allocation row has besides its columns: the account and the bill number as a sub-line, the term as an input. */
+  const details = (row: LineDraft, index: number): DocDetail[] => {
     const values = row.values;
-    const shown: ReactElement[] = [];
-    const read = (name: string, money_ = false) => {
+    const found: DocDetail[] = [];
+    const read = (name: string, money_ = false): void => {
       const value = values[name];
       if (!value || (money_ && amountOf(value) === 0)) return;
       const field = fieldOf(name);
-      shown.push(
-        <DocField key={name} label={t(field?.title ?? name)}>
-          <p className='min-h-8 text-sm leading-8 tabular-nums'>
-            {money_ ? money(value) : readValue(field, value, refs, t) || value}
-          </p>
-        </DocField>,
-      );
+      found.push({
+        key: name,
+        label: t(field?.title ?? name),
+        kind: 'info',
+        value: money_
+          ? money(value)
+          : readValue(field, value, refs, t) || value,
+      });
     };
     read('billNo');
     read('account');
@@ -253,9 +256,12 @@ export function ReferencesTable({
     read('paymentTermDiscount', true);
     const term = fieldOf('paymentTerm');
     const locked = holds(REFERENCE_RULES.readOnly?.paymentTerm, { values });
-    return (
-      <>
-        {term && editing && !locked ? (
+    if (term && editing && !locked)
+      found.push({
+        key: 'paymentTerm',
+        label: t(term.title),
+        kind: 'edit',
+        node: (
           <DocField
             key='paymentTerm'
             label={t(term.title)}
@@ -272,12 +278,10 @@ export function ReferencesTable({
               refs={refs}
             />
           </DocField>
-        ) : (
-          read('paymentTerm')
-        )}
-        {shown}
-      </>
-    );
+        ),
+      });
+    else read('paymentTerm');
+    return found;
   };
 
   return (
@@ -288,7 +292,7 @@ export function ReferencesTable({
       renderCell={(row, column, index, layout) =>
         renderCell(row, column, index, layout)
       }
-      renderExpansion={(row, index) => expansion(row, index)}
+      renderDetails={(row, index) => details(row, index)}
       onRemove={
         editing
           ? (row) => onChange?.(rows.filter((item) => key(item) !== row.id))

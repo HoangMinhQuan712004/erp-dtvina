@@ -81,7 +81,14 @@ function Lines({
           row.amount
         )
       }
-      renderExpansion={(row) => <p>Details of {row.id}</p>}
+      renderDetails={(row) => [
+        {
+          key: 'note',
+          label: 'Note',
+          kind: 'edit',
+          node: <p>Details of {row.id}</p>,
+        },
+      ]}
     />
   );
 }
@@ -104,7 +111,7 @@ describe('DocLines', () => {
     expect(screen.getByLabelText('name n2')).toHaveFocus();
   });
 
-  it('opens and closes the row strip with Ctrl Enter, one strip at a time', async () => {
+  it('opens and closes the row panel with Ctrl Enter, one panel at a time', async () => {
     await render(<Lines initial={ROWS} />);
     expect(screen.queryByText('Details of a')).toBeNull();
     const first = screen.getByLabelText('name a');

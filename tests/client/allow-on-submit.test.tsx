@@ -10,7 +10,7 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 
 import {
-  AllowCells,
+  allowCellDetails,
   AllowOnSubmitProvider,
   AllowUpdateBar,
 } from '../../client/components/accounting-document/allow-on-submit.js';
@@ -45,12 +45,17 @@ function View({
         )}
       />
       {rows?.map((row) => (
-        <AllowCells
-          key={row.id}
-          table='items'
-          row={row}
-          labels={(column) => `${column} of ${row.id}`}
-        />
+        <div key={row.id}>
+          {allowCellDetails(
+            allow,
+            'items',
+            row,
+            (column) => `${column} of ${row.id}`,
+            () => '',
+          ).map((detail) => (
+            <div key={detail.key}>{detail.node}</div>
+          ))}
+        </div>
       ))}
       <AllowUpdateBar />
     </>

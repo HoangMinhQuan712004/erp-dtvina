@@ -4,11 +4,22 @@ export { DocDialog, type DocDialogSize } from './doc-dialog.js';
 export { DocErrorStrip, type DocError } from './doc-errors.js';
 export { focusDocField } from './focus-field.js';
 export { DOC_INVALID_CLASS, numberInputProps } from './field-props.js';
+export {
+  DocDetailSlotContext,
+  DocDetailsHost,
+  DocSubline,
+  SUBLINE_MAX,
+  planDetails,
+  type DocDetail,
+  type DocDetailKind,
+  type DocDetailsPlan,
+} from './doc-line-details.js';
 export { DocFold } from './doc-fold.js';
 export {
   DocLines,
   DocShortcuts,
   EDIT_CARD_BELOW_PX,
+  PANEL_SIDE_FROM_PX,
   VIEW_CARD_BELOW_PX,
   type DocLineColumn,
   type DocLineRole,

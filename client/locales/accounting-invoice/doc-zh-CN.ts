@@ -54,6 +54,13 @@ export const doc = {
     advances: '预付款 {{row}}',
   },
   referenceRow: '来源单据第 {{row}} 行',
+  rowGroups: {
+    accountsTax: '科目与税',
+    asset: '资产',
+    deferredRevenue: '递延收入',
+    deferredExpense: '递延费用',
+    dimensions: '部门与项目',
+  },
   bar: {
     summary: '{{count}} 个明细行',
   },

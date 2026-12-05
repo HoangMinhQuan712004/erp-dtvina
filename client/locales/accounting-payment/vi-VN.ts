@@ -41,7 +41,6 @@ export const messages = {
     update: 'Cập nhật',
     saved: 'Đã cập nhật. Sổ cái đã ghi lại nếu cần.',
     failed: 'Không cập nhật được',
-    deduction: 'Khoản khấu trừ {{row}}',
   },
   columns: {
     kind: 'Kiểu',

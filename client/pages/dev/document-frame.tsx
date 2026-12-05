@@ -517,77 +517,100 @@ export default function DocumentFrameDev(): ReactElement {
                     );
                   return money(lineTotal(row));
                 }}
-                renderExpansion={(row) => (
-                  <>
-                    <div className='col-span-full'>
+                renderDetails={(row) => [
+                  {
+                    key: 'description',
+                    label: 'Mô tả',
+                    kind: 'edit',
+                    node: (
                       <DocField label='Mô tả' htmlFor={`desc-${row.id}`}>
                         <Input
                           id={`desc-${row.id}`}
                           placeholder='Thêm mô tả cho dòng này'
                         />
                       </DocField>
-                    </div>
-                    <DocField
-                      name={row.id}
-                      label='Tài khoản doanh thu'
-                      required
-                      htmlFor={`acc-${row.id}`}
-                      error={
-                        invalid && row.id === 'r2'
-                          ? 'Chưa có tài khoản doanh thu'
-                          : undefined
-                      }
-                    >
-                      <LinkBox
-                        id={`acc-${row.id}`}
+                    ),
+                  },
+                  {
+                    key: 'account',
+                    label: 'Tài khoản doanh thu',
+                    kind: 'edit',
+                    node: (
+                      <DocField
+                        name={row.id}
                         label='Tài khoản doanh thu'
-                        value={
+                        required
+                        htmlFor={`acc-${row.id}`}
+                        error={
                           invalid && row.id === 'r2'
-                            ? ''
-                            : '511 Doanh thu bán hàng'
+                            ? 'Chưa có tài khoản doanh thu'
+                            : undefined
                         }
-                      />
-                    </DocField>
-                    <DocField
-                      label='Trung tâm chi phí'
-                      required
-                      htmlFor={`cc-${row.id}`}
-                    >
-                      <LinkBox
-                        id={`cc-${row.id}`}
+                      >
+                        <LinkBox
+                          id={`acc-${row.id}`}
+                          label='Tài khoản doanh thu'
+                          value={
+                            invalid && row.id === 'r2'
+                              ? ''
+                              : '511 Doanh thu bán hàng'
+                          }
+                        />
+                      </DocField>
+                    ),
+                  },
+                  {
+                    key: 'costCenter',
+                    label: 'Trung tâm chi phí',
+                    kind: 'edit',
+                    node: (
+                      <DocField
                         label='Trung tâm chi phí'
-                        value='Chính'
-                      />
-                    </DocField>
-                    <DocField
-                      label='Mẫu thuế mặt hàng'
-                      htmlFor={`tx-${row.id}`}
-                    >
-                      <LinkBox
-                        id={`tx-${row.id}`}
+                        required
+                        htmlFor={`cc-${row.id}`}
+                      >
+                        <LinkBox
+                          id={`cc-${row.id}`}
+                          label='Trung tâm chi phí'
+                          value='Chính'
+                        />
+                      </DocField>
+                    ),
+                  },
+                  {
+                    key: 'tax',
+                    label: 'Mẫu thuế mặt hàng',
+                    kind: 'edit',
+                    node: (
+                      <DocField
                         label='Mẫu thuế mặt hàng'
-                        value='Thuế GTGT 10%'
-                      />
-                    </DocField>
-                    <DocField
-                      label='Chiết khấu (tiền)'
-                      htmlFor={`da-${row.id}`}
-                    >
-                      <Input
-                        id={`da-${row.id}`}
-                        className='text-right tabular-nums'
-                        value={money((row.qty * row.rate * row.pct) / 100)}
-                        readOnly
-                      />
-                    </DocField>
-                    {row.pct ? (
-                      <div className='col-span-full text-[12.5px] text-muted-foreground'>
-                        Đơn giá thuần {money(row.rate * (1 - row.pct / 100))}{' '}
-                        sau chiết khấu {row.pct}%
-                      </div>
-                    ) : null}
-                  </>
-                )}
+                        htmlFor={`tx-${row.id}`}
+                      >
+                        <LinkBox
+                          id={`tx-${row.id}`}
+                          label='Mẫu thuế mặt hàng'
+                          value='Thuế GTGT 10%'
+                        />
+                      </DocField>
+                    ),
+                  },
+                  {
+                    key: 'discount',
+                    label: 'Chiết khấu (tiền)',
+                    kind: 'info',
+                    value: money((row.qty * row.rate * row.pct) / 100),
+                  },
+                  ...(row.pct
+                    ? [
+                        {
+                          key: 'net',
+                          label: 'Đơn giá thuần',
+                          kind: 'info' as const,
+                          value: `${money(row.rate * (1 - row.pct / 100))} sau chiết khấu ${row.pct}%`,
+                        },
+                      ]
+                    : []),
+                ]}
               />
             </DocSection>
           }

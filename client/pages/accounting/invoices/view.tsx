@@ -4,7 +4,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import {
-  AllowCells,
+  allowCellDetails,
   AllowUpdateBar,
 } from '#components/accounting-document/allow-on-submit';
 import { useAllowOnSubmit } from '#components/accounting-document/allow-on-submit-context';
@@ -21,6 +21,7 @@ import {
   DocTotals,
   DocView,
   DocumentFrame,
+  type DocDetail,
   type DocLineColumn,
   type DocMetaItem,
 } from '#components/document-form';
@@ -44,8 +45,10 @@ import { cellUnit, itemDiffShown, plainDiffShown } from './row-rules.js';
 import { chargeLines } from './charges-text.js';
 import {
   DimensionsRead,
-  LineDimensionsRead,
 } from '../dimensions/dimensions-read.js';
+import { lineDimensionDetails } from '../dimensions/line-dimension-details.js';
+import { DimensionValueName } from '../dimensions/dimension-value-name.js';
+import { useDimensions } from '../dimensions/use-dimensions.js';
 import { invoiceTotals, shownValue } from './totals.js';
 
 /**
@@ -90,6 +93,7 @@ export function InvoiceView({
   const taxPlaces =
     kind.key === 'sales' ? ROW_PLACES.salesTaxes : ROW_PLACES.purchaseTaxes;
   const allow = useAllowOnSubmit();
+  const { active: dimensions } = useDimensions();
   const cancelled = status === 'cancelled';
   const approved = status === 'approved';
   const money = (value: number): string =>
@@ -338,7 +342,7 @@ export function InvoiceView({
     row: LineDraft,
     cells: readonly Cell[],
     diff: (name: string, values: Readonly<Record<string, string>>) => boolean,
-  ): ReactNode => {
+  ): DocDetail[] => {
     const items = cells.flatMap(([name, surface]): DocMetaItem[] => {
       if (surface === 's') return [];
       const found = lineField(table, name);
@@ -361,10 +365,34 @@ export function InvoiceView({
         return [];
       return [{ key: name, label: t(found.title), value }];
     });
-    return items.length ? (
-      <DocMeta items={items} className='col-span-full' />
-    ) : null;
+    return items.map(
+      (item): DocDetail => ({
+        key: item.key,
+        label: typeof item.label === 'string' ? item.label : '',
+        kind: 'info',
+        value: item.value,
+      }),
+    );
   };
+
+  /** What an approved invoice's after-approval cells read as text for a person who may not change it. */
+  const readAllowed =
+    (table: 'items' | 'taxes', row: LineDraft) =>
+    (column: string): ReactNode => {
+      const cell = allow?.spec.lines[table]?.find((item) => item.key === column);
+      if (cell?.kind !== 'extra') return cellText(table, row, column);
+      return column === 'project'
+        ? (refs?.project?.[row.values.project ?? '']?.name ??
+            row.values.project ??
+            '')
+        : (
+            <DimensionValueName
+              fieldname={column}
+              voucherType={kind.type}
+              value={row.values[column] ?? ''}
+            />
+          );
+    };
 
   const linesSection = (
     <DocSection
@@ -398,40 +426,45 @@ export function InvoiceView({
             return cellText('items', row, 'discountPercentage');
           return cellText('items', row, 'amount');
         }}
-        renderExpansion={(row) => (
-          <>
-            {readCells(
-              'items',
-              row,
-              stripNames.filter(
-                ([name]) =>
-                  ![
-                    'itemCode',
-                    'itemName',
-                    'qty',
-                    'uom',
-                    'rate',
-                    'discountPercentage',
-                    'amount',
-                  ].includes(name),
-              ),
-              (name, rowValues) => itemDiffShown(name, rowValues),
-            )}
-            <AllowCells
-              table='items'
-              row={{ id: row.id, values: row.values }}
-              labels={columnLabel('items')}
-            />
-            {/* An approved invoice edits them in the boxes above (allow_on_submit); the reading stands in for any other state. */}
-            {allow?.spec.lines.items?.some((cell) => cell.kind === 'extra') ? null : (
-              <LineDimensionsRead
-                values={row.values}
-                voucherType={kind.type}
-                projectName={refs?.project?.[row.values.project ?? '']?.name}
-              />
-            )}
-          </>
-        )}
+        renderDetails={(row) => [
+          ...readCells(
+            'items',
+            row,
+            stripNames.filter(
+              ([name]) =>
+                ![
+                  'itemCode',
+                  'itemName',
+                  'qty',
+                  'uom',
+                  'rate',
+                  'discountPercentage',
+                  'amount',
+                ].includes(name),
+            ),
+            (name, rowValues) => itemDiffShown(name, rowValues),
+          ),
+          ...allowCellDetails(
+            allow,
+            'items',
+            { id: row.id, values: row.values },
+            columnLabel('items'),
+            readAllowed('items', row),
+          ),
+          // An approved invoice edits them in the panel's after-approval group (allow_on_submit); the reading stands in
+          // for any other state.
+          ...(allow?.spec.lines.items?.some((cell) => cell.kind === 'extra')
+            ? []
+            : lineDimensionDetails(
+                row.values,
+                kind.type,
+                refs?.project?.[row.values.project ?? '']?.name,
+                dimensions,
+                t,
+              )),
+        ]}
+        onDiscardRow={(row) => allow?.discardRow('items', row.id)}
+        detailsLocked={Boolean(allow) && !allow?.canUpdate}
       />
     </DocSection>
   );
@@ -521,46 +554,43 @@ export function InvoiceView({
               ? row.values.description || cellText('taxes', row, 'accountHead')
               : cellText('taxes', row, column.key)
           }
-          renderExpansion={(row) => (
-            <>
-              <AllowCells
-                table='taxes'
-                row={{ id: row.id, values: row.values }}
-                labels={columnLabel('taxes')}
-              />
-              {row.values.vatDeductible === 'false' ? (
-                // A purchase tax that goes to the cost, not to [25]: said only when it departs from the default (on).
-                <DocMeta
-                  className='col-span-full'
-                  items={[
-                    {
-                      key: 'vatDeductible',
-                      label: t('accountingInvoice.doc.columns.vatDeductible'),
-                      value: t('accountingInvoice.doc.notDeductible'),
-                    },
-                  ]}
-                />
-              ) : null}
-              {readCells(
-                'taxes',
-                row,
-                [
-                  ...(taxPlaces.strip ?? []),
-                  ...(taxPlaces.stripDiff ?? []),
-                ].filter(
-                  ([name]) =>
-                    ![
-                      'description',
-                      'rate',
-                      'taxAmount',
-                      'netAmount',
-                      'accountHead',
-                    ].includes(name),
-                ),
-                (name, rowValues) => plainDiffShown(name, rowValues),
-              )}
-            </>
-          )}
+          renderDetails={(row) => [
+            ...allowCellDetails(
+              allow,
+              'taxes',
+              { id: row.id, values: row.values },
+              columnLabel('taxes'),
+              readAllowed('taxes', row),
+            ),
+            // A purchase tax that goes to the cost, not to [25]: said only when it departs from the default (on).
+            ...(row.values.vatDeductible === 'false'
+              ? [
+                  {
+                    key: 'vatDeductible',
+                    label: t('accountingInvoice.doc.columns.vatDeductible'),
+                    kind: 'info' as const,
+                    value: t('accountingInvoice.doc.notDeductible'),
+                  },
+                ]
+              : []),
+            ...readCells(
+              'taxes',
+              row,
+              [...(taxPlaces.strip ?? []), ...(taxPlaces.stripDiff ?? [])].filter(
+                ([name]) =>
+                  ![
+                    'description',
+                    'rate',
+                    'taxAmount',
+                    'netAmount',
+                    'accountHead',
+                  ].includes(name),
+              ),
+              (name, rowValues) => plainDiffShown(name, rowValues),
+            ),
+          ]}
+          onDiscardRow={(row) => allow?.discardRow('taxes', row.id)}
+          detailsLocked={Boolean(allow) && !allow?.canUpdate}
         />
         {wise.length ? (
           <DocLines<LineDraft & { readonly id: string }>
@@ -666,7 +696,7 @@ export function InvoiceView({
               renderCell={(row, column) =>
                 cellText('paymentSchedule', row, column.key)
               }
-              renderExpansion={(row) =>
+              renderDetails={(row) =>
                 readCells(
                   'paymentSchedule',
                   row,

@@ -289,18 +289,20 @@ export function RepostFields({
             return message ? [[row.key, message]] : [];
           }),
         )}
-        renderExpansion={
+        renderDetails={
           editing
             ? undefined
             : (row) =>
-                row.values.traceback ? (
-                  <pre
-                    data-slot='repost-traceback'
-                    className='col-span-full max-h-48 overflow-auto rounded-lg bg-card p-3 text-xs break-words whitespace-pre-wrap'
-                  >
-                    {row.values.traceback}
-                  </pre>
-                ) : null
+                row.values.traceback
+                  ? [
+                      {
+                        key: 'traceback',
+                        label: '',
+                        kind: 'error',
+                        value: row.values.traceback,
+                      },
+                    ]
+                  : null
         }
         renderCell={(row, column) => {
           const value = row.values;
