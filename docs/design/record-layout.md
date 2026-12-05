@@ -326,6 +326,54 @@ Chủ dự án bắt được hai lần một tính năng đang có bị làm m�
 
 **Thứ tự từ 2026-12-06:** ba phiên đang chạy làm xong trước (đợt 1a `DataTable`; rà bảng dòng khi soạn, nay gộp luôn đợt 1b và 1c cùng kéo cột và cấu hình cột; cuộn hai cột độc lập). Sau đó đợt 2 (thành phần khung) chạy một mình. **Rồi đợt soát toàn bộ, trước đợt 3 (thêm 2026-12-06):** mở mọi màn hiện có, khoảng 60 màn, ở 1780, 1440, 1024, 768, 390, cả xem lẫn soạn, với tên dài thật. Chấm từng màn theo luật 1–26 và danh mục giữ nguyên. Kết quả là danh sách lỗi theo từng màn, lưu tại `docs/design/record-layout-audit.md`. Mỗi đợt 3 đến 6 phải xoá sạch danh sách của nhóm mình mới được duyệt. Mục đích là tự tìm lỗi trước chủ dự án, không chờ chủ dự án bắt. Rồi đợt 3 đến 6, tối đa ba phiên cùng lúc, chia theo thư mục không chung tệp. Cuối cùng đợt 7, thêm test canh cho danh mục giữ nguyên: nút cấu hình cột và tay nắm kéo cột có mặt ở mọi bảng, cột cuối không bị cắt.
 
+## 10c. Bảo đảm chất lượng: biến luật thành phép đo, duyệt có bằng chứng (chủ dự án 2026-12-06: "lên kế hoạch để đảm bảo đi")
+
+Hai chỗ trước đây không bảo đảm được là "đẹp, gọn" và "phiên con có làm đúng luật không". Kế hoạch là đổi cả hai thành thứ đo được hoặc thứ nhìn thấy được, và không cái nào dựa vào lời báo cáo.
+
+**1. Máy chấm luật (`scripts/ui-audit/`, dựng đầu tiên, trước đợt 2).** Đây là một script Playwright. Nó đăng nhập staging bằng tài khoản thử, mở danh sách màn ở `scripts/ui-audit/screens.ts` (mọi màn danh sách, màn bản ghi, xem và soạn), ở 1780 (ngăn mở rộng), 1440, 1024, 768 (chạm) và 390 (chạm), sáng và tối. Ở mỗi màn nó chạy các phép đo trong trình duyệt:
+
+| Luật | Phép đo |
+| --- | --- |
+| Không cắt chữ (22) | phần tử có `text-overflow: ellipsis` hoặc `overflow: hidden` mà `scrollWidth > clientWidth` |
+| Không gì vượt ô hoặc đường kẻ cột (bảng) | khung của phần tử con nằm ngoài khung ô quá 1px |
+| Cột tên ưu tiên (bảng dòng) | bề rộng cột tên ≥ 13rem khi bảng rộng ≥ 48rem |
+| Ô nhập một chiều cao (23) | các ô nhập trong một hàng lệch nhau quá 1px |
+| Không có thẻ gập ở thân (24) | đếm `details`, `[data-slot=collapsible]` hay `DocFold` trong vùng thân |
+| Trường bắt buộc không bị gập (24) | ô có `aria-required` hoặc dấu sao mà nằm trong vùng đang đóng |
+| Tệp và bình luận là tab (25) | không có khối tệp hay bình luận ngoài tab của chúng |
+| Mỗi thông tin một lần (17) | cùng một con số tiền hay ngày (≥ 4 chữ số) hiện ≥ 2 lần ở chỗ không phải tiêu đề cột |
+| Danh mục giữ nguyên (10b) | mỗi bảng có nút cấu hình cột (`Settings2`) và tay nắm kéo cột; cột cuối nằm trọn hoặc khung cuộn được; không có thanh cuộn ngang khi không tràn |
+| Biểu tượng (26) | mọi `svg` trong nút là lucide (`class` có `lucide`); không có emoji hay ký tự ⚙ ⊘ ＋ ▸ trong nút |
+| Cỡ chữ (20) | cỡ chữ tính ra nằm ngoài thang 12, 13, 14, 15, 16, 20 (cho phép 11 ở nhãn nhỏ đã có luật) |
+| Màu (21) | màu chữ, nền hay viền không thuộc giá trị token của theme |
+| Vùng chạm (luật máy tính bảng) | phần tử bấm được nhỏ hơn 44px ở 768 và 390 |
+| Hai cột cuộn độc lập | cuộn con lăn ở mỗi cột thì chỉ cột đó chạy, kể cả khi con trỏ nằm trên khung chi tiết dòng |
+| Lỗi trang | lỗi console, phản hồi 5xx |
+
+Kết quả gồm `storage/ui-workflow/ui-audit/<ngày>/report.md`, liệt kê lỗi theo màn, luật, độ rộng và ảnh chụp có khoanh vùng, cùng tệp `report.json`. Lần chạy đầu trên staging hiện tại **chính là đợt soát toàn bộ ở mục 10b**: máy tìm lỗi đo được, rồi người điều phối xem ảnh để tìm lỗi không đo được. Từ đó máy chấm là cổng: **một đợt chỉ được duyệt khi các màn của nó có 0 lỗi** (hoặc mỗi lỗi còn lại có lý do ghi trong báo cáo và được người điều phối chấp nhận). Mỗi khi chủ dự án chê một lỗi mới đo được, phép đo cho lỗi đó được thêm vào máy chấm trong cùng đợt sửa.
+
+**2. Bảng so sánh với mẫu cho cái không đo được.** Mỗi đợt có giao diện xuất một trang ghép `storage/ui-workflow/<đợt>/compare.html`. Mỗi màn chính đặt ba ảnh cạnh nhau ở 1440 và 390, gồm ảnh mẫu của chủ dự án, ảnh trước và ảnh sau. Người điều phối chấm theo một danh sách cố định:
+- nhìn có bao quát như mẫu không;
+- có khoảng trắng chết không;
+- có khối nào thừa không;
+- thứ bậc chữ có rõ không;
+- màn soạn có giống màn xem không.
+
+Chấm xong thì ghi nhận xét vào cuối trang. Trang này cũng là thứ gửi chủ dự án khi báo cáo đợt.
+
+**3. Phiên con phải chứng minh đã đọc trước khi làm.** Bước đầu của mọi phiên con là nộp "bản đọc lại" (khoảng 15 dòng) cho người điều phối:
+- luật nào áp cho phạm vi của nó, theo số;
+- mục nào của danh mục giữ nguyên nó đụng tới;
+- nó sẽ đối chiếu với ảnh mẫu nào.
+
+Phiên con chờ người điều phối trả "đúng" rồi mới sửa mã. Bản đọc lại sai hoặc thiếu thì người điều phối sửa ngay lúc đó, rẻ hơn sửa sau khi đã dựng. Bản giao việc nào cũng viết từ mẫu `scratchpad/brief-template.md`, gồm danh sách bắt buộc đọc, phạm vi tệp, danh mục giữ nguyên bị đụng, phép đo của máy chấm phải đạt, và mục báo cáo "Luật đã áp".
+
+**4. Khoá trạng thái đã duyệt.** Màn nào đã qua cổng thì có ảnh chuẩn trong `tests/playwright/ui-baseline/` (Playwright `toHaveScreenshot`, dữ liệu cố định của fixture). Một đợt sau làm lệch ảnh chuẩn thì test đỏ. Nếu thay đổi là cố ý, phiên con phải đưa ảnh khác biệt vào báo cáo và được duyệt lại. Nhờ vậy cái đã đẹp không âm thầm xấu đi.
+
+**5. Bảng theo dõi góp ý.** Mọi góp ý của chủ dự án nằm ở `docs/design/owner-feedback.md`, mỗi dòng gồm góp ý, luật hay phép đo chặn nó, đợt làm, trạng thái và bằng chứng. Bằng chứng là đường dẫn ảnh staging cộng kết quả máy chấm. **Không dòng nào được ghi "xong" khi chưa có bằng chứng trên staging.** Báo cáo cho chủ dự án luôn đi kèm bảng này đã cập nhật.
+
+**Thứ tự.** Máy chấm và bảng theo dõi làm ngay khi có chỗ trống. Hai việc này không đụng tệp của ba phiên đang chạy, và máy chấm dựng bởi một phiên riêng. Lần chạy đầu của máy chấm là đợt soát toàn bộ. Ba phiên đang chạy chỉ được duyệt khi máy chấm báo 0 lỗi trên các màn của chúng. Đợt 2 bắt đầu bằng bản đọc lại và bản phác, sau đó dựng, chạy máy chấm, làm trang so sánh và khoá ảnh chuẩn. Đợt 3 đến 6 làm theo cùng chu trình, và mỗi đợt phải xoá sạch lỗi của nhóm mình trong báo cáo soát toàn bộ.
+
 ## 11. Chưa kiểm hay giả định
 
 - Số đếm tab "Bút toán 3" của HDM-2026-00003 đọc từ tab thật (3 dòng sổ cái); "Nhật ký 2" đo trên màn thật; các số khác trong bản phác (Bút toán của HDB-00003, Nhật ký 5 của PT-2026-00002) lấy xấp xỉ, kiểm lại khi dựng.
