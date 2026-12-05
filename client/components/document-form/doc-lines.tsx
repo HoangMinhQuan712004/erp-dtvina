@@ -313,6 +313,44 @@ export function DocLines<Row extends DocLineRow>({
       ?.focus();
   }, [rows.length]);
 
+  // A refused save whose error sits on a field only the panel holds (a cost centre, a tax template): no cell of the table
+  // shows it, so the framed line opens its panel, which frames the field in red and puts the cursor there. An error on a
+  // cell the table itself shows is left to the cell. Once per new set of errors, so closing the panel is not undone.
+  const errorSig = rowErrors
+    ? Object.entries(rowErrors)
+        .map(([key, text]) => `${key}\u0000${text}`)
+        .join('\u0001')
+    : '';
+  const lastErrorSigRef = useRef('');
+  useEffect(() => {
+    if (!errorSig) {
+      lastErrorSigRef.current = '';
+      return;
+    }
+    if (errorSig === lastErrorSigRef.current) return;
+    lastErrorSigRef.current = errorSig;
+    const id = errorSig.split('\u0001')[0]?.split('\u0000')[0];
+    if (!id || open === id) return;
+    const escaped =
+      typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(id) : id;
+    const node = rootRef.current?.querySelector<HTMLElement>(
+      `[data-doc-row="${escaped}"]`,
+    );
+    if (
+      !node ||
+      node.querySelector(
+        '[aria-invalid="true"], [data-slot="choice-field"][data-invalid]',
+      )
+    )
+      return;
+    const index = rows.findIndex((row) => row.id === id);
+    if (index < 0 || !planDetails(renderDetails?.(rows[index], index)).panel)
+      return;
+    const timer = setTimeout(() => setOpen(id));
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps, @eslint-react/exhaustive-deps -- reads the rows only at the moment a new refusal arrives
+  }, [errorSig]);
+
   const dataColumns = columns;
   const template = [
     '2.25rem',

@@ -56,6 +56,10 @@ onDiscardRow={(row) => allow?.discardRow('accounts', row.id)}
 detailsLocked={Boolean(allow) && !allow?.canUpdate}
 ```
 
+`DocLines` also takes `rowTitle(row, index)`: the line's own name, the head of its panel. It is never "Dòng 1": an invoice's line is the item's name, a journal's the account's number and name ("1121 Tiền gửi ngân hàng Vietcombank"), a tax line the tax account, a payment's reference its document number. `rowLabel` stays the short name for button labels. A link a draft only holds as an id (an account just picked is not in the page's refs) is named by `useLinkTitles(refs, [{ field, value }])` in `client/pages/accounting/line-title.ts`, which reads each missing record once; `linkTitle` is the pure part.
+
+On a phone card the arrow that opens the panel sits in the card's first row, beside the line number, and the card's bottom bar (amount, delete) is drawn only when it holds one of them: never a bar with only the arrow. A refused save whose error is on a field only the panel holds (no cell of the table is `aria-invalid`) makes `DocLines` open that line's panel by itself, once per new set of errors; an error on a cell the table shows stays on the cell.
+
 A detail with an empty `info` value is dropped (so a line with nothing has no button). `edit` / `afterSubmit` are always counted. A cell already in a column is not declared again. The invoice form's `kit.detail(table, row, name, index, { group, readOnly })` and `kit.info(...)` build these from the type's description. `AllowOnSubmitProvider` takes `canUpdate` (`bundle.permissions.update`): without it the after-approval cells come back as `info` text and the panel says "Chứng từ đã duyệt, bạn không sửa được".
 
 ## Catalogs (`LinesEditor`, build 2)

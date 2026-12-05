@@ -2,7 +2,7 @@
 // panel's head is the line's own name (`rowTitle`), not "Dòng 1".
 import { renderWithApp } from '@nocobase/app-testing/client';
 import '@testing-library/jest-dom/vitest';
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
 
@@ -80,6 +80,64 @@ describe('a line card and the head of its panel', () => {
     expect(region.querySelector('header')).toHaveTextContent(
       '1121 Tiền gửi ngân hàng Vietcombank',
     );
+  });
+});
+
+const withInput: DocDetail[] = [
+  {
+    key: 'cost',
+    label: 'Cost centre',
+    kind: 'edit',
+    node: (
+      <div data-invalid='true'>
+        <input aria-label='Cost centre' aria-invalid />
+      </div>
+    ),
+  },
+];
+
+describe('a refused save whose error is on a field only the panel holds', () => {
+  const Errored = ({ cellInvalid }: { readonly cellInvalid?: boolean }) => (
+    <DocumentFrame
+      lines={
+        <DocLines<Row>
+          mode='edit'
+          layout='table'
+          panelPlacement='side'
+          rows={ROWS}
+          columns={NO_AMOUNT}
+          rowErrors={{ a: 'Cost centre: choose one.' }}
+          renderCell={(row, column) =>
+            column.key === 'name' ? (
+              <input
+                aria-label='Account'
+                defaultValue={row.name}
+                aria-invalid={cellInvalid ? true : undefined}
+              />
+            ) : (
+              'n'
+            )
+          }
+          renderDetails={() => withInput}
+        />
+      }
+      totals={<p>Totals</p>}
+    />
+  );
+
+  it('opens the line panel by itself, with the sentence and the red field', async () => {
+    await render(<Errored />);
+    const region = await screen.findByRole('region', { name: 'Row details 1' });
+    expect(region).toHaveTextContent('Cost centre: choose one.');
+    await waitFor(() =>
+      expect(screen.getByLabelText('Cost centre')).toHaveFocus(),
+    );
+  });
+
+  it('leaves an error that a cell of the table itself shows to that cell', async () => {
+    await render(<Errored cellInvalid />);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByRole('region')).toBeNull();
   });
 });
 
