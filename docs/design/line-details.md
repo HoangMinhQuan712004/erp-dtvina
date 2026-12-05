@@ -105,7 +105,7 @@ Mẫu: phiếu kế toán PKT-2026-00002 đã duyệt. Ảnh phác: [1440](../..
 
 **Bàn phím.** ↑ ↓ ở một dòng đang chọn đổi dòng; Enter mở khung và đưa con trỏ vào ô sửa đầu tiên; Ctrl Enter như hiện nay (mở, đóng); Esc đóng khung và trả focus về dòng (nếu ô đang sửa chưa lưu, hỏi "Bỏ sửa?" bằng hộp xác nhận nhỏ của app). Tab đi hết ô trong khung rồi sang thanh dưới; Shift Tab ngược lại. Khung có `role="region"` tên "Chi tiết dòng 1", dòng đang chọn `aria-selected`. Ctrl D và Alt Delete vẫn làm việc với dòng đang chọn (ở nháp).
 
-**Sửa một ô sau khi duyệt, và lưu.** Chọn Trung tâm chi phí "Phòng Kế toán": ô có viền xanh (đã sửa), dòng trong bảng hiện chip "Đã sửa" màu cam tươi; thanh dưới hiện "Đã sửa 1 ô, chưa lưu" và **một** nút "Cập nhật Ctrl S" (không lặp nút trong khung). Bấm: nút quay, khoá ô; PATCH với khoá thao tác như hiện nay (`submission.run`); xong: toast "Đã cập nhật. Sổ cái đã ghi lại nếu cần." có nút **Hoàn tác** trong 8 giây; chip "Đã sửa" tắt, khung giữ nguyên dòng đang chọn. **Hoàn tác**: gửi lại giá trị cũ bằng đúng đường PATCH ấy (máy chủ ghi lại sổ cái lần nữa); đây là việc **mới** cần xác nhận với máy chủ (việc ghi lại sổ cái hai lần) trước khi build.
+**Sửa một ô sau khi duyệt, và lưu.** Chọn Trung tâm chi phí "Phòng Kế toán": ô có viền xanh (đã sửa), dòng trong bảng hiện chip "Đã sửa" màu cam tươi; thanh dưới hiện "Đã sửa 1 ô, chưa lưu" và **một** nút "Cập nhật Ctrl S" (không lặp nút trong khung). Bấm: nút quay, khoá ô; PATCH với khoá thao tác như hiện nay (`submission.run`); xong: toast "Đã cập nhật. Sổ cái đã ghi lại nếu cần." như hiện nay; chip "Đã sửa" tắt, khung giữ nguyên dòng đang chọn. Không có nút Hoàn tác: ERPNext không có (muốn trả lại thì sửa ô lần nữa), và luật dự án là không tự thêm luồng ERPNext không có.
 
 **Lỗi.** Máy chủ từ chối (ví dụ kỳ đã khoá, chiều bắt buộc): giữ giá trị người dùng nhập, khung hiện hộp lỗi đỏ bốn phía ở đầu khung với câu của máy chủ, ô lỗi có viền đỏ và nhận focus; thanh dưới vẫn "Đã sửa 1 ô, chưa lưu". Mất mạng: cùng chỗ, câu "Chưa cập nhật được, thử lại", nút "Cập nhật" còn bấm được.
 
@@ -128,11 +128,10 @@ Mẫu: phiếu kế toán PKT-2026-00002 đã duyệt. Ảnh phác: [1440](../..
 
 1. `accounting-ui.md` ("Làm lại 2") và `components.md` luật 4: "**dòng sửa tại chỗ, không hộp thoại**; sổ tại chỗ, một dải mỗi lần". Phương án B bỏ dải ở mọi độ rộng. Lý do: chủ dự án vừa chê dải ("không tối ưu, nhiều chỗ như vậy") và số đo mục 1 cho thấy hại ở 390. Phương án A là đường lui giữ luật cũ.
 2. `docs/design/dialogs.md` (chủ dự án chọn A ngày 11-24: hộp thoại chồng lên ngăn): **không** đi ngược, vì B dùng khung cạnh bảng và tấm kéo, không dùng hộp thoại. Phương án C mới là cái đi ngược luật 4 trọn vẹn.
-3. Thêm nút **Hoàn tác** sau khi cập nhật chứng từ đã duyệt: hành vi mới, chưa có ở `allow-on-submit.tsx`.
 
 ## 8. Việc để phiên build (khi chủ dự án nói "làm đi")
 
-Một thành phần chung `DocLineDetails` dùng cho `DocLines` (#1 đến #7) và `LinesEditor` (#8, #9); kiểm trước: máy chủ có chịu PATCH hai lần liên tiếp để hoàn tác; số dòng phụ tối đa (3) theo ô thật có giá trị; bốn độ rộng (1440, 1024, 768, 390) kèm chạm; test `tests/client` cho nhóm ô, quyền, lỗi; bản phác `mockups/line-details.html` chỉ minh hoạ, không phải mã app.
+Một thành phần chung `DocLineDetails` dùng cho `DocLines` (#1 đến #7) và `LinesEditor` (#8, #9); kiểm trước: số dòng phụ tối đa (3) theo ô thật có giá trị; bốn độ rộng (1440, 1024, 768, 390) kèm chạm; test `tests/client` cho nhóm ô, quyền, lỗi; bản phác `mockups/line-details.html` chỉ minh hoạ, không phải mã app.
 
 ## Chưa kiểm
 
