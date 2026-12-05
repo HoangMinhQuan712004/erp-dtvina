@@ -97,7 +97,14 @@ export function planDetails(
   details: readonly DocDetail[] | null | undefined,
 ): DocDetailsPlan {
   const seen = new Set<string>();
+  // An input already shows its own value, so a text with the same key is not said again beside it.
+  const inputKeys = new Set(
+    (details ?? [])
+      .filter((item) => item.kind === 'edit' || item.kind === 'afterSubmit')
+      .map((item) => item.key),
+  );
   const all = (details ?? []).filter((item) => {
+    if (item.kind === 'info' && inputKeys.has(item.key)) return false;
     if (item.kind === 'info' || item.kind === 'error') {
       // A text said twice (a column both the type's read list and the after-approval cells name) shows once.
       const id = `${item.kind}:${item.key}`;
