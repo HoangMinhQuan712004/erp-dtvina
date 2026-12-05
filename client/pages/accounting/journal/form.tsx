@@ -609,6 +609,18 @@ export function JournalFields({
     const known = refs?.account?.[id];
     return known?.name ?? '';
   };
+  /** "33882 Tài khoản tạm đầu kỳ": each account the server names in `againstAccount` with its number, when the page knows it. */
+  const againstText = (text: string): string =>
+    text
+      .split(', ')
+      .filter(Boolean)
+      .map((part) => {
+        const known = Object.values(refs?.account ?? {}).find(
+          (item) => item.name === part,
+        );
+        return known?.number ? `${known.number} ${part}` : part;
+      })
+      .join(', ');
   const accountNumber = (row: LineDraft): string => {
     const id = row.values.account;
     return id ? (refs?.account?.[id]?.number ?? '') : '';
@@ -956,7 +968,7 @@ export function JournalFields({
       add('isAdvance');
       add('userRemark', 2);
       readOnly('accountType', v.accountType ? String(v.accountType) : '');
-      readOnly('againstAccount', v.againstAccount ?? '');
+      readOnly('againstAccount', againstText(v.againstAccount ?? ''));
       return found;
     }
     const pairs: [string, ReactNode][] = [
@@ -978,7 +990,7 @@ export function JournalFields({
       ['referenceDueDate', dateText(v.referenceDueDate)],
       ['isAdvance', v.isAdvance === 'yes' ? read('isAdvance') : ''],
       ['userRemark', v.userRemark ?? ''],
-      ['againstAccount', v.againstAccount ?? ''],
+      ['againstAccount', againstText(v.againstAccount ?? '')],
     ];
     if (code && amountOf(v.exchangeRate))
       pairs.unshift([
