@@ -43,11 +43,16 @@ for (const width of [1440, 1024]) {
     expect(login.status()).toBe(200);
     for (const path of pages) {
       await page.goto(`${applicationUrl}${path}`);
+      // Below the width where a list turns into cards (`data-table-card`) there is no table to check.
       const table = page.locator("[data-slot='data-table']").first();
       await expect(
-        table.locator("[data-slot='table-row']").nth(1),
+        page
+          .locator("[data-slot='table-row'], [data-slot='data-table-card']")
+          .nth(1),
         path,
       ).toBeVisible({ timeout: 20_000 });
+      if ((await table.locator("[data-slot='table-container']").count()) === 0)
+        continue;
       const found = await table.evaluate((root) => {
         const container = root.querySelector("[data-slot='table-container']")!;
         const frame = container.getBoundingClientRect();

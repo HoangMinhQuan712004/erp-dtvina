@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><title>Đợt 1a: DataTable trước và sau</title>
+<style>body{font:14px Inter,system-ui,sans-serif;margin:24px;color:#0f172a}h2{margin-top:32px}img{max-width:100%;border:1px solid #e2e8f0;border-radius:8px}.g{display:grid;grid-template-columns:1fr 1fr;gap:16px}table{border-collapse:collapse}td,th{border:1px solid #e2e8f0;padding:4px 10px;text-align:left}</style>
+<h1>Đợt 1a: DataTable trước và sau</h1>
+<h2>Hoá đơn bán 1440</h2><div class="g"><div>Trước<br><img src="../record-layout/so-list-1440.png"></div><div>Sau<br><img src="hdb-1440.png"></div></div>
+<h2>Sổ cái chi tiết 1440</h2><div class="g"><div>Trước<br><img src="../record-layout/so-ledger-1440.png"></div><div>Sau<br><img src="ledger-1440.png"></div></div>
+<h2>Các màn sau (tất cả bề rộng)</h2>
+<script>
+const pages=['hdb','hdm','pkt','item','users','audit','ledger','trial','aging'],w=[1780,1440,1024,768,390];
+document.write(pages.map(p=>'<h3>'+p+'</h3><div class="g">'+w.map(x=>'<div>'+x+'<br><img src="'+p+'-'+x+'.png"></div>').join('')+'</div>').join(''));
+document.write('<h2>Tối</h2><div class="g">'+['hdb','ledger','trial'].flatMap(p=>w.map(x=>'<div>'+p+' '+x+'<br><img src="'+p+'-'+x+'-dark.png"></div>')).join('')+'</div>');
+</script>
