@@ -841,7 +841,14 @@ export function InvoiceForm({
             });
           if (column.key === 'qty')
             return (
-              <span className='flex w-full min-w-0 items-center gap-1.5'>
+              <span
+                className={cn(
+                  'flex w-full min-w-0 items-center gap-1.5',
+                  // The unit button (a line-clamped box with its arrow) measures about 29px narrower in the column's max-content pass
+                  // than it draws (1440: the unit spilled 20px past its cell), so the table's cell asks for that room.
+                  layoutFor(740) === 'table' && 'pr-9',
+                )}
+              >
                 {/* A table's number box is a fixed size so the column's width is the unit's; a card's takes what is left. */}
                 <span
                   className={cn(
