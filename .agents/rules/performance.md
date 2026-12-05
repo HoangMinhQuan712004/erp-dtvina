@@ -103,12 +103,27 @@ on hot paths", [perf-client.md](../../docs/design/perf-client.md) sections 9 to 
    `data-*` attribute on the list and a `group-data-[…]` class instead of a prop, the first 60 rows are drawn and more as the end nears,
    and a filter text goes through `useDeferredValue`. Without these every click redrew all rows (160 ms to select one, now under 90 ms at
    CPU x1; table in `docs/design/inbox-redo.md`, section 8). Measure with `scripts/perf/measure-inbox.mjs`.
+11. **Choosing a line of a lines table (the detail panel) draws only the panel and the two lines that change** (2026-12-05, 20 lines).
+    Causes found by measuring, not guessing (CPU profile of one click, `prof2.mjs`-style: start the profiler, `element.click()` inside
+    `page.evaluate`, stop, print the inclusive tree): (a) the host form held the open line in `useState`, so each click drew the whole form
+    (head, totals, every section); (b) `DocLines` worked out the details of all 20 lines to learn which have a panel (22 plans to open,
+    43 to move one line, each plan builds every field of the line); (c) `formatAmount` and the date reader built a new `Intl.NumberFormat`
+    / `DateTimeFormat` for every figure (a third of the 256 ms to open a line of an approved invoice at CPU x4). Fixes: the open line lives
+    in `useOpenRowControl` (`document-form/open-row-control.ts`, `openControl` on `DocLines`; the form calls `.set(id)` to show a line from the
+    error strip and is never drawn by a choice); "has a panel" is remembered per line signature and the next or previous line is found by
+    looking outward (`panelNear`), so opening works out 4 plans and moving 5; one formatter per language (`formatAmount`, `parseAmount`,
+    `dateFormat`). **Any new host of `DocLines` passes `openControl`, never `useState` for the open line; a formatter is never built inside a
+    cell or a reader.** Guards: `tests/client/doc-lines-select-draws.test.tsx` (form draws 0, details plans at most 6, quantity-cell draws
+    at most 2 per step), `tests/client/format-amount-cache.test.ts`. Staging, 1440 wide, Event Timing (pointerdown to the next frame, median of 5):
+    CPU x1 open 72-88 to 56-72 ms, move 56-88 to 32-48, close 64 to 40-56; CPU x4 (weak machine) open 256-344 to 200-232, move 256-328 to 160-200,
+    close 184-240 to 144-200, ↓ key 192-224 to 104-168 (sales draft, sales approved, purchase draft, journal; the rest of the x4 time is the
+    browser's own style, layout and paint of about 2500 nodes).
 
 ## Checklist for a new module
 
 - [ ] Server items 1 to 5 hold for every new endpoint, with a query-count test and an `EXPLAIN` on PostgreSQL for each
       list.
-- [ ] Every list is a `DataTable`; every form with lines uses `DocLines` with `cellDeps`/`rowDep` and buffered number
+- [ ] Every list is a `DataTable`; every form with lines uses `DocLines` with `cellDeps`/`rowDep`, `openControl` and buffered number
       boxes.
 - [ ] No new `:has()`, hover transition, blend mode or per-frame container variable.
 - [ ] Measured on the build at CPU x1 and x4: every main interaction under 100 ms, numbers written in the module's

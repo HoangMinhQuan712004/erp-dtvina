@@ -29,7 +29,7 @@ Widths are the pane's (container queries), as everywhere in `DocumentFrame`, so 
 - A refused save keeps what was typed, puts the server's sentence in a four-side error box at the top of the panel, frames the field in red and focuses it; an error on a line selects that line and opens its panel (the old `openRowId` / `reveal` role).
 - Keyboard: ↑ ↓ on a selected line moves the selection; Enter opens the panel and focuses its first input; Ctrl Enter opens and closes; Esc closes and returns focus to the line (asks first if a field there is changed and unsaved); Tab runs through the panel then to the bar. Ctrl D and Alt Delete still act on the selected line of a draft. The panel is `role="region"` named "Chi tiết dòng N".
 - Phone sheet: at most 85% of the screen, a grab handle, head and foot fixed, body scrolls, one column, 44px controls, no keyboard popping up on open, swipe down or the backdrop closes (asking first if changed). Never a dialog on a dialog: the sheet is the document pane's own, not a second drawer.
-- Performance: switching line changes the panel's data only; the table does not re-render its other rows (`cellDeps` / `RowSlot` stay). Under 100 ms per interaction ([performance.md](performance.md)).
+- Performance: switching line changes the panel's data only; the table does not re-render its other rows (`cellDeps` / `RowSlot` stay). Under 100 ms per interaction ([performance.md](performance.md)). The line that is open is held by `useOpenRowControl` and passed as `openControl`, never as `useState` in the form: the form is not drawn by a choice of line. How it was found and measured: [performance.md](performance.md) "Browser" item 11.
 
 ## Where it is built
 
