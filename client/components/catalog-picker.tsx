@@ -272,6 +272,15 @@ export function CatalogPicker({
     !sameName &&
     typedName !== '';
 
+  // A phone's list of choices is a bottom sheet; while it is open the line-details sheet under it is hidden (styles.css), so
+  // two sheets are never stacked ("không hộp trên hộp").
+  useEffect(() => {
+    if (!phone || !open) return undefined;
+    const root = document.documentElement;
+    root.setAttribute('data-phone-picker', '');
+    return () => root.removeAttribute('data-phone-picker');
+  }, [phone, open]);
+
   const change = (next: boolean) => {
     if (!next && keepOpenRef.current) return;
     setOpen(next);

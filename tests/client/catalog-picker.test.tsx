@@ -237,4 +237,25 @@ describe('CatalogPicker on a tree', () => {
       ).toBe(true),
     );
   });
+
+  it('on a phone, marks the page while its sheet of choices is open, so the line-details sheet under it is hidden', async () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    })) as unknown as typeof window.matchMedia;
+    try {
+      const user = await renderPicker();
+      expect(document.documentElement.hasAttribute('data-phone-picker')).toBe(false);
+      await user.click(field());
+      await screen.findByText('Box');
+      expect(document.documentElement.hasAttribute('data-phone-picker')).toBe(true);
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(document.documentElement.hasAttribute('data-phone-picker')).toBe(false));
+    } finally {
+      window.matchMedia = original;
+    }
+  });
 });

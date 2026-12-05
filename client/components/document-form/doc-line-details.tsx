@@ -288,6 +288,8 @@ export function DocDetailsHost(
           side={bottom ? 'bottom' : 'right'}
           showCloseButton={false}
           initialFocus={false}
+          // The phone picker opened from a cell of this sheet hides it while it is open (styles.css), never a sheet on a sheet.
+          data-doc-detail-sheet=''
           className={cn(
             'gap-0 p-0',
             bottom

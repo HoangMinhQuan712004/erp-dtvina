@@ -1587,10 +1587,32 @@ tr[data-fin='total'] > td {
 /* A line of a read-only line table whose details are open (docs/design/line-details.md): framed on all four sides in the
    primary colour with the accent fill. `data-selected` is set on the row by `LinesReadingTable` through DataTable's `rowData`.
    Outline, not a border: the table's own column lines stay and nothing moves. */
-tr[data-selected='true'] {
-  outline: 2px solid var(--primary);
-  outline-offset: -2px;
-}
+/* An outline on a `tr` is hidden behind the cells' own backgrounds (seen at 1920: only two corner ticks showed), so each cell draws
+   its share of the frame with inset shadows: top and bottom on every cell, the left side on the first, the right on the last. */
 tr[data-selected='true'] > td {
   background: var(--accent);
+  box-shadow:
+    inset 0 2px 0 0 var(--primary),
+    inset 0 -2px 0 0 var(--primary);
+}
+tr[data-selected='true'] > td:first-child {
+  box-shadow:
+    inset 0 2px 0 0 var(--primary),
+    inset 0 -2px 0 0 var(--primary),
+    inset 2px 0 0 0 var(--primary);
+}
+tr[data-selected='true'] > td:last-child {
+  box-shadow:
+    inset 0 2px 0 0 var(--primary),
+    inset 0 -2px 0 0 var(--primary),
+    inset -2px 0 0 0 var(--primary);
+}
+tr[data-selected='true'] > td:only-child {
+  box-shadow: inset 0 0 0 2px var(--primary);
+}
+
+/* A phone's picker (a bottom sheet) opened from a cell of the line-details sheet: the details sheet is hidden while the list is
+   open and comes back, with what was typed, when it closes. Never a sheet on a sheet. */
+html[data-phone-picker] [data-doc-detail-sheet] {
+  visibility: hidden;
 }
