@@ -20,6 +20,7 @@ import {
   TooltipTrigger,
 } from '#components/ui/tooltip';
 
+import { useRecordFootSlot } from '../record-page/foot-slot.js';
 import { DocDetailSlotContext } from './doc-line-details.js';
 import { DOC_INVALID_CLASS } from './field-props.js';
 
@@ -64,6 +65,7 @@ export function DocumentFrame({
   const [detailSlot, setDetailSlot] = useState<HTMLElement | null>(null);
   const sideRef = useRef<HTMLDivElement | null>(null);
   useRevealDetail(detailSlot, sideRef);
+  const footSlot = useRecordFootSlot();
   return (
     <DocDetailSlotContext.Provider value={detailSlot}>
       <div
@@ -101,6 +103,14 @@ export function DocumentFrame({
                 <div className='order-2 grid min-w-0 content-start gap-3 @min-[64rem]/doc:order-none'>
                   {after}
                 </div>
+              ) : null}
+              {/* The record page's files and comments end this area from 64rem (record-page.tsx portals them here). */}
+              {footSlot ? (
+                <div
+                  ref={footSlot}
+                  data-slot='record-foot-slot'
+                  className='order-3 grid min-w-0 content-start gap-6 empty:hidden @min-[64rem]/doc:order-none'
+                />
               ) : null}
             </div>
             <div

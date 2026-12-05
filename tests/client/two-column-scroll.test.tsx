@@ -125,3 +125,14 @@ describe('the record page bounds its body only with two columns', () => {
     expect(page).toContain('[@media(max-height:35rem)]:h-auto');
   });
 });
+
+describe('the record page foot goes into the frame from 64rem', () => {
+  it('the frame offers a slot and the page portals its files and comments there', () => {
+    expect(
+      source('client/components/document-form/document-form.tsx'),
+    ).toContain("data-slot='record-foot-slot'");
+    const page = source('client/components/record-page/record-page.tsx');
+    expect(page).toContain('createPortal(foot, footSlot)');
+    expect(page).toContain("footSlot.closest('[hidden]') === null");
+  });
+});
