@@ -56,6 +56,10 @@ No ERPNext field is dropped: a field still exists, can be read where it means so
 
 23. **Inputs have a thin 1 px frame, one height (32 px; 44 px by touch), centred in the row; the page ground is the light grey of the table head and the table or card is white.** Labels sit above, 13/500, red star when required; a hint line below an input is muted. Numbers are right-aligned and formatted with thousands dots in an input too. One select style only (the app's, never the browser's). A unit with one choice is plain text. A derived cell with no value says "Chưa tính". A line whose item is chosen shows its name as text (a grey chip may sit under it); a new line shows the picker and nothing under it.
 
+## Icons (owner 2026-12-06)
+
+26. **One icon set: the app's own lucide icon for each meaning, the same in code, mockups and screenshots.** Use what the app already uses: `Settings2` for column settings, `EyeOff`/`Eye` for "Đã huỷ", `ArrowDown`/`ArrowUp` for sort, `Plus` for add, `ChevronRight` for opening a line, `Ellipsis`, `X`, `Minimize2`/`Maximize2`, `Lock`. Before drawing any control, look up which icon the app uses for it with grep. Never use a new icon, an emoji or a text glyph (⚙, ⊘, ＋, ▸) in its place. A mockup copies the icon's SVG from `node_modules/lucide-react`.
+
 ## Checking a screen
 
 Open the screen at 1780 (drawer expanded), 1440, 1024, 768 and 390 with long real names, and for each figure on it point at its one place. A screen that prints the same value twice, draws a card in the property column, right-aligns a paragraph or shows a full-size empty input on an approved record breaks these rules.
