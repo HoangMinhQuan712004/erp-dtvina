@@ -34,10 +34,10 @@ describe('the document frame has two scroll areas from 64rem', () => {
         bar={<div>bar</div>}
       />,
     );
-    const main = await screen.findByRole('region', {
+    const main = await screen.findByRole('group', {
       name: 'Document details',
     });
-    const side = screen.getByRole('region', {
+    const side = screen.getByRole('group', {
       name: 'Totals and line details',
     });
     // Tab order: every field of the left column, then the right column.
@@ -58,7 +58,7 @@ describe('the document frame has two scroll areas from 64rem', () => {
 
   it('puts the totals between the lines and the folds when narrow, and sticks nothing', async () => {
     render(<DocumentFrame lines='l' after='a' totals='t' />);
-    const side = await screen.findByRole('region', {
+    const side = await screen.findByRole('group', {
       name: 'Totals and line details',
     });
     expect(side.className).toContain('order-1');
@@ -80,7 +80,7 @@ describe('the right column shows the line panel when it arrives', () => {
       return 1;
     });
     render(<DocumentFrame totals='t' />);
-    const side = await screen.findByRole('region', {
+    const side = await screen.findByRole('group', {
       name: 'Totals and line details',
     });
     side.scrollTo = scrollTo as unknown as typeof side.scrollTo;
@@ -145,5 +145,22 @@ describe('the boxes between the tab and the frame are as tall as the tab', () =>
     expect(source('client/styles.css')).toMatch(
       /@container record \(min-width: 64rem\)[\s\S]*\[data-doc-chain\][\s\S]*height: 100%/,
     );
+  });
+});
+
+describe('nothing inside a column traps the wheel', () => {
+  const details = source(
+    'client/components/document-form/doc-line-details.tsx',
+  );
+  it('the panel in the right column flows; only the bottom sheet scrolls its own body', () => {
+    // No nested scroll area (and so no `overscroll-contain`) on the panel or its body outside the sheet.
+    expect(details).toContain("sheet && 'overflow-y-auto overscroll-contain'");
+    expect(details).not.toMatch(/'mt-4 max-h-/);
+    expect(details).toContain("sheet && 'max-h-[50dvh] overflow-y-auto'");
+  });
+  it('the frame itself has no scroll area except its two columns', () => {
+    const frame = source('client/components/document-form/document-form.tsx');
+    const areas = frame.match(/overflow-y-auto/g) ?? [];
+    expect(areas).toHaveLength(2);
   });
 });

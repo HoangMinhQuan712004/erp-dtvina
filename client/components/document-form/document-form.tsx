@@ -110,7 +110,7 @@ export function DocumentFrame({
                 before the right one, so Tab goes through the fields, then the totals and the panel. */}
             <div
               data-slot='document-main'
-              role='region'
+              role='group'
               aria-label={t('doc.scrollMain')}
               className='contents @min-[64rem]/doc:-mx-2 @min-[64rem]/doc:-mt-2 @min-[64rem]/doc:flex @min-[64rem]/doc:min-h-0 @min-[64rem]/doc:min-w-0 @min-[64rem]/doc:flex-col @min-[64rem]/doc:gap-y-[22px] @min-[64rem]/doc:overflow-y-auto @min-[64rem]/doc:overscroll-contain @min-[64rem]/doc:px-2 @min-[64rem]/doc:pt-2 @min-[64rem]/doc:pb-5'
             >
@@ -133,7 +133,7 @@ export function DocumentFrame({
             <div
               ref={sideRef}
               data-slot='document-totals-slot'
-              role='region'
+              role='group'
               aria-label={t('doc.scrollSide')}
               className={cn(
                 'order-1 min-w-0 w-full justify-self-end @min-[64rem]/doc:order-none @min-[64rem]/doc:-mx-2 @min-[64rem]/doc:-mt-2 @min-[64rem]/doc:min-h-0 @min-[64rem]/doc:max-w-none @min-[64rem]/doc:overflow-y-auto @min-[64rem]/doc:overscroll-contain @min-[64rem]/doc:px-2 @min-[64rem]/doc:pt-2 @min-[64rem]/doc:pb-5',

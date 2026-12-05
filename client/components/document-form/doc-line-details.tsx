@@ -426,9 +426,7 @@ function PanelBody({
       onKeyDown={onKeyDown}
       className={cn(
         'flex min-h-0 flex-col bg-card text-sm outline-none',
-        sheet
-          ? 'h-full max-h-[85dvh]'
-          : 'mt-4 max-h-[calc(100dvh-7rem)] rounded-xl border',
+        sheet ? 'h-full max-h-[85dvh]' : 'mt-4 rounded-xl border',
       )}
     >
       {grab ? (
@@ -497,7 +495,12 @@ function PanelBody({
       <div
         ref={bodyRef}
         data-slot='doc-line-details-body'
-        className='grid min-h-0 flex-1 content-start gap-4 overflow-y-auto overscroll-contain p-3'
+        // In the frame's right column (not a sheet) the panel flows and that column scrolls: a scroll area of its own here, with
+        // `overscroll-contain`, trapped the wheel over the panel (owner, 2026-12-06). Only the bottom sheet scrolls its body.
+        className={cn(
+          'grid min-h-0 flex-1 content-start gap-4 p-3',
+          sheet && 'overflow-y-auto overscroll-contain',
+        )}
       >
         {error ? (
           <p
@@ -521,7 +524,10 @@ function PanelBody({
               <pre
                 key={item.key}
                 data-slot='doc-detail-failure'
-                className='max-h-[50dvh] overflow-auto rounded-lg border border-destructive/60 bg-destructive/5 p-3 text-xs break-words whitespace-pre-wrap text-destructive'
+                className={cn(
+                  'overflow-x-auto rounded-lg border border-destructive/60 bg-destructive/5 p-3 text-xs break-words whitespace-pre-wrap text-destructive',
+                  sheet && 'max-h-[50dvh] overflow-y-auto',
+                )}
               >
                 {item.value}
               </pre>
