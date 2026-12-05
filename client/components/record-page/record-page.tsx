@@ -1474,9 +1474,9 @@ function LoadedRecordPage({
                 'grid',
                 // 288px while the page is 48-60rem wide, 320px from 60rem (record-side.md).
                 wide &&
-                  'grid-cols-[minmax(0,1fr)_18rem] grid-rows-[minmax(0,1fr)] @min-[60rem]/record:grid-cols-[minmax(0,1fr)_20rem] h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px))] [@media(max-height:35rem)]:h-auto',
+                  'grid-cols-[minmax(0,1fr)_18rem] grid-rows-[minmax(0,1fr)] @min-[60rem]/record:grid-cols-[minmax(0,1fr)_20rem] h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-0.5rem)] [@media(max-height:35rem)]:h-auto',
                 documentFrame &&
-                  '@min-[64rem]/record:grid-rows-[minmax(0,1fr)] @min-[64rem]/record:h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px))] [@media(max-height:35rem)]:@min-[64rem]/record:h-auto',
+                  '@min-[64rem]/record:grid-rows-[minmax(0,1fr)] @min-[64rem]/record:h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-0.5rem)] [@media(max-height:35rem)]:@min-[64rem]/record:h-auto',
               )}
             >
               <div

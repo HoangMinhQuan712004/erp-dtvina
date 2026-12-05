@@ -3,6 +3,7 @@ import { Info } from 'lucide-react';
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactElement,
@@ -66,9 +67,25 @@ export function DocumentFrame({
   const sideRef = useRef<HTMLDivElement | null>(null);
   useRevealDetail(detailSlot, sideRef);
   const footSlot = useRecordFootSlot();
+  const frameRef = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    // The boxes between the tab and the frame take the tab's height (styles.css, `data-doc-chain`); a screen wraps the frame in
+    // boxes of its own at any depth, so they are marked from here rather than named by a selector.
+    const marked: HTMLElement[] = [];
+    let node = frameRef.current?.parentElement ?? null;
+    while (node && node.getAttribute('data-slot') !== 'tabs-content') {
+      node.setAttribute('data-doc-chain', '');
+      marked.push(node);
+      node = node.parentElement;
+    }
+    return () => {
+      for (const box of marked) box.removeAttribute('data-doc-chain');
+    };
+  }, []);
   return (
     <DocDetailSlotContext.Provider value={detailSlot}>
       <div
+        ref={frameRef}
         data-slot='document-frame'
         className={cn(
           '@container/doc flex h-full min-h-full flex-1 flex-col',

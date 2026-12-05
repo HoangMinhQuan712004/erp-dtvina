@@ -1650,3 +1650,14 @@ tr[data-selected='true'] > td:only-child {
 html[data-phone-picker] [data-doc-detail-sheet] {
   visibility: hidden;
 }
+
+/* Two scroll columns (components.md, "The accounting document frame"): from 64rem of record page, the document frame is as tall as
+   its tab, so every box between the tab and the frame (a screen's own wrapper, whatever its depth) is as tall as the tab too.
+   `DocumentFrame` marks those boxes `data-doc-chain`. Not on a landscape screen under 35rem tall: there the page is one scroll. */
+@container record (min-width: 64rem) {
+  @media (min-height: 35rem) {
+    [data-doc-chain] {
+      height: 100%;
+    }
+  }
+}

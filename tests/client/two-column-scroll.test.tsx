@@ -115,7 +115,7 @@ describe('the record page bounds its body only with two columns', () => {
   it('gives the side column page and the 64rem document frame a body as tall as the room', () => {
     expect(page).toContain("data-slot='record-body'");
     expect(page).toContain(
-      '@min-[64rem]/record:h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px))]',
+      '@min-[64rem]/record:h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-0.5rem)]',
     );
     expect(page).toMatch(
       /wide &&\s+'h-full min-h-0 overflow-y-auto overscroll-contain/,
@@ -134,5 +134,16 @@ describe('the record page foot goes into the frame from 64rem', () => {
     const page = source('client/components/record-page/record-page.tsx');
     expect(page).toContain('createPortal(foot, footSlot)');
     expect(page).toContain("footSlot.closest('[hidden]') === null");
+  });
+});
+
+describe('the boxes between the tab and the frame are as tall as the tab', () => {
+  it('the frame marks them and the stylesheet gives them the tab height from 64rem', () => {
+    expect(
+      source('client/components/document-form/document-form.tsx'),
+    ).toContain("setAttribute('data-doc-chain', '')");
+    expect(source('client/styles.css')).toMatch(
+      /@container record \(min-width: 64rem\)[\s\S]*\[data-doc-chain\][\s\S]*height: 100%/,
+    );
   });
 });
