@@ -30,6 +30,11 @@ Every screen that shows one record (an accounting document, a catalog record, a 
 15. **An editable empty field is a dashed inline box with a hint** ("Gõ số hợp đồng"), not a full-size empty input; on an approved document this is how an `allow_on_submit` field that is still empty shows.
 16. **Long text is left-aligned under its label**, never right-aligned in the value column; a one-line value is right-aligned.
 
+## Folds, files, comments, assignment (owner 2026-12-06; design: section 4c of the design doc)
+
+24. **No big folded cards in the body of any screen.** The body holds the tab's main content (the lines). While a draft is being written, the tax lines are a plain titled section under the item lines. Every other group is a group of the property column. A required field is never inside anything folded.
+25. **Files and comments are tabs with counts on every record screen**, in this order: main tab, business tabs, "Tệp đính kèm N", "Bình luận N", "Nhật ký N". They are never blocks at the foot of the body or of the property column. **"Được giao" is a row of the "Người" group** at the end of the property column, the same on documents, catalogs, users, roles and units.
+
 ## One fact once (applies everywhere)
 
 17. **Every figure and every fact appears in exactly one place on the screen.** When two different facts are equal (total = received = outstanding), they are merged into one statement (a full bar and "Đủ", "Chưa trả gì") rather than the same number printed again. A calculation (tax = base × rate) is one row that opens to show its working, not a sentence, a table and a second table.

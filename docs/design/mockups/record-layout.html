@@ -119,6 +119,16 @@ button{font:inherit;color:inherit;cursor:pointer}
 .sec{display:flex;align-items:baseline;gap:8px;margin:0 0 8px}
 .sec h3{margin:0;font-size:14px;font-weight:600}
 .tbl{border:1px solid var(--b);border-radius:8px;overflow:hidden;background:var(--card);font-variant-numeric:tabular-nums}
+/* Bảng danh sách giữ nguyên mọi điều khiển của DataTable (chủ dự án 2026-12-06): nút cấu hình cột ở góc phải tiêu đề, tay nắm kéo mép cột,
+   mũi tên sắp xếp, chọn dòng, "Đã huỷ"; bảng rộng hơn ngăn thì cuộn ngang trong khung, không bao giờ cắt cột cuối. */
+.tbl.scroll{overflow-x:auto}
+.tbl.scroll>.tr{min-width:min-content}
+.tr.hd2>div{position:relative}
+.tr.hd2>div.rs::after{content:"";position:absolute;top:6px;bottom:6px;right:-1px;width:3px;border-radius:2px}
+.tr.hd2>div.rs:hover::after{background:var(--pri)}
+.tr.hd2>div.cfg{justify-content:center;padding:0;color:var(--mut);font-size:14px;cursor:pointer}
+.sort{margin-left:4px;color:var(--fg)}
+.tgl{margin-left:auto;height:28px;border:1px solid var(--b);border-radius:8px;padding:0 10px;display:flex;align-items:center;gap:6px;color:var(--mut);font-size:12px}
 .tr{display:grid;align-items:stretch;min-height:32px;border-top:1px solid var(--b);position:relative}
 .tr.hd2{background:var(--th);border-top:0;min-height:30px;color:var(--mut);font-size:12px;font-weight:500}
 .tr>div{padding:5px 10px;display:flex;align-items:center;min-width:0;box-shadow:inset 1px 0 var(--bl)}
@@ -221,7 +231,7 @@ const bar = (pct, c) => `<div class="bar" style="--c:${c}"><b style="width:${pct
 const grp = (t, inner, act = '') => `<div class="g"><h4><span>${t}</span>${act}</h4>${inner}</div>`;
 const tabsHtml = (list, on) => `<div class="tabs">${list.map((t, i) => `<div class="tab${i === on ? ' on' : ''}${t[1] === 0 ? ' zero' : ''}">${t[0]}${t[1] === undefined ? '' : `<span class="n">${t[1]}</span>`}</div>`).join('')}</div>`;
 const head = (o) => `<div class="pad"><div class="hd"><button class="ex btn" style="border:0">⤡</button><div class="tile">${o.tile || '▤'}</div><div class="t"><div class="kind">${o.kind}</div><div class="code"><h1>${o.code}</h1>${o.chips || ''}</div></div><div class="acts">${o.acts || ''}</div><div class="nav"><button class="btn ic pn">‹</button><button class="btn ic pn">›</button><button class="btn ic">⋯</button><button class="btn ic" style="border:0">✕</button></div></div>${o.purpose ? `<p class="purpose">${o.purpose}</p>` : ''}${o.factsHtml || `<div class="facts">${o.facts}</div>`}${o.tabs}</div>`;
-const tbl = (cols, head2, rows, o = {}) => `<div class="tbl" style="--g:${cols}"><div class="tr hd2" style="grid-template-columns:${cols}">${head2.map((h, i) => `<div class="${h[1] || ''}">${h[0]}</div>`).join('')}</div>${rows}</div>`;
+const tbl = (cols, head2, rows, o = {}) => `<div class="tbl${o.scroll ? ' scroll' : ''}" style="--g:${cols}"><div class="tr hd2" style="grid-template-columns:${cols}">${head2.map((h, i) => `<div class="${h[1] || ''}">${h[0]}</div>`).join('')}</div>${rows}</div>`;
 const tr = (cols, cells, o = {}) => `<div class="tr${o.sel ? ' sel' : ''}" style="grid-template-columns:${cols}">${cells.map((c, i) => `<div class="${(c && c.cls) || ''}">${c && c.h !== undefined ? c.h : c}</div>`).join('')}</div>`;
 const N = (h) => ({ cls: 'num', h });
 const NM = (h) => ({ cls: 'nm', h });
@@ -371,14 +381,14 @@ const listRows = [
 ];
 const retC = 'return';
 variants.list = () => {
-  const cols = '2rem 8.5rem 15rem 7.5rem minmax(10rem,1fr) 7.5rem 8rem 8rem';
+  const cols = '2rem 8.5rem 12.5rem 8rem minmax(11rem,1fr) 7rem 7.5rem 7.5rem 2.25rem';
   const chipC = { draft: ['draft'], unpaid: ['unpaid'], part: ['part'], paid: ['paid'], return: ['returnx'] };
   document.documentElement.style.setProperty('--c-returnx', '#d946ef'); document.documentElement.style.setProperty('--f-returnx', document.documentElement.classList.contains('dark') ? '#f0abfc' : '#86198f');
-  const rows = listRows.map(r => tr(cols, [`<span style="width:14px;height:14px;border:1px solid var(--input);border-radius:4px;display:block"></span>`, `<b>${r[0]}</b>`, ch(r[1], chipC[r[2]][0]) + (r[8] ? `&nbsp;<span class="red small" style="font-weight:500;white-space:nowrap">Quá hạn ${r[8]} ngày</span>` : ''), r[3], r[4], r[5], N(r[6].startsWith('-') ? `<span class="red">${r[6]}</span>` : r[6]), N(r[7].startsWith('-') ? `<span class="red">${r[7]}</span>` : r[7] === '0' ? '<span class="green">Đủ</span>' : r[7])])).join('');
+  const rows = listRows.map(r => tr(cols, [`<span style="width:14px;height:14px;border:1px solid var(--input);border-radius:4px;display:block"></span>`, `<b>${r[0]}</b>`, `<span style="display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px">${ch(r[1], chipC[r[2]][0])}${r[8] ? `<span class="red small" style="font-weight:500;white-space:nowrap">Quá hạn ${r[8]} ngày</span>` : ''}</span>`, r[3], r[4], r[5], N(r[6].startsWith('-') ? `<span class="red">${r[6]}</span>` : r[6]), N(r[7].startsWith('-') ? `<span class="red">${r[7]}</span>` : r[7] === '0' ? '<span class="green">Đủ</span>' : r[7]), ''])).join('');
   const body = `<div class="pad" style="padding-bottom:24px"><div class="hd" style="align-items:center"><div class="tile" style="background:color-mix(in srgb,var(--c-warn) 14%,var(--card));color:var(--f-warn)">▤</div><div class="t"><div class="code"><h1>Hoá đơn bán</h1></div></div><div class="acts"><button class="btn pri">＋ Lập hoá đơn bán</button></div></div>` +
-   tabsHtml([['Tất cả'], ['Nháp'], ['Chưa trả'], ['Quá hạn'], ['Đã trả']], 0) +
+   tabsHtml([['Tất cả'], ['Nháp'], ['Chưa trả'], ['Quá hạn'], ['Đã trả']], 0).replace(/<\/div>$/, '<span class="tgl">⊘ Đã huỷ</span></div>') +
    `<div class="tool" style="margin-top:12px"><div class="search">Số HĐ, khách hàng</div><button class="btn">Lọc</button><button class="btn">Bộ lọc đã lưu</button><button class="btn">Xuất Excel</button></div>` +
-   tbl(cols, [[''], ['Số'], ['Trạng thái'], ['Ngày hạch toán'], ['Khách hàng'], ['Hạn thanh toán'], ['Tổng thanh toán', 'num'], ['Còn nợ', 'num']], rows) + '</div>';
+   tbl(cols, [['<span style="width:14px;height:14px;border:1px solid var(--input);border-radius:4px;display:block"></span>'], ['Số', 'rs'], ['Trạng thái', 'rs'], ['Ngày hạch toán<span class="sort">↓</span>', 'rs'], ['Khách hàng', 'rs'], ['Hạn thanh toán', 'rs'], ['Tổng thanh toán', 'num rs'], ['Còn nợ', 'num rs'], ['<span title="Cấu hình cột">⚙</span>', 'cfg']], rows, { scroll: 1 }) + '</div>';
   pane.innerHTML = body;
 };
 variants.ledger = () => {

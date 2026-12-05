@@ -167,7 +167,7 @@ Standard Repository writes require an operation key through the registered submi
 | [.agents/rules/print.md](.agents/rules/print.md)                                 | Printing on Word/Excel templates: the template store, tags, PDF conversion, the Print button, its permissions and the admin module |
 | [.agents/rules/accounting.md](.agents/rules/accounting.md)                       | Accounting setup: accounts, cost centres, fiscal years, the company, Accounts Settings, the chart loader and its build requirement |
 | [.agents/rules/i18n-vi.md](.agents/rules/i18n-vi.md)                             | Any user-visible text in Vietnamese: the words that may stay English, the Vietnamese name of each business term, the scans      |
-| [.agents/rules/record-layout.md](.agents/rules/record-layout.md)                 | Any screen showing one record: head chips, facts line, tab counts, dense body, the property column, one fact once                |
+| [.agents/rules/record-layout.md](.agents/rules/record-layout.md)                 | Any screen or table that shows one record or its lines (read FIRST, it wins over older rules): head, tabs, no folds, files/comments tabs, property column, keep-list |
 | [.agents/rules/line-details.md](.agents/rules/line-details.md)                   | Any table whose line has more than its columns: the sub-line, the side detail panel, the phone sheet; never a strip under the row |
 | [.agents/rules/performance.md](.agents/rules/performance.md)                     | Before building any page, list, form, report or endpoint: the optimisation methods, their tools and guard tests, the budget      |
 

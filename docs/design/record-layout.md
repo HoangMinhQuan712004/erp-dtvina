@@ -121,9 +121,36 @@ Giữ nguyên: thanh công cụ và tiêu đề dính, đo bề rộng theo nộ
 
 Một nhóm đóng chỉ là dòng tiêu đề nhỏ xám có "▸ mở"; mở khi có giá trị hoặc lỗi. Ở màn xem nhóm không có gì thì không vẽ.
 
+## 4c. Nhóm gập, tệp, bình luận, giao việc: một cách cho mọi module (chủ dự án 2026-12-06)
+
+Chủ dự án chê hai thứ trên HDB-2026-01030 nháp (`owner-folds.png`, `owner-folds2.png` trong phiên điều phối). Một là chồng năm thẻ gập to dưới bảng dòng: Thuế và phí, Điều khoản và tiền trả trước, Kế toán, Thông tin thêm, In ấn và điều khoản. Trường bắt buộc "Bảng giá *" còn nằm khuất trong thẻ gập "Thông tin thêm". Hai là tệp đính kèm, bình luận và "Được giao": chứng từ đặt chúng ở cuối thân trái, danh mục đặt ở cột phải, và chỗ nào cũng xấu.
+
+**Đã tham khảo.** Hai ảnh mẫu của chủ dự án (DMH-261029-*): không có thẻ gập nào; tab có số "Mặt hàng 1, Đợt giao 1, Thanh toán 0, Chứng từ 0, Lịch sử 5", nên tệp là một tab; cột phải có các nhóm "Tiền, Điều khoản, Người". Các mẫu sau nhớ từ sản phẩm, không mở lại ảnh, nên kiểm lại khi dựng bản phác:
+- Attio: tab "Activity, Notes, Tasks, Files" có số.
+- Linear và GitHub: thuộc tính ở cột phải, người được giao là một hàng thuộc tính.
+- Odoo: tệp và tin nhắn gom một chỗ có số.
+- ERPNext: Assigned To, Attachments, Tags ở thanh bên; bình luận cùng dòng thời gian ở cuối form.
+
+Điểm chung của các mẫu: người được giao là thuộc tính; tệp và trao đổi là nội dung có số đếm, có chỗ riêng, không chen giữa các trường.
+
+**Chốt (người điều phối duyệt, theo quyền chủ dự án giao 2026-12-05):**
+
+1. **Không còn thẻ gập to ở thân trái, ở mọi module.** Thân trái chỉ còn nội dung chính của tab: bảng dòng. Khi soạn, thêm mục gọn "Thuế và phí" ngay dưới bảng dòng hàng: tiêu đề 14/600 không khung, bảng dòng thuế, và "+ Thêm dòng thuế". Mục này chỉ hiện khi có dòng thuế hoặc khi đang soạn. Các trường còn lại về cột thuộc tính theo bảng ở mục 4: Điều khoản, Kế toán, Khác, Liên hệ, In ấn.
+2. **Khi soạn, cột thuộc tính là nơi nhập.** Mỗi hàng là nhãn bên trái, ô nhập gọn bên phải, cao 32px. Ô trống có trường bắt buộc thì hiện viền đứt và dấu sao đỏ. Nhóm không gập, trừ "In ấn": nhóm này đóng sẵn với một dòng tóm tắt, và tự mở khi có giá trị hoặc lỗi. **Trường bắt buộc không bao giờ nằm trong chỗ bị gập.** Lỗi lưu cuộn tới và tô đúng hàng đó.
+3. **Tệp đính kèm và Bình luận là hai tab có số, ở mọi module:**
+   - Thứ tự tab: tab nội dung chính, các tab nghiệp vụ, Tệp đính kèm N, Bình luận N, Nhật ký N.
+   - Số 0 thì làm mờ tab, nhưng vẫn bấm được.
+   - Tab Tệp: lưới thẻ tệp, kéo thả vào cả vùng tab hoặc bấm "+ Thêm tệp", xem trước như hiện có.
+   - Tab Bình luận: ô viết ở trên, danh sách mới nhất trước, nhắc tên bằng @ như hiện có.
+   - Mở từ thông báo nhắc tên (`?comment=`) thì tự mở tab Bình luận và tô bình luận đó.
+   - Không còn khối tệp hay bình luận ở cuối thân trái hoặc cuối cột phải. Nhật ký vẫn là tab riêng (luật Nhật ký 2026-11-24).
+4. **Được giao là hàng của nhóm "Người"** ở cuối cột thuộc tính: Người tạo, Người sửa cuối, Được giao (tên người kèm ảnh nhỏ, "+ Giao" một dòng). Nhóm này cùng chỗ ở chứng từ, danh mục, người dùng, vai trò, đơn vị.
+5. **Dưới 64rem** cột thuộc tính xuống dưới thân, cùng thứ tự nhóm, không thành thẻ. Tab Tệp, Bình luận và Nhật ký giữ nguyên; dải tab cuộn ngang được.
+6. **Áp một lần ở chỗ dùng chung** (`record-page.tsx`, `record-side.tsx`, `document-form.tsx` và `DocFold`, `catalogs/record-drawer.tsx`), không sửa từng màn. `DocFold` chỉ còn là nhóm đóng của cột thuộc tính. Luật cũ trong [record-page.md](../../.agents/rules/record-page.md) ("Tệp đính kèm và Bình luận ở cột bên, xuống thân chính khi hẹp") thay bằng mục này khi dựng xong. Làm ở đợt 2 (thành phần khung), cùng `PropertyColumn` và `CountTabs`.
+
 ## 5. Bên phải: cột thuộc tính
 
-Luật 10 đến 16. Cột rộng 20rem, ngăn bằng một đường dọc `#e2e8f0`, cuộn riêng (đợt khác đang làm cuộn hai cột). Thứ tự nhóm cố định: **Tiền, Thanh toán (hoặc Phân bổ, Công nợ), Điều khoản, Kế toán, [Thuế và phí, Xoá số lẻ, Giữ lại, In ấn: đóng], Khác, Liên hệ, Được giao, Tệp đính kèm, Bình luận.** Hai nhóm đầu là "tóm tắt": ở bề hẹp chúng lên trên các tab.
+Luật 10 đến 16. Cột rộng 20rem, ngăn bằng một đường dọc `#e2e8f0`, cuộn riêng (đợt khác đang làm cuộn hai cột). Thứ tự nhóm cố định: **Tiền, Thanh toán (hoặc Phân bổ, Công nợ), Điều khoản, Kế toán, [Thuế và phí, Xoá số lẻ, Giữ lại, In ấn: đóng], Khác, Liên hệ, Người.** (Sửa 2026-12-06: Tệp đính kèm và Bình luận ra khỏi cột phải, thành tab; Được giao vào nhóm Người. Xem mục 4c.) Hai nhóm đầu là "tóm tắt": ở bề hẹp chúng lên trên các tab.
 
 - **Dòng tổng đậm thay thế `DocTotals` và `DocBalance`**: không nền `--accent`, không khối xanh "Cân". "Tổng cộng 55.770.000 đ" cỡ 16 đậm. "Còn nợ" cùng kiểu. "Bằng chữ" là dòng 12 xám căn trái cuối nhóm Tiền.
 - **Tiến độ là thanh 4 px dưới hàng của nó**, màu theo mức: cam khi còn thiếu, xanh khi đủ, đỏ khi quá hạn. Hoá đơn có một chiều ("Đã thanh toán"); chứng từ thanh toán có "Đã phân bổ"; **hai chiều nào của cùng một loại vẽ cùng cách** (mẫu có thanh "Hàng đã về" mà "Đã chi" không có: lỗi cần tránh).
@@ -133,7 +160,7 @@ Luật 10 đến 16. Cột rộng 20rem, ngăn bằng một đường dọc `#e2
 - **Chữ dài căn trái dưới nhãn** (luật 16): tự động khi giá trị dài hơn khoảng 26 ký tự ("6321 Giá vốn hàng bán (chi tiết)", địa chỉ).
 - **Ô sửa tại chỗ**: giá trị có sẵn = chữ, khung khi rê; trống = hộp viền đứt. Công tắc tắt ở màn xem chỉ vẽ khi trường `allow_on_submit` (nhỏ 30×18 px, cùng hàng với nhãn); công tắc không `allow_on_submit` và tắt không vẽ (luật 18).
 - **Khung chi tiết dòng** ([line-details.md](../../.agents/rules/line-details.md)): khi một dòng mở, cột phải chỉ còn *một dòng tổng nhỏ ghim ở đầu* ("Tổng 10.000.000 đ") rồi khung chi tiết dòng ngay dưới; các nhóm khác ẩn tới khi đóng khung bằng ✕ hay Esc. Thay cho luật cũ "khung dưới khối tổng": cột phải bây giờ dài, đặt khung sau các nhóm là ngoài tầm mắt. Tổng vẫn luôn trong tầm nhìn (luật 6 cũ giữ).
-- **Được giao, Tệp, Bình luận** là ba nhóm cuối cột phải với tiêu đề nhỏ và hành động "＋" một dòng, cho cả chứng từ lẫn danh mục (hiện chứng từ đặt chúng cuối thân trái, danh mục ở cột phải: thống nhất về cột phải). Ô bình luận một dòng khi chưa dùng. Mẫu không có ba nhóm này; erp2 giữ vì đã có và ERPNext có Chỉ định/Tệp/Bình luận.
+- ~~**Được giao, Tệp, Bình luận** là ba nhóm cuối cột phải~~ (thay ngày 2026-12-06 bằng mục 4c) với tiêu đề nhỏ và hành động "＋" một dòng, cho cả chứng từ lẫn danh mục (hiện chứng từ đặt chúng cuối thân trái, danh mục ở cột phải: thống nhất về cột phải). Ô bình luận một dòng khi chưa dùng. Mẫu không có ba nhóm này; erp2 giữ vì đã có và ERPNext có Chỉ định/Tệp/Bình luận.
 
 ## 6. Mỗi thông tin một lần
 
@@ -279,6 +306,25 @@ Các màn một bản ghi hiện có (grep `RecordPage`, `DocumentFrame`, `doc-s
 | **7. Kiểm tự động và khảo sát** | `each-fact-once.test.tsx`, `data-fact` trên các hàng, khảo sát trình duyệt nhiều bề rộng, cập nhật `components.md`, `table.md`, `line-details.md`, `record-side.md`, `accounting-ui.md` ("thay bằng") | `tests/client/*`, `.agents/rules/*`, `docs/design/*` | sau 3 đến 6 |
 
 Test cho từng đợt: hành vi không đổi (các test hiện có vẫn xanh, chạy trên tệp bị ảnh hưởng với `--maxWorkers=2`, bọc `flock /tmp/erp2-heavy.lock`); mỗi màn có test "không in giá trị trùng" và "không vẽ trường `depends_on` sai"; mỗi thành phần mới có test riêng (hàng dài căn trái, thanh màu theo mức, hạn đỏ có số ngày, nhóm đóng mở theo giá trị). Kiểm trình duyệt: mở từng màn ở 1780 (ngăn mở rộng), 1440, 1024, 768, 390 sáng và tối, soạn và xem, đủ trạng thái (nháp, đã duyệt, trả một phần, quá hạn, lệch, trống), chỉ vào từng con số và nói chỗ duy nhất của nó.
+
+## 10b. Danh mục giữ nguyên và cổng duyệt (2026-12-06)
+
+Chủ dự án bắt được hai lần một tính năng đang có bị làm mất: bản phác danh sách bỏ nút cấu hình cột và cắt cột "Còn nợ" ở mép phải; bảng dòng khi soạn chưa bao giờ có kéo mép cột và cấu hình cột mà không ai nêu ra. Nguyên nhân chung là mỗi đợt chỉ kiểm cái mới, không đối chiếu cái đang có. Từ nay mỗi đợt, mỗi bản phác và mỗi lần duyệt đi qua danh mục dưới đây.
+
+**Bảng danh sách và bảng báo cáo (`DataTable`, `ReportTable`), phải thấy và dùng được:** nút cấu hình cột ở góc phải tiêu đề (ẩn/hiện, thứ tự, độ rộng, về mặc định); tay nắm kéo mép cột bằng chuột, phím và chạm; mũi tên sắp xếp trên cột đang sắp; ô tìm, Lọc, Bộ lọc đã lưu, Xuất Excel; nút "Đã huỷ"; ô chọn dòng, chọn tất cả và thanh thao tác hàng loạt; phân trang hoặc tải thêm; tiêu đề dính khi cuộn; cây và nhóm nơi đang có; đo bề rộng theo nội dung; cột số không cắt chữ số; **bảng rộng hơn ngăn thì cuộn ngang trong khung, cột cuối không bao giờ bị cắt**.
+
+**Bảng dòng khi soạn (`DocLines`, `LinesEditor`):** như trên phần cột (kéo mép cột, cấu hình cột lưu theo người, theo ERPNext `GridView`); cột tên ưu tiên phần rộng còn lại, không cắt; thêm dòng, Tab ở ô cuối thêm dòng, Ctrl Enter, Ctrl D, Alt Delete; ▸ trước tên mở chi tiết dòng; lỗi máy chủ chọn đúng dòng và mở khung; dòng tổng ở chân; ô nhập một chiều cao, không gì vượt đường kẻ cột.
+
+**Màn một bản ghi:** nút việc tiếp theo ở đầu trang; In theo mẫu; tab Nhật ký riêng; bình luận và tệp đính kèm nơi đang có; "Cập nhật" cho trường sửa sau duyệt; phím tắt lưu; hỏi trước khi rời khi còn ô chưa lưu; hai cột cuộn độc lập.
+
+**Cổng duyệt, người điều phối làm, không giao lại:**
+
+1. Bản giao việc của mỗi đợt kê các mục trên mà đợt đó đụng tới.
+2. Bản phác phải vẽ đủ các mục đó; bản phác thiếu một mục thì không được dùng làm chuẩn để dựng.
+3. Báo cáo của phiên con có bảng "trước / sau" cho từng mục đụng tới, kèm đường dẫn ảnh.
+4. Người điều phối tự mở ảnh trước và sau ở 1780, 1440, 1024, 768, 390, cả lúc xem lẫn lúc soạn, với tên dài thật, và tích từng mục. Thiếu một mục là trả lại, không duyệt theo lời báo cáo.
+
+**Thứ tự từ 2026-12-06:** ba phiên đang chạy làm xong trước (đợt 1a `DataTable`; rà bảng dòng khi soạn, nay gộp luôn đợt 1b và 1c cùng kéo cột và cấu hình cột; cuộn hai cột độc lập). Sau đó đợt 2 (thành phần khung) chạy một mình. Rồi đợt 3 đến 6, tối đa ba phiên cùng lúc, chia theo thư mục không chung tệp. Cuối cùng đợt 7, thêm test canh cho danh mục giữ nguyên: nút cấu hình cột và tay nắm kéo cột có mặt ở mọi bảng, cột cuối không bị cắt.
 
 ## 11. Chưa kiểm hay giả định
 
