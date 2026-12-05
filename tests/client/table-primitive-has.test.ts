@@ -17,6 +17,6 @@ describe('the table primitive', () => {
       new URL('../../client/styles.css', import.meta.url),
       'utf8',
     );
-    expect(css).toMatch(/data-column='select'\]\s*\{\s*padding-right: 0;/);
+    expect(css).toMatch(/data-column='select'\]\s*\{\s*padding-inline: 0;/);
   });
 });

@@ -140,6 +140,12 @@ import { cn } from 'cn';
  * The unlayered `inset: -0.875rem` of the touch block in styles.css would make the `::after` 100px wide here: `!`
  * resets it. Application change (2026-11-29, R4 step 0).
  */
+/** The tick column's width in px: 40 with a mouse, 44 under a finger. */
+const selectColumnWidth = (): number =>
+  typeof window !== 'undefined' &&
+  window.matchMedia?.('(pointer: coarse)').matches
+    ? 44
+    : 40;
 const SELECT_BOX_CLASS = [
   'pointer-coarse:-m-3.5 pointer-coarse:size-11 pointer-coarse:border-transparent pointer-coarse:bg-transparent',
   'pointer-coarse:after:inset-0!',
@@ -1480,7 +1486,13 @@ export function DataTable<TData, TValue = unknown>({
     // it; one that cannot squeeze (no `wrap`) keeps that width as its floor, so its heading is never cut.
     // The checkbox and actions cells are what they need, not what the automatic layout gave them.
     for (const id of visibleIds)
-      if (!declared.includes(id) && natural[id] > 0) next[id] = natural[id];
+      if (!declared.includes(id) && natural[id] > 0)
+        // The tick column is 40px (44px under a finger) whatever the cell measured: the box stands in the middle with 12px
+        // each side, so the column line never touches it (owner 2026-12-06; styles.css, "Selection column").
+        next[id] =
+          id === selectionColumnId
+            ? selectColumnWidth()
+            : natural[id];
     const floors: Record<string, number> = {};
     for (const id of flexible) {
       const info = fitInfo.get(id);
@@ -3156,7 +3168,10 @@ function HeaderCell<TData>({
             onSort();
           }}
         >
-          <span className='truncate'>{content}</span>
+          {/* A heading is never cut with an ellipsis: when the column is squeezed it takes a second or third line (rule 22). */}
+          <span className='line-clamp-3 break-words whitespace-normal'>
+            {content}
+          </span>
           <SortIndicator direction={sorted} />
         </button>
       ) : settings ? (

@@ -718,7 +718,7 @@ export function DocumentListPage({
             ? [found.number, found.name].filter(Boolean).join(' ')
             : '';
           return (
-            <span className='block max-w-72 truncate'>
+            <span className='block max-w-72 line-clamp-3 break-words'>
               {label || (found ? found.code : '')}
             </span>
           );
@@ -752,14 +752,14 @@ export function DocumentListPage({
           // The option's own title, not its stored key ("Phiếu đầu kỳ", not "openingEntry").
           const option = field.options?.find((item) => item.value === value);
           return (
-            <span className='block max-w-72 truncate'>
+            <span className='block max-w-72 line-clamp-3 break-words'>
               {option ? t(option.title) : asText(value)}
             </span>
           );
         }
         default:
           return (
-            <span className='block max-w-72 truncate'>{asText(value)}</span>
+            <span className='block max-w-72 line-clamp-3 break-words'>{asText(value)}</span>
           );
       }
     };

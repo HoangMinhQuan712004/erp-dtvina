@@ -1616,7 +1616,26 @@ tr[data-fin='total'] > td {
    `data-column`, so the rule is written for it and `ui/table.tsx` lost the class (the CLI would put it back if the
    primitive were added again with --overwrite; `tests/client/table-primitive-has.test.ts` fails then). */
 [data-slot='data-table'] :is(th, td)[data-column='select'] {
-  padding-right: 0;
+  padding-inline: 0;
+  width: 40px;
+  min-width: 40px;
+  max-width: 40px;
+}
+/* Selection column (owner 2026-12-06: the column line ran over the tick): 40px wide, 44px under a finger, the 16px box in the
+   middle of the cell on both axes, so 12px of cell stand on each side of it and the head's box is in line with the rows'. */
+[data-slot='data-table'] :is(th, td)[data-column='select'] [role='checkbox'] {
+  display: flex;
+  margin-inline: auto;
+}
+@media (pointer: coarse) {
+  [data-slot='data-table'] :is(th, td)[data-column='select'] {
+    width: 44px;
+    min-width: 44px;
+    max-width: 44px;
+  }
+  [data-slot='data-table'] :is(th, td)[data-column='select'] [role='checkbox'] {
+    margin: 0 auto;
+  }
 }
 
 /* A line of a read-only line table whose details are open (docs/design/line-details.md): framed on all four sides in the
