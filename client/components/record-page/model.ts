@@ -137,6 +137,8 @@ export interface RecordPermissions {
   /** Frappe's Amend: a cancelled document not yet amended. */
   readonly amend?: boolean;
   readonly comment: boolean;
+  /** The document is approved, its type allows fields to change after approval and the role may update it. */
+  readonly updateAfterApproval?: boolean;
 }
 
 export interface RecordPageBundle {

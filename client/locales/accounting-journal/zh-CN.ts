@@ -21,6 +21,7 @@ export const messages = {
   rowLabel: '第 {{number}} 行',
   addLine: '添加一行',
   partyNone: '不适用',
+  againstShort: '对方科目',
   partyFor: {
     customer: '选择客户',
     supplier: '选择供应商',

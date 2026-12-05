@@ -318,6 +318,7 @@ test('the page bundle: permissions by grant and status, a forbidden neighbour, t
     cancel: false,
     amend: false,
     comment: true,
+    updateAfterApproval: false,
   });
   expect(draft.related).toMatchObject({
     ancestors: [],
@@ -349,6 +350,7 @@ test('the page bundle: permissions by grant and status, a forbidden neighbour, t
     cancel: false,
     amend: false,
     comment: true,
+    updateAfterApproval: false,
   });
   // B below moved A on to in progress; the process is the one `GET …/process` reads.
   expect(page.process).toMatchObject({
@@ -403,6 +405,7 @@ test('the page bundle: permissions by grant and status, a forbidden neighbour, t
     cancel: false,
     amend: false,
     comment: true,
+    updateAfterApproval: false,
   });
   // Without N1, its fields are not on the record.
   expect(hung.record).not.toHaveProperty('amount');

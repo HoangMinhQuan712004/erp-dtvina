@@ -814,7 +814,10 @@ export function JournalFields({
       if (!text) return;
       found.push({
         key: name,
-        label: lineLabel(name),
+        label:
+          name === 'againstAccount'
+            ? t('accountingJournal.againstShort')
+            : lineLabel(name),
         kind: 'info',
         value: text,
       });

@@ -225,7 +225,7 @@ function InfoTab({
           type={kind.type}
           record={record}
           enabled={status === 'approved'}
-          canUpdate={page.bundle.permissions.update}
+          canUpdate={page.bundle.permissions.updateAfterApproval === true}
           label={label}
           lines={{
             items: (draft.lines.items ?? []).map((row) => ({

@@ -49,6 +49,8 @@ export interface RecordPagePermissions {
   readonly amend: boolean;
   /** Whoever may view a record may comment on it. */
   readonly comment: boolean;
+  /** Frappe's `allow_on_submit`: the document is approved, its type allows fields to change after approval and the role may update it. */
+  readonly updateAfterApproval: boolean;
 }
 
 /** A part of the execution still to be done (record-page.md, "Chứng từ liên quan": "Lập B 60%"). */
@@ -240,6 +242,11 @@ export class RecordPageService {
     const permissions: RecordPagePermissions = {
       update:
         (!isDocument || isStatus(status, EDITABLE_STATUSES)) &&
+        (await can('update')),
+      updateAfterApproval:
+        isDocument &&
+        status === 'approved' &&
+        Boolean(type.afterApproval) &&
         (await can('update')),
       // A turned-off catalog record may still be deleted; one in use is refused by the delete itself.
       // A document is deleted as a draft, returned or cancelled (Frappe `delete_doc`); an approved one is cancelled first.

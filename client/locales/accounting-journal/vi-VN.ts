@@ -21,6 +21,7 @@ export const messages = {
   rowLabel: 'Dòng {{number}}',
   addLine: 'Thêm dòng',
   partyNone: 'Không áp dụng',
+  againstShort: 'Đối ứng',
   partyFor: {
     customer: 'Chọn khách hàng',
     supplier: 'Chọn nhà cung cấp',

@@ -90,6 +90,11 @@ describe('planDetails: which way a line shows its details', () => {
     expect(plan.groups[2]?.kind).toBe('afterSubmit');
   });
 
+  it('shows a text named twice once', () => {
+    const plan = planDetails([info('a', 'x'), info('a', 'x'), info('b', 'y')]);
+    expect(plan.sub.map((item) => item.key)).toEqual(['a', 'b']);
+  });
+
   it('counts a job error as a panel and notes a changed cell', () => {
     expect(
       planDetails([{ key: 'e', label: '', kind: 'error', value: 'boom' }])

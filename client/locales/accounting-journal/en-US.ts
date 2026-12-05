@@ -21,6 +21,7 @@ export const messages = {
   rowLabel: 'Line {{number}}',
   addLine: 'Add line',
   partyNone: 'Not applicable',
+  againstShort: 'Against',
   partyFor: {
     customer: 'Choose a customer',
     supplier: 'Choose a supplier',

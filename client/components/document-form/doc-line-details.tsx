@@ -96,10 +96,16 @@ const filled = (value: ReactNode): boolean =>
 export function planDetails(
   details: readonly DocDetail[] | null | undefined,
 ): DocDetailsPlan {
-  const all = (details ?? []).filter(
-    (item) =>
-      (item.kind !== 'info' && item.kind !== 'error') || filled(item.value),
-  );
+  const seen = new Set<string>();
+  const all = (details ?? []).filter((item) => {
+    if (item.kind === 'info' || item.kind === 'error') {
+      // A text said twice (a column both the type's read list and the after-approval cells name) shows once.
+      const id = `${item.kind}:${item.key}`;
+      if (!filled(item.value) || seen.has(id)) return false;
+      seen.add(id);
+    }
+    return true;
+  });
   const inputs = all.filter(
     (item) => item.kind === 'edit' || item.kind === 'afterSubmit',
   );
