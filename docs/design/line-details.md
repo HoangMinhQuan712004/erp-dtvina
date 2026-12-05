@@ -1,6 +1,6 @@
 # Chi tiết của một dòng trong bảng (2026-12-05)
 
-Tài liệu thiết kế, chưa đụng code. Việc bàn: cách xem và sửa phần chi tiết của một dòng bảng ("Các dòng bút toán", "Dòng hàng", "Phân bổ vào chứng từ"…). Ảnh chụp ở `storage/ui-workflow/line-details/` (staging, image `65877ed5`; ảnh tham khảo ở `refs/`; bản phác ở `mockups/`). Bản phác HTML: `docs/design/mockups/line-details.html` (`?v=desk`, `?v=desk-edit`, `?v=phone`).
+**Chủ dự án duyệt phương án B ngày 2026-12-05** ("phương án bạn đưa ra rất hay") và cho thay toàn bộ; luật dùng chung ở [`.agents/rules/line-details.md`](../../.agents/rules/line-details.md). Tài liệu thiết kế, chưa đụng code. Việc bàn: cách xem và sửa phần chi tiết của một dòng bảng ("Các dòng bút toán", "Dòng hàng", "Phân bổ vào chứng từ"…). Ảnh chụp ở `storage/ui-workflow/line-details/` (staging, image `65877ed5`; ảnh tham khảo ở `refs/`; bản phác ở `mockups/`). Bản phác HTML: `docs/design/mockups/line-details.html` (`?v=desk`, `?v=desk-edit`, `?v=phone`).
 
 ## Kết quả ngắn
 

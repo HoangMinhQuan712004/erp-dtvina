@@ -718,6 +718,8 @@ nhưng thay bằng lưới (số hiệu căn dòng đầu). Ba khung số và da
 
 ## Làm lại 2 (2026-11-28): màn chứng từ
 
+> **Thay ngày 2026-12-05:** phần "sửa một dòng bằng dải mở rộng tại chỗ" ở mục này (và các chỗ nhắc "mở rộng tại chỗ", "dải `--muted`" của dòng bên dưới) đã được thay bằng dòng phụ, khung chi tiết cạnh bảng và tấm kéo. Xem [`docs/design/line-details.md`](line-details.md) và [`.agents/rules/line-details.md`](../../.agents/rules/line-details.md).
+
 Chủ dự án xem các màn chứng từ kế toán và nói "khá nhiều ui/ux của kế toán tôi thấy chưa được lắm, kiểu bị tệ lắm ý", rồi bổ
 sung: "nhiều cái nhỏ nhỏ cũng khó chịu như nút bấm, popup, rồi có khi bị trùng lặp thông tin, rồi cái lọc nó cứ kiểu gì ấy".
 Lần làm lại này theo đúng cách của trang Cài đặt kế toán: làm lại từ đầu, không chắp vá; không chờ duyệt thiết kế; bố cục,
