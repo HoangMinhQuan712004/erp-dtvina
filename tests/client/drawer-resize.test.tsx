@@ -25,7 +25,8 @@ import packageMetadata from '../../package.json' with { type: 'json' };
 import enUS from '../../client/locales/en-US.js';
 
 const LOAD = { timeout: 10_000 };
-const DEFAULT = 576;
+let DEFAULT = 576;
+const MIN = 480; // DRAWER_MIN_WIDTH: 30rem for every drawer (owner, 2026-12-06)
 let stored: unknown = null;
 const api = vi.fn((call: ApiCall) => {
   if (call.path.startsWith('me/tableSettings/')) {
@@ -46,6 +47,7 @@ function setViewport(width: number) {
 const realRect = HTMLElement.prototype.getBoundingClientRect;
 beforeEach(() => {
   stored = null;
+  DEFAULT = 576;
   api.mockClear();
   clearDrawerSettingsCache();
   setViewport(1440);
@@ -174,12 +176,12 @@ function drag(from: number, to: number) {
 }
 
 describe('a resizable drawer', () => {
-  it('drags its left edge between its default width and the window less 240px, saving once on release', async () => {
+  it('drags its left edge between 30rem and the window less 240px, saving once on release', async () => {
     const { panel } = await openDrawer();
     const edge = handle();
     expect(edge).toHaveAttribute('aria-orientation', 'vertical');
     expect(edge).toHaveAttribute('tabindex', '0');
-    expect(edge).toHaveAttribute('aria-valuemin', String(DEFAULT));
+    expect(edge).toHaveAttribute('aria-valuemin', String(MIN));
     expect(edge).toHaveAttribute('aria-valuemax', String(1440 - 240));
     expect(edge).toHaveAttribute('aria-valuenow', String(DEFAULT));
     expect(panel.style.maxWidth).toBe('');
@@ -200,13 +202,13 @@ describe('a resizable drawer', () => {
       json: { drawer: { width: 776 } },
     });
 
-    // Never wider than the window less 240px, never narrower than the default.
+    // Never wider than the window less 240px, never narrower than 30rem.
     drag(664, 0);
     expect(panel.style.maxWidth).toBe('1200px');
     fireEvent.pointerUp(handle(), { clientX: 0, pointerId: 1 });
     drag(300, 1400);
-    expect(panel.style.maxWidth).toBe('');
-    expect(handle()).toHaveAttribute('aria-valuenow', String(DEFAULT));
+    expect(panel.style.maxWidth).toBe(`${MIN}px`);
+    expect(handle()).toHaveAttribute('aria-valuenow', String(MIN));
     fireEvent.pointerUp(handle(), { clientX: 1400, pointerId: 1 });
   });
 
@@ -222,7 +224,9 @@ describe('a resizable drawer', () => {
     fireEvent.keyDown(edge, { key: 'End' });
     expect(panel.style.maxWidth).toBe('1200px');
     fireEvent.keyDown(edge, { key: 'Home' });
-    expect(panel.style.maxWidth).toBe('');
+    expect(panel.style.maxWidth).toBe(`${MIN}px`);
+    fireEvent.keyDown(edge, { key: 'ArrowRight' });
+    expect(panel.style.maxWidth).toBe(`${MIN}px`);
     fireEvent.keyDown(edge, { key: 'End' });
     fireEvent.keyDown(edge, { key: 'Enter' });
     expect(panel.style.maxWidth).toBe('');
@@ -247,6 +251,33 @@ describe('a resizable drawer', () => {
     expect(handle()).toHaveAttribute('aria-valuemax', '760');
     act(() => setViewport(1440));
     expect(panel.style.maxWidth).toBe('900px');
+  });
+
+  it('clamps a stored width outside the limits, and shrinks a drawer whose default is wider than the window allows', async () => {
+    stored = { drawer: { width: 100 } };
+    const { panel } = await openDrawer();
+    await waitFor(() => expect(panel.style.maxWidth).toBe(`${MIN}px`));
+  });
+
+  it('shrinks from a default wider than the window less 240px (the 72rem record drawers at 1300px)', async () => {
+    DEFAULT = 1152;
+    setViewport(1300);
+    const { panel } = await openDrawer();
+    const edge = handle();
+    expect(edge).toHaveAttribute('aria-valuemin', String(MIN));
+    expect(edge).toHaveAttribute('aria-valuemax', '1060');
+    expect(panel.style.maxWidth).toBe('1060px');
+    drag(240, 800);
+    expect(panel.style.maxWidth).toBe('500px');
+    fireEvent.pointerUp(edge, { clientX: 800, pointerId: 1 });
+    await waitFor(() =>
+      expect(writes()[0]).toMatchObject({
+        json: { drawer: { width: 500 } },
+      }),
+    );
+    fireEvent.doubleClick(handle());
+    // The default is no setting, and it opens at the widest the window allows.
+    expect(panel.style.maxWidth).toBe('1060px');
   });
 
   it('has no edge to drag on a phone', async () => {

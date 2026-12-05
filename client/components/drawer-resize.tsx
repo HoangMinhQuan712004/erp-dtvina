@@ -24,7 +24,7 @@ import { cn } from 'cn';
 
 /**
  * A resizable right-hand drawer (docs/design/drawer.md, "Co giãn"; .agents/rules/components.md#route-drawer). The
- * drawer's left edge drags; the narrowest is the drawer's own default width (its `className`, measured), the widest is
+ * drawer's left edge drags; the narrowest is `DRAWER_MIN_WIDTH` (or the drawer's own default when that is narrower), the widest is
  * the viewport minus `DRAWER_GUTTER`, so a strip of the page behind always shows. Below `PHONE_WIDTH` the drawer takes
  * the whole width as before and nothing is resizable. Every drawer can also be expanded with the icon button in its top
  * left corner (owner, 2026-11-22; drawer.md "Co giãn" item 9): it stays a drawer over the dimmed page, full height
@@ -35,6 +35,12 @@ import { cn } from 'cn';
  * so the handle is a separator of the drawer's own (drawer.md, "Tham chiếu").
  */
 export const DRAWER_GUTTER = 240;
+/**
+ * The narrowest any drawer goes: 30rem, the same for every drawer (owner, 2026-12-06, replacing "the narrowest is the
+ * default width": a record drawer opens at 72rem and could hardly be narrowed). A drawer whose default is narrower
+ * keeps its default as the floor. The content follows the drawer's width through container queries.
+ */
+export const DRAWER_MIN_WIDTH = 480;
 export const DRAWER_KEY_STEP = 32;
 export const PHONE_WIDTH = 640;
 
@@ -93,6 +99,8 @@ export interface DrawerSize {
   readonly expanded: boolean;
   readonly expandable: boolean;
   readonly width: number;
+  /** The width the drawer's classes give it, measured: where it opens the first time and what a double click returns. */
+  readonly defaultWidth: number;
   readonly minWidth: number;
   readonly maxWidth: number;
   readonly dragging: boolean;
@@ -154,7 +162,7 @@ export function useDrawerSize({
     return () => observer.disconnect();
   }, [expanded, viewport]);
 
-  const minWidth = defaultWidth;
+  const minWidth = Math.min(DRAWER_MIN_WIDTH, defaultWidth);
   const maxWidth = Math.max(minWidth, viewport - DRAWER_GUTTER);
   const clamp = useCallback(
     (value: number) =>
@@ -162,7 +170,7 @@ export function useDrawerSize({
     [maxWidth, minWidth],
   );
   const stored = settings?.width;
-  const width = clamp(stored ?? minWidth);
+  const width = clamp(stored ?? defaultWidth);
 
   const setWidth = useCallback(
     (next: number | null) => {
@@ -170,10 +178,10 @@ export function useDrawerSize({
       save({
         ...settings,
         // The default is no setting: a drawer whose default changes in the code follows it.
-        width: value === null || value <= minWidth ? undefined : value,
+        width: value === null || value === defaultWidth ? undefined : value,
       });
     },
-    [clamp, minWidth, save, settings],
+    [clamp, defaultWidth, save, settings],
   );
   const toggleExpanded = useCallback(
     () => save({ ...settings, expanded: !settings?.expanded }),
@@ -187,7 +195,8 @@ export function useDrawerSize({
     // the earlier full size, a framed page under the header, was not what they wanted).
     if (expanded && area)
       style = { left: Math.max(0, area.left), width: 'auto', maxWidth: 'none' };
-    else if (width > minWidth && minWidth > 0) style = { maxWidth: width };
+    else if (defaultWidth > 0 && width !== defaultWidth)
+      style = { maxWidth: width };
   }
   return {
     style,
@@ -195,6 +204,7 @@ export function useDrawerSize({
     expanded,
     expandable: enabled && expandable && !phone,
     width,
+    defaultWidth,
     minWidth,
     maxWidth,
     dragging,
@@ -308,7 +318,8 @@ export function DrawerResizeHandle({
         // The handle is the panel's own child.
         const panel = event.currentTarget.parentElement;
         if (panel)
-          panel.style.maxWidth = next > size.minWidth ? `${next}px` : '';
+          panel.style.maxWidth =
+            next !== size.defaultWidth ? `${next}px` : '';
         event.currentTarget.setAttribute('aria-valuenow', String(next));
       }}
       onPointerUp={(event) => end(event, true)}
