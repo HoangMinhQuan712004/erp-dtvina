@@ -324,7 +324,7 @@ Chủ dự án bắt được hai lần một tính năng đang có bị làm m�
 3. Báo cáo của phiên con có bảng "trước / sau" cho từng mục đụng tới, kèm đường dẫn ảnh.
 4. Người điều phối tự mở ảnh trước và sau ở 1780, 1440, 1024, 768, 390, cả lúc xem lẫn lúc soạn, với tên dài thật, và tích từng mục. Thiếu một mục là trả lại, không duyệt theo lời báo cáo.
 
-**Thứ tự từ 2026-12-06:** ba phiên đang chạy làm xong trước (đợt 1a `DataTable`; rà bảng dòng khi soạn, nay gộp luôn đợt 1b và 1c cùng kéo cột và cấu hình cột; cuộn hai cột độc lập). Sau đó đợt 2 (thành phần khung) chạy một mình. Rồi đợt 3 đến 6, tối đa ba phiên cùng lúc, chia theo thư mục không chung tệp. Cuối cùng đợt 7, thêm test canh cho danh mục giữ nguyên: nút cấu hình cột và tay nắm kéo cột có mặt ở mọi bảng, cột cuối không bị cắt.
+**Thứ tự từ 2026-12-06:** ba phiên đang chạy làm xong trước (đợt 1a `DataTable`; rà bảng dòng khi soạn, nay gộp luôn đợt 1b và 1c cùng kéo cột và cấu hình cột; cuộn hai cột độc lập). Sau đó đợt 2 (thành phần khung) chạy một mình. **Rồi đợt soát toàn bộ, trước đợt 3 (thêm 2026-12-06):** mở mọi màn hiện có, khoảng 60 màn, ở 1780, 1440, 1024, 768, 390, cả xem lẫn soạn, với tên dài thật. Chấm từng màn theo luật 1–26 và danh mục giữ nguyên. Kết quả là danh sách lỗi theo từng màn, lưu tại `docs/design/record-layout-audit.md`. Mỗi đợt 3 đến 6 phải xoá sạch danh sách của nhóm mình mới được duyệt. Mục đích là tự tìm lỗi trước chủ dự án, không chờ chủ dự án bắt. Rồi đợt 3 đến 6, tối đa ba phiên cùng lúc, chia theo thư mục không chung tệp. Cuối cùng đợt 7, thêm test canh cho danh mục giữ nguyên: nút cấu hình cột và tay nắm kéo cột có mặt ở mọi bảng, cột cuối không bị cắt.
 
 ## 11. Chưa kiểm hay giả định
 
