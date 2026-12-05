@@ -4,6 +4,8 @@ import type { DocMessages } from './en-US.js';
 
 export const messages: DocMessages = {
   required: 'Bắt buộc',
+  scrollMain: 'Nội dung chứng từ',
+  scrollSide: 'Tổng tiền và chi tiết dòng',
   shortcuts: {
     title: 'Phím tắt',
     tab: 'Tab sang ô kế, Shift Tab về ô trước',

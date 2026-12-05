@@ -1,0 +1,127 @@
+// "Hai cột cuộn riêng" (owner, 2026-12-05): with two columns side by side, the left area and the right column each
+// scroll on their own, the head, the tabs and the bar stay; with one column the page scrolls as one. jsdom has no layout,
+// so what is held here is the structure (two named scroll areas, the left before the right, the narrow order) and
+// the one behaviour made of script: the right column scrolls to the line panel's head when the panel arrives.
+import { renderWithApp } from '@nocobase/app-testing/client';
+import '@testing-library/jest-dom/vitest';
+import { act, screen } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import type { ReactElement } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { DocumentFrame } from '../../client/components/document-form/index.js';
+import enUS from '../../client/locales/en-US.js';
+
+const namespace = '@nocobase/two-column-scroll-test';
+const namespaces = {
+  [namespace]: { 'en-US': async () => ({ default: enUS }) },
+};
+const render = (ui: ReactElement) =>
+  renderWithApp(ui, { namespace, namespaces });
+const source = (file: string): string =>
+  readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
+
+afterEach(() => vi.restoreAllMocks());
+
+describe('the document frame has two scroll areas from 64rem', () => {
+  it('names both and keeps the left column whole before the right one', async () => {
+    render(
+      <DocumentFrame
+        top={<input aria-label='first' />}
+        lines={<input aria-label='second' />}
+        after={<input aria-label='fold' />}
+        totals={<input aria-label='total' />}
+        bar={<div>bar</div>}
+      />,
+    );
+    const main = await screen.findByRole('region', {
+      name: 'Document details',
+    });
+    const side = screen.getByRole('region', {
+      name: 'Totals and line details',
+    });
+    // Tab order: every field of the left column, then the right column.
+    expect(
+      main.compareDocumentPosition(side) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(main).toContainElement(screen.getByLabelText('fold'));
+    expect(side).toContainElement(screen.getByLabelText('total'));
+    // Both scroll on their own from 64rem of pane and keep their wheel to themselves.
+    for (const area of [main, side]) {
+      expect(area.className).toContain('@min-[64rem]/doc:overflow-y-auto');
+      expect(area.className).toContain('@min-[64rem]/doc:overscroll-contain');
+    }
+    // Under 64rem the left box is not drawn, so the page is one scroll: no overflow outside the 64rem rule.
+    expect(main.className).toMatch(/(^| )contents /);
+    expect(side.className).not.toMatch(/(^| )overflow-y-auto/);
+  });
+
+  it('puts the totals between the lines and the folds when narrow, and sticks nothing', async () => {
+    render(<DocumentFrame lines='l' after='a' totals='t' />);
+    const side = await screen.findByRole('region', {
+      name: 'Totals and line details',
+    });
+    expect(side.className).toContain('order-1');
+    expect(
+      document.querySelector('.order-2')?.textContent,
+      'the folds come last when narrow',
+    ).toBe('a');
+    expect(
+      source('client/components/document-form/document-form.tsx'),
+    ).not.toMatch(/@min-\[64rem\]\/doc:sticky/);
+  });
+});
+
+describe('the right column shows the line panel when it arrives', () => {
+  it('scrolls the column to the panel head when the head is out of view, and not when it is in view', async () => {
+    const scrollTo = vi.fn();
+    vi.stubGlobal('requestAnimationFrame', (cb: () => void) => {
+      cb();
+      return 1;
+    });
+    render(<DocumentFrame totals='t' />);
+    const side = await screen.findByRole('region', {
+      name: 'Totals and line details',
+    });
+    side.scrollTo = scrollTo as unknown as typeof side.scrollTo;
+    const slot = side.querySelector<HTMLElement>(
+      '[data-slot=doc-detail-slot]',
+    )!;
+    side.getBoundingClientRect = () =>
+      ({ top: 100, bottom: 600, height: 500 }) as DOMRect;
+    const arrive = async (top: number) => {
+      const panel = document.createElement('div');
+      panel.getBoundingClientRect = () => ({ top }) as DOMRect;
+      await act(async () => {
+        slot.append(panel);
+        await Promise.resolve();
+      });
+      slot.replaceChildren();
+      await act(async () => {
+        await Promise.resolve();
+      });
+    };
+    await arrive(300); // in view
+    expect(scrollTo).not.toHaveBeenCalled();
+    await arrive(900); // under the column's foot
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    expect(scrollTo.mock.calls[0]![0].top).toBe(900 - 100 - 12);
+    vi.unstubAllGlobals();
+  });
+});
+
+describe('the record page bounds its body only with two columns', () => {
+  const page = source('client/components/record-page/record-page.tsx');
+  it('gives the side column page and the 64rem document frame a body as tall as the room', () => {
+    expect(page).toContain("data-slot='record-body'");
+    expect(page).toContain(
+      '@min-[64rem]/record:h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px))]',
+    );
+    expect(page).toMatch(
+      /wide &&\s+'h-full min-h-0 overflow-y-auto overscroll-contain/,
+    );
+  });
+  it('leaves a short landscape screen as one scroll', () => {
+    expect(page).toContain('[@media(max-height:35rem)]:h-auto');
+  });
+});

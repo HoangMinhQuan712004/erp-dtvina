@@ -20,6 +20,7 @@ Widths are the pane's (container queries), as everywhere in `DocumentFrame`, so 
 
 ## The detail panel
 
+- **The right column scrolls on its own (2026-12-05).** From 64rem of pane the frame's right column (totals and the line panel) is its own scroll area beside the left one; opening a line scrolls it to the panel's head if the head is out of view, moving to another line keeps its scroll. See components.md, "The accounting document frame".
 - One panel for the one selected line, drawn once (not one per row), in the right column the frame already has, under the totals block. The table keeps its columns and its column lines; nothing is inserted between rows, so the neighbouring lines stay in view.
 - The selected line is framed on all four sides in the primary colour with an `--accent` fill (never a one-side border) and `aria-selected`. A click on another line moves the panel to it without closing.
 - Head: "Dòng 1 của 2", the line's name, ↑ ↓ (phone: ‹ ›) to move line, ✕ to close.

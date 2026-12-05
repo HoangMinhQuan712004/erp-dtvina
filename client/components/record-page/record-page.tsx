@@ -1417,18 +1417,31 @@ function LoadedRecordPage({
               />
             </div>
           </div>
+          {/* Two columns side by side (the side column, or a document frame's own right column from 64rem): this body is as tall
+              as the room under the sticky head, and each column scrolls on its own, so the head, the tabs and the frame's bar
+              stay (docs "Hai cột cuộn riêng", components.md). A landscape phone (under 35rem tall) and one column stay one
+              scroll, as before. */}
           <div
+            data-slot='record-body'
             className={cn(
               'grid',
               // 288px while the page is 48-60rem wide, 320px from 60rem (record-side.md).
               wide &&
-                'grid-cols-[minmax(0,1fr)_18rem] @min-[60rem]/record:grid-cols-[minmax(0,1fr)_20rem]',
+                'grid-cols-[minmax(0,1fr)_18rem] grid-rows-[minmax(0,1fr)] @min-[60rem]/record:grid-cols-[minmax(0,1fr)_20rem] h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px))] [@media(max-height:35rem)]:h-auto',
+              documentFrame &&
+                '@min-[64rem]/record:grid-rows-[minmax(0,1fr)] @min-[64rem]/record:h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px))] [@media(max-height:35rem)]:@min-[64rem]/record:h-auto',
             )}
           >
             <div
+              data-slot='record-main'
               className={cn(
                 'grid min-w-0 content-start',
                 documentFrame ? 'gap-4' : 'gap-6 p-4 @xl/record:p-6',
+                wide &&
+                  'h-full min-h-0 overflow-y-auto overscroll-contain [@media(max-height:35rem)]:h-auto',
+                // A document frame's body is a column of the strips and the tab: the frame's tab takes what they leave.
+                documentFrame &&
+                  '@min-[64rem]/record:flex @min-[64rem]/record:h-full @min-[64rem]/record:min-h-0 @min-[64rem]/record:flex-col @min-[64rem]/record:overflow-y-auto @min-[64rem]/record:overscroll-contain [@media(max-height:35rem)]:@min-[64rem]/record:h-auto',
               )}
             >
               {data.type.queuesInBackground ? (
@@ -1479,6 +1492,9 @@ function LoadedRecordPage({
                   keepMounted
                   className={cn(
                     'min-w-0',
+                    // The tab that holds the document frame fills the body under the strips (the frame bounds its columns by it).
+                    documentFrame &&
+                      '@min-[64rem]/record:[&:has([data-slot=document-frame])]:min-h-0 @min-[64rem]/record:[&:has([data-slot=document-frame])]:flex-1 [@media(max-height:35rem)]:@min-[64rem]/record:[&:has([data-slot=document-frame])]:flex-none',
                     // The frame pads its own tabs; the log is the page's, so it takes the page's padding.
                     documentFrame &&
                       tab.value === LOG_TAB &&

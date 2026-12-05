@@ -2,6 +2,8 @@
 
 export const messages = {
   required: 'Required',
+  scrollMain: 'Document details',
+  scrollSide: 'Totals and line details',
   shortcuts: {
     title: 'Shortcuts',
     tab: 'Tab next cell, Shift Tab previous cell',
