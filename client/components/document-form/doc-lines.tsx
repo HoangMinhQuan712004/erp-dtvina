@@ -179,6 +179,11 @@ export interface DocLinesProps<Row extends DocLineRow> {
   readonly layout?: 'table' | 'card';
   /** What a row is called in the buttons' names ("Mặt hàng 2"). */
   readonly rowLabel?: (row: Row, index: number) => string;
+  /**
+   * The line's own name, the head of its detail panel: the item's name, "1121 Tiền gửi ngân hàng Vietcombank", a document's
+   * number. An empty answer falls back to `rowLabel`.
+   */
+  readonly rowTitle?: (row: Row, index: number) => string;
   readonly className?: string;
   /**
    * Opts in to drawing only the rows that changed. Everything besides the row itself, its index, its error text and the
@@ -251,6 +256,7 @@ export function DocLines<Row extends DocLineRow>({
   onOpenRowChange,
   layout,
   rowLabel,
+  rowTitle,
   className,
   cellDeps,
   rowDep,
@@ -576,7 +582,7 @@ export function DocLines<Row extends DocLineRow>({
           total: rows.length,
         })}
         regionLabel={`${t('doc.details.region')} ${openIndex + 1}`}
-        title={rowName(openRow, openIndex)}
+        title={rowTitle?.(openRow, openIndex) || rowName(openRow, openIndex)}
         hasPrev={at > 0}
         hasNext={at >= 0 && at < panelList.length - 1}
         onMove={(step) => moveTo(openIndex, step)}
@@ -635,6 +641,9 @@ export function DocLines<Row extends DocLineRow>({
     );
     const plan = planOf(row, index);
     const selected = open === row.id && plan.panel;
+    const hasAmount = Boolean(
+      amount && amountContent !== null && amountContent !== false,
+    );
     return (
       <div
         data-doc-row={row.id}
@@ -662,6 +671,8 @@ export function DocLines<Row extends DocLineRow>({
               {name ? renderCell(row, name, index, 'card') : null}
               {nameExtras(row, plan)}
             </div>
+            {/* The way into the panel sits in the first row, beside the number: a bar of its own would be an empty row. */}
+            {expander(row, index, plan)}
           </div>
           {others.length ? (
             <div className='flex flex-wrap gap-x-2 gap-y-2'>
@@ -692,25 +703,26 @@ export function DocLines<Row extends DocLineRow>({
               })}
             </div>
           ) : null}
-          <div className='flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t pt-2'>
-            {amount && amountContent !== null && amountContent !== false ? (
-              <div
-                data-doc-cell
-                className='flex min-w-[11.5rem] flex-1 items-baseline justify-between gap-3'
-              >
-                <span className='text-xs text-muted-foreground'>
-                  {amount.header}
-                </span>
-                <span className='text-sm font-semibold whitespace-nowrap tabular-nums'>
-                  {amountContent}
-                </span>
+          {hasAmount || (editing && onRemove) ? (
+            <div className='flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t pt-2'>
+              {amount && hasAmount ? (
+                <div
+                  data-doc-cell
+                  className='flex min-w-[11.5rem] flex-1 items-baseline justify-between gap-3'
+                >
+                  <span className='text-xs text-muted-foreground'>
+                    {amount.header}
+                  </span>
+                  <span className='text-sm font-semibold whitespace-nowrap tabular-nums'>
+                    {amountContent}
+                  </span>
+                </div>
+              ) : null}
+              <div className='ml-auto flex items-center gap-0.5'>
+                {remover(row, index)}
               </div>
-            ) : null}
-            <div className='ml-auto flex items-center gap-0.5'>
-              {expander(row, index, plan)}
-              {remover(row, index)}
             </div>
-          </div>
+          ) : null}
         </div>
         {errorLine(row)}
       </div>

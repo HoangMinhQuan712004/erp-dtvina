@@ -406,6 +406,10 @@ export function InvoiceView({
         rowLabel={(_row, index) =>
           t('accountingInvoice.doc.items.row', { row: index + 1 })
         }
+        rowTitle={(row) =>
+          cellText('items', row, 'itemName') ||
+          cellText('items', row, 'itemCode')
+        }
         renderCell={(row, column) => {
           if (column.key === 'item')
             return (
@@ -549,6 +553,9 @@ export function InvoiceView({
           mode='view'
           rows={taxRows.map((row) => ({ ...row, id: row.key }))}
           columns={taxColumns}
+          rowTitle={(row) =>
+            row.values.description || cellText('taxes', row, 'accountHead')
+          }
           renderCell={(row, column) =>
             column.key === 'description'
               ? row.values.description || cellText('taxes', row, 'accountHead')

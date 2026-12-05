@@ -1362,6 +1362,9 @@ export function JournalFields({
             accountName(row) ||
             t('accountingJournal.rowLabel', { number: index + 1 })
           }
+          rowTitle={(row) =>
+            [accountNumber(row), accountName(row)].filter(Boolean).join(' ')
+          }
         />
       </div>
     </DocSection>

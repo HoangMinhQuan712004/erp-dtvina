@@ -17,6 +17,7 @@ import { formatAmount, type LineDraft } from '../../catalogs/form-model.js';
 import { fieldId } from '../../catalogs/noun.js';
 import { DocControl } from './doc-control.js';
 import { DEDUCTION_RULES, TAX_RULES } from './kinds.js';
+import { linkTitle } from '../line-title.js';
 import { readValue } from './read-value.js';
 import { useDimensions } from '../dimensions/use-dimensions.js';
 
@@ -239,6 +240,9 @@ export function DeductionsTable(props: TableProps): ReactElement {
       rowLabel={(_row, index) =>
         t('accountingPayment.deductionRow', { index: index + 1 })
       }
+      rowTitle={(row) =>
+        linkTitle(fieldOf('account'), row.values.account, props.refs)
+      }
       renderCell={(row, column, index) =>
         cell(row, index, column.key, { money: column.key === 'amount' })
       }
@@ -444,6 +448,9 @@ export function TaxesTable(props: TableProps): ReactElement {
       onOpenRowChange={onOpenRowChange}
       rowLabel={(_row, index) =>
         t('accountingPayment.taxRow', { index: index + 1 })
+      }
+      rowTitle={(row) =>
+        linkTitle(fieldOf('accountHead'), row.values.accountHead, props.refs)
       }
       renderCell={(row, column, index) =>
         cell(row, index, column.key, {

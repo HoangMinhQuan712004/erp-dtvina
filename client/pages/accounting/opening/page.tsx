@@ -1000,6 +1000,10 @@ export function OpeningInvoicesPage(): ReactElement {
           rowLabel={(_row, index) =>
             t('accountingOpening.rowLabel', { number: index + 1 })
           }
+          // The picked party's name is not held here (the picker reads it); a new party's name or the invoice number names the line.
+          rowTitle={(row) =>
+            row.values.partyName || row.values.invoiceNumber || ''
+          }
         />
       </div>
       {frozenDay ? (

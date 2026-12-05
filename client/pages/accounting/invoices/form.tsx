@@ -56,6 +56,7 @@ import {
   type InvoiceKind,
 } from './kinds.js';
 import { invoiceTotals, shownValue } from './totals.js';
+import { linkTitle } from '../line-title.js';
 
 /**
  * The invoice's form on the shared document frame (docs/design/accounting-ui.md "Làm lại 2", "Hoá đơn bán", "Hoá đơn mua"): the
@@ -803,6 +804,7 @@ export function InvoiceForm({
         rowLabel={(_row, index) =>
           t('accountingInvoice.doc.items.row', { row: index + 1 })
         }
+        rowTitle={(row) => row.values.itemName || row.values.itemCode || ''}
         rowErrors={rowErrors}
         onAdd={() => addItem()}
         onDuplicate={(row) => addItem(row)}
@@ -1069,6 +1071,14 @@ export function InvoiceForm({
           }
           rowLabel={(_row, index) =>
             t('accountingInvoice.doc.rowOf.taxes', { row: index + 1 })
+          }
+          rowTitle={(row) =>
+            row.values.description ||
+            linkTitle(
+              kit.lineField('taxes', 'accountHead'),
+              row.values.accountHead,
+              refs,
+            )
           }
           renderCell={(row, column, index) => {
             if (column.key === 'netAmount' || column.key === 'taxAmount') {
