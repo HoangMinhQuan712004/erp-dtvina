@@ -90,8 +90,13 @@ describe('arranging the columns', () => {
       ...view.resolved,
       widths: { rate: 180 },
       hidden: new Set(['amount']),
+      pinned: new Set(['item']),
     });
-    expect(next).toEqual({ widths: { rate: 180 }, hidden: ['amount'] });
+    expect(next).toEqual({
+      widths: { rate: 180 },
+      hidden: ['amount'],
+      pinned: ['item'],
+    });
   });
 
   it('makes a valid table id from the column keys, or takes the one given', () => {
@@ -128,13 +133,13 @@ describe('a line table with arrangeable columns', () => {
     await draw();
     fireEvent.click(document.querySelector('[data-doc-columns]')!);
     const boxes = await screen.findAllByRole('checkbox');
-    // One per column; the item and the required quantity are disabled, the rest can be unchecked.
-    expect(boxes).toHaveLength(COLUMNS.length);
+    // Two per column (show, pin); the item and the required quantity cannot be unchecked, the rest can.
+    expect(boxes).toHaveLength(COLUMNS.length * 2);
     expect(
       boxes.filter((box) => box.hasAttribute('data-disabled')),
     ).toHaveLength(2);
-    // A line table has no pinned columns.
-    expect(screen.queryByText('Pin')).toBeNull();
+    // The box is the list's: every column can be pinned.
+    expect(screen.getAllByText('Pin')).toHaveLength(COLUMNS.length);
   });
 
   it('resizes by the arrow keys on a focused edge', async () => {

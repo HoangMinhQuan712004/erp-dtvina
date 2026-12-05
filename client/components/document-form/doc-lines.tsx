@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type CSSProperties,
   type KeyboardEvent,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
@@ -321,6 +322,42 @@ export function DocLines<Row extends DocLineRow>({
   >({});
   const columns = cards ? allColumns : arranged.shown;
   const hiddenColumns = cards ? NO_COLUMNS : arranged.hidden;
+  // Pinned columns stay while the others scroll under them: each sticks at the sum of the pinned widths before it, measured
+  // (a column without a set width takes what the browser gives it). The row number column goes with them.
+  const pinnedKey = cards
+    ? ''
+    : columns
+        .filter((column) => arranged.resolved.pinned.has(column.key))
+        .map((column) => column.key)
+        .join('\u0000');
+  const hasPinned = pinnedKey !== '';
+  const [pinLeft, setPinLeft] = useState<Readonly<Record<string, number>>>({});
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!hasPinned || !root) {
+      setPinLeft((held) => (Object.keys(held).length ? {} : held));
+      return;
+    }
+    const measure = () => {
+      const heads = root.querySelectorAll<HTMLElement>('[role=columnheader]');
+      const pinned = new Set(pinnedKey.split('\u0000'));
+      let at = heads[0]?.offsetWidth ?? 0;
+      const next: Record<string, number> = {};
+      columns.forEach((column, index) => {
+        if (!pinned.has(column.key)) return;
+        next[column.key] = at;
+        at += heads[index + 1]?.offsetWidth ?? 0;
+      });
+      setPinLeft((held) =>
+        JSON.stringify(held) === JSON.stringify(next) ? held : next,
+      );
+    };
+    measure();
+    const watcher = new ResizeObserver(measure);
+    watcher.observe(root);
+    return () => watcher.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps, @eslint-react/exhaustive-deps -- the columns are read by their keys (pinnedKey) and their widths by the observer
+  }, [pinnedKey, columns, dragWidths, arranged.widths]);
   const widthOf = (column: DocLineColumn): string | undefined => {
     const px = dragWidths[column.key] ?? arranged.widths[column.key];
     return px === undefined ? undefined : `${px}px`;
@@ -442,10 +479,13 @@ export function DocLines<Row extends DocLineRow>({
   // The last column holds the bin only; the way into a line's panel is the small arrow BEFORE the name (owner 2026-12-05).
   const actionButtons = editing && onRemove ? 1 : 0;
   const actionsColumn = actionButtons > 0;
+  // The settings button owns a last column of its own in every table, so it can stay at the table's right edge while the
+  // columns scroll sideways (owner 2026-12-06: "dính cái cấu hình cột vào cuối bảng").
+  const trailing = 1;
   const template = [
     '2.25rem',
     ...dataColumns.map(trackWithWidth),
-    ...(actionsColumn ? [actionsTrack(actionButtons)] : []),
+    actionsTrack(Math.max(actionButtons, 1)),
   ].join(' ');
 
   /** How one row's details show. */
@@ -753,8 +793,6 @@ export function DocLines<Row extends DocLineRow>({
     <ColumnSettingsDialog
       open={columnsOpen}
       onOpenChange={setColumnsOpen}
-      pinnable={false}
-      description={t('doc.lines.columns.description')}
       resolved={{
         ...arranged.resolved,
         widths: arranged.widths,
@@ -956,26 +994,19 @@ export function DocLines<Row extends DocLineRow>({
       style={{ gridTemplateColumns: template }}
     >
       <div role='row' className='contents'>
-        <HeaderCell>{t('doc.lines.index')}</HeaderCell>
+        <HeaderCell pin={hasPinned ? 0 : undefined}>
+          {t('doc.lines.index')}
+        </HeaderCell>
         {columns.map((column) => (
           <HeaderCell
             key={column.key}
             colKey={column.key}
-            className={cn(
-              ALIGN[column.role],
-              !actionsColumn &&
-                column.key === columns[columns.length - 1]?.key &&
-                'pr-9',
-            )}
+            className={ALIGN[column.role]}
             title={column.hint}
             column
+            pin={pinLeft[column.key]}
           >
             {column.header}
-            {!actionsColumn && column.key === columns[columns.length - 1]?.key ? (
-              <span className='absolute top-1/2 right-0.5 z-20 -translate-y-1/2'>
-                {columnsButton}
-              </span>
-            ) : null}
             <ColumnResizer
               label={`${t('doc.lines.columns.resize')} ${column.header}`}
               measure={(node) => node.offsetWidth}
@@ -996,11 +1027,9 @@ export function DocLines<Row extends DocLineRow>({
             />
           </HeaderCell>
         ))}
-        {actionsColumn ? (
-          <HeaderCell column className='justify-center px-0'>
-            {columnsButton}
-          </HeaderCell>
-        ) : null}
+        <HeaderCell column className='justify-center px-0' pin='right'>
+          {columnsButton}
+        </HeaderCell>
       </div>
       {rows.map((row, index) => (
         <RowSlot
@@ -1013,7 +1042,7 @@ export function DocLines<Row extends DocLineRow>({
               selected
                 ? at === 0
                   ? 'first'
-                  : at === columns.length + (actionsColumn ? 1 : 0)
+                  : at === columns.length + trailing
                     ? 'last'
                     : 'mid'
                 : undefined;
@@ -1031,6 +1060,7 @@ export function DocLines<Row extends DocLineRow>({
                     className='justify-center text-muted-foreground tabular-nums'
                     error={!!rowErrors?.[row.id]}
                     edge={edge(0)}
+                    pin={hasPinned ? 0 : undefined}
                   >
                     {plan.panel ? (
                       <button
@@ -1063,6 +1093,7 @@ export function DocLines<Row extends DocLineRow>({
                       )}
                       error={!!rowErrors?.[row.id]}
                       edge={edge(at + 1)}
+                      pin={pinLeft[column.key]}
                       column
                     >
                       {column.role === 'name' ? (
@@ -1080,16 +1111,15 @@ export function DocLines<Row extends DocLineRow>({
                       )}
                     </Cell>
                   ))}
-                  {actionsColumn ? (
-                    <Cell
-                      className='justify-end gap-0.5 px-1'
-                      error={!!rowErrors?.[row.id]}
-                      edge={edge(columns.length + 1)}
-                      column
-                    >
-                      {remover(row, index)}
-                    </Cell>
-                  ) : null}
+                  <Cell
+                    className='justify-end gap-0.5 px-1'
+                    error={!!rowErrors?.[row.id]}
+                    edge={edge(columns.length + 1)}
+                    pin='right'
+                    column
+                  >
+                    {actionsColumn ? remover(row, index) : null}
+                  </Cell>
                 </div>
                 {errorLine(row)}
               </Fragment>
@@ -1110,7 +1140,9 @@ function HeaderCell({
   column,
   colKey,
   title,
+  pin,
 }: {
+  readonly pin?: Pin;
   readonly colKey?: string;
   readonly children?: ReactNode;
   readonly className?: string;
@@ -1122,7 +1154,10 @@ function HeaderCell({
       role='columnheader'
       data-doc-col={colKey}
       title={title}
+      style={pinStyle(pin)}
       className={cn(
+        pin !== undefined && 'sticky z-[6]',
+        pin === 'right' && 'border-l',
         'relative flex min-h-8 pointer-coarse:min-h-11 min-w-0 items-center bg-muted px-3 py-1 text-xs leading-tight whitespace-nowrap font-medium text-muted-foreground first:justify-center first:rounded-tl-xl last:rounded-tr-xl',
         column && 'border-l border-(--column-line)',
         className?.includes('text-right') && 'justify-end',
@@ -1217,14 +1252,25 @@ const EDGE_SHADOW: Record<CellEdge, string> = {
   last: `inset -2px 2px 0 0 ${FRAME}, inset 0 -2px 0 0 ${FRAME}`,
 };
 
+/** A pinned cell: a number is the left offset it sticks at (the widths of the pinned cells before it), 'right' the table's right edge. */
+type Pin = number | 'right';
+const pinStyle = (pin: Pin | undefined): CSSProperties | undefined =>
+  pin === undefined
+    ? undefined
+    : pin === 'right'
+      ? { right: 0 }
+      : { left: pin };
+
 function Cell({
   children,
   className,
   column,
   error,
   edge,
+  pin,
   ...rest
 }: {
+  readonly pin?: Pin;
   readonly children?: ReactNode;
   readonly className?: string;
   readonly column?: boolean;
@@ -1234,10 +1280,14 @@ function Cell({
   return (
     <div
       role='cell'
-      style={edge ? { boxShadow: EDGE_SHADOW[edge] } : undefined}
+      style={{
+        ...pinStyle(pin),
+        ...(edge ? { boxShadow: EDGE_SHADOW[edge] } : null),
+      }}
       {...rest}
       className={cn(
         'flex min-h-11 items-center border-t px-2 py-1',
+        pin !== undefined && 'sticky z-[5] bg-card',
         column && 'border-l border-(--column-line)',
         error && 'bg-destructive/5',
         edge && 'bg-accent',

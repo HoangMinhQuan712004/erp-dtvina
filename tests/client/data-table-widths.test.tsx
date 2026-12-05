@@ -58,6 +58,38 @@ describe('column widths in "Column settings"', () => {
       expect.objectContaining({ widths: { email: 200, status: 120 } }),
     );
   });
+
+  it('never opens with a width error: a column measured under the minimum shows the minimum, and Update is not locked', async () => {
+    const user = userEvent.setup();
+    const onUpdate = vi.fn();
+    await renderWithApp(
+      <ColumnSettingsDialog
+        open
+        onOpenChange={() => {}}
+        resolved={resolveColumns(['name', 'debit'], {})}
+        measured={{ name: 200, debit: 53 }}
+        labelOf={(id) => id}
+        canHide={() => true}
+        onUpdate={onUpdate}
+        onReset={() => {}}
+      />,
+      { namespace, namespaces, locale: 'vi-VN', fetch: noSettings },
+    );
+    const dialog = await screen.findByRole('dialog');
+    const inputs = within(dialog).getAllByRole('textbox', { name: 'Độ rộng' });
+    expect(inputs.map((input) => (input as HTMLInputElement).value)).toEqual([
+      '200',
+      '64',
+    ]);
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+    const update = within(dialog).getByRole('button', { name: 'Cập nhật' });
+    expect(update).toBeEnabled();
+    // Nothing was touched: the width stays unsaved, so the column keeps following its content.
+    await user.click(update);
+    expect(onUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ widths: {} }),
+    );
+  });
 });
 
 describe('column sorting', () => {

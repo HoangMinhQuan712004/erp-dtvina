@@ -1906,8 +1906,6 @@ export function LinesEditor({
           <ColumnSettingsDialog
             open={columnsOpen}
             onOpenChange={setColumnsOpen}
-            pinnable={false}
-            description={t('doc.lines.columns.description')}
             resolved={{ ...arranged.resolved, widths: arranged.widths }}
             measured={measured}
             labelOf={(key) =>

@@ -98,7 +98,7 @@ export function lineSettingsOf(
         ]),
       ),
       hidden: next.hidden,
-      pinned: new Set(),
+      pinned: next.pinned,
     },
   );
 }

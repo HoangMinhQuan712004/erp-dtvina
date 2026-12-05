@@ -1266,6 +1266,12 @@ export function DataTable<TData, TValue = unknown>({
       if (wide) container.dataset.scrollX = 'true';
       else delete container.dataset.scrollX;
       container.classList.toggle('scroll-shown', wide);
+      // The column-settings gear stays at the table's right end while the columns scroll sideways (owner 2026-12-06: "dính cái
+      // cấu hình cột vào cuối bảng"): it is drawn at the table's own end, so it is moved back to the visible edge by this much.
+      container.style.setProperty(
+        '--gear-shift',
+        `${Math.min(0, container.scrollLeft + container.clientWidth - container.scrollWidth)}px`,
+      );
       const back = wide && container.scrollLeft > 1;
       const forward =
         wide &&
@@ -1807,6 +1813,8 @@ export function DataTable<TData, TValue = unknown>({
       size='icon-sm'
       data-slot='data-table-settings'
       aria-label={t('dataTable.columns.title')}
+      className='bg-muted'
+      style={{ transform: 'translateX(var(--gear-shift, 0px))' }}
       onClick={(event) => {
         event.stopPropagation();
         setSettingsOpen(true);

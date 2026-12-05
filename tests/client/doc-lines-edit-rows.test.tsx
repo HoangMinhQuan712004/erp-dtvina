@@ -161,7 +161,7 @@ describe('a unit never loses its name', () => {
   it('has a column as wide as its unit with the cap in the unit box, and a name column of 13rem at least', () => {
     const form = source('client/pages/accounting/invoices/form.tsx');
     expect(form).toContain("width: 'minmax(9rem,max-content)'");
-    expect(form).toContain('w-max max-w-[8.5rem]');
+    expect(form).toContain('w-28 max-w-[8.5rem]');
     expect(form).not.toContain('w-max max-w-[12rem]');
     expect(form).toContain("width: 'minmax(13rem,1fr)'");
     // A fixed 4.25rem box was what cut "[smoke] Cái" to "[sm…".

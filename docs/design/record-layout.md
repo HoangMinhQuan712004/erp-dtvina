@@ -315,6 +315,8 @@ Chủ dự án bắt được hai lần một tính năng đang có bị làm m�
 
 **Bảng dòng khi soạn (`DocLines`, `LinesEditor`):** như trên phần cột (kéo mép cột, cấu hình cột lưu theo người, theo ERPNext `GridView`); cột tên ưu tiên phần rộng còn lại, không cắt; thêm dòng, Tab ở ô cuối thêm dòng, Ctrl Enter, Ctrl D, Alt Delete; ▸ trước tên mở chi tiết dòng; lỗi máy chủ chọn đúng dòng và mở khung; dòng tổng ở chân; ô nhập một chiều cao, không gì vượt đường kẻ cột.
 
+**Hộp cấu hình cột và nút của nó (chủ dự án 2026-12-06, "dính mỗi cái cấu hình cột vào cuối bảng"):** hộp của `DataTable`, `DocLines` và `LinesEditor` là một hộp, có ô "Dính" cho từng cột (cột dính đứng yên khi bảng cuộn ngang, lưu theo người cùng độ rộng) và cùng câu chú thích; bảng dòng không còn câu riêng. Nút `Settings2` ở góc phải tiêu đề **luôn dính mép phải khung bảng** khi bảng cuộn ngang. Hộp không bao giờ mở ra mà đã báo lỗi: độ rộng đo tự động nhỏ hơn mức tối thiểu của hộp (64) hiện ở mức 64 và không bị lưu nếu không sửa. `LinesEditor` không cuộn ngang (cột co lại cho vừa), nên ô "Dính" của nó được lưu nhưng chưa có gì để dính.
+
 **Màn một bản ghi:** nút việc tiếp theo ở đầu trang; In theo mẫu; tab Nhật ký riêng; bình luận và tệp đính kèm nơi đang có; "Cập nhật" cho trường sửa sau duyệt; phím tắt lưu; hỏi trước khi rời khi còn ô chưa lưu; hai cột cuộn độc lập.
 
 **Cổng duyệt, người điều phối làm, không giao lại:**

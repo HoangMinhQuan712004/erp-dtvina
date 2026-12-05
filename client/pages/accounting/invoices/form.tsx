@@ -501,13 +501,13 @@ export function InvoiceForm({
         header: t('accountingInvoice.doc.columns.rate'),
         role: 'rate',
         // Room for a ten-figure price (13.791.000) in its box; the item's name takes what the other columns leave.
-        width: '8rem',
+        width: '7rem',
       },
       {
         key: 'percent',
         header: t('accountingInvoice.doc.columns.percent'),
         role: 'percent',
-        width: '4.25rem',
+        width: '4rem',
       },
       {
         key: 'amount',
@@ -841,28 +841,21 @@ export function InvoiceForm({
             });
           if (column.key === 'qty')
             return (
-              <span
-                className={cn(
-                  'flex w-full min-w-0 items-center gap-1.5',
-                  // The unit button (a line-clamped box with its arrow) measures about 29px narrower in the column's max-content pass
-                  // than it draws (1440: the unit spilled 20px past its cell), so the table's cell asks for that room.
-                  layoutFor(740) === 'table' && 'pr-9',
-                )}
-              >
+              <span className='flex w-full min-w-0 items-center gap-1.5'>
                 {/* A table's number box is a fixed size so the column's width is the unit's; a card's takes what is left. */}
                 <span
                   className={cn(
                     'min-w-0',
-                    layoutFor(740) === 'table' ? 'w-16 shrink-0' : 'flex-1',
+                    layoutFor(740) === 'table' ? 'w-14 shrink-0' : 'flex-1',
                   )}
                 >
                   {kit.cell('items', row, 'qty', index)}
                 </span>
-                {/* The unit box is as wide as its text up to 8.5rem (the column measures it), then wraps on a second line with the tooltip. */}
+                {/* The unit box is 7rem wide (up to 8.5rem), a fixed size because a line-clamped box measures narrower than it draws in the column's max-content pass (the unit wrapped at 1780, spilled 20px at 1440); it shrinks, never spills, when the pane is tight. */}
                 <span
                   className={
                     layoutFor(740) === 'table'
-                      ? 'w-max max-w-[8.5rem] min-w-[3rem] shrink-0'
+                      ? 'w-28 max-w-[8.5rem] min-w-0 shrink'
                       : 'min-w-0 flex-1'
                   }
                 >

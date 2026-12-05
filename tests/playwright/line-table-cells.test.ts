@@ -169,3 +169,45 @@ test("a usual unit stays on one line, and the column-settings button is at the h
   expect(probe.gearRight).not.toBeNull();
   expect(probe.gearRight!).toBeLessThan(probe.gearLeft!);
 });
+
+test('the column settings of a line table have the "Dính" box, and its button stays in view when the table is scrolled sideways', async ({
+  page,
+}) => {
+  await open(page);
+  test.skip(
+    (await page.locator('[data-slot=doc-lines][data-layout=table]').count()) ===
+      0,
+    'A card has no head.',
+  );
+  const table = page.locator('[data-slot=doc-lines][data-layout=table]');
+  await table.evaluate((node) => {
+    node.scrollLeft = node.scrollWidth;
+  });
+  const inside = await page.evaluate(() => {
+    const t = document.querySelector<HTMLElement>('[data-slot=doc-lines]')!;
+    const g = document
+      .querySelector<HTMLElement>('[data-doc-columns]')!
+      .getBoundingClientRect();
+    const b = t.getBoundingClientRect();
+    return g.left >= b.left - 1 && g.right <= b.right + 1;
+  });
+  expect(inside).toBe(true);
+  await table.evaluate((node) => {
+    node.scrollLeft = 0;
+  });
+  // Scrolled back to the start the button still stands inside the frame (sticky at the right edge).
+  const atStart = await page.evaluate(() => {
+    const t = document.querySelector<HTMLElement>('[data-slot=doc-lines]')!;
+    const g = document
+      .querySelector<HTMLElement>('[data-doc-columns]')!
+      .getBoundingClientRect();
+    const b = t.getBoundingClientRect();
+    return g.left >= b.left - 1 && g.right <= b.right + 1;
+  });
+  expect(atStart).toBe(true);
+  await page.locator('[data-doc-columns]').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText(/^(Dính|Pin)$/).first()).toBeVisible();
+  // No width error on opening.
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
+});

@@ -24,7 +24,6 @@ export const messages = {
   lines: {
     hiddenColumns: 'Hidden columns',
     columns: {
-      description: 'Drag to reorder, choose which columns show and their width.',
       open: 'Column settings',
       resize: 'Drag to resize column',
     },

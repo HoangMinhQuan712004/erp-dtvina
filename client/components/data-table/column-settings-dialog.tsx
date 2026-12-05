@@ -179,13 +179,19 @@ export function ColumnSettingsDialog({
   readonly onReset: () => void;
 }): ReactElement {
   const { t } = useTranslation();
+  // A column measured narrower than the box allows (a 53px "Nợ") is shown at the narrowest the box accepts, so the box never
+  // opens with an error the person did not cause; a width left as shown stays unsaved (see `update`).
+  const shownOf = (id: string): number | undefined =>
+    measured[id] === undefined
+      ? undefined
+      : Math.min(MAX_COLUMN_WIDTH, Math.max(MIN_COLUMN_WIDTH, measured[id])) ;
   const initial = (): Draft => ({
     order: resolved.order,
     hidden: resolved.hidden,
     pinned: resolved.pinned,
     widths: Object.fromEntries(
       resolved.order.flatMap((id) => {
-        const width = resolved.widths[id] ?? measured[id];
+        const width = resolved.widths[id] ?? shownOf(id);
         return width === undefined ? [] : [[id, String(Math.round(width))]];
       }),
     ),
@@ -225,7 +231,7 @@ export function ColumnSettingsDialog({
     for (const [id, width] of Object.entries(value.widths)) {
       if (width === '') continue;
       // A width left as measured stays unsaved, so the column keeps following its content.
-      const shown = measured[id];
+      const shown = shownOf(id);
       if (
         resolved.widths[id] === undefined &&
         shown !== undefined &&
