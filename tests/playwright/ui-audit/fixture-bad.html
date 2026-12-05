@@ -1,0 +1,250 @@
+<!doctype html>
+<!-- A static record screen that holds every defect the audit machine knows (scripts/ui-audit/checks). The machine must report each
+     one (scripts/ui-audit/self-check.mjs `bad`); fixture-clean.html is the same screen done right and must report nothing. The
+     markup copies the application's data-slot names, because the checks find the parts by them. -->
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <title>audit fixture, defects</title>
+    <style>
+      :root {
+        --foreground: #0f172a;
+        --muted-foreground: #5b6b82;
+        --background: #ffffff;
+        --muted: #f1f5f9;
+        --border: #e2e8f0;
+        --primary: #1d4ed8;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font:
+          13px/20px Inter,
+          sans-serif;
+        color: var(--foreground);
+        background: var(--background);
+      }
+      [role='dialog'] {
+        width: 1200px;
+        margin: 0 auto;
+      }
+      [data-slot='record-body'] {
+        display: grid;
+        grid-template-columns: 1fr 320px;
+        height: 520px;
+      }
+      [data-slot='record-main'] {
+        overflow-y: auto;
+        height: 520px;
+        padding: 16px;
+      }
+      [data-slot='record-side'] {
+        overflow-y: auto;
+        height: 520px;
+        padding: 16px;
+        border-left: 1px solid var(--border);
+      }
+      [data-slot='record-header'] {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        padding: 8px 16px;
+      }
+      [data-slot='badge'] {
+        font-size: 12px;
+        padding: 2px 8px;
+        border-radius: 9999px;
+        background: var(--muted);
+      }
+      [role='tablist'] {
+        display: flex;
+        gap: 12px;
+        padding: 0 16px;
+        font-size: 14px;
+      }
+      button {
+        font: inherit;
+        height: 32px;
+      }
+      table {
+        border-collapse: collapse;
+      }
+      td,
+      th {
+        border: 1px solid var(--border);
+        padding: 0 10px;
+        text-align: left;
+      }
+    </style>
+  </head>
+  <body>
+    <div role="dialog">
+      <div data-slot="record-page">
+        <div data-slot="record-header">
+          <span
+            data-slot="record-code"
+            style="font-size: 20px; font-weight: 700"
+            >HDM-2026-00003</span
+          >
+          <span data-slot="badge">Trả một phần</span>
+          <span data-slot="badge">Quá hạn</span>
+          <span data-slot="record-unsaved" data-slot-extra>Chưa lưu</span>
+          <button data-slot="record-save">Lưu</button>
+          <button id="gear-text">⚙ Cột</button>
+          <button id="svg-icon">
+            <svg width="16" height="16" viewBox="0 0 16 16">
+              <circle cx="8" cy="8" r="6" /></svg
+            >Tuỳ chọn
+          </button>
+        </div>
+        <div data-slot="tabs-list" role="tablist">
+          <button role="tab" aria-selected="true" id="t1" style="height: 32px">
+            Chi tiết
+          </button>
+          <button role="tab" id="t2" style="height: 32px">Bút toán</button>
+          <button role="tab" id="t3" style="height: 32px">Nhật ký</button>
+        </div>
+        <div data-slot="record-body">
+          <div data-slot="record-main">
+            <div
+              id="cut"
+              style="
+                width: 110px;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+              "
+            >
+              [e2e] Mặt hàng tên rất dài bị cắt
+            </div>
+            <div id="literal">Mặt hàng E2E 1440 1796183439 775 mặt…</div>
+
+            <div data-slot="doc-fold">
+              <button data-slot="collapsible-trigger">Thông tin thêm</button>
+              <div data-slot="collapsible-content" data-state="closed" hidden>
+                <label for="price"
+                  >Bảng giá <span data-slot="doc-required">*</span></label
+                >
+                <input id="price" aria-required="true" />
+              </div>
+            </div>
+
+            <div
+              data-slot="doc-lines"
+              data-layout="table"
+              data-mode="edit"
+              style="width: 900px; margin-top: 12px"
+            >
+              <table style="width: 900px; table-layout: fixed">
+                <tr>
+                  <th data-doc-col="item" style="width: 120px">Mặt hàng</th>
+                  <th data-doc-col="qty" style="width: 80px">Số lượng</th>
+                  <th data-doc-col="rate">Đơn giá</th>
+                </tr>
+                <tr data-doc-row="1">
+                  <td style="width: 120px; height: 90px; overflow: visible">
+                    <input value="a" style="height: 32px; width: 80px" /><span
+                      data-slot="doc-subline"
+                      >Nhóm mặt hàng: [smoke] Nhóm</span
+                    >
+                  </td>
+                  <td style="width: 80px; overflow: visible">
+                    <button style="width: 140px; height: 32px">
+                      đơn vị rất rộng
+                    </button>
+                  </td>
+                  <td>
+                    <select style="height: 44px">
+                      <option>x</option></select
+                    ><input style="height: 32px" />
+                  </td>
+                </tr>
+                <tr data-doc-row="2" style="height: 40px">
+                  <td>x</td>
+                  <td>1</td>
+                  <td>2</td>
+                </tr>
+              </table>
+            </div>
+
+            <div data-slot="data-table" style="margin-top: 12px; width: 500px">
+              <div style="overflow-x: scroll; width: 500px">
+                <table style="width: 300px">
+                  <thead>
+                    <tr>
+                      <th>Mã</th>
+                      <th>Tên</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr style="height: 70px">
+                      <td>1</td>
+                      <td>x</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div data-slot="record-attachments">
+              <h3 style="font-size: 14px; margin: 8px 0">Tệp đính kèm</h3>
+            </div>
+            <div data-slot="record-comments">
+              <h3 style="font-size: 14px; margin: 8px 0">Bình luận</h3>
+            </div>
+            <div data-slot="record-assignments">Được giao</div>
+
+            <p id="twice-a">Tổng 1.234.567 đ</p>
+            <p id="twice-b">Còn nợ 1.234.567 đ</p>
+            <p id="size" style="font-size: 17px">Chữ cỡ 17</p>
+            <p id="colour" style="color: #123456">Chữ màu ngoài token</p>
+            <p id="para" style="text-align: right; width: 200px">
+              Một đoạn dài căn phải, chữ rơi xuống nhiều dòng trong cột hẹp này.
+            </p>
+            <button id="tiny" style="width: 20px; height: 20px">+</button>
+            <div
+              role="switch"
+              aria-checked="false"
+              style="width: 30px; height: 16px; background: var(--muted)"
+            ></div>
+          </div>
+          <div data-slot="record-side">
+            <div
+              data-slot="card"
+              style="
+                border: 1px solid var(--border);
+                border-radius: 8px;
+                padding: 8px;
+              "
+            >
+              Thẻ trong cột thuộc tính
+            </div>
+            <div
+              data-slot="doc-line-details"
+              style="
+                height: 220px;
+                border: 1px solid var(--border);
+                overflow: hidden;
+              "
+              onwheel="event.preventDefault()"
+            >
+              Khung chi tiết dòng, con lăn kẹt
+            </div>
+            <div style="height: 900px"></div>
+          </div>
+        </div>
+        <div data-slot="doc-bar">
+          <span data-slot="doc-bar-edited">Đã sửa 3 ô, chưa lưu</span>
+          <button data-slot="doc-bar-primary">Lưu hoá đơn</button>
+        </div>
+        <div style="height: 900px"></div>
+      </div>
+      <div
+        style="height: 1200px; overflow-y: auto"
+        data-slot="record-main-pad"
+      ></div>
+    </div>
+  </body>
+</html>

@@ -62,4 +62,4 @@ No ERPNext field is dropped: a field still exists, can be read where it means so
 
 ## Checking a screen
 
-Open the screen at 1780 (drawer expanded), 1440, 1024, 768 and 390 with long real names, and for each figure on it point at its one place. A screen that prints the same value twice, draws a card in the property column, right-aligns a paragraph or shows a full-size empty input on an approved record breaks these rules.
+The rules that can be measured are measured by `scripts/ui-audit/` ([README](../../scripts/ui-audit/README.md); `node scripts/ui-audit/run.mjs --screens <id>` on staging): a change to a screen is not done until the audit shows 0 errors for its screens, or each remaining one has a reason the coordinator accepted. When the owner rejects a new measurable defect, add its measure there in the same change. Then open the screen at 1780 (drawer expanded), 1440, 1024, 768 and 390 with long real names, and for each figure on it point at its one place. A screen that prints the same value twice, draws a card in the property column, right-aligns a paragraph or shows a full-size empty input on an approved record breaks these rules.

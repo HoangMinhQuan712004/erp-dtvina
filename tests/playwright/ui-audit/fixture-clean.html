@@ -1,0 +1,202 @@
+<!doctype html>
+<!-- The record screen of fixture-bad.html done right: the audit machine must report nothing here (scripts/ui-audit/self-check.mjs `clean`). -->
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <title>audit fixture, clean</title>
+    <style>
+      :root {
+        --foreground: #0f172a;
+        --muted-foreground: #5b6b82;
+        --background: #ffffff;
+        --muted: #f1f5f9;
+        --border: #e2e8f0;
+        --primary: #1d4ed8;
+        --primary-foreground: #ffffff;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font:
+          13px/20px Inter,
+          sans-serif;
+        color: var(--foreground);
+        background: var(--background);
+      }
+      [role='dialog'] {
+        width: 1200px;
+        margin: 0 auto;
+      }
+      [data-slot='record-body'] {
+        display: grid;
+        grid-template-columns: 1fr 320px;
+        height: 520px;
+      }
+      [data-slot='record-main'] {
+        overflow-y: auto;
+        height: 520px;
+        padding: 16px;
+      }
+      [data-slot='record-side'] {
+        overflow-y: auto;
+        height: 520px;
+        padding: 16px;
+        border-left: 1px solid var(--border);
+      }
+      [data-slot='record-header'] {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        padding: 8px 16px;
+      }
+      [data-slot='badge'] {
+        font-size: 12px;
+        padding: 2px 8px;
+        border-radius: 9999px;
+      }
+      [role='tablist'] {
+        display: flex;
+        gap: 12px;
+        padding: 0 16px;
+        font-size: 14px;
+      }
+      button {
+        font: inherit;
+        min-height: 44px;
+        min-width: 44px;
+        background: var(--primary);
+        color: var(--primary-foreground);
+        border: 0;
+      }
+      table {
+        border-collapse: collapse;
+      }
+      td,
+      th {
+        border: 1px solid var(--border);
+        padding: 0 10px;
+        text-align: left;
+      }
+      tbody tr {
+        height: 44px;
+      }
+      thead tr {
+        height: 30px;
+      }
+      input,
+      select {
+        height: 44px;
+        border: 1px solid var(--border);
+      }
+    </style>
+  </head>
+  <body>
+    <div role="dialog">
+      <div data-slot="record-page">
+        <div data-slot="record-header">
+          <span
+            data-slot="record-code"
+            style="font-size: 20px; font-weight: 700"
+            >HDM-2026-00003</span
+          >
+          <span data-slot="badge" data-dot>Quá hạn</span>
+          <button data-slot="record-save">Ghi nhận thanh toán</button>
+        </div>
+        <div data-slot="tabs-list" role="tablist">
+          <button role="tab" aria-selected="true" id="t1">Chi tiết</button>
+          <button role="tab" id="t2">Bút toán 3</button>
+          <button role="tab" id="t3">Tệp đính kèm 1</button>
+          <button role="tab" id="t4">Bình luận 0</button>
+          <button role="tab" id="t5">Nhật ký 2</button>
+        </div>
+        <div data-slot="record-body">
+          <div data-slot="record-main">
+            <div style="width: 300px; white-space: normal">
+              [e2e] Mặt hàng tên rất dài, tự xuống dòng thay vì bị cắt
+            </div>
+            <div
+              data-slot="doc-lines"
+              data-layout="table"
+              data-mode="edit"
+              style="width: 900px; margin-top: 12px"
+            >
+              <table style="width: 900px; table-layout: fixed">
+                <thead>
+                  <tr>
+                    <th data-doc-col="item" style="width: 300px">Mặt hàng</th>
+                    <th data-doc-col="qty" style="width: 120px">Số lượng</th>
+                    <th data-doc-col="rate">Đơn giá</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr data-doc-row="1">
+                    <td><input style="width: 200px" /></td>
+                    <td><input style="width: 80px" /></td>
+                    <td><input style="width: 120px" /></td>
+                  </tr>
+                  <tr data-doc-row="2">
+                    <td><input style="width: 200px" /></td>
+                    <td><input style="width: 80px" /></td>
+                    <td><input style="width: 120px" /></td>
+                  </tr>
+                </tbody>
+              </table>
+              <span data-slot="data-table-settings"
+                ><svg
+                  class="lucide lucide-settings-2"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 16 16"
+                >
+                  <circle cx="8" cy="8" r="6" /></svg
+              ></span>
+              <span role="separator" aria-orientation="vertical"></span>
+            </div>
+            <div data-slot="data-table" style="margin-top: 12px; width: 500px">
+              <button data-slot="data-table-settings" aria-label="Cột">
+                <svg
+                  class="lucide lucide-settings-2"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 16 16"
+                >
+                  <circle cx="8" cy="8" r="6" />
+                </svg>
+              </button>
+              <div style="overflow-x: auto; width: 500px">
+                <table style="width: 300px">
+                  <thead>
+                    <tr>
+                      <th>
+                        Mã<span
+                          data-slot="data-table-resize"
+                          role="separator"
+                        ></span>
+                      </th>
+                      <th>Tên</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>1</td>
+                      <td>x</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <p>Tổng 1.234.567 đ</p>
+          </div>
+          <div data-slot="record-side">
+            <div style="height: 900px">
+              Nhóm Người, Được giao:
+              <span data-slot="record-assignments">Chưa giao</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

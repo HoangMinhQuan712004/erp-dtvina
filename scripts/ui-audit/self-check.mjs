@@ -1,0 +1,115 @@
+#!/usr/bin/env node
+// Checks the audit machine itself: it must catch every known defect on tests/playwright/ui-audit/fixture-bad.html and report
+// nothing on fixture-clean.html. Run: flock /tmp/erp2-heavy.lock node scripts/ui-audit/self-check.mjs   (exit code 1 on a miss)
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { chromium } from '@playwright/test';
+
+import { measure } from './measure.mjs';
+import { scrollCheck } from './scroll.ts';
+
+const dir = path.resolve(
+  import.meta.dirname,
+  '../../tests/playwright/ui-audit',
+);
+const ctx = {
+  kind: 'record',
+  mode: 'edit',
+  tab: 'chính',
+  width: 1280,
+  touch: true,
+  theme: 'light',
+  paneRem: 0,
+};
+
+// [check id, a piece of the message that names the defect, what it is]
+const EXPECT = [
+  ['clip', 'bị cắt ngang', 'tên bị cắt bởi ellipsis'],
+  ['clip', 'tự cắt', 'chữ có "…" do mã cắt'],
+  ['cellOverflow', 'lấn ra ngoài ô', 'nút lấn sang cột bên'],
+  ['nameColumn', 'Cột tên rộng', 'cột tên dưới 13rem'],
+  ['inputHeights', 'lệch nhau', 'ô nhập lệch chiều cao'],
+  ['folds', 'Thẻ gập', 'thẻ gập ở thân'],
+  [
+    'requiredInFold',
+    'bắt buộc nằm trong thẻ gập',
+    'trường bắt buộc trong thẻ gập',
+  ],
+  ['filesAndComments', 'Tệp đính kèm', 'khối tệp ngoài tab'],
+  ['filesAndComments', 'Bình luận', 'khối bình luận ngoài tab'],
+  ['filesAndComments', 'Được giao', 'Được giao ở thân'],
+  ['filesAndComments', 'Thiếu tab', 'thiếu tab Tệp và Bình luận'],
+  ['filesAndComments', 'không nói số đếm', 'tab không có số đếm'],
+  ['printedTwice', '1.234.567', 'số in hai lần'],
+  ['headAndDuplicates', 'Hai chip', 'hai chip cho một chiều trả tiền'],
+  ['headAndDuplicates', 'Chưa lưu', 'chip Chưa lưu trùng thanh dưới'],
+  ['headAndDuplicates', 'Nút "Lưu"', 'nút Lưu trùng thanh dưới'],
+  ['headAndDuplicates', 'Thẻ (card)', 'thẻ trong cột thuộc tính'],
+  ['editRows', 'chữ phụ dưới ô nhập', 'dòng soạn có chữ phụ'],
+  ['keepList', 'thiếu nút cấu hình cột', 'bảng thiếu nút cấu hình'],
+  ['keepList', 'thiếu tay nắm kéo cột', 'bảng thiếu tay nắm kéo cột'],
+  ['keepList', 'Thanh cuộn ngang', 'thanh cuộn ngang thừa'],
+  ['icons', '⚙', 'ký tự ⚙ thay biểu tượng'],
+  ['icons', 'không phải lucide', 'svg không phải lucide'],
+  ['fontSizes', '17px', 'cỡ chữ ngoài thang'],
+  ['colours', 'không có trong token', 'màu ngoài token'],
+  ['rightAlignedParagraph', 'căn phải', 'đoạn nhiều dòng căn phải'],
+  ['touchTargets', 'Vùng chạm', 'vùng chạm dưới 44px'],
+  ['rowSizes', 'Hàng', 'hàng bảng không đúng cỡ'],
+];
+let failed = 0;
+const fail = (message) => {
+  failed += 1;
+  console.log(`  THIẾU: ${message}`);
+};
+
+const browser = await chromium.launch({
+  ignoreDefaultArgs: ['--hide-scrollbars'],
+});
+try {
+  const page = await browser.newPage({
+    viewport: { width: 1280, height: 900 },
+    hasTouch: true,
+  });
+
+  await page.goto(pathToFileURL(path.join(dir, 'fixture-bad.html')).href);
+  await page.waitForTimeout(300);
+  const bad = await measure(page, ctx);
+  const errors = bad.filter(([, , e]) => e);
+  for (const [id, , e] of errors) fail(`phép đo ${id} lỗi khi chạy: ${e}`);
+  const all = bad.flatMap(([id, findings]) =>
+    findings.map((f) => ({ ...f, id })),
+  );
+  // The wheel trap and the leak need the real mouse.
+  const scrolled = await scrollCheck(page);
+  for (const f of scrolled) all.push({ ...f, id: 'scroll' });
+  EXPECT.push([
+    'scroll',
+    'không cuộn được',
+    'con lăn kẹt ở khung chi tiết dòng',
+  ]);
+  console.log(`fixture-bad: ${all.length} lỗi được báo`);
+  for (const [id, piece, what] of EXPECT) {
+    const hit = all.some((f) => f.id === id && f.msg.includes(piece));
+    console.log(`  ${hit ? 'bắt được' : 'KHÔNG BẮT'}: ${what} (${id})`);
+    if (!hit) failed += 1;
+  }
+
+  await page.goto(pathToFileURL(path.join(dir, 'fixture-clean.html')).href);
+  await page.waitForTimeout(300);
+  const clean = await measure(page, ctx);
+  const noise = clean.flatMap(([id, findings, e]) => [
+    ...(e ? [{ id, msg: `lỗi chạy: ${e}`, selector: '-' }] : []),
+    ...findings.map((f) => ({ ...f, id })),
+  ]);
+  for (const f of await scrollCheck(page)) noise.push({ ...f, id: 'scroll' });
+  console.log(`fixture-clean: ${noise.length} lỗi được báo (phải là 0)`);
+  for (const f of noise) {
+    console.log(`  BÁO NHẦM: [${f.id}] ${f.msg} @ ${f.selector}`);
+    failed += 1;
+  }
+} finally {
+  await browser.close();
+}
+console.log(failed === 0 ? 'Tự kiểm ĐẠT' : `Tự kiểm KHÔNG ĐẠT (${failed})`);
+process.exit(failed === 0 ? 0 : 1);

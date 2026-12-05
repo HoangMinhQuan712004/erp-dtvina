@@ -1,0 +1,661 @@
+#!/usr/bin/env node
+/* global document, requestAnimationFrame */
+// The rule-checking audit (docs/design/record-layout.md section 10c). Opens every screen of the list in `screens.ts` on staging,
+// measures the rules inside the page and writes `storage/ui-workflow/ui-audit/<date>/report.{json,md}` and annotated images.
+//
+//   flock /tmp/erp2-heavy.lock node scripts/ui-audit/run.mjs [--screens a,b] [--widths 1440,390] [--modes view,edit]
+//        [--themes light,dark] [--budget 22] [--date YYYY-MM-DD] [--base https://erpc.superbai.io/main] [--fresh] [--report-only]
+//
+// Credentials: E2E_EMAIL and E2E_PASSWORD from /root/.config/erp2-e2e.env (`set -a; . /root/.config/erp2-e2e.env; set +a`), never printed.
+// The run is split in units (one pass × one screen) saved one by one; stop when `--budget` minutes are used and run the same
+// command again to continue (the lock is held at most 25 minutes per chunk). Nothing is ever saved, confirmed or deleted.
+import fs from 'node:fs';
+import path from 'node:path';
+import { chromium } from '@playwright/test';
+
+import { createApi, DEFAULT_BASE } from './api.mjs';
+import { measure } from './measure.mjs';
+import { renderReport } from './report.ts';
+import { scrollCheck, scrollStats } from './scroll.ts';
+import { buildScreens, NOT_MEASURED } from './screens.ts';
+
+const argv = process.argv.slice(2);
+const opt = (name, fallback) => {
+  const i = argv.indexOf(`--${name}`);
+  return i >= 0 ? argv[i + 1] : fallback;
+};
+const flag = (name) => argv.includes(`--${name}`);
+const list = (value) =>
+  value
+    ? value
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : undefined;
+
+const base = opt('base', DEFAULT_BASE).replace(/\/$/u, '');
+const date = opt('date', new Date().toLocaleDateString('sv'));
+const budgetMs = Number(opt('budget', '22')) * 60_000;
+const onlyScreens = list(opt('screens'));
+const onlyWidths = list(opt('widths'))?.map(Number);
+const onlyModes = list(opt('modes'));
+const onlyThemes = list(opt('themes'));
+const outDir = path.resolve(
+  import.meta.dirname,
+  `../../storage/ui-workflow/ui-audit/${date}`,
+);
+const unitDir = path.join(outDir, 'units');
+const shotDir = path.join(outDir, 'shots');
+fs.mkdirSync(unitDir, { recursive: true });
+fs.mkdirSync(shotDir, { recursive: true });
+const startedAt = Date.now();
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// The passes. A touch context cannot change touch on the same page, so touch widths are their own passes; the dark theme only runs
+// the main tab at 1440 and 390 (the brief), the other tabs only at 1440 and 390 as well.
+const PASSES = [
+  {
+    id: 'light-desktop',
+    theme: 'light',
+    touch: false,
+    widths: [1780, 1440, 1024],
+    wide: [1440],
+  },
+  {
+    id: 'light-touch',
+    theme: 'light',
+    touch: true,
+    widths: [768, 390],
+    wide: [390],
+  },
+  {
+    id: 'dark-desktop',
+    theme: 'dark',
+    touch: false,
+    widths: [1440],
+    wide: [1440],
+    mainTabOnly: true,
+  },
+  {
+    id: 'dark-touch',
+    theme: 'dark',
+    touch: true,
+    widths: [390],
+    wide: [390],
+    mainTabOnly: true,
+  },
+].filter((p) => !onlyThemes || onlyThemes.includes(p.theme));
+
+const heightOf = (width) =>
+  width >= 1440 ? 900 : width >= 1024 ? 800 : width >= 768 ? 1024 : 844;
+
+// ---------------------------------------------------------------------------------------------------------------------------
+async function settle(page) {
+  await page.evaluate(
+    () =>
+      new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
+  );
+  await page
+    .waitForFunction(
+      () =>
+        !document.querySelector(
+          '[data-slot=skeleton], [aria-busy=true], [data-loading=true]',
+        ),
+      null,
+      { timeout: 7000 },
+    )
+    .catch(() => undefined);
+  await page.waitForTimeout(450);
+}
+
+async function annotate(page, findings, file) {
+  await page.evaluate(
+    ({ list }) => {
+      document
+        .querySelectorAll('[data-ui-audit-overlay]')
+        .forEach((n) => n.remove());
+      list.forEach((f, i) => {
+        let el = null;
+        try {
+          el = document.querySelector(f.path);
+        } catch (error) {
+          void error;
+        }
+        if (!el) return;
+        if (i === 0) el.scrollIntoView({ block: 'center', inline: 'center' });
+      });
+      list.forEach((f) => {
+        let el = null;
+        try {
+          el = document.querySelector(f.path);
+        } catch (error) {
+          void error;
+        }
+        const r = el
+          ? el.getBoundingClientRect()
+          : { x: f.rect.x, y: f.rect.y, width: f.rect.w, height: f.rect.h };
+        const box = document.createElement('div');
+        box.setAttribute('data-ui-audit-overlay', '');
+        box.setAttribute('data-ui-audit-skip', '');
+        Object.assign(box.style, {
+          position: 'fixed',
+          left: `${r.x - 2}px`,
+          top: `${r.y - 2}px`,
+          width: `${Math.max(r.width, 8) + 4}px`,
+          height: `${Math.max(r.height, 8) + 4}px`,
+          border: '3px solid #ef0000',
+          borderRadius: '4px',
+          zIndex: '2147483647',
+          pointerEvents: 'none',
+          boxSizing: 'border-box',
+        });
+        document.body.appendChild(box);
+      });
+    },
+    { list: findings.slice(0, 4) },
+  );
+  await page.screenshot({ path: file });
+  await page.evaluate(() =>
+    document
+      .querySelectorAll('[data-ui-audit-overlay]')
+      .forEach((n) => n.remove()),
+  );
+}
+
+const slug = (s) =>
+  s
+    .replace(/[^a-z0-9]+/gi, '-')
+    .replace(/^-|-$/g, '')
+    .toLowerCase()
+    .slice(0, 60);
+
+// ---------------------------------------------------------------------------------------------------------------------------
+async function main() {
+  const api = createApi(base);
+  await api.signIn();
+  const screens = (
+    await buildScreens(api, {
+      cacheFile: path.join(outDir, 'screens.json'),
+      fresh: flag('fresh') || flag('rebuild-screens'),
+      base,
+    })
+  ).filter((s) => !onlyScreens || onlyScreens.includes(s.id));
+  // `--path /sales/sales-invoices/<id> --mode edit --id name`: one screen by address (the trial on a known record).
+  if (opt('path')) {
+    screens.length = 0;
+    screens.push({
+      id: opt('id', 'custom'),
+      title: opt('path'),
+      group: 'doc',
+      kind: opt('mode') ? 'record' : 'list',
+      path: opt('path'),
+      mode: opt('mode'),
+      full: true,
+      dark: true,
+    });
+  }
+  if (flag('list-screens')) {
+    for (const s of screens)
+      console.log(`${s.id}\t${s.kind}\t${s.mode ?? ''}\t${s.path}`);
+    return;
+  }
+  const modes = onlyModes ?? ['view', 'edit'];
+  const created = [
+    ...new Set(screens.flatMap((s) => (s.created ? [s.created] : []))),
+  ];
+
+  if (!flag('report-only')) {
+    const browser = await chromium.launch({
+      ignoreDefaultArgs: ['--hide-scrollbars'],
+    });
+    try {
+      for (const pass of PASSES) {
+        const passWidths = pass.widths.filter(
+          (w) => !onlyWidths || onlyWidths.includes(w),
+        );
+        if (passWidths.length === 0) continue;
+        const context = await browser.newContext({
+          viewport: { width: passWidths[0], height: heightOf(passWidths[0]) },
+          hasTouch: pass.touch,
+          isMobile: false,
+          colorScheme: pass.theme,
+          deviceScaleFactor: 1,
+          ignoreHTTPSErrors: true,
+        });
+        await context.addCookies(api.cookies());
+        // Dark theme is chosen by the app's own preference key as well as the colour scheme: set it before any page script runs.
+        await context.addInitScript((theme) => {
+          try {
+            for (const k of Object.keys(localStorage))
+              if (k.endsWith(':theme:color-scheme')) localStorage.removeItem(k);
+            localStorage.setItem('nocobase:main:theme:color-scheme', theme);
+          } catch (error) {
+            void error;
+          }
+        }, pass.theme);
+        let timedOut = false;
+        for (const screen of screens) {
+          if (Date.now() - startedAt > budgetMs) {
+            timedOut = true;
+            break;
+          }
+          if (!screen.path) {
+            const unitFile = path.join(
+              unitDir,
+              `${pass.id}__${screen.id}__view.json`,
+            );
+            if (!fs.existsSync(unitFile) && pass.id === 'light-desktop')
+              fs.writeFileSync(
+                unitFile,
+                JSON.stringify({
+                  log: {
+                    screen: screen.id,
+                    pass: pass.id,
+                    mode: 'view',
+                    ok: false,
+                    note: screen.title,
+                    tabs: [],
+                    measured: 0,
+                    ms: 0,
+                  },
+                  rows: [],
+                }),
+              );
+            continue;
+          }
+          // A screen that does not share the common frame runs at every width; the shared frames only at the two that matter.
+          if (pass.mainTabOnly && !screen.dark) continue;
+          const widths = screen.full
+            ? passWidths
+            : passWidths.filter((w) => pass.wide.includes(w));
+          if (widths.length === 0) continue;
+          for (const mode of [screen.mode ?? 'view']) {
+            if (!modes.includes(mode)) continue;
+            const unitFile = path.join(
+              unitDir,
+              `${pass.id}__${screen.id}__${mode}.json`,
+            );
+            if (fs.existsSync(unitFile) && !flag('fresh')) continue;
+            const t0 = Date.now();
+            const page = await context.newPage();
+            page.on('dialog', (d) => d.accept().catch(() => undefined));
+            const consoleErrors = [];
+            const badResponses = [];
+            page.on(
+              'console',
+              (m) =>
+                m.type() === 'error' &&
+                consoleErrors.push(m.text().slice(0, 200)),
+            );
+            page.on('pageerror', (e) =>
+              consoleErrors.push(
+                `pageerror: ${String(e.message).slice(0, 200)}`,
+              ),
+            );
+            page.on(
+              'response',
+              (r) =>
+                r.status() >= 500 &&
+                badResponses.push(
+                  `${r.status()} ${r.url().replace(base, '').slice(0, 120)}`,
+                ),
+            );
+            const rows = [];
+            const log = {
+              screen: screen.id,
+              pass: pass.id,
+              mode,
+              ok: true,
+              tabs: [],
+              measured: 0,
+              ms: 0,
+            };
+            const shotDone = new Set();
+            try {
+              await page.setViewportSize({
+                width: widths[0],
+                height: heightOf(widths[0]),
+              });
+              await page.goto(`${base}${screen.path}`, {
+                waitUntil: 'domcontentloaded',
+                timeout: 45_000,
+              });
+              await page
+                .waitForLoadState('networkidle', { timeout: 9000 })
+                .catch(() => undefined);
+              await settle(page);
+              if (/\/login/.test(page.url()))
+                throw new Error('bị đưa về trang đăng nhập');
+              const opened = await openScreen(page, screen, mode);
+              if (!opened.ok) {
+                log.ok = false;
+                log.note = opened.note;
+              } else {
+                const tabs = pass.mainTabOnly
+                  ? opened.tabs.slice(0, 1)
+                  : opened.tabs;
+                log.tabs = tabs.map((t) => t.name);
+                for (let ti = 0; ti < tabs.length; ti += 1) {
+                  const tab = tabs[ti];
+                  for (const width of widths) {
+                    // Other tabs only at the two widths that matter (1440 and 390); the main tab at every width.
+                    if (ti > 0 && !pass.wide.includes(width)) continue;
+                    await page.setViewportSize({
+                      width,
+                      height: heightOf(width),
+                    });
+                    if (tab.index >= 0) await selectTab(page, tab);
+                    await settle(page);
+                    const ctx = {
+                      kind:
+                        screen.kind === 'record'
+                          ? 'record'
+                          : screen.kind === 'list'
+                            ? 'list'
+                            : 'other',
+                      mode,
+                      tab: tab.name,
+                      width,
+                      touch: pass.touch,
+                      theme: pass.theme,
+                      paneRem: 0,
+                    };
+                    const results = await measure(page, ctx);
+                    log.measured += 1;
+                    const found = [];
+                    for (const [id, findings, error] of results) {
+                      if (error) {
+                        rows.push(
+                          makeRow(screen, ctx, {
+                            rule: 'page',
+                            check: id,
+                            msg: `Phép đo ${id} lỗi: ${error}`,
+                            selector: '-',
+                            path: '-',
+                            rect: { x: 0, y: 0, w: 0, h: 0 },
+                            suspect: true,
+                          }),
+                        );
+                      }
+                      for (const f of findings) found.push(f);
+                    }
+                    // One annotated image per kind of defect per screen: the first place it shows.
+                    const byCheck = new Map();
+                    for (const f of found) {
+                      const l = byCheck.get(f.check) ?? [];
+                      l.push(f);
+                      byCheck.set(f.check, l);
+                    }
+                    const images = new Map();
+                    for (const [check, fs2] of byCheck) {
+                      if (shotDone.has(check)) continue;
+                      shotDone.add(check);
+                      const rel = `shots/${slug(screen.id)}/${slug(`${mode}-${tab.name}-${width}-${pass.theme}-${check}`)}.png`;
+                      fs.mkdirSync(path.dirname(path.join(outDir, rel)), {
+                        recursive: true,
+                      });
+                      try {
+                        await annotate(page, fs2, path.join(outDir, rel));
+                        images.set(check, rel);
+                      } catch (e) {
+                        console.warn(`ảnh lỗi ${rel}: ${e.message}`);
+                      }
+                    }
+                    for (const f of found)
+                      rows.push(
+                        makeRow(screen, ctx, {
+                          ...f,
+                          image: images.get(f.check),
+                        }),
+                      );
+                  }
+                }
+                // The two columns' wheel check, once per record on a desktop pass: at 1440 on the main tab, with the first line's panel open
+                // (a toggle of the view; nothing is typed). A narrower pane has one scroll, which is right.
+                if (
+                  screen.kind === 'record' &&
+                  !pass.touch &&
+                  widths.includes(1440)
+                ) {
+                  await page.setViewportSize({
+                    width: 1440,
+                    height: heightOf(1440),
+                  });
+                  if (tabs[0] && tabs[0].index >= 0)
+                    await selectTab(page, tabs[0]);
+                  await settle(page);
+                  const expander = page
+                    .locator('[role=dialog] [data-doc-expander]')
+                    .first();
+                  if (await expander.count()) {
+                    await expander
+                      .click({ timeout: 2000 })
+                      .catch(() => undefined);
+                    await page.waitForTimeout(300);
+                  }
+                  for (const f of await scrollCheck(page))
+                    rows.push(
+                      makeRow(
+                        screen,
+                        {
+                          tab: log.tabs[0] ?? 'chính',
+                          width: 1440,
+                          theme: pass.theme,
+                          mode,
+                        },
+                        f,
+                      ),
+                    );
+                }
+                for (const text of [...new Set(consoleErrors)].slice(0, 6))
+                  rows.push(
+                    makeRow(
+                      screen,
+                      {
+                        tab: log.tabs[0] ?? '-',
+                        width: widths[0],
+                        theme: pass.theme,
+                        mode,
+                      },
+                      {
+                        rule: 'page',
+                        check: 'console',
+                        msg: `Lỗi console: ${text}`,
+                        selector: '-',
+                        path: '-',
+                        rect: { x: 0, y: 0, w: 0, h: 0 },
+                      },
+                    ),
+                  );
+                for (const text of [...new Set(badResponses)].slice(0, 6))
+                  rows.push(
+                    makeRow(
+                      screen,
+                      {
+                        tab: log.tabs[0] ?? '-',
+                        width: widths[0],
+                        theme: pass.theme,
+                        mode,
+                      },
+                      {
+                        rule: 'page',
+                        check: 'http5xx',
+                        msg: `Phản hồi 5xx: ${text}`,
+                        selector: '-',
+                        path: '-',
+                        rect: { x: 0, y: 0, w: 0, h: 0 },
+                      },
+                    ),
+                  );
+              }
+            } catch (error) {
+              log.ok = false;
+              log.note = String(error.message ?? error).slice(0, 300);
+            }
+            log.ms = Date.now() - t0;
+            log.scroll = { ...scrollStats };
+            fs.writeFileSync(unitFile, JSON.stringify({ log, rows }));
+            console.log(
+              `${pass.id} ${screen.id} ${mode}: ${log.ok ? `${log.measured} phép, ${rows.length} lỗi` : `KHÔNG ĐO ĐƯỢC: ${log.note}`} (${Math.round(log.ms / 1000)}s)`,
+            );
+            await page.close();
+          }
+        }
+        await context.close();
+        if (timedOut) {
+          console.log(
+            'Hết thời gian của khúc này. Chạy lại đúng lệnh này để làm tiếp phần còn dở.',
+          );
+          break;
+        }
+      }
+    } finally {
+      await browser.close();
+    }
+  }
+
+  // ---- report from every saved unit (also after a resumed run) -----------------------------------------------------------------
+  const rows = [];
+  const units = [];
+  let ms = 0;
+  for (const file of fs.readdirSync(unitDir)) {
+    const unit = JSON.parse(fs.readFileSync(path.join(unitDir, file), 'utf8'));
+    units.push({ ...unit.log, screen: unit.log.screen });
+    ms += unit.log.ms;
+    rows.push(...unit.rows);
+  }
+  const done = units.filter((u) => screens.some((s) => s.id === u.screen));
+  const filtered = rows.filter((r) => screens.some((s) => s.id === r.screen));
+  const combos = done.reduce((a, u) => a + u.measured, 0);
+  fs.writeFileSync(
+    path.join(outDir, 'report.json'),
+    JSON.stringify(
+      {
+        date,
+        base,
+        screens: screens.length,
+        combos,
+        seconds: ms / 1000,
+        units: done,
+        rows: filtered,
+        created,
+        notMeasured: NOT_MEASURED,
+      },
+      null,
+      1,
+    ),
+  );
+  fs.writeFileSync(
+    path.join(outDir, 'report.md'),
+    renderReport({
+      date,
+      base,
+      rows: filtered,
+      units: done,
+      screens: new Set(done.map((u) => u.screen)).size,
+      combos,
+      seconds: ms / 1000,
+      created,
+      notMeasured: NOT_MEASURED,
+    }),
+  );
+  console.log(
+    `Báo cáo: ${path.join(outDir, 'report.md')} (${filtered.length} dòng lỗi thô, ${combos} tổ hợp)`,
+  );
+}
+
+function makeRow(screen, ctx, f) {
+  return {
+    ...f,
+    screen: screen.id,
+    tab: ctx.tab,
+    width: ctx.width,
+    theme: ctx.theme,
+    mode: ctx.mode,
+  };
+}
+
+/** Opens the record in the right mode (a draft opens being edited, an approved record is read) and lists its tabs. */
+async function openScreen(page, screen, mode) {
+  if (screen.kind !== 'record')
+    return { ok: true, tabs: [{ name: 'chính', index: -1 }] };
+  const editing = await page.evaluate(() =>
+    Boolean(
+      document.querySelector('[role=dialog] [data-slot=doc-bar]') ||
+      (document.querySelector('[role=dialog] [data-slot=catalog-edit-bar]') &&
+        !document.querySelector('[role=dialog] [data-slot=catalog-edit]')),
+    ),
+  );
+  if (mode === 'edit' && !editing) {
+    // A catalog record opens being read; its "Sửa" button turns it into the form. Nothing is typed and nothing is saved.
+    const edit = page.locator('[role=dialog] [data-slot=catalog-edit]');
+    if (await edit.count()) {
+      // A button under a tooltip or off the screen at 390: click by script when the pointer cannot reach it.
+      await edit
+        .first()
+        .click({ timeout: 3000 })
+        .catch(() => edit.first().evaluate((el) => el.click()));
+      await settle(page);
+    } else
+      return {
+        ok: false,
+        note: 'không mở được chế độ soạn (không phải nháp và không có nút Sửa)',
+      };
+  }
+  if (mode === 'view' && editing)
+    return { ok: false, note: 'bản ghi mở thẳng ở chế độ soạn' };
+  // Open every closed fold of the body so the fields inside are measured too (a toggle of the view, nothing is typed or saved).
+  for (let round = 0; round < 3; round += 1) {
+    const closed = page.locator(
+      '[role=dialog] [data-slot=record-main] [data-slot=doc-fold][data-closed] > [data-slot=collapsible-trigger], [role=dialog] [data-slot=record-main] [data-slot=collapsible-trigger][aria-expanded=false]',
+    );
+    const n = await closed.count();
+    if (n === 0) break;
+    for (let i = 0; i < n; i += 1)
+      await closed
+        .nth(i)
+        .click({ timeout: 1500 })
+        .catch(() => undefined);
+    await page.waitForTimeout(250);
+  }
+  const present = await page.evaluate(() =>
+    Boolean(document.querySelector('[role=dialog] [data-slot=record-page]')),
+  );
+  if (!present)
+    return { ok: false, note: 'không thấy khung bản ghi sau khi mở' };
+  const tabs = await page.evaluate(() => {
+    const list = document.querySelector(
+      '[role=dialog] [data-slot=tabs-list], [role=dialog] [role=tablist]:not([data-slot=quick-tabs])',
+    );
+    return list
+      ? Array.from(list.querySelectorAll('[role=tab]')).map((t, i) => ({
+          name: (t.textContent || '').replace(/\s+/g, ' ').trim(),
+          index: i,
+        }))
+      : [];
+  });
+  return {
+    ok: true,
+    tabs: tabs.length ? tabs : [{ name: 'chính', index: -1 }],
+  };
+}
+
+async function selectTab(page, tab) {
+  const handle = page
+    .locator(
+      '[role=dialog] [data-slot=tabs-list] [role=tab], [role=dialog] [role=tablist]:not([data-slot=quick-tabs]) [role=tab]',
+    )
+    .nth(tab.index);
+  if (
+    (await handle.count()) &&
+    (await handle.getAttribute('aria-selected')) !== 'true'
+  ) {
+    await handle.click({ timeout: 4000 }).catch(() => undefined);
+    await page.waitForTimeout(250);
+  }
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

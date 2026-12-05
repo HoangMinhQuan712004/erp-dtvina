@@ -1,0 +1,1031 @@
+{
+  "base": "https://erpc.superbai.io/main",
+  "lists": [
+    {
+      "path": "/accounting",
+      "title": "Trang chủ"
+    },
+    {
+      "path": "/accounting/account-categories",
+      "title": "Nhóm tài khoản"
+    },
+    {
+      "path": "/accounting/accounting-dimension-filters",
+      "title": "Bộ lọc chiều kế toán"
+    },
+    {
+      "path": "/accounting/accounting-dimensions",
+      "title": "Chiều kế toán"
+    },
+    {
+      "path": "/accounting/accounting-periods",
+      "title": "Kỳ kế toán"
+    },
+    {
+      "path": "/accounting/accounts",
+      "title": "Tài khoản kế toán"
+    },
+    {
+      "path": "/accounting/asset-capitalizations",
+      "title": "Vốn hoá tài sản"
+    },
+    {
+      "path": "/accounting/asset-categories",
+      "title": "Nhóm tài sản"
+    },
+    {
+      "path": "/accounting/asset-maintenances",
+      "title": "Bảo trì tài sản"
+    },
+    {
+      "path": "/accounting/asset-movements",
+      "title": "Điều chuyển tài sản"
+    },
+    {
+      "path": "/accounting/asset-repairs",
+      "title": "Sửa chữa tài sản"
+    },
+    {
+      "path": "/accounting/asset-shift-factors",
+      "title": "Hệ số ca"
+    },
+    {
+      "path": "/accounting/asset-shifts",
+      "title": "Phân ca khấu hao"
+    },
+    {
+      "path": "/accounting/asset-value-adjustments",
+      "title": "Đánh giá lại tài sản"
+    },
+    {
+      "path": "/accounting/assets",
+      "title": "Tài sản cố định"
+    },
+    {
+      "path": "/accounting/auto-reconciliations",
+      "title": "Tiến trình đối trừ tự động"
+    },
+    {
+      "path": "/accounting/auto-repeats",
+      "title": "Lặp lại tự động"
+    },
+    {
+      "path": "/accounting/bank-account-balances",
+      "title": "Số dư cuối kỳ theo sao kê"
+    },
+    {
+      "path": "/accounting/bank-account-subtypes",
+      "title": "Phân loại tài khoản ngân hàng"
+    },
+    {
+      "path": "/accounting/bank-account-types",
+      "title": "Loại tài khoản ngân hàng"
+    },
+    {
+      "path": "/accounting/bank-accounts",
+      "title": "Tài khoản ngân hàng"
+    },
+    {
+      "path": "/accounting/bank-clearance",
+      "title": "Ngày tiền về"
+    },
+    {
+      "path": "/accounting/bank-guarantees",
+      "title": "Bảo lãnh ngân hàng"
+    },
+    {
+      "path": "/accounting/bank-reconciliation",
+      "title": "Đối chiếu ngân hàng"
+    },
+    {
+      "path": "/accounting/bank-statements",
+      "title": "Nhập sao kê"
+    },
+    {
+      "path": "/accounting/bank-transaction-rules",
+      "title": "Luật giao dịch ngân hàng"
+    },
+    {
+      "path": "/accounting/bank-transactions",
+      "title": "Giao dịch ngân hàng"
+    },
+    {
+      "path": "/accounting/banks",
+      "title": "Ngân hàng"
+    },
+    {
+      "path": "/accounting/budgets",
+      "title": "Ngân sách"
+    },
+    {
+      "path": "/accounting/cost-center-allocations",
+      "title": "Phân bổ trung tâm chi phí"
+    },
+    {
+      "path": "/accounting/cost-centers",
+      "title": "Trung tâm chi phí"
+    },
+    {
+      "path": "/accounting/countries",
+      "title": "Quốc gia"
+    },
+    {
+      "path": "/accounting/currencies",
+      "title": "Tiền tệ"
+    },
+    {
+      "path": "/accounting/currency-exchanges",
+      "title": "Tỷ giá"
+    },
+    {
+      "path": "/accounting/dunning-types",
+      "title": "Loại nhắc nợ"
+    },
+    {
+      "path": "/accounting/dunnings",
+      "title": "Phiếu nhắc nợ"
+    },
+    {
+      "path": "/accounting/exchange-rate-revaluations",
+      "title": "Đánh giá lại chênh lệch tỷ giá"
+    },
+    {
+      "path": "/accounting/finance-books",
+      "title": "Sổ tài chính"
+    },
+    {
+      "path": "/accounting/financial-report-templates",
+      "title": "Khuôn báo cáo"
+    },
+    {
+      "path": "/accounting/fiscal-years",
+      "title": "Năm tài chính"
+    },
+    {
+      "path": "/accounting/item-tax-templates",
+      "title": "Mẫu thuế theo mặt hàng"
+    },
+    {
+      "path": "/accounting/journal-entries",
+      "title": "Phiếu kế toán"
+    },
+    {
+      "path": "/accounting/journal-entry-templates",
+      "title": "Mẫu bút toán"
+    },
+    {
+      "path": "/accounting/languages",
+      "title": "Ngôn ngữ"
+    },
+    {
+      "path": "/accounting/ledger-merges",
+      "title": "Gộp tài khoản"
+    },
+    {
+      "path": "/accounting/letter-heads",
+      "title": "Đầu thư"
+    },
+    {
+      "path": "/accounting/locations",
+      "title": "Vị trí"
+    },
+    {
+      "path": "/accounting/maintenance-logs",
+      "title": "Nhật ký bảo trì"
+    },
+    {
+      "path": "/accounting/maintenance-teams",
+      "title": "Đội bảo trì"
+    },
+    {
+      "path": "/accounting/modes-of-payment",
+      "title": "Hình thức thanh toán"
+    },
+    {
+      "path": "/accounting/opening-invoices",
+      "title": "Công nợ đầu kỳ"
+    },
+    {
+      "path": "/accounting/payment-entries",
+      "title": "Chứng từ thanh toán"
+    },
+    {
+      "path": "/accounting/payment-requests",
+      "title": "Yêu cầu thanh toán"
+    },
+    {
+      "path": "/accounting/payment-terms",
+      "title": "Điều khoản thanh toán"
+    },
+    {
+      "path": "/accounting/payment-terms-templates",
+      "title": "Mẫu điều khoản thanh toán"
+    },
+    {
+      "path": "/accounting/period-closings",
+      "title": "Kết chuyển cuối kỳ"
+    },
+    {
+      "path": "/accounting/print-headings",
+      "title": "Tiêu đề in"
+    },
+    {
+      "path": "/accounting/process-deferred",
+      "title": "Chạy phân bổ"
+    },
+    {
+      "path": "/accounting/process-subscriptions",
+      "title": "Chạy thuê bao"
+    },
+    {
+      "path": "/accounting/projects",
+      "title": "Dự án"
+    },
+    {
+      "path": "/accounting/purchase-tax-templates",
+      "title": "Mẫu thuế mua hàng"
+    },
+    {
+      "path": "/accounting/reconciliation",
+      "title": "Đối trừ công nợ"
+    },
+    {
+      "path": "/accounting/reports/aging-payable",
+      "title": "Tuổi nợ phải trả"
+    },
+    {
+      "path": "/accounting/reports/aging-receivable",
+      "title": "Tuổi nợ phải thu"
+    },
+    {
+      "path": "/accounting/reports/asset-balances",
+      "title": "Khấu hao và số dư tài sản"
+    },
+    {
+      "path": "/accounting/reports/asset-depreciation-ledger",
+      "title": "Sổ khấu hao tài sản"
+    },
+    {
+      "path": "/accounting/reports/asset-register",
+      "title": "Sổ tài sản cố định"
+    },
+    {
+      "path": "/accounting/reports/audit-books",
+      "title": "Kiểm sổ"
+    },
+    {
+      "path": "/accounting/reports/balance-sheet",
+      "title": "Bảng cân đối kế toán"
+    },
+    {
+      "path": "/accounting/reports/bank-reconciliation",
+      "title": "Đối chiếu ngân hàng"
+    },
+    {
+      "path": "/accounting/reports/budget-variance",
+      "title": "Ngân sách và thực tế"
+    },
+    {
+      "path": "/accounting/reports/cash-flow",
+      "title": "Lưu chuyển tiền tệ"
+    },
+    {
+      "path": "/accounting/reports/day-book",
+      "title": "Sổ nhật ký"
+    },
+    {
+      "path": "/accounting/reports/dimension-balance",
+      "title": "Số dư theo chiều"
+    },
+    {
+      "path": "/accounting/reports/general-ledger",
+      "title": "Sổ cái chi tiết"
+    },
+    {
+      "path": "/accounting/reports/gross-net",
+      "title": "Lãi gộp và lãi ròng"
+    },
+    {
+      "path": "/accounting/reports/party-ledger",
+      "title": "Sổ chi tiết công nợ"
+    },
+    {
+      "path": "/accounting/reports/party-summary",
+      "title": "Tổng hợp công nợ"
+    },
+    {
+      "path": "/accounting/reports/profit-and-loss",
+      "title": "Lãi lỗ"
+    },
+    {
+      "path": "/accounting/reports/profitability",
+      "title": "Khả năng sinh lời"
+    },
+    {
+      "path": "/accounting/reports/ratios",
+      "title": "Chỉ số tài chính"
+    },
+    {
+      "path": "/accounting/reports/report-runs",
+      "title": "Lần chạy báo cáo"
+    },
+    {
+      "path": "/accounting/reports/tax-statement",
+      "title": "Bảng kê hoá đơn theo thuế suất"
+    },
+    {
+      "path": "/accounting/reports/trial-balance",
+      "title": "Bảng cân đối số phát sinh"
+    },
+    {
+      "path": "/accounting/reports/tt99-b01",
+      "title": "B01 Tình hình tài chính"
+    },
+    {
+      "path": "/accounting/reports/tt99-b02",
+      "title": "B02 Kết quả kinh doanh"
+    },
+    {
+      "path": "/accounting/reports/tt99-b03",
+      "title": "B03 Lưu chuyển tiền tệ"
+    },
+    {
+      "path": "/accounting/reports/vat-return",
+      "title": "Tờ khai thuế GTGT (01/GTGT)"
+    },
+    {
+      "path": "/accounting/repost-accounting-ledgers",
+      "title": "Ghi lại sổ cái"
+    },
+    {
+      "path": "/accounting/repost-payment-ledgers",
+      "title": "Ghi lại sổ công nợ"
+    },
+    {
+      "path": "/accounting/sales-tax-templates",
+      "title": "Mẫu thuế bán hàng"
+    },
+    {
+      "path": "/accounting/subscription-plans",
+      "title": "Gói thuê bao"
+    },
+    {
+      "path": "/accounting/subscriptions",
+      "title": "Thuê bao"
+    },
+    {
+      "path": "/accounting/tax-categories",
+      "title": "Nhóm thuế"
+    },
+    {
+      "path": "/accounting/tax-rules",
+      "title": "Luật thuế"
+    },
+    {
+      "path": "/accounting/terms-and-conditions",
+      "title": "Điều khoản và điều kiện"
+    },
+    {
+      "path": "/accounting/unreconcile-payments",
+      "title": "Gỡ đối trừ"
+    },
+    {
+      "path": "/excel",
+      "title": "Nhập và xuất Excel"
+    },
+    {
+      "path": "/inbox",
+      "title": "Cần làm0Không có việc chờ bạn"
+    },
+    {
+      "path": "/purchasing",
+      "title": "Trang chủ"
+    },
+    {
+      "path": "/purchasing/purchase-invoices",
+      "title": "Hoá đơn mua"
+    },
+    {
+      "path": "/purchasing/supplier-groups",
+      "title": "Nhóm nhà cung cấp"
+    },
+    {
+      "path": "/purchasing/suppliers",
+      "title": "Nhà cung cấp"
+    },
+    {
+      "path": "/sales",
+      "title": "Trang chủ"
+    },
+    {
+      "path": "/sales/customer-groups",
+      "title": "Nhóm khách hàng"
+    },
+    {
+      "path": "/sales/customers",
+      "title": "Khách hàng"
+    },
+    {
+      "path": "/sales/industry-types",
+      "title": "Ngành"
+    },
+    {
+      "path": "/sales/item-groups",
+      "title": "Nhóm hàng"
+    },
+    {
+      "path": "/sales/items",
+      "title": "Mặt hàng"
+    },
+    {
+      "path": "/sales/market-segments",
+      "title": "Phân khúc thị trường"
+    },
+    {
+      "path": "/sales/price-lists",
+      "title": "Bảng giá"
+    },
+    {
+      "path": "/sales/sales-invoices",
+      "title": "Hoá đơn bán"
+    },
+    {
+      "path": "/sales/territories",
+      "title": "Khu vực"
+    },
+    {
+      "path": "/settings",
+      "title": "Tổng quan"
+    },
+    {
+      "path": "/settings/accounting/company",
+      "title": "Kế toán"
+    },
+    {
+      "path": "/settings/audit/events",
+      "title": "Nhật ký"
+    },
+    {
+      "path": "/settings/background-jobs",
+      "title": "Việc nền"
+    },
+    {
+      "path": "/settings/capabilities",
+      "title": "Tính năng và tiện ích mở rộng"
+    },
+    {
+      "path": "/settings/database-explorer",
+      "title": "Trình duyệt cơ sở dữ liệu"
+    },
+    {
+      "path": "/settings/excel",
+      "title": "Nhập và xuất Excel"
+    },
+    {
+      "path": "/settings/general/system",
+      "title": "Cài đặt chung"
+    },
+    {
+      "path": "/settings/notifications/channels",
+      "title": "[Thử] Tin thử của kênh Hộp thư Chưa đọcBạn đọc được tin này nghĩa là kênh Hộp thư đang chạy."
+    },
+    {
+      "path": "/settings/notifications/types",
+      "title": "Thông báo"
+    },
+    {
+      "path": "/settings/numbering",
+      "title": "Đánh số chứng từ"
+    },
+    {
+      "path": "/settings/organization",
+      "title": "Tổ chức"
+    },
+    {
+      "path": "/settings/permissions",
+      "title": "Vai trò"
+    },
+    {
+      "path": "/settings/print/templates",
+      "title": "Mẫu in"
+    },
+    {
+      "path": "/settings/process/definitions",
+      "title": "Quy trình"
+    },
+    {
+      "path": "/settings/users",
+      "title": "Người dùng"
+    },
+    {
+      "path": "/stock",
+      "title": "Trang chủ"
+    },
+    {
+      "path": "/stock/item-groups",
+      "title": "Nhóm hàng"
+    },
+    {
+      "path": "/stock/items",
+      "title": "Mặt hàng"
+    },
+    {
+      "path": "/stock/uom-categories",
+      "title": "Nhóm đơn vị tính"
+    },
+    {
+      "path": "/stock/uoms",
+      "title": "Đơn vị tính"
+    },
+    {
+      "path": "/stock/warehouses",
+      "title": "Kho"
+    },
+    {
+      "path": "/todos",
+      "title": "Việc của tôi"
+    }
+  ],
+  "typeRoutes": {
+    "account": {
+      "path": "/accounting/accounts",
+      "records": 199,
+      "kind": "catalog",
+      "fields": 20
+    },
+    "costCenter": {
+      "path": "/accounting/cost-centers",
+      "records": 12,
+      "kind": "catalog",
+      "fields": 11
+    },
+    "fiscalYear": {
+      "path": "/accounting/fiscal-years",
+      "records": 7,
+      "kind": "catalog",
+      "fields": 12
+    },
+    "bank": {
+      "path": "/accounting/banks",
+      "records": 6,
+      "kind": "catalog",
+      "fields": 10
+    },
+    "bankAccountType": {
+      "path": null,
+      "records": 0,
+      "kind": "catalog",
+      "fields": 8
+    },
+    "bankAccountSubtype": {
+      "path": null,
+      "records": 0,
+      "kind": "catalog",
+      "fields": 8
+    },
+    "modeOfPayment": {
+      "path": "/accounting/modes-of-payment",
+      "records": 3,
+      "kind": "catalog",
+      "fields": 9
+    },
+    "bankAccount": {
+      "path": "/accounting/bank-accounts",
+      "records": 3,
+      "kind": "catalog",
+      "fields": 21
+    },
+    "paymentTerm": {
+      "path": "/accounting/payment-terms",
+      "records": 10,
+      "kind": "catalog",
+      "fields": 18
+    },
+    "paymentTermsTemplate": {
+      "path": "/accounting/payment-terms-templates",
+      "records": 8,
+      "kind": "catalog",
+      "fields": 9
+    },
+    "salesTaxesAndChargesTemplate": {
+      "path": "/accounting/sales-tax-templates",
+      "records": 1,
+      "kind": "catalog",
+      "fields": 10
+    },
+    "purchaseTaxesAndChargesTemplate": {
+      "path": "/accounting/purchase-tax-templates",
+      "records": 1,
+      "kind": "catalog",
+      "fields": 10
+    },
+    "itemTaxTemplate": {
+      "path": "/accounting/item-tax-templates",
+      "records": 6,
+      "kind": "catalog",
+      "fields": 9
+    },
+    "accountingPeriod": {
+      "path": null,
+      "records": 0,
+      "kind": "catalog",
+      "fields": 11
+    },
+    "project": {
+      "path": "/accounting/projects",
+      "records": 15,
+      "kind": "catalog",
+      "fields": 16
+    },
+    "accountingDimension": {
+      "path": "/accounting/accounting-dimensions",
+      "records": 17,
+      "kind": "catalog",
+      "fields": 10
+    },
+    "accountingDimensionFilter": {
+      "path": null,
+      "records": 0,
+      "kind": "catalog",
+      "fields": 12
+    },
+    "currency": {
+      "path": "/accounting/currencies",
+      "records": 10,
+      "kind": "catalog",
+      "fields": 15
+    },
+    "currencyExchange": {
+      "path": "/accounting/currency-exchanges",
+      "records": 2,
+      "kind": "catalog",
+      "fields": 14
+    },
+    "financeBook": {
+      "path": null,
+      "records": 0,
+      "kind": "catalog",
+      "fields": 8
+    },
+    "location": {
+      "path": "/accounting/locations",
+      "records": 3,
+      "kind": "catalog",
+      "fields": 13
+    },
+    "assetShiftFactor": {
+      "path": null,
+      "records": 0,
+      "kind": "catalog",
+      "fields": 10
+    },
+    "assetCategory": {
+      "path": "/accounting/asset-categories",
+      "records": 4,
+      "kind": "catalog",
+      "fields": 10
+    },
+    "maintenanceTeam": {
+      "path": null,
+      "records": 0,
+      "kind": "catalog",
+      "fields": 9
+    },
+    "assetMaintenance": {
+      "path": null,
+      "records": 0,
+      "kind": "catalog",
+      "fields": 15
+    },
+    "costCenterAllocation": {
+      "path": null,
+      "records": 0,
+      "kind": "document",
+      "fields": 12
+    },
+    "taxCategory": {
+      "path": null,
+      "records": 0,
+      "kind": "catalog",
+      "fields": 8
+    },
+    "taxRule": {
+      "path": null,
+      "records": 0,
+      "kind": "catalog",
+      "fields": 21
+    },
+    "ledgerMerge": {
+      "path": "/search",
+      "records": 1,
+      "kind": "catalog",
+      "fields": 15
+    },
+    "journalEntryTemplate": {
+      "path": null,
+      "records": 0,
+      "kind": "catalog",
+      "fields": 11
+    },
+    "subscriptionPlan": {
+      "path": null,
+      "records": 0,
+      "kind": "catalog",
+      "fields": 16
+    },
+    "subscription": {
+      "path": null,
+      "records": 0,
+      "kind": "catalog",
+      "fields": 33
+    },
+    "processSubscription": {
+      "path": "/search",
+      "records": 17,
+      "kind": "document",
+      "fields": 12
+    },
+    "dunningType": {
+      "path": null,
+      "records": 0,
+      "kind": "catalog",
+      "fields": 13
+    },
+    "dunning": {
+      "path": null,
+      "records": 0,
+      "kind": "document",
+      "fields": 40
+    },
+    "processPaymentReconciliation": {
+      "path": null,
+      "records": 0,
+      "kind": "document",
+      "fields": 22
+    },
+    "paymentRequest": {
+      "path": null,
+      "records": 0,
+      "kind": "document",
+      "fields": 41
+    },
+    "journalEntry": {
+      "path": "/accounting/journal-entries",
+      "records": 32,
+      "kind": "document",
+      "fields": 39
+    },
+    "periodClosingVoucher": {
+      "path": null,
+      "records": 0,
+      "kind": "document",
+      "fields": 19
+    },
+    "autoRepeat": {
+      "path": null,
+      "records": 0,
+      "kind": "catalog",
+      "fields": 28
+    },
+    "repostAccountingLedger": {
+      "path": null,
+      "records": 0,
+      "kind": "document",
+      "fields": 13
+    },
+    "repostPaymentLedger": {
+      "path": null,
+      "records": 0,
+      "kind": "document",
+      "fields": 15
+    },
+    "language": {
+      "path": "/accounting/languages",
+      "records": 95,
+      "kind": "catalog",
+      "fields": 15
+    },
+    "country": {
+      "path": "/accounting/countries/country-zw",
+      "records": 250,
+      "kind": "catalog",
+      "fields": 12
+    },
+    "marketSegment": {
+      "path": "/sales/market-segments",
+      "records": 3,
+      "kind": "catalog",
+      "fields": 8
+    },
+    "industryType": {
+      "path": "/sales/industry-types",
+      "records": 51,
+      "kind": "catalog",
+      "fields": 8
+    },
+    "uomCategory": {
+      "path": "/stock/uom-categories",
+      "records": 17,
+      "kind": "catalog",
+      "fields": 8
+    },
+    "letterHead": {
+      "path": null,
+      "records": 0,
+      "kind": "catalog",
+      "fields": 25
+    },
+    "printHeading": {
+      "path": null,
+      "records": 0,
+      "kind": "catalog",
+      "fields": 9
+    },
+    "termsAndConditions": {
+      "path": null,
+      "records": 0,
+      "kind": "catalog",
+      "fields": 12
+    },
+    "uom": {
+      "path": "/stock/uoms",
+      "records": 11,
+      "kind": "catalog",
+      "fields": 13
+    },
+    "itemGroup": {
+      "path": "/stock/item-groups",
+      "records": 28,
+      "kind": "catalog",
+      "fields": 10
+    },
+    "warehouse": {
+      "path": "/stock/warehouses",
+      "records": 2,
+      "kind": "catalog",
+      "fields": 18
+    },
+    "territory": {
+      "path": "/sales/territories",
+      "records": 18,
+      "kind": "catalog",
+      "fields": 10
+    },
+    "item": {
+      "path": "/stock/items",
+      "records": 66,
+      "kind": "catalog",
+      "fields": 27
+    },
+    "priceList": {
+      "path": "/sales/price-lists",
+      "records": 3,
+      "kind": "catalog",
+      "fields": 10
+    },
+    "customerGroup": {
+      "path": "/sales/customer-groups",
+      "records": 13,
+      "kind": "catalog",
+      "fields": 12
+    },
+    "customer": {
+      "path": "/sales/customers",
+      "records": 57,
+      "kind": "catalog",
+      "fields": 31
+    },
+    "supplierGroup": {
+      "path": "/purchasing/supplier-groups",
+      "records": 8,
+      "kind": "catalog",
+      "fields": 11
+    },
+    "supplier": {
+      "path": "/purchasing/suppliers",
+      "records": 21,
+      "kind": "catalog",
+      "fields": 24
+    },
+    "salesInvoice": {
+      "path": "/sales/sales-invoices",
+      "records": 37,
+      "kind": "document",
+      "fields": 102
+    },
+    "purchaseInvoice": {
+      "path": "/purchasing/purchase-invoices",
+      "records": 8,
+      "kind": "document",
+      "fields": 115
+    },
+    "paymentEntry": {
+      "path": "/search",
+      "records": 3,
+      "kind": "document",
+      "fields": 77
+    },
+    "unreconcilePayment": {
+      "path": "/search",
+      "records": 3,
+      "kind": "document",
+      "fields": 12
+    },
+    "exchangeRateRevaluation": {
+      "path": null,
+      "records": 0,
+      "kind": "document",
+      "fields": 15
+    },
+    "bankGuarantee": {
+      "path": null,
+      "records": 0,
+      "kind": "document",
+      "fields": 31
+    },
+    "budget": {
+      "path": null,
+      "records": 0,
+      "kind": "document",
+      "fields": 52
+    },
+    "processDeferredAccounting": {
+      "path": "/accounting/process-deferred",
+      "records": 11,
+      "kind": "document",
+      "fields": 15
+    },
+    "assetMaintenanceLog": {
+      "path": null,
+      "records": 0,
+      "kind": "document",
+      "fields": 25
+    },
+    "assetShiftAllocation": {
+      "path": null,
+      "records": 0,
+      "kind": "document",
+      "fields": 13
+    },
+    "assetMovement": {
+      "path": "/accounting/asset-movements",
+      "records": 3,
+      "kind": "document",
+      "fields": 14
+    },
+    "asset": {
+      "path": "/accounting/assets",
+      "records": 3,
+      "kind": "document",
+      "fields": 69
+    },
+    "assetCapitalization": {
+      "path": null,
+      "records": 0,
+      "kind": "document",
+      "fields": 25
+    },
+    "assetRepair": {
+      "path": null,
+      "records": 0,
+      "kind": "document",
+      "fields": 25
+    },
+    "assetValueAdjustment": {
+      "path": null,
+      "records": 0,
+      "kind": "document",
+      "fields": 20
+    },
+    "bankAccountBalance": {
+      "path": null,
+      "records": 0,
+      "kind": "catalog",
+      "fields": 11
+    },
+    "bankTransactionRule": {
+      "path": null,
+      "records": 0,
+      "kind": "catalog",
+      "fields": 18
+    },
+    "bankTransaction": {
+      "path": null,
+      "records": 0,
+      "kind": "document",
+      "fields": 31
+    },
+    "accountCategory": {
+      "path": "/accounting/account-categories",
+      "records": 108,
+      "kind": "catalog",
+      "fields": 10
+    },
+    "financialReportTemplate": {
+      "path": "/accounting/financial-report-templates",
+      "records": 4,
+      "kind": "catalog",
+      "fields": 12
+    }
+  }
+}

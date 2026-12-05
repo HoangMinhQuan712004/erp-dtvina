@@ -1,0 +1,224 @@
+/* global document, getComputedStyle */
+import type { CheckContext, Finding, H } from './helpers.ts';
+
+/** Tables: nothing crosses its cell or the column line (a unit box over the next column, a ▸ at the row's end past the frame). */
+export function cellOverflow(h: H, _ctx: CheckContext): Finding[] {
+  const out: Finding[] = [];
+  const CELL =
+    'td, th, [role=gridcell], [role=cell], [role=columnheader], [data-doc-col], [data-column]';
+  for (const cell of h.all2(CELL)) {
+    if (!h.inPage(cell)) continue;
+    const box = cell.getBoundingClientRect();
+    if (box.width < 4) continue;
+    for (const child of Array.from(cell.querySelectorAll<HTMLElement>('*'))) {
+      if (!h.visible(child)) continue;
+      if (child.closest('[data-slot=data-table-resize]')) continue;
+      const cs = h.style(child);
+      if (cs.position === 'absolute' || cs.position === 'fixed') continue;
+      // Skip anything that sits inside a descendant which clips or scrolls on purpose.
+      let clipped = false;
+      for (let p = child.parentElement; p && p !== cell; p = p.parentElement) {
+        const ps = h.style(p);
+        if (ps.overflowX !== 'visible') {
+          clipped = true;
+          break;
+        }
+      }
+      if (clipped) continue;
+      if (
+        child.children.length > 0 &&
+        !h.ownText(child) &&
+        child.tagName !== 'INPUT'
+      )
+        continue;
+      const r = child.getBoundingClientRect();
+      const over = Math.max(r.right - box.right, box.left - r.left);
+      if (over > 1) {
+        out.push(
+          h.make(
+            'table',
+            'cellOverflow',
+            `Phần tử lấn ra ngoài ô ${Math.round(over)}px`,
+            child,
+          ),
+        );
+        break;
+      }
+    }
+  }
+  return h.collapse(out);
+}
+
+/** Entry table: the name column keeps at least 13rem when the table is at least 48rem wide. */
+export function nameColumn(h: H, ctx: CheckContext): Finding[] {
+  const out: Finding[] = [];
+  const rem =
+    parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  for (const table of h.all2('[data-slot=doc-lines][data-layout=table]')) {
+    const width = table.getBoundingClientRect().width;
+    if (width < 48 * rem) continue;
+    // The name column is the first data column of the table (the item, the account).
+    const header = table.querySelector<HTMLElement>('[data-doc-col]');
+    if (!header) continue;
+    const w = header.getBoundingClientRect().width;
+    if (w < 13 * rem - 1) {
+      out.push(
+        h.make(
+          'table',
+          'nameColumn',
+          `Cột tên rộng ${Math.round(w)}px (${(w / rem).toFixed(1)}rem), dưới 13rem khi bảng rộng ${(width / rem).toFixed(0)}rem`,
+          header,
+        ),
+      );
+    }
+  }
+  void ctx;
+  return out;
+}
+
+/** Rule 23: the inputs of one row have one height and one centre line (±1px). */
+export function inputHeights(h: H, _ctx: CheckContext): Finding[] {
+  const out: Finding[] = [];
+  const control =
+    'input:not([type=hidden]):not([type=checkbox]):not([type=radio]), textarea, select, [role=combobox], [data-slot=select-trigger], [data-slot=input]';
+  const rows = new Map<Element, HTMLElement[]>();
+  for (const el of h.all2(control)) {
+    if (!h.inPage(el)) continue;
+    // A control wrapped in a framed shell (the picker): measure the outermost shell that has the frame, not the inner input.
+    const row = el.closest('[data-doc-row], tr, [role=row]');
+    if (!row) continue;
+    const list = rows.get(row) ?? [];
+    list.push(el);
+    rows.set(row, list);
+  }
+  for (const [row, list] of rows) {
+    if (list.length < 2) continue;
+    const frames = list.map((el) => {
+      // The box the person sees: the control, or its framed parent when the control itself has no border.
+      let box: HTMLElement = el;
+      for (let i = 0; i < 3; i += 1) {
+        const s = h.style(box);
+        if (parseFloat(s.borderTopWidth) > 0 || s.boxShadow !== 'none') break;
+        const parent = box.parentElement;
+        if (!parent || parent === row) break;
+        box = parent;
+      }
+      return box.getBoundingClientRect();
+    });
+    // Only the controls on one line are compared: a card layout stacks its inputs one under another.
+    const ref = frames[0];
+    const same = frames.filter(
+      (r) =>
+        Math.min(r.bottom, ref.bottom) - Math.max(r.top, ref.top) >
+        Math.min(r.height, ref.height) * 0.5,
+    );
+    if (same.length < 2) continue;
+    const heights = same.map((r) => r.height);
+    const centres = same.map((r) => r.top + r.height / 2);
+    const dh = Math.max(...heights) - Math.min(...heights);
+    const dc = Math.max(...centres) - Math.min(...centres);
+    if (dh > 1 || dc > 1) {
+      out.push(
+        h.make(
+          '23',
+          'inputHeights',
+          `Ô nhập trong một hàng lệch nhau: cao ${Math.min(...heights).toFixed(0)} đến ${Math.max(...heights).toFixed(0)}px, tâm lệch ${dc.toFixed(0)}px`,
+          // A row drawn with `display: contents` has no box of its own: name the tallest control.
+          row.getBoundingClientRect().height > 0
+            ? row
+            : (list[
+                frames.findIndex((f) => f.height === Math.max(...heights))
+              ] ?? list[0]),
+        ),
+      );
+    }
+  }
+  return h.collapse(out);
+}
+
+/** Rule 22: a table row is 32px (44px by touch) when its cells stay on one line; the head row is 30px. */
+export function rowSizes(h: H, ctx: CheckContext): Finding[] {
+  const out: Finding[] = [];
+  const want = ctx.touch ? 44 : 32;
+  for (const table of h.all2(
+    '[data-slot=data-table] table, [data-slot=table-container] table',
+  )) {
+    if (!h.inPage(table)) continue;
+    const rows = Array.from(
+      table.querySelectorAll<HTMLElement>('tbody > tr'),
+    ).filter(h.visible);
+    if (rows.length === 0) continue;
+    const min = Math.min(...rows.map((r) => r.getBoundingClientRect().height));
+    if (Math.abs(min - want) > 1.5) {
+      out.push(
+        h.make(
+          '22',
+          'rowSize',
+          `Hàng thấp nhất của bảng cao ${min.toFixed(0)}px, luật ${want}px`,
+          rows[0],
+        ),
+      );
+    }
+    const head = table.querySelector<HTMLElement>('thead > tr');
+    if (head && h.visible(head) && !ctx.touch) {
+      const hh = head.getBoundingClientRect().height;
+      if (Math.abs(hh - 30) > 1.5)
+        out.push(
+          h.make(
+            '22',
+            'rowSize',
+            `Hàng tiêu đề cao ${hh.toFixed(0)}px, luật 30px`,
+            head,
+          ),
+        );
+    }
+  }
+  return h.collapse(out);
+}
+
+/** The tablet rule: something to press is at least 44px in both directions at 768 and 390 (a pseudo-element's touch area counts). */
+export function touchTargets(h: H, ctx: CheckContext): Finding[] {
+  if (!ctx.touch) return [];
+  const out: Finding[] = [];
+  const press =
+    'a[href], button, [role=button], [role=tab], [role=menuitem], [role=switch], [role=checkbox], [role=combobox], input:not([type=hidden]), select, summary, textarea';
+  for (const el of h.all2(press)) {
+    if (!h.inPage(el)) continue;
+    // A link inside running text is not a target of its own.
+    if (
+      el.tagName === 'A' &&
+      el.closest('p, li') &&
+      !el.closest('nav, [role=tablist]')
+    ) {
+      const s0 = h.style(el);
+      if (s0.display === 'inline') continue;
+    }
+    const r = el.getBoundingClientRect();
+    let w = r.width;
+    let hh = r.height;
+    for (const pseudo of ['::before', '::after']) {
+      const s = getComputedStyle(el, pseudo);
+      if (s.content === 'none' || s.position !== 'absolute') continue;
+      w = Math.max(w, parseFloat(s.width) || 0);
+      hh = Math.max(hh, parseFloat(s.height) || 0);
+    }
+    // A checkbox hidden under its label: the label is the target.
+    const label = el.closest('label');
+    if (label && label !== el) {
+      const lr = label.getBoundingClientRect();
+      w = Math.max(w, lr.width);
+      hh = Math.max(hh, lr.height);
+    }
+    if (w < 43.5 || hh < 43.5) {
+      out.push(
+        h.make(
+          'touch',
+          'touch',
+          `Vùng chạm ${Math.round(w)}×${Math.round(hh)}px, dưới 44px`,
+          el,
+        ),
+      );
+    }
+  }
+  return h.collapse(out);
+}

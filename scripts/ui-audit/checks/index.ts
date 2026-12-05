@@ -1,0 +1,54 @@
+import type { CheckContext, Finding, H } from './helpers.ts';
+import { icons, keepList } from './tables.ts';
+import {
+  cellOverflow,
+  inputHeights,
+  nameColumn,
+  rowSizes,
+  touchTargets,
+} from './layout.ts';
+import {
+  editRows,
+  filesAndComments,
+  folds,
+  headAndDuplicates,
+  printedTwice,
+  requiredInFold,
+} from './structure.ts';
+import { clip, colours, fontSizes, rightAlignedParagraph } from './text.ts';
+
+export type Check = {
+  id: string;
+  /** Rules this check measures, for the report's "Luật đã áp" table. */
+  rules: string[];
+  run: (h: H, ctx: CheckContext) => Finding[];
+};
+
+/**
+ * Every check that runs inside the page. To add one: write a function `(h, ctx) => Finding[]` in a file here, list it below.
+ * It is serialised with `Function.prototype.toString`, so it may use only `h`, `ctx` and the page's globals, never an import.
+ * The two checks that need the mouse (two columns scroll apart) and the console (page errors) live in ../scroll.ts and ../run.mjs.
+ */
+export const CHECKS: Check[] = [
+  { id: 'clip', rules: ['22'], run: clip },
+  { id: 'cellOverflow', rules: ['table'], run: cellOverflow },
+  { id: 'nameColumn', rules: ['table'], run: nameColumn },
+  { id: 'inputHeights', rules: ['23'], run: inputHeights },
+  { id: 'rowSizes', rules: ['22'], run: rowSizes },
+  { id: 'folds', rules: ['24'], run: folds },
+  { id: 'requiredInFold', rules: ['24'], run: requiredInFold },
+  { id: 'filesAndComments', rules: ['25', '5'], run: filesAndComments },
+  { id: 'printedTwice', rules: ['17'], run: printedTwice },
+  {
+    id: 'headAndDuplicates',
+    rules: ['1', '10', '17', '18'],
+    run: headAndDuplicates,
+  },
+  { id: 'editRows', rules: ['22', '23'], run: editRows },
+  { id: 'keepList', rules: ['10b'], run: keepList },
+  { id: 'icons', rules: ['26'], run: icons },
+  { id: 'fontSizes', rules: ['20'], run: fontSizes },
+  { id: 'colours', rules: ['21'], run: colours },
+  { id: 'rightAlignedParagraph', rules: ['16'], run: rightAlignedParagraph },
+  { id: 'touchTargets', rules: ['touch'], run: touchTargets },
+];

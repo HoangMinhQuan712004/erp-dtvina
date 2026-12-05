@@ -1,0 +1,2540 @@
+{
+ "date": "trial-01030",
+ "base": "https://erpc.superbai.io/main",
+ "screens": 1,
+ "combos": 9,
+ "seconds": 29.602,
+ "units": [
+  {
+   "screen": "hdb-01030",
+   "pass": "light-desktop",
+   "mode": "edit",
+   "ok": true,
+   "tabs": [
+    "Chi tiết",
+    "Bút toán",
+    "Nhật ký"
+   ],
+   "measured": 5,
+   "ms": 16663
+  },
+  {
+   "screen": "hdb-01030",
+   "pass": "light-touch",
+   "mode": "edit",
+   "ok": true,
+   "tabs": [
+    "Chi tiết",
+    "Bút toán",
+    "Nhật ký"
+   ],
+   "measured": 4,
+   "ms": 12939
+  }
+ ],
+ "rows": [
+  {
+   "rule": "24",
+   "check": "folds",
+   "msg": "Thẻ gập trong thân màn hình",
+   "selector": "div[data-slot=doc-fold]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1)",
+   "rect": {
+    "x": 307,
+    "y": -786,
+    "w": 1090,
+    "h": 231
+   },
+   "image": "shots/hdb-01030/edit-chi-ti-t-1780-light-folds.png",
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1780,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "24",
+   "check": "folds",
+   "msg": "Thẻ gập trong thân màn hình",
+   "selector": "div[data-slot=doc-fold]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(2)",
+   "rect": {
+    "x": 307,
+    "y": -543,
+    "w": 1090,
+    "h": 401
+   },
+   "image": "shots/hdb-01030/edit-chi-ti-t-1780-light-folds.png",
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1780,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "24",
+   "check": "folds",
+   "msg": "Thẻ gập trong thân màn hình",
+   "selector": "div[data-slot=doc-fold]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(3)",
+   "rect": {
+    "x": 307,
+    "y": -130,
+    "w": 1090,
+    "h": 377
+   },
+   "image": "shots/hdb-01030/edit-chi-ti-t-1780-light-folds.png",
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1780,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "24",
+   "check": "folds",
+   "msg": "Thẻ gập trong thân màn hình",
+   "selector": "div[data-slot=doc-fold]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(4)",
+   "rect": {
+    "x": 307,
+    "y": 259,
+    "w": 1090,
+    "h": 189
+   },
+   "image": "shots/hdb-01030/edit-chi-ti-t-1780-light-folds.png",
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1780,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "24",
+   "check": "folds",
+   "msg": "Thẻ gập trong thân màn hình",
+   "selector": "div[data-slot=doc-fold]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(5)",
+   "rect": {
+    "x": 307,
+    "y": 460,
+    "w": 1090,
+    "h": 353
+   },
+   "image": "shots/hdb-01030/edit-chi-ti-t-1780-light-folds.png",
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1780,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "24",
+   "check": "requiredInFold",
+   "msg": "Trường bắt buộc nằm trong thẻ gập (đang mở): \"Tài khoản phải thu*Bắt buộc131Phải thu c\"",
+   "selector": "div[data-slot=doc-field]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(3) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1)",
+   "rect": {
+    "x": 324,
+    "y": -68,
+    "w": 520,
+    "h": 58
+   },
+   "other": {
+    "selector": "div[data-slot=doc-fold]",
+    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(3)",
+    "rect": {
+     "x": 307,
+     "y": -130,
+     "w": 1090,
+     "h": 377
+    }
+   },
+   "image": "shots/hdb-01030/edit-chi-ti-t-1780-light-requiredinfold.png",
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1780,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "24",
+   "check": "requiredInFold",
+   "msg": "Trường bắt buộc nằm trong thẻ gập (đang mở): \"Bảng giá*Bắt buộcChọn bảng giá\"",
+   "selector": "div[data-slot=doc-field]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3)",
+   "rect": {
+    "x": 860,
+    "y": 321,
+    "w": 520,
+    "h": 58
+   },
+   "other": {
+    "selector": "div[data-slot=doc-fold]",
+    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(4)",
+    "rect": {
+     "x": 307,
+     "y": 259,
+     "w": 1090,
+     "h": 189
+    }
+   },
+   "image": "shots/hdb-01030/edit-chi-ti-t-1780-light-requiredinfold.png",
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1780,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "25",
+   "check": "files",
+   "msg": "Khối \"Tệp đính kèm\" nằm ngoài tab của nó (ở thân)",
+   "selector": "section[data-slot=record-attachments]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(4) > section:nth-child(2)",
+   "rect": {
+    "x": 307,
+    "y": 947,
+    "w": 1090,
+    "h": 101
+   },
+   "image": "shots/hdb-01030/edit-chi-ti-t-1780-light-files.png",
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1780,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "25",
+   "check": "files",
+   "msg": "Khối \"Bình luận\" nằm ngoài tab của nó (ở thân)",
+   "selector": "section[data-slot=record-comments]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(4) > section:nth-child(3)",
+   "rect": {
+    "x": 307,
+    "y": 1072,
+    "w": 1090,
+    "h": 123
+   },
+   "image": "shots/hdb-01030/edit-chi-ti-t-1780-light-files.png",
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1780,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "25",
+   "check": "files",
+   "msg": "Khối \"Được giao\" nằm ở thân, phải là một hàng của nhóm \"Người\" ở cột phải",
+   "selector": "section[data-slot=record-assignments]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(4) > section:nth-child(1)",
+   "rect": {
+    "x": 307,
+    "y": 835,
+    "w": 1090,
+    "h": 88
+   },
+   "image": "shots/hdb-01030/edit-chi-ti-t-1780-light-files.png",
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1780,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "25",
+   "check": "tabs",
+   "msg": "Thiếu tab \"Tệp đính kèm\" (các tab: Chi tiết, Bút toán, Nhật ký)",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 299,
+    "y": 69,
+    "w": 48,
+    "h": 40
+   },
+   "image": "shots/hdb-01030/edit-chi-ti-t-1780-light-tabs.png",
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1780,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "25",
+   "check": "tabs",
+   "msg": "Thiếu tab \"Bình luận\" (các tab: Chi tiết, Bút toán, Nhật ký)",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 299,
+    "y": 69,
+    "w": 48,
+    "h": 40
+   },
+   "image": "shots/hdb-01030/edit-chi-ti-t-1780-light-tabs.png",
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1780,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "5",
+   "check": "tabs",
+   "msg": "Tab \"Bút toán\" không nói số đếm",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(2)",
+   "rect": {
+    "x": 367,
+    "y": 69,
+    "w": 55,
+    "h": 40
+   },
+   "suspect": true,
+   "image": "shots/hdb-01030/edit-chi-ti-t-1780-light-tabs.png",
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1780,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "5",
+   "check": "tabs",
+   "msg": "Tab \"Nhật ký\" không nói số đếm",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(3)",
+   "rect": {
+    "x": 442,
+    "y": 69,
+    "w": 52,
+    "h": 40
+   },
+   "suspect": true,
+   "image": "shots/hdb-01030/edit-chi-ti-t-1780-light-tabs.png",
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1780,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20",
+   "selector": "header[data-slot=record-header] > div.min-w-0 > div.flex > h1.min-w-0",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(3) > div:nth-child(2) > h1:nth-child(1)",
+   "rect": {
+    "x": 399,
+    "y": 29,
+    "w": 199,
+    "h": 32
+   },
+   "suspect": false,
+   "count": 1,
+   "image": "shots/hdb-01030/edit-chi-ti-t-1780-light-font.png",
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1780,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20",
+   "selector": "div[data-slot=doc-totals-head] > span.text-2xl",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > span:nth-child(2)",
+   "rect": {
+    "x": 1668,
+    "y": 154,
+    "w": 70,
+    "h": 24
+   },
+   "suspect": false,
+   "count": 1,
+   "image": "shots/hdb-01030/edit-chi-ti-t-1780-light-font.png",
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1780,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 12.5px nằm ngoài thang 12/13/14/15/16/20",
+   "selector": "p[data-slot=doc-totals-words]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > p:nth-child(3)",
+   "rect": {
+    "x": 1452,
+    "y": 418,
+    "w": 302,
+    "h": 45
+   },
+   "suspect": false,
+   "count": 1,
+   "image": "shots/hdb-01030/edit-chi-ti-t-1780-light-font.png",
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1780,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "Chữ bị cắt ngang (rộng 184px trong ô 114px): \"Chọn điều khoản thanh toán\"",
+   "selector": "button[data-slot=catalog-picker] > span.min-w-0",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > button:nth-child(1) > span:nth-child(1)",
+   "rect": {
+    "x": 407,
+    "y": -737,
+    "w": 114,
+    "h": 20
+   },
+   "count": 1,
+   "image": "shots/hdb-01030/edit-chi-ti-t-1440-light-clip.png",
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "table",
+   "check": "cellOverflow",
+   "msg": "Phần tử lấn ra ngoài ô 5px",
+   "selector": "button[data-slot=catalog-picker] > span.grid > span.min-w-0",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > div:nth-child(2) > div:nth-child(2) > div:nth-child(3) > span:nth-child(1) > span:nth-child(2) > div:nth-child(1) > button:nth-child(1) > span:nth-child(1) > span:nth-child(1)",
+   "rect": {
+    "x": 638,
+    "y": -1274,
+    "w": 78,
+    "h": 20
+   },
+   "count": 1,
+   "image": "shots/hdb-01030/edit-chi-ti-t-1440-light-celloverflow.png",
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "23",
+   "check": "inputHeights",
+   "msg": "Ô nhập trong một hàng lệch nhau: cao 32 đến 50px, tâm lệch 0px",
+   "selector": "button[data-slot=catalog-picker]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 379,
+    "y": -1289,
+    "w": 165,
+    "h": 50
+   },
+   "count": 1,
+   "image": "shots/hdb-01030/edit-chi-ti-t-1440-light-inputheights.png",
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "24",
+   "check": "folds",
+   "msg": "Thẻ gập trong thân màn hình",
+   "selector": "div[data-slot=doc-fold]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1)",
+   "rect": {
+    "x": 307,
+    "y": -1172,
+    "w": 750,
+    "h": 237
+   },
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "24",
+   "check": "folds",
+   "msg": "Thẻ gập trong thân màn hình",
+   "selector": "div[data-slot=doc-fold]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(2)",
+   "rect": {
+    "x": 307,
+    "y": -923,
+    "w": 750,
+    "h": 401
+   },
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "24",
+   "check": "folds",
+   "msg": "Thẻ gập trong thân màn hình",
+   "selector": "div[data-slot=doc-fold]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(3)",
+   "rect": {
+    "x": 307,
+    "y": -510,
+    "w": 750,
+    "h": 377
+   },
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "24",
+   "check": "folds",
+   "msg": "Thẻ gập trong thân màn hình",
+   "selector": "div[data-slot=doc-fold]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(4)",
+   "rect": {
+    "x": 307,
+    "y": -121,
+    "w": 750,
+    "h": 189
+   },
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "24",
+   "check": "folds",
+   "msg": "Thẻ gập trong thân màn hình",
+   "selector": "div[data-slot=doc-fold]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(5)",
+   "rect": {
+    "x": 307,
+    "y": 80,
+    "w": 750,
+    "h": 353
+   },
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "24",
+   "check": "requiredInFold",
+   "msg": "Trường bắt buộc nằm trong thẻ gập (đang mở): \"Tài khoản phải thu*Bắt buộc131Phải thu c\"",
+   "selector": "div[data-slot=doc-field]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(3) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1)",
+   "rect": {
+    "x": 324,
+    "y": -448,
+    "w": 350,
+    "h": 58
+   },
+   "other": {
+    "selector": "div[data-slot=doc-fold]",
+    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(3)",
+    "rect": {
+     "x": 307,
+     "y": -510,
+     "w": 750,
+     "h": 377
+    }
+   },
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "24",
+   "check": "requiredInFold",
+   "msg": "Trường bắt buộc nằm trong thẻ gập (đang mở): \"Bảng giá*Bắt buộcChọn bảng giá\"",
+   "selector": "div[data-slot=doc-field]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3)",
+   "rect": {
+    "x": 690,
+    "y": -59,
+    "w": 350,
+    "h": 58
+   },
+   "other": {
+    "selector": "div[data-slot=doc-fold]",
+    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(4)",
+    "rect": {
+     "x": 307,
+     "y": -121,
+     "w": 750,
+     "h": 189
+    }
+   },
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "25",
+   "check": "files",
+   "msg": "Khối \"Tệp đính kèm\" nằm ngoài tab của nó (ở thân)",
+   "selector": "section[data-slot=record-attachments]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(4) > section:nth-child(2)",
+   "rect": {
+    "x": 307,
+    "y": 567,
+    "w": 750,
+    "h": 101
+   },
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "25",
+   "check": "files",
+   "msg": "Khối \"Bình luận\" nằm ngoài tab của nó (ở thân)",
+   "selector": "section[data-slot=record-comments]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(4) > section:nth-child(3)",
+   "rect": {
+    "x": 307,
+    "y": 692,
+    "w": 750,
+    "h": 123
+   },
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "25",
+   "check": "files",
+   "msg": "Khối \"Được giao\" nằm ở thân, phải là một hàng của nhóm \"Người\" ở cột phải",
+   "selector": "section[data-slot=record-assignments]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(4) > section:nth-child(1)",
+   "rect": {
+    "x": 307,
+    "y": 455,
+    "w": 750,
+    "h": 88
+   },
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "25",
+   "check": "tabs",
+   "msg": "Thiếu tab \"Tệp đính kèm\" (các tab: Chi tiết, Bút toán, Nhật ký)",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 299,
+    "y": 69,
+    "w": 48,
+    "h": 40
+   },
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "25",
+   "check": "tabs",
+   "msg": "Thiếu tab \"Bình luận\" (các tab: Chi tiết, Bút toán, Nhật ký)",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 299,
+    "y": 69,
+    "w": 48,
+    "h": 40
+   },
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "5",
+   "check": "tabs",
+   "msg": "Tab \"Bút toán\" không nói số đếm",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(2)",
+   "rect": {
+    "x": 367,
+    "y": 69,
+    "w": 55,
+    "h": 40
+   },
+   "suspect": true,
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "5",
+   "check": "tabs",
+   "msg": "Tab \"Nhật ký\" không nói số đếm",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(3)",
+   "rect": {
+    "x": 442,
+    "y": 69,
+    "w": 52,
+    "h": 40
+   },
+   "suspect": true,
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20",
+   "selector": "header[data-slot=record-header] > div.min-w-0 > div.flex > h1.min-w-0",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(3) > div:nth-child(2) > h1:nth-child(1)",
+   "rect": {
+    "x": 399,
+    "y": 29,
+    "w": 199,
+    "h": 32
+   },
+   "suspect": false,
+   "count": 1,
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20",
+   "selector": "div[data-slot=doc-totals-head] > span.text-2xl",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > span:nth-child(2)",
+   "rect": {
+    "x": 1328,
+    "y": 154,
+    "w": 70,
+    "h": 24
+   },
+   "suspect": false,
+   "count": 1,
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 12.5px nằm ngoài thang 12/13/14/15/16/20",
+   "selector": "p[data-slot=doc-totals-words]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > p:nth-child(3)",
+   "rect": {
+    "x": 1112,
+    "y": 418,
+    "w": 302,
+    "h": 45
+   },
+   "suspect": false,
+   "count": 1,
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "24",
+   "check": "folds",
+   "msg": "Thẻ gập trong thân màn hình",
+   "selector": "div[data-slot=doc-fold]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1)",
+   "rect": {
+    "x": 82,
+    "y": 873,
+    "w": 911,
+    "h": 231
+   },
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1024,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "24",
+   "check": "folds",
+   "msg": "Thẻ gập trong thân màn hình",
+   "selector": "div[data-slot=doc-fold]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(2)",
+   "rect": {
+    "x": 82,
+    "y": 1116,
+    "w": 911,
+    "h": 401
+   },
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1024,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "24",
+   "check": "folds",
+   "msg": "Thẻ gập trong thân màn hình",
+   "selector": "div[data-slot=doc-fold]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(3)",
+   "rect": {
+    "x": 82,
+    "y": 1529,
+    "w": 911,
+    "h": 377
+   },
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1024,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "24",
+   "check": "folds",
+   "msg": "Thẻ gập trong thân màn hình",
+   "selector": "div[data-slot=doc-fold]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(4)",
+   "rect": {
+    "x": 82,
+    "y": 1918,
+    "w": 911,
+    "h": 189
+   },
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1024,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "24",
+   "check": "folds",
+   "msg": "Thẻ gập trong thân màn hình",
+   "selector": "div[data-slot=doc-fold]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(5)",
+   "rect": {
+    "x": 82,
+    "y": 2119,
+    "w": 911,
+    "h": 353
+   },
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1024,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "24",
+   "check": "requiredInFold",
+   "msg": "Trường bắt buộc nằm trong thẻ gập (đang mở): \"Tài khoản phải thu*Bắt buộc131Phải thu c\"",
+   "selector": "div[data-slot=doc-field]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(3) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1)",
+   "rect": {
+    "x": 99,
+    "y": 1591,
+    "w": 431,
+    "h": 58
+   },
+   "other": {
+    "selector": "div[data-slot=doc-fold]",
+    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(3)",
+    "rect": {
+     "x": 82,
+     "y": 1529,
+     "w": 911,
+     "h": 377
+    }
+   },
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1024,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "24",
+   "check": "requiredInFold",
+   "msg": "Trường bắt buộc nằm trong thẻ gập (đang mở): \"Bảng giá*Bắt buộcChọn bảng giá\"",
+   "selector": "div[data-slot=doc-field]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3)",
+   "rect": {
+    "x": 546,
+    "y": 1980,
+    "w": 431,
+    "h": 58
+   },
+   "other": {
+    "selector": "div[data-slot=doc-fold]",
+    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(4)",
+    "rect": {
+     "x": 82,
+     "y": 1918,
+     "w": 911,
+     "h": 189
+    }
+   },
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1024,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "25",
+   "check": "files",
+   "msg": "Khối \"Tệp đính kèm\" nằm ngoài tab của nó (ở thân)",
+   "selector": "section[data-slot=record-attachments]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(4) > section:nth-child(2)",
+   "rect": {
+    "x": 82,
+    "y": 2684,
+    "w": 911,
+    "h": 111
+   },
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1024,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "25",
+   "check": "files",
+   "msg": "Khối \"Bình luận\" nằm ngoài tab của nó (ở thân)",
+   "selector": "section[data-slot=record-comments]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(4) > section:nth-child(3)",
+   "rect": {
+    "x": 82,
+    "y": 2819,
+    "w": 911,
+    "h": 123
+   },
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1024,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "25",
+   "check": "files",
+   "msg": "Khối \"Được giao\" nằm ở thân, phải là một hàng của nhóm \"Người\" ở cột phải",
+   "selector": "section[data-slot=record-assignments]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(4) > section:nth-child(1)",
+   "rect": {
+    "x": 82,
+    "y": 2572,
+    "w": 911,
+    "h": 88
+   },
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1024,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "25",
+   "check": "tabs",
+   "msg": "Thiếu tab \"Tệp đính kèm\" (các tab: Chi tiết, Bút toán, Nhật ký)",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 74,
+    "y": 69,
+    "w": 48,
+    "h": 40
+   },
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1024,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "25",
+   "check": "tabs",
+   "msg": "Thiếu tab \"Bình luận\" (các tab: Chi tiết, Bút toán, Nhật ký)",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 74,
+    "y": 69,
+    "w": 48,
+    "h": 40
+   },
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1024,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "5",
+   "check": "tabs",
+   "msg": "Tab \"Bút toán\" không nói số đếm",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(2)",
+   "rect": {
+    "x": 142,
+    "y": 69,
+    "w": 55,
+    "h": 40
+   },
+   "suspect": true,
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1024,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "5",
+   "check": "tabs",
+   "msg": "Tab \"Nhật ký\" không nói số đếm",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(3)",
+   "rect": {
+    "x": 217,
+    "y": 69,
+    "w": 52,
+    "h": 40
+   },
+   "suspect": true,
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1024,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20",
+   "selector": "header[data-slot=record-header] > div.min-w-0 > div.flex > h1.min-w-0",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(3) > div:nth-child(2) > h1:nth-child(1)",
+   "rect": {
+    "x": 174,
+    "y": 29,
+    "w": 199,
+    "h": 32
+   },
+   "suspect": false,
+   "count": 1,
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1024,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20",
+   "selector": "div[data-slot=doc-totals-head] > span.text-2xl",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > span:nth-child(2)",
+   "rect": {
+    "x": 906,
+    "y": 541,
+    "w": 70,
+    "h": 24
+   },
+   "suspect": false,
+   "count": 1,
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1024,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 12.5px nằm ngoài thang 12/13/14/15/16/20",
+   "selector": "p[data-slot=doc-totals-words]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > p:nth-child(3)",
+   "rect": {
+    "x": 83,
+    "y": 805,
+    "w": 909,
+    "h": 45
+   },
+   "suspect": false,
+   "count": 1,
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1024,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "24",
+   "check": "requiredInFold",
+   "msg": "Trường bắt buộc nằm trong thẻ gập (đang mở): \"Tài khoản phải thu*Bắt buộc131Phải thu c\"",
+   "selector": "div[data-slot=doc-field]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(3) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1)",
+   "rect": {
+    "x": 0,
+    "y": 0,
+    "w": 0,
+    "h": 0
+   },
+   "other": {
+    "selector": "div[data-slot=doc-fold]",
+    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(3)",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0
+    }
+   },
+   "screen": "hdb-01030",
+   "tab": "Bút toán",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "24",
+   "check": "requiredInFold",
+   "msg": "Trường bắt buộc nằm trong thẻ gập (đang mở): \"Bảng giá*Bắt buộcChọn bảng giá\"",
+   "selector": "div[data-slot=doc-field]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3)",
+   "rect": {
+    "x": 0,
+    "y": 0,
+    "w": 0,
+    "h": 0
+   },
+   "other": {
+    "selector": "div[data-slot=doc-fold]",
+    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(4)",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0
+    }
+   },
+   "screen": "hdb-01030",
+   "tab": "Bút toán",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "25",
+   "check": "tabs",
+   "msg": "Thiếu tab \"Tệp đính kèm\" (các tab: Chi tiết, Bút toán, Nhật ký)",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 299,
+    "y": 69,
+    "w": 48,
+    "h": 40
+   },
+   "screen": "hdb-01030",
+   "tab": "Bút toán",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "25",
+   "check": "tabs",
+   "msg": "Thiếu tab \"Bình luận\" (các tab: Chi tiết, Bút toán, Nhật ký)",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 299,
+    "y": 69,
+    "w": 48,
+    "h": 40
+   },
+   "screen": "hdb-01030",
+   "tab": "Bút toán",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "5",
+   "check": "tabs",
+   "msg": "Tab \"Bút toán\" không nói số đếm",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(2)",
+   "rect": {
+    "x": 367,
+    "y": 69,
+    "w": 55,
+    "h": 40
+   },
+   "suspect": true,
+   "screen": "hdb-01030",
+   "tab": "Bút toán",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "5",
+   "check": "tabs",
+   "msg": "Tab \"Nhật ký\" không nói số đếm",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(3)",
+   "rect": {
+    "x": 442,
+    "y": 69,
+    "w": 52,
+    "h": 40
+   },
+   "suspect": true,
+   "screen": "hdb-01030",
+   "tab": "Bút toán",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20",
+   "selector": "header[data-slot=record-header] > div.min-w-0 > div.flex > h1.min-w-0",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(3) > div:nth-child(2) > h1:nth-child(1)",
+   "rect": {
+    "x": 399,
+    "y": 29,
+    "w": 199,
+    "h": 32
+   },
+   "suspect": false,
+   "count": 1,
+   "screen": "hdb-01030",
+   "tab": "Bút toán",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "24",
+   "check": "requiredInFold",
+   "msg": "Trường bắt buộc nằm trong thẻ gập (đang mở): \"Tài khoản phải thu*Bắt buộc131Phải thu c\"",
+   "selector": "div[data-slot=doc-field]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(3) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1)",
+   "rect": {
+    "x": 0,
+    "y": 0,
+    "w": 0,
+    "h": 0
+   },
+   "other": {
+    "selector": "div[data-slot=doc-fold]",
+    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(3)",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0
+    }
+   },
+   "screen": "hdb-01030",
+   "tab": "Nhật ký",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "24",
+   "check": "requiredInFold",
+   "msg": "Trường bắt buộc nằm trong thẻ gập (đang mở): \"Bảng giá*Bắt buộcChọn bảng giá\"",
+   "selector": "div[data-slot=doc-field]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3)",
+   "rect": {
+    "x": 0,
+    "y": 0,
+    "w": 0,
+    "h": 0
+   },
+   "other": {
+    "selector": "div[data-slot=doc-fold]",
+    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(4)",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0
+    }
+   },
+   "screen": "hdb-01030",
+   "tab": "Nhật ký",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "25",
+   "check": "tabs",
+   "msg": "Thiếu tab \"Tệp đính kèm\" (các tab: Chi tiết, Bút toán, Nhật ký)",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 299,
+    "y": 69,
+    "w": 48,
+    "h": 40
+   },
+   "screen": "hdb-01030",
+   "tab": "Nhật ký",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "25",
+   "check": "tabs",
+   "msg": "Thiếu tab \"Bình luận\" (các tab: Chi tiết, Bút toán, Nhật ký)",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 299,
+    "y": 69,
+    "w": 48,
+    "h": 40
+   },
+   "screen": "hdb-01030",
+   "tab": "Nhật ký",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "5",
+   "check": "tabs",
+   "msg": "Tab \"Bút toán\" không nói số đếm",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(2)",
+   "rect": {
+    "x": 367,
+    "y": 69,
+    "w": 55,
+    "h": 40
+   },
+   "suspect": true,
+   "screen": "hdb-01030",
+   "tab": "Nhật ký",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "5",
+   "check": "tabs",
+   "msg": "Tab \"Nhật ký\" không nói số đếm",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(3)",
+   "rect": {
+    "x": 442,
+    "y": 69,
+    "w": 52,
+    "h": 40
+   },
+   "suspect": true,
+   "screen": "hdb-01030",
+   "tab": "Nhật ký",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20",
+   "selector": "header[data-slot=record-header] > div.min-w-0 > div.flex > h1.min-w-0",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(3) > div:nth-child(2) > h1:nth-child(1)",
+   "rect": {
+    "x": 399,
+    "y": 29,
+    "w": 199,
+    "h": 32
+   },
+   "suspect": false,
+   "count": 1,
+   "screen": "hdb-01030",
+   "tab": "Nhật ký",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "page",
+   "check": "console",
+   "msg": "Lỗi console: Failed to load resource: the server responded with a status of 502 ()",
+   "selector": "-",
+   "path": "-",
+   "rect": {
+    "x": 0,
+    "y": 0,
+    "w": 0,
+    "h": 0
+   },
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1780,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "page",
+   "check": "http5xx",
+   "msg": "Phản hồi 5xx: 502 /api/documents/salesInvoice/records/923ff877-a2d3-4286-be7a-e91d36b7fa88/attachments",
+   "selector": "-",
+   "path": "-",
+   "rect": {
+    "x": 0,
+    "y": 0,
+    "w": 0,
+    "h": 0
+   },
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 1780,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "24",
+   "check": "folds",
+   "msg": "Thẻ gập trong thân màn hình",
+   "selector": "div[data-slot=doc-fold]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1)",
+   "rect": {
+    "x": 82,
+    "y": -898,
+    "w": 655,
+    "h": 209
+   },
+   "image": "shots/hdb-01030/edit-chi-ti-t-768-light-folds.png",
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 768,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "24",
+   "check": "folds",
+   "msg": "Thẻ gập trong thân màn hình",
+   "selector": "div[data-slot=doc-fold]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(2)",
+   "rect": {
+    "x": 82,
+    "y": -677,
+    "w": 655,
+    "h": 508
+   },
+   "image": "shots/hdb-01030/edit-chi-ti-t-768-light-folds.png",
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 768,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "24",
+   "check": "folds",
+   "msg": "Thẻ gập trong thân màn hình",
+   "selector": "div[data-slot=doc-fold]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(3)",
+   "rect": {
+    "x": 82,
+    "y": -157,
+    "w": 655,
+    "h": 401
+   },
+   "image": "shots/hdb-01030/edit-chi-ti-t-768-light-folds.png",
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 768,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "24",
+   "check": "folds",
+   "msg": "Thẻ gập trong thân màn hình",
+   "selector": "div[data-slot=doc-fold]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(4)",
+   "rect": {
+    "x": 82,
+    "y": 256,
+    "w": 655,
+    "h": 221
+   },
+   "image": "shots/hdb-01030/edit-chi-ti-t-768-light-folds.png",
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 768,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "24",
+   "check": "folds",
+   "msg": "Thẻ gập trong thân màn hình",
+   "selector": "div[data-slot=doc-fold]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(5)",
+   "rect": {
+    "x": 82,
+    "y": 489,
+    "w": 655,
+    "h": 389
+   },
+   "image": "shots/hdb-01030/edit-chi-ti-t-768-light-folds.png",
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 768,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "24",
+   "check": "requiredInFold",
+   "msg": "Trường bắt buộc nằm trong thẻ gập (đang mở): \"Tài khoản phải thu*Bắt buộc131Phải thu c\"",
+   "selector": "div[data-slot=doc-field]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(3) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1)",
+   "rect": {
+    "x": 99,
+    "y": -95,
+    "w": 303,
+    "h": 70
+   },
+   "other": {
+    "selector": "div[data-slot=doc-fold]",
+    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(3)",
+    "rect": {
+     "x": 82,
+     "y": -157,
+     "w": 655,
+     "h": 401
+    }
+   },
+   "image": "shots/hdb-01030/edit-chi-ti-t-768-light-requiredinfold.png",
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 768,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "24",
+   "check": "requiredInFold",
+   "msg": "Trường bắt buộc nằm trong thẻ gập (đang mở): \"Bảng giá*Bắt buộcChọn bảng giá\"",
+   "selector": "div[data-slot=doc-field]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3)",
+   "rect": {
+    "x": 418,
+    "y": 318,
+    "w": 303,
+    "h": 90
+   },
+   "other": {
+    "selector": "div[data-slot=doc-fold]",
+    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(4)",
+    "rect": {
+     "x": 82,
+     "y": 256,
+     "w": 655,
+     "h": 221
+    }
+   },
+   "image": "shots/hdb-01030/edit-chi-ti-t-768-light-requiredinfold.png",
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 768,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "25",
+   "check": "files",
+   "msg": "Khối \"Tệp đính kèm\" nằm ngoài tab của nó (ở thân)",
+   "selector": "section[data-slot=record-attachments]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(4) > section:nth-child(2)",
+   "rect": {
+    "x": 82,
+    "y": 1106,
+    "w": 655,
+    "h": 125
+   },
+   "image": "shots/hdb-01030/edit-chi-ti-t-768-light-files.png",
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 768,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "25",
+   "check": "files",
+   "msg": "Khối \"Bình luận\" nằm ngoài tab của nó (ở thân)",
+   "selector": "section[data-slot=record-comments]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(4) > section:nth-child(3)",
+   "rect": {
+    "x": 82,
+    "y": 1255,
+    "w": 655,
+    "h": 131
+   },
+   "image": "shots/hdb-01030/edit-chi-ti-t-768-light-files.png",
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 768,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "25",
+   "check": "files",
+   "msg": "Khối \"Được giao\" nằm ở thân, phải là một hàng của nhóm \"Người\" ở cột phải",
+   "selector": "section[data-slot=record-assignments]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(4) > section:nth-child(1)",
+   "rect": {
+    "x": 82,
+    "y": 978,
+    "w": 655,
+    "h": 104
+   },
+   "image": "shots/hdb-01030/edit-chi-ti-t-768-light-files.png",
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 768,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "25",
+   "check": "tabs",
+   "msg": "Thiếu tab \"Tệp đính kèm\" (các tab: Chi tiết, Bút toán, Nhật ký)",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 74,
+    "y": 101,
+    "w": 48,
+    "h": 44
+   },
+   "image": "shots/hdb-01030/edit-chi-ti-t-768-light-tabs.png",
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 768,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "25",
+   "check": "tabs",
+   "msg": "Thiếu tab \"Bình luận\" (các tab: Chi tiết, Bút toán, Nhật ký)",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 74,
+    "y": 101,
+    "w": 48,
+    "h": 44
+   },
+   "image": "shots/hdb-01030/edit-chi-ti-t-768-light-tabs.png",
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 768,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "5",
+   "check": "tabs",
+   "msg": "Tab \"Bút toán\" không nói số đếm",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(2)",
+   "rect": {
+    "x": 142,
+    "y": 101,
+    "w": 55,
+    "h": 44
+   },
+   "suspect": true,
+   "image": "shots/hdb-01030/edit-chi-ti-t-768-light-tabs.png",
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 768,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "5",
+   "check": "tabs",
+   "msg": "Tab \"Nhật ký\" không nói số đếm",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(3)",
+   "rect": {
+    "x": 217,
+    "y": 101,
+    "w": 52,
+    "h": 44
+   },
+   "suspect": true,
+   "image": "shots/hdb-01030/edit-chi-ti-t-768-light-tabs.png",
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 768,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20",
+   "selector": "header[data-slot=record-header] > div.min-w-0 > div.flex > h1.min-w-0",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(3) > div:nth-child(2) > h1:nth-child(1)",
+   "rect": {
+    "x": 190,
+    "y": 29,
+    "w": 199,
+    "h": 32
+   },
+   "suspect": false,
+   "count": 1,
+   "image": "shots/hdb-01030/edit-chi-ti-t-768-light-font.png",
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 768,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20",
+   "selector": "div[data-slot=doc-totals-head] > span.text-2xl",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > span:nth-child(2)",
+   "rect": {
+    "x": 650,
+    "y": -1266,
+    "w": 70,
+    "h": 24
+   },
+   "suspect": false,
+   "count": 1,
+   "image": "shots/hdb-01030/edit-chi-ti-t-768-light-font.png",
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 768,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 12.5px nằm ngoài thang 12/13/14/15/16/20",
+   "selector": "p[data-slot=doc-totals-words]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > p:nth-child(3)",
+   "rect": {
+    "x": 83,
+    "y": -966,
+    "w": 653,
+    "h": 45
+   },
+   "suspect": false,
+   "count": 1,
+   "image": "shots/hdb-01030/edit-chi-ti-t-768-light-font.png",
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 768,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 18px nằm ngoài thang 12/13/14/15/16/20",
+   "selector": "button[data-slot=doc-bar-total] > span.text-lg",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > button:nth-child(1) > span:nth-child(2)",
+   "rect": {
+    "x": 82,
+    "y": 926,
+    "w": 53,
+    "h": 26
+   },
+   "suspect": false,
+   "count": 1,
+   "image": "shots/hdb-01030/edit-chi-ti-t-768-light-font.png",
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 768,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "touch",
+   "check": "touch",
+   "msg": "Vùng chạm 603×36px, dưới 44px",
+   "selector": "section[data-slot=record-attachments] > ul.flex > li.flex > button.flex",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(4) > section:nth-child(2) > ul:nth-child(2) > li:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 82,
+    "y": 1175,
+    "w": 603,
+    "h": 36
+   },
+   "count": 1,
+   "image": "shots/hdb-01030/edit-chi-ti-t-768-light-touch.png",
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 768,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "24",
+   "check": "folds",
+   "msg": "Thẻ gập trong thân màn hình",
+   "selector": "div[data-slot=doc-fold]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1)",
+   "rect": {
+    "x": 13,
+    "y": -1663,
+    "w": 358,
+    "h": 293
+   },
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "24",
+   "check": "folds",
+   "msg": "Thẻ gập trong thân màn hình",
+   "selector": "div[data-slot=doc-fold]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(2)",
+   "rect": {
+    "x": 13,
+    "y": -1358,
+    "w": 358,
+    "h": 656
+   },
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "24",
+   "check": "folds",
+   "msg": "Thẻ gập trong thân màn hình",
+   "selector": "div[data-slot=doc-fold]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(3)",
+   "rect": {
+    "x": 13,
+    "y": -690,
+    "w": 358,
+    "h": 555
+   },
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "24",
+   "check": "folds",
+   "msg": "Thẻ gập trong thân màn hình",
+   "selector": "div[data-slot=doc-fold]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(4)",
+   "rect": {
+    "x": 13,
+    "y": -123,
+    "w": 358,
+    "h": 305
+   },
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "24",
+   "check": "folds",
+   "msg": "Thẻ gập trong thân màn hình",
+   "selector": "div[data-slot=doc-fold]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(5)",
+   "rect": {
+    "x": 13,
+    "y": 194,
+    "w": 358,
+    "h": 473
+   },
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "24",
+   "check": "requiredInFold",
+   "msg": "Trường bắt buộc nằm trong thẻ gập (đang mở): \"Tài khoản phải thu*Bắt buộc131Phải thu c\"",
+   "selector": "div[data-slot=doc-field]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(3) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1)",
+   "rect": {
+    "x": 30,
+    "y": -628,
+    "w": 324,
+    "h": 70
+   },
+   "other": {
+    "selector": "div[data-slot=doc-fold]",
+    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(3)",
+    "rect": {
+     "x": 13,
+     "y": -690,
+     "w": 358,
+     "h": 555
+    }
+   },
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "24",
+   "check": "requiredInFold",
+   "msg": "Trường bắt buộc nằm trong thẻ gập (đang mở): \"Bảng giá*Bắt buộcChọn bảng giá\"",
+   "selector": "div[data-slot=doc-field]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3)",
+   "rect": {
+    "x": 30,
+    "y": 43,
+    "w": 324,
+    "h": 70
+   },
+   "other": {
+    "selector": "div[data-slot=doc-fold]",
+    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(4)",
+    "rect": {
+     "x": 13,
+     "y": -123,
+     "w": 358,
+     "h": 305
+    }
+   },
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "25",
+   "check": "files",
+   "msg": "Khối \"Tệp đính kèm\" nằm ngoài tab của nó (ở thân)",
+   "selector": "section[data-slot=record-attachments]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(4) > section:nth-child(2)",
+   "rect": {
+    "x": 13,
+    "y": 887,
+    "w": 358,
+    "h": 125
+   },
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "25",
+   "check": "files",
+   "msg": "Khối \"Bình luận\" nằm ngoài tab của nó (ở thân)",
+   "selector": "section[data-slot=record-comments]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(4) > section:nth-child(3)",
+   "rect": {
+    "x": 13,
+    "y": 1036,
+    "w": 358,
+    "h": 131
+   },
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "25",
+   "check": "files",
+   "msg": "Khối \"Được giao\" nằm ở thân, phải là một hàng của nhóm \"Người\" ở cột phải",
+   "selector": "section[data-slot=record-assignments]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(4) > section:nth-child(1)",
+   "rect": {
+    "x": 13,
+    "y": 759,
+    "w": 358,
+    "h": 104
+   },
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "25",
+   "check": "tabs",
+   "msg": "Thiếu tab \"Tệp đính kèm\" (các tab: Chi tiết, Bút toán, Nhật ký)",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 9,
+    "y": 117,
+    "w": 48,
+    "h": 44
+   },
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "25",
+   "check": "tabs",
+   "msg": "Thiếu tab \"Bình luận\" (các tab: Chi tiết, Bút toán, Nhật ký)",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 9,
+    "y": 117,
+    "w": 48,
+    "h": 44
+   },
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "5",
+   "check": "tabs",
+   "msg": "Tab \"Bút toán\" không nói số đếm",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(2)",
+   "rect": {
+    "x": 77,
+    "y": 117,
+    "w": 55,
+    "h": 44
+   },
+   "suspect": true,
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "5",
+   "check": "tabs",
+   "msg": "Tab \"Nhật ký\" không nói số đếm",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(3)",
+   "rect": {
+    "x": 152,
+    "y": 117,
+    "w": 52,
+    "h": 44
+   },
+   "suspect": true,
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20",
+   "selector": "div[data-slot=doc-totals-head] > span.text-2xl",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > span:nth-child(2)",
+   "rect": {
+    "x": 284,
+    "y": -2031,
+    "w": 70,
+    "h": 24
+   },
+   "suspect": false,
+   "count": 1,
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 12.5px nằm ngoài thang 12/13/14/15/16/20",
+   "selector": "p[data-slot=doc-totals-words]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > p:nth-child(3)",
+   "rect": {
+    "x": 14,
+    "y": -1731,
+    "w": 356,
+    "h": 45
+   },
+   "suspect": false,
+   "count": 1,
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 18px nằm ngoài thang 12/13/14/15/16/20",
+   "selector": "button[data-slot=doc-bar-total] > span.text-lg",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > button:nth-child(1) > span:nth-child(2)",
+   "rect": {
+    "x": 13,
+    "y": 708,
+    "w": 53,
+    "h": 26
+   },
+   "suspect": false,
+   "count": 1,
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "touch",
+   "check": "touch",
+   "msg": "Vùng chạm 306×36px, dưới 44px",
+   "selector": "section[data-slot=record-attachments] > ul.flex > li.flex > button.flex",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(4) > section:nth-child(2) > ul:nth-child(2) > li:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 13,
+    "y": 956,
+    "w": 306,
+    "h": 36
+   },
+   "count": 1,
+   "screen": "hdb-01030",
+   "tab": "Chi tiết",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "24",
+   "check": "requiredInFold",
+   "msg": "Trường bắt buộc nằm trong thẻ gập (đang mở): \"Tài khoản phải thu*Bắt buộc131Phải thu c\"",
+   "selector": "div[data-slot=doc-field]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(3) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1)",
+   "rect": {
+    "x": 0,
+    "y": 0,
+    "w": 0,
+    "h": 0
+   },
+   "other": {
+    "selector": "div[data-slot=doc-fold]",
+    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(3)",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0
+    }
+   },
+   "screen": "hdb-01030",
+   "tab": "Bút toán",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "24",
+   "check": "requiredInFold",
+   "msg": "Trường bắt buộc nằm trong thẻ gập (đang mở): \"Bảng giá*Bắt buộcChọn bảng giá\"",
+   "selector": "div[data-slot=doc-field]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3)",
+   "rect": {
+    "x": 0,
+    "y": 0,
+    "w": 0,
+    "h": 0
+   },
+   "other": {
+    "selector": "div[data-slot=doc-fold]",
+    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(4)",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0
+    }
+   },
+   "screen": "hdb-01030",
+   "tab": "Bút toán",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "25",
+   "check": "files",
+   "msg": "Khối \"Tệp đính kèm\" nằm ngoài tab của nó (ở thân)",
+   "selector": "section[data-slot=record-attachments]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(4) > section:nth-child(2)",
+   "rect": {
+    "x": 13,
+    "y": 708,
+    "w": 358,
+    "h": 125
+   },
+   "screen": "hdb-01030",
+   "tab": "Bút toán",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "25",
+   "check": "files",
+   "msg": "Khối \"Bình luận\" nằm ngoài tab của nó (ở thân)",
+   "selector": "section[data-slot=record-comments]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(4) > section:nth-child(3)",
+   "rect": {
+    "x": 13,
+    "y": 857,
+    "w": 358,
+    "h": 131
+   },
+   "screen": "hdb-01030",
+   "tab": "Bút toán",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "25",
+   "check": "files",
+   "msg": "Khối \"Được giao\" nằm ở thân, phải là một hàng của nhóm \"Người\" ở cột phải",
+   "selector": "section[data-slot=record-assignments]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(4) > section:nth-child(1)",
+   "rect": {
+    "x": 13,
+    "y": 580,
+    "w": 358,
+    "h": 104
+   },
+   "screen": "hdb-01030",
+   "tab": "Bút toán",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "25",
+   "check": "tabs",
+   "msg": "Thiếu tab \"Tệp đính kèm\" (các tab: Chi tiết, Bút toán, Nhật ký)",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 9,
+    "y": 117,
+    "w": 48,
+    "h": 44
+   },
+   "screen": "hdb-01030",
+   "tab": "Bút toán",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "25",
+   "check": "tabs",
+   "msg": "Thiếu tab \"Bình luận\" (các tab: Chi tiết, Bút toán, Nhật ký)",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 9,
+    "y": 117,
+    "w": 48,
+    "h": 44
+   },
+   "screen": "hdb-01030",
+   "tab": "Bút toán",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "5",
+   "check": "tabs",
+   "msg": "Tab \"Bút toán\" không nói số đếm",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(2)",
+   "rect": {
+    "x": 77,
+    "y": 117,
+    "w": 55,
+    "h": 44
+   },
+   "suspect": true,
+   "screen": "hdb-01030",
+   "tab": "Bút toán",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "5",
+   "check": "tabs",
+   "msg": "Tab \"Nhật ký\" không nói số đếm",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(3)",
+   "rect": {
+    "x": 152,
+    "y": 117,
+    "w": 52,
+    "h": 44
+   },
+   "suspect": true,
+   "screen": "hdb-01030",
+   "tab": "Bút toán",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "touch",
+   "check": "touch",
+   "msg": "Vùng chạm 306×36px, dưới 44px",
+   "selector": "section[data-slot=record-attachments] > ul.flex > li.flex > button.flex",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(4) > section:nth-child(2) > ul:nth-child(2) > li:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 13,
+    "y": 777,
+    "w": 306,
+    "h": 36
+   },
+   "count": 1,
+   "screen": "hdb-01030",
+   "tab": "Bút toán",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "24",
+   "check": "requiredInFold",
+   "msg": "Trường bắt buộc nằm trong thẻ gập (đang mở): \"Tài khoản phải thu*Bắt buộc131Phải thu c\"",
+   "selector": "div[data-slot=doc-field]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(3) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1)",
+   "rect": {
+    "x": 0,
+    "y": 0,
+    "w": 0,
+    "h": 0
+   },
+   "other": {
+    "selector": "div[data-slot=doc-fold]",
+    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(3)",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0
+    }
+   },
+   "screen": "hdb-01030",
+   "tab": "Nhật ký",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "24",
+   "check": "requiredInFold",
+   "msg": "Trường bắt buộc nằm trong thẻ gập (đang mở): \"Bảng giá*Bắt buộcChọn bảng giá\"",
+   "selector": "div[data-slot=doc-field]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3)",
+   "rect": {
+    "x": 0,
+    "y": 0,
+    "w": 0,
+    "h": 0
+   },
+   "other": {
+    "selector": "div[data-slot=doc-fold]",
+    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > div:nth-child(4)",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0
+    }
+   },
+   "screen": "hdb-01030",
+   "tab": "Nhật ký",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "25",
+   "check": "tabs",
+   "msg": "Thiếu tab \"Tệp đính kèm\" (các tab: Chi tiết, Bút toán, Nhật ký)",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 9,
+    "y": 117,
+    "w": 48,
+    "h": 44
+   },
+   "screen": "hdb-01030",
+   "tab": "Nhật ký",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "25",
+   "check": "tabs",
+   "msg": "Thiếu tab \"Bình luận\" (các tab: Chi tiết, Bút toán, Nhật ký)",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 9,
+    "y": 117,
+    "w": 48,
+    "h": 44
+   },
+   "screen": "hdb-01030",
+   "tab": "Nhật ký",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "5",
+   "check": "tabs",
+   "msg": "Tab \"Bút toán\" không nói số đếm",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(2)",
+   "rect": {
+    "x": 77,
+    "y": 117,
+    "w": 55,
+    "h": 44
+   },
+   "suspect": true,
+   "screen": "hdb-01030",
+   "tab": "Nhật ký",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "5",
+   "check": "tabs",
+   "msg": "Tab \"Nhật ký\" không nói số đếm",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(3)",
+   "rect": {
+    "x": 152,
+    "y": 117,
+    "w": 52,
+    "h": 44
+   },
+   "suspect": true,
+   "screen": "hdb-01030",
+   "tab": "Nhật ký",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  }
+ ],
+ "created": [],
+ "notMeasured": [
+  "Luật 2–3 (một dòng mục đích, một dòng dữ kiện): đo được có hay không từng khối, không đo được nội dung có đúng ý nghĩa.",
+  "Luật 4 (nút việc tiếp theo ở đầu trang): chỉ xem ảnh, tên nút phụ thuộc trạng thái nghiệp vụ.",
+  "Luật 7 (ô dẫn xuất nói nghĩa, không nói số 0), 8 (chip lọc trạng thái khi từ 6 dòng), 9 (nhóm rỗng không vẽ), 11–15, 19: cần hiểu nội dung, chỉ người xem ảnh mới chấm; máy chỉ bắt được dạng \"công tắc tắt ở màn xem\" (luật 18) và \"số in hai lần\" (luật 17).",
+  "Luật 12–13 (thanh tiến độ, hạn đỏ có số ngày) và luật 14–15 (ổ khoá, ô trống nét đứt): không có dấu hiệu DOM ổn định để đo.",
+  "Khoảng trắng chết, khối thừa, thứ bậc chữ, \"soạn có giống xem không\": chỉ so ảnh với mẫu của chủ dự án (trang so sánh của từng đợt).",
+  "Chữ bị che bởi tooltip hoặc popover (ảnh owner-scroll-trap: tiêu đề \"Thành tiền\" bị tooltip nút xoá đè): không đo được vì tooltip chỉ hiện khi rê chuột.",
+  "Số in hai lần ở ngoài cột trái/phải của màn bản ghi, và số trong câu văn (luật 17): chỉ đo được chuỗi ≥ 4 chữ số hoặc ngày, báo dạng \"nghi\"."
+ ]
+}
