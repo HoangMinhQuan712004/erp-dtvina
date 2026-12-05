@@ -1368,8 +1368,6 @@ const viVN: AppResource = {
       duplicateLineAction: 'Nhân đôi dòng',
       moveUp: 'Lên',
       moveDown: 'Xuống',
-      showDetails: 'Mở chi tiết dòng',
-      editLine: 'Sửa dòng',
       detailsOf: 'Chi tiết dòng {{line}}',
       emptyTitle: 'Chưa có dòng nào',
       emptyText: 'Thêm dòng đầu tiên vào bảng này.',

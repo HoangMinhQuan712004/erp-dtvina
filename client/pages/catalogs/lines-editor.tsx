@@ -1,5 +1,3 @@
-/* eslint-disable react-hooks/refs -- the React Compiler lint takes `labelled` (and what calls it) for a reader of `rowsRef`/`rootRef`
-   because its handlers reach them; nothing here reads a ref while drawing: they are read in handlers and effects only. */
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMoneyUnit } from '../../hooks/use-money-unit.js';
@@ -705,9 +703,14 @@ export function LinesEditor({
           : 1,
     );
     // A compact line is a row of text: the new one opens its panel, so its first cell can be chosen.
-    if (spec.compact && !wide && !reading) openPanel(next.key, false);
+    // The panel holds that first cell's picker: opening the picker as well would put one sheet on another ("không hộp trên hộp"),
+    // so the panel alone opens and the person taps the cell.
+    const inPanel = spec.compact && !wide && !reading;
+    if (inPanel) openPanel(next.key, false);
     const first = spec.cells[0]?.fields[0];
-    if (fields.get(first ?? '')?.type === 'catalog') setOpening(next.key);
+    if (inPanel) {
+      // nothing else opens
+    } else if (fields.get(first ?? '')?.type === 'catalog') setOpening(next.key);
     else focusRef.current = { key: next.key, part: first ?? '' };
     const list = [...rowsRef.current];
     list.splice(at, 0, next);
@@ -1180,7 +1183,7 @@ export function LinesEditor({
     if (!field) return null;
     const heading = cell.heading ? t(cell.heading) : fieldLabel(name);
     // Reading shows what the line has: a cell with nothing in it is not drawn (docs/design/accounting-ui.md, "Làm lại 4").
-    if (!editable && !row.values[name] && !asText) return null;
+    if ((!editable || asText) && !row.values[name]) return null;
     if (!editable || asText)
       return (
         <dl
@@ -1306,6 +1309,7 @@ export function LinesEditor({
           </p>
         ) : null}
         <div data-slot='lines-single-fields' className={FIELD_GRID}>
+          {/* eslint-disable-next-line react-hooks/refs -- false positive: `labelled`/`planOf` reach `rowsRef` only through the change handlers (setValue, pick), which run on events; nothing reads a ref while drawing */}
           {cells.map((cell) => labelled(row, 0, cell, false, true))}
         </div>
         {leftEmpty ? (
@@ -1539,7 +1543,7 @@ export function LinesEditor({
           <div data-part={rightName} className='min-w-0'>
             {compactRight ? cellBody(row, index, compactRight, true) : null}
           </div>
-          {editable ? rowMenu(row, index) : null}
+          {editable ? rowMenu(index) : null}
         </div>
       </li>
     );
@@ -1606,7 +1610,7 @@ export function LinesEditor({
       </nav>
     ) : null;
 
-  const rowMenu = (row: LineDraft, index: number) => {
+  const rowMenu = (index: number) => {
     const number = index + 1;
     return (
       <DropdownMenu>
@@ -1625,15 +1629,6 @@ export function LinesEditor({
           <EllipsisVertical />
         </DropdownMenuTrigger>
         <DropdownMenuContent align='end' className='w-52'>
-          {panelCells(row, index).length ? (
-            <DropdownMenuItem
-              className='pointer-coarse:min-h-11'
-              onClick={() => openPanel(row.key, false)}
-            >
-              <PanelRightOpen aria-hidden />
-              {w('showDetails')}
-            </DropdownMenuItem>
-          ) : null}
           {spec.noAdd ? null : (
             <>
               <DropdownMenuItem
@@ -1824,6 +1819,7 @@ export function LinesEditor({
             wide || compactList ? 'divide-y' : 'gap-3',
           )}
         >
+          {/* eslint-disable-next-line react-hooks/refs -- false positive: `labelled`/`planOf` reach `rowsRef` only through the change handlers (setValue, pick), which run on events; nothing reads a ref while drawing */}
           {onPage.map(({ row, index }) => {
             const number = index + 1;
             const summary = spec.summary?.(row.values, t);
@@ -1935,7 +1931,7 @@ export function LinesEditor({
                             <PanelRightOpen />
                           </Button>
                         ) : null}
-                        {rowMenu(row, index)}
+                        {rowMenu(index)}
                       </div>
                     ) : (
                       <span />
@@ -1950,65 +1946,94 @@ export function LinesEditor({
               ? panelCells(row, index).length > 0
               : Boolean(plan?.panel);
             const selected = panelKey === row.key;
+            const foldedNodes = folded
+              ? mainCells
+                  .map((cell) => labelled(row, index, cell, true))
+                  .filter(Boolean)
+              : [];
             return (
               <li
                 key={row.key}
                 data-slot={rowSlot}
                 data-line-key={row.key}
                 aria-selected={hasPanel ? selected : undefined}
+                // The whole card opens the line's panel (not a touch on an input, a button, a link or a label), as a document's
+                // card does; Tab reaches the card and Enter opens it. No button row of its own.
+                tabIndex={hasPanel ? 0 : undefined}
+                aria-haspopup={hasPanel ? 'dialog' : undefined}
                 onClick={
-                  !editable && hasPanel
+                  hasPanel
                     ? (event) => {
-                        if ((event.target as HTMLElement).closest('a,button'))
+                        if (
+                          (event.target as HTMLElement).closest(
+                            'input,select,textarea,button,a,label,[role="combobox"],[role="option"],[role="switch"],[role="checkbox"],[data-slot="lines-noopen"]',
+                          )
+                        )
                           return;
                         openPanel(row.key, false);
                       }
                     : undefined
                 }
+                onKeyDown={
+                  hasPanel
+                    ? (event) => {
+                        if (event.target !== event.currentTarget) return;
+                        if (event.key !== 'Enter' && event.key !== ' ') return;
+                        event.preventDefault();
+                        openPanel(row.key, true);
+                      }
+                    : undefined
+                }
                 className={cn(
-                  'flex min-w-0 flex-col gap-3 rounded-lg border p-3',
-                  !editable && hasPanel && 'cursor-pointer',
+                  'flex min-w-0 flex-col gap-3 rounded-lg border p-3 outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                  hasPanel && 'cursor-pointer',
                   selected && 'border-primary bg-accent',
                 )}
               >
-                <div className='flex min-w-0 items-center justify-between gap-2'>
-                  {numberText}
-                  {editable ? rowMenu(row, index) : null}
+                {/* One first row: the number, the line's own words beside it, the small arrow and the menu. No empty row above. */}
+                <div className='flex min-w-0 items-start gap-2'>
+                  <span className='mt-1 shrink-0'>{numberText}</span>
+                  {summary ? (
+                    <p
+                      data-slot='lines-summary'
+                      className='min-w-0 flex-1 pt-0.5 text-sm break-words text-muted-foreground'
+                    >
+                      {summary}
+                    </p>
+                  ) : (
+                    <span className='flex-1' />
+                  )}
+                  {hasPanel ? (
+                    <Button
+                      type='button'
+                      variant='ghost'
+                      size='icon'
+                      data-part='details'
+                      aria-haspopup='dialog'
+                      aria-label={w('detailsOf', { line: number })}
+                      className='size-8 shrink-0 pointer-coarse:size-11'
+                      onClick={(event) => openPanel(row.key, event.detail === 0)}
+                    >
+                      <ChevronRight aria-hidden />
+                    </Button>
+                  ) : null}
+                  {editable ? rowMenu(index) : null}
                 </div>
-                {summary ? (
-                  <p
-                    data-slot='lines-summary'
-                    className='text-sm break-words text-muted-foreground'
-                  >
-                    {summary}
-                  </p>
-                ) : null}
                 {folded ? (
-                  <div
-                    data-slot='lines-folded'
-                    className='grid min-w-0 gap-x-4 gap-y-2 @[28rem]/lines:grid-cols-2'
-                  >
-                    {mainCells.map((cell) => labelled(row, index, cell, true))}
-                  </div>
+                  foldedNodes.length ? (
+                    <div
+                      data-slot='lines-folded'
+                      className='grid min-w-0 gap-x-4 gap-y-2 @[28rem]/lines:grid-cols-2'
+                    >
+                      {foldedNodes}
+                    </div>
+                  ) : null
                 ) : (
                   <div className='grid min-w-0 gap-3'>
                     {tableCells.map((cell) => labelled(row, index, cell))}
                   </div>
                 )}
                 {plan ? <DocSubline items={plan.sub} /> : null}
-                {hasPanel ? (
-                  <Button
-                    type='button'
-                    variant='ghost'
-                    data-part='details'
-                    aria-haspopup='dialog'
-                    className='self-start pointer-coarse:min-h-11'
-                    onClick={(event) => openPanel(row.key, event.detail === 0)}
-                  >
-                    <PanelRightOpen aria-hidden />
-                    {folded ? w('editLine') : w('showDetails')}
-                  </Button>
-                ) : null}
               </li>
             );
           })}
@@ -2063,6 +2088,7 @@ export function LinesEditor({
   // The panel of the one selected line, drawn once. Moving to another line changes its data, not the table.
   const panelIndex = panelKey ? rows.findIndex((row) => row.key === panelKey) : -1;
   const panelRow = panelIndex >= 0 ? rows[panelIndex] : undefined;
+  // eslint-disable-next-line react-hooks/refs -- false positive: `labelled`/`planOf` reach `rowsRef` only through the change handlers (setValue, pick), which run on events; nothing reads a ref while drawing
   const panelPlan = panelRow ? planOf(panelRow, panelIndex) : undefined;
   const stops = panelRow
     ? visible

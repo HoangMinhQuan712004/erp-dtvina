@@ -1375,8 +1375,6 @@ const enUS = {
       duplicateLineAction: 'Duplicate line',
       moveUp: 'Move up',
       moveDown: 'Move down',
-      showDetails: 'Show details',
-      editLine: 'Edit line',
       detailsOf: 'Details of line {{line}}',
       emptyTitle: 'No lines yet',
       emptyText: 'Add the first line to this table.',

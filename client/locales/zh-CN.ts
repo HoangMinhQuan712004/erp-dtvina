@@ -1323,8 +1323,6 @@ const zhCN: AppResource = {
       duplicateLineAction: '复制此行',
       moveUp: '上移',
       moveDown: '下移',
-      showDetails: '展开行详情',
-      editLine: '编辑行',
       detailsOf: '第 {{line}} 行详情',
       emptyTitle: '还没有行',
       emptyText: '向此表添加第一行。',
