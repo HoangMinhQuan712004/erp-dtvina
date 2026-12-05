@@ -25,6 +25,7 @@ export function StatusBadge({
   tone = 'neutral',
   status,
   size,
+  dot = true,
   className,
   style,
   ...props
@@ -32,12 +33,15 @@ export function StatusBadge({
   readonly tone?: keyof typeof tones;
   readonly status?: DocumentStatus;
   readonly size?: 'sm';
+  /** The 6px dot before the text (default); a badge that is not a state of a record turns it off. */
+  readonly dot?: boolean;
 }): ReactElement {
   return (
     <Badge
       {...props}
       data-size={size}
       data-status={status}
+      data-dot={dot ? '' : undefined}
       variant='outline'
       className={cn(status === undefined && tones[tone], className)}
       style={

@@ -20,3 +20,18 @@ describe('StatusBadge', () => {
     expect(screen.getByText('Waiting')).toHaveAttribute('data-slot', 'badge');
   });
 });
+
+describe('StatusBadge dot', () => {
+  it('carries the 6px dot by default and drops it on request', () => {
+    render(
+      <>
+        <StatusBadge status='approved'>Approved</StatusBadge>
+        <StatusBadge tone='neutral' dot={false}>
+          Other
+        </StatusBadge>
+      </>,
+    );
+    expect(screen.getByText('Approved')).toHaveAttribute('data-dot');
+    expect(screen.getByText('Other')).not.toHaveAttribute('data-dot');
+  });
+});

@@ -71,12 +71,12 @@
   --overlay-enter: 180ms;
   /* The working canvas is white (DESIGN.md `canvas`); parchment is the sidebar, --muted and --secondary. */
   --background: #ffffff;
-  --foreground: #1d1d1f;
+  --foreground: #0f172a;
   --card: #ffffff;
-  --card-foreground: #1d1d1f;
+  --card-foreground: #0f172a;
   --popover: #ffffff;
-  --popover-foreground: #1d1d1f;
-  --primary: #0066cc;
+  --popover-foreground: #0f172a;
+  --primary: #1d4ed8;
   --auth-brand-background: #1d1d1f;
   --auth-brand-highlight: #2997ff;
   --auth-brand-muted: #cccccc;
@@ -264,19 +264,19 @@
   --permission-risk: var(--tone-orange);
   --permission-full: var(--tone-violet);
   --primary-foreground: #ffffff;
-  --secondary: #f5f5f7;
-  --secondary-foreground: #333333;
-  --muted: #f5f5f7;
-  --muted-foreground: #6e6e73;
-  --accent: #edf3fa;
-  --accent-foreground: #0066cc;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #334155;
+  --muted: #f1f5f9;
+  --muted-foreground: #5b6b82;
+  --accent: #eff6ff;
+  --accent-foreground: #1d4ed8;
   --hover: color-mix(in srgb, var(--muted) 70%, var(--card));
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-solid: oklch(0.577 0.245 27.325);
   --destructive-solid-foreground: #fff;
-  --border: rgb(0 0 0 / 8%);
-  --input: #e0e0e0;
-  --ring: #0071e3;
+  --border: #e2e8f0;
+  --input: #cbd5e1;
+  --ring: #1d4ed8;
   /* Chart series follow the identity tones (visual-language.md): blue, amber, teal, rose, violet. */
   --chart-1: var(--tone-blue);
   --chart-2: var(--tone-amber);
@@ -286,7 +286,7 @@
   /* Two-tier shell (docs/design/sidebar.md): the rail and the module sidebar sit on parchment, a step off the white
      working canvas (DESIGN.md: white is the dominant canvas, parchment the alternating region); the selected entry is
      a white cell and the hover a faint ink tint, so blue stays for focus and actions. */
-  --sidebar: #f5f5f7;
+  --sidebar: #f1f5f9;
   --sidebar-foreground: var(--foreground);
   --sidebar-primary: var(--card);
   --sidebar-primary-foreground: var(--foreground);
@@ -294,6 +294,14 @@
   --sidebar-accent-foreground: var(--foreground);
   --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
+  /* Record layout, wave 0 (docs/design/record-layout.md, section 2): the slate scale measured on the owner's reference
+     screens. Muted text is #5b6b82, a step darker than the measured #64748b, because #64748b is 4.34:1 on --muted and
+     AA needs 4.5:1 (tests/client/theme-contrast.test.ts). */
+  --table-head: #f8fafc;
+  --table-column-line: #f1f5f9;
+  --bar-ok: var(--tone-green);
+  --bar-partial: var(--tone-orange);
+  --bar-late: var(--destructive);
 }
 
 :root.dark,
@@ -303,13 +311,13 @@
   --overlay-scrim-panel: rgb(0 0 0 / 0.44);
   --overlay-shadow:
     0 24px 48px -16px rgb(0 0 0 / 0.7), 0 0 0 1px oklch(1 0 0 / 6%);
-  --background: #161617;
-  --foreground: #f5f5f7;
-  --card: #1d1d1f;
-  --card-foreground: #ffffff;
-  --popover: #1d1d1f;
-  --popover-foreground: #ffffff;
-  --primary: #2997ff;
+  --background: #0b1120;
+  --foreground: #f1f5f9;
+  --card: #0f172a;
+  --card-foreground: #f8fafc;
+  --popover: #0f172a;
+  --popover-foreground: #f8fafc;
+  --primary: #60a5fa;
   --status-success: rgb(119 216 160);
   --status-success-background: rgb(23 49 37);
   --status-warning: rgb(242 190 103);
@@ -482,20 +490,20 @@
   --permission-entry: var(--tone-teal);
   --permission-risk: var(--tone-orange);
   --permission-full: var(--tone-violet);
-  --primary-foreground: #1d1d1f;
-  --secondary: #2a2a2c;
-  --secondary-foreground: #f5f5f7;
-  --muted: #2a2a2c;
-  --muted-foreground: #a1a1a6;
-  --accent: #1f2a38;
-  --accent-foreground: #6ab4ff;
+  --primary-foreground: #0b1120;
+  --secondary: #1e293b;
+  --secondary-foreground: #f1f5f9;
+  --muted: #1e293b;
+  --muted-foreground: #94a3b8;
+  --accent: #172554;
+  --accent-foreground: #93c5fd;
   --hover: color-mix(in srgb, var(--muted) 70%, var(--card));
   --destructive: oklch(0.704 0.191 22.216);
   --destructive-solid: oklch(0.55 0.22 27);
   --destructive-solid-foreground: #fff;
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: #2997ff;
+  --border: #263247;
+  --input: #334155;
+  --ring: #60a5fa;
   /* Chart series follow the identity tones (visual-language.md): blue, amber, teal, rose, violet. */
   --chart-1: var(--tone-blue);
   --chart-2: var(--tone-amber);
@@ -504,14 +512,19 @@
   --chart-5: var(--tone-violet);
   /* Two-tier shell (docs/design/sidebar.md): the rail and the module sidebar sit one step above the page (#1d1d1f on
      #161617), the selected entry one step further (#2a2a2c), the hover a faint ink tint. */
-  --sidebar: #1d1d1f;
+  --sidebar: #0f172a;
   --sidebar-foreground: var(--foreground);
-  --sidebar-primary: #2a2a2c;
+  --sidebar-primary: #1e293b;
   --sidebar-primary-foreground: var(--foreground);
   --sidebar-accent: color-mix(in srgb, var(--foreground) 6%, var(--sidebar));
   --sidebar-accent-foreground: var(--foreground);
   --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
+  --table-head: #131c31;
+  --table-column-line: #1a2438;
+  --bar-ok: var(--tone-green);
+  --bar-partial: var(--tone-orange);
+  --bar-late: var(--destructive);
 }
 
 /* Application change (owner order 2026-11-21, "pill buttons look bad, even on a phone"): controls are rounded

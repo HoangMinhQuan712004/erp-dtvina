@@ -74,7 +74,7 @@ describe('identity tone palette', () => {
     );
     const [light, dark] = blocks(css);
     // A theme block that leaves --card out inherits the default theme's card.
-    const cards = { light: '#ffffff', dark: '#1d1d1f' };
+    const cards = { light: '#ffffff', dark: '#0f172a' };
 
     it(`${theme}: every tone has its four tokens in both modes, distinct bases apart from the primary`, () => {
       expect(light).toBeDefined();

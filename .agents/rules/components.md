@@ -49,6 +49,8 @@ A list page behind a drawer reads its own address with `usePageSearchParams`, `u
 
 Style with the semantic Tailwind tokens — `bg-background`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-primary` — so pages follow the light and dark themes. Do not hard-code colors like `bg-white` or `text-gray-900`; they break the moment someone switches theme.
 
+The neutral scale is slate since 2026-12-06 (text `#0f172a`, muted `#5b6b82`, border `#e2e8f0`, link and primary `#1d4ed8`; dark `#0b1120` page, `#0f172a` card), with `--table-head`, `--table-column-line` and `--bar-ok/partial/late` as tokens and `text-12` to `text-20` as the record type scale: the values and why muted text is not `#64748b` are in [record-layout.md](record-layout.md) rule 21. Change a value in `client/theme/themes/*.css`, never on one screen.
+
 **Visual consistency is a whole-application property.** Match the surrounding code's spacing, typography, and component choices. If a change genuinely calls for a different look, change the application's design tokens in `client/theme/themes/*.css` so every page moves together. Never restyle only the part you are working on — a page that looks different from the rest is a defect, not a customization.
 
 The default brand palette and density live in `client/theme/themes/*.css`; shared hover/cursor and Badge geometry live in `client/styles.css`, outside generated shadcn primitives. For semantic status labels, use `StatusBadge` from `client/components/status-badge.tsx` with `neutral`, `info`, `warning`, `success` or `danger`; choose the tone by meaning and keep the visible status text. A document's status (draft, in review, returned, approved, in progress, paused, completed, closed, cancelled) takes `status=` instead of a tone: each has its own bright colour from the `--status-<name>` tokens, listed in `#components/document-status`; `tests/client/status-palette.test.ts` holds every one at 6:1 contrast. An approval's or an assignment's own state takes a grey tone, not a document colour. A badge beside a title or on a dense card is the small one, `size='sm'` on `StatusBadge` or `data-size='sm'` on `Badge`. Reuse these shared components and tokens in new pages so template upgrades can carry the design consistently.
@@ -755,7 +757,7 @@ layer. Pick a colour by its layer, never invent one:
 
 - **Action**: `--primary`/`--ring`, buttons, links, focus, the selected or pressed thing. Nothing else colours a
   button or a link.
-- **Status**: `--status-*` through `StatusBadge`, always a pill with text (the section above).
+- **Status**: `--status-*` through `StatusBadge`, always a pill with text (the section above) and a 6 px dot of its colour before the text (2026-12-06, record-layout rule 21).
 - **Identity**: `--tone-<name>` with `-surface`, `-foreground`, `-border`, for blue, cyan, teal, green, lime, amber,
   orange, rose, magenta, violet and the neutral slate (`--tone-mix` 14% light, 22% dark). Tailwind classes such as
   `bg-tone-teal-surface text-tone-teal-foreground`; the typed list, `toneOf(id)` (stable hash, never slate) and the

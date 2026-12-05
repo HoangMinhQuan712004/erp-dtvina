@@ -14,6 +14,8 @@ export interface ToneChipProps {
   readonly icon?: ComponentType<{ readonly className?: string }>;
   /** A frame in the tone's border colour, for a chip that sits on a tinted ground. */
   readonly bordered?: boolean;
+  /** A 6px dot of the tone before the text, for a chip that is a state; an identity chip has none. */
+  readonly dot?: boolean;
   readonly className?: string;
 }
 
@@ -28,6 +30,7 @@ export function ToneChip({
   children,
   icon: Icon,
   bordered = false,
+  dot = false,
   className,
 }: ToneChipProps): ReactElement {
   return (
@@ -42,6 +45,13 @@ export function ToneChip({
         className,
       )}
     >
+      {dot ? (
+        <span
+          aria-hidden='true'
+          className='size-1.5 shrink-0 rounded-full'
+          style={{ background: `var(--tone-${tone})` }}
+        />
+      ) : null}
       {Icon ? <Icon className='size-3.5 shrink-0' /> : null}
       <span className='truncate'>{children}</span>
     </span>
