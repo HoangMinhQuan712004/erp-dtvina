@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { ChevronRight, Columns3, Keyboard, Plus, Trash2 } from 'lucide-react';
+import { ChevronRight, Keyboard, Plus, Settings2, Trash2 } from 'lucide-react';
 import {
   Fragment,
   memo,
@@ -943,7 +943,7 @@ export function DocLines<Row extends DocLineRow>({
               setColumnsOpen(true);
             }}
           >
-            <Columns3 className='size-3.5' />
+            <Settings2 className='size-3.5' />
             <span className='sr-only'>{t('doc.lines.index')}</span>
           </button>
         </HeaderCell>

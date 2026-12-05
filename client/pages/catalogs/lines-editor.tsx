@@ -6,7 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
-  Columns3,
+  Settings2,
   Copy,
   EllipsisVertical,
   ListPlus,
@@ -1849,7 +1849,7 @@ export function LinesEditor({
                   setColumnsOpen(true);
                 }}
               >
-                <Columns3 aria-hidden className='size-3.5' />
+                <Settings2 aria-hidden className='size-3.5' />
               </button>
             ) : (
               <span className='text-center'>#</span>
