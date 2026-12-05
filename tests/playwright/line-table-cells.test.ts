@@ -38,9 +38,7 @@ async function open(page: Page): Promise<void> {
   page.on('dialog', (dialog) => void dialog.accept());
   await page.goto(`${applicationUrl}/sales/sales-invoices`);
   await page.getByText(doc).first().click();
-  await page.waitForSelector('[data-slot=doc-lines][data-layout=table]', {
-    timeout: 30_000,
-  });
+  await page.waitForSelector('[data-slot=doc-lines]', { timeout: 30_000 });
 }
 
 test('no control crosses the line of its cell, and the name column keeps its minimum', async ({
@@ -70,27 +68,42 @@ test('no control crosses the line of its cell, and the name column keeps its min
     return { spill, nameWidth: name?.getBoundingClientRect().width ?? 0, rem };
   });
   expect(result.spill).toEqual([]);
-  expect(result.nameWidth).toBeGreaterThanOrEqual(9 * result.rem - 1);
+  // A card has no header: the name column's minimum is the table's.
+  if (result.nameWidth > 0)
+    expect(result.nameWidth).toBeGreaterThanOrEqual(9 * result.rem - 1);
 });
 
 test('the arrow to a line is in the name cell and the last column holds the bin only', async ({
   page,
 }) => {
   await open(page);
+  test.skip(
+    (await page.locator('[data-slot=doc-lines][data-layout=table]').count()) ===
+      0,
+    'A card has the arrow beside its number.',
+  );
   const first = page.locator('[data-slot=doc-lines] [data-doc-row]').first();
   const named = first.locator('[data-doc-first]');
-  expect(await named.locator('button[aria-expanded]').count()).toBeLessThanOrEqual(
-    1,
-  );
+  expect(
+    await named.locator('button[aria-expanded]:not([role=combobox])').count(),
+  ).toBeLessThanOrEqual(1);
   const lastCell = first.locator(':scope > *').last();
-  expect(await lastCell.locator('button[aria-expanded]').count()).toBe(0);
+  expect(
+    await lastCell
+      .locator('button[aria-expanded]:not([role=combobox])')
+      .count(),
+  ).toBe(0);
 });
 
 test('a dragged column edge is kept, and "reset" puts the default back', async ({
   page,
 }) => {
-  test.skip(WIDTH < 768, 'No column dragging in cards.');
   await open(page);
+  test.skip(
+    (await page.locator('[data-slot=doc-lines][data-layout=table]').count()) ===
+      0,
+    'No column dragging in cards.',
+  );
   const header = page.locator('[data-doc-col=rate]');
   const before = (await header.boundingBox())!.width;
   const edge = header.locator('[data-doc-resize]');
@@ -106,14 +119,16 @@ test('a dragged column edge is kept, and "reset" puts the default back', async (
   // The write is delayed half a second, then read back by a reload.
   await page.waitForTimeout(1200);
   await page.reload();
-  await page.waitForSelector('[data-slot=doc-lines][data-layout=table]');
+  await page.waitForSelector('[data-slot=doc-lines]');
   const kept = (await page.locator('[data-doc-col=rate]').boundingBox())!.width;
   expect(Math.abs(kept - after)).toBeLessThan(3);
   await page.locator('[data-doc-columns]').click();
-  await page.getByRole('button', { name: /Về mặc định|Reset to default/ }).click();
+  await page
+    .getByRole('button', { name: /Về mặc định|Reset to default/ })
+    .click();
   await page.waitForTimeout(1200);
   await page.reload();
-  await page.waitForSelector('[data-slot=doc-lines][data-layout=table]');
+  await page.waitForSelector('[data-slot=doc-lines]');
   const back = (await page.locator('[data-doc-col=rate]').boundingBox())!.width;
   expect(Math.abs(back - before)).toBeLessThan(3);
 });

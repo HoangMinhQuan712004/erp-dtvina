@@ -153,7 +153,7 @@ describe('the actions column is as wide as its buttons', () => {
 describe('a unit never loses its name', () => {
   it('has a capped column, so a long unit wraps in its own box and never squeezes the name', () => {
     const form = source('client/pages/accounting/invoices/form.tsx');
-    expect(form).toContain("width: 'minmax(9rem,11rem)'");
+    expect(form).toContain("width: 'minmax(9rem,12rem)'");
     expect(form).not.toContain('w-max max-w-[12rem]');
     // A fixed 4.25rem box was what cut "[smoke] Cái" to "[sm…".
     expect(form).not.toContain("'w-[4.25rem]'");

@@ -492,7 +492,7 @@ export function InvoiceForm({
         role: 'rate',
         // The quantity and its unit share the cell. The column is capped (owner 2026-12-05, third review): a long unit wraps inside
         // its own box and never takes room from the item's name or crosses a column line.
-        width: 'minmax(9rem,11rem)',
+        width: 'minmax(9rem,12rem)',
       },
       {
         key: 'rate',
@@ -844,7 +844,7 @@ export function InvoiceForm({
                 <span
                   className={cn(
                     'min-w-0',
-                    layoutFor(740) === 'table' ? 'w-20 shrink-0' : 'flex-1',
+                    layoutFor(740) === 'table' ? 'w-16 shrink-0' : 'flex-1',
                   )}
                 >
                   {kit.cell('items', row, 'qty', index)}

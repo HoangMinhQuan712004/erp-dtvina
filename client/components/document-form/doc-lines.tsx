@@ -1047,7 +1047,7 @@ export function DocLines<Row extends DocLineRow>({
                     >
                       {column.role === 'name' ? (
                         <div className='flex min-w-0 items-start gap-0.5'>
-                          <span className='flex w-6 shrink-0 justify-center pointer-coarse:w-11'>
+                          <span className='flex h-8 w-6 shrink-0 items-center justify-center pointer-coarse:h-11 pointer-coarse:w-11'>
                             {expander(row, index, plan)}
                           </span>
                           <div className='flex min-w-0 flex-1 flex-col'>
