@@ -1301,6 +1301,8 @@ Every read-only table of an accounting record is the shared `DataTable`, never a
 - **A ledger whose lines say whose they are:** the account column of a general ledger and the party column of a party ledger do not leave by width unless the filter names exactly one (`reports/ledger-ranks.ts`); the remarks shrink and leave first.
 - **A phone sheet of filters** ends in a foot of its own (`data-slot="report-filter-foot"`: full width, its own background, a line on top, "Xoá bộ lọc" and "Xong"), outside the part that scrolls.
 
+> **2026-12-05:** the look of a record's head, body and right column is now ruled by [record-layout.md](record-layout.md) (owner's reference screens). Where a rule below draws a totals card, a green "Cân" block, side-column cards, an input grid in a read view or repeats a figure, record-layout.md wins.
+
 ## The accounting document frame (`client/components/document-form/`, job A of "Làm lại 2", 2026-11-29; `docs/design/accounting-ui.md` "Làm lại 2")
 
 The shared frame of every accounting document screen: the invoices, the payment entries and the journal entry build their form and their view on it, with the same pieces. Import from `#components/document-form`. **Use it** for a document with lines, totals and a lifecycle. **Do not use it** for a catalog record, a user, a role or a setting: those stay on `CatalogFields`, `LinesEditor` and `RecordPage` as they are; nothing in the frame changes them, and the frame does not edit `button.tsx`, `compact.css` or `default.css`.
