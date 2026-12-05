@@ -87,12 +87,21 @@ export function draftOf(
   return { values, lines };
 }
 
+// A formatter is built once per language: making one costs about 15 ms at CPU x4, and a line's panel formats a dozen figures
+// each time it is worked out (opening a line of an approved 20-line invoice: 80 ms of the 256).
+const decimalSigns = new Map<string, string>();
+const amountFormats = new Map<string, Intl.NumberFormat>();
+
 /** What an amount typed in the language's own way means ("50.000.000" in Vietnamese); the text itself when nothing. */
 export function parseAmount(text: string, language: string): string {
-  const decimal =
-    new Intl.NumberFormat(language)
-      .formatToParts(1.5)
-      .find((part) => part.type === 'decimal')?.value ?? '.';
+  let decimal = decimalSigns.get(language);
+  if (decimal === undefined) {
+    decimal =
+      new Intl.NumberFormat(language)
+        .formatToParts(1.5)
+        .find((part) => part.type === 'decimal')?.value ?? '.';
+    decimalSigns.set(language, decimal);
+  }
   const group = decimal === ',' ? '.' : ',';
   const plain = text
     .replace(/\s/gu, '')
@@ -104,9 +113,12 @@ export function parseAmount(text: string, language: string): string {
 
 export function formatAmount(value: string, language: string): string {
   if (!/^-?\d+(\.\d+)?$/u.test(value)) return value;
-  return new Intl.NumberFormat(language, { maximumFractionDigits: 6 }).format(
-    Number(value),
-  );
+  let format = amountFormats.get(language);
+  if (!format) {
+    format = new Intl.NumberFormat(language, { maximumFractionDigits: 6 });
+    amountFormats.set(language, format);
+  }
+  return format.format(Number(value));
 }
 
 /** A line nothing was typed in is left out of the check and of what is saved. */

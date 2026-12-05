@@ -63,6 +63,22 @@ import { cellUnit, type CellUnit, type LineTable } from './row-rules.js';
 const idOf = (prefix: string, name: string): string =>
   `${prefix}-${name.replace(/\./gu, '-')}`;
 
+const dateFormats = new Map<string, Intl.DateTimeFormat>();
+/** One formatter per language, made once (a panel reads a dozen dates and figures every time it is worked out). */
+const dateFormat = (language: string): Intl.DateTimeFormat => {
+  let format = dateFormats.get(language);
+  if (!format) {
+    format = new Intl.DateTimeFormat(language, {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      timeZone: 'UTC',
+    });
+    dateFormats.set(language, format);
+  }
+  return format;
+};
+
 /** A read-only value as text, in its unit. */
 export function readText(
   field: DescribedField | undefined,
@@ -84,12 +100,9 @@ export function readText(
   if (field?.type === 'boolean')
     return value === 'true' ? t('dataTable.filter.yes') : '';
   if (field?.type === 'date' && /^\d{4}-\d{2}-\d{2}/u.test(value))
-    return new Intl.DateTimeFormat(language, {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      timeZone: 'UTC',
-    }).format(new Date(`${value.slice(0, 10)}T00:00:00Z`));
+    return dateFormat(language).format(
+      new Date(`${value.slice(0, 10)}T00:00:00Z`),
+    );
   if (unit === 'percent') return `${formatAmount(value, language)}%`;
   if (unit) return formatAmount(value, language);
   return value;

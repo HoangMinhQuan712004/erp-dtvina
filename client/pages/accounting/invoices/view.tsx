@@ -1,6 +1,6 @@
 import { moneyInWords } from '@erp2/accounting-calc';
 import { useTranslation } from '@nocobase/i18n/client';
-import type { ReactElement, ReactNode } from 'react';
+import { useMemo, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import {
@@ -96,8 +96,11 @@ export function InvoiceView({
   const { active: dimensions } = useDimensions();
   const cancelled = status === 'cancelled';
   const approved = status === 'approved';
-  const money = (value: number): string =>
-    new Intl.NumberFormat(language, { maximumFractionDigits: 6 }).format(value);
+  const moneyFormat = useMemo(
+    () => new Intl.NumberFormat(language, { maximumFractionDigits: 6 }),
+    [language],
+  );
+  const money = (value: number): string => moneyFormat.format(value);
   // B17: an amount of a foreign currency invoice carries its code; the company's amount stands under the total.
   const foreignCode =
     values.currency && values.currency !== COMPANY_CURRENCY

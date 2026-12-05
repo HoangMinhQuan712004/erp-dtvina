@@ -104,9 +104,10 @@ export interface InvoiceFormProps {
 
 function useMoney(): (value: number) => string {
   const { i18n } = useTranslation();
-  const format = new Intl.NumberFormat(i18n.language, {
-    maximumFractionDigits: 6,
-  });
+  const format = useMemo(
+    () => new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 6 }),
+    [i18n.language],
+  );
   return (value) => format.format(value);
 }
 
