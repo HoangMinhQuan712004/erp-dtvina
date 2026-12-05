@@ -16,7 +16,6 @@ const TRACK: Record<DocLineRole, string> = {
   text: '8rem',
 };
 
-
 /**
  * The actions column holds its buttons and never cuts one (owner 2026-12-05: the arrow was a sliver beside the bin). A
  * button is 28px, 44px under a finger (`IconAction`: `size-7`, `pointer-coarse:size-11`); two sit 2px apart (`gap-0.5`) in
@@ -54,9 +53,23 @@ export function actionsTrack(buttons: number): string {
  */
 export const TEXT_COLUMN_MIN_REM = 11;
 
+/**
+ * The name column (the item, the account, the term) is never narrower than 13rem (owner 2026-12-06): the ▸ before the name
+ * and the cell's padding take about 3rem, and a picker needs its arrow, a clear button and a few letters before a word of the
+ * name fits (a payment schedule's "Điều khoản" column at 768 was 9rem and showed only its two buttons). A `minmax(Nrem, …)`
+ * under that is raised to it; the table scrolls inside its frame before this column is squeezed.
+ */
+export const NAME_COLUMN_MIN_REM = 13;
+
 /** The CSS track of one column. */
 export function trackOf(column: DocLineColumn): string {
   const width = column.width ?? TRACK[column.role];
+  if (column.role === 'name') {
+    const named = /^minmax\(([\d.]+)rem,(.+)\)$/.exec(width);
+    if (named && Number(named[1]) < NAME_COLUMN_MIN_REM)
+      return `minmax(${NAME_COLUMN_MIN_REM}rem,${named[2]})`;
+    return width;
+  }
   if (column.role !== 'text') return width;
   const fixed = /^([\d.]+)rem$/.exec(width);
   if (fixed)

@@ -1839,7 +1839,7 @@ export function LinesEditor({
                 // A heading stays on one line: the column's `need` includes it.
                 className={cn(
                   // A reading table's headings may take two lines; an editing table's never wrap.
-                  reading ? 'min-w-0 px-2 break-words' : 'min-w-0 whitespace-nowrap',
+                  reading ? 'min-w-0 px-2 break-words' : 'relative min-w-0 whitespace-nowrap',
                   !reading && hasActions && 'px-2.5',
                   isNumberCell(cell) && 'text-right',
                 )}

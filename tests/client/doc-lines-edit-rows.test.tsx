@@ -18,6 +18,7 @@ import {
   actionsTrack,
   actionsWidthRem,
   planDetails,
+  NAME_COLUMN_MIN_REM,
   TEXT_COLUMN_MIN_REM,
   trackOf,
   type DocDetail,
@@ -89,7 +90,9 @@ describe('a table being edited has no sub-line', () => {
   it('no editing table of the application draws a DocSubline itself', () => {
     // The sub-line is the reading table's; an editing cell never carries one (`nameExtras` is fed `plan.sub`, empty here).
     const lines = source('client/components/document-form/doc-lines.tsx');
-    expect(lines).toContain('planDetails(renderDetails?.(row, index), { editing })');
+    expect(lines).toContain(
+      'planDetails(renderDetails?.(row, index), { editing })',
+    );
   });
 });
 
@@ -121,7 +124,9 @@ describe('the actions column is as wide as its buttons', () => {
       "'size-7 shrink-0 text-muted-foreground pointer-coarse:size-11'",
     );
     expect(lines).toContain("className='justify-end gap-0.5 px-1'");
-    expect(lines).toContain('[--doc-action:1.75rem] pointer-coarse:[--doc-action:2.75rem]');
+    expect(lines).toContain(
+      '[--doc-action:1.75rem] pointer-coarse:[--doc-action:2.75rem]',
+    );
     // The track is made from the count of buttons, never a typed 4.5rem.
     expect(lines).not.toMatch(/\['4\.5rem'\]|'4\.5rem'/);
     expect(actionsTrack(1)).toContain('1 * var(--doc-action)');
@@ -140,7 +145,9 @@ describe('the actions column is as wide as its buttons', () => {
         onRemove={() => undefined}
       />,
     );
-    const table = document.querySelector<HTMLElement>('[data-slot="doc-lines"]');
+    const table = document.querySelector<HTMLElement>(
+      '[data-slot="doc-lines"]',
+    );
     expect(table?.style.gridTemplateColumns).toContain(actionsTrack(1));
     // The arrow is in the name cell, before the name, never in the last column.
     const first = document.querySelector('[data-doc-first]');
@@ -173,17 +180,16 @@ describe('a picker or a select in a text column is never in a sliver', () => {
   it('raises a fixed or minmax text track under 11rem to 11rem', () => {
     expect(TEXT_COLUMN_MIN_REM).toBe(11);
     expect(trackOf(column('8rem'))).toBe('minmax(11rem,1fr)');
-    expect(trackOf(column()))
-      .toBe('minmax(11rem,1fr)');
+    expect(trackOf(column())).toBe('minmax(11rem,1fr)');
     expect(trackOf(column('minmax(9rem,1.2fr)'))).toBe('minmax(11rem,1.2fr)');
   });
 
   it('leaves wide tracks and other roles alone', () => {
     expect(trackOf(column('14rem'))).toBe('14rem');
     expect(trackOf(column('minmax(12rem,1fr)'))).toBe('minmax(12rem,1fr)');
-    expect(trackOf({ key: 'a', header: 'A', role: 'amount', width: '8.5rem' })).toBe(
-      '8.5rem',
-    );
+    expect(
+      trackOf({ key: 'a', header: 'A', role: 'amount', width: '8.5rem' }),
+    ).toBe('8.5rem');
   });
 
   it('has a one-line picker exactly as high as an input beside it', () => {
@@ -214,5 +220,30 @@ describe('a card with no amount has no empty bottom bar', () => {
     expect(document.querySelector('.border-t.pt-2')).toBeNull();
     const first = document.querySelector('[data-doc-row] > div > div');
     expect(first?.querySelector('button')).not.toBeNull();
+  });
+});
+
+describe('the name column keeps its minimum', () => {
+  it('raises a name track under 13rem to it, whatever else the table holds', () => {
+    expect(NAME_COLUMN_MIN_REM).toBe(13);
+    expect(
+      trackOf({
+        key: 'n',
+        header: 'N',
+        role: 'name',
+        width: 'minmax(9rem,1fr)',
+      }),
+    ).toBe('minmax(13rem,1fr)');
+    expect(trackOf({ key: 'n', header: 'N', role: 'name' })).toBe(
+      'minmax(13rem,1fr)',
+    );
+    expect(
+      trackOf({
+        key: 'n',
+        header: 'N',
+        role: 'name',
+        width: 'minmax(16rem,2fr)',
+      }),
+    ).toBe('minmax(16rem,2fr)');
   });
 });

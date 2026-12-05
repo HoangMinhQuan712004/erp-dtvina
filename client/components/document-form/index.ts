@@ -25,6 +25,7 @@ export {
   ACTION_PAD_REM,
   actionsTrack,
   actionsWidthRem,
+  NAME_COLUMN_MIN_REM,
   TEXT_COLUMN_MIN_REM,
   trackOf,
 } from './doc-lines-track.js';
