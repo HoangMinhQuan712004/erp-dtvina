@@ -84,6 +84,7 @@ import {
 } from './notice-text.js';
 import { editedCells, rebase } from './edited.js';
 import { InvoiceForm as InvoiceFormView } from './form.js';
+import { InvoicePaymentsTab, paymentsOf } from './payments-tab.js';
 import { InvoiceView } from './view.js';
 import { INVOICE_KINDS, checkConfigOf, type InvoiceKind } from './kinds.js';
 
@@ -112,6 +113,7 @@ function InfoTab({
   edits,
   onEdit,
   strip,
+  paymentsNode,
 }: {
   readonly kind: InvoiceKind;
   readonly page: RecordPageContextValue;
@@ -119,6 +121,7 @@ function InfoTab({
   readonly edits: Edits | undefined;
   readonly onEdit: (edits: Edits | undefined) => void;
   readonly strip: ReactNode;
+  readonly paymentsNode: HTMLElement | null;
 }): ReactElement {
   const { t } = useTranslation();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -203,9 +206,10 @@ function InfoTab({
           recordId={String(record.id)}
           saved={record}
           strip={strip}
+          paymentsNode={paymentsNode}
           save={{
             primary: {
-              label: t('accountingInvoice.doc.save'),
+              label: t('doc.frame.saveDraft'),
               onSelect: () => void page.save(),
               shortcut: 'Ctrl S',
             },
@@ -247,6 +251,7 @@ function InfoTab({
             refs={page.bundle.refs?.catalogs}
             status={status}
             strip={strip}
+            paymentsNode={paymentsNode}
           />
         </AllowOnSubmitProvider>
       )}
@@ -446,6 +451,8 @@ function InvoiceRecord({
   }).can;
   const [unreconciling, setUnreconciling] = useState(false);
   const [edits, setEdits] = useState<Edits>();
+  // The box of the "Thanh toán" tab the form draws the payment schedule and the advances into (their state stays in the first tab).
+  const [paymentsNode, setPaymentsNode] = useState<HTMLElement | null>(null);
   const [bundle, setBundle] = useState<RecordPageBundle>();
   const pageRef = useRef<RecordPageContextValue>(undefined);
   const dirty =
@@ -671,8 +678,14 @@ function InvoiceRecord({
         type={kind.type}
         recordId={id}
         width={DRAWER_WIDTH.invoice}
-        // The reading table of the item rows needs about 700px: the side column stands beside the fields only from 1100px.
-        sideFromPx={1100}
+        // The frame owns the head, the required row, the property column and the bar (record-layout.md rule 34): one column under
+        // 64rem of the drawer's width, two from there, so no `sideFromPx`.
+        propertyColumn
+        saveInHeader={false}
+        purpose={({ record }) => {
+          const title = textOf(record.title);
+          return title && title !== textOf(record.number) ? title : '';
+        }}
         icon={kind.icon}
         list={{ label: t(`${kind.copy}.title`), to: listTo }}
         recordHref={(other) =>
@@ -718,7 +731,12 @@ function InvoiceRecord({
         tabs={[
           {
             value: 'info',
-            label: t('accountingInvoice.tabs.details'),
+            label: t('accountingInvoice.tabs.items'),
+            count:
+              edits?.draft.lines.items?.length ??
+              (description && bundle
+                ? draftOf(description, bundle.record).lines.items?.length
+                : undefined),
             fields: [
               ...(description
                 ? formFields(description).map((field) => field.name)
@@ -735,9 +753,24 @@ function InvoiceRecord({
                   edits={edits}
                   onEdit={setEdits}
                   strip={strip}
+                  paymentsNode={paymentsNode}
                 />
               );
             },
+          },
+          {
+            value: 'payments',
+            label: t('accountingInvoice.tabs.payments'),
+            count: paymentsOf(bundle?.related.descendants ?? []).length,
+            // An error in a row of the schedule or the advances opens this tab (a line key covers `<line>.<field>`).
+            fields: ['paymentSchedule', 'advances'],
+            content: (page) => (
+              <InvoicePaymentsTab
+                setSlot={setPaymentsNode}
+                payments={paymentsOf(page.bundle.related.descendants)}
+                linkTo={page.linkTo}
+              />
+            ),
           },
           {
             value: 'ledger',

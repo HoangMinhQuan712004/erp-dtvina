@@ -2,6 +2,7 @@ import { useApiClient } from '@nocobase/app-client';
 import { moneyInWords } from '@erp2/accounting-calc';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Info } from 'lucide-react';
+import { createPortal } from 'react-dom';
 import {
   useEffect,
   useLayoutEffect,
@@ -23,13 +24,10 @@ import {
   DocBar,
   DocErrorStrip,
   DocField,
-  DocFold,
-  DocGrid,
   DocKindPicker,
   DocLines,
   DocSection,
   DocShortcuts,
-  DocTotals,
   DocumentFrame,
   LockedDate,
   type DocError,
@@ -41,8 +39,15 @@ import { Button } from '#components/ui/button';
 import { useListData } from '#hooks/use-list-data';
 
 import type { CatalogDraft, LineDraft } from '../../catalogs/form-model.js';
-import { DimensionsFold } from '../dimensions/dimensions-fold.js';
-import { useDimensionDefaults } from '../dimensions/use-dimensions.js';
+import {
+  useDimensionDefaults,
+  useDimensions,
+} from '../dimensions/use-dimensions.js';
+import {
+  FigureRow,
+  PropertyGroup,
+  ReadRow,
+} from '#components/record-frame/groups';
 import { useCatalogLinks } from '../../catalogs/links.js';
 import { amountOf, plain } from './calc.js';
 import { readText, useFieldKit, type FieldKit } from './doc-fields.js';
@@ -100,6 +105,11 @@ export interface InvoiceFormProps {
   };
   /** A failure the server gave in words (not at a cell). */
   readonly failure?: string;
+  /**
+   * The body of the record page's "Thanh toán" tab: the payment schedule and the advances are drawn into it (the form state stays
+   * here). Without it (a create page has no tabs) they stand under the tax lines.
+   */
+  readonly paymentsNode?: HTMLElement | null;
 }
 
 function useMoney(): (value: number) => string {
@@ -301,6 +311,7 @@ export function InvoiceForm({
   saved,
   autoFocus,
   strip,
+  paymentsNode,
   save,
   failure,
 }: InvoiceFormProps): ReactElement {
@@ -336,6 +347,7 @@ export function InvoiceForm({
     autoFocus,
     latest: engine.latest,
   });
+  const { active: dimensionList, enabled: dimensionsOn } = useDimensions();
   useDimensionDefaults({
     isNew: !recordId,
     values: kit.values,
@@ -703,8 +715,24 @@ export function InvoiceForm({
     amountOf(values.discountAmount) !== 0 ||
     values.isCashOrNonTradeDiscount === 'true';
 
+  // The required fields stand above the tabs in one row (record-layout.md rules 24, 32): the party, the posting date and the two
+  // that name the party's own paper (the customer's purchase order, or the supplier's bill). Label above, framed input.
+  const partyHint =
+    values.taxId || values.addressDisplay
+      ? [
+          values.taxId
+            ? t('accountingInvoice.partyTaxId', { taxId: values.taxId })
+            : '',
+          values.addressDisplay,
+        ]
+          .filter(Boolean)
+          .join('. ')
+      : undefined;
+  const postingLabel = t(
+    kit.field('postingDate')?.title ?? 'accountingInvoice.columns.postingDate',
+  );
   const headTop = (
-    <div ref={attachColumn} className='grid gap-4'>
+    <div ref={attachColumn} className='grid gap-3' data-slot='required-row'>
       <DocKindPicker
         label={t('accountingInvoice.doc.kinds.label')}
         value={form}
@@ -712,93 +740,41 @@ export function InvoiceForm({
         disabled={Boolean(against)}
         options={kinds}
       />
-      <DocGrid>
-        {kit.head(kind.party, {
-          span: 2,
-          sub:
-            values.taxId || values.addressDisplay
-              ? [
-                  values.taxId
-                    ? t('accountingInvoice.partyTaxId', { taxId: values.taxId })
-                    : '',
-                  values.addressDisplay,
-                ]
-                  .filter(Boolean)
-                  .join('. ')
-              : undefined,
-        })}
-        {purchase ? kit.head('billNo') : null}
-        {purchase ? kit.head('billDate') : null}
-        <DocField
-          name='postingDate'
-          label={t(
-            kit.field('postingDate')?.title ??
-              'accountingInvoice.columns.postingDate',
-          )}
-          required
-          htmlFor={`${idPrefix}-postingDate`}
-          error={problems.postingDate}
-          hint={posting}
-        >
-          <LockedDate
-            id={`${idPrefix}-postingDate`}
-            label={t(
-              kit.field('postingDate')?.title ??
-                'accountingInvoice.columns.postingDate',
-            )}
-            value={values.postingDate ?? ''}
-            onChange={(next) => kit.set('postingDate', next)}
-            unlocked={unlocked}
-            onUnlockedChange={(next) =>
-              kit.set('setPostingTime', next ? 'true' : 'false')
-            }
-            time={values.postingTime}
-            onTimeChange={(next) => kit.set('postingTime', next)}
-            invalid={Boolean(problems.postingDate)}
-          />
-        </DocField>
-        {kit.head('dueDate')}
-        {kit.head('currency')}
-        {kit.head('conversionRate', {
-          sub: t('accounting.invoiceFx.rateSub', {
-            from: values.currency,
-            to: COMPANY_CURRENCY,
-          }),
-          error: engine.rateMissing
-            ? t('docs.errors.ACCOUNTING_FX_RATE_MISSING')
-            : undefined,
-        })}
-        {against ? (
-          <DocField
-            name='returnAgainst'
-            label={t(
-              kit.field('returnAgainst')?.title ??
-                'accountingInvoice.returnAgainst',
-            )}
-            span={2}
-          >
-            <AgainstValue kind={kind} id={against} />
-          </DocField>
-        ) : null}
-        {against && form === 'return'
-          ? kit.headSwitch('updateOutstandingForSelf', { span: 2 })
-          : null}
-        {purchase ? kit.headSwitch('isPaid') : null}
-        {purchase ? kit.headSwitch('isImport') : null}
-      </DocGrid>
-      {purchase && values.isPaid === 'true' ? (
-        <div
-          data-slot='invoice-paid'
-          className='rounded-xl border bg-muted/40 p-3'
-        >
-          <DocGrid>
-            {kit.head('modeOfPayment')}
-            {kit.head('cashBankAccount', { span: 2 })}
-            {kit.head('paidAmount')}
-            {kit.head('clearanceDate')}
-          </DocGrid>
+      <div className='flex flex-wrap items-start gap-x-4 gap-y-3 [&>*]:min-w-0'>
+        <div className='w-full @min-[40rem]/doc:w-[min(100%,34rem)]'>
+          {kit.head(kind.party, { sub: partyHint })}
         </div>
-      ) : null}
+        <div className='w-full @min-[30rem]/doc:w-48'>
+          <DocField
+            name='postingDate'
+            label={postingLabel}
+            required
+            htmlFor={`${idPrefix}-postingDate`}
+            error={problems.postingDate}
+            hint={posting}
+          >
+            <LockedDate
+              id={`${idPrefix}-postingDate`}
+              label={postingLabel}
+              value={values.postingDate ?? ''}
+              onChange={(next) => kit.set('postingDate', next)}
+              unlocked={unlocked}
+              onUnlockedChange={(next) =>
+                kit.set('setPostingTime', next ? 'true' : 'false')
+              }
+              time={values.postingTime}
+              onTimeChange={(next) => kit.set('postingTime', next)}
+              invalid={Boolean(problems.postingDate)}
+            />
+          </DocField>
+        </div>
+        <div className='w-full @min-[30rem]/doc:w-44'>
+          {kit.head(purchase ? 'billNo' : 'poNo')}
+        </div>
+        <div className='w-full @min-[30rem]/doc:w-44'>
+          {kit.head(purchase ? 'billDate' : 'poDate')}
+        </div>
+      </div>
     </div>
   );
 
@@ -846,7 +822,9 @@ export function InvoiceForm({
                 <span
                   className={cn(
                     'min-w-0',
-                    layoutFor(740) === 'table' ? 'w-12 shrink-0' : 'w-20 shrink-0',
+                    layoutFor(740) === 'table'
+                      ? 'w-12 shrink-0'
+                      : 'w-20 shrink-0',
                   )}
                 >
                   {kit.cell('items', row, 'qty', index)}
@@ -918,75 +896,92 @@ export function InvoiceForm({
     foreignCode ? `${text} ${foreignCode}` : text;
   const baseTotal =
     amountOf(values.baseRoundedTotal) || amountOf(values.baseGrandTotal);
+  // "Tiền": the figures of the invoice, the one place its total is drawn (rule 17). The currency, the tax template and the extra
+  // discount that change the figures are rows of this group, so a figure and what moves it stand together.
   const totalsCard = (
-    <DocTotals
-      label={t(`accountingInvoice.doc.totalHead.${totals.head}`)}
-      total={inCurrency(money(totals.total))}
-      lines={[
-        ...(foreignCode && baseTotal
-          ? [
-              {
-                key: 'baseTotal',
-                label: t('accounting.invoiceFx.baseTotal'),
-                value: `${money(baseTotal)} ${COMPANY_CURRENCY}`,
-              },
-            ]
-          : []),
-        ...totals.lines.map((line) => ({
-          key: line.key,
-          label: line.text
-            ? line.label
-            : t(`accountingInvoice.totals.${line.label}`),
-          value: inCurrency(money(shownValue(line))),
-          tone: line.tone,
-        })),
-      ]}
-      outstanding={
-        totals.outstanding === undefined
-          ? undefined
-          : {
-              label: t('accountingInvoice.totals.outstanding'),
-              value: inCurrency(money(totals.outstanding)),
+    <div id='doc-totals' data-slot='doc-totals'>
+      <PropertyGroup title={t('accountingInvoice.groupMoney')}>
+        {kit.head('currency')}
+        {kit.head('conversionRate', {
+          sub: t('accounting.invoiceFx.rateSub', {
+            from: values.currency,
+            to: COMPANY_CURRENCY,
+          }),
+          error: engine.rateMissing
+            ? t('docs.errors.ACCOUNTING_FX_RATE_MISSING')
+            : undefined,
+        })}
+        {kit.head('taxCategory')}
+        {kit.head('taxesAndCharges')}
+        {foreignCode && baseTotal ? (
+          <FigureRow
+            label={t('accounting.invoiceFx.baseTotal')}
+            value={`${money(baseTotal)} ${COMPANY_CURRENCY}`}
+          />
+        ) : null}
+        {totals.lines.map((line) => (
+          <FigureRow
+            key={line.key}
+            name={line.key}
+            label={
+              line.text
+                ? line.label
+                : t(`accountingInvoice.totals.${line.label}`)
             }
-      }
-      extra={
-        <div
-          className='grid grid-cols-1 gap-3 [&>*]:col-span-1!'
-          data-slot='invoice-discount'
-        >
-          <p className='text-xs font-medium text-secondary-foreground'>
-            {t('accountingInvoice.doc.discount.title')}
-          </p>
-          <div className='grid gap-3'>
-            <DocField
-              name='additionalDiscountPercentage'
-              label={t('accountingInvoice.doc.discount.percent')}
-              htmlFor={`${idPrefix}-additionalDiscountPercentage`}
-              error={problems.additionalDiscountPercentage}
-            >
-              {kit.headControl('additionalDiscountPercentage')}
-            </DocField>
-            <DocField
-              name='discountAmount'
-              label={t('accountingInvoice.doc.discount.amount')}
-              htmlFor={`${idPrefix}-discountAmount`}
-              error={problems.discountAmount}
-            >
-              {kit.headControl('discountAmount')}
-            </DocField>
-          </div>
+            value={inCurrency(money(shownValue(line)))}
+            tone={line.tone}
+          />
+        ))}
+        <div data-slot='invoice-discount' className='contents'>
+          <DocField
+            name='additionalDiscountPercentage'
+            label={t('accountingInvoice.doc.discount.percent')}
+            htmlFor={`${idPrefix}-additionalDiscountPercentage`}
+            error={problems.additionalDiscountPercentage}
+          >
+            {kit.headControl('additionalDiscountPercentage')}
+          </DocField>
+          <DocField
+            name='discountAmount'
+            label={t('accountingInvoice.doc.discount.amount')}
+            htmlFor={`${idPrefix}-discountAmount`}
+            error={problems.discountAmount}
+          >
+            {kit.headControl('discountAmount')}
+          </DocField>
           {discountTyped ? (
-            <div className='grid gap-3'>
+            <>
               {kit.head('applyDiscountOn')}
-              {kit.headSwitch('isCashOrNonTradeDiscount', { span: 4 })}
-            </div>
+              {kit.headSwitch('isCashOrNonTradeDiscount')}
+            </>
           ) : null}
           {kit.head('additionalDiscountAccount')}
-          {kit.headSwitch('disableRoundedTotal', { span: 4 })}
+          {kit.headSwitch('disableRoundedTotal')}
         </div>
-      }
-      words={inWords || undefined}
-    />
+        <FigureRow
+          big
+          name='total'
+          label={t(`accountingInvoice.doc.totalHead.${totals.head}`)}
+          value={inCurrency(money(totals.total))}
+        />
+        {totals.outstanding === undefined ? null : (
+          <FigureRow
+            big
+            name='outstanding'
+            label={t('accountingInvoice.totals.outstanding')}
+            value={inCurrency(money(totals.outstanding))}
+          />
+        )}
+        {inWords ? (
+          <p
+            data-slot='doc-totals-words'
+            className='col-span-2 text-[12px] leading-5 text-muted-foreground'
+          >
+            {t('doc.totals.words', { words: inWords })}
+          </p>
+        ) : null}
+      </PropertyGroup>
+    </div>
   );
 
   const taxColumns: DocLineColumn[] = [
@@ -1041,27 +1036,14 @@ export function InvoiceForm({
     return !rule || kitHolds(rule, row.values, parent);
   };
 
+  // Under the item lines, always open (record-layout.md rule 24: no fold in the body). The template pickers are in "Tiền".
   const taxFold = (
-    <DocFold
+    <DocSection
       key='taxes'
       title={t('accountingInvoice.taxesTitle')}
-      summary={summaryOf(
-        kit,
-        ['taxCategory', 'taxesAndCharges'],
-        refs,
-        language,
-        tr,
-      )}
-      defaultOpen={taxRows.length > 0 || Boolean(values.taxesAndCharges)}
-      forceOpen={
-        failed(['taxCategory', 'taxesAndCharges']) || lineFailed('taxes')
-      }
+      count={taxRows.length}
     >
       <div className='grid gap-4'>
-        <DocGrid>
-          {kit.head('taxCategory', { span: 2 })}
-          {kit.head('taxesAndCharges', { span: 2 })}
-        </DocGrid>
         <DocLines<LineDraft & { readonly id: string }>
           layout={layoutFor(purchase ? 830 : 720)}
           mode='edit'
@@ -1146,9 +1128,9 @@ export function InvoiceForm({
           }
         />
         {wise.length ? (
-          <DocFold
+          <DocSection
             title={t('accountingInvoice.itemWiseTitle')}
-            defaultOpen={false}
+            count={wise.length}
           >
             <DocLines<LineDraft & { readonly id: string }>
               mode='view'
@@ -1191,10 +1173,10 @@ export function InvoiceForm({
                     : (row.values[column.key] ?? '')
               }
             />
-          </DocFold>
+          </DocSection>
         ) : null}
       </div>
-    </DocFold>
+    </DocSection>
   );
 
   const scheduleColumns: DocLineColumn[] = [
@@ -1225,26 +1207,13 @@ export function InvoiceForm({
   ];
   const scheduleRows = draft.lines.paymentSchedule ?? [];
   const advanceRows = draft.lines.advances ?? [];
+  // The payment schedule and the advances: the "Thanh toán" tab (or, on a create page that has no tabs, under the tax lines).
+  // The template, the deadline and the switches are the "Điều khoản" group of the property column.
   const termsFold = (
-    <DocFold
-      key='terms'
-      title={t('accountingInvoice.doc.terms.title')}
-      summary={summaryOf(kit, ['paymentTermsTemplate'], refs, language, tr)}
-      defaultOpen={
-        advanceRows.length > 0 ||
-        // A template the party brought in stays shut on a new invoice: its name is on the fold, the rows are the template's.
-        (Boolean(recordId) && Boolean(values.paymentTermsTemplate))
-      }
-      forceOpen={
-        failed(['paymentTermsTemplate']) ||
-        lineFailed('paymentSchedule') ||
-        lineFailed('advances')
-      }
-    >
+    <div key='terms' data-slot='invoice-payments' className='grid gap-4'>
       <div className='grid gap-4'>
         {scheduled ? (
           <>
-            <DocGrid>{kit.head('paymentTermsTemplate', { span: 2 })}</DocGrid>
             {engine.notice ? (
               <p
                 role='status'
@@ -1347,11 +1316,6 @@ export function InvoiceForm({
             )}
           </p>
         )}
-        <DocGrid>
-          {kit.headSwitch('allocateAdvancesAutomatically', { span: 2 })}
-          {kit.headSwitch('onlyIncludeAllocatedPayments', { span: 2 })}
-          {kit.headSwitch('ignoreDefaultPaymentTermsTemplate', { span: 2 })}
-        </DocGrid>
         <DocSection
           title={t('accountingInvoice.advancesTitle')}
           count={advanceRows.length}
@@ -1443,127 +1407,129 @@ export function InvoiceForm({
           )}
         </DocSection>
       </div>
-    </DocFold>
+    </div>
   );
 
+  // ---- The property column (record-layout.md rules 10-16, 24): titled groups, no fold. Only "In ấn" may close; a required field is
+  // never inside it, and an error in it opens it (`forceOpen`).
   const writeOffNames = [
     'writeOffAmount',
     'writeOffAccount',
     'writeOffCostCenter',
   ];
-  const writeOffFold = purchase ? (
-    <DocFold
-      key='writeOff'
-      title={t('accountingInvoice.writeOffTitle')}
-      summary={summaryOf(kit, writeOffNames, refs, language, tr)}
-      defaultOpen={filled(values, writeOffNames)}
-      forceOpen={failed(writeOffNames)}
-    >
-      <DocGrid>
-        {kit.head('writeOffAmount')}
-        {kit.head('writeOffAccount', { span: 2 })}
-        {kit.head('writeOffCostCenter')}
-      </DocGrid>
-    </DocFold>
-  ) : null;
-
   const accountNames = [
     kind.accountField,
     'costCenter',
     'useCompanyRoundoffCostCenter',
-    'remarks',
     'isOpening',
     purchase ? 'againstExpenseAccount' : 'againstIncomeAccount',
   ];
-  const accountingFold = (
-    <DocFold
+  const dimensionNames = [
+    ...dimensionList.map((item) => item.fieldname),
+    ...(kit.field('project') && (dimensionsOn || values.project)
+      ? ['project']
+      : []),
+  ];
+  const stacked = '[&>[data-slot=doc-field]]:grid-cols-1!';
+  const termsGroup = (
+    <PropertyGroup key='terms' title={t('accountingInvoice.groupTerms')}>
+      {kit.head('dueDate')}
+      {kit.head('paymentTermsTemplate')}
+      {kit.headSwitch('allocateAdvancesAutomatically')}
+      {kit.headSwitch('onlyIncludeAllocatedPayments')}
+      {kit.headSwitch('ignoreDefaultPaymentTermsTemplate')}
+      {purchase ? kit.headSwitch('isPaid') : null}
+      {purchase && values.isPaid === 'true' ? (
+        <>
+          {kit.head('modeOfPayment')}
+          {kit.head('cashBankAccount')}
+          {kit.head('paidAmount')}
+          {kit.head('clearanceDate')}
+        </>
+      ) : null}
+    </PropertyGroup>
+  );
+  const accountingGroup = (
+    <PropertyGroup
       key='accounting'
       title={t('accountingInvoice.accountingTitle')}
-      summary={summaryOf(
-        kit,
-        [kind.accountField, 'costCenter'],
-        refs,
-        language,
-        tr,
+    >
+      {kit.head(kind.accountField)}
+      {kit.head('costCenter')}
+      {kit.head(purchase ? 'againstExpenseAccount' : 'againstIncomeAccount')}
+      {dimensionList.map((item) =>
+        kit.head(item.fieldname, { label: item.label }),
       )}
-      defaultOpen={!values[kind.accountField]}
-      forceOpen={failed(accountNames)}
-    >
-      <div className='grid gap-4'>
-        <DocGrid>
-          {kit.head(kind.accountField, { span: 2 })}
-          {kit.head('costCenter', { span: 2 })}
-          {kit.head(
-            purchase ? 'againstExpenseAccount' : 'againstIncomeAccount',
-            { span: 2 },
-          )}
-          {kit.headSwitch('useCompanyRoundoffCostCenter', { span: 2 })}
-          {kit.headSwitch('isOpening', { span: 2 })}
-        </DocGrid>
-        <DocGrid>{kit.head('remarks', { span: 4 })}</DocGrid>
-      </div>
-    </DocFold>
+      {dimensionNames.includes('project') ? kit.head('project') : null}
+      {kit.headSwitch('useCompanyRoundoffCostCenter')}
+      {kit.headSwitch('isOpening')}
+      {purchase ? (
+        <>
+          {kit.head('writeOffAmount')}
+          {kit.head('writeOffAccount')}
+          {kit.head('writeOffCostCenter')}
+        </>
+      ) : null}
+    </PropertyGroup>
   );
-
-  const moreNames = purchase
-    ? ['buyingPriceList', 'supplierGroup']
-    : ['poNo', 'poDate', 'sellingPriceList', 'territory', 'customerGroup'];
-  const moreFold = (
-    <DocFold
-      key='more'
-      title={t('accountingInvoice.moreTitle')}
-      summary={summaryOf(kit, moreNames, refs, language, tr)}
-      defaultOpen={!values[kind.priceListField]}
-      forceOpen={failed([...moreNames, kind.priceListField])}
-    >
-      <div className='grid gap-4'>
-        <DocGrid>
-          {purchase ? null : kit.head('poNo')}
-          {purchase ? null : kit.head('poDate')}
-          {kit.head(kind.priceListField, { span: 2 })}
-        </DocGrid>
-        <MoreReads kit={kit} kind={kind} refs={refs} saved={saved} />
-      </div>
-    </DocFold>
-  );
-
-  // ERPNext's "Print Settings" and "Terms and Conditions" sections (sales_invoice.json, purchase_invoice.json): the letter head, the
-  // print heading, the language, the grouping of equal items, and the terms chosen and their text.
   const printNames = [
     'letterHead',
     'selectPrintHeading',
     'groupSameItems',
     'tcName',
   ];
-  const printFold = (
-    <DocFold
+  const printGroup = (
+    <PropertyGroup
       key='print'
       title={t('accountingInvoice.printTitle')}
-      summary={summaryOf(kit, printNames, refs, language, tr)}
+      rare
       defaultOpen={Boolean(values.tcName)}
       forceOpen={failed([...printNames, 'terms'])}
     >
-      <div className='grid gap-4'>
-        <DocGrid>
-          {kit.head('letterHead', { span: 2 })}
-          {kit.head('selectPrintHeading', { span: 2 })}
-          {kit.headSwitch('groupSameItems', { span: 2 })}
-        </DocGrid>
-        {/* `language` sits after `select_print_heading` in field_order (sales_invoice.json 209, purchase_invoice.json 183): read only,
-            the party's (`fetch_from: customer.language`). */}
-        <MoreReads
-          kit={kit}
-          kind={kind}
-          refs={refs}
-          saved={saved}
-          only={['language']}
-        />
-        <DocGrid>
-          {kit.head('tcName', { span: 2 })}
-          {kit.head('terms', { span: 4 })}
-        </DocGrid>
-      </div>
-    </DocFold>
+      {kit.head('letterHead')}
+      {kit.head('selectPrintHeading')}
+      {kit.headSwitch('groupSameItems')}
+      <MoreReads
+        kit={kit}
+        refs={refs}
+        shown={readsOf(kit, ['language'], refs, saved)}
+      />
+      {kit.head('tcName')}
+      <div className={stacked}>{kit.head('terms')}</div>
+    </PropertyGroup>
+  );
+  const otherShown = readsOf(kit, otherReads(kind), refs, saved);
+  const otherGroup = (
+    <PropertyGroup key='other' title={t('accountingInvoice.groupOther')}>
+      {kit.head(kind.priceListField)}
+      {against ? (
+        <DocField
+          name='returnAgainst'
+          label={t(
+            kit.field('returnAgainst')?.title ??
+              'accountingInvoice.returnAgainst',
+          )}
+        >
+          <AgainstValue kind={kind} id={against} />
+        </DocField>
+      ) : null}
+      {against && form === 'return'
+        ? kit.headSwitch('updateOutstandingForSelf')
+        : null}
+      {purchase ? kit.headSwitch('isImport') : null}
+      <MoreReads kit={kit} refs={refs} shown={otherShown} />
+      <div className={stacked}>{kit.head('remarks')}</div>
+    </PropertyGroup>
+  );
+  const contactShown = readsOf(kit, contactReads(kind), refs, saved);
+  const contactGroup = (
+    <PropertyGroup
+      key='contact'
+      title={t('accountingInvoice.groupContact')}
+      empty={!contactShown.length}
+    >
+      <MoreReads kit={kit} refs={refs} shown={contactShown} />
+    </PropertyGroup>
   );
 
   return (
@@ -1590,24 +1556,24 @@ export function InvoiceForm({
             <DocErrorStrip errors={errors} />
           </>
         }
+        placement='page'
         top={headTop}
-        lines={linesSection}
+        lines={
+          <>
+            {linesSection}
+            {taxFold}
+            {paymentsNode ? null : termsFold}
+            {paymentsNode ? createPortal(termsFold, paymentsNode) : null}
+          </>
+        }
         totals={totalsCard}
         after={
           <>
-            {taxFold}
-            {termsFold}
-            {writeOffFold}
-            {accountingFold}
-            <DimensionsFold
-              dimensions={kit.dimensions}
-              hasProject={Boolean(kit.field('project'))}
-              values={values}
-              cell={(name, extra) => kit.head(name, extra)}
-              failed={failed}
-            />
-            {moreFold}
-            {printFold}
+            {termsGroup}
+            {accountingGroup}
+            {printGroup}
+            {otherGroup}
+            {contactGroup}
           </>
         }
         bar={
@@ -1673,47 +1639,48 @@ interface Advance {
 }
 
 /**
- * What the party and the company lent the invoice, read-only, in the "Thông tin thêm" fold: the contact, the territory, the
- * company's address and tax number. Only what holds something is drawn; the party's own cells are the cells above.
+ * What the party and the company lent the invoice, read-only: rows of the "Khác" and "Liên hệ" groups of the property column
+ * (label left, value right; an address takes the whole row under its label, rule 16). Only what holds something is drawn; the
+ * party's own cells are the cells above. `names` says which fields (`OTHER_READS`, `CONTACT_READS`, the print group's `language`).
  */
-function MoreReads({
-  kit,
-  kind,
-  refs,
-  saved,
-  only,
-}: {
-  readonly kit: FieldKit;
-  readonly kind: InvoiceKind;
-  readonly refs?: CatalogRefs;
-  readonly saved?: Readonly<Record<string, unknown>>;
-  /** Draw only these read-only fields (the print section's `language`), instead of the "Thông tin thêm" ones. */
-  readonly only?: readonly string[];
-}): ReactElement | null {
-  const { t, i18n } = useTranslation();
-  const names = only
-    ? only
-    : kind.key === 'sales'
-      ? [
-          'company',
-          'contactDisplay',
-          'contactMobile',
-          'contactEmail',
-          'territory',
-          'customerGroup',
-          'companyAddressDisplay',
-          'companyTaxId',
-        ]
-      : [
-          'company',
-          'addressDisplay',
-          'contactDisplay',
-          'contactMobile',
-          'contactEmail',
-          'supplierGroup',
-          'billingAddressDisplay',
-        ];
-  const shown = names.flatMap((name) => {
+const LONG_READS: ReadonlySet<string> = new Set([
+  'addressDisplay',
+  'companyAddressDisplay',
+  'billingAddressDisplay',
+]);
+const otherReads = (kind: InvoiceKind): readonly string[] =>
+  kind.key === 'sales'
+    ? ['company', 'territory', 'customerGroup', 'companyTaxId']
+    : ['company', 'supplierGroup'];
+const contactReads = (kind: InvoiceKind): readonly string[] =>
+  kind.key === 'sales'
+    ? [
+        'addressDisplay',
+        'contactDisplay',
+        'contactMobile',
+        'contactEmail',
+        'companyAddressDisplay',
+      ]
+    : [
+        'addressDisplay',
+        'contactDisplay',
+        'contactMobile',
+        'contactEmail',
+        'billingAddressDisplay',
+      ];
+
+/** The fields of `names` that hold a value to read; a group with none is not drawn (rule 18). */
+function readsOf(
+  kit: FieldKit,
+  names: readonly string[],
+  refs: CatalogRefs | undefined,
+  saved: Readonly<Record<string, unknown>> | undefined,
+): {
+  name: string;
+  field: NonNullable<ReturnType<FieldKit['field']>>;
+  value: string;
+}[] {
+  return names.flatMap((name) => {
     const field = kit.field(name);
     const value =
       kit.values[name] ||
@@ -1725,20 +1692,32 @@ function MoreReads({
       !refs?.[field.catalog]?.[value];
     return field && value && !unnamed ? [{ name, field, value }] : [];
   });
+}
+
+function MoreReads({
+  kit,
+  refs,
+  shown,
+}: {
+  readonly kit: FieldKit;
+  readonly refs?: CatalogRefs;
+  readonly shown: ReturnType<typeof readsOf>;
+}): ReactElement | null {
+  const { t, i18n } = useTranslation();
+  void kit;
   if (!shown.length) return null;
   return (
-    <dl
-      data-slot='invoice-reads'
-      className='grid grid-cols-2 gap-x-4 gap-y-3 @min-[40rem]/doc:grid-cols-4'
-    >
+    <div data-slot='invoice-reads' className='contents'>
       {shown.map(({ name, field, value }) => (
-        <div key={name} className='min-w-0'>
-          <dt className='text-xs text-muted-foreground'>{t(field.title)}</dt>
-          <dd className='text-sm break-words whitespace-pre-line'>
-            {readText(field, value, undefined, i18n.language, t, refs)}
-          </dd>
-        </div>
+        <ReadRow
+          key={name}
+          name={name}
+          label={t(field.title)}
+          long={LONG_READS.has(name)}
+        >
+          {readText(field, value, undefined, i18n.language, t, refs)}
+        </ReadRow>
       ))}
-    </dl>
+    </div>
   );
 }

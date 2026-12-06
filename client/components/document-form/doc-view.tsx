@@ -71,6 +71,55 @@ export function DocMeta({
 }
 
 /**
+ * The facts line of a record read on the shared frame (record-layout.md rules 3, 28, 36): muted label, dark value, one wrapping
+ * line. Text only, never inputs. A pair wraps whole (`record-fact`), so a label is never left at the end of a line without its
+ * value; the party's sub text (the tax number) follows its value on the same pair.
+ */
+export function RecordFacts({
+  items,
+  className,
+}: {
+  readonly items: readonly DocMetaItem[];
+  readonly className?: string;
+}): ReactElement | null {
+  const shown = items.filter((item) => !blank(item.value));
+  if (!shown.length) return null;
+  return (
+    <dl
+      data-slot='record-facts'
+      className={cn(
+        'flex flex-wrap items-baseline gap-x-6 gap-y-1 text-[15px]',
+        className,
+      )}
+    >
+      {shown.map((item) => (
+        <div
+          key={item.key}
+          data-slot='record-fact'
+          className='flex min-w-0 max-w-full flex-wrap items-baseline gap-x-1.5'
+        >
+          <dt className='text-[14px] text-muted-foreground'>{item.label}</dt>
+          <dd
+            className={cn(
+              'min-w-0 font-medium [overflow-wrap:anywhere]',
+              item.strong && 'font-semibold',
+              item.tone === 'danger' && 'text-destructive',
+            )}
+          >
+            {item.value}
+          </dd>
+          {item.sub ? (
+            <dd className='text-[12.5px] text-muted-foreground [overflow-wrap:anywhere]'>
+              {item.sub}
+            </dd>
+          ) : null}
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/**
  * The strip at the head of a cancelled document: grey-red over the whole card, the amounts kept below, the way back
  * said in words ("… Nhân bản để lập lại").
  */
@@ -112,9 +161,12 @@ export function DocView({
   afterApproval,
   children,
   className,
+  facts = false,
 }: {
   readonly cancelled?: ReactNode;
   readonly meta?: readonly DocMetaItem[];
+  /** Draw the meta as the facts line of the shared frame (`RecordFacts`) instead of the four-column grid. */
+  readonly facts?: boolean;
   readonly afterApproval?: ReactNode;
   readonly children?: ReactNode;
   readonly className?: string;
@@ -122,7 +174,13 @@ export function DocView({
   return (
     <div data-slot='doc-view' className={cn('grid min-w-0 gap-5', className)}>
       {cancelled ? <DocCancelledNote>{cancelled}</DocCancelledNote> : null}
-      {meta ? <DocMeta items={meta} /> : null}
+      {meta ? (
+        facts ? (
+          <RecordFacts items={meta} />
+        ) : (
+          <DocMeta items={meta} />
+        )
+      ) : null}
       {afterApproval ? (
         <div data-slot='doc-after-approval'>{afterApproval}</div>
       ) : null}

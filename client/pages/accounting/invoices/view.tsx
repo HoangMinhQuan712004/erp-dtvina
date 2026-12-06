@@ -1,24 +1,24 @@
 import { moneyInWords } from '@erp2/accounting-calc';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useMemo, type ReactElement, type ReactNode } from 'react';
+import { Lock } from 'lucide-react';
+import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { cn } from 'cn';
 import { Link } from 'react-router';
 
 import {
+  AllowHead,
   allowCellDetails,
   AllowUpdateBar,
 } from '#components/accounting-document/allow-on-submit';
 import { useAllowOnSubmit } from '#components/accounting-document/allow-on-submit-context';
-import { allowMeta } from '#components/accounting-document/allow-on-submit-meta';
 import type {
   CatalogRefs,
   DocumentTypeDescription,
 } from '#components/document-list';
 import {
-  DocFold,
   DocLines,
-  DocMeta,
   DocSection,
-  DocTotals,
   DocView,
   DocumentFrame,
   type DocDetail,
@@ -27,6 +27,11 @@ import {
 } from '#components/document-form';
 
 import type { CatalogDraft, LineDraft } from '../../catalogs/form-model.js';
+import {
+  FigureRow,
+  PropertyGroup,
+  ReadRow,
+} from '#components/record-frame/groups';
 import { useCatalogLinks } from '../../catalogs/links.js';
 import { COMPANY_CURRENCY } from '#hooks/use-currencies';
 import { amountOf } from './calc.js';
@@ -43,9 +48,7 @@ import {
 } from './places.js';
 import { cellUnit, itemDiffShown, plainDiffShown } from './row-rules.js';
 import { chargeLines } from './charges-text.js';
-import {
-  DimensionsRead,
-} from '../dimensions/dimensions-read.js';
+import { DimensionsRead } from '../dimensions/dimensions-read.js';
 import { lineDimensionDetails } from '../dimensions/line-dimension-details.js';
 import { DimensionValueName } from '../dimensions/dimension-value-name.js';
 import { useDimensions } from '../dimensions/use-dimensions.js';
@@ -74,6 +77,7 @@ export function InvoiceView({
   status,
   strip,
   bar,
+  paymentsNode,
 }: {
   readonly kind: InvoiceKind;
   readonly description: DocumentTypeDescription;
@@ -83,6 +87,8 @@ export function InvoiceView({
   readonly status: string;
   readonly strip?: ReactNode;
   readonly bar?: ReactNode;
+  /** The body of the record page's "Thanh toán" tab: the schedule and the advances are drawn into it. */
+  readonly paymentsNode?: HTMLElement | null;
 }): ReactElement {
   const { t, i18n } = useTranslation();
   const language = i18n.language;
@@ -282,7 +288,19 @@ export function InvoiceView({
     ...metaOf(places.head ?? [], taken),
     ...metaOf(places.paid ?? [], taken),
   ];
-  const headItems = allowMeta(headMeta, allow);
+  // The facts line holds the party and the dates that name the document; every other head field is a row of a group.
+  const FACT_KEYS = [
+    'party',
+    'billNo',
+    'billDate',
+    'conversionRate',
+    'postingDate',
+    'returnAgainst',
+  ];
+  const facts = headMeta.filter((item) => FACT_KEYS.includes(item.key));
+  const restHead = headMeta.filter(
+    (item) => !FACT_KEYS.includes(item.key) && item.key !== 'dueDate',
+  );
 
   // ---- The item table: seven things a person compares; the rest opens under the row.
   const columns: DocLineColumn[] = [
@@ -368,33 +386,33 @@ export function InvoiceView({
         return [];
       return [{ key: name, label: t(found.title), value }];
     });
-    return items.map(
-      (item): DocDetail => ({
-        key: item.key,
-        label: typeof item.label === 'string' ? item.label : '',
-        kind: 'info',
-        value: item.value,
-      }),
-    );
+    return items.map((item): DocDetail => ({
+      key: item.key,
+      label: typeof item.label === 'string' ? item.label : '',
+      kind: 'info',
+      value: item.value,
+    }));
   };
 
   /** What an approved invoice's after-approval cells read as text for a person who may not change it. */
   const readAllowed =
     (table: 'items' | 'taxes', row: LineDraft) =>
     (column: string): ReactNode => {
-      const cell = allow?.spec.lines[table]?.find((item) => item.key === column);
+      const cell = allow?.spec.lines[table]?.find(
+        (item) => item.key === column,
+      );
       if (cell?.kind !== 'extra') return cellText(table, row, column);
-      return column === 'project'
-        ? (refs?.project?.[row.values.project ?? '']?.name ??
-            row.values.project ??
-            '')
-        : (
-            <DimensionValueName
-              fieldname={column}
-              voucherType={kind.type}
-              value={row.values[column] ?? ''}
-            />
-          );
+      return column === 'project' ? (
+        (refs?.project?.[row.values.project ?? '']?.name ??
+          row.values.project ??
+          '')
+      ) : (
+        <DimensionValueName
+          fieldname={column}
+          voucherType={kind.type}
+          value={row.values[column] ?? ''}
+        />
+      );
     };
 
   const linesSection = (
@@ -478,48 +496,127 @@ export function InvoiceView({
 
   const view = invoiceTotals(kind, values, taxRows, { approved, view: true });
   const printed = view.total;
+  const baseTotal =
+    amountOf(values.baseRoundedTotal) || amountOf(values.baseGrandTotal);
+  const MONEY_KEYS = ['total', 'netTotal', 'discount', 'taxes', 'rounding'];
+  const lineLabel = (line: (typeof view.lines)[number]): string =>
+    line.text ? line.label : t(`accountingInvoice.totals.${line.label}`);
+  const dueDate = values.dueDate ?? '';
+  const outstandingNow = Number(record.outstandingAmount ?? 0);
+  const daysPast = overdue
+    ? Math.max(
+        1,
+        Math.round(
+          (Date.parse(today()) - Date.parse(dueDate.slice(0, 10))) / 86_400_000,
+        ),
+      )
+    : 0;
+  // "Tiền" and "Thanh toán" stand first in the property column (rules 10-13, 17): each figure once, the progress a thin bar under
+  // its row, a deadline past is red and says how many days (the head chip says "Quá hạn" only once).
+  const paymentLines = view.lines.filter(
+    (line) => !MONEY_KEYS.includes(line.key),
+  );
   const totalsCard = (
-    <DocTotals
-      label={t(`accountingInvoice.doc.totalHead.${view.head}`)}
-      total={inCurrency(money(printed))}
-      lines={[
-        ...(foreignCode &&
-        (amountOf(values.baseRoundedTotal) || amountOf(values.baseGrandTotal))
-          ? [
-              {
-                key: 'baseTotal',
-                label: t('accounting.invoiceFx.baseTotal'),
-                value: `${money(amountOf(values.baseRoundedTotal) || amountOf(values.baseGrandTotal))} ${COMPANY_CURRENCY}`,
-              },
-            ]
-          : []),
-        ...view.lines.map((line) => ({
-          key: line.key,
-          label: line.text
-            ? line.label
-            : t(`accountingInvoice.totals.${line.label}`),
-          value: inCurrency(money(shownValue(line))),
-          tone: line.tone,
-        })),
-      ]}
-      progress={view.progress}
-      progressLabel={
-        view.progress === undefined
-          ? undefined
-          : t('accountingInvoice.doc.progressPaid', {
+    <div id='doc-totals' data-slot='doc-totals'>
+      <>
+        <PropertyGroup title={t('accountingInvoice.groupMoney')}>
+          {foreignCode && baseTotal ? (
+            <FigureRow
+              label={t('accounting.invoiceFx.baseTotal')}
+              value={`${money(baseTotal)} ${COMPANY_CURRENCY}`}
+            />
+          ) : null}
+          {view.lines
+            .filter((line) => MONEY_KEYS.includes(line.key))
+            .map((line) => (
+              <FigureRow
+                key={line.key}
+                name={line.key}
+                label={lineLabel(line)}
+                value={inCurrency(money(shownValue(line)))}
+                tone={line.tone}
+              />
+            ))}
+          <FigureRow
+            big
+            name='grandTotal'
+            label={t(`accountingInvoice.doc.totalHead.${view.head}`)}
+            value={inCurrency(money(printed))}
+          />
+          <p
+            data-slot='doc-totals-words'
+            className='text-[12px] leading-5 text-muted-foreground'
+          >
+            {t('doc.totals.words', {
+              words: moneyInWords(Math.abs(printed), values.currency || 'VND'),
+            })}
+          </p>
+        </PropertyGroup>
+      </>
+      <PropertyGroup
+        title={t('accountingInvoice.groupPaid')}
+        empty={
+          !paymentLines.length &&
+          view.outstanding === undefined &&
+          !(dueDate && outstandingNow > 0)
+        }
+      >
+        {paymentLines.map((line) => (
+          <FigureRow
+            key={line.key}
+            name={line.key}
+            label={lineLabel(line)}
+            value={inCurrency(money(shownValue(line)))}
+            tone={line.tone}
+          />
+        ))}
+        {view.progress === undefined ? null : (
+          <div
+            role='progressbar'
+            aria-label={t('accountingInvoice.doc.progressPaid', {
               percent: Math.round(view.progress * 100),
-            })
-      }
-      outstanding={
-        view.outstanding === undefined
-          ? undefined
-          : {
-              label: t('accountingInvoice.totals.outstanding'),
-              value: inCurrency(money(view.outstanding)),
-            }
-      }
-      words={moneyInWords(Math.abs(printed), values.currency || 'VND')}
-    />
+            })}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(view.progress * 100)}
+            className='h-1.5 overflow-hidden rounded-full bg-muted'
+          >
+            <div
+              className={cn(
+                'h-full rounded-full',
+                overdue ? 'bg-bar-late' : 'bg-bar-partial',
+              )}
+              style={{ width: `${view.progress * 100}%` }}
+            />
+          </div>
+        )}
+        {view.outstanding === undefined ? null : (
+          <FigureRow
+            big
+            name='outstanding'
+            label={t('accountingInvoice.totals.outstanding')}
+            value={inCurrency(money(view.outstanding))}
+          />
+        )}
+        {dueDate && outstandingNow > 0 ? (
+          <ReadRow
+            name='dueDate'
+            label={t(
+              field('dueDate')?.title ?? 'accountingInvoice.columns.dueDate',
+            )}
+          >
+            <span className={cn(overdue && 'text-destructive')}>
+              {text('dueDate')}
+            </span>
+            {overdue ? (
+              <span className='block text-[12px] font-normal text-destructive'>
+                {t('accountingInvoice.overdueDays', { count: daysPast })}
+              </span>
+            ) : null}
+          </ReadRow>
+        ) : null}
+      </PropertyGroup>
+    </div>
   );
 
   // ---- The groups after the lines: each drawn only when it holds something.
@@ -549,7 +646,11 @@ export function InvoiceView({
     },
   ];
   const taxFold = taxRows.length ? (
-    <DocFold key='taxes' view title={t('accountingInvoice.taxesTitle')}>
+    <DocSection
+      key='taxes'
+      title={t('accountingInvoice.taxesTitle')}
+      count={taxRows.length}
+    >
       <div className='grid gap-3'>
         <DocMeta items={metaOf(places.taxes ?? [])} />
         <DocLines<LineDraft & { readonly id: string }>
@@ -586,7 +687,10 @@ export function InvoiceView({
             ...readCells(
               'taxes',
               row,
-              [...(taxPlaces.strip ?? []), ...(taxPlaces.stripDiff ?? [])].filter(
+              [
+                ...(taxPlaces.strip ?? []),
+                ...(taxPlaces.stripDiff ?? []),
+              ].filter(
                 ([name]) =>
                   ![
                     'description',
@@ -649,7 +753,7 @@ export function InvoiceView({
           />
         ) : null}
       </div>
-    </DocFold>
+    </DocSection>
   ) : null;
 
   const termsMeta = metaOf(places.terms ?? []);
@@ -693,115 +797,273 @@ export function InvoiceView({
         cellText('paymentSchedule', row, 'paymentTerm'),
       ),
   );
+  // The schedule and the advances are the "Thanh toán" tab's (the template, the switches and the figures stand in the groups).
   const termsFold =
-    scheduleShown || advanceRows.length || termsMeta.length ? (
-      <DocFold key='terms' view title={t('accountingInvoice.doc.terms.title')}>
-        <div className='grid gap-3'>
-          <DocMeta items={termsMeta} />
+    scheduleShown || advanceRows.length ? (
+      <div key='terms' data-slot='invoice-payments' className='grid gap-6'>
+        <div className='grid gap-6'>
           {scheduleShown ? (
-            <DocLines<LineDraft & { readonly id: string }>
-              mode='view'
-              rows={scheduleRows.map((row) => ({ ...row, id: row.key }))}
-              columns={scheduleColumns}
-              renderCell={(row, column) =>
-                cellText('paymentSchedule', row, column.key)
-              }
-              renderDetails={(row) =>
-                readCells(
-                  'paymentSchedule',
-                  row,
-                  ROW_PLACES.schedule.strip ?? [],
-                  (name, rowValues) => plainDiffShown(name, rowValues),
-                )
-              }
-            />
+            <DocSection
+              title={t('accountingInvoice.scheduleTitle')}
+              count={scheduleRows.length}
+            >
+              <DocLines<LineDraft & { readonly id: string }>
+                mode='view'
+                rows={scheduleRows.map((row) => ({ ...row, id: row.key }))}
+                columns={scheduleColumns}
+                renderCell={(row, column) =>
+                  cellText('paymentSchedule', row, column.key)
+                }
+                renderDetails={(row) =>
+                  readCells(
+                    'paymentSchedule',
+                    row,
+                    ROW_PLACES.schedule.strip ?? [],
+                    (name, rowValues) => plainDiffShown(name, rowValues),
+                  )
+                }
+              />
+            </DocSection>
           ) : null}
           {advanceRows.length ? (
-            <DocLines<LineDraft & { readonly id: string }>
-              mode='view'
-              rows={advanceRows.map((row) => ({ ...row, id: row.key }))}
-              columns={[
-                {
-                  key: 'remarks',
-                  header: t('accountingInvoice.columns.advanceVoucher'),
-                  role: 'name',
-                },
-                {
-                  key: 'advanceAmount',
-                  header: t('accountingInvoice.doc.columns.advanceAmount'),
-                  role: 'amount',
-                },
-                {
-                  key: 'allocatedAmount',
-                  header: t('accountingInvoice.doc.columns.allocated'),
-                  role: 'amount',
-                },
-              ]}
-              renderCell={(row, column) =>
-                column.key === 'remarks'
-                  ? (row.values.remarks ?? '')
-                  : cellText('advances', row, column.key)
-              }
-            />
+            <DocSection
+              title={t('accountingInvoice.advancesTitle')}
+              count={advanceRows.length}
+            >
+              <DocLines<LineDraft & { readonly id: string }>
+                mode='view'
+                rows={advanceRows.map((row) => ({ ...row, id: row.key }))}
+                columns={[
+                  {
+                    key: 'remarks',
+                    header: t('accountingInvoice.columns.advanceVoucher'),
+                    role: 'name',
+                  },
+                  {
+                    key: 'advanceAmount',
+                    header: t('accountingInvoice.doc.columns.advanceAmount'),
+                    role: 'amount',
+                  },
+                  {
+                    key: 'allocatedAmount',
+                    header: t('accountingInvoice.doc.columns.allocated'),
+                    role: 'amount',
+                  },
+                ]}
+                renderCell={(row, column) =>
+                  column.key === 'remarks'
+                    ? (row.values.remarks ?? '')
+                    : cellText('advances', row, column.key)
+                }
+              />
+            </DocSection>
           ) : null}
         </div>
-      </DocFold>
+      </div>
     ) : null;
 
-  const groupFold = (
-    key: string,
-    title: string,
-    group: readonly Cell[] | undefined,
-  ): ReactNode => {
-    const items = metaOf(group ?? [], taken);
-    return items.length ? (
-      <DocFold key={key} view title={title}>
-        <DocMeta items={items} />
-      </DocFold>
-    ) : null;
+  // ---- The groups of the property column (rules 10-16, 18, 24): each drawn only when it holds something; no fold in the body.
+  // The fields ERPNext lets a person change after approval (`allow_on_submit`) stand in their group as inputs; one that is still
+  // empty is a dashed box with a hint (rule 15) that turns into the input when it is clicked.
+  const ALLOW_GROUP: Readonly<Record<string, 'accounting' | 'other'>> = {
+    costCenter: 'accounting',
+    additionalDiscountAccount: 'accounting',
+    cashBankAccount: 'accounting',
+    writeOffAccount: 'accounting',
   };
+  const allowRows = (group: 'accounting' | 'other'): ReactNode =>
+    (allow?.spec.head ?? [])
+      .filter(
+        (item) =>
+          (ALLOW_GROUP[item.key] ??
+            (item.kind === 'extra' ? 'accounting' : 'other')) === group,
+      )
+      .map((item) => (
+        <AllowRow key={item.key} name={item.key} read={() => text(item.key)} />
+      ));
+  const rowsOf = (items: readonly DocMetaItem[]): ReactNode =>
+    items.map((item) => (
+      <ReadRow
+        key={item.key}
+        name={item.key}
+        label={item.label}
+        long={
+          item.span === 4 ||
+          item.key.endsWith('AddressDisplay') ||
+          item.key === 'addressDisplay'
+        }
+      >
+        {item.value}
+        {item.sub ? (
+          <span className='block text-[12px] font-normal text-muted-foreground'>
+            {item.sub}
+          </span>
+        ) : null}
+      </ReadRow>
+    ));
+  const CONTACT = new Set([
+    'addressDisplay',
+    'contactDisplay',
+    'contactMobile',
+    'contactEmail',
+    'companyAddressDisplay',
+    'billingAddressDisplay',
+  ]);
+  const moreItems = metaOf(places.more ?? [], taken);
+  const contactItems = moreItems.filter((item) => CONTACT.has(item.key));
+  const otherItems = [
+    ...restHead,
+    ...moreItems.filter((item) => !CONTACT.has(item.key)),
+    ...metaOf(places.hold ?? [], taken),
+  ];
+  const termsItems = termsMeta.map((item) =>
+    item.key === 'paymentTermsTemplate'
+      ? {
+          ...item,
+          value: (
+            <span className='inline-flex items-center justify-end gap-1.5'>
+              <span className='inline-flex items-center gap-1 text-[12px] font-normal text-muted-foreground'>
+                <Lock aria-hidden className='size-3' />
+                {t('accountingInvoice.lockedApproved')}
+              </span>
+              {item.value}
+            </span>
+          ),
+        }
+      : item,
+  );
+  const dimensionsReading = allow?.spec.head.some(
+    (cell) => cell.kind === 'extra',
+  ) ? null : (
+    <DimensionsRead
+      values={draft.values}
+      voucherType={kind.type}
+      projectName={refs?.project?.[draft.values.project ?? '']?.name}
+      render={(items) => <>{rowsOf(items)}</>}
+    />
+  );
+  const accountingItems = [
+    ...metaOf(places.accounting ?? [], taken),
+    ...metaOf(places.writeOff ?? [], taken),
+  ];
+  const printItems = metaOf(places.print ?? [], taken);
+  const groups = (
+    <>
+      <PropertyGroup
+        title={t('accountingInvoice.groupTerms')}
+        empty={!termsItems.length}
+      >
+        {rowsOf(termsItems)}
+      </PropertyGroup>
+      <PropertyGroup
+        title={t('accountingInvoice.accountingTitle')}
+        empty={!accountingItems.length && !allow && !draft.values.project}
+      >
+        {rowsOf(accountingItems)}
+        {allowRows('accounting')}
+        {dimensionsReading}
+      </PropertyGroup>
+      <PropertyGroup
+        title={t('accountingInvoice.printTitle')}
+        rare
+        empty={!printItems.length}
+      >
+        {rowsOf(printItems)}
+      </PropertyGroup>
+      <PropertyGroup
+        title={t('accountingInvoice.groupOther')}
+        empty={!otherItems.length && !allow}
+      >
+        {rowsOf(otherItems)}
+        {allowRows('other')}
+      </PropertyGroup>
+      <PropertyGroup
+        title={t('accountingInvoice.groupContact')}
+        empty={!contactItems.length}
+      >
+        {rowsOf(contactItems)}
+      </PropertyGroup>
+    </>
+  );
 
   return (
     <DocumentFrame
       totalsWide
+      placement='page'
       strip={strip}
       top={
         <DocView
+          facts
           cancelled={
             cancelled ? t('accountingInvoice.doc.cancelled') : undefined
           }
-          meta={headItems}
+          meta={facts}
         />
       }
-      lines={linesSection}
-      totals={totalsCard}
-      after={
+      lines={
         <>
+          {linesSection}
           {taxFold}
-          {termsFold}
-          {groupFold(
-            'writeOff',
-            t('accountingInvoice.writeOffTitle'),
-            places.writeOff,
-          )}
-          {groupFold(
-            'accounting',
-            t('accountingInvoice.accountingTitle'),
-            places.accounting,
-          )}
-          {allow?.spec.head.some((cell) => cell.kind === 'extra') ? null : (
-            <DimensionsRead
-              values={draft.values}
-              voucherType={kind.type}
-              projectName={refs?.project?.[draft.values.project ?? '']?.name}
-            />
-          )}
-          {groupFold('hold', t('accountingInvoice.hold.eyebrow'), places.hold)}
-          {groupFold('more', t('accountingInvoice.moreTitle'), places.more)}
-          {groupFold('print', t('accountingInvoice.printTitle'), places.print)}
+          {paymentsNode ? null : termsFold}
+          {paymentsNode ? createPortal(termsFold, paymentsNode) : null}
         </>
       }
+      totals={totalsCard}
+      after={groups}
       bar={bar ?? <AllowUpdateBar />}
     />
+  );
+}
+
+/**
+ * A field of the head an approved invoice may still change (`allow_on_submit`): the input when it has a value or has been
+ * opened, the dashed box with a hint while it is empty (record-layout.md rule 15), plain text for a person who may not change it.
+ */
+function AllowRow({
+  name,
+  read,
+}: {
+  readonly name: string;
+  readonly read: () => ReactNode;
+}): ReactElement | null {
+  const { t, i18n } = useTranslation();
+  const allow = useAllowOnSubmit();
+  const [open, setOpen] = useState(false);
+  const found = allow?.spec.head.find((item) => item.key === name);
+  if (!allow || !found) return null;
+  const label = allow.label(name);
+  const value = allow.head(found);
+  const empty = found.kind !== 'switch' && !value;
+  if (!allow.canUpdate) {
+    const shown = read();
+    return shown ? (
+      <ReadRow name={name} label={label}>
+        {shown}
+      </ReadRow>
+    ) : null;
+  }
+  return (
+    <div data-slot='doc-field' data-doc-field={name}>
+      <div className='text-[13px]'>{label}</div>
+      <div className='min-w-0'>
+        {empty && !open ? (
+          <button
+            type='button'
+            data-slot='allow-empty'
+            className='ml-auto flex min-h-8 items-center rounded-md border border-dashed px-2.5 text-[13px] font-normal text-muted-foreground hover:bg-muted pointer-coarse:min-h-11'
+            onClick={() => setOpen(true)}
+          >
+            {t(
+              found.kind === 'text' || found.kind === 'date'
+                ? 'accountingInvoice.allowTypeHint'
+                : 'accountingInvoice.allowPickHint',
+              { name: label.toLocaleLowerCase(i18n.language) },
+            )}
+          </button>
+        ) : (
+          <AllowHead name={name} />
+        )}
+      </div>
+    </div>
   );
 }

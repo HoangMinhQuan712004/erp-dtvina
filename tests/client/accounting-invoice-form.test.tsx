@@ -67,7 +67,7 @@ function Harness({
         idPrefix='t'
         save={{
           primary: {
-            label: 'Save invoice',
+            label: 'Save draft',
             onSelect: onSave ?? (() => undefined),
           },
           edited: 0,
@@ -125,11 +125,18 @@ describe('the invoice form on the document frame', () => {
       />,
     );
     expect(document.querySelector('[data-slot="doc-totals"]')).not.toBeNull();
-    // Taxes, terms, accounting and more info are folds, shut until asked.
-    const folds = [...document.querySelectorAll('[data-slot="doc-fold"]')];
-    expect(folds.length).toBeGreaterThanOrEqual(4);
+    // Taxes, terms, accounting and more info are no fold of the body (rule 24): the tax lines are a section under the item
+    // lines, the rest are titled groups of the property column; only the print group may close.
+    expect(document.querySelectorAll('[data-slot="doc-fold"]')).toHaveLength(0);
     expect(
-      screen.getByRole('button', { name: /Save invoice/u }),
+      document.querySelectorAll('[data-slot="property-group"]').length,
+    ).toBeGreaterThanOrEqual(4);
+    expect(
+      document.querySelectorAll('[data-slot="property-group"][data-rare]'),
+    ).toHaveLength(1);
+    // The save button of a draft is named like every other screen's (rule 33).
+    expect(
+      screen.getByRole('button', { name: /Save draft/u }),
     ).toBeInTheDocument();
     // One cell holds the item's quantity, typed in place.
     expect(screen.getByDisplayValue('2')).toBeInTheDocument();
@@ -382,8 +389,9 @@ describe('the invoice in view: nothing is said twice', () => {
     const card = document.querySelector<HTMLElement>(
       '[data-slot="doc-totals"]',
     )!;
-    expect(card.textContent).toContain('Paid 40%');
-    expect(card.querySelector('[role="progressbar"]')).not.toBeNull();
+    expect(
+      card.querySelector('[role="progressbar"]')?.getAttribute('aria-label'),
+    ).toBe('Paid 40%');
     expect(card.textContent?.match(/1,200/gu)).toHaveLength(1);
   });
 });

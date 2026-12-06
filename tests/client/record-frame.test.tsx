@@ -122,3 +122,15 @@ it('closes only a rare group, by its title; an error inside it opens it so the c
   );
   expect(screen.getByLabelText('Đầu thư')).toBeVisible();
 });
+
+it('lets the strip scroll instead of shrinking a tab (staging at 480px cut the last count)', () => {
+  render(
+    <Tabs value='lines'>
+      <RecordTabStrip label='Sections' value='lines' tabs={TABS} />
+    </Tabs>,
+  );
+  // The list is as wide as its tabs and no tab shrinks, so the scroller (not the label) takes the overflow (rule 35).
+  expect(screen.getByRole('tablist').className).toContain('w-max');
+  for (const tab of screen.getAllByRole('tab'))
+    expect(tab.className).toContain('shrink-0');
+});

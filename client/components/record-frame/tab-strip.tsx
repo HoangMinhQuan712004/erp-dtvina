@@ -84,14 +84,20 @@ export function RecordTabStrip({
         style={{ maskImage: mask, WebkitMaskImage: mask }}
         className='min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
       >
-        <TabsList variant='line' aria-label={label}>
+        {/* `w-max`: the list is as wide as its tabs, so the scroller can scroll (a list as wide as the pane shrank every tab, `flex-1`,
+            and cut the last label at the edge: wave 2, staging at 480px). A tab never shrinks. */}
+        <TabsList
+          variant='line'
+          aria-label={label}
+          className='w-max min-w-full justify-start'
+        >
           {tabs.map((tab) => (
             <TabsTrigger
               key={tab.value}
               value={tab.value}
               data-count={tab.count}
               className={cn(
-                'pointer-coarse:min-w-11',
+                'shrink-0 flex-none pointer-coarse:min-w-11',
                 tab.count === 0 && 'text-muted-foreground/70',
               )}
             >

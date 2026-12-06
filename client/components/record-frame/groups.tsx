@@ -94,3 +94,84 @@ export function PropertyGroup({
     </Collapsible>
   );
 }
+
+/**
+ * One read-only row of a group: label left, value right (rule 11); `long` puts a paragraph or an address under its label (rule 16).
+ * It carries `data-slot='doc-field'`, so the group's grid lays it out like an input row.
+ */
+export function ReadRow({
+  label,
+  children,
+  long = false,
+  name,
+}: {
+  readonly label: ReactNode;
+  readonly children: ReactNode;
+  readonly long?: boolean;
+  readonly name?: string;
+}): ReactElement {
+  return (
+    <div
+      data-slot='doc-field'
+      data-doc-field={name}
+      className={cn('min-w-0', long && 'grid-cols-1!')}
+    >
+      <div className='text-[13px]'>{label}</div>
+      <div
+        data-slot='read-value'
+        className={cn(
+          'min-w-0 text-[13px] font-medium break-words whitespace-pre-line text-foreground',
+          !long && 'text-right',
+        )}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** One figure of a group: label left, figure right; `big` is the total or what is owed, one step larger (rule 11). */
+export function FigureRow({
+  label,
+  value,
+  name,
+  big = false,
+  tone,
+}: {
+  readonly label: ReactNode;
+  readonly value: ReactNode;
+  readonly name?: string;
+  readonly big?: boolean;
+  readonly tone?: 'danger' | 'warning' | 'ok';
+}): ReactElement {
+  return (
+    <div
+      data-slot='money-row'
+      className={cn(
+        'flex items-baseline justify-between gap-3 text-[13px]',
+        big && 'pt-1 text-[16px] font-bold',
+      )}
+    >
+      <span
+        className={cn(
+          'min-w-0',
+          big ? 'text-foreground' : 'text-muted-foreground',
+        )}
+      >
+        {label}
+      </span>
+      <span
+        data-total={name}
+        className={cn(
+          'text-right font-medium whitespace-nowrap tabular-nums',
+          big && 'font-bold',
+          tone === 'danger' && 'font-semibold text-destructive',
+          tone === 'warning' && 'font-semibold text-tone-amber-foreground',
+          tone === 'ok' && 'font-semibold text-tone-green-foreground',
+        )}
+      >
+        {value}
+      </span>
+    </div>
+  );
+}

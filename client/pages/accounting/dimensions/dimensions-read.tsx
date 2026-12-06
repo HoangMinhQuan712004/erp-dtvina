@@ -2,11 +2,7 @@ import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useEffect, useState, type ReactElement } from 'react';
 
-import {
-  DocFold,
-  DocMeta,
-  type DocMetaItem,
-} from '#components/document-form';
+import { DocFold, DocMeta, type DocMetaItem } from '#components/document-form';
 
 import { lineDimensionDetails } from './line-dimension-details.js';
 import { useDimensions } from './use-dimensions.js';
@@ -20,11 +16,14 @@ export function DimensionsRead({
   values,
   voucherType,
   projectName,
+  render,
 }: {
   readonly values: Readonly<Record<string, string>>;
   readonly voucherType: string;
   /** The project's name when the page already knows it (`refs`). */
   readonly projectName?: string;
+  /** Draw the lines as the caller wants (rows of a property group) instead of this fold. */
+  readonly render?: (items: readonly DocMetaItem[]) => ReactElement;
 }): ReactElement | null {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -83,6 +82,7 @@ export function DimensionsRead({
       : []),
   ];
   if (!items.length) return null;
+  if (render) return render(items);
   return (
     <DocFold view title={t('accounting.dimension.fold.title')}>
       <DocMeta items={items} />
@@ -117,5 +117,7 @@ export function LineDimensionsRead({
     label: item.label,
     value: item.value,
   }));
-  return items.length ? <DocMeta items={items} className='col-span-full' /> : null;
+  return items.length ? (
+    <DocMeta items={items} className='col-span-full' />
+  ) : null;
 }

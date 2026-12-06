@@ -1,7 +1,6 @@
 /** English words of the sales and purchase invoice screens (docs/design/accounting-ui.md section 5). */
 import { doc } from './doc-en-US.js';
 
-
 export const messages = {
   doc,
   sales: {
@@ -73,6 +72,8 @@ export const messages = {
   debitAgainst: 'Debit note against invoice',
   partyTaxId: 'Tax ID {{taxId}}',
   tabs: {
+    items: 'Item lines',
+    payments: 'Payments',
     details: 'Details',
     all: 'All',
     draft: 'Draft',
@@ -121,6 +122,17 @@ export const messages = {
   writeOffHint:
     'Let a small remainder go instead of leaving it owed; it is posted to the write-off account.',
   paymentTitle: 'Payment',
+  paidTitle: 'Payments recorded',
+  allowPickHint: 'Choose {{name}}',
+  allowTypeHint: 'Type {{name}}',
+  lockedApproved: 'approved',
+  overdueDays: '{{count}} days overdue',
+  scheduleTitle: 'Payment schedule',
+  groupMoney: 'Money',
+  groupPaid: 'Payment',
+  groupOther: 'Other',
+  groupContact: 'Contact',
+  groupTerms: 'Terms',
   advancesTitle: 'Advances',
   accountingTitle: 'Accounting',
   accountingHint:

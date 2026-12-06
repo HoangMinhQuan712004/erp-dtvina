@@ -1,7 +1,6 @@
 /** Lời Việt của màn hoá đơn bán và hoá đơn mua (docs/design/accounting-ui.md mục 5). */
 import { doc } from './doc-vi-VN.js';
 
-
 export const messages = {
   doc,
   sales: {
@@ -73,6 +72,8 @@ export const messages = {
   debitAgainst: 'Điều chỉnh tăng cho hoá đơn',
   partyTaxId: 'MST {{taxId}}',
   tabs: {
+    items: 'Dòng hàng',
+    payments: 'Thanh toán',
     details: 'Chi tiết',
     all: 'Tất cả',
     draft: 'Nháp',
@@ -121,6 +122,17 @@ export const messages = {
   writeOffHint:
     'Bỏ qua một khoản nhỏ còn lại thay vì để nợ treo; tiền này ghi vào tài khoản xoá số lẻ.',
   paymentTitle: 'Thanh toán',
+  paidTitle: 'Đã thanh toán',
+  allowPickHint: 'Chọn {{name}}',
+  allowTypeHint: 'Gõ {{name}}',
+  lockedApproved: 'đã duyệt',
+  overdueDays: 'quá {{count}} ngày',
+  scheduleTitle: 'Lịch thanh toán',
+  groupMoney: 'Tiền',
+  groupPaid: 'Thanh toán',
+  groupOther: 'Khác',
+  groupContact: 'Liên hệ',
+  groupTerms: 'Điều khoản',
   advancesTitle: 'Tiền trả trước',
   accountingTitle: 'Kế toán',
   accountingHint:

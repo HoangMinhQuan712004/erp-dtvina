@@ -1,7 +1,6 @@
 /** 销售发票与采购发票界面的中文文案（docs/design/accounting-ui.md 第 5 节）。 */
 import { doc } from './doc-zh-CN.js';
 
-
 export const messages = {
   doc,
   sales: {
@@ -65,6 +64,8 @@ export const messages = {
   debitAgainst: '针对发票的借项通知：',
   partyTaxId: '税号 {{taxId}}',
   tabs: {
+    items: '商品行',
+    payments: '付款',
     details: '详情',
     all: '全部',
     draft: '草稿',
@@ -109,6 +110,17 @@ export const messages = {
   writeOffTitle: '核销小额尾数',
   writeOffHint: '把小额余额冲掉而不是挂账，记入核销科目。',
   paymentTitle: '付款',
+  paidTitle: '已付款',
+  allowPickHint: '选择{{name}}',
+  allowTypeHint: '填写{{name}}',
+  lockedApproved: '已审核',
+  overdueDays: '逾期 {{count}} 天',
+  scheduleTitle: '付款计划',
+  groupMoney: '金额',
+  groupPaid: '付款',
+  groupOther: '其他',
+  groupContact: '联系人',
+  groupTerms: '条款',
   advancesTitle: '预付款',
   accountingTitle: '会计',
   accountingHint: '应收或应付科目和成本中心，通常保持自动填入的值。',
