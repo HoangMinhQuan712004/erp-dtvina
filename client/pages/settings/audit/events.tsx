@@ -646,7 +646,9 @@ export default function AuditEventsPage(): ReactElement {
               </span>
             </span>
           ) : (
-            <span className='block truncate'>{place.subsystem}</span>
+            <span className='block break-words whitespace-normal'>
+              {place.subsystem}
+            </span>
           );
         },
       });
@@ -686,7 +688,8 @@ export default function AuditEventsPage(): ReactElement {
         id: 'ip',
         accessorFn: (row) => row.ip,
         header: t('audit.columns.ip'),
-        meta: { label: t('audit.columns.ip') },
+        // The address keeps its whole width (min-w-24 plus the cell's padding): never squeezed under it.
+        meta: { label: t('audit.columns.ip'), minWidth: 120, fitWidth: 130 },
         cell: ({ row }) => (
           // An IPv4 address keeps its whole width when the browser first lays the columns out.
           <span className='block min-w-24 font-mono text-xs whitespace-nowrap'>

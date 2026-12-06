@@ -62,13 +62,17 @@ export const TEXT_COLUMN_MIN_REM = 11;
 export const NAME_COLUMN_MIN_REM = 13;
 
 /** The CSS track of one column. */
-export function trackOf(column: DocLineColumn): string {
+export function trackOf(column: DocLineColumn, first = false): string {
   const width = column.width ?? TRACK[column.role];
-  if (column.role === 'name') {
+  // The first data column is the table's name column whatever its role (a description, a term): it gets the name's floor.
+  if (column.role === 'name' || (first && column.role === 'text')) {
     const named = /^minmax\(([\d.]+)rem,(.+)\)$/.exec(width);
     if (named && Number(named[1]) < NAME_COLUMN_MIN_REM)
       return `minmax(${NAME_COLUMN_MIN_REM}rem,${named[2]})`;
-    return width;
+    const fixedName = /^([\d.]+)rem$/.exec(width);
+    if (column.role === 'text' && fixedName && Number(fixedName[1]) < NAME_COLUMN_MIN_REM)
+      return `minmax(${NAME_COLUMN_MIN_REM}rem,1fr)`;
+    if (column.role === 'name' || named || fixedName) return width;
   }
   if (column.role !== 'text') return width;
   const fixed = /^([\d.]+)rem$/.exec(width);

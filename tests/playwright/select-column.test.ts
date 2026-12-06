@@ -31,8 +31,8 @@ for (const path of LISTS)
     );
     expect(response.status()).toBe(200);
     await page.goto(`${applicationUrl}${path}`);
-    await page.waitForSelector('[data-slot=data-table]', { timeout: 30_000 });
-    await page.waitForTimeout(2500);
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(3000);
     const heads = await page.locator('[data-slot=data-table] thead th').count();
     test.skip(heads === 0, 'A card list has no tick column.');
     await page.waitForSelector('[data-slot=data-table] tbody tr td', {

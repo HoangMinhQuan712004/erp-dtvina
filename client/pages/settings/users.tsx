@@ -716,7 +716,12 @@ export default function UsersPage(): ReactElement {
             title={t('userAdmin.columns.person')}
           />
         ),
-        meta: { label: t('userAdmin.columns.person') },
+        // The person cell is at least 13rem wide (avatar and name): the column is never squeezed under it.
+        meta: {
+          label: t('userAdmin.columns.person'),
+          minWidth: 240,
+          fitWidth: 260,
+        },
         enableHiding: false,
         cell: ({ row }) => (
           <UserCell

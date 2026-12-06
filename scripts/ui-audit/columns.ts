@@ -68,13 +68,15 @@ export async function gearCheck(page: Page): Promise<Finding[]> {
     columnStats.scrollers += 1;
     for (const side of ['right', 'left'] as const) {
       const read = await page.evaluate(
-        ([sel, edge]) => {
+        async ([sel, edge]) => {
           const box = document.querySelector<HTMLElement>(sel)!;
           const tag = box.getAttribute('data-audit-box')!;
           const scroller = document.querySelector<HTMLElement>(
             `[data-audit-scroller="${tag}"]`,
           )!;
           scroller.scrollLeft = edge === 'right' ? scroller.scrollWidth : 0;
+          // The gear follows the scroll by the scroll event (`--gear-shift`), which fires a frame later: read after it.
+          await new Promise((resolve) => setTimeout(resolve, 150));
           const gear = box.querySelector<HTMLElement>(
             '[data-slot=data-table-settings]',
           )!;

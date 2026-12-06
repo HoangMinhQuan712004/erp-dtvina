@@ -590,7 +590,9 @@ function QueuesSection({
       accessorFn: (queue) => queue.scope,
       cell: ({ row }) => (
         <span className='flex min-w-0 items-center gap-2'>
-          <span className='min-w-0 break-all'>{row.original.scope}</span>
+          <span className='min-w-0 break-all whitespace-normal'>
+            {row.original.scope}
+          </span>
           {kindChip(row.original)}
         </span>
       ),
@@ -721,7 +723,7 @@ function RepeatsText({
     <span className='flex flex-wrap items-center gap-2'>
       <code className='font-mono text-xs'>{schedule.cron ?? ''}</code>
       {schedule.tz ? (
-        <span className='min-w-0 break-all text-muted-foreground'>
+        <span className='min-w-0 break-all whitespace-normal text-muted-foreground'>
           {schedule.tz}
         </span>
       ) : null}

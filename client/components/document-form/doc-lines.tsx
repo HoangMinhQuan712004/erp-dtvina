@@ -474,8 +474,8 @@ export function DocLines<Row extends DocLineRow>({
   }, [errorSig]);
 
   const dataColumns = columns;
-  const trackWithWidth = (column: DocLineColumn): string =>
-    widthOf(column) ?? trackOf(column);
+  const trackWithWidth = (column: DocLineColumn, at: number): string =>
+    widthOf(column) ?? trackOf(column, at === 0);
   // The last column holds the bin only; the way into a line's panel is the small arrow BEFORE the name (owner 2026-12-05).
   const actionButtons = editing && onRemove ? 1 : 0;
   const actionsColumn = actionButtons > 0;

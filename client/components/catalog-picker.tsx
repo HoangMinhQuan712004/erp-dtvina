@@ -362,10 +362,10 @@ export function CatalogPicker({
           'min-w-0',
           clamp === 1 && 'truncate',
           clamp === 2 &&
-            'line-clamp-2 break-words in-data-[layout=card]:line-clamp-none',
+            'line-clamp-2 wrap-anywhere in-data-[layout=card]:line-clamp-none',
           clamp === 3 &&
-            'line-clamp-3 break-words in-data-[layout=card]:line-clamp-none',
-          !clamp && 'break-words',
+            'line-clamp-3 wrap-anywhere in-data-[layout=card]:line-clamp-none',
+          !clamp && 'wrap-anywhere',
         )}
       >
         {current.name}

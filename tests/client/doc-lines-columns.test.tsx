@@ -19,6 +19,7 @@ import {
   MIN_NAME_COLUMN_PX,
   type DocLineColumn,
 } from '../../client/components/document-form/index.js';
+import { trackOf } from '../../client/components/document-form/doc-lines-track.js';
 import enUS from '../../client/locales/en-US.js';
 
 const namespace = '@nocobase/doc-lines-columns-test';
@@ -154,5 +155,25 @@ describe('a line table with arrangeable columns', () => {
     expect(table?.style.gridTemplateColumns).toContain(
       `${MIN_LINE_COLUMN_PX}px`,
     );
+  });
+});
+
+describe('the first column is the name column', () => {
+  it('raises a first text column to the name floor (13rem), a later one only to the text floor (11rem)', () => {
+    const text: DocLineColumn = {
+      key: 'd',
+      header: 'D',
+      role: 'text',
+      width: 'minmax(9rem,1fr)',
+    };
+    expect(trackOf(text, true)).toBe('minmax(13rem,1fr)');
+    expect(trackOf(text, false)).toBe('minmax(11rem,1fr)');
+    const fixed: DocLineColumn = {
+      key: 'd',
+      header: 'D',
+      role: 'text',
+      width: '10rem',
+    };
+    expect(trackOf(fixed, true)).toBe('minmax(13rem,1fr)');
   });
 });

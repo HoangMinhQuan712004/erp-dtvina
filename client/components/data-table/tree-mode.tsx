@@ -127,7 +127,10 @@ export function TreeCell({
           className='-ml-1 size-7 shrink-0 pointer-coarse:size-4'
         />
       )}
-      <div className='min-w-0 flex-1'>{children}</div>
+      {/* The name wraps (rule 22) instead of running past the column line: a cell's own nowrap is not inherited here. */}
+      <div className='min-w-0 flex-1 wrap-anywhere whitespace-normal'>
+        {children}
+      </div>
     </div>
   );
 }
