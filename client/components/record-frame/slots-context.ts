@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 
 /**
  * The places a record screen offers to what its tab draws (record-layout.md rules 1-3, 10, 27, 34). `RecordPage` with
@@ -28,4 +28,15 @@ export const RecordSlotsContext = createContext<RecordSlotNodes | null>(null);
 /** The slots of the record page around this component, or null outside one (a create page draws everything inline). */
 export function useRecordSlots(): RecordSlotNodes | null {
   return useContext(RecordSlotsContext);
+}
+
+/**
+ * "Người" (created by, last edited by, owner, assigned) for a document frame the page does not own the column of: the frame
+ * draws it at the foot of its own right column, so the bar stays the last thing on the screen (wave 2c; before, the page drew it
+ * after the frame and the bar stood in the middle of the screen with "Người" under it).
+ */
+export const RecordPeopleContext = createContext<ReactNode>(null);
+
+export function useRecordPeople(): ReactNode {
+  return useContext(RecordPeopleContext);
 }

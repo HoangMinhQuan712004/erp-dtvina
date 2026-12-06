@@ -706,11 +706,11 @@ export function InvoiceForm({
         disabled={Boolean(against)}
         options={kinds}
       />
-      <div className='flex flex-wrap items-start gap-x-4 gap-y-3 [&>*]:min-w-0'>
+      <div className='flex flex-wrap items-start gap-x-4 gap-y-3 [&>*]:min-w-0 [&_label]:whitespace-nowrap'>
         <div className='w-full @min-[40rem]/doc:w-[min(100%,34rem)]'>
           {kit.head(kind.party, { sub: partyHint })}
         </div>
-        <div className='w-full @min-[30rem]/doc:w-48'>
+        <div className='w-full @min-[30rem]/doc:w-44'>
           <DocField
             name='postingDate'
             label={postingLabel}
@@ -734,10 +734,10 @@ export function InvoiceForm({
             />
           </DocField>
         </div>
-        <div className='w-full @min-[30rem]/doc:w-44'>
+        <div className='w-full @min-[30rem]/doc:w-48'>
           {kit.head(purchase ? 'billNo' : 'poNo')}
         </div>
-        <div className='w-full @min-[30rem]/doc:w-44'>
+        <div className='w-full @min-[30rem]/doc:w-52'>
           {kit.head(purchase ? 'billDate' : 'poDate')}
         </div>
       </div>

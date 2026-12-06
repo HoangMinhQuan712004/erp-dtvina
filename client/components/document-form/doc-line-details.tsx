@@ -86,7 +86,8 @@ export interface DocDetailsPlan {
 
 export const SUBLINE_MAX = 3;
 
-const UUID_TEXT = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/iu;
+const UUID_TEXT =
+  /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/iu;
 const LOCALE_KEY = /^[a-z][A-Za-z0-9]*(\.[A-Za-z0-9_]+){3,}$/u;
 
 /**
@@ -179,7 +180,10 @@ export function DocSubline({
       className='mt-0.5 flex min-w-0 flex-wrap gap-x-3 gap-y-0.5 text-xs leading-4 font-normal text-muted-foreground'
     >
       {items.map((item) => (
-        <span key={item.key} className='min-w-0 break-words [overflow-wrap:anywhere]'>
+        <span
+          key={item.key}
+          className='min-w-0 break-words [overflow-wrap:anywhere]'
+        >
           {item.label ? `${item.label}: ` : ''}
           {item.value}
         </span>
@@ -247,7 +251,12 @@ export function DocDetailsHost(
   const { plan, slot, wide, onClose, onDiscard, returnTo } = props;
   const [asking, setAsking] = useState(false);
   const bottom = !useScreenMin(640);
-  const side = wide && slot !== null;
+  // (wave 2c, owner) A frame whose page drew the property column has a place for the panel, and it stands there whatever the width of
+  // the frame itself, which excludes that column: at 1210px of drawer the frame is ~890px and the panel used to become a sheet laid
+  // over the column ("Xong" in the middle of the screen). `wide` still decides for a frame with no column (`slot` is null then).
+  const side =
+    slot !== null &&
+    (wide || slot.closest('[data-slot=record-property-column]') !== null);
 
   const requestClose = (): void => {
     if (plan.changed && onDiscard) setAsking(true);
@@ -426,7 +435,12 @@ function PanelBody({
       onKeyDown={onKeyDown}
       className={cn(
         'flex min-h-0 flex-col bg-card text-sm outline-none',
-        sheet ? 'h-full max-h-[85dvh]' : 'mt-4 rounded-xl border',
+        sheet
+          ? // A bottom sheet is at most 85dvh; a side sheet is the whole height, so "Xong" sits at its foot with no blank under it.
+            grab
+            ? 'h-full max-h-[85dvh]'
+            : 'h-full'
+          : 'mt-4 rounded-xl border',
       )}
     >
       {grab ? (

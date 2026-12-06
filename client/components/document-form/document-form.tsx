@@ -23,7 +23,10 @@ import {
 } from '#components/ui/tooltip';
 
 import { RecordSlot } from '#components/record-frame/slots';
-import { useRecordSlots } from '#components/record-frame/slots-context';
+import {
+  useRecordPeople,
+  useRecordSlots,
+} from '#components/record-frame/slots-context';
 import { DocDetailSlotContext } from './doc-line-details.js';
 import { DOC_INVALID_CLASS } from './field-props.js';
 
@@ -117,6 +120,7 @@ function InlineDocumentFrame({
   totalsWide = false,
 }: DocumentFrameProps): ReactElement {
   const { t } = useTranslation();
+  const people = useRecordPeople();
   const [detailSlot, setDetailSlot] = useState<HTMLElement | null>(null);
   const sideRef = useRef<HTMLDivElement | null>(null);
   useRevealDetail(detailSlot, sideRef);
@@ -183,7 +187,7 @@ function InlineDocumentFrame({
               className={cn(
                 'order-1 min-w-0 w-full justify-self-end @min-[64rem]/doc:order-none @min-[64rem]/doc:-mx-2 @min-[64rem]/doc:-mt-2 @min-[64rem]/doc:min-h-0 @min-[64rem]/doc:max-w-none @min-[64rem]/doc:overflow-y-auto @min-[64rem]/doc:overscroll-contain @min-[64rem]/doc:px-2 @min-[64rem]/doc:pt-2 @min-[64rem]/doc:pb-5',
                 !totalsWide && 'max-w-[24rem]',
-                !totals && 'hidden @min-[64rem]/doc:block',
+                !totals && !people && 'hidden @min-[64rem]/doc:block',
               )}
             >
               {totals}
@@ -192,6 +196,7 @@ function InlineDocumentFrame({
                 data-slot='doc-detail-slot'
                 className='empty:hidden'
               />
+              {people}
             </div>
           </div>
         </div>
