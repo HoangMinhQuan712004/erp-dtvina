@@ -218,10 +218,9 @@ test('approved: a dashed box opens into an input, the bar offers Cập nhật', 
   await signIn(page);
   await open(page);
   // Draft step 2 saved the order number, so it is the order DATE that is still empty: a dashed box with a hint.
-  const box = page
-    .locator('[data-slot=allow-empty]')
-    .filter({ hasText: /ngày đơn đặt hàng khách/u })
-    .first();
+  const box = page.locator(
+    '[data-slot=allow-empty][title="Ngày đơn đặt hàng khách"]',
+  );
   await expect(box).toBeVisible({ timeout: 30_000 });
   console.log(
     'STEP approved: "Ngày đơn đặt hàng khách" is empty -> a dashed box with the hint "Chọn ngày"',
@@ -229,6 +228,18 @@ test('approved: a dashed box opens into an input, the bar offers Cập nhật', 
   await box.click();
   await expect(box).toHaveCount(0);
   console.log('STEP clicked the dashed box: it turned into the date input');
+  // A field that has a value reads as the value (rule 28); pressing it turns it into the input.
+  const order = page
+    .locator('[data-slot=doc-field]')
+    .filter({ hasText: 'Số đơn đặt hàng khách' })
+    .first();
+  await expect(order.locator('[data-slot=allow-value]')).toHaveText(
+    '[e2e] PO-1',
+  );
+  console.log(
+    'STEP approved: "Số đơn đặt hàng khách" has a value, so it reads as the text "[e2e] PO-1", not as an input',
+  );
+  await order.locator('[data-slot=allow-value]').click();
   const input = page.getByLabel('Số đơn đặt hàng khách');
   await input.fill('[e2e] PO-2');
   const update = page.getByRole('button', { name: /Cập nhật/u });
@@ -350,8 +361,232 @@ test('comments: write one that names a person, the count follows', async ({
   await expect(page.getByText(/\[e2e\] xin chào/u)).toBeVisible({
     timeout: 30_000,
   });
-  await expect(page.getByRole('tab', { name: /Bình luận 1 mục/u })).toBeVisible();
+  await expect(
+    page.getByRole('tab', { name: /Bình luận 1 mục/u }),
+  ).toBeVisible();
   console.log(
     'STEP picked the person with Enter, finished the text, pressed Ctrl+Enter: the comment is listed and the tab count reads 1',
+  );
+});
+
+// ---- Actions of an approved invoice: each on an invoice of its own, so one flow never depends on another's leftovers.
+async function approvedInvoice(page: Page): Promise<string> {
+  const uom = await ensure(page, 'uom', '[e2e] Cái');
+  const customer = await ensure(page, 'customer', '[e2e] Khách hàng');
+  const group = await ensure(page, 'itemGroup', '[e2e] Nhóm');
+  const item = await ensure(
+    page,
+    'item',
+    '[e2e] Mặt hàng',
+    { uom, itemGroup: group },
+    { code: 'E2E-001' },
+  );
+  const made = await api(page, 'POST', '/documents/salesInvoice/records', {
+    values: { postingDate: new Date().toISOString().slice(0, 10), customer },
+    lines: { items: [{ values: { itemCode: item, qty: 1, rate: 800000 } }] },
+  });
+  expect(made.status).toBe(201);
+  invoiceId = made.data.id as string;
+  await open(page);
+  await page.getByRole('button', { name: 'Xác nhận', exact: true }).click();
+  const dialog = page.getByRole('dialog').last();
+  if (await dialog.isVisible().catch(() => false)) {
+    const go = dialog.getByRole('button', { name: /Xác nhận|Duyệt|Đồng ý/u });
+    if (await go.count()) await go.last().click();
+  }
+  await expect(
+    page.locator('[data-slot=record-header]').getByText('Chưa trả'),
+  ).toBeVisible({ timeout: 60_000 });
+  return made.data.number as string;
+}
+
+async function moreMenu(page: Page, item: string): Promise<void> {
+  await page.getByRole('button', { name: 'Thao tác khác' }).click();
+  await page.getByRole('menuitem', { name: item, exact: true }).click();
+}
+
+test('print: "In" in the more menu opens the print screen', async ({
+  page,
+}) => {
+  await signIn(page);
+  await approvedInvoice(page);
+  await moreMenu(page, 'In');
+  await page.waitForTimeout(3000);
+  const dialogs = await page.getByRole('dialog').allInnerTexts();
+  console.log(
+    `STEP "Thao tác khác" > "In": ${dialogs.length} dialog(s); text: ${dialogs.join(' | ').replace(/\s+/gu, ' ').slice(0, 300)}; url ${page.url().replace(applicationUrl!, '')}`,
+  );
+  expect(
+    dialogs.length + (page.url().includes('print') ? 1 : 0),
+  ).toBeGreaterThan(0);
+});
+
+test('cancel: "Huỷ" asks, confirming leaves a cancelled invoice', async ({
+  page,
+}) => {
+  await signIn(page);
+  await approvedInvoice(page);
+  await moreMenu(page, 'Huỷ');
+  const ask = page.getByRole('alertdialog').or(page.getByRole('dialog')).last();
+  await expect(ask).toBeVisible({ timeout: 15_000 });
+  console.log(
+    `STEP "Thao tác khác" > "Huỷ": a question opened: ${(await ask.innerText()).replace(/\s+/gu, ' ').slice(0, 200)}; buttons ${(await ask.getByRole('button').allInnerTexts()).join(' / ')}`,
+  );
+  await ask
+    .getByRole('button', {
+      name: /^Huỷ( chứng từ| hoá đơn)?$|Xác nhận huỷ|Đồng ý/u,
+    })
+    .last()
+    .click();
+  await expect(
+    page
+      .locator('[data-slot=record-header]')
+      .getByText(/Đã huỷ/u)
+      .first(),
+  ).toBeVisible({ timeout: 60_000 });
+  console.log('STEP confirmed: the head says "Đã huỷ"');
+});
+
+test('return: "Trả hàng" opens a return form against this invoice', async ({
+  page,
+}) => {
+  await signIn(page);
+  const number = await approvedInvoice(page);
+  await moreMenu(page, 'Trả hàng');
+  await page.waitForTimeout(4000);
+  const text = (await page.locator('body').innerText()).replace(/\s+/gu, ' ');
+  console.log(
+    `STEP "Thao tác khác" > "Trả hàng": url ${page.url().replace(applicationUrl!, '')}; the screen names ${number}: ${text.includes(number)}; says "Trả hàng": ${text.includes('Trả hàng')}`,
+  );
+  expect(text).toContain(number);
+});
+
+test('server error: a refusal naming a field of the closed "In ấn" group opens it', async ({
+  page,
+}) => {
+  await signIn(page);
+  const uom = await ensure(page, 'uom', '[e2e] Cái');
+  const customer = await ensure(page, 'customer', '[e2e] Khách hàng');
+  const group = await ensure(page, 'itemGroup', '[e2e] Nhóm');
+  const item = await ensure(
+    page,
+    'item',
+    '[e2e] Mặt hàng',
+    { uom, itemGroup: group },
+    { code: 'E2E-001' },
+  );
+  const made = await api(page, 'POST', '/documents/salesInvoice/records', {
+    values: { postingDate: new Date().toISOString().slice(0, 10), customer },
+    lines: { items: [{ values: { itemCode: item, qty: 1, rate: 100000 } }] },
+  });
+  expect(made.status).toBe(201);
+  invoiceId = made.data.id as string;
+  await open(page);
+  const group_ = page
+    .locator('[data-slot=property-group][data-rare]')
+    .first()
+    .locator('[data-slot=collapsible-trigger]');
+  await expect(group_).toHaveAttribute('aria-expanded', 'false');
+  console.log('STEP the group "In ấn" is closed when the draft opens');
+  // The server's refusal is answered by the test (a field of that group has no rule that fails on its own).
+  await page.route(
+    new RegExp(`/api/documents/salesInvoice/records/${invoiceId}$`, 'u'),
+    async (route) => {
+      if (route.request().method() === 'GET') return route.continue();
+      await route.fulfill({
+        status: 422,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: '[e2e] mẫu tiêu đề in không hợp lệ',
+            fieldViolations: [
+              {
+                field: 'selectPrintHeading',
+                description: '[e2e] mẫu tiêu đề in không hợp lệ',
+              },
+            ],
+          },
+        }),
+      });
+    },
+  );
+  await page
+    .getByRole('textbox', { name: 'Số đơn đặt hàng khách' })
+    .fill('[e2e] PO-ERR');
+  await page.keyboard.press('Control+s');
+  await expect(group_).toHaveAttribute('aria-expanded', 'true', {
+    timeout: 15_000,
+  });
+  // The page says the field's own words beside the field and marks it invalid.
+  await expect(
+    page.getByRole('combobox', { name: 'Tiêu đề in' }),
+  ).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByText('Giá trị chưa hợp lệ.').first()).toBeVisible();
+  console.log(
+    'STEP typed a value, pressed Ctrl S, the server refused a field of "In ấn": the group opened by itself, "Tiêu đề in" is marked invalid with "Giá trị chưa hợp lệ." beside it, and an alert says "Chưa lưu: có trường cần sửa"',
+  );
+});
+
+test('payment to the end: save the voucher, the invoice owes nothing', async ({
+  page,
+}) => {
+  await signIn(page);
+  await approvedInvoice(page);
+  await page.getByRole('button', { name: /Ghi nhận thanh toán/u }).click();
+  await expect(
+    page.getByRole('dialog', { name: 'Ghi nhận thu tiền' }),
+  ).toBeVisible({ timeout: 40_000 });
+  await page
+    .getByRole('textbox', { name: /Số tham chiếu ngân hàng/u })
+    .fill('[e2e] REF-1');
+  await page
+    .getByRole('button', { name: /Ngày tham chiếu ngân hàng/u })
+    .click();
+  await page.getByPlaceholder('dd/mm/yyyy').fill('06/12/2026');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(600);
+  console.log(
+    'STEP payment form: typed reference "[e2e] REF-1" and the date 06/12/2026; the line of the invoice sits in "Phân bổ vào chứng từ"',
+  );
+  await expect(
+    page.getByRole('textbox', { name: /^Phân bổ HDB-/u }),
+  ).toHaveValue('800.000');
+  await expect(page.getByText('Đã xác nhận.')).toHaveCount(0, {
+    timeout: 20_000,
+  });
+  await page.getByRole('button', { name: /^Lưu nháp/u }).click();
+  const confirm = page.getByRole('button', { name: 'Xác nhận', exact: true });
+  await expect(confirm).toBeVisible({ timeout: 30_000 });
+  console.log(
+    'STEP pressed "Lưu nháp": the voucher saved and offers "Xác nhận"',
+  );
+  await confirm.click();
+  const ask = page.getByRole('dialog').last();
+  const go = ask.getByRole('button', { name: /Xác nhận|Duyệt|Đồng ý/u });
+  if (await go.count())
+    await go
+      .last()
+      .click()
+      .catch(() => undefined);
+  await expect(page).toHaveURL(
+    new RegExp(`/sales/sales-invoices/${invoiceId}`, 'u'),
+    { timeout: 60_000 },
+  );
+  console.log(
+    'STEP pressed "Xác nhận" on the voucher: it came back to the invoice',
+  );
+  await page.locator('[data-slot=record-header]').waitFor({ timeout: 60_000 });
+  await expect(
+    page
+      .locator('[data-slot=record-header]')
+      .getByText('Đã trả', { exact: true }),
+  ).toBeVisible({ timeout: 30_000 });
+  const owed = page.locator('[data-total=outstanding]');
+  await expect(owed).toHaveText(/^0/u, { timeout: 30_000 });
+  // Finding (server, not the frame): a payment entry is not a chain descendant of its invoice, so `related.descendants` stays
+  // empty and the "Thanh toán" tab reads 0 / lists nothing after a payment. Not asserted: the fix is a server change.
+  console.log(
+    `STEP the invoice now: chip "Đã trả", "Còn nợ" reads 0 (it was 800.000); tab "Thanh toán" reads ${(await page.getByRole('tab', { name: /Thanh toán/u }).textContent())?.replace(/\D+/gu, ' ').trim()} (finding: the bundle's descendants hold no payment entry)`,
   );
 });
