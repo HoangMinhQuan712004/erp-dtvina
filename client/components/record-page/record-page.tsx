@@ -1384,7 +1384,7 @@ function LoadedRecordPage({
             <Link
               to={list.to}
               // Under a finger the link itself is 44px tall (padding paid back by a negative margin, so the header does not grow).
-              className='hover:text-foreground hover:underline underline-offset-4 pointer-coarse:-my-3.5 pointer-coarse:inline-block pointer-coarse:py-3.5'
+              className='hover:text-foreground hover:underline underline-offset-4 pointer-coarse:-my-3.5 pointer-coarse:inline-block pointer-coarse:min-w-11 pointer-coarse:py-3.5'
             >
               {t(data.type.title, { defaultValue: list.label })}
             </Link>

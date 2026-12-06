@@ -289,3 +289,12 @@ Slot boxes are `@container/doc`, so the document components keep their width rul
 4. An approved record keeps its read layout: a long value stands under its label.
 5. `DocGrid` columns are `minmax(0,1fr)`, so a select cannot push its cell past the right edge (dunning at 390 spilled 6px).
 6. Label track is 8rem; a label of more than 18 characters stands above its control even for a short one, and a date is at least 9rem. Two number boxes side by side must be one style: only a label that does not fit the track stacks, never the control alone.
+
+## Wave 6a: catalogs on the shared frame (2026-12-07)
+
+- **No fold anywhere in a catalog.** A titled group of fields is `<section data-slot='catalog-section'>`: a 12px muted title over the grid, always open (`fields.tsx`; a line table with `spec.fold` the same in `lines-editor.tsx`). Reading, a group with nothing to read is not drawn and the "dùng mặc định" hint stands under its title. `CatalogFold` is deleted; do not bring a `DocFold` back into `client/pages/catalogs/`.
+- **`RecordSummaryFold` is no longer a fold.** It draws the side column's content as an open block (`data-slot='record-summary-block'`) under the head of a page narrower than the side column. Its `footer` ("Người") is passed only by pages that do not say `sideColumn`.
+- **`RecordPage.sideColumn`.** By default the side column exists when the page has a number of `summary` or one of the blocks `quickActions`, `progress`, `approval`, `related` (`sideHasContent` in `record-side.tsx`). With nothing but "Người" the page is one column and "Người" closes the body (rule 27). A page that says `sideColumn` itself (catalogs) draws "Người" itself, in its tab above its bar (`data-slot='catalog-people'`, hidden from 48rem when the side column holds it).
+- **Files and comments tabs are on every catalog**, simple ones included (rule 25): `blocks` always lists `attachments` and `comments` is on.
+- **The bar of a catalog tab stands at the pane foot** (`mt-auto` under a root as tall as the pane, `min-h-[calc(var(--record-viewport-height) - var(--record-sticky-height) - …)]`) for the edit bar and the narrow "Sửa" bar alike.
+- **`CatalogConfig.mainLines`** names a catalog whose main content is one line table (a price list): its first tab is named after the table with its count ("Giá 38") and the table has no heading of its own (`LinesEditor.hideHeading`).
