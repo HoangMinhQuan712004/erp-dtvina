@@ -44,7 +44,7 @@ export async function depreciationEntryDraft(
     values: {
       voucherType: 'depreciationEntry',
       customRemark: true,
-      remark: `Depreciation Entry against asset ${asset.number ?? asset.id}`,
+      remark: `Khấu hao tài sản ${asset.number ?? asset.id}`,
     },
     lines: {
       accounts: [

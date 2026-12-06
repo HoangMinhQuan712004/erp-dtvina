@@ -47,7 +47,7 @@ describe('the exchange gain or loss block of a payment', () => {
         status: 'approved',
         voucherType: 'exchangeGainOrLoss',
         remark:
-          'Exchange gain or loss of CTT-2026-00001 against salesInvoice HDB-1',
+          'Chênh lệch tỷ giá của CTT-2026-00001 theo salesInvoice HDB-1',
       },
       {
         id: 'j2',
@@ -55,7 +55,7 @@ describe('the exchange gain or loss block of a payment', () => {
         status: 'approved',
         voucherType: 'exchangeGainOrLoss',
         remark:
-          'Exchange gain or loss of CTT-2026-00002 against salesInvoice HDB-2',
+          'Chênh lệch tỷ giá của CTT-2026-00002 theo salesInvoice HDB-2',
       },
     ];
     await show(1);

@@ -159,7 +159,7 @@ async function created(
       postingDate: date,
       multiCurrency: false,
       customRemark: true,
-      remark: `Scrap Entry for asset ${number}`,
+      remark: `Thanh lý tài sản ${number}`,
     },
     lines: { accounts },
   });

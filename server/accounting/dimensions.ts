@@ -257,7 +257,7 @@ export async function offsetDimensions(
         debitInTransactionCurrency: debit,
         creditInTransactionCurrency: credit,
         accountCurrency: currencyOf.get(account) ?? line.accountCurrency,
-        remarks: `Offsetting for Accounting Dimension - ${dimension.label}`,
+        remarks: `Bù trừ theo chiều hạch toán ${dimension.label}`,
         partyType: null,
         party: null,
         againstVoucherType: null,

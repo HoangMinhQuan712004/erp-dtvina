@@ -358,7 +358,7 @@ export class DeferredBooking {
                 viaJournal,
                 kind,
                 submit: settings.submitJournalEntries,
-                remark: `Deferred ${run.type === INCOME ? 'revenue' : 'expense'} ${row.invoiceNumber ?? row.invoiceId} ${period.start} to ${period.end}`,
+                remark: `${run.type === INCOME ? 'Doanh thu' : 'Chi phí'} trả chậm ${row.invoiceNumber ?? row.invoiceId} từ ${period.start} đến ${period.end}`,
               }),
             );
             if (done) {

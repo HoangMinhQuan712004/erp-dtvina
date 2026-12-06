@@ -799,7 +799,7 @@ test('the depreciation entry of a card: two lines naming it, nothing saved, and 
     lines: { accounts: { values: Row }[] };
   };
   expect(values).toMatchObject({ voucherType: 'depreciationEntry', customRemark: true });
-  expect(String(values.remark)).toContain('Depreciation Entry against asset');
+  expect(String(values.remark)).toContain('Khấu hao tài sản');
   expect(lines.accounts).toHaveLength(2);
   // The expense account takes the card's cost centre; the accumulated one has none; both name the card; no amount.
   expect(lines.accounts[0]!.values).toMatchObject({

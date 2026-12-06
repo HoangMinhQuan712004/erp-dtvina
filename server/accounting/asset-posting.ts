@@ -67,7 +67,7 @@ export async function buildAssetLines(context: PostingBuildContext) {
   const cwip = await cwipAccountOf(context.connection, categoryId);
   const fixed = await fixedAssetAccountOf(context.connection, categoryId);
   if (!composite && (!invoiceId || !(await invoiceBookedCwip(context.connection, invoiceId, cwip, fixed)))) return [];
-  const remarks = text(record.remarks) ?? 'Accounting Entry for Asset';
+  const remarks = text(record.remarks) ?? 'Hạch toán tài sản';
   const costCenter = text(record.costCenter) ?? null;
   return [
     { account: cwip, credit: amount, creditInAccountCurrency: amount, costCenter, remarks },

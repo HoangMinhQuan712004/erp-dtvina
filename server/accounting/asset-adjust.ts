@@ -305,7 +305,7 @@ async function makeRevaluationEntry(
         financeBook: text(record.financeBook),
         multiCurrency: false,
         customRemark: true,
-        remark: `Revaluation Entry against ${asset.number ?? asset.id} worth ${difference}`,
+        remark: `Đánh giá lại tài sản ${asset.number ?? asset.id}, chênh lệch ${difference}`,
       },
       lines: {
         accounts: [

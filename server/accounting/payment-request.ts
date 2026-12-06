@@ -1039,7 +1039,7 @@ export async function paymentEntryOfRequest(
     receivedAmount: amount,
     chequeNo: (text(row.number) ?? id),
     chequeDate: today,
-    remarks: `Payment Entry against ${reference.type} ${reference.number ?? reference.id} via Payment Request ${(text(row.number) ?? id)}`,
+    remarks: `Thanh toán theo ${reference.type} ${reference.number ?? reference.id} qua yêu cầu thanh toán ${(text(row.number) ?? id)}`,
     costCenter: text(row.costCenter),
     project: text(row.project),
   };

@@ -47,7 +47,7 @@ export async function buildRepairLines(
   const fixed = await fixedAssetAccountOf(connection, asset.assetCategory);
   const costCenter = text(record.costCenter);
   const project = text(record.project);
-  const remarks = text(record.description) ?? 'Accounting Entry for Asset Repair';
+  const remarks = text(record.description) ?? 'Hạch toán sửa chữa tài sản';
   const out: PostingLine[] = [];
   for (const row of context.lines.invoices ?? [])
     out.push({
@@ -107,7 +107,7 @@ export async function buildCapitalizationLines(
   const company = await readCompany(connection);
   const precision = precisionOf(company.defaultCurrency);
   const target = await capitalizationTargetAccount(connection, String(record.targetAsset));
-  const remarks = 'Accounting Entry for Asset';
+  const remarks = 'Hạch toán tài sản';
   const out: PostingLine[] = [];
   let net = 0;
   for (const item of context.lines[ASSET_CAPITALIZATION_ASSET_ITEMS] ?? []) {

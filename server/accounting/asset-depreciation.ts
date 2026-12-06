@@ -477,7 +477,7 @@ async function makeEntry(
         financeBook: row.financeBook,
         multiCurrency: false,
         customRemark: true,
-        remark: `Depreciation Entry against ${asset.number ?? asset.id} worth ${row.amount}`,
+        remark: `Khấu hao tài sản ${asset.number ?? asset.id}, số tiền ${row.amount}`,
       },
       lines: await entryLines(connection, asset, accounts, row),
     });

@@ -198,7 +198,7 @@ test('the payment entry made from a request names it; its approval and cancellat
   const drafted = await call(w.admin, `/accounting/paymentRequests/${request}/paymentEntry`);
   expect(drafted.body.data.values.paymentType).toBe('receive');
   expect(drafted.body.data.values.remarks).toBe(
-    `Payment Entry against salesInvoice ${String((await row(app, 'salesInvoices', id)).number)} via Payment Request ${number}`,
+    `Thanh toán theo salesInvoice ${String((await row(app, 'salesInvoices', id)).number)} qua yêu cầu thanh toán ${number}`,
   );
   expect(drafted.body.data.lines.references[0]).toMatchObject({
     referenceName: id,

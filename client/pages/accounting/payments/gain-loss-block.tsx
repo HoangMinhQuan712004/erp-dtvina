@@ -22,7 +22,7 @@ export function GainLossBlock({
   const { t } = useTranslation();
   const { journals } = useJournalsByRemark(
     ['exchangeGainOrLoss'],
-    `Exchange gain or loss of ${number}`,
+    `Chênh lệch tỷ giá của ${number}`,
     pending > 0,
   );
   if (!pending || !journals?.length) return null;

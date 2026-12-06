@@ -42,6 +42,14 @@ export interface BookedJournal {
 const PAYABLE = 'payable';
 
 /** `is_payable_account`: a purchase invoice, or an entry or payment on a payable account. */
+/**
+ * The start of the remark of an exchange gain or loss journal, in the application's language (a remark is stored text a person
+ * reads later). The payment screen finds its journals by this prefix (`gain-loss-block.tsx`): change both together.
+ */
+export function exchangeRemarkPrefix(paymentNumber: string): string {
+  return `Chênh lệch tỷ giá của ${paymentNumber}`;
+}
+
 function payable(referenceType: string, accountType: string | null): boolean {
   return (
     referenceType === 'purchaseInvoice' ||
@@ -137,7 +145,7 @@ export class ExchangeGainLossService {
           postingDate: this.postingDate(payment, row),
           multiCurrency: true,
           customRemark: true,
-          remark: `Exchange gain or loss of ${typeof payment.number === 'string' ? payment.number : paymentId} against ${referenceType} ${await referenceNumber(referenceType, String(row.referenceName))}`,
+          remark: `${exchangeRemarkPrefix(typeof payment.number === 'string' ? payment.number : paymentId)} theo ${referenceType} ${await referenceNumber(referenceType, String(row.referenceName))}`,
         },
         lines: {
           accounts: [
@@ -240,7 +248,7 @@ export class ExchangeGainLossService {
       await this.deps
         .documents()
         .transition(caller, JOURNAL_TYPE, id, 'cancel', {
-          reason: 'Exchange gain or loss of a cancelled voucher',
+          reason: 'Chứng từ gốc của chênh lệch tỷ giá đã huỷ',
         });
       cancelled.push(id);
     }
