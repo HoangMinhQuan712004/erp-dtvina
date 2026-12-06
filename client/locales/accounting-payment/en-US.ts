@@ -33,6 +33,8 @@ export const messages = {
   unallocatedOn: '{{amount}} not allocated to an invoice',
   kinds: kindLabels('Receipt', 'Payment', 'Internal transfer'),
   tabs: {
+    allocation: 'Allocation',
+    deductions: 'Deductions',
     details: 'Details',
     all: 'All',
     unallocated: 'Not fully allocated',
@@ -128,7 +130,13 @@ export const messages = {
   takeNeedsParty: 'Pick the party first to get its outstanding documents.',
   noAllocation:
     'Without an allocation the whole amount is an advance, reconciled later in “Reconciliation”.',
+  groupMoney: 'Money',
+  groupAllocation: 'Allocation',
+  groupAccounts: 'Accounts',
+  groupOther: 'Other',
   summary: {
+    allocatedShort: 'Allocated',
+    full: 'Full',
     paid: 'Amount',
     allocated: 'Total allocated',
     unallocated: 'Unallocated',
@@ -149,7 +157,7 @@ export const messages = {
       'Bank fees, discounts, rounding: what is taken off the amount so the figures agree.',
     transfer: 'Fees and the difference of the transfer.',
   },
-  taxesTitle: 'Taxes on the entry',
+  taxesTitle: 'Taxes and charges',
   taxesHint: 'Only when tax is worked out on this receipt or payment itself.',
   remarksTitle: 'Remarks',
   remarksHint: 'The amount in words follows the amount.',

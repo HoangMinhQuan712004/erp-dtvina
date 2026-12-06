@@ -30,6 +30,8 @@ export const messages = {
   unallocatedOn: 'Còn {{amount}} chưa phân bổ vào hoá đơn',
   kinds: kindLabels('Thu tiền', 'Chi tiền', 'Chuyển nội bộ'),
   tabs: {
+    allocation: 'Phân bổ',
+    deductions: 'Khấu trừ',
     details: 'Chi tiết',
     all: 'Tất cả',
     unallocated: 'Chưa phân bổ hết',
@@ -126,7 +128,13 @@ export const messages = {
   takeNeedsParty: 'Chọn đối tượng trước để lấy các chứng từ còn nợ.',
   noAllocation:
     'Không phân bổ thì toàn bộ số tiền là tiền trả trước, đối trừ sau ở “Đối trừ công nợ”.',
+  groupMoney: 'Tiền',
+  groupAllocation: 'Phân bổ',
+  groupAccounts: 'Tài khoản',
+  groupOther: 'Khác',
   summary: {
+    allocatedShort: 'Phân bổ',
+    full: 'Đủ',
     paid: 'Số tiền',
     allocated: 'Tổng đã phân bổ',
     unallocated: 'Chưa phân bổ',
@@ -147,7 +155,7 @@ export const messages = {
       'Phí ngân hàng, chiết khấu, làm tròn: phần trừ khỏi số tiền để số khớp.',
     transfer: 'Phí và chênh lệch của khoản chuyển.',
   },
-  taxesTitle: 'Thuế trên chứng từ',
+  taxesTitle: 'Thuế và phí',
   taxesHint: 'Chỉ dùng khi thuế tính ngay trên khoản thu hay chi này.',
   remarksTitle: 'Ghi chú',
   remarksHint: 'Bằng chữ tự cập nhật theo số tiền.',

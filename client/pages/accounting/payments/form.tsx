@@ -16,21 +16,21 @@ import {
   DocBar,
   DocErrorStrip,
   DocField,
-  DocFold,
   DocGrid,
   DocKindPicker,
-  DocMeta,
   DocSection,
   DocSwitchField,
-  DocTotals,
   DocView,
   DocumentFrame,
   focusDocField,
   type DocError,
-  type DocMetaItem,
-  type DocTotalLine,
   useOpenRowControl,
 } from '#components/document-form';
+import {
+  FigureRow,
+  PropertyGroup,
+  ReadRow,
+} from '#components/record-frame/groups';
 import { DatePicker } from '#components/date-picker';
 import type {
   CatalogRefs,
@@ -42,7 +42,7 @@ import { Button } from '#components/ui/button';
 
 import { AllowUpdateBar } from '#components/accounting-document/allow-on-submit';
 import { useAllowOnSubmit } from '#components/accounting-document/allow-on-submit-context';
-import { allowMeta } from '#components/accounting-document/allow-on-submit-meta';
+import { AllowRow } from '#components/accounting-document/allow-row';
 import { useAccountingControls } from '#components/accounting-document/frozen-controls';
 import { frozenNotes } from '#components/accounting-document/frozen-notes';
 import { holds } from '../../catalogs/conditions.js';
@@ -63,7 +63,6 @@ import { readValue } from './read-value.js';
 import { describeFor } from './describe.js';
 import { usePaymentEngine, usePaymentSettings, sidesOf } from './engine.js';
 import { checkConfig, PAYMENT_MONEY, PAYMENT_TYPE } from './kinds.js';
-import { DimensionsFold } from '../dimensions/dimensions-fold.js';
 import { DimensionsRead } from '../dimensions/dimensions-read.js';
 import {
   useDimensionDefaults,
@@ -76,7 +75,6 @@ import {
 } from './outstanding-dialog.js';
 import { useReferenceFacts } from './outstanding.js';
 import { ReferencesTable } from './references-table.js';
-import { totalsShown } from './totals-shown.js';
 import { PAYMENT_KINDS } from './kinds.js';
 
 /**
@@ -146,7 +144,7 @@ export function PaymentFields({
   saved,
 }: PaymentFieldsProps): ReactElement {
   const { t, i18n } = useTranslation();
-  const { active: dimensions } = useDimensions();
+  const { active: dimensions, enabled: dimensionsOn } = useDimensions();
   const allow = useAllowOnSubmit();
   const language = i18n.language;
   const { settings, company } = usePaymentSettings();
@@ -499,442 +497,43 @@ export function PaymentFields({
     const field = byName.get(name);
     return field ? t(field.title) : name;
   };
-
-  // B17, reading: a foreign currency voucher says the rate it was booked at ("1 USD = 26.000 VND"); the company's currency says nothing.
-  const rateMeta: DocMetaItem[] = (
-    [
-      ['sourceExchangeRate', values.paidFromAccountCurrency],
-      ['targetExchangeRate', values.paidToAccountCurrency],
-    ] as const
-  )
-    .filter(
-      ([name, code]) =>
-        Boolean(code) && code !== COMPANY_CURRENCY && Boolean(values[name]),
-    )
-    .map(([name, code]) => ({
-      key: name,
-      label: label(name),
-      value: `1 ${code} = ${formatAmount(values[name] ?? '', language)} ${COMPANY_CURRENCY}`,
-    }));
-  const baseMeta: DocMetaItem[] = transfer
-    ? [
-        {
-          key: 'paidFrom',
-          label: label('paidFrom'),
-          value: text('paidFrom'),
-          span: 2,
-        },
-        {
-          key: 'paidTo',
-          label: label('paidTo'),
-          value: text('paidTo'),
-          span: 2,
-        },
-        {
-          key: 'date',
-          label: label('postingDate'),
-          value: dateText(values.postingDate),
-        },
-        {
-          key: 'mode',
-          label: label('modeOfPayment'),
-          value: text('modeOfPayment'),
-        },
-        {
-          key: 'bankRef',
-          label: t('accountingPayment.columns.chequeNo'),
-          value: values.chequeNo
-            ? values.chequeDate
-              ? t('accountingPayment.view.bankRef', {
-                  no: values.chequeNo,
-                  date: dateText(values.chequeDate),
-                })
-              : values.chequeNo
-            : '',
-        },
-        { key: 'cc', label: label('costCenter'), value: text('costCenter') },
-      ]
-    : [
-        {
-          key: 'party',
-          label: label('party'),
-          value: partyText,
-          span: 2,
-          strong: true,
-        },
-        {
-          key: 'date',
-          label: label('postingDate'),
-          value: dateText(values.postingDate),
-        },
-        {
-          key: 'mode',
-          label: label('modeOfPayment'),
-          value: text('modeOfPayment'),
-        },
-        {
-          key: 'money',
-          label: label(moneySide ?? 'paidTo'),
-          value: moneySide ? text(moneySide) : '',
-          span: 2,
-        },
-        {
-          key: 'bankRef',
-          label: t('accountingPayment.columns.chequeNo'),
-          value: values.chequeNo
-            ? values.chequeDate
-              ? t('accountingPayment.view.bankRef', {
-                  no: values.chequeNo,
-                  date: dateText(values.chequeDate),
-                })
-              : values.chequeNo
-            : '',
-          span: 2,
-        },
-        { key: 'cc', label: label('costCenter'), value: text('costCenter') },
-      ];
-  // On an approved payment the editable fields are inputs in the meta (Frappe's `allow_on_submit`): the cost centre's
-  // read-only cell gives way to its input.
-  const meta: DocMetaItem[] = allowMeta(
-    [...baseMeta, ...rateMeta].filter((item) => !(allow && item.key === 'cc')),
-    allow,
+  const exchangeDifference = references.reduce(
+    (sum, row) => sum + amountOf(row.values.exchangeGainLoss),
+    0,
   );
 
-  // ---- The folds -------------------------------------------------------------------------------------------------------
+  // ---- Errors of a refused save -----------------------------------------------------------------------------------------
   const failedIn = (names: readonly string[]): boolean =>
     names.some((name) => Boolean(problems[name]));
-  const rowFailed = (line: string): boolean =>
-    Object.keys(problems).some((path) => path.startsWith(`lines.${line}.`));
   const deductionTotal = deductions.reduce(
     (sum, row) => sum + amountOf(row.values.amount),
     0,
   );
+  void deductionTotal;
   const taxTotal = amountOf(values.totalTaxesAndCharges);
-  const numberOf = (name: string): string => {
-    const known =
-      refs?.[name === 'paidFrom' || name === 'paidTo' ? 'account' : name];
-    const id = values[name];
-    return id ? (known?.[id]?.number ?? '') : '';
-  };
-  const accountingSummary = [
-    partySide && numberOf(partySide)
-      ? `${t(kind === 'receive' ? 'accountingPayment.fold.receivable' : 'accountingPayment.fold.payable')} ${numberOf(partySide)}`
-      : '',
-    moneySide && numberOf(moneySide)
-      ? t('accountingPayment.fold.moneyAccount', {
-          number: numberOf(moneySide),
-        })
-      : '',
-  ]
-    .filter(Boolean)
-    .join(', ');
-  const failedAccounting = failedIn([
-    ...(partySide ? [partySide] : []),
-    'bankAccount',
-    'partyBankAccount',
-  ]);
 
-  const readOnlyMeta = (names: readonly string[]): DocMetaItem[] =>
-    names.map((name) => ({
-      key: name,
-      label: label(name),
-      value: text(name) || (values[name] ? String(values[name]) : ''),
-    }));
-
-  const deductionsFold = (
-    <DocFold
-      key='deductions'
-      view={!editing}
-      empty={deductions.length === 0}
-      title={t('accountingPayment.deductionsTitle')}
-      summary={
-        deductions.length
-          ? t('accountingPayment.fold.rows', {
-              count: deductions.length,
-              amount: money(deductionTotal),
-            })
-          : t('accountingPayment.fold.none')
-      }
-      defaultOpen={deductions.length > 0}
-      forceOpen={rowFailed('deductions') || (editing && difference !== 0)}
-    >
-      <div className='grid gap-3' data-slot='payment-deductions'>
-        <DeductionsTable
-          rows={deductions}
-          onChange={
-            edit
-              ? (next) => {
-                  // A new row starts with the company's bank charges account and cost centre (the usual deduction is the
-                  // bank's fee), so the person types the amount and nothing else.
-                  const had = new Set(deductions.map((row) => row.key));
-                  const charges =
-                    (company.bankChargesAccount as string | undefined) ?? '';
-                  const centre =
-                    values.costCenter ||
-                    ((company.costCenter as string | undefined) ?? '');
-                  edit({
-                    ...draft,
-                    lines: {
-                      ...draft.lines,
-                      deductions: next.map((row) =>
-                        had.has(row.key) || row.values.account
-                          ? row
-                          : {
-                              ...row,
-                              values: {
-                                ...row.values,
-                                account: charges,
-                                costCenter: row.values.costCenter || centre,
-                              },
-                            },
-                      ),
-                    },
-                  });
-                }
-              : undefined
-          }
-          newRow={() => ({
-            key: `new-line-deduction-${deductions.length}-${Date.now()}`,
-            values: {},
-          })}
-          fields={lineFields('deductions')}
-          head={values}
-          refs={refs}
-          problems={subset(problems, 'lines.deductions.')}
-          language={language}
-          idPrefix={idPrefix}
-        />
-        {editing && difference !== 0 ? (
-          <div
-            role='status'
-            data-slot='difference-note'
-            className='flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] text-destructive'
-          >
-            <span className='flex min-w-0 flex-1 items-start gap-1.5'>
-              <CircleAlert aria-hidden className='mt-0.5 size-3.5 shrink-0' />
-              {t('accountingPayment.summary.differenceNote', {
-                amount: money(Math.abs(difference)),
-              })}
-            </span>
-            <Button
-              type='button'
-              variant='secondary'
-              size='sm'
-              onClick={writeOff}
-              className='pointer-coarse:h-11'
-            >
-              <Eraser aria-hidden />
-              {t('accountingPayment.summary.writeOff')}
-            </Button>
-          </div>
-        ) : null}
-        {writeOffNote ? (
-          <p role='alert' className='text-[13px] text-destructive'>
-            {t('accountingPayment.summary.noWriteOffAccount')}{' '}
-            <Link
-              to='/accounting/settings'
-              className='font-medium underline underline-offset-4'
-            >
-              {t('accountingPayment.summary.openSettings')}
-            </Link>
-          </p>
-        ) : null}
-      </div>
-    </DocFold>
-  );
-
-  const taxesFold = values.partyType ? (
-    <DocFold
-      key='taxes'
-      view={!editing}
-      empty={taxes.length === 0}
-      title={t('accountingPayment.taxesTitle')}
-      summary={
-        taxes.length
-          ? t('accountingPayment.fold.rows', {
-              count: taxes.length,
-              amount: money(taxTotal),
-            })
-          : t('accountingPayment.fold.none')
-      }
-      defaultOpen={taxes.length > 0}
-      forceOpen={
-        rowFailed('taxes') ||
-        failedIn([
-          'salesTaxesAndChargesTemplate',
-          'purchaseTaxesAndChargesTemplate',
-        ])
-      }
-    >
-      <div className='grid gap-3'>
-        {editing ? (
-          <DocGrid>
-            {cell('salesTaxesAndChargesTemplate', { span: 2 })}
-            {cell('purchaseTaxesAndChargesTemplate', { span: 2 })}
-          </DocGrid>
-        ) : null}
-        <TaxesTable
-          rows={taxes}
-          onChange={
-            edit
-              ? (next) =>
-                  edit({ ...draft, lines: { ...draft.lines, taxes: next } })
-              : undefined
-          }
-          newRow={() => ({
-            key: `new-line-tax-${taxes.length}-${Date.now()}`,
-            values: { chargeType: 'onPaidAmount', addDeductTax: 'add' },
-          })}
-          fields={lineFields('taxes')}
-          head={values}
-          refs={refs}
-          problems={subset(problems, 'lines.taxes.')}
-          language={language}
-          idPrefix={idPrefix}
-        />
-        {amountOf(values.paidAmountAfterTax) !== 0 ||
-        amountOf(values.receivedAmountAfterTax) !== 0 ? (
-          <DocMeta
-            items={[
-              {
-                key: 'tax',
-                label: label('totalTaxesAndCharges'),
-                value: money(values.totalTaxesAndCharges ?? ''),
-              },
-              {
-                key: 'paidAfter',
-                label: label('paidAmountAfterTax'),
-                value: money(values.paidAmountAfterTax ?? ''),
-              },
-              {
-                key: 'receivedAfter',
-                label: label('receivedAmountAfterTax'),
-                value: money(values.receivedAmountAfterTax ?? ''),
-              },
-            ]}
-          />
-        ) : null}
-      </div>
-    </DocFold>
-  ) : null;
-
-  const accountingFold = (
-    <DocFold
-      key='accounting'
-      view={!editing}
-      empty={
-        !accountingSummary &&
-        !values.bank &&
-        !ACCOUNTING_SWITCHES.some((name) => values[name] === 'true')
-      }
-      title={t('accountingPayment.accountingTitle')}
-      summary={accountingSummary}
-      defaultOpen={failedAccounting}
-      forceOpen={failedAccounting}
-    >
+  // ---- The lines of the tab: the allocation, then the tax and deduction sections (always open, rule 24) --------------------
+  const allocationSection = transfer ? null : (
+    <div data-slot='doc-section' className='grid min-w-0 gap-2.5'>
       {editing ? (
-        <div className='grid gap-3.5'>
-          <DocGrid>
-            {partySide ? cell(partySide, { span: 2, always: true }) : null}
-            {transfer ? null : cell('bankAccount', { span: 2 })}
-            {cell('partyBankAccount', { span: 2 })}
-            {transfer ? cell('paidFromBankAccount', { span: 2 }) : null}
-            {transfer ? cell('paidToBankAccount', { span: 2 }) : null}
-            {ACCOUNTING_SWITCHES.map((name) =>
-              cell(name, { span: 2, always: true }),
-            )}
-          </DocGrid>
-          {values.bank || values.bankAccountNo ? (
-            <DocMeta items={readOnlyMeta(['bank', 'bankAccountNo'])} />
-          ) : null}
-        </div>
-      ) : (
-        <DocMeta
-          items={[
-            ...(partySide
-              ? [
-                  {
-                    key: partySide,
-                    label: label(partySide),
-                    value: text(partySide),
-                    span: 2 as const,
-                  },
-                ]
-              : []),
-            ...readOnlyMeta(['bank', 'bankAccountNo']),
-            ...ACCOUNTING_SWITCHES.filter(
-              (name) => values[name] === 'true',
-            ).map((name) => ({
-              key: name,
-              label: label(name),
-              value: t('accountingPayment.view.yes'),
-            })),
-          ]}
-        />
-      )}
-    </DocFold>
-  );
-
-  const remarksFold = (
-    <DocFold
-      key='remarks'
-      view={!editing}
-      empty={!values.remarks && !inWords}
-      title={t('accountingPayment.remarksTitle')}
-      summary={
-        values.customRemarks === 'true'
-          ? t('accountingPayment.fold.custom')
-          : t('accountingPayment.fold.auto')
-      }
-      defaultOpen={values.customRemarks === 'true'}
-      forceOpen={failedIn(['remarks'])}
-    >
-      {editing ? (
-        <div className='grid gap-3.5'>
-          <DocGrid>
-            {cell('customRemarks', { span: 4, always: true })}
-            {cell('remarks', { span: 4, always: true })}
-          </DocGrid>
-          {inWords ? (
-            <p
-              data-slot='in-words'
-              className='text-[13px] text-muted-foreground'
-            >
-              {t('accountingPayment.inWords', { words: inWords })}
+        <div className='flex min-h-8 flex-wrap items-center gap-2'>
+          {!party ? (
+            <p className='min-w-0 flex-1 text-[13px] text-muted-foreground'>
+              {t('accountingPayment.takeNeedsParty')}
             </p>
           ) : null}
-        </div>
-      ) : (
-        <p className='text-sm whitespace-pre-line'>{values.remarks}</p>
-      )}
-    </DocFold>
-  );
-
-  // ---- The lines: the allocation ----------------------------------------------------------------------------------------
-  const allocationSection = transfer ? undefined : (
-    <DocSection
-      title={t('accountingPayment.allocationTitle')}
-      count={references.length}
-      action={
-        editing ? (
           <Button
             type='button'
             variant='secondary'
             size='sm'
             disabled={!party}
             onClick={() => setTaking(true)}
-            className='pointer-coarse:h-11'
+            className='ml-auto pointer-coarse:h-11'
           >
             <ListChecks data-icon='inline-start' />
             {t('accountingPayment.take')}
           </Button>
-        ) : undefined
-      }
-    >
-      {editing && !party ? (
-        <p className='text-[13px] text-muted-foreground'>
-          {t('accountingPayment.takeNeedsParty')}
-        </p>
+        </div>
       ) : null}
       {references.length > 0 || editing ? (
         <div data-slot='payment-allocation' className='min-w-0'>
@@ -969,91 +568,482 @@ export function PaymentFields({
           {t('accountingPayment.noAllocation')}
         </p>
       ) : null}
-    </DocSection>
+    </div>
   );
 
-  // ---- The totals --------------------------------------------------------------------------------------------------------
-  const shown = totalsShown({ transfer, paid, allocated, difference });
-  const totalLines: DocTotalLine[] = [
-    ...(transfer
-      ? values.receivedAmount && amountOf(values.receivedAmount) !== paid
-        ? [
-            {
-              key: 'received',
-              label: label('receivedAmount'),
-              value: money(values.receivedAmount),
-            },
-          ]
-        : []
-      : [
-          ...(shown.allocated
-            ? [
-                {
-                  key: 'allocated',
-                  label: t('accountingPayment.summary.allocated'),
-                  value: money(allocated),
-                },
-              ]
-            : []),
-          ...(unallocated > 0
-            ? [
-                {
-                  key: 'unallocated',
-                  label: (
-                    <span className='grid'>
-                      {t('accountingPayment.summary.unallocated')}
-                      <span className='text-xs font-normal text-muted-foreground'>
-                        {t(
-                          values.partyType === 'supplier'
-                            ? 'accountingPayment.summary.advanceSupplier'
-                            : 'accountingPayment.summary.advanceCustomer',
-                        )}
-                      </span>
-                    </span>
-                  ),
-                  value: money(unallocated),
-                  tone: 'warning' as const,
-                },
-              ]
-            : []),
-        ]),
-    ...(shown.difference
-      ? [
-          {
-            key: 'difference',
-            label: (
-              <span className='grid font-bold'>
-                {t('accountingPayment.summary.difference')}
-                <span className='text-xs font-normal'>
-                  {t('accountingPayment.summary.differenceShort')}
-                </span>
+  const taxesSection =
+    (editing && values.partyType) || taxes.length > 0 ? (
+      <DocSection
+        key='taxes'
+        title={t('accountingPayment.taxesTitle')}
+        count={taxes.length}
+      >
+        <TaxesTable
+          rows={taxes}
+          onChange={
+            edit
+              ? (next) =>
+                  edit({ ...draft, lines: { ...draft.lines, taxes: next } })
+              : undefined
+          }
+          newRow={() => ({
+            key: `new-line-tax-${taxes.length}-${Date.now()}`,
+            values: { chargeType: 'onPaidAmount', addDeductTax: 'add' },
+          })}
+          fields={lineFields('taxes')}
+          head={values}
+          refs={refs}
+          problems={subset(problems, 'lines.taxes.')}
+          language={language}
+          idPrefix={idPrefix}
+        />
+      </DocSection>
+    ) : null;
+
+  const deductionsSection =
+    editing || deductions.length > 0 ? (
+      <DocSection
+        key='deductions'
+        title={t('accountingPayment.deductionsTitle')}
+        count={deductions.length}
+      >
+        <div className='grid gap-3' data-slot='payment-deductions'>
+          <DeductionsTable
+            rows={deductions}
+            onChange={
+              edit
+                ? (next) => {
+                    // A new row starts with the company's bank charges account and cost centre (the usual deduction is the
+                    // bank's fee), so the person types the amount and nothing else.
+                    const had = new Set(deductions.map((row) => row.key));
+                    const charges =
+                      (company.bankChargesAccount as string | undefined) ?? '';
+                    const centre =
+                      values.costCenter ||
+                      ((company.costCenter as string | undefined) ?? '');
+                    edit({
+                      ...draft,
+                      lines: {
+                        ...draft.lines,
+                        deductions: next.map((row) =>
+                          had.has(row.key) || row.values.account
+                            ? row
+                            : {
+                                ...row,
+                                values: {
+                                  ...row.values,
+                                  account: charges,
+                                  costCenter: row.values.costCenter || centre,
+                                },
+                              },
+                        ),
+                      },
+                    });
+                  }
+                : undefined
+            }
+            newRow={() => ({
+              key: `new-line-deduction-${deductions.length}-${Date.now()}`,
+              values: {},
+            })}
+            fields={lineFields('deductions')}
+            head={values}
+            refs={refs}
+            problems={subset(problems, 'lines.deductions.')}
+            language={language}
+            idPrefix={idPrefix}
+          />
+          {editing && difference !== 0 ? (
+            <div
+              role='status'
+              data-slot='difference-note'
+              className='flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] text-destructive'
+            >
+              <span className='flex min-w-0 flex-1 items-start gap-1.5'>
+                <CircleAlert aria-hidden className='mt-0.5 size-3.5 shrink-0' />
+                {t('accountingPayment.summary.differenceNote', {
+                  amount: money(Math.abs(difference)),
+                })}
               </span>
-            ),
-            value: money(difference),
-            tone: 'danger' as const,
-          },
-        ]
-      : []),
-  ];
+              <Button
+                type='button'
+                variant='secondary'
+                size='sm'
+                onClick={writeOff}
+                className='pointer-coarse:h-11'
+              >
+                <Eraser aria-hidden />
+                {t('accountingPayment.summary.writeOff')}
+              </Button>
+            </div>
+          ) : null}
+          {writeOffNote ? (
+            <p role='alert' className='text-[13px] text-destructive'>
+              {t('accountingPayment.summary.noWriteOffAccount')}{' '}
+              <Link
+                to='/accounting/settings'
+                className='font-medium underline underline-offset-4'
+              >
+                {t('accountingPayment.summary.openSettings')}
+              </Link>
+            </p>
+          ) : null}
+        </div>
+      </DocSection>
+    ) : null;
+
+  const gainLoss =
+    !editing && status === 'approved' && saved ? (
+      <GainLossBlock
+        number={saved.number}
+        pending={
+          references.filter((row) => amountOf(row.values.exchangeGainLoss) !== 0)
+            .length
+        }
+      />
+    ) : null;
+
+  // ---- The property column: "Tiền" and "Phân bổ" first (the summary), then "Tài khoản", "Kế toán", "Khác" (rules 10-18) ---------
   // B17: an amount of a foreign currency carries its code, and the company's amount stands under it (`base_paid_amount`).
   const fromCurrency = values.paidFromAccountCurrency || COMPANY_CURRENCY;
   const foreignPaid = fromCurrency !== COMPANY_CURRENCY;
-  if (foreignPaid && paid !== 0)
-    totalLines.unshift({
-      key: 'basePaid',
-      // "Paid" is the debt cleared on a receipt: the words follow the kind, not the field's one title.
-      label: t(`accounting.payFx.baseAmount.${kind}`),
-      value: `${money(values.basePaidAmount ?? '')} ${COMPANY_CURRENCY}`,
-    });
   const totalLabel = t(`accountingPayment.labels.paidAmount.${kind}`);
+  const inCode = (value: string): string =>
+    foreignPaid ? `${value} ${fromCurrency}` : value;
+  const showReceived =
+    transfer &&
+    Boolean(values.receivedAmount) &&
+    amountOf(values.receivedAmount) !== paid;
+  const afterTax = [
+    amountOf(values.paidAmountAfterTax) !== 0
+      ? (['paidAmountAfterTax', values.paidAmountAfterTax] as const)
+      : null,
+    amountOf(values.receivedAmountAfterTax) !== 0
+      ? (['receivedAmountAfterTax', values.receivedAmountAfterTax] as const)
+      : null,
+  ].filter((item) => item !== null);
+  const templates = editing && values.partyType;
+  const moneyGroup = (
+    <PropertyGroup
+      title={t('accountingPayment.groupMoney')}
+      empty={!editing && paid === 0 && taxes.length === 0}
+    >
+      {templates ? (
+        <>
+          {cell('salesTaxesAndChargesTemplate')}
+          {cell('purchaseTaxesAndChargesTemplate')}
+        </>
+      ) : null}
+      {!editing ? (
+        <FigureRow
+          big
+          name='paidAmount'
+          label={totalLabel}
+          value={inCode(money(paid))}
+        />
+      ) : null}
+      {foreignPaid && paid !== 0 ? (
+        <FigureRow
+          name='basePaid'
+          // "Paid" is the debt cleared on a receipt: the words follow the kind, not the field's one title.
+          label={t(`accounting.payFx.baseAmount.${kind}`)}
+          value={`${money(values.basePaidAmount ?? '')} ${COMPANY_CURRENCY}`}
+        />
+      ) : null}
+      {showReceived ? (
+        <FigureRow
+          name='receivedAmount'
+          label={label('receivedAmount')}
+          value={money(values.receivedAmount ?? '')}
+        />
+      ) : null}
+      {!editing
+        ? ([
+            ['sourceExchangeRate', values.paidFromAccountCurrency],
+            ['targetExchangeRate', values.paidToAccountCurrency],
+          ] as const)
+            .filter(
+              ([name, code]) =>
+                Boolean(code) &&
+                code !== COMPANY_CURRENCY &&
+                Boolean(values[name]),
+            )
+            .map(([name, code]) => (
+              <ReadRow key={name} name={name} label={label(name)}>
+                {`1 ${code} = ${formatAmount(values[name] ?? '', language)} ${COMPANY_CURRENCY}`}
+              </ReadRow>
+            ))
+        : null}
+      {exchangeDifference !== 0 ? (
+        <FigureRow
+          name='exchangeGainLoss'
+          label={t('accounting.payFx.journals')}
+          value={money(exchangeDifference)}
+          tone={exchangeDifference < 0 ? 'danger' : 'ok'}
+        />
+      ) : null}
+      {taxTotal !== 0 ? (
+        <FigureRow
+          name='totalTaxesAndCharges'
+          label={label('totalTaxesAndCharges')}
+          value={money(values.totalTaxesAndCharges ?? '')}
+        />
+      ) : null}
+      {afterTax.map(([name, value]) => (
+        <FigureRow
+          key={name}
+          name={name}
+          label={label(name)}
+          value={money(value ?? '')}
+        />
+      ))}
+      {inWords ? (
+        <p
+          data-slot='in-words'
+          className='text-[12px] leading-5 text-muted-foreground'
+        >
+          {t('accountingPayment.inWords', { words: inWords })}
+        </p>
+      ) : null}
+    </PropertyGroup>
+  );
+
+  // "Phân bổ": one bar and "Đủ" when everything is placed (rule 17: the amount is not printed a second time), else what is placed
+  // and what is not.
+  const fullyAllocated = paid > 0 && allocated > 0 && unallocated === 0;
+  const allocationGroup = (
+    <PropertyGroup
+      title={t('accountingPayment.groupAllocation')}
+      empty={
+        transfer || (!editing && !references.length && difference === 0) || paid === 0
+      }
+    >
+      {references.length > 0 ? (
+        <div
+          role='progressbar'
+          aria-label={t('accountingPayment.summary.allocated')}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(Math.min(1, allocated / paid) * 100)}
+          className='h-1.5 overflow-hidden rounded-full bg-muted'
+        >
+          <div
+            className={cn(
+              'h-full rounded-full',
+              fullyAllocated ? 'bg-bar-ok' : 'bg-bar-partial',
+            )}
+            style={{ width: `${Math.min(1, Math.max(0, allocated / paid)) * 100}%` }}
+          />
+        </div>
+      ) : null}
+      {fullyAllocated ? (
+        <FigureRow
+          name='allocated'
+          label={t('accountingPayment.summary.allocatedShort')}
+          value={t('accountingPayment.summary.full')}
+          tone='ok'
+        />
+      ) : (
+        <>
+          <FigureRow
+            name='allocated'
+            label={t('accountingPayment.summary.allocated')}
+            value={money(allocated)}
+          />
+          {unallocated > 0 ? (
+            <FigureRow
+              name='unallocated'
+              label={t('accountingPayment.summary.unallocated')}
+              value={money(unallocated)}
+              tone='warning'
+            />
+          ) : null}
+        </>
+      )}
+      {unallocated > 0 ? (
+        <p className='text-[12px] leading-5 text-muted-foreground'>
+          {t(
+            values.partyType === 'supplier'
+              ? 'accountingPayment.summary.advanceSupplier'
+              : 'accountingPayment.summary.advanceCustomer',
+          )}
+        </p>
+      ) : null}
+      {difference !== 0 ? (
+        <>
+          <FigureRow
+            big
+            name='difference'
+            label={t('accountingPayment.summary.difference')}
+            value={money(difference)}
+            tone='danger'
+          />
+          <p className='text-[12px] leading-5 text-destructive'>
+            {t('accountingPayment.summary.differenceShort')}
+          </p>
+        </>
+      ) : null}
+    </PropertyGroup>
+  );
+
   const totals = (
-    <DocTotals
-      label={totalLabel}
-      total={foreignPaid ? `${money(paid)} ${fromCurrency}` : money(paid)}
-      tone={editing && difference !== 0 ? 'danger' : undefined}
-      lines={totalLines}
-      words={inWords || undefined}
-    />
+    <div id='doc-totals' data-slot='doc-totals'>
+      {moneyGroup}
+      {allocationGroup}
+    </div>
+  );
+
+  // "Tài khoản": the accounts, the bank's own paper and the cost centre.
+  const chequeText = values.chequeNo
+    ? values.chequeDate
+      ? t('accountingPayment.view.bankRef', {
+          no: values.chequeNo,
+          date: dateText(values.chequeDate),
+        })
+      : values.chequeNo
+    : '';
+  const readRows = (names: readonly string[]): ReactNode =>
+    names.map((name) => {
+      const shownText = text(name) || (values[name] ? String(values[name]) : '');
+      return shownText ? (
+        <ReadRow key={name} name={name} label={label(name)}>
+          {shownText}
+        </ReadRow>
+      ) : null;
+    });
+  const accountsGroup = editing ? (
+    <PropertyGroup
+      key='accounts'
+      title={t('accountingPayment.groupAccounts')}
+      forceOpen={failedIn([
+        ...(partySide ? [partySide] : []),
+        'bankAccount',
+        'partyBankAccount',
+      ])}
+    >
+      {partySide ? cell(partySide, { always: true }) : null}
+      {cell('modeOfPayment')}
+      {cell('costCenter')}
+      {transfer ? null : cell('bankAccount')}
+      {cell('partyBankAccount')}
+      {transfer ? cell('paidFromBankAccount') : null}
+      {transfer ? cell('paidToBankAccount') : null}
+      {cell('chequeNo', { always: true })}
+      {cell('chequeDate', { always: true })}
+      {readRows(['bank', 'bankAccountNo'])}
+    </PropertyGroup>
+  ) : (
+    <PropertyGroup key='accounts' title={t('accountingPayment.groupAccounts')}>
+      {transfer
+        ? readRows(['paidFrom', 'paidTo', 'paidFromBankAccount', 'paidToBankAccount'])
+        : readRows(
+            [partySide, moneySide, 'bankAccount', 'partyBankAccount'].filter(
+              (name): name is string => Boolean(name),
+            ),
+          )}
+      {/* Frappe's `allow_on_submit`: the cost centre of an approved payment is still an input (a dashed box while empty). */}
+      {allow ? (
+        <AllowRow name='costCenter' read={() => text('costCenter')} />
+      ) : (
+        readRows(['costCenter'])
+      )}
+      {chequeText ? (
+        <ReadRow name='chequeNo' label={t('accountingPayment.columns.chequeNo')}>
+          {chequeText}
+        </ReadRow>
+      ) : null}
+      {readRows(['bank', 'bankAccountNo'])}
+    </PropertyGroup>
+  );
+
+  // "Kế toán": the switches that change the booking, the dimensions and the project, each by its own name.
+  const showProject = Boolean(byName.get('project')) && (dimensionsOn || Boolean(values.project));
+  const dimensionNames = [
+    ...dimensions.map((item) => item.fieldname),
+    ...(showProject ? ['project'] : []),
+  ];
+  const switchesOn = ACCOUNTING_SWITCHES.filter(
+    (name) => values[name] === 'true',
+  );
+  const accountingGroup = editing ? (
+    <PropertyGroup
+      key='accounting'
+      title={t('accountingPayment.accountingTitle')}
+      forceOpen={failedIn(dimensionNames)}
+    >
+      {dimensions.map((item) =>
+        cell(item.fieldname, { label: item.label, always: true }),
+      )}
+      {showProject ? cell('project', { always: true }) : null}
+      {ACCOUNTING_SWITCHES.map((name) => cell(name, { always: true }))}
+    </PropertyGroup>
+  ) : (
+    <PropertyGroup
+      key='accounting'
+      title={t('accountingPayment.accountingTitle')}
+      empty={
+        !switchesOn.length &&
+        !dimensionNames.some((name) => values[name])
+      }
+    >
+      <DimensionsRead
+        values={values}
+        voucherType={PAYMENT_TYPE}
+        projectName={refs?.project?.[values.project ?? '']?.name}
+        render={(items) => (
+          <>
+            {items.map((item) => (
+              <ReadRow key={item.key} name={item.key} label={item.label}>
+                {item.value}
+              </ReadRow>
+            ))}
+          </>
+        )}
+      />
+      {switchesOn.map((name) => (
+        <ReadRow key={name} name={name} label={label(name)}>
+          {t('accountingPayment.view.yes')}
+        </ReadRow>
+      ))}
+    </PropertyGroup>
+  );
+
+  // "Khác": the remark (a draft; an approved payment says it in the purpose line under the code) and the fields of an approved
+  // payment that may still be typed.
+  const otherGroup = editing ? (
+    <PropertyGroup
+      key='other'
+      title={t('accountingPayment.groupOther')}
+      forceOpen={failedIn(['remarks'])}
+    >
+      {cell('customRemarks', { always: true })}
+      <div className='[&>[data-slot=doc-field]]:grid-cols-1!'>
+        {cell('remarks', { always: true })}
+      </div>
+    </PropertyGroup>
+  ) : (
+    <PropertyGroup
+      key='other'
+      title={t('accountingPayment.groupOther')}
+      empty={!allow && values.customRemarks !== 'true'}
+    >
+      {allow ? (
+        <AllowRow name='partyName' read={() => partyText} />
+      ) : null}
+      {values.customRemarks === 'true' ? (
+        <ReadRow name='customRemarks' label={label('customRemarks')}>
+          {t('accountingPayment.view.yes')}
+        </ReadRow>
+      ) : null}
+    </PropertyGroup>
+  );
+
+  const after = (
+    <>
+      {accountsGroup}
+      {accountingGroup}
+      {otherGroup}
+    </>
   );
 
   // ---- The errors of a refused save, as links ---------------------------------------------------------------------------
@@ -1133,6 +1123,8 @@ export function PaymentFields({
       />
     ) : undefined;
 
+  // The required row stands above the tabs (record-layout.md, design 4c): who, when, how much. The accounts of a transfer are
+  // required too, so they stand here; everything else is in the property column.
   const top = editing ? (
     <div data-slot='payment-fields' className='grid min-w-0 gap-[18px]'>
       {kindPicker}
@@ -1141,6 +1133,7 @@ export function PaymentFields({
           <>
             {cell('paidFrom', { span: 2 })}
             {cell('paidTo', { span: 2 })}
+            {cell('postingDate', { span: 2 })}
             {cell('paidAmount', { span: 2, big: true })}
             {rateCell(
               'sourceExchangeRate',
@@ -1153,11 +1146,6 @@ export function PaymentFields({
               'target',
             )}
             {cell('receivedAmount', { span: 2, big: true })}
-            {cell('postingDate', { span: 2 })}
-            {cell('modeOfPayment', { span: 2 })}
-            {cell('costCenter', { span: 2 })}
-            {cell('chequeNo', { always: true, span: 2 })}
-            {cell('chequeDate', { always: true, span: 2 })}
           </>
         ) : (
           <>
@@ -1175,10 +1163,6 @@ export function PaymentFields({
               values.paidToAccountCurrency,
               'target',
             )}
-            {cell('modeOfPayment', { span: 2 })}
-            {cell('costCenter', { span: 2 })}
-            {cell('chequeNo', { always: true, span: 2 })}
-            {cell('chequeDate', { always: true, span: 2 })}
           </>
         )}
       </DocGrid>
@@ -1186,51 +1170,44 @@ export function PaymentFields({
   ) : (
     <div data-slot='payment-fields' className='min-w-0'>
       <DocView
+        facts
         cancelled={
           status === 'cancelled'
             ? t('accountingPayment.view.cancelled')
             : undefined
         }
-        meta={meta}
-        afterApproval={
-          <>
-            {status === 'approved' && saved ? (
-              <GainLossBlock
-                number={saved.number}
-                pending={
-                  references.filter(
-                    (row) => amountOf(row.values.exchangeGainLoss) !== 0,
-                  ).length
-                }
-              />
-            ) : null}
-          </>
-        }
+        meta={[
+          ...(transfer
+            ? []
+            : [
+                {
+                  key: 'party',
+                  label: label('party'),
+                  value: partyText,
+                  strong: true,
+                },
+              ]),
+          {
+            key: 'date',
+            label: label('postingDate'),
+            value: dateText(values.postingDate),
+          },
+          {
+            key: 'mode',
+            label: label('modeOfPayment'),
+            value: text('modeOfPayment'),
+          },
+        ]}
       />
     </div>
   );
 
-  const after = (
+  const lines = (
     <>
-      {deductionsFold}
-      {taxesFold}
-      {accountingFold}
-      {editing ? (
-        <DimensionsFold
-          dimensions={dimensions}
-          hasProject={Boolean(byName.get('project'))}
-          values={values}
-          cell={(name, extra) => cell(name, { ...extra, always: true })}
-          failed={(names) => names.some((name) => problems[name])}
-        />
-      ) : (
-        <DimensionsRead
-          values={values}
-          voucherType={PAYMENT_TYPE}
-          projectName={refs?.project?.[values.project ?? '']?.name}
-        />
-      )}
-      {remarksFold}
+      {allocationSection}
+      {taxesSection}
+      {deductionsSection}
+      {gainLoss}
     </>
   );
 
@@ -1276,9 +1253,10 @@ export function PaymentFields({
   return (
     <>
       <DocumentFrame
+        placement='page'
         strip={strip}
         top={top}
-        lines={allocationSection}
+        lines={lines}
         totals={totals}
         after={after}
         bar={barNode ?? <AllowUpdateBar />}

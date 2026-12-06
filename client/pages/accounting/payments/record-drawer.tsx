@@ -341,6 +341,15 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
   };
 
   const approved = status === 'approved';
+  const shownDraft =
+    edits?.draft ??
+    (description && bundle ? draftOf(description, bundle.record) : undefined);
+  const paymentKind =
+    shownDraft?.values.paymentType ?? textOf(bundle?.record.paymentType);
+  const infoCount =
+    paymentKind === 'internalTransfer'
+      ? shownDraft?.lines.deductions?.length
+      : shownDraft?.lines.references?.length;
 
   return (
     <>
@@ -348,7 +357,10 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
         type={PAYMENT_TYPE}
         recordId={id}
         width={DRAWER_WIDTH.invoice}
-        sideFromPx={1100}
+        // The frame owns the head, the required row, the property column and the bar (record-layout.md rule 34), as an invoice does.
+        propertyColumn
+        saveInHeader={false}
+        purpose={({ record }) => textOf(record.remarks)}
         icon={PAYMENT_ICON}
         list={{ label: t('accountingPayment.title'), to: listTo }}
         recordHref={(other) =>
@@ -397,7 +409,13 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
         tabs={[
           {
             value: 'info',
-            label: t('accountingPayment.tabs.details'),
+            // Named after what the tab holds (rule 5): the allocation table; a transfer has none, so the deductions.
+            label: t(
+              paymentKind === 'internalTransfer'
+                ? 'accountingPayment.tabs.deductions'
+                : 'accountingPayment.tabs.allocation',
+            ),
+            count: infoCount,
             fields: [
               ...(description
                 ? formFields(description).map((field) => field.name)

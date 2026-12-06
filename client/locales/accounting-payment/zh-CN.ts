@@ -28,6 +28,8 @@ export const messages = {
   unallocatedOn: '{{amount}} 未分配到发票',
   kinds: kindLabels('收款', '付款', '内部转账'),
   tabs: {
+    allocation: '分配',
+    deductions: '扣减',
     details: '详情',
     all: '全部',
     unallocated: '未完全分配',
@@ -100,7 +102,13 @@ export const messages = {
   takeNeedsParty: '先选择往来方，才能获取未结单据。',
   noAllocation:
     '不分配则全部金额作为预付款，之后在“往来核销”中核销。',
+  groupMoney: '金额',
+  groupAllocation: '分配',
+  groupAccounts: '账户',
+  groupOther: '其他',
   summary: {
+    allocatedShort: '已分配',
+    full: '已足额',
     paid: '金额',
     allocated: '已分配合计',
     unallocated: '未分配',
@@ -120,7 +128,7 @@ export const messages = {
     party: '银行手续费、折扣、尾差：从金额中扣掉使数字相符的部分。',
     transfer: '转账的手续费和差额。',
   },
-  taxesTitle: '单据上的税',
+  taxesTitle: '税费',
   taxesHint: '仅当税直接按这笔收付款计算时使用。',
   remarksTitle: '备注',
   remarksHint: '大写金额随金额自动更新。',
