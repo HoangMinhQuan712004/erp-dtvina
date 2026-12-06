@@ -1020,9 +1020,13 @@ export function PaymentFields({
       forceOpen={failedIn(['remarks'])}
     >
       {cell('customRemarks', { always: true })}
-      <div className='[&>[data-slot=doc-field]]:grid-cols-1!'>
-        {cell('remarks', { always: true })}
-      </div>
+      {/* The remark is the system's own while "Diễn giải tự nhập" is off (read only: it says so in the purpose line under the
+          code, rule 17), so no input is drawn that looks editable and is not (rule 32). */}
+      {values.customRemarks === 'true' ? (
+        <div className='[&>[data-slot=doc-field]]:grid-cols-1!'>
+          {cell('remarks', { always: true })}
+        </div>
+      ) : null}
     </PropertyGroup>
   ) : (
     <PropertyGroup

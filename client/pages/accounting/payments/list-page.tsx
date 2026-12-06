@@ -156,7 +156,8 @@ export function PaymentListPage(): ReactElement {
           'partyName',
           t('accountingPayment.columns.party'),
           ({ row }) => (
-            <span className='line-clamp-2 max-w-72 break-words whitespace-normal'>
+            // The name wraps whole (rule 22: a name in a table's name column is never cut, even with a tooltip).
+            <span className='block max-w-72 min-w-0 break-words whitespace-normal [overflow-wrap:anywhere]'>
               {textOf(row.original.partyName)}
             </span>
           ),

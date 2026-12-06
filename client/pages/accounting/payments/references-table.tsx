@@ -109,7 +109,7 @@ export function ReferencesTable({
         key: 'allocatedAmount',
         header: t('accountingPayment.columns.allocated'),
         role: 'rate',
-        width: editing ? '10rem' : 'minmax(7rem,max-content)',
+        width: editing ? '9rem' : 'minmax(7rem,max-content)',
       },
     ],
     [t, editing],

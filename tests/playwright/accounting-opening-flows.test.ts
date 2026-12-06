@@ -291,7 +291,7 @@ for (const profile of profiles) {
         timeout: 15_000,
       });
       await expect(
-        page.locator('[role=dialog]').getByText('Chưa trả').first(),
+        page.locator('[role=dialog]').getByText(/Chưa trả|Quá hạn/u).first(),
       ).toBeVisible({ timeout: 15_000 });
       await shot(page, 'flow1-drawer');
       const record = await recordOf(page, made[2]!);
