@@ -1,6 +1,8 @@
 /** English copy of the journal entry on the shared document frame (docs/design/accounting-ui.md, "Làm lại 2", job D). */
 
 export const messages = {
+  userRemarkLabel: 'Description',
+  remarkLabel: 'Automatic description',
   entriesTab: 'Entries',
   groupMoney: 'Money',
   groupAccounting: 'Accounting',

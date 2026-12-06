@@ -33,6 +33,7 @@ Owner order, 2026-12-02: when a person picks Vietnamese, every word they read is
 | Journal Entry                           | Phiếu kế toán           |
 | Journal Entry lines (accounts table, first tab) | Định khoản (a debit and a credit line; the tab reads "Định khoản N") |
 | General Ledger of a document (ledger tab) | Bút toán (the same name on every accounting document) |
+| Journal Entry `user_remark` / `remark` | Diễn giải (the wide box the user types, above the tabs) / Diễn giải tự động (the line the server writes until "Diễn giải tự nhập" is on; ERPNext's "User Remark" and "Remark") |
 | Cost Center                             | Trung tâm chi phí       |
 | Mode of Payment                         | Phương thức thanh toán  |
 | advance                                 | trả trước               |

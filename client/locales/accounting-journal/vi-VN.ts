@@ -1,6 +1,8 @@
 /** Lời Việt của phiếu kế toán trên khung chứng từ chung (docs/design/accounting-ui.md, "Làm lại 2", việc D). */
 
 export const messages = {
+  userRemarkLabel: 'Diễn giải',
+  remarkLabel: 'Diễn giải tự động',
   entriesTab: 'Định khoản',
   groupMoney: 'Tiền',
   groupAccounting: 'Kế toán',

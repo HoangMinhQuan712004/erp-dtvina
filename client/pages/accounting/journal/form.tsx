@@ -207,9 +207,17 @@ export function JournalFields({
   );
   const lineField = (name: string): DescribedField | undefined =>
     lineFields.find((field) => field.name === name);
+  // ERPNext's User Remark and Remark are named for what they hold here: the box the user types is "Diễn giải", the one the
+  // server writes until "Diễn giải tự nhập" is on is "Diễn giải tự động" (owner's coordinator, wave 4a).
+  const titleOf = (name: string, title: string): string =>
+    name === 'userRemark'
+      ? t('accountingJournal.userRemarkLabel')
+      : name === 'remark'
+        ? t('accountingJournal.remarkLabel')
+        : t(title);
   const label = (name: string): string => {
     const field = byName.get(name);
-    return field ? t(field.title) : name;
+    return field ? titleOf(name, field.title) : name;
   };
   const lineLabel = (name: string): string => {
     const field = lineField(name);
@@ -469,7 +477,7 @@ export function JournalFields({
     const field = byName.get(name);
     if (!field) return null;
     if (!options.always && !fieldShown(JOURNAL_HEAD, name, values)) return null;
-    const text = t(field.title);
+    const text = titleOf(name, field.title);
     const id = fieldId(idPrefix, name);
     const locked = holds(
       name === 'remark'

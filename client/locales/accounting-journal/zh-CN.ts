@@ -1,6 +1,8 @@
 /** 记账凭证在通用单据框架上的中文文案（docs/design/accounting-ui.md，"Làm lại 2"，任务 D）。 */
 
 export const messages = {
+  userRemarkLabel: '说明',
+  remarkLabel: '自动说明',
   entriesTab: '会计分录',
   groupMoney: '金额',
   groupAccounting: '会计',
