@@ -46,7 +46,7 @@ async function api(
     data: body === undefined ? undefined : JSON.stringify(body),
   });
   const text = await response.text();
-  let json: any = {};
+  let json: any;
   try {
     json = JSON.parse(text);
   } catch {

@@ -293,6 +293,26 @@ describe('the frame of wave 4a', () => {
     expect(rows).toEqual(['debit', 'credit', 'difference']);
   });
 
+  it('has the three groups; the Money group is the one inside the totals slot', async () => {
+    await show(
+      <Harness
+        initial={{
+          ...start([
+            line('1', { account: 'a111', debitInAccountCurrency: '1000' }),
+            line('2', { account: 'a131', creditInAccountCurrency: '1000' }),
+          ]),
+          values: { ...start([]).values, voucherType: 'bankEntry' },
+        }}
+      />,
+    );
+    const titles = [
+      ...document.querySelectorAll('[data-slot="property-group"] > h3'),
+    ].map((node) => node.textContent);
+    // The inline harness draws `after` before `totals`; the page frame orders the slots, so only membership is checked here.
+    expect([...titles].sort()).toEqual(['Accounting', 'Money', 'Other']);
+    expect(document.querySelector('[data-slot="doc-totals"] [data-slot="property-group"] > h3')?.textContent).toBe('Money');
+  });
+
   it('keeps the required row and the purpose box above the tabs, never inside a group', async () => {
     await show(<Harness initial={start([])} />);
     const row = document.querySelector('[data-slot="required-row"]');
