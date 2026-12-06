@@ -1,6 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { ChevronDown, ChevronRight } from 'lucide-react';
-import { useState, type ReactElement, type ReactNode } from 'react';
+import { Children, useState, type ReactElement, type ReactNode } from 'react';
 import { cn } from 'cn';
 
 import {
@@ -49,7 +49,7 @@ export function PropertyGroup({
         'grid grid-cols-[minmax(0,1fr)] gap-1.5',
         !stacked &&
           // Label left, control right; a hint, a sub line or an error takes the row under both (rule 11).
-          '[&_[data-slot=doc-field]]:grid [&_[data-slot=doc-field]]:grid-cols-[minmax(0,8rem)_minmax(0,1fr)] [&_[data-slot=doc-field]]:items-center [&_[data-slot=doc-field]]:gap-x-2 [&_[data-slot=doc-field]]:gap-y-1 [&_[data-slot=doc-field]>*:nth-child(n+3)]:col-span-2 [&_[data-slot=doc-field]>div:first-child_label]:font-normal [&_[data-slot=doc-field]>div:first-child]:truncate [&_[data-slot=doc-field]>div:first-child]:font-normal [&_[data-slot=doc-field]>div:first-child]:text-muted-foreground [&_[data-slot=catalog-picker]]:whitespace-nowrap [&_[data-slot=select-trigger]]:whitespace-nowrap [&_[data-slot=doc-field]_input]:truncate',
+          '[&_[data-slot=doc-field]]:grid [&_[data-slot=doc-field]]:grid-cols-[minmax(0,8rem)_minmax(0,1fr)] [&_[data-slot=doc-field]]:items-center [&_[data-slot=doc-field]]:gap-x-2 [&_[data-slot=doc-field]]:gap-y-1 [&_[data-slot=doc-field]>*:nth-child(n+3)]:col-span-2 [&_[data-slot=doc-field]>div:first-child_label]:font-normal [&_[data-slot=doc-field]>div:first-child]:truncate [&_[data-slot=doc-field]>div:first-child]:font-normal [&_[data-slot=doc-field]>div:first-child]:text-muted-foreground [&_[data-slot=catalog-picker]_span.wrap-anywhere]:truncate [&_[data-slot=doc-field]>div:first-child_label]:block [&_[data-slot=doc-field]>div:first-child_label]:truncate [&_[data-slot=select-trigger]]:whitespace-nowrap [&_[data-slot=doc-field]_input]:truncate',
       )}
     >
       {children}
@@ -111,8 +111,10 @@ export function ReadRow({
   readonly name?: string;
 }): ReactElement {
   // A value too long for the right half (an account name) goes under its label, left-aligned, like the mockup (rule 16).
-  const stacked =
-    long || (typeof children === 'string' && children.length > 22);
+  const parts = Children.toArray(children);
+  const plain =
+    parts.length === 1 && typeof parts[0] === 'string' ? parts[0] : undefined;
+  const stacked = long || (plain !== undefined && plain.length > 22);
   return (
     <div
       data-slot='doc-field'
@@ -131,7 +133,7 @@ export function ReadRow({
           'min-w-0 text-[13px] font-medium text-foreground',
           stacked ? 'break-words whitespace-pre-line' : 'truncate text-right',
         )}
-        title={!stacked && typeof children === 'string' ? children : undefined}
+        title={!stacked ? plain : undefined}
       >
         {children}
       </div>
