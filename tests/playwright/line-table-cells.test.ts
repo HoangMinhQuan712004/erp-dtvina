@@ -131,7 +131,7 @@ test('a dragged column edge is kept, and "reset" puts the default back', async (
       0,
     'No column dragging in cards.',
   );
-  const header = page.locator('[data-doc-col=rate]');
+  const header = page.locator('[data-doc-col=rate]').first();
   const before = (await header.boundingBox())!.width;
   const edge = header.locator('[data-doc-resize]');
   const at = (await edge.boundingBox())!;
@@ -147,16 +147,22 @@ test('a dragged column edge is kept, and "reset" puts the default back', async (
   await page.waitForTimeout(1200);
   await page.reload();
   await page.waitForSelector('[data-slot=doc-lines]');
-  const kept = (await page.locator('[data-doc-col=rate]').boundingBox())!.width;
+  const kept = (await page
+    .locator('[data-doc-col=rate]')
+    .first()
+    .boundingBox())!.width;
   expect(Math.abs(kept - after)).toBeLessThan(3);
-  await page.locator('[data-doc-columns]').click();
+  await page.locator('[data-doc-columns]').first().click();
   await page
     .getByRole('button', { name: /Về mặc định|Reset to default/ })
     .click();
   await page.waitForTimeout(1200);
   await page.reload();
   await page.waitForSelector('[data-slot=doc-lines]');
-  const back = (await page.locator('[data-doc-col=rate]').boundingBox())!.width;
+  const back = (await page
+    .locator('[data-doc-col=rate]')
+    .first()
+    .boundingBox())!.width;
   expect(Math.abs(back - before)).toBeLessThan(3);
 });
 
@@ -210,7 +216,10 @@ test('the column settings of a line table have the "Dính" box, and its button s
       0,
     'A card has no head.',
   );
-  const table = page.locator('[data-slot=doc-lines][data-layout=table]');
+  // The item lines are the first line table of the page (the tax lines come after them).
+  const table = page
+    .locator('[data-slot=doc-lines][data-layout=table]')
+    .first();
   await table.evaluate((node) => {
     node.scrollLeft = node.scrollWidth;
   });
@@ -236,7 +245,7 @@ test('the column settings of a line table have the "Dính" box, and its button s
     return g.left >= b.left - 1 && g.right <= b.right + 1;
   });
   expect(atStart).toBe(true);
-  await page.locator('[data-doc-columns]').click();
+  await page.locator('[data-doc-columns]').first().click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByText(/^(Dính|Pin)$/).first()).toBeVisible();
   // No width error on opening.

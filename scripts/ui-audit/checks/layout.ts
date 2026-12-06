@@ -252,6 +252,8 @@ export function cellPadding(h: H, _ctx: CheckContext): Finding[] {
       const parent = n.parentElement;
       if (!parent || !h.visible(parent)) continue;
       if (parent.closest(CELL) !== cell) continue;
+      // `CutText` ends in its own ellipsis inside its box; its overflowing text is not the cell's text edge.
+      if (parent.closest('[data-slot=cut-text]')) continue;
       const range = document.createRange();
       range.selectNodeContents(n);
       const r = range.getBoundingClientRect();
