@@ -225,9 +225,10 @@ test('5 a balanced draft is confirmed; an empty after-approval field is a dashed
     .locator('[data-slot=record-header]')
     .getByRole('button', { name: /Xác nhận/u })
     .click();
-  const sure = page.getByRole('alertdialog');
-  if (await sure.isVisible().catch(() => false))
-    await sure.getByRole('button', { name: /Xác nhận|Ghi sổ|Đồng ý/u }).click();
+  // "Duyệt vĩnh viễn <số>?" (frappe's confirm before a submit): a dialog with the button "Duyệt".
+  const sure = page.getByRole('dialog').filter({ hasText: /Duyệt vĩnh viễn/u });
+  await sure.waitFor({ timeout: 15_000 });
+  await sure.getByRole('button', { name: /^Duyệt$/u }).click();
   await expect(page.locator('[data-slot=record-header]')).toContainText(
     /Đã duyệt|Đã ghi sổ/u,
     { timeout: 30_000 },
@@ -235,13 +236,12 @@ test('5 a balanced draft is confirmed; an empty after-approval field is a dashed
   await expect(
     page.locator('[data-slot=doc-totals] [data-total=difference]'),
   ).toContainText('Cân');
-  const empty = page.locator('[data-slot=allow-empty]').first();
+  // "Trả cho / Nhận từ" (`pay_to_recd_from`, allow_on_submit) is empty: a dashed box with a hint (rule 15).
+  const row = page.locator('[data-doc-field=payToRecdFrom]');
+  const empty = row.locator('[data-slot=allow-empty]');
   await expect(empty).toBeVisible();
   await empty.click();
-  await page
-    .locator('[data-slot=record-property-column] input')
-    .first()
-    .fill(`[e2e] ${stamp}`);
+  await row.locator('input, textarea').first().fill(`[e2e] ${stamp}`);
   await expect(bar(page)).toContainText(/Cập nhật/u);
   console.log('STEP confirmed; Money says Cân; pressed a dashed box: an input; the bar offers Cập nhật');
 });
@@ -253,9 +253,10 @@ test('6 cancel asks first and ends cancelled', async ({ page }) => {
     .locator('[data-slot=record-header]')
     .getByRole('button', { name: /Xác nhận/u })
     .click();
-  const sure = page.getByRole('alertdialog');
-  if (await sure.isVisible().catch(() => false))
-    await sure.getByRole('button', { name: /Xác nhận|Ghi sổ|Đồng ý/u }).click();
+  // "Duyệt vĩnh viễn <số>?" (frappe's confirm before a submit): a dialog with the button "Duyệt".
+  const sure = page.getByRole('dialog').filter({ hasText: /Duyệt vĩnh viễn/u });
+  await sure.waitFor({ timeout: 15_000 });
+  await sure.getByRole('button', { name: /^Duyệt$/u }).click();
   await expect(page.locator('[data-slot=record-header]')).toContainText(
     /Đã duyệt|Đã ghi sổ/u,
     { timeout: 30_000 },
@@ -267,7 +268,9 @@ test('6 cancel asks first and ends cancelled', async ({ page }) => {
   await page.getByRole('menuitem', { name: /Huỷ/u }).click();
   await page
     .getByRole('alertdialog')
-    .getByRole('button', { name: /Huỷ phiếu|Xác nhận|Đồng ý/u })
+    // "Huỷ <số>?" (frappe's "Permanently Cancel"): the question, then the red button "Huỷ".
+    .getByRole('button', { name: /^Huỷ$/u })
+    .last()
     .click();
   await expect(page.locator('[data-slot=record-header]')).toContainText(
     /Đã huỷ/u,
@@ -298,10 +301,16 @@ test('8 comments and files are tabs', async ({ page }) => {
   await signIn(page);
   await open(page, unbalancedId);
   await page.getByRole('tab', { name: /^Bình luận/u }).click();
-  const box = page.getByRole('textbox').last();
-  await box.fill(`[e2e] ghi chú ${stamp}`);
-  await page.keyboard.press('Control+Enter');
-  await expect(page.getByText(`[e2e] ghi chú ${stamp}`)).toBeVisible();
+  const box = page.getByRole('combobox', { name: 'Viết bình luận' });
+  await box.click();
+  await box.pressSequentially(`[e2e] ghi chú ${stamp}`);
+  await box.press('Control+Enter');
+  await expect(page.getByText(`[e2e] ghi chú ${stamp}`)).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(
+    page.getByRole('tab', { name: /^Bình luận 1 mục/u }),
+  ).toBeVisible();
   await page.getByRole('tab', { name: /^Tệp đính kèm/u }).click();
   await expect(
     page.getByRole('button', { name: /Thêm tệp/u }).first(),

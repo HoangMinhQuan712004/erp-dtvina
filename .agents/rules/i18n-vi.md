@@ -31,6 +31,8 @@ Owner order, 2026-12-02: when a person picks Vietnamese, every word they read is
 | Draft                                   | Nháp                    |
 | Dunning                                 | Phiếu nhắc nợ           |
 | Journal Entry                           | Phiếu kế toán           |
+| Journal Entry lines (accounts table, first tab) | Định khoản (a debit and a credit line; the tab reads "Định khoản N") |
+| General Ledger of a document (ledger tab) | Bút toán (the same name on every accounting document) |
 | Cost Center                             | Trung tâm chi phí       |
 | Mode of Payment                         | Phương thức thanh toán  |
 | advance                                 | trả trước               |
