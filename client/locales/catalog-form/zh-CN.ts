@@ -14,6 +14,7 @@ export const messages = {
   inheritedShort: '公司默认',
   inheritedNote: '留空则使用公司默认值。',
   requiredNote: '* 为必填',
+  lockedHint: '已锁定：此处不可修改',
   short: {
     creditLimit: '额度',
     income: '收入',

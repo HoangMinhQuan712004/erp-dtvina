@@ -15,6 +15,7 @@ export const messages = {
   inheritedShort: 'Mặc định công ty',
   inheritedNote: 'Ô để trống thì dùng mặc định của công ty.',
   requiredNote: '* là bắt buộc',
+  lockedHint: 'Đã khoá, không sửa được ở đây',
   short: {
     creditLimit: 'Hạn mức',
     income: 'Doanh thu',

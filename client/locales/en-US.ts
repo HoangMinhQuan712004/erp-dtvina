@@ -982,6 +982,7 @@ const enUS = {
     },
     priceList: {
       title: 'Price lists',
+      pricesTab: 'Prices',
       description: 'The selling price of each item, in VND.',
       new: 'Add price list',
       newTitle: 'New price list',

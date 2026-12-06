@@ -1,5 +1,6 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
+import { Lock } from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
 
 import { DatePicker } from '#components/date-picker';
@@ -699,13 +700,24 @@ export function CatalogFields({
           <label
             htmlFor={id}
             data-slot='switch-cell'
+            title={lockedByRule ? t('catalogForm.lockedHint') : undefined}
             className={cn(
               'flex min-h-8 cursor-pointer items-center justify-between gap-3 rounded-lg border border-input px-2.5 text-[13px] leading-5 pointer-coarse:min-h-11',
-              lockedByRule && 'cursor-default opacity-60',
+              // A locked switch is not greyed like a broken one: it shows a padlock and says why (rules 14 and 32).
+              lockedByRule && 'cursor-default bg-muted/40 text-muted-foreground',
               Boolean(error) && 'border-destructive',
             )}
           >
-            <span className='min-w-0 break-words'>{label}</span>
+            <span className='flex min-w-0 items-center gap-1.5 break-words'>
+              {label}
+              {lockedByRule ? (
+                <Lock
+                  className='size-3.5 shrink-0'
+                  aria-label={t('catalogForm.lockedHint')}
+                  role='img'
+                />
+              ) : null}
+            </span>
             <Switch
               id={id}
               aria-label={label}

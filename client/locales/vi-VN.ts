@@ -983,6 +983,7 @@ const viVN: AppResource = {
     },
     priceList: {
       title: 'Bảng giá',
+      pricesTab: 'Giá',
       description: 'Giá bán của từng mặt hàng, tính bằng VND.',
       new: 'Thêm bảng giá',
       newTitle: 'Bảng giá mới',

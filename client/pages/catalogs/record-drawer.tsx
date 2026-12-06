@@ -512,7 +512,17 @@ function CatalogRecord({
         tabs={[
           {
             value: 'info',
-            label: t('catalogs.common.infoTab'),
+            label: config.mainLines
+              ? t(config.mainLines.tab)
+              : t('catalogs.common.infoTab'),
+            count: config.mainLines
+              ? (edits?.draft.lines[config.mainLines.line]?.length ??
+                (description
+                  ? draftOf(description, bundle?.record ?? {}).lines[
+                      config.mainLines.line
+                    ]?.length
+                  : undefined))
+              : undefined,
             fields: [
               ...(description
                 ? formFields(description).map((field) => field.name)

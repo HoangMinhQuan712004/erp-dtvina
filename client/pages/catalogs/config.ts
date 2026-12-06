@@ -268,6 +268,11 @@ export interface CatalogConfig {
   readonly keepOnCreateMore?: readonly string[];
   /** Simple catalogs have a narrow drawer and neither comments nor attachments. */
   readonly drawer: 'simple' | 'record';
+  /**
+   * A catalog whose main content is one line table (a price list's prices): its first tab is named after the table and says
+   * its count (record-layout.md rule 5, wave 6a), instead of "Thông tin". `tab` is a translation key.
+   */
+  readonly mainLines?: { readonly line: string; readonly tab: string };
 }
 
 const simple = (
@@ -418,6 +423,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     form: [{ rows: ['code', 'name'] }],
     createAs: 'drawer',
     drawer: 'record',
+    mainLines: { line: 'items', tab: 'catalogs.priceList.pricesTab' },
   },
   customer: {
     key: 'customer',

@@ -14,6 +14,7 @@ export const messages = {
   inheritedShort: 'Company default',
   inheritedNote: 'An empty box uses the company default.',
   requiredNote: '* is required',
+  lockedHint: 'Locked: cannot be changed here',
   short: {
     creditLimit: 'Limit',
     income: 'Income',

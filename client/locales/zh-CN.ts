@@ -960,6 +960,7 @@ const zhCN: AppResource = {
     },
     priceList: {
       title: '价格表',
+      pricesTab: '价格',
       description: '各物料的销售价格（越南盾）。',
       new: '添加价格表',
       newTitle: '新价格表',
