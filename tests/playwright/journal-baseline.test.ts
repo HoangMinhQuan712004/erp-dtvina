@@ -46,6 +46,9 @@ for (const [width, tag] of [
         isMobile: width <= 390,
         hasTouch: width <= 390,
       });
+      // The screens count days ("quá 1 ngày") and show an overdue chip from the clock: freeze it on the day the baselines were
+      // taken (2026-12-06) so the image does not drift with the calendar.
+      await context.clock.setFixedTime(new Date('2026-12-06T03:00:00Z'));
       const page = await context.newPage();
       await signIn(page);
       await page.goto(`${applicationUrl}${path}`);

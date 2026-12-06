@@ -28,6 +28,7 @@ const origin = () => new URL(applicationUrl!).origin;
 const stamp = String(Date.now()).slice(-6);
 let balancedId = '';
 let unbalancedId = '';
+let errorId = '';
 let cancelId = '';
 
 async function api(
@@ -316,4 +317,100 @@ test('8 comments and files are tabs', async ({ page }) => {
     page.getByRole('button', { name: /Thêm tệp/u }).first(),
   ).toBeVisible();
   console.log('STEP comment sent and shown in its tab; files tab shows "Thêm tệp"');
+});
+
+test('9 Esc discards what was typed and the purpose comes back', async ({
+  page,
+}) => {
+  await signIn(page);
+  await open(page, unbalancedId);
+  const box = page
+    .locator('[data-slot=required-row] [data-doc-field=userRemark]')
+    .locator('textarea, input')
+    .first();
+  const before = await box.inputValue();
+  await box.fill(`[e2e] sẽ bỏ ${stamp}`);
+  await expect(bar(page)).toContainText(/Đã sửa/u);
+  // The bar names the key: "Bỏ thay đổi  Esc". Pressed outside a box, so the key is the screen's, not the box's.
+  await page.locator('[data-slot=record-header]').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('Escape');
+  await expect(bar(page)).not.toContainText(/Đã sửa/u, { timeout: 10_000 });
+  await expect(box).toHaveValue(before);
+  console.log('STEP typed in the purpose box; pressed Esc: the bar stopped saying Đã sửa and the old purpose came back');
+});
+
+test('10 Print is in the ... menu of an approved entry and opens the print screen', async ({
+  page,
+}) => {
+  await signIn(page);
+  await open(page, balancedId);
+  await page
+    .locator('[data-slot=record-header]')
+    .getByRole('button', { name: /Thêm thao tác|Thao tác|More/u })
+    .click();
+  await page.getByRole('menuitem', { name: /^In$/u }).click();
+  await expect(page.getByRole('dialog')).toBeVisible({ timeout: 20_000 });
+  console.log('STEP opened the ... menu of the approved entry, pressed In: the print dialog opened');
+  await page.keyboard.press('Escape');
+});
+
+test('11 a server error on a line opens that line', async ({ page }) => {
+  await signIn(page);
+  const list = await api(page, 'GET', '/documents/account/records?limit=100');
+  const items = (list.data?.items ?? []) as Record<string, unknown>[];
+  const receivable = items.find((item) => item.accountType === 'receivable');
+  const equity = items.find(
+    (item) =>
+      !item.isGroup && item.active && item.accountType === 'equity',
+  );
+  test.skip(!receivable || !equity, 'staging has no receivable account');
+  // A receivable account without a party: the server refuses the confirm and names row 1.
+  const made = await api(page, 'POST', '/documents/journalEntry/records', {
+    values: {
+      voucherType: 'journalEntry',
+      postingDate: new Date().toISOString().slice(0, 10),
+      userRemark: `[e2e] lỗi dòng ${stamp}`,
+    },
+    lines: {
+      accounts: [
+        { values: { account: receivable!.id, debitInAccountCurrency: 500000 } },
+        { values: { account: equity!.id, creditInAccountCurrency: 500000 } },
+      ],
+    },
+  });
+  expect(made.status).toBe(201);
+  errorId = made.data.id as string;
+  await open(page, errorId);
+  await page
+    .locator('[data-slot=record-header]')
+    .getByRole('button', { name: /Xác nhận/u })
+    .click();
+  const sure = page.getByRole('dialog').filter({ hasText: /Duyệt vĩnh viễn/u });
+  await sure.waitFor({ timeout: 15_000 });
+  await sure.getByRole('button', { name: /^Duyệt$/u }).click();
+  await page.waitForTimeout(2500);
+  await expect(page.locator('[data-slot=record-header]')).toContainText(/Nháp/u);
+  // The refused line is open: its detail (side panel on a wide screen) shows the party box.
+  await expect(
+    page.locator('[data-slot=line-detail], [data-slot=doc-line-detail], [aria-expanded=true]').first(),
+  ).toBeVisible();
+  await page.screenshot({ path: 'storage/ui-workflow/wave4a/flow-error-line-1440.png' });
+  console.log('STEP confirmed an entry whose receivable line has no party: it stayed a draft and the refused line is open');
+});
+
+test('12 the reference picker shows after the type of reference is chosen on a line', async ({
+  page,
+}) => {
+  await signIn(page);
+  await open(page, errorId || unbalancedId);
+  const rows = page.locator('[data-slot=doc-lines] tbody tr');
+  await rows.first().getByRole('button').first().click();
+  await page.screenshot({ path: 'storage/ui-workflow/wave4a/flow-ref-open-1440.png' });
+  const type = page.getByRole('combobox', { name: /Loại tham chiếu/u }).first();
+  await type.click();
+  await page.getByRole('option').first().click();
+  await expect(
+    page.getByRole('combobox', { name: /Chứng từ tham chiếu|Số chứng từ tham chiếu|Tham chiếu/u }).first(),
+  ).toBeVisible({ timeout: 15_000 });
+  console.log('STEP opened the first line, chose a type of reference: the picker for the voucher appeared');
 });
