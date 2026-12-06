@@ -791,7 +791,17 @@ export function DocumentListPage({
           field.type === 'integer' || field.type === 'decimal'
             ? 'end'
             : undefined,
-        ...fit(field),
+        ...(() => {
+          const base = fit(field);
+          // A heading is one line (rule 30: every head cell starts on one line): the column is at least as wide as its
+          // heading, about 7px a character at 12px plus the padding and the sort mark.
+          const heading = Math.ceil(t(field.title).length * 7 + 44);
+          return {
+            ...base,
+            minWidth: Math.max(base.minWidth, heading),
+            fitWidth: Math.max(base.fitWidth, heading),
+          };
+        })(),
         // The columns after the fourth leave, last first, while the place is too narrow, so a list of a dozen fields
         // (the journal entries) does not scroll sideways with its last column cut at the edge. The number, status
         // and the next two stay (owner's review 2026-11-28).
