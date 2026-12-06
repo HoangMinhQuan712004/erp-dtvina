@@ -45,6 +45,7 @@ const EXPECT = [
   ],
   ['narrowHead', 'thành lưới nhãn trên giá trị', 'dòng dữ kiện thành lưới'],
   ['fontSizes', 'Cỡ chữ 10px', 'chữ 10px ngoài số đếm chuông'],
+  ['inputSurface', 'mờ như placeholder', 'ô có giá trị chữ mờ như placeholder'],
   ['clip', 'bị cắt ngang', 'tên bị cắt bởi ellipsis'],
   ['clip', 'tự cắt', 'chữ có "…" do mã cắt'],
   ['cellOverflow', 'lấn ra ngoài ô', 'nút lấn sang cột bên'],

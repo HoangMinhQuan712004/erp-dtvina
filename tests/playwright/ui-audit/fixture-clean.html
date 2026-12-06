@@ -70,6 +70,9 @@
         color: var(--primary-foreground);
         border: 0;
       }
+      input::placeholder {
+        color: inherit;
+      }
       table {
         border-collapse: collapse;
       }
@@ -303,6 +306,10 @@
                 >3</span
               >Chuông
             </button>
+            <div data-slot="record-people">
+              <span data-slot="record-assignments">Được giao: chưa giao</span>
+              <input value="Nguyễn Văn A" style="height: 44px" />
+            </div>
             <p>Tổng 1.234.567 đ</p>
           </div>
           <div data-slot="record-side">

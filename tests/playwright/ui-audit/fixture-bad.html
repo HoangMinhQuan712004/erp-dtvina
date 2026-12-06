@@ -68,6 +68,9 @@
         font: inherit;
         height: 32px;
       }
+      .ph::placeholder {
+        color: #9aa4b2;
+      }
       table {
         border-collapse: collapse;
       }
@@ -344,6 +347,12 @@
 
             <p id="twice-a">Tổng 1.234.567 đ</p>
             <p id="twice-b">Còn nợ 1.234.567 đ</p>
+            <input
+              class="ph"
+              value="a"
+              placeholder="Nhập"
+              style="color: #9aa4b2; height: 44px"
+            />
             <p id="size" style="font-size: 17px">Chữ cỡ 17</p>
             <p id="ten" style="font-size: 10px">Chữ cỡ mười ngoài chuông</p>
             <button data-slot="popover-trigger" style="position: relative">

@@ -312,7 +312,8 @@ export function inputSurface(h: H, _ctx: CheckContext): Finding[] {
   }
   for (const el of editable) {
     const i = el as HTMLInputElement;
-    if (!i.value) continue;
+    // A box without a placeholder has none to look like: its ::placeholder colour is only the inherited text colour.
+    if (!i.value || !i.placeholder) continue;
     const color = h.rgba(h.style(el).color);
     const ph = h.rgba(getComputedStyle(el, '::placeholder').color);
     if (!color) continue;

@@ -132,7 +132,8 @@ export function filesAndComments(h: H, ctx: CheckContext): Finding[] {
     }
   }
   for (const el of h.all2('[data-slot=record-assignments]')) {
-    if (main?.contains(el)) {
+    // The "Người" group (`record-people`) holds "Được giao" as one of its rows, in the main column of the new frame too.
+    if (main?.contains(el) && !el.closest('[data-slot=record-people]')) {
       out.push(
         h.make(
           '25',

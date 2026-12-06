@@ -149,6 +149,14 @@ async function settle(page) {
 }
 
 async function annotate(page, findings, file) {
+  // Showing a finding scrolls it into view: put every scroller back where it was afterwards, so the next measure sees the screen as opened.
+  await page.evaluate(() => {
+    window.__auditScroll = Array.from(document.querySelectorAll('*'))
+      .filter(
+        (e) => e.scrollWidth > e.clientWidth || e.scrollHeight > e.clientHeight,
+      )
+      .map((e) => [e, e.scrollLeft, e.scrollTop]);
+  });
   await page.evaluate(
     ({ list }) => {
       document
@@ -195,11 +203,15 @@ async function annotate(page, findings, file) {
     { list: findings.slice(0, 4) },
   );
   await page.screenshot({ path: file });
-  await page.evaluate(() =>
+  await page.evaluate(() => {
     document
       .querySelectorAll('[data-ui-audit-overlay]')
-      .forEach((n) => n.remove()),
-  );
+      .forEach((n) => n.remove());
+    for (const [e, left, top] of window.__auditScroll ?? []) {
+      e.scrollLeft = left;
+      e.scrollTop = top;
+    }
+  });
 }
 
 const slug = (s) =>
