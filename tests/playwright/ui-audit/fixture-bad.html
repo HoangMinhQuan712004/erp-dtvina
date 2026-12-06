@@ -88,16 +88,47 @@
             style="font-size: 20px; font-weight: 700"
             >HDM-2026-00003</span
           >
-          <span data-slot="badge">Trả một phần</span>
+          <span data-slot="badge" style="position: relative; top: 9px"
+            >Trả một phần</span
+          >
           <span data-slot="badge">Quá hạn</span>
           <span data-slot="record-unsaved" data-slot-extra>Chưa lưu</span>
           <button data-slot="record-save">Lưu</button>
+          <button aria-label="Bản ghi trước" style="margin-left: 1500px">
+            ‹
+          </button>
           <button id="gear-text">⚙ Cột</button>
           <button id="svg-icon">
             <svg width="16" height="16" viewBox="0 0 16 16">
               <circle cx="8" cy="8" r="6" /></svg
             >Tuỳ chọn
           </button>
+        </div>
+        <div
+          data-slot="record-facts"
+          style="display: grid; grid-template-columns: 1fr 1fr; padding: 0 16px"
+        >
+          <div>
+            <span>Khách hàng</span>
+            <div>Công ty A</div>
+          </div>
+          <div>
+            <span>Hạn thanh toán</span>
+            <div>12/12/2026</div>
+          </div>
+        </div>
+        <div
+          style="width: 200px; overflow-x: auto; margin-left: 16px"
+          id="strip-bad"
+        >
+          <div role="tablist" style="display: flex; width: 520px; padding: 0">
+            <button role="tab" style="width: 120px">Chi tiết</button>
+            <button role="tab" style="width: 120px">Bút toán</button>
+            <button role="tab" style="width: 120px">Tệp</button>
+            <button role="tab" aria-selected="true" style="width: 140px">
+              Nhật ký
+            </button>
+          </div>
         </div>
         <div data-slot="tabs-list" role="tablist">
           <button role="tab" aria-selected="true" id="t1" style="height: 32px">

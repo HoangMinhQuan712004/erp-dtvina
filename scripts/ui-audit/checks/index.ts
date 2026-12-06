@@ -16,6 +16,7 @@ import {
   printedTwice,
   requiredInFold,
 } from './structure.ts';
+import { narrowHead, tabStrip } from './strip.ts';
 import {
   emptyColumn,
   emptyTable,
@@ -68,5 +69,7 @@ export const CHECKS: Check[] = [
   { id: 'rowAlign', rules: ['30'], run: rowAlign },
   { id: 'emptyTable', rules: ['31'], run: emptyTable },
   { id: 'inputSurface', rules: ['32'], run: inputSurface },
+  { id: 'tabStrip', rules: ['35'], run: tabStrip },
+  { id: 'narrowHead', rules: ['36'], run: narrowHead },
   { id: 'names', rules: ['33'], run: names },
 ];

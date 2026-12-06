@@ -73,6 +73,21 @@
       table {
         border-collapse: collapse;
       }
+      .strip-holder {
+        position: relative;
+        width: 200px;
+        margin-left: 16px;
+      }
+      .strip-holder::after {
+        content: '';
+        position: absolute;
+        right: 0;
+        top: 0;
+        bottom: 0;
+        width: 48px;
+        background-image: linear-gradient(to right, transparent, #ffffff);
+        pointer-events: none;
+      }
       td,
       th {
         border: 1px solid var(--border);
@@ -103,6 +118,26 @@
           >
           <span data-slot="badge" data-dot>Quá hạn</span>
           <button data-slot="record-save">Ghi nhận thanh toán</button>
+        </div>
+        <div
+          data-slot="record-facts"
+          style="display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 0 16px"
+        >
+          <span>Khách hàng: Công ty A</span>
+          <span>Hạn thanh toán: 12/12/2026</span>
+        </div>
+        <div class="strip-holder">
+          <div style="overflow-x: auto; border-bottom: 1px solid var(--border)">
+            <div role="tablist" style="display: flex; width: 620px; padding: 0">
+              <button role="tab" aria-selected="true" style="width: 120px">
+                Chi tiết
+              </button>
+              <button role="tab" style="width: 120px">Bút toán 3</button>
+              <button role="tab" style="width: 140px">Tệp đính kèm 1</button>
+              <button role="tab" style="width: 120px">Bình luận 0</button>
+              <button role="tab" style="width: 120px">Nhật ký 2</button>
+            </div>
+          </div>
         </div>
         <div data-slot="tabs-list" role="tablist">
           <button role="tab" aria-selected="true" id="t1">Chi tiết</button>
