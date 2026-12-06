@@ -234,6 +234,10 @@ export function UnitDetail({
     <DetailPane label={unit.title}>
       <DetailHeader
         kind={t('recordKind.unit')}
+        facts={[
+          { label: t('org.tabs.members'), value: unit.memberCount },
+          { label: t('org.tabs.children'), value: children.length },
+        ]}
         tile={
           <IconTile
             icon={unit.active ? Building2Icon : ArchiveIcon}

@@ -26,8 +26,9 @@ function Fact({
   readonly children: ReactNode;
 }): ReactElement {
   return (
-    <div className='flex min-w-0 flex-col gap-1'>
-      <dt className='text-xs text-muted-foreground'>{label}</dt>
+    // Label left, value right on one grid (record-layout.md rules 11 and 28), never label over value.
+    <div className='grid min-w-0 grid-cols-[minmax(0,8rem)_minmax(0,1fr)] items-baseline gap-x-3'>
+      <dt className='text-sm text-muted-foreground'>{label}</dt>
       <dd className='min-w-0 text-sm'>{children}</dd>
     </div>
   );
@@ -104,7 +105,7 @@ export default function SeriesDrawer(): ReactElement {
               {t('numbering.admin.usedHint')}
             </p>
           ) : null}
-          <dl className='grid gap-4 @md/drawer:grid-cols-2'>
+          <dl className='flex flex-col gap-3'>
             <Fact label={t('numbering.admin.columns.appliesWhen')}>
               <ConditionSummary
                 conditions={series.conditions}

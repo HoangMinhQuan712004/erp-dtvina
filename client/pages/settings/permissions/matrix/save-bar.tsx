@@ -1,10 +1,11 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { Redo2, Undo2 } from 'lucide-react';
-import type { ReactElement, ReactNode } from 'react';
+import { useEffect, type ReactElement, type ReactNode } from 'react';
 
 import { SaveBar } from '#components/list-detail';
 import { PendingButton } from '#components/pending-button';
 import { Button } from '#components/ui/button';
+import { Kbd } from '#components/ui/kbd';
 
 /**
  * The SaveBar of a matrix editing session, on the shared bar (mục 4, owner's review rule 10): what is being edited and
@@ -45,6 +46,32 @@ export function MatrixSaveBar({
 }): ReactElement {
   const { t } = useTranslation();
   const dirty = count !== undefined;
+  const mac =
+    typeof navigator !== 'undefined' &&
+    /Mac|iP(hone|ad)/u.test(navigator.platform);
+  // Ctrl+S (⌘S) saves and Esc discards (or exits), as the hints on the two buttons say (owner-ref-entry, wave 6b). Esc is left
+  // to a dialog, menu or list that is open, which closes first.
+  const canSave = dirty && !saving && !blocked;
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        !event.altKey &&
+        event.key.toLowerCase() === 's'
+      ) {
+        event.preventDefault();
+        if (canSave) onSave();
+        return;
+      }
+      if (event.key !== 'Escape' || saving) return;
+      if (document.querySelector('[role=dialog],[role=menu],[role=listbox]'))
+        return;
+      onDiscard();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [canSave, onSave, onDiscard, saving]);
   const tool = 'pointer-coarse:size-10';
   return (
     <SaveBar
@@ -109,6 +136,7 @@ export function MatrixSaveBar({
                 ? 'permissionMatrix.edit.discard'
                 : 'permissionMatrix.edit.exit',
             )}
+            <Kbd className='pointer-coarse:hidden'>Esc</Kbd>
           </Button>
           {/* The pending label is the button's own word, so Lưu keeps its normal width; "Đang lưu…" is the status. */}
           <PendingButton
@@ -119,6 +147,9 @@ export function MatrixSaveBar({
             onClick={onSave}
           >
             {t('permissionMatrix.edit.save')}
+            <Kbd className='ml-1 bg-primary-foreground/20 text-primary-foreground pointer-coarse:hidden'>
+              {mac ? '⌘S' : 'Ctrl S'}
+            </Kbd>
           </PendingButton>
         </>
       }

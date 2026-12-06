@@ -6,12 +6,14 @@ import { useOutletContext, useParams } from 'react-router';
 
 import { DRAWER_WIDTH } from '#components/drawer-widths';
 import { FeedbackForm } from '#components/feedback-form';
+import { SaveBar } from '#components/list-detail';
 import { PendingButton } from '#components/pending-button';
 import { RouteDrawer } from '#components/route-drawer';
 import { StatusBadge } from '#components/status-badge';
 import { ToneChip } from '#components/tone-chip';
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
+import { Kbd } from '#components/ui/kbd';
 import {
   Collapsible,
   CollapsibleContent,
@@ -686,6 +688,23 @@ function ContentEditor({
         event.preventDefault();
         await submit();
       }}
+      onKeyDown={(event) => {
+        if (
+          (event.ctrlKey || event.metaKey) &&
+          !event.altKey &&
+          event.key.toLowerCase() === 's'
+        ) {
+          event.preventDefault();
+          event.currentTarget.requestSubmit();
+        } else if (event.key === 'Escape' && !event.defaultPrevented) {
+          // Esc here asks before dropping typed words, as Bỏ thay đổi does, and does not close the drawer.
+          event.preventDefault();
+          event.stopPropagation();
+          if (submission.submitting) return;
+          if (dirty) setAsking(true);
+          else onCancel();
+        }
+      }}
     >
       {fieldBlock('title')}
       {fieldBlock('body')}
@@ -724,22 +743,36 @@ function ContentEditor({
           </AlertDescription>
         </Alert>
       ) : null}
-      <div className='flex flex-wrap gap-2'>
-        <PendingButton
-          type='submit'
-          form='notification-content-form'
-          busy={submission.submitting}
-        >
-          {t('notificationSettings.content.save')}
-        </PendingButton>
-        <Button
-          type='button'
-          variant='outline'
-          disabled={submission.submitting}
-          onClick={() => (dirty ? setAsking(true) : onCancel())}
-        >
-          {t('notificationSettings.content.cancel')}
-        </Button>
+      {/* The sticky foot of an edit screen (owner-ref-entry, wave 6b): Bỏ thay đổi Esc, Lưu Ctrl S. */}
+      <div className='sticky bottom-0 z-10 -mx-1 bg-background pt-2'>
+        <SaveBar
+          title={t('notificationSettings.content.edit')}
+          end={
+            <>
+              <Button
+                type='button'
+                variant='secondary'
+                className='pointer-coarse:h-10'
+                disabled={submission.submitting}
+                onClick={() => (dirty ? setAsking(true) : onCancel())}
+              >
+                {t('notificationSettings.content.discard')}
+                <Kbd className='pointer-coarse:hidden'>Esc</Kbd>
+              </Button>
+              <PendingButton
+                type='submit'
+                form='notification-content-form'
+                busy={submission.submitting}
+                className='pointer-coarse:h-10'
+              >
+                {t('notificationSettings.content.save')}
+                <Kbd className='ml-1 bg-primary-foreground/20 text-primary-foreground pointer-coarse:hidden'>
+                  Ctrl S
+                </Kbd>
+              </PendingButton>
+            </>
+          }
+        />
       </div>
       <ConfirmAction
         open={asking}

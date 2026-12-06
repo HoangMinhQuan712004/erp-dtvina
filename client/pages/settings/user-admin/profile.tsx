@@ -404,6 +404,21 @@ function Profile({
           <>
             <DetailHeader
               kind={t('recordKind.user')}
+              facts={
+                user
+                  ? [
+                      { label: t('settings.email'), value: user.email },
+                      ...(user.username
+                        ? [
+                            {
+                              label: t('settings.username'),
+                              value: user.username,
+                            },
+                          ]
+                        : []),
+                    ]
+                  : undefined
+              }
               tile={
                 <PersonAvatar
                   id={userId}

@@ -18,6 +18,7 @@ import { useListDetail } from './layout.js';
  */
 export function DetailHeader({
   kind,
+  facts,
   tile,
   title,
   badge,
@@ -31,6 +32,11 @@ export function DetailHeader({
 }: {
   /** The record's kind, a small muted label above the name (record-layout.md rule 1): "Người dùng", "Vai trò". */
   readonly kind?: string;
+  /** The facts line (record-layout.md rule 3): muted label, dark value, wrapping whole pairs and never a grid. */
+  readonly facts?: readonly {
+    readonly label: string;
+    readonly value: ReactNode;
+  }[];
   readonly tile: ReactNode;
   readonly title: string;
   readonly badge?: ReactNode;
@@ -112,6 +118,19 @@ export function DetailHeader({
             >
               {description}
             </div>
+          ) : null}
+          {facts && facts.length > 0 ? (
+            <dl
+              data-slot='detail-facts'
+              className='flex min-w-0 flex-wrap gap-x-4 gap-y-0.5 text-13'
+            >
+              {facts.map((fact) => (
+                <div key={fact.label} className='flex min-w-0 gap-1.5'>
+                  <dt className='text-muted-foreground'>{fact.label}</dt>
+                  <dd className='min-w-0 wrap-anywhere'>{fact.value}</dd>
+                </div>
+              ))}
+            </dl>
           ) : null}
         </div>
         {end ? (

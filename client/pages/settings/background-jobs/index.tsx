@@ -815,6 +815,8 @@ function SchedulesSection({
       id: 'lastRun',
       header: t('backgroundJobs.schedules.lastRun'),
       accessorFn: (row) => row.lastRun?.finishedAt ?? '',
+      // The state chip and the time share a line: the column keeps the width they need instead of being squeezed.
+      meta: { minWidth: 190 },
       cell: ({ row }) => <LastRun schedule={row.original} />,
     },
     {

@@ -107,7 +107,7 @@ function FailedList({
           total: format.format(page.meta.total),
         })}
       </p>
-      <ul className='flex flex-col gap-3'>
+      <ul className='flex flex-col'>
         {page.data.map((job) => (
           <li key={job.id}>
             <FailedJobCard
@@ -186,7 +186,7 @@ function FailedJobCard({
     }
   };
   return (
-    <article className='flex flex-col gap-3 rounded-lg border bg-card p-3 text-sm'>
+    <article className='flex flex-col gap-3 border-b py-3 text-sm'>
       <div className='flex flex-wrap items-start justify-between gap-2'>
         <div className='flex min-w-0 flex-col gap-1'>
           <span className='flex flex-wrap items-center gap-2'>

@@ -251,6 +251,56 @@ export async function buildScreens(
       dark: false,
     });
 
+  // More settings records (wave 6b), each the first of its list, read only: a role, a unit, a notification type.
+  const roles = await api.json('/erp/permissions/roles').catch(() => undefined);
+  const roleKey = roles?.data?.find?.((r: Json) => !r.unrestricted)?.key;
+  const units = await api.json('/org/units').catch(() => undefined);
+  const unitId = units?.data?.[0]?.id;
+  const scenarios = await api
+    .json('/notificationSettings/scenarios')
+    .catch(() => undefined);
+  const scenarioId = scenarios?.data?.[0]?.id;
+  for (const [id, title, recordPath] of [
+    [
+      'record:settings-role',
+      'Vai trò (quyền)',
+      roleKey && `/settings/permissions?role=${encodeURIComponent(roleKey)}`,
+    ],
+    [
+      'record:settings-role-log',
+      'Vai trò (nhật ký)',
+      roleKey &&
+        `/settings/permissions?role=${encodeURIComponent(roleKey)}&sub=log`,
+    ],
+    [
+      'record:settings-unit',
+      'Đơn vị (tổng quan)',
+      unitId && `/settings/organization?u=${encodeURIComponent(unitId)}`,
+    ],
+    [
+      'record:settings-unit-members',
+      'Đơn vị (thành viên)',
+      unitId &&
+        `/settings/organization?u=${encodeURIComponent(unitId)}&tab=members`,
+    ],
+    [
+      'record:settings-notification-type',
+      'Loại thông báo (ngăn)',
+      scenarioId &&
+        `/settings/notifications/types/${encodeURIComponent(scenarioId)}`,
+    ],
+  ] as const)
+    if (recordPath)
+      screens.push({
+        id,
+        title,
+        group: 'settings',
+        kind: 'list',
+        path: recordPath,
+        full: true,
+        dark: false,
+      });
+
   const missing: string[] = [];
   // A type with no record has no forward to follow: its list is the menu path named like the type (bankAccountType → bank-account-types).
   const listPaths = new Set(generated.lists.map((l) => l.path));

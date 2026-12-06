@@ -102,6 +102,23 @@ export function FormFrame({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [canSave]);
+  // Esc drops the changes, as the hint on "Bỏ thay đổi" says; a dialog or list that is open takes the key first.
+  const discardRef = useRef(form.discard);
+  useLayoutEffect(() => {
+    discardRef.current = form.discard;
+  });
+  const canDiscard = canUpdate && dirty && !saving;
+  useEffect(() => {
+    if (!canDiscard) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (document.querySelector('[role=dialog],[role=menu],[role=listbox]'))
+        return;
+      discardRef.current();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [canDiscard]);
   useSettingTarget(Boolean(current));
 
   useEffect(() => {
@@ -216,6 +233,7 @@ export function FormFrame({
                   onClick={form.discard}
                 >
                   {t('settingsForm.leave.discard')}
+                  <Kbd className='pointer-coarse:hidden'>Esc</Kbd>
                 </Button>
                 <PendingButton
                   type='submit'

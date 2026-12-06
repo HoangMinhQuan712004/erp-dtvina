@@ -386,7 +386,10 @@ export default function NotificationTypesPage(): ReactElement {
                 {groups.map((entry) => (
                   <Fragment key={entry.key}>
                     <TableRow className='hover:bg-transparent'>
-                      <TableCell colSpan={4} className='pt-4'>
+                      <TableCell
+                        colSpan={4}
+                        className='pt-4 pointer-coarse:h-11'
+                      >
                         <GroupHeading
                           group={entry.key}
                           title={textOf(t, entry.items[0].category)}
