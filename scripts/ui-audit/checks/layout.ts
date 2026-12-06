@@ -280,14 +280,17 @@ export function cellPadding(h: H, _ctx: CheckContext): Finding[] {
     )) {
       if (!h.visible(box2) || box2.closest(CELL) !== cell) continue;
       const r = box2.getBoundingClientRect();
-      const lo = r.left - box.left;
-      const hi = box.right - r.right;
-      if (lo < 8 || hi < 8)
+      // A finger-sized hit area (44px under touch) draws the same 16px tick in its middle: the tick is what must clear the lines.
+      const drawn = Math.min(r.width, 16);
+      const mid = r.left + r.width / 2;
+      const lo = mid - drawn / 2 - box.left;
+      const hi = box.right - (mid + drawn / 2);
+      if (lo < 10 || hi < 10)
         out.push(
           h.make(
             'table',
             'cellPadding',
-            `Ô tick sát hoặc đè đường kẻ cột: cách mép ${lo < hi ? 'trái' : 'phải'} ${Math.round(Math.min(lo, hi))}px, cần ít nhất 8px trong ô (bảng ${kindOf(cell)})`,
+            `Ô tick sát hoặc đè đường kẻ cột: cách mép ${lo < hi ? 'trái' : 'phải'} ${Math.round(Math.min(lo, hi))}px, cần ít nhất 10px tới mỗi đường kẻ (luật 22a) (bảng ${kindOf(cell)})`,
             box2,
           ),
         );
@@ -315,6 +318,35 @@ export function cellPadding(h: H, _ctx: CheckContext): Finding[] {
         }
       }
     }
+  }
+  // The tick of the head row sits in line with the ticks of the rows (same centre, within 1.5px).
+  for (const table of h.all2('table, [role=table], [role=grid]')) {
+    if (!h.inPage(table)) continue;
+    const ticks = Array.from(
+      table.querySelectorAll<HTMLElement>(
+        'input[type=checkbox], [role=checkbox]',
+      ),
+    ).filter((el) => h.visible(el));
+    const head = ticks.filter((el) =>
+      el.closest('thead, [role=columnheader], th'),
+    );
+    const body = ticks.filter(
+      (el) => !el.closest('thead, [role=columnheader], th'),
+    );
+    if (head.length === 0 || body.length === 0) continue;
+    const hc = head[0].getBoundingClientRect();
+    const hx = hc.left + hc.width / 2;
+    const bc = body[0].getBoundingClientRect();
+    const bx = bc.left + bc.width / 2;
+    if (Math.abs(hx - bx) > 1.5)
+      out.push(
+        h.make(
+          'table',
+          'cellPadding',
+          `Ô tick ở dòng tiêu đề lệch ô tick ở các dòng ${Math.round(Math.abs(hx - bx))}px (luật 22a)`,
+          head[0],
+        ),
+      );
   }
   return h.collapse(out);
 }

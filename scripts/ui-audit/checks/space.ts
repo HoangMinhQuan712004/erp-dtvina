@@ -88,7 +88,10 @@ export function emptyColumn(h: H, ctx: CheckContext): Finding[] {
 /** Rule 28: an approved record's read view mixes full-size inputs with read-only text in one grid (a suspicion, counted). */
 export function readViewInputs(h: H, ctx: CheckContext): Finding[] {
   const out: Finding[] = [];
+  // Only an approved record or one in view mode: a draft being edited (the document bar is up) is not measured.
   if (ctx.kind !== 'record' || ctx.mode !== 'view') return out;
+  if (/:draft/.test(ctx.screen ?? '')) return out;
+  if (h.scope.querySelector('[data-slot=doc-bar]')) return out;
   const body =
     h.scope.querySelector<HTMLElement>(
       '[data-slot=record-main], [data-slot=document-main]',

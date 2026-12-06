@@ -342,10 +342,16 @@ async function main() {
             if (onlyChecks && !flag('fresh') && (!saved || !saved.log.ok))
               continue;
             // A unit the re-run of these checks already went through is not measured twice (a resumed chunk).
+            // `--redo <tag>`: measure again even if the checks ran before, once per tag (a resumed chunk skips what carries the tag).
+            const redoTag = opt('redo', '');
             if (
               onlyChecks &&
               !flag('fresh') &&
-              onlyChecks.every((id) => (saved.log.rerun ?? []).includes(id))
+              (redoTag
+                ? saved.log.redoTag === redoTag
+                : onlyChecks.every((id) =>
+                    (saved.log.rerun ?? []).includes(id),
+                  ))
             )
               continue;
             let attemptNo = 0;
@@ -436,6 +442,7 @@ async function main() {
                         touch: pass.touch,
                         theme: pass.theme,
                         paneRem: 0,
+                        screen: screen.id,
                       };
                       const results = await measure(page, ctx, onlyChecks);
                       // The drawer remembers a dragged width per person: put the default back, so a run never leaves
@@ -567,7 +574,6 @@ async function main() {
                   // Desktop at 1440 and phone at 390, main tab, light theme; the dialog is only opened and closed with Esc.
                   if (
                     (!onlyChecks || onlyChecks.includes('columns')) &&
-                    pass.theme === 'light' &&
                     screen.kind !== 'none'
                   ) {
                     const cw = pass.touch ? 390 : 1440;
@@ -685,6 +691,7 @@ async function main() {
                   JSON.stringify({
                     log: {
                       ...saved.log,
+                      redoTag: opt('redo', '') || saved.log.redoTag,
                       rerun: [
                         ...new Set([...(saved.log.rerun ?? []), ...onlyChecks]),
                       ],

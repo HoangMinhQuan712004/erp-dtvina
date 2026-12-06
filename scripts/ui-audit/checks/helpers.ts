@@ -37,6 +37,8 @@ export type CheckContext = {
   theme: 'light' | 'dark';
   /** Pixel width of the pane at which the two-column frame applies. */
   paneRem: number;
+  /** The audit screen id (`rec:salesInvoice:draft`). */
+  screen?: string;
 };
 
 export function helpers() {

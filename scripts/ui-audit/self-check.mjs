@@ -31,6 +31,7 @@ const EXPECT = [
   ['inputSurface', 'nền khác', 'một ô nhập nền xám cạnh ô trắng'],
   ['inputSurface', 'ổ khoá', 'ô khoá không có ổ khoá'],
   ['cellPadding', 'sát đường kẻ cột: cách mép', 'chữ sát đường kẻ cột'],
+  ['cellPadding', 'lệch ô tick ở các dòng', 'ô tick tiêu đề lệch hàng'],
   ['cellPadding', 'Ô tick sát', 'ô tick sát đường kẻ cột'],
   ['cellPadding', 'Tiêu đề cột bị cắt', 'tiêu đề cột kết thúc bằng …'],
   ['clip', 'bị cắt ngang', 'tên bị cắt bởi ellipsis'],
