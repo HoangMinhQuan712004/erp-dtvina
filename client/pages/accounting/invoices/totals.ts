@@ -113,8 +113,7 @@ export function invoiceTotals(
       value: -settled,
       unsigned: true,
     });
-  // What is owed is drawn only when it is not the total (a part was paid, an advance or write-off took some off); an
-  // unpaid invoice says it in the status label and a settled one says "Đã trả", so a repeat adds nothing.
+  // What is owed: always on an approved invoice (rule 17's "each figure once" is kept: it is the one figure of its group).
   const owed = n('outstandingAmount');
   const share =
     options.approved && printed !== 0
@@ -128,7 +127,12 @@ export function invoiceTotals(
         : 'payable',
     total: printed,
     lines,
-    outstanding: owes && owed !== printed && owed !== 0 ? owed : undefined,
+    // An approved invoice always says what is still owed (the mockup's "Còn nợ"); a draft only when something was taken off.
+    outstanding: options.approved
+      ? owed
+      : owes && owed !== printed && owed !== 0
+        ? owed
+        : undefined,
     // The bar says something only between nothing paid and all paid.
     progress: share !== undefined && share > 0 && share < 1 ? share : undefined,
   };

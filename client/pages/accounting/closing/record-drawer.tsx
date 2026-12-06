@@ -274,6 +274,8 @@ function ClosingRecord({ id }: { readonly id: string }): ReactElement {
         },
       ]}
       frame='document'
+      ledgerType={CLOSING_KEY}
+      draftHasPreview={false}
       dirtyCount={description && edits ? countEdited(edits.base, edits.draft) : 0}
       dirty={dirty}
       onSave={save}

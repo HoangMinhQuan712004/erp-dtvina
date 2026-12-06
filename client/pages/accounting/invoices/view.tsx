@@ -1046,8 +1046,8 @@ function AllowRow({
   const value = allow.head(found);
   // A switch that is off is empty too: it is not drawn as a switch while reading (rule 18), the dashed box opens it (rule 15).
   const empty = !value;
+  const shown = read();
   if (!allow.canUpdate) {
-    const shown = read();
     return shown ? (
       <ReadRow name={name} label={label}>
         {shown}
@@ -1062,17 +1062,32 @@ function AllowRow({
           <button
             type='button'
             data-slot='allow-empty'
-            className='ml-auto flex min-h-8 items-center rounded-md border border-dashed px-2.5 text-[13px] font-normal text-muted-foreground hover:bg-muted pointer-coarse:min-h-11'
+            title={label}
+            className='ml-auto flex min-h-8 max-w-full items-center rounded-md border border-dashed px-2.5 text-[13px] font-normal text-muted-foreground hover:bg-muted pointer-coarse:min-h-11'
             onClick={() => setOpen(true)}
           >
-            {t(
-              found.kind === 'switch'
-                ? 'accountingInvoice.allowSwitchHint'
-                : found.kind === 'text' || found.kind === 'date'
-                  ? 'accountingInvoice.allowTypeHint'
-                  : 'accountingInvoice.allowPickHint',
-              { name: label.toLocaleLowerCase(i18n.language) },
-            )}
+            <span className='min-w-0 truncate'>
+              {t(
+                found.kind === 'switch'
+                  ? 'accountingInvoice.allowSwitchHint'
+                  : found.kind === 'date'
+                    ? 'accountingInvoice.allowDateHint'
+                    : found.kind === 'text'
+                      ? 'accountingInvoice.allowTypeHint'
+                      : 'accountingInvoice.allowPickHint',
+                { name: label.toLocaleLowerCase(i18n.language) },
+              )}
+            </span>
+          </button>
+        ) : !open && shown ? (
+          // A field that has a value reads as the value (rule 28); a press turns it into the input (the bar then offers "Cập nhật").
+          <button
+            type='button'
+            data-slot='allow-value'
+            className='ml-auto flex min-h-8 max-w-full items-center rounded-md px-1 text-right text-[13px] font-medium hover:bg-muted pointer-coarse:min-h-11'
+            onClick={() => setOpen(true)}
+          >
+            <span className='min-w-0 truncate'>{shown}</span>
           </button>
         ) : (
           <AllowHead name={name} />

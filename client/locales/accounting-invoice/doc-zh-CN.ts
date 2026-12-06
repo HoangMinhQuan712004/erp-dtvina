@@ -1,7 +1,8 @@
 /** The invoice form, view and payment dialog on the document frame (docs/design/accounting-ui.md, "Làm lại 2"). */
 
 export const doc = {
-  chargesLine: '商品 {{item}}，税行 {{tax}}：{{taxable}} × {{rate}}% = {{amount}}',
+  chargesLine:
+    '商品 {{item}}，税行 {{tax}}：{{taxable}} × {{rate}}% = {{amount}}',
   notDeductible: '否',
   datePlaceholder: '选择日期',
   dueBeyond:
@@ -80,4 +81,3 @@ export const doc = {
     returned: '退还',
   },
 };
-

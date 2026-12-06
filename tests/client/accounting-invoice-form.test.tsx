@@ -375,12 +375,12 @@ describe('the invoice in view: nothing is said twice', () => {
     ).toBeInTheDocument();
   });
 
-  it('draws the total once for an unpaid invoice: no goods line, no owed line, no empty bar', async () => {
+  it('draws the total and what is owed for an unpaid invoice: no goods line, no empty bar', async () => {
     await view(approved({}, []));
     const card = document.querySelector<HTMLElement>(
       '[data-slot="doc-totals"]',
     )!;
-    expect(card.textContent?.match(/2,000/gu)).toHaveLength(1);
+    expect(card.querySelector('[data-total="outstanding"]')).not.toBeNull();
     expect(card.querySelector('[role="progressbar"]')).toBeNull();
   });
 

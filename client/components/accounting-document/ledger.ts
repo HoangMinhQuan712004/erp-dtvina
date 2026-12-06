@@ -111,3 +111,30 @@ export function issuesOfError(error: unknown): PostingIssue[] | undefined {
     },
   ];
 }
+
+/**
+ * How many entries a document's "Bút toán" tab holds, for the number on the tab (rule 5). It is read when the screen opens
+ * and again after a save or a step (`version`): the posted entries of an approved or cancelled document, the preview of a
+ * draft. A preview the posting path refuses has no number (undefined), as has a read that has not come back.
+ */
+export function useLedgerCount(
+  type: string,
+  id: string,
+  status: string,
+  version: number,
+  enabled = true,
+): number | undefined {
+  const draft = status === 'draft' || status === 'returned';
+  const preview = useLedgerPreview(type, id, {
+    active: enabled && draft,
+    version,
+  });
+  const entries = useLedgerEntries(type, id, {
+    active: enabled && !draft,
+    version,
+  });
+  if (!enabled) return undefined;
+  return draft
+    ? preview.data?.data.lines.length
+    : entries.data?.data.lines.length;
+}

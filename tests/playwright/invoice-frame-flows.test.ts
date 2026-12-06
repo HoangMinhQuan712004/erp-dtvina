@@ -224,7 +224,7 @@ test('approved: a dashed box opens into an input, the bar offers Cập nhật', 
     .first();
   await expect(box).toBeVisible({ timeout: 30_000 });
   console.log(
-    'STEP approved: "Ngày đơn đặt hàng khách" is empty -> a dashed box with the hint "Gõ ngày đơn đặt hàng khách"',
+    'STEP approved: "Ngày đơn đặt hàng khách" is empty -> a dashed box with the hint "Chọn ngày"',
   );
   await box.click();
   await expect(box).toHaveCount(0);

@@ -451,6 +451,7 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
         ]}
         submitGate={gate}
         frame='document'
+        ledgerType={PAYMENT_TYPE}
         dirtyCount={
           description && edits ? editedCells(edits.base, edits.draft) : 0
         }

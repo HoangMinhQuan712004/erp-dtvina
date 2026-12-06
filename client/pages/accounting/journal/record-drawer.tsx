@@ -490,6 +490,7 @@ function JournalRecord({ id }: { readonly id: string }): ReactElement {
         ]}
         submitGate={gate}
         frame='document'
+        ledgerType={JOURNAL_KEY}
         dirtyCount={
           description && edits ? editedCells(edits.base, edits.draft) : 0
         }

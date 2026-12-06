@@ -253,7 +253,8 @@ describe('a number stands once in the totals card', () => {
       outstandingAmount: '1000',
     });
     expect(unpaid.lines).toEqual([]);
-    expect(unpaid.outstanding).toBeUndefined();
+    // An approved invoice always says what is still owed (wave 2c, the mockup's "Còn nợ").
+    expect(unpaid.outstanding).toBe(1000);
     expect(unpaid.progress).toBeUndefined();
   });
 
@@ -284,7 +285,7 @@ describe('a number stands once in the totals card', () => {
     expect(part.outstanding).toBe(600);
     expect(part.progress).toBeCloseTo(0.4);
     const paid = draft({ ...base, outstandingAmount: '0' });
-    expect(paid.outstanding).toBeUndefined();
+    expect(paid.outstanding).toBe(0);
     expect(paid.progress).toBeUndefined();
   });
 });

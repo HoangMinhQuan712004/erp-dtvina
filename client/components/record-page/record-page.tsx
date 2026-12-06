@@ -60,6 +60,7 @@ import {
   RecordSlotsContext,
   type RecordSlotNodes,
 } from '#components/record-frame/slots-context';
+import { useLedgerCount } from '#components/accounting-document/ledger';
 import { useAttachmentCount } from '#components/record-attachments-count';
 import { documentNumber } from '#components/print/model';
 import { usePrint } from '#components/print/use-print';
@@ -181,6 +182,12 @@ export interface RecordPageProps {
    * Needs `frame='document'`.
    */
   readonly propertyColumn?: boolean;
+  /**
+   * The accounting document type whose "Bút toán" tab (`value: 'ledger'`) says its number of entries (rule 5). The page reads it
+   * when the screen opens, not when the tab is pressed. `draftHasPreview={false}`: a draft has none to count (the closing voucher).
+   */
+  readonly ledgerType?: string;
+  readonly draftHasPreview?: boolean;
   /** One muted line under the code that says what the record is for (rule 2): its title or remark. */
   readonly purpose?: (bundle: RecordPageBundle) => ReactNode;
   /** With `frame='document'`: how many cells are edited and unsaved, for the leave question ("Còn 9 ô chưa lưu"). */
@@ -600,6 +607,8 @@ function LoadedRecordPage({
   sideFromPx = WIDE_PX,
   frame = 'record',
   propertyColumn = false,
+  ledgerType,
+  draftHasPreview = true,
   purpose: purposeOf,
   dirtyCount,
   stateActions,
@@ -708,15 +717,33 @@ function LoadedRecordPage({
   // The comments block's own count (it moves when a comment is sent or deleted); until it reports, the bundle's.
   const [commentTotal, setCommentTotal] = useState<number | undefined>();
   const logCount = activity.data?.data.items.length;
+  const statusText = String(
+    (data.record as Record<string, unknown>).status ?? '',
+  );
+  const ledgerCount = useLedgerCount(
+    ledgerType ?? '',
+    recordId,
+    statusText,
+    refreshKey,
+    ledgerType !== undefined &&
+      (draftHasPreview ||
+        (statusText !== 'draft' && statusText !== 'returned')),
+  );
   const tabs = useMemo<RecordTab[]>(
     () => [
-      ...givenTabs.filter(
-        (tab) =>
-          !tab.hidden &&
-          tab.value !== LOG_TAB &&
-          tab.value !== FILES_TAB &&
-          tab.value !== COMMENTS_TAB,
-      ),
+      ...givenTabs
+        .filter(
+          (tab) =>
+            !tab.hidden &&
+            tab.value !== LOG_TAB &&
+            tab.value !== FILES_TAB &&
+            tab.value !== COMMENTS_TAB,
+        )
+        .map((tab) =>
+          tab.value === 'ledger' && ledgerCount !== undefined
+            ? { ...tab, count: ledgerCount }
+            : tab,
+        ),
       ...(filesTab
         ? [
             {
@@ -753,6 +780,7 @@ function LoadedRecordPage({
       data.commentCount,
       commentTotal,
       logCount,
+      ledgerCount,
     ],
   );
   const activeTab = resolveTab(searchParams.get('detailTab'), tabs);
@@ -1596,12 +1624,12 @@ function LoadedRecordPage({
                 'grid',
                 // 288px while the page is 48-60rem wide, 320px from 60rem (record-side.md).
                 wide &&
-                  'grid-cols-[minmax(0,1fr)_18rem] grid-rows-[minmax(0,1fr)] @min-[60rem]/record:grid-cols-[minmax(0,1fr)_20rem] h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-0.5rem)] [@media(max-height:35rem)]:h-auto',
+                  'grid-cols-[minmax(0,1fr)_18rem] grid-rows-[minmax(0,1fr)] @min-[60rem]/record:grid-cols-[minmax(0,1fr)_20rem] @min-[80rem]/record:grid-cols-[minmax(0,1fr)_22rem] h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-0.5rem)] [@media(max-height:35rem)]:h-auto',
                 documentFrame &&
                   !slotted &&
                   '@min-[64rem]/record:grid-rows-[minmax(0,1fr)] @min-[64rem]/record:h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-0.5rem)] [@media(max-height:35rem)]:@min-[64rem]/record:h-auto',
                 slotted &&
-                  '@min-[64rem]/record:grid-cols-[minmax(0,1fr)_20rem] @min-[64rem]/record:grid-rows-[minmax(0,1fr)] @min-[64rem]/record:h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-var(--record-bar-height,0px)-0.5rem)] [@media(max-height:35rem)]:@min-[64rem]/record:h-auto',
+                  '@min-[64rem]/record:grid-cols-[minmax(0,1fr)_20rem] @min-[80rem]/record:grid-cols-[minmax(0,1fr)_22rem] @min-[64rem]/record:grid-rows-[minmax(0,1fr)] @min-[64rem]/record:h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-var(--record-bar-height,0px)-0.5rem)] [@media(max-height:35rem)]:@min-[64rem]/record:h-auto',
               )}
             >
               <div

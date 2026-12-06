@@ -49,7 +49,7 @@ export function PropertyGroup({
         'grid grid-cols-[minmax(0,1fr)] gap-1.5',
         !stacked &&
           // Label left, control right; a hint, a sub line or an error takes the row under both (rule 11).
-          '[&_[data-slot=doc-field]]:grid [&_[data-slot=doc-field]]:grid-cols-[minmax(4.5rem,5.5rem)_minmax(0,1fr)] [&_[data-slot=doc-field]]:items-center [&_[data-slot=doc-field]]:gap-x-2 [&_[data-slot=doc-field]]:gap-y-1 [&_[data-slot=doc-field]>*:nth-child(n+3)]:col-span-2 [&_[data-slot=doc-field]>div:first-child_label]:font-normal [&_[data-slot=doc-field]>div:first-child]:font-normal [&_[data-slot=doc-field]>div:first-child]:text-muted-foreground',
+          '[&_[data-slot=doc-field]]:grid [&_[data-slot=doc-field]]:grid-cols-[minmax(0,8rem)_minmax(0,1fr)] [&_[data-slot=doc-field]]:items-center [&_[data-slot=doc-field]]:gap-x-2 [&_[data-slot=doc-field]]:gap-y-1 [&_[data-slot=doc-field]>*:nth-child(n+3)]:col-span-2 [&_[data-slot=doc-field]>div:first-child_label]:font-normal [&_[data-slot=doc-field]>div:first-child]:truncate [&_[data-slot=doc-field]>div:first-child]:font-normal [&_[data-slot=doc-field]>div:first-child]:text-muted-foreground [&_[data-slot=catalog-picker]]:whitespace-nowrap [&_[data-slot=select-trigger]]:whitespace-nowrap [&_[data-slot=doc-field]_input]:truncate',
       )}
     >
       {children}
@@ -110,19 +110,28 @@ export function ReadRow({
   readonly long?: boolean;
   readonly name?: string;
 }): ReactElement {
+  // A value too long for the right half (an account name) goes under its label, left-aligned, like the mockup (rule 16).
+  const stacked =
+    long || (typeof children === 'string' && children.length > 22);
   return (
     <div
       data-slot='doc-field'
       data-doc-field={name}
-      className={cn('min-w-0', long && 'grid-cols-1!')}
+      className={cn('min-w-0', stacked && 'grid-cols-1!')}
     >
-      <div className='text-[13px]'>{label}</div>
+      <div
+        className='truncate text-[13px]'
+        title={typeof label === 'string' ? label : undefined}
+      >
+        {label}
+      </div>
       <div
         data-slot='read-value'
         className={cn(
-          'min-w-0 text-[13px] font-medium break-words whitespace-pre-line text-foreground',
-          !long && 'text-right',
+          'min-w-0 text-[13px] font-medium text-foreground',
+          stacked ? 'break-words whitespace-pre-line' : 'truncate text-right',
         )}
+        title={!stacked && typeof children === 'string' ? children : undefined}
       >
         {children}
       </div>

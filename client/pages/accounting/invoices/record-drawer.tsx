@@ -681,6 +681,7 @@ function InvoiceRecord({
         // The frame owns the head, the required row, the property column and the bar (record-layout.md rule 34): one column under
         // 64rem of the drawer's width, two from there, so no `sideFromPx`.
         propertyColumn
+        ledgerType={kind.type}
         saveInHeader={false}
         purpose={({ record }) => {
           const title = textOf(record.title);
