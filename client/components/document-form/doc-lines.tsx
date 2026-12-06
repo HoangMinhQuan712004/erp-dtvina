@@ -905,16 +905,27 @@ export function DocLines<Row extends DocLineRow>({
         )}
       >
         <div className='grid gap-2 p-3'>
-          <div className='flex items-start gap-2'>
-            <span className='mt-2 w-5 shrink-0 text-xs text-muted-foreground tabular-nums'>
+          {/* Number, ▸ and name stand on one line, 8px apart (rule 22: ▸ right before the name; the name wraps under itself). Each of
+              the first two is one control high (32px, 44px under a finger) and centred in it, as the item's box is, so the number, the
+              arrow and the first line of the name share a middle. */}
+          <div className='flex items-start gap-1'>
+            <span className='flex h-8 w-5 shrink-0 items-center justify-center text-xs text-muted-foreground tabular-nums pointer-coarse:h-11'>
               {index + 1}
             </span>
-            {expander(row, index, plan)}
+            {plan.panel ? (
+              <span className='flex h-8 shrink-0 items-center justify-center pointer-coarse:h-11'>
+                {expander(row, index, plan)}
+              </span>
+            ) : null}
             <div
               data-doc-cell
               data-doc-first
               data-doc-name
-              className='min-w-0 flex-1 text-sm'
+              className={cn(
+                'min-w-0 flex-1 text-sm',
+                // A name read as text (no picker box around it) starts at the middle of that control height.
+                mode === 'view' && 'pt-1.5 pointer-coarse:pt-3',
+              )}
             >
               {name ? renderCell(row, name, index, 'card') : null}
               {nameExtras(row, plan)}
