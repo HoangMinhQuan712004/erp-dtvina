@@ -14,6 +14,7 @@ import { PropertyGroup } from '#components/record-frame/groups';
 import { PendingButton } from '#components/pending-button';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
+import { Kbd } from '#components/ui/kbd';
 import { Label } from '#components/ui/label';
 
 import { useUserPermission } from '../hooks.js';
@@ -154,6 +155,14 @@ export function AccountTab({
                 ref={formRef}
                 noValidate
                 className='flex flex-col gap-4'
+                onKeyDown={(event) => {
+                  if (event.key !== 'Escape' || !dirty || busy) return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setDraft(initial);
+                  setError(undefined);
+                  setTried(false);
+                }}
                 onSubmit={(event) => {
                   event.preventDefault();
                   void save();
@@ -268,9 +277,6 @@ export function AccountTab({
       {canUpdate && dirty ? (
         <SaveBar
           title={t('userAdmin.account.unsaved')}
-          status={t('userAdmin.account.saveShortcut', {
-            keys: mac ? '⌘S' : 'Ctrl+S',
-          })}
           end={
             <>
               <Button
@@ -283,7 +289,8 @@ export function AccountTab({
                   setTried(false);
                 }}
               >
-                {t('settings.cancel')}
+                {t('settingsForm.leave.discard')}
+                <Kbd className='pointer-coarse:hidden'>Esc</Kbd>
               </Button>
               <PendingButton
                 type='submit'
@@ -293,6 +300,9 @@ export function AccountTab({
                 className='pointer-coarse:h-10'
               >
                 {t('settings.save')}
+                <Kbd className='pointer-coarse:hidden hidden bg-primary-foreground/20 text-primary-foreground sm:inline-flex'>
+                  {mac ? '⌘S' : 'Ctrl S'}
+                </Kbd>
               </PendingButton>
             </>
           }

@@ -532,10 +532,17 @@ it('shows the save bar only while the account differs, cancels it, and saves wit
   expect(screen.queryByRole('region', { name: 'Unsaved' })).toBeNull();
   await user.type(field, ' X');
   const bar = await screen.findByRole('region', { name: 'Unsaved' });
-  expect(within(bar).getByText('Ctrl+S to save')).toBeInTheDocument();
-  await user.click(within(bar).getByRole('button', { name: 'Cancel' }));
+  expect(within(bar).getByText('Ctrl S')).toBeInTheDocument();
+  await user.click(
+    within(bar).getByRole('button', { name: /^Discard changes/u }),
+  );
   expect(field).toHaveValue('Person p99');
   expect(screen.queryByRole('region', { name: 'Unsaved' })).toBeNull();
+  await user.type(field, ' Z');
+  await screen.findByRole('region', { name: 'Unsaved' });
+  // Esc inside the form drops the changes, as the bar's button does.
+  await user.keyboard('{Escape}');
+  expect(field).toHaveValue('Person p99');
   await user.type(field, ' Y');
   await screen.findByRole('region', { name: 'Unsaved' });
   await user.keyboard('{Control>}s{/Control}');

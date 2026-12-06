@@ -5620,6 +5620,7 @@ const viVN: AppResource = {
         empty: 'Nhập ít nhất một email.',
         invalid_one: 'Địa chỉ không hợp lệ: {{emails}}',
         invalid_other: 'Địa chỉ không hợp lệ: {{emails}}',
+  recordKind: { user: 'Người dùng', role: 'Vai trò', unit: 'Đơn vị' },
         tooMany: 'Mỗi lần mời tối đa {{max}} địa chỉ.',
         role: 'Chọn ít nhất một vai trò.',
       },

@@ -113,7 +113,11 @@ export function UnitDetail({
     <StatusBadge tone='neutral' size='sm' title={t('org.head.offHint')}>
       {t('org.head.off')}
     </StatusBadge>
-  ) : undefined;
+  ) : (
+    <StatusBadge tone='success' size='sm'>
+      {t('org.status.active')}
+    </StatusBadge>
+  );
 
   const description = (
     // The path wraps rather than being cut (components.md, "Responsive check"): three levels fit on a phone in two lines.
@@ -229,6 +233,7 @@ export function UnitDetail({
   return (
     <DetailPane label={unit.title}>
       <DetailHeader
+        kind={t('recordKind.unit')}
         tile={
           <IconTile
             icon={unit.active ? Building2Icon : ArchiveIcon}

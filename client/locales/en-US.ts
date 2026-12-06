@@ -5660,6 +5660,7 @@ const enUS = {
       result: {
         sent: 'Email sent.',
         notSent:
+  recordKind: { user: 'User', role: 'Role', unit: 'Unit' },
           'The email could not be sent. Copy the link and send it to this person yourself.',
         closed:
           'The invitation was closed elsewhere just now, so there is no link.',

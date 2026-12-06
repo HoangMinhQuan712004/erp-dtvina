@@ -82,6 +82,7 @@ export function RoleView({
   return (
     <DetailPane label={name}>
       <DetailHeader
+        kind={t('recordKind.role')}
         tile={<RoleTile role={selected} size={32} />}
         title={name}
         badge={selected.unrestricted ? <PrivilegedLabel /> : undefined}

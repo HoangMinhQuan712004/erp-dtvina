@@ -403,6 +403,7 @@ function Profile({
         ) : (
           <>
             <DetailHeader
+              kind={t('recordKind.user')}
               tile={
                 <PersonAvatar
                   id={userId}

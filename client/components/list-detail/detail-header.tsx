@@ -17,6 +17,7 @@ import { useListDetail } from './layout.js';
  * sits above the name (owner, 2026-11-24).
  */
 export function DetailHeader({
+  kind,
   tile,
   title,
   badge,
@@ -28,6 +29,8 @@ export function DetailHeader({
   back,
   tabs,
 }: {
+  /** The record's kind, a small muted label above the name (record-layout.md rule 1): "Người dùng", "Vai trò". */
+  readonly kind?: string;
   readonly tile: ReactNode;
   readonly title: string;
   readonly badge?: ReactNode;
@@ -68,11 +71,19 @@ export function DetailHeader({
           </Button>
         ) : null}
         <div className='flex min-w-0 flex-1 flex-col gap-1'>
+          {kind ? (
+            <p
+              data-slot='detail-kind'
+              className='text-12 font-medium text-muted-foreground'
+            >
+              {kind}
+            </p>
+          ) : null}
           <div className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
             {listInline ? (
               <>
                 {tile}
-                <h2 className='min-w-0 text-base font-semibold break-words'>
+                <h2 className='min-w-0 text-16 font-semibold break-words'>
                   {title}
                 </h2>
               </>
@@ -85,7 +96,7 @@ export function DetailHeader({
                 onClick={openList}
               >
                 {tile}
-                <h2 className='min-w-0 text-base font-semibold break-words'>
+                <h2 className='min-w-0 text-16 font-semibold break-words'>
                   {title}
                 </h2>
                 <ChevronDown className='shrink-0 text-muted-foreground' />
