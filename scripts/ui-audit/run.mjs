@@ -40,6 +40,10 @@ const onlyScreens = list(opt('screens'));
 const onlyWidths = list(opt('widths'))?.map(Number);
 const onlyModes = list(opt('modes'));
 const onlyThemes = list(opt('themes'));
+// `--drawer-width 480`: before measuring a record opened in a drawer, drag the drawer's left edge to this width in px
+// (the drawer shrinks to 30rem at least; drawer.md "Co giãn" 3). Nothing else about the measures changes. A drawer at
+// full size (1780) has no edge and is left alone.
+const drawerWidth = opt('drawer-width') ? Number(opt('drawer-width')) : undefined;
 const outDir = path.resolve(
   import.meta.dirname,
   `../../storage/ui-workflow/ui-audit/${date}`,
@@ -51,6 +55,30 @@ fs.mkdirSync(shotDir, { recursive: true });
 const startedAt = Date.now();
 
 // ---------------------------------------------------------------------------------------------------------------------------
+/** Drags the open drawer's left edge until the drawer is `target` px wide (kept in its limits by the drawer itself). */
+async function dragDrawerTo(page, target) {
+  const handle = page.locator('[data-slot=drawer-resize-handle]').last();
+  if (!(await handle.count()) || !(await handle.isVisible())) return;
+  const panel = page.locator('[data-slot=route-overlay-content]').last();
+  const [edge, box] = [await handle.boundingBox(), await panel.boundingBox()];
+  if (!edge || !box || Math.abs(box.width - target) <= 2) return;
+  const x = edge.x + edge.width / 2;
+  await page.mouse.move(x, 300);
+  await page.mouse.down();
+  await page.mouse.move(x + (box.width - target), 300, { steps: 8 });
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+}
+
+/** A double click on the drawer's edge returns it to its default width (and clears the kept width). */
+async function resetDrawer(page) {
+  const handle = page.locator('[data-slot=drawer-resize-handle]').last();
+  if ((await handle.count()) && (await handle.isVisible())) {
+    await handle.dblclick();
+    await page.waitForTimeout(300);
+  }
+}
+
 // The passes. A touch context cannot change touch on the same page, so touch widths are their own passes; the dark theme only runs
 // the main tab at 1440 and 390 (the brief), the other tabs only at 1440 and 390 as well.
 const PASSES = [
@@ -344,6 +372,7 @@ async function main() {
                       width,
                       height: heightOf(width),
                     });
+                    if (drawerWidth) await dragDrawerTo(page, drawerWidth);
                     if (tab.index >= 0) await selectTab(page, tab);
                     await settle(page);
                     const ctx = {
@@ -361,6 +390,9 @@ async function main() {
                       paneRem: 0,
                     };
                     const results = await measure(page, ctx);
+                    // The drawer remembers a dragged width per person: put the default back, so a run never leaves
+                    // the test account's drawers narrow for the next run or another session.
+                    if (drawerWidth) await resetDrawer(page);
                     log.measured += 1;
                     const found = [];
                     for (const [id, findings, error] of results) {
