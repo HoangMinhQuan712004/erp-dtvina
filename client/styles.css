@@ -1110,6 +1110,9 @@ label[data-focus-visible],
 [data-slot='table-head'] {
   height: 30px;
   padding-inline: calc(var(--spacing) * 2);
+  /* Rule 30: a heading starts on the head's first line whether its neighbour wraps to two lines or not (16px line + 7px each side = 30px). */
+  padding-block: 7px;
+  vertical-align: top;
   background: var(--muted);
   color: var(--muted-foreground);
   font-size: var(--text-sm);

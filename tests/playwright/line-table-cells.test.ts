@@ -1,6 +1,8 @@
 /// <reference lib="dom" />
 import { expect, test, type Page } from '@playwright/test';
 
+import { signIn } from './support/session';
+
 // A line table while editing keeps every control inside its own cell and the name column wide enough to read
 // (.agents/rules/components.md, "Owner's review of 2026-12-05: line tables while editing"; owner's third review 2026-12-06),
 // and lets a person drag a column's edge, which is kept (ERPNext grid; `/api/me/tableSettings/:tableId`).
@@ -28,12 +30,7 @@ test.use({
 });
 
 async function open(page: Page): Promise<void> {
-  const origin = new URL(applicationUrl!).origin;
-  const response = await page.request.post(
-    `${applicationUrl}/api/auth/sign-in/username`,
-    { data: { username, password }, headers: { origin } },
-  );
-  expect(response.status()).toBe(200);
+  await signIn(page.context(), applicationUrl!, username!, password!);
   page.on('dialog', (dialog) => void dialog.accept());
   // The draft is found by the API, never named in the test: the newest draft sales invoice, a test one (`[smoke]`/`[e2e]`) first.
   // E2E_DOC still pins one. The audit machine (scripts/ui-audit) makes an `[e2e] audit` draft when staging has none.

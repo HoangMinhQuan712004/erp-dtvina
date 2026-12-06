@@ -1363,6 +1363,8 @@ export function DataTable<TData, TValue = unknown>({
     last: string | undefined;
     natural: Record<string, number>;
     heading: Record<string, number>;
+    /** Columns with nothing in any drawn row: they are as wide as their heading (two lines at most). */
+    empty: string[];
   } | null>(null);
   useLayoutEffect(() => {
     const head = headerRef.current;
@@ -1407,6 +1409,7 @@ export function DataTable<TData, TValue = unknown>({
     const next: Record<string, number> = {};
     const natural: Record<string, number> = {};
     const heading: Record<string, number> = {};
+    let empty = new Set<string>();
     let place = cache?.place ?? 0;
     if (needsAuto) {
       for (const cell of cells) next[cell.dataset.column!] = cell.offsetWidth;
@@ -1425,6 +1428,7 @@ export function DataTable<TData, TValue = unknown>({
     if (reuse) {
       Object.assign(natural, cache.natural);
       Object.assign(heading, cache.heading);
+      empty = new Set(cache.empty);
     } else {
       // What each column needs is its width when the table is as wide as its content (`max-content`): in the table's
       // own automatic layout a column is stretched to fill the place, or squeezed to its longest word.
@@ -1444,6 +1448,23 @@ export function DataTable<TData, TValue = unknown>({
           if (sort) heading[id] = sort.offsetWidth + HEADING_PADDING;
         }
         tableElement.style.width = before;
+        // A column with nothing in any drawn row (and not the first one, which carries the record's name) asks for no more
+        // than its heading: the room goes to the columns that have text (owner 2026-12-06, "chia bề rộng cột").
+        if (rows.length > 0) {
+          const filled = new Set<string>();
+          for (const cell of tableElement.querySelectorAll<HTMLElement>(
+            'tbody td[data-column]',
+          )) {
+            const id = cell.dataset.column!;
+            if (
+              (cell.textContent ?? '').trim() !== '' ||
+              cell.querySelector('svg, img, input, button, [role=checkbox]')
+            )
+              filled.add(id);
+          }
+          for (const id of visibleIds)
+            if (!filled.has(id) && id !== firstDataColumn) empty.add(id);
+        }
       }
       measureCacheRef.current = {
         rows,
@@ -1456,6 +1477,7 @@ export function DataTable<TData, TValue = unknown>({
         last: lastVisibleId,
         natural: { ...natural },
         heading: { ...heading },
+        empty: [...empty],
       };
     }
     setNaturals((old) => {
@@ -1500,6 +1522,16 @@ export function DataTable<TData, TValue = unknown>({
         info !== undefined &&
         (info.fitWidth !== undefined || info.autoHide !== undefined);
       const squeezes = info?.wrap && !(info.compact && isCompactPlace(place));
+      // An empty column is as wide as its heading on two lines, nothing for its fit width or its minimum.
+      if (empty.has(id) && heading[id] > 0) {
+        const own = Math.max(
+          72,
+          Math.ceil((heading[id] - HEADING_PADDING) / 2) + HEADING_PADDING + 8,
+        );
+        next[id] = own;
+        floors[id] = own;
+        continue;
+      }
       if (fitted && natural[id] > 0)
         next[id] = squeezes
           ? Math.max(natural[id], info.fitWidth ?? 0)
@@ -1523,7 +1555,10 @@ export function DataTable<TData, TValue = unknown>({
         (sum, width) => sum + width,
         0,
       );
-      const eligible = flexible.filter((id) => !fitInfo.get(id)?.end);
+      // An empty column stays as narrow as its heading: it takes none of the spare room.
+      const eligible = flexible.filter(
+        (id) => !fitInfo.get(id)?.end && !empty.has(id),
+      );
       const wrapIds = eligible
         .filter((id) => fitInfo.get(id)?.wrap)
         .sort(

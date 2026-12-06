@@ -1,6 +1,8 @@
 /// <reference lib="dom" />
 import { expect, test } from '@playwright/test';
 
+import { signIn } from './support/session';
+
 // The tick column of a list (owner 2026-12-06: the column line ran over the tick): 40px wide (44 under a finger), the box in the
 // middle of its cell with at least 8px each side, the head's box in line with the rows', and the text of the next column at least 8px
 // right of the line. Lists with a tick column: the journal entries.
@@ -24,12 +26,7 @@ for (const path of LISTS)
   test(`the tick column of ${path} keeps its box clear of the line and the text clear of it`, async ({
     page,
   }) => {
-    const origin = new URL(applicationUrl!).origin;
-    const response = await page.request.post(
-      `${applicationUrl}/api/auth/sign-in/username`,
-      { data: { username, password }, headers: { origin } },
-    );
-    expect(response.status()).toBe(200);
+    await signIn(page.context(), applicationUrl!, username!, password!);
     await page.goto(`${applicationUrl}${path}`);
     await page.waitForLoadState('networkidle');
     await page.waitForTimeout(3000);
@@ -40,8 +37,12 @@ for (const path of LISTS)
     });
     await page.waitForTimeout(1500);
     const m = await page.evaluate(() => {
-      const table = document.querySelector<HTMLElement>('[data-slot=data-table]')!;
-      const headCell = table.querySelector<HTMLElement>('thead th[data-column=select]');
+      const table = document.querySelector<HTMLElement>(
+        '[data-slot=data-table]',
+      )!;
+      const headCell = table.querySelector<HTMLElement>(
+        'thead th[data-column=select]',
+      );
       const row = table.querySelector('tbody tr')!;
       const bodyCell = row.children[0] as HTMLElement;
       const next = row.children[1] as HTMLElement;
@@ -71,13 +72,19 @@ for (const path of LISTS)
       let textGap = 99;
       if (node) {
         range.selectNodeContents(node);
-        textGap = range.getBoundingClientRect().left - bodyCell.getBoundingClientRect().right;
+        textGap =
+          range.getBoundingClientRect().left -
+          bodyCell.getBoundingClientRect().right;
       }
       // Rule 30: a one-line row is 32px (44 under a finger); the tick and the first line share one centre even when a cell wraps.
       const rows = [...table.querySelectorAll<HTMLElement>('tbody tr')];
-      const lowest = Math.min(...rows.map((r) => r.getBoundingClientRect().height));
+      const lowest = Math.min(
+        ...rows.map((r) => r.getBoundingClientRect().height),
+      );
       const offsets = rows.slice(0, 40).flatMap((r) => {
-        const tick = r.querySelector<HTMLElement>('td[data-column=select] [role=checkbox]');
+        const tick = r.querySelector<HTMLElement>(
+          'td[data-column=select] [role=checkbox]',
+        );
         const chip = r.querySelector<HTMLElement>('td:nth-child(3) > *');
         if (!tick || !chip) return [];
         const a = tick.getBoundingClientRect();

@@ -172,10 +172,16 @@ export const MIN_FLEX_WIDTH = 96;
 /** Room kept, when deciding which columns fit, for the checkbox, actions and gear cells. */
 export const RESERVED_CELLS_WIDTH = 80;
 
+/** The most a column's own text counts for when the room is shared: a 900px description does not take the whole table. */
+export const MAX_SHARE_WIDTH = 420;
+
 /**
- * Caps the widest `flexible` columns at one shared width so that every measured column fits `place`, never below
- * `MIN_FLEX_WIDTH`; returns only the columns it changed. A table that cannot fit even then keeps the floor and
- * scrolls sideways.
+ * Fits every measured column into `place` when they do not all fit as they are; returns only the columns it changed.
+ * Each flexible column keeps its floor (`floors`, at least `MIN_FLEX_WIDTH`). The room above the floors is shared in
+ * proportion to what each column's content asks above its floor (owner 2026-12-06, "chia bề rộng cột": a column of
+ * long text gets more than a column of short text; before, every column was cut to one shared width, so a description
+ * got 110px beside empty columns of 165px). A column never grows past its measured width. A table that cannot fit even
+ * with every floor keeps the floors and scrolls sideways.
  */
 export function fitColumns(
   measured: Readonly<Record<string, number>>,
@@ -186,27 +192,18 @@ export function fitColumns(
   const total = Object.values(measured).reduce((sum, width) => sum + width, 0);
   if (place <= 0 || total <= place || flexible.length === 0) return {};
   const floorOf = (id: string) => Math.max(MIN_FLEX_WIDTH, floors[id] ?? 0);
-  let room =
-    place - (total - flexible.reduce((sum, id) => sum + measured[id], 0));
-  // Water-filling: a column whose floor is above the shared cap keeps its floor, the cap is worked out again for the
-  // rest, so a column with a higher floor (the name) is squeezed last.
-  let free = [...flexible];
-  let cap = 0;
-  for (;;) {
-    cap = Math.floor(room / free.length);
-    const pinned = free.filter((id) => floorOf(id) > cap);
-    if (pinned.length === 0) break;
-    for (const id of pinned) room -= floorOf(id);
-    free = free.filter((id) => !pinned.includes(id));
-    if (free.length === 0) {
-      cap = 0;
-      break;
-    }
-  }
+  const fixed = total - flexible.reduce((sum, id) => sum + measured[id], 0);
+  const floorSum = flexible.reduce((sum, id) => sum + floorOf(id), 0);
+  const above = Math.max(0, place - fixed - floorSum);
+  // What each column asks above its floor, the text counted up to MAX_SHARE_WIDTH.
+  const demand = (id: string) =>
+    Math.max(0, Math.min(measured[id], MAX_SHARE_WIDTH) - floorOf(id));
+  const asked = flexible.reduce((sum, id) => sum + demand(id), 0);
+  const ratio = asked > 0 ? Math.min(1, above / asked) : 0;
   const fitted: Record<string, number> = {};
   for (const id of flexible) {
-    const width = free.includes(id) ? Math.max(floorOf(id), cap) : floorOf(id);
-    if (measured[id] > width) fitted[id] = width;
+    const width = Math.floor(floorOf(id) + demand(id) * ratio);
+    if (measured[id] > width) fitted[id] = Math.max(floorOf(id), width);
   }
   return fitted;
 }

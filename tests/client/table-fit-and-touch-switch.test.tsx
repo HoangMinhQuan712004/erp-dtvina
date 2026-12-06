@@ -93,6 +93,27 @@ describe('fitColumns', () => {
   });
 });
 
+describe('fitColumns shares the room by what each column holds', () => {
+  it('gives a column of long text more than a column of short text, never past its measured width', () => {
+    const measured = { code: 130, type: 150, note: 400, who: 100 };
+    const floors = { code: 130, type: 110, note: 110, who: 100 };
+    const fitted = fitColumns(measured, ['type', 'note'], 520, floors);
+    const widths = { ...measured, ...fitted };
+    expect(widths.note).toBeGreaterThan(widths.type);
+    expect(widths.type).toBeGreaterThanOrEqual(110);
+    expect(widths.note).toBeLessThanOrEqual(400);
+    expect(
+      Object.values(widths).reduce((a, b) => a + b, 0),
+    ).toBeLessThanOrEqual(520);
+  });
+
+  it('keeps every floor when even the floors do not fit', () => {
+    const measured = { a: 300, b: 300 };
+    const fitted = fitColumns(measured, ['a', 'b'], 100, { a: 150, b: 150 });
+    expect({ ...measured, ...fitted }).toEqual({ a: 150, b: 150 });
+  });
+});
+
 describe('columnsLeftOut', () => {
   it('keeps every column when the place is wide enough', () => {
     expect(columnsLeftOut(columns, 1600, 100).size).toBe(0);
