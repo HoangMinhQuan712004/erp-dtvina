@@ -2,7 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 // The payment entry on the shared record frame of wave 4b (record-layout.md rules 1-36), driven like a person on records the test
-// makes itself ("[e2e]" names, removed by `scripts/deploy/clean-test-data.mjs`). Each step logs what was pressed and seen.
+// makes itself ("[e2e]" names, removed by `scripts/deploy/clean-wave4b-data.mjs`). Each step logs what was pressed and seen.
 //   1  "Ghi nhận thanh toán" on an approved invoice opens the payment form, prefilled, the required row above the tabs.
 //   2  Saving it leaves a draft: tab "Phân bổ 1", groups Tiền / Phân bổ / Tài khoản / Kế toán / Khác, no fold.
 //   3  Ctrl S, Esc, the leave guard.
@@ -90,25 +90,31 @@ async function signIn(page: Page): Promise<void> {
 }
 
 async function shot(page: Page, name: string): Promise<void> {
-  await page.screenshot({ path: `${SHOTS}/${name}.png`, timeout: 20_000, animations: 'disabled' });
+  await page.screenshot({
+    path: `${SHOTS}/${name}.png`,
+    timeout: 20_000,
+    animations: 'disabled',
+  });
 }
 
 async function openPayment(page: Page): Promise<void> {
   await page.goto(`${applicationUrl}/accounting/payment-entries/${paymentId}`);
   await page.locator('[data-slot=record-header]').waitFor({ timeout: 60_000 });
-  await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => undefined);
+  await page
+    .waitForLoadState('networkidle', { timeout: 4000 })
+    .catch(() => undefined);
 }
 
 async function approvedInvoice(page: Page): Promise<string> {
-  const uom = await ensure(page, 'uom', '[e2e] Cái');
-  const customer = await ensure(page, 'customer', '[e2e] Khách hàng');
-  const group = await ensure(page, 'itemGroup', '[e2e] Nhóm');
+  const uom = await ensure(page, 'uom', '[e2e] wave4b Cái');
+  const customer = await ensure(page, 'customer', '[e2e] wave4b Khách hàng');
+  const group = await ensure(page, 'itemGroup', '[e2e] wave4b Nhóm');
   const item = await ensure(
     page,
     'item',
-    '[e2e] Mặt hàng',
+    '[e2e] wave4b Mặt hàng',
     { uom, itemGroup: group },
-    { code: 'E2E-001' },
+    { code: 'E2E-W4B' },
   );
   const made = await api(page, 'POST', '/documents/salesInvoice/records', {
     values: { postingDate: new Date().toISOString().slice(0, 10), customer },
@@ -142,7 +148,9 @@ test('from an approved invoice: "Ghi nhận thanh toán" opens the prefilled for
   const number = await approvedInvoice(page);
   await page.getByRole('button', { name: /Ghi nhận thanh toán/u }).click();
   await page.locator('[data-slot=payment-fields]').waitFor({ timeout: 30_000 });
-  await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => undefined);
+  await page
+    .waitForLoadState('networkidle', { timeout: 4000 })
+    .catch(() => undefined);
   console.log(
     `STEP invoice ${number} approved; pressed "Ghi nhận thanh toán": the payment form opened at ${page.url().replace(applicationUrl!, '')}`,
   );
@@ -153,12 +161,16 @@ test('from an approved invoice: "Ghi nhận thanh toán" opens the prefilled for
     'STEP the required row shows the party, the posting date, the money account and "Số tiền thu"',
   );
   // A bank account asks for the bank's reference number and date (they are in the group "Tài khoản").
-  await page.getByLabel('Số tham chiếu ngân hàng').fill('[e2e] UNC-1');
-  await page.getByRole('button', { name: /Ngày tham chiếu ngân hàng/u }).click();
+  await page.getByLabel('Số tham chiếu ngân hàng').fill('[e2e] wave4b UNC-1');
+  await page
+    .getByRole('button', { name: /Ngày tham chiếu ngân hàng/u })
+    .click();
   await page.getByPlaceholder('dd/mm/yyyy').fill('06/12/2026');
   await page.keyboard.press('Enter');
   await page.waitForTimeout(600);
-  console.log('STEP typed the bank reference number and date in the group "Tài khoản"');
+  console.log(
+    'STEP typed the bank reference number and date in the group "Tài khoản"',
+  );
   // Save the draft with the bar's button.
   await page.getByRole('button', { name: /Lưu nháp/u }).click();
   await page.waitForTimeout(4000);
@@ -172,7 +184,10 @@ test('from an approved invoice: "Ghi nhận thanh toán" opens the prefilled for
       !url.pathname.endsWith('/new'),
     { timeout: 60_000 },
   );
-  paymentId = page.url().split('/accounting/payment-entries/')[1]!.split(/[?#]/u)[0]!;
+  paymentId = page
+    .url()
+    .split('/accounting/payment-entries/')[1]!
+    .split(/[?#]/u)[0]!;
   await page.locator('[data-slot=record-header]').waitFor({ timeout: 60_000 });
   console.log(`STEP pressed "Lưu nháp": the draft ${paymentId} opened`);
 });
@@ -189,12 +204,18 @@ test('draft: tab "Phân bổ N", the groups, no fold', async ({ page }) => {
   expect(tabs.some((item) => /^Bút toán/u.test(item))).toBe(true);
   expect(tabs.some((item) => /^Tệp đính kèm/u.test(item))).toBe(true);
   const titles = await page
-    .locator('[data-slot=property-group] > h3, [data-slot=property-group] > button')
+    .locator(
+      '[data-slot=property-group] > h3, [data-slot=property-group] > button',
+    )
     .allInnerTexts();
   console.log(`STEP property column groups: ${titles.join(' | ')}`);
   await expect(page.locator('[data-slot=doc-fold]')).toHaveCount(0);
-  await expect(page.locator('[data-slot=doc-section] h3', { hasText: 'Thuế và phí' })).toBeVisible();
-  await expect(page.locator('[data-slot=doc-section] h3', { hasText: 'Khấu trừ' })).toBeVisible();
+  await expect(
+    page.locator('[data-slot=doc-section] h3', { hasText: 'Thuế và phí' }),
+  ).toBeVisible();
+  await expect(
+    page.locator('[data-slot=doc-section] h3', { hasText: 'Khấu trừ' }),
+  ).toBeVisible();
   console.log(
     'STEP no fold in the body; the sections "Thuế và phí" and "Khấu trừ" stand open under the allocation table',
   );
@@ -211,7 +232,7 @@ test('draft: Ctrl S saves, Esc throws away, the leave guard asks', async ({
   await signIn(page);
   await openPayment(page);
   const remarks = page.getByLabel('Số tham chiếu ngân hàng');
-  await remarks.fill('[e2e] UNC-2');
+  await remarks.fill('[e2e] wave4b UNC-2');
   await expect(page.getByText(/Đã sửa 1 ô/u)).toBeVisible();
   console.log('STEP typed another bank reference: the bar says "Đã sửa 1 ô"');
   await remarks.press('Control+s');
@@ -219,11 +240,11 @@ test('draft: Ctrl S saves, Esc throws away, the leave guard asks', async ({
     timeout: 20_000,
   });
   console.log('STEP Ctrl S: the bar cleared');
-  await remarks.fill('[e2e] UNC-X');
+  await remarks.fill('[e2e] wave4b UNC-X');
   await page.getByRole('button', { name: /Bỏ thay đổi/u }).click();
-  await expect(remarks).toHaveValue('[e2e] UNC-2');
+  await expect(remarks).toHaveValue('[e2e] wave4b UNC-2');
   console.log('STEP "Bỏ thay đổi": the reference went back');
-  await remarks.fill('[e2e] UNC-Y');
+  await remarks.fill('[e2e] wave4b UNC-Y');
   await remarks.press('Escape');
   const guard = page.getByRole('alertdialog');
   await expect(guard).toBeVisible({ timeout: 10_000 });
@@ -232,26 +253,37 @@ test('draft: Ctrl S saves, Esc throws away, the leave guard asks', async ({
   await page.getByRole('button', { name: /Bỏ thay đổi/u }).click();
 });
 
-test('draft: confirm, then the approved screen reads once', async ({ page }) => {
+test('draft: confirm, then the approved screen reads once', async ({
+  page,
+}) => {
   await signIn(page);
   await openPayment(page);
   await page.getByRole('button', { name: 'Xác nhận', exact: true }).click();
   const dialog = page.getByRole('dialog').last();
   if (await dialog.isVisible().catch(() => false)) {
-    const go = dialog.getByRole('button', { name: /Xác nhận|Duyệt|Đồng ý|Ghi sổ/u });
+    const go = dialog.getByRole('button', {
+      name: /Xác nhận|Duyệt|Đồng ý|Ghi sổ/u,
+    });
     if (await go.count()) await go.last().click();
   }
   await expect(
-    page.locator('[data-slot=record-header]').getByText(/Đã duyệt|Đã xác nhận/u).first(),
+    page
+      .locator('[data-slot=record-header]')
+      .getByText(/Đã duyệt|Đã xác nhận/u)
+      .first(),
   ).toBeVisible({ timeout: 60_000 });
   console.log('STEP pressed "Xác nhận": the head says approved');
-  await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => undefined);
+  await page
+    .waitForLoadState('networkidle', { timeout: 4000 })
+    .catch(() => undefined);
   // The list behind the drawer shows the same day on its own rows: count inside the record only.
   const body = await page.getByRole('dialog').last().innerText();
   const today = new Date();
   const dmy = `${String(today.getDate()).padStart(2, '0')}/${String(today.getMonth() + 1).padStart(2, '0')}/${today.getFullYear()}`;
   const count = body.split(dmy).length - 1;
-  console.log(`STEP the date ${dmy} is printed ${count} time(s) on the approved screen`);
+  console.log(
+    `STEP the date ${dmy} is printed ${count} time(s) on the approved screen`,
+  );
   const where = await page.evaluate((needle) => {
     const found: string[] = [];
     const walker = document.createTreeWalker(
@@ -295,7 +327,9 @@ test('approved: print opens, cancel asks and cancels', async ({ page }) => {
   console.log(
     `STEP "Thao tác khác" > "In": ${dialogs.length} dialog(s); url ${page.url().replace(applicationUrl!, '')}`,
   );
-  expect(dialogs.length + (page.url().includes('print') ? 1 : 0)).toBeGreaterThan(0);
+  expect(
+    dialogs.length + (page.url().includes('print') ? 1 : 0),
+  ).toBeGreaterThan(0);
   await openPayment(page);
   await moreMenu(page, 'Huỷ');
   const ask = page.getByRole('alertdialog').or(page.getByRole('dialog')).last();
@@ -305,7 +339,10 @@ test('approved: print opens, cancel asks and cancels', async ({ page }) => {
     .last()
     .click();
   await expect(
-    page.locator('[data-slot=record-header]').getByText(/Đã huỷ/u).first(),
+    page
+      .locator('[data-slot=record-header]')
+      .getByText(/Đã huỷ/u)
+      .first(),
   ).toBeVisible({ timeout: 60_000 });
   console.log('STEP "Huỷ" asked, confirming left "Đã huỷ" in the head');
   await shot(page, 'cancelled-1440');
@@ -320,20 +357,34 @@ test('by hand: party, "Lấy chứng từ còn nợ", allocate, save', async ({
   await page.locator('[data-slot=payment-fields]').waitFor({ timeout: 30_000 });
   const take = page.getByRole('button', { name: /Lấy chứng từ còn nợ/u });
   await expect(take).toBeDisabled();
-  console.log('STEP new form: "Lấy chứng từ còn nợ" is off until a party is chosen');
+  console.log(
+    'STEP new form: "Lấy chứng từ còn nợ" is off until a party is chosen',
+  );
   await shot(page, 'create-empty-1440');
   const party = page.getByRole('combobox', { name: /Đối tượng/u }).first();
   await party.click();
-  await page.keyboard.type('[e2e] Khách');
-  await page.getByRole('option', { name: /\[e2e\] Khách hàng/u }).first().click();
+  await page.keyboard.type('[e2e] wave4b Khách');
+  await page
+    .getByRole('option', { name: /\[e2e\] wave4b Khách hàng/u })
+    .first()
+    .click();
   await expect(take).toBeEnabled();
   await take.click();
   const dialog = page.getByRole('dialog').last();
   await expect(dialog).toBeVisible({ timeout: 15_000 });
-  console.log('STEP picked the party and pressed "Lấy chứng từ còn nợ": the list of owed documents opened');
+  console.log(
+    'STEP picked the party and pressed "Lấy chứng từ còn nợ": the list of owed documents opened',
+  );
   await shot(page, 'take-dialog-1440');
-  await dialog.getByRole('checkbox').nth(1).check().catch(() => undefined);
-  await dialog.getByRole('button', { name: /Lấy|Thêm|Xác nhận/u }).last().click();
+  await dialog
+    .getByRole('checkbox')
+    .nth(1)
+    .check()
+    .catch(() => undefined);
+  await dialog
+    .getByRole('button', { name: /Lấy|Thêm|Xác nhận/u })
+    .last()
+    .click();
   await page.waitForTimeout(1500);
   await shot(page, 'create-taken-1440');
 });

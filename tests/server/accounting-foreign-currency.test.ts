@@ -135,7 +135,7 @@ test('a receipt at a higher rate books the gain to the gain account; cancelling 
   const journal = journals[0];
   expect(journal.voucherType).toBe('exchangeGainOrLoss');
   expect(journal.status).toBe('approved');
-  expect(String(journal.remark)).toContain(`against salesInvoice ${invoiceNumber}`);
+  expect(String(journal.remark)).toContain(`theo salesInvoice ${invoiceNumber}`);
   expect(amount(journal.totalDebit)).toBe(100_000);
   expect(amount(journal.totalCredit)).toBe(100_000);
   const lines = await glOf(app, String(journal.id));

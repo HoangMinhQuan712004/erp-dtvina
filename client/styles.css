@@ -1155,7 +1155,13 @@ label[data-focus-visible],
 }
 /* The head cell that carries the column gear keeps room for it; a utility class cannot, the unlayered padding above wins. */
 [data-slot='table-head'][data-gear] {
-  padding-inline-end: calc(var(--spacing) * 9);
+  padding-inline-end: calc(var(--spacing) * 10);
+}
+/* Under a finger the gear is 44px, not 28: its backing reaches 16px further left, so the heading keeps 16px more. */
+@media (pointer: coarse) {
+  [data-slot='table-head'][data-gear] {
+    padding-inline-end: calc(var(--spacing) * 14);
+  }
 }
 [data-slot='table-head']:first-child {
   border-start-start-radius: 8px;
@@ -1760,7 +1766,13 @@ html[data-phone-picker] [data-doc-detail-sheet] {
   line-height: 1rem;
 }
 [data-slot='data-table'] [data-slot='table-head'][data-gear] {
-  padding-inline-end: calc(var(--spacing) * 9);
+  padding-inline-end: calc(var(--spacing) * 10);
+}
+/* Under a finger the gear is 44px, not 28: its backing reaches 16px further left, so the heading keeps 16px more. */
+@media (pointer: coarse) {
+  [data-slot='data-table'] [data-slot='table-head'][data-gear] {
+    padding-inline-end: calc(var(--spacing) * 14);
+  }
 }
 [data-slot='data-table'] [data-slot='table-body'] [data-slot='table-row'] {
   height: 32px;

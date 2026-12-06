@@ -527,8 +527,16 @@ function twoLineHeadingWidth(sort: HTMLElement): number {
 
 /** The cell padding (`px-2` on both sides) and the room of the resize handle, added to a heading's own width. */
 const HEADING_PADDING = 20;
-/** What the head cell with the column gear holds beyond the usual padding: 36px at its end instead of 10px. */
-const GEAR_HEAD_EXTRA = 26;
+/**
+ * What the head cell with the column gear holds beyond the usual padding: 40px at its end instead of 10px (the gear is 28px
+ * with an 8px backing), 56px under a finger where the gear is 44px (styles.css, `[data-gear]`). The opening tool's created
+ * table at 390 showed the last heading cut by the gear when this was 36px for both.
+ */
+const gearHeadExtra = (): number =>
+  typeof window !== 'undefined' &&
+  window.matchMedia?.('(pointer: coarse)').matches
+    ? 46
+    : 30;
 const HEADING_SLOT = '#heading';
 /** Above this many rows, a new set draws STAGED_ROWS of them first (perf-client5). */
 const STAGE_AFTER_ROWS = 40;
@@ -1483,7 +1491,7 @@ export function DataTable<TData, TValue = unknown>({
           if (sort) {
             // The head cell that carries the column gear has 26px more padding at its end (`data-gear`): the last column's
             // heading needs that much more than the others.
-            const gear = id === lastVisibleId ? GEAR_HEAD_EXTRA : 0;
+            const gear = id === lastVisibleId ? gearHeadExtra() : 0;
             heading[id] = sort.offsetWidth + HEADING_PADDING + gear;
             headingTwo[id] = twoLineHeadingWidth(sort) + gear;
           }

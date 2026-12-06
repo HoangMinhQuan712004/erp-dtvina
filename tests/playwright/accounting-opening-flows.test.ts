@@ -282,6 +282,33 @@ for (const profile of profiles) {
         made.push({ type: 'salesInvoice', id });
       expect(made.length).toBe(3);
       await shot(page, 'flow1-done');
+      // The gear never stands on a heading: the last heading of the created table ends clear of the gear and its 8px backing,
+      // and no heading text is cut by its own cell.
+      const heads = await page.evaluate(() => {
+        const table = document.querySelector('[data-slot=opening-created]');
+        const gear = table
+          ?.querySelector('[data-slot=data-table-settings]')
+          ?.getBoundingClientRect();
+        return [...(table?.querySelectorAll('th[data-column]') ?? [])].map(
+          (cell) => {
+            const label = cell.querySelector<HTMLElement>(
+              '[data-slot=data-table-sort], [data-slot=data-table-heading]',
+            );
+            const box = label?.getBoundingClientRect();
+            return {
+              column: (cell as HTMLElement).dataset.column,
+              cellWidth: Math.round(cell.getBoundingClientRect().width),
+              labelRight: box ? Math.round(box.right) : 0,
+              labelCut: label ? label.scrollWidth - label.clientWidth : 0,
+              gearLeft: gear ? Math.round(gear.left - 8) : 0,
+            };
+          },
+        );
+      });
+      console.log(`HEADS ${JSON.stringify(heads)}`);
+      const lastHead = heads[heads.length - 1]!;
+      expect(lastHead.labelCut).toBeLessThanOrEqual(1);
+      expect(lastHead.labelRight).toBeLessThanOrEqual(lastHead.gearLeft);
 
       // One invoice opens in a drawer and owes what the row said.
       const last = page.locator('[data-slot=created-link]').last();
@@ -291,7 +318,10 @@ for (const profile of profiles) {
         timeout: 15_000,
       });
       await expect(
-        page.locator('[role=dialog]').getByText(/Chưa trả|Quá hạn/u).first(),
+        page
+          .locator('[role=dialog]')
+          .getByText(/Chưa trả|Quá hạn/u)
+          .first(),
       ).toBeVisible({ timeout: 15_000 });
       await shot(page, 'flow1-drawer');
       const record = await recordOf(page, made[2]!);
