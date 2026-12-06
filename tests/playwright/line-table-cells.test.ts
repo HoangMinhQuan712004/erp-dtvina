@@ -151,14 +151,16 @@ test("a usual unit stays on one line, and the column-settings button is at the h
     const qty = row
       .querySelector<HTMLElement>('input[inputmode], input')
       ?.closest<HTMLElement>('[data-doc-cell]');
-    const unit = qty?.textContent?.trim() ?? '';
+    const unitControl = qty?.querySelector<HTMLElement>('[aria-label^="Đơn vị tính"]');
+    const unit = unitControl?.textContent?.trim() ?? '';
     const box = table.getBoundingClientRect();
     const gear = table
       .querySelector<HTMLElement>('[data-doc-columns]')
       ?.getBoundingClientRect();
     return {
       unitLength: unit.length,
-      qtyHeight: qty?.getBoundingClientRect().height ?? 0,
+      // The unit's own box, not the cell: the cell is as high as the whole row (the item's name may have a sub-line).
+      qtyHeight: unitControl?.getBoundingClientRect().height ?? 0,
       gearRight: gear ? box.right - gear.right : null,
       gearLeft: gear ? gear.left - box.left : null,
     };
