@@ -4,6 +4,7 @@ import {
   useEffect,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ReactElement,
@@ -21,7 +22,8 @@ import {
   TooltipTrigger,
 } from '#components/ui/tooltip';
 
-import { useRecordFootSlot } from '../record-page/foot-slot.js';
+import { RecordSlot } from '#components/record-frame/slots';
+import { useRecordSlots } from '#components/record-frame/slots-context';
 import { DocDetailSlotContext } from './doc-line-details.js';
 import { DOC_INVALID_CLASS } from './field-props.js';
 
@@ -39,7 +41,72 @@ import { DOC_INVALID_CLASS } from './field-props.js';
  * The right column also holds, under the totals, the slot the lines' detail panel is drawn into (`DocDetailSlotContext`,
  * `doc-line-details.tsx`): one panel for the one framed line, from 64rem of pane. Under 64rem it is a sheet instead.
  */
-export function DocumentFrame({
+export function DocumentFrame(props: DocumentFrameProps): ReactElement {
+  const slots = useRecordSlots();
+  // `placement='page'` inside a record page that owns the property column: the parts go to the page's places.
+  return props.placement === 'page' && slots ? (
+    <PageDocumentFrame {...props} />
+  ) : (
+    <InlineDocumentFrame {...props} />
+  );
+}
+
+export interface DocumentFrameProps {
+  readonly strip?: ReactNode;
+  readonly top?: ReactNode;
+  readonly lines?: ReactNode;
+  readonly totals?: ReactNode;
+  readonly after?: ReactNode;
+  readonly bar?: ReactNode;
+  readonly className?: string;
+  readonly totalsWide?: boolean;
+  /**
+   * `inline` (default): the frame draws its own two columns, as every document has until it moves to the shared frame.
+   * `page`: inside a `RecordPage` with `propertyColumn`, `top` goes above the tabs, `totals` into the summary groups, `after`
+   * into the rest of the property column, the line panel into the column's detail slot and `bar` under both columns; the
+   * frame itself draws only `strip` and `lines`. Outside such a page (a create page) it falls back to `inline`.
+   */
+  readonly placement?: 'inline' | 'page';
+}
+
+/** The frame inside a record page that owns the property column: only the strip and the lines stay in the body. */
+function PageDocumentFrame({
+  strip,
+  top,
+  lines,
+  totals,
+  after,
+  bar,
+  className,
+}: DocumentFrameProps): ReactElement {
+  const slots = useRecordSlots();
+  const detail = slots?.detail ?? null;
+  const scroller = useMemo(
+    () => ({ current: detail?.parentElement ?? null }),
+    [detail],
+  );
+  useRevealDetail(detail, scroller);
+  return (
+    <DocDetailSlotContext.Provider value={detail}>
+      <div
+        data-slot='document-frame'
+        data-placement='page'
+        className={cn('@container/doc flex min-w-0 flex-col', className)}
+      >
+        <RecordSlot name='above'>{top}</RecordSlot>
+        <div className='grid min-w-0 gap-4 px-3 py-3 @min-[40rem]/doc:px-6 @min-[40rem]/doc:py-5'>
+          {strip}
+          {lines}
+        </div>
+        <RecordSlot name='summary'>{totals}</RecordSlot>
+        <RecordSlot name='properties'>{after}</RecordSlot>
+        <RecordSlot name='bar'>{bar}</RecordSlot>
+      </div>
+    </DocDetailSlotContext.Provider>
+  );
+}
+
+function InlineDocumentFrame({
   strip,
   top,
   lines,
@@ -48,25 +115,11 @@ export function DocumentFrame({
   bar,
   className,
   totalsWide = false,
-}: {
-  readonly strip?: ReactNode;
-  readonly top?: ReactNode;
-  readonly lines?: ReactNode;
-  readonly totals?: ReactNode;
-  /**
-   * Under 64rem the totals sit under the lines across the whole width (default: right-aligned, at most 24rem). A card of
-   * 24rem beside an empty half row reads as lopsided in a 48rem pane; the balance strip of a journal entry needs the row.
-   */
-  readonly totalsWide?: boolean;
-  readonly after?: ReactNode;
-  readonly bar?: ReactNode;
-  readonly className?: string;
-}): ReactElement {
+}: DocumentFrameProps): ReactElement {
   const { t } = useTranslation();
   const [detailSlot, setDetailSlot] = useState<HTMLElement | null>(null);
   const sideRef = useRef<HTMLDivElement | null>(null);
   useRevealDetail(detailSlot, sideRef);
-  const footSlot = useRecordFootSlot();
   const frameRef = useRef<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
     // The boxes between the tab and the frame take the tab's height (styles.css, `data-doc-chain`); a screen wraps the frame in
@@ -120,14 +173,6 @@ export function DocumentFrame({
                 <div className='order-2 grid min-w-0 content-start gap-3 @min-[64rem]/doc:order-none'>
                   {after}
                 </div>
-              ) : null}
-              {/* The record page's files and comments end this area from 64rem (record-page.tsx portals them here). */}
-              {footSlot ? (
-                <div
-                  ref={footSlot}
-                  data-slot='record-foot-slot'
-                  className='order-3 grid min-w-0 content-start gap-6 empty:hidden @min-[64rem]/doc:order-none'
-                />
               ) : null}
             </div>
             <div

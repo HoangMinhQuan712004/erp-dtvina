@@ -1,0 +1,113 @@
+import { useTranslation } from '@nocobase/i18n/client';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
+import { cn } from 'cn';
+
+import { TabsList, TabsTrigger } from '#components/ui/tabs';
+
+export interface RecordStripTab {
+  readonly value: string;
+  readonly label: ReactNode;
+  /** The tab's number ("Dòng hàng 2"). 0 mutes the tab; undefined draws no number (rule 5). */
+  readonly count?: number;
+}
+
+/**
+ * The tab strip of every record screen (record-layout.md rules 5, 25, 33, 35). A tab says its count and a count of 0 is
+ * muted but reachable. A strip that does not fit scrolls sideways and never cuts a label: the edge that still hides tabs
+ * fades over 48px from transparent to the background (the left edge only once scrolled), the selected tab is scrolled
+ * into view when the screen opens, and the line under the strip does not fade (the fade sits on the scroller, the line
+ * on the wrapper). Used inside shadcn `Tabs`. The shared `ScrollTabs` keeps its chevrons for the modules that use it.
+ */
+export function RecordTabStrip({
+  tabs,
+  value,
+  label,
+}: {
+  readonly tabs: readonly RecordStripTab[];
+  readonly value: string;
+  /** The accessible name of the tab list. */
+  readonly label: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const [fade, setFade] = useState({ left: false, right: false });
+  const measure = useCallback(() => {
+    const node = scrollerRef.current;
+    if (!node) return;
+    const left = node.scrollLeft > 1;
+    const right = node.scrollLeft + node.clientWidth < node.scrollWidth - 1;
+    setFade((old) =>
+      old.left === left && old.right === right ? old : { left, right },
+    );
+  }, []);
+  useLayoutEffect(() => {
+    measure();
+  }, [measure, tabs.length]);
+  useEffect(() => {
+    const node = scrollerRef.current;
+    if (!node || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    if (node.firstElementChild) observer.observe(node.firstElementChild);
+    void document.fonts?.ready.then(measure);
+    return () => observer.disconnect();
+  }, [measure]);
+  useEffect(() => {
+    const active =
+      scrollerRef.current?.querySelector<HTMLElement>('[data-active]');
+    active?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [value]);
+  // The fade is a mask on the scroller itself, so it follows the background whatever it is (no painted gradient).
+  const mask = `linear-gradient(to right, ${
+    fade.left ? 'transparent, #000 48px' : '#000, #000'
+  }, ${fade.right ? '#000 calc(100% - 48px), transparent' : '#000, #000'})`;
+  return (
+    <div
+      data-slot='record-tab-strip'
+      data-fade-left={fade.left || undefined}
+      data-fade-right={fade.right || undefined}
+      className='flex min-w-0 items-center border-b'
+    >
+      <div
+        ref={scrollerRef}
+        onScroll={measure}
+        data-scroll-affordance=''
+        data-scroll-x='true'
+        style={{ maskImage: mask, WebkitMaskImage: mask }}
+        className='min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
+      >
+        <TabsList variant='line' aria-label={label}>
+          {tabs.map((tab) => (
+            <TabsTrigger
+              key={tab.value}
+              value={tab.value}
+              data-count={tab.count}
+              className={cn(
+                'pointer-coarse:min-w-11',
+                tab.count === 0 && 'text-muted-foreground/70',
+              )}
+            >
+              {tab.label}
+              {tab.count !== undefined ? (
+                <span
+                  className='rounded-full bg-muted px-1.5 text-xs tabular-nums text-muted-foreground'
+                  aria-label={t('doc.frame.tabCount', { count: tab.count })}
+                >
+                  {tab.count}
+                </span>
+              ) : null}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </div>
+    </div>
+  );
+}

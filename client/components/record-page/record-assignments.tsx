@@ -372,7 +372,8 @@ function AllDialog({
 export function AssignmentsBlock({
   placement = 'side',
 }: {
-  readonly placement?: 'side' | 'main';
+  /** `row`: a row of the "Người" group at the end of the property column (rule 25): label left, "Giao" right, people under. */
+  readonly placement?: 'side' | 'main' | 'row';
 } = {}): ReactElement | null {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -439,6 +440,47 @@ export function AssignmentsBlock({
       }
     />
   );
+  if (placement === 'row')
+    return (
+      <div data-slot='record-assignments' data-placement='row'>
+        <div className='flex min-h-8 items-center justify-between gap-3 text-[13px]'>
+          <span className='text-muted-foreground'>{t('todo.block.title')}</span>
+          <button
+            type='button'
+            data-slot='assignment-add'
+            title={t('todo.block.add')}
+            className='inline-flex min-h-8 items-center gap-1 text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11'
+            onClick={() => setAdding(true)}
+          >
+            <UserPlus aria-hidden className='size-3.5' />
+            {t('doc.frame.assign')}
+          </button>
+        </div>
+        {items.length ? <ul>{items.slice(0, SHOWN).map(row)}</ul> : null}
+        {items.length > SHOWN ? (
+          <button
+            type='button'
+            data-slot='assignment-view-all'
+            className='mt-1 min-h-8 text-xs text-muted-foreground underline-offset-2 hover:underline pointer-coarse:min-h-11'
+            onClick={() => setAll(true)}
+          >
+            {t('todo.block.viewAll', { count: items.length })}
+          </button>
+        ) : null}
+        <AssignDialog
+          open={adding}
+          onClose={() => setAdding(false)}
+          type={type}
+          recordId={recordId}
+          onDone={setItems}
+        />
+        <AllDialog
+          open={all}
+          onClose={() => setAll(false)}
+          rows={items.map(row)}
+        />
+      </div>
+    );
   return (
     <SideSection
       title={t('todo.block.title')}

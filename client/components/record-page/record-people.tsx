@@ -1,0 +1,67 @@
+import { useTranslation } from '@nocobase/i18n/client';
+import type { ReactElement } from 'react';
+
+import { PersonAvatar } from '#components/person-avatar';
+
+import { useRecordPage } from './context.js';
+import { AssignmentsBlock } from './record-assignments.js';
+import { OwnerRow } from './record-side.js';
+import { PropertyList, PropertyRow } from './side-section.js';
+
+function Person({
+  id,
+  name,
+}: {
+  readonly id: string;
+  readonly name: string;
+}): ReactElement {
+  return (
+    <span className='flex min-w-0 items-center justify-end gap-2'>
+      <PersonAvatar id={id} name={name} size={24} decorative />
+      <span className='min-w-0 break-words'>{name}</span>
+    </span>
+  );
+}
+
+/**
+ * The "Người" group at the end of the property column of every record screen (record-layout.md rule 25): who created and
+ * last edited the record, who is responsible, and "Được giao" as a row of the group. Files and comments are tabs, so this
+ * is the only place the record's people are drawn. A group with nothing in it is not drawn (rule 18); "Được giao" is
+ * always there, because assigning is the one action the group offers.
+ */
+export function RecordPeopleGroup({
+  assignments = true,
+}: {
+  /** `false` for a type whose `blocks` leave "Được giao" out. */
+  readonly assignments?: boolean;
+} = {}): ReactElement {
+  const { t } = useTranslation();
+  const { bundle } = useRecordPage();
+  const users = bundle.refs?.users;
+  const by = (field: 'createdById' | 'updatedById'): ReactElement | null => {
+    const id = bundle.record[field];
+    const name = typeof id === 'string' ? users?.[id] : undefined;
+    return typeof id === 'string' && name ? (
+      <Person id={id} name={name} />
+    ) : null;
+  };
+  const created = by('createdById');
+  const updated = by('updatedById');
+  return (
+    <section data-slot='record-people' className='grid gap-0.5 py-3'>
+      <h2 className='mb-1 text-xs font-semibold text-muted-foreground'>
+        {t('doc.frame.people')}
+      </h2>
+      <PropertyList>
+        {created ? (
+          <PropertyRow label={t('doc.frame.createdBy')}>{created}</PropertyRow>
+        ) : null}
+        {updated ? (
+          <PropertyRow label={t('doc.frame.updatedBy')}>{updated}</PropertyRow>
+        ) : null}
+        <OwnerRow />
+      </PropertyList>
+      {assignments ? <AssignmentsBlock placement='row' /> : null}
+    </section>
+  );
+}

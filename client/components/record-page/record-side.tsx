@@ -33,7 +33,6 @@ import {
   CollapsibleTrigger,
 } from '#components/ui/collapsible';
 
-import { AssignmentsBlock } from './record-assignments.js';
 import {
   hoverReveal,
   PropertyList,
@@ -372,7 +371,7 @@ function useOwnerState(): {
  * The "Người phụ trách" row of the properties: the person, and while the viewer may change it the whole value is a
  * button opening "Đổi người phụ trách" (record-side.md, "Thuộc tính").
  */
-function OwnerRow(): ReactElement | null {
+export function OwnerRow(): ReactElement | null {
   const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
@@ -492,8 +491,8 @@ function OwnerRow(): ReactElement | null {
 function PropertiesSection(): ReactElement | null {
   const { t } = useTranslation();
   const { summary } = useRecordPage();
-  const owner = useOwnerState();
-  if (!summary.length && !owner.show) return null;
+  // The owner is a row of the "Người" group (rule 25), drawn once, there.
+  if (!summary.length) return null;
   return (
     <SideSection aria-label={t('recordPage.blocks.properties')}>
       <PropertyList>
@@ -502,7 +501,6 @@ function PropertiesSection(): ReactElement | null {
             {item.value}
           </PropertyRow>
         ))}
-        <OwnerRow />
       </PropertyList>
     </SideSection>
   );
@@ -512,7 +510,7 @@ function PropertiesSection(): ReactElement | null {
 export function AttachmentsBlock({
   placement = 'side',
 }: {
-  readonly placement?: 'side' | 'main';
+  readonly placement?: 'side' | 'main' | 'tab';
 }): ReactElement {
   const { bundle, editable } = useRecordPage();
   return (
@@ -529,25 +527,20 @@ const BLOCKS: readonly (readonly [RecordBlock, () => ReactElement | null])[] = [
   ['quickActions', QuickActionsBlock],
   ['progress', ProgressBlock],
   ['approval', ApprovalBlock],
-  ['assignments', AssignmentsBlock],
   ['related', RelatedBlock],
 ];
 
-/** The blocks after "Thuộc tính", in the order of record-page.md; a type may keep only some (`blocks`). */
-function OtherBlocks({
-  withAttachments,
-}: {
-  readonly withAttachments: boolean;
-}): ReactElement {
+/**
+ * The blocks after "Thuộc tính", in the order of record-page.md; a type may keep only some (`blocks`). Files and comments
+ * are tabs and "Được giao" is a row of the "Người" group (record-layout.md rule 25), so none of them is a block here.
+ */
+function OtherBlocks(): ReactElement {
   const { blocks } = useRecordPage();
   return (
     <>
       {BLOCKS.map(([name, Component]) =>
         !blocks || blocks.includes(name) ? <Component key={name} /> : null,
       )}
-      {withAttachments && (!blocks || blocks.includes('attachments')) ? (
-        <AttachmentsBlock />
-      ) : null}
     </>
   );
 }
@@ -561,10 +554,13 @@ function OtherBlocks({
 export function RecordSideColumn({
   className,
   children,
+  footer,
 }: {
   readonly className?: string;
-  /** Drawn after the blocks: the comments. */
+  /** Drawn after the blocks and kept in view while they scroll: nothing today (the comments are a tab). */
   readonly children?: ReactNode;
+  /** The last group of the column: "Người". */
+  readonly footer?: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
   return (
@@ -588,7 +584,8 @@ export function RecordSideColumn({
         )}
       >
         <PropertiesSection />
-        <OtherBlocks withAttachments />
+        <OtherBlocks />
+        {footer ? <div className='border-t px-4'>{footer}</div> : null}
       </div>
       {children}
     </aside>
@@ -602,8 +599,10 @@ export function RecordSideColumn({
  */
 export function RecordSummaryFold({
   className,
+  footer,
 }: {
   readonly className?: string;
+  readonly footer?: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
   const { summary } = useRecordPage();
@@ -644,7 +643,8 @@ export function RecordSummaryFold({
       </CollapsibleTrigger>
       <CollapsibleContent className='border-t'>
         <PropertiesSection />
-        <OtherBlocks withAttachments={false} />
+        <OtherBlocks />
+        {footer ? <div className='border-t px-4'>{footer}</div> : null}
       </CollapsibleContent>
     </Collapsible>
   );

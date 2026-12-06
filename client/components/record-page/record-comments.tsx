@@ -484,7 +484,7 @@ export function RecordComments({
   readonly recordId: string;
   readonly canComment: boolean;
   /** `'side'`: the last block of the wide page's side column; `'main'`: a block of the narrow page's main column. */
-  readonly placement?: 'side' | 'main';
+  readonly placement?: 'side' | 'main' | 'tab';
   /** The first page, read by `RecordPage` beside its bundle (`useFeedFirstPage`). */
   readonly first: FeedFirstPage<RecordComment>;
   /** The number the page bundle counted, for the heading before the list loads. */

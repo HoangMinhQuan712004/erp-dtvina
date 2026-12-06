@@ -370,7 +370,14 @@ describe('RecordPage', () => {
       within(tabs)
         .getAllByRole('tab')
         .map((tab) => tab.textContent),
-    ).toEqual(['Details', 'Terms', 'Log']);
+    ).toEqual([
+      'Details',
+      'Terms',
+      expect.stringMatching(/^Attachments\d*$/u),
+      expect.stringMatching(/^Comments\d*$/u),
+      expect.stringMatching(/^Log\d*$/u),
+    ]);
+    await userEvent.click(screen.getByRole('tab', { name: /^Comments/u }));
     expect(await screen.findByText('Please check')).toBeInTheDocument();
     expect(screen.getByText('@Lan Tran')).toBeInTheDocument();
     expect(
@@ -458,7 +465,7 @@ describe('RecordPage', () => {
   it('keeps the activity in its own Log tab, filtered by kind and person in the address', async () => {
     const user = userEvent.setup();
     await renderPage('/orders/r1?detailTab=log');
-    const panel = screen.getByRole('tabpanel', { name: 'Log' });
+    const panel = screen.getByRole('tabpanel', { name: /^Log/u });
     expect(
       await within(panel).findByText(
         'moved the status from Draft to In review',
@@ -467,7 +474,7 @@ describe('RecordPage', () => {
         },
       ),
     ).toBeInTheDocument();
-    // Comments stay under the tabs, never inside the log.
+    // Comments are their own tab, never inside the log.
     expect(within(panel).queryByText('Please check')).not.toBeInTheDocument();
     await waitFor(() =>
       expect(
@@ -660,7 +667,7 @@ describe('RecordPage', () => {
   it('scrolls to and marks the comment a notice links to', async () => {
     const scroll = vi.fn();
     Element.prototype.scrollIntoView = scroll;
-    await renderPage('/orders/r1?comment=c1');
+    await renderPage('/orders/r1?comment=c1&detailTab=comments');
     const comment = await screen.findByText(/Please check/);
     const item = comment.closest('li')!;
     expect(item).toHaveAttribute('id', 'comment-c1');
@@ -684,7 +691,7 @@ describe('RecordPage', () => {
 
   it('offers only people the server says may view the record, with a muted line when some matches were left out', async () => {
     mentionReply = { people: [], hiddenMatches: true };
-    await renderPage();
+    await renderPage('/orders/r1?detailTab=comments');
     const box = await screen.findByRole('combobox', {
       name: 'Write a comment',
     });
@@ -701,7 +708,7 @@ describe('RecordPage', () => {
   });
 
   it('offers new owners from the record’s own list, with a muted line when some would not see it', async () => {
-    await renderPage();
+    await renderPage('/orders/r1?detailTab=comments');
     await userEvent.click(screen.getByRole('button', { name: /Summary/ }));
     await userEvent.click(
       await screen.findByRole('button', { name: /Change owner/ }),
@@ -723,7 +730,7 @@ describe('RecordPage', () => {
   });
 
   it('shows no muted line when nobody was left out', async () => {
-    await renderPage();
+    await renderPage('/orders/r1?detailTab=comments');
     const box = await screen.findByRole('combobox', {
       name: 'Write a comment',
     });
@@ -735,7 +742,7 @@ describe('RecordPage', () => {
   });
 
   it('sends a comment with its mention and an operation key', async () => {
-    await renderPage();
+    await renderPage('/orders/r1?detailTab=comments');
     const box = await screen.findByRole('combobox', {
       name: 'Write a comment',
     });
@@ -842,7 +849,7 @@ describe('RecordPage side column (record-side.md)', () => {
     ).toBeNull();
   });
 
-  it('is one column: properties without the head repeated, files, then comments that alone scroll', async () => {
+  it('is one column: properties without the head repeated, then the Người group; files and comments are tabs', async () => {
     widePage();
     await renderPage();
     const side = await screen.findByRole('complementary', {
@@ -859,18 +866,16 @@ describe('RecordPage side column (record-side.md)', () => {
         name: 'Change owner, currently Lan Tran',
       }),
     ).toBeInTheDocument();
-    // The files sit in the top part, with one heading; the comments are outside it and scroll in their own list.
+    // Rule 25: no files or comments block in the column; "Được giao" is a row of the "People" group at its end.
+    expect(side.querySelector('[data-slot="record-attachments"]')).toBeNull();
+    expect(side.querySelector('[data-slot="record-comments"]')).toBeNull();
+    const people = side.querySelector('[data-slot="record-people"]')!;
+    expect(people).not.toBeNull();
     expect(
-      top.querySelector('[data-slot="record-attachments"]'),
-    ).not.toBeNull();
-    const comments = side.querySelector('[data-slot="record-comments"]')!;
-    expect(top.contains(comments)).toBe(false);
-    const list = comments.querySelector('[data-slot="record-comments-list"]')!;
-    expect(list).toHaveClass('overflow-y-auto');
-    expect(
-      await within(list as HTMLElement).findByText('Please check'),
-    ).toBeInTheDocument();
-    expect(side).not.toHaveClass('overflow-y-auto');
+      people.querySelector('[data-slot="record-assignments"]'),
+    ).toHaveAttribute('data-placement', 'row');
+    // Nothing is pinned under the blocks now (the comments are a tab), so the column scrolls as one.
+    expect(side).toHaveClass('overflow-y-auto');
   });
 
   it('is 320px wide from 60rem of page, 288px below', async () => {
@@ -908,7 +913,7 @@ describe('RecordPage side column (record-side.md)', () => {
     const side = await screen.findByRole('complementary', {
       name: 'Record details',
     });
-    expect(within(side).getByText('Lan Tran')).toBeInTheDocument();
+    expect(within(side).getAllByText('Lan Tran').length).toBeGreaterThan(0);
     expect(
       within(side).queryByRole('button', { name: /Change owner/ }),
     ).toBeNull();
@@ -947,25 +952,37 @@ describe('RecordPage side column (record-side.md)', () => {
     ).toBeInTheDocument();
   });
 
-  it('puts Attachments above Comments in the main column of a narrow page, and neither under Log', async () => {
+  it('orders the tabs main, files, comments, log, each with its count, and mutes a count of 0', async () => {
     await renderPage();
-    const files = await screen.findByRole('heading', { name: 'Attachments' });
-    const comments = screen.getByRole('heading', { name: /^Comments/ });
-    expect(
-      files.compareDocumentPosition(comments) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(files.closest('[data-slot="record-attachments"]')).toHaveAttribute(
-      'data-placement',
-      'main',
+    const tabs = await screen.findAllByRole('tab');
+    const names = tabs.map((tab) =>
+      tab.textContent?.replace(/\d+$/u, '').trim(),
     );
-    await userEvent.click(screen.getByRole('tab', { name: 'Log' }));
+    expect(names.slice(-3)).toEqual(['Attachments', 'Comments', 'Log']);
+    // Every one of the last three says a number; a 0 is muted but still a tab (rule 5).
+    for (const tab of tabs.slice(-3))
+      expect(tab.querySelector('span.tabular-nums')).not.toBeNull();
+    const zero = tabs.find((tab) => tab.getAttribute('data-count') === '0');
+    if (zero) expect(zero.className).toContain('text-muted-foreground');
+  });
+
+  it('shows the files and the comments as tabs with no heading repeating the tab, and neither at the foot of the page', async () => {
+    await renderPage();
+    await screen.findAllByRole('tab');
     expect(screen.queryByRole('heading', { name: 'Attachments' })).toBeNull();
-    expect(screen.queryByRole('heading', { name: /^Comments/ })).toBeNull();
+    await userEvent.click(screen.getByRole('tab', { name: /^Attachments/ }));
+    const files = document.querySelector('[data-slot="record-attachments"]')!;
+    expect(files).toHaveAttribute('data-placement', 'tab');
+    await userEvent.click(screen.getByRole('tab', { name: /^Comments/ }));
+    const comments = document.querySelector('[data-slot="record-comments"]')!;
+    expect(comments).toHaveAttribute('data-placement', 'tab');
+    expect(
+      await within(comments as HTMLElement).findByText('Please check'),
+    ).toBeInTheDocument();
   });
 
   it('keeps the comment box to one line until it is used, then opens it with the hint and Send', async () => {
-    await renderPage();
+    await renderPage('/orders/r1?detailTab=comments');
     const box = await screen.findByRole('combobox', {
       name: 'Write a comment',
     });
@@ -988,7 +1005,7 @@ describe('RecordPage side column (record-side.md)', () => {
   });
 
   it('folds an empty open box back with Escape', async () => {
-    await renderPage();
+    await renderPage('/orders/r1?detailTab=comments');
     const box = await screen.findByRole('combobox', {
       name: 'Write a comment',
     });
@@ -999,7 +1016,7 @@ describe('RecordPage side column (record-side.md)', () => {
   });
 
   it('gives your own comment a "⋯" that shows on demand, and nobody else’s', async () => {
-    await renderPage();
+    await renderPage('/orders/r1?detailTab=comments');
     await screen.findByText('Please check');
     const other = document.getElementById('comment-c1')!;
     expect(
@@ -1047,7 +1064,7 @@ describe('RecordPage side column (record-side.md)', () => {
   });
 
   it('floats the mention list in a portal above the page, as wide as an anchor, with no clipping parent', async () => {
-    await renderPage();
+    await renderPage('/orders/r1?detailTab=comments');
     const box = await screen.findByRole('combobox', {
       name: 'Write a comment',
     });

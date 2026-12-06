@@ -41,7 +41,7 @@ export function SideSection({
   readonly count?: number;
   /** At the end of the heading row: a `SideSectionAction`. */
   readonly action?: ReactNode;
-  readonly placement?: 'side' | 'main';
+  readonly placement?: 'side' | 'main' | 'tab';
   readonly className?: string;
   readonly children: ReactNode;
   /** Required without `title`. */
@@ -52,6 +52,9 @@ export function SideSection({
 }): ReactElement {
   const headingId = useId();
   const main = placement === 'main';
+  // `tab`: the section is the whole content of a tab that already says its name and count (rule 25): no visible heading,
+  // no line above, the action alone on a thin row at the right.
+  const tab = placement === 'tab';
   return (
     <section
       {...sectionProps}
@@ -61,16 +64,23 @@ export function SideSection({
       aria-label={title ? undefined : ariaLabel}
       className={cn(
         'min-w-0 border-t py-3 first:border-t-0',
-        !main && 'px-4',
+        !main && !tab && 'px-4',
+        tab && 'border-t-0 py-0',
         className,
       )}
     >
       {title ? (
-        <div className='mb-1 flex min-h-7 items-center justify-between gap-2'>
+        <div
+          className={cn(
+            'mb-1 flex min-h-7 items-center justify-between gap-2',
+            tab && 'justify-end',
+          )}
+        >
           <h2
             id={headingId}
             className={cn(
               'flex min-w-0 items-baseline gap-2 font-semibold',
+              tab && 'sr-only',
               main
                 ? 'text-sm text-foreground'
                 : 'text-xs text-muted-foreground',

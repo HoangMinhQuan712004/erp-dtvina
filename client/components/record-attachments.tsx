@@ -42,6 +42,7 @@ import {
 import { relativeTime } from '#extensions/nocobase-inbox/model';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { attachmentsScope } from '#components/record-attachments-scope';
+import { pathOf } from '#components/record-attachments-count';
 import { useListData } from '#hooks/use-list-data';
 import { cn } from '#lib/utils';
 import { useSubmissions } from '#hooks/use-submissions';
@@ -73,7 +74,7 @@ export interface RecordAttachmentsProps {
    * `'side'` (default) is a block of the record's side column; `'main'` is the same block in the narrow page's main
    * column, with the page's own margins and a larger heading (record-side.md).
    */
-  readonly placement?: 'side' | 'main';
+  readonly placement?: 'side' | 'main' | 'tab';
 }
 
 /** Files shown before "Xem thêm N tệp". */
@@ -83,9 +84,6 @@ const MAX_VISIBLE = 5;
 const DISK = 'local';
 /** An upload may take longer than an ordinary write before its answer is unknown (the server's own limit is the size). */
 const UPLOAD_TIMEOUT = 10 * 60_000;
-
-const pathOf = (type: string, recordId: string) =>
-  `documents/${encodeURIComponent(type)}/records/${encodeURIComponent(recordId)}/attachments`;
 
 function extensionOf(name: string): string {
   const dot = name.lastIndexOf('.');

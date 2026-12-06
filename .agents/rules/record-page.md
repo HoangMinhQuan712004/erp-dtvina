@@ -211,3 +211,28 @@ name; give new migrations an unused timestamp).
   on the document are not applied here). A row about another document the caller may not open is dropped; a `cause`,
   `details.sources` or `details.duplicateOf` naming one keeps only its type (`forbidden`). One visibility read per type
   met on the page. A masked field reads `'hidden'`.
+
+## The shared frame of wave 2 (2026-12-06; rules 1-36 of [record-layout.md](record-layout.md))
+
+Built in `client/components/record-frame/` and `record-page/`. A screen that moves to the frame declares:
+
+- **Tabs.** `RecordTab.count` (the number; 0 mutes the tab). `RecordPage` itself adds, after the type's tabs and in this
+  order, `Tệp đính kèm N` (`FILES_TAB`, `detailTab=files`; left out when `blocks` omits `attachments`), `Bình luận N`
+  (`COMMENTS_TAB`; left out with `comments={false}`) and `Nhật ký N`. A type never declares them. The strip is
+  `RecordTabStrip` (`record-frame/tab-strip.tsx`): scrolls sideways, fades the edge that hides tabs (48px mask), scrolls the
+  selected tab into view. `SideSection placement='tab'` draws a block as a whole tab with no heading of its own.
+- **People.** `RecordPeopleGroup` ends the property column on every page: created by, last edited by, owner, and
+  "Được giao" as a row (`AssignmentsBlock placement='row'`). The side column of an ordinary record page and the summary fold
+  take it as `footer`; a document frame that has not moved to `propertyColumn` yet shows it under its first tab.
+- **Head.** `purpose={(bundle) => …}` is the muted line under the code. `saveInHeader={false}` removes "Lưu" and "Chưa lưu"
+  from the head (a frame saves in its bar). Under 36rem of page the ‹ › buttons move into "…" as "Bản trước", "Bản sau".
+- **Property column.** `frame='document'` plus `propertyColumn`. The page then offers the slots of
+  `record-frame/slots.tsx` (`above`, `summary`, `detail`, `properties`, `bar`), and the tab's one component draws each part
+  with `<DocumentFrame placement='page' top=… totals=… after=… lines=… bar=…>` (or `RecordSlot` directly): `top` above the
+  tabs, `totals` the summary groups, `after` the rest of the column, `bar` under both columns. From 64rem the column stands
+  beside the body and scrolls on its own; narrower, `summary` stands above the tabs and `properties` under the body.
+  Groups are `PropertyGroup` (`record-frame/groups.tsx`): small muted title, label left and control right, `rare` only for
+  a group that may close (In ấn), `forceOpen` for an error inside it.
+
+State stays in the tab's component; the slots are portals, so a field edited in the column and one in the body are one form.
+Slot boxes are `@container/doc`, so the document components keep their width rules.

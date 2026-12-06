@@ -126,14 +126,28 @@ describe('the record page bounds its body only with two columns', () => {
   });
 });
 
-describe('the record page foot goes into the frame from 64rem', () => {
-  it('the frame offers a slot and the page portals its files and comments there', () => {
-    expect(
-      source('client/components/document-form/document-form.tsx'),
-    ).toContain("data-slot='record-foot-slot'");
+describe('a record page that owns the property column gives the frame places to draw into', () => {
+  it('the page offers slots; the frame sends the summary, the properties, the line panel and the bar there', () => {
     const page = source('client/components/record-page/record-page.tsx');
-    expect(page).toContain('createPortal(foot, footSlot)');
-    expect(page).toContain("footSlot.closest('[hidden]') === null");
+    for (const name of [
+      'record-above',
+      'record-summary',
+      'record-properties',
+      'doc-detail-slot',
+      'record-bar',
+      'record-property-column',
+    ])
+      expect(page).toContain(`data-slot='${name}'`);
+    const frame = source('client/components/document-form/document-form.tsx');
+    for (const name of ['above', 'summary', 'properties', 'bar'])
+      expect(frame).toContain(`<RecordSlot name='${name}'>`);
+  });
+  it('files and comments are tabs, so no foot is portalled into the frame any more', () => {
+    const page = source('client/components/record-page/record-page.tsx');
+    expect(page).toContain('FILES_TAB');
+    expect(page).toContain('COMMENTS_TAB');
+    expect(page).not.toContain('createPortal(foot');
+    expect(page).not.toContain('PageFoot');
   });
 });
 
