@@ -288,3 +288,4 @@ Slot boxes are `@container/doc`, so the document components keep their width rul
 3. Any cut text ends in "…" (a select's value is `block truncate`); a picker keeps its tooltip. Never clip text without "…".
 4. An approved record keeps its read layout: a long value stands under its label.
 5. `DocGrid` columns are `minmax(0,1fr)`, so a select cannot push its cell past the right edge (dunning at 390 spilled 6px).
+6. Label track is 8rem; a label of more than 18 characters stands above its control even for a short one, and a date is at least 9rem. Two number boxes side by side must be one style: only a label that does not fit the track stacks, never the control alone.

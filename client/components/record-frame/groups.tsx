@@ -51,7 +51,7 @@ export function PropertyGroup({
         'grid grid-cols-[minmax(0,1fr)] gap-1.5',
         !stacked &&
           // Label left, control right; a hint, a sub line or an error takes the row under both (rule 11).
-          '[&_[data-slot=doc-field]]:grid [&_[data-slot=doc-field]]:grid-cols-[minmax(0,7rem)_minmax(0,1fr)] [&_[data-slot=doc-field]]:items-center [&_[data-slot=doc-field]]:gap-x-2 [&_[data-slot=doc-field]]:gap-y-1 [&_[data-slot=doc-field]>*:nth-child(n+3)]:col-span-2 [&_[data-slot=doc-field]>div:first-child_label]:font-normal [&_[data-slot=doc-field]>div:first-child]:truncate [&_[data-slot=doc-field]>div:first-child]:font-normal [&_[data-slot=doc-field]>div:first-child]:text-muted-foreground [&_[data-slot=catalog-picker]_span.wrap-anywhere]:truncate [&_[data-slot=doc-field]>div:first-child_label]:block [&_[data-slot=doc-field]>div:first-child_label]:truncate [&_[data-slot=select-trigger]]:whitespace-nowrap [&_[data-slot=doc-field]_input]:truncate [&_[data-slot=doc-field]:has([data-slot=catalog-picker],[data-slot=select-trigger],[data-slot=allow-empty])]:grid-cols-[minmax(0,1fr)] [&_[data-slot=doc-field]:has([data-slot=catalog-picker],[data-slot=select-trigger],[data-slot=allow-empty])>div:first-child]:overflow-visible [&_[data-slot=doc-field]:has([data-slot=catalog-picker],[data-slot=select-trigger],[data-slot=allow-empty])>div:first-child_label]:whitespace-normal [&_[data-slot=doc-field][data-long-label]]:grid-cols-[minmax(0,1fr)] [&_[data-slot=select-value]]:block [&_[data-slot=select-value]]:truncate',
+          '[&_[data-slot=doc-field]]:grid [&_[data-slot=doc-field]]:grid-cols-[minmax(0,8rem)_minmax(0,1fr)] [&_[data-slot=doc-field]]:items-center [&_[data-slot=doc-field]]:gap-x-2 [&_[data-slot=doc-field]]:gap-y-1 [&_[data-slot=doc-field]>*:nth-child(n+3)]:col-span-2 [&_[data-slot=doc-field]>div:first-child_label]:font-normal [&_[data-slot=doc-field]>div:first-child]:truncate [&_[data-slot=doc-field]>div:first-child]:font-normal [&_[data-slot=doc-field]>div:first-child]:text-muted-foreground [&_[data-slot=catalog-picker]_span.wrap-anywhere]:truncate [&_[data-slot=doc-field]>div:first-child_label]:block [&_[data-slot=doc-field]>div:first-child_label]:truncate [&_[data-slot=select-trigger]]:whitespace-nowrap [&_[data-slot=doc-field]_input]:truncate [&_[data-slot=doc-field]:has([data-slot=catalog-picker],[data-slot=select-trigger],[data-slot=allow-empty])]:grid-cols-[minmax(0,1fr)] [&_[data-slot=doc-field]:has([data-slot=catalog-picker],[data-slot=select-trigger],[data-slot=allow-empty])>div:first-child]:overflow-visible [&_[data-slot=doc-field]:has([data-slot=catalog-picker],[data-slot=select-trigger],[data-slot=allow-empty])>div:first-child_label]:whitespace-normal [&_[data-slot=doc-field][data-long-label]]:grid-cols-[minmax(0,1fr)] [&_[data-slot=select-value]]:block [&_[data-slot=select-value]]:truncate',
       )}
     >
       {children}
@@ -120,7 +120,7 @@ export function ReadRow({
   const stacked =
     long ||
     (plain !== undefined && plain.length > 22) ||
-    (typeof label === 'string' && label.length > 14);
+    (typeof label === 'string' && label.length > 18);
   return (
     <div
       data-slot='doc-field'

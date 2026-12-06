@@ -335,7 +335,7 @@ export function DocField({
       data-invalid={error ? true : undefined}
       // A label longer than the property column's label track stands above its control (groups.tsx).
       data-long-label={
-        typeof label === 'string' && label.length > 14 ? true : undefined
+        typeof label === 'string' && label.length > 18 ? true : undefined
       }
       className={cn(
         'grid grid-cols-[minmax(0,1fr)] min-w-0 content-start gap-1.5',
