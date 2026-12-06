@@ -345,7 +345,7 @@ export function CatalogPicker({
           ? 'grid-cols-[auto_minmax(0,1fr)]'
           : 'grid-cols-[minmax(0,1fr)]',
       )}
-      title={text}
+      title={clamp === 1 || clamp === 2 ? undefined : text}
     >
       {current.number ? (
         <span
@@ -358,24 +358,37 @@ export function CatalogPicker({
           {current.number}
         </span>
       ) : null}
-      <span
-        className={cn(
-          'min-w-0',
-          clamp === 1 && 'truncate',
-          clamp === 2 &&
-            'line-clamp-2 wrap-anywhere in-data-[layout=card]:line-clamp-none',
-          clamp === 3 &&
-            'line-clamp-3 wrap-anywhere in-data-[layout=card]:line-clamp-none',
-          !clamp && 'wrap-anywhere',
-        )}
-      >
-        {current.name}
-        {!current.active ? (
-          <StatusBadge tone='neutral' size='sm' className='ml-2 align-middle'>
-            {t('catalogs.common.inactive')}
-          </StatusBadge>
-        ) : null}
-      </span>
+      {clamp === 1 || clamp === 2 ? (
+        // A cut name is whole in a tooltip that also opens under a finger (`CutText`), not in a `title` that never does (rule 22).
+        <CutText
+          text={text ?? current.name}
+          lines={clamp}
+          className='wrap-anywhere in-data-[layout=card]:line-clamp-none in-data-[layout=card]:whitespace-normal'
+        >
+          {current.name}
+          {!current.active ? (
+            <StatusBadge tone='neutral' size='sm' className='ml-2 align-middle'>
+              {t('catalogs.common.inactive')}
+            </StatusBadge>
+          ) : null}
+        </CutText>
+      ) : (
+        <span
+          className={cn(
+            'min-w-0',
+            clamp === 3
+              ? 'line-clamp-3 wrap-anywhere in-data-[layout=card]:line-clamp-none'
+              : 'wrap-anywhere',
+          )}
+        >
+          {current.name}
+          {!current.active ? (
+            <StatusBadge tone='neutral' size='sm' className='ml-2 align-middle'>
+              {t('catalogs.common.inactive')}
+            </StatusBadge>
+          ) : null}
+        </span>
+      )}
     </span>
   ) : emptyText ? (
     <span className='min-w-0 flex-1 text-left break-words text-muted-foreground'>

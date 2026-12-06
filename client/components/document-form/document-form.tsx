@@ -1,3 +1,4 @@
+import { CutText } from '#components/cut-text';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Info } from 'lucide-react';
 import {
@@ -339,7 +340,13 @@ export function DocField({
       )}
     >
       <div className='flex min-h-5 items-center gap-1 text-[13px] leading-5 font-medium text-secondary-foreground'>
-        <label htmlFor={id}>{label}</label>
+        <label htmlFor={id} className='min-w-0'>
+          {typeof label === 'string' ? (
+            <CutText text={label} lines={1} />
+          ) : (
+            label
+          )}
+        </label>
         {required && !view ? (
           <Tooltip>
             <TooltipTrigger

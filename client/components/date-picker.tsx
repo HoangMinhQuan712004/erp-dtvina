@@ -132,7 +132,7 @@ export function DatePicker({
     );
   }
   return (
-    <div data-slot='date-picker' className={cn('relative', className)}>
+    <div data-slot='date-picker' className={cn('relative min-w-40', className)}>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger
           render={

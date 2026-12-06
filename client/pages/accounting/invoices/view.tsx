@@ -1,3 +1,4 @@
+import { CutText } from '#components/cut-text';
 import { moneyInWords } from '@erp2/accounting-calc';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Lock } from 'lucide-react';
@@ -1054,9 +1055,19 @@ function AllowRow({
       </ReadRow>
     ) : null;
   }
+  const hint = t(
+    found.kind === 'switch'
+      ? 'accountingInvoice.allowSwitchHint'
+      : found.kind === 'date'
+        ? 'accountingInvoice.allowDateHint'
+        : found.kind === 'text'
+          ? 'accountingInvoice.allowTypeHint'
+          : 'accountingInvoice.allowPickHint',
+    { name: label.toLocaleLowerCase(i18n.language) },
+  );
   return (
     <div data-slot='doc-field' data-doc-field={name}>
-      <div className='text-[13px]'>{label}</div>
+      <CutText text={label} lines={1} as='div' className='text-[13px]' />
       <div className='min-w-0'>
         {empty && !open ? (
           <button
@@ -1066,18 +1077,7 @@ function AllowRow({
             className='ml-auto flex min-h-8 max-w-full items-center rounded-md border border-dashed px-2.5 text-[13px] font-normal text-muted-foreground hover:bg-muted pointer-coarse:min-h-11'
             onClick={() => setOpen(true)}
           >
-            <span className='min-w-0 truncate'>
-              {t(
-                found.kind === 'switch'
-                  ? 'accountingInvoice.allowSwitchHint'
-                  : found.kind === 'date'
-                    ? 'accountingInvoice.allowDateHint'
-                    : found.kind === 'text'
-                      ? 'accountingInvoice.allowTypeHint'
-                      : 'accountingInvoice.allowPickHint',
-                { name: label.toLocaleLowerCase(i18n.language) },
-              )}
-            </span>
+            <CutText lines={1} text={hint} />
           </button>
         ) : !open && shown ? (
           // A field that has a value reads as the value (rule 28); a press turns it into the input (the bar then offers "Cập nhật").
