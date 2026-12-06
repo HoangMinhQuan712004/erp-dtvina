@@ -1148,3 +1148,38 @@ test('activity: the Nhật ký filters by kind, actor and time keep their cursor
   );
   expect(onB.body.data!.map((actor) => actor.id)).toEqual([w.ids.khoa]);
 });
+
+test('a document linked by a related hook (an invoice and its payments): 401 signed out, 404 without the record, listed, and not listed when the caller may not open it', async ({
+  app,
+  testApp,
+  database,
+  connection,
+}) => {
+  const w = await world(app, testApp, database);
+  await chain(w, connection);
+  // A B that is not in A's chain, made by Khoa: it is linked to A only by the hook (as a payment is to its invoice).
+  const linked = await create(w.as.khoa, 'B', { title: 'B nối bằng hook' });
+  const remove = app.container
+    .resolve(documentServiceToken)
+    .useRelated('A', async (_connection, id) =>
+      id === docs.a ? { descendants: [{ type: 'B', id: linked }] } : {},
+    );
+  try {
+    const path = `/documents/A/records/${docs.a}/page`;
+    const listed = (page: Bundle) =>
+      page.related.descendants.find((row) => row.id === linked);
+    // Signed out.
+    expect((await testApp.request(path)).status).toBe(401);
+    // No permission on the record: it does not exist for them.
+    expect((await api(w.as.binh, path)).status).toBe(404);
+    expect((await api(w.as.tam, path)).status).toBe(404);
+    // May open A and the linked B (an administrator): listed and openable.
+    const admin = (await api<Bundle>(w.admin, path)).body.data!;
+    expect(listed(admin)).toMatchObject({ type: 'B', forbidden: false });
+    // May open A but not Khoa's B (Hùng has no B role): not listed at all (the caller never learns of it).
+    const hung = (await api<Bundle>(w.as.hung, path)).body.data!;
+    expect(listed(hung)).toBeUndefined();
+  } finally {
+    remove();
+  }
+});
