@@ -1122,16 +1122,17 @@ export function DataTable<TData, TValue = unknown>({
   const [savedOpen, setSavedOpen] = useState(false);
   const phoneSort =
     cards && getColumnLabel !== undefined ? getColumnLabel : undefined;
-  const selectionHeader = cards && cardsSelectable
-    ? table
-        .getHeaderGroups()
-        .at(-1)
-        ?.headers.find(
-          (header) =>
-            header.column.id === selectionColumnId &&
-            header.column.getIsVisible(),
-        )
-    : undefined;
+  const selectionHeader =
+    cards && cardsSelectable
+      ? table
+          .getHeaderGroups()
+          .at(-1)
+          ?.headers.find(
+            (header) =>
+              header.column.id === selectionColumnId &&
+              header.column.getIsVisible(),
+          )
+      : undefined;
   const requestedState =
     (listState === 'ready' && rows.length === 0
       ? columnFilters.length > 0
@@ -1395,8 +1396,8 @@ export function DataTable<TData, TValue = unknown>({
     heading: Record<string, number>;
     /** The least a heading needs to read on two lines (its longest line at the best split, with its sort mark and padding). */
     headingTwo: Record<string, number>;
-    empty: string[];
     /** Columns with nothing in any drawn row: they are as wide as their heading (two lines at most). */
+    empty: string[];
   } | null>(null);
   useLayoutEffect(() => {
     const head = headerRef.current;
@@ -1442,8 +1443,8 @@ export function DataTable<TData, TValue = unknown>({
     const natural: Record<string, number> = {};
     const heading: Record<string, number> = {};
     const headingTwo: Record<string, number> = {};
-    let place = cache?.place ?? 0;
     let empty = new Set<string>();
+    let place = cache?.place ?? 0;
     if (needsAuto) {
       for (const cell of cells) next[cell.dataset.column!] = cell.offsetWidth;
       // A table not laid out yet (hidden, or a test document) measures zero; it keeps the automatic layout.
@@ -1462,8 +1463,8 @@ export function DataTable<TData, TValue = unknown>({
       Object.assign(natural, cache.natural);
       Object.assign(heading, cache.heading);
       Object.assign(headingTwo, cache.headingTwo);
-    } else {
       empty = new Set(cache.empty);
+    } else {
       // What each column needs is its width when the table is as wide as its content (`max-content`): in the table's
       // own automatic layout a column is stretched to fill the place, or squeezed to its longest word.
       const tableElement = head.closest('table');
@@ -1518,8 +1519,8 @@ export function DataTable<TData, TValue = unknown>({
         natural: { ...natural },
         heading: { ...heading },
         headingTwo: { ...headingTwo },
-      };
         empty: [...empty],
+      };
     }
     setNaturals((old) => {
       let changed = false;
