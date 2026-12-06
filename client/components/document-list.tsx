@@ -48,7 +48,6 @@ import {
 import { Loading } from '#components/loading';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
-import { CutText } from '#components/cut-text';
 import { RecordLink } from '#components/record-link';
 import { rememberSequence } from '#components/record-page/model';
 import { StatusBadge } from '#components/status-badge';
@@ -760,10 +759,9 @@ export function DocumentListPage({
         }
         default:
           return (
-            // A free text (a remark) takes two lines, then "…" with the whole text in a tooltip (rule 22), so a long note
-            // cannot make a row tall.
-            <span className='block max-w-72 min-w-0'>
-              <CutText text={asText(value)} lines={2} className='wrap-anywhere' />
+            // A free text wraps whole like a name (rule 22: a cut text in a table cell is a defect, tooltip or not).
+            <span className='block max-w-72 min-w-0 wrap-anywhere whitespace-normal'>
+              {asText(value)}
             </span>
           );
       }
