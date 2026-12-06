@@ -73,7 +73,24 @@ for (const path of LISTS)
         range.selectNodeContents(node);
         textGap = range.getBoundingClientRect().left - bodyCell.getBoundingClientRect().right;
       }
-      return { head: box(headCell), body: box(bodyCell), textGap };
+      // Rule 30: a one-line row is 32px (44 under a finger); the tick and the first line share one centre even when a cell wraps.
+      const rows = [...table.querySelectorAll<HTMLElement>('tbody tr')];
+      const lowest = Math.min(...rows.map((r) => r.getBoundingClientRect().height));
+      const offsets = rows.slice(0, 40).flatMap((r) => {
+        const tick = r.querySelector<HTMLElement>('td[data-column=select] [role=checkbox]');
+        const chip = r.querySelector<HTMLElement>('td:nth-child(3) > *');
+        if (!tick || !chip) return [];
+        const a = tick.getBoundingClientRect();
+        const b = chip.getBoundingClientRect();
+        return [Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2)];
+      });
+      return {
+        head: box(headCell),
+        body: box(bodyCell),
+        textGap,
+        lowest,
+        worstOffset: offsets.length ? Math.max(...offsets) : 0,
+      };
     });
     expect(m.body).not.toBeNull();
     const coarse = WIDTH < 800;
@@ -89,4 +106,7 @@ for (const path of LISTS)
     }
     expect(Math.abs(m.head!.centreX - m.body!.centreX)).toBeLessThanOrEqual(1);
     expect(m.textGap).toBeGreaterThanOrEqual(8);
+    expect(m.lowest).toBeLessThanOrEqual(coarse ? 46 : 34);
+    // The second column's content (a chip or a text) is centred on the tick's line, not on the whole row.
+    expect(m.worstOffset).toBeLessThanOrEqual(coarse ? 12 : 4);
   });

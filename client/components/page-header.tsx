@@ -119,7 +119,8 @@ export function PageHeader({
           <h1
             className={cn(
               'font-heading font-semibold tracking-[-0.035em] break-words',
-              compact ? 'text-xl' : 'text-2xl',
+              // One title size for every page head (owner 2026-12-06, luật 20): 20px, with or without a description.
+              'text-xl',
             )}
           >
             {title}

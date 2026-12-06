@@ -63,7 +63,7 @@ export function PersonCell({
   src,
   primary,
   secondary,
-  size = 32,
+  size = 24,
   className,
 }: {
   readonly id: string | number;
@@ -76,7 +76,7 @@ export function PersonCell({
   readonly className?: string;
 }): ReactElement {
   return (
-    <span className={cn('flex min-w-0 items-center gap-2', className)}>
+    <span className={cn('flex min-w-0 items-start gap-2', className)}>
       <PersonAvatar id={id} name={name} src={src} size={size} decorative />
       <CellStack primary={primary ?? name} secondary={secondary} />
     </span>
@@ -104,7 +104,7 @@ export function TileCell({
   readonly className?: string;
 }): ReactElement {
   return (
-    <span className={cn('flex min-w-0 items-center gap-2', className)}>
+    <span className={cn('flex min-w-0 items-start gap-2', className)}>
       <IconTile icon={icon} tone={tone} size={size} />
       <CellStack primary={primary} secondary={secondary} />
     </span>

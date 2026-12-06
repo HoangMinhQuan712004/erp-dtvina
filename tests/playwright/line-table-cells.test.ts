@@ -9,12 +9,11 @@ import { expect, test, type Page } from '@playwright/test';
 //   3  The arrow that opens a line's panel stands in the name cell; the last column holds the bin only.
 //   4  A column edge dragged 40px widens the column by about that much and the width is read back after a reload; "Về mặc
 //      định" in the column settings clears it.
-// Run with APP_URL=https://…/main E2E_EMAIL=… E2E_PASSWORD=… [E2E_WIDTH=1440] [E2E_DOC=HDB-2026-01030]
+// Run with APP_URL=https://…/main E2E_EMAIL=… E2E_PASSWORD=… [E2E_WIDTH=1440] [E2E_DOC=<a draft sales invoice number>]
 //   pnpm exec playwright test tests/playwright/line-table-cells.test.ts
 const applicationUrl = process.env.APP_URL?.replace(/\/$/, '');
 const username = process.env.E2E_EMAIL;
 const password = process.env.E2E_PASSWORD;
-const doc = process.env.E2E_DOC ?? 'HDB-2026-01030';
 test.skip(
   !applicationUrl || !username || !password,
   'Set APP_URL, E2E_EMAIL and E2E_PASSWORD.',
@@ -36,8 +35,36 @@ async function open(page: Page): Promise<void> {
   );
   expect(response.status()).toBe(200);
   page.on('dialog', (dialog) => void dialog.accept());
+  // The draft is found by the API, never named in the test: the newest draft sales invoice, a test one (`[smoke]`/`[e2e]`) first.
+  // E2E_DOC still pins one. The audit machine (scripts/ui-audit) makes an `[e2e] audit` draft when staging has none.
+  let number = process.env.E2E_DOC;
+  if (!number) {
+    const reply = await page.request.get(
+      `${applicationUrl}/api/documents/salesInvoice/records?limit=60&offset=0`,
+    );
+    const items = ((await reply.json()).data?.items ?? []) as {
+      status?: string;
+      number?: string;
+      values?: { number?: string };
+      updatedAt?: string;
+    }[];
+    const drafts = items.filter((row) =>
+      ['draft', 'returned'].includes(row.status ?? ''),
+    );
+    const test = (row: object) => /\[(e2e|smoke)\]/i.test(JSON.stringify(row));
+    drafts.sort(
+      (a, b) =>
+        Number(test(b)) - Number(test(a)) ||
+        String(b.updatedAt).localeCompare(String(a.updatedAt)),
+    );
+    number = drafts[0]?.number ?? drafts[0]?.values?.number;
+  }
+  expect(
+    number,
+    'No draft sales invoice on this environment: run scripts/ui-audit once, it makes an "[e2e] audit" draft',
+  ).toBeTruthy();
   await page.goto(`${applicationUrl}/sales/sales-invoices`);
-  await page.getByText(doc).first().click();
+  await page.getByText(number!).first().click();
   await page.waitForSelector('[data-slot=doc-lines]', { timeout: 30_000 });
 }
 
@@ -151,7 +178,9 @@ test("a usual unit stays on one line, and the column-settings button is at the h
     const qty = row
       .querySelector<HTMLElement>('input[inputmode], input')
       ?.closest<HTMLElement>('[data-doc-cell]');
-    const unitControl = qty?.querySelector<HTMLElement>('[aria-label^="Đơn vị tính"]');
+    const unitControl = qty?.querySelector<HTMLElement>(
+      '[aria-label^="Đơn vị tính"]',
+    );
     const unit = unitControl?.textContent?.trim() ?? '';
     const box = table.getBoundingClientRect();
     const gear = table

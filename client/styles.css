@@ -1634,7 +1634,7 @@ tr[data-fin='total'] > td {
     max-width: 44px;
   }
   [data-slot='data-table'] :is(th, td)[data-column='select'] [role='checkbox'] {
-    margin: 0 auto;
+    margin-inline: auto;
   }
 }
 
@@ -1711,6 +1711,26 @@ html[data-phone-picker] [data-doc-detail-sheet] {
   padding-inline: 10px;
   padding-block: 4px;
   font-size: var(--text-13);
+}
+/* Rule 30 (one alignment for every cell of a row; owner 2026-12-06): a cell whose text wraps made the number, the chip and the
+   date (centred) sit 9px off its first line. Every body cell is aligned to the top and its FIRST line is a 24px line box, so
+   the text, a 24px chip, a 24px avatar and the 16px tick (margin 4px) share one centre on the first line; a one-line row is
+   32px (4 + 24 + 4), 44px under a finger (10 + 24 + 10) and a wrapped cell only makes its own row taller. */
+[data-slot='data-table'] [data-slot='table-body'] [data-slot='table-cell'] {
+  vertical-align: top;
+  line-height: 24px;
+}
+[data-slot='data-table'] [data-slot='table-body'] td[data-column='select'] [role='checkbox'] {
+  margin-block: 4px;
+}
+@media (pointer: coarse) {
+  [data-slot='data-table'] [data-slot='table-body'] [data-slot='table-cell'] {
+    padding-block: 10px;
+  }
+  /* The finger's 44px hit area is centred on the first line: 44px box over a 24px line, 10px out above and below. */
+  [data-slot='data-table'] [data-slot='table-body'] td[data-column='select'] [role='checkbox'] {
+    margin-block: -10px;
+  }
 }
 [data-slot='data-table']
   [data-slot='table-body']

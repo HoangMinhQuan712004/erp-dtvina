@@ -766,7 +766,7 @@ export function DocumentListPage({
     /** What a column needs to show its longest value whole: a number or a date is never cut with an ellipsis. */
     const fit = (
       field: DescribedField,
-    ): { fitWidth: number; minWidth: number } =>
+    ): { fitWidth: number; minWidth: number; wrap?: boolean } =>
       field.name === 'number'
         ? { fitWidth: 150, minWidth: 140 }
         : field.name === 'status'
@@ -775,9 +775,11 @@ export function DocumentListPage({
             ? { fitWidth: 140, minWidth: 124 }
             : field.type === 'date'
               ? { fitWidth: 120, minWidth: 108 }
-              : field.type === 'choice'
-                ? { fitWidth: 170, minWidth: 130 }
-                : { fitWidth: 150, minWidth: 110 };
+              : // Text columns (the type, a name, a description) take the spare width first and may wrap; a code or a
+                // figure is only as wide as its longest value (owner 2026-12-06, "chia bề rộng cột").
+                field.type === 'choice'
+                ? { fitWidth: 170, minWidth: 130, wrap: true }
+                : { fitWidth: 150, minWidth: 110, wrap: true };
     return shown.map((field, index) => ({
       id: field.name,
       accessorFn: (record) => record[field.name],
