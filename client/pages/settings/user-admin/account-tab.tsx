@@ -1,5 +1,6 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
+import { cn } from 'cn';
 import {
   useEffect,
   useId,
@@ -147,14 +148,16 @@ export function AccountTab({
   return (
     <>
       <TabBody>
-        <div className='flex max-w-2xl flex-col divide-y'>
+        {/* Two columns that fill the drawer (record-layout.md rule 27): the person's fields on the left, the account's state on the
+            right, which has content beyond the "Người" group. Below lg they stack. */}
+        <div className='grid gap-x-10 gap-y-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]'>
           <PropertyGroup title={t('userAdmin.account.person')} stacked>
             {canUpdate ? (
               <form
                 id={`${id}-form`}
                 ref={formRef}
                 noValidate
-                className='flex flex-col gap-4'
+                className='grid gap-4 sm:grid-cols-2'
                 onKeyDown={(event) => {
                   if (event.key !== 'Escape' || !dirty || busy) return;
                   event.preventDefault();
@@ -171,7 +174,13 @@ export function AccountTab({
                 {fields.map((field) => {
                   const message = fieldError(field.key);
                   return (
-                    <div key={field.key} className='flex flex-col gap-2'>
+                    <div
+                      key={field.key}
+                      className={cn(
+                        'flex flex-col gap-2',
+                        field.key === 'email' && 'sm:col-span-2',
+                      )}
+                    >
                       <Label htmlFor={`${id}-${field.key}`}>
                         {field.label}
                         {field.key === 'username' ? '' : ' *'}
@@ -207,13 +216,15 @@ export function AccountTab({
                   );
                 })}
                 {error && !known ? (
-                  refusal ? (
-                    <p role='alert' className='text-sm text-destructive'>
-                      {t(refusal)}
-                    </p>
-                  ) : (
-                    <SettingsError error={error} inline />
-                  )
+                  <div className='sm:col-span-2'>
+                    {refusal ? (
+                      <p role='alert' className='text-sm text-destructive'>
+                        {t(refusal)}
+                      </p>
+                    ) : (
+                      <SettingsError error={error} inline />
+                    )}
+                  </div>
                 ) : null}
               </form>
             ) : (

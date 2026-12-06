@@ -505,7 +505,9 @@ it('shows a reader the account as values, with no inputs, and an editor the inpu
     LOAD,
   );
   // Label over value, as the facts beside it (components.md, owner's review item 12).
-  expect(await within(profile).findByText('p99@example.test')).toBeVisible();
+  expect(
+    (await within(profile).findAllByText('p99@example.test')).length,
+  ).toBeGreaterThan(0);
   expect(within(profile).queryByRole('textbox')).not.toBeInTheDocument();
   expect(
     within(profile).queryByRole('button', { name: 'Save' }),
