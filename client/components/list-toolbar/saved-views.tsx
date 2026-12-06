@@ -200,7 +200,7 @@ export function SavedViewsMenu({
             data-slot='saved-views'
             aria-label={t('listToolbar.saved.button')}
             title={t('listToolbar.saved.button')}
-            className='pointer-coarse:min-h-11 max-lg:px-2'
+            className='pointer-coarse:min-h-11 pointer-coarse:min-w-11 max-lg:px-2'
           >
             <BookmarkIcon aria-hidden />
             <span className='max-lg:sr-only'>

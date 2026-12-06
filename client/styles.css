@@ -1030,7 +1030,9 @@ label[data-focus-visible],
   }
   /* The element itself is 44px high too, not only its stretched ::after: a card's name or code (SPL00007) measured 20px
      (U-B17 round 3). The card's first row already holds the 44px actions button, so the row costs no height. */
-  [data-slot='data-table-card'] [data-slot='record-link'] {
+  [data-slot='data-table-card'] [data-slot='record-link'],
+  /* A table cell's own link is a full 44px target too (UI audit 2026-12-06: 129x43 at 768, the row's border took the last pixel). */
+  [data-slot='data-table'] [data-slot='table-cell'] [data-slot='record-link'] {
     display: inline-flex;
     align-items: center;
     min-height: 2.75rem;

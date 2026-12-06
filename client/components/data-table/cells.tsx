@@ -1,6 +1,7 @@
 import type { ComponentType, ReactElement, ReactNode } from 'react';
 import { cn } from 'cn';
 
+import { CutText } from '#components/cut-text';
 import { IconTile } from '#components/icon-tile';
 import { PersonAvatar } from '#components/person-avatar';
 import type { Tone } from '#components/tone';
@@ -27,17 +28,22 @@ export function CellStack({
 }): ReactElement {
   return (
     <span className={cn('flex min-w-0 flex-col', className)}>
-      <span
-        className={
-          wrap === 'full'
-            ? 'break-words whitespace-normal'
-            : wrap
-              ? 'line-clamp-2 break-words whitespace-normal'
-              : 'truncate'
-        }
-      >
-        {primary}
-      </span>
+      {wrap === true && (typeof primary === 'string' || typeof primary === 'number') ? (
+        // Two lines, then "…" with the whole name in a tooltip (record-layout.md rule 22: a cut without its tooltip is a defect).
+        <CutText text={String(primary)} lines={2} className='break-words' />
+      ) : (
+        <span
+          className={
+            wrap === 'full'
+              ? 'break-words whitespace-normal'
+              : wrap
+                ? 'line-clamp-2 break-words whitespace-normal'
+                : 'truncate'
+          }
+        >
+          {primary}
+        </span>
+      )}
       {secondary ? (
         <span
           className={cn(

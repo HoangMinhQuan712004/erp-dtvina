@@ -48,6 +48,7 @@ import {
 import { Loading } from '#components/loading';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
+import { CutText } from '#components/cut-text';
 import { RecordLink } from '#components/record-link';
 import { rememberSequence } from '#components/record-page/model';
 import { StatusBadge } from '#components/status-badge';
@@ -718,7 +719,7 @@ export function DocumentListPage({
             ? [found.number, found.name].filter(Boolean).join(' ')
             : '';
           return (
-            <span className='block max-w-72 min-w-0 line-clamp-3 wrap-anywhere whitespace-normal'>
+            <span className='block max-w-72 min-w-0 wrap-anywhere whitespace-normal'>
               {label || (found ? found.code : '')}
             </span>
           );
@@ -752,15 +753,17 @@ export function DocumentListPage({
           // The option's own title, not its stored key ("Phiếu đầu kỳ", not "openingEntry").
           const option = field.options?.find((item) => item.value === value);
           return (
-            <span className='block max-w-72 min-w-0 line-clamp-3 wrap-anywhere whitespace-normal'>
+            <span className='block max-w-72 min-w-0 wrap-anywhere whitespace-normal'>
               {option ? t(option.title) : asText(value)}
             </span>
           );
         }
         default:
           return (
-            <span className='block max-w-72 min-w-0 line-clamp-3 wrap-anywhere whitespace-normal'>
-              {asText(value)}
+            // A free text (a remark) takes two lines, then "…" with the whole text in a tooltip (rule 22), so a long note
+            // cannot make a row tall.
+            <span className='block max-w-72 min-w-0'>
+              <CutText text={asText(value)} lines={2} className='wrap-anywhere' />
             </span>
           );
       }
