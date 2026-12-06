@@ -120,6 +120,11 @@ try {
   for (const f of await gearCheck(page)) all.push({ ...f, id: 'columns' });
   EXPECT.push([
     'columns',
+    'chồng lên chữ của tiêu đề',
+    'nút cấu hình cột đè lên chữ tiêu đề',
+  ]);
+  EXPECT.push([
+    'columns',
     'ra ngoài khung bảng',
     'nút cấu hình trôi khỏi khung khi cuộn ngang',
   ]);

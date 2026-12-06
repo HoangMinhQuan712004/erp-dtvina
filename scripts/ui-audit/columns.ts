@@ -20,8 +20,18 @@ type GearProbe = {
   index: number;
   selector: string;
   scrolls: boolean;
-  right: { inFrame: boolean; gear: Rect | null; frame: Rect | null };
-  left: { inFrame: boolean; gear: Rect | null; frame: Rect | null };
+  right: {
+    inFrame: boolean;
+    gear: Rect | null;
+    frame: Rect | null;
+    covers: string[];
+  };
+  left: {
+    inFrame: boolean;
+    gear: Rect | null;
+    frame: Rect | null;
+    covers: string[];
+  };
 };
 type Rect = { x: number; y: number; w: number; h: number };
 
@@ -54,8 +64,8 @@ export async function gearCheck(page: Page): Promise<Finding[]> {
           index,
           selector: `[data-audit-box="${tag}"]`,
           scrolls: Boolean(scroller),
-          right: { inFrame: true, gear: null, frame: null },
-          left: { inFrame: true, gear: null, frame: null },
+          right: { inFrame: true, gear: null, frame: null, covers: [] },
+          left: { inFrame: true, gear: null, frame: null, covers: [] },
         });
         if (scroller) scroller.setAttribute('data-audit-scroller', tag);
       });
@@ -94,6 +104,44 @@ export async function gearCheck(page: Page): Promise<Finding[]> {
             w: Math.round(r.width),
             h: Math.round(r.height),
           });
+          // The gear must not sit on the words of a heading (owner 2026-12-06: it hid "Trạng thái" down to "hái"). A gear
+          // inside its own head cell (the pinned actions column) is where it belongs; one drawn outside it is checked
+          // against the text of every other heading.
+          const host = gear.closest<HTMLElement>('th, [role=columnheader]');
+          const h = host?.getBoundingClientRect();
+          const inHost =
+            !!h &&
+            g.left >= h.left - 2 &&
+            g.right <= h.right + 2 &&
+            g.top >= h.top - 2 &&
+            g.bottom <= h.bottom + 2;
+          const covers: string[] = [];
+          if (!inHost) {
+            const heads = box.querySelectorAll<HTMLElement>(
+              'th, [role=columnheader]',
+            );
+            for (const head of heads) {
+              if (head === host) continue;
+              const walker = document.createTreeWalker(head, 4);
+              for (
+                let node = walker.nextNode();
+                node;
+                node = walker.nextNode()
+              ) {
+                const text = (node.textContent ?? '').trim();
+                if (!text) continue;
+                const range = document.createRange();
+                range.selectNodeContents(node);
+                for (const r of Array.from(range.getClientRects())) {
+                  const x =
+                    Math.min(r.right, g.right) - Math.max(r.left, g.left);
+                  const y =
+                    Math.min(r.bottom, g.bottom) - Math.max(r.top, g.top);
+                  if (x > 2 && y > 2) covers.push(text);
+                }
+              }
+            }
+          }
           return {
             inFrame:
               g.width > 0 &&
@@ -101,6 +149,7 @@ export async function gearCheck(page: Page): Promise<Finding[]> {
               g.right <= frame.right + 1,
             gear: rectOf(g),
             frame: rectOf(f),
+            covers,
           };
         },
         [probe.selector, side] as const,
@@ -118,6 +167,15 @@ export async function gearCheck(page: Page): Promise<Finding[]> {
     );
     for (const side of ['right', 'left'] as const) {
       const s = probe[side];
+      if (s.covers.length > 0 && s.gear)
+        out.push({
+          rule: 'table',
+          check: 'columns',
+          msg: `nút cấu hình cột chồng lên chữ của tiêu đề "${s.covers[0]}" khi cuộn ngang hết cỡ sang ${side === 'right' ? 'phải' : 'trái'} (${probe.kind}): nó phải đứng trong ô của nó, không che tiêu đề nào`,
+          selector: `${probe.kind} > data-table-settings`,
+          path: probe.selector,
+          rect: s.gear,
+        } as Finding);
       if (s.inFrame || !s.gear) continue;
       out.push({
         rule: 'table',

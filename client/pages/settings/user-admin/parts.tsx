@@ -2,7 +2,6 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { Building2, ShieldCheck } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 
-import { CutText } from '#components/cut-text';
 import { PersonAvatar } from '#components/person-avatar';
 import { StatusBadge } from '#components/status-badge';
 import { ToneChip, ToneChipList } from '#components/tone-chip';
@@ -16,9 +15,18 @@ import {
   type Position,
 } from './model.js';
 
+/** An email or a username with a place to break after each "@" and "." (a long address wraps there, never inside a word). */
+function breakable(text: string): ReactNode {
+  return text
+    .split(/(?<=[@.])/u)
+    .flatMap((part, index) =>
+      index === 0 ? [part] : [<wbr key={index} />, part],
+    );
+}
+
 /**
  * A user in a row, on ONE line (owner 2026-12-06, a 32px row): avatar, the name, then the email in muted text. When room
- * runs short the email is cut first, whole in a tooltip (`CutText`); the name is cut only once the email has gone. The
+ * runs short the email goes under the name and breaks after "@" or "." (rule 22: nothing is cut). The
  * username, which the row no longer shows, stays in the tooltip and in the search.
  */
 export function UserCell({
@@ -46,16 +54,15 @@ export function UserCell({
     >
       <PersonAvatar id={id} name={name} size={24} decorative />
       <span className='flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2'>
-        <span className='max-w-full min-w-0 truncate font-semibold'>
+        <span className='max-w-full min-w-0 font-semibold break-words'>
           {nameSlot ?? name}
           {children ? <> {children}</> : null}
         </span>
         {second ? (
-          <CutText
-            text={second}
-            lines={1}
-            className='max-w-full min-w-0 truncate text-muted-foreground'
-          />
+          // An email is never cut (rule 22): when the line is short it goes under the name and breaks after "@" or ".".
+          <span className='max-w-full min-w-0 text-muted-foreground'>
+            {breakable(second)}
+          </span>
         ) : null}
       </span>
     </span>

@@ -1896,7 +1896,11 @@ export function DataTable<TData, TValue = unknown>({
       persist({ ...resolved, order });
     },
   };
-  const settingsButton = (
+  // The gear of a table without an actions column is drawn at the table's own end and moved back to the visible edge by
+  // `--gear-shift` as the columns scroll. The gear of a table WITH an actions column sits in that column's head, which is
+  // pinned to the right edge already (`data-pinned='end'`): it needs no shift, and a shift moved it out of its own cell
+  // onto the heading of the column before it ("Trạng thái" read "hái", owner 2026-12-06).
+  const gearButton = (shift: boolean) => (
     <Button
       variant='ghost'
       size='icon-sm'
@@ -1904,7 +1908,9 @@ export function DataTable<TData, TValue = unknown>({
       aria-label={t('dataTable.columns.title')}
       // Solid backing 8px wider each side than the button, so a heading scrolled under it never shows half a word.
       className='relative z-10 bg-muted shadow-[-8px_0_0_0_var(--muted),8px_0_0_0_var(--muted)]'
-      style={{ transform: 'translateX(var(--gear-shift, 0px))' }}
+      style={
+        shift ? { transform: 'translateX(var(--gear-shift, 0px))' } : undefined
+      }
       onClick={(event) => {
         event.stopPropagation();
         setSettingsOpen(true);
@@ -1913,6 +1919,8 @@ export function DataTable<TData, TValue = unknown>({
       <Settings2Icon />
     </Button>
   );
+  const settingsButton = gearButton(true);
+  const actionsGearButton = gearButton(false);
 
   const scrollButtons =
     !cards && !emptyBlock && (scrollable.back || scrollable.forward) ? (
@@ -2378,7 +2386,7 @@ export function DataTable<TData, TValue = unknown>({
                                   }}
                                   settings={
                                     leaf && id === actionsColumnId
-                                      ? settingsButton
+                                      ? actionsGearButton
                                       : undefined
                                   }
                                   overlay={
