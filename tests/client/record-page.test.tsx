@@ -610,7 +610,7 @@ describe('RecordPage', () => {
 
   it('folds the side column on a narrow page: related documents, a forbidden one and the owner', async () => {
     await renderPage();
-    await userEvent.click(screen.getByRole('button', { name: /Summary/ }));
+    // The summary is no longer a fold (rule 24): its content is already on the page.
     expect(screen.getByText('No permission to view')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'DL-7' })).toBeInTheDocument();
     expect(screen.getAllByText('Lan Tran').length).toBeGreaterThan(0);
@@ -653,7 +653,7 @@ describe('RecordPage', () => {
       },
     });
     await renderPage();
-    await userEvent.click(screen.getByRole('button', { name: /Summary/ }));
+    // The summary is no longer a fold (rule 24): its content is already on the page.
     const work = screen
       .getAllByRole('listitem')
       .filter((item) => item.dataset.slot === 'record-pending-work')
@@ -709,7 +709,7 @@ describe('RecordPage', () => {
 
   it('offers new owners from the record’s own list, with a muted line when some would not see it', async () => {
     await renderPage('/orders/r1?detailTab=comments');
-    await userEvent.click(screen.getByRole('button', { name: /Summary/ }));
+    // The summary is no longer a fold (rule 24): its content is already on the page.
     await userEvent.click(
       await screen.findByRole('button', { name: /Change owner/ }),
     );
@@ -941,12 +941,13 @@ describe('RecordPage side column (record-side.md)', () => {
     expect(side).toHaveClass('overflow-y-auto');
   });
 
-  it('names the owner on the closed fold of a narrow page, and puts the files above the comments', async () => {
+  it('draws the summary of a narrow page open, with the owner and the amount, not as a fold', async () => {
     await renderPage('/orders/r1', undefined, false, { blocks: ['owner'] });
-    const fold = screen.getByRole('button', { name: /Summary/ });
-    expect(fold).toHaveTextContent('Owner: Lan Tran');
-    expect(fold).toHaveTextContent('Amount: 12,500');
-    await userEvent.click(fold);
+    expect(screen.queryByRole('button', { name: /Summary/ })).toBeNull();
+    const block = document.querySelector('[data-slot=record-summary-block]');
+    expect(block).not.toBeNull();
+    expect(block).toHaveTextContent('Amount');
+    expect(block).toHaveTextContent('12,500');
     expect(
       screen.getByRole('button', { name: /Change owner, currently Lan Tran/ }),
     ).toBeInTheDocument();

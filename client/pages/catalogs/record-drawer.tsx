@@ -44,7 +44,11 @@ import { cn } from 'cn';
 import { useRoutePaths } from '../accounting/home/use-route-paths.js';
 
 import { subjectOf, useCatalogActions } from './actions.js';
-import { CATALOG_CONFIGS, canDisableCatalog, type CatalogConfig } from './config.js';
+import {
+  CATALOG_CONFIGS,
+  canDisableCatalog,
+  type CatalogConfig,
+} from './config.js';
 import { focusFirstInvalid, invalidForm, useFormProblems } from './errors.js';
 import { CatalogFields } from './fields.js';
 import { readingOrder } from './field-layout.js';
@@ -57,6 +61,7 @@ import {
   textOf,
   type CatalogDraft,
 } from './form-model.js';
+import { RecordPeopleGroup } from '#components/record-page/record-people';
 import { useCatalogLinks } from './links.js';
 import { STATE_TONES, stateOf } from './list-model.js';
 import type { CatalogPlace } from './modules.js';
@@ -179,7 +184,9 @@ function InfoTab({
       ref={rootRef}
       data-slot='catalog-record'
       data-mode={editing ? 'edit' : 'view'}
-      className='flex flex-col gap-5 @container/doc'
+      // The root is as tall as the pane, so the bar under it (`mt-auto`) stands at the pane's foot even when the record is
+      // short (wave 6a: it floated mid-screen), the way the invoice's bar does.
+      className='flex min-h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-2.5rem)] flex-col gap-5 @container/doc @xl/record:min-h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-3.5rem)]'
       onKeyDownCapture={
         editing
           ? (event) => {
@@ -222,9 +229,15 @@ function InfoTab({
         recordId={String(record.id)}
         autoFocus={editing ? firstBox(config) : undefined}
       />
+      {/* A page with no side column ends in "Người" (rule 27), above the bar. */}
+      {CATALOG_PARTS[config.key]?.useSummary ? null : (
+        <div data-slot='catalog-people' className='border-t'>
+          <RecordPeopleGroup assignments={config.drawer !== 'simple'} />
+        </div>
+      )}
       {editing && canEdit ? (
         <DocBar
-          className='-mx-4 -mb-4 @xl/record:-mx-6 @xl/record:-mb-6'
+          className='mt-auto -mx-4 -mb-4 @xl/record:-mx-6 @xl/record:-mb-6'
           edited={changed}
           errors={Object.keys(page.errors).length}
           onNextError={() => focusFirstInvalid(rootRef.current)}
@@ -248,7 +261,7 @@ function InfoTab({
         <div
           data-slot='catalog-edit-bar'
           className={cn(
-            'sticky bottom-0 z-10 -mx-4 -mb-4 flex min-h-16 items-center justify-end border-t bg-card px-4 py-2',
+            'sticky bottom-0 z-10 mt-auto -mx-4 -mb-4 flex min-h-16 items-center justify-end border-t bg-card px-4 py-2',
             '@xl/record:hidden',
           )}
         >
@@ -479,9 +492,12 @@ function CatalogRecord({
           // Assign To: Frappe's sidebar has it on every form; a catalog's assignee must already be able to view the record.
           ...(config.drawer === 'simple' ? [] : (['assignments'] as const)),
           ...(config.noOwner ? [] : (['owner'] as const)),
-          ...(config.drawer === 'simple' ? [] : (['attachments'] as const)),
+          // Files and comments are tabs of every record screen (rule 25), the simple catalogs included.
+          'attachments',
         ]}
-        comments={config.drawer === 'record'}
+        comments
+        // Only a catalog with numbers of its own has a side column; otherwise one column and "Người" closes the body.
+        sideColumn={Boolean(CATALOG_PARTS[type]?.useSummary)}
         summary={() => summary}
         // Editing, the boxes are what the summary would say; it is not read twice on a phone (R4-4).
         summaryFold={!editing}

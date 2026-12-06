@@ -120,6 +120,7 @@ import {
   AttachmentsBlock,
   RecordSideColumn,
   RecordSummaryFold,
+  sideHasContent,
 } from './record-side.js';
 import { StatusPath } from './status-path.js';
 import { SubmissionQueueBanner } from '#components/submission-queue/banner';
@@ -245,7 +246,14 @@ export interface RecordPageProps {
    * "Lưu" button nor the "Chưa lưu" label, so a page says it once. Default `true`.
    */
   readonly saveInHeader?: boolean;
-  /** The phone's "Tóm tắt" fold above the page; off while the page is a form, where the boxes already say it (R4-4). */
+  /**
+   * Whether the page has a side column (wave 6a, rule 27). By default it has one only when it holds something besides
+   * "Người": a number of `summary` or one of the blocks the page keeps; a page without it is one column and "Người" is the
+   * last group of its body (drawn under the last tab by the page; a page that says `false` draws it itself, above its own
+   * bar, with `RecordPeopleGroup`). A page whose numbers arrive after the first paint says `true` so the layout does not move.
+   */
+  readonly sideColumn?: boolean;
+  /** The phone's "Tóm tắt" block above the page; off while the page is a form, where the boxes already say it (R4-4). */
   readonly summaryFold?: boolean;
   /**
    * `drawer` when the page is the body of a record's drawer over its list (`DocumentRecordDrawer`, docs/design/
@@ -618,6 +626,7 @@ function LoadedRecordPage({
   submitGate,
   saveInHeader = true,
   summaryFold = true,
+  sideColumn,
 }: RecordPageProps & {
   readonly data: RecordPageBundle;
   readonly reloadBundle: () => void;
@@ -670,6 +679,9 @@ function LoadedRecordPage({
   // A document frame keeps its totals in the tab's own frame, so the page has no side column to stand beside it.
   const documentFrame = frame === 'document';
   const wide = roomForSide && !documentFrame;
+  // A side column only when it holds more than "Người" (rule 27); otherwise one column and "Người" closes the body.
+  const hasSide = sideColumn ?? sideHasContent(summaryOf?.(data) ?? [], blocks);
+  const columns = wide && hasSide;
   const [refreshKey, setRefreshKey] = useState(0);
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
   const [saving, setSaving] = useState(false);
@@ -1634,8 +1646,10 @@ function LoadedRecordPage({
                 className={cn(
                   'grid',
                   // 288px while the page is 48-60rem wide, 320px from 60rem (record-side.md).
+                  columns &&
+                    'grid-cols-[minmax(0,1fr)_18rem] @min-[60rem]/record:grid-cols-[minmax(0,1fr)_20rem] @min-[80rem]/record:grid-cols-[minmax(0,1fr)_22rem]',
                   wide &&
-                    'grid-cols-[minmax(0,1fr)_18rem] grid-rows-[minmax(0,1fr)] @min-[60rem]/record:grid-cols-[minmax(0,1fr)_20rem] @min-[80rem]/record:grid-cols-[minmax(0,1fr)_22rem] h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-0.5rem)] [@media(max-height:35rem)]:h-auto',
+                    'grid-rows-[minmax(0,1fr)] h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-0.5rem)] [@media(max-height:35rem)]:h-auto',
                   documentFrame &&
                     !slotted &&
                     '@min-[64rem]/record:grid-rows-[minmax(0,1fr)] @min-[64rem]/record:h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-0.5rem)] [@media(max-height:35rem)]:@min-[64rem]/record:h-auto',
@@ -1672,7 +1686,7 @@ function LoadedRecordPage({
                       />
                     </div>
                   ) : null}
-                  {!wide && !documentFrame && summaryFold ? (
+                  {!columns && hasSide && !documentFrame && summaryFold ? (
                     <RecordSummaryFold footer={people} />
                   ) : null}
                   {isDocument &&
@@ -1741,6 +1755,18 @@ function LoadedRecordPage({
                       )}
                     </TabsContent>
                   ))}
+                  {/* No side column (rule 27): "Người" is the last group of the body, on the record's own tabs only. */}
+                  {!documentFrame &&
+                  !hasSide &&
+                  sideColumn === undefined &&
+                  pane ? (
+                    <div
+                      data-slot='record-people-foot'
+                      className='border-t pt-2'
+                    >
+                      {people}
+                    </div>
+                  ) : null}
                   {/* Under 64rem the rest of the property column closes the body, then the "Người" group. */}
                   {slotted && !wideFrame && pane ? (
                     <div
@@ -1757,7 +1783,7 @@ function LoadedRecordPage({
                   {/* A document frame the page does not own the column of has no side column either: "Người" closes its tab. */}
                   {/* (wave 2c) now drawn by the frame itself, at the foot of its right column, through `RecordPeopleContext`. */}
                 </div>
-                {wide ? <RecordSideColumn footer={people} /> : null}
+                {columns ? <RecordSideColumn footer={people} /> : null}
                 {slotted && wideFrame ? (
                   <aside
                     data-slot='record-property-column'

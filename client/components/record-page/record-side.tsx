@@ -593,9 +593,10 @@ export function RecordSideColumn({
 }
 
 /**
- * Below 48rem of page width the side column folds into one block under the header (record-page.md, "Màn hình hẹp"):
- * closed, it shows the first numbers and the owner; opened, the properties, quick actions, progress, approval and
- * related documents. The files and comments are blocks of the main column, not of the fold.
+ * Below 48rem of page width the side column stands as one block under the header (record-page.md, "Màn hình hẹp"):
+ * the properties, quick actions, progress, approval and related documents, then "Người". It is not folded (record-layout.md
+ * rule 24, wave 6a: the folded "Tóm tắt" card was the first thing on every phone screen). A page with nothing for the
+ * column but "Người" does not use it (`sideHasContent`, rule 27).
  */
 export function RecordSummaryFold({
   className,
@@ -604,48 +605,33 @@ export function RecordSummaryFold({
   readonly className?: string;
   readonly footer?: ReactNode;
 }): ReactElement {
-  const { t } = useTranslation();
-  const { summary } = useRecordPage();
-  const owner = useOwnerState();
-  const [open, setOpen] = useState(false);
-  const parts = [
-    ...summary
-      .slice(0, 2)
-      .map(
-        (item) =>
-          `${item.label}: ${item.text ?? (typeof item.value === 'string' || typeof item.value === 'number' ? item.value : '')}`,
-      ),
-    // The owner is always named, even when the type declares no numbers (a simple catalog's drawer).
-    ...(owner.show && owner.name
-      ? [`${t('recordPage.blocks.owner')}: ${owner.name}`]
-      : []),
-  ];
   return (
-    <Collapsible
-      open={open}
-      onOpenChange={setOpen}
-      data-slot='record-summary-fold'
-      className={cn('rounded-lg border bg-card', className)}
+    <div
+      data-slot='record-summary-block'
+      className={cn('border-b pb-2', className)}
     >
-      <CollapsibleTrigger className='flex w-full min-h-11 items-center gap-2 rounded-lg px-4 py-2 text-left text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&[data-panel-open]>svg]:rotate-180'>
-        <span className='min-w-0 flex-1'>
-          {t('recordPage.blocks.summary')}
-          {!open && parts.length ? (
-            <span className='mt-0.5 block text-xs font-normal text-muted-foreground'>
-              {parts.join('; ')}
-            </span>
-          ) : null}
-        </span>
-        <ChevronDown
-          className='size-4 shrink-0 text-muted-foreground transition-transform'
-          aria-hidden
-        />
-      </CollapsibleTrigger>
-      <CollapsibleContent className='border-t'>
-        <PropertiesSection />
-        <OtherBlocks />
-        {footer ? <div className='border-t px-4'>{footer}</div> : null}
-      </CollapsibleContent>
-    </Collapsible>
+      <PropertiesSection />
+      <OtherBlocks />
+      {footer ? <div className='border-t px-4'>{footer}</div> : null}
+    </div>
+  );
+}
+
+/** The blocks that fill the side column besides "Người"; a page whose `blocks` names none of them has only its numbers. */
+const COLUMN_BLOCKS: readonly RecordBlock[] = BLOCKS.map(([name]) => name);
+
+/**
+ * Whether the side column has anything but "Người": a number the type declares, or one of the blocks (quick actions,
+ * progress, approval, related) the page keeps. When it has not, the page does not draw the column and is one column, with
+ * "Người" closing the body (rule 27, coordinator decision wave 6a).
+ */
+export function sideHasContent(
+  summary: readonly unknown[],
+  blocks: readonly RecordBlock[] | undefined,
+): boolean {
+  return (
+    summary.length > 0 ||
+    !blocks ||
+    COLUMN_BLOCKS.some((name) => blocks.includes(name))
   );
 }

@@ -35,7 +35,14 @@ export function useItemSummary(
   );
   const total = counted.data?.data.total;
   if (!id || total === undefined) return [];
-  const text = `${total.toLocaleString(i18n.language)}${counted.data?.data.totalCapped ? '+' : ''}`;
+  // Rule 7: a derived cell says the meaning, not a zero.
+  const text =
+    total === 0
+      ? t('catalogs.summary.priceListsNone')
+      : t('catalogs.summary.priceListsCount', {
+          count: total,
+          formattedCount: `${total.toLocaleString(i18n.language)}${counted.data?.data.totalCapped ? '+' : ''}`,
+        });
   const list = links.listPath('priceList');
   return [
     {

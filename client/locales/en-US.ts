@@ -1456,7 +1456,9 @@ const enUS = {
     },
     summary: {
       lineCount: 'Price lines',
-      priceLists: 'In price lists',
+      priceLists: 'Price lists',
+      priceListsNone: 'Not in any price list yet',
+      priceListsCount: '{{count}} price lists',
     },
     types: {
       accountingPeriod: accountingPeriod.catalogType,

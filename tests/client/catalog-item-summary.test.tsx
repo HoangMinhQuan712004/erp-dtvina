@@ -63,7 +63,7 @@ describe('the item summary', () => {
     await render();
     await waitFor(() =>
       expect(screen.getByTestId('summary').textContent).toBe(
-        `${enUS.catalogs.summary.priceLists}: 3`,
+        `${enUS.catalogs.summary.priceLists}: 3 price lists`,
       ),
     );
     expect(decodeURIComponent(JSON.stringify(api.mock.calls))).toContain(

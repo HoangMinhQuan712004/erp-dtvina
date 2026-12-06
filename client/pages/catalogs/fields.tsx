@@ -10,8 +10,6 @@ import type {
   DescribedField,
   DocumentTypeDescription,
 } from '#components/document-list';
-import { DocFold } from '#components/document-form';
-import { CatalogFold } from './catalog-fold.js';
 import {
   FieldError,
   FieldHint,
@@ -130,7 +128,9 @@ export function CatalogFields({
   const { t, i18n } = useTranslation();
   const outerUnit = useMoneyUnit();
   // A catalog whose amounts are in a currency of its own (a subscription plan's cost) names that currency, not the company's.
-  const ownCurrency = config.amountCurrency ? draft.values[config.amountCurrency] : undefined;
+  const ownCurrency = config.amountCurrency
+    ? draft.values[config.amountCurrency]
+    : undefined;
   const unit = ownCurrency || outerUnit;
   const accountLine = useAccountLine(
     config.key === 'account' ? draft.values.parentAccount : undefined,
@@ -302,7 +302,9 @@ export function CatalogFields({
     // A rate (an exchange rate): the language's grouping, no unit.
     if (config.rates?.includes(field.name))
       return (
-        <span className='tabular-nums'>{formatAmount(value, i18n.language)}</span>
+        <span className='tabular-nums'>
+          {formatAmount(value, i18n.language)}
+        </span>
       );
     if (config.days?.includes(field.name))
       return t('catalogs.common.dayCount', { count: Number(value) });
@@ -344,7 +346,8 @@ export function CatalogFields({
     const error = problems[name];
     const code = name === 'code';
     // Item Code naming (Stock Settings, `item_naming_by`): the code is typed and required (`item.py:185-186`).
-    const typedCode = code && config.key === 'item' && stock?.itemNamingBy === 'code';
+    const typedCode =
+      code && config.key === 'item' && stock?.itemNamingBy === 'code';
     const needed = isNeeded(name) || (mode === 'create' && typedCode);
     const lockedByRule =
       holds(config.readOnlyWhen?.[name], { values: draft.values }) ||
@@ -387,8 +390,10 @@ export function CatalogFields({
           })
         : name === 'parentAccount'
           ? accountLine
-          : (focused === name && !value ? inherited.texts[name] : undefined) ??
-            (config.fieldHints?.[name] ? t(config.fieldHints[name]) : undefined);
+          : ((focused === name && !value ? inherited.texts[name] : undefined) ??
+            (config.fieldHints?.[name]
+              ? t(config.fieldHints[name])
+              : undefined));
     const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
     const shared = {
       id,
@@ -626,7 +631,9 @@ export function CatalogFields({
           // The box grows with its text (`field-sizing`), so `rows` alone does not give a long text its room: its height is set.
           style={
             (config.textareas?.[name]?.rows ?? 1) > 1
-              ? { minHeight: `${(config.textareas?.[name]?.rows ?? 1) * 1.5 + 0.75}rem` }
+              ? {
+                  minHeight: `${(config.textareas?.[name]?.rows ?? 1) * 1.5 + 0.75}rem`,
+                }
               : undefined
           }
           className={cn(
@@ -743,56 +750,6 @@ export function CatalogFields({
         byName.has(name) && shown(name) && !(name === 'code' && !codeShown),
     );
 
-  /** What a field says as one short piece of the closed fold's summary; nothing when it is empty. */
-  const piece = (name: string): string => {
-    const field = byName.get(name);
-    const value = draft.values[name] ?? '';
-    if (!field || !value) return '';
-    if (isSwitch(field, config)) {
-      const yes = yesNoOf(
-        (field.options ?? []).map((option) => ({
-          value: option.value,
-          label: option.title,
-        })),
-      );
-      return value === (yes?.on ?? (field.type === 'choice' ? 'yes' : 'true'))
-        ? t(field.title)
-        : '';
-    }
-    // A person's name needs a read of its own: the summary of a fold leaves it out.
-    if (field.ref === 'user') return '';
-    if (field.type === 'catalog' && field.catalog) {
-      const known = refs?.[field.catalog]?.[value];
-      return known
-        ? known.number
-          ? `${known.number} ${known.name}`
-          : known.name
-        : '';
-    }
-    if (field.type === 'choice') {
-      const option = field.options?.find((item) => item.value === value);
-      return option ? t(option.title) : value;
-    }
-    if (config.money?.includes(name))
-      return `${formatAmount(value, i18n.language)} ${unit}`;
-    if (config.percent?.includes(name))
-      return `${formatAmount(value, i18n.language)}%`;
-    if (config.rates?.includes(name)) return formatAmount(value, i18n.language);
-    if (field.type === 'date')
-      return value.slice(0, 10).split('-').reverse().join('/');
-    return value.length > 40 ? `${value.slice(0, 40)}…` : value;
-  };
-
-  /** "Doanh thu 511, Chi phí 6417" : up to three filled fields and "+N" for the rest. */
-  const summaryOf = (names: readonly string[]): string => {
-    const filled = names.map(piece).filter(Boolean);
-    if (!filled.length) return t('catalogForm.foldNone');
-    const rest = filled.length - 3;
-    return `${filled.slice(0, 3).join(', ')}${rest > 0 ? ` +${rest}` : ''}`;
-  };
-
-  const fieldProblem = (name: string): boolean => Boolean(problems[name]);
-
   // Open groups run together in one four-part grid; a fold (docs/design/accounting-ui.md, "Làm lại 4") closes its fields
   // behind a title and a line of what they hold. Config order is kept, so a fold sits where its group does.
   const blocks: ReactNode[] = [];
@@ -818,49 +775,37 @@ export function CatalogFields({
       return;
     }
     flush(String(at));
-    const missing = names.some(
-      (name) => !(draft.values[name] ?? '') && isNeeded(name),
-    );
     const filledAny = names.some((name) => {
       const field = byName.get(name);
       return field ? viewValue(field, draft.values[name] ?? '') : false;
     });
-    const failed = names.some(fieldProblem);
-    const content = <div className={CATALOG_GRID}>{names.map(control)}</div>;
+    // Reading: a group with nothing to show is not drawn (record-layout.md rule 18).
+    if (!onChange && !filledAny) return;
     // Reading: the fields with nothing are not drawn, and one line says how many took the default instead.
     const leftEmpty = names.filter((name) => {
       const field = byName.get(name);
       return field && !viewValue(field, draft.values[name] ?? '');
     }).length;
+    // A titled group is always open (rule 24): a small title and the grid, no frame and no arrow.
     blocks.push(
-      !onChange ? (
-        <DocFold
-          key={`fold-${at}`}
-          view
-          empty={!filledAny}
-          title={t(group.title)}
-        >
-          {content}
-          {leftEmpty && config.inherits ? (
-            <p
-              data-slot='catalog-view-defaults'
-              className='text-[12.5px] text-muted-foreground'
-            >
-              {t('catalogForm.view.defaults', { count: leftEmpty })}
-            </p>
-          ) : null}
-        </DocFold>
-      ) : (
-        <CatalogFold
-          key={`fold-${at}`}
-          title={t(group.title)}
-          summary={summaryOf(names)}
-          openAtStart={missing || failed}
-          forceOpen={failed}
-        >
-          {content}
-        </CatalogFold>
-      ),
+      <section
+        key={`section-${at}`}
+        data-slot='catalog-section'
+        className='flex flex-col gap-3'
+      >
+        <h3 className='text-xs font-semibold text-muted-foreground'>
+          {t(group.title)}
+        </h3>
+        {!onChange && leftEmpty && config.inherits ? (
+          <p
+            data-slot='catalog-view-defaults'
+            className='-mt-1 text-xs text-muted-foreground'
+          >
+            {t('catalogForm.view.defaults', { count: leftEmpty })}
+          </p>
+        ) : null}
+        <div className={CATALOG_GRID}>{names.map(control)}</div>
+      </section>,
     );
   });
   flush('end');

@@ -1403,7 +1403,9 @@ const zhCN: AppResource = {
     },
     summary: {
       lineCount: '价格行数',
-      priceLists: '所在价格表',
+      priceLists: '价格表',
+      priceListsNone: '尚未加入任何价格表',
+      priceListsCount: '{{count}} 个价格表',
     },
     types: {
       accountingPeriod: accountingPeriod.catalogType,

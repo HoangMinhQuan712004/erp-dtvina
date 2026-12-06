@@ -41,7 +41,6 @@ import type {
 } from '#components/document-list';
 import {
   DocDetailsHost,
-  DocFold,
   DocSubline,
   ColumnResizer,
   arrangeLineColumns,
@@ -54,7 +53,6 @@ import {
   type DocDetail,
   type DocLineColumn,
 } from '#components/document-form';
-import { CatalogFold } from './catalog-fold.js';
 import {
   FIELD_GRID,
   FIELD_SPAN,
@@ -219,7 +217,9 @@ export interface LinesSpec {
    */
   readonly source?: (field: string) => string | undefined;
   /** Extra query of a catalog cell's options, by field (`accountType` narrows an account cell to one kind of account). */
-  readonly pickQuery?: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  readonly pickQuery?: Readonly<
+    Record<string, Readonly<Record<string, string>>>
+  >;
   /** The field Enter moves down, adding a line at the last. */
   readonly enterField?: string;
   /**
@@ -327,7 +327,13 @@ function spanOfCell(cell: LineCell, field: DescribedField): FieldSpan {
   if (field.type === 'text') return 4;
   if (field.type === 'catalog' || field.type === 'choice') return 2;
   if (cell.unit?.({}) === 'money') return 2;
-  if (field.type === 'decimal' || field.type === 'integer' || field.type === 'date' || field.type === 'boolean') return 1;
+  if (
+    field.type === 'decimal' ||
+    field.type === 'integer' ||
+    field.type === 'date' ||
+    field.type === 'boolean'
+  )
+    return 1;
   return 2;
 }
 
@@ -377,7 +383,7 @@ export function LinesEditor({
   rules,
   parent,
   hints,
-}: LinesEditorProps): ReactElement {
+}: LinesEditorProps): ReactElement | null {
   const { t, i18n } = useTranslation();
   const moneyUnit = useMoneyUnit();
   const api = useApiClient();
@@ -407,14 +413,17 @@ export function LinesEditor({
     const name = cellField(cell, entry.line.values);
     const field = name ? fields.get(name) : undefined;
     const value = name ? (entry.line.values[name] ?? '') : '';
-    if (!field || !value) return isNumberCell(cell) ? Number.NEGATIVE_INFINITY : '';
+    if (!field || !value)
+      return isNumberCell(cell) ? Number.NEGATIVE_INFINITY : '';
     if (field.type === 'decimal' || field.type === 'integer') {
       const number = Number(value);
       return Number.isFinite(number) ? number : 0;
     }
     if (field.type === 'catalog' && field.catalog) {
       const known = labelOf(field.catalog, value);
-      return known ? `${known.number ?? known.code ?? ''} ${known.name}` : value;
+      return known
+        ? `${known.number ?? known.code ?? ''} ${known.name}`
+        : value;
     }
     if (field.type === 'choice') {
       const option = field.options?.find((item) => item.value === value);
@@ -428,11 +437,13 @@ export function LinesEditor({
     from: spec.tableFrom,
     cells: spec.cells.filter((cell) => cell.width),
   };
-  const wide = width === 0 || width >= (viewing ? viewSpec.from : spec.tableFrom);
+  const wide =
+    width === 0 || width >= (viewing ? viewSpec.from : spec.tableFrom);
   // The reading table: the view's columns, a chevron per row, a foot row (`LinesView`).
   const reading = viewing && wide;
   // The dense list of a `compact` table under its `tableFrom`: first cell as text on the left, second as a box on the right.
-  const compactList = Boolean(spec.compact) && !wide && !reading && rows.length > 0;
+  const compactList =
+    Boolean(spec.compact) && !wide && !reading && rows.length > 0;
   const copy = spec.copy ?? 'catalogs.linesEditor';
   // The words around the table: the catalog's own where it has them, else the shared ones.
   const w = (name: string, options?: Record<string, unknown>): string =>
@@ -541,9 +552,13 @@ export function LinesEditor({
     lineColumns,
     reading || !editable ? null : savedColumns,
   );
-  const [dragWidths, setDragWidths] = useState<Readonly<Record<string, number>>>({});
+  const [dragWidths, setDragWidths] = useState<
+    Readonly<Record<string, number>>
+  >({});
   const [columnsOpen, setColumnsOpen] = useState(false);
-  const [measured, setMeasured] = useState<Readonly<Record<string, number>>>({});
+  const [measured, setMeasured] = useState<Readonly<Record<string, number>>>(
+    {},
+  );
   const cellOf = (key: string) =>
     declaredCells.find((cell) => cellKey(cell) === key);
   const listed = arranged.shown.flatMap((column) => {
@@ -579,7 +594,9 @@ export function LinesEditor({
       tableCells.splice(tableCells.indexOf(out), 1);
     }
   }
-  const viewFields = new Set(reading ? viewSpec.cells.flatMap((cell) => cell.fields) : []);
+  const viewFields = new Set(
+    reading ? viewSpec.cells.flatMap((cell) => cell.fields) : [],
+  );
   const detailCells = reading
     ? [
         ...listed.filter((cell) => !tableCells.includes(cell)),
@@ -639,8 +656,11 @@ export function LinesEditor({
 
   // A long table is paged (12 lines, 10 on a phone); the lines of a page are all in the draft, so a change on one page survives
   // a move to another.
-  const pageSize = spec.compact && !reading ? (width && width < 640 ? 10 : 12) : 0;
-  const pageCount = pageSize ? Math.max(1, Math.ceil(visible.length / pageSize)) : 1;
+  const pageSize =
+    spec.compact && !reading ? (width && width < 640 ? 10 : 12) : 0;
+  const pageCount = pageSize
+    ? Math.max(1, Math.ceil(visible.length / pageSize))
+    : 1;
   const here = Math.min(page, pageCount);
   const onPage = pageSize
     ? visible.slice((here - 1) * pageSize, here * pageSize)
@@ -649,13 +669,17 @@ export function LinesEditor({
   // The cells a line's details hold; a refusal on one of them selects its line and opens the panel, so the cell and its words
   // are on screen (docs/design/line-details.md). It fires when the set of such refusals changes, not on every render.
   const hiddenFields = new Set(
-    (compactList ? spec.cells.filter((_, at) => at !== 1) : detailCells).flatMap(
-      (cell) => cell.fields,
-    ),
+    (compactList
+      ? spec.cells.filter((_, at) => at !== 1)
+      : detailCells
+    ).flatMap((cell) => cell.fields),
   );
   const hiddenProblems = Object.keys(problems)
     .filter((path) => {
-      const match = new RegExp(`^lines\\.${line.key}\\.(\\d+)\\.(.+)$`, 'u').exec(path);
+      const match = new RegExp(
+        `^lines\\.${line.key}\\.(\\d+)\\.(.+)$`,
+        'u',
+      ).exec(path);
       return match !== null && hiddenFields.has(match[2]);
     })
     .sort()
@@ -754,7 +778,8 @@ export function LinesEditor({
     const first = spec.cells[0]?.fields[0];
     if (inPanel) {
       // nothing else opens
-    } else if (fields.get(first ?? '')?.type === 'catalog') setOpening(next.key);
+    } else if (fields.get(first ?? '')?.type === 'catalog')
+      setOpening(next.key);
     else focusRef.current = { key: next.key, part: first ?? '' };
     const list = [...rowsRef.current];
     list.splice(at, 0, next);
@@ -819,7 +844,8 @@ export function LinesEditor({
     const at = visible.findIndex((entry) => entry.index === index);
     const next = visible[at + (event.shiftKey ? -1 : 1)];
     if (next && pageSize) {
-      const target = Math.floor((at + (event.shiftKey ? -1 : 1)) / pageSize) + 1;
+      const target =
+        Math.floor((at + (event.shiftKey ? -1 : 1)) / pageSize) + 1;
       // The next line may stand on the next page: the page turns and the focus follows once its box is drawn.
       focusRef.current = { key: next.row.key, part: spec.enterField };
       if (target !== here) setPage(target);
@@ -852,7 +878,9 @@ export function LinesEditor({
       // A view hides an empty cell (no "–"): only a cell that has words for being empty ("Sổ mặc định") or an inherited value shows them.
       const said =
         inheritedText(field.name) ??
-        (spec.emptyText?.[field.name] ? t(spec.emptyText[field.name]) : undefined);
+        (spec.emptyText?.[field.name]
+          ? t(spec.emptyText[field.name])
+          : undefined);
       return said === undefined ? null : (
         <span className='text-muted-foreground'>{said}</span>
       );
@@ -1173,7 +1201,8 @@ export function LinesEditor({
     cell: LineCell,
     inTable: boolean,
   ): ReactNode => {
-    if (cell.read) return <span className='tabular-nums'>{cell.read(row, index)}</span>;
+    if (cell.read)
+      return <span className='tabular-nums'>{cell.read(row, index)}</span>;
     const name = cellField(cell, row.values);
     if (!name) return null;
     const field = fields.get(name);
@@ -1253,7 +1282,10 @@ export function LinesEditor({
         data-part={name}
         data-field={name}
         data-invalid={problemAt(index, name) ? 'true' : undefined}
-        className={cn('min-w-0', gridSpan && FIELD_SPAN[spanOfCell(cell, field)])}
+        className={cn(
+          'min-w-0',
+          gridSpan && FIELD_SPAN[spanOfCell(cell, field)],
+        )}
         onFocusCapture={() => setFocused(name)}
         onBlurCapture={() => setFocused(undefined)}
       >
@@ -1280,40 +1312,6 @@ export function LinesEditor({
     );
   };
 
-  /**
-   * What a closed fold says beside its title: the spec's own sentence, else the cells that carry a `summaryLabel` with their
-   * value ("Doanh thu 511") and a count of the other filled cells ("+2"), at most three pieces; "Chưa có" when nothing is set.
-   */
-  const foldSummary = (): string => {
-    const own = spec.foldSummary?.(rows, t);
-    if (own) return own;
-    if (!spec.single)
-      return filled ? t('catalogForm.foldRows', { count: filled }) : t('catalogForm.foldNone');
-    const values = rows[0]?.values ?? {};
-    const pieces: string[] = [];
-    let others = 0;
-    for (const cell of spec.cells) {
-      const name = cellField(cell, values);
-      const value = name ? values[name] : '';
-      if (!name || !value) continue;
-      const field = fields.get(name);
-      const known =
-        field?.type === 'catalog' && field.catalog
-          ? labelOf(field.catalog, value)
-          : undefined;
-      const text = known
-        ? (known.number ?? known.code ?? known.name)
-        : field?.type === 'decimal' || field?.type === 'integer'
-          ? formatAmount(value, i18n.language)
-          : value;
-      if (cell.summaryLabel && pieces.length < 3)
-        pieces.push(`${t(cell.summaryLabel)} ${text}`);
-      else others += 1;
-    }
-    if (others) pieces.push(t('catalogForm.foldOthers', { count: others }));
-    return pieces.length ? pieces.join(', ') : t('catalogForm.foldNone');
-  };
-
   // ---------------------------------------------------------------------------------------------------- single line
 
   if (spec.single) {
@@ -1327,13 +1325,6 @@ export function LinesEditor({
       spec.cells.length === 1 &&
       fieldLabel(spec.cells[0].fields[0]).toLocaleLowerCase() ===
         title.toLocaleLowerCase();
-    const missing = cells.some((cell) => {
-      const name = cellField(cell, row.values);
-      return name && requiredBy(name, row.values) && !row.values[name];
-    });
-    const failed = Object.keys(problems).some((path) =>
-      path.startsWith(`lines.${line.key}.`),
-    );
     const note =
       editable && cells.some((cell) => inheritedText(cell.fields[0]))
         ? t('catalogForm.inheritedNote')
@@ -1357,7 +1348,10 @@ export function LinesEditor({
           {cells.map((cell) => labelled(row, 0, cell, false, true))}
         </div>
         {leftEmpty ? (
-          <p data-slot='lines-note' className='text-[12.5px] text-muted-foreground'>
+          <p
+            data-slot='lines-note'
+            className='text-[12.5px] text-muted-foreground'
+          >
             {t('catalogForm.view.defaults', { count: leftEmpty })}
           </p>
         ) : null}
@@ -1371,24 +1365,19 @@ export function LinesEditor({
           aria-label={title}
           className='@container/overlay @container/lines min-w-0'
         >
-          {editable ? (
-            <CatalogFold
-              title={title}
-              summary={foldSummary()}
-              openAtStart={missing || failed}
-              forceOpen={failed}
-            >
+          {/* Always open (record-layout.md rule 24): a small title over the fields, no frame and no arrow. */}
+          {editable ||
+          cells.some((cell) => {
+            const name = cellField(cell, row.values);
+            return name && row.values[name];
+          }) ? (
+            <div className='flex min-w-0 flex-col gap-3'>
+              <h3 className='text-xs font-semibold text-muted-foreground'>
+                {title}
+              </h3>
               {fieldsGrid}
-            </CatalogFold>
-          ) : (
-            <DocFold
-              view
-              title={title}
-              empty={!cells.some((cell) => cellField(cell, row.values) && row.values[cellField(cell, row.values) ?? ''])}
-            >
-              {fieldsGrid}
-            </DocFold>
-          )}
+            </div>
+          ) : null}
         </section>
       );
     return (
@@ -1438,8 +1427,8 @@ export function LinesEditor({
     arranged.widths[cellKey(cell)] !== undefined
       ? `${dragWidths[cellKey(cell)] ?? arranged.widths[cellKey(cell)]}px`
       : cell.need && cell.width === 'minmax(0,1fr)'
-      ? `minmax(${cell.need}rem,1fr)`
-      : cell.width;
+        ? `minmax(${cell.need}rem,1fr)`
+        : cell.width;
   const gridColumns = (extra: string) =>
     `2.5rem ${tableCells.map(track).join(' ')} ${extra}`;
   const actionsWidth = reading
@@ -1523,9 +1512,13 @@ export function LinesEditor({
   };
 
   const compactRow = (row: LineDraft, index: number): ReactElement => {
-    const leftName = compactLeft ? cellField(compactLeft, row.values) : undefined;
+    const leftName = compactLeft
+      ? cellField(compactLeft, row.values)
+      : undefined;
     const leftField = leftName ? fields.get(leftName) : undefined;
-    const rightName = compactRight ? cellField(compactRight, row.values) : undefined;
+    const rightName = compactRight
+      ? cellField(compactRight, row.values)
+      : undefined;
     const known =
       leftField?.type === 'catalog' && leftField.catalog && leftName
         ? labelOf(leftField.catalog, row.values[leftName] ?? '')
@@ -1558,7 +1551,8 @@ export function LinesEditor({
             editable
               ? 'grid-cols-[minmax(0,1fr)_8rem_auto]'
               : 'grid-cols-[minmax(0,1fr)_8rem]',
-            selected && 'rounded-md bg-accent outline-2 -outline-offset-2 outline-primary',
+            selected &&
+              'rounded-md bg-accent outline-2 -outline-offset-2 outline-primary',
           )}
         >
           {hasPanel ? (
@@ -1566,7 +1560,9 @@ export function LinesEditor({
               type='button'
               data-part='details'
               aria-haspopup='dialog'
-              aria-label={t('catalogForm.lines.openLineOf', { line: index + 1 })}
+              aria-label={t('catalogForm.lines.openLineOf', {
+                line: index + 1,
+              })}
               onClick={(event) => openPanel(row.key, event.detail === 0)}
               className={cn(
                 'min-h-11 min-w-0 cursor-pointer rounded-md px-1 text-left text-sm leading-5 break-words line-clamp-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
@@ -1637,7 +1633,11 @@ export function LinesEditor({
                 {slot}
               </Button>
             ) : (
-              <span key={`${slot}-${at}`} aria-hidden className='px-1 text-muted-foreground'>
+              <span
+                key={`${slot}-${at}`}
+                aria-hidden
+                className='px-1 text-muted-foreground'
+              >
                 …
               </span>
             ),
@@ -1738,7 +1738,9 @@ export function LinesEditor({
       }
       isNumber={isNumberCell}
       render={(entry, cell) =>
-        cell.read || cellField(cell, entry.line.values) || !spec.dashWhenHidden ? (
+        cell.read ||
+        cellField(cell, entry.line.values) ||
+        !spec.dashWhenHidden ? (
           <>
             <span
               data-part={cellField(cell, entry.line.values)}
@@ -1794,9 +1796,7 @@ export function LinesEditor({
       data-slot='lines-empty'
       className='flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border border-dashed px-3 py-2'
     >
-      <p className='min-w-0 text-sm text-muted-foreground'>
-        {w('emptyTitle')}
-      </p>
+      <p className='min-w-0 text-sm text-muted-foreground'>{w('emptyTitle')}</p>
       {editable && !spec.noAdd ? (
         <div className='flex flex-wrap gap-2'>
           <Button
@@ -1818,350 +1818,365 @@ export function LinesEditor({
       {reading ? (
         readingTable
       ) : (
-      <div
-        className={cn('min-w-0', wide && 'overflow-hidden rounded-lg border')}
-      >
-        {wide ? (
-          <div
-            // An editing header holds the column-settings button and the edges that resize: it must stay in the tree.
-            aria-hidden={editable ? undefined : true}
-            data-column-grid={hasActions ? 'actions' : 'plain'}
-            className='grid min-h-[30px] items-center gap-2 rounded-t-lg bg-muted py-1 pr-1 text-sm leading-4 text-muted-foreground'
-            style={{
-              gridTemplateColumns: gridColumns(hasActions ? actionsWidth : '0px'),
-            }}
-          >
-            <span className='text-center'>#</span>
-            {tableCells.map((cell) => (
-              <span
-                key={cell.fields.join()}
-                data-line-col={cellKey(cell)}
-                // A heading stays on one line: the column's `need` includes it.
-                className={cn(
-                  // A reading table's headings may take two lines; an editing table's never wrap.
-                  reading ? 'min-w-0 px-2 break-words' : 'relative min-w-0 whitespace-nowrap',
-                  !reading && hasActions && 'px-2.5',
-                  isNumberCell(cell) && 'text-right',
-                )}
-              >
-                {cell.heading ? t(cell.heading) : fieldLabel(cell.fields[0])}
+        <div
+          className={cn('min-w-0', wide && 'overflow-hidden rounded-lg border')}
+        >
+          {wide ? (
+            <div
+              // An editing header holds the column-settings button and the edges that resize: it must stay in the tree.
+              aria-hidden={editable ? undefined : true}
+              data-column-grid={hasActions ? 'actions' : 'plain'}
+              className='grid min-h-[30px] items-center gap-2 rounded-t-lg bg-muted py-1 pr-1 text-sm leading-4 text-muted-foreground'
+              style={{
+                gridTemplateColumns: gridColumns(
+                  hasActions ? actionsWidth : '0px',
+                ),
+              }}
+            >
+              <span className='text-center'>#</span>
+              {tableCells.map((cell) => (
+                <span
+                  key={cell.fields.join()}
+                  data-line-col={cellKey(cell)}
+                  // A heading stays on one line: the column's `need` includes it.
+                  className={cn(
+                    // A reading table's headings may take two lines; an editing table's never wrap.
+                    reading
+                      ? 'min-w-0 px-2 break-words'
+                      : 'relative min-w-0 whitespace-nowrap',
+                    !reading && hasActions && 'px-2.5',
+                    isNumberCell(cell) && 'text-right',
+                  )}
+                >
+                  {cell.heading ? t(cell.heading) : fieldLabel(cell.fields[0])}
+                  {editable ? (
+                    <ColumnResizer
+                      label={`${t('doc.lines.columns.resize')} ${cell.heading ? t(cell.heading) : fieldLabel(cell.fields[0])}`}
+                      measure={(node) => node.offsetWidth}
+                      clamp={(px) =>
+                        clampLineWidth(
+                          lineColumns.find(
+                            (item) => item.key === cellKey(cell),
+                          ) ?? lineColumns[0],
+                          px,
+                        )
+                      }
+                      onLive={(px) =>
+                        setDragWidths((held) => ({
+                          ...held,
+                          [cellKey(cell)]: px,
+                        }))
+                      }
+                      onEnd={(px) => {
+                        setDragWidths({});
+                        if (px === undefined) return;
+                        saveColumns(
+                          lineSettingsOf(lineColumns, {
+                            ...arranged.resolved,
+                            widths: { ...arranged.widths, [cellKey(cell)]: px },
+                          }),
+                        );
+                      }}
+                    />
+                  ) : null}
+                </span>
+              ))}
+              {/* The column settings stand at the head's right corner, as in a list (DataTable): same icon, size and style. */}
+              <span className='flex items-center justify-center'>
                 {editable ? (
-                  <ColumnResizer
-                    label={`${t('doc.lines.columns.resize')} ${cell.heading ? t(cell.heading) : fieldLabel(cell.fields[0])}`}
-                    measure={(node) => node.offsetWidth}
-                    clamp={(px) =>
-                      clampLineWidth(
-                        lineColumns.find((item) => item.key === cellKey(cell)) ??
-                          lineColumns[0],
-                        px,
-                      )
-                    }
-                    onLive={(px) =>
-                      setDragWidths((held) => ({ ...held, [cellKey(cell)]: px }))
-                    }
-                    onEnd={(px) => {
-                      setDragWidths({});
-                      if (px === undefined) return;
-                      saveColumns(
-                        lineSettingsOf(lineColumns, {
-                          ...arranged.resolved,
-                          widths: { ...arranged.widths, [cellKey(cell)]: px },
-                        }),
-                      );
+                  <Button
+                    type='button'
+                    variant='ghost'
+                    size='icon-sm'
+                    data-line-columns
+                    data-slot='doc-lines-settings'
+                    aria-label={t('doc.lines.columns.open')}
+                    title={t('doc.lines.columns.open')}
+                    className='shrink-0 pointer-coarse:size-11'
+                    onClick={() => {
+                      const sizes: Record<string, number> = {};
+                      for (const node of rootRef.current?.querySelectorAll<HTMLElement>(
+                        '[data-line-col]',
+                      ) ?? [])
+                        if (node.dataset.lineCol)
+                          sizes[node.dataset.lineCol] = node.offsetWidth;
+                      setMeasured(sizes);
+                      setColumnsOpen(true);
                     }}
-                  />
+                  >
+                    <Settings2 aria-hidden />
+                  </Button>
                 ) : null}
               </span>
-            ))}
-            {/* The column settings stand at the head's right corner, as in a list (DataTable): same icon, size and style. */}
-            <span className='flex items-center justify-center'>
-              {editable ? (
-                <Button
-                  type='button'
-                  variant='ghost'
-                  size='icon-sm'
-                  data-line-columns
-                  data-slot='doc-lines-settings'
-                  aria-label={t('doc.lines.columns.open')}
-                  title={t('doc.lines.columns.open')}
-                  className='shrink-0 pointer-coarse:size-11'
-                  onClick={() => {
-                    const sizes: Record<string, number> = {};
-                    for (const node of rootRef.current?.querySelectorAll<HTMLElement>(
-                      '[data-line-col]',
-                    ) ?? [])
-                      if (node.dataset.lineCol)
-                        sizes[node.dataset.lineCol] = node.offsetWidth;
-                    setMeasured(sizes);
-                    setColumnsOpen(true);
-                  }}
-                >
-                  <Settings2 aria-hidden />
-                </Button>
-              ) : null}
-            </span>
-          </div>
-        ) : null}
-        {wide && editable ? (
-          <ColumnSettingsDialog
-            open={columnsOpen}
-            onOpenChange={setColumnsOpen}
-            resolved={{ ...arranged.resolved, widths: arranged.widths }}
-            measured={measured}
-            labelOf={(key) =>
-              lineColumns.find((column) => column.key === key)?.header ?? key
-            }
-            canHide={(key) => {
-              const column = lineColumns.find((item) => item.key === key);
-              return column ? !isRequiredColumn(column) : true;
-            }}
-            onUpdate={(next) => saveColumns(lineSettingsOf(lineColumns, next))}
-            onReset={() => saveColumns(null)}
-          />
-        ) : null}
-        {compactList ? (
-          <div
-            aria-hidden
-            data-slot='lines-compact-head'
-            className='grid min-h-8 grid-cols-[minmax(0,1fr)_8rem] items-center gap-2 border-b px-1 text-xs text-muted-foreground'
-          >
-            <span>{compactLeft ? headingOf(compactLeft) : ''}</span>
-            <span className='text-right'>
-              {compactRight ? headingOf(compactRight) : ''}
-            </span>
-          </div>
-        ) : null}
-        <ul
-          className={cn(
-            'flex min-w-0 flex-col',
-            wide || compactList ? 'divide-y' : 'gap-3',
-          )}
-        >
-          {/* eslint-disable-next-line react-hooks/refs -- false positive: `labelled`/`planOf` reach `rowsRef` only through the change handlers (setValue, pick), which run on events; nothing reads a ref while drawing */}
-          {onPage.map(({ row, index }) => {
-            const number = index + 1;
-            const summary = spec.summary?.(row.values, t);
-            const mainCells = spec.cells.some((cell) => cell.main)
-              ? spec.cells.filter((cell) => cell.main)
-              : listed.slice(0, 1);
-            const numberText = (
-              <span className='text-sm text-muted-foreground tabular-nums'>
-                {wide ? (
-                  <>
-                    <span className='sr-only'>
-                      {w('line', { line: number })}
-                    </span>
-                    <span aria-hidden>{number}</span>
-                  </>
-                ) : (
-                  <span>{w('line', { line: number })}</span>
-                )}
+            </div>
+          ) : null}
+          {wide && editable ? (
+            <ColumnSettingsDialog
+              open={columnsOpen}
+              onOpenChange={setColumnsOpen}
+              resolved={{ ...arranged.resolved, widths: arranged.widths }}
+              measured={measured}
+              labelOf={(key) =>
+                lineColumns.find((column) => column.key === key)?.header ?? key
+              }
+              canHide={(key) => {
+                const column = lineColumns.find((item) => item.key === key);
+                return column ? !isRequiredColumn(column) : true;
+              }}
+              onUpdate={(next) =>
+                saveColumns(lineSettingsOf(lineColumns, next))
+              }
+              onReset={() => saveColumns(null)}
+            />
+          ) : null}
+          {compactList ? (
+            <div
+              aria-hidden
+              data-slot='lines-compact-head'
+              className='grid min-h-8 grid-cols-[minmax(0,1fr)_8rem] items-center gap-2 border-b px-1 text-xs text-muted-foreground'
+            >
+              <span>{compactLeft ? headingOf(compactLeft) : ''}</span>
+              <span className='text-right'>
+                {compactRight ? headingOf(compactRight) : ''}
               </span>
-            );
-            if (compactList) return compactRow(row, index);
-            if (wide)
+            </div>
+          ) : null}
+          <ul
+            className={cn(
+              'flex min-w-0 flex-col',
+              wide || compactList ? 'divide-y' : 'gap-3',
+            )}
+          >
+            {/* eslint-disable-next-line react-hooks/refs -- false positive: `labelled`/`planOf` reach `rowsRef` only through the change handlers (setValue, pick), which run on events; nothing reads a ref while drawing */}
+            {onPage.map(({ row, index }) => {
+              const number = index + 1;
+              const summary = spec.summary?.(row.values, t);
+              const mainCells = spec.cells.some((cell) => cell.main)
+                ? spec.cells.filter((cell) => cell.main)
+                : listed.slice(0, 1);
+              const numberText = (
+                <span className='text-sm text-muted-foreground tabular-nums'>
+                  {wide ? (
+                    <>
+                      <span className='sr-only'>
+                        {w('line', { line: number })}
+                      </span>
+                      <span aria-hidden>{number}</span>
+                    </>
+                  ) : (
+                    <span>{w('line', { line: number })}</span>
+                  )}
+                </span>
+              );
+              if (compactList) return compactRow(row, index);
+              if (wide)
+                return (
+                  <li
+                    key={row.key}
+                    data-slot={rowSlot}
+                    data-line-key={row.key}
+                    aria-selected={
+                      panelCells(row, index).length
+                        ? panelKey === row.key
+                        : undefined
+                    }
+                    className='min-w-0'
+                  >
+                    <div
+                      data-column-grid={hasActions ? 'actions' : 'plain'}
+                      className={cn(
+                        'grid min-w-0 items-start gap-2 py-1 pr-1',
+                        panelKey === row.key &&
+                          'bg-accent outline-2 -outline-offset-2 outline-primary',
+                      )}
+                      style={{
+                        gridTemplateColumns: gridColumns(
+                          hasActions ? actionsWidth : '0px',
+                        ),
+                      }}
+                    >
+                      <div className='flex min-h-8 items-center justify-center pointer-coarse:min-h-11'>
+                        {numberText}
+                      </div>
+                      {tableCells.map((cell) => {
+                        const name = cellField(cell, row.values);
+                        return (
+                          <div
+                            key={cell.fields.join()}
+                            data-part={name}
+                            className={cn(
+                              'min-w-0',
+                              !editable &&
+                                (reading
+                                  ? 'flex min-h-8 items-center px-2 text-sm'
+                                  : 'flex min-h-8 items-center px-2.5 text-sm'),
+                              reading && isNumberCell(cell) && 'justify-end',
+                            )}
+                          >
+                            {name || !spec.dashWhenHidden ? (
+                              cellBody(row, index, cell, true)
+                            ) : (
+                              <span
+                                data-slot='lines-dash'
+                                className='block px-2.5 text-muted-foreground'
+                              >
+                                –
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })}
+                      {editable ? (
+                        <div className='flex items-center justify-end'>
+                          {spec.quickRemove ? (
+                            <Button
+                              type='button'
+                              variant='ghost'
+                              size='icon'
+                              data-part='menu'
+                              className='pointer-coarse:size-11'
+                              aria-label={w('remove', { line: number })}
+                              title={w('remove', { line: number })}
+                              onClick={() => remove(index)}
+                            >
+                              <XIcon />
+                            </Button>
+                          ) : null}
+                          {panelCells(row, index).length ? (
+                            <Button
+                              type='button'
+                              variant='ghost'
+                              size='icon'
+                              data-part='details'
+                              aria-haspopup='dialog'
+                              className='pointer-coarse:size-11'
+                              aria-label={w('detailsOf', {
+                                line: number,
+                              })}
+                              title={w('detailsOf', { line: number })}
+                              onClick={(event) =>
+                                openPanel(row.key, event.detail === 0)
+                              }
+                            >
+                              <PanelRightOpen />
+                            </Button>
+                          ) : null}
+                          {rowMenu(index)}
+                        </div>
+                      ) : (
+                        <span />
+                      )}
+                    </div>
+                  </li>
+                );
+              const folded = isFolded(row, index);
+              // Reading, the details are words under the card (one to three) or a panel (four or more); editing, a panel of inputs.
+              const plan = editable ? undefined : planOf(row, index);
+              const hasPanel = editable
+                ? panelCells(row, index).length > 0
+                : Boolean(plan?.panel);
+              const selected = panelKey === row.key;
+              const foldedNodes = folded
+                ? mainCells
+                    .map((cell) => labelled(row, index, cell, true))
+                    .filter(Boolean)
+                : [];
               return (
                 <li
                   key={row.key}
                   data-slot={rowSlot}
                   data-line-key={row.key}
-                  aria-selected={
-                    panelCells(row, index).length ? panelKey === row.key : undefined
+                  aria-selected={hasPanel ? selected : undefined}
+                  // The whole card opens the line's panel (not a touch on an input, a button, a link or a label), as a document's
+                  // card does; Tab reaches the card and Enter opens it. No button row of its own.
+                  tabIndex={hasPanel ? 0 : undefined}
+                  aria-haspopup={hasPanel ? 'dialog' : undefined}
+                  onClick={
+                    hasPanel
+                      ? (event) => {
+                          if (
+                            (event.target as HTMLElement).closest(
+                              'input,select,textarea,button,a,label,[role="combobox"],[role="option"],[role="switch"],[role="checkbox"],[data-slot="lines-noopen"]',
+                            )
+                          )
+                            return;
+                          openPanel(row.key, false);
+                        }
+                      : undefined
                   }
-                  className='min-w-0'
+                  onKeyDown={
+                    hasPanel
+                      ? (event) => {
+                          if (event.target !== event.currentTarget) return;
+                          if (event.key !== 'Enter' && event.key !== ' ')
+                            return;
+                          event.preventDefault();
+                          openPanel(row.key, true);
+                        }
+                      : undefined
+                  }
+                  className={cn(
+                    'flex min-w-0 flex-col gap-3 rounded-lg border p-3 outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                    hasPanel && 'cursor-pointer',
+                    selected && 'border-primary bg-accent',
+                  )}
                 >
-                  <div
-                    data-column-grid={hasActions ? 'actions' : 'plain'}
-                    className={cn(
-                      'grid min-w-0 items-start gap-2 py-1 pr-1',
-                      panelKey === row.key &&
-                        'bg-accent outline-2 -outline-offset-2 outline-primary',
-                    )}
-                    style={{
-                      gridTemplateColumns: gridColumns(
-                        hasActions ? actionsWidth : '0px',
-                      ),
-                    }}
-                  >
-                    <div className='flex min-h-8 items-center justify-center pointer-coarse:min-h-11'>
-                      {numberText}
-                    </div>
-                    {tableCells.map((cell) => {
-                      const name = cellField(cell, row.values);
-                      return (
-                        <div
-                          key={cell.fields.join()}
-                          data-part={name}
-                          className={cn(
-                            'min-w-0',
-                            !editable &&
-                              (reading
-                                ? 'flex min-h-8 items-center px-2 text-sm'
-                                : 'flex min-h-8 items-center px-2.5 text-sm'),
-                            reading && isNumberCell(cell) && 'justify-end',
-                          )}
-                        >
-                          {name || !spec.dashWhenHidden ? (
-                            cellBody(row, index, cell, true)
-                          ) : (
-                            <span
-                              data-slot='lines-dash'
-                              className='block px-2.5 text-muted-foreground'
-                            >
-                              –
-                            </span>
-                          )}
-                        </div>
-                      );
-                    })}
-                    {editable ? (
-                      <div className='flex items-center justify-end'>
-                        {spec.quickRemove ? (
-                          <Button
-                            type='button'
-                            variant='ghost'
-                            size='icon'
-                            data-part='menu'
-                            className='pointer-coarse:size-11'
-                            aria-label={w('remove', { line: number })}
-                            title={w('remove', { line: number })}
-                            onClick={() => remove(index)}
-                          >
-                            <XIcon />
-                          </Button>
-                        ) : null}
-                        {panelCells(row, index).length ? (
-                          <Button
-                            type='button'
-                            variant='ghost'
-                            size='icon'
-                            data-part='details'
-                            aria-haspopup='dialog'
-                            className='pointer-coarse:size-11'
-                            aria-label={w('detailsOf', {
-                              line: number,
-                            })}
-                            title={w('detailsOf', { line: number })}
-                            onClick={(event) =>
-                              openPanel(row.key, event.detail === 0)
-                            }
-                          >
-                            <PanelRightOpen />
-                          </Button>
-                        ) : null}
-                        {rowMenu(index)}
-                      </div>
+                  {/* One first row: the number, the line's own words beside it, the small arrow and the menu. No empty row above. */}
+                  <div className='flex min-w-0 items-start gap-2'>
+                    <span className='mt-1 shrink-0'>{numberText}</span>
+                    {summary ? (
+                      <p
+                        data-slot='lines-summary'
+                        className='min-w-0 flex-1 pt-0.5 text-sm break-words text-muted-foreground'
+                      >
+                        {summary}
+                      </p>
                     ) : (
-                      <span />
+                      <span className='flex-1' />
                     )}
+                    {hasPanel ? (
+                      <Button
+                        type='button'
+                        variant='ghost'
+                        size='icon'
+                        data-part='details'
+                        aria-haspopup='dialog'
+                        aria-label={w('detailsOf', { line: number })}
+                        className='size-8 shrink-0 pointer-coarse:size-11'
+                        onClick={(event) =>
+                          openPanel(row.key, event.detail === 0)
+                        }
+                      >
+                        <ChevronRight aria-hidden />
+                      </Button>
+                    ) : null}
+                    {editable ? rowMenu(index) : null}
                   </div>
+                  {folded ? (
+                    foldedNodes.length ? (
+                      <div
+                        data-slot='lines-folded'
+                        className='grid min-w-0 gap-x-4 gap-y-2 @[28rem]/lines:grid-cols-2'
+                      >
+                        {foldedNodes}
+                      </div>
+                    ) : null
+                  ) : (
+                    <div className='grid min-w-0 gap-3'>
+                      {tableCells.map((cell) => labelled(row, index, cell))}
+                    </div>
+                  )}
+                  {plan ? <DocSubline items={plan.sub} /> : null}
                 </li>
               );
-            const folded = isFolded(row, index);
-            // Reading, the details are words under the card (one to three) or a panel (four or more); editing, a panel of inputs.
-            const plan = editable ? undefined : planOf(row, index);
-            const hasPanel = editable
-              ? panelCells(row, index).length > 0
-              : Boolean(plan?.panel);
-            const selected = panelKey === row.key;
-            const foldedNodes = folded
-              ? mainCells
-                  .map((cell) => labelled(row, index, cell, true))
-                  .filter(Boolean)
-              : [];
-            return (
-              <li
-                key={row.key}
-                data-slot={rowSlot}
-                data-line-key={row.key}
-                aria-selected={hasPanel ? selected : undefined}
-                // The whole card opens the line's panel (not a touch on an input, a button, a link or a label), as a document's
-                // card does; Tab reaches the card and Enter opens it. No button row of its own.
-                tabIndex={hasPanel ? 0 : undefined}
-                aria-haspopup={hasPanel ? 'dialog' : undefined}
-                onClick={
-                  hasPanel
-                    ? (event) => {
-                        if (
-                          (event.target as HTMLElement).closest(
-                            'input,select,textarea,button,a,label,[role="combobox"],[role="option"],[role="switch"],[role="checkbox"],[data-slot="lines-noopen"]',
-                          )
-                        )
-                          return;
-                        openPanel(row.key, false);
-                      }
-                    : undefined
-                }
-                onKeyDown={
-                  hasPanel
-                    ? (event) => {
-                        if (event.target !== event.currentTarget) return;
-                        if (event.key !== 'Enter' && event.key !== ' ') return;
-                        event.preventDefault();
-                        openPanel(row.key, true);
-                      }
-                    : undefined
-                }
-                className={cn(
-                  'flex min-w-0 flex-col gap-3 rounded-lg border p-3 outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-                  hasPanel && 'cursor-pointer',
-                  selected && 'border-primary bg-accent',
-                )}
-              >
-                {/* One first row: the number, the line's own words beside it, the small arrow and the menu. No empty row above. */}
-                <div className='flex min-w-0 items-start gap-2'>
-                  <span className='mt-1 shrink-0'>{numberText}</span>
-                  {summary ? (
-                    <p
-                      data-slot='lines-summary'
-                      className='min-w-0 flex-1 pt-0.5 text-sm break-words text-muted-foreground'
-                    >
-                      {summary}
-                    </p>
-                  ) : (
-                    <span className='flex-1' />
-                  )}
-                  {hasPanel ? (
-                    <Button
-                      type='button'
-                      variant='ghost'
-                      size='icon'
-                      data-part='details'
-                      aria-haspopup='dialog'
-                      aria-label={w('detailsOf', { line: number })}
-                      className='size-8 shrink-0 pointer-coarse:size-11'
-                      onClick={(event) => openPanel(row.key, event.detail === 0)}
-                    >
-                      <ChevronRight aria-hidden />
-                    </Button>
-                  ) : null}
-                  {editable ? rowMenu(index) : null}
-                </div>
-                {folded ? (
-                  foldedNodes.length ? (
-                    <div
-                      data-slot='lines-folded'
-                      className='grid min-w-0 gap-x-4 gap-y-2 @[28rem]/lines:grid-cols-2'
-                    >
-                      {foldedNodes}
-                    </div>
-                  ) : null
-                ) : (
-                  <div className='grid min-w-0 gap-3'>
-                    {tableCells.map((cell) => labelled(row, index, cell))}
-                  </div>
-                )}
-                {plan ? <DocSubline items={plan.sub} /> : null}
-              </li>
-            );
-          })}
-        </ul>
-        {searching && !visible.length ? (
-          <p className='px-3 py-4 text-center text-sm break-words text-muted-foreground'>
-            {w('noMatch', { q: query.trim() })}
-          </p>
-        ) : null}
-      </div>
+            })}
+          </ul>
+          {searching && !visible.length ? (
+            <p className='px-3 py-4 text-center text-sm break-words text-muted-foreground'>
+              {w('noMatch', { q: query.trim() })}
+            </p>
+          ) : null}
+        </div>
       )}
       {reading && searching && !visible.length ? (
         <p className='px-3 py-4 text-center text-sm break-words text-muted-foreground'>
@@ -2204,7 +2219,9 @@ export function LinesEditor({
   );
 
   // The panel of the one selected line, drawn once. Moving to another line changes its data, not the table.
-  const panelIndex = panelKey ? rows.findIndex((row) => row.key === panelKey) : -1;
+  const panelIndex = panelKey
+    ? rows.findIndex((row) => row.key === panelKey)
+    : -1;
   const panelRow = panelIndex >= 0 ? rows[panelIndex] : undefined;
   // eslint-disable-next-line react-hooks/refs -- false positive: `labelled`/`planOf` reach `rowsRef` only through the change handlers (setValue, pick), which run on events; nothing reads a ref while drawing
   const panelPlan = panelRow ? planOf(panelRow, panelIndex) : undefined;
@@ -2220,7 +2237,9 @@ export function LinesEditor({
     if (!row || target === undefined) return;
     if (pageSize)
       setPage(
-        Math.floor(visible.findIndex((entry) => entry.index === target) / pageSize) + 1,
+        Math.floor(
+          visible.findIndex((entry) => entry.index === target) / pageSize,
+        ) + 1,
       );
     setPanelKey(row.key);
   };
@@ -2329,23 +2348,15 @@ export function LinesEditor({
     </section>
   );
   if (!spec.fold) return section;
-  const failed = Object.keys(problems).some((path) =>
-    path.startsWith(`lines.${line.key}.`),
-  );
-  return editable ? (
-    <CatalogFold
-      title={t(line.title)}
-      summary={foldSummary()}
-      openAtStart={failed}
-      forceOpen={failed}
-    >
+  // Reading: a table with no line is not drawn (rule 18); a titled one is never folded.
+  return editable || filled ? (
+    <div className='flex min-w-0 flex-col gap-3'>
+      <h3 className='text-xs font-semibold text-muted-foreground'>
+        {t(line.title)}
+      </h3>
       {section}
-    </CatalogFold>
-  ) : (
-    <DocFold view title={t(line.title)} empty={!filled}>
-      {section}
-    </DocFold>
-  );
+    </div>
+  ) : null;
 }
 
 export const LINES_REM = REM;

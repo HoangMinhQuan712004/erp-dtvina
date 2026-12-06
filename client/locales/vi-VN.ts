@@ -1448,7 +1448,9 @@ const viVN: AppResource = {
     },
     summary: {
       lineCount: 'Số dòng giá',
-      priceLists: 'Có trong bảng giá',
+      priceLists: 'Bảng giá',
+      priceListsNone: 'Chưa có trong bảng giá nào',
+      priceListsCount: '{{count}} bảng giá',
     },
     types: {
       accountingPeriod: accountingPeriod.catalogType,
