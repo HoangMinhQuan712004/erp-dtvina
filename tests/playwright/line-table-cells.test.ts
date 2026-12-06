@@ -225,6 +225,6 @@ test('in a card the unit stays on one line (cut with a tooltip when it is long)'
   );
   const unit = page.locator('[aria-label^="Đơn vị tính"]').first();
   const box = (await unit.boundingBox())!;
-  // One line of text is about 32px high with its padding; two lines were 50px.
-  expect(box.height).toBeLessThanOrEqual(40);
+  // One line is 32px high with a mouse and 44px under a finger (the touch target); two lines were 50px and 60px.
+  expect(box.height).toBeLessThanOrEqual(WIDTH < 800 ? 46 : 40);
 });
