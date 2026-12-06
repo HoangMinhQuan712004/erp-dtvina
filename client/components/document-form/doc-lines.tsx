@@ -1067,7 +1067,7 @@ export function DocLines<Row extends DocLineRow>({
                         type='button'
                         data-doc-select
                         aria-label={`${t('doc.details.region')} ${index + 1}`}
-                        className='-mx-2 flex h-full min-h-9 w-[calc(100%+1rem)] items-center justify-center rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11'
+                        className='-mx-2 flex h-8 w-[calc(100%+1rem)] items-center justify-center rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:h-11'
                         onClick={() => setOpen(open === row.id ? null : row.id)}
                       >
                         {index + 1}
