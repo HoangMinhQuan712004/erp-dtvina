@@ -30,11 +30,15 @@ thật bằng chuột và bàn phím; ba mẫu sau chỉ đọc hướng dẫn v
    (`primary`) mảnh; lúc đang kéo đường này giữ nguyên. Không có tay nắm hay chấm nào vẽ thêm lên mép.
 2. **Vùng kéo.** Chuột: rộng 12px, nửa trong nửa ngoài mép. Cảm ứng (máy tính bảng): rộng 44px. Vùng kéo không che
    thanh cuộn hay nút của ngăn.
-3. **Giới hạn.**
-   - Hẹp nhất là bề rộng mặc định của ngăn đó (hôm nay `sm:max-w-xl`, khoảng 576px; ngăn Loại thông báo rộng hơn). Nội
-     dung ngăn được làm cho bề rộng mặc định, nên không cho hẹp hơn.
+3. **Giới hạn.** (Thay ngày 2026-12-06, chủ dự án: "co nó được có tí à, cảm giác rất khó chịu". Luật cũ ghi "hẹp nhất là
+   bề rộng mặc định", nên ngăn bản ghi mở ở 72rem gần như không co được, còn ngăn có mặc định ≥ màn hình trừ 240px thì
+   không co được chút nào.)
+   - Hẹp nhất là **30rem (480px), chung cho mọi ngăn** (`DRAWER_MIN_WIDTH`). Ngăn nào có mặc định hẹp hơn 30rem thì
+     lấy mặc định làm sàn. Nội dung ngăn phải xếp được ở 480px (mục 7).
+   - Bề rộng mặc định giữ như cũ: chỉ là chỗ ngăn mở ra lần đầu, và là nơi bấm đúp mép đưa về.
    - Rộng nhất là bề rộng màn hình trừ 240px, để luôn còn một dải trang phía sau: thấy mình đang ở đâu, và bấm vào đó là
-     đóng ngăn.
+     đóng ngăn. Mặc định rộng hơn mức này thì ngăn mở ở mức rộng nhất.
+   - Bề rộng đã lưu nằm ngoài khoảng hẹp nhất và rộng nhất thì kẹp lại khi đọc.
    - Màn hình thu nhỏ lại thì ngăn tự thu theo, không vượt giới hạn.
 4. **Bấm đúp vào mép** thì về bề rộng mặc định. Primer không làm điều này; app chọn làm vì đây là cách duy nhất để trả
    về mặc định mà không phải kéo đúng chỗ.
@@ -46,7 +50,9 @@ thật bằng chuột và bàn phím; ba mẫu sau chỉ đọc hướng dẫn v
    định như mã bảng. Lưu sau khi thả chuột, không lưu từng bước kéo.
 7. **Nội dung theo bề rộng của ngăn, không theo màn hình.** Hôm nay ngăn Loại thông báo chia hai cột khi màn hình đủ
    rộng (`xl:`). Khi co giãn được, cách chia cột phải theo bề rộng ngăn (container query), nên kéo ngăn rộng ra là thấy
-   hai cột, kéo hẹp lại là về một cột.
+   hai cột, kéo hẹp lại là về một cột. Từ 2026-12-06 điều này đúng cho mọi ngăn bản ghi: dưới 64rem bề rộng ngăn thì khung
+   chứng từ là một cột (cột thuộc tính xuống dưới, chi tiết dòng thành tấm kéo), dưới 48rem thì bảng thành thẻ; không có
+   gì tràn ngang, bị cắt hay chồng nhau ở 480, 640, 768 và 1024px bề rộng ngăn.
 8. **Điện thoại** (dưới 640px): ngăn chiếm hết bề ngang như hôm nay, không có mép kéo.
 9. **Nút phóng hết cỡ ở mọi ngăn** (chủ dự án chốt 2026-11-22, cả các module Cài đặt hệ thống): một nút chỉ có icon ở
    góc trên bên trái của ngăn, trước tiêu đề. Icon là hai mũi tên ở hai góc đối nhau hướng ra ngoài (`Maximize2`); bấm thì
