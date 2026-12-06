@@ -1126,7 +1126,7 @@ function AllowRow({
           <button
             type='button'
             data-slot='allow-value'
-            className='ml-auto [[data-allow-stacked]_&]:ml-0 [[data-allow-stacked]_&]:text-left flex min-h-8 max-w-full items-center rounded-md px-1 text-right text-[13px] font-medium hover:bg-muted pointer-coarse:min-h-11'
+            className='ml-auto [[data-allow-stacked]_&]:ml-0 [[data-allow-stacked]_&]:text-left flex min-h-8 max-w-full items-center rounded-md px-0 text-right text-[13px] font-medium hover:bg-muted pointer-coarse:min-h-11'
             onClick={() => setOpen(true)}
           >
             <span className='min-w-0 truncate'>{shown}</span>
