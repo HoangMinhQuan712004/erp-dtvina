@@ -936,7 +936,16 @@ export function DocLines<Row extends DocLineRow>({
             {!hasAmount ? remover(row, index) : null}
           </div>
           {others.length ? (
-            <div className='flex flex-wrap gap-x-2 gap-y-2'>
+            <div
+              className={cn(
+                // A card that is read keeps its short pairs (quantity, price, percent) on one row while the row has room: a grid
+                // that fills itself, so a pair goes down only when the row really has no more (owner 2026-12-06). A card being
+                // edited keeps the wrapping row, where each box asks for the room of its input.
+                mode === 'view'
+                  ? 'grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-x-2 gap-y-2'
+                  : 'flex flex-wrap gap-x-2 gap-y-2',
+              )}
+            >
               {others.map((column) => {
                 const content = renderCell(row, column, index, 'card');
                 // A cell that has nothing for this row (a party on a cash line) leaves no empty label behind.
@@ -948,11 +957,15 @@ export function DocLines<Row extends DocLineRow>({
                     data-card-role={column.role}
                     className={cn(
                       'min-w-0',
-                      column.card === 'pair'
-                        ? 'grow basis-[9rem]'
-                        : column.card === 'full'
-                          ? 'basis-full'
-                          : CARD_CELL[column.role],
+                      mode === 'view'
+                        ? column.card === 'full'
+                          ? 'col-span-full'
+                          : null
+                        : column.card === 'pair'
+                          ? 'grow basis-[9rem]'
+                          : column.card === 'full'
+                            ? 'basis-full'
+                            : CARD_CELL[column.role],
                     )}
                   >
                     <div className='mb-1 text-xs text-muted-foreground'>
