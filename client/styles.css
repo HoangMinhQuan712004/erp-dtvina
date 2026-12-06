@@ -1734,6 +1734,10 @@ html[data-phone-picker] [data-doc-detail-sheet] {
 [data-slot='data-table'] [data-slot='table-body'] td[data-column='select'] [role='checkbox'] {
   margin-block: 4px;
 }
+/* Rule 30 for a two-tier head: a heading that spans both tiers sits on the first line, level with the group names beside it. */
+[data-slot='data-table'] thead th[rowspan] {
+  vertical-align: top;
+}
 @media (pointer: coarse) {
   [data-slot='data-table'] [data-slot='table-body'] [data-slot='table-cell'] {
     padding-block: 9.5px;

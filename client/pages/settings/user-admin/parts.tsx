@@ -2,7 +2,8 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { Building2, ShieldCheck } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 
-import { PersonCell } from '#components/data-table';
+import { CutText } from '#components/cut-text';
+import { PersonAvatar } from '#components/person-avatar';
 import { StatusBadge } from '#components/status-badge';
 import { ToneChip, ToneChipList } from '#components/tone-chip';
 import { toneOf, type IdentityTone } from '#components/tone';
@@ -16,8 +17,9 @@ import {
 } from './model.js';
 
 /**
- * A user in a row: the shared `PersonCell` (avatar, name, muted second line) with the username and the email on the
- * second line. The username never shrinks; the email truncates first (UX review F4).
+ * A user in a row, on ONE line (owner 2026-12-06, a 32px row): avatar, the name, then the email in muted text. When room
+ * runs short the email is cut first, whole in a tooltip (`CutText`); the name is cut only once the email has gone. The
+ * username, which the row no longer shows, stays in the tooltip and in the search.
  */
 export function UserCell({
   id,
@@ -36,33 +38,26 @@ export function UserCell({
   /** The name as a link; plain text when omitted. */
   readonly nameSlot?: ReactNode;
 }): ReactElement {
+  const second = email ?? username;
   return (
     <span
-      className='block min-w-52 max-w-80'
+      className='flex min-w-0 items-start gap-2'
       title={[name, username, email].filter(Boolean).join('\n')}
     >
-      <PersonCell
-        id={id}
-        name={name}
-        primary={
-          <span className='font-semibold'>
-            {nameSlot ?? name}
-            {children ? <> {children}</> : null}
-          </span>
-        }
-        secondary={
-          username || email ? (
-            <span className='flex min-w-0 gap-2'>
-              {username ? <span className='shrink-0'>{username}</span> : null}
-              {email ? (
-                <span className='min-w-0 wrap-anywhere whitespace-normal'>
-                  {email}
-                </span>
-              ) : null}
-            </span>
-          ) : undefined
-        }
-      />
+      <PersonAvatar id={id} name={name} size={24} decorative />
+      <span className='flex min-w-0 flex-1 items-baseline gap-2'>
+        <span className='min-w-0 shrink-[0.01] truncate font-semibold'>
+          {nameSlot ?? name}
+          {children ? <> {children}</> : null}
+        </span>
+        {second ? (
+          <CutText
+            text={second}
+            lines={1}
+            className='min-w-0 flex-1 truncate text-muted-foreground'
+          />
+        ) : null}
+      </span>
     </span>
   );
 }

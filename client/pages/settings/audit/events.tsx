@@ -585,10 +585,10 @@ export default function AuditEventsPage(): ReactElement {
           return (
             // A very long name ends in an ellipsis (the full name on hover) so the row keeps IP in view at 1440px.
             <span
-              className='flex max-w-48 min-w-0 items-center gap-2'
+              className='flex max-w-48 min-w-0 items-start gap-2'
               title={name}
             >
-              <ActorMark event={row.original} name={name} />
+              <ActorMark event={row.original} name={name} size={24} />
               <Stacked
                 primary={
                   href ? (
@@ -659,7 +659,7 @@ export default function AuditEventsPage(): ReactElement {
         header: t('audit.columns.action'),
         meta: { label: t('audit.columns.action') },
         cell: ({ row }) => (
-          <span className='flex min-w-0 items-center gap-2'>
+          <span className='flex min-w-0 items-start gap-2'>
             <ActionMark event={row.original} />
             {/* A long action name may take a second line rather than push IP out of view at 1440px. */}
             <span className='min-w-32 font-medium whitespace-normal'>
