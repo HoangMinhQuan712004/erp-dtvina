@@ -197,7 +197,11 @@ export function ReferencesTable({
       );
     }
     if (column.key === 'dueDate')
-      return <span className='tabular-nums'>{dateOf(values.dueDate)}</span>;
+      return (
+        <span className='font-normal tabular-nums'>
+          {dateOf(values.dueDate)}
+        </span>
+      );
     if (column.key === 'totalAmount')
       return (
         <span className='font-normal tabular-nums'>
