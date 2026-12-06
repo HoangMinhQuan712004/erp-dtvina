@@ -1057,7 +1057,7 @@ export function DocLines<Row extends DocLineRow>({
                   className='group/row contents'
                 >
                   <Cell
-                    className='justify-center text-muted-foreground tabular-nums'
+                    className='justify-center leading-8 text-muted-foreground tabular-nums'
                     error={!!rowErrors?.[row.id]}
                     edge={edge(0)}
                     pin={hasPinned ? 0 : undefined}
@@ -1080,11 +1080,12 @@ export function DocLines<Row extends DocLineRow>({
                     <Cell
                       key={column.key}
                       data-doc-cell
+                      data-doc-role={column.role}
                       data-doc-first={column.role === 'name' ? true : undefined}
                       className={cn(
                         ALIGN[column.role],
                         column.role === 'amount' &&
-                          'justify-end font-semibold whitespace-nowrap tabular-nums',
+                          'justify-end leading-8 font-semibold whitespace-nowrap tabular-nums',
                         // A control in the name cell (the item picker) takes the whole cell, not the width of what it shows.
                         column.role === 'name' && '[&>*]:w-full',
                         column.role !== 'name' &&
@@ -1286,7 +1287,8 @@ function Cell({
       }}
       {...rest}
       className={cn(
-        'flex min-h-11 items-center border-t px-2 py-1',
+        // Top-aligned: the cells of a row start on its first line, whether a neighbour (the item's name) takes two lines or one (rule 30).
+        'flex min-h-11 items-start border-t px-2 py-1',
         pin !== undefined && 'sticky z-[5] bg-card',
         column && 'border-l border-(--column-line)',
         error && 'bg-destructive/5',

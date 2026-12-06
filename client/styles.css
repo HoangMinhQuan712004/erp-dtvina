@@ -1791,3 +1791,9 @@ html[data-phone-picker] [data-doc-detail-sheet] {
     height: 2.75rem;
   }
 }
+
+/* A price or an amount typed in a line table is shown whole: its box is as wide as the figure in it (rule 22: an amount is never
+   cut), the column's track being `minmax(<least>, max-content)`. A browser without `field-sizing` keeps the fixed box. */
+[data-slot='doc-lines'] [data-doc-role='rate'] input {
+  field-sizing: content;
+}

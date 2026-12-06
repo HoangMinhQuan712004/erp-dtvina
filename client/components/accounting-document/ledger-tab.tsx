@@ -130,7 +130,7 @@ function Lines({
         id: 'party',
         accessorFn: (line) => line.partyName ?? '',
         header: head('party'),
-        meta: { label: head('party'), plain: true, wrap: true, autoHide: 2, fitWidth: 160, minWidth: 110 },
+        meta: { label: head('party'), plain: true, wrap: true, autoHide: 2, fitWidth: 180, minWidth: 160 },
         cell: ({ row }) => (
           <span
             className={cn(

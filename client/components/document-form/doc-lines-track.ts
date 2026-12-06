@@ -73,6 +73,12 @@ export function trackOf(column: DocLineColumn, first = false): string {
     if (fixedPercent && Number(fixedPercent[1]) < PERCENT_COLUMN_MIN_REM)
       return `${PERCENT_COLUMN_MIN_REM}rem`;
   }
+  // A price input is as wide as the figure in it (CSS `field-sizing: content` on `[data-doc-role=rate] input`): the fixed
+  // width is the least, so a long amount ("11.750.000") is never cut in its box (rule 22).
+  if (column.role === 'rate') {
+    const fixedRate = /^([\d.]+)rem$/.exec(width);
+    if (fixedRate) return `minmax(${fixedRate[1]}rem,max-content)`;
+  }
   // A quantity may carry its unit ("3 [smoke] Cái"): the fixed width is the least, the figure and its unit stay on one
   // line and the column grows to them rather than breaking the line (rule 23).
   if (column.role === 'quantity') {

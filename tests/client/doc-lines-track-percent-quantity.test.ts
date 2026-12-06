@@ -19,4 +19,12 @@ describe('trackOf: percent and quantity columns', () => {
     );
     expect(trackOf(column('quantity'))).toBe('minmax(6rem,max-content)');
   });
+
+  it('lets a price column grow to the figure in its box (the input sizes to its value)', () => {
+    expect(trackOf(column('rate', '7rem'))).toBe('minmax(7rem,max-content)');
+    expect(trackOf(column('rate'))).toBe('minmax(7.5rem,max-content)');
+    expect(trackOf(column('rate', 'minmax(9rem,max-content)'))).toBe(
+      'minmax(9rem,max-content)',
+    );
+  });
 });
