@@ -6000,6 +6000,7 @@ const enUS = {
         'The account was created, but adding it to the unit failed. Add the unit in the profile.',
     },
     account: {
+      person: 'Person',
       unsaved: 'Unsaved',
       saveShortcut: '{{keys}} to save',
       notSet: 'Not set',
@@ -6045,7 +6046,6 @@ const enUS = {
       emptyTitle: 'Not signed in anywhere',
       emptyHint: 'Sessions appear here while the person is signed in.',
     },
-      person: 'Person',
     profile: {
       title: 'Profile',
       missing: 'This account no longer exists',

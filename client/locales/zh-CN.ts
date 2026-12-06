@@ -5601,6 +5601,7 @@ const zhCN: AppResource = {
       unitFailed: '账号已创建，但加入部门失败。请在资料的部门页签中添加。',
     },
     account: {
+      person: '人员',
       unsaved: '未保存',
       saveShortcut: '按 {{keys}} 保存',
       notSet: '未设置',
@@ -5631,7 +5632,6 @@ const zhCN: AppResource = {
       headHint: '负责人、副职和调度人在组织页面部门的成员中设置。',
       primaryChange: '主部门将从 {{from}} 改为 {{to}}。',
       saved: '已保存部门',
-      person: '人员',
       listLabel: '此人的部门',
       editInOrg: '在组织中修改',
     },
