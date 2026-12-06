@@ -483,7 +483,7 @@ export function DocLines<Row extends DocLineRow>({
   // columns scroll sideways (owner 2026-12-06: "dính cái cấu hình cột vào cuối bảng").
   const trailing = 1;
   const template = [
-    '2.25rem',
+    'var(--doc-index,2.25rem)',
     ...dataColumns.map(trackWithWidth),
     actionsTrack(Math.max(actionButtons, 1)),
   ].join(' ');
@@ -988,7 +988,7 @@ export function DocLines<Row extends DocLineRow>({
       role='table'
       onKeyDown={onKeyDown}
       className={cn(
-        'grid overflow-x-auto rounded-xl border bg-card text-sm [--doc-action:1.75rem] pointer-coarse:[--doc-action:2.75rem]',
+        'grid overflow-x-auto rounded-xl border bg-card text-sm [--doc-action:1.75rem] pointer-coarse:[--doc-action:2.75rem] pointer-coarse:[--doc-index:3rem]',
         className,
       )}
       style={{ gridTemplateColumns: template }}
@@ -1067,7 +1067,7 @@ export function DocLines<Row extends DocLineRow>({
                         type='button'
                         data-doc-select
                         aria-label={`${t('doc.details.region')} ${index + 1}`}
-                        className='flex h-full min-h-9 w-full items-center justify-center rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11'
+                        className='-mx-2 flex h-full min-h-9 w-[calc(100%+1rem)] items-center justify-center rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11'
                         onClick={() => setOpen(open === row.id ? null : row.id)}
                       >
                         {index + 1}
