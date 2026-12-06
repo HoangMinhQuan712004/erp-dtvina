@@ -370,7 +370,7 @@ Chấm xong thì ghi nhận xét vào cuối trang. Trang này cũng là thứ g
 
 Phiên con chờ người điều phối trả "đúng" rồi mới sửa mã. Bản đọc lại sai hoặc thiếu thì người điều phối sửa ngay lúc đó, rẻ hơn sửa sau khi đã dựng. Bản giao việc nào cũng viết từ mẫu `scratchpad/brief-template.md`, gồm danh sách bắt buộc đọc, phạm vi tệp, danh mục giữ nguyên bị đụng, phép đo của máy chấm phải đạt, và mục báo cáo "Luật đã áp".
 
-**4. Khoá trạng thái đã duyệt.** Màn nào đã qua cổng thì có ảnh chuẩn trong `tests/playwright/ui-baseline/` (Playwright `toHaveScreenshot`, dữ liệu cố định của fixture). Một đợt sau làm lệch ảnh chuẩn thì test đỏ. Nếu thay đổi là cố ý, phiên con phải đưa ảnh khác biệt vào báo cáo và được duyệt lại. Nhờ vậy cái đã đẹp không âm thầm xấu đi.
+**4. Khoá trạng thái đã duyệt.** Màn nào đã qua cổng thì có ảnh chuẩn: một test `tests/playwright/<nhóm>-baseline.test.ts` dùng Playwright `toHaveScreenshot`, ảnh nằm ở thư mục snapshot cạnh test (`<tên test>-snapshots/`), mẫu là `invoice-baseline.test.ts`; lệch cho phép tối đa 2% điểm ảnh khi màn có bộ đếm ngày. Một đợt sau làm lệch ảnh chuẩn thì test đỏ. Nếu thay đổi là cố ý, phiên con phải đưa ảnh khác biệt vào báo cáo và được duyệt lại. Nhờ vậy cái đã đẹp không âm thầm xấu đi.
 
 **5. Bảng theo dõi góp ý.** Mọi góp ý của chủ dự án nằm ở `docs/design/owner-feedback.md`, mỗi dòng gồm góp ý, luật hay phép đo chặn nó, đợt làm, trạng thái và bằng chứng. Bằng chứng là đường dẫn ảnh staging cộng kết quả máy chấm. **Không dòng nào được ghi "xong" khi chưa có bằng chứng trên staging.** Báo cáo cho chủ dự án luôn đi kèm bảng này đã cập nhật.
 
