@@ -336,7 +336,7 @@ test('comments: write one that names a person, the count follows', async ({
   await signIn(page);
   await open(page);
   await page.getByRole('tab', { name: /Bình luận/u }).click();
-  const box = page.getByRole('textbox', { name: 'Viết bình luận' });
+  const box = page.getByRole('combobox', { name: 'Viết bình luận' });
   await box.click();
   await box.pressSequentially('[e2e] xin chào @Super');
   const list = page.getByRole('listbox', { name: 'Người có thể nhắc tên' });

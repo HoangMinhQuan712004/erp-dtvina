@@ -479,6 +479,7 @@ export function RecordComments({
   count,
   first,
   placement = 'main',
+  onTotal,
 }: {
   readonly type: string;
   readonly recordId: string;
@@ -489,6 +490,8 @@ export function RecordComments({
   readonly first: FeedFirstPage<RecordComment>;
   /** The number the page bundle counted, for the heading before the list loads. */
   readonly count?: number;
+  /** Told the number after every comment sent or deleted here, so the "Bình luận N" tab follows the block. */
+  readonly onTotal?: (total: number) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -510,6 +513,9 @@ export function RecordComments({
     setDelta(0);
   }
   const total = count === undefined ? undefined : count + delta;
+  useEffect(() => {
+    if (total !== undefined) onTotal?.(total);
+  }, [total, onTotal]);
 
   async function remove(comment: RecordComment): Promise<void> {
     try {

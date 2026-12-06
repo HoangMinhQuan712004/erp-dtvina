@@ -705,6 +705,8 @@ function LoadedRecordPage({
   // Files and comments are tabs of every record screen, after the type's own and before the log (rule 25).
   const filesTab = !blocks || blocks.includes('attachments');
   const filesCount = useAttachmentCount(type, recordId, filesTab);
+  // The comments block's own count (it moves when a comment is sent or deleted); until it reports, the bundle's.
+  const [commentTotal, setCommentTotal] = useState<number | undefined>();
   const logCount = activity.data?.data.items.length;
   const tabs = useMemo<RecordTab[]>(
     () => [
@@ -730,7 +732,7 @@ function LoadedRecordPage({
             {
               value: COMMENTS_TAB,
               label: t('doc.frame.commentsTab'),
-              count: data.commentCount,
+              count: commentTotal ?? data.commentCount,
               content: null,
             },
           ]
@@ -742,7 +744,16 @@ function LoadedRecordPage({
         content: null,
       },
     ],
-    [givenTabs, t, filesTab, filesCount, comments, data.commentCount, logCount],
+    [
+      givenTabs,
+      t,
+      filesTab,
+      filesCount,
+      comments,
+      data.commentCount,
+      commentTotal,
+      logCount,
+    ],
   );
   const activeTab = resolveTab(searchParams.get('detailTab'), tabs);
   const failedTabs = useMemo(
@@ -1682,6 +1693,7 @@ function LoadedRecordPage({
                         canComment={data.permissions.comment}
                         count={data.commentCount}
                         first={feed}
+                        onTotal={setCommentTotal}
                       />
                     ) : typeof tab.content === 'function' ? (
                       tab.content(context)
