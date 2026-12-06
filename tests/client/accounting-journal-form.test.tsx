@@ -349,7 +349,9 @@ describe('an approved entry read without its form (step 0 of R2-D)', () => {
       ]),
     );
     expect(screen.getAllByText('111').length).toBeGreaterThan(0);
-    expect(screen.queryByRole('columnheader', { name: 'Party' })).toBeNull();
+    expect(
+      screen.queryByRole('columnheader', { name: /^Party\b/u }),
+    ).toBeNull();
   });
 
   it('keeps the party column when a line names a party', async () => {
@@ -364,6 +366,9 @@ describe('an approved entry read without its form (step 0 of R2-D)', () => {
         line('l2', { account: 'a111', creditInAccountCurrency: '1500000' }),
       ]),
     );
-    expect(screen.getByRole('columnheader', { name: 'Party' })).toBeVisible();
+    // The head holds the column's resize separator, whose label joins the head's accessible name ("Party ..."): match its start.
+    expect(
+      screen.getByRole('columnheader', { name: /^Party\b/u }),
+    ).toBeVisible();
   });
 });
