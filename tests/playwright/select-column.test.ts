@@ -31,11 +31,13 @@ for (const path of LISTS)
     );
     expect(response.status()).toBe(200);
     await page.goto(`${applicationUrl}${path}`);
+    await page.waitForSelector('[data-slot=data-table]', { timeout: 30_000 });
+    await page.waitForTimeout(2500);
+    const heads = await page.locator('[data-slot=data-table] thead th').count();
+    test.skip(heads === 0, 'A card list has no tick column.');
     await page.waitForSelector('[data-slot=data-table] tbody tr td', {
       timeout: 30_000,
     });
-    const cardsOnly = await page.locator('[data-slot=data-table] thead th').count();
-    test.skip(cardsOnly === 0, 'A card list has no tick column.');
     await page.waitForTimeout(1500);
     const m = await page.evaluate(() => {
       const table = document.querySelector<HTMLElement>('[data-slot=data-table]')!;
