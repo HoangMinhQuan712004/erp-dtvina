@@ -1139,30 +1139,35 @@ function remarksOf(
   /** The number of each referenced voucher by its id. */
   numbers: Readonly<Record<string, string>> = {},
 ): string {
-  const paid = numberOf(header.paidAmount);
-  const received = numberOf(header.receivedAmount);
+  // The sentences are written in Vietnamese where they are made (the amounts with thousands dots), like the other voucher remarks.
+  const amount = (value: unknown): string =>
+    new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 6 }).format(numberOf(value));
+  const day = (value: unknown): string => {
+    const found = /^(\d{4})-(\d{2})-(\d{2})/u.exec(dateText(value) ?? '');
+    return found ? `${found[3]}/${found[2]}/${found[1]}` : '';
+  };
+  const paid = amount(header.paidAmount);
+  const received = amount(header.receivedAmount);
   const lines: string[] = [];
   if (kind === 'internalTransfer')
-    lines.push(`Amount ${currency} ${paid} transferred from ${from.name} to ${to.name}`);
+    lines.push(`Chuyển ${currency} ${paid} từ ${from.name} sang ${to.name}`);
   else
     lines.push(
       kind === 'receive'
-        ? `Amount ${currency} ${paid} received from ${String(header.partyName)}`
-        : `Amount ${currency} ${received} paid to ${String(header.partyName)}`,
+        ? `Thu ${currency} ${paid} từ ${String(header.partyName)}`
+        : `Chi ${currency} ${received} cho ${String(header.partyName)}`,
     );
   if (text(header.chequeNo))
     lines.push(
-      `Transaction reference no ${String(header.chequeNo)} dated ${dateText(header.chequeDate) ?? ''}`,
+      `Số tham chiếu ngân hàng ${String(header.chequeNo)} ngày ${day(header.chequeDate)}`,
     );
   if (kind !== 'internalTransfer')
     for (const row of references)
       lines.push(
-        `Amount ${currency} ${numberOf(row.allocatedAmount)} adjusted against ${String(row.referenceDoctype)} ${numbers[String(row.referenceName)] ?? String(row.referenceName)}`,
+        `Cấn trừ ${currency} ${amount(row.allocatedAmount)} vào ${String(row.referenceDoctype)} ${numbers[String(row.referenceName)] ?? String(row.referenceName)}`,
       );
   for (const row of deductions)
     if (numberOf(row.amount))
-      lines.push(
-        `Amount ${currency} ${numberOf(row.amount)} as adjustment to ${String(row.account)}`,
-      );
+      lines.push(`Khấu trừ ${currency} ${amount(row.amount)}`);
   return lines.join('\n');
 }
