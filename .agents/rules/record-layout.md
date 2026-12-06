@@ -56,7 +56,7 @@ No ERPNext field is dropped: a field still exists, can be read where it means so
 
 ## Entry (a draft, a form)
 
-23. **Inputs have a thin 1 px frame, one height (32 px; 44 px by touch), centred in the row; the page ground is the light grey of the table head and the table or card is white.** Labels sit above, 13/500, red star when required; a hint line below an input is muted. Numbers are right-aligned and formatted with thousands dots in an input too. One select style only (the app's, never the browser's). A unit with one choice is plain text. A derived cell with no value says "Chưa tính". A line whose item is chosen shows its name as text (a grey chip may sit under it); a new line shows the picker and nothing under it.
+23. **Inputs have a thin 1 px frame, one height (32 px; 44 px by touch), centred in the row; the one exception is the name picker in a line's name column, which grows with its name wrapped to at most 3 lines while the row's other inputs keep their height and the row aligns to the top (rule 30) (coordinator 2026-12-06); the page ground is the light grey of the table head and the table or card is white.** Labels sit above, 13/500, red star when required; a hint line below an input is muted. Numbers are right-aligned and formatted with thousands dots in an input too. One select style only (the app's, never the browser's). A unit with one choice is plain text. A derived cell with no value says "Chưa tính". A line whose item is chosen shows its name as text (a grey chip may sit under it); a new line shows the picker and nothing under it.
 
 ## Space, alignment, empty and editable states (owner's review of DGL-2026-00017 and HDB-2026-00004, 2026-12-06)
 
