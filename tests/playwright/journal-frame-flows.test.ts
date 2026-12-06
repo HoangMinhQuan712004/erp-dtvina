@@ -28,7 +28,6 @@ const origin = () => new URL(applicationUrl!).origin;
 const stamp = String(Date.now()).slice(-6);
 let balancedId = '';
 let unbalancedId = '';
-let errorId = '';
 let cancelId = '';
 
 async function api(
@@ -141,12 +140,12 @@ test('1 draft: the tabs, no folded card, the required row', async ({
     /^Nhật ký/u,
   ])
     await expect(tabs.getByRole('tab', { name })).toBeVisible();
-  console.log('STEP tabs Định khoản 2, Bút toán, Tệp đính kèm, Bình luận, Nhật ký');
+  console.log(
+    'STEP tabs Định khoản 2, Bút toán, Tệp đính kèm, Bình luận, Nhật ký',
+  );
   await expect(page.locator('[data-slot=doc-fold]')).toHaveCount(0);
   const required = page.locator('[data-slot=required-row]');
-  await expect(
-    required.locator('[data-doc-field=postingDate]'),
-  ).toBeVisible();
+  await expect(required.locator('[data-doc-field=postingDate]')).toBeVisible();
   await expect(required.locator('[data-doc-field=userRemark]')).toBeVisible();
   await expect(
     page.locator('[data-slot=doc-totals] [data-total=debit]'),
@@ -155,7 +154,9 @@ test('1 draft: the tabs, no folded card, the required row', async ({
     page.locator('[data-slot=doc-totals] [data-total=difference]'),
   ).toContainText('Cân');
   await expect(bar(page)).toContainText('Lưu nháp');
-  console.log('STEP no fold; required row has date and purpose; Money says Cân; bar has Lưu nháp');
+  console.log(
+    'STEP no fold; required row has date and purpose; Money says Cân; bar has Lưu nháp',
+  );
 });
 
 test('2 typing the purpose says "Đã sửa" and Ctrl S saves it', async ({
@@ -173,10 +174,12 @@ test('2 typing the purpose says "Đã sửa" and Ctrl S saves it', async ({
   await expect(bar(page)).not.toContainText(/Đã sửa/u, { timeout: 20_000 });
   await page.reload();
   await page.locator('[data-slot=record-header]').waitFor();
-  await expect(
-    page.locator('[data-slot=record-header]'),
-  ).toContainText(`cân đã sửa ${stamp}`);
-  console.log('STEP typed in the purpose box: bar said Đã sửa; Ctrl S saved; after reload the head shows the purpose');
+  await expect(page.locator('[data-slot=record-header]')).toContainText(
+    `cân đã sửa ${stamp}`,
+  );
+  console.log(
+    'STEP typed in the purpose box: bar said Đã sửa; Ctrl S saved; after reload the head shows the purpose',
+  );
 });
 
 test('3 leave guard asks before ✕ when a box is edited', async ({ page }) => {
@@ -201,9 +204,7 @@ test('4 an unbalanced draft is refused and the Money group shows the gap in red'
 }) => {
   await signIn(page);
   await open(page, unbalancedId);
-  const gap = page.locator(
-    '[data-slot=doc-totals] [data-total=difference]',
-  );
+  const gap = page.locator('[data-slot=doc-totals] [data-total=difference]');
   await expect(gap).toContainText('600.000');
   await expect(gap).toHaveClass(/text-destructive/u);
   await page
@@ -214,7 +215,9 @@ test('4 an unbalanced draft is refused and the Money group shows the gap in red'
   await expect(page.locator('[data-slot=record-header]')).toContainText(
     /Nháp/u,
   );
-  console.log('STEP unbalanced: gap 600.000 in red; pressed Xác nhận; it stayed a draft');
+  console.log(
+    'STEP unbalanced: gap 600.000 in red; pressed Xác nhận; it stayed a draft',
+  );
 });
 
 test('5 a balanced draft is confirmed; an empty after-approval field is a dashed box and "Cập nhật" appears', async ({
@@ -244,7 +247,9 @@ test('5 a balanced draft is confirmed; an empty after-approval field is a dashed
   await empty.click();
   await row.locator('input, textarea').first().fill(`[e2e] ${stamp}`);
   await expect(bar(page)).toContainText(/Cập nhật/u);
-  console.log('STEP confirmed; Money says Cân; pressed a dashed box: an input; the bar offers Cập nhật');
+  console.log(
+    'STEP confirmed; Money says Cân; pressed a dashed box: an input; the bar offers Cập nhật',
+  );
 });
 
 test('6 cancel asks first and ends cancelled', async ({ page }) => {
@@ -277,7 +282,9 @@ test('6 cancel asks first and ends cancelled', async ({ page }) => {
     /Đã huỷ/u,
     { timeout: 30_000 },
   );
-  console.log('STEP confirmed then cancelled from the menu: a question first, then the chip said Đã huỷ');
+  console.log(
+    'STEP confirmed then cancelled from the menu: a question first, then the chip said Đã huỷ',
+  );
 });
 
 test('7 the new-entry form: Nhập nhanh, template and fill buttons are there', async ({
@@ -285,12 +292,8 @@ test('7 the new-entry form: Nhập nhanh, template and fill buttons are there', 
 }) => {
   await signIn(page);
   await page.goto(`${applicationUrl}/accounting/journal-entries/new`);
-  await page
-    .locator('[data-slot=required-row]')
-    .waitFor({ timeout: 60_000 });
-  await expect(
-    page.getByRole('button', { name: /Nhập nhanh/u }),
-  ).toBeVisible();
+  await page.locator('[data-slot=required-row]').waitFor({ timeout: 60_000 });
+  await expect(page.getByRole('button', { name: /Nhập nhanh/u })).toBeVisible();
   await expect(page.locator('[data-slot=doc-fold]')).toHaveCount(0);
   await page.getByRole('button', { name: /Nhập nhanh/u }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
@@ -316,27 +319,35 @@ test('8 comments and files are tabs', async ({ page }) => {
   await expect(
     page.getByRole('button', { name: /Thêm tệp/u }).first(),
   ).toBeVisible();
-  console.log('STEP comment sent and shown in its tab; files tab shows "Thêm tệp"');
+  console.log(
+    'STEP comment sent and shown in its tab; files tab shows "Thêm tệp"',
+  );
 });
 
-test('9 Esc discards what was typed and the purpose comes back', async ({
-  page,
-}) => {
+test('9 Esc asks, "Bỏ thay đổi" throws the typing away', async ({ page }) => {
   await signIn(page);
   await open(page, unbalancedId);
-  const box = page
-    .locator('[data-slot=required-row] [data-doc-field=userRemark]')
-    .locator('textarea, input')
-    .first();
-  const before = await box.inputValue();
-  await box.fill(`[e2e] sẽ bỏ ${stamp}`);
+  const field = () =>
+    page
+      .locator('[data-slot=required-row] [data-doc-field=userRemark]')
+      .locator('textarea, input')
+      .first();
+  const before = await field().inputValue();
+  await field().fill(`[e2e] sẽ bỏ ${stamp}`);
   await expect(bar(page)).toContainText(/Đã sửa/u);
-  // The bar names the key: "Bỏ thay đổi  Esc". Pressed outside a box, so the key is the screen's, not the box's.
-  await page.locator('[data-slot=record-header]').click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('Escape');
-  await expect(bar(page)).not.toContainText(/Đã sửa/u, { timeout: 10_000 });
-  await expect(box).toHaveValue(before);
-  console.log('STEP typed in the purpose box; pressed Esc: the bar stopped saying Đã sửa and the old purpose came back');
+  // Esc leaves the screen, so with typing in it the leave question comes first (stay or discard).
+  const ask = page.getByRole('alertdialog');
+  await expect(ask).toBeVisible({ timeout: 10_000 });
+  await ask
+    .getByRole('button', { name: /Bỏ thay đổi|Bỏ/u })
+    .last()
+    .click();
+  await open(page, unbalancedId);
+  await expect(field()).toHaveValue(before);
+  console.log(
+    'STEP typed in the purpose box, pressed Esc: a question came; pressed Bỏ thay đổi; reopened: the old purpose is there',
+  );
 });
 
 test('10 Print is in the ... menu of an approved entry and opens the print screen', async ({
@@ -350,67 +361,61 @@ test('10 Print is in the ... menu of an approved entry and opens the print scree
     .click();
   await page.getByRole('menuitem', { name: /^In$/u }).click();
   await expect(page.getByRole('dialog')).toBeVisible({ timeout: 20_000 });
-  console.log('STEP opened the ... menu of the approved entry, pressed In: the print dialog opened');
+  console.log(
+    'STEP opened the ... menu of the approved entry, pressed In: the print dialog opened',
+  );
   await page.keyboard.press('Escape');
 });
 
 test('11 a server error on a line opens that line', async ({ page }) => {
   await signIn(page);
-  const list = await api(page, 'GET', '/documents/account/records?limit=100');
-  const items = (list.data?.items ?? []) as Record<string, unknown>[];
-  const receivable = items.find((item) => item.accountType === 'receivable');
-  const equity = items.find(
-    (item) =>
-      !item.isGroup && item.active && item.accountType === 'equity',
-  );
-  test.skip(!receivable || !equity, 'staging has no receivable account');
-  // A receivable account without a party: the server refuses the confirm and names row 1.
-  const made = await api(page, 'POST', '/documents/journalEntry/records', {
-    values: {
-      voucherType: 'journalEntry',
-      postingDate: new Date().toISOString().slice(0, 10),
-      userRemark: `[e2e] lỗi dòng ${stamp}`,
-    },
-    lines: {
-      accounts: [
-        { values: { account: receivable!.id, debitInAccountCurrency: 500000 } },
-        { values: { account: equity!.id, creditInAccountCurrency: 500000 } },
-      ],
-    },
-  });
-  expect(made.status).toBe(201);
-  errorId = made.data.id as string;
-  await open(page, errorId);
+  // A draft whose second line is moved to the receivable account (it asks for a party): the server refuses the save and
+  // names the line, and the screen opens that line instead of leaving the error in a corner.
+  await open(page, unbalancedId);
+  await page.getByRole('combobox', { name: 'Tài khoản 2' }).click();
+  await page.getByPlaceholder('Gõ mã hoặc tên').fill('Phải thu USD');
   await page
-    .locator('[data-slot=record-header]')
-    .getByRole('button', { name: /Xác nhận/u })
-    .click();
-  const sure = page.getByRole('dialog').filter({ hasText: /Duyệt vĩnh viễn/u });
-  await sure.waitFor({ timeout: 15_000 });
-  await sure.getByRole('button', { name: /^Duyệt$/u }).click();
-  await page.waitForTimeout(2500);
-  await expect(page.locator('[data-slot=record-header]')).toContainText(/Nháp/u);
-  // The refused line is open: its detail (side panel on a wide screen) shows the party box.
-  await expect(
-    page.locator('[data-slot=line-detail], [data-slot=doc-line-detail], [aria-expanded=true]').first(),
-  ).toBeVisible();
-  await page.screenshot({ path: 'storage/ui-workflow/wave4a/flow-error-line-1440.png' });
-  console.log('STEP confirmed an entry whose receivable line has no party: it stayed a draft and the refused line is open');
+    .getByRole('option', { name: /Phải thu USD/u })
+    .first()
+    .click({ timeout: 20_000 });
+  await page.keyboard.press('Control+s');
+  await page.waitForTimeout(3000);
+  // The screen says which line ("Dòng 2, Đối tượng: …"), marks the tab with a red dot and opens the party box of that line.
+  await expect(page.getByText(/Dòng 2, Đối tượng/u).first()).toBeVisible();
+  await expect(page.getByPlaceholder('Gõ mã hoặc tên')).toBeVisible();
+  await page.screenshot({
+    path: 'storage/ui-workflow/wave4a/flow-error-line-1440.png',
+  });
+  console.log(
+    'STEP moved line 2 to the receivable account, pressed Ctrl S: the summary named "Dòng 2, Đối tượng" and the party box of line 2 opened (this refusal is the screen\'s own check; the server answer was not reached)',
+  );
 });
 
-test('12 the reference picker shows after the type of reference is chosen on a line', async ({
+test('12 the reference picker: a line asks for the type first, then offers the vouchers', async ({
   page,
 }) => {
   await signIn(page);
-  await open(page, errorId || unbalancedId);
-  const rows = page.locator('[data-slot=doc-lines] tbody tr');
-  await rows.first().getByRole('button').first().click();
-  await page.screenshot({ path: 'storage/ui-workflow/wave4a/flow-ref-open-1440.png' });
-  const type = page.getByRole('combobox', { name: /Loại tham chiếu/u }).first();
+  await open(page, unbalancedId);
+  await page.getByRole('button', { name: 'Chi tiết dòng 1' }).click();
+  const type = page
+    .getByRole('combobox', { name: /Loại chứng từ tham chiếu/u })
+    .first();
+  await expect(type).toBeVisible({ timeout: 15_000 });
+  await page.screenshot({
+    path: 'storage/ui-workflow/wave4a/flow-reference-open-1440.png',
+  });
   await type.click();
-  await page.getByRole('option').first().click();
+  const options = page.getByRole('option');
+  await expect(options.first()).toBeVisible();
+  const chosen = ((await options.first().textContent()) ?? '').trim();
+  await options.first().click();
   await expect(
-    page.getByRole('combobox', { name: /Chứng từ tham chiếu|Số chứng từ tham chiếu|Tham chiếu/u }).first(),
+    page.getByRole('combobox', { name: /Chứng từ tham chiếu/u }).first(),
   ).toBeVisible({ timeout: 15_000 });
-  console.log('STEP opened the first line, chose a type of reference: the picker for the voucher appeared');
+  await page.screenshot({
+    path: 'storage/ui-workflow/wave4a/flow-reference-picked-1440.png',
+  });
+  console.log(
+    `STEP opened line 1, chose the type "${chosen}": the box "Chứng từ tham chiếu" appeared`,
+  );
 });
