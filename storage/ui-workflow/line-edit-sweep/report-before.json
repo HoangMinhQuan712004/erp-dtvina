@@ -1,0 +1,1818 @@
+{
+ "sales-invoice-t0-1440": {
+  "file": "sales-invoice-t0-1440-before.png",
+  "w": 798,
+  "h": 171,
+  "issues": [
+   "input value cut: \"1917deb5-d798-4d29-8924-6097d6\" (293>1)",
+   "text cut: \"E2E 1440 1796182126557\" (186>40)",
+   "input value cut: \"8d974b32-9cb2-46b1-b56d-b23eac\" (319>1)",
+   "control spills out of its cell: \"INPUT\" (-296px right, 61px left)",
+   "control spills out of its cell: \"INPUT\" (-440px right, 297px left)",
+   "DocSubline inside an editing table"
+  ]
+ },
+ "sales-invoice-t1-1440": {
+  "file": "sales-invoice-t1-1440-before.png",
+  "w": 764,
+  "h": 137,
+  "issues": [
+   "input value cut: \"fc6657d5-cc8d-4c4f-a161-f6019a\" (277>1)",
+   "control spills out of its cell: \"INPUT\" (-221px right, 78px left)",
+   "control spills out of its cell: \"INPUT\" (-411px right, 222px left)"
+  ]
+ },
+ "sales-invoice-t2-1440": {
+  "file": "sales-invoice-t2-1440-before.png",
+  "w": 764,
+  "h": 135,
+  "issues": [
+   "input value cut: \"5ce98dfc-acfc-4eea-abbe-8c40e4\" (286>1)",
+   "control spills out of its cell: \"INPUT\" (-339px right, 78px left)",
+   "DocSubline inside an editing table"
+  ]
+ },
+ "purchase-invoice-t0-1440": {
+  "file": "purchase-invoice-t0-1440-before.png",
+  "w": 750,
+  "h": 191,
+  "issues": [
+   "input value cut: \"1917deb5-d798-4d29-8924-6097d6\" (293>1)",
+   "text cut: \"E2E 1440 1796182126557\" (186>40)",
+   "input value cut: \"8d974b32-9cb2-46b1-b56d-b23eac\" (319>1)",
+   "control spills out of its cell: \"INPUT\" (-248px right, 61px left)",
+   "control spills out of its cell: \"INPUT\" (-392px right, 249px left)",
+   "DocSubline inside an editing table"
+  ]
+ },
+ "purchase-invoice-t1-1440": {
+  "file": "purchase-invoice-t1-1440-before.png",
+  "w": 716,
+  "h": 213,
+  "issues": [
+   "input value cut: \"fc6657d5-cc8d-4c4f-a161-f6019a\" (277>1)",
+   "text cut: \"Trên tổng thuần\" (104>91)",
+   "input value cut: \"onNetTotal\" (72>1)",
+   "control spills out of its cell: \"INPUT\" (-707px right, 82px left)",
+   "control spills out of its cell: \"INPUT\" (-469px right, 336px left)"
+  ]
+ },
+ "purchase-invoice-t2-1440": {
+  "file": "purchase-invoice-t2-1440-before.png",
+  "w": 716,
+  "h": 155,
+  "issues": [
+   "input value cut: \"03183890-7280-4cb9-bbe4-240e80\" (305>1)",
+   "control spills out of its cell: \"INPUT\" (-291px right, 78px left)",
+   "DocSubline inside an editing table"
+  ]
+ },
+ "journal-1440": {
+  "file": null,
+  "issues": [
+   "ERROR page.waitForSelector: Timeout 12000ms exceeded."
+  ]
+ },
+ "payment-t0-1440": {
+  "file": "payment-t0-1440-before.png",
+  "w": 750,
+  "h": 34,
+  "issues": []
+ },
+ "payment-t1-1440": {
+  "file": "payment-t1-1440-before.png",
+  "w": 716,
+  "h": 177,
+  "issues": [
+   "input value cut: \"0d1bc4ef-4f53-4853-963b-fc22c8\" (288>1)",
+   "input value cut: \"473aa0e2-338b-4873-8378-49f117\" (317>1)",
+   "control spills out of its cell: \"INPUT\" (-253px right, 78px left)",
+   "control spills out of its cell: \"INPUT\" (-392px right, 254px left)"
+  ]
+ },
+ "payment-t2-1440": {
+  "file": "payment-t2-1440-before.png",
+  "w": 716,
+  "h": 119,
+  "issues": [
+   "table scrolls sideways (836>714)",
+   "input value cut: \"onPaidAmount\" (96>1)",
+   "control spills out of its cell: \"INPUT\" (-253px right, 78px left)",
+   "control spills out of its cell: \"INPUT\" (-429px right, 254px left)",
+   "add row not the table width"
+  ]
+ },
+ "opening-t0-1440": {
+  "file": "opening-t0-1440-before.png",
+  "w": 1094,
+  "h": 157,
+  "issues": [
+   "input value cut: \"5621d3dc-f529-4706-a10d-3aa1e1\" (279>1)",
+   "control spills out of its cell: \"INPUT\" (-635px right, 351px left)"
+  ]
+ },
+ "allocation-t0-1440": {
+  "file": "allocation-t0-1440-before.png",
+  "w": 750,
+  "h": 171,
+  "issues": [
+   "control clipped: input \"INPUT\" outside its div"
+  ]
+ },
+ "capitalization-t0-1440": {
+  "file": "capitalization-t0-1440-before.png",
+  "w": 750,
+  "h": 118,
+  "issues": [
+   "control spills out of its cell: \"INPUT\" (-268px right, 61px left)"
+  ]
+ },
+ "capitalization-t1-1440": {
+  "file": "capitalization-t1-1440-before.png",
+  "w": 750,
+  "h": 357,
+  "issues": [
+   "input value cut: \"1917deb5-d798-4d29-8924-6097d6\" (293>1)",
+   "input value cut: \"fc6657d5-cc8d-4c4f-a161-f6019a\" (303>1)",
+   "control spills out of its cell: \"INPUT\" (-208px right, 61px left)",
+   "control spills out of its cell: \"INPUT\" (-356px right, 209px left)"
+  ]
+ },
+ "movement-t0-1440": {
+  "file": "movement-t0-1440-before.png",
+  "w": 750,
+  "h": 118,
+  "issues": [
+   "control spills out of its cell: \"INPUT\" (-422px right, 61px left)",
+   "control spills out of its cell: \"INPUT\" (-700px right, 423px left)"
+  ]
+ },
+ "repair-t0-1440": {
+  "file": "repair-t0-1440-before.png",
+  "w": 750,
+  "h": 118,
+  "issues": [
+   "control spills out of its cell: \"INPUT\" (-260px right, 61px left)",
+   "control spills out of its cell: \"INPUT\" (-540px right, 261px left)"
+  ]
+ },
+ "shift-1440": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "asset-1440": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "ledger-merge-t0-1440": {
+  "file": "ledger-merge-t0-1440-before.png",
+  "w": 750,
+  "h": 34,
+  "issues": []
+ },
+ "dunning-1440": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "revaluation-1440": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "unreconcile-t0-1440": {
+  "file": "unreconcile-t0-1440-before.png",
+  "w": 1150,
+  "h": 34,
+  "issues": []
+ },
+ "item-t0-1440": {
+  "file": "item-t0-1440-before.png",
+  "w": 940,
+  "h": 130,
+  "issues": [
+   "control clipped: input \"INPUT\" outside its div"
+  ]
+ },
+ "customer-1440": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "price-list-1440": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "sales-tax-template-t0-1440": {
+  "file": "sales-tax-template-t0-1440-before.png",
+  "w": 1108,
+  "h": 171,
+  "issues": [
+   "control clipped: input \"INPUT\" outside its div"
+  ]
+ },
+ "purchase-tax-template-t0-1440": {
+  "file": "purchase-tax-template-t0-1440-before.png",
+  "w": 974,
+  "h": 171,
+  "issues": [
+   "input value cut: \"onNetTotal\" (72>1)",
+   "control clipped: input \"INPUT\" outside its div"
+  ]
+ },
+ "item-tax-template-1440": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "payment-terms-template-t0-1440": {
+  "file": "payment-terms-template-t0-1440-before.png",
+  "w": 1108,
+  "h": 203,
+  "issues": [
+   "control clipped: input \"INPUT\" outside its div"
+  ]
+ },
+ "journal-template-1440": {
+  "file": null,
+  "issues": [
+   "ERROR locator.textContent: Timeout 30000ms exceeded."
+  ]
+ },
+ "asset-category-t0-1440": {
+  "file": "asset-category-t0-1440-before.png",
+  "w": 974,
+  "h": 171,
+  "issues": [
+   "input value cut: \"straightLine\" (77>1)",
+   "control clipped: input \"INPUT\" outside its div"
+  ]
+ },
+ "dimension-1440": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "dimension-filter-t0-1440": {
+  "file": "dimension-filter-t0-1440-before.png",
+  "w": 974,
+  "h": 173,
+  "issues": [
+   "control clipped: input \"INPUT\" outside its div"
+  ]
+ },
+ "dimension-filter-t1-1440": {
+  "file": "dimension-filter-t1-1440-before.png",
+  "w": 974,
+  "h": 103,
+  "issues": []
+ },
+ "accounting-period-t0-1440": {
+  "file": "accounting-period-t0-1440-before.png",
+  "w": 974,
+  "h": 173,
+  "issues": [
+   "control clipped: input \"INPUT\" outside its div"
+  ]
+ },
+ "supplier-1440": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "bank-account-1440": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "subscription-plan-1440": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "subscription-t0-1440": {
+  "file": "subscription-t0-1440-before.png",
+  "w": 974,
+  "h": 171,
+  "issues": [
+   "control clipped: input \"INPUT\" outside its div"
+  ]
+ },
+ "auto-repeat-t0-1440": {
+  "file": "auto-repeat-t0-1440-before.png",
+  "w": 974,
+  "h": 169,
+  "issues": []
+ },
+ "maintenance-t0-1440": {
+  "file": "maintenance-t0-1440-before.png",
+  "w": 974,
+  "h": 447,
+  "issues": [
+   "input value cut: \"monthly\" (52>1)"
+  ]
+ },
+ "maintenance-log-1440": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "maintenance-team-t0-1440": {
+  "file": "maintenance-team-t0-1440-before.png",
+  "w": 974,
+  "h": 169,
+  "issues": [
+   "control clipped: input \"INPUT\" outside its div"
+  ]
+ },
+ "finance-book-1440": {
+  "file": null,
+  "issues": [
+   "ERROR page.waitForSelector: Timeout 12000ms exceeded."
+  ]
+ },
+ "dunning-type-t0-1440": {
+  "file": "dunning-type-t0-1440-before.png",
+  "w": 974,
+  "h": 171,
+  "issues": [
+   "control clipped: input \"INPUT\" outside its div"
+  ]
+ },
+ "currency-exchange-1440": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "tax-rule-1440": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "budget-1440": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "bank-guarantee-1440": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "period-closing-1440": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "asset-value-adjustment-1440": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "bank-clearance-1440": {
+  "file": null,
+  "issues": [
+   "ERROR page.waitForSelector: Timeout 12000ms exceeded."
+  ]
+ },
+ "reconciliation-1440": {
+  "file": null,
+  "issues": [
+   "ERROR page.waitForSelector: Timeout 12000ms exceeded."
+  ]
+ },
+ "sales-invoice-t0-1440-dark": {
+  "file": "sales-invoice-t0-1440-dark-before.png",
+  "w": 798,
+  "h": 171,
+  "issues": [
+   "input value cut: \"1917deb5-d798-4d29-8924-6097d6\" (293>1)",
+   "text cut: \"E2E 1440 1796182126557\" (186>40)",
+   "input value cut: \"8d974b32-9cb2-46b1-b56d-b23eac\" (319>1)",
+   "control spills out of its cell: \"INPUT\" (-296px right, 61px left)",
+   "control spills out of its cell: \"INPUT\" (-440px right, 297px left)",
+   "DocSubline inside an editing table"
+  ]
+ },
+ "sales-invoice-t1-1440-dark": {
+  "file": "sales-invoice-t1-1440-dark-before.png",
+  "w": 764,
+  "h": 137,
+  "issues": [
+   "input value cut: \"fc6657d5-cc8d-4c4f-a161-f6019a\" (277>1)",
+   "control spills out of its cell: \"INPUT\" (-221px right, 78px left)",
+   "control spills out of its cell: \"INPUT\" (-411px right, 222px left)"
+  ]
+ },
+ "sales-invoice-t2-1440-dark": {
+  "file": "sales-invoice-t2-1440-dark-before.png",
+  "w": 764,
+  "h": 135,
+  "issues": [
+   "input value cut: \"5ce98dfc-acfc-4eea-abbe-8c40e4\" (286>1)",
+   "control spills out of its cell: \"INPUT\" (-339px right, 78px left)",
+   "DocSubline inside an editing table"
+  ]
+ },
+ "purchase-invoice-t0-1440-dark": {
+  "file": "purchase-invoice-t0-1440-dark-before.png",
+  "w": 750,
+  "h": 191,
+  "issues": [
+   "input value cut: \"1917deb5-d798-4d29-8924-6097d6\" (293>1)",
+   "text cut: \"E2E 1440 1796182126557\" (186>40)",
+   "input value cut: \"8d974b32-9cb2-46b1-b56d-b23eac\" (319>1)",
+   "control spills out of its cell: \"INPUT\" (-248px right, 61px left)",
+   "control spills out of its cell: \"INPUT\" (-392px right, 249px left)",
+   "DocSubline inside an editing table"
+  ]
+ },
+ "purchase-invoice-t1-1440-dark": {
+  "file": "purchase-invoice-t1-1440-dark-before.png",
+  "w": 716,
+  "h": 213,
+  "issues": [
+   "input value cut: \"fc6657d5-cc8d-4c4f-a161-f6019a\" (277>1)",
+   "text cut: \"Trên tổng thuần\" (104>91)",
+   "input value cut: \"onNetTotal\" (72>1)",
+   "control spills out of its cell: \"INPUT\" (-707px right, 82px left)",
+   "control spills out of its cell: \"INPUT\" (-469px right, 336px left)"
+  ]
+ },
+ "purchase-invoice-t2-1440-dark": {
+  "file": "purchase-invoice-t2-1440-dark-before.png",
+  "w": 716,
+  "h": 155,
+  "issues": [
+   "input value cut: \"03183890-7280-4cb9-bbe4-240e80\" (305>1)",
+   "control spills out of its cell: \"INPUT\" (-291px right, 78px left)",
+   "DocSubline inside an editing table"
+  ]
+ },
+ "journal-1440-dark": {
+  "file": null,
+  "issues": [
+   "ERROR page.waitForSelector: Timeout 12000ms exceeded."
+  ]
+ },
+ "payment-t0-1440-dark": {
+  "file": "payment-t0-1440-dark-before.png",
+  "w": 750,
+  "h": 34,
+  "issues": []
+ },
+ "payment-t1-1440-dark": {
+  "file": "payment-t1-1440-dark-before.png",
+  "w": 716,
+  "h": 177,
+  "issues": [
+   "input value cut: \"0d1bc4ef-4f53-4853-963b-fc22c8\" (288>1)",
+   "input value cut: \"473aa0e2-338b-4873-8378-49f117\" (317>1)",
+   "control spills out of its cell: \"INPUT\" (-253px right, 78px left)",
+   "control spills out of its cell: \"INPUT\" (-392px right, 254px left)"
+  ]
+ },
+ "payment-t2-1440-dark": {
+  "file": "payment-t2-1440-dark-before.png",
+  "w": 716,
+  "h": 119,
+  "issues": [
+   "table scrolls sideways (836>714)",
+   "input value cut: \"onPaidAmount\" (96>1)",
+   "control spills out of its cell: \"INPUT\" (-253px right, 78px left)",
+   "control spills out of its cell: \"INPUT\" (-429px right, 254px left)",
+   "add row not the table width"
+  ]
+ },
+ "opening-t0-1440-dark": {
+  "file": "opening-t0-1440-dark-before.png",
+  "w": 1094,
+  "h": 157,
+  "issues": [
+   "input value cut: \"5621d3dc-f529-4706-a10d-3aa1e1\" (279>1)",
+   "control spills out of its cell: \"INPUT\" (-635px right, 351px left)"
+  ]
+ },
+ "allocation-t0-1440-dark": {
+  "file": "allocation-t0-1440-dark-before.png",
+  "w": 750,
+  "h": 171,
+  "issues": [
+   "control clipped: input \"INPUT\" outside its div"
+  ]
+ },
+ "capitalization-t0-1440-dark": {
+  "file": "capitalization-t0-1440-dark-before.png",
+  "w": 750,
+  "h": 118,
+  "issues": [
+   "control spills out of its cell: \"INPUT\" (-268px right, 61px left)"
+  ]
+ },
+ "capitalization-t1-1440-dark": {
+  "file": "capitalization-t1-1440-dark-before.png",
+  "w": 750,
+  "h": 357,
+  "issues": [
+   "input value cut: \"1917deb5-d798-4d29-8924-6097d6\" (293>1)",
+   "input value cut: \"fc6657d5-cc8d-4c4f-a161-f6019a\" (303>1)",
+   "control spills out of its cell: \"INPUT\" (-208px right, 61px left)",
+   "control spills out of its cell: \"INPUT\" (-356px right, 209px left)"
+  ]
+ },
+ "movement-t0-1440-dark": {
+  "file": "movement-t0-1440-dark-before.png",
+  "w": 750,
+  "h": 118,
+  "issues": [
+   "control spills out of its cell: \"INPUT\" (-422px right, 61px left)",
+   "control spills out of its cell: \"INPUT\" (-700px right, 423px left)"
+  ]
+ },
+ "repair-t0-1440-dark": {
+  "file": "repair-t0-1440-dark-before.png",
+  "w": 750,
+  "h": 118,
+  "issues": [
+   "control spills out of its cell: \"INPUT\" (-260px right, 61px left)",
+   "control spills out of its cell: \"INPUT\" (-540px right, 261px left)"
+  ]
+ },
+ "shift-1440-dark": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "asset-1440-dark": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "ledger-merge-t0-1440-dark": {
+  "file": "ledger-merge-t0-1440-dark-before.png",
+  "w": 750,
+  "h": 34,
+  "issues": []
+ },
+ "dunning-1440-dark": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "revaluation-1440-dark": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "unreconcile-t0-1440-dark": {
+  "file": "unreconcile-t0-1440-dark-before.png",
+  "w": 1150,
+  "h": 34,
+  "issues": []
+ },
+ "item-t0-1440-dark": {
+  "file": "item-t0-1440-dark-before.png",
+  "w": 940,
+  "h": 130,
+  "issues": [
+   "control clipped: input \"INPUT\" outside its div"
+  ]
+ },
+ "customer-1440-dark": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "price-list-1440-dark": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "sales-tax-template-t0-1440-dark": {
+  "file": "sales-tax-template-t0-1440-dark-before.png",
+  "w": 1108,
+  "h": 171,
+  "issues": [
+   "control clipped: input \"INPUT\" outside its div"
+  ]
+ },
+ "purchase-tax-template-t0-1440-dark": {
+  "file": "purchase-tax-template-t0-1440-dark-before.png",
+  "w": 974,
+  "h": 171,
+  "issues": [
+   "input value cut: \"onNetTotal\" (72>1)",
+   "control clipped: input \"INPUT\" outside its div"
+  ]
+ },
+ "item-tax-template-1440-dark": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "payment-terms-template-t0-1440-dark": {
+  "file": "payment-terms-template-t0-1440-dark-before.png",
+  "w": 1108,
+  "h": 203,
+  "issues": [
+   "control clipped: input \"INPUT\" outside its div"
+  ]
+ },
+ "journal-template-1440-dark": {
+  "file": null,
+  "issues": [
+   "ERROR locator.textContent: Timeout 30000ms exceeded."
+  ]
+ },
+ "asset-category-t0-1440-dark": {
+  "file": "asset-category-t0-1440-dark-before.png",
+  "w": 974,
+  "h": 171,
+  "issues": [
+   "input value cut: \"straightLine\" (77>1)",
+   "control clipped: input \"INPUT\" outside its div"
+  ]
+ },
+ "dimension-1440-dark": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "dimension-filter-t0-1440-dark": {
+  "file": "dimension-filter-t0-1440-dark-before.png",
+  "w": 974,
+  "h": 173,
+  "issues": [
+   "control clipped: input \"INPUT\" outside its div"
+  ]
+ },
+ "dimension-filter-t1-1440-dark": {
+  "file": "dimension-filter-t1-1440-dark-before.png",
+  "w": 974,
+  "h": 103,
+  "issues": []
+ },
+ "accounting-period-t0-1440-dark": {
+  "file": "accounting-period-t0-1440-dark-before.png",
+  "w": 974,
+  "h": 173,
+  "issues": [
+   "control clipped: input \"INPUT\" outside its div"
+  ]
+ },
+ "supplier-1440-dark": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "bank-account-1440-dark": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "subscription-plan-1440-dark": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "subscription-t0-1440-dark": {
+  "file": "subscription-t0-1440-dark-before.png",
+  "w": 974,
+  "h": 171,
+  "issues": [
+   "control clipped: input \"INPUT\" outside its div"
+  ]
+ },
+ "auto-repeat-t0-1440-dark": {
+  "file": "auto-repeat-t0-1440-dark-before.png",
+  "w": 974,
+  "h": 169,
+  "issues": []
+ },
+ "maintenance-t0-1440-dark": {
+  "file": "maintenance-t0-1440-dark-before.png",
+  "w": 974,
+  "h": 447,
+  "issues": [
+   "input value cut: \"monthly\" (52>1)"
+  ]
+ },
+ "maintenance-log-1440-dark": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "maintenance-team-t0-1440-dark": {
+  "file": "maintenance-team-t0-1440-dark-before.png",
+  "w": 974,
+  "h": 169,
+  "issues": [
+   "control clipped: input \"INPUT\" outside its div"
+  ]
+ },
+ "finance-book-1440-dark": {
+  "file": null,
+  "issues": [
+   "ERROR page.waitForSelector: Timeout 12000ms exceeded."
+  ]
+ },
+ "dunning-type-t0-1440-dark": {
+  "file": "dunning-type-t0-1440-dark-before.png",
+  "w": 974,
+  "h": 171,
+  "issues": [
+   "control clipped: input \"INPUT\" outside its div"
+  ]
+ },
+ "currency-exchange-1440-dark": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "tax-rule-1440-dark": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "budget-1440-dark": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "bank-guarantee-1440-dark": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "period-closing-1440-dark": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "asset-value-adjustment-1440-dark": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "bank-clearance-1440-dark": {
+  "file": null,
+  "issues": [
+   "ERROR page.waitForSelector: Timeout 12000ms exceeded."
+  ]
+ },
+ "reconciliation-1440-dark": {
+  "file": null,
+  "issues": [
+   "ERROR page.waitForSelector: Timeout 12000ms exceeded."
+  ]
+ },
+ "sales-invoice-t0-1780": {
+  "file": "sales-invoice-t0-1780-before.png",
+  "w": 1096,
+  "h": 135,
+  "issues": [
+   "text cut: \"E2E 1440 1796182126557\" (186>40)",
+   "text overflows its box: \"E2E 1440 1796182126557\" in Đơn vị tính 1",
+   "DocSubline inside an editing table"
+  ]
+ },
+ "sales-invoice-t1-1780": {
+  "file": "sales-invoice-t1-1780-before.png",
+  "w": 1062,
+  "h": 137,
+  "issues": []
+ },
+ "sales-invoice-t2-1780": {
+  "file": "sales-invoice-t2-1780-before.png",
+  "w": 1062,
+  "h": 135,
+  "issues": [
+   "DocSubline inside an editing table"
+  ]
+ },
+ "sales-invoice-panel-1780": {
+  "file": "sales-invoice-panel-1780-before.png",
+  "w": 320,
+  "h": 589,
+  "issues": []
+ },
+ "purchase-invoice-1780": {
+  "file": null,
+  "issues": [
+   "ERROR page.waitForSelector: Timeout 12000ms exceeded."
+  ]
+ },
+ "journal-1780": {
+  "file": null,
+  "issues": [
+   "ERROR page.waitForSelector: Timeout 12000ms exceeded."
+  ]
+ },
+ "payment-t0-1780": {
+  "file": "payment-t0-1780-before.png",
+  "w": 1096,
+  "h": 34,
+  "issues": []
+ },
+ "payment-t1-1780": {
+  "file": "payment-t1-1780-before.png",
+  "w": 1062,
+  "h": 139,
+  "issues": []
+ },
+ "payment-t2-1780": {
+  "file": "payment-t2-1780-before.png",
+  "w": 1062,
+  "h": 119,
+  "issues": []
+ },
+ "payment-panel-1780": {
+  "file": "payment-panel-1780-before.png",
+  "w": 304,
+  "h": 309,
+  "issues": []
+ },
+ "opening-t0-1780": {
+  "file": "opening-t0-1780-before.png",
+  "w": 1434,
+  "h": 137,
+  "issues": []
+ },
+ "opening-panel-1780": {
+  "file": "opening-panel-1780-before.png",
+  "w": 320,
+  "h": 479,
+  "issues": []
+ },
+ "allocation-t0-1780": {
+  "file": "allocation-t0-1780-before.png",
+  "w": 750,
+  "h": 171,
+  "issues": []
+ },
+ "capitalization-t0-1780": {
+  "file": "capitalization-t0-1780-before.png",
+  "w": 750,
+  "h": 118,
+  "issues": []
+ },
+ "capitalization-t1-1780": {
+  "file": "capitalization-t1-1780-before.png",
+  "w": 750,
+  "h": 357,
+  "issues": []
+ },
+ "movement-t0-1780": {
+  "file": "movement-t0-1780-before.png",
+  "w": 750,
+  "h": 118,
+  "issues": []
+ },
+ "repair-t0-1780": {
+  "file": "repair-t0-1780-before.png",
+  "w": 750,
+  "h": 118,
+  "issues": []
+ },
+ "shift-1780": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "asset-1780": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "ledger-merge-t0-1780": {
+  "file": "ledger-merge-t0-1780-before.png",
+  "w": 750,
+  "h": 34,
+  "issues": []
+ },
+ "dunning-1780": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "revaluation-1780": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "unreconcile-t0-1780": {
+  "file": "unreconcile-t0-1780-before.png",
+  "w": 1150,
+  "h": 34,
+  "issues": []
+ },
+ "item-t0-1780": {
+  "file": "item-t0-1780-before.png",
+  "w": 1414,
+  "h": 130,
+  "issues": []
+ },
+ "customer-1780": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "price-list-1780": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "sales-tax-template-t0-1780": {
+  "file": "sales-tax-template-t0-1780-before.png",
+  "w": 1448,
+  "h": 171,
+  "issues": []
+ },
+ "purchase-tax-template-t0-1780": {
+  "file": "purchase-tax-template-t0-1780-before.png",
+  "w": 974,
+  "h": 171,
+  "issues": []
+ },
+ "item-tax-template-1780": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "payment-terms-template-t0-1780": {
+  "file": "payment-terms-template-t0-1780-before.png",
+  "w": 1448,
+  "h": 203,
+  "issues": []
+ },
+ "journal-template-1780": {
+  "file": null,
+  "issues": [
+   "ERROR locator.textContent: Timeout 30000ms exceeded."
+  ]
+ },
+ "asset-category-t0-1780": {
+  "file": "asset-category-t0-1780-before.png",
+  "w": 974,
+  "h": 171,
+  "issues": []
+ },
+ "dimension-1780": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "dimension-filter-t0-1780": {
+  "file": "dimension-filter-t0-1780-before.png",
+  "w": 974,
+  "h": 173,
+  "issues": []
+ },
+ "dimension-filter-t1-1780": {
+  "file": "dimension-filter-t1-1780-before.png",
+  "w": 974,
+  "h": 103,
+  "issues": []
+ },
+ "accounting-period-t0-1780": {
+  "file": "accounting-period-t0-1780-before.png",
+  "w": 974,
+  "h": 173,
+  "issues": []
+ },
+ "supplier-1780": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "bank-account-1780": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "subscription-plan-1780": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "subscription-t0-1780": {
+  "file": "subscription-t0-1780-before.png",
+  "w": 974,
+  "h": 171,
+  "issues": []
+ },
+ "auto-repeat-t0-1780": {
+  "file": "auto-repeat-t0-1780-before.png",
+  "w": 974,
+  "h": 169,
+  "issues": []
+ },
+ "maintenance-t0-1780": {
+  "file": "maintenance-t0-1780-before.png",
+  "w": 974,
+  "h": 447,
+  "issues": []
+ },
+ "maintenance-log-1780": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "maintenance-team-t0-1780": {
+  "file": "maintenance-team-t0-1780-before.png",
+  "w": 974,
+  "h": 169,
+  "issues": []
+ },
+ "finance-book-1780": {
+  "file": null,
+  "issues": [
+   "ERROR page.waitForSelector: Timeout 12000ms exceeded."
+  ]
+ },
+ "dunning-type-t0-1780": {
+  "file": "dunning-type-t0-1780-before.png",
+  "w": 974,
+  "h": 171,
+  "issues": []
+ },
+ "currency-exchange-1780": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "tax-rule-1780": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "budget-1780": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "bank-guarantee-1780": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "period-closing-1780": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "asset-value-adjustment-1780": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "bank-clearance-1780": {
+  "file": null,
+  "issues": [
+   "ERROR page.waitForSelector: Timeout 12000ms exceeded."
+  ]
+ },
+ "reconciliation-1780": {
+  "file": null,
+  "issues": [
+   "ERROR page.waitForSelector: Timeout 12000ms exceeded."
+  ]
+ },
+ "sales-invoice-t0-390": {
+  "file": "sales-invoice-t0-390-before.png",
+  "w": 364,
+  "h": 369,
+  "issues": [
+   "text cut: \"E2E 1440 1796182126557\" (186>64)",
+   "text overflows its box: \"E2E 1440 1796182126557\" in Đơn vị tính 1",
+   "DocSubline inside an editing table",
+   "very tall card 317px"
+  ]
+ },
+ "sales-invoice-t1-390": {
+  "file": "sales-invoice-t1-390-before.png",
+  "w": 330,
+  "h": 305,
+  "issues": [
+   "text overflows its box: \"Phải thu nội bộ về chi phí đi vay đủ điề\" in Tài khoản 1"
+  ]
+ },
+ "sales-invoice-t2-390": {
+  "file": "sales-invoice-t2-390-before.png",
+  "w": 330,
+  "h": 347,
+  "issues": [
+   "DocSubline inside an editing table",
+   "very tall card 295px"
+  ]
+ },
+ "purchase-invoice-t0-390": {
+  "file": "purchase-invoice-t0-390-before.png",
+  "w": 364,
+  "h": 369,
+  "issues": [
+   "text cut: \"E2E 1440 1796182126557\" (186>64)",
+   "text overflows its box: \"E2E 1440 1796182126557\" in Đơn vị tính 1",
+   "DocSubline inside an editing table",
+   "very tall card 317px"
+  ]
+ },
+ "purchase-invoice-t1-390": {
+  "file": "purchase-invoice-t1-390-before.png",
+  "w": 330,
+  "h": 397,
+  "issues": [
+   "text overflows its box: \"Phải thu nội bộ về chi phí đi vay đủ điề\" in Tài khoản 1",
+   "very tall card 345px"
+  ]
+ },
+ "purchase-invoice-t2-390": {
+  "file": "purchase-invoice-t2-390-before.png",
+  "w": 330,
+  "h": 367,
+  "issues": [
+   "text overflows its box: \"30 ngày, chiết khấu 2% nếu trả trong 10 \" in Điều khoản thanh toán 1",
+   "DocSubline inside an editing table",
+   "very tall card 315px"
+  ]
+ },
+ "journal-t0-390": {
+  "file": "journal-t0-390-before.png",
+  "w": 364,
+  "h": 297,
+  "issues": []
+ },
+ "payment-t0-390": {
+  "file": "payment-t0-390-before.png",
+  "w": 330,
+  "h": 415,
+  "issues": [
+   "very tall card 363px"
+  ]
+ },
+ "payment-t1-390": {
+  "file": "payment-t1-390-before.png",
+  "w": 330,
+  "h": 473,
+  "issues": [
+   "very tall card 421px"
+  ]
+ },
+ "opening-t0-390": {
+  "file": "opening-t0-390-before.png",
+  "w": 358,
+  "h": 302,
+  "issues": []
+ },
+ "allocation-t0-390": {
+  "file": "allocation-t0-390-before.png",
+  "w": 364,
+  "h": 345,
+  "issues": []
+ },
+ "capitalization-t0-390": {
+  "file": "capitalization-t0-390-before.png",
+  "w": 364,
+  "h": 191,
+  "issues": []
+ },
+ "capitalization-t1-390": {
+  "file": "capitalization-t1-390-before.png",
+  "w": 364,
+  "h": 371,
+  "issues": [
+   "very tall card 319px"
+  ]
+ },
+ "movement-t0-390": {
+  "file": "movement-t0-390-before.png",
+  "w": 364,
+  "h": 255,
+  "issues": []
+ },
+ "repair-t0-390": {
+  "file": "repair-t0-390-before.png",
+  "w": 364,
+  "h": 259,
+  "issues": []
+ },
+ "shift-390": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "asset-390": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "ledger-merge-390": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "dunning-390": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "revaluation-390": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "unreconcile-390": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "item-t0-390": {
+  "file": "item-t0-390-before.png",
+  "w": 322,
+  "h": 222,
+  "issues": []
+ },
+ "customer-390": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "price-list-t0-390": {
+  "file": "price-list-t0-390-before.png",
+  "w": 356,
+  "h": 297,
+  "issues": []
+ },
+ "sales-tax-template-t0-390": {
+  "file": "sales-tax-template-t0-390-before.png",
+  "w": 356,
+  "h": 509,
+  "issues": []
+ },
+ "purchase-tax-template-t0-390": {
+  "file": "purchase-tax-template-t0-390-before.png",
+  "w": 356,
+  "h": 509,
+  "issues": []
+ },
+ "item-tax-template-t0-390": {
+  "file": "item-tax-template-t0-390-before.png",
+  "w": 356,
+  "h": 427,
+  "issues": []
+ },
+ "payment-terms-template-t0-390": {
+  "file": "payment-terms-template-t0-390-before.png",
+  "w": 356,
+  "h": 377,
+  "issues": []
+ },
+ "journal-template-t0-390": {
+  "file": "journal-template-t0-390-before.png",
+  "w": 356,
+  "h": 263,
+  "issues": []
+ },
+ "asset-category-t0-390": {
+  "file": "asset-category-t0-390-before.png",
+  "w": 356,
+  "h": 345,
+  "issues": []
+ },
+ "dimension-390": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "dimension-filter-t0-390": {
+  "file": "dimension-filter-t0-390-before.png",
+  "w": 356,
+  "h": 345,
+  "issues": []
+ },
+ "dimension-filter-t1-390": {
+  "file": "dimension-filter-t1-390-before.png",
+  "w": 356,
+  "h": 263,
+  "issues": []
+ },
+ "accounting-period-t0-390": {
+  "file": "accounting-period-t0-390-before.png",
+  "w": 356,
+  "h": 343,
+  "issues": []
+ },
+ "supplier-390": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "bank-account-390": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "subscription-plan-390": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "subscription-t0-390": {
+  "file": "subscription-t0-390-before.png",
+  "w": 356,
+  "h": 345,
+  "issues": []
+ },
+ "auto-repeat-t0-390": {
+  "file": "auto-repeat-t0-390-before.png",
+  "w": 356,
+  "h": 193,
+  "issues": []
+ },
+ "maintenance-t0-390": {
+  "file": "maintenance-t0-390-before.png",
+  "w": 356,
+  "h": 507,
+  "issues": []
+ },
+ "maintenance-log-390": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "maintenance-team-t0-390": {
+  "file": "maintenance-team-t0-390-before.png",
+  "w": 356,
+  "h": 343,
+  "issues": []
+ },
+ "finance-book-390": {
+  "file": null,
+  "issues": [
+   "ERROR page.waitForSelector: Timeout 12000ms exceeded."
+  ]
+ },
+ "dunning-type-t0-390": {
+  "file": "dunning-type-t0-390-before.png",
+  "w": 356,
+  "h": 357,
+  "issues": []
+ },
+ "currency-exchange-390": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "tax-rule-390": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "budget-390": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "bank-guarantee-390": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "period-closing-390": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "asset-value-adjustment-390": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "bank-clearance-390": {
+  "file": null,
+  "issues": [
+   "ERROR page.waitForSelector: Timeout 12000ms exceeded."
+  ]
+ },
+ "reconciliation-390": {
+  "file": null,
+  "issues": [
+   "ERROR page.waitForSelector: Timeout 12000ms exceeded."
+  ]
+ },
+ "sales-invoice-t0-390-dark": {
+  "file": "sales-invoice-t0-390-dark-before.png",
+  "w": 364,
+  "h": 369,
+  "issues": [
+   "text cut: \"E2E 1440 1796182126557\" (186>64)",
+   "text overflows its box: \"E2E 1440 1796182126557\" in Đơn vị tính 1",
+   "DocSubline inside an editing table",
+   "very tall card 317px"
+  ]
+ },
+ "sales-invoice-t1-390-dark": {
+  "file": "sales-invoice-t1-390-dark-before.png",
+  "w": 330,
+  "h": 305,
+  "issues": [
+   "text overflows its box: \"Phải thu nội bộ về chi phí đi vay đủ điề\" in Tài khoản 1"
+  ]
+ },
+ "sales-invoice-t2-390-dark": {
+  "file": "sales-invoice-t2-390-dark-before.png",
+  "w": 330,
+  "h": 347,
+  "issues": [
+   "DocSubline inside an editing table",
+   "very tall card 295px"
+  ]
+ },
+ "purchase-invoice-t0-390-dark": {
+  "file": "purchase-invoice-t0-390-dark-before.png",
+  "w": 364,
+  "h": 369,
+  "issues": [
+   "text cut: \"E2E 1440 1796182126557\" (186>64)",
+   "text overflows its box: \"E2E 1440 1796182126557\" in Đơn vị tính 1",
+   "DocSubline inside an editing table",
+   "very tall card 317px"
+  ]
+ },
+ "purchase-invoice-t1-390-dark": {
+  "file": "purchase-invoice-t1-390-dark-before.png",
+  "w": 330,
+  "h": 397,
+  "issues": [
+   "text overflows its box: \"Phải thu nội bộ về chi phí đi vay đủ điề\" in Tài khoản 1",
+   "very tall card 345px"
+  ]
+ },
+ "purchase-invoice-t2-390-dark": {
+  "file": "purchase-invoice-t2-390-dark-before.png",
+  "w": 330,
+  "h": 367,
+  "issues": [
+   "text overflows its box: \"30 ngày, chiết khấu 2% nếu trả trong 10 \" in Điều khoản thanh toán 1",
+   "DocSubline inside an editing table",
+   "very tall card 315px"
+  ]
+ },
+ "journal-t0-390-dark": {
+  "file": "journal-t0-390-dark-before.png",
+  "w": 364,
+  "h": 297,
+  "issues": []
+ },
+ "payment-t0-390-dark": {
+  "file": "payment-t0-390-dark-before.png",
+  "w": 330,
+  "h": 415,
+  "issues": [
+   "very tall card 363px"
+  ]
+ },
+ "payment-t1-390-dark": {
+  "file": "payment-t1-390-dark-before.png",
+  "w": 330,
+  "h": 473,
+  "issues": [
+   "very tall card 421px"
+  ]
+ },
+ "opening-t0-390-dark": {
+  "file": "opening-t0-390-dark-before.png",
+  "w": 358,
+  "h": 302,
+  "issues": []
+ },
+ "allocation-t0-390-dark": {
+  "file": "allocation-t0-390-dark-before.png",
+  "w": 364,
+  "h": 345,
+  "issues": []
+ },
+ "capitalization-t0-390-dark": {
+  "file": "capitalization-t0-390-dark-before.png",
+  "w": 364,
+  "h": 191,
+  "issues": []
+ },
+ "capitalization-t1-390-dark": {
+  "file": "capitalization-t1-390-dark-before.png",
+  "w": 364,
+  "h": 371,
+  "issues": [
+   "very tall card 319px"
+  ]
+ },
+ "movement-t0-390-dark": {
+  "file": "movement-t0-390-dark-before.png",
+  "w": 364,
+  "h": 255,
+  "issues": []
+ },
+ "repair-t0-390-dark": {
+  "file": "repair-t0-390-dark-before.png",
+  "w": 364,
+  "h": 259,
+  "issues": []
+ },
+ "shift-390-dark": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "asset-390-dark": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "ledger-merge-390-dark": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "dunning-390-dark": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "revaluation-390-dark": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "unreconcile-390-dark": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "item-t0-390-dark": {
+  "file": "item-t0-390-dark-before.png",
+  "w": 322,
+  "h": 222,
+  "issues": []
+ },
+ "customer-390-dark": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "price-list-t0-390-dark": {
+  "file": "price-list-t0-390-dark-before.png",
+  "w": 356,
+  "h": 297,
+  "issues": []
+ },
+ "sales-tax-template-t0-390-dark": {
+  "file": "sales-tax-template-t0-390-dark-before.png",
+  "w": 356,
+  "h": 509,
+  "issues": []
+ },
+ "purchase-tax-template-t0-390-dark": {
+  "file": "purchase-tax-template-t0-390-dark-before.png",
+  "w": 356,
+  "h": 509,
+  "issues": []
+ },
+ "item-tax-template-t0-390-dark": {
+  "file": "item-tax-template-t0-390-dark-before.png",
+  "w": 356,
+  "h": 427,
+  "issues": []
+ },
+ "payment-terms-template-t0-390-dark": {
+  "file": "payment-terms-template-t0-390-dark-before.png",
+  "w": 356,
+  "h": 377,
+  "issues": []
+ },
+ "journal-template-t0-390-dark": {
+  "file": "journal-template-t0-390-dark-before.png",
+  "w": 356,
+  "h": 263,
+  "issues": []
+ },
+ "asset-category-t0-390-dark": {
+  "file": "asset-category-t0-390-dark-before.png",
+  "w": 356,
+  "h": 345,
+  "issues": []
+ },
+ "dimension-390-dark": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "dimension-filter-t0-390-dark": {
+  "file": "dimension-filter-t0-390-dark-before.png",
+  "w": 356,
+  "h": 345,
+  "issues": []
+ },
+ "dimension-filter-t1-390-dark": {
+  "file": "dimension-filter-t1-390-dark-before.png",
+  "w": 356,
+  "h": 263,
+  "issues": []
+ },
+ "accounting-period-t0-390-dark": {
+  "file": "accounting-period-t0-390-dark-before.png",
+  "w": 356,
+  "h": 343,
+  "issues": []
+ },
+ "supplier-390-dark": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "bank-account-390-dark": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "subscription-plan-390-dark": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "subscription-t0-390-dark": {
+  "file": "subscription-t0-390-dark-before.png",
+  "w": 356,
+  "h": 345,
+  "issues": []
+ },
+ "auto-repeat-t0-390-dark": {
+  "file": "auto-repeat-t0-390-dark-before.png",
+  "w": 356,
+  "h": 193,
+  "issues": []
+ },
+ "maintenance-t0-390-dark": {
+  "file": "maintenance-t0-390-dark-before.png",
+  "w": 356,
+  "h": 507,
+  "issues": []
+ },
+ "maintenance-log-390-dark": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "maintenance-team-t0-390-dark": {
+  "file": "maintenance-team-t0-390-dark-before.png",
+  "w": 356,
+  "h": 343,
+  "issues": []
+ },
+ "finance-book-390-dark": {
+  "file": null,
+  "issues": [
+   "ERROR page.waitForSelector: Timeout 12000ms exceeded."
+  ]
+ },
+ "dunning-type-t0-390-dark": {
+  "file": "dunning-type-t0-390-dark-before.png",
+  "w": 356,
+  "h": 357,
+  "issues": []
+ },
+ "currency-exchange-390-dark": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "tax-rule-390-dark": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "budget-390-dark": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "bank-guarantee-390-dark": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "period-closing-390-dark": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "asset-value-adjustment-390-dark": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "bank-clearance-390-dark": {
+  "file": null,
+  "issues": [
+   "ERROR page.waitForSelector: Timeout 12000ms exceeded."
+  ]
+ },
+ "reconciliation-390-dark": {
+  "file": null,
+  "issues": [
+   "ERROR page.waitForSelector: Timeout 12000ms exceeded."
+  ]
+ }
+}

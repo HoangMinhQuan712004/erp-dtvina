@@ -1,0 +1,717 @@
+<!doctype html><meta charset="utf-8"><title>Line edit sweep</title>
+<style>body{font:13px system-ui;margin:16px;background:#fafafa;color:#111}h2{margin:28px 0 6px;font-size:16px}.row{display:flex;gap:10px;align-items:flex-start;overflow-x:auto;padding-bottom:6px}.cell{flex:none}.cell h4{margin:0 0 3px;font-size:12px;color:#555}.cell img{display:block;border:1px solid #ccc;max-width:560px;height:auto}.cell .tag{font-size:11px;color:#777}.bad{color:#b00020;font-size:11px;max-width:560px}.ok{color:#0a7a2f;font-size:11px}nav a{margin-right:8px}</style>
+<h1>Line tables while editing: before and after</h1>
+<p>One block per table; each column a width (dark ones marked); top the image before the fix, below it after. Red text: what the in-page audit found.</p>
+<nav><a href="#accounting-period">accounting-period</a><a href="#allocation">allocation</a><a href="#asset-category">asset-category</a><a href="#auto-repeat">auto-repeat</a><a href="#capitalization">capitalization</a><a href="#dimension-filter">dimension-filter</a><a href="#dunning-type">dunning-type</a><a href="#item">item</a><a href="#item-tax-template">item-tax-template</a><a href="#journal">journal</a><a href="#journal-template">journal-template</a><a href="#ledger-merge">ledger-merge</a><a href="#maintenance">maintenance</a><a href="#maintenance-team">maintenance-team</a><a href="#movement">movement</a><a href="#opening">opening</a><a href="#payment">payment</a><a href="#payment-terms-template">payment-terms-template</a><a href="#price-list">price-list</a><a href="#purchase-invoice">purchase-invoice</a><a href="#purchase-tax-template">purchase-tax-template</a><a href="#repair">repair</a><a href="#sales-invoice">sales-invoice</a><a href="#sales-tax-template">sales-tax-template</a><a href="#subscription">subscription</a><a href="#unreconcile">unreconcile</a></nav>
+<h2 id="accounting-period">accounting-period / t0</h2>
+<div class="row">
+<div class="cell"><h4>1780 before</h4><img loading="lazy" src="accounting-period-t0-1780-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 before</h4><img loading="lazy" src="accounting-period-t0-1440-before.png"><div class="bad">control clipped: input &quot;INPUT&quot; outside its div</div></div>
+<div class="cell"><h4>1280 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1024 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>768 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>390 before</h4><img loading="lazy" src="accounting-period-t0-390-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark before</h4><img loading="lazy" src="accounting-period-t0-1440-dark-before.png"><div class="bad">control clipped: input &quot;INPUT&quot; outside its div</div></div>
+<div class="cell"><h4>390 dark before</h4><img loading="lazy" src="accounting-period-t0-390-dark-before.png"><div class="ok">audit: clean</div></div>
+</div>
+<div class="row">
+<div class="cell"><h4>1780 after</h4><img loading="lazy" src="accounting-period-t0-1780-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 after</h4><img loading="lazy" src="accounting-period-t0-1440-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1280 after</h4><img loading="lazy" src="accounting-period-t0-1280-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1024 after</h4><img loading="lazy" src="accounting-period-t0-1024-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>768 after</h4><img loading="lazy" src="accounting-period-t0-768-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 after</h4><img loading="lazy" src="accounting-period-t0-390-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark after</h4><img loading="lazy" src="accounting-period-t0-1440-dark-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 dark after</h4><img loading="lazy" src="accounting-period-t0-390-dark-after.png"><div class="ok">audit: clean</div></div>
+</div>
+<h2 id="allocation">allocation / t0</h2>
+<div class="row">
+<div class="cell"><h4>1780 before</h4><img loading="lazy" src="allocation-t0-1780-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 before</h4><img loading="lazy" src="allocation-t0-1440-before.png"><div class="bad">control clipped: input &quot;INPUT&quot; outside its div</div></div>
+<div class="cell"><h4>1280 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1024 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>768 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>390 before</h4><img loading="lazy" src="allocation-t0-390-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark before</h4><img loading="lazy" src="allocation-t0-1440-dark-before.png"><div class="bad">control clipped: input &quot;INPUT&quot; outside its div</div></div>
+<div class="cell"><h4>390 dark before</h4><img loading="lazy" src="allocation-t0-390-dark-before.png"><div class="ok">audit: clean</div></div>
+</div>
+<div class="row">
+<div class="cell"><h4>1780 after</h4><img loading="lazy" src="allocation-t0-1780-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 after</h4><img loading="lazy" src="allocation-t0-1440-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1280 after</h4><img loading="lazy" src="allocation-t0-1280-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1024 after</h4><img loading="lazy" src="allocation-t0-1024-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>768 after</h4><img loading="lazy" src="allocation-t0-768-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 after</h4><img loading="lazy" src="allocation-t0-390-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark after</h4><img loading="lazy" src="allocation-t0-1440-dark-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 dark after</h4><img loading="lazy" src="allocation-t0-390-dark-after.png"><div class="ok">audit: clean</div></div>
+</div>
+<h2 id="asset-category">asset-category / t0</h2>
+<div class="row">
+<div class="cell"><h4>1780 before</h4><img loading="lazy" src="asset-category-t0-1780-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 before</h4><img loading="lazy" src="asset-category-t0-1440-before.png"><div class="bad">input value cut: &quot;straightLine&quot; (77&gt;1)<br>control clipped: input &quot;INPUT&quot; outside its div</div></div>
+<div class="cell"><h4>1280 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1024 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>768 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>390 before</h4><img loading="lazy" src="asset-category-t0-390-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark before</h4><img loading="lazy" src="asset-category-t0-1440-dark-before.png"><div class="bad">input value cut: &quot;straightLine&quot; (77&gt;1)<br>control clipped: input &quot;INPUT&quot; outside its div</div></div>
+<div class="cell"><h4>390 dark before</h4><img loading="lazy" src="asset-category-t0-390-dark-before.png"><div class="ok">audit: clean</div></div>
+</div>
+<div class="row">
+<div class="cell"><h4>1780 after</h4><img loading="lazy" src="asset-category-t0-1780-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 after</h4><img loading="lazy" src="asset-category-t0-1440-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1280 after</h4><img loading="lazy" src="asset-category-t0-1280-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1024 after</h4><img loading="lazy" src="asset-category-t0-1024-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>768 after</h4><img loading="lazy" src="asset-category-t0-768-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 after</h4><img loading="lazy" src="asset-category-t0-390-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark after</h4><img loading="lazy" src="asset-category-t0-1440-dark-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 dark after</h4><img loading="lazy" src="asset-category-t0-390-dark-after.png"><div class="ok">audit: clean</div></div>
+</div>
+<h2 id="auto-repeat">auto-repeat / t0</h2>
+<div class="row">
+<div class="cell"><h4>1780 before</h4><img loading="lazy" src="auto-repeat-t0-1780-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 before</h4><img loading="lazy" src="auto-repeat-t0-1440-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1280 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1024 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>768 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>390 before</h4><img loading="lazy" src="auto-repeat-t0-390-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark before</h4><img loading="lazy" src="auto-repeat-t0-1440-dark-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 dark before</h4><img loading="lazy" src="auto-repeat-t0-390-dark-before.png"><div class="ok">audit: clean</div></div>
+</div>
+<div class="row">
+<div class="cell"><h4>1780 after</h4><img loading="lazy" src="auto-repeat-t0-1780-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 after</h4><img loading="lazy" src="auto-repeat-t0-1440-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1280 after</h4><img loading="lazy" src="auto-repeat-t0-1280-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1024 after</h4><img loading="lazy" src="auto-repeat-t0-1024-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>768 after</h4><img loading="lazy" src="auto-repeat-t0-768-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 after</h4><img loading="lazy" src="auto-repeat-t0-390-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark after</h4><img loading="lazy" src="auto-repeat-t0-1440-dark-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 dark after</h4><img loading="lazy" src="auto-repeat-t0-390-dark-after.png"><div class="ok">audit: clean</div></div>
+</div>
+<h2 id="capitalization">capitalization / t0</h2>
+<div class="row">
+<div class="cell"><h4>1780 before</h4><img loading="lazy" src="capitalization-t0-1780-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 before</h4><img loading="lazy" src="capitalization-t0-1440-before.png"><div class="bad">control spills out of its cell: &quot;INPUT&quot; (-268px right, 61px left)</div></div>
+<div class="cell"><h4>1280 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1024 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>768 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>390 before</h4><img loading="lazy" src="capitalization-t0-390-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark before</h4><img loading="lazy" src="capitalization-t0-1440-dark-before.png"><div class="bad">control spills out of its cell: &quot;INPUT&quot; (-268px right, 61px left)</div></div>
+<div class="cell"><h4>390 dark before</h4><img loading="lazy" src="capitalization-t0-390-dark-before.png"><div class="ok">audit: clean</div></div>
+</div>
+<div class="row">
+<div class="cell"><h4>1780 after</h4><img loading="lazy" src="capitalization-t0-1780-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 after</h4><img loading="lazy" src="capitalization-t0-1440-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1280 after</h4><img loading="lazy" src="capitalization-t0-1280-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1024 after</h4><img loading="lazy" src="capitalization-t0-1024-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>768 after</h4><img loading="lazy" src="capitalization-t0-768-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 after</h4><img loading="lazy" src="capitalization-t0-390-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark after</h4><img loading="lazy" src="capitalization-t0-1440-dark-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 dark after</h4><img loading="lazy" src="capitalization-t0-390-dark-after.png"><div class="ok">audit: clean</div></div>
+</div>
+<h2 id="capitalization">capitalization / t1</h2>
+<div class="row">
+<div class="cell"><h4>1780 before</h4><img loading="lazy" src="capitalization-t1-1780-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 before</h4><img loading="lazy" src="capitalization-t1-1440-before.png"><div class="bad">input value cut: &quot;1917deb5-d798-4d29-8924-6097d6&quot; (293&gt;1)<br>input value cut: &quot;fc6657d5-cc8d-4c4f-a161-f6019a&quot; (303&gt;1)<br>control spills out of its cell: &quot;INPUT&quot; (-208px right, 61px left)<br>control spills out of its cell: &quot;INPUT&quot; (-356px right, 209px left)</div></div>
+<div class="cell"><h4>1280 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1024 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>768 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>390 before</h4><img loading="lazy" src="capitalization-t1-390-before.png"><div class="bad">very tall card 319px</div></div>
+<div class="cell"><h4>1440 dark before</h4><img loading="lazy" src="capitalization-t1-1440-dark-before.png"><div class="bad">input value cut: &quot;1917deb5-d798-4d29-8924-6097d6&quot; (293&gt;1)<br>input value cut: &quot;fc6657d5-cc8d-4c4f-a161-f6019a&quot; (303&gt;1)<br>control spills out of its cell: &quot;INPUT&quot; (-208px right, 61px left)<br>control spills out of its cell: &quot;INPUT&quot; (-356px right, 209px left)</div></div>
+<div class="cell"><h4>390 dark before</h4><img loading="lazy" src="capitalization-t1-390-dark-before.png"><div class="bad">very tall card 319px</div></div>
+</div>
+<div class="row">
+<div class="cell"><h4>1780 after</h4><img loading="lazy" src="capitalization-t1-1780-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 after</h4><img loading="lazy" src="capitalization-t1-1440-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1280 after</h4><img loading="lazy" src="capitalization-t1-1280-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1024 after</h4><img loading="lazy" src="capitalization-t1-1024-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>768 after</h4><img loading="lazy" src="capitalization-t1-768-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 after</h4><img loading="lazy" src="capitalization-t1-390-after.png"><div class="bad">very tall card 313px</div></div>
+<div class="cell"><h4>1440 dark after</h4><img loading="lazy" src="capitalization-t1-1440-dark-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 dark after</h4><img loading="lazy" src="capitalization-t1-390-dark-after.png"><div class="bad">very tall card 313px</div></div>
+</div>
+<h2 id="dimension-filter">dimension-filter / t0</h2>
+<div class="row">
+<div class="cell"><h4>1780 before</h4><img loading="lazy" src="dimension-filter-t0-1780-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 before</h4><img loading="lazy" src="dimension-filter-t0-1440-before.png"><div class="bad">control clipped: input &quot;INPUT&quot; outside its div</div></div>
+<div class="cell"><h4>1280 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1024 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>768 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>390 before</h4><img loading="lazy" src="dimension-filter-t0-390-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark before</h4><img loading="lazy" src="dimension-filter-t0-1440-dark-before.png"><div class="bad">control clipped: input &quot;INPUT&quot; outside its div</div></div>
+<div class="cell"><h4>390 dark before</h4><img loading="lazy" src="dimension-filter-t0-390-dark-before.png"><div class="ok">audit: clean</div></div>
+</div>
+<div class="row">
+<div class="cell"><h4>1780 after</h4><img loading="lazy" src="dimension-filter-t0-1780-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 after</h4><img loading="lazy" src="dimension-filter-t0-1440-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1280 after</h4><img loading="lazy" src="dimension-filter-t0-1280-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1024 after</h4><img loading="lazy" src="dimension-filter-t0-1024-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>768 after</h4><img loading="lazy" src="dimension-filter-t0-768-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 after</h4><img loading="lazy" src="dimension-filter-t0-390-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark after</h4><img loading="lazy" src="dimension-filter-t0-1440-dark-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 dark after</h4><img loading="lazy" src="dimension-filter-t0-390-dark-after.png"><div class="ok">audit: clean</div></div>
+</div>
+<h2 id="dimension-filter">dimension-filter / t1</h2>
+<div class="row">
+<div class="cell"><h4>1780 before</h4><img loading="lazy" src="dimension-filter-t1-1780-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 before</h4><img loading="lazy" src="dimension-filter-t1-1440-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1280 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1024 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>768 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>390 before</h4><img loading="lazy" src="dimension-filter-t1-390-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark before</h4><img loading="lazy" src="dimension-filter-t1-1440-dark-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 dark before</h4><img loading="lazy" src="dimension-filter-t1-390-dark-before.png"><div class="ok">audit: clean</div></div>
+</div>
+<div class="row">
+<div class="cell"><h4>1780 after</h4><img loading="lazy" src="dimension-filter-t1-1780-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 after</h4><img loading="lazy" src="dimension-filter-t1-1440-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1280 after</h4><img loading="lazy" src="dimension-filter-t1-1280-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1024 after</h4><img loading="lazy" src="dimension-filter-t1-1024-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>768 after</h4><img loading="lazy" src="dimension-filter-t1-768-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 after</h4><img loading="lazy" src="dimension-filter-t1-390-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark after</h4><img loading="lazy" src="dimension-filter-t1-1440-dark-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 dark after</h4><img loading="lazy" src="dimension-filter-t1-390-dark-after.png"><div class="ok">audit: clean</div></div>
+</div>
+<h2 id="dunning-type">dunning-type / t0</h2>
+<div class="row">
+<div class="cell"><h4>1780 before</h4><img loading="lazy" src="dunning-type-t0-1780-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 before</h4><img loading="lazy" src="dunning-type-t0-1440-before.png"><div class="bad">control clipped: input &quot;INPUT&quot; outside its div</div></div>
+<div class="cell"><h4>1280 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1024 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>768 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>390 before</h4><img loading="lazy" src="dunning-type-t0-390-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark before</h4><img loading="lazy" src="dunning-type-t0-1440-dark-before.png"><div class="bad">control clipped: input &quot;INPUT&quot; outside its div</div></div>
+<div class="cell"><h4>390 dark before</h4><img loading="lazy" src="dunning-type-t0-390-dark-before.png"><div class="ok">audit: clean</div></div>
+</div>
+<div class="row">
+<div class="cell"><h4>1780 after</h4><img loading="lazy" src="dunning-type-t0-1780-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 after</h4><img loading="lazy" src="dunning-type-t0-1440-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1280 after</h4><img loading="lazy" src="dunning-type-t0-1280-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1024 after</h4><img loading="lazy" src="dunning-type-t0-1024-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>768 after</h4><img loading="lazy" src="dunning-type-t0-768-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 after</h4><img loading="lazy" src="dunning-type-t0-390-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark after</h4><img loading="lazy" src="dunning-type-t0-1440-dark-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 dark after</h4><img loading="lazy" src="dunning-type-t0-390-dark-after.png"><div class="ok">audit: clean</div></div>
+</div>
+<h2 id="item">item / t0</h2>
+<div class="row">
+<div class="cell"><h4>1780 before</h4><img loading="lazy" src="item-t0-1780-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 before</h4><img loading="lazy" src="item-t0-1440-before.png"><div class="bad">control clipped: input &quot;INPUT&quot; outside its div</div></div>
+<div class="cell"><h4>1280 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1024 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>768 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>390 before</h4><img loading="lazy" src="item-t0-390-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark before</h4><img loading="lazy" src="item-t0-1440-dark-before.png"><div class="bad">control clipped: input &quot;INPUT&quot; outside its div</div></div>
+<div class="cell"><h4>390 dark before</h4><img loading="lazy" src="item-t0-390-dark-before.png"><div class="ok">audit: clean</div></div>
+</div>
+<div class="row">
+<div class="cell"><h4>1780 after</h4><img loading="lazy" src="item-t0-1780-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 after</h4><img loading="lazy" src="item-t0-1440-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1280 after</h4><img loading="lazy" src="item-t0-1280-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1024 after</h4><img loading="lazy" src="item-t0-1024-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>768 after</h4><img loading="lazy" src="item-t0-768-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 after</h4><img loading="lazy" src="item-t0-390-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark after</h4><img loading="lazy" src="item-t0-1440-dark-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 dark after</h4><img loading="lazy" src="item-t0-390-dark-after.png"><div class="ok">audit: clean</div></div>
+</div>
+<h2 id="item-tax-template">item-tax-template / t0</h2>
+<div class="row">
+<div class="cell"><h4>390 before</h4><img loading="lazy" src="item-tax-template-t0-390-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 dark before</h4><img loading="lazy" src="item-tax-template-t0-390-dark-before.png"><div class="ok">audit: clean</div></div>
+</div>
+<div class="row">
+<div class="cell"><h4>390 after</h4><img loading="lazy" src="item-tax-template-t0-390-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 dark after</h4><img loading="lazy" src="item-tax-template-t0-390-dark-after.png"><div class="ok">audit: clean</div></div>
+</div>
+<h2 id="journal">journal / t0</h2>
+<div class="row">
+<div class="cell"><h4>390 before</h4><img loading="lazy" src="journal-t0-390-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 dark before</h4><img loading="lazy" src="journal-t0-390-dark-before.png"><div class="ok">audit: clean</div></div>
+</div>
+<div class="row">
+<div class="cell"><h4>390 after</h4><img loading="lazy" src="journal-t0-390-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 dark after</h4><img loading="lazy" src="journal-t0-390-dark-after.png"><div class="ok">audit: clean</div></div>
+</div>
+<h2 id="journal-template">journal-template / t0</h2>
+<div class="row">
+<div class="cell"><h4>390 before</h4><img loading="lazy" src="journal-template-t0-390-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 dark before</h4><img loading="lazy" src="journal-template-t0-390-dark-before.png"><div class="ok">audit: clean</div></div>
+</div>
+<div class="row">
+<div class="cell"><h4>390 after</h4><img loading="lazy" src="journal-template-t0-390-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 dark after</h4><img loading="lazy" src="journal-template-t0-390-dark-after.png"><div class="ok">audit: clean</div></div>
+</div>
+<h2 id="ledger-merge">ledger-merge / t0</h2>
+<div class="row">
+<div class="cell"><h4>1780 before</h4><img loading="lazy" src="ledger-merge-t0-1780-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 before</h4><img loading="lazy" src="ledger-merge-t0-1440-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1280 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1440 dark before</h4><img loading="lazy" src="ledger-merge-t0-1440-dark-before.png"><div class="ok">audit: clean</div></div>
+</div>
+<div class="row">
+<div class="cell"><h4>1780 after</h4><img loading="lazy" src="ledger-merge-t0-1780-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 after</h4><img loading="lazy" src="ledger-merge-t0-1440-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1280 after</h4><img loading="lazy" src="ledger-merge-t0-1280-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark after</h4><img loading="lazy" src="ledger-merge-t0-1440-dark-after.png"><div class="ok">audit: clean</div></div>
+</div>
+<h2 id="maintenance">maintenance / t0</h2>
+<div class="row">
+<div class="cell"><h4>1780 before</h4><img loading="lazy" src="maintenance-t0-1780-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 before</h4><img loading="lazy" src="maintenance-t0-1440-before.png"><div class="bad">input value cut: &quot;monthly&quot; (52&gt;1)</div></div>
+<div class="cell"><h4>1280 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1024 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>768 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>390 before</h4><img loading="lazy" src="maintenance-t0-390-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark before</h4><img loading="lazy" src="maintenance-t0-1440-dark-before.png"><div class="bad">input value cut: &quot;monthly&quot; (52&gt;1)</div></div>
+<div class="cell"><h4>390 dark before</h4><img loading="lazy" src="maintenance-t0-390-dark-before.png"><div class="ok">audit: clean</div></div>
+</div>
+<div class="row">
+<div class="cell"><h4>1780 after</h4><img loading="lazy" src="maintenance-t0-1780-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 after</h4><img loading="lazy" src="maintenance-t0-1440-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1280 after</h4><img loading="lazy" src="maintenance-t0-1280-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1024 after</h4><img loading="lazy" src="maintenance-t0-1024-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>768 after</h4><img loading="lazy" src="maintenance-t0-768-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 after</h4><img loading="lazy" src="maintenance-t0-390-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark after</h4><img loading="lazy" src="maintenance-t0-1440-dark-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 dark after</h4><img loading="lazy" src="maintenance-t0-390-dark-after.png"><div class="ok">audit: clean</div></div>
+</div>
+<h2 id="maintenance-team">maintenance-team / t0</h2>
+<div class="row">
+<div class="cell"><h4>1780 before</h4><img loading="lazy" src="maintenance-team-t0-1780-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 before</h4><img loading="lazy" src="maintenance-team-t0-1440-before.png"><div class="bad">control clipped: input &quot;INPUT&quot; outside its div</div></div>
+<div class="cell"><h4>1280 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1024 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>768 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>390 before</h4><img loading="lazy" src="maintenance-team-t0-390-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark before</h4><img loading="lazy" src="maintenance-team-t0-1440-dark-before.png"><div class="bad">control clipped: input &quot;INPUT&quot; outside its div</div></div>
+<div class="cell"><h4>390 dark before</h4><img loading="lazy" src="maintenance-team-t0-390-dark-before.png"><div class="ok">audit: clean</div></div>
+</div>
+<div class="row">
+<div class="cell"><h4>1780 after</h4><img loading="lazy" src="maintenance-team-t0-1780-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 after</h4><img loading="lazy" src="maintenance-team-t0-1440-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1280 after</h4><img loading="lazy" src="maintenance-team-t0-1280-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1024 after</h4><img loading="lazy" src="maintenance-team-t0-1024-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>768 after</h4><img loading="lazy" src="maintenance-team-t0-768-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 after</h4><img loading="lazy" src="maintenance-team-t0-390-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark after</h4><img loading="lazy" src="maintenance-team-t0-1440-dark-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 dark after</h4><img loading="lazy" src="maintenance-team-t0-390-dark-after.png"><div class="ok">audit: clean</div></div>
+</div>
+<h2 id="movement">movement / t0</h2>
+<div class="row">
+<div class="cell"><h4>1780 before</h4><img loading="lazy" src="movement-t0-1780-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 before</h4><img loading="lazy" src="movement-t0-1440-before.png"><div class="bad">control spills out of its cell: &quot;INPUT&quot; (-422px right, 61px left)<br>control spills out of its cell: &quot;INPUT&quot; (-700px right, 423px left)</div></div>
+<div class="cell"><h4>1280 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1024 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>768 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>390 before</h4><img loading="lazy" src="movement-t0-390-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark before</h4><img loading="lazy" src="movement-t0-1440-dark-before.png"><div class="bad">control spills out of its cell: &quot;INPUT&quot; (-422px right, 61px left)<br>control spills out of its cell: &quot;INPUT&quot; (-700px right, 423px left)</div></div>
+<div class="cell"><h4>390 dark before</h4><img loading="lazy" src="movement-t0-390-dark-before.png"><div class="ok">audit: clean</div></div>
+</div>
+<div class="row">
+<div class="cell"><h4>1780 after</h4><img loading="lazy" src="movement-t0-1780-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 after</h4><img loading="lazy" src="movement-t0-1440-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1280 after</h4><img loading="lazy" src="movement-t0-1280-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1024 after</h4><img loading="lazy" src="movement-t0-1024-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>768 after</h4><img loading="lazy" src="movement-t0-768-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 after</h4><img loading="lazy" src="movement-t0-390-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark after</h4><img loading="lazy" src="movement-t0-1440-dark-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 dark after</h4><img loading="lazy" src="movement-t0-390-dark-after.png"><div class="ok">audit: clean</div></div>
+</div>
+<h2 id="opening">opening / panel</h2>
+<div class="row">
+<div class="cell"><h4>1780 before</h4><img loading="lazy" src="opening-panel-1780-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1280 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1024 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1440 dark before</h4><div class="tag">no image</div></div>
+</div>
+<div class="row">
+<div class="cell"><h4>1780 after</h4><img loading="lazy" src="opening-panel-1780-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 after</h4><img loading="lazy" src="opening-panel-1440-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1280 after</h4><img loading="lazy" src="opening-panel-1280-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1024 after</h4><img loading="lazy" src="opening-panel-1024-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark after</h4><img loading="lazy" src="opening-panel-1440-dark-after.png"><div class="ok">audit: clean</div></div>
+</div>
+<h2 id="opening">opening / t0</h2>
+<div class="row">
+<div class="cell"><h4>1780 before</h4><img loading="lazy" src="opening-t0-1780-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 before</h4><img loading="lazy" src="opening-t0-1440-before.png"><div class="bad">input value cut: &quot;5621d3dc-f529-4706-a10d-3aa1e1&quot; (279&gt;1)<br>control spills out of its cell: &quot;INPUT&quot; (-635px right, 351px left)</div></div>
+<div class="cell"><h4>1280 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1024 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>768 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>390 before</h4><img loading="lazy" src="opening-t0-390-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark before</h4><img loading="lazy" src="opening-t0-1440-dark-before.png"><div class="bad">input value cut: &quot;5621d3dc-f529-4706-a10d-3aa1e1&quot; (279&gt;1)<br>control spills out of its cell: &quot;INPUT&quot; (-635px right, 351px left)</div></div>
+<div class="cell"><h4>390 dark before</h4><img loading="lazy" src="opening-t0-390-dark-before.png"><div class="ok">audit: clean</div></div>
+</div>
+<div class="row">
+<div class="cell"><h4>1780 after</h4><img loading="lazy" src="opening-t0-1780-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 after</h4><img loading="lazy" src="opening-t0-1440-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1280 after</h4><img loading="lazy" src="opening-t0-1280-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1024 after</h4><img loading="lazy" src="opening-t0-1024-after.png"><div class="bad">table scrolls sideways (921&gt;901)<br>add row not the table width</div></div>
+<div class="cell"><h4>768 after</h4><img loading="lazy" src="opening-t0-768-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 after</h4><img loading="lazy" src="opening-t0-390-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark after</h4><img loading="lazy" src="opening-t0-1440-dark-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 dark after</h4><img loading="lazy" src="opening-t0-390-dark-after.png"><div class="ok">audit: clean</div></div>
+</div>
+<h2 id="payment">payment / panel</h2>
+<div class="row">
+<div class="cell"><h4>1780 before</h4><img loading="lazy" src="payment-panel-1780-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1280 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1024 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1440 dark before</h4><div class="tag">no image</div></div>
+</div>
+<div class="row">
+<div class="cell"><h4>1780 after</h4><img loading="lazy" src="payment-panel-1780-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 after</h4><img loading="lazy" src="payment-panel-1440-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1280 after</h4><img loading="lazy" src="payment-panel-1280-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1024 after</h4><img loading="lazy" src="payment-panel-1024-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark after</h4><img loading="lazy" src="payment-panel-1440-dark-after.png"><div class="ok">audit: clean</div></div>
+</div>
+<h2 id="payment">payment / t0</h2>
+<div class="row">
+<div class="cell"><h4>1780 before</h4><img loading="lazy" src="payment-t0-1780-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 before</h4><img loading="lazy" src="payment-t0-1440-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1280 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1024 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>768 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>390 before</h4><img loading="lazy" src="payment-t0-390-before.png"><div class="bad">very tall card 363px</div></div>
+<div class="cell"><h4>1440 dark before</h4><img loading="lazy" src="payment-t0-1440-dark-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 dark before</h4><img loading="lazy" src="payment-t0-390-dark-before.png"><div class="bad">very tall card 363px</div></div>
+</div>
+<div class="row">
+<div class="cell"><h4>1780 after</h4><img loading="lazy" src="payment-t0-1780-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 after</h4><img loading="lazy" src="payment-t0-1440-after.png"><div class="bad">table scrolls sideways (777&gt;754)</div></div>
+<div class="cell"><h4>1280 after</h4><img loading="lazy" src="payment-t0-1280-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1024 after</h4><img loading="lazy" src="payment-t0-1024-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>768 after</h4><img loading="lazy" src="payment-t0-768-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 after</h4><img loading="lazy" src="payment-t0-390-after.png"><div class="bad">very tall card 316px</div></div>
+<div class="cell"><h4>1440 dark after</h4><img loading="lazy" src="payment-t0-1440-dark-after.png"><div class="bad">table scrolls sideways (777&gt;754)</div></div>
+<div class="cell"><h4>390 dark after</h4><img loading="lazy" src="payment-t0-390-dark-after.png"><div class="bad">very tall card 316px</div></div>
+</div>
+<h2 id="payment">payment / t1</h2>
+<div class="row">
+<div class="cell"><h4>1780 before</h4><img loading="lazy" src="payment-t1-1780-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 before</h4><img loading="lazy" src="payment-t1-1440-before.png"><div class="bad">input value cut: &quot;0d1bc4ef-4f53-4853-963b-fc22c8&quot; (288&gt;1)<br>input value cut: &quot;473aa0e2-338b-4873-8378-49f117&quot; (317&gt;1)<br>control spills out of its cell: &quot;INPUT&quot; (-253px right, 78px left)<br>control spills out of its cell: &quot;INPUT&quot; (-392px right, 254px left)</div></div>
+<div class="cell"><h4>1280 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1024 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>768 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>390 before</h4><img loading="lazy" src="payment-t1-390-before.png"><div class="bad">very tall card 421px</div></div>
+<div class="cell"><h4>1440 dark before</h4><img loading="lazy" src="payment-t1-1440-dark-before.png"><div class="bad">input value cut: &quot;0d1bc4ef-4f53-4853-963b-fc22c8&quot; (288&gt;1)<br>input value cut: &quot;473aa0e2-338b-4873-8378-49f117&quot; (317&gt;1)<br>control spills out of its cell: &quot;INPUT&quot; (-253px right, 78px left)<br>control spills out of its cell: &quot;INPUT&quot; (-392px right, 254px left)</div></div>
+<div class="cell"><h4>390 dark before</h4><img loading="lazy" src="payment-t1-390-dark-before.png"><div class="bad">very tall card 421px</div></div>
+</div>
+<div class="row">
+<div class="cell"><h4>1780 after</h4><img loading="lazy" src="payment-t1-1780-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 after</h4><img loading="lazy" src="payment-t1-1440-after.png"><div class="bad">table scrolls sideways (753&gt;720)<br>add row not the table width</div></div>
+<div class="cell"><h4>1280 after</h4><img loading="lazy" src="payment-t1-1280-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1024 after</h4><img loading="lazy" src="payment-t1-1024-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>768 after</h4><img loading="lazy" src="payment-t1-768-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 after</h4><img loading="lazy" src="payment-t1-390-after.png"><div class="bad">very tall card 358px</div></div>
+<div class="cell"><h4>1440 dark after</h4><img loading="lazy" src="payment-t1-1440-dark-after.png"><div class="bad">table scrolls sideways (753&gt;720)<br>add row not the table width</div></div>
+<div class="cell"><h4>390 dark after</h4><img loading="lazy" src="payment-t1-390-dark-after.png"><div class="bad">very tall card 358px</div></div>
+</div>
+<h2 id="payment">payment / t2</h2>
+<div class="row">
+<div class="cell"><h4>1780 before</h4><img loading="lazy" src="payment-t2-1780-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 before</h4><img loading="lazy" src="payment-t2-1440-before.png"><div class="bad">table scrolls sideways (836&gt;714)<br>input value cut: &quot;onPaidAmount&quot; (96&gt;1)<br>control spills out of its cell: &quot;INPUT&quot; (-253px right, 78px left)<br>control spills out of its cell: &quot;INPUT&quot; (-429px right, 254px left)<br>add row not the table width</div></div>
+<div class="cell"><h4>1280 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1024 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1440 dark before</h4><img loading="lazy" src="payment-t2-1440-dark-before.png"><div class="bad">table scrolls sideways (836&gt;714)<br>input value cut: &quot;onPaidAmount&quot; (96&gt;1)<br>control spills out of its cell: &quot;INPUT&quot; (-253px right, 78px left)<br>control spills out of its cell: &quot;INPUT&quot; (-429px right, 254px left)<br>add row not the table width</div></div>
+</div>
+<div class="row">
+<div class="cell"><h4>1780 after</h4><img loading="lazy" src="payment-t2-1780-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 after</h4><img loading="lazy" src="payment-t2-1440-after.png"><div class="bad">table scrolls sideways (849&gt;720)<br>text cut: &quot;Trên số tiền chi ra&quot; (116&gt;91)<br>add row not the table width</div></div>
+<div class="cell"><h4>1280 after</h4><img loading="lazy" src="payment-t2-1280-after.png"><div class="bad">text cut: &quot;Trên số tiền chi ra&quot; (116&gt;112)</div></div>
+<div class="cell"><h4>1024 after</h4><img loading="lazy" src="payment-t2-1024-after.png"><div class="bad">text cut: &quot;Trên số tiền chi ra&quot; (116&gt;102)</div></div>
+<div class="cell"><h4>1440 dark after</h4><img loading="lazy" src="payment-t2-1440-dark-after.png"><div class="bad">table scrolls sideways (849&gt;720)<br>text cut: &quot;Trên số tiền chi ra&quot; (116&gt;91)<br>add row not the table width</div></div>
+</div>
+<h2 id="payment-terms-template">payment-terms-template / t0</h2>
+<div class="row">
+<div class="cell"><h4>1780 before</h4><img loading="lazy" src="payment-terms-template-t0-1780-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 before</h4><img loading="lazy" src="payment-terms-template-t0-1440-before.png"><div class="bad">control clipped: input &quot;INPUT&quot; outside its div</div></div>
+<div class="cell"><h4>1280 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1024 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>768 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>390 before</h4><img loading="lazy" src="payment-terms-template-t0-390-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark before</h4><img loading="lazy" src="payment-terms-template-t0-1440-dark-before.png"><div class="bad">control clipped: input &quot;INPUT&quot; outside its div</div></div>
+<div class="cell"><h4>390 dark before</h4><img loading="lazy" src="payment-terms-template-t0-390-dark-before.png"><div class="ok">audit: clean</div></div>
+</div>
+<div class="row">
+<div class="cell"><h4>1780 after</h4><img loading="lazy" src="payment-terms-template-t0-1780-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 after</h4><img loading="lazy" src="payment-terms-template-t0-1440-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1280 after</h4><img loading="lazy" src="payment-terms-template-t0-1280-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1024 after</h4><img loading="lazy" src="payment-terms-template-t0-1024-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>768 after</h4><img loading="lazy" src="payment-terms-template-t0-768-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 after</h4><img loading="lazy" src="payment-terms-template-t0-390-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark after</h4><img loading="lazy" src="payment-terms-template-t0-1440-dark-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 dark after</h4><img loading="lazy" src="payment-terms-template-t0-390-dark-after.png"><div class="ok">audit: clean</div></div>
+</div>
+<h2 id="price-list">price-list / t0</h2>
+<div class="row">
+<div class="cell"><h4>390 before</h4><img loading="lazy" src="price-list-t0-390-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 dark before</h4><img loading="lazy" src="price-list-t0-390-dark-before.png"><div class="ok">audit: clean</div></div>
+</div>
+<div class="row">
+<div class="cell"><h4>390 after</h4><img loading="lazy" src="price-list-t0-390-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 dark after</h4><img loading="lazy" src="price-list-t0-390-dark-after.png"><div class="ok">audit: clean</div></div>
+</div>
+<h2 id="purchase-invoice">purchase-invoice / panel</h2>
+<div class="row">
+<div class="cell"><h4>1780 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1440 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1280 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1024 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>768 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1440 dark before</h4><div class="tag">no image</div></div>
+</div>
+<div class="row">
+<div class="cell"><h4>1780 after</h4><img loading="lazy" src="purchase-invoice-panel-1780-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 after</h4><img loading="lazy" src="purchase-invoice-panel-1440-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1280 after</h4><img loading="lazy" src="purchase-invoice-panel-1280-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1024 after</h4><img loading="lazy" src="purchase-invoice-panel-1024-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>768 after</h4><img loading="lazy" src="purchase-invoice-panel-768-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark after</h4><img loading="lazy" src="purchase-invoice-panel-1440-dark-after.png"><div class="ok">audit: clean</div></div>
+</div>
+<h2 id="purchase-invoice">purchase-invoice / t0</h2>
+<div class="row">
+<div class="cell"><h4>1780 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1440 before</h4><img loading="lazy" src="purchase-invoice-t0-1440-before.png"><div class="bad">input value cut: &quot;1917deb5-d798-4d29-8924-6097d6&quot; (293&gt;1)<br>text cut: &quot;E2E 1440 1796182126557&quot; (186&gt;40)<br>input value cut: &quot;8d974b32-9cb2-46b1-b56d-b23eac&quot; (319&gt;1)<br>control spills out of its cell: &quot;INPUT&quot; (-248px right, 61px left)<br>control spills out of its cell: &quot;INPUT&quot; (-392px right, 249px left)<br>DocSubline inside an editing table</div></div>
+<div class="cell"><h4>1280 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1024 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>768 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>390 before</h4><img loading="lazy" src="purchase-invoice-t0-390-before.png"><div class="bad">text cut: &quot;E2E 1440 1796182126557&quot; (186&gt;64)<br>text overflows its box: &quot;E2E 1440 1796182126557&quot; in Đơn vị tính 1<br>DocSubline inside an editing table<br>very tall card 317px</div></div>
+<div class="cell"><h4>1440 dark before</h4><img loading="lazy" src="purchase-invoice-t0-1440-dark-before.png"><div class="bad">input value cut: &quot;1917deb5-d798-4d29-8924-6097d6&quot; (293&gt;1)<br>text cut: &quot;E2E 1440 1796182126557&quot; (186&gt;40)<br>input value cut: &quot;8d974b32-9cb2-46b1-b56d-b23eac&quot; (319&gt;1)<br>control spills out of its cell: &quot;INPUT&quot; (-248px right, 61px left)<br>control spills out of its cell: &quot;INPUT&quot; (-392px right, 249px left)<br>DocSubline inside an editing table</div></div>
+<div class="cell"><h4>390 dark before</h4><img loading="lazy" src="purchase-invoice-t0-390-dark-before.png"><div class="bad">text cut: &quot;E2E 1440 1796182126557&quot; (186&gt;64)<br>text overflows its box: &quot;E2E 1440 1796182126557&quot; in Đơn vị tính 1<br>DocSubline inside an editing table<br>very tall card 317px</div></div>
+</div>
+<div class="row">
+<div class="cell"><h4>1780 after</h4><img loading="lazy" src="purchase-invoice-t0-1780-after.png"><div class="bad">text overflows its box: &quot;E2E 1440 1796182126557&quot; in Đơn vị tính 1</div></div>
+<div class="cell"><h4>1440 after</h4><img loading="lazy" src="purchase-invoice-t0-1440-after.png"><div class="bad">text overflows its box: &quot;E2E 1440 1796182126557&quot; in Đơn vị tính 1<br>control spills out of its cell: &quot;Đơn vị tính 1&quot; (50px right, -79px left)</div></div>
+<div class="cell"><h4>1280 after</h4><img loading="lazy" src="purchase-invoice-t0-1280-after.png"><div class="bad">text overflows its box: &quot;E2E 1440 1796182126557&quot; in Đơn vị tính 1</div></div>
+<div class="cell"><h4>1024 after</h4><img loading="lazy" src="purchase-invoice-t0-1024-after.png"><div class="bad">text overflows its box: &quot;E2E 1440 1796182126557&quot; in Đơn vị tính 1</div></div>
+<div class="cell"><h4>768 after</h4><img loading="lazy" src="purchase-invoice-t0-768-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 after</h4><img loading="lazy" src="purchase-invoice-t0-390-after.png"><div class="bad">very tall card 311px</div></div>
+<div class="cell"><h4>1440 dark after</h4><img loading="lazy" src="purchase-invoice-t0-1440-dark-after.png"><div class="bad">text overflows its box: &quot;E2E 1440 1796182126557&quot; in Đơn vị tính 1<br>control spills out of its cell: &quot;Đơn vị tính 1&quot; (50px right, -79px left)</div></div>
+<div class="cell"><h4>390 dark after</h4><img loading="lazy" src="purchase-invoice-t0-390-dark-after.png"><div class="bad">very tall card 311px</div></div>
+</div>
+<h2 id="purchase-invoice">purchase-invoice / t1</h2>
+<div class="row">
+<div class="cell"><h4>1780 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1440 before</h4><img loading="lazy" src="purchase-invoice-t1-1440-before.png"><div class="bad">input value cut: &quot;fc6657d5-cc8d-4c4f-a161-f6019a&quot; (277&gt;1)<br>text cut: &quot;Trên tổng thuần&quot; (104&gt;91)<br>input value cut: &quot;onNetTotal&quot; (72&gt;1)<br>control spills out of its cell: &quot;INPUT&quot; (-707px right, 82px left)<br>control spills out of its cell: &quot;INPUT&quot; (-469px right, 336px left)</div></div>
+<div class="cell"><h4>1280 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1024 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>768 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>390 before</h4><img loading="lazy" src="purchase-invoice-t1-390-before.png"><div class="bad">text overflows its box: &quot;Phải thu nội bộ về chi phí đi vay đủ điề&quot; in Tài khoản 1<br>very tall card 345px</div></div>
+<div class="cell"><h4>1440 dark before</h4><img loading="lazy" src="purchase-invoice-t1-1440-dark-before.png"><div class="bad">input value cut: &quot;fc6657d5-cc8d-4c4f-a161-f6019a&quot; (277&gt;1)<br>text cut: &quot;Trên tổng thuần&quot; (104&gt;91)<br>input value cut: &quot;onNetTotal&quot; (72&gt;1)<br>control spills out of its cell: &quot;INPUT&quot; (-707px right, 82px left)<br>control spills out of its cell: &quot;INPUT&quot; (-469px right, 336px left)</div></div>
+<div class="cell"><h4>390 dark before</h4><img loading="lazy" src="purchase-invoice-t1-390-dark-before.png"><div class="bad">text overflows its box: &quot;Phải thu nội bộ về chi phí đi vay đủ điề&quot; in Tài khoản 1<br>very tall card 345px</div></div>
+</div>
+<div class="row">
+<div class="cell"><h4>1780 after</h4><img loading="lazy" src="purchase-invoice-t1-1780-after.png"><div class="bad">table scrolls sideways (1065&gt;1060)<br>text cut: &quot;Phải thu nội bộ về chi phí đi vay đủ điề&quot; (20&gt;7)<br>text overflows its box: &quot;Phải thu nội bộ về chi phí đi vay đủ điề&quot; in Tài khoản 1<br>add row not the table width</div></div>
+<div class="cell"><h4>1440 after</h4><img loading="lazy" src="purchase-invoice-t1-1440-after.png"><div class="bad">text cut: &quot;Trên tổng thuần&quot; (104&gt;92)</div></div>
+<div class="cell"><h4>1280 after</h4><img loading="lazy" src="purchase-invoice-t1-1280-after.png"><div class="bad">table scrolls sideways (1065&gt;912)<br>text cut: &quot;Phải thu nội bộ về chi phí đi vay đủ điề&quot; (20&gt;7)<br>text overflows its box: &quot;Phải thu nội bộ về chi phí đi vay đủ điề&quot; in Tài khoản 1<br>add row not the table width</div></div>
+<div class="cell"><h4>1024 after</h4><img loading="lazy" src="purchase-invoice-t1-1024-after.png"><div class="bad">table scrolls sideways (1065&gt;881)<br>text cut: &quot;Phải thu nội bộ về chi phí đi vay đủ điề&quot; (20&gt;7)<br>text overflows its box: &quot;Phải thu nội bộ về chi phí đi vay đủ điề&quot; in Tài khoản 1<br>add row not the table width</div></div>
+<div class="cell"><h4>768 after</h4><img loading="lazy" src="purchase-invoice-t1-768-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 after</h4><img loading="lazy" src="purchase-invoice-t1-390-after.png"><div class="bad">very tall card 381px</div></div>
+<div class="cell"><h4>1440 dark after</h4><img loading="lazy" src="purchase-invoice-t1-1440-dark-after.png"><div class="bad">text cut: &quot;Trên tổng thuần&quot; (104&gt;92)</div></div>
+<div class="cell"><h4>390 dark after</h4><img loading="lazy" src="purchase-invoice-t1-390-dark-after.png"><div class="bad">very tall card 381px</div></div>
+</div>
+<h2 id="purchase-invoice">purchase-invoice / t2</h2>
+<div class="row">
+<div class="cell"><h4>1780 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1440 before</h4><img loading="lazy" src="purchase-invoice-t2-1440-before.png"><div class="bad">input value cut: &quot;03183890-7280-4cb9-bbe4-240e80&quot; (305&gt;1)<br>control spills out of its cell: &quot;INPUT&quot; (-291px right, 78px left)<br>DocSubline inside an editing table</div></div>
+<div class="cell"><h4>1280 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1024 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>768 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>390 before</h4><img loading="lazy" src="purchase-invoice-t2-390-before.png"><div class="bad">text overflows its box: &quot;30 ngày, chiết khấu 2% nếu trả trong 10 &quot; in Điều khoản thanh toán 1<br>DocSubline inside an editing table<br>very tall card 315px</div></div>
+<div class="cell"><h4>1440 dark before</h4><img loading="lazy" src="purchase-invoice-t2-1440-dark-before.png"><div class="bad">input value cut: &quot;03183890-7280-4cb9-bbe4-240e80&quot; (305&gt;1)<br>control spills out of its cell: &quot;INPUT&quot; (-291px right, 78px left)<br>DocSubline inside an editing table</div></div>
+<div class="cell"><h4>390 dark before</h4><img loading="lazy" src="purchase-invoice-t2-390-dark-before.png"><div class="bad">text overflows its box: &quot;30 ngày, chiết khấu 2% nếu trả trong 10 &quot; in Điều khoản thanh toán 1<br>DocSubline inside an editing table<br>very tall card 315px</div></div>
+</div>
+<div class="row">
+<div class="cell"><h4>1780 after</h4><img loading="lazy" src="purchase-invoice-t2-1780-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 after</h4><img loading="lazy" src="purchase-invoice-t2-1440-after.png"><div class="bad">text overflows its box: &quot;30 ngày, chiết khấu 2% nếu trả trong 10 &quot; in Điều khoản thanh toán 1</div></div>
+<div class="cell"><h4>1280 after</h4><img loading="lazy" src="purchase-invoice-t2-1280-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1024 after</h4><img loading="lazy" src="purchase-invoice-t2-1024-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>768 after</h4><img loading="lazy" src="purchase-invoice-t2-768-after.png"><div class="bad">table scrolls sideways (641&gt;625)<br>text cut: &quot;30 ngày, chiết khấu 2% nếu trả trong 10 &quot; (14&gt;0)<br>text overflows its box: &quot;30 ngày, chiết khấu 2% nếu trả trong 10 &quot; in Điều khoản thanh toán 1<br>add row not the table width</div></div>
+<div class="cell"><h4>390 after</h4><img loading="lazy" src="purchase-invoice-t2-390-after.png"><div class="bad">very tall card 292px</div></div>
+<div class="cell"><h4>1440 dark after</h4><img loading="lazy" src="purchase-invoice-t2-1440-dark-after.png"><div class="bad">text overflows its box: &quot;30 ngày, chiết khấu 2% nếu trả trong 10 &quot; in Điều khoản thanh toán 1</div></div>
+<div class="cell"><h4>390 dark after</h4><img loading="lazy" src="purchase-invoice-t2-390-dark-after.png"><div class="bad">very tall card 292px</div></div>
+</div>
+<h2 id="purchase-tax-template">purchase-tax-template / t0</h2>
+<div class="row">
+<div class="cell"><h4>1780 before</h4><img loading="lazy" src="purchase-tax-template-t0-1780-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 before</h4><img loading="lazy" src="purchase-tax-template-t0-1440-before.png"><div class="bad">input value cut: &quot;onNetTotal&quot; (72&gt;1)<br>control clipped: input &quot;INPUT&quot; outside its div</div></div>
+<div class="cell"><h4>1280 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1024 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>768 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>390 before</h4><img loading="lazy" src="purchase-tax-template-t0-390-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark before</h4><img loading="lazy" src="purchase-tax-template-t0-1440-dark-before.png"><div class="bad">input value cut: &quot;onNetTotal&quot; (72&gt;1)<br>control clipped: input &quot;INPUT&quot; outside its div</div></div>
+<div class="cell"><h4>390 dark before</h4><img loading="lazy" src="purchase-tax-template-t0-390-dark-before.png"><div class="ok">audit: clean</div></div>
+</div>
+<div class="row">
+<div class="cell"><h4>1780 after</h4><img loading="lazy" src="purchase-tax-template-t0-1780-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 after</h4><img loading="lazy" src="purchase-tax-template-t0-1440-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1280 after</h4><img loading="lazy" src="purchase-tax-template-t0-1280-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1024 after</h4><img loading="lazy" src="purchase-tax-template-t0-1024-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>768 after</h4><img loading="lazy" src="purchase-tax-template-t0-768-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 after</h4><img loading="lazy" src="purchase-tax-template-t0-390-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark after</h4><img loading="lazy" src="purchase-tax-template-t0-1440-dark-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 dark after</h4><img loading="lazy" src="purchase-tax-template-t0-390-dark-after.png"><div class="ok">audit: clean</div></div>
+</div>
+<h2 id="repair">repair / t0</h2>
+<div class="row">
+<div class="cell"><h4>1780 before</h4><img loading="lazy" src="repair-t0-1780-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 before</h4><img loading="lazy" src="repair-t0-1440-before.png"><div class="bad">control spills out of its cell: &quot;INPUT&quot; (-260px right, 61px left)<br>control spills out of its cell: &quot;INPUT&quot; (-540px right, 261px left)</div></div>
+<div class="cell"><h4>1280 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1024 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>768 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>390 before</h4><img loading="lazy" src="repair-t0-390-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark before</h4><img loading="lazy" src="repair-t0-1440-dark-before.png"><div class="bad">control spills out of its cell: &quot;INPUT&quot; (-260px right, 61px left)<br>control spills out of its cell: &quot;INPUT&quot; (-540px right, 261px left)</div></div>
+<div class="cell"><h4>390 dark before</h4><img loading="lazy" src="repair-t0-390-dark-before.png"><div class="ok">audit: clean</div></div>
+</div>
+<div class="row">
+<div class="cell"><h4>1780 after</h4><img loading="lazy" src="repair-t0-1780-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 after</h4><img loading="lazy" src="repair-t0-1440-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1280 after</h4><img loading="lazy" src="repair-t0-1280-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1024 after</h4><img loading="lazy" src="repair-t0-1024-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>768 after</h4><img loading="lazy" src="repair-t0-768-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 after</h4><img loading="lazy" src="repair-t0-390-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark after</h4><img loading="lazy" src="repair-t0-1440-dark-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 dark after</h4><img loading="lazy" src="repair-t0-390-dark-after.png"><div class="ok">audit: clean</div></div>
+</div>
+<h2 id="sales-invoice">sales-invoice / panel</h2>
+<div class="row">
+<div class="cell"><h4>1780 before</h4><img loading="lazy" src="sales-invoice-panel-1780-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1280 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1024 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>768 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1440 dark before</h4><div class="tag">no image</div></div>
+</div>
+<div class="row">
+<div class="cell"><h4>1780 after</h4><img loading="lazy" src="sales-invoice-panel-1780-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 after</h4><img loading="lazy" src="sales-invoice-panel-1440-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1280 after</h4><img loading="lazy" src="sales-invoice-panel-1280-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1024 after</h4><img loading="lazy" src="sales-invoice-panel-1024-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>768 after</h4><img loading="lazy" src="sales-invoice-panel-768-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark after</h4><img loading="lazy" src="sales-invoice-panel-1440-dark-after.png"><div class="ok">audit: clean</div></div>
+</div>
+<h2 id="sales-invoice">sales-invoice / t0</h2>
+<div class="row">
+<div class="cell"><h4>1780 before</h4><img loading="lazy" src="sales-invoice-t0-1780-before.png"><div class="bad">text cut: &quot;E2E 1440 1796182126557&quot; (186&gt;40)<br>text overflows its box: &quot;E2E 1440 1796182126557&quot; in Đơn vị tính 1<br>DocSubline inside an editing table</div></div>
+<div class="cell"><h4>1440 before</h4><img loading="lazy" src="sales-invoice-t0-1440-before.png"><div class="bad">input value cut: &quot;1917deb5-d798-4d29-8924-6097d6&quot; (293&gt;1)<br>text cut: &quot;E2E 1440 1796182126557&quot; (186&gt;40)<br>input value cut: &quot;8d974b32-9cb2-46b1-b56d-b23eac&quot; (319&gt;1)<br>control spills out of its cell: &quot;INPUT&quot; (-296px right, 61px left)<br>control spills out of its cell: &quot;INPUT&quot; (-440px right, 297px left)<br>DocSubline inside an editing table</div></div>
+<div class="cell"><h4>1280 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1024 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>768 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>390 before</h4><img loading="lazy" src="sales-invoice-t0-390-before.png"><div class="bad">text cut: &quot;E2E 1440 1796182126557&quot; (186&gt;64)<br>text overflows its box: &quot;E2E 1440 1796182126557&quot; in Đơn vị tính 1<br>DocSubline inside an editing table<br>very tall card 317px</div></div>
+<div class="cell"><h4>1440 dark before</h4><img loading="lazy" src="sales-invoice-t0-1440-dark-before.png"><div class="bad">input value cut: &quot;1917deb5-d798-4d29-8924-6097d6&quot; (293&gt;1)<br>text cut: &quot;E2E 1440 1796182126557&quot; (186&gt;40)<br>input value cut: &quot;8d974b32-9cb2-46b1-b56d-b23eac&quot; (319&gt;1)<br>control spills out of its cell: &quot;INPUT&quot; (-296px right, 61px left)<br>control spills out of its cell: &quot;INPUT&quot; (-440px right, 297px left)<br>DocSubline inside an editing table</div></div>
+<div class="cell"><h4>390 dark before</h4><img loading="lazy" src="sales-invoice-t0-390-dark-before.png"><div class="bad">text cut: &quot;E2E 1440 1796182126557&quot; (186&gt;64)<br>text overflows its box: &quot;E2E 1440 1796182126557&quot; in Đơn vị tính 1<br>DocSubline inside an editing table<br>very tall card 317px</div></div>
+</div>
+<div class="row">
+<div class="cell"><h4>1780 after</h4><img loading="lazy" src="sales-invoice-t0-1780-after.png"><div class="bad">text overflows its box: &quot;E2E 1440 1796182126557&quot; in Đơn vị tính 1</div></div>
+<div class="cell"><h4>1440 after</h4><img loading="lazy" src="sales-invoice-t0-1440-after.png"><div class="bad">text overflows its box: &quot;E2E 1440 1796182126557&quot; in Đơn vị tính 1<br>control spills out of its cell: &quot;Đơn vị tính 1&quot; (50px right, -79px left)</div></div>
+<div class="cell"><h4>1280 after</h4><img loading="lazy" src="sales-invoice-t0-1280-after.png"><div class="bad">text overflows its box: &quot;E2E 1440 1796182126557&quot; in Đơn vị tính 1</div></div>
+<div class="cell"><h4>1024 after</h4><img loading="lazy" src="sales-invoice-t0-1024-after.png"><div class="bad">text overflows its box: &quot;E2E 1440 1796182126557&quot; in Đơn vị tính 1</div></div>
+<div class="cell"><h4>768 after</h4><img loading="lazy" src="sales-invoice-t0-768-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 after</h4><img loading="lazy" src="sales-invoice-t0-390-after.png"><div class="bad">very tall card 311px</div></div>
+<div class="cell"><h4>1440 dark after</h4><img loading="lazy" src="sales-invoice-t0-1440-dark-after.png"><div class="bad">text overflows its box: &quot;E2E 1440 1796182126557&quot; in Đơn vị tính 1<br>control spills out of its cell: &quot;Đơn vị tính 1&quot; (50px right, -79px left)</div></div>
+<div class="cell"><h4>390 dark after</h4><img loading="lazy" src="sales-invoice-t0-390-dark-after.png"><div class="bad">very tall card 311px</div></div>
+</div>
+<h2 id="sales-invoice">sales-invoice / t1</h2>
+<div class="row">
+<div class="cell"><h4>1780 before</h4><img loading="lazy" src="sales-invoice-t1-1780-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 before</h4><img loading="lazy" src="sales-invoice-t1-1440-before.png"><div class="bad">input value cut: &quot;fc6657d5-cc8d-4c4f-a161-f6019a&quot; (277&gt;1)<br>control spills out of its cell: &quot;INPUT&quot; (-221px right, 78px left)<br>control spills out of its cell: &quot;INPUT&quot; (-411px right, 222px left)</div></div>
+<div class="cell"><h4>1280 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1024 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>768 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>390 before</h4><img loading="lazy" src="sales-invoice-t1-390-before.png"><div class="bad">text overflows its box: &quot;Phải thu nội bộ về chi phí đi vay đủ điề&quot; in Tài khoản 1</div></div>
+<div class="cell"><h4>1440 dark before</h4><img loading="lazy" src="sales-invoice-t1-1440-dark-before.png"><div class="bad">input value cut: &quot;fc6657d5-cc8d-4c4f-a161-f6019a&quot; (277&gt;1)<br>control spills out of its cell: &quot;INPUT&quot; (-221px right, 78px left)<br>control spills out of its cell: &quot;INPUT&quot; (-411px right, 222px left)</div></div>
+<div class="cell"><h4>390 dark before</h4><img loading="lazy" src="sales-invoice-t1-390-dark-before.png"><div class="bad">text overflows its box: &quot;Phải thu nội bộ về chi phí đi vay đủ điề&quot; in Tài khoản 1</div></div>
+</div>
+<div class="row">
+<div class="cell"><h4>1780 after</h4><img loading="lazy" src="sales-invoice-t1-1780-after.png"><div class="bad">text overflows its box: &quot;Phải thu nội bộ về chi phí đi vay đủ điề&quot; in Tài khoản 1</div></div>
+<div class="cell"><h4>1440 after</h4><img loading="lazy" src="sales-invoice-t1-1440-after.png"><div class="bad">text cut: &quot;Phải thu nội bộ về chi phí đi vay đủ điề&quot; (20&gt;14)<br>text overflows its box: &quot;Phải thu nội bộ về chi phí đi vay đủ điề&quot; in Tài khoản 1</div></div>
+<div class="cell"><h4>1280 after</h4><img loading="lazy" src="sales-invoice-t1-1280-after.png"><div class="bad">text overflows its box: &quot;Phải thu nội bộ về chi phí đi vay đủ điề&quot; in Tài khoản 1</div></div>
+<div class="cell"><h4>1024 after</h4><img loading="lazy" src="sales-invoice-t1-1024-after.png"><div class="bad">text overflows its box: &quot;Phải thu nội bộ về chi phí đi vay đủ điề&quot; in Tài khoản 1</div></div>
+<div class="cell"><h4>768 after</h4><img loading="lazy" src="sales-invoice-t1-768-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 after</h4><img loading="lazy" src="sales-invoice-t1-390-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark after</h4><img loading="lazy" src="sales-invoice-t1-1440-dark-after.png"><div class="bad">text cut: &quot;Phải thu nội bộ về chi phí đi vay đủ điề&quot; (20&gt;14)<br>text overflows its box: &quot;Phải thu nội bộ về chi phí đi vay đủ điề&quot; in Tài khoản 1</div></div>
+<div class="cell"><h4>390 dark after</h4><img loading="lazy" src="sales-invoice-t1-390-dark-after.png"><div class="ok">audit: clean</div></div>
+</div>
+<h2 id="sales-invoice">sales-invoice / t2</h2>
+<div class="row">
+<div class="cell"><h4>1780 before</h4><img loading="lazy" src="sales-invoice-t2-1780-before.png"><div class="bad">DocSubline inside an editing table</div></div>
+<div class="cell"><h4>1440 before</h4><img loading="lazy" src="sales-invoice-t2-1440-before.png"><div class="bad">input value cut: &quot;5ce98dfc-acfc-4eea-abbe-8c40e4&quot; (286&gt;1)<br>control spills out of its cell: &quot;INPUT&quot; (-339px right, 78px left)<br>DocSubline inside an editing table</div></div>
+<div class="cell"><h4>1280 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1024 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>768 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>390 before</h4><img loading="lazy" src="sales-invoice-t2-390-before.png"><div class="bad">DocSubline inside an editing table<br>very tall card 295px</div></div>
+<div class="cell"><h4>1440 dark before</h4><img loading="lazy" src="sales-invoice-t2-1440-dark-before.png"><div class="bad">input value cut: &quot;5ce98dfc-acfc-4eea-abbe-8c40e4&quot; (286&gt;1)<br>control spills out of its cell: &quot;INPUT&quot; (-339px right, 78px left)<br>DocSubline inside an editing table</div></div>
+<div class="cell"><h4>390 dark before</h4><img loading="lazy" src="sales-invoice-t2-390-dark-before.png"><div class="bad">DocSubline inside an editing table<br>very tall card 295px</div></div>
+</div>
+<div class="row">
+<div class="cell"><h4>1780 after</h4><img loading="lazy" src="sales-invoice-t2-1780-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 after</h4><img loading="lazy" src="sales-invoice-t2-1440-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1280 after</h4><img loading="lazy" src="sales-invoice-t2-1280-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1024 after</h4><img loading="lazy" src="sales-invoice-t2-1024-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>768 after</h4><img loading="lazy" src="sales-invoice-t2-768-after.png"><div class="bad">table scrolls sideways (641&gt;625)<br>text cut: &quot;Cuối tháng sau&quot; (10&gt;0)<br>text overflows its box: &quot;Cuối tháng sau&quot; in Điều khoản thanh toán 1<br>add row not the table width</div></div>
+<div class="cell"><h4>390 after</h4><img loading="lazy" src="sales-invoice-t2-390-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark after</h4><img loading="lazy" src="sales-invoice-t2-1440-dark-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 dark after</h4><img loading="lazy" src="sales-invoice-t2-390-dark-after.png"><div class="ok">audit: clean</div></div>
+</div>
+<h2 id="sales-tax-template">sales-tax-template / t0</h2>
+<div class="row">
+<div class="cell"><h4>1780 before</h4><img loading="lazy" src="sales-tax-template-t0-1780-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 before</h4><img loading="lazy" src="sales-tax-template-t0-1440-before.png"><div class="bad">control clipped: input &quot;INPUT&quot; outside its div</div></div>
+<div class="cell"><h4>1280 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1024 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>768 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>390 before</h4><img loading="lazy" src="sales-tax-template-t0-390-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark before</h4><img loading="lazy" src="sales-tax-template-t0-1440-dark-before.png"><div class="bad">control clipped: input &quot;INPUT&quot; outside its div</div></div>
+<div class="cell"><h4>390 dark before</h4><img loading="lazy" src="sales-tax-template-t0-390-dark-before.png"><div class="ok">audit: clean</div></div>
+</div>
+<div class="row">
+<div class="cell"><h4>1780 after</h4><img loading="lazy" src="sales-tax-template-t0-1780-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 after</h4><img loading="lazy" src="sales-tax-template-t0-1440-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1280 after</h4><img loading="lazy" src="sales-tax-template-t0-1280-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1024 after</h4><img loading="lazy" src="sales-tax-template-t0-1024-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>768 after</h4><img loading="lazy" src="sales-tax-template-t0-768-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 after</h4><img loading="lazy" src="sales-tax-template-t0-390-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark after</h4><img loading="lazy" src="sales-tax-template-t0-1440-dark-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 dark after</h4><img loading="lazy" src="sales-tax-template-t0-390-dark-after.png"><div class="ok">audit: clean</div></div>
+</div>
+<h2 id="subscription">subscription / t0</h2>
+<div class="row">
+<div class="cell"><h4>1780 before</h4><img loading="lazy" src="subscription-t0-1780-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 before</h4><img loading="lazy" src="subscription-t0-1440-before.png"><div class="bad">control clipped: input &quot;INPUT&quot; outside its div</div></div>
+<div class="cell"><h4>1280 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1024 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>768 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>390 before</h4><img loading="lazy" src="subscription-t0-390-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark before</h4><img loading="lazy" src="subscription-t0-1440-dark-before.png"><div class="bad">control clipped: input &quot;INPUT&quot; outside its div</div></div>
+<div class="cell"><h4>390 dark before</h4><img loading="lazy" src="subscription-t0-390-dark-before.png"><div class="ok">audit: clean</div></div>
+</div>
+<div class="row">
+<div class="cell"><h4>1780 after</h4><img loading="lazy" src="subscription-t0-1780-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 after</h4><img loading="lazy" src="subscription-t0-1440-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1280 after</h4><img loading="lazy" src="subscription-t0-1280-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1024 after</h4><img loading="lazy" src="subscription-t0-1024-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>768 after</h4><img loading="lazy" src="subscription-t0-768-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 after</h4><img loading="lazy" src="subscription-t0-390-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 dark after</h4><img loading="lazy" src="subscription-t0-1440-dark-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>390 dark after</h4><img loading="lazy" src="subscription-t0-390-dark-after.png"><div class="ok">audit: clean</div></div>
+</div>
+<h2 id="unreconcile">unreconcile / t0</h2>
+<div class="row">
+<div class="cell"><h4>1780 before</h4><img loading="lazy" src="unreconcile-t0-1780-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 before</h4><img loading="lazy" src="unreconcile-t0-1440-before.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1280 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1024 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>768 before</h4><div class="tag">no image</div></div>
+<div class="cell"><h4>1440 dark before</h4><img loading="lazy" src="unreconcile-t0-1440-dark-before.png"><div class="ok">audit: clean</div></div>
+</div>
+<div class="row">
+<div class="cell"><h4>1780 after</h4><img loading="lazy" src="unreconcile-t0-1780-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1440 after</h4><img loading="lazy" src="unreconcile-t0-1440-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1280 after</h4><img loading="lazy" src="unreconcile-t0-1280-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>1024 after</h4><img loading="lazy" src="unreconcile-t0-1024-after.png"><div class="ok">audit: clean</div></div>
+<div class="cell"><h4>768 after</h4><img loading="lazy" src="unreconcile-t0-768-after.png"><div class="bad">table scrolls sideways (776&gt;764)</div></div>
+<div class="cell"><h4>1440 dark after</h4><img loading="lazy" src="unreconcile-t0-1440-dark-after.png"><div class="ok">audit: clean</div></div>
+</div>

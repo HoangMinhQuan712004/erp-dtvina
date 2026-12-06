@@ -1,0 +1,1872 @@
+{
+ "sales-invoice-t0-1780": {
+  "file": "sales-invoice-t0-1780-after5.png",
+  "w": 1096,
+  "h": 137,
+  "issues": [
+   "text overflows its box: \"E2E 1440 1796182126557\" in Đơn vị tính 1"
+  ]
+ },
+ "sales-invoice-t1-1780": {
+  "file": "sales-invoice-t1-1780-after5.png",
+  "w": 1062,
+  "h": 137,
+  "issues": [
+   "text overflows its box: \"Phải thu nội bộ về chi phí đi vay đủ điề\" in Tài khoản 1"
+  ]
+ },
+ "sales-invoice-t2-1780": {
+  "file": "sales-invoice-t2-1780-after5.png",
+  "w": 1062,
+  "h": 123,
+  "issues": []
+ },
+ "sales-invoice-panel-1780": {
+  "file": "sales-invoice-panel-1780-after5.png",
+  "w": 304,
+  "h": 655,
+  "issues": []
+ },
+ "purchase-invoice-t0-1780": {
+  "file": "purchase-invoice-t0-1780-after5.png",
+  "w": 1096,
+  "h": 137,
+  "issues": [
+   "text overflows its box: \"E2E 1440 1796182126557\" in Đơn vị tính 1"
+  ]
+ },
+ "purchase-invoice-t1-1780": {
+  "file": "purchase-invoice-t1-1780-after5.png",
+  "w": 1062,
+  "h": 137,
+  "issues": [
+   "table scrolls sideways (1065>1060)",
+   "text cut: \"Phải thu nội bộ về chi phí đi vay đủ điề\" (20>7)",
+   "text overflows its box: \"Phải thu nội bộ về chi phí đi vay đủ điề\" in Tài khoản 1",
+   "add row not the table width"
+  ]
+ },
+ "purchase-invoice-t2-1780": {
+  "file": "purchase-invoice-t2-1780-after5.png",
+  "w": 1062,
+  "h": 137,
+  "issues": []
+ },
+ "purchase-invoice-panel-1780": {
+  "file": "purchase-invoice-panel-1780-after5.png",
+  "w": 304,
+  "h": 753,
+  "issues": []
+ },
+ "journal-1780": {
+  "file": null,
+  "issues": [
+   "ERROR page.waitForSelector: Timeout 30000ms exceeded."
+  ]
+ },
+ "payment-t0-1780": {
+  "file": "payment-t0-1780-after5.png",
+  "w": 1096,
+  "h": 38,
+  "issues": []
+ },
+ "payment-t1-1780": {
+  "file": "payment-t1-1780-after5.png",
+  "w": 1062,
+  "h": 143,
+  "issues": []
+ },
+ "payment-t2-1780": {
+  "file": "payment-t2-1780-after5.png",
+  "w": 1062,
+  "h": 123,
+  "issues": []
+ },
+ "payment-panel-1780": {
+  "file": "payment-panel-1780-after5.png",
+  "w": 304,
+  "h": 307,
+  "issues": []
+ },
+ "opening-t0-1780": {
+  "file": "opening-t0-1780-after5.png",
+  "w": 1434,
+  "h": 137,
+  "issues": []
+ },
+ "opening-panel-1780": {
+  "file": "opening-panel-1780-after5.png",
+  "w": 320,
+  "h": 471,
+  "issues": []
+ },
+ "allocation-t0-1780": {
+  "file": "allocation-t0-1780-after5.png",
+  "w": 750,
+  "h": 175,
+  "issues": []
+ },
+ "capitalization-t0-1780": {
+  "file": "capitalization-t0-1780-after5.png",
+  "w": 750,
+  "h": 122,
+  "issues": []
+ },
+ "capitalization-t1-1780": {
+  "file": "capitalization-t1-1780-after5.png",
+  "w": 750,
+  "h": 237,
+  "issues": []
+ },
+ "movement-t0-1780": {
+  "file": "movement-t0-1780-after5.png",
+  "w": 750,
+  "h": 122,
+  "issues": []
+ },
+ "repair-t0-1780": {
+  "file": "repair-t0-1780-after5.png",
+  "w": 750,
+  "h": 122,
+  "issues": []
+ },
+ "ledger-merge-t0-1780": {
+  "file": "ledger-merge-t0-1780-after5.png",
+  "w": 750,
+  "h": 38,
+  "issues": []
+ },
+ "unreconcile-t0-1780": {
+  "file": "unreconcile-t0-1780-after5.png",
+  "w": 1150,
+  "h": 34,
+  "issues": []
+ },
+ "item-t0-1780": {
+  "file": "item-t0-1780-after5.png",
+  "w": 1414,
+  "h": 134,
+  "issues": []
+ },
+ "price-list-1780": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "sales-tax-template-t0-1780": {
+  "file": "sales-tax-template-t0-1780-after5.png",
+  "w": 1448,
+  "h": 175,
+  "issues": []
+ },
+ "purchase-tax-template-t0-1780": {
+  "file": "purchase-tax-template-t0-1780-after5.png",
+  "w": 974,
+  "h": 175,
+  "issues": []
+ },
+ "item-tax-template-1780": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "payment-terms-template-t0-1780": {
+  "file": "payment-terms-template-t0-1780-after5.png",
+  "w": 1448,
+  "h": 207,
+  "issues": []
+ },
+ "journal-template-1780": {
+  "file": null,
+  "issues": [
+   "ERROR locator.textContent: Timeout 30000ms exceeded."
+  ]
+ },
+ "asset-category-t0-1780": {
+  "file": "asset-category-t0-1780-after5.png",
+  "w": 974,
+  "h": 175,
+  "issues": []
+ },
+ "dimension-filter-t0-1780": {
+  "file": "dimension-filter-t0-1780-after5.png",
+  "w": 974,
+  "h": 179,
+  "issues": []
+ },
+ "dimension-filter-t1-1780": {
+  "file": "dimension-filter-t1-1780-after5.png",
+  "w": 974,
+  "h": 103,
+  "issues": []
+ },
+ "accounting-period-t0-1780": {
+  "file": "accounting-period-t0-1780-after5.png",
+  "w": 974,
+  "h": 179,
+  "issues": []
+ },
+ "subscription-t0-1780": {
+  "file": "subscription-t0-1780-after5.png",
+  "w": 974,
+  "h": 175,
+  "issues": []
+ },
+ "auto-repeat-t0-1780": {
+  "file": "auto-repeat-t0-1780-after5.png",
+  "w": 974,
+  "h": 175,
+  "issues": []
+ },
+ "maintenance-t0-1780": {
+  "file": "maintenance-t0-1780-after5.png",
+  "w": 974,
+  "h": 447,
+  "issues": []
+ },
+ "maintenance-team-t0-1780": {
+  "file": "maintenance-team-t0-1780-after5.png",
+  "w": 974,
+  "h": 175,
+  "issues": []
+ },
+ "dunning-type-t0-1780": {
+  "file": "dunning-type-t0-1780-after5.png",
+  "w": 974,
+  "h": 175,
+  "issues": []
+ },
+ "sales-invoice-t0-1440": {
+  "file": "sales-invoice-t0-1440-after5.png",
+  "w": 756,
+  "h": 157,
+  "issues": [
+   "text overflows its box: \"E2E 1440 1796182126557\" in Đơn vị tính 1",
+   "control spills out of its cell: \"Đơn vị tính 1\" (50px right, -79px left)"
+  ]
+ },
+ "sales-invoice-t1-1440": {
+  "file": "sales-invoice-t1-1440-after5.png",
+  "w": 722,
+  "h": 137,
+  "issues": [
+   "text cut: \"Phải thu nội bộ về chi phí đi vay đủ điề\" (20>14)",
+   "text overflows its box: \"Phải thu nội bộ về chi phí đi vay đủ điề\" in Tài khoản 1"
+  ]
+ },
+ "sales-invoice-t2-1440": {
+  "file": "sales-invoice-t2-1440-after5.png",
+  "w": 722,
+  "h": 137,
+  "issues": []
+ },
+ "sales-invoice-panel-1440": {
+  "file": "sales-invoice-panel-1440-after5.png",
+  "w": 304,
+  "h": 655,
+  "issues": []
+ },
+ "purchase-invoice-t0-1440": {
+  "file": "purchase-invoice-t0-1440-after5.png",
+  "w": 756,
+  "h": 157,
+  "issues": [
+   "text overflows its box: \"E2E 1440 1796182126557\" in Đơn vị tính 1",
+   "control spills out of its cell: \"Đơn vị tính 1\" (50px right, -79px left)"
+  ]
+ },
+ "purchase-invoice-t1-1440": {
+  "file": "purchase-invoice-t1-1440-after5.png",
+  "w": 722,
+  "h": 211,
+  "issues": [
+   "text cut: \"Trên tổng thuần\" (104>92)"
+  ]
+ },
+ "purchase-invoice-t2-1440": {
+  "file": "purchase-invoice-t2-1440-after5.png",
+  "w": 722,
+  "h": 137,
+  "issues": [
+   "text overflows its box: \"30 ngày, chiết khấu 2% nếu trả trong 10 \" in Điều khoản thanh toán 1"
+  ]
+ },
+ "purchase-invoice-panel-1440": {
+  "file": "purchase-invoice-panel-1440-after5.png",
+  "w": 304,
+  "h": 753,
+  "issues": []
+ },
+ "journal-1440": {
+  "file": null,
+  "issues": [
+   "ERROR page.waitForSelector: Timeout 30000ms exceeded."
+  ]
+ },
+ "payment-t0-1440": {
+  "file": "payment-t0-1440-after5.png",
+  "w": 756,
+  "h": 38,
+  "issues": [
+   "table scrolls sideways (777>754)"
+  ]
+ },
+ "payment-t1-1440": {
+  "file": "payment-t1-1440-after5.png",
+  "w": 722,
+  "h": 217,
+  "issues": [
+   "table scrolls sideways (753>720)",
+   "add row not the table width"
+  ]
+ },
+ "payment-t2-1440": {
+  "file": "payment-t2-1440-after5.png",
+  "w": 722,
+  "h": 123,
+  "issues": [
+   "table scrolls sideways (849>720)",
+   "text cut: \"Trên số tiền chi ra\" (116>91)",
+   "add row not the table width"
+  ]
+ },
+ "payment-panel-1440": {
+  "file": "payment-panel-1440-after5.png",
+  "w": 304,
+  "h": 307,
+  "issues": []
+ },
+ "opening-t0-1440": {
+  "file": "opening-t0-1440-after5.png",
+  "w": 1094,
+  "h": 197,
+  "issues": []
+ },
+ "opening-panel-1440": {
+  "file": "opening-panel-1440-after5.png",
+  "w": 320,
+  "h": 615,
+  "issues": []
+ },
+ "allocation-t0-1440": {
+  "file": "allocation-t0-1440-after5.png",
+  "w": 750,
+  "h": 175,
+  "issues": []
+ },
+ "capitalization-t0-1440": {
+  "file": "capitalization-t0-1440-after5.png",
+  "w": 750,
+  "h": 122,
+  "issues": []
+ },
+ "capitalization-t1-1440": {
+  "file": "capitalization-t1-1440-after5.png",
+  "w": 750,
+  "h": 237,
+  "issues": []
+ },
+ "movement-t0-1440": {
+  "file": "movement-t0-1440-after5.png",
+  "w": 750,
+  "h": 122,
+  "issues": []
+ },
+ "repair-t0-1440": {
+  "file": "repair-t0-1440-after5.png",
+  "w": 750,
+  "h": 122,
+  "issues": []
+ },
+ "ledger-merge-t0-1440": {
+  "file": "ledger-merge-t0-1440-after5.png",
+  "w": 750,
+  "h": 38,
+  "issues": []
+ },
+ "unreconcile-t0-1440": {
+  "file": "unreconcile-t0-1440-after5.png",
+  "w": 1150,
+  "h": 34,
+  "issues": []
+ },
+ "item-t0-1440": {
+  "file": "item-t0-1440-after5.png",
+  "w": 1074,
+  "h": 134,
+  "issues": []
+ },
+ "price-list-1440": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "sales-tax-template-t0-1440": {
+  "file": "sales-tax-template-t0-1440-after5.png",
+  "w": 1108,
+  "h": 175,
+  "issues": []
+ },
+ "purchase-tax-template-t0-1440": {
+  "file": "purchase-tax-template-t0-1440-after5.png",
+  "w": 974,
+  "h": 175,
+  "issues": []
+ },
+ "item-tax-template-1440": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "payment-terms-template-t0-1440": {
+  "file": "payment-terms-template-t0-1440-after5.png",
+  "w": 1108,
+  "h": 207,
+  "issues": []
+ },
+ "journal-template-1440": {
+  "file": null,
+  "issues": [
+   "ERROR locator.textContent: Timeout 30000ms exceeded."
+  ]
+ },
+ "asset-category-t0-1440": {
+  "file": "asset-category-t0-1440-after5.png",
+  "w": 974,
+  "h": 175,
+  "issues": []
+ },
+ "dimension-filter-t0-1440": {
+  "file": "dimension-filter-t0-1440-after5.png",
+  "w": 974,
+  "h": 179,
+  "issues": []
+ },
+ "dimension-filter-t1-1440": {
+  "file": "dimension-filter-t1-1440-after5.png",
+  "w": 974,
+  "h": 103,
+  "issues": []
+ },
+ "accounting-period-t0-1440": {
+  "file": "accounting-period-t0-1440-after5.png",
+  "w": 974,
+  "h": 179,
+  "issues": []
+ },
+ "subscription-t0-1440": {
+  "file": "subscription-t0-1440-after5.png",
+  "w": 974,
+  "h": 175,
+  "issues": []
+ },
+ "auto-repeat-t0-1440": {
+  "file": "auto-repeat-t0-1440-after5.png",
+  "w": 974,
+  "h": 175,
+  "issues": []
+ },
+ "maintenance-t0-1440": {
+  "file": "maintenance-t0-1440-after5.png",
+  "w": 974,
+  "h": 447,
+  "issues": []
+ },
+ "maintenance-team-t0-1440": {
+  "file": "maintenance-team-t0-1440-after5.png",
+  "w": 974,
+  "h": 175,
+  "issues": []
+ },
+ "dunning-type-t0-1440": {
+  "file": "dunning-type-t0-1440-after5.png",
+  "w": 974,
+  "h": 175,
+  "issues": []
+ },
+ "sales-invoice-t0-1440-dark": {
+  "file": "sales-invoice-t0-1440-dark-after5.png",
+  "w": 756,
+  "h": 157,
+  "issues": [
+   "text overflows its box: \"E2E 1440 1796182126557\" in Đơn vị tính 1",
+   "control spills out of its cell: \"Đơn vị tính 1\" (50px right, -79px left)"
+  ]
+ },
+ "sales-invoice-t1-1440-dark": {
+  "file": "sales-invoice-t1-1440-dark-after5.png",
+  "w": 722,
+  "h": 137,
+  "issues": [
+   "text cut: \"Phải thu nội bộ về chi phí đi vay đủ điề\" (20>14)",
+   "text overflows its box: \"Phải thu nội bộ về chi phí đi vay đủ điề\" in Tài khoản 1"
+  ]
+ },
+ "sales-invoice-t2-1440-dark": {
+  "file": "sales-invoice-t2-1440-dark-after5.png",
+  "w": 722,
+  "h": 137,
+  "issues": []
+ },
+ "sales-invoice-panel-1440-dark": {
+  "file": "sales-invoice-panel-1440-dark-after5.png",
+  "w": 304,
+  "h": 655,
+  "issues": []
+ },
+ "purchase-invoice-t0-1440-dark": {
+  "file": "purchase-invoice-t0-1440-dark-after5.png",
+  "w": 756,
+  "h": 157,
+  "issues": [
+   "text overflows its box: \"E2E 1440 1796182126557\" in Đơn vị tính 1",
+   "control spills out of its cell: \"Đơn vị tính 1\" (50px right, -79px left)"
+  ]
+ },
+ "purchase-invoice-t1-1440-dark": {
+  "file": "purchase-invoice-t1-1440-dark-after5.png",
+  "w": 722,
+  "h": 211,
+  "issues": [
+   "text cut: \"Trên tổng thuần\" (104>92)"
+  ]
+ },
+ "purchase-invoice-t2-1440-dark": {
+  "file": "purchase-invoice-t2-1440-dark-after5.png",
+  "w": 722,
+  "h": 137,
+  "issues": [
+   "text overflows its box: \"30 ngày, chiết khấu 2% nếu trả trong 10 \" in Điều khoản thanh toán 1"
+  ]
+ },
+ "purchase-invoice-panel-1440-dark": {
+  "file": "purchase-invoice-panel-1440-dark-after5.png",
+  "w": 304,
+  "h": 753,
+  "issues": []
+ },
+ "journal-1440-dark": {
+  "file": null,
+  "issues": [
+   "ERROR page.waitForSelector: Timeout 30000ms exceeded."
+  ]
+ },
+ "payment-t0-1440-dark": {
+  "file": "payment-t0-1440-dark-after5.png",
+  "w": 756,
+  "h": 38,
+  "issues": [
+   "table scrolls sideways (777>754)"
+  ]
+ },
+ "payment-t1-1440-dark": {
+  "file": "payment-t1-1440-dark-after5.png",
+  "w": 722,
+  "h": 217,
+  "issues": [
+   "table scrolls sideways (753>720)",
+   "add row not the table width"
+  ]
+ },
+ "payment-t2-1440-dark": {
+  "file": "payment-t2-1440-dark-after5.png",
+  "w": 722,
+  "h": 123,
+  "issues": [
+   "table scrolls sideways (849>720)",
+   "text cut: \"Trên số tiền chi ra\" (116>91)",
+   "add row not the table width"
+  ]
+ },
+ "payment-panel-1440-dark": {
+  "file": "payment-panel-1440-dark-after5.png",
+  "w": 304,
+  "h": 307,
+  "issues": []
+ },
+ "opening-t0-1440-dark": {
+  "file": "opening-t0-1440-dark-after5.png",
+  "w": 1094,
+  "h": 197,
+  "issues": []
+ },
+ "opening-panel-1440-dark": {
+  "file": "opening-panel-1440-dark-after5.png",
+  "w": 320,
+  "h": 615,
+  "issues": []
+ },
+ "allocation-t0-1440-dark": {
+  "file": "allocation-t0-1440-dark-after5.png",
+  "w": 750,
+  "h": 175,
+  "issues": []
+ },
+ "capitalization-t0-1440-dark": {
+  "file": "capitalization-t0-1440-dark-after5.png",
+  "w": 750,
+  "h": 122,
+  "issues": []
+ },
+ "capitalization-t1-1440-dark": {
+  "file": "capitalization-t1-1440-dark-after5.png",
+  "w": 750,
+  "h": 237,
+  "issues": []
+ },
+ "movement-t0-1440-dark": {
+  "file": "movement-t0-1440-dark-after5.png",
+  "w": 750,
+  "h": 122,
+  "issues": []
+ },
+ "repair-t0-1440-dark": {
+  "file": "repair-t0-1440-dark-after5.png",
+  "w": 750,
+  "h": 122,
+  "issues": []
+ },
+ "ledger-merge-t0-1440-dark": {
+  "file": "ledger-merge-t0-1440-dark-after5.png",
+  "w": 750,
+  "h": 38,
+  "issues": []
+ },
+ "unreconcile-t0-1440-dark": {
+  "file": "unreconcile-t0-1440-dark-after5.png",
+  "w": 1150,
+  "h": 34,
+  "issues": []
+ },
+ "item-t0-1440-dark": {
+  "file": "item-t0-1440-dark-after5.png",
+  "w": 1074,
+  "h": 134,
+  "issues": []
+ },
+ "price-list-1440-dark": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "sales-tax-template-t0-1440-dark": {
+  "file": "sales-tax-template-t0-1440-dark-after5.png",
+  "w": 1108,
+  "h": 175,
+  "issues": []
+ },
+ "purchase-tax-template-t0-1440-dark": {
+  "file": "purchase-tax-template-t0-1440-dark-after5.png",
+  "w": 974,
+  "h": 175,
+  "issues": []
+ },
+ "item-tax-template-1440-dark": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "payment-terms-template-t0-1440-dark": {
+  "file": "payment-terms-template-t0-1440-dark-after5.png",
+  "w": 1108,
+  "h": 207,
+  "issues": []
+ },
+ "journal-template-1440-dark": {
+  "file": null,
+  "issues": [
+   "ERROR locator.textContent: Timeout 30000ms exceeded."
+  ]
+ },
+ "asset-category-t0-1440-dark": {
+  "file": "asset-category-t0-1440-dark-after5.png",
+  "w": 974,
+  "h": 175,
+  "issues": []
+ },
+ "dimension-filter-t0-1440-dark": {
+  "file": "dimension-filter-t0-1440-dark-after5.png",
+  "w": 974,
+  "h": 179,
+  "issues": []
+ },
+ "dimension-filter-t1-1440-dark": {
+  "file": "dimension-filter-t1-1440-dark-after5.png",
+  "w": 974,
+  "h": 103,
+  "issues": []
+ },
+ "accounting-period-t0-1440-dark": {
+  "file": "accounting-period-t0-1440-dark-after5.png",
+  "w": 974,
+  "h": 179,
+  "issues": []
+ },
+ "subscription-t0-1440-dark": {
+  "file": "subscription-t0-1440-dark-after5.png",
+  "w": 974,
+  "h": 175,
+  "issues": []
+ },
+ "auto-repeat-t0-1440-dark": {
+  "file": "auto-repeat-t0-1440-dark-after5.png",
+  "w": 974,
+  "h": 175,
+  "issues": []
+ },
+ "maintenance-t0-1440-dark": {
+  "file": "maintenance-t0-1440-dark-after5.png",
+  "w": 974,
+  "h": 447,
+  "issues": []
+ },
+ "maintenance-team-t0-1440-dark": {
+  "file": "maintenance-team-t0-1440-dark-after5.png",
+  "w": 974,
+  "h": 175,
+  "issues": []
+ },
+ "dunning-type-t0-1440-dark": {
+  "file": "dunning-type-t0-1440-dark-after5.png",
+  "w": 974,
+  "h": 175,
+  "issues": []
+ },
+ "sales-invoice-t0-1280": {
+  "file": "sales-invoice-t0-1280-after5.png",
+  "w": 948,
+  "h": 137,
+  "issues": [
+   "text overflows its box: \"E2E 1440 1796182126557\" in Đơn vị tính 1"
+  ]
+ },
+ "sales-invoice-t1-1280": {
+  "file": "sales-invoice-t1-1280-after5.png",
+  "w": 914,
+  "h": 137,
+  "issues": [
+   "text overflows its box: \"Phải thu nội bộ về chi phí đi vay đủ điề\" in Tài khoản 1"
+  ]
+ },
+ "sales-invoice-t2-1280": {
+  "file": "sales-invoice-t2-1280-after5.png",
+  "w": 914,
+  "h": 123,
+  "issues": []
+ },
+ "sales-invoice-panel-1280": {
+  "file": "sales-invoice-panel-1280-after5.png",
+  "w": 384,
+  "h": 900,
+  "issues": []
+ },
+ "purchase-invoice-t0-1280": {
+  "file": "purchase-invoice-t0-1280-after5.png",
+  "w": 948,
+  "h": 137,
+  "issues": [
+   "text overflows its box: \"E2E 1440 1796182126557\" in Đơn vị tính 1"
+  ]
+ },
+ "purchase-invoice-t1-1280": {
+  "file": "purchase-invoice-t1-1280-after5.png",
+  "w": 914,
+  "h": 137,
+  "issues": [
+   "table scrolls sideways (1065>912)",
+   "text cut: \"Phải thu nội bộ về chi phí đi vay đủ điề\" (20>7)",
+   "text overflows its box: \"Phải thu nội bộ về chi phí đi vay đủ điề\" in Tài khoản 1",
+   "add row not the table width"
+  ]
+ },
+ "purchase-invoice-t2-1280": {
+  "file": "purchase-invoice-t2-1280-after5.png",
+  "w": 914,
+  "h": 137,
+  "issues": []
+ },
+ "purchase-invoice-panel-1280": {
+  "file": "purchase-invoice-panel-1280-after5.png",
+  "w": 384,
+  "h": 900,
+  "issues": []
+ },
+ "journal-1280": {
+  "file": null,
+  "issues": [
+   "ERROR page.waitForSelector: Timeout 30000ms exceeded."
+  ]
+ },
+ "payment-t0-1280": {
+  "file": "payment-t0-1280-after5.png",
+  "w": 948,
+  "h": 38,
+  "issues": []
+ },
+ "payment-t1-1280": {
+  "file": "payment-t1-1280-after5.png",
+  "w": 914,
+  "h": 143,
+  "issues": []
+ },
+ "payment-t2-1280": {
+  "file": "payment-t2-1280-after5.png",
+  "w": 914,
+  "h": 123,
+  "issues": [
+   "text cut: \"Trên số tiền chi ra\" (116>112)"
+  ]
+ },
+ "payment-panel-1280": {
+  "file": "payment-panel-1280-after5.png",
+  "w": 384,
+  "h": 900,
+  "issues": []
+ },
+ "opening-t0-1280": {
+  "file": "opening-t0-1280-after5.png",
+  "w": 934,
+  "h": 277,
+  "issues": []
+ },
+ "opening-panel-1280": {
+  "file": "opening-panel-1280-after5.png",
+  "w": 384,
+  "h": 900,
+  "issues": []
+ },
+ "allocation-t0-1280": {
+  "file": "allocation-t0-1280-after5.png",
+  "w": 750,
+  "h": 175,
+  "issues": []
+ },
+ "capitalization-t0-1280": {
+  "file": "capitalization-t0-1280-after5.png",
+  "w": 750,
+  "h": 122,
+  "issues": []
+ },
+ "capitalization-t1-1280": {
+  "file": "capitalization-t1-1280-after5.png",
+  "w": 750,
+  "h": 237,
+  "issues": []
+ },
+ "movement-t0-1280": {
+  "file": "movement-t0-1280-after5.png",
+  "w": 750,
+  "h": 122,
+  "issues": []
+ },
+ "repair-t0-1280": {
+  "file": "repair-t0-1280-after5.png",
+  "w": 750,
+  "h": 122,
+  "issues": []
+ },
+ "ledger-merge-t0-1280": {
+  "file": "ledger-merge-t0-1280-after5.png",
+  "w": 750,
+  "h": 38,
+  "issues": []
+ },
+ "unreconcile-t0-1280": {
+  "file": "unreconcile-t0-1280-after5.png",
+  "w": 1150,
+  "h": 34,
+  "issues": []
+ },
+ "item-t0-1280": {
+  "file": "item-t0-1280-after5.png",
+  "w": 914,
+  "h": 134,
+  "issues": []
+ },
+ "price-list-1280": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "sales-tax-template-t0-1280": {
+  "file": "sales-tax-template-t0-1280-after5.png",
+  "w": 948,
+  "h": 175,
+  "issues": []
+ },
+ "purchase-tax-template-t0-1280": {
+  "file": "purchase-tax-template-t0-1280-after5.png",
+  "w": 974,
+  "h": 175,
+  "issues": []
+ },
+ "item-tax-template-1280": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "payment-terms-template-t0-1280": {
+  "file": "payment-terms-template-t0-1280-after5.png",
+  "w": 948,
+  "h": 207,
+  "issues": []
+ },
+ "journal-template-1280": {
+  "file": null,
+  "issues": [
+   "ERROR locator.textContent: Timeout 30000ms exceeded."
+  ]
+ },
+ "asset-category-t0-1280": {
+  "file": "asset-category-t0-1280-after5.png",
+  "w": 974,
+  "h": 175,
+  "issues": []
+ },
+ "dimension-filter-t0-1280": {
+  "file": "dimension-filter-t0-1280-after5.png",
+  "w": 974,
+  "h": 179,
+  "issues": []
+ },
+ "dimension-filter-t1-1280": {
+  "file": "dimension-filter-t1-1280-after5.png",
+  "w": 974,
+  "h": 103,
+  "issues": []
+ },
+ "accounting-period-t0-1280": {
+  "file": "accounting-period-t0-1280-after5.png",
+  "w": 974,
+  "h": 179,
+  "issues": []
+ },
+ "subscription-t0-1280": {
+  "file": "subscription-t0-1280-after5.png",
+  "w": 974,
+  "h": 175,
+  "issues": []
+ },
+ "auto-repeat-t0-1280": {
+  "file": "auto-repeat-t0-1280-after5.png",
+  "w": 974,
+  "h": 175,
+  "issues": []
+ },
+ "maintenance-t0-1280": {
+  "file": "maintenance-t0-1280-after5.png",
+  "w": 974,
+  "h": 447,
+  "issues": []
+ },
+ "maintenance-team-t0-1280": {
+  "file": "maintenance-team-t0-1280-after5.png",
+  "w": 974,
+  "h": 175,
+  "issues": []
+ },
+ "dunning-type-t0-1280": {
+  "file": "dunning-type-t0-1280-after5.png",
+  "w": 974,
+  "h": 175,
+  "issues": []
+ },
+ "sales-invoice-t0-1024": {
+  "file": "sales-invoice-t0-1024-after5.png",
+  "w": 917,
+  "h": 137,
+  "issues": [
+   "text overflows its box: \"E2E 1440 1796182126557\" in Đơn vị tính 1"
+  ]
+ },
+ "sales-invoice-t1-1024": {
+  "file": "sales-invoice-t1-1024-after5.png",
+  "w": 883,
+  "h": 137,
+  "issues": [
+   "text overflows its box: \"Phải thu nội bộ về chi phí đi vay đủ điề\" in Tài khoản 1"
+  ]
+ },
+ "sales-invoice-t2-1024": {
+  "file": "sales-invoice-t2-1024-after5.png",
+  "w": 883,
+  "h": 123,
+  "issues": []
+ },
+ "sales-invoice-panel-1024": {
+  "file": "sales-invoice-panel-1024-after5.png",
+  "w": 384,
+  "h": 900,
+  "issues": []
+ },
+ "purchase-invoice-t0-1024": {
+  "file": "purchase-invoice-t0-1024-after5.png",
+  "w": 917,
+  "h": 137,
+  "issues": [
+   "text overflows its box: \"E2E 1440 1796182126557\" in Đơn vị tính 1"
+  ]
+ },
+ "purchase-invoice-t1-1024": {
+  "file": "purchase-invoice-t1-1024-after5.png",
+  "w": 883,
+  "h": 137,
+  "issues": [
+   "table scrolls sideways (1065>881)",
+   "text cut: \"Phải thu nội bộ về chi phí đi vay đủ điề\" (20>7)",
+   "text overflows its box: \"Phải thu nội bộ về chi phí đi vay đủ điề\" in Tài khoản 1",
+   "add row not the table width"
+  ]
+ },
+ "purchase-invoice-t2-1024": {
+  "file": "purchase-invoice-t2-1024-after5.png",
+  "w": 883,
+  "h": 137,
+  "issues": []
+ },
+ "purchase-invoice-panel-1024": {
+  "file": "purchase-invoice-panel-1024-after5.png",
+  "w": 384,
+  "h": 900,
+  "issues": []
+ },
+ "journal-1024": {
+  "file": null,
+  "issues": [
+   "ERROR page.waitForSelector: Timeout 30000ms exceeded."
+  ]
+ },
+ "payment-t0-1024": {
+  "file": "payment-t0-1024-after5.png",
+  "w": 917,
+  "h": 38,
+  "issues": []
+ },
+ "payment-t1-1024": {
+  "file": "payment-t1-1024-after5.png",
+  "w": 883,
+  "h": 143,
+  "issues": []
+ },
+ "payment-t2-1024": {
+  "file": "payment-t2-1024-after5.png",
+  "w": 883,
+  "h": 123,
+  "issues": [
+   "text cut: \"Trên số tiền chi ra\" (116>102)"
+  ]
+ },
+ "payment-panel-1024": {
+  "file": "payment-panel-1024-after5.png",
+  "w": 384,
+  "h": 900,
+  "issues": []
+ },
+ "opening-t0-1024": {
+  "file": "opening-t0-1024-after5.png",
+  "w": 903,
+  "h": 277,
+  "issues": [
+   "table scrolls sideways (921>901)",
+   "add row not the table width"
+  ]
+ },
+ "opening-panel-1024": {
+  "file": "opening-panel-1024-after5.png",
+  "w": 384,
+  "h": 900,
+  "issues": []
+ },
+ "allocation-t0-1024": {
+  "file": "allocation-t0-1024-after5.png",
+  "w": 718,
+  "h": 175,
+  "issues": []
+ },
+ "capitalization-t0-1024": {
+  "file": "capitalization-t0-1024-after5.png",
+  "w": 718,
+  "h": 114,
+  "issues": []
+ },
+ "capitalization-t1-1024": {
+  "file": "capitalization-t1-1024-after5.png",
+  "w": 718,
+  "h": 249,
+  "issues": []
+ },
+ "movement-t0-1024": {
+  "file": "movement-t0-1024-after5.png",
+  "w": 718,
+  "h": 166,
+  "issues": []
+ },
+ "repair-t0-1024": {
+  "file": "repair-t0-1024-after5.png",
+  "w": 718,
+  "h": 215,
+  "issues": []
+ },
+ "ledger-merge-1024": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "unreconcile-t0-1024": {
+  "file": "unreconcile-t0-1024-after5.png",
+  "w": 766,
+  "h": 34,
+  "issues": []
+ },
+ "item-t0-1024": {
+  "file": "item-t0-1024-after5.png",
+  "w": 883,
+  "h": 134,
+  "issues": []
+ },
+ "price-list-1024": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "sales-tax-template-t0-1024": {
+  "file": "sales-tax-template-t0-1024-after5.png",
+  "w": 917,
+  "h": 175,
+  "issues": []
+ },
+ "purchase-tax-template-t0-1024": {
+  "file": "purchase-tax-template-t0-1024-after5.png",
+  "w": 718,
+  "h": 447,
+  "issues": []
+ },
+ "item-tax-template-1024": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "payment-terms-template-t0-1024": {
+  "file": "payment-terms-template-t0-1024-after5.png",
+  "w": 917,
+  "h": 207,
+  "issues": []
+ },
+ "journal-template-1024": {
+  "file": null,
+  "issues": [
+   "ERROR locator.textContent: Timeout 30000ms exceeded."
+  ]
+ },
+ "asset-category-t0-1024": {
+  "file": "asset-category-t0-1024-after5.png",
+  "w": 718,
+  "h": 307,
+  "issues": []
+ },
+ "dimension-filter-t0-1024": {
+  "file": "dimension-filter-t0-1024-after5.png",
+  "w": 718,
+  "h": 179,
+  "issues": []
+ },
+ "dimension-filter-t1-1024": {
+  "file": "dimension-filter-t1-1024-after5.png",
+  "w": 718,
+  "h": 103,
+  "issues": []
+ },
+ "accounting-period-t0-1024": {
+  "file": "accounting-period-t0-1024-after5.png",
+  "w": 718,
+  "h": 179,
+  "issues": []
+ },
+ "subscription-t0-1024": {
+  "file": "subscription-t0-1024-after5.png",
+  "w": 718,
+  "h": 175,
+  "issues": []
+ },
+ "auto-repeat-t0-1024": {
+  "file": "auto-repeat-t0-1024-after5.png",
+  "w": 718,
+  "h": 175,
+  "issues": []
+ },
+ "maintenance-t0-1024": {
+  "file": "maintenance-t0-1024-after5.png",
+  "w": 718,
+  "h": 447,
+  "issues": []
+ },
+ "maintenance-team-t0-1024": {
+  "file": "maintenance-team-t0-1024-after5.png",
+  "w": 718,
+  "h": 175,
+  "issues": []
+ },
+ "dunning-type-t0-1024": {
+  "file": "dunning-type-t0-1024-after5.png",
+  "w": 718,
+  "h": 331,
+  "issues": []
+ },
+ "sales-invoice-t0-768": {
+  "file": "sales-invoice-t0-768-after5.png",
+  "w": 661,
+  "h": 293,
+  "issues": []
+ },
+ "sales-invoice-t1-768": {
+  "file": "sales-invoice-t1-768-after5.png",
+  "w": 627,
+  "h": 212,
+  "issues": []
+ },
+ "sales-invoice-t2-768": {
+  "file": "sales-invoice-t2-768-after5.png",
+  "w": 627,
+  "h": 170,
+  "issues": [
+   "table scrolls sideways (641>625)",
+   "text cut: \"Cuối tháng sau\" (10>0)",
+   "text overflows its box: \"Cuối tháng sau\" in Điều khoản thanh toán 1",
+   "add row not the table width"
+  ]
+ },
+ "sales-invoice-panel-768": {
+  "file": "sales-invoice-panel-768-after5.png",
+  "w": 384,
+  "h": 900,
+  "issues": []
+ },
+ "purchase-invoice-t0-768": {
+  "file": "purchase-invoice-t0-768-after5.png",
+  "w": 661,
+  "h": 293,
+  "issues": []
+ },
+ "purchase-invoice-t1-768": {
+  "file": "purchase-invoice-t1-768-after5.png",
+  "w": 627,
+  "h": 303,
+  "issues": []
+ },
+ "purchase-invoice-t2-768": {
+  "file": "purchase-invoice-t2-768-after5.png",
+  "w": 627,
+  "h": 170,
+  "issues": [
+   "table scrolls sideways (641>625)",
+   "text cut: \"30 ngày, chiết khấu 2% nếu trả trong 10 \" (14>0)",
+   "text overflows its box: \"30 ngày, chiết khấu 2% nếu trả trong 10 \" in Điều khoản thanh toán 1",
+   "add row not the table width"
+  ]
+ },
+ "purchase-invoice-panel-768": {
+  "file": "purchase-invoice-panel-768-after5.png",
+  "w": 384,
+  "h": 900,
+  "issues": []
+ },
+ "journal-768": {
+  "file": null,
+  "issues": [
+   "ERROR page.waitForSelector: Timeout 30000ms exceeded."
+  ]
+ },
+ "payment-t0-768": {
+  "file": "payment-t0-768-after5.png",
+  "w": 627,
+  "h": 206,
+  "issues": []
+ },
+ "payment-t1-768": {
+  "file": "payment-t1-768-after5.png",
+  "w": 627,
+  "h": 266,
+  "issues": []
+ },
+ "opening-t0-768": {
+  "file": "opening-t0-768-after5.png",
+  "w": 647,
+  "h": 255,
+  "issues": []
+ },
+ "allocation-t0-768": {
+  "file": "allocation-t0-768-after5.png",
+  "w": 718,
+  "h": 215,
+  "issues": []
+ },
+ "capitalization-t0-768": {
+  "file": "capitalization-t0-768-after5.png",
+  "w": 718,
+  "h": 130,
+  "issues": []
+ },
+ "capitalization-t1-768": {
+  "file": "capitalization-t1-768-after5.png",
+  "w": 718,
+  "h": 293,
+  "issues": []
+ },
+ "movement-t0-768": {
+  "file": "movement-t0-768-after5.png",
+  "w": 718,
+  "h": 194,
+  "issues": []
+ },
+ "repair-t0-768": {
+  "file": "repair-t0-768-after5.png",
+  "w": 718,
+  "h": 255,
+  "issues": []
+ },
+ "ledger-merge-768": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "unreconcile-t0-768": {
+  "file": "unreconcile-t0-768-after5.png",
+  "w": 766,
+  "h": 46,
+  "issues": [
+   "table scrolls sideways (776>764)"
+  ]
+ },
+ "item-t0-768": {
+  "file": "item-t0-768-after5.png",
+  "w": 627,
+  "h": 174,
+  "issues": []
+ },
+ "price-list-768": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "sales-tax-template-t0-768": {
+  "file": "sales-tax-template-t0-768-after5.png",
+  "w": 661,
+  "h": 507,
+  "issues": []
+ },
+ "purchase-tax-template-t0-768": {
+  "file": "purchase-tax-template-t0-768-after5.png",
+  "w": 718,
+  "h": 507,
+  "issues": []
+ },
+ "item-tax-template-768": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "payment-terms-template-t0-768": {
+  "file": "payment-terms-template-t0-768-after5.png",
+  "w": 661,
+  "h": 375,
+  "issues": []
+ },
+ "journal-template-768": {
+  "file": null,
+  "issues": [
+   "ERROR locator.textContent: Timeout 30000ms exceeded."
+  ]
+ },
+ "asset-category-t0-768": {
+  "file": "asset-category-t0-768-after5.png",
+  "w": 718,
+  "h": 343,
+  "issues": []
+ },
+ "dimension-filter-t0-768": {
+  "file": "dimension-filter-t0-768-after5.png",
+  "w": 718,
+  "h": 215,
+  "issues": []
+ },
+ "dimension-filter-t1-768": {
+  "file": "dimension-filter-t1-768-after5.png",
+  "w": 718,
+  "h": 115,
+  "issues": []
+ },
+ "accounting-period-t0-768": {
+  "file": "accounting-period-t0-768-after5.png",
+  "w": 718,
+  "h": 215,
+  "issues": []
+ },
+ "subscription-t0-768": {
+  "file": "subscription-t0-768-after5.png",
+  "w": 718,
+  "h": 215,
+  "issues": []
+ },
+ "auto-repeat-t0-768": {
+  "file": "auto-repeat-t0-768-after5.png",
+  "w": 718,
+  "h": 215,
+  "issues": []
+ },
+ "maintenance-t0-768": {
+  "file": "maintenance-t0-768-after5.png",
+  "w": 718,
+  "h": 507,
+  "issues": []
+ },
+ "maintenance-team-t0-768": {
+  "file": "maintenance-team-t0-768-after5.png",
+  "w": 718,
+  "h": 215,
+  "issues": []
+ },
+ "dunning-type-t0-768": {
+  "file": "dunning-type-t0-768-after5.png",
+  "w": 718,
+  "h": 355,
+  "issues": []
+ },
+ "sales-invoice-t0-390": {
+  "file": "sales-invoice-t0-390-after5.png",
+  "w": 364,
+  "h": 363,
+  "issues": [
+   "very tall card 311px"
+  ]
+ },
+ "sales-invoice-t1-390": {
+  "file": "sales-invoice-t1-390-after5.png",
+  "w": 330,
+  "h": 292,
+  "issues": []
+ },
+ "sales-invoice-t2-390": {
+  "file": "sales-invoice-t2-390-after5.png",
+  "w": 330,
+  "h": 284,
+  "issues": []
+ },
+ "purchase-invoice-t0-390": {
+  "file": "purchase-invoice-t0-390-after5.png",
+  "w": 364,
+  "h": 363,
+  "issues": [
+   "very tall card 311px"
+  ]
+ },
+ "purchase-invoice-t1-390": {
+  "file": "purchase-invoice-t1-390-after5.png",
+  "w": 330,
+  "h": 433,
+  "issues": [
+   "very tall card 381px"
+  ]
+ },
+ "purchase-invoice-t2-390": {
+  "file": "purchase-invoice-t2-390-after5.png",
+  "w": 330,
+  "h": 344,
+  "issues": [
+   "very tall card 292px"
+  ]
+ },
+ "journal-t0-390": {
+  "file": "journal-t0-390-after5.png",
+  "w": 364,
+  "h": 252,
+  "issues": []
+ },
+ "payment-t0-390": {
+  "file": "payment-t0-390-after5.png",
+  "w": 330,
+  "h": 368,
+  "issues": [
+   "very tall card 316px"
+  ]
+ },
+ "payment-t1-390": {
+  "file": "payment-t1-390-after5.png",
+  "w": 330,
+  "h": 410,
+  "issues": [
+   "very tall card 358px"
+  ]
+ },
+ "opening-t0-390": {
+  "file": "opening-t0-390-after5.png",
+  "w": 358,
+  "h": 298,
+  "issues": []
+ },
+ "allocation-t0-390": {
+  "file": "allocation-t0-390-after5.png",
+  "w": 364,
+  "h": 343,
+  "issues": []
+ },
+ "capitalization-t0-390": {
+  "file": "capitalization-t0-390-after5.png",
+  "w": 364,
+  "h": 130,
+  "issues": []
+ },
+ "capitalization-t1-390": {
+  "file": "capitalization-t1-390-after5.png",
+  "w": 364,
+  "h": 365,
+  "issues": [
+   "very tall card 313px"
+  ]
+ },
+ "movement-t0-390": {
+  "file": "movement-t0-390-after5.png",
+  "w": 364,
+  "h": 194,
+  "issues": []
+ },
+ "repair-t0-390": {
+  "file": "repair-t0-390-after5.png",
+  "w": 364,
+  "h": 259,
+  "issues": []
+ },
+ "ledger-merge-390": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "unreconcile-390": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "item-t0-390": {
+  "file": "item-t0-390-after5.png",
+  "w": 322,
+  "h": 220,
+  "issues": []
+ },
+ "price-list-t0-390": {
+  "file": "price-list-t0-390-after5.png",
+  "w": 356,
+  "h": 297,
+  "issues": []
+ },
+ "sales-tax-template-t0-390": {
+  "file": "sales-tax-template-t0-390-after5.png",
+  "w": 356,
+  "h": 507,
+  "issues": []
+ },
+ "purchase-tax-template-t0-390": {
+  "file": "purchase-tax-template-t0-390-after5.png",
+  "w": 356,
+  "h": 507,
+  "issues": []
+ },
+ "item-tax-template-t0-390": {
+  "file": "item-tax-template-t0-390-after5.png",
+  "w": 356,
+  "h": 425,
+  "issues": []
+ },
+ "payment-terms-template-t0-390": {
+  "file": "payment-terms-template-t0-390-after5.png",
+  "w": 356,
+  "h": 375,
+  "issues": []
+ },
+ "journal-template-t0-390": {
+  "file": "journal-template-t0-390-after5.png",
+  "w": 356,
+  "h": 261,
+  "issues": []
+ },
+ "asset-category-t0-390": {
+  "file": "asset-category-t0-390-after5.png",
+  "w": 356,
+  "h": 343,
+  "issues": []
+ },
+ "dimension-filter-t0-390": {
+  "file": "dimension-filter-t0-390-after5.png",
+  "w": 356,
+  "h": 343,
+  "issues": []
+ },
+ "dimension-filter-t1-390": {
+  "file": "dimension-filter-t1-390-after5.png",
+  "w": 356,
+  "h": 261,
+  "issues": []
+ },
+ "accounting-period-t0-390": {
+  "file": "accounting-period-t0-390-after5.png",
+  "w": 356,
+  "h": 343,
+  "issues": []
+ },
+ "subscription-t0-390": {
+  "file": "subscription-t0-390-after5.png",
+  "w": 356,
+  "h": 343,
+  "issues": []
+ },
+ "auto-repeat-t0-390": {
+  "file": "auto-repeat-t0-390-after5.png",
+  "w": 356,
+  "h": 215,
+  "issues": []
+ },
+ "maintenance-t0-390": {
+  "file": "maintenance-t0-390-after5.png",
+  "w": 356,
+  "h": 507,
+  "issues": []
+ },
+ "maintenance-team-t0-390": {
+  "file": "maintenance-team-t0-390-after5.png",
+  "w": 356,
+  "h": 343,
+  "issues": []
+ },
+ "dunning-type-t0-390": {
+  "file": "dunning-type-t0-390-after5.png",
+  "w": 356,
+  "h": 355,
+  "issues": []
+ },
+ "sales-invoice-t0-390-dark": {
+  "file": "sales-invoice-t0-390-dark-after5.png",
+  "w": 364,
+  "h": 363,
+  "issues": [
+   "very tall card 311px"
+  ]
+ },
+ "sales-invoice-t1-390-dark": {
+  "file": "sales-invoice-t1-390-dark-after5.png",
+  "w": 330,
+  "h": 292,
+  "issues": []
+ },
+ "sales-invoice-t2-390-dark": {
+  "file": "sales-invoice-t2-390-dark-after5.png",
+  "w": 330,
+  "h": 284,
+  "issues": []
+ },
+ "purchase-invoice-t0-390-dark": {
+  "file": "purchase-invoice-t0-390-dark-after5.png",
+  "w": 364,
+  "h": 363,
+  "issues": [
+   "very tall card 311px"
+  ]
+ },
+ "purchase-invoice-t1-390-dark": {
+  "file": "purchase-invoice-t1-390-dark-after5.png",
+  "w": 330,
+  "h": 433,
+  "issues": [
+   "very tall card 381px"
+  ]
+ },
+ "purchase-invoice-t2-390-dark": {
+  "file": "purchase-invoice-t2-390-dark-after5.png",
+  "w": 330,
+  "h": 344,
+  "issues": [
+   "very tall card 292px"
+  ]
+ },
+ "journal-t0-390-dark": {
+  "file": "journal-t0-390-dark-after5.png",
+  "w": 364,
+  "h": 252,
+  "issues": []
+ },
+ "payment-t0-390-dark": {
+  "file": "payment-t0-390-dark-after5.png",
+  "w": 330,
+  "h": 368,
+  "issues": [
+   "very tall card 316px"
+  ]
+ },
+ "payment-t1-390-dark": {
+  "file": "payment-t1-390-dark-after5.png",
+  "w": 330,
+  "h": 410,
+  "issues": [
+   "very tall card 358px"
+  ]
+ },
+ "opening-t0-390-dark": {
+  "file": "opening-t0-390-dark-after5.png",
+  "w": 358,
+  "h": 298,
+  "issues": []
+ },
+ "allocation-t0-390-dark": {
+  "file": "allocation-t0-390-dark-after5.png",
+  "w": 364,
+  "h": 343,
+  "issues": []
+ },
+ "capitalization-t0-390-dark": {
+  "file": "capitalization-t0-390-dark-after5.png",
+  "w": 364,
+  "h": 130,
+  "issues": []
+ },
+ "capitalization-t1-390-dark": {
+  "file": "capitalization-t1-390-dark-after5.png",
+  "w": 364,
+  "h": 365,
+  "issues": [
+   "very tall card 313px"
+  ]
+ },
+ "movement-t0-390-dark": {
+  "file": "movement-t0-390-dark-after5.png",
+  "w": 364,
+  "h": 194,
+  "issues": []
+ },
+ "repair-t0-390-dark": {
+  "file": "repair-t0-390-dark-after5.png",
+  "w": 364,
+  "h": 259,
+  "issues": []
+ },
+ "ledger-merge-390-dark": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "unreconcile-390-dark": {
+  "file": null,
+  "issues": [
+   "no table found"
+  ]
+ },
+ "item-t0-390-dark": {
+  "file": "item-t0-390-dark-after5.png",
+  "w": 322,
+  "h": 220,
+  "issues": []
+ },
+ "price-list-t0-390-dark": {
+  "file": "price-list-t0-390-dark-after5.png",
+  "w": 356,
+  "h": 297,
+  "issues": []
+ },
+ "sales-tax-template-t0-390-dark": {
+  "file": "sales-tax-template-t0-390-dark-after5.png",
+  "w": 356,
+  "h": 507,
+  "issues": []
+ },
+ "purchase-tax-template-t0-390-dark": {
+  "file": "purchase-tax-template-t0-390-dark-after5.png",
+  "w": 356,
+  "h": 507,
+  "issues": []
+ },
+ "item-tax-template-t0-390-dark": {
+  "file": "item-tax-template-t0-390-dark-after5.png",
+  "w": 356,
+  "h": 425,
+  "issues": []
+ },
+ "payment-terms-template-t0-390-dark": {
+  "file": "payment-terms-template-t0-390-dark-after5.png",
+  "w": 356,
+  "h": 375,
+  "issues": []
+ },
+ "journal-template-t0-390-dark": {
+  "file": "journal-template-t0-390-dark-after5.png",
+  "w": 356,
+  "h": 261,
+  "issues": []
+ },
+ "asset-category-t0-390-dark": {
+  "file": "asset-category-t0-390-dark-after5.png",
+  "w": 356,
+  "h": 343,
+  "issues": []
+ },
+ "dimension-filter-t0-390-dark": {
+  "file": "dimension-filter-t0-390-dark-after5.png",
+  "w": 356,
+  "h": 343,
+  "issues": []
+ },
+ "dimension-filter-t1-390-dark": {
+  "file": "dimension-filter-t1-390-dark-after5.png",
+  "w": 356,
+  "h": 261,
+  "issues": []
+ },
+ "accounting-period-t0-390-dark": {
+  "file": "accounting-period-t0-390-dark-after5.png",
+  "w": 356,
+  "h": 343,
+  "issues": []
+ },
+ "subscription-t0-390-dark": {
+  "file": "subscription-t0-390-dark-after5.png",
+  "w": 356,
+  "h": 343,
+  "issues": []
+ },
+ "auto-repeat-t0-390-dark": {
+  "file": "auto-repeat-t0-390-dark-after5.png",
+  "w": 356,
+  "h": 215,
+  "issues": []
+ },
+ "maintenance-t0-390-dark": {
+  "file": "maintenance-t0-390-dark-after5.png",
+  "w": 356,
+  "h": 507,
+  "issues": []
+ },
+ "maintenance-team-t0-390-dark": {
+  "file": "maintenance-team-t0-390-dark-after5.png",
+  "w": 356,
+  "h": 343,
+  "issues": []
+ },
+ "dunning-type-t0-390-dark": {
+  "file": "dunning-type-t0-390-dark-after5.png",
+  "w": 356,
+  "h": 355,
+  "issues": []
+ }
+}
