@@ -60,10 +60,16 @@ export function createApi(base = DEFAULT_BASE) {
         throw new Error(
           'Đặt E2E_EMAIL và E2E_PASSWORD (từ /root/.config/erp2-e2e.env).',
         );
-      const reply = await json('/auth/sign-in/username', {
-        method: 'POST',
-        body: { username, password },
-      });
+      // Staging answers 502/503 while it restarts: wait and try again (up to 3 minutes) before giving up.
+      let reply;
+      for (let attempt = 0; attempt < 12; attempt += 1) {
+        reply = await json('/auth/sign-in/username', {
+          method: 'POST',
+          body: { username, password },
+        }).catch(() => ({ status: 0 }));
+        if (![0, 502, 503].includes(reply.status)) break;
+        await new Promise((r) => setTimeout(r, 15_000));
+      }
       if (reply.status !== 200)
         throw new Error(`Đăng nhập lỗi: HTTP ${reply.status}`);
       return cookie;

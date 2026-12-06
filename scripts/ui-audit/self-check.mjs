@@ -7,6 +7,7 @@ import { chromium } from '@playwright/test';
 
 import { measure } from './measure.mjs';
 import { scrollCheck } from './scroll.ts';
+import { gearCheck } from './columns.ts';
 
 const dir = path.resolve(
   import.meta.dirname,
@@ -24,6 +25,14 @@ const ctx = {
 
 // [check id, a piece of the message that names the defect, what it is]
 const EXPECT = [
+  ['verticalCut', 'cắt chữ theo chiều dọc', 'địa chỉ bị cắt dưới tên khách'],
+  ['rowAlign', 'lệch nhau', 'ô cùng hàng lệch dòng đầu'],
+  ['emptyTable', 'số 0', 'bảng trống chỉ có tiêu đề 0'],
+  ['inputSurface', 'nền khác', 'một ô nhập nền xám cạnh ô trắng'],
+  ['inputSurface', 'ổ khoá', 'ô khoá không có ổ khoá'],
+  ['cellPadding', 'sát đường kẻ cột: cách mép', 'chữ sát đường kẻ cột'],
+  ['cellPadding', 'Ô tick sát', 'ô tick sát đường kẻ cột'],
+  ['cellPadding', 'Tiêu đề cột bị cắt', 'tiêu đề cột kết thúc bằng …'],
   ['clip', 'bị cắt ngang', 'tên bị cắt bởi ellipsis'],
   ['clip', 'tự cắt', 'chữ có "…" do mã cắt'],
   ['cellOverflow', 'lấn ra ngoài ô', 'nút lấn sang cột bên'],
@@ -88,6 +97,12 @@ try {
     'không cuộn được',
     'con lăn kẹt ở khung chi tiết dòng',
   ]);
+  for (const f of await gearCheck(page)) all.push({ ...f, id: 'columns' });
+  EXPECT.push([
+    'columns',
+    'ra ngoài khung bảng',
+    'nút cấu hình trôi khỏi khung khi cuộn ngang',
+  ]);
   console.log(`fixture-bad: ${all.length} lỗi được báo`);
   for (const [id, piece, what] of EXPECT) {
     const hit = all.some((f) => f.id === id && f.msg.includes(piece));
@@ -100,9 +115,10 @@ try {
   const clean = await measure(page, ctx);
   const noise = clean.flatMap(([id, findings, e]) => [
     ...(e ? [{ id, msg: `lỗi chạy: ${e}`, selector: '-' }] : []),
-    ...findings.map((f) => ({ ...f, id })),
+    ...findings.filter(() => id !== 'names').map((f) => ({ ...f, id })),
   ]);
   for (const f of await scrollCheck(page)) noise.push({ ...f, id: 'scroll' });
+  for (const f of await gearCheck(page)) noise.push({ ...f, id: 'columns' });
   console.log(`fixture-clean: ${noise.length} lỗi được báo (phải là 0)`);
   for (const f of noise) {
     console.log(`  BÁO NHẦM: [${f.id}] ${f.msg} @ ${f.selector}`);

@@ -62,32 +62,32 @@ export function clip(h: H, _ctx: CheckContext): Finding[] {
 /** Rule 20: computed font size outside the scale 12, 13, 14, 15, 16, 20 (11 allowed for the small labels that have their own rule). */
 export function fontSizes(h: H, _ctx: CheckContext): Finding[] {
   const scale = new Set([11, 12, 13, 14, 15, 16, 20]);
-  const out: Finding[] = [];
+  const grouped = new Map<string, Finding>();
   for (const el of h.all2('*')) {
     if (!h.inPage(el) || el instanceof SVGElement) continue;
     if (!h.ownText(el)) continue;
     if (el.closest('input, textarea, [data-slot=chart], .react-flow')) continue;
     const size = parseFloat(h.style(el).fontSize);
     if (scale.has(Math.round(size * 10) / 10)) continue;
-    out.push(
-      h.make(
+    // The kind of element: the nearest component (its data-slot) and the tag, so "24px, record-header/h1" and "24px, doc-totals-head/span" differ.
+    const slot = el.closest('[data-slot]')?.getAttribute('data-slot') ?? 'none';
+    const group = `${size}px | ${slot}/${el.tagName.toLowerCase()}`;
+    const found = grouped.get(group);
+    if (found) {
+      found.count = (found.count ?? 1) + 1;
+      continue;
+    }
+    grouped.set(group, {
+      ...h.make(
         '20',
         'font',
-        `Cỡ chữ ${size}px nằm ngoài thang 12/13/14/15/16/20`,
+        `Cỡ chữ ${size}px nằm ngoài thang 12/13/14/15/16/20 (${slot}/${el.tagName.toLowerCase()})`,
         el,
-        {
-          suspect: false,
-        },
       ),
-    );
-  }
-  // Group by size so the report says "17px, 38 elements" once.
-  const grouped = new Map<string, Finding>();
-  for (const f of out) {
-    const key = `${f.msg}|${f.selector}`;
-    const g = grouped.get(key);
-    if (g) g.count = (g.count ?? 1) + 1;
-    else grouped.set(key, { ...f, count: 1 });
+      count: 1,
+      group,
+      sample: h.ownText(el).slice(0, 40),
+    });
   }
   return Array.from(grouped.values());
 }

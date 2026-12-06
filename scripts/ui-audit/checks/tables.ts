@@ -10,6 +10,14 @@ export function keepList(h: H, ctx: CheckContext): Finding[] {
   ].filter((t) => h.inPage(t) && !h.inNestedDialog(t));
   for (const table of tables) {
     const isDoc = table.getAttribute('data-slot') === 'doc-lines';
+    // A table that is only its empty state ("Chưa có bộ lọc chiều") has no head row, no columns to set and none to drag: nothing to keep.
+    const headRow = table.querySelector(
+      'thead th, [role=columnheader], [data-doc-col]',
+    );
+    const dataRows = table.querySelectorAll(
+      'tbody tr, [role=row][data-doc-row], [data-doc-row]',
+    );
+    if (!headRow || (!isDoc && dataRows.length === 0)) continue;
     // A table drawn as cards (a narrow pane) has its settings elsewhere; the rule is for the table layout.
     const settings = table.querySelector(
       '[data-slot=data-table-settings], svg.lucide-settings-2, svg.lucide-settings2, svg[class*="settings-2"]',

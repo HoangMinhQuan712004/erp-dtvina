@@ -222,3 +222,99 @@ export function touchTargets(h: H, ctx: CheckContext): Finding[] {
   }
   return h.collapse(out);
 }
+
+/**
+ * Owner 2026-12-06 (the voucher list: the column rule ran through the "P" of "PKT-…" and over the select tick):
+ * the real text box of a cell (Range, not the cell's box) stays at least 4px from the column lines, a checkbox at least 8px and entirely
+ * inside its cell; a column head never ends in "…" (rule 22).
+ */
+export function cellPadding(h: H, _ctx: CheckContext): Finding[] {
+  const out: Finding[] = [];
+  const CELL =
+    'td, th, [role=gridcell], [role=cell], [role=columnheader], [data-doc-col]';
+  const kindOf = (el: Element) =>
+    el.closest('[data-slot=doc-lines]')
+      ? 'dòng chứng từ'
+      : el.closest('[data-slot=data-table]')
+        ? 'danh sách'
+        : 'bảng khác';
+  for (const cell of h.all2(CELL)) {
+    if (!h.inPage(cell) || !h.visible(cell)) continue;
+    const box = cell.getBoundingClientRect();
+    if (box.width < 12) continue;
+    // The text: every visible text node of the cell, outside nested cells and descendants that scroll or clip on purpose.
+    const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+    let left = Infinity;
+    let right = -Infinity;
+    let sample: Element | null = null;
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (!n.textContent || !n.textContent.trim()) continue;
+      const parent = n.parentElement;
+      if (!parent || !h.visible(parent)) continue;
+      if (parent.closest(CELL) !== cell) continue;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      const r = range.getBoundingClientRect();
+      if (r.width < 1) continue;
+      left = Math.min(left, r.left);
+      right = Math.max(right, r.right);
+      sample = sample ?? parent;
+    }
+    if (sample && left !== Infinity) {
+      const lo = left - box.left;
+      const hi = box.right - right;
+      if (lo < 4 || hi < 4)
+        out.push(
+          h.make(
+            'table',
+            'cellPadding',
+            `Chữ trong ô sát đường kẻ cột: cách mép ${lo < 4 ? 'trái' : 'phải'} ${Math.round(Math.min(lo, hi))}px, cần ít nhất 4px (bảng ${kindOf(cell)})`,
+            sample,
+          ),
+        );
+    }
+    for (const box2 of Array.from(
+      cell.querySelectorAll<HTMLElement>(
+        'input[type=checkbox], [role=checkbox]',
+      ),
+    )) {
+      if (!h.visible(box2) || box2.closest(CELL) !== cell) continue;
+      const r = box2.getBoundingClientRect();
+      const lo = r.left - box.left;
+      const hi = box.right - r.right;
+      if (lo < 8 || hi < 8)
+        out.push(
+          h.make(
+            'table',
+            'cellPadding',
+            `Ô tick sát hoặc đè đường kẻ cột: cách mép ${lo < hi ? 'trái' : 'phải'} ${Math.round(Math.min(lo, hi))}px, cần ít nhất 8px trong ô (bảng ${kindOf(cell)})`,
+            box2,
+          ),
+        );
+    }
+    if (cell.matches('th, [role=columnheader], [data-doc-col]')) {
+      for (const el of [
+        cell,
+        ...Array.from(cell.querySelectorAll<HTMLElement>('*')),
+      ]) {
+        if (!h.visible(el) || !h.ownText(el)) continue;
+        const s = h.style(el);
+        if (
+          s.textOverflow === 'ellipsis' &&
+          el.scrollWidth > el.clientWidth + 1
+        ) {
+          out.push(
+            h.make(
+              '22',
+              'cellPadding',
+              `Tiêu đề cột bị cắt bằng "…" (${h.text(el).slice(0, 24)}) (bảng ${kindOf(cell)})`,
+              el,
+            ),
+          );
+          break;
+        }
+      }
+    }
+  }
+  return h.collapse(out);
+}

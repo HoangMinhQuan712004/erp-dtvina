@@ -188,6 +188,91 @@
               </div>
             </div>
 
+            <div data-slot="data-table" style="margin-top: 12px; width: 400px">
+              <div style="overflow-x: auto; width: 400px">
+                <div style="width: 1000px; white-space: nowrap">
+                  Bảng rộng cuộn ngang
+                  <button data-slot="data-table-settings" aria-label="Cột">
+                    <svg
+                      class="lucide lucide-settings-2"
+                      width="16"
+                      height="16"
+                      viewBox="0 0 16 16"
+                    >
+                      <circle cx="8" cy="8" r="6" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div id="vcut" style="width: 220px; height: 20px; overflow: hidden">
+              Công ty TNHH Khách hàng<br />MST 0123456789<br />Địa chỉ: 12 Phố
+              Huế, Hà Nội
+            </div>
+            <table id="misrow" style="width: 400px">
+              <tr>
+                <td style="height: 60px; vertical-align: middle">Tên</td>
+                <td style="vertical-align: top">Số</td>
+              </tr>
+            </table>
+            <div id="emptyt">
+              <h3 style="font-size: 14px; margin: 8px 0">Mục thanh toán 0</h3>
+              <div
+                data-slot="doc-lines"
+                data-layout="table"
+                style="width: 400px"
+              >
+                <table style="width: 400px">
+                  <thead>
+                    <tr>
+                      <th>Cột</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+            <section>
+              <input style="background: #ffffff; height: 44px" value="a" />
+              <input style="background: #ffffff; height: 44px" value="b" />
+              <input style="background: #c8ccd2; height: 44px" value="c" />
+              <input
+                disabled
+                style="border: 1px solid #999; height: 44px"
+                value="khoá"
+              />
+            </section>
+
+            <div data-slot="data-table" style="width: 500px; margin-top: 12px">
+              <table id="flush" style="width: 400px">
+                <thead>
+                  <tr>
+                    <th style="padding: 0; width: 30px">
+                      <input type="checkbox" style="margin: 0 2px" />
+                    </th>
+                    <th
+                      style="
+                        padding: 0 10px;
+                        width: 80px;
+                        overflow: hidden;
+                        text-overflow: ellipsis;
+                        white-space: nowrap;
+                      "
+                    ><span style="display:block;width:60px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Ngày hạch toán rất dài</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td style="padding: 0">
+                      <input type="checkbox" style="margin: 0 2px" />
+                    </td>
+                    <td style="padding: 0">PKT-2026-0001</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
             <div data-slot="record-attachments">
               <h3 style="font-size: 14px; margin: 8px 0">Tệp đính kèm</h3>
             </div>

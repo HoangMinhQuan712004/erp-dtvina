@@ -15,8 +15,9 @@ import { chromium } from '@playwright/test';
 
 import { createApi, DEFAULT_BASE } from './api.mjs';
 import { measure } from './measure.mjs';
-import { renderReport } from './report.ts';
+import { committedImages, renderReport } from './report.ts';
 import { scrollCheck, scrollStats } from './scroll.ts';
+import { columnStats, dialogCheck, gearCheck } from './columns.ts';
 import { buildScreens, NOT_MEASURED } from './screens.ts';
 
 const argv = process.argv.slice(2);
@@ -43,7 +44,13 @@ const onlyThemes = list(opt('themes'));
 // `--drawer-width 480`: before measuring a record opened in a drawer, drag the drawer's left edge to this width in px
 // (the drawer shrinks to 30rem at least; drawer.md "Co giãn" 3). Nothing else about the measures changes. A drawer at
 // full size (1780) has no edge and is left alone.
-const drawerWidth = opt('drawer-width') ? Number(opt('drawer-width')) : undefined;
+const drawerWidth = opt('drawer-width')
+  ? Number(opt('drawer-width'))
+  : undefined;
+// `--checks fontSizes,keepList`: measure only these checks and merge the result into the saved units (a re-run of one measure).
+const onlyChecks = list(opt('checks'));
+// The `check` names the findings of a check carry, where they differ from its id.
+const FINDING_CHECKS = { fontSizes: ['font'], columns: ['columns'] };
 const outDir = path.resolve(
   import.meta.dirname,
   `../../storage/ui-workflow/ui-audit/${date}`,
@@ -53,6 +60,11 @@ const shotDir = path.join(outDir, 'shots');
 fs.mkdirSync(unitDir, { recursive: true });
 fs.mkdirSync(shotDir, { recursive: true });
 const startedAt = Date.now();
+// Where the image of each font-size group is kept, across screens and chunks.
+const fontGroupFile = path.join(outDir, 'font-groups.json');
+const fontGroups = fs.existsSync(fontGroupFile)
+  ? JSON.parse(fs.readFileSync(fontGroupFile, 'utf8'))
+  : {};
 
 // ---------------------------------------------------------------------------------------------------------------------------
 /** Drags the open drawer's left edge until the drawer is `target` px wide (kept in its limits by the drawer itself). */
@@ -198,6 +210,24 @@ const slug = (s) =>
     .slice(0, 60);
 
 // ---------------------------------------------------------------------------------------------------------------------------
+/** The application answers on its front page (staging restarts while an image is deployed, and a full disk makes it 502). */
+async function healthy() {
+  try {
+    const response = await fetch(`${base}/`, { redirect: 'follow' });
+    return response.status === 200;
+  } catch {
+    return false;
+  }
+}
+/** Waits up to about two minutes for `/main/` to return 200 before a screen is opened. */
+async function waitHealthy() {
+  for (let i = 0; i < 12; i += 1) {
+    if (await healthy()) return true;
+    await new Promise((r) => setTimeout(r, 10_000));
+  }
+  return false;
+}
+
 async function main() {
   const api = createApi(base);
   await api.signIn();
@@ -303,234 +333,373 @@ async function main() {
               unitDir,
               `${pass.id}__${screen.id}__${mode}.json`,
             );
-            if (fs.existsSync(unitFile) && !flag('fresh')) continue;
-            const t0 = Date.now();
-            const page = await context.newPage();
-            page.on('dialog', (d) => d.accept().catch(() => undefined));
-            const consoleErrors = [];
-            const badResponses = [];
-            page.on(
-              'console',
-              (m) =>
-                m.type() === 'error' &&
-                consoleErrors.push(m.text().slice(0, 200)),
-            );
-            page.on('pageerror', (e) =>
-              consoleErrors.push(
-                `pageerror: ${String(e.message).slice(0, 200)}`,
-              ),
-            );
-            page.on(
-              'response',
-              (r) =>
-                r.status() >= 500 &&
-                badResponses.push(
-                  `${r.status()} ${r.url().replace(base, '').slice(0, 120)}`,
+            const saved = fs.existsSync(unitFile)
+              ? JSON.parse(fs.readFileSync(unitFile, 'utf8'))
+              : null;
+            // A unit that stopped because staging was down is measured again; a partial re-run only touches units that were measured.
+            if (saved && !flag('fresh') && !saved.log.staging && !onlyChecks)
+              continue;
+            if (onlyChecks && !flag('fresh') && (!saved || !saved.log.ok))
+              continue;
+            // A unit the re-run of these checks already went through is not measured twice (a resumed chunk).
+            if (
+              onlyChecks &&
+              !flag('fresh') &&
+              onlyChecks.every((id) => (saved.log.rerun ?? []).includes(id))
+            )
+              continue;
+            let attemptNo = 0;
+            for (;;) {
+              attemptNo += 1;
+              await waitHealthy();
+              const t0 = Date.now();
+              const page = await context.newPage();
+              page.on('dialog', (d) => d.accept().catch(() => undefined));
+              const consoleErrors = [];
+              const badResponses = [];
+              page.on(
+                'console',
+                (m) =>
+                  m.type() === 'error' &&
+                  consoleErrors.push(m.text().slice(0, 200)),
+              );
+              page.on('pageerror', (e) =>
+                consoleErrors.push(
+                  `pageerror: ${String(e.message).slice(0, 200)}`,
                 ),
-            );
-            const rows = [];
-            const log = {
-              screen: screen.id,
-              pass: pass.id,
-              mode,
-              ok: true,
-              tabs: [],
-              measured: 0,
-              ms: 0,
-            };
-            const shotDone = new Set();
-            try {
-              await page.setViewportSize({
-                width: widths[0],
-                height: heightOf(widths[0]),
-              });
-              await page.goto(`${base}${screen.path}`, {
-                waitUntil: 'domcontentloaded',
-                timeout: 45_000,
-              });
-              await page
-                .waitForLoadState('networkidle', { timeout: 9000 })
-                .catch(() => undefined);
-              await settle(page);
-              if (/\/login/.test(page.url()))
-                throw new Error('bị đưa về trang đăng nhập');
-              const opened = await openScreen(page, screen, mode);
-              if (!opened.ok) {
-                log.ok = false;
-                log.note = opened.note;
-              } else {
-                const tabs = pass.mainTabOnly
-                  ? opened.tabs.slice(0, 1)
-                  : opened.tabs;
-                log.tabs = tabs.map((t) => t.name);
-                for (let ti = 0; ti < tabs.length; ti += 1) {
-                  const tab = tabs[ti];
-                  for (const width of widths) {
-                    // Other tabs only at the two widths that matter (1440 and 390); the main tab at every width.
-                    if (ti > 0 && !pass.wide.includes(width)) continue;
-                    await page.setViewportSize({
-                      width,
-                      height: heightOf(width),
-                    });
-                    if (drawerWidth) await dragDrawerTo(page, drawerWidth);
-                    if (tab.index >= 0) await selectTab(page, tab);
-                    await settle(page);
-                    const ctx = {
-                      kind:
-                        screen.kind === 'record'
-                          ? 'record'
-                          : screen.kind === 'list'
-                            ? 'list'
-                            : 'other',
-                      mode,
-                      tab: tab.name,
-                      width,
-                      touch: pass.touch,
-                      theme: pass.theme,
-                      paneRem: 0,
-                    };
-                    const results = await measure(page, ctx);
-                    // The drawer remembers a dragged width per person: put the default back, so a run never leaves
-                    // the test account's drawers narrow for the next run or another session.
-                    if (drawerWidth) await resetDrawer(page);
-                    log.measured += 1;
-                    const found = [];
-                    for (const [id, findings, error] of results) {
-                      if (error) {
+              );
+              page.on(
+                'response',
+                (r) =>
+                  r.status() >= 500 &&
+                  badResponses.push(
+                    `${r.status()} ${r.url().replace(base, '').slice(0, 120)}`,
+                  ),
+              );
+              const rows = [];
+              const log = {
+                screen: screen.id,
+                pass: pass.id,
+                mode,
+                ok: true,
+                tabs: [],
+                measured: 0,
+                ms: 0,
+              };
+              const shotDone = new Set();
+              try {
+                await page.setViewportSize({
+                  width: widths[0],
+                  height: heightOf(widths[0]),
+                });
+                await page.goto(`${base}${screen.path}`, {
+                  waitUntil: 'domcontentloaded',
+                  timeout: 45_000,
+                });
+                await page
+                  .waitForLoadState('networkidle', { timeout: 9000 })
+                  .catch(() => undefined);
+                await settle(page);
+                if (/\/login/.test(page.url()))
+                  throw new Error('bị đưa về trang đăng nhập');
+                const opened = await openScreen(page, screen, mode);
+                if (!opened.ok) {
+                  log.ok = false;
+                  log.note = opened.note;
+                } else {
+                  const tabs = pass.mainTabOnly
+                    ? opened.tabs.slice(0, 1)
+                    : opened.tabs;
+                  log.tabs = tabs.map((t) => t.name);
+                  for (let ti = 0; ti < tabs.length; ti += 1) {
+                    const tab = tabs[ti];
+                    for (const width of widths) {
+                      // Other tabs only at the two widths that matter (1440 and 390); the main tab at every width.
+                      if (ti > 0 && !pass.wide.includes(width)) continue;
+                      await page.setViewportSize({
+                        width,
+                        height: heightOf(width),
+                      });
+                      if (drawerWidth) await dragDrawerTo(page, drawerWidth);
+                      if (tab.index >= 0) await selectTab(page, tab);
+                      await settle(page);
+                      const ctx = {
+                        kind:
+                          screen.kind === 'record'
+                            ? 'record'
+                            : screen.kind === 'list'
+                              ? 'list'
+                              : 'other',
+                        mode,
+                        tab: tab.name,
+                        width,
+                        touch: pass.touch,
+                        theme: pass.theme,
+                        paneRem: 0,
+                      };
+                      const results = await measure(page, ctx, onlyChecks);
+                      // The drawer remembers a dragged width per person: put the default back, so a run never leaves
+                      // the test account's drawers narrow for the next run or another session.
+                      if (drawerWidth) await resetDrawer(page);
+                      log.measured += 1;
+                      const found = [];
+                      for (const [id, findings, error] of results) {
+                        if (error) {
+                          rows.push(
+                            makeRow(screen, ctx, {
+                              rule: 'page',
+                              check: id,
+                              msg: `Phép đo ${id} lỗi: ${error}`,
+                              selector: '-',
+                              path: '-',
+                              rect: { x: 0, y: 0, w: 0, h: 0 },
+                              suspect: true,
+                            }),
+                          );
+                        }
+                        for (const f of findings) found.push(f);
+                      }
+                      // One annotated image per kind of defect per screen: the first place it shows.
+                      const byCheck = new Map();
+                      for (const f of found) {
+                        const l = byCheck.get(f.check) ?? [];
+                        l.push(f);
+                        byCheck.set(f.check, l);
+                      }
+                      const images = new Map();
+                      for (const [check, fs2] of byCheck) {
+                        if (check === 'font') {
+                          // One image per (size × kind of element) for the whole audit, so the table of groups can be decided from them.
+                          for (const f of fs2) {
+                            if (fontGroups[f.group]) continue;
+                            const rel = `shots/_font/${slug(f.group)}.png`;
+                            fs.mkdirSync(path.dirname(path.join(outDir, rel)), {
+                              recursive: true,
+                            });
+                            try {
+                              await annotate(page, [f], path.join(outDir, rel));
+                              fontGroups[f.group] = {
+                                image: rel,
+                                screen: screen.id,
+                                tab: tab.name,
+                                width,
+                              };
+                              fs.writeFileSync(
+                                fontGroupFile,
+                                JSON.stringify(fontGroups, null, 1),
+                              );
+                            } catch (e) {
+                              console.warn(`ảnh lỗi ${rel}: ${e.message}`);
+                            }
+                          }
+                          for (const f of fs2)
+                            images.set(
+                              `font|${f.group}`,
+                              fontGroups[f.group]?.image,
+                            );
+                          continue;
+                        }
+                        if (check === 'names') continue;
+                        if (shotDone.has(check)) continue;
+                        shotDone.add(check);
+                        const rel = `shots/${slug(screen.id)}/${slug(`${mode}-${tab.name}-${width}-${pass.theme}-${check}`)}.png`;
+                        fs.mkdirSync(path.dirname(path.join(outDir, rel)), {
+                          recursive: true,
+                        });
+                        try {
+                          await annotate(page, fs2, path.join(outDir, rel));
+                          images.set(check, rel);
+                        } catch (e) {
+                          console.warn(`ảnh lỗi ${rel}: ${e.message}`);
+                        }
+                      }
+                      for (const f of found)
                         rows.push(
                           makeRow(screen, ctx, {
-                            rule: 'page',
-                            check: id,
-                            msg: `Phép đo ${id} lỗi: ${error}`,
-                            selector: '-',
-                            path: '-',
-                            rect: { x: 0, y: 0, w: 0, h: 0 },
-                            suspect: true,
+                            ...f,
+                            image:
+                              f.check === 'font'
+                                ? images.get(`font|${f.group}`)
+                                : images.get(f.check),
                           }),
                         );
-                      }
-                      for (const f of findings) found.push(f);
                     }
-                    // One annotated image per kind of defect per screen: the first place it shows.
-                    const byCheck = new Map();
-                    for (const f of found) {
-                      const l = byCheck.get(f.check) ?? [];
-                      l.push(f);
-                      byCheck.set(f.check, l);
+                  }
+                  // The two columns' wheel check, once per record on a desktop pass: at 1440 on the main tab, with the first line's panel open
+                  // (a toggle of the view; nothing is typed). A narrower pane has one scroll, which is right.
+                  if (
+                    !onlyChecks &&
+                    screen.kind === 'record' &&
+                    !pass.touch &&
+                    widths.includes(1440)
+                  ) {
+                    await page.setViewportSize({
+                      width: 1440,
+                      height: heightOf(1440),
+                    });
+                    if (tabs[0] && tabs[0].index >= 0)
+                      await selectTab(page, tabs[0]);
+                    await settle(page);
+                    const expander = page
+                      .locator('[role=dialog] [data-doc-expander]')
+                      .first();
+                    if (await expander.count()) {
+                      await expander
+                        .click({ timeout: 2000 })
+                        .catch(() => undefined);
+                      await page.waitForTimeout(300);
                     }
-                    const images = new Map();
-                    for (const [check, fs2] of byCheck) {
-                      if (shotDone.has(check)) continue;
-                      shotDone.add(check);
-                      const rel = `shots/${slug(screen.id)}/${slug(`${mode}-${tab.name}-${width}-${pass.theme}-${check}`)}.png`;
-                      fs.mkdirSync(path.dirname(path.join(outDir, rel)), {
-                        recursive: true,
-                      });
-                      try {
-                        await annotate(page, fs2, path.join(outDir, rel));
-                        images.set(check, rel);
-                      } catch (e) {
-                        console.warn(`ảnh lỗi ${rel}: ${e.message}`);
-                      }
-                    }
-                    for (const f of found)
+                    for (const f of await scrollCheck(page))
                       rows.push(
-                        makeRow(screen, ctx, {
-                          ...f,
-                          image: images.get(f.check),
-                        }),
+                        makeRow(
+                          screen,
+                          {
+                            tab: log.tabs[0] ?? 'chính',
+                            width: 1440,
+                            theme: pass.theme,
+                            mode,
+                          },
+                          f,
+                        ),
                       );
                   }
-                }
-                // The two columns' wheel check, once per record on a desktop pass: at 1440 on the main tab, with the first line's panel open
-                // (a toggle of the view; nothing is typed). A narrower pane has one scroll, which is right.
-                if (
-                  screen.kind === 'record' &&
-                  !pass.touch &&
-                  widths.includes(1440)
-                ) {
-                  await page.setViewportSize({
-                    width: 1440,
-                    height: heightOf(1440),
-                  });
-                  if (tabs[0] && tabs[0].index >= 0)
-                    await selectTab(page, tabs[0]);
-                  await settle(page);
-                  const expander = page
-                    .locator('[role=dialog] [data-doc-expander]')
-                    .first();
-                  if (await expander.count()) {
-                    await expander
-                      .click({ timeout: 2000 })
-                      .catch(() => undefined);
-                    await page.waitForTimeout(300);
+                  // Column settings (owner 2026-12-06): the gear stays inside a sideways-scrolling table, and the "Cấu hình cột" dialog opens clean.
+                  // Desktop at 1440 and phone at 390, main tab, light theme; the dialog is only opened and closed with Esc.
+                  if (
+                    (!onlyChecks || onlyChecks.includes('columns')) &&
+                    pass.theme === 'light' &&
+                    screen.kind !== 'none'
+                  ) {
+                    const cw = pass.touch ? 390 : 1440;
+                    if (widths.includes(cw)) {
+                      await page.setViewportSize({
+                        width: cw,
+                        height: heightOf(cw),
+                      });
+                      if (tabs[0] && tabs[0].index >= 0)
+                        await selectTab(page, tabs[0]);
+                      await settle(page);
+                      const found = [
+                        ...(await gearCheck(page)),
+                        ...(await dialogCheck(page)),
+                      ];
+                      for (const f of found)
+                        rows.push(
+                          makeRow(
+                            screen,
+                            {
+                              tab: log.tabs[0] ?? 'chính',
+                              width: cw,
+                              theme: pass.theme,
+                              mode,
+                            },
+                            f,
+                          ),
+                        );
+                    }
                   }
-                  for (const f of await scrollCheck(page))
+                  for (const text of onlyChecks
+                    ? []
+                    : [...new Set(consoleErrors)].slice(0, 6))
                     rows.push(
                       makeRow(
                         screen,
                         {
-                          tab: log.tabs[0] ?? 'chính',
-                          width: 1440,
+                          tab: log.tabs[0] ?? '-',
+                          width: widths[0],
                           theme: pass.theme,
                           mode,
                         },
-                        f,
+                        {
+                          rule: 'page',
+                          check: 'console',
+                          msg: `Lỗi console: ${text}`,
+                          selector: '-',
+                          path: '-',
+                          rect: { x: 0, y: 0, w: 0, h: 0 },
+                        },
+                      ),
+                    );
+                  for (const text of onlyChecks
+                    ? []
+                    : [...new Set(badResponses)].slice(0, 6))
+                    rows.push(
+                      makeRow(
+                        screen,
+                        {
+                          tab: log.tabs[0] ?? '-',
+                          width: widths[0],
+                          theme: pass.theme,
+                          mode,
+                        },
+                        {
+                          // 502 and 503 are staging restarting (a deploy, a full disk), not a defect of the screen.
+                          rule: /^50[23] /.test(text) ? 'staging' : 'page',
+                          check: 'http5xx',
+                          msg: `Phản hồi 5xx: ${text}`,
+                          selector: '-',
+                          path: '-',
+                          rect: { x: 0, y: 0, w: 0, h: 0 },
+                        },
                       ),
                     );
                 }
-                for (const text of [...new Set(consoleErrors)].slice(0, 6))
-                  rows.push(
-                    makeRow(
-                      screen,
-                      {
-                        tab: log.tabs[0] ?? '-',
-                        width: widths[0],
-                        theme: pass.theme,
-                        mode,
-                      },
-                      {
-                        rule: 'page',
-                        check: 'console',
-                        msg: `Lỗi console: ${text}`,
-                        selector: '-',
-                        path: '-',
-                        rect: { x: 0, y: 0, w: 0, h: 0 },
-                      },
-                    ),
-                  );
-                for (const text of [...new Set(badResponses)].slice(0, 6))
-                  rows.push(
-                    makeRow(
-                      screen,
-                      {
-                        tab: log.tabs[0] ?? '-',
-                        width: widths[0],
-                        theme: pass.theme,
-                        mode,
-                      },
-                      {
-                        rule: 'page',
-                        check: 'http5xx',
-                        msg: `Phản hồi 5xx: ${text}`,
-                        selector: '-',
-                        path: '-',
-                        rect: { x: 0, y: 0, w: 0, h: 0 },
-                      },
-                    ),
-                  );
+              } catch (error) {
+                log.ok = false;
+                log.note = String(error.message ?? error).slice(0, 300);
               }
-            } catch (error) {
-              log.ok = false;
-              log.note = String(error.message ?? error).slice(0, 300);
+              log.ms = Date.now() - t0;
+              log.scroll = { ...scrollStats };
+              log.columns = { ...columnStats };
+              await page.close();
+              // Staging down (502/503, or the page did not load and the health check fails now): wait and try the unit again, three times.
+              const down =
+                rows.some((r) => r.rule === 'staging') ||
+                (!log.ok &&
+                  /ERR_|Timeout|timeout/.test(log.note ?? '') &&
+                  !(await healthy()));
+              if (down && attemptNo < 3) {
+                console.log(
+                  `${pass.id} ${screen.id}: staging chưa sẵn sàng, thử lại lần ${attemptNo + 1}`,
+                );
+                await new Promise((r) => setTimeout(r, 10_000 * attemptNo));
+                continue;
+              }
+              if (down) {
+                log.ok = false;
+                log.staging = true;
+                log.note =
+                  'staging không sẵn sàng (502/503 hoặc không tải được sau 3 lần thử)';
+              }
+              if (onlyChecks) {
+                // Merge: keep the saved rows of the other checks, replace the rows of the re-run ones.
+                const ids = new Set(
+                  onlyChecks.flatMap((id) => [
+                    id,
+                    ...(FINDING_CHECKS[id] ?? []),
+                  ]),
+                );
+                const kept = saved.rows.filter((r) => !ids.has(r.check));
+                fs.writeFileSync(
+                  unitFile,
+                  JSON.stringify({
+                    log: {
+                      ...saved.log,
+                      rerun: [
+                        ...new Set([...(saved.log.rerun ?? []), ...onlyChecks]),
+                      ],
+                    },
+                    rows: [...kept, ...rows],
+                  }),
+                );
+              } else {
+                fs.writeFileSync(unitFile, JSON.stringify({ log, rows }));
+              }
+              console.log(
+                `${pass.id} ${screen.id} ${mode}: ${log.ok ? `${log.measured} phép, ${rows.length} lỗi` : `KHÔNG ĐO ĐƯỢC: ${log.note}`} (${Math.round(log.ms / 1000)}s)`,
+              );
+              break;
             }
-            log.ms = Date.now() - t0;
-            log.scroll = { ...scrollStats };
-            fs.writeFileSync(unitFile, JSON.stringify({ log, rows }));
-            console.log(
-              `${pass.id} ${screen.id} ${mode}: ${log.ok ? `${log.measured} phép, ${rows.length} lỗi` : `KHÔNG ĐO ĐƯỢC: ${log.note}`} (${Math.round(log.ms / 1000)}s)`,
-            );
-            await page.close();
           }
         }
         await context.close();
@@ -559,6 +728,7 @@ async function main() {
   const done = units.filter((u) => screens.some((s) => s.id === u.screen));
   const filtered = rows.filter((r) => screens.some((s) => s.id === r.screen));
   const combos = done.reduce((a, u) => a + u.measured, 0);
+  const inGit = committedImages(filtered, fontGroups);
   fs.writeFileSync(
     path.join(outDir, 'report.json'),
     JSON.stringify(
@@ -589,7 +759,13 @@ async function main() {
       seconds: ms / 1000,
       created,
       notMeasured: NOT_MEASURED,
+      fontGroups,
+      inGit,
     }),
+  );
+  fs.writeFileSync(
+    path.join(outDir, 'committed-images.txt'),
+    [...inGit].sort().join('\n') + '\n',
   );
   console.log(
     `Báo cáo: ${path.join(outDir, 'report.md')} (${filtered.length} dòng lỗi thô, ${combos} tổ hợp)`,

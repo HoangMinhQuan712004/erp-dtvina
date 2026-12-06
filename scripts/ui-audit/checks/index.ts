@@ -2,6 +2,7 @@ import type { CheckContext, Finding, H } from './helpers.ts';
 import { icons, keepList } from './tables.ts';
 import {
   cellOverflow,
+  cellPadding,
   inputHeights,
   nameColumn,
   rowSizes,
@@ -15,6 +16,15 @@ import {
   printedTwice,
   requiredInFold,
 } from './structure.ts';
+import {
+  emptyColumn,
+  emptyTable,
+  inputSurface,
+  names,
+  readViewInputs,
+  rowAlign,
+  verticalCut,
+} from './space.ts';
 import { clip, colours, fontSizes, rightAlignedParagraph } from './text.ts';
 
 export type Check = {
@@ -32,6 +42,7 @@ export type Check = {
 export const CHECKS: Check[] = [
   { id: 'clip', rules: ['22'], run: clip },
   { id: 'cellOverflow', rules: ['table'], run: cellOverflow },
+  { id: 'cellPadding', rules: ['table', '22'], run: cellPadding },
   { id: 'nameColumn', rules: ['table'], run: nameColumn },
   { id: 'inputHeights', rules: ['23'], run: inputHeights },
   { id: 'rowSizes', rules: ['22'], run: rowSizes },
@@ -51,4 +62,11 @@ export const CHECKS: Check[] = [
   { id: 'colours', rules: ['21'], run: colours },
   { id: 'rightAlignedParagraph', rules: ['16'], run: rightAlignedParagraph },
   { id: 'touchTargets', rules: ['touch'], run: touchTargets },
+  { id: 'emptyColumn', rules: ['27'], run: emptyColumn },
+  { id: 'readViewInputs', rules: ['28'], run: readViewInputs },
+  { id: 'verticalCut', rules: ['29'], run: verticalCut },
+  { id: 'rowAlign', rules: ['30'], run: rowAlign },
+  { id: 'emptyTable', rules: ['31'], run: emptyTable },
+  { id: 'inputSurface', rules: ['32'], run: inputSurface },
+  { id: 'names', rules: ['33'], run: names },
 ];

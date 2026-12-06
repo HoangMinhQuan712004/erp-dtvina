@@ -1,11 +1,16 @@
-// Runs every check of checks/index.ts inside a page and returns [id, findings, error] for each.
+// Runs the checks of checks/index.ts inside a page and returns [id, findings, error] for each.
 import { CHECKS } from './checks/index.ts';
 import { helpers } from './checks/helpers.ts';
 
-const checkSource = `[${CHECKS.map((c) => `[${JSON.stringify(c.id)}, ${c.run.toString()}]`).join(',')}]`;
+const sourceOf = (list) =>
+  `[${list.map((c) => `[${JSON.stringify(c.id)}, ${c.run.toString()}]`).join(',')}]`;
 const helperSource = helpers.toString();
 
-export async function measure(page, ctx) {
+/** `only`: ids of the checks to run (a re-run of one measure); all of them when absent. */
+export async function measure(page, ctx, only) {
+  const checkSource = sourceOf(
+    only ? CHECKS.filter((c) => only.includes(c.id)) : CHECKS,
+  );
   const expression = `(() => {
     const h = (${helperSource})();
     const ctx = ${JSON.stringify(ctx)};

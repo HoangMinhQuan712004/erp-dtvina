@@ -187,12 +187,64 @@
                 </table>
               </div>
             </div>
+            <!-- A table in its empty state: no head row, nothing to configure or resize; the keep-list must not flag it. -->
+            <div data-slot="data-table" style="margin-top: 12px; width: 500px">
+              <table style="width: 300px">
+                <tbody>
+                  <tr>
+                    <td>Chưa có bộ lọc chiều</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div data-slot="data-table" style="margin-top: 12px; width: 400px">
+              <div style="overflow-x: auto; width: 400px">
+                <div
+                  style="
+                    width: 1000px;
+                    white-space: nowrap;
+                    display: flex;
+                    justify-content: space-between;
+                  "
+                >
+                  Bảng rộng cuộn ngang
+                  <button
+                    data-slot="data-table-settings"
+                    aria-label="Cột"
+                    style="position: sticky; right: 0"
+                  >
+                    <svg
+                      class="lucide lucide-settings-2"
+                      width="16"
+                      height="16"
+                      viewBox="0 0 16 16"
+                    >
+                      <circle cx="8" cy="8" r="6" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </div>
             <p>Tổng 1.234.567 đ</p>
           </div>
           <div data-slot="record-side">
             <div style="height: 900px">
-              Nhóm Người, Được giao:
-              <span data-slot="record-assignments">Chưa giao</span>
+              <div style="height: 120px">
+                Nhóm Người, Được giao:
+                <span data-slot="record-assignments">Chưa giao</span>
+              </div>
+              <div style="height: 120px">
+                Người tạo: Nguyễn Văn A, hôm qua lúc chín giờ
+              </div>
+              <div style="height: 120px">
+                Ngày chứng từ: một ngày nào đó trong tháng này
+              </div>
+              <div style="height: 120px">
+                Bảng giá: bán buôn, áp cho mọi mặt hàng của đơn
+              </div>
+              <div style="height: 120px">
+                Điều khoản: thanh toán trong ba mươi ngày
+              </div>
             </div>
           </div>
         </div>

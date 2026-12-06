@@ -19,6 +19,10 @@ export type Finding = {
   count?: number;
   /** A heuristic that can be wrong: shown as "nghi" in the report. */
   suspect?: boolean;
+  /** Group key for a report table that decides by group (the font sizes: `17px | record-header/h1`). */
+  group?: string;
+  /** A piece of the text the finding is about. */
+  sample?: string;
   /** Second position for the "number printed twice" check. */
   other?: { selector: string; path: string; rect: Rect };
   /** Where it was measured (filled by the runner). */

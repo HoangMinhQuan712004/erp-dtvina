@@ -1,0 +1,403 @@
+/* global document, NodeFilter, getComputedStyle */
+// Rules 27 to 33 of .agents/rules/record-layout.md ("Space, alignment, empty and editable states", owner 2026-12-06).
+// Each function is serialised into the page: it may use only `h`, `ctx` and page globals (no imports, no module constants).
+import type { CheckContext, Finding, H } from './helpers.ts';
+
+/** Rule 27: a two-column record has content in its right column; no blank width over 300px, no lone block above a blank 60%. */
+export function emptyColumn(h: H, ctx: CheckContext): Finding[] {
+  const out: Finding[] = [];
+  const pairs = [
+    ['[data-slot=record-main]', '[data-slot=record-side]'],
+    ['[data-slot=document-main]', '[data-slot=document-totals-slot]'],
+  ];
+  const found = pairs.find(
+    ([a, b]) => h.scope.querySelector(a) && h.scope.querySelector(b),
+  );
+  if (!found || ctx.kind !== 'record') return out;
+  const main = h.scope.querySelector<HTMLElement>(found[0])!;
+  const side = h.scope.querySelector<HTMLElement>(found[1])!;
+  const m = main.getBoundingClientRect();
+  const s = side.getBoundingClientRect();
+  // Only when the two really stand side by side (the narrow pane has one column, which is right).
+  if (!(s.left >= m.right - 2 && s.width > 100 && m.width > 100)) return out;
+  if (m.width + s.width < 1024) return out;
+  const leaves = Array.from(side.querySelectorAll<HTMLElement>('*')).filter(
+    (el) => {
+      if (!h.visible(el)) return false;
+      const own = h.ownText(el);
+      return (
+        Boolean(own) ||
+        ['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON', 'SVG', 'IMG'].includes(
+          el.tagName.toUpperCase(),
+        )
+      );
+    },
+  );
+  if (leaves.length === 0) {
+    out.push(
+      h.make(
+        '27',
+        'emptyColumn',
+        'Cột phải không có nội dung nào (luật 27: bỏ cột, thân dùng cả chiều rộng)',
+        side,
+      ),
+    );
+    return out;
+  }
+  let right = s.left;
+  let bottom = s.top;
+  for (const el of leaves) {
+    const r = el.getBoundingClientRect();
+    right = Math.max(right, r.right);
+    bottom = Math.max(bottom, r.bottom);
+  }
+  const blankW = Math.round(s.right - right);
+  if (blankW > 300)
+    out.push(
+      h.make(
+        '27',
+        'emptyColumn',
+        `Cột phải trống ${blankW}px bề ngang (luật 27: trên 300px)`,
+        side,
+      ),
+    );
+  const visibleH = Math.min(s.bottom, h.win.innerHeight) - s.top;
+  const blankH = Math.min(s.bottom, h.win.innerHeight) - bottom;
+  if (visibleH > 200 && blankH / visibleH > 0.6) {
+    // One block only (a lone card or totals) above the blank space.
+    const blocks = new Set<Element>();
+    for (const el of leaves) {
+      let cur: Element = el;
+      while (cur.parentElement && cur.parentElement !== side)
+        cur = cur.parentElement;
+      blocks.add(cur);
+    }
+    out.push(
+      h.make(
+        '27',
+        'emptyColumn',
+        `Cột phải chỉ có ${blocks.size} khối, dưới trống ${Math.round((blankH / visibleH) * 100)}% chiều cao (luật 27: trên 60%)`,
+        side,
+        { suspect: blocks.size > 1 },
+      ),
+    );
+  }
+  return out;
+}
+
+/** Rule 28: an approved record's read view mixes full-size inputs with read-only text in one grid (a suspicion, counted). */
+export function readViewInputs(h: H, ctx: CheckContext): Finding[] {
+  const out: Finding[] = [];
+  if (ctx.kind !== 'record' || ctx.mode !== 'view') return out;
+  const body =
+    h.scope.querySelector<HTMLElement>(
+      '[data-slot=record-main], [data-slot=document-main]',
+    ) ?? h.scope;
+  const inputs = Array.from(
+    body.querySelectorAll<HTMLElement>('input, select, textarea'),
+  ).filter((el) => {
+    if (!h.visible(el)) return false;
+    const t = (el as HTMLInputElement).type;
+    if (t === 'checkbox' || t === 'radio' || t === 'hidden') return false;
+    if (el.closest('[data-slot=doc-lines], [data-slot=data-table], table'))
+      return false;
+    const s = h.style(el);
+    const r = el.getBoundingClientRect();
+    return (
+      r.height >= 32 &&
+      s.borderTopStyle === 'solid' &&
+      parseFloat(s.borderTopWidth) > 0
+    );
+  });
+  const seen = new Set<Element>();
+  for (const el of inputs) {
+    const grid = el.parentElement?.parentElement ?? el.parentElement;
+    if (!grid || seen.has(grid)) continue;
+    // Read-only text in the same grid: a sibling cell with text and no control.
+    const cells = Array.from(grid.children);
+    const hasText = cells.some(
+      (c) =>
+        !c.querySelector('input, select, textarea') && h.text(c).length > 0,
+    );
+    if (!hasText) continue;
+    seen.add(grid);
+    out.push(
+      h.make(
+        '28',
+        'readViewInputs',
+        'Chế độ xem trộn ô nhập cỡ đầy với chữ chỉ đọc trong một lưới (luật 28)',
+        el,
+        { suspect: true },
+      ),
+    );
+  }
+  return out;
+}
+
+/** Rule 29: a box with overflow hidden or a line clamp cuts its own content vertically (the address under the party name). */
+export function verticalCut(h: H, _ctx: CheckContext): Finding[] {
+  const out: Finding[] = [];
+  for (const el of h.all2('*')) {
+    if (!h.inPage(el) || !h.visible(el)) continue;
+    const s = h.style(el);
+    const hidden = s.overflowY === 'hidden' || s.overflowY === 'clip';
+    const clamp =
+      s.webkitLineClamp !== undefined &&
+      s.webkitLineClamp !== 'none' &&
+      s.webkitLineClamp !== '';
+    if (!hidden && !clamp) continue;
+    if (['HTML', 'BODY', 'MAIN'].includes(el.tagName)) continue;
+    if (el.closest('[data-state=closed], [aria-hidden=true], .sr-only'))
+      continue;
+    if (el.scrollHeight <= el.clientHeight + 1) continue;
+    if (el.clientHeight < 4) continue;
+    if (!h.text(el)) continue;
+    out.push(
+      h.make(
+        '29',
+        'verticalCut',
+        `Hộp cắt chữ theo chiều dọc (nội dung cao ${el.scrollHeight}px, hộp ${el.clientHeight}px)`,
+        el,
+        { suspect: !clamp },
+      ),
+    );
+  }
+  return h.collapse(out);
+}
+
+/** Rule 30: the cells of one table row start their first text line at the same height (within 4px). */
+export function rowAlign(h: H, _ctx: CheckContext): Finding[] {
+  const out: Finding[] = [];
+  const rows = h
+    .all2('tr, [role=row], [data-doc-row]')
+    .filter((row) => h.inPage(row));
+  const firstLineTop = (cell: Element): number | null => {
+    const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (!n.textContent || !n.textContent.trim()) continue;
+      const parent = n.parentElement;
+      if (!parent || !h.visible(parent)) continue;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      const rects = range.getClientRects();
+      if (rects.length > 0) return rects[0].top;
+    }
+    return null;
+  };
+  for (const row of rows) {
+    const cells = Array.from(row.children).filter((c) => {
+      const r = c.getBoundingClientRect();
+      return r.width > 4 && r.height > 4;
+    });
+    if (cells.length < 2) continue;
+    const tops: { cell: Element; rel: number }[] = [];
+    for (const cell of cells) {
+      const top = firstLineTop(cell);
+      if (top === null) continue;
+      tops.push({ cell, rel: top - cell.getBoundingClientRect().top });
+    }
+    if (tops.length < 2) continue;
+    const lo = tops.reduce((a, b) => (b.rel < a.rel ? b : a));
+    const hi = tops.reduce((a, b) => (b.rel > a.rel ? b : a));
+    if (hi.rel - lo.rel > 4)
+      out.push(
+        h.make(
+          '30',
+          'rowAlign',
+          `Ô cùng hàng bắt đầu dòng chữ lệch nhau ${Math.round(hi.rel - lo.rel)}px (luật 30: cùng một dòng đầu)`,
+          hi.cell,
+        ),
+      );
+  }
+  return h.collapse(out);
+}
+
+/** Rule 31: a table heading with a 0 and nothing under it that says what to do. */
+export function emptyTable(h: H, ctx: CheckContext): Finding[] {
+  const out: Finding[] = [];
+  if (ctx.kind !== 'record') return out;
+  for (const box of h.all2('[data-slot=doc-lines], [data-slot=data-table]')) {
+    if (!h.inPage(box) || !h.visible(box)) continue;
+    const rows = box.querySelectorAll(
+      '[data-doc-row], tbody tr, [role=row]:not(:first-child)',
+    );
+    if (rows.length > 0) continue;
+    // The guidance: some line of text in the box that is not a column head or a button.
+    const guidance = Array.from(box.querySelectorAll<HTMLElement>('*')).some(
+      (el) =>
+        !el.closest('th, thead, button, [role=columnheader]') &&
+        h.ownText(el).length > 8 &&
+        h.visible(el),
+    );
+    if (guidance) continue;
+    // A heading with the number 0 next to or above the box.
+    const section = box.parentElement;
+    const heading = section
+      ? Array.from(
+          section.querySelectorAll<HTMLElement>(
+            'h1,h2,h3,h4,h5,[data-slot*=title],[data-slot*=heading]',
+          ),
+        ).find((el) => /(^|[^\d.,])0($|[^\d.,])/.test(h.text(el)))
+      : null;
+    const zero =
+      heading ??
+      (section && /(^|[^\d.,])\(?0\)?\s*$/.test(h.text(section).slice(0, 80))
+        ? section
+        : null);
+    if (!zero) continue;
+    out.push(
+      h.make(
+        '31',
+        'emptyTable',
+        'Bảng trống chỉ có tiêu đề với số 0, không có dòng nào nói cách thêm dòng (luật 31)',
+        box,
+        { suspect: true },
+      ),
+    );
+  }
+  return h.collapse(out);
+}
+
+/** Rule 32: editable inputs look editable (white, dark text, one surface), disabled ones look locked (padlock). */
+export function inputSurface(h: H, _ctx: CheckContext): Finding[] {
+  const out: Finding[] = [];
+  const controls = h.all2('input, textarea, select').filter((el) => {
+    const t = (el as HTMLInputElement).type;
+    if (t === 'checkbox' || t === 'radio' || t === 'hidden' || t === 'file')
+      return false;
+    return h.inPage(el) && h.visible(el);
+  });
+  const surface = (el: Element): [number, number, number, number] => {
+    let cur: Element | null = el;
+    while (cur) {
+      const c = h.rgba(h.style(cur).backgroundColor);
+      if (c && c[3] > 0.05) return c;
+      cur = cur.parentElement;
+    }
+    return [255, 255, 255, 1];
+  };
+  const lum = (c: number[]) =>
+    (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255;
+  const editable = controls.filter((el) => {
+    const i = el as HTMLInputElement;
+    return !i.disabled && !i.readOnly;
+  });
+  // One form: the nearest section or fold that holds several editable inputs. A surface that differs from its neighbours' is the odd one.
+  const groups = new Map<Element, HTMLElement[]>();
+  for (const el of editable) {
+    const g =
+      el.closest('form, [data-slot=doc-fold], section, [data-slot=card]') ??
+      h.scope;
+    groups.set(g, [...(groups.get(g) ?? []), el]);
+  }
+  for (const list of groups.values()) {
+    if (list.length < 2) continue;
+    const bgs = list.map((el) => lum(surface(el)));
+    const sorted = [...bgs].sort((a, b) => a - b);
+    const median = sorted[Math.floor(sorted.length / 2)];
+    list.forEach((el, i) => {
+      if (Math.abs(bgs[i] - median) > 0.04)
+        out.push(
+          h.make(
+            '32',
+            'inputSurface',
+            'Ô nhập có nền khác các ô nhập sửa được cạnh nó trong cùng form (luật 32: một mặt ô)',
+            el,
+          ),
+        );
+    });
+  }
+  for (const el of editable) {
+    const i = el as HTMLInputElement;
+    if (!i.value) continue;
+    const color = h.rgba(h.style(el).color);
+    const ph = h.rgba(getComputedStyle(el, '::placeholder').color);
+    if (!color) continue;
+    const dim =
+      color[3] < 0.6 ||
+      (ph !== null &&
+        Math.abs(color[0] - ph[0]) +
+          Math.abs(color[1] - ph[1]) +
+          Math.abs(color[2] - ph[2]) <
+          12 &&
+        Math.abs(color[3] - ph[3]) < 0.05);
+    if (dim)
+      out.push(
+        h.make(
+          '32',
+          'inputSurface',
+          'Ô sửa được đã có giá trị mà chữ mờ như placeholder (luật 32: chữ đậm)',
+          el,
+        ),
+      );
+  }
+  for (const el of controls) {
+    const i = el as HTMLInputElement;
+    if (!i.disabled && !i.readOnly) continue;
+    const s = h.style(el);
+    const drawn =
+      parseFloat(s.borderTopWidth) > 0 && s.borderTopStyle === 'solid';
+    if (!drawn) continue;
+    const scope =
+      el.closest('[data-slot=field], label, div') ?? el.parentElement;
+    const lock =
+      scope?.querySelector('svg.lucide-lock, [data-slot=lock]') ?? null;
+    if (!lock)
+      out.push(
+        h.make(
+          '32',
+          'inputSurface',
+          'Ô khoá hoặc chỉ đọc vẽ như ô nhập mà không có ổ khoá (luật 32)',
+          el,
+          { suspect: true },
+        ),
+      );
+  }
+  return h.collapse(out);
+}
+
+/**
+ * Rule 33: collects the first tab's name and the save and confirm buttons' labels. Not an error of one screen: the report counts the
+ * distinct names per kind of screen and lists the ones that differ. Findings carry rule `33` and the name in `sample`.
+ */
+export function names(h: H, ctx: CheckContext): Finding[] {
+  const out: Finding[] = [];
+  if (ctx.kind !== 'record') return out;
+  const first = h.scope.querySelector<HTMLElement>('[role=tab]');
+  if (first)
+    out.push(
+      h.make('33', 'names', 'Tên tab đầu', first, {
+        group: 'tab đầu',
+        sample: h
+          .text(first)
+          .replace(/\s*\d+\s*$/, '')
+          .trim(),
+      }),
+    );
+  const saves = h
+    .all('[data-slot=record-save], [data-slot=doc-bar-primary]')
+    .filter((b) => h.visible(b));
+  for (const b of saves)
+    out.push(
+      h.make('33', 'names', 'Nút lưu', b, {
+        group: 'nút lưu',
+        sample: h.text(b).trim(),
+      }),
+    );
+  const confirms = h
+    .all('[data-slot=record-header] button, [data-slot=doc-bar] button')
+    .filter(
+      (b) =>
+        h.visible(b) &&
+        /xác nhận|duyệt|confirm|submit/i.test(h.text(b)) &&
+        !b.matches('[data-slot=record-save], [data-slot=doc-bar-primary]'),
+    );
+  for (const b of confirms)
+    out.push(
+      h.make('33', 'names', 'Nút xác nhận', b, {
+        group: 'nút xác nhận',
+        sample: h.text(b).trim(),
+      }),
+    );
+  return out;
+}

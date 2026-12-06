@@ -33,3 +33,19 @@ Defaults: widths 1780 (drawer expanded), 1440, 1024 and 768, 390 by touch, view 
 4. When the owner rejects a new measurable defect, add its measure here in the same change that fixes it.
 
 `tsc -p scripts/ui-audit` type-checks the `.ts` files.
+
+## Fixed data of the machine
+
+The records named `[e2e] audit …` (one draft for each type that has no record on staging, 18 of them, listed in `report.md`) are fixed data of the machine: the edit-mode runs open them. Do not clean them with `scripts/deploy/clean-test-data.mjs`; if they are gone, `run.mjs --rebuild-screens` creates them again (never confirmed, never approved).
+
+## Re-running one measure
+
+`--checks fontSizes,columns,cellPadding,…` measures only these checks and merges the rows into the saved units (a unit the same re-run already went through is skipped, so a chunk that ran out of `--budget` is resumed by the same command). The measures that interact with the page (`columns`: scroll a table to both ends and open the column-settings dialog, close it with Esc) belong to this list too. `--themes light --widths 1440,390` limits the passes.
+
+## Staging that is not ready
+
+Before each screen the machine asks `/` of the application (must answer 200); on 502 or 503 it waits and retries up to three times, signing in waits too. A screen that still fails is recorded as "staging không sẵn sàng" (its own table in `report.md`, not an error of the screen) and is measured again by the next run.
+
+## Images in git
+
+The images stay on disk under `storage/ui-workflow/ui-audit/<date>/shots/`. `report.md` marks each image "(có trong git)" or "(chỉ trên đĩa)"; the ones in git (top ten screens by errors, one image per font-size group) are listed in `committed-images.txt` and added with `git add -f`.
