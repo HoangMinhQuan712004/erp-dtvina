@@ -84,6 +84,9 @@ export function inputHeights(h: H, _ctx: CheckContext): Finding[] {
   const rows = new Map<Element, HTMLElement[]>();
   for (const el of h.all2(control)) {
     if (!h.inPage(el)) continue;
+    // The item picker of a line table's name column is as tall as its name, up to three lines (owner 2026-12-06, rule 23): it is left
+    // out; the other controls of the row still have to share one height and one centre line.
+    if (el.closest('[data-doc-role="name"], [data-doc-name]')) continue;
     // A control wrapped in a framed shell (the picker): measure the outermost shell that has the frame, not the inner input.
     const row = el.closest('[data-doc-row], tr, [role=row]');
     if (!row) continue;

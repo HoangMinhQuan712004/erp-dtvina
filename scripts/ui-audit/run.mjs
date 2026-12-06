@@ -293,6 +293,15 @@ async function main() {
           ignoreHTTPSErrors: true,
         });
         await context.addCookies(api.cookies());
+        // A drag of the drawer's edge can land on a column's resize handle, and the table then keeps that width for this account
+        // (`PUT /api/me/tableSettings/:id`), which spoils every later measure. Every id saved in this pass is cleared at its end.
+        const savedTables = new Set();
+        context.on('request', (request) => {
+          const match = /\/api\/me\/tableSettings\/([^/?]+)/u.exec(
+            request.url(),
+          );
+          if (match && request.method() === 'PUT') savedTables.add(match[1]);
+        });
         // Dark theme is chosen by the app's own preference key as well as the colour scheme: set it before any page script runs.
         await context.addInitScript((theme) => {
           try {
@@ -721,6 +730,8 @@ async function main() {
             }
           }
         }
+        for (const id of savedTables)
+          await api.json(`/me/tableSettings/${id}`, { method: 'DELETE' });
         await context.close();
         if (timedOut) {
           console.log(
