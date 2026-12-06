@@ -1266,11 +1266,17 @@ export function LinesEditor({
           key={name}
           data-field={name}
           className={cn(
-            'flex min-w-0 flex-col',
-            gridSpan && FIELD_SPAN[spanOfCell(cell, field)],
+            'flex min-w-0 gap-1.5',
+            // Read in a single-line table: a fact on the facts line (rules 3 and 28), a long text under its label.
+            gridSpan && !editable
+              ? spanOfCell(cell, field) === 4
+                ? 'basis-full flex-col'
+                : 'items-baseline'
+              : 'flex-col',
+            gridSpan && editable && FIELD_SPAN[spanOfCell(cell, field)],
           )}
         >
-          <dt className='text-[13px] leading-5 text-muted-foreground'>
+          <dt className='shrink-0 text-[13px] leading-5 text-muted-foreground'>
             {heading}
           </dt>
           <dd className='min-w-0 text-sm leading-6 break-words'>
@@ -1346,7 +1352,14 @@ export function LinesEditor({
             {note}
           </p>
         ) : null}
-        <div data-slot='lines-single-fields' className={FIELD_GRID}>
+        <div
+          data-slot='lines-single-fields'
+          className={
+            editable
+              ? FIELD_GRID
+              : 'flex flex-wrap items-baseline gap-x-6 gap-y-2'
+          }
+        >
           {/* eslint-disable-next-line react-hooks/refs -- false positive: `labelled`/`planOf` reach `rowsRef` only through the change handlers (setValue, pick), which run on events; nothing reads a ref while drawing */}
           {cells.map((cell) => labelled(row, 0, cell, false, true))}
         </div>

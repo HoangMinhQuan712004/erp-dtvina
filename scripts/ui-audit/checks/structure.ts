@@ -20,6 +20,14 @@ export function folds(h: H, ctx: CheckContext): Finding[] {
       )
     )
       continue;
+    // A run of the same action in the Nhật ký tab ("nhiều lần cùng một việc", `record-activity.tsx`) is one line of the log that
+    // opens to its rows, not a folded card of content (coordinator, wave 6a): it is a log compaction, not a group of fields.
+    if (
+      el.closest(
+        '[data-slot=record-activity-repeat], [data-slot=record-activity-run]',
+      )
+    )
+      continue;
     // The nested content of one fold is not another fold.
     if (el.parentElement?.closest(FOLD)) continue;
     out.push(h.make('24', 'folds', 'Thẻ gập trong thân màn hình', el));

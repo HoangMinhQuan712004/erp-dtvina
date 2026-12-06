@@ -105,6 +105,8 @@ export interface CatalogFieldsProps {
 
 /** The shared field grid with tighter rows: a customer's edit page has to stay near one screen (design table, "Làm lại 4"). */
 const CATALOG_GRID = cn(FIELD_GRID, 'gap-y-3');
+/** The read view: facts on one wrapping line, no grid of cells (rules 3 and 28). */
+const FACTS_LINE = 'flex flex-wrap items-baseline gap-x-6 gap-y-2';
 
 /**
  * A catalog record's fields in the configured groups (docs/design/catalogs.md, "Ngăn bản ghi"), shared by the record's
@@ -358,16 +360,21 @@ export function CatalogFields({
       // Reading shows only what the record has: no "Chưa đặt", and a switch that is off says nothing (docs/design/
       // accounting-ui.md, "Làm lại 4", luật "ô trống không hiện ở chế độ xem").
       if (!viewValue(field, value)) return null;
+      // A fact is a muted label and a dark value on one wrapping line (rules 3 and 28); a long text goes under its label, on
+      // its own row (rule 16).
       return (
         <dl
           key={name}
           data-field={name}
-          className={cn('flex min-w-0 flex-col', SPAN_CLASS[span])}
+          className={cn(
+            'flex min-w-0 gap-1.5',
+            span === 4 ? 'basis-full flex-col' : 'items-baseline',
+          )}
         >
-          <dt className='text-[13px] leading-5 text-muted-foreground'>
+          <dt className='shrink-0 text-[13px] leading-5 text-muted-foreground'>
             {label}
           </dt>
-          <dd className='min-w-0 text-sm leading-6 break-words'>
+          <dd className='min-w-0 text-sm leading-6 font-medium break-words'>
             {read(field)}
           </dd>
         </dl>
@@ -773,7 +780,7 @@ export function CatalogFields({
         <div
           key={`grid-${key}`}
           data-slot='catalog-grid'
-          className={CATALOG_GRID}
+          className={onChange ? CATALOG_GRID : FACTS_LINE}
         >
           {run}
         </div>,
@@ -817,7 +824,9 @@ export function CatalogFields({
             {t('catalogForm.view.defaults', { count: leftEmpty })}
           </p>
         ) : null}
-        <div className={CATALOG_GRID}>{names.map(control)}</div>
+        <div className={onChange ? CATALOG_GRID : FACTS_LINE}>
+          {names.map(control)}
+        </div>
       </section>,
     );
   });

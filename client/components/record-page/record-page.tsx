@@ -1344,6 +1344,15 @@ function LoadedRecordPage({
     </DropdownMenu>
   );
 
+  // A phone's head keeps its controls on the title's row (rule 36): when the actions are only "…", it sits beside the close
+  // button instead of alone on a row of its own; with anything else (edit, the main action) the row below stays as before.
+  const stateNode = stateActions?.(context);
+  const rowHasMore =
+    Boolean(primary) ||
+    Boolean(stateNode) ||
+    (creates.length > 0 && !phone) ||
+    (!narrowHead && Boolean(neighbours.previous || neighbours.next));
+  const menuBesideClose = !rowHasMore && (drawerStart || closeOnly);
   const header = (
     <header
       data-slot='record-header'
@@ -1354,11 +1363,15 @@ function LoadedRecordPage({
             // actions (edit, the main action, "…") take the row below (owner's review 2026-11-29: the old layout let the main
             // action push "…" and × to a third row at 390). From 36rem it is one row again: the number keeps 13rem so it never
             // runs under the buttons (HDB-2026-00004 at 24px is about 12rem), and the close button is the last column.
-            'grid-cols-[auto_minmax(0,1fr)_auto] @xl/record:grid-cols-[auto_auto_minmax(13rem,1fr)_auto_auto]'
+            menuBesideClose
+            ? 'grid-cols-[auto_minmax(0,1fr)_auto_auto] @xl/record:grid-cols-[auto_auto_minmax(13rem,1fr)_auto_auto]'
+            : 'grid-cols-[auto_minmax(0,1fr)_auto] @xl/record:grid-cols-[auto_auto_minmax(13rem,1fr)_auto_auto]'
           : closeOnly
             ? // A drawer on a phone has no expand button: the first row is the title and the close button, the actions take the
               // row below (U-B20-2: the actions used to share the title's row and wrapped into a column beside it).
-              'grid-cols-[minmax(0,1fr)_auto] @xl/record:grid-cols-[auto_minmax(13rem,1fr)_auto]'
+              menuBesideClose
+              ? 'grid-cols-[minmax(0,1fr)_auto_auto] @xl/record:grid-cols-[auto_minmax(13rem,1fr)_auto]'
+              : 'grid-cols-[minmax(0,1fr)_auto] @xl/record:grid-cols-[auto_minmax(13rem,1fr)_auto]'
             : 'grid-cols-[minmax(11rem,1fr)_minmax(0,auto)] @xl/record:grid-cols-[auto_minmax(13rem,1fr)_auto]',
       )}
     >
@@ -1455,9 +1468,13 @@ function LoadedRecordPage({
           'flex flex-wrap items-center justify-end gap-2 self-start',
           // In a drawer on a phone: the row under the title, the whole width. From 36rem: the column before the close button.
           drawerStart &&
-            'col-span-full row-start-2 @xl/record:col-span-1 @xl/record:col-start-4 @xl/record:row-start-1',
+            (menuBesideClose
+              ? 'col-start-3 row-start-1 @xl/record:col-start-4'
+              : 'col-span-full row-start-2 @xl/record:col-span-1 @xl/record:col-start-4 @xl/record:row-start-1'),
           closeOnly &&
-            '@max-xl/record:col-span-full @max-xl/record:row-start-2',
+            (menuBesideClose
+              ? '@max-xl/record:col-start-2 @max-xl/record:row-start-1'
+              : '@max-xl/record:col-span-full @max-xl/record:row-start-2'),
         )}
       >
         <span className='contents @max-xl/record:hidden'>
@@ -1512,7 +1529,7 @@ function LoadedRecordPage({
             </Button>
           </span>
         ) : null}
-        {stateActions?.(context)}
+        {stateNode}
         {menu}
         {print.dialog}
         {primary}
@@ -1530,7 +1547,11 @@ function LoadedRecordPage({
           data-slot='record-header-close'
           className={cn(
             'col-start-3 row-start-1 self-start @xl/record:col-start-5',
-            closeOnly && '@max-xl/record:col-start-2',
+            menuBesideClose && drawerStart && 'col-start-4',
+            closeOnly &&
+              (menuBesideClose
+                ? '@max-xl/record:col-start-3'
+                : '@max-xl/record:col-start-2'),
           )}
         >
           {drawerHead.end}

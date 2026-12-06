@@ -146,3 +146,143 @@ for (const profile of profiles)
       await context.close();
     }
   });
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The kept features of the record screen (wave 6a, brief section 3): a price list's table (add, edit, delete a line, the
+// column settings with "Dính", the column resize handle), an item's picture and an inherited default. 1440 only: under 48rem
+// the table is cards.
+
+type Row = Record<string, unknown>;
+async function listOf(page: Page, path: string): Promise<Row[]> {
+  const response = await page.request.get(`${applicationUrl}/api/${path}`);
+  expect(response.status(), path).toBe(200);
+  return ((await response.json()) as { data: { items: Row[] } }).data.items;
+}
+async function make(page: Page, type: string, body: unknown): Promise<string> {
+  const response = await page.request.post(
+    `${applicationUrl}/api/documents/${type}/records`,
+    { data: body, headers: writeHeaders() },
+  );
+  expect(response.status(), type).toBeLessThan(300);
+  return ((await response.json()) as { data: { id: string } }).data.id;
+}
+async function remove(page: Page, type: string, id: string): Promise<void> {
+  await page.request
+    .delete(`${applicationUrl}/api/documents/${type}/records/${id}`, {
+      headers: writeHeaders(),
+    })
+    .catch(() => undefined);
+}
+
+test('a price list: edit, add and delete a line, column settings, resize handle (1440 mouse)', async ({
+  browser,
+}) => {
+  test.setTimeout(240_000);
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+  });
+  const page = await context.newPage();
+  await signIn(page);
+  const items = (await listOf(page, 'documents/item/records?limit=4')).filter(
+    (row) => !String(row.name).startsWith('['),
+  );
+  expect(items.length).toBeGreaterThanOrEqual(3);
+  const id = await make(page, 'priceList', {
+    values: { name: `[e2e] wave6a price ${Date.now()}` },
+    lines: {
+      items: [
+        { values: { item: items[0]!.id, price: '1000' } },
+        { values: { item: items[1]!.id, price: '2000' } },
+      ],
+    },
+  });
+  try {
+    await page.goto(`${applicationUrl}/sales/price-lists/${id}`);
+    await page
+      .locator('[data-slot=record-header]')
+      .waitFor({ timeout: 60_000 });
+    // The first tab is the table and counts its lines.
+    await expect(page.getByRole('tab').first()).toContainText(/Giá\s*2/u);
+    await page.locator('[data-slot=catalog-edit]').click();
+
+    // Edit the first price.
+    const first = page.getByRole('textbox', { name: /Giá, dòng 1/u });
+    await first.fill('1500');
+    // Add a line: a new row with an item box appears.
+    await page.getByRole('button', { name: /^Thêm dòng/u }).click();
+    await expect(
+      page.getByRole('textbox', { name: /Giá, dòng 3/u }),
+    ).toBeVisible();
+    // Delete the second line.
+    await page.getByRole('button', { name: /^Xoá dòng 2$/u }).click();
+
+    // The column settings open and offer "Dính" for a column; the handle to resize a column is there.
+    await page.getByRole('button', { name: /Cấu hình cột/u }).click();
+    await expect(page.getByText('Dính').first()).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /Đổi độ rộng cột/u }).first(),
+    ).toBeAttached();
+    await page.keyboard.press('Escape');
+
+    // Leave without saving: the question comes, "Bỏ thay đổi" drops it, the table reads as stored (2 lines, 1000).
+    await page.keyboard.press('Escape');
+    await page
+      .getByRole('button', { name: /Bỏ thay đổi/u })
+      .last()
+      .click();
+    await expect(page.getByRole('tab').first()).toContainText(/Giá\s*2/u);
+  } finally {
+    await remove(page, 'priceList', id);
+    await context.close();
+  }
+});
+
+test('an item: its picture shows after upload and an inherited default reads (1440 mouse)', async ({
+  browser,
+}) => {
+  test.setTimeout(240_000);
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+  });
+  const page = await context.newPage();
+  await signIn(page);
+  // The inherited default: the audit's fixed-asset item has a group whose empty boxes take the company's value.
+  await page.goto(
+    `${applicationUrl}/stock/items/bf9d35a6-43d3-43d6-ae4c-979390a64fc1`,
+  );
+  await page.locator('[data-slot=record-header]').waitFor({ timeout: 60_000 });
+  await expect(page.locator('[data-slot=catalog-view-defaults]')).toBeVisible();
+
+  // The picture: an item of its own, one image in "Tệp đính kèm", then the picture is drawn in "Thông tin".
+  const groups = await listOf(page, 'documents/itemGroup/records?limit=1');
+  const units = await listOf(page, 'documents/uom/records?limit=1');
+  const id = await make(page, 'item', {
+    values: {
+      name: `[e2e] wave6a item ${Date.now()}`,
+      itemGroup: groups[0]!.id,
+      uom: units[0]!.id,
+    },
+  });
+  try {
+    await page.goto(`${applicationUrl}/stock/items/${id}`);
+    await page
+      .locator('[data-slot=record-header]')
+      .waitFor({ timeout: 60_000 });
+    await page.getByRole('tab', { name: /Tệp đính kèm/u }).click();
+    await page.locator('input[type=file]').first().setInputFiles({
+      name: 'e2e-wave6a-item.png',
+      mimeType: 'image/png',
+      buffer: PNG,
+    });
+    await expect(page.getByText('e2e-wave6a-item.png').first()).toBeVisible({
+      timeout: 30_000,
+    });
+    await page.getByRole('tab').first().click();
+    await expect(page.locator('[data-slot=item-image] img')).toBeVisible({
+      timeout: 30_000,
+    });
+  } finally {
+    await remove(page, 'item', id);
+    await context.close();
+  }
+});

@@ -42,6 +42,8 @@ for (const [width, tag] of [
         isMobile: width <= 390,
         hasTouch: width <= 390,
       });
+      // The screens count days and show clock-driven chips: freeze the clock on the day the baselines were taken.
+      await context.clock.setFixedTime(new Date('2026-12-06T03:00:00Z'));
       const page = await context.newPage();
       await signIn(page);
       await page.goto(`${applicationUrl}${path}`);

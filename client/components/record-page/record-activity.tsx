@@ -133,7 +133,7 @@ function SystemRun({
 }): ReactElement {
   const { t } = useTranslation();
   return (
-    <li>
+    <li data-slot='record-activity-run'>
       <Collapsible>
         <CollapsibleTrigger className='flex min-h-8 items-center gap-2 rounded-md text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 [&[data-panel-open]>svg]:rotate-90'>
           <ChevronRight className='size-4 transition-transform' aria-hidden />
