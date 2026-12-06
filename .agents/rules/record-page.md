@@ -278,3 +278,13 @@ Slot boxes are `@container/doc`, so the document components keep their width rul
   title), a long read value is stacked under its label (`ReadRow`).
 - **Required row of an invoice**: customer/supplier cell keeps at least 16rem and shrinks first; the other three cells keep
   fixed widths and labels do not wrap, so at 1440 all four stand on one row.
+
+### Property column: long-value fields stack (owner review 2026-12-06)
+
+1. A field whose control is a link picker or a select (account, tax template, terms template, currency, cost centre, project…)
+   stands vertical in the column: label above, control the full column width, label never cut
+   (`PropertyGroup` rule `doc-field:has(catalog-picker, select-trigger)`).
+2. A short control (number, percent, date, switch) stays on one row: label left, control right.
+3. Any cut text ends in "…" (a select's value is `block truncate`); a picker keeps its tooltip. Never clip text without "…".
+4. An approved record keeps its read layout: a long value stands under its label.
+5. `DocGrid` columns are `minmax(0,1fr)`, so a select cannot push its cell past the right edge (dunning at 390 spilled 6px).

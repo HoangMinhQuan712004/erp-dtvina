@@ -266,7 +266,7 @@ export function DocGrid({
     <div
       data-slot='doc-grid'
       className={cn(
-        'grid grid-cols-2 gap-x-4 gap-y-3.5 @min-[40rem]/doc:grid-cols-4',
+        'grid grid-cols-[repeat(2,minmax(0,1fr))] gap-x-4 gap-y-3.5 @min-[40rem]/doc:grid-cols-[repeat(4,minmax(0,1fr))]',
         className,
       )}
     >
