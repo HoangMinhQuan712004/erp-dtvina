@@ -337,6 +337,41 @@
                 </tbody>
               </table>
             </div>
+            <div
+              id="cut-bare"
+              style="width: 90px; overflow: hidden; white-space: nowrap"
+            >
+              VND, Đồng Việt Nam rất dài
+            </div>
+            <div
+              data-slot="cut-text"
+              data-cut-text="1.234.567.890 đ"
+              style="
+                width: 60px;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+              "
+            >
+              1.234.567.890 đ
+            </div>
+            <table style="width: 200px; table-layout: fixed">
+              <tr>
+                <td>
+                  <div
+                    data-slot="cut-text"
+                    data-cut-text="Tên mặt hàng rất dài trong cột tên"
+                    style="
+                      overflow: hidden;
+                      text-overflow: ellipsis;
+                      white-space: nowrap;
+                    "
+                  >
+                    Tên mặt hàng rất dài trong cột tên
+                  </div>
+                </td>
+              </tr>
+            </table>
             <div data-slot="record-attachments">
               <h3 style="font-size: 14px; margin: 8px 0">Tệp đính kèm</h3>
             </div>

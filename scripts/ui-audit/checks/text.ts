@@ -7,8 +7,6 @@ export function clip(h: H, _ctx: CheckContext): Finding[] {
   for (const el of h.all2('*')) {
     if (!h.inPage(el) || el instanceof SVGElement) continue;
     if (!h.text(el)) continue;
-    // `CutText` is the sanctioned cut: the whole text is in its tooltip (hover, or a half-second press under a finger).
-    if (el.matches('[data-slot=cut-text]')) continue;
     const s = h.style(el);
     const ellipsis = s.textOverflow === 'ellipsis';
     const clampValue = s.getPropertyValue('-webkit-line-clamp');
@@ -24,17 +22,63 @@ export function clip(h: H, _ctx: CheckContext): Finding[] {
     if (!cutX && !cutY) continue;
     // A box that animates open or shut, or a sr-only box, is not a cut name.
     if (el.clientHeight < 2 || el.clientWidth < 2) continue;
-    // Only the innermost element that cuts is named: its ancestor that also hides overflow holds the same text.
-    out.push(
-      h.make(
-        '22',
-        'clip',
-        cutX
-          ? `Chữ bị cắt ngang (rộng ${el.scrollWidth}px trong ô ${el.clientWidth}px): "${h.text(el).slice(0, 40)}"`
-          : `Chữ bị cắt dọc (cao ${el.scrollHeight}px trong ô ${el.clientHeight}px): "${h.text(el).slice(0, 40)}"`,
-        el,
-      ),
+    // Rule 22 (coordinator 2026-12-06): a text cut by `CutText` WITH "…" AND a tooltip with the whole text is allowed in four places: a name in
+    // a picker, a tab, a property group's label, a long unit in a card. Never allowed: a cut with no "…", a "…" with no tooltip, a name in a
+    // table's name column, an amount, a document code or a date.
+    const own = h.text(el);
+    const hasEllipsis = ellipsis || clamp;
+    const cutText = el.closest('[data-slot=cut-text], [data-cut-text]');
+    let titled = false;
+    for (
+      let p: Element | null = el, i = 0;
+      p && i < 4;
+      p = p.parentElement, i += 1
+    )
+      if ((p.getAttribute('title') ?? '').trim()) titled = true;
+    const money =
+      /^[-+]?[\d.,\s]+\s*(đ|₫|vnd|usd|\$)?$/i.test(own) && /\d/.test(own);
+    const code = /^[A-Z]{2,6}[-/]\d{2,4}([-/]\d+)+$/i.test(own);
+    const date = /^\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}$/.test(own);
+    const inPicker = el.closest(
+      '[role=combobox], [data-slot=select-trigger], [data-slot=catalog-picker], [data-slot=allow-empty], [data-slot=select-value]',
     );
+    const inTab = el.closest('[role=tab]');
+    const inGroupLabel =
+      el.closest(
+        'label, [data-slot=property-group-title], [data-slot=property-group-label]',
+      ) && el.closest('[data-slot=property-group]');
+    const inCard = el.closest(
+      '[data-slot=card], [data-slot=doc-line-card], [data-slot=line-card]',
+    );
+    const inNameCell =
+      el.closest('td, [role=cell], [data-doc-col]') && !inPicker && !inCard;
+    const where = inPicker || inTab || inGroupLabel || inCard;
+    const report = (msg: string, suspect = false) =>
+      out.push(h.make('22', 'clip', msg, el, suspect ? { suspect: true } : {}));
+    const what = cutX
+      ? `rộng ${el.scrollWidth}px trong ô ${el.clientWidth}px`
+      : `cao ${el.scrollHeight}px trong ô ${el.clientHeight}px`;
+    const quote = `"${own.slice(0, 40)}"`;
+    if (money || code || date)
+      report(`Số tiền, mã chứng từ hoặc ngày bị cắt (${what}): ${quote}`);
+    else if (!hasEllipsis)
+      report(`Chữ bị cắt cụt không có "…" (${what}): ${quote}`);
+    else if (!cutText && !titled)
+      report(`"…" không có tooltip hiện đủ chữ (${what}): ${quote}`);
+    else if (inNameCell)
+      report(
+        `Tên ở cột tên của bảng bị cắt, phải xuống dòng hoặc đủ chỗ (${what}): ${quote}`,
+      );
+    else if (!cutText)
+      report(
+        `Chỉ có title, không hiện khi chạm; dùng CutText (${what}): ${quote}`,
+        true,
+      );
+    else if (!where)
+      report(
+        `Cắt có CutText nhưng không ở chỗ được phép (ô chọn, tab, nhãn nhóm thuộc tính, thẻ) (${what}): ${quote}`,
+        true,
+      );
   }
   // A literal "…" or "..." the code put in itself: a name cut by JavaScript instead of CSS (the picker's "E2E 1440 1796183439 775 mặt…").
   const walker = document.createTreeWalker(h.scope, NodeFilter.SHOW_TEXT);
