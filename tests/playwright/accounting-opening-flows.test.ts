@@ -307,18 +307,19 @@ for (const profile of profiles) {
       await page.waitForLoadState('networkidle');
       await page.waitForTimeout(1500);
       await kind(page, 'Mua').click();
-      // On a phone the line is a card and the less used cells sit under "Mở chi tiết dòng".
-      const details = page
-        .getByRole('button', { name: /Mở chi tiết dòng/u })
-        .first();
-      if (await details.isVisible().catch(() => false)) await details.click();
-      await expect(
-        page.getByText('Ngày hoá đơn nhà cung cấp').first(),
-      ).toBeVisible();
       const number = `${E2E_MARK} OB-${stamp}-P`;
       await pickIn(page, comboCell(page, 'Nhà cung cấp', 1), SUPPLIER);
       await typeAmount(page, rowCell(page, 'Số hoá đơn', 1), number);
       await typeAmount(page, rowCell(page, 'Số còn nợ', 1), '2500000');
+      // On a phone the line is a card and the less used cells sit under "Mở chi tiết dòng", a modal sheet: the card's own cells come first.
+      const details = page
+        .getByRole('button', { name: /Mở chi tiết dòng/u })
+        .first();
+      const sheet = await details.isVisible().catch(() => false);
+      if (sheet) await details.click();
+      await expect(
+        page.getByText('Ngày hoá đơn nhà cung cấp').first(),
+      ).toBeVisible();
       await page
         .getByRole('button', {
           name: /^Ngày hoá đơn nhà cung cấp 1/u,
@@ -329,6 +330,11 @@ for (const profile of profiles) {
         .locator('[data-today="true"] button, .rdp-today button')
         .first()
         .click();
+      // The sheet keeps the bar behind it: close it, as a person does, before pressing the bar's button.
+      if (sheet) {
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(400);
+      }
       await shot(page, 'flow2-purchase');
       await makeButton(page).click();
       await expect(page.locator('[data-slot=opening-created]')).toContainText(

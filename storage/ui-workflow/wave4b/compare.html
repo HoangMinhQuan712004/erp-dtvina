@@ -1,0 +1,38 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Wave 4b so sánh</title><style>body{font:14px system-ui;margin:16px;background:#fafafa;color:#111}h2{margin:28px 0 8px}.g{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start}figure{margin:0}figcaption{font-size:12px;color:#555;margin-bottom:4px}img{max-width:560px;border:1px solid #ccc;display:block}p{max-width:900px}</style>
+<h1>Wave 4b: chứng từ thanh toán và công nợ đầu kỳ</h1>
+<p>Trước = ảnh máy chấm ngày 2026-12-06 (khung cũ, chỉ có ảnh cắt theo lỗi nên không đủ mọi độ rộng). Sau = ảnh chuẩn <code>tests/playwright/payment-baseline.test.ts-snapshots/</code> chụp trên staging. Cùng trạng thái ở hoá đơn: <code>storage/ui-workflow/wave2-build/after/</code>. Mẫu của chủ dự án: <code>storage/ui-workflow/wave4a/owner-ref-*.png</code>.</p>
+
+<h2>Thanh toán đã duyệt</h2>
+<div class="g">
+<figure><figcaption>Trước, 1440</figcaption><img src="../ui-audit/2026-12-06/shots/rec-paymententry-approved/view-chi-ti-t-1440-light-readviewinputs.png"></figure>
+<figure><figcaption>Sau, 1440</figcaption><img src="approved-1440-light-linux.png"></figure>
+<figure><figcaption>Hoá đơn bán đã duyệt, 1440</figcaption><img src="../wave2-build/after/sapp-1440-light.png"></figure>
+<figure><figcaption>Trước, 390 (tối)</figcaption><img src="../ui-audit/2026-12-06/shots/rec-paymententry-approved/view-chi-ti-t-390-dark-folds.png"></figure>
+<figure><figcaption>Sau, 390</figcaption><img src="approved-390-light-linux.png"></figure>
+<figure><figcaption>Hoá đơn bán đã duyệt, 390</figcaption><img src="../wave2-build/after/sapp-390-light.png"></figure>
+</div>
+
+<h2>Thanh toán nháp</h2>
+<div class="g">
+<figure><figcaption>Sau, 1440</figcaption><img src="draft-1440-light-linux.png"></figure>
+<figure><figcaption>Hoá đơn bán nháp, 1440</figcaption><img src="../wave2-build/after/sdraft-1440-light.png"></figure>
+<figure><figcaption>Sau, 390</figcaption><img src="draft-390-light-linux.png"></figure>
+<figure><figcaption>Hoá đơn bán nháp, 390</figcaption><img src="../wave2-build/after/sdraft-390-light.png"></figure>
+<figure><figcaption>Mẫu chủ dự án: nhập chứng từ</figcaption><img src="../wave4a/owner-ref-entry.png"></figure>
+</div>
+
+<h2>Các bước khác (1440, staging)</h2>
+<div class="g">
+<figure><figcaption>Tạo từ hoá đơn "Ghi nhận thanh toán"</figcaption><img src="create-from-invoice-1440.png"></figure>
+<figure><figcaption>Lấy chứng từ còn nợ</figcaption><img src="take-dialog-1440.png"></figure>
+<figure><figcaption>Sau khi lấy</figcaption><img src="create-taken-1440.png"></figure>
+<figure><figcaption>Bút toán</figcaption><img src="approved-ledger-1440.png"></figure>
+<figure><figcaption>Đã huỷ</figcaption><img src="cancelled-1440.png"></figure>
+</div>
+
+<h2>Công nợ đầu kỳ (màn công cụ)</h2>
+<div class="g">
+<figure><figcaption>Mở, 1440</figcaption><img src="opening/1440-mouse-light-flow1-open.png"></figure>
+<figure><figcaption>Dán từ Excel, 1440</figcaption><img src="opening/1440-mouse-light-flow1-paste.png"></figure>
+<figure><figcaption>Đã tạo 3 hoá đơn, 1440</figcaption><img src="opening/1440-mouse-light-flow1-done.png"></figure>
+</div>

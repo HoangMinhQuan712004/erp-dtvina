@@ -50,7 +50,7 @@ export function CreatedTable({
         id: 'amount',
         accessorFn: (item) => item.amount ?? Number.NEGATIVE_INFINITY,
         header: amount,
-        meta: { label: amount, align: 'end', fitWidth: 140, minWidth: 100 },
+        meta: { label: amount, align: 'end', fitWidth: 190, minWidth: 150 },
         cell: ({ row }) => (
           <span className='tabular-nums'>
             {row.original.amount === null
