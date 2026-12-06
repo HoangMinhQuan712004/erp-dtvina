@@ -1,6 +1,10 @@
 /** Lời Việt của phiếu kế toán trên khung chứng từ chung (docs/design/accounting-ui.md, "Làm lại 2", việc D). */
 
 export const messages = {
+  entriesTab: 'Định khoản',
+  groupMoney: 'Tiền',
+  groupAccounting: 'Kế toán',
+  groupOther: 'Khác',
   save: 'Lưu nháp',
   kindsOther: 'Khác',
   kindsOtherLabel: 'Loại phiếu khác',

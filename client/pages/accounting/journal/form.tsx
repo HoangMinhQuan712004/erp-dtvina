@@ -3,11 +3,11 @@ import {
   AllowUpdateBar,
 } from '#components/accounting-document/allow-on-submit';
 import { useAllowOnSubmit } from '#components/accounting-document/allow-on-submit-context';
-import { allowMeta } from '#components/accounting-document/allow-on-submit-meta';
+import { AllowRow } from '#components/accounting-document/allow-row';
 import { moneyInWords } from '@erp2/accounting-calc';
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { Zap } from 'lucide-react';
+import { Plus, Zap } from 'lucide-react';
 import {
   useEffect,
   useMemo,
@@ -22,15 +22,16 @@ import { useAccountingControls } from '#components/accounting-document/frozen-co
 import { frozenNotes } from '#components/accounting-document/frozen-notes';
 import { DatePicker } from '#components/date-picker';
 import {
-  DocBalance,
+  FigureRow,
+  PropertyGroup,
+  ReadRow,
+} from '#components/record-frame/groups';
+import {
   DocBar,
   DocErrorStrip,
   DocField,
-  DocFold,
-  DocGrid,
   DocKindPicker,
   DocLines,
-  DocMeta,
   DocSection,
   DocSwitchField,
   DocView,
@@ -147,7 +148,7 @@ export interface JournalFieldsProps {
   /** "Nhập nhanh" (a new entry only). */
   readonly onQuick?: () => void;
   /** What stands under the head of the view (the entries this one reverses or is reversed by). */
-  readonly related?: ReactNode;
+  readonly related?: readonly DocMetaItem[];
 }
 
 export function JournalFields({
@@ -1119,49 +1120,50 @@ export function JournalFields({
     problems.chequeNo ||
     problems.chequeDate,
   );
+  // The required row of a draft (record-layout.md, 4c.2: a required field is never in anything folded): the kind, the posting
+  // date, and the entry's one sentence of purpose ("Diễn giải", the entry's main content) in a wide box under them.
   const top = editing ? (
-    <div data-slot='journal-fields' className='grid min-w-0 gap-[18px]'>
-      {picker}
-      <DocGrid>
-        {cell('postingDate', { span: 2 })}
-        {cell('modeOfPayment', { span: 2, always: true })}
-        {cell('payToRecdFrom', { span: 4, always: true })}
-        {bank || chequeHeld
-          ? cell('chequeNo', { span: 2, always: true })
-          : null}
-        {bank || chequeHeld
-          ? cell('chequeDate', { span: 2, always: true })
-          : null}
-        {cell('writeOffBasedOn', { span: 2 })}
-        {cell('writeOffAmount', { span: 2, money: true })}
-      </DocGrid>
+    <div
+      data-slot='journal-fields'
+      className='grid min-w-0 gap-3'
+    >
+      <div data-slot='required-row' className='grid min-w-0 gap-3'>
+        {picker}
+        <div className='flex flex-wrap items-start gap-x-4 gap-y-3 [&>*]:min-w-0 [&_label]:whitespace-nowrap'>
+          <div className='w-full @min-[30rem]/doc:w-44'>
+            {cell('postingDate')}
+          </div>
+          <div className='w-full @min-[40rem]/doc:max-w-[40rem] @min-[40rem]/doc:min-w-[16rem] @min-[40rem]/doc:flex-1 @min-[40rem]/doc:basis-[16rem]'>
+            {cell('userRemark', { always: true })}
+          </div>
+        </div>
+      </div>
     </div>
   ) : (
     <div data-slot='journal-fields' className='min-w-0'>
       <DocView
+        facts
         cancelled={
           status === 'cancelled'
             ? t('accountingJournal.view.cancelled')
             : undefined
         }
-        meta={allowMeta(
-          viewMeta().filter((item) => !(allow && item.key === 'paidTo')),
-          allow,
-        )}
-      >
-        {related}
-      </DocView>
+        meta={[...viewMeta(), ...(related ?? [])]}
+      />
     </div>
   );
 
+  /** One fact of the entry, as text. */
+  function text(name: string): ReactNode {
+    return readValue(byName.get(name), values[name] ?? '', refs, t);
+  }
+  function dateText(value: string | undefined): string {
+    const match = /^(\d{4})-(\d{2})-(\d{2})/u.exec(value ?? '');
+    return match ? `${match[3]}/${match[2]}/${match[1]}` : '';
+  }
+  /** The facts line of the entry in view (rule 3): the kind and the day. The rest stands in the property column. */
   function viewMeta(): DocMetaItem[] {
-    const text = (name: string): ReactNode =>
-      readValue(byName.get(name), values[name] ?? '', refs, t);
-    const dateText = (value: string | undefined): string => {
-      const match = /^(\d{4})-(\d{2})-(\d{2})/u.exec(value ?? '');
-      return match ? `${match[3]}/${match[2]}/${match[1]}` : '';
-    };
-    const items: DocMetaItem[] = [
+    return [
       {
         key: 'kind',
         label: label('voucherType'),
@@ -1173,145 +1175,120 @@ export function JournalFields({
         label: label('postingDate'),
         value: dateText(values.postingDate),
       },
-      {
-        key: 'paidTo',
-        label: label('payToRecdFrom'),
-        value: values.payToRecdFrom ?? '',
-        span: 2,
-      },
-      {
-        key: 'mode',
-        label: label('modeOfPayment'),
-        value: text('modeOfPayment'),
-      },
-      {
-        key: 'bankRef',
-        label: label('chequeNo'),
-        value: values.chequeNo
-          ? values.chequeDate
-            ? t('accountingJournal.view.bankRef', {
-                no: values.chequeNo,
-                date: dateText(values.chequeDate),
-              })
-            : values.chequeNo
-          : '',
-        span: 2,
-      },
     ];
-    if (kind === 'writeOffEntry') {
-      items.push(
-        {
-          key: 'basis',
-          label: label('writeOffBasedOn'),
-          value: text('writeOffBasedOn'),
-        },
-        {
-          key: 'writeOffAmount',
-          label: label('writeOffAmount'),
-          value: amountOf(values.writeOffAmount)
-            ? money(values.writeOffAmount ?? '')
-            : '',
-        },
-      );
-    }
-    return items;
   }
 
-  // ---- The fold ------------------------------------------------------------------------------------------------------------
-  const failedMore = [
-    'userRemark',
-    'remark',
+  // ---- The property column (rules 10-16, 24): titled groups, no fold. A field ERPNext lets a person change after approval
+  // (`allow_on_submit`) stands in its group as a dashed box while empty (`AllowRow`); every other fact is a plain row.
+  const allowKeys = new Set((allow?.spec.head ?? []).map((item) => item.key));
+  /** A switch that is off says nothing in a view (rule 18). */
+  const readItem = (name: string): DocMetaItem | undefined => {
+    const raw = values[name];
+    if (!raw || raw === 'false' || allowKeys.has(name)) return undefined;
+    return {
+      key: name,
+      label: label(name),
+      value:
+        raw === 'true'
+          ? t('accountingJournal.view.yes')
+          : name.endsWith('Date')
+            ? dateText(raw)
+            : (text(name) ?? raw),
+      span: name === 'userRemark' || name === 'remark' ? (4 as const) : undefined,
+    };
+  };
+  const rowsOf = (names: readonly string[]): ReactNode =>
+    names.map((name) => {
+      const item = readItem(name);
+      return item ? (
+        <ReadRow
+          key={name}
+          name={name}
+          label={item.label}
+          long={item.span === 4}
+        >
+          {item.value}
+        </ReadRow>
+      ) : null;
+    });
+  const allowRows = (): ReactNode =>
+    (allow?.spec.head ?? []).map((item) => (
+      <AllowRow key={item.key} name={item.key} read={() => text(item.key)} />
+    ));
+  const ACCOUNTING_FIELDS = [
+    'modeOfPayment',
+    'chequeNo',
+    'chequeDate',
+    'writeOffBasedOn',
+    'writeOffAmount',
+  ] as const;
+  const OTHER_FIELDS = [
     'billNo',
     'billDate',
     'dueDate',
-  ].some((name) => Boolean(problems[name]));
-  const moreSummary = [
-    values.billNo
-      ? t('accountingJournal.moreSummary.bill', { no: values.billNo })
-      : '',
-    values.isOpening === 'true'
-      ? t('accountingJournal.moreSummary.opening')
-      : '',
-    values.reversalOf ? t('accountingJournal.moreSummary.reversal') : '',
-    values.customRemark === 'true'
-      ? t('accountingJournal.moreSummary.custom')
-      : '',
-  ]
-    .filter(Boolean)
-    .join(', ');
-  const moreEmpty =
-    !moreSummary &&
-    !values.userRemark &&
-    !values.remark &&
-    !values.billDate &&
-    !values.dueDate &&
-    values.isSystemGenerated !== 'true';
-  const readMeta = (names: readonly string[]): DocMetaItem[] =>
-    names
-      // A switch that is off says nothing (a view never prints "false").
-      .filter((name) => values[name] && values[name] !== 'false')
-      .map((name) => ({
-        key: name,
-        label: label(name),
-        value:
-          values[name] === 'true'
-            ? t('accountingJournal.view.yes')
-            : readValue(byName.get(name), values[name] ?? '', refs, t) ||
-              values[name],
-        span:
-          name === 'userRemark' || name === 'remark' ? (4 as const) : undefined,
-      }));
-  const fold = (
-    <DocFold
-      key='more'
-      view={!editing}
-      empty={moreEmpty}
-      title={t('accountingJournal.moreTitle')}
-      summary={moreSummary || t('accountingJournal.moreSummary.none')}
-      defaultOpen={
-        failedMore ||
-        Boolean(values.userRemark) ||
-        values.customRemark === 'true'
+    'isOpening',
+    'isSystemGenerated',
+  ] as const;
+  const accountingShown = (name: string): boolean =>
+    (name === 'chequeNo' || name === 'chequeDate'
+      ? bank || chequeHeld || Boolean(values[name])
+      : true) && fieldShown(JOURNAL_HEAD, name, values);
+  const accountingGroup = (
+    <PropertyGroup
+      key='accounting'
+      title={t('accountingJournal.groupAccounting')}
+      empty={
+        editing
+          ? !ACCOUNTING_FIELDS.some(accountingShown)
+          : !ACCOUNTING_FIELDS.some((name) => readItem(name))
       }
-      forceOpen={failedMore}
+    >
+      {editing
+        ? ACCOUNTING_FIELDS.filter(accountingShown).map((name) =>
+            cell(name, { always: true, money: name === 'writeOffAmount' }),
+          )
+        : rowsOf(ACCOUNTING_FIELDS)}
+    </PropertyGroup>
+  );
+  const otherGroup = (
+    <PropertyGroup
+      key='other'
+      title={t('accountingJournal.groupOther')}
+      empty={
+        !editing &&
+        !allow &&
+        !OTHER_FIELDS.some((name) => readItem(name)) &&
+        !(values.customRemark === 'true' && values.remark)
+      }
     >
       {editing ? (
-        <div className='grid gap-3.5'>
-          <DocGrid>
-            {cell('userRemark', { span: 4, always: true })}
-            {cell('customRemark', { span: 4, always: true })}
-            {cell('remark', { span: 4, always: true })}
-            {bank || chequeHeld
-              ? null
-              : cell('chequeNo', { span: 2, always: true })}
-            {bank || chequeHeld
-              ? null
-              : cell('chequeDate', { span: 2, always: true })}
-            {cell('billNo', { span: 2, always: true })}
-            {cell('billDate', { span: 1, always: true })}
-            {cell('dueDate', { span: 1, always: true })}
-            {cell('isOpening', { span: 4, always: true })}
-          </DocGrid>
-          {values.reversalOf || values.isSystemGenerated === 'true' ? (
-            <DocMeta items={readMeta(['reversalOf', 'isSystemGenerated'])} />
-          ) : null}
-        </div>
+        <>
+          {cell('payToRecdFrom', { always: true })}
+          {cell('customRemark', { always: true })}
+          {cell('remark', { always: true })}
+          {cell('billNo', { always: true })}
+          {cell('billDate', { always: true })}
+          {cell('dueDate', { always: true })}
+          {cell('isOpening', { always: true })}
+          {/* The view names the reversed entry as a link in the facts line, so only a draft reads it here (rule 17). */}
+          {values.reversalOf || values.isSystemGenerated === 'true'
+            ? rowsOf(['reversalOf', 'isSystemGenerated'])
+            : null}
+        </>
       ) : (
-        <DocMeta
-          items={[
-            ...readMeta([
-              'userRemark',
-              'remark',
-              'billNo',
-              'billDate',
-              'dueDate',
-              'isOpening',
-              'isSystemGenerated',
-            ]),
-          ]}
-        />
+        <>
+          {rowsOf(['remark'])}
+          {rowsOf(OTHER_FIELDS)}
+          {allowRows()}
+        </>
       )}
-    </DocFold>
+    </PropertyGroup>
+  );
+  const groups = (
+    <>
+      {accountingGroup}
+      {otherGroup}
+    </>
   );
 
   // ---- The lines section ---------------------------------------------------------------------------------------------------
@@ -1396,17 +1373,73 @@ export function JournalFields({
     debit !== 0 && debit === credit
       ? moneyInWords(Math.abs(debit), 'VND')
       : undefined;
+  // "Tiền" (rules 10, 11, 17): the one place the two sides and their gap stand. Balanced it says "Cân" in green; unbalanced the gap
+  // is red with its amount (the figure ERPNext's `difference` field holds); "Thêm dòng cân" is the same action as before.
+  const gapNow = Math.round((debit - credit) * 1e6) / 1e6;
+  const sums = debit !== 0 || credit !== 0;
   const totals = (
-    <DocBalance
-      debit={debit}
-      credit={credit}
-      format={(value) => money(value)}
-      onBalance={editing ? balance : undefined}
-      words={
-        words ?? (!editing ? values.totalAmountInWords || undefined : undefined)
-      }
-      error={problems.difference}
-    />
+    <div id='doc-totals' data-slot='doc-totals'>
+      <PropertyGroup title={t('accountingJournal.groupMoney')}>
+        <FigureRow
+          name='debit'
+          label={t('doc.balance.debit')}
+          value={money(debit)}
+        />
+        <FigureRow
+          name='credit'
+          label={t('doc.balance.credit')}
+          value={money(credit)}
+        />
+        {sums ? (
+          <FigureRow
+            big
+            name='difference'
+            label={t('doc.balance.difference')}
+            value={gapNow === 0 ? t('doc.balance.balanced') : money(Math.abs(gapNow))}
+            tone={gapNow === 0 ? 'ok' : 'danger'}
+          />
+        ) : null}
+        {sums && gapNow !== 0 ? (
+          <p className='text-[12px] leading-5 text-muted-foreground'>
+            {t(gapNow > 0 ? 'doc.balance.debitOver' : 'doc.balance.creditOver')}{' '}
+            {t('doc.balance.mustBalance')}
+          </p>
+        ) : null}
+        {problems.difference ? (
+          <p
+            role='alert'
+            data-field='difference'
+            aria-invalid='true'
+            className='text-[13px] leading-5 text-destructive'
+          >
+            {problems.difference}
+          </p>
+        ) : null}
+        {editing && sums && gapNow !== 0 ? (
+          <Button
+            type='button'
+            variant='secondary'
+            size='sm'
+            data-action='add-balancing-line'
+            className='justify-self-start pointer-coarse:h-11'
+            onClick={balance}
+          >
+            <Plus data-icon='inline-start' />
+            {t('doc.balance.add', { amount: money(Math.abs(gapNow)) })}
+          </Button>
+        ) : null}
+        {words ?? (!editing ? values.totalAmountInWords : undefined) ? (
+          <p
+            data-slot='doc-totals-words'
+            className='text-[12px] leading-5 text-muted-foreground'
+          >
+            {t('doc.totals.words', {
+              words: words ?? values.totalAmountInWords,
+            })}
+          </p>
+        ) : null}
+      </PropertyGroup>
+    </div>
   );
 
   // ---- The errors of a refused save, as links ------------------------------------------------------------------------------------
@@ -1492,7 +1525,8 @@ export function JournalFields({
       lines={linesSection}
       totals={totals}
       totalsWide
-      after={fold}
+      placement='page'
+      after={groups}
       bar={barNode ?? <AllowUpdateBar />}
     />
   );

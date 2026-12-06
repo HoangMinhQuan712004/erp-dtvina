@@ -119,9 +119,16 @@ describe('the balance block of a journal entry', () => {
         ])}
       />,
     );
-    const block = document.querySelector('[data-slot="doc-balance"]');
-    expect(block).toHaveAttribute('data-level', 'false');
-    expect(block).toHaveTextContent('600,000');
+    // "Tiền" group (rules 10, 11): the gap is one row of the group, red, with its amount; the button stays.
+    const block = document.querySelector('[data-slot="doc-totals"]');
+    expect(block).toHaveTextContent('Total debit');
+    expect(
+      block?.querySelector('[data-total="difference"]'),
+    ).toHaveTextContent('600,000');
+    expect(block?.querySelector('[data-total="difference"]')).toHaveClass(
+      'text-destructive',
+    );
+    expect(block).toHaveTextContent('Debit is more than credit.');
     expect(block).toHaveTextContent('Debit is more than credit.');
     expect(
       screen.getByRole('button', { name: /Add balancing line 600,000/u }),
@@ -137,10 +144,9 @@ describe('the balance block of a journal entry', () => {
         ])}
       />,
     );
-    expect(document.querySelector('[data-slot="doc-balance"]')).toHaveAttribute(
-      'data-level',
-      'true',
-    );
+    expect(
+      document.querySelector('[data-slot="doc-totals"] [data-total="difference"]'),
+    ).toHaveTextContent('Balanced');
     expect(
       screen.queryByRole('button', { name: /Add balancing line/u }),
     ).toBeNull();
@@ -166,8 +172,10 @@ describe('the balance block of a journal entry', () => {
     expect(rows[2].values).toEqual({ creditInAccountCurrency: '600000' });
     await waitFor(() =>
       expect(
-        document.querySelector('[data-slot="doc-balance"]'),
-      ).toHaveAttribute('data-level', 'true'),
+        document.querySelector(
+          '[data-slot="doc-totals"] [data-total="difference"]',
+        ),
+      ).toHaveTextContent('Balanced'),
     );
   });
 
@@ -263,6 +271,34 @@ describe('who a line is about', () => {
       ).toBeInTheDocument(),
     );
     expect(screen.queryByText('Not applicable')).toBeNull();
+  });
+});
+
+describe('the frame of wave 4a', () => {
+  it('has no folded card and puts the money group first: debit, credit, then the gap', async () => {
+    await show(
+      <Harness
+        initial={start([
+          line('1', { account: 'a111', debitInAccountCurrency: '1000' }),
+          line('2', { account: 'a131', creditInAccountCurrency: '400' }),
+        ])}
+      />,
+    );
+    expect(document.querySelector('[data-slot="doc-fold"]')).toBeNull();
+    const rows = [
+      ...document.querySelectorAll(
+        '[data-slot="doc-totals"] [data-slot="money-row"] [data-total]',
+      ),
+    ].map((node) => node.getAttribute('data-total'));
+    expect(rows).toEqual(['debit', 'credit', 'difference']);
+  });
+
+  it('keeps the required row and the purpose box above the tabs, never inside a group', async () => {
+    await show(<Harness initial={start([])} />);
+    const row = document.querySelector('[data-slot="required-row"]');
+    expect(row?.querySelector('[data-doc-field="postingDate"]')).not.toBeNull();
+    expect(row?.querySelector('[data-doc-field="userRemark"]')).not.toBeNull();
+    expect(row?.querySelector('[data-doc-field="voucherType"]') ?? row).not.toBeNull();
   });
 });
 

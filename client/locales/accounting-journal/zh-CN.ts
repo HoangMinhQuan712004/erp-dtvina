@@ -1,6 +1,10 @@
 /** 记账凭证在通用单据框架上的中文文案（docs/design/accounting-ui.md，"Làm lại 2"，任务 D）。 */
 
 export const messages = {
+  entriesTab: '会计分录',
+  groupMoney: '金额',
+  groupAccounting: '会计',
+  groupOther: '其他',
   save: '保存草稿',
   kindsOther: '其他',
   kindsOtherLabel: '其他凭证类型',

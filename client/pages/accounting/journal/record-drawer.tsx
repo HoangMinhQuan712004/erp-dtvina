@@ -13,6 +13,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 
 import type { DocumentTypeDescription } from '#components/document-list';
 import { AllowOnSubmitProvider } from '#components/accounting-document/allow-on-submit';
+import type { DocMetaItem } from '#components/document-form';
 import { LedgerTab } from '#components/accounting-document/ledger-tab';
 import {
   PostingConfirm,
@@ -82,43 +83,41 @@ interface Warning {
   readonly accounts?: readonly string[];
 }
 
-/** "Liên quan": the entry this one reverses and the one that reverses it. */
-function Related({
-  page,
-  relation,
-}: {
-  readonly page: RecordPageContextValue;
-  readonly relation: Relation | undefined;
-}): ReactElement | null {
-  const { t } = useTranslation();
-  if (!relation || (!relation.reversalOf && !relation.reversedBy)) return null;
+/** "Liên quan": the entry this one reverses and the one that reverses it, as two facts of the head's facts line (rule 3). */
+function relatedFacts(
+  page: RecordPageContextValue,
+  relation: Relation | undefined,
+  t: (key: string) => string,
+): DocMetaItem[] {
+  if (!relation) return [];
   const link = (item: Link) => (
     <Link
       to={page.linkTo(JOURNAL_KEY, item.id, item.number)}
-      className='font-medium underline underline-offset-4'
+      className='font-medium text-primary underline-offset-4 hover:underline'
     >
       {item.number ?? item.id}
     </Link>
   );
-  return (
-    <div
-      data-slot='journal-related'
-      className='flex flex-col gap-1 rounded-lg border bg-muted/40 px-3 py-2 text-sm'
-    >
-      {relation.reversalOf ? (
-        <p>
-          {t('accountingDocument.journal.reversalOf')}{' '}
-          {link(relation.reversalOf)}
-        </p>
-      ) : null}
-      {relation.reversedBy ? (
-        <p>
-          {t('accountingDocument.journal.reversedBy')}{' '}
-          {link(relation.reversedBy)}
-        </p>
-      ) : null}
-    </div>
-  );
+  return [
+    ...(relation.reversalOf
+      ? [
+          {
+            key: 'reversalOfLink',
+            label: t('accountingDocument.journal.reversalOf'),
+            value: link(relation.reversalOf),
+          },
+        ]
+      : []),
+    ...(relation.reversedBy
+      ? [
+          {
+            key: 'reversedByLink',
+            label: t('accountingDocument.journal.reversedBy'),
+            value: link(relation.reversedBy),
+          },
+        ]
+      : []),
+  ];
 }
 
 function InfoTab({
@@ -214,30 +213,30 @@ function InfoTab({
         }}
         onSaved={page.reload}
       >
-      <JournalFields
-        description={description}
-        draft={draft}
-        onChange={page.editable ? edit : undefined}
-        problems={page.errors}
-        refs={page.bundle.refs?.catalogs}
-        idPrefix='journal'
-        status={textOf(record.status)}
-        related={<Related page={page} relation={relation} />}
-        bar={
-          page.editable
-            ? {
-                onSave: () => void page.save(),
-                busy: page.saving,
-                edited: editedCells(kept?.base ?? stored, draft),
-                pageSaves: true,
-                onDiscard: () => {
-                  onEdit(undefined);
-                  page.replaceErrors({});
-                },
-              }
-            : undefined
-        }
-      />
+        <JournalFields
+          description={description}
+          draft={draft}
+          onChange={page.editable ? edit : undefined}
+          problems={page.errors}
+          refs={page.bundle.refs?.catalogs}
+          idPrefix='journal'
+          status={textOf(record.status)}
+          related={relatedFacts(page, relation, t)}
+          bar={
+            page.editable
+              ? {
+                  onSave: () => void page.save(),
+                  busy: page.saving,
+                  edited: editedCells(kept?.base ?? stored, draft),
+                  pageSaves: true,
+                  onDiscard: () => {
+                    onEdit(undefined);
+                    page.replaceErrors({});
+                  },
+                }
+              : undefined
+          }
+        />
       </AllowOnSubmitProvider>
     </div>
   );
@@ -262,9 +261,7 @@ function JournalRecord({ id }: { readonly id: string }): ReactElement {
   const [edits, setEdits] = useState<Edits>();
   const [bundle, setBundle] = useState<RecordPageBundle>();
   const pageRef = useRef<RecordPageContextValue>(undefined);
-  const repeat = useRepeatMenu('journalEntry', () =>
-    pageRef.current?.reload(),
-  );
+  const repeat = useRepeatMenu('journalEntry', () => pageRef.current?.reload());
   const dirty =
     description !== undefined &&
     edits !== undefined &&
@@ -390,7 +387,11 @@ function JournalRecord({ id }: { readonly id: string }): ReactElement {
         type={JOURNAL_KEY}
         recordId={id}
         width={DRAWER_WIDTH.invoice}
-        sideFromPx={1100}
+        // The frame owns the head, the required row, the property column and the bar (record-layout.md rule 34), as on an invoice.
+        propertyColumn
+        saveInHeader={false}
+        // The entry's one sentence of purpose (rule 2): the note the person wrote, else the sentence the system made.
+        purpose={({ record }) => textOf(record.userRemark) || textOf(record.remark)}
         icon={BookOpenText}
         list={{ label: t('accountingDocument.journal.title'), to: listTo }}
         recordHref={(other) =>
@@ -434,7 +435,14 @@ function JournalRecord({ id }: { readonly id: string }): ReactElement {
         tabs={[
           {
             value: 'info',
-            label: t('accountingDocument.journal.infoTab'),
+            // Rule 33: the first tab is named for the entry's main content, with its count ("Định khoản" is the debit and credit
+            // lines); the ledger tab keeps the name the invoices give it, "Bút toán".
+            label: t('accountingJournal.entriesTab'),
+            count:
+              edits?.draft.lines.accounts?.length ??
+              (description && bundle
+                ? draftOf(description, bundle.record).lines.accounts?.length
+                : undefined),
             fields: [
               ...(description
                 ? formFields(description).map((field) => field.name)

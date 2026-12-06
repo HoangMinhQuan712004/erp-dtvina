@@ -1,6 +1,10 @@
 /** English copy of the journal entry on the shared document frame (docs/design/accounting-ui.md, "Làm lại 2", job D). */
 
 export const messages = {
+  entriesTab: 'Entries',
+  groupMoney: 'Money',
+  groupAccounting: 'Accounting',
+  groupOther: 'Other',
   save: 'Save draft',
   kindsOther: 'Other',
   kindsOtherLabel: 'Other entry type',
