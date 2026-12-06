@@ -801,6 +801,9 @@ export function JournalFields({
         amountOf(v[name]) !== 0
           ? v[name]
           : v[column.key === 'debit' ? 'debit' : 'credit'];
+      // A card that is read draws no Nợ or Có for a line that has nothing on that side (an empty field is not drawn); the wide table
+      // keeps its empty cell.
+      if (layoutNow === 'card' && amountOf(shown) === 0) return null;
       return (
         <span className='font-semibold tabular-nums'>
           {amountOf(shown) === 0 ? '' : money(shown ?? '')}
