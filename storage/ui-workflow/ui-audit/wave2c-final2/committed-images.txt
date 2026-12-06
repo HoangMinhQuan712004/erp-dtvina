@@ -1,0 +1,4 @@
+shots/rec-purchaseinvoice-draft/edit-d-ng-h-ng1-1440-dark-inputheights.png
+shots/rec-purchaseinvoice-draft/edit-d-ng-h-ng1-1440-light-inputheights.png
+shots/rec-salesinvoice-approved/view-b-t-to-n2-1440-light-rowsize.png
+shots/rec-salesinvoice-draft/edit-b-t-to-n2-1440-light-rowsize.png
