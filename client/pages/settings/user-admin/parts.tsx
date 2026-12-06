@@ -45,8 +45,8 @@ export function UserCell({
       title={[name, username, email].filter(Boolean).join('\n')}
     >
       <PersonAvatar id={id} name={name} size={24} decorative />
-      <span className='flex min-w-0 flex-1 items-baseline gap-2'>
-        <span className='min-w-0 shrink-[0.01] truncate font-semibold'>
+      <span className='flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2'>
+        <span className='max-w-full min-w-0 truncate font-semibold'>
           {nameSlot ?? name}
           {children ? <> {children}</> : null}
         </span>
@@ -54,7 +54,7 @@ export function UserCell({
           <CutText
             text={second}
             lines={1}
-            className='min-w-0 flex-1 truncate text-muted-foreground'
+            className='max-w-full min-w-0 truncate text-muted-foreground'
           />
         ) : null}
       </span>

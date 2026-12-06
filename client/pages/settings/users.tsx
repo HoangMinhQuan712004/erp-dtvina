@@ -717,11 +717,11 @@ export default function UsersPage(): ReactElement {
           />
         ),
         // The person cell holds the avatar, the name and the email on ONE line (row 32px, rule 22: a table that has no room
-        // scrolls sideways, it does not squeeze or cut the name): 30rem holds the longest email seen (35 characters), a name and the avatar.
+        // scrolls sideways, it does not squeeze or cut the name): 26rem holds the longest email seen (35 characters), a name and the avatar.
         meta: {
           label: t('userAdmin.columns.person'),
-          minWidth: 480,
-          fitWidth: 500,
+          minWidth: 420,
+          fitWidth: 440,
         },
         enableHiding: false,
         cell: ({ row }) => (
@@ -758,7 +758,13 @@ export default function UsersPage(): ReactElement {
         id: 'primaryUnit',
         accessorFn: (user) => user.primaryUnit?.title ?? '',
         header: t('userAdmin.columns.unit'),
-        meta: { label: t('userAdmin.columns.unit') },
+        // The unit chip over the position line, and the chips of the roles and the status, are not cut: the table scrolls sideways
+        // rather than squeeze them (rule 22).
+        meta: {
+          label: t('userAdmin.columns.unit'),
+          minWidth: 280,
+          fitWidth: 300,
+        },
         cell: ({ row }) => {
           const user = row.original;
           if (!user.primaryUnit)
@@ -803,7 +809,11 @@ export default function UsersPage(): ReactElement {
         id: 'roles',
         accessorFn: (user) => rolesIn(user).length,
         header: t('userAdmin.columns.roles'),
-        meta: { label: t('userAdmin.columns.roles') },
+        meta: {
+          label: t('userAdmin.columns.roles'),
+          minWidth: 170,
+          fitWidth: 180,
+        },
         cell: ({ row }) => (
           // One chip and "+N" keep the seven columns inside a 1440px screen; the popover lists the rest.
           <RoleChips
@@ -818,7 +828,7 @@ export default function UsersPage(): ReactElement {
         id: 'status',
         accessorFn: (user) => (user.disabledAt ? 1 : 0),
         header: t('settings.status'),
-        meta: { label: t('settings.status') },
+        meta: { label: t('settings.status'), minWidth: 176, fitWidth: 180 },
         cell: ({ row }) => <UserStateBadge user={row.original} />,
       },
       {
