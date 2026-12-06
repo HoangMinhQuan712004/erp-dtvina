@@ -2,7 +2,14 @@ import { CutText } from '#components/cut-text';
 import { moneyInWords } from '@erp2/accounting-calc';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Lock } from 'lucide-react';
-import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
+import {
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from 'cn';
 import { Link } from 'react-router';
@@ -1041,6 +1048,34 @@ function AllowRow({
   const { t, i18n } = useTranslation();
   const allow = useAllowOnSubmit();
   const [open, setOpen] = useState(false);
+  // The row stands vertical only when its label and its box do not fit one row (8rem label track + gap + the box): measured,
+  // not guessed, so a short label with a short box stays on one row and a long one gets the whole column under the label.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [stacked, setStacked] = useState(false);
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const measure = (): void => {
+      const label = root.querySelector<HTMLElement>('[data-slot=cut-text]');
+      const box = root.querySelector<HTMLElement>(
+        '[data-slot=allow-empty],[data-slot=allow-value]',
+      );
+      const inner = box?.firstElementChild as HTMLElement | null | undefined;
+      if (!label || !box || !inner) return setStacked(false);
+      const LABEL_TRACK = 128;
+      const GAP = 8;
+      const BOX_PADDING = 24;
+      setStacked(
+        label.scrollWidth > LABEL_TRACK ||
+          inner.scrollWidth + BOX_PADDING >
+            root.clientWidth - LABEL_TRACK - GAP,
+      );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(root);
+    return () => observer.disconnect();
+  });
   const found = allow?.spec.head.find((item) => item.key === name);
   if (!allow || !found) return null;
   const label = allow.label(name);
@@ -1068,7 +1103,12 @@ function AllowRow({
     { name: label.toLocaleLowerCase(i18n.language) },
   );
   return (
-    <div data-slot='doc-field' data-doc-field={name}>
+    <div
+      ref={rootRef}
+      data-slot='doc-field'
+      data-doc-field={name}
+      data-allow-stacked={stacked || undefined}
+    >
       <CutText text={label} lines={1} as='div' className='text-[13px]' />
       <div className='min-w-0'>
         {empty && !open ? (
@@ -1076,7 +1116,7 @@ function AllowRow({
             type='button'
             data-slot='allow-empty'
             title={label}
-            className='ml-auto flex min-h-8 max-w-full items-center rounded-md border border-dashed px-2.5 text-[13px] font-normal text-muted-foreground hover:bg-muted pointer-coarse:min-h-11'
+            className='ml-auto in-data-[allow-stacked]:ml-0 flex min-h-8 max-w-full items-center rounded-md border border-dashed px-2.5 text-[13px] font-normal text-muted-foreground hover:bg-muted pointer-coarse:min-h-11'
             onClick={() => setOpen(true)}
           >
             <CutText lines={1} text={hint} />
@@ -1086,7 +1126,7 @@ function AllowRow({
           <button
             type='button'
             data-slot='allow-value'
-            className='ml-auto flex min-h-8 max-w-full items-center rounded-md px-1 text-right text-[13px] font-medium hover:bg-muted pointer-coarse:min-h-11'
+            className='ml-auto in-data-[allow-stacked]:ml-0 in-data-[allow-stacked]:text-left flex min-h-8 max-w-full items-center rounded-md px-1 text-right text-[13px] font-medium hover:bg-muted pointer-coarse:min-h-11'
             onClick={() => setOpen(true)}
           >
             <span className='min-w-0 truncate'>{shown}</span>
