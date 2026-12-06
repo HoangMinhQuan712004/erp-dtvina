@@ -363,6 +363,8 @@ body[data-save-bar] [data-slot='toast-viewport'] {
   height: 24px;
   padding-block: 0;
   line-height: 22px;
+  /* Baseline alignment of an inline box inside a 24px line adds ~3px to the row. */
+  vertical-align: top;
 }
 
 /* One focus for every control, across the application and the plugins'
@@ -1717,7 +1719,8 @@ html[data-phone-picker] [data-doc-detail-sheet] {
 }
 [data-slot='data-table'] [data-slot='table-cell'] {
   padding-inline: 10px;
-  padding-block: 4px;
+  /* 3.5 + 24 + 3.5 + the row's 1px line = a 32px row. */
+  padding-block: 3.5px;
   font-size: var(--text-13);
 }
 /* Rule 30 (one alignment for every cell of a row; owner 2026-12-06): a cell whose text wraps made the number, the chip and the
@@ -1733,7 +1736,7 @@ html[data-phone-picker] [data-doc-detail-sheet] {
 }
 @media (pointer: coarse) {
   [data-slot='data-table'] [data-slot='table-body'] [data-slot='table-cell'] {
-    padding-block: 10px;
+    padding-block: 9.5px;
   }
   /* The finger's 44px hit area is centred on the first line: 44px box over a 24px line, 10px out above and below. */
   [data-slot='data-table'] [data-slot='table-body'] td[data-column='select'] [role='checkbox'] {
