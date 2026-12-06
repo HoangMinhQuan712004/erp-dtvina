@@ -784,6 +784,8 @@ export function InvoiceForm({
             // (owner 2026-12-05, third review; record-layout.md rule 23).
             return kit.cell('items', row, 'itemCode', index, {
               bare: layoutFor(740) === 'table' && Boolean(row.values.itemCode),
+              // One line in a table (rule 23: every box of a row is one height); the name is whole in its tooltip.
+              ...(layoutFor(740) === 'table' ? { clamp: 1 as const } : {}),
             });
           if (column.key === 'qty')
             return (

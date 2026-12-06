@@ -3,6 +3,8 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Children, useState, type ReactElement, type ReactNode } from 'react';
 import { cn } from 'cn';
 
+import { CutText } from '#components/cut-text';
+
 import {
   Collapsible,
   CollapsibleContent,
@@ -121,12 +123,11 @@ export function ReadRow({
       data-doc-field={name}
       className={cn('min-w-0', stacked && 'grid-cols-1!')}
     >
-      <div
-        className='truncate text-[13px]'
-        title={typeof label === 'string' ? label : undefined}
-      >
-        {label}
-      </div>
+      {typeof label === 'string' ? (
+        <CutText text={label} lines={1} as='div' className='text-[13px]' />
+      ) : (
+        <div className='truncate text-[13px]'>{label}</div>
+      )}
       <div
         data-slot='read-value'
         className={cn(
