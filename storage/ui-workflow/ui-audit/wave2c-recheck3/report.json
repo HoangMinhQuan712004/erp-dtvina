@@ -3,7 +3,7 @@
  "base": "https://erpc.superbai.io/main",
  "screens": 4,
  "combos": 68,
- "seconds": 170.215,
+ "seconds": 173.413,
  "units": [
   {
    "screen": "rec:purchaseInvoice:approved",
@@ -14,13 +14,13 @@
     "Dòng hàng1"
    ],
    "measured": 1,
-   "ms": 9306,
+   "ms": 9166,
    "scroll": {
     "probes": 0,
     "screens": 0
    },
    "columns": {
-    "scrollers": 1,
+    "scrollers": 0,
     "dialogs": 7
    }
   },
@@ -33,13 +33,13 @@
     "Dòng hàng1"
    ],
    "measured": 1,
-   "ms": 9485,
+   "ms": 9494,
    "scroll": {
     "probes": 0,
     "screens": 0
    },
    "columns": {
-    "scrollers": 1,
+    "scrollers": 0,
     "dialogs": 8
    }
   },
@@ -52,7 +52,7 @@
     "Dòng hàng1"
    ],
    "measured": 1,
-   "ms": 9580,
+   "ms": 9571,
    "scroll": {
     "probes": 0,
     "screens": 0
@@ -71,13 +71,13 @@
     "Dòng hàng1"
    ],
    "measured": 1,
-   "ms": 10278,
+   "ms": 9816,
    "scroll": {
     "probes": 0,
     "screens": 0
    },
    "columns": {
-    "scrollers": 1,
+    "scrollers": 0,
     "dialogs": 6
    }
   },
@@ -90,13 +90,13 @@
     "Dòng hàng1"
    ],
    "measured": 1,
-   "ms": 4567,
+   "ms": 4157,
    "scroll": {
     "probes": 0,
     "screens": 0
    },
    "columns": {
-    "scrollers": 1,
+    "scrollers": 0,
     "dialogs": 8
    }
   },
@@ -109,13 +109,13 @@
     "Dòng hàng1"
    ],
    "measured": 1,
-   "ms": 4700,
+   "ms": 4787,
    "scroll": {
     "probes": 0,
     "screens": 0
    },
    "columns": {
-    "scrollers": 1,
+    "scrollers": 0,
     "dialogs": 8
    }
   },
@@ -128,13 +128,13 @@
     "Dòng hàng1"
    ],
    "measured": 1,
-   "ms": 4212,
+   "ms": 4596,
    "scroll": {
     "probes": 0,
     "screens": 0
    },
    "columns": {
-    "scrollers": 1,
+    "scrollers": 0,
     "dialogs": 8
    }
   },
@@ -147,13 +147,13 @@
     "Dòng hàng1"
    ],
    "measured": 1,
-   "ms": 4510,
+   "ms": 4324,
    "scroll": {
     "probes": 0,
     "screens": 0
    },
    "columns": {
-    "scrollers": 1,
+    "scrollers": 0,
     "dialogs": 8
    }
   },
@@ -171,7 +171,7 @@
     "Nhật ký2"
    ],
    "measured": 8,
-   "ms": 16419,
+   "ms": 16755,
    "scroll": {
     "probes": 0,
     "screens": 0
@@ -195,7 +195,7 @@
     "Nhật ký3"
    ],
    "measured": 8,
-   "ms": 17394,
+   "ms": 17913,
    "scroll": {
     "probes": 0,
     "screens": 0
@@ -219,7 +219,7 @@
     "Nhật ký3"
    ],
    "measured": 8,
-   "ms": 17961,
+   "ms": 20383,
    "scroll": {
     "probes": 0,
     "screens": 0
@@ -243,7 +243,7 @@
     "Nhật ký2"
    ],
    "measured": 8,
-   "ms": 18192,
+   "ms": 18851,
    "scroll": {
     "probes": 0,
     "screens": 0
@@ -267,7 +267,7 @@
     "Nhật ký2"
    ],
    "measured": 7,
-   "ms": 10114,
+   "ms": 10320,
    "scroll": {
     "probes": 0,
     "screens": 0
@@ -291,7 +291,7 @@
     "Nhật ký3"
    ],
    "measured": 7,
-   "ms": 11739,
+   "ms": 11155,
    "scroll": {
     "probes": 0,
     "screens": 0
@@ -315,7 +315,7 @@
     "Nhật ký3"
    ],
    "measured": 7,
-   "ms": 10542,
+   "ms": 10277,
    "scroll": {
     "probes": 0,
     "screens": 0
@@ -339,7 +339,7 @@
     "Nhật ký2"
    ],
    "measured": 7,
-   "ms": 11216,
+   "ms": 11848,
    "scroll": {
     "probes": 0,
     "screens": 0
@@ -496,7 +496,7 @@
    "check": "names",
    "msg": "Nút xác nhận",
    "selector": "button[data-slot=button]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(4) > button:nth-child(1)",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(3) > button:nth-child(1)",
    "rect": {
     "x": 1264,
     "y": 13,
@@ -1536,7 +1536,7 @@
    "check": "names",
    "msg": "Nút xác nhận",
    "selector": "button[data-slot=button]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(4) > button:nth-child(1)",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(3) > button:nth-child(1)",
    "rect": {
     "x": 1604,
     "y": 13,
@@ -1596,7 +1596,7 @@
    "check": "names",
    "msg": "Nút xác nhận",
    "selector": "button[data-slot=button]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(4) > button:nth-child(1)",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(3) > button:nth-child(1)",
    "rect": {
     "x": 1264,
     "y": 13,
@@ -1656,7 +1656,7 @@
    "check": "names",
    "msg": "Nút xác nhận",
    "selector": "button[data-slot=button]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(4) > button:nth-child(1)",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(3) > button:nth-child(1)",
    "rect": {
     "x": 848,
     "y": 13,
@@ -1716,7 +1716,7 @@
    "check": "names",
    "msg": "Nút xác nhận",
    "selector": "button[data-slot=button]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(4) > button:nth-child(1)",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(3) > button:nth-child(1)",
    "rect": {
     "x": 1264,
     "y": 13,
@@ -1796,7 +1796,7 @@
    "check": "names",
    "msg": "Nút xác nhận",
    "selector": "button[data-slot=button]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(4) > button:nth-child(1)",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(3) > button:nth-child(1)",
    "rect": {
     "x": 1264,
     "y": 13,
@@ -1856,7 +1856,7 @@
    "check": "names",
    "msg": "Nút xác nhận",
    "selector": "button[data-slot=button]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(4) > button:nth-child(1)",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(3) > button:nth-child(1)",
    "rect": {
     "x": 1264,
     "y": 13,
@@ -1916,7 +1916,7 @@
    "check": "names",
    "msg": "Nút xác nhận",
    "selector": "button[data-slot=button]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(4) > button:nth-child(1)",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(3) > button:nth-child(1)",
    "rect": {
     "x": 1264,
     "y": 13,
@@ -1976,7 +1976,7 @@
    "check": "names",
    "msg": "Nút xác nhận",
    "selector": "button[data-slot=button]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(4) > button:nth-child(1)",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(3) > button:nth-child(1)",
    "rect": {
     "x": 1264,
     "y": 13,
@@ -2736,7 +2736,7 @@
    "check": "names",
    "msg": "Nút xác nhận",
    "selector": "button[data-slot=button]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(4) > button:nth-child(1)",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(3) > button:nth-child(1)",
    "rect": {
     "x": 576,
     "y": 13,
