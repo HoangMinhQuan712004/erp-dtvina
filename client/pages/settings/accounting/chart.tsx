@@ -410,12 +410,12 @@ export default function AccountingChartPage(): ReactElement {
               className='grid border-t @[760px]/settings:grid-cols-4'
             >
               <Cell label={t('accounting.chart.now.accounts')}>
-                <span className='text-xl font-semibold tabular-nums'>
+                <span className='text-20 font-semibold tabular-nums'>
                   {status.accounts}
                 </span>
               </Cell>
               <Cell label={t('accounting.chart.now.costCenters')}>
-                <span className='text-xl font-semibold tabular-nums'>
+                <span className='text-20 font-semibold tabular-nums'>
                   {status.costCenters}
                 </span>
               </Cell>
@@ -852,7 +852,7 @@ function Cell({
 }): ReactElement {
   return (
     <div className='flex min-w-0 flex-col gap-1 border-t px-4 py-3.5 first:border-t-0 @[640px]/settings:px-5 @[760px]/settings:border-t-0 @[760px]/settings:border-l @[760px]/settings:first:border-l-0'>
-      <dt className='text-[0.78rem] text-muted-foreground'>{label}</dt>
+      <dt className='text-12 text-muted-foreground'>{label}</dt>
       <dd className='flex min-h-7 items-center'>{children}</dd>
     </div>
   );

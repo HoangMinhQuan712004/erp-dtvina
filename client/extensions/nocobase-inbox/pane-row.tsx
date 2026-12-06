@@ -227,7 +227,7 @@ function PaneRow({
     <>
       <span
         className={cn(
-          'truncate text-[0.84375rem] leading-5',
+          'truncate text-14 leading-5',
           row.unread ? 'font-semibold' : 'font-normal',
           handled && 'text-muted-foreground',
         )}
@@ -237,7 +237,7 @@ function PaneRow({
           <span className='sr-only'> {t('inboxPage.row.unread')}</span>
         ) : null}
       </span>
-      <span className='flex min-w-0 items-center gap-1.5 text-[0.78125rem] leading-[1.125rem] text-muted-foreground'>
+      <span className='flex min-w-0 items-center gap-1.5 text-12 leading-[1.125rem] text-muted-foreground'>
         {row.sentence ? (
           <span className='min-w-0 shrink truncate'>{row.sentence}</span>
         ) : null}
@@ -370,7 +370,7 @@ function PaneRow({
         {row.count > 1 ? (
           <MetaChip
             strong
-            className='h-4 rounded-[5px] px-1.5 text-[0.6875rem]'
+            className='h-4 rounded-[5px] px-1.5 text-12'
           >
             {t('inboxPage.row.times', { count: row.count })}
           </MetaChip>

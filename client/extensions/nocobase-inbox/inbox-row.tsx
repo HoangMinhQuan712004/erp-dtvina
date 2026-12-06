@@ -171,7 +171,7 @@ function ListRow({
   const meta = (
     <span className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[0.8125rem] text-muted-foreground'>
       {row.sentence ? (
-        <span className='max-w-full min-w-0 truncate'>{row.sentence}</span>
+        <span className='max-w-full min-w-0 wrap-anywhere'>{row.sentence}</span>
       ) : null}
       {row.decision === 'approved' ? (
         <StatusBadge tone='success' size='sm'>

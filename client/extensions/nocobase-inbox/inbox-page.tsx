@@ -107,6 +107,7 @@ import {
 } from './rows.js';
 import { capCount, useInboxCounts, useInboxData } from './use-inbox-data.js';
 import { useDocumentHref } from './use-document-href.js';
+import { useEdgeFade } from './use-edge-fade.js';
 import { BLOCK_ROWS, WINDOW_FROM, WindowedBlock } from './windowed-block.js';
 
 export interface InboxPageProps {
@@ -250,6 +251,10 @@ function InboxContent({
   const counts = useInboxCounts();
   const phone = usePhone();
   const wide = useWide();
+  // Rule 35: the strips that scroll sideways fade the edge that still hides content.
+  const tabsFade = useEdgeFade<HTMLDivElement>();
+  const wideTabsFade = useEdgeFade<HTMLDivElement>();
+  const chipsFade = useEdgeFade<HTMLDivElement>();
   useInboxRefresh();
 
   // The tab and chip: the address, else what the person used last, else To do when something waits.
@@ -988,20 +993,25 @@ function InboxContent({
               className='min-w-0 flex-1'
               onValueChange={(value) => setFilter({ tab: value as InboxTab })}
             >
-              <TabsList className='h-auto max-w-full justify-start gap-0.5 overflow-x-auto bg-transparent p-0'>
+              <TabsList
+                ref={wideTabsFade.ref}
+                onScroll={wideTabsFade.onScroll}
+                style={wideTabsFade.style}
+                className='h-auto max-w-full justify-start gap-0.5 overflow-x-auto bg-transparent p-0'
+              >
                 {INBOX_TABS.map((value) => {
                   const count = tabCount(value);
                   return (
                     <TabsTrigger
                       key={value}
                       value={value}
-                      className='group/tab h-8 flex-none shrink-0 gap-1.5 rounded-[7px] px-1.5 text-[0.8125rem] xl:px-2.5 xl:text-[0.84375rem] data-active:bg-muted data-active:font-semibold data-active:shadow-none dark:data-active:bg-muted pointer-coarse:h-10'
+                      className='group/tab h-8 flex-none shrink-0 gap-1.5 rounded-[7px] px-1.5 text-[0.8125rem] xl:px-2.5 xl:text-14 data-active:bg-muted data-active:font-semibold data-active:shadow-none dark:data-active:bg-muted pointer-coarse:h-10'
                     >
                       {tabLabel(value)}
                       {count !== undefined && count > 0 ? (
                         <span
                           data-testid={`inbox-tab-count-${value}`}
-                          className='text-[0.71875rem] font-normal text-muted-foreground tabular-nums group-data-[active]/tab:text-primary'
+                          className='text-12 font-normal text-muted-foreground tabular-nums group-data-[active]/tab:text-primary'
                         >
                           {capCount(count)}
                         </span>
@@ -1080,7 +1090,7 @@ function InboxContent({
   const topBlock = (
     <>
       <header className='flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-2 pb-1 md:px-6 md:pt-3 md:pb-3'>
-        <h1 className='font-heading text-xl font-semibold tracking-tight max-md:sr-only'>
+        <h1 className='font-heading text-20 font-semibold tracking-tight max-md:sr-only'>
           {t('inboxPage.title')}
         </h1>
         {todoCount !== undefined && todoCount > 0 ? (
@@ -1147,7 +1157,12 @@ function InboxContent({
               className='min-w-0 max-w-full'
               onValueChange={(value) => setFilter({ tab: value as InboxTab })}
             >
-              <TabsList className='h-9 max-w-full justify-start overflow-x-auto bg-muted pointer-coarse:h-11 max-md:pointer-coarse:h-10 max-md:p-0.5'>
+              <TabsList
+                ref={tabsFade.ref}
+                onScroll={tabsFade.onScroll}
+                style={tabsFade.style}
+                className='h-9 max-w-full justify-start overflow-x-auto bg-muted pointer-coarse:h-11 max-md:pointer-coarse:h-10 max-md:p-0.5'
+              >
                 {INBOX_TABS.map((value) => {
                   const count = tabCount(value);
                   return (
@@ -1161,7 +1176,7 @@ function InboxContent({
                         <span
                           data-testid={`inbox-tab-count-${value}`}
                           className={cn(
-                            'inline-flex h-[1.125rem] min-w-5 items-center justify-center rounded-full px-1.5 text-[0.6875rem] font-semibold tabular-nums',
+                            'inline-flex h-[1.125rem] min-w-5 items-center justify-center rounded-full px-1.5 text-12 font-semibold tabular-nums',
                             value === 'todo'
                               ? 'bg-primary text-primary-foreground'
                               : 'bg-muted-foreground/20 text-foreground/80',
@@ -1189,6 +1204,9 @@ function InboxContent({
               role='group'
               aria-label={t('inboxPage.chips.label')}
               data-testid='inbox-chips'
+              ref={chipsFade.ref}
+              onScroll={chipsFade.onScroll}
+              style={chipsFade.style}
               className='flex gap-2 overflow-x-auto px-4 pt-1.5 pb-2 [scrollbar-width:none] md:pt-0 md:pb-3 md:px-6 [&::-webkit-scrollbar]:hidden'
             >
               {INBOX_KINDS.filter(
@@ -1375,7 +1393,7 @@ function InboxContent({
                             <>
                               {sliceIndex === 0 && wide ? (
                                 // The laptop's day label is plain small capitals (mockup v3): no icon, no rule, no count.
-                                <h2 className='px-4 pt-3 pb-1 text-[0.71875rem] font-semibold tracking-wide text-muted-foreground uppercase'>
+                                <h2 className='px-4 pt-3 pb-1 text-12 font-semibold tracking-wide text-muted-foreground uppercase'>
                                   {group.kind === 'earlier'
                                     ? new Date(group.day).toLocaleDateString(
                                         language,
@@ -1691,7 +1709,7 @@ function Chip({
         data-chip={kind}
         onClick={onClick}
         className={cn(
-          'inline-flex h-[1.625rem] shrink-0 cursor-pointer items-center gap-1.5 rounded-[7px] border px-2.5 text-[0.78125rem] whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:h-9',
+          'inline-flex h-[1.625rem] shrink-0 cursor-pointer items-center gap-1.5 rounded-[7px] border px-2.5 text-12 whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:h-9',
           pressed
             ? 'border-primary bg-accent text-primary'
             : 'border-border bg-background hover:bg-hover',
@@ -1735,7 +1753,7 @@ function Chip({
       </span>
       {children}
       {count > 0 ? (
-        <span className='inline-flex h-[1.125rem] min-w-5 items-center justify-center rounded-full bg-muted-foreground/20 px-1.5 text-[0.6875rem] font-semibold text-foreground/80 tabular-nums'>
+        <span className='inline-flex h-[1.125rem] min-w-5 items-center justify-center rounded-full bg-muted-foreground/20 px-1.5 text-12 font-semibold text-foreground/80 tabular-nums'>
           {capCount(count)}
         </span>
       ) : null}

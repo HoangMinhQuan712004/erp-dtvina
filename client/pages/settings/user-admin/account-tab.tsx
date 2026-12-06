@@ -1,8 +1,16 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 
 import { SaveBar, TabBody } from '#components/list-detail';
+import { PropertyGroup } from '#components/record-frame/groups';
 import { PendingButton } from '#components/pending-button';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
@@ -138,136 +146,123 @@ export function AccountTab({
   return (
     <>
       <TabBody>
-        <div className='grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]'>
-          {canUpdate ? (
-            <form
-              id={`${id}-form`}
-              ref={formRef}
-              noValidate
-              className='flex flex-col gap-4'
-              onSubmit={(event) => {
-                event.preventDefault();
-                void save();
-              }}
-            >
-              {fields.map((field) => {
-                const message = fieldError(field.key);
-                return (
-                  <div key={field.key} className='flex flex-col gap-2'>
-                    <Label htmlFor={`${id}-${field.key}`}>
-                      {field.label}
-                      {field.key === 'username' ? '' : ' *'}
-                    </Label>
-                    <Input
-                      id={`${id}-${field.key}`}
-                      name={field.key}
-                      type={field.type}
-                      autoComplete='off'
-                      value={draft[field.key]}
-                      disabled={busy}
-                      aria-invalid={Boolean(message) || undefined}
-                      aria-describedby={
-                        message ? `${id}-${field.key}-error` : undefined
-                      }
-                      onChange={(event) => {
-                        setDraft((old) => ({
-                          ...old,
-                          [field.key]: event.target.value,
-                        }));
-                        setRetyped((old) => new Set(old).add(field.key));
-                      }}
-                    />
-                    {message ? (
-                      <p
-                        id={`${id}-${field.key}-error`}
-                        className='text-xs text-destructive'
-                      >
-                        {message}
-                      </p>
-                    ) : null}
-                  </div>
-                );
-              })}
-              {error && !known ? (
-                refusal ? (
-                  <p role='alert' className='text-sm text-destructive'>
-                    {t(refusal)}
-                  </p>
-                ) : (
-                  <SettingsError error={error} inline />
-                )
-              ) : null}
-            </form>
-          ) : (
-            // Without the update permission the fields are values to read, never inputs (owner's review of 2026-11-24,
-            // components.md item 12): label over value, as the facts beside them.
-            <div className='flex flex-col gap-4'>
-              <dl className='flex flex-col gap-3 text-sm'>
-                {fields.map((field) => (
-                  <div key={field.key} className='flex min-w-0 flex-col gap-1'>
-                    <dt className='text-xs text-muted-foreground'>
-                      {field.label}
-                    </dt>
-                    <dd className='break-words'>
-                      {draft[field.key] || (
-                        <span className='text-muted-foreground'>
-                          {t('userAdmin.account.notSet')}
-                        </span>
-                      )}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-              <p className='text-sm text-muted-foreground'>
-                {t('userAdmin.form.readOnly')}
-              </p>
-            </div>
-          )}
-          <div className='flex flex-col gap-4'>
-            <AccountStatus user={user} />
-            <dl className='grid content-start gap-3 text-sm sm:grid-cols-2'>
-              <div className='flex flex-col gap-1'>
-                <dt className='text-xs text-muted-foreground'>
-                  {t('userAdmin.account.emailVerified')}
-                </dt>
-                <dd>
-                  {user.emailVerified
-                    ? t('userAdmin.account.yes')
-                    : t('userAdmin.account.no')}
-                </dd>
-              </div>
-              <div className='flex flex-col gap-1'>
-                <dt className='text-xs text-muted-foreground'>
-                  {t('userAdmin.columns.lastSignIn')}
-                </dt>
-                <dd>
-                  {lastSignInAt === undefined ? (
-                    '…'
+        <div className='flex max-w-2xl flex-col divide-y'>
+          <PropertyGroup title={t('userAdmin.account.person')} stacked>
+            {canUpdate ? (
+              <form
+                id={`${id}-form`}
+                ref={formRef}
+                noValidate
+                className='flex flex-col gap-4'
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void save();
+                }}
+              >
+                {fields.map((field) => {
+                  const message = fieldError(field.key);
+                  return (
+                    <div key={field.key} className='flex flex-col gap-2'>
+                      <Label htmlFor={`${id}-${field.key}`}>
+                        {field.label}
+                        {field.key === 'username' ? '' : ' *'}
+                      </Label>
+                      <Input
+                        id={`${id}-${field.key}`}
+                        name={field.key}
+                        type={field.type}
+                        autoComplete='off'
+                        value={draft[field.key]}
+                        disabled={busy}
+                        aria-invalid={Boolean(message) || undefined}
+                        aria-describedby={
+                          message ? `${id}-${field.key}-error` : undefined
+                        }
+                        onChange={(event) => {
+                          setDraft((old) => ({
+                            ...old,
+                            [field.key]: event.target.value,
+                          }));
+                          setRetyped((old) => new Set(old).add(field.key));
+                        }}
+                      />
+                      {message ? (
+                        <p
+                          id={`${id}-${field.key}-error`}
+                          className='text-xs text-destructive'
+                        >
+                          {message}
+                        </p>
+                      ) : null}
+                    </div>
+                  );
+                })}
+                {error && !known ? (
+                  refusal ? (
+                    <p role='alert' className='text-sm text-destructive'>
+                      {t(refusal)}
+                    </p>
                   ) : (
-                    <LastActive iso={lastSignInAt} />
-                  )}
-                </dd>
+                    <SettingsError error={error} inline />
+                  )
+                ) : null}
+              </form>
+            ) : (
+              // Without the update permission the fields are values to read, never inputs (owner's review of 2026-11-24,
+              // components.md item 12): label over value, as the facts beside them.
+              <div className='flex flex-col gap-4'>
+                <dl className='flex flex-col gap-3 text-sm'>
+                  {fields.map((field) => (
+                    <div
+                      key={field.key}
+                      className='flex min-w-0 flex-col gap-1'
+                    >
+                      <dt className='text-xs text-muted-foreground'>
+                        {field.label}
+                      </dt>
+                      <dd className='break-words'>
+                        {draft[field.key] || (
+                          <span className='text-muted-foreground'>
+                            {t('userAdmin.account.notSet')}
+                          </span>
+                        )}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                <p className='text-sm text-muted-foreground'>
+                  {t('userAdmin.form.readOnly')}
+                </p>
               </div>
-              {user.disabledAt ? (
-                <div className='flex flex-col gap-1'>
-                  <dt className='text-xs text-muted-foreground'>
-                    {t('userAdmin.account.disabledAt')}
-                  </dt>
-                  <dd className='tabular-nums'>
-                    {formatDate(user.disabledAt, i18n.language, true)}
-                  </dd>
-                </div>
-              ) : null}
-              <div className='flex flex-col gap-1 sm:col-span-2'>
-                <dt className='text-xs text-muted-foreground'>
-                  {t('userAdmin.account.id')}
-                </dt>
-                <dd className='text-xs break-all text-muted-foreground'>
-                  {user.id}
-                </dd>
-              </div>
-            </dl>
-          </div>
+            )}
+          </PropertyGroup>
+          <PropertyGroup title={t('userAdmin.account.status')}>
+            <AccountStatus user={user} />
+            <FactRow label={t('userAdmin.account.emailVerified')}>
+              {user.emailVerified
+                ? t('userAdmin.account.yes')
+                : t('userAdmin.account.no')}
+            </FactRow>
+            <FactRow label={t('userAdmin.columns.lastSignIn')}>
+              {lastSignInAt === undefined ? (
+                '…'
+              ) : (
+                <LastActive iso={lastSignInAt} />
+              )}
+            </FactRow>
+            {user.disabledAt ? (
+              <FactRow label={t('userAdmin.account.disabledAt')}>
+                <span className='tabular-nums'>
+                  {formatDate(user.disabledAt, i18n.language, true)}
+                </span>
+              </FactRow>
+            ) : null}
+            <FactRow label={t('userAdmin.account.id')}>
+              <span className='text-12 break-all text-muted-foreground'>
+                {user.id}
+              </span>
+            </FactRow>
+          </PropertyGroup>
         </div>
       </TabBody>
       {canUpdate && dirty ? (
@@ -338,11 +333,10 @@ function AccountStatus({ user }: { readonly user: ErpUser }): ReactElement {
   }, [api, canDelete, user.id, user.updatedAt]);
   const row = check?.id === user.id ? check.row : undefined;
   return (
-    <section className='flex flex-col gap-2 rounded-lg border bg-card p-4 text-sm'>
-      <h2 className='flex flex-wrap items-center gap-2 font-semibold'>
-        {t('userAdmin.account.status')}
+    <div className='flex flex-col gap-1 text-sm'>
+      <FactRow label={t('userAdmin.account.status')}>
         <UserStateBadge user={user} size='sm' />
-      </h2>
+      </FactRow>
       {user.disabledAt ? (
         <p className='text-muted-foreground'>
           {t('userAdmin.account.disabledHint')}
@@ -359,6 +353,22 @@ function AccountStatus({ user }: { readonly user: ErpUser }): ReactElement {
               })}
         </p>
       ) : null}
-    </section>
+    </div>
+  );
+}
+
+/** One fact: label left, value right (record-layout.md rule 28). */
+function FactRow({
+  label,
+  children,
+}: {
+  readonly label: string;
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <div className='flex min-h-8 items-center justify-between gap-3 text-sm'>
+      <span className='text-muted-foreground'>{label}</span>
+      <span className='min-w-0 text-right'>{children}</span>
+    </div>
   );
 }

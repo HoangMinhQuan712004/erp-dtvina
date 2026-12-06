@@ -70,7 +70,7 @@ export function StatTile({
             ) : null}
           </span>
           <span className='flex flex-wrap items-baseline gap-x-1.5'>
-            <span className='font-heading text-xl leading-7 font-semibold tracking-tight text-foreground tabular-nums'>
+            <span className='font-heading text-20 leading-7 font-semibold tracking-tight text-foreground tabular-nums'>
               {figure}
             </span>
             {hint ? (
@@ -101,7 +101,7 @@ export function StatTile({
               />
             ) : null}
           </span>
-          <span className='font-heading text-xl leading-7 font-semibold tracking-tight text-foreground tabular-nums @min-[14rem]/stat:text-2xl @min-[14rem]/stat:leading-8'>
+          <span className='font-heading text-20 leading-7 font-semibold tracking-tight text-foreground tabular-nums @min-[14rem]/stat:leading-8'>
             {figure}
           </span>
           {hint ? (

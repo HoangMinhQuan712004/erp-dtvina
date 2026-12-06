@@ -494,7 +494,7 @@ function TypeDetail({
             <h2
               id='numbering-type-heading'
               tabIndex={-1}
-              className='font-heading text-lg font-semibold break-words outline-none'
+              className='font-heading text-16 font-semibold break-words outline-none'
             >
               {title}
             </h2>

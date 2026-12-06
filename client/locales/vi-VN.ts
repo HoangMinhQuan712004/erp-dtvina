@@ -6003,6 +6003,7 @@ const viVN: AppResource = {
     sessions: {
       count_one: 'Đang đăng nhập trên {{count}} thiết bị.',
       count_other: 'Đang đăng nhập trên {{count}} thiết bị.',
+      person: 'Người',
       device: '{{browser}} trên {{os}}',
       unknown: 'Thiết bị không rõ',
       noIp: 'Không ghi địa chỉ IP',

@@ -107,7 +107,7 @@ export function TreeRow({
           : t('org.tree.archivedTitle', { name: unit.title })
       }
       className={cn(
-        'group/row relative flex h-8 cursor-pointer items-center gap-1.5 rounded-md pr-2 text-sm outline-none select-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:h-11',
+        'group/row relative flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md py-1 pr-2 text-sm outline-none select-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11',
         'data-selected:bg-accent data-selected:font-medium data-selected:text-accent-foreground',
         'data-current:ring-2 data-current:ring-ring/60 data-current:ring-inset',
         'data-[drop=into]:ring-2 data-[drop=into]:ring-ring data-[drop=into]:ring-inset',
@@ -146,7 +146,7 @@ export function TreeRow({
       />
       <span
         className={cn(
-          'min-w-0 flex-1 truncate',
+          'min-w-0 flex-1 leading-snug wrap-anywhere', // a name wraps whole (rule 22, wave 6b), never "…"
           !unit.active && 'text-muted-foreground',
           dim && 'text-muted-foreground',
           line.match && search.trim() !== '' && 'font-medium',

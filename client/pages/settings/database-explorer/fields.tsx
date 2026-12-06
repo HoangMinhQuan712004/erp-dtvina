@@ -144,7 +144,7 @@ export function FieldsPanel({
         <h2
           id='database-explorer-fields-heading'
           tabIndex={-1}
-          className='font-heading text-base font-semibold wrap-anywhere outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
+          className='font-heading text-16 font-semibold wrap-anywhere outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
         >
           <Name value={title ?? table} />
         </h2>

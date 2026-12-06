@@ -532,7 +532,7 @@ export function OrgChart({
             >
               <ChevronLeftIcon />
             </Button>
-            <h2 className='min-w-0 flex-1 truncate text-base font-semibold'>
+            <h2 className='min-w-0 flex-1 truncate text-16 font-semibold'>
               {t('orgChart.chart.title')}
             </h2>
             {viewSwitch}

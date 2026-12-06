@@ -366,7 +366,7 @@ function Figures({
             four && index === 2 && '@max-[680px]:border-l-0 @max-[680px]:pl-0',
           )}
         >
-          <div className='text-2xl leading-8 font-semibold tracking-tight tabular-nums'>
+          <div className='text-20 leading-8 font-semibold tracking-tight tabular-nums'>
             {figure.value}
           </div>
           <div className='text-xs text-muted-foreground'>

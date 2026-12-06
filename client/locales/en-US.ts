@@ -6044,6 +6044,7 @@ const enUS = {
       emptyTitle: 'Not signed in anywhere',
       emptyHint: 'Sessions appear here while the person is signed in.',
     },
+      person: 'Person',
     profile: {
       title: 'Profile',
       missing: 'This account no longer exists',

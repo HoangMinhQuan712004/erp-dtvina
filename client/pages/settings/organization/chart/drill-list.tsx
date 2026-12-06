@@ -155,7 +155,7 @@ export function DrillList({
             tone={focus.active ? unitTone(all, focus.id) : 'slate'}
             size={32}
           />
-          <h3 className='min-w-0 flex-1 text-base font-semibold'>
+          <h3 className='min-w-0 flex-1 text-16 font-semibold'>
             {focus.title}
           </h3>
         </div>

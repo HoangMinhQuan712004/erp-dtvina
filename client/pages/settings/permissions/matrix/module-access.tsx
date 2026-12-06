@@ -961,7 +961,7 @@ function ModulePicker({
             })}
             className='h-auto max-w-full min-w-0 justify-start gap-2 self-start py-1 pr-2 pl-1.5 text-left whitespace-normal pointer-coarse:min-h-10'
           >
-            <h2 className='min-w-0 text-base font-semibold break-words'>
+            <h2 className='min-w-0 text-16 font-semibold break-words'>
               {module.title}
             </h2>
             <ChevronDown className='shrink-0 text-muted-foreground' />

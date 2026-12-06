@@ -109,7 +109,7 @@ export function SettingRow({
         {hint ? (
           <p
             id={hintId}
-            className='text-[0.78rem] leading-snug text-muted-foreground'
+            className='text-12 leading-snug text-muted-foreground'
           >
             {hint}
           </p>

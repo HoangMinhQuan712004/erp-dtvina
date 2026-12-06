@@ -654,7 +654,7 @@ function UserEditor(): ReactElement {
             {!creating && userId ? (
               <p
                 data-slot='overlay-note'
-                className='rounded-lg bg-muted px-3 py-2.5 text-[12.5px] leading-[1.45] text-muted-foreground'
+                className='rounded-lg bg-muted px-3 py-2.5 text-12 leading-[1.45] text-muted-foreground'
               >
                 {t('userAdmin.form.moreInProfile')}{' '}
                 <Link

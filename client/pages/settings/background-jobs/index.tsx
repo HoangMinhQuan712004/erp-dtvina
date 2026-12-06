@@ -456,7 +456,7 @@ function SectionTitle({
 }): ReactElement {
   const { i18n } = useTranslation();
   return (
-    <h2 className='flex items-center gap-2 text-base font-semibold'>
+    <h2 className='flex items-center gap-2 text-16 font-semibold'>
       <IconTile icon={icon} tone={tone} size={24} />
       <span>{title}</span>
       <span className='text-sm font-normal text-muted-foreground tabular-nums'>

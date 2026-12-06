@@ -64,7 +64,7 @@ function PaneSummary({
           <InboxIcon />
         </span>
         <div className='grid gap-1.5'>
-          <h2 className='font-heading text-lg font-semibold'>
+          <h2 className='font-heading text-16 font-semibold'>
             {t('inboxPage.pane.emptyTitle')}
           </h2>
           <p className='text-sm text-muted-foreground'>
@@ -79,7 +79,7 @@ function PaneSummary({
               </dt>
               <dd
                 data-testid='inbox-pane-todo'
-                className='text-2xl font-semibold tabular-nums'
+                className='text-20 font-semibold tabular-nums'
               >
                 {todo === undefined ? '' : capCount(todo)}
               </dd>
@@ -90,7 +90,7 @@ function PaneSummary({
               </dt>
               <dd
                 data-testid='inbox-pane-unread'
-                className='text-2xl font-semibold tabular-nums'
+                className='text-20 font-semibold tabular-nums'
               >
                 {unread === undefined ? '' : capCount(unread)}
               </dd>

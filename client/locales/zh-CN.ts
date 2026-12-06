@@ -5630,6 +5630,7 @@ const zhCN: AppResource = {
       headHint: '负责人、副职和调度人在组织页面部门的成员中设置。',
       primaryChange: '主部门将从 {{from}} 改为 {{to}}。',
       saved: '已保存部门',
+      person: '人员',
       listLabel: '此人的部门',
       editInOrg: '在组织中修改',
     },

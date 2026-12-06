@@ -25,7 +25,9 @@ export interface ScrollTab {
 /**
  * The line tab strip of a module or a record page, for use inside shadcn `Tabs` (UX review F26, 2026-11-21). On a
  * narrow screen the strip scrolls sideways; a chevron button appears at the side that has more tabs, so a tab that
- * does not fit is visibly there, and the active tab is scrolled into view. No fade: the owner's rule forbids gradients.
+ * does not fit is visibly there, and the active tab is scrolled into view. The edge that still hides tabs also fades over 48px
+ * (record-layout.md rule 35, wave 6b: a label is never half visible without the fade); the fade is a mask on the scroller, so it
+ * follows any background and the line under the strip does not fade.
  */
 export function ScrollTabs({
   tabs,
@@ -77,6 +79,9 @@ export function ScrollTabs({
       behavior: 'smooth',
     });
   };
+  const mask = `linear-gradient(to right, ${
+    more.left ? 'transparent, #000 48px' : '#000, #000'
+  }, ${more.right ? '#000 calc(100% - 48px), transparent' : '#000, #000'})`;
   return (
     <div className='flex min-w-0 items-center gap-1 border-b'>
       {more.left ? (
@@ -98,6 +103,7 @@ export function ScrollTabs({
         data-scroll-affordance=''
         // The marker the responsive checks read for a deliberate horizontal scroller (components.md).
         data-scroll-x='true'
+        style={{ maskImage: mask, WebkitMaskImage: mask }}
         className='min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
       >
         <TabsList variant='line' aria-label={label}>

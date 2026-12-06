@@ -86,7 +86,7 @@ export function TemplateField({
         aria-hidden
         data-slot='template-field-layer'
         className={cn(
-          'pointer-events-none absolute inset-0 overflow-hidden rounded-lg border border-transparent px-2.5 py-2 text-base break-words whitespace-pre-wrap text-foreground md:text-sm',
+          'pointer-events-none absolute inset-0 overflow-hidden rounded-lg border border-transparent px-2.5 py-2 text-16 break-words whitespace-pre-wrap text-foreground md:text-sm',
         )}
       >
         {segments.map((segment, index) => (

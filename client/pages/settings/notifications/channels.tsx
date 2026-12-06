@@ -178,7 +178,7 @@ function ChannelCard({
       <header className='flex items-start gap-3'>
         <IconTile icon={look.icon} tone={look.tone} size={40} />
         <div className='grid min-w-0 flex-1 gap-1'>
-          <h2 id={titleId} className='text-base font-semibold break-words'>
+          <h2 id={titleId} className='text-16 font-semibold break-words'>
             {name}
           </h2>
           <span className='flex flex-wrap items-center gap-2'>

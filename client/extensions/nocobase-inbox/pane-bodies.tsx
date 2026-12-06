@@ -184,7 +184,7 @@ export function PaneHead({
   return (
     <header data-slot='inbox-pane-head' className='mb-4'>
       {bar}
-      <div className='flex items-center gap-2 text-[0.78125rem] text-muted-foreground'>
+      <div className='flex items-center gap-2 text-12 text-muted-foreground'>
         <span
           aria-hidden='true'
           className={cn(
@@ -209,7 +209,7 @@ export function PaneHead({
       </div>
       <h2
         data-slot={bar ? 'inbox-drawer-title' : undefined}
-        className='mt-2.5 mb-1 text-[1.3125rem] leading-snug font-semibold tracking-tight wrap-anywhere max-lg:text-xl'
+        className='mt-2.5 mb-1 text-20 leading-snug font-semibold tracking-tight wrap-anywhere max-lg:text-20'
       >
         {titleTo ? (
           <RecordLink
@@ -572,7 +572,7 @@ function ResultBody({
                 : t('inboxPage.pane.reasonApproved')
             }
           >
-            <p className='text-[0.90625rem] leading-relaxed whitespace-pre-wrap wrap-anywhere'>
+            <p className='text-15 leading-relaxed whitespace-pre-wrap wrap-anywhere'>
               “{comment}”
             </p>
           </PaneCard>
@@ -704,7 +704,7 @@ function NoticeBody({
       <div className='grid gap-3.5'>
         {words ? (
           <PaneCard data-slot='notice-words' title={t('inboxPage.drawer.untitled')}>
-            <p className='text-[0.90625rem] leading-relaxed whitespace-pre-wrap wrap-anywhere'>
+            <p className='text-15 leading-relaxed whitespace-pre-wrap wrap-anywhere'>
               {words}
             </p>
           </PaneCard>

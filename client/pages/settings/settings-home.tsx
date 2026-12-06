@@ -63,7 +63,7 @@ export default function SettingsHomePage(): ReactElement {
               aria-label={title}
               className='space-y-3'
             >
-              <h2 className='font-heading text-base font-semibold'>{title}</h2>
+              <h2 className='font-heading text-16 font-semibold'>{title}</h2>
               <ul className='grid gap-3 sm:grid-cols-2 xl:grid-cols-3'>
                 {category.modules.map((module) => (
                   <li key={routeKey(module.route)} className='min-w-0'>
@@ -93,7 +93,7 @@ function SettingsCard({ module }: { module: SettingsModule }): ReactElement {
     >
       <IconTile icon={Icon} tone={routeTone(module.route)} size={40} />
       <div className='flex min-w-0 flex-1 flex-col gap-1'>
-        <span className='font-medium'>{title}</span>
+        <span className='text-16 font-medium'>{title}</span>
         {description ? (
           <span className='text-sm leading-6 text-muted-foreground'>
             {description}

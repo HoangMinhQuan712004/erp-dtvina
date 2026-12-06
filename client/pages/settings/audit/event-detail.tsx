@@ -180,7 +180,7 @@ function EventBody({
       <div className='flex items-start gap-3'>
         <ActionMark event={event} size={40} />
         <div className='flex min-w-0 flex-col gap-1.5'>
-          <p className='text-base leading-tight font-semibold'>
+          <p className='text-16 leading-tight font-semibold'>
             <ActionName code={event.action} />
           </p>
           <div className='flex flex-wrap items-center gap-2'>

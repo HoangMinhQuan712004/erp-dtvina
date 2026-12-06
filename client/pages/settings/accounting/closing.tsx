@@ -323,7 +323,7 @@ export default function AccountingClosingPage(): ReactElement {
                 <div className='flex items-start gap-3'>
                   <IconTile icon={LockKeyhole} tone='violet' size={32} />
                   <div className='flex min-w-0 flex-col gap-1'>
-                    <h2 className='text-xl leading-snug font-semibold tracking-tight'>
+                    <h2 className='text-20 leading-snug font-semibold tracking-tight'>
                       {saved ? (
                         <>
                           {t('accounting.closing.status.locked')}{' '}
@@ -791,7 +791,7 @@ function MonthStrip({
       </div>
       <ul
         data-slot='month-legend'
-        className='flex flex-wrap gap-x-3.5 gap-y-1 text-[0.78rem] text-muted-foreground'
+        className='flex flex-wrap gap-x-3.5 gap-y-1 text-12 text-muted-foreground'
       >
         <Key swatch='bg-tone-violet-surface'>
           {t('accounting.closing.legend.locked')}
