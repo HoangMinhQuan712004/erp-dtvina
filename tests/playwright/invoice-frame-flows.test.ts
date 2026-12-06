@@ -584,9 +584,11 @@ test('payment to the end: save the voucher, the invoice owes nothing', async ({
   ).toBeVisible({ timeout: 30_000 });
   const owed = page.locator('[data-total=outstanding]');
   await expect(owed).toHaveText(/^0/u, { timeout: 30_000 });
-  // Finding (server, not the frame): a payment entry is not a chain descendant of its invoice, so `related.descendants` stays
-  // empty and the "Thanh toán" tab reads 0 / lists nothing after a payment. Not asserted: the fix is a server change.
+  // The payment is listed under "Liên quan" through its reference row, so the tab counts it (wave 2c-3).
+  await expect(
+    page.getByRole('tab', { name: /Thanh toán 1 mục/u }),
+  ).toBeVisible({ timeout: 30_000 });
   console.log(
-    `STEP the invoice now: chip "Đã trả", "Còn nợ" reads 0 (it was 800.000); tab "Thanh toán" reads ${(await page.getByRole('tab', { name: /Thanh toán/u }).textContent())?.replace(/\D+/gu, ' ').trim()} (finding: the bundle's descendants hold no payment entry)`,
+    'STEP the invoice now: chip "Đã trả", "Còn nợ" reads 0 (it was 800.000), tab "Thanh toán" reads 1',
   );
 });

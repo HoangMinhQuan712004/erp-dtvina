@@ -707,7 +707,7 @@ export function InvoiceForm({
         options={kinds}
       />
       <div className='flex flex-wrap items-start gap-x-4 gap-y-3 [&>*]:min-w-0 [&_label]:whitespace-nowrap'>
-        <div className='w-full @min-[40rem]/doc:w-[min(100%,34rem)]'>
+        <div className='w-full @min-[40rem]/doc:max-w-[34rem] @min-[40rem]/doc:min-w-[16rem] @min-[40rem]/doc:flex-1 @min-[40rem]/doc:basis-[16rem]'>
           {kit.head(kind.party, { sub: partyHint })}
         </div>
         <div className='w-full @min-[30rem]/doc:w-44'>

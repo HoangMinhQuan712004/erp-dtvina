@@ -32,6 +32,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '#components/ui/alert-dialog';
+import { CutText } from '#components/cut-text';
 import { Button } from '#components/ui/button';
 import { Sheet, SheetContent, SheetTitle } from '#components/ui/sheet';
 
@@ -459,7 +460,13 @@ function PanelBody({
       >
         <div className='min-w-0 flex-1'>
           <p className='text-xs text-muted-foreground'>{position}</p>
-          <p className='font-semibold break-words'>{title}</p>
+          {typeof title === 'string' ? (
+            <CutText as='p' text={title} lines={1} className='font-semibold'>
+              {title}
+            </CutText>
+          ) : (
+            <p className='font-semibold break-words'>{title}</p>
+          )}
         </div>
         {onDuplicate ? (
           <Button

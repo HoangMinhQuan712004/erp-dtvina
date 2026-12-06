@@ -146,6 +146,9 @@ function InlineDocumentFrame({
         data-slot='document-frame'
         className={cn(
           '@container/doc flex h-full min-h-full flex-1 flex-col',
+          // Narrow, the whole page scrolls: a short document would leave its bar in the middle of the screen. The frame is at least
+          // the room under the head and tabs, so the bar (sticky, last) stands at the foot of the pane (wave 2c, DGL at 390).
+          '@max-[64rem]/doc:min-h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px))]',
           className,
         )}
       >

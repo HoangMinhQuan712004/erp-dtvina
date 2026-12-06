@@ -54,10 +54,7 @@ import {
   PROJECT_TYPE,
   createCostCenterAllocationType,
 } from '../accounting/dimension-types.js';
-import {
-  taxCategoryRules,
-  taxRuleRules,
-} from '../accounting/tax-rules.js';
+import { taxCategoryRules, taxRuleRules } from '../accounting/tax-rules.js';
 import {
   TAX_CATEGORY_DECLARED,
   TAX_CATEGORY_TYPE,
@@ -90,6 +87,7 @@ import {
   dunningRules,
   dunningTypeRules,
 } from '../accounting/dunning.js';
+import { invoicePaymentsRelated } from '../accounting/invoice-payments-related.js';
 import {
   AutoReconcileService,
   PROCESS_RECONCILIATION,
@@ -116,7 +114,10 @@ import {
   autoRepeatScheduleJob,
   subscriptionScheduleJob,
 } from '../accounting/schedules.js';
-import { autoEmailReportScheduleJob, autoReconcileScheduleJob } from '../accounting/schedules.js';
+import {
+  autoEmailReportScheduleJob,
+  autoReconcileScheduleJob,
+} from '../accounting/schedules.js';
 import {
   AutoEmailReportService,
   autoEmailReportServiceToken,
@@ -364,9 +365,12 @@ export default class AccountingProvider extends ServiceProvider<Application> {
     const jobLogger = () =>
       container.has(loggingToken)
         ? (() => {
-            const logger = container.resolve(loggingToken).getLogger('accounting-recurring');
+            const logger = container
+              .resolve(loggingToken)
+              .getLogger('accounting-recurring');
             return {
-              warn: (bindings: object, message: string) => logger.warn(bindings, message),
+              warn: (bindings: object, message: string) =>
+                logger.warn(bindings, message),
             };
           })()
         : undefined;
@@ -387,8 +391,11 @@ export default class AccountingProvider extends ServiceProvider<Application> {
       return new AutoEmailReportService({
         connection: () => container.resolve(databaseManagerToken).connection(),
         exporter: () => {
-          const exporter = container.resolve(excelServiceToken).reportExporter();
-          if (!exporter) throw new Error('The accounting reports are not available.');
+          const exporter = container
+            .resolve(excelServiceToken)
+            .reportExporter();
+          if (!exporter)
+            throw new Error('The accounting reports are not available.');
           return exporter;
         },
         mailer: () => container.resolve(accountingMailerToken),
@@ -434,7 +441,8 @@ export default class AccountingProvider extends ServiceProvider<Application> {
     // B20-1: the asset category, the location and the shift factor (the items name the category, the cards name the location).
     for (const type of ASSET_CATALOGS) this.releases.push(registry.add(type));
     // The maintenance team and the asset maintenance (the maintenance names the category and the team; the log, a document, comes with the cards).
-    for (const type of MAINTENANCE_CATALOGS) this.releases.push(registry.add(type));
+    for (const type of MAINTENANCE_CATALOGS)
+      this.releases.push(registry.add(type));
     this.releases.push(registry.add(createCostCenterAllocationType()));
     // B12: the tax category (named by the templates, by `late`) and the tax rule (which names the templates).
     this.releases.push(registry.add(TAX_CATEGORY_DECLARED));
@@ -472,7 +480,9 @@ export default class AccountingProvider extends ServiceProvider<Application> {
       ),
     );
     // B13: the payment request (a document; it posts nothing, the payment entry made from it does).
-    this.releases.push(registry.add(createPaymentRequestType(paymentRequestOnStep)));
+    this.releases.push(
+      registry.add(createPaymentRequestType(paymentRequestOnStep)),
+    );
     // The journal entry names catalogs registered above (accounts, cost centres, modes of payment, bank accounts).
     const references = () => container.resolve(journalReferencesToken);
     this.releases.push(registry.add(createJournalEntryType(references)));
@@ -499,7 +509,9 @@ export default class AccountingProvider extends ServiceProvider<Application> {
     const ledger = container.resolve(accountingLedgerToken);
     // B14: an invoice a subscription made changed (submitted, paid, cancelled): the subscription's status is read again.
     const subscriptions = container.resolve(subscriptionServiceToken);
-    setSubscriptionRefresh((tx, id, today) => subscriptions.refreshStatus(tx, id, today));
+    setSubscriptionRefresh((tx, id, today) =>
+      subscriptions.refreshStatus(tx, id, today),
+    );
     this.releases.push(() => setSubscriptionRefresh(null));
     // The rules of accounts and cost centres read the real general ledger from here on.
     this.releases.push(ledger.use(GL_LEDGER));
@@ -548,7 +560,10 @@ export default class AccountingProvider extends ServiceProvider<Application> {
           references,
         }),
       ),
-      documents.useRules('accountingPeriod', accountingPeriodRules({ registry })),
+      documents.useRules(
+        'accountingPeriod',
+        accountingPeriodRules({ registry }),
+      ),
       documents.useRules(PROJECT_TYPE, projectRules()),
       documents.useRules(
         DIMENSION_TYPE,
@@ -578,17 +593,32 @@ export default class AccountingProvider extends ServiceProvider<Application> {
         autoRepeatRules({
           mayChange: async (caller, typeKey) => {
             const type = registry.get(typeKey);
-            return !!type && (await documents.roleScope(caller, type, 'update')) !== false;
+            return (
+              !!type &&
+              (await documents.roleScope(caller, type, 'update')) !== false
+            );
           },
           collectionOf: (typeKey) => registry.get(typeKey)?.collection,
           inTest: process.env.NODE_ENV === 'test',
         }),
       ),
+      // The payments of an invoice are linked by their reference rows, not by the chain: the invoice's "Thanh toán" tab lists them.
+      documents.useRelated(
+        'salesInvoice',
+        invoicePaymentsRelated('salesInvoice'),
+      ),
+      documents.useRelated(
+        'purchaseInvoice',
+        invoicePaymentsRelated('purchaseInvoice'),
+      ),
       documents.useRules(DUNNING_TYPE_TYPE, dunningTypeRules()),
       documents.useRules(DUNNING_TYPE, dunningRules()),
       documents.useRules(PAYMENT_REQUEST, paymentRequestRules()),
       documents.useRules(PROCESS_RECONCILIATION, processReconciliationRules()),
-      documents.useRules(REPOST_TYPE, repostAccountingLedgerRules({ registry })),
+      documents.useRules(
+        REPOST_TYPE,
+        repostAccountingLedgerRules({ registry }),
+      ),
       documents.useRules(
         REPOST_PAYMENT_TYPE,
         repostPaymentLedgerRules({ registry }),
@@ -597,7 +627,8 @@ export default class AccountingProvider extends ServiceProvider<Application> {
       documents.useRules(
         PCV_TYPE,
         periodClosingVoucherRules({
-          connection: () => container.resolve(databaseManagerToken).connection(),
+          connection: () =>
+            container.resolve(databaseManagerToken).connection(),
           holdsRole: (userId, role) => service.holdsRole(userId, role),
         }),
       ),
@@ -605,7 +636,8 @@ export default class AccountingProvider extends ServiceProvider<Application> {
       documents.useSaveCheck(
         createPeriodSaveCheck({
           registry,
-          connection: () => container.resolve(databaseManagerToken).connection(),
+          connection: () =>
+            container.resolve(databaseManagerToken).connection(),
           holdsRole: (userId, role) => service.holdsRole(userId, role),
         }),
       ),
