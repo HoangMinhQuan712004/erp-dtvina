@@ -235,6 +235,22 @@ export async function buildScreens(
     }
   }
 
+  // Settings records opened in a drawer (wave 6b): the first user of the list, read only. Its tabs share the frame.
+  const firstUser = await api
+    .json('/erp/users?page=1&pageSize=1')
+    .catch(() => undefined);
+  const userId = (firstUser?.data?.items ?? firstUser?.data)?.[0]?.id;
+  if (userId)
+    screens.push({
+      id: 'record:settings-user',
+      title: 'Người dùng (ngăn hồ sơ)',
+      group: 'settings',
+      kind: 'list',
+      path: `/settings/users/${userId}`,
+      full: true,
+      dark: false,
+    });
+
   const missing: string[] = [];
   // A type with no record has no forward to follow: its list is the menu path named like the type (bankAccountType → bank-account-types).
   const listPaths = new Set(generated.lists.map((l) => l.path));
