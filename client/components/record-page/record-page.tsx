@@ -1587,6 +1587,13 @@ function LoadedRecordPage({
             <Tabs
               value={activeTab}
               onValueChange={(value) => showTab(String(value))}
+              // The bar stands at the pane's foot on every screen (wave 2c): the tabs are at least as tall as the scrolling
+              // pane and the bar takes the leftover room (`mt-auto`), so a short record does not leave it mid-screen.
+              className={
+                slotted
+                  ? 'min-h-[var(--record-viewport-height,100dvh)]'
+                  : undefined
+              }
             >
               <div
                 ref={attachSticky}
@@ -1778,7 +1785,7 @@ function LoadedRecordPage({
                     attachBar(node);
                   }}
                   data-slot='record-bar'
-                  className='@container/doc sticky bottom-0 z-10 empty:hidden'
+                  className='@container/doc sticky bottom-0 z-10 mt-auto empty:hidden'
                 />
               ) : null}
             </Tabs>
