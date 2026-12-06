@@ -704,7 +704,8 @@ export function CatalogFields({
             className={cn(
               'flex min-h-8 cursor-pointer items-center justify-between gap-3 rounded-lg border border-input px-2.5 text-[13px] leading-5 pointer-coarse:min-h-11',
               // A locked switch is not greyed like a broken one: it shows a padlock and says why (rules 14 and 32).
-              lockedByRule && 'cursor-default bg-muted/40 text-muted-foreground',
+              lockedByRule &&
+                'cursor-default bg-muted/40 text-muted-foreground',
               Boolean(error) && 'border-destructive',
             )}
           >
@@ -856,6 +857,7 @@ export function CatalogFields({
               rules={config.lineRules?.[line.key]}
               parent={draft.values}
               hints={inherited.forLines}
+              hideHeading={config.mainLines?.line === line.key}
             />
           ))
         : null}

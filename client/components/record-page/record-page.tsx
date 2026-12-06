@@ -1687,7 +1687,9 @@ function LoadedRecordPage({
                     </div>
                   ) : null}
                   {!columns && hasSide && !documentFrame && summaryFold ? (
-                    <RecordSummaryFold footer={people} />
+                    <RecordSummaryFold
+                      footer={sideColumn === undefined ? people : undefined}
+                    />
                   ) : null}
                   {isDocument &&
                   !editable &&

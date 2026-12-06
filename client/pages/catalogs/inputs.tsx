@@ -255,7 +255,7 @@ function Segments({
             <ToggleGroupItem
               key={option.value}
               value={option.value}
-              className='h-8 gap-1.5 rounded-none px-3 font-normal whitespace-nowrap data-pressed:bg-accent data-pressed:text-accent-foreground pointer-coarse:min-h-11'
+              className='h-8 gap-1.5 rounded-none px-3 font-normal whitespace-nowrap data-pressed:bg-accent data-pressed:text-accent-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11'
             >
               {option.label}
             </ToggleGroupItem>

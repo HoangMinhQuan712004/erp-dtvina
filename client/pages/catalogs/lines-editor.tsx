@@ -309,6 +309,8 @@ export interface LinesEditorProps {
   readonly parent?: Values;
   /** What an empty cell takes from the group or the company, and the cells the form leaves out (`LineHints`). */
   readonly hints?: LineHints;
+  /** The table is the record's first tab, which already names it and counts it (rule 17): no heading of its own. */
+  readonly hideHeading?: boolean;
 }
 
 /**
@@ -383,6 +385,7 @@ export function LinesEditor({
   rules,
   parent,
   hints,
+  hideHeading = false,
 }: LinesEditorProps): ReactElement | null {
   const { t, i18n } = useTranslation();
   const moneyUnit = useMoneyUnit();
@@ -1565,7 +1568,7 @@ export function LinesEditor({
               })}
               onClick={(event) => openPanel(row.key, event.detail === 0)}
               className={cn(
-                'min-h-11 min-w-0 cursor-pointer rounded-md px-1 text-left text-sm leading-5 break-words line-clamp-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                'min-h-11 min-w-0 cursor-pointer rounded-md px-1 py-1.5 text-left text-sm leading-5 break-words outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
                 !name && 'text-muted-foreground',
                 hasProblem && 'text-destructive',
               )}
@@ -1576,7 +1579,7 @@ export function LinesEditor({
             <span
               data-part='name'
               className={cn(
-                'min-w-0 px-1 text-sm leading-5 break-words line-clamp-2',
+                'min-w-0 px-1 text-sm leading-5 break-words',
                 !name && 'text-muted-foreground',
               )}
             >
@@ -2295,7 +2298,7 @@ export function LinesEditor({
       )}
     >
       <div className='flex min-w-0 flex-wrap items-center justify-between gap-2'>
-        {spec.fold ? <span /> : heading}
+        {spec.fold || hideHeading ? <span /> : heading}
         {rows.length ? (
           <div className='flex min-w-0 flex-wrap items-center gap-2'>
             {searchShown ? (

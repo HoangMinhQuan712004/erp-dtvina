@@ -230,11 +230,16 @@ function InfoTab({
         autoFocus={editing ? firstBox(config) : undefined}
       />
       {/* A page with no side column ends in "Người" (rule 27), above the bar. */}
-      {CATALOG_PARTS[config.key]?.useSummary ? null : (
-        <div data-slot='catalog-people' className='border-t'>
-          <RecordPeopleGroup assignments={config.drawer !== 'simple'} />
-        </div>
-      )}
+      {/* With a side column, "Người" stands in it from 48rem and closes the body under that. */}
+      <div
+        data-slot='catalog-people'
+        className={cn(
+          'border-t',
+          CATALOG_PARTS[config.key]?.useSummary && '@min-[48rem]/record:hidden',
+        )}
+      >
+        <RecordPeopleGroup assignments={config.drawer !== 'simple'} />
+      </div>
       {editing && canEdit ? (
         <DocBar
           className='mt-auto -mx-4 -mb-4 @xl/record:-mx-6 @xl/record:-mb-6'

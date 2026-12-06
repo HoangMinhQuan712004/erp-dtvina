@@ -80,6 +80,8 @@ export interface CatalogLinesProps {
   readonly parent?: Readonly<Record<string, string>>;
   /** What an empty cell takes from the group or the company, and the cells left out for now. */
   readonly hints?: LineHints;
+  /** The table is the first tab, which names and counts it: no heading of its own (`CatalogConfig.mainLines`). */
+  readonly hideHeading?: boolean;
 }
 
 /** What one catalog adds to the shared screens beyond its configuration (`config.ts`). */

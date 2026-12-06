@@ -714,14 +714,11 @@ export function PaymentFields({
     transfer &&
     Boolean(values.receivedAmount) &&
     amountOf(values.receivedAmount) !== paid;
-  // The amounts after tax are drawn only when the tax moved them: equal to the amount paid they would print it a second time.
   const afterTax = [
-    taxTotal !== 0 && amountOf(values.paidAmountAfterTax) !== paid
+    amountOf(values.paidAmountAfterTax) !== 0
       ? (['paidAmountAfterTax', values.paidAmountAfterTax] as const)
       : null,
-    taxTotal !== 0 &&
-    amountOf(values.receivedAmountAfterTax) !== 0 &&
-    amountOf(values.receivedAmountAfterTax) !== paid
+    amountOf(values.receivedAmountAfterTax) !== 0
       ? (['receivedAmountAfterTax', values.receivedAmountAfterTax] as const)
       : null,
   ].filter((item) => item !== null);
@@ -1028,10 +1025,9 @@ export function PaymentFields({
     <PropertyGroup
       key='other'
       title={t('accountingPayment.groupOther')}
-      empty={!allow?.canUpdate && values.customRemarks !== 'true'}
+      empty={!allow && values.customRemarks !== 'true'}
     >
-      {/* Only a person who may change it gets the input: the party's name is already on the facts line (rule 17). */}
-      {allow?.canUpdate ? (
+      {allow ? (
         <AllowRow name='partyName' read={() => partyText} />
       ) : null}
       {values.customRemarks === 'true' ? (
