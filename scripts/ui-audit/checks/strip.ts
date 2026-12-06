@@ -285,8 +285,11 @@ export function narrowHead(h: H, _ctx: CheckContext): Finding[] {
     for (const c of cells) {
       const range = document.createRange();
       range.selectNodeContents(c);
+      // A label (14px) and its value (15px) sit on one baseline, so their boxes differ by a pixel or two; a wrapped
+      // pair differs by a whole line. Compare the spread of the tops, not rounded buckets (a bucket edge split one line).
+      const rectTops = Array.from(range.getClientRects()).map((r) => r.top);
       const tops = new Set(
-        Array.from(range.getClientRects()).map((r) => Math.round(r.top / 4)),
+        Math.max(...rectTops) - Math.min(...rectTops) > 8 ? [0, 1] : [0],
       );
       const row = cells.filter(
         (o) =>

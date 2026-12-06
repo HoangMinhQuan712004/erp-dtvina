@@ -1265,7 +1265,11 @@ export function JournalFields({
         <>
           {cell('payToRecdFrom', { always: true })}
           {cell('customRemark', { always: true })}
-          {cell('remark', { always: true })}
+          {/* The remark is written by the server until "Diễn giải tự nhập" is on; a locked box drawn like an input
+              broke rule 32, so it reads as a locked row until the owner of the entry may type it. */}
+          {values.customRemark === 'true'
+            ? cell('remark', { always: true })
+            : rowsOf(['remark'])}
           {cell('billNo', { always: true })}
           {cell('billDate', { always: true })}
           {cell('dueDate', { always: true })}

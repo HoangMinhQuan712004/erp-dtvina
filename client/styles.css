@@ -1037,6 +1037,12 @@ label[data-focus-visible],
     align-items: center;
     min-height: 2.75rem;
   }
+  /* In a table cell the 44px link would grow the row (cell padding 10px each side made rows 64px and pushed the code 10px
+     below the chip beside it, UI audit wave4a-1); the negative margin takes the padding back, so the row stays 44px and the
+     link's text stays on the cell's centre line. */
+  [data-slot='data-table'] [data-slot='table-cell'] [data-slot='record-link'] {
+    margin-block: -0.625rem;
+  }
   /* A link in a note under a field ("Mở Hệ thống tài khoản") is a line of 15px text on its own: a 44px target. */
   [data-slot='note-link'] {
     display: inline-flex;
