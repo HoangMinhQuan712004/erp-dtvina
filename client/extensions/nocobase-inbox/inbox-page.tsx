@@ -252,9 +252,9 @@ function InboxContent({
   const phone = usePhone();
   const wide = useWide();
   // Rule 35: the strips that scroll sideways fade the edge that still hides content.
-  const tabsFade = useEdgeFade<HTMLDivElement>();
-  const wideTabsFade = useEdgeFade<HTMLDivElement>();
-  const chipsFade = useEdgeFade<HTMLDivElement>();
+  const [tabsFadeRef, tabsFade] = useEdgeFade<HTMLDivElement>();
+  const [wideTabsFadeRef, wideTabsFade] = useEdgeFade<HTMLDivElement>();
+  const [chipsFadeRef, chipsFade] = useEdgeFade<HTMLDivElement>();
   useInboxRefresh();
 
   // The tab and chip: the address, else what the person used last, else To do when something waits.
@@ -685,9 +685,7 @@ function InboxContent({
         return;
       const state = keys.current;
       const key = event.key.toLowerCase();
-      const current = state.visible.find(
-        (row) => row.key === state.activeKey,
-      );
+      const current = state.visible.find((row) => row.key === state.activeKey);
       if (key === 'j' || key === 'k') {
         const target = neighbour(
           state.visible,
@@ -905,73 +903,73 @@ function InboxContent({
   );
 
   const selectionBar = (
-        <div
-          role='toolbar'
-          aria-label={t('inboxPage.selection.label')}
-          data-testid='inbox-selection-bar'
-          className='flex shrink-0 flex-wrap items-center gap-2 border-b bg-hover px-4 py-2 md:px-6'
+    <div
+      role='toolbar'
+      aria-label={t('inboxPage.selection.label')}
+      data-testid='inbox-selection-bar'
+      className='flex shrink-0 flex-wrap items-center gap-2 border-b bg-hover px-4 py-2 md:px-6'
+    >
+      <span className='text-sm font-medium'>
+        {t('inboxPage.selection.picked', { count: checkedRows.length })}
+      </span>
+      {batchApproval && pickedTotal.withAmount > 0 ? (
+        <span
+          data-testid='inbox-selection-total'
+          className='text-sm text-muted-foreground tabular-nums'
         >
-          <span className='text-sm font-medium'>
-            {t('inboxPage.selection.picked', { count: checkedRows.length })}
-          </span>
-          {batchApproval && pickedTotal.withAmount > 0 ? (
-            <span
-              data-testid='inbox-selection-total'
-              className='text-sm text-muted-foreground tabular-nums'
+          {formatMoney(pickedTotal.total, language)}
+        </span>
+      ) : null}
+      <span className='ml-auto flex flex-wrap items-center gap-2'>
+        {batchApproval ? (
+          <Button
+            data-action='approve-many'
+            className='pointer-coarse:min-h-11'
+            onClick={() => setConfirming(true)}
+          >
+            <CheckIcon data-icon='inline-start' />
+            {t('inboxPage.selection.approve', {
+              count: checkedRows.length,
+            })}
+          </Button>
+        ) : null}
+        {checkedRows.some((row) => row.itemIds.length > 0) ? (
+          <>
+            <Button
+              variant='outline'
+              className='pointer-coarse:min-h-11'
+              onClick={() => {
+                for (const row of checkedRows) act(row, 'read');
+                setChecked(new Set());
+              }}
             >
-              {formatMoney(pickedTotal.total, language)}
-            </span>
-          ) : null}
-          <span className='ml-auto flex flex-wrap items-center gap-2'>
-            {batchApproval ? (
+              <MailOpenIcon data-icon='inline-start' />
+              {t('inboxPage.actions.markRead')}
+            </Button>
+            {checkedRows.every((row) => !row.needsAction) ? (
               <Button
-                data-action='approve-many'
+                variant='outline'
                 className='pointer-coarse:min-h-11'
-                onClick={() => setConfirming(true)}
+                onClick={() => {
+                  for (const row of checkedRows) act(row, 'delete');
+                  setChecked(new Set());
+                }}
               >
-                <CheckIcon data-icon='inline-start' />
-                {t('inboxPage.selection.approve', {
-                  count: checkedRows.length,
-                })}
+                <Trash2Icon data-icon='inline-start' />
+                {t('inboxPage.actions.delete')}
               </Button>
             ) : null}
-            {checkedRows.some((row) => row.itemIds.length > 0) ? (
-              <>
-                <Button
-                  variant='outline'
-                  className='pointer-coarse:min-h-11'
-                  onClick={() => {
-                    for (const row of checkedRows) act(row, 'read');
-                    setChecked(new Set());
-                  }}
-                >
-                  <MailOpenIcon data-icon='inline-start' />
-                  {t('inboxPage.actions.markRead')}
-                </Button>
-                {checkedRows.every((row) => !row.needsAction) ? (
-                  <Button
-                    variant='outline'
-                    className='pointer-coarse:min-h-11'
-                    onClick={() => {
-                      for (const row of checkedRows) act(row, 'delete');
-                      setChecked(new Set());
-                    }}
-                  >
-                    <Trash2Icon data-icon='inline-start' />
-                    {t('inboxPage.actions.delete')}
-                  </Button>
-                ) : null}
-              </>
-            ) : null}
-            <Button
-              variant='ghost'
-              className='pointer-coarse:min-h-11'
-              onClick={() => setChecked(new Set())}
-            >
-              {t('inboxPage.selection.clear')}
-            </Button>
-          </span>
-        </div>
+          </>
+        ) : null}
+        <Button
+          variant='ghost'
+          className='pointer-coarse:min-h-11'
+          onClick={() => setChecked(new Set())}
+        >
+          {t('inboxPage.selection.clear')}
+        </Button>
+      </span>
+    </div>
   );
 
   // The laptop's list head, as the v3 mockup draws it (inbox.md rule 21): no title (the app bar says "Hộp thư") and no
@@ -994,7 +992,7 @@ function InboxContent({
               onValueChange={(value) => setFilter({ tab: value as InboxTab })}
             >
               <TabsList
-                ref={wideTabsFade.ref}
+                ref={wideTabsFadeRef}
                 onScroll={wideTabsFade.onScroll}
                 style={wideTabsFade.style}
                 className='h-auto max-w-full justify-start gap-0.5 overflow-x-auto bg-transparent p-0'
@@ -1158,7 +1156,7 @@ function InboxContent({
               onValueChange={(value) => setFilter({ tab: value as InboxTab })}
             >
               <TabsList
-                ref={tabsFade.ref}
+                ref={tabsFadeRef}
                 onScroll={tabsFade.onScroll}
                 style={tabsFade.style}
                 className='h-9 max-w-full justify-start overflow-x-auto bg-muted pointer-coarse:h-11 max-md:pointer-coarse:h-10 max-md:p-0.5'
@@ -1204,7 +1202,7 @@ function InboxContent({
               role='group'
               aria-label={t('inboxPage.chips.label')}
               data-testid='inbox-chips'
-              ref={chipsFade.ref}
+              ref={chipsFadeRef}
               onScroll={chipsFade.onScroll}
               style={chipsFade.style}
               className='flex gap-2 overflow-x-auto px-4 pt-1.5 pb-2 [scrollbar-width:none] md:pt-0 md:pb-3 md:px-6 [&::-webkit-scrollbar]:hidden'
@@ -1455,9 +1453,7 @@ function InboxContent({
                                   <RowView
                                     key={row.key}
                                     row={row}
-                                    selected={
-                                      row.key === activeKey
-                                    }
+                                    selected={row.key === activeKey}
                                     checked={checked.has(row.key)}
                                     onOpen={open}
                                     onFollow={follow}
