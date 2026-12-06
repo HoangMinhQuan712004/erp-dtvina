@@ -1101,22 +1101,26 @@
         background: var(--th);
       }
       .fi {
-        height: auto;
+        height: 32px;
         min-height: 32px;
-        padding-top: 4px;
-        padding-bottom: 4px;
+        padding-top: 0;
+        padding-bottom: 0;
       }
+      /* CutText: a value in an input never wraps; if it is too long it is cut with "…" and the full text is its tooltip (title) */
       .fi .fv {
+        flex: 1;
         min-width: 0;
-        white-space: normal;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
         line-height: 20px;
-        overflow-wrap: anywhere;
       }
       .fi svg {
         flex: none;
         color: var(--mut);
       }
       .touch .fi {
+        height: 44px;
         min-height: 44px;
       }
       .touch .btn {
@@ -1178,22 +1182,6 @@
         text-align: right;
         width: 100%;
       }
-      .cards .nm > span {
-        flex: 1;
-        min-width: 0;
-        display: flex;
-        gap: 8px;
-        align-items: flex-start;
-      }
-      .cards .nm .fi {
-        width: 100%;
-      }
-      .cards .qty {
-        justify-content: flex-start;
-      }
-      .cards .card .fig > div {
-        min-width: 0;
-      }
       .fi.num {
         padding: 0 8px;
       }
@@ -1212,6 +1200,189 @@
       }
       .facts .sm {
         white-space: nowrap;
+      }
+
+      /* ===== Đợt 2 bước 1, lượt sửa theo duyệt của người điều phối (2026-12-06) ===== */
+      .ed {
+        padding: 1px 0;
+        margin: -2px 0;
+        border: 0;
+      }
+      .ed:hover,
+      .ed.hov {
+        box-shadow: 0 0 0 1px var(--input);
+      }
+      .ed.foc {
+        border: 1px solid var(--pri);
+        padding: 1px 8px;
+        margin: -3px -1px;
+      }
+      .ed.chg {
+        border: 1px solid var(--pri);
+        margin: -3px 0;
+        padding: 1px 8px;
+      }
+      .ed.empty {
+        border: 1px dashed var(--input);
+        padding: 1px 9px;
+        margin: -2px 0;
+      }
+      .ed.empty.req {
+        border-color: color-mix(in srgb, var(--red) 60%, var(--card));
+      }
+      .shortrow {
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        min-height: 20px;
+        margin: 0 0 6px;
+      }
+      /* tab strip scrolls sideways; a fade at the edge that still has tabs, the chosen tab is scrolled into view */
+      .tabsw {
+        position: relative;
+        margin-top: 12px;
+      }
+      .tabsw .tabs {
+        margin-top: 0;
+      }
+      .tabsw::before,
+      .tabsw::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 1px;
+        width: 36px;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.15s;
+      }
+      .tabsw::before {
+        left: 0;
+        background: linear-gradient(to left, transparent, var(--bg));
+      }
+      .tabsw::after {
+        right: 0;
+        background: linear-gradient(to right, transparent, var(--bg));
+      }
+      .tabsw.ml::before,
+      .tabsw.mr::after {
+        opacity: 1;
+      }
+      .tabs {
+        position: relative;
+      }
+      /* a line card: number and name, bin fixed at the top right, a two-column grid of figures */
+      .cards .card {
+        position: relative;
+        padding: 10px 12px 12px;
+      }
+      .card .nm {
+        align-items: flex-start;
+        justify-content: flex-start;
+        gap: 10px;
+        padding-right: 40px;
+        font-weight: 500;
+        font-size: 14px;
+      }
+      .cards .nm .no {
+        flex: none;
+        min-width: 1.25rem;
+        padding-top: 6px;
+        line-height: 20px;
+        color: var(--mut);
+      }
+      .cards .nmv {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        gap: 6px;
+        align-items: flex-start;
+      }
+      .cards .nmv .t {
+        display: flex;
+        align-items: flex-start;
+        padding-top: 6px;
+        line-height: 20px;
+      }
+      .cards .nmv .fi {
+        flex: 1;
+        width: auto !important;
+        min-width: 0;
+      }
+      .cards .t .arr {
+        display: inline-flex;
+        align-items: center;
+        height: 20px;
+        margin: 0 6px 0 0;
+        flex: none;
+      }
+      .cards .nmv > .arr {
+        display: inline-flex;
+        align-items: center;
+        height: 20px;
+        margin: 6px 0 0;
+        flex: none;
+      }
+      .cards .nm .acts2 {
+        position: absolute;
+        top: 4px;
+        right: 2px;
+        width: 44px;
+        height: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        opacity: 1;
+        padding: 0;
+      }
+      .card .fig {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px 12px;
+        margin-top: 8px;
+      }
+      .card .fig > div {
+        min-width: 0;
+      }
+      .card .fig small {
+        margin-bottom: 2px;
+      }
+      .cards .qty {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        justify-content: flex-start;
+      }
+      .cards .qty .fi {
+        flex: none;
+        width: 5rem !important;
+      }
+      .cards .qty .t {
+        padding: 0;
+        line-height: 20px;
+        white-space: nowrap;
+        display: block;
+      }
+      .cards .fig .t {
+        padding-top: 0;
+        display: block;
+        line-height: 32px;
+      }
+      /* below 900px of pane the expand button goes (as under 640px), so the status chip stays on the code's line */
+      .sm .ex {
+        display: none;
+      }
+      .sm .nav {
+        gap: 4px;
+      }
+      .tabsw::before {
+        background: linear-gradient(to left, transparent, var(--bg) 70%);
+      }
+      .tabsw::after {
+        background: linear-gradient(to right, transparent, var(--bg) 70%);
+      }
+      .tabsw::before,
+      .tabsw::after {
+        width: 48px;
       }
     </style>
   </head>
@@ -1282,6 +1453,7 @@
       const W = pane.clientWidth;
       const wide = W >= 1024;
       document.body.classList.add(wide ? 'wide' : 'narrow');
+      if (W < 900) document.body.classList.add('sm');
       if (W < 640) {
         document.body.classList.add('xs');
       }
@@ -1344,7 +1516,7 @@
       const sp = (cls, h) => `<span class="${cls}">${h}</span>`;
       /* a framed input of one height (rule 23, 32): white, dark text; read-only values never use it */
       const fi2 = (v, o = {}) =>
-        `<span class="fi${o.num ? ' num' : ''}${o.ph ? ' ph' : ''}${o.foc ? ' foc' : ''}" style="${o.w ? 'width:' + o.w : ''}"><span class="fv">${v}</span>${o.car ? ic('down', 14) : ''}${o.cal ? ic('calendar', 14) : ''}</span>`;
+        `<span class="fi${o.num ? ' num' : ''}${o.ph ? ' ph' : ''}${o.foc ? ' foc' : ''}" style="${o.w ? 'width:' + o.w : ''}"><span class="fv cut" title="${String(v).replace(/<[^>]*>/g, '')}">${v}</span>${o.car ? ic('down', 14) : ''}${o.cal ? ic('calendar', 14) : ''}</span>`;
       const fld2 = (l, c, o = {}) =>
         `<div class="f" style="${o.w ? 'width:' + o.w : ''}"><label>${l}${o.req ? '<span class="req-star">*</span>' : ''}</label>${c}${o.hint ? `<span class="hint">${o.hint}</span>` : ''}</div>`;
       const swc = (on) => `<span class="sw${on ? ' on' : ''}"></span>`;
@@ -1379,7 +1551,7 @@
         `<div class="pad"><div class="hd"><button class="ex btn" style="border:0">${ic('min')}</button><div class="tile">${ic(o.icon, 20)}</div><div class="t"><div class="kind">${o.kind}</div><div class="code"><h1>${o.code}</h1>${o.chips || ''}</div></div><div class="acts">${o.acts || ''}</div><div class="nav"><button class="btn ic pn">${ic('left')}</button><button class="btn ic pn">${ic('right')}</button><span class="menuw"><button class="btn ic">${ic('more')}</button>${o.menu || ''}</span><button class="btn ic" style="border:0">${ic('x')}</button></div></div>${o.purpose ? `<p class="purpose">${o.purpose}</p>` : ''}${o.frm ? `<div class="frm">${o.frm}</div>` : `<div class="facts">${o.facts}</div>`}</div>`;
       /* rule 25: main tab (with its count), business tabs, Tệp đính kèm N, Bình luận N, Nhật ký N */
       const tabs2 = (list, files, comments, log) =>
-        `<div class="pad" style="padding-top:0;padding-bottom:0">${tabsHtml([...list, ['Tệp đính kèm', files], ['Bình luận', comments], ['Nhật ký', log]], 0)}</div>`;
+        `<div class="pad" style="padding-top:0;padding-bottom:0"><div class="tabsw">${tabsHtml([...list, ['Tệp đính kèm', files], ['Bình luận', comments], ['Nhật ký', log]], Number(Q.get('tab')) || 0)}</div></div>`;
       const lt = (cols, heads, rows, o = {}) =>
         `<div class="tbl scroll${o.edit ? ' stk' : ''}" style="--g:${cols}"><div class="tr hd2" style="grid-template-columns:${cols}">${heads.map((h, i) => `<div class="${h[1] || ''}">${h[0]}</div>`).join('')}</div>${rows}${o.foot || ''}</div>`;
       const tr2 = (cols, cells, o = {}) =>
@@ -1393,6 +1565,7 @@
       const secHead = (title, count, right = '') =>
         `<div class="sec"><h3>${title}</h3><span class="muted">${count}</span><span class="grow"></span>${right}</div>`;
       const shortcut = `<span class="lnk" style="display:inline-flex;gap:6px;align-items:center;font-size:13px">${ic('keyboard', 14)}Phím tắt</span>`;
+      const shortRow = `<div class="shortrow">${shortcut}</div>`;
       const emptyRow = (text, action) =>
         `<div class="emptyrow"><span>${text}</span>${action}</div>`;
       const layout2 = (o) => {
@@ -1543,7 +1716,7 @@
         'hdb-paid': () => {
           const cols = '2.25rem minmax(14rem,1fr) 7rem 8rem 10.5rem';
           const main =
-            secHead('Dòng hàng', 1, shortcut) +
+            shortRow +
             lt(
               cols,
               [
@@ -1682,7 +1855,7 @@
           const cols =
             '1.75rem minmax(13rem,1fr) 7rem 3.75rem 5.5rem 6.25rem 2.5rem';
           const main =
-            secHead('Dòng hàng', 2, shortcut) +
+            shortRow +
             lt(
               cols,
               [
@@ -1797,7 +1970,6 @@
               ),
             },
             {
-              sum: 1,
               html: grp(
                 'Điều khoản',
                 row(
@@ -1925,7 +2097,7 @@
           const cols =
             '2rem minmax(11rem,1.4fr) 7rem minmax(8rem,1fr) 7.5rem 6rem 6rem 7rem 2.5rem';
           const main =
-            secHead('Tài khoản', 0, shortcut) +
+            shortRow +
             lt(
               cols,
               [
@@ -2005,7 +2177,7 @@
           const cols =
             '2rem minmax(10rem,1.2fr) 6rem 7rem 7.5rem 7.5rem 6rem 2.5rem';
           const main =
-            secHead('Khoản quá hạn', 0, shortcut) +
+            shortRow +
             lt(
               cols,
               [
@@ -2041,7 +2213,6 @@
               ),
             },
             {
-              sum: 1,
               html: grp(
                 'Nhắc nợ',
                 row('Lãi suất (% một năm)', fi2('0 %', { num: 1, w: '6rem' })) +
@@ -2649,19 +2820,17 @@
               .map((d, i) => [heads[i + 2], d.innerHTML])
               .filter((f) => f[0] && f[1].trim());
             c.innerHTML =
-              '<div class="nm"><span>' +
+              '<div class="nm"><span class="no">' +
               cs[0].textContent +
-              '&nbsp;&nbsp;' +
+              '</span><div class="nmv">' +
               cs[1].innerHTML +
-              '</span>' +
+              '</div>' +
               (r.querySelector('.acts2')
                 ? r.querySelector('.acts2').outerHTML
                 : '') +
               '</div>' +
               (figs.length
-                ? '<div class="fig" style="grid-template-columns:repeat(' +
-                  (figs.length === 4 ? 2 : Math.min(figs.length, 3)) +
-                  ',1fr)">' +
+                ? '<div class="fig">' +
                   figs
                     .map(
                       (f) =>
@@ -2708,6 +2877,26 @@
           t.replaceWith(...span.childNodes);
         }
       };
+      /* the tab strip: scrolled so the chosen tab is in view, a fade marks the edge that still has tabs */
+      document.querySelectorAll('.tabsw').forEach((w) => {
+        const t = w.querySelector('.tabs');
+        const on = t.querySelector('.tab.on');
+        if (on) {
+          if (on.offsetLeft + on.offsetWidth > t.clientWidth + t.scrollLeft)
+            t.scrollLeft = on.offsetLeft + on.offsetWidth - t.clientWidth + 24;
+          if (on.offsetLeft < t.scrollLeft)
+            t.scrollLeft = Math.max(0, on.offsetLeft - 24);
+        }
+        const upd = () => {
+          w.classList.toggle('ml', t.scrollLeft > 1);
+          w.classList.toggle(
+            'mr',
+            t.scrollLeft + t.clientWidth < t.scrollWidth - 1,
+          );
+        };
+        t.addEventListener('scroll', upd);
+        upd();
+      });
       iconize(document.body);
       document.title = 'record-layout ' + V;
     </script>
