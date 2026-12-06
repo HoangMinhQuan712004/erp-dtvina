@@ -124,6 +124,7 @@ export const messages = {
   paymentTitle: 'Payment',
   paidTitle: 'Payments recorded',
   allowPickHint: 'Choose {{name}}',
+  allowPickShort: 'Choose from the list',
   allowDateHint: 'Pick a date',
   allowTypeHint: 'Type a value',
   allowSwitchHint: 'Turn on {{name}}',

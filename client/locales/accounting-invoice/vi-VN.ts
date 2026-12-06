@@ -124,6 +124,7 @@ export const messages = {
   paymentTitle: 'Thanh toán',
   paidTitle: 'Đã thanh toán',
   allowPickHint: 'Chọn {{name}}',
+  allowPickShort: 'Chọn từ danh sách',
   allowDateHint: 'Chọn ngày',
   allowTypeHint: 'Gõ nội dung',
   allowSwitchHint: 'Bật {{name}}',

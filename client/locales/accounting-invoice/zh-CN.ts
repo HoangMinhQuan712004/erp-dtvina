@@ -112,6 +112,7 @@ export const messages = {
   paymentTitle: '付款',
   paidTitle: '已付款',
   allowPickHint: '选择{{name}}',
+  allowPickShort: '从列表中选择',
   allowDateHint: '选择日期',
   allowTypeHint: '输入内容',
   allowSwitchHint: '开启{{name}}',

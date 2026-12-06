@@ -1062,7 +1062,9 @@ function AllowRow({
         ? 'accountingInvoice.allowDateHint'
         : found.kind === 'text'
           ? 'accountingInvoice.allowTypeHint'
-          : 'accountingInvoice.allowPickHint',
+          : label.length > 16
+            ? 'accountingInvoice.allowPickShort'
+            : 'accountingInvoice.allowPickHint',
     { name: label.toLocaleLowerCase(i18n.language) },
   );
   return (
