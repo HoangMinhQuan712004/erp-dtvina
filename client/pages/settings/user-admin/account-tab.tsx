@@ -344,7 +344,7 @@ function AccountStatus({ user }: { readonly user: ErpUser }): ReactElement {
   const row = check?.id === user.id ? check.row : undefined;
   return (
     <div className='flex flex-col gap-1 text-sm'>
-      <FactRow label={t('userAdmin.account.status')}>
+      <FactRow label={t('userAdmin.account.stateRow')}>
         <UserStateBadge user={user} size='sm' />
       </FactRow>
       {user.disabledAt ? (

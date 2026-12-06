@@ -5605,6 +5605,7 @@ const zhCN: AppResource = {
       unsaved: '未保存',
       saveShortcut: '按 {{keys}} 保存',
       notSet: '未设置',
+      stateRow: '状态',
       emailVerified: '邮箱已验证',
       yes: '是',
       no: '否',

@@ -5970,6 +5970,7 @@ const viVN: AppResource = {
       unsaved: 'Chưa lưu',
       saveShortcut: '{{keys}} để lưu',
       notSet: 'Chưa đặt',
+      stateRow: 'Trạng thái',
       emailVerified: 'Email đã xác minh',
       yes: 'Có',
       no: 'Chưa',

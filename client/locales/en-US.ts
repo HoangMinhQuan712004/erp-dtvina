@@ -6004,6 +6004,7 @@ const enUS = {
       unsaved: 'Unsaved',
       saveShortcut: '{{keys}} to save',
       notSet: 'Not set',
+      stateRow: 'State',
       emailVerified: 'Email verified',
       yes: 'Yes',
       no: 'No',
