@@ -776,7 +776,7 @@ function Lead({
     <button
       type='button'
       data-slot='record-link'
-      className='min-w-0 truncate text-left text-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+      className='min-w-0 text-left wrap-anywhere text-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
       title={who.name}
       onClick={() => onPerson(who.id)}
     >

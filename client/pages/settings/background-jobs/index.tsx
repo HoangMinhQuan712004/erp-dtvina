@@ -796,10 +796,12 @@ function SchedulesSection({
       id: 'rule',
       header: t('backgroundJobs.schedules.rule'),
       accessorFn: (row) => row.id,
+      meta: { wrap: true },
       cell: ({ row }) => (
         <CellStack
           primary={row.original.jobName}
           secondary={row.original.scope}
+          wrap='full'
         />
       ),
     },
