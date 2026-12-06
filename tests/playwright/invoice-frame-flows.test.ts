@@ -114,6 +114,36 @@ test('makes the draft it works on', async ({ page }) => {
   console.log(`STEP made draft ${made.data.number}`);
 });
 
+test('draft: the unit is whole and the item column takes the room, at 1440 and 1780', async ({
+  page,
+}) => {
+  await signIn(page);
+  for (const width of [1440, 1780]) {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page);
+    const row = page.locator('[data-slot=doc-lines] [role=row]').nth(1);
+    const cells = await row
+      .locator('[role=cell]')
+      .evaluateAll((nodes) =>
+        nodes.map((node) => Math.round(node.getBoundingClientRect().width)),
+      );
+    // The unit is drawn whole (not cut) and on one line.
+    const cut = await row
+      .locator('[data-slot=cut-text]')
+      .evaluateAll(
+        (nodes) =>
+          nodes.filter((node) => node.scrollWidth > node.clientWidth + 1)
+            .length,
+      );
+    console.log(
+      `STEP ${width}: cell widths ${cells.join('/')}, cut units ${cut}`,
+    );
+    expect(cut).toBe(0);
+    // The item column (the second cell) is the widest one: it takes the spare room.
+    expect(cells[1]).toBe(Math.max(...cells));
+  }
+});
+
 test('draft: Lưu nháp in the bar, nothing to save in the head, Ctrl S saves', async ({
   page,
 }) => {

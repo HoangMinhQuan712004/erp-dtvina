@@ -158,14 +158,18 @@ describe('the actions column is as wide as its buttons', () => {
 });
 
 describe('a unit never loses its name', () => {
-  it('has a column as wide as its unit with the cap in the unit box, and a name column of 13rem at least', () => {
+  it('sizes the quantity column by its content and lets the unit box follow its text (4rem to 8rem, one line)', () => {
     const form = source('client/pages/accounting/invoices/form.tsx');
+    // The column grows with its content; the item name column keeps 13rem and takes what is left.
     expect(form).toContain("width: 'minmax(9rem,max-content)'");
-    expect(form).toContain('w-32 max-w-[8.5rem]');
-    expect(form).not.toContain('w-max max-w-[12rem]');
     expect(form).toContain("width: 'minmax(13rem,1fr)'");
-    // A fixed 4.25rem box was what cut "[smoke] Cái" to "[sm…".
+    // The unit box is as wide as its text between 4rem and 8rem (no fixed width), and never takes a second line.
+    expect(form).toContain('w-max max-w-32 min-w-16');
+    expect(form).not.toContain('w-32 max-w-[8.5rem]');
     expect(form).not.toContain("'w-[4.25rem]'");
+    expect(form).toContain('clamp: 1,');
+    // What is really drawn (the unit whole at 1440 and 1780, the item column taking the spare room) is measured on staging:
+    // tests/playwright/invoice-frame-flows.test.ts, "the unit is whole and the item column takes the room".
   });
 });
 
