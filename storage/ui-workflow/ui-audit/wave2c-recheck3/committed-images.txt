@@ -1,0 +1,2 @@
+shots/rec-salesinvoice-approved/view-b-t-to-n2-1440-light-rowsize.png
+shots/rec-salesinvoice-draft/edit-b-t-to-n2-1440-light-rowsize.png
