@@ -420,7 +420,7 @@ export function RecordAttachments({
             >
               <button
                 type='button'
-                className='flex min-w-0 flex-1 items-center gap-2 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                className='flex min-w-0 flex-1 items-center gap-2 rounded-md pointer-coarse:min-h-11 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring'
                 aria-label={t('recordAttachments.previewName', {
                   name: file.filename,
                 })}

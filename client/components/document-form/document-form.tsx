@@ -373,10 +373,7 @@ export function DocField({
         <FieldHint id={`${id}-hint`}>{hint}</FieldHint>
       ) : null}
       {sub ? (
-        <p
-          data-slot='doc-field-sub'
-          className='text-[12.5px] leading-4 text-muted-foreground'
-        >
+        <p data-slot='doc-field-sub' className='text-12 text-muted-foreground'>
           {sub}
         </p>
       ) : null}

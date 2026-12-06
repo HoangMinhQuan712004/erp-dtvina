@@ -187,7 +187,7 @@ export function DocBar({
           className='grid min-w-0 text-left @min-[64rem]/doc:hidden pointer-coarse:min-h-11'
         >
           <span className='text-xs text-muted-foreground'>{total.label}</span>
-          <span className='text-lg leading-6 font-bold whitespace-nowrap tabular-nums'>
+          <span className='text-16 font-bold whitespace-nowrap tabular-nums'>
             {total.value}
           </span>
         </button>

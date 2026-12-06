@@ -1348,7 +1348,7 @@ function LoadedRecordPage({
         <div className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
           <h1
             className={cn(
-              'min-w-0 font-heading text-xl font-semibold tracking-[-0.02em] break-words @xl/record:text-2xl',
+              'min-w-0 font-heading text-20 font-bold break-words',
               // A number such as HDB-2026-00003 is one word: never broken at its hyphens.
               typeof title === 'string' &&
                 !/\s/u.test(title) &&
