@@ -1825,7 +1825,8 @@ export function DataTable<TData, TValue = unknown>({
       size='icon-sm'
       data-slot='data-table-settings'
       aria-label={t('dataTable.columns.title')}
-      className='bg-muted'
+      // Solid backing 8px wider each side than the button, so a heading scrolled under it never shows half a word.
+      className='relative z-10 bg-muted shadow-[-8px_0_0_0_var(--muted),8px_0_0_0_var(--muted)]'
       style={{ transform: 'translateX(var(--gear-shift, 0px))' }}
       onClick={(event) => {
         event.stopPropagation();

@@ -357,6 +357,14 @@ body[data-save-bar] [data-slot='toast-viewport'] {
   line-height: 1.3;
 }
 
+/* Rule 30: a badge in a table's body fits the 24px first line, so a one-line row is 32px (44 under a finger). */
+[data-slot='data-table'] [data-slot='table-body'] [data-slot='badge'] {
+  min-height: 24px;
+  height: 24px;
+  padding-block: 0;
+  line-height: 22px;
+}
+
 /* One focus for every control, across the application and the plugins'
    pages: a half-strength border and a 2px halo at a fifth of the ring colour,
    in place of the 3px ring at half of it that the primitives and pages draw,
