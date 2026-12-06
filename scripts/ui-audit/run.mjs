@@ -1,3 +1,4 @@
+/* global window */
 #!/usr/bin/env node
 /* global document, requestAnimationFrame */
 // The rule-checking audit (docs/design/record-layout.md section 10c). Opens every screen of the list in `screens.ts` on staging,
