@@ -54,7 +54,11 @@ export function UserCell({
           username || email ? (
             <span className='flex min-w-0 gap-2'>
               {username ? <span className='shrink-0'>{username}</span> : null}
-              {email ? <span className='min-w-0 truncate'>{email}</span> : null}
+              {email ? (
+                <span className='min-w-0 wrap-anywhere whitespace-normal'>
+                  {email}
+                </span>
+              ) : null}
             </span>
           ) : undefined
         }

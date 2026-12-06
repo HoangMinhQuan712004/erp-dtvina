@@ -381,7 +381,10 @@ export function CatalogPicker({
       className={cn(
         'min-w-0 flex-1 text-left text-muted-foreground',
         // An inherited text ("Thừa hưởng từ nhóm X: 131 Phải thu…") takes a second line rather than being cut.
-        emptyText ? 'break-words' : 'truncate',
+        // A placeholder is never cut with an ellipsis (rule 22): in a narrow cell it takes a second line.
+        emptyText
+          ? 'break-words'
+          : 'line-clamp-2 wrap-anywhere whitespace-normal',
       )}
     >
       {value === null ? placeholder : '…'}
