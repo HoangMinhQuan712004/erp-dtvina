@@ -6,6 +6,7 @@ import { PersonAvatar } from '#components/person-avatar';
 import { useRecordPage } from './context.js';
 import { AssignmentsBlock } from './record-assignments.js';
 import { OwnerRow } from './record-side.js';
+import { useOwnerState } from './use-owner-state.js';
 import { PropertyList, PropertyRow } from './side-section.js';
 
 function Person({
@@ -34,7 +35,7 @@ export function RecordPeopleGroup({
 }: {
   /** `false` for a type whose `blocks` leave "Được giao" out. */
   readonly assignments?: boolean;
-} = {}): ReactElement {
+} = {}): ReactElement | null {
   const { t } = useTranslation();
   const { bundle } = useRecordPage();
   const users = bundle.refs?.users;
@@ -47,6 +48,10 @@ export function RecordPeopleGroup({
   };
   const created = by('createdById');
   const updated = by('updatedById');
+  const owner = useOwnerState();
+  // A record made by the system (no creator, no editor, no owner, nobody to assign) has nothing to put under the title:
+  // the group is not drawn (rule 18) instead of a lone "Người" heading.
+  if (!created && !updated && !owner.show && !assignments) return null;
   return (
     <section data-slot='record-people' className='grid gap-0.5 py-3'>
       <h2 className='mb-1 text-xs font-semibold text-muted-foreground'>

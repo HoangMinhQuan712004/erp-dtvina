@@ -3,7 +3,6 @@ import { useTranslation } from '@nocobase/i18n/client';
 import {
   ArrowDownRight,
   ArrowUpLeft,
-  ChevronDown,
   Link2,
   Lock,
   UserRoundPen,
@@ -27,11 +26,6 @@ import { RecordLink } from '#components/record-link';
 import { StatusBadge } from '#components/status-badge';
 import { TONE_CLASSES } from '#components/tone';
 import { Button } from '#components/ui/button';
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '#components/ui/collapsible';
 
 import {
   hoverReveal,
@@ -42,7 +36,6 @@ import {
 import { UserPicker } from '../../pages/settings/organization/user-picker.js';
 import type { OrgPerson } from '../../pages/settings/organization/model.js';
 import {
-  FINISHED_STATUSES,
   isStatus,
   pendingWorkSentence,
   recordPath,
@@ -50,6 +43,7 @@ import {
   type PendingWork,
   type RelatedItem,
 } from './model.js';
+import { useOwnerState } from './use-owner-state.js';
 import {
   useRecordPage,
   type RecordBlock,
@@ -342,31 +336,6 @@ function RelatedBlock(): ReactElement | null {
 }
 
 /** Who is responsible, and whether the viewer may hand the record to someone else now. */
-function useOwnerState(): {
-  readonly ownerId: string | null;
-  readonly name: string | null;
-  readonly canChange: boolean;
-  readonly show: boolean;
-} {
-  const { t } = useTranslation();
-  const { bundle, blocks } = useRecordPage();
-  const ownerId =
-    typeof bundle.record.ownerId === 'string' ? bundle.record.ownerId : null;
-  const status = bundle.record.status;
-  const canChange =
-    bundle.permissions.changeOwner &&
-    !(isStatus(status) && FINISHED_STATUSES.includes(status));
-  const declared = !blocks || blocks.includes('owner');
-  return {
-    ownerId,
-    name: ownerId
-      ? (bundle.refs?.users?.[ownerId] ?? t('recordPage.someone'))
-      : null,
-    canChange,
-    show: declared && (ownerId !== null || canChange),
-  };
-}
-
 /**
  * The "Người phụ trách" row of the properties: the person, and while the viewer may change it the whole value is a
  * button opening "Đổi người phụ trách" (record-side.md, "Thuộc tính").
@@ -523,6 +492,7 @@ export function AttachmentsBlock({
   );
 }
 
+// The names are `COLUMN_BLOCKS` of side-content.ts, which decides whether the column is drawn at all.
 const BLOCKS: readonly (readonly [RecordBlock, () => ReactElement | null])[] = [
   ['quickActions', QuickActionsBlock],
   ['progress', ProgressBlock],
@@ -614,24 +584,5 @@ export function RecordSummaryFold({
       <OtherBlocks />
       {footer ? <div className='border-t px-4'>{footer}</div> : null}
     </div>
-  );
-}
-
-/** The blocks that fill the side column besides "Người"; a page whose `blocks` names none of them has only its numbers. */
-const COLUMN_BLOCKS: readonly RecordBlock[] = BLOCKS.map(([name]) => name);
-
-/**
- * Whether the side column has anything but "Người": a number the type declares, or one of the blocks (quick actions,
- * progress, approval, related) the page keeps. When it has not, the page does not draw the column and is one column, with
- * "Người" closing the body (rule 27, coordinator decision wave 6a).
- */
-export function sideHasContent(
-  summary: readonly unknown[],
-  blocks: readonly RecordBlock[] | undefined,
-): boolean {
-  return (
-    summary.length > 0 ||
-    !blocks ||
-    COLUMN_BLOCKS.some((name) => blocks.includes(name))
   );
 }

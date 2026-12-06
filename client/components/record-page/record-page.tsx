@@ -120,8 +120,8 @@ import {
   AttachmentsBlock,
   RecordSideColumn,
   RecordSummaryFold,
-  sideHasContent,
 } from './record-side.js';
+import { sideHasContent } from './side-content.js';
 import { StatusPath } from './status-path.js';
 import { SubmissionQueueBanner } from '#components/submission-queue/banner';
 import { unlockActionOf } from '#components/submission-queue/lock';
@@ -1418,10 +1418,13 @@ function LoadedRecordPage({
           <h1
             className={cn(
               'min-w-0 font-heading text-20 font-bold break-words',
-              // A number such as HDB-2026-00003 is one word: never broken at its hyphens.
-              typeof title === 'string' &&
-                !/\s/u.test(title) &&
-                'whitespace-nowrap',
+              // A number such as HDB-2026-00003 is one word: never broken at its hyphens. A long word (a stored id of 40
+              // characters) is not a number: it may break anywhere, or it runs under the close button (390, rule 36).
+              typeof title === 'string' && !/\s/u.test(title)
+                ? title.length <= 24
+                  ? 'whitespace-nowrap'
+                  : '[overflow-wrap:anywhere]'
+                : null,
             )}
           >
             {title}

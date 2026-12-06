@@ -3,7 +3,7 @@
 // catalogs' share is that every one of them lists `attachments` and has no side column unless it has numbers of its own.
 import { describe, expect, it } from 'vitest';
 
-import { sideHasContent } from '../../client/components/record-page/record-side.js';
+import { sideHasContent } from '../../client/components/record-page/side-content.js';
 import enUS from '../../client/locales/en-US.js';
 import viVN from '../../client/locales/vi-VN.js';
 import zhCN from '../../client/locales/zh-CN.js';

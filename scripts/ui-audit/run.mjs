@@ -818,15 +818,15 @@ async function openScreen(page, screen, mode) {
   if (screen.kind !== 'record')
     return { ok: true, tabs: [{ name: 'chính', index: -1 }] };
   const editing = await page.evaluate(() =>
-    Boolean(
-      document.querySelector('[role=dialog] [data-slot=doc-bar]') ||
-      (document.querySelector('[role=dialog] [data-slot=catalog-edit-bar]') &&
-        !document.querySelector('[role=dialog] [data-slot=catalog-edit]')),
-    ),
+    // Editing shows the save bar (`doc-bar`). The "Sửa" bar at a narrow pane's foot (`catalog-edit-bar`) belongs to reading.
+    Boolean(document.querySelector('[role=dialog] [data-slot=doc-bar]')),
   );
   if (mode === 'edit' && !editing) {
     // A catalog record opens being read; its "Sửa" button turns it into the form. Nothing is typed and nothing is saved.
-    const edit = page.locator('[role=dialog] [data-slot=catalog-edit]');
+    // On a narrow head the button is not drawn; the bar at the pane's foot holds it.
+    const edit = page.locator(
+      '[role=dialog] [data-slot=catalog-edit], [role=dialog] [data-slot=catalog-edit-bar] button',
+    );
     if (await edit.count()) {
       // A button under a tooltip or off the screen at 390: click by script when the pointer cannot reach it.
       await edit
