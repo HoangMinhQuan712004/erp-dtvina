@@ -5587,6 +5587,7 @@ const viVN: AppResource = {
     moveSubjects_one: 'Người được chuyển ({{count}})',
     moveSubjects_other: 'Người được chuyển ({{count}})',
   },
+  recordKind: { user: 'Người dùng', role: 'Vai trò', unit: 'Đơn vị' },
   userAdmin: {
     // Invitations on the Users page (2026-11-21).
     invite: {
@@ -5620,7 +5621,6 @@ const viVN: AppResource = {
         empty: 'Nhập ít nhất một email.',
         invalid_one: 'Địa chỉ không hợp lệ: {{emails}}',
         invalid_other: 'Địa chỉ không hợp lệ: {{emails}}',
-  recordKind: { user: 'Người dùng', role: 'Vai trò', unit: 'Đơn vị' },
         tooMany: 'Mỗi lần mời tối đa {{max}} địa chỉ.',
         role: 'Chọn ít nhất một vai trò.',
       },

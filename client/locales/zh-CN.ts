@@ -5249,6 +5249,7 @@ const zhCN: AppResource = {
     moveSubjects_one: '要调整的人（{{count}}）',
     moveSubjects_other: '要调整的人（{{count}}）',
   },
+  recordKind: { user: '用户', role: '角色', unit: '单位' },
   userAdmin: {
     // Invitations on the Users page (2026-11-21).
     invite: {
@@ -5276,7 +5277,6 @@ const zhCN: AppResource = {
       submitMany_other: '发送 {{count}} 条邀请',
       errors: {
         empty: '请至少输入一个邮箱。',
-  recordKind: { user: '用户', role: '角色', unit: '单位' },
         invalid_one: '地址无效：{{emails}}',
         invalid_other: '以下地址无效：{{emails}}',
         tooMany: '每次最多邀请 {{max}} 个地址。',
