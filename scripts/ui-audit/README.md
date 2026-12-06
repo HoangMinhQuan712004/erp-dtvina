@@ -49,3 +49,10 @@ Before each screen the machine asks `/` of the application (must answer 200); on
 ## Images in git
 
 The images stay on disk under `storage/ui-workflow/ui-audit/<date>/shots/`. `report.md` marks each image "(có trong git)" or "(chỉ trên đĩa)"; the ones in git (top ten screens by errors, one image per font-size group) are listed in `committed-images.txt` and added with `git add -f`.
+
+## Rule 22: head and row sizes (`rowSizes`, set down 2026-12-06)
+
+- Head row: 30px for a one-line heading; two lines (46px) are allowed; three lines are an error.
+- Body row: 32px (44px by touch). A taller lowest row passes only when text in it really wraps (a name, a description).
+  A cell whose text is shorter than **24 characters** and still wraps counts as a squeezed column and is an error: the table
+  scrolls sideways instead. The 24-character limit was chosen by the audit's author and accepted by the coordinator.
