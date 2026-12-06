@@ -799,18 +799,18 @@ export function InvoiceForm({
                 >
                   {kit.cell('items', row, 'qty', index)}
                 </span>
-                {/* The unit box is 8rem wide (up to 8.5rem), a fixed size because a line-clamped box measures narrower than it draws in the column's max-content pass (the unit wrapped at 1780, spilled 20px at 1440); it shrinks, never spills, when the pane is tight. */}
+                {/* The unit box is as wide as its text, 4rem at least and 8rem at most, so the Số lượng column no longer takes room from the item's name; a longer unit is cut with the tooltip, never wrapped. */}
                 <span
                   className={
                     layoutFor(740) === 'table'
-                      ? 'w-32 max-w-[8.5rem] min-w-0 shrink'
+                      ? 'w-max max-w-32 min-w-16 shrink'
                       : 'min-w-0 flex-1'
                   }
                 >
                   {kit.cell('items', row, 'uom', index, {
                     bare: layoutFor(740) === 'table',
-                    // A table's unit may take a second line; a card's stays on one line, cut with the tooltip (rule 22).
-                    clamp: layoutFor(740) === 'table' ? 2 : 1,
+                    // The unit never wraps: one line, cut with the tooltip (rule 22).
+                    clamp: 1,
                   })}
                 </span>
               </span>
