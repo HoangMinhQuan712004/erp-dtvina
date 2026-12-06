@@ -115,7 +115,9 @@ export function ObjectNameWith({
       />
     );
   return (
+    // The object's name (a file such as "customer-20261206-2038.xlsx") wraps and is never cut (rule 22).
     <Stacked
+      wrap='full'
       primary={
         event.objectLabel ?? (
           // The Vietnamese words ("Không ghi tên lúc đó") are longer than the column: they may take a second line.
