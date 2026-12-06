@@ -1,0 +1,3960 @@
+{
+ "date": "2026-12-07-w6b-final2",
+ "base": "https://erpc.superbai.io/main",
+ "screens": 21,
+ "combos": 111,
+ "seconds": 242.151,
+ "units": [
+  {
+   "screen": "list:settings-organization",
+   "pass": "dark-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3411,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 8
+   }
+  },
+  {
+   "screen": "list:settings-permissions",
+   "pass": "dark-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 5586,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 8
+   }
+  },
+  {
+   "screen": "list:settings-users",
+   "pass": "dark-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 5231,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 9
+   }
+  },
+  {
+   "screen": "list:settings-organization",
+   "pass": "dark-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3322,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 9
+   }
+  },
+  {
+   "screen": "list:settings-permissions",
+   "pass": "dark-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 5016,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 9
+   }
+  },
+  {
+   "screen": "list:settings-users",
+   "pass": "dark-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3283,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 9
+   }
+  },
+  {
+   "screen": "list:excel",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 6405,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 1
+   }
+  },
+  {
+   "screen": "list:inbox-tab-todo",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 4346,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 6
+   }
+  },
+  {
+   "screen": "list:inbox",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 5212,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 1
+   }
+  },
+  {
+   "screen": "list:settings-accounting-company",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 5998,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 1
+   }
+  },
+  {
+   "screen": "list:settings-audit-events",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 10874,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 2
+   }
+  },
+  {
+   "screen": "list:settings-background-jobs",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 8762,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 3
+   }
+  },
+  {
+   "screen": "list:settings-capabilities",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 6200,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 3
+   }
+  },
+  {
+   "screen": "list:settings-database-explorer",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 5293,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 3
+   }
+  },
+  {
+   "screen": "list:settings-excel",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 6366,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 4
+   }
+  },
+  {
+   "screen": "list:settings-general-system",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 4621,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 4
+   }
+  },
+  {
+   "screen": "list:settings-notifications-channels",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 4360,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 4
+   }
+  },
+  {
+   "screen": "list:settings-notifications-types",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 5351,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 4
+   }
+  },
+  {
+   "screen": "list:settings-numbering",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 4732,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 4
+   }
+  },
+  {
+   "screen": "list:settings-organization",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 4645,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 4
+   }
+  },
+  {
+   "screen": "list:settings-permissions",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 7610,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 4
+   }
+  },
+  {
+   "screen": "list:settings-print-templates",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 5866,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 5
+   }
+  },
+  {
+   "screen": "list:settings-process-definitions",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 4510,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 5
+   }
+  },
+  {
+   "screen": "list:settings-users",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 10252,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 6
+   }
+  },
+  {
+   "screen": "list:settings",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 4423,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 1
+   }
+  },
+  {
+   "screen": "list:todos",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 3994,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 6
+   }
+  },
+  {
+   "screen": "record:settings-user",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 8661,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 7
+   }
+  },
+  {
+   "screen": "list:excel",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 3936,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 7
+   }
+  },
+  {
+   "screen": "list:inbox-tab-todo",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 3876,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 8
+   }
+  },
+  {
+   "screen": "list:inbox",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 3921,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 7
+   }
+  },
+  {
+   "screen": "list:settings-accounting-company",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 4877,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 7
+   }
+  },
+  {
+   "screen": "list:settings-audit-events",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 4331,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 7
+   }
+  },
+  {
+   "screen": "list:settings-background-jobs",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 4944,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 7
+   }
+  },
+  {
+   "screen": "list:settings-capabilities",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 4079,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 7
+   }
+  },
+  {
+   "screen": "list:settings-database-explorer",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 4299,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 7
+   }
+  },
+  {
+   "screen": "list:settings-excel",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 3854,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 7
+   }
+  },
+  {
+   "screen": "list:settings-general-system",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 3677,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 7
+   }
+  },
+  {
+   "screen": "list:settings-notifications-channels",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 3622,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 7
+   }
+  },
+  {
+   "screen": "list:settings-notifications-types",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 4462,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 7
+   }
+  },
+  {
+   "screen": "list:settings-numbering",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 3758,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 7
+   }
+  },
+  {
+   "screen": "list:settings-organization",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 4006,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 7
+   }
+  },
+  {
+   "screen": "list:settings-permissions",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 5892,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 7
+   }
+  },
+  {
+   "screen": "list:settings-print-templates",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 5116,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 8
+   }
+  },
+  {
+   "screen": "list:settings-process-definitions",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 3752,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 8
+   }
+  },
+  {
+   "screen": "list:settings-users",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 4127,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 8
+   }
+  },
+  {
+   "screen": "list:settings",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 3760,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 7
+   }
+  },
+  {
+   "screen": "list:todos",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 3490,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 8
+   }
+  },
+  {
+   "screen": "record:settings-user",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 4042,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 8
+   }
+  }
+ ],
+ "rows": [
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "Chỉ có title, không hiện khi chạm; dùng CutText (rộng 307px trong ô 229px): \"Bạn đọc được tin này nghĩa là kênh Hộp t\"",
+   "selector": "a[data-slot=row-link] > span.flex > span.min-w-0",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > section:nth-child(1) > ul:nth-child(2) > li:nth-child(1) > a:nth-child(3) > span:nth-child(2) > span:nth-child(1)",
+   "rect": {
+    "x": 132,
+    "y": 298,
+    "w": 229,
+    "h": 18
+   },
+   "suspect": true,
+   "count": 2,
+   "image": "shots/list-inbox/view-ch-nh-1024-light-clip.png",
+   "screen": "list:inbox",
+   "tab": "chính",
+   "width": 1024,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Đưa trợ lý AI vào công việc nghiệp vụ để\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(1) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 311,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "image": "shots/list-settings-capabilities/view-ch-nh-1780-light-clip.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1780,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Cho phép các hệ thống bên ngoài đã được \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(2) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 388,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "image": "shots/list-settings-capabilities/view-ch-nh-1780-light-clip.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1780,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Cho người dùng đăng nhập bằng danh tính \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(3) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 465,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "image": "shots/list-settings-capabilities/view-ch-nh-1780-light-clip.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1780,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Kiểm soát trang, thao tác và dữ liệu mà \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(4) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 542,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "image": "shots/list-settings-capabilities/view-ch-nh-1780-light-clip.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1780,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Thu hẹp thêm quyền truy cập dữ liệu của \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(5) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 619,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "image": "shots/list-settings-capabilities/view-ch-nh-1780-light-clip.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1780,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 48px trong ô 16px): \"Điều phối các thao tác diễn ra cùng lúc \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(6) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 696,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "image": "shots/list-settings-capabilities/view-ch-nh-1780-light-clip.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1780,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Duyệt các kết nối cơ sở dữ liệu, collect\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(7) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 773,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "image": "shots/list-settings-capabilities/view-ch-nh-1780-light-clip.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1780,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Đính kèm tệp vào bản ghi nghiệp vụ với c\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(8) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 850,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "image": "shots/list-settings-capabilities/view-ch-nh-1780-light-clip.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1780,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 48px trong ô 16px): \"Khám phá các tính năng sẵn có, tình huốn\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(9) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 927,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "image": "shots/list-settings-capabilities/view-ch-nh-1780-light-clip.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1780,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Cho người dùng chuyển ngôn ngữ ứng dụng \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(10) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 1004,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "image": "shots/list-settings-capabilities/view-ch-nh-1780-light-clip.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1780,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Sắp xếp tri thức để các nhóm tìm và dùng\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(11) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 1081,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "image": "shots/list-settings-capabilities/view-ch-nh-1780-light-clip.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1780,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Kết nối tài khoản email, gửi, nhận và đồ\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(12) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 1158,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "image": "shots/list-settings-capabilities/view-ch-nh-1780-light-clip.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1780,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Thông báo cho đúng người khi sự kiện ngh\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(13) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 1235,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "image": "shots/list-settings-capabilities/view-ch-nh-1780-light-clip.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1780,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Gom thông báo cá nhân vào trong ứng dụng\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(14) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 1312,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "image": "shots/list-settings-capabilities/view-ch-nh-1780-light-clip.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1780,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Gửi thông báo nghiệp vụ qua email, Feish\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(15) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 1389,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "image": "shots/list-settings-capabilities/view-ch-nh-1780-light-clip.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1780,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Gửi thông báo tới trình duyệt và điện th\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(16) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 1466,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "image": "shots/list-settings-capabilities/view-ch-nh-1780-light-clip.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1780,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Chạy công việc định kỳ vào thời điểm chỉ\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(17) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 1543,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "image": "shots/list-settings-capabilities/view-ch-nh-1780-light-clip.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1780,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Cung cấp cho Agent hướng dẫn xây dựng tà\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(18) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 1620,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "image": "shots/list-settings-capabilities/view-ch-nh-1780-light-clip.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1780,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Quản lý thành viên ứng dụng, trạng thái \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(19) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 1697,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "image": "shots/list-settings-capabilities/view-ch-nh-1780-light-clip.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1780,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Kết nối cơ sở dữ liệu và xem các kết nối\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(20) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 1774,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "image": "shots/list-settings-capabilities/view-ch-nh-1780-light-clip.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1780,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Dùng chung khoá giữa các tiến trình máy \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(21) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 1851,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "image": "shots/list-settings-capabilities/view-ch-nh-1780-light-clip.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1780,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 48px trong ô 16px): \"Chia việc nền và lịch chạy định kỳ cho m\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(22) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 1928,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "image": "shots/list-settings-capabilities/view-ch-nh-1780-light-clip.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1780,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 48px trong ô 16px): \"Giữ việc chờ gửi như thông báo và email \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(23) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 2005,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "image": "shots/list-settings-capabilities/view-ch-nh-1780-light-clip.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1780,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 48px trong ô 16px): \"Truyền cập nhật trực tiếp qua Redis, để \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(24) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 2082,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "image": "shots/list-settings-capabilities/view-ch-nh-1780-light-clip.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1780,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Chạy công việc dài ở chế độ nền trong kh\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(25) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 2159,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "image": "shots/list-settings-capabilities/view-ch-nh-1780-light-clip.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1780,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 48px trong ô 16px): \"Định nghĩa trạng thái bản ghi nghiệp vụ,\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(26) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 2236,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "image": "shots/list-settings-capabilities/view-ch-nh-1780-light-clip.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1780,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Xử lý các đợt công việc dồn dập qua queu\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(27) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 2313,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "image": "shots/list-settings-capabilities/view-ch-nh-1780-light-clip.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1780,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (sidebar-wrapper/h1)",
+   "selector": "div.h-full > div.flex > header.flex-col > h1.font-heading",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > h1:nth-child(1)",
+   "rect": {
+    "x": 314,
+    "y": 80,
+    "w": 1428,
+    "h": 32
+   },
+   "count": 1,
+   "group": "24px | sidebar-wrapper/h1",
+   "sample": "Tính năng và tiện ích mở rộng",
+   "image": "shots/_font/24px-sidebar-wrapper-h1.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1780,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 11.2px nằm ngoài thang 12/13/14/15/16/20 (sidebar-wrapper/span)",
+   "selector": "span.flex > span.flex > span.flex > span.inline-flex",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(1) > a:nth-child(1) > span:nth-child(3) > span:nth-child(1) > span:nth-child(2) > span:nth-child(1)",
+   "rect": {
+    "x": 475,
+    "y": 272,
+    "w": 48,
+    "h": 17
+   },
+   "count": 30,
+   "group": "11.2px | sidebar-wrapper/span",
+   "sample": "Plugin",
+   "image": "shots/_font/11-2px-sidebar-wrapper-span.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1780,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (sidebar-wrapper/p)",
+   "selector": "div.min-w-0 > article.flex > header.flex > p.max-w-3xl",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > article:nth-child(1) > header:nth-child(1) > p:nth-child(2)",
+   "rect": {
+    "x": 754,
+    "y": 192,
+    "w": 768,
+    "h": 56
+   },
+   "count": 1,
+   "group": "17px | sidebar-wrapper/p",
+   "sample": "Đưa trợ lý AI vào công việc nghiệp vụ để",
+   "image": "shots/_font/17px-sidebar-wrapper-p.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1780,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (sidebar-wrapper/h3)",
+   "selector": "div.flex > section.overflow-hidden > div.border-b > h3.text-base",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > article:nth-child(1) > div:nth-child(2) > section:nth-child(1) > div:nth-child(1) > h3:nth-child(1)",
+   "rect": {
+    "x": 775,
+    "y": 333,
+    "w": 946,
+    "h": 25
+   },
+   "count": 2,
+   "group": "17px | sidebar-wrapper/h3",
+   "sample": "Ứng dụng này",
+   "image": "shots/_font/17px-sidebar-wrapper-h3.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1780,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "29",
+   "check": "verticalCut",
+   "msg": "Hộp cắt chữ theo chiều dọc (nội dung cao 32px, hộp 16px)",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(1) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 311,
+    "w": 320,
+    "h": 16
+   },
+   "suspect": false,
+   "count": 27,
+   "image": "shots/list-settings-capabilities/view-ch-nh-1780-light-verticalcut.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1780,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Đưa trợ lý AI vào công việc nghiệp vụ để\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(1) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 311,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Cho phép các hệ thống bên ngoài đã được \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(2) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 388,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Cho người dùng đăng nhập bằng danh tính \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(3) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 465,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Kiểm soát trang, thao tác và dữ liệu mà \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(4) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 542,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Thu hẹp thêm quyền truy cập dữ liệu của \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(5) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 619,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 48px trong ô 16px): \"Điều phối các thao tác diễn ra cùng lúc \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(6) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 696,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Duyệt các kết nối cơ sở dữ liệu, collect\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(7) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 773,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Đính kèm tệp vào bản ghi nghiệp vụ với c\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(8) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 850,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 48px trong ô 16px): \"Khám phá các tính năng sẵn có, tình huốn\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(9) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 927,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Cho người dùng chuyển ngôn ngữ ứng dụng \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(10) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 1004,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Sắp xếp tri thức để các nhóm tìm và dùng\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(11) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 1081,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Kết nối tài khoản email, gửi, nhận và đồ\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(12) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 1158,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Thông báo cho đúng người khi sự kiện ngh\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(13) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 1235,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Gom thông báo cá nhân vào trong ứng dụng\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(14) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 1312,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Gửi thông báo nghiệp vụ qua email, Feish\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(15) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 1389,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Gửi thông báo tới trình duyệt và điện th\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(16) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 1466,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Chạy công việc định kỳ vào thời điểm chỉ\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(17) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 1543,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Cung cấp cho Agent hướng dẫn xây dựng tà\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(18) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 1620,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Quản lý thành viên ứng dụng, trạng thái \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(19) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 1697,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Kết nối cơ sở dữ liệu và xem các kết nối\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(20) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 1774,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Dùng chung khoá giữa các tiến trình máy \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(21) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 1851,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 48px trong ô 16px): \"Chia việc nền và lịch chạy định kỳ cho m\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(22) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 1928,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 48px trong ô 16px): \"Giữ việc chờ gửi như thông báo và email \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(23) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 2005,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 48px trong ô 16px): \"Truyền cập nhật trực tiếp qua Redis, để \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(24) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 2082,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Chạy công việc dài ở chế độ nền trong kh\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(25) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 2159,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 48px trong ô 16px): \"Định nghĩa trạng thái bản ghi nghiệp vụ,\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(26) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 2236,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Xử lý các đợt công việc dồn dập qua queu\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(27) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 2313,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (sidebar-wrapper/h1)",
+   "selector": "div.h-full > div.flex > header.flex-col > h1.font-heading",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > h1:nth-child(1)",
+   "rect": {
+    "x": 314,
+    "y": 80,
+    "w": 1088,
+    "h": 32
+   },
+   "count": 1,
+   "group": "24px | sidebar-wrapper/h1",
+   "sample": "Tính năng và tiện ích mở rộng",
+   "image": "shots/_font/24px-sidebar-wrapper-h1.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 11.2px nằm ngoài thang 12/13/14/15/16/20 (sidebar-wrapper/span)",
+   "selector": "span.flex > span.flex > span.flex > span.inline-flex",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(1) > a:nth-child(1) > span:nth-child(3) > span:nth-child(1) > span:nth-child(2) > span:nth-child(1)",
+   "rect": {
+    "x": 475,
+    "y": 272,
+    "w": 48,
+    "h": 17
+   },
+   "count": 30,
+   "group": "11.2px | sidebar-wrapper/span",
+   "sample": "Plugin",
+   "image": "shots/_font/11-2px-sidebar-wrapper-span.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (sidebar-wrapper/p)",
+   "selector": "div.min-w-0 > article.flex > header.flex > p.max-w-3xl",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > article:nth-child(1) > header:nth-child(1) > p:nth-child(2)",
+   "rect": {
+    "x": 754,
+    "y": 192,
+    "w": 648,
+    "h": 56
+   },
+   "count": 1,
+   "group": "17px | sidebar-wrapper/p",
+   "sample": "Đưa trợ lý AI vào công việc nghiệp vụ để",
+   "image": "shots/_font/17px-sidebar-wrapper-p.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (sidebar-wrapper/h3)",
+   "selector": "div.flex > section.overflow-hidden > div.border-b > h3.text-base",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > article:nth-child(1) > div:nth-child(2) > section:nth-child(1) > div:nth-child(1) > h3:nth-child(1)",
+   "rect": {
+    "x": 775,
+    "y": 333,
+    "w": 606,
+    "h": 25
+   },
+   "count": 2,
+   "group": "17px | sidebar-wrapper/h3",
+   "sample": "Ứng dụng này",
+   "image": "shots/_font/17px-sidebar-wrapper-h3.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "29",
+   "check": "verticalCut",
+   "msg": "Hộp cắt chữ theo chiều dọc (nội dung cao 32px, hộp 16px)",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(1) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 391,
+    "y": 311,
+    "w": 320,
+    "h": 16
+   },
+   "suspect": false,
+   "count": 27,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Đưa trợ lý AI vào công việc nghiệp vụ để\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(1) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 166,
+    "y": 311,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1024,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Cho phép các hệ thống bên ngoài đã được \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(2) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 166,
+    "y": 388,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1024,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Cho người dùng đăng nhập bằng danh tính \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(3) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 166,
+    "y": 465,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1024,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Kiểm soát trang, thao tác và dữ liệu mà \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(4) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 166,
+    "y": 542,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1024,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Thu hẹp thêm quyền truy cập dữ liệu của \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(5) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 166,
+    "y": 619,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1024,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 48px trong ô 16px): \"Điều phối các thao tác diễn ra cùng lúc \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(6) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 166,
+    "y": 696,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1024,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Duyệt các kết nối cơ sở dữ liệu, collect\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(7) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 166,
+    "y": 773,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1024,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Đính kèm tệp vào bản ghi nghiệp vụ với c\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(8) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 166,
+    "y": 850,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1024,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 48px trong ô 16px): \"Khám phá các tính năng sẵn có, tình huốn\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(9) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 166,
+    "y": 927,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1024,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Cho người dùng chuyển ngôn ngữ ứng dụng \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(10) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 166,
+    "y": 1004,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1024,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Sắp xếp tri thức để các nhóm tìm và dùng\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(11) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 166,
+    "y": 1081,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1024,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Kết nối tài khoản email, gửi, nhận và đồ\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(12) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 166,
+    "y": 1158,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1024,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Thông báo cho đúng người khi sự kiện ngh\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(13) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 166,
+    "y": 1235,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1024,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Gom thông báo cá nhân vào trong ứng dụng\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(14) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 166,
+    "y": 1312,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1024,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Gửi thông báo nghiệp vụ qua email, Feish\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(15) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 166,
+    "y": 1389,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1024,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Gửi thông báo tới trình duyệt và điện th\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(16) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 166,
+    "y": 1466,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1024,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Chạy công việc định kỳ vào thời điểm chỉ\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(17) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 166,
+    "y": 1543,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1024,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Cung cấp cho Agent hướng dẫn xây dựng tà\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(18) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 166,
+    "y": 1620,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1024,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Quản lý thành viên ứng dụng, trạng thái \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(19) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 166,
+    "y": 1697,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1024,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Kết nối cơ sở dữ liệu và xem các kết nối\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(20) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 166,
+    "y": 1774,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1024,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Dùng chung khoá giữa các tiến trình máy \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(21) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 166,
+    "y": 1851,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1024,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 48px trong ô 16px): \"Chia việc nền và lịch chạy định kỳ cho m\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(22) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 166,
+    "y": 1928,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1024,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 48px trong ô 16px): \"Giữ việc chờ gửi như thông báo và email \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(23) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 166,
+    "y": 2005,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1024,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 48px trong ô 16px): \"Truyền cập nhật trực tiếp qua Redis, để \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(24) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 166,
+    "y": 2082,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1024,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Chạy công việc dài ở chế độ nền trong kh\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(25) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 166,
+    "y": 2159,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1024,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 48px trong ô 16px): \"Định nghĩa trạng thái bản ghi nghiệp vụ,\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(26) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 166,
+    "y": 2236,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1024,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Xử lý các đợt công việc dồn dập qua queu\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(27) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 166,
+    "y": 2313,
+    "w": 320,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1024,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (sidebar-wrapper/h1)",
+   "selector": "div.h-full > div.flex > header.flex-col > h1.font-heading",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > h1:nth-child(1)",
+   "rect": {
+    "x": 89,
+    "y": 80,
+    "w": 897,
+    "h": 32
+   },
+   "count": 1,
+   "group": "24px | sidebar-wrapper/h1",
+   "sample": "Tính năng và tiện ích mở rộng",
+   "image": "shots/_font/24px-sidebar-wrapper-h1.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1024,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 11.2px nằm ngoài thang 12/13/14/15/16/20 (sidebar-wrapper/span)",
+   "selector": "span.flex > span.flex > span.flex > span.inline-flex",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(1) > a:nth-child(1) > span:nth-child(3) > span:nth-child(1) > span:nth-child(2) > span:nth-child(1)",
+   "rect": {
+    "x": 250,
+    "y": 272,
+    "w": 48,
+    "h": 17
+   },
+   "count": 30,
+   "group": "11.2px | sidebar-wrapper/span",
+   "sample": "Plugin",
+   "image": "shots/_font/11-2px-sidebar-wrapper-span.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1024,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (sidebar-wrapper/p)",
+   "selector": "div.min-w-0 > article.flex > header.flex > p.max-w-3xl",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > article:nth-child(1) > header:nth-child(1) > p:nth-child(2)",
+   "rect": {
+    "x": 529,
+    "y": 192,
+    "w": 457,
+    "h": 56
+   },
+   "count": 1,
+   "group": "17px | sidebar-wrapper/p",
+   "sample": "Đưa trợ lý AI vào công việc nghiệp vụ để",
+   "image": "shots/_font/17px-sidebar-wrapper-p.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1024,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (sidebar-wrapper/h3)",
+   "selector": "div.flex > section.overflow-hidden > div.border-b > h3.text-base",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > article:nth-child(1) > div:nth-child(2) > section:nth-child(1) > div:nth-child(1) > h3:nth-child(1)",
+   "rect": {
+    "x": 550,
+    "y": 333,
+    "w": 415,
+    "h": 25
+   },
+   "count": 2,
+   "group": "17px | sidebar-wrapper/h3",
+   "sample": "Ứng dụng này",
+   "image": "shots/_font/17px-sidebar-wrapper-h3.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1024,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "29",
+   "check": "verticalCut",
+   "msg": "Hộp cắt chữ theo chiều dọc (nội dung cao 32px, hộp 16px)",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(1) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 166,
+    "y": 311,
+    "w": 320,
+    "h": 16
+   },
+   "suspect": false,
+   "count": 27,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 1024,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "rowSize",
+   "msg": "Hàng thấp nhất của bảng cao 40px mà không có chữ xuống dòng, luật 32px",
+   "selector": "tr[data-slot=table-row]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > table:nth-child(1) > tbody:nth-child(3) > tr:nth-child(1)",
+   "rect": {
+    "x": 314,
+    "y": 296,
+    "w": 1428,
+    "h": 40
+   },
+   "count": 1,
+   "image": "shots/list-settings-notifications-types/view-ch-nh-1780-light-rowsize.png",
+   "screen": "list:settings-notifications-types",
+   "tab": "chính",
+   "width": 1780,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "rowSize",
+   "msg": "Hàng tiêu đề cao 38px, luật 30px cho 1 dòng (30px cho một dòng)",
+   "selector": "tr[data-slot=table-row]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > table:nth-child(1) > thead:nth-child(2) > tr:nth-child(1)",
+   "rect": {
+    "x": 314,
+    "y": 258,
+    "w": 1428,
+    "h": 38
+   },
+   "count": 1,
+   "image": "shots/list-settings-notifications-types/view-ch-nh-1780-light-rowsize.png",
+   "screen": "list:settings-notifications-types",
+   "tab": "chính",
+   "width": 1780,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "rowSize",
+   "msg": "Hàng thấp nhất của bảng cao 40px mà không có chữ xuống dòng, luật 32px",
+   "selector": "tr[data-slot=table-row]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > table:nth-child(1) > tbody:nth-child(3) > tr:nth-child(1)",
+   "rect": {
+    "x": 314,
+    "y": 296,
+    "w": 1088,
+    "h": 40
+   },
+   "count": 1,
+   "screen": "list:settings-notifications-types",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "rowSize",
+   "msg": "Hàng tiêu đề cao 38px, luật 30px cho 1 dòng (30px cho một dòng)",
+   "selector": "tr[data-slot=table-row]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > table:nth-child(1) > thead:nth-child(2) > tr:nth-child(1)",
+   "rect": {
+    "x": 314,
+    "y": 258,
+    "w": 1088,
+    "h": 38
+   },
+   "count": 1,
+   "screen": "list:settings-notifications-types",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "rowSize",
+   "msg": "Hàng thấp nhất của bảng cao 40px mà không có chữ xuống dòng, luật 32px",
+   "selector": "tr[data-slot=table-row]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > table:nth-child(1) > tbody:nth-child(3) > tr:nth-child(1)",
+   "rect": {
+    "x": 89,
+    "y": 296,
+    "w": 897,
+    "h": 40
+   },
+   "count": 1,
+   "screen": "list:settings-notifications-types",
+   "tab": "chính",
+   "width": 1024,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "rowSize",
+   "msg": "Hàng tiêu đề cao 38px, luật 30px cho 1 dòng (30px cho một dòng)",
+   "selector": "tr[data-slot=table-row]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > table:nth-child(1) > thead:nth-child(2) > tr:nth-child(1)",
+   "rect": {
+    "x": 89,
+    "y": 258,
+    "w": 897,
+    "h": 38
+   },
+   "count": 1,
+   "screen": "list:settings-notifications-types",
+   "tab": "chính",
+   "width": 1024,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "rowSize",
+   "msg": "Hàng thấp nhất cao 76px vì một ô ngắn bị ép xuống dòng (luật 44px; bảng cuộn ngang, không ép cột)",
+   "selector": "tr[data-slot=table-row]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > section:nth-child(3) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > table:nth-child(1) > tbody:nth-child(3) > tr:nth-child(1)",
+   "rect": {
+    "x": 90,
+    "y": 2786,
+    "w": 639,
+    "h": 76
+   },
+   "count": 1,
+   "image": "shots/list-settings-background-jobs/view-ch-nh-768-light-rowsize.png",
+   "screen": "list:settings-background-jobs",
+   "tab": "chính",
+   "width": 768,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Đưa trợ lý AI vào công việc nghiệp vụ để\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(1) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 166,
+    "y": 363,
+    "w": 551,
+    "h": 16
+   },
+   "count": 1,
+   "image": "shots/list-settings-capabilities/view-ch-nh-768-light-clip.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 768,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Cho phép các hệ thống bên ngoài đã được \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(2) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 166,
+    "y": 440,
+    "w": 551,
+    "h": 16
+   },
+   "count": 1,
+   "image": "shots/list-settings-capabilities/view-ch-nh-768-light-clip.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 768,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Điều phối các thao tác diễn ra cùng lúc \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(6) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 166,
+    "y": 748,
+    "w": 551,
+    "h": 16
+   },
+   "count": 1,
+   "image": "shots/list-settings-capabilities/view-ch-nh-768-light-clip.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 768,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Đính kèm tệp vào bản ghi nghiệp vụ với c\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(8) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 166,
+    "y": 902,
+    "w": 551,
+    "h": 16
+   },
+   "count": 1,
+   "image": "shots/list-settings-capabilities/view-ch-nh-768-light-clip.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 768,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Khám phá các tính năng sẵn có, tình huốn\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(9) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 166,
+    "y": 979,
+    "w": 551,
+    "h": 16
+   },
+   "count": 1,
+   "image": "shots/list-settings-capabilities/view-ch-nh-768-light-clip.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 768,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Gửi thông báo tới trình duyệt và điện th\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(16) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 166,
+    "y": 1518,
+    "w": 551,
+    "h": 16
+   },
+   "count": 1,
+   "image": "shots/list-settings-capabilities/view-ch-nh-768-light-clip.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 768,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Dùng chung khoá giữa các tiến trình máy \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(21) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 166,
+    "y": 1903,
+    "w": 551,
+    "h": 16
+   },
+   "count": 1,
+   "image": "shots/list-settings-capabilities/view-ch-nh-768-light-clip.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 768,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Chia việc nền và lịch chạy định kỳ cho m\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(22) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 166,
+    "y": 1980,
+    "w": 551,
+    "h": 16
+   },
+   "count": 1,
+   "image": "shots/list-settings-capabilities/view-ch-nh-768-light-clip.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 768,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Giữ việc chờ gửi như thông báo và email \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(23) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 166,
+    "y": 2057,
+    "w": 551,
+    "h": 16
+   },
+   "count": 1,
+   "image": "shots/list-settings-capabilities/view-ch-nh-768-light-clip.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 768,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Truyền cập nhật trực tiếp qua Redis, để \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(24) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 166,
+    "y": 2134,
+    "w": 551,
+    "h": 16
+   },
+   "count": 1,
+   "image": "shots/list-settings-capabilities/view-ch-nh-768-light-clip.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 768,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Định nghĩa trạng thái bản ghi nghiệp vụ,\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(26) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 166,
+    "y": 2288,
+    "w": 551,
+    "h": 16
+   },
+   "count": 1,
+   "image": "shots/list-settings-capabilities/view-ch-nh-768-light-clip.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 768,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (sidebar-wrapper/h1)",
+   "selector": "div.h-full > div.flex > header.flex > h1.font-heading",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > h1:nth-child(1)",
+   "rect": {
+    "x": 89,
+    "y": 80,
+    "w": 641,
+    "h": 32
+   },
+   "count": 1,
+   "group": "24px | sidebar-wrapper/h1",
+   "sample": "Tính năng và tiện ích mở rộng",
+   "image": "shots/_font/24px-sidebar-wrapper-h1.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 768,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 11.2px nằm ngoài thang 12/13/14/15/16/20 (sidebar-wrapper/span)",
+   "selector": "span.flex > span.flex > span.flex > span.inline-flex",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(1) > a:nth-child(1) > span:nth-child(3) > span:nth-child(1) > span:nth-child(2) > span:nth-child(1)",
+   "rect": {
+    "x": 250,
+    "y": 324,
+    "w": 48,
+    "h": 17
+   },
+   "count": 29,
+   "group": "11.2px | sidebar-wrapper/span",
+   "sample": "Plugin",
+   "image": "shots/_font/11-2px-sidebar-wrapper-span.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 768,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "touch",
+   "check": "touch",
+   "msg": "Vùng chạm 208×32px, dưới 44px",
+   "selector": "div.grid > section.flex > div[role=tablist] > button[role=tab]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 93,
+    "y": 188,
+    "w": 208,
+    "h": 32
+   },
+   "count": 3,
+   "image": "shots/list-settings-capabilities/view-ch-nh-768-light-touch.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 768,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "touch",
+   "check": "touch",
+   "msg": "Vùng chạm 641×36px, dưới 44px",
+   "selector": "div.grid > section.flex > label.relative > input.h-9",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > label:nth-child(2) > input:nth-child(2)",
+   "rect": {
+    "x": 89,
+    "y": 236,
+    "w": 641,
+    "h": 36
+   },
+   "count": 1,
+   "image": "shots/list-settings-capabilities/view-ch-nh-768-light-touch.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 768,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "29",
+   "check": "verticalCut",
+   "msg": "Hộp cắt chữ theo chiều dọc (nội dung cao 32px, hộp 16px)",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(1) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 166,
+    "y": 363,
+    "w": 551,
+    "h": 16
+   },
+   "suspect": false,
+   "count": 11,
+   "image": "shots/list-settings-capabilities/view-ch-nh-768-light-verticalcut.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 768,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 48px trong ô 16px): \"Đưa trợ lý AI vào công việc nghiệp vụ để\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(1) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 93,
+    "y": 371,
+    "w": 262,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 48px trong ô 16px): \"Cho phép các hệ thống bên ngoài đã được \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(2) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 93,
+    "y": 448,
+    "w": 262,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Cho người dùng đăng nhập bằng danh tính \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(3) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 93,
+    "y": 525,
+    "w": 262,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Kiểm soát trang, thao tác và dữ liệu mà \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(4) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 93,
+    "y": 602,
+    "w": 262,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Thu hẹp thêm quyền truy cập dữ liệu của \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(5) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 93,
+    "y": 695,
+    "w": 262,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 48px trong ô 16px): \"Điều phối các thao tác diễn ra cùng lúc \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(6) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 93,
+    "y": 772,
+    "w": 262,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Duyệt các kết nối cơ sở dữ liệu, collect\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(7) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 93,
+    "y": 865,
+    "w": 262,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 48px trong ô 16px): \"Đính kèm tệp vào bản ghi nghiệp vụ với c\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(8) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 93,
+    "y": 942,
+    "w": 262,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 48px trong ô 16px): \"Khám phá các tính năng sẵn có, tình huốn\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(9) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 93,
+    "y": 1019,
+    "w": 262,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Cho người dùng chuyển ngôn ngữ ứng dụng \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(10) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 93,
+    "y": 1096,
+    "w": 262,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Sắp xếp tri thức để các nhóm tìm và dùng\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(11) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 93,
+    "y": 1173,
+    "w": 262,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Kết nối tài khoản email, gửi, nhận và đồ\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(12) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 93,
+    "y": 1250,
+    "w": 262,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Thông báo cho đúng người khi sự kiện ngh\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(13) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 93,
+    "y": 1327,
+    "w": 262,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Gom thông báo cá nhân vào trong ứng dụng\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(14) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 93,
+    "y": 1441,
+    "w": 262,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Gửi thông báo nghiệp vụ qua email, Feish\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(15) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 93,
+    "y": 1534,
+    "w": 262,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 48px trong ô 16px): \"Gửi thông báo tới trình duyệt và điện th\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(16) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 93,
+    "y": 1627,
+    "w": 262,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Chạy công việc định kỳ vào thời điểm chỉ\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(17) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 93,
+    "y": 1704,
+    "w": 262,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Cung cấp cho Agent hướng dẫn xây dựng tà\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(18) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 93,
+    "y": 1781,
+    "w": 262,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Quản lý thành viên ứng dụng, trạng thái \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(19) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 93,
+    "y": 1858,
+    "w": 262,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Kết nối cơ sở dữ liệu và xem các kết nối\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(20) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 93,
+    "y": 1935,
+    "w": 262,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 48px trong ô 16px): \"Dùng chung khoá giữa các tiến trình máy \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(21) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 93,
+    "y": 2012,
+    "w": 262,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 64px trong ô 16px): \"Chia việc nền và lịch chạy định kỳ cho m\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(22) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 93,
+    "y": 2089,
+    "w": 262,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 48px trong ô 16px): \"Giữ việc chờ gửi như thông báo và email \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(23) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 93,
+    "y": 2166,
+    "w": 262,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 48px trong ô 16px): \"Truyền cập nhật trực tiếp qua Redis, để \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(24) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 93,
+    "y": 2243,
+    "w": 262,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Chạy công việc dài ở chế độ nền trong kh\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(25) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 93,
+    "y": 2320,
+    "w": 262,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 48px trong ô 16px): \"Định nghĩa trạng thái bản ghi nghiệp vụ,\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(26) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 93,
+    "y": 2397,
+    "w": 262,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Xử lý các đợt công việc dồn dập qua queu\"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(27) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 93,
+    "y": 2474,
+    "w": 262,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "\"…\" không có tooltip hiện đủ chữ (cao 32px trong ô 16px): \"Giữ trang luôn mới khi thông tin nghiệp \"",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(28) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 93,
+    "y": 2551,
+    "w": 262,
+    "h": 16
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (sidebar-wrapper/h1)",
+   "selector": "div.h-full > div.flex > header.flex > h1.font-heading",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > h1:nth-child(1)",
+   "rect": {
+    "x": 16,
+    "y": 64,
+    "w": 352,
+    "h": 32
+   },
+   "count": 1,
+   "group": "24px | sidebar-wrapper/h1",
+   "sample": "Tính năng và tiện ích mở rộng",
+   "image": "shots/_font/24px-sidebar-wrapper-h1.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 11.2px nằm ngoài thang 12/13/14/15/16/20 (sidebar-wrapper/span)",
+   "selector": "span.flex > span.flex > span.flex > span.inline-flex",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(1) > a:nth-child(1) > span:nth-child(3) > span:nth-child(1) > span:nth-child(2) > span:nth-child(1)",
+   "rect": {
+    "x": 177,
+    "y": 332,
+    "w": 48,
+    "h": 17
+   },
+   "count": 29,
+   "group": "11.2px | sidebar-wrapper/span",
+   "sample": "Plugin",
+   "image": "shots/_font/11-2px-sidebar-wrapper-span.png",
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "touch",
+   "check": "touch",
+   "msg": "Vùng chạm 112×32px, dưới 44px",
+   "selector": "div.grid > section.flex > div[role=tablist] > button[role=tab]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 20,
+    "y": 196,
+    "w": 112,
+    "h": 32
+   },
+   "count": 3,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "touch",
+   "check": "touch",
+   "msg": "Vùng chạm 352×36px, dưới 44px",
+   "selector": "div.grid > section.flex > label.relative > input.h-9",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > label:nth-child(2) > input:nth-child(2)",
+   "rect": {
+    "x": 16,
+    "y": 244,
+    "w": 352,
+    "h": 36
+   },
+   "count": 1,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "29",
+   "check": "verticalCut",
+   "msg": "Hộp cắt chữ theo chiều dọc (nội dung cao 48px, hộp 16px)",
+   "selector": "li > a.flex > span.flex > span.line-clamp-1",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > ol:nth-child(4) > li:nth-child(1) > a:nth-child(1) > span:nth-child(3) > span:nth-child(3)",
+   "rect": {
+    "x": 93,
+    "y": 371,
+    "w": 262,
+    "h": 16
+   },
+   "suspect": false,
+   "count": 28,
+   "screen": "list:settings-capabilities",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "rowSize",
+   "msg": "Hàng thấp nhất của bảng cao 40px, luật 44px",
+   "selector": "tr[data-slot=table-row]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > div:nth-child(3) > table:nth-child(1) > tbody:nth-child(3) > tr:nth-child(1)",
+   "rect": {
+    "x": 89,
+    "y": 352,
+    "w": 641,
+    "h": 40
+   },
+   "count": 1,
+   "image": "shots/list-settings-notifications-types/view-ch-nh-768-light-rowsize.png",
+   "screen": "list:settings-notifications-types",
+   "tab": "chính",
+   "width": 768,
+   "theme": "light",
+   "mode": "view"
+  }
+ ],
+ "created": [],
+ "notMeasured": [
+  "Luật 2–3 (một dòng mục đích, một dòng dữ kiện): đo được có hay không từng khối, không đo được nội dung có đúng ý nghĩa.",
+  "Luật 4 (nút việc tiếp theo ở đầu trang): chỉ xem ảnh, tên nút phụ thuộc trạng thái nghiệp vụ.",
+  "Luật 7 (ô dẫn xuất nói nghĩa, không nói số 0), 8 (chip lọc trạng thái khi từ 6 dòng), 9 (nhóm rỗng không vẽ), 11–15, 19: cần hiểu nội dung, chỉ người xem ảnh mới chấm; máy chỉ bắt được dạng \"công tắc tắt ở màn xem\" (luật 18) và \"số in hai lần\" (luật 17).",
+  "Luật 12–13 (thanh tiến độ, hạn đỏ có số ngày) và luật 14–15 (ổ khoá, ô trống nét đứt): không có dấu hiệu DOM ổn định để đo.",
+  "Khoảng trắng chết, khối thừa, thứ bậc chữ, \"soạn có giống xem không\": chỉ so ảnh với mẫu của chủ dự án (trang so sánh của từng đợt).",
+  "Chữ bị che bởi tooltip hoặc popover (ảnh owner-scroll-trap: tiêu đề \"Thành tiền\" bị tooltip nút xoá đè): không đo được vì tooltip chỉ hiện khi rê chuột.",
+  "Số in hai lần ở ngoài cột trái/phải của màn bản ghi, và số trong câu văn (luật 17): chỉ đo được chuỗi ≥ 4 chữ số hoặc ngày, báo dạng \"nghi\"."
+ ]
+}
