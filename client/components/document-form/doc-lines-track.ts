@@ -11,7 +11,7 @@ const TRACK: Record<DocLineRole, string> = {
   name: 'minmax(13rem,1fr)',
   quantity: '6rem',
   rate: '7.5rem',
-  percent: '3.25rem',
+  percent: '5.5rem',
   amount: 'minmax(7.5rem,max-content)',
   text: '8rem',
 };
@@ -61,16 +61,35 @@ export const TEXT_COLUMN_MIN_REM = 11;
  */
 export const NAME_COLUMN_MIN_REM = 13;
 
+/** The narrowest a percent column is: "100 %" and its padding. */
+export const PERCENT_COLUMN_MIN_REM = 5.5;
+
 /** The CSS track of one column. */
 export function trackOf(column: DocLineColumn, first = false): string {
   const width = column.width ?? TRACK[column.role];
+  // A percent column holds "100 %" and its own padding: a narrower fixed width cut "0 %" to "( %" (owner 2026-12-06).
+  if (column.role === 'percent') {
+    const fixedPercent = /^([\d.]+)rem$/.exec(width);
+    if (fixedPercent && Number(fixedPercent[1]) < PERCENT_COLUMN_MIN_REM)
+      return `${PERCENT_COLUMN_MIN_REM}rem`;
+  }
+  // A quantity may carry its unit ("3 [smoke] Cái"): the fixed width is the least, the figure and its unit stay on one
+  // line and the column grows to them rather than breaking the line (rule 23).
+  if (column.role === 'quantity') {
+    const fixedQuantity = /^([\d.]+)rem$/.exec(width);
+    if (fixedQuantity) return `minmax(${fixedQuantity[1]}rem,max-content)`;
+  }
   // The first data column is the table's name column whatever its role (a description, a term): it gets the name's floor.
   if (column.role === 'name' || (first && column.role === 'text')) {
     const named = /^minmax\(([\d.]+)rem,(.+)\)$/.exec(width);
     if (named && Number(named[1]) < NAME_COLUMN_MIN_REM)
       return `minmax(${NAME_COLUMN_MIN_REM}rem,${named[2]})`;
     const fixedName = /^([\d.]+)rem$/.exec(width);
-    if (column.role === 'text' && fixedName && Number(fixedName[1]) < NAME_COLUMN_MIN_REM)
+    if (
+      column.role === 'text' &&
+      fixedName &&
+      Number(fixedName[1]) < NAME_COLUMN_MIN_REM
+    )
       return `minmax(${NAME_COLUMN_MIN_REM}rem,1fr)`;
     if (column.role === 'name' || named || fixedName) return width;
   }

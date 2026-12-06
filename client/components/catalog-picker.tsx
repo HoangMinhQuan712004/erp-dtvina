@@ -14,6 +14,7 @@ import { foldSearchText } from '#lib/search-text';
 
 import { IconTile } from '#components/icon-tile';
 import { useMediaQuery } from '#components/list-detail/layout';
+import { CutText } from '#components/cut-text';
 import { StatusBadge } from '#components/status-badge';
 import type { Tone } from '#components/tone';
 import { Button } from '#components/ui/button';
@@ -376,19 +377,18 @@ export function CatalogPicker({
         ) : null}
       </span>
     </span>
-  ) : (
-    <span
-      className={cn(
-        'min-w-0 flex-1 text-left text-muted-foreground',
-        // An inherited text ("Thừa hưởng từ nhóm X: 131 Phải thu…") takes a second line rather than being cut.
-        // A placeholder is never cut with an ellipsis (rule 22): in a narrow cell it takes a second line.
-        emptyText
-          ? 'break-words'
-          : 'line-clamp-2 wrap-anywhere whitespace-normal',
-      )}
-    >
+  ) : emptyText ? (
+    <span className='min-w-0 flex-1 text-left break-words text-muted-foreground'>
       {value === null ? placeholder : '…'}
     </span>
+  ) : (
+    // A placeholder stays on ONE line so the box is the inputs' 32px (rule 23); a long one is cut with `CutText`, whole in its
+    // tooltip (rule 22), rather than taking a second line that made the box 50px.
+    <CutText
+      text={value === null ? placeholder : '…'}
+      lines={1}
+      className='min-w-0 flex-1 text-left text-muted-foreground'
+    />
   );
 
   const triggerProps = {

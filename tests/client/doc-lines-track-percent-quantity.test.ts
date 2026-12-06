@@ -1,0 +1,22 @@
+import { describe, expect, it } from 'vitest';
+
+import { trackOf } from '#components/document-form/doc-lines-track';
+import type { DocLineColumn } from '#components/document-form/doc-lines';
+
+const column = (role: DocLineColumn['role'], width?: string): DocLineColumn =>
+  ({ key: role, header: role, role, width }) as unknown as DocLineColumn;
+
+describe('trackOf: percent and quantity columns', () => {
+  it('never lets a percent column be narrower than "100 %" needs', () => {
+    expect(trackOf(column('percent'))).toBe('5.5rem');
+    expect(trackOf(column('percent', '4rem'))).toBe('5.5rem');
+    expect(trackOf(column('percent', '6rem'))).toBe('6rem');
+  });
+
+  it('lets a quantity column grow to its figure and unit instead of breaking the line', () => {
+    expect(trackOf(column('quantity', '6rem'))).toBe(
+      'minmax(6rem,max-content)',
+    );
+    expect(trackOf(column('quantity'))).toBe('minmax(6rem,max-content)');
+  });
+});
