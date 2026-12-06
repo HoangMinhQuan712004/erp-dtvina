@@ -183,9 +183,7 @@ test('a price list: edit, add and delete a line, column settings, resize handle 
   });
   const page = await context.newPage();
   await signIn(page);
-  const items = (await listOf(page, 'documents/item/records?limit=4')).filter(
-    (row) => !String(row.name).startsWith('['),
-  );
+  const items = await listOf(page, 'documents/item/records?limit=4');
   expect(items.length).toBeGreaterThanOrEqual(3);
   const id = await make(page, 'priceList', {
     values: { name: `[e2e] wave6a price ${Date.now()}` },
@@ -216,12 +214,12 @@ test('a price list: edit, add and delete a line, column settings, resize handle 
     // Delete the second line.
     await page.getByRole('button', { name: /^Xoá dòng 2$/u }).click();
 
-    // The column settings open and offer "Dính" for a column; the handle to resize a column is there.
+    // The handle to resize a column is in the editing header; the column settings open and offer "Dính" for a column.
+    await expect(
+      page.getByRole('separator', { name: /độ rộng cột/u }).first(),
+    ).toBeAttached();
     await page.getByRole('button', { name: /Cấu hình cột/u }).click();
     await expect(page.getByText('Dính').first()).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: /Đổi độ rộng cột/u }).first(),
-    ).toBeAttached();
     await page.keyboard.press('Escape');
 
     // Leave without saving: the question comes, "Bỏ thay đổi" drops it, the table reads as stored (2 lines, 1000).
@@ -257,6 +255,7 @@ test('an item: its picture shows after upload and an inherited default reads (14
   const groups = await listOf(page, 'documents/itemGroup/records?limit=1');
   const units = await listOf(page, 'documents/uom/records?limit=1');
   const id = await make(page, 'item', {
+    code: `E2E-W6A-${Date.now()}`,
     values: {
       name: `[e2e] wave6a item ${Date.now()}`,
       itemGroup: groups[0]!.id,

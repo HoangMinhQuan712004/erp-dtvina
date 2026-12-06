@@ -554,13 +554,18 @@ function CatalogRecord({
           ...(CATALOG_PARTS[type]?.tabs?.((key) => t(key)) ?? []),
         ]}
         saveInHeader={false}
-        stateActions={(page) => {
+        stateActions={(page, head) => {
           const { bundle: current, editable } = page;
           const Own = CATALOG_PARTS[type]?.Actions;
           const own = Own && !editing ? <Own page={page} /> : null;
           const main =
             // The record's own answer: with record scope "Cá nhân" only the person's own records may be changed.
-            !editing && editable && current.record.active !== false ? (
+            // A narrow head does not draw it at all (the bar at the pane's foot edits): a button hidden by CSS would still count
+            // as an action on the head's row and keep "…" on a row of its own under the close button (rule 36).
+            !editing &&
+            editable &&
+            !head.narrowHead &&
+            current.record.active !== false ? (
               <Button
                 data-slot='catalog-edit'
                 className='pointer-coarse:min-h-11 @max-xl/record:hidden'

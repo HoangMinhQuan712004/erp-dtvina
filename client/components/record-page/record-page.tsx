@@ -272,7 +272,11 @@ export interface RecordPageProps {
   /** `false` for a type without Bình luận: they are neither read nor shown. */
   readonly comments?: boolean;
   /** Buttons of the record's state that stay on a narrow page too, such as "Dùng lại". */
-  readonly stateActions?: (page: RecordPageContextValue) => ReactNode;
+  /** `head.narrowHead`: the head is under 36rem, where a button hidden by CSS must not be drawn at all (rule 36). */
+  readonly stateActions?: (
+    page: RecordPageContextValue,
+    head: { readonly narrowHead: boolean },
+  ) => ReactNode;
   /** Xoá as the type asks it, in place of the page's own confirmation. */
   readonly onDelete?: (bundle: RecordPageBundle) => void;
   /** Data scopes whose announced changes read this record again (`announceDataChange`). */
@@ -1346,7 +1350,7 @@ function LoadedRecordPage({
 
   // A phone's head keeps its controls on the title's row (rule 36): when the actions are only "…", it sits beside the close
   // button instead of alone on a row of its own; with anything else (edit, the main action) the row below stays as before.
-  const stateNode = stateActions?.(context);
+  const stateNode = stateActions?.(context, { narrowHead });
   const rowHasMore =
     Boolean(primary) ||
     Boolean(stateNode) ||
