@@ -110,7 +110,7 @@ export function LegendButton({
           <Button
             variant='outline'
             size='sm'
-            className='shrink-0 font-normal pointer-coarse:h-10 max-md:pointer-coarse:w-10'
+            className='shrink-0 font-normal pointer-coarse:h-10 max-md:pointer-coarse:w-11'
             aria-label={label}
             title={label}
           />

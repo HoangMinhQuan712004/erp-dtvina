@@ -476,7 +476,7 @@ export function UnitMembers({
           type='button'
           // A record link's hit area: under a finger the whole cell or card opens the person, not a 20px line.
           data-slot='record-link'
-          className='min-w-0 cursor-pointer truncate text-left font-medium underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+          className='min-w-0 cursor-pointer wrap-anywhere text-left font-medium underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
           // The address only for an editor: a reader's rows carry none (decision 4).
           title={row.email ?? undefined}
           onClick={() =>
@@ -546,7 +546,7 @@ export function UnitMembers({
       return (
         <button
           type='button'
-          className='max-w-full truncate text-left text-muted-foreground underline-offset-4 hover:text-foreground hover:underline'
+          className='max-w-full wrap-anywhere text-left text-muted-foreground underline-offset-4 hover:text-foreground hover:underline'
           title={t('org.members.primary')}
           onClick={() => onSelect(primary.id)}
         >
@@ -587,7 +587,7 @@ export function UnitMembers({
               cell: ({ row }: { row: { original: MemberRow } }) => (
                 <button
                   type='button'
-                  className='max-w-full truncate text-left underline-offset-4 hover:underline'
+                  className='max-w-full wrap-anywhere text-left underline-offset-4 hover:underline'
                   onClick={() => onSelect(row.original.unitId)}
                 >
                   {row.original.unitTitle}

@@ -194,7 +194,7 @@ export function UnitChildren({
       <RecordLink
         to={{ search: `?u=${encodeURIComponent(row.id)}` }}
         onClick={(event) => open(event, row.id)}
-        className='min-w-0 truncate'
+        className='min-w-0 wrap-anywhere'
       >
         {row.title}
       </RecordLink>

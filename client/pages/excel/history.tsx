@@ -99,7 +99,7 @@ export function ExcelHistory({
               pathname: `tasks/${encodeURIComponent(row.original.id)}`,
               search: pageSearch,
             }}
-            className='truncate font-medium text-primary hover:underline pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:items-center'
+            className='truncate font-medium text-primary hover:underline pointer-coarse:-my-2.5 pointer-coarse:py-2.5'
           >
             {words.typeTitle(row.original)}
           </Link>

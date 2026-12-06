@@ -41,7 +41,7 @@ export function PreparedBox({
     >
       <EmptyHeader className='gap-3'>
         <IconTile icon={ClockIcon} tone='green' size={48} />
-        <EmptyTitle className='text-base font-semibold'>
+        <EmptyTitle className='text-16 font-semibold'>
           {t('financial.prepared.title')}
         </EmptyTitle>
         <EmptyDescription className='max-w-sm'>

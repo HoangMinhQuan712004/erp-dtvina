@@ -76,7 +76,7 @@ export function EmptyState(props: EmptyStateProps): ReactElement {
           tone={props.tone}
           size={48}
         />
-        <EmptyTitle className='text-base font-semibold'>{title}</EmptyTitle>
+        <EmptyTitle className='text-16 font-semibold'>{title}</EmptyTitle>
         <EmptyDescription className='max-w-sm'>
           {props.description}
         </EmptyDescription>

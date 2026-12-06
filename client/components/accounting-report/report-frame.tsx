@@ -175,7 +175,7 @@ export function ReportState({
         >
           <EmptyHeader className='gap-3'>
             <IconTile icon={BookOpenTextIcon} tone='green' size={48} />
-            <EmptyTitle className='text-base font-semibold'>
+            <EmptyTitle className='text-16 font-semibold'>
               {emptyTitle}
             </EmptyTitle>
           </EmptyHeader>

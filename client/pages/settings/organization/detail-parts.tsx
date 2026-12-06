@@ -143,7 +143,7 @@ export function PersonCard({
       <PersonAvatar id={person.id} name={person.name} size={40} decorative />
       <span className='flex min-w-0 flex-col'>
         {canReadUsers ? (
-          <RecordLink to={profileLink(person.id)} className='truncate'>
+          <RecordLink to={profileLink(person.id)} className='wrap-anywhere'>
             {person.name}
           </RecordLink>
         ) : (

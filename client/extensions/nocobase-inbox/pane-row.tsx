@@ -7,7 +7,13 @@ import {
   DownloadIcon,
   HandIcon,
 } from 'lucide-react';
-import { memo, useState, type ComponentProps, type ReactElement, type ReactNode } from 'react';
+import {
+  memo,
+  useState,
+  type ComponentProps,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { Link } from 'react-router';
 
 import { formatMoney } from '#components/approval/money';
@@ -18,11 +24,7 @@ import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
 import { cn } from 'cn';
 
-import {
-  MetaChip,
-  RowTile,
-  type InboxRowViewProps,
-} from './inbox-row.js';
+import { MetaChip, RowTile, type InboxRowViewProps } from './inbox-row.js';
 import { dueWords, plainClick, rowTime } from './row-format.js';
 import { excelTaskOf, type InboxRow } from './rows.js';
 
@@ -226,6 +228,7 @@ function PaneRow({
   const body = (
     <>
       <span
+        title={row.title}
         className={cn(
           'truncate text-14 leading-5',
           row.unread ? 'font-semibold' : 'font-normal',
@@ -239,7 +242,9 @@ function PaneRow({
       </span>
       <span className='flex min-w-0 items-center gap-1.5 text-12 leading-[1.125rem] text-muted-foreground'>
         {row.sentence ? (
-          <span className='min-w-0 shrink truncate'>{row.sentence}</span>
+          <span className='min-w-0 shrink truncate' title={row.sentence}>
+            {row.sentence}
+          </span>
         ) : null}
         {row.decision === 'approved' ? (
           <StatusBadge tone='success' size='sm'>
@@ -368,10 +373,7 @@ function PaneRow({
           ) : null}
         </span>
         {row.count > 1 ? (
-          <MetaChip
-            strong
-            className='h-4 rounded-[5px] px-1.5 text-12'
-          >
+          <MetaChip strong className='h-4 rounded-[5px] px-1.5 text-12'>
             {t('inboxPage.row.times', { count: row.count })}
           </MetaChip>
         ) : null}
