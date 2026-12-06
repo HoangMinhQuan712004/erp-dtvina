@@ -18,6 +18,7 @@ import type {
 } from '#components/document-list';
 import {
   DocLines,
+  DocMeta,
   DocSection,
   DocView,
   DocumentFrame,
@@ -416,10 +417,7 @@ export function InvoiceView({
     };
 
   const linesSection = (
-    <DocSection
-      title={t('accountingInvoice.doc.items.title')}
-      count={itemRows.length}
-    >
+    <div data-slot='doc-section' className='grid min-w-0 gap-2'>
       <DocLines<LineDraft & { readonly id: string }>
         mode='view'
         rows={itemRows.map((row) => ({ ...row, id: row.key }))}
@@ -491,7 +489,7 @@ export function InvoiceView({
         onDiscardRow={(row) => allow?.discardRow('items', row.id)}
         detailsLocked={Boolean(allow) && !allow?.canUpdate}
       />
-    </DocSection>
+    </div>
   );
 
   const view = invoiceTotals(kind, values, taxRows, { approved, view: true });

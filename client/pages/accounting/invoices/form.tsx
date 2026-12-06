@@ -268,37 +268,6 @@ function useNamedLinks(
 const rowKey = (): string =>
   `new-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 
-/** The cells of a fold that hold something, as the one line it shows while shut ("Phải thu 131, Trung tâm chi phí Chính"). */
-function summaryOf(
-  kit: FieldKit,
-  names: readonly string[],
-  refs: CatalogRefs | undefined,
-  language: string,
-  t: (key: string) => string,
-): string {
-  const parts = names.flatMap((name) => {
-    const field = kit.field(name);
-    const value = kit.values[name] ?? '';
-    if (!field || !value || value === 'false' || !kit.shown(name)) return [];
-    // A link whose name is not known here (a new form holds only the id) says nothing rather than a code.
-    if (
-      field.type === 'catalog' &&
-      field.catalog &&
-      !refs?.[field.catalog]?.[value]
-    )
-      return [];
-    const text = readText(field, value, undefined, language, t, refs);
-    return text ? [text] : [];
-  });
-  const shown = parts.slice(0, 3).join(', ');
-  return parts.length > 3 ? `${shown} +${parts.length - 3}` : shown;
-}
-
-const filled = (
-  values: Readonly<Record<string, string>>,
-  names: readonly string[],
-) => names.some((name) => Boolean(values[name]) && values[name] !== 'false');
-
 export function InvoiceForm({
   kind,
   description,
@@ -374,7 +343,6 @@ export function InvoiceForm({
   const wise = draft.lines.itemWiseTaxDetails ?? [];
   const scheduled = hasSchedule(kind, values);
   const language = i18n.language;
-  const tr = (key: string) => t(key);
 
   // ---- The problems as the strip's links and the rows' lines.
   const errors = useMemo<DocError[]>(() => {
@@ -440,8 +408,6 @@ export function InvoiceForm({
 
   const failed = (names: readonly string[]): boolean =>
     names.some((name) => Boolean(problems[name]));
-  const lineFailed = (table: string): boolean =>
-    Object.keys(problems).some((path) => path.startsWith(`lines.${table}.`));
 
   // ---- Kind picker: sales / return / debit note are one invoice with flags.
   const form: 'regular' | 'return' | 'debitNote' =
@@ -779,11 +745,15 @@ export function InvoiceForm({
   );
 
   const linesSection = (
-    <DocSection
-      title={t('accountingInvoice.doc.items.title')}
-      count={itemRows.length}
-      action={<DocShortcuts />}
+    // The tab is named "Dòng hàng N" already, so the section repeats no title (rule 33); "Phím tắt" is a thin row at the right,
+    // above the table.
+    <div
+      data-slot='doc-section'
+      className='grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2'
     >
+      <div className='flex justify-end'>
+        <DocShortcuts />
+      </div>
       <DocLines<LineDraft & { readonly id: string }>
         layout={layoutFor(740)}
         mode='edit'
@@ -883,7 +853,7 @@ export function InvoiceForm({
         ]}
         rowDep={rowDep}
       />
-    </DocSection>
+    </div>
   );
 
   // B17: an amount of a foreign currency invoice carries its code, and under the total stands what it is in the company's currency
@@ -1412,18 +1382,6 @@ export function InvoiceForm({
 
   // ---- The property column (record-layout.md rules 10-16, 24): titled groups, no fold. Only "In ấn" may close; a required field is
   // never inside it, and an error in it opens it (`forceOpen`).
-  const writeOffNames = [
-    'writeOffAmount',
-    'writeOffAccount',
-    'writeOffCostCenter',
-  ];
-  const accountNames = [
-    kind.accountField,
-    'costCenter',
-    'useCompanyRoundoffCostCenter',
-    'isOpening',
-    purchase ? 'againstExpenseAccount' : 'againstIncomeAccount',
-  ];
   const dimensionNames = [
     ...dimensionList.map((item) => item.fieldname),
     ...(kit.field('project') && (dimensionsOn || values.project)
