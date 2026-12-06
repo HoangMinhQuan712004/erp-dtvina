@@ -211,3 +211,18 @@ test('the column settings of a line table have the "Dính" box, and its button s
   // No width error on opening.
   await expect(dialog.getByRole('alert')).toHaveCount(0);
 });
+
+test('in a card the unit stays on one line (cut with a tooltip when it is long)', async ({
+  page,
+}) => {
+  await open(page);
+  test.skip(
+    (await page.locator('[data-slot=doc-lines][data-layout=table]').count()) >
+      0,
+    'A table is measured above.',
+  );
+  const unit = page.locator('[aria-label^="Đơn vị tính"]').first();
+  const box = (await unit.boundingBox())!;
+  // One line of text is about 32px high with its padding; two lines were 50px.
+  expect(box.height).toBeLessThanOrEqual(40);
+});

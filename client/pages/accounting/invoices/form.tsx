@@ -846,7 +846,7 @@ export function InvoiceForm({
                 <span
                   className={cn(
                     'min-w-0',
-                    layoutFor(740) === 'table' ? 'w-12 shrink-0' : 'flex-1',
+                    layoutFor(740) === 'table' ? 'w-12 shrink-0' : 'w-20 shrink-0',
                   )}
                 >
                   {kit.cell('items', row, 'qty', index)}
@@ -861,7 +861,8 @@ export function InvoiceForm({
                 >
                   {kit.cell('items', row, 'uom', index, {
                     bare: layoutFor(740) === 'table',
-                    clamp: 2,
+                    // A table's unit may take a second line; a card's stays on one line, cut with the tooltip (rule 22).
+                    clamp: layoutFor(740) === 'table' ? 2 : 1,
                   })}
                 </span>
               </span>
