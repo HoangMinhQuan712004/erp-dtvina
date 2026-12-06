@@ -6,6 +6,7 @@ import type {
   DocumentTypeDefinition,
 } from '../documents/registry.js';
 import { defineDocumentType } from '../documents/registry.js';
+import { referenceDocumentName } from './payment-rules.js';
 import type { DocumentRules } from '../documents/rules.js';
 import { AccountingError, type AccountingErrorReason } from './errors.js';
 import { todayOf } from './invoice-build.js';
@@ -1039,7 +1040,7 @@ export async function paymentEntryOfRequest(
     receivedAmount: amount,
     chequeNo: (text(row.number) ?? id),
     chequeDate: today,
-    remarks: `Thanh toán theo ${reference.type} ${reference.number ?? reference.id} qua yêu cầu thanh toán ${(text(row.number) ?? id)}`,
+    remarks: `Thanh toán theo ${referenceDocumentName(reference.type)}${reference.number ?? reference.id} qua yêu cầu thanh toán ${(text(row.number) ?? id)}`,
     costCenter: text(row.costCenter),
     project: text(row.project),
   };

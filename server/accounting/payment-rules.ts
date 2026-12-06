@@ -1127,8 +1127,7 @@ export async function checkPayment(
   };
 }
 
-/** `set_remarks` (payment_entry.py:1445): what the payment says about itself, unless the person wrote it. */
-/** What a payment's remark calls the document it settles (the remark is stored text a person reads, so never the type's key). */
+/** What a remark calls the document it names (the remark is stored text a person reads, so never the type's key). */
 const REFERENCE_NAMES: Readonly<Record<string, string>> = {
   salesInvoice: 'hoá đơn bán hàng',
   purchaseInvoice: 'hoá đơn mua hàng',
@@ -1137,6 +1136,12 @@ const REFERENCE_NAMES: Readonly<Record<string, string>> = {
   purchaseOrder: 'đơn mua hàng',
 };
 
+/** The words for a document type in a remark; a type with no words here keeps its key. */
+export function referenceDocumentName(type: string): string {
+  return REFERENCE_NAMES[type] ?? type;
+}
+
+/** `set_remarks` (payment_entry.py:1445): what the payment says about itself, unless the person wrote it. */
 function remarksOf(
   kind: PaymentKind,
   header: Row,
@@ -1173,7 +1178,7 @@ function remarksOf(
   if (kind !== 'internalTransfer')
     for (const row of references)
       lines.push(
-        `Cấn trừ ${currency} ${amount(row.allocatedAmount)} vào ${REFERENCE_NAMES[String(row.referenceDoctype)] ?? String(row.referenceDoctype)} ${numbers[String(row.referenceName)] ?? String(row.referenceName)}`,
+        `Cấn trừ ${currency} ${amount(row.allocatedAmount)} vào ${referenceDocumentName(String(row.referenceDoctype))} ${numbers[String(row.referenceName)] ?? String(row.referenceName)}`,
       );
   for (const row of deductions)
     if (numberOf(row.amount))

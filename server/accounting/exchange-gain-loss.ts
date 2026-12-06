@@ -5,6 +5,7 @@ import type { DocumentCaller, DocumentService } from '../documents/service.js';
 import { AccountingError } from './errors.js';
 import { numberOf, precisionOf, roundTo } from './posting-math.js';
 import { readCompany } from './company.js';
+import { referenceDocumentName } from './payment-rules.js';
 import { dateText, flag, text } from './records.js';
 import { JOURNAL_COLLECTION, JOURNAL_LINES_COLLECTION, JOURNAL_TYPE } from './journal-types.js';
 
@@ -145,7 +146,7 @@ export class ExchangeGainLossService {
           postingDate: this.postingDate(payment, row),
           multiCurrency: true,
           customRemark: true,
-          remark: `${exchangeRemarkPrefix(typeof payment.number === 'string' ? payment.number : paymentId)} theo ${referenceType} ${await referenceNumber(referenceType, String(row.referenceName))}`,
+          remark: `${exchangeRemarkPrefix(typeof payment.number === 'string' ? payment.number : paymentId)} theo ${referenceDocumentName(referenceType)} ${await referenceNumber(referenceType, String(row.referenceName))}`,
         },
         lines: {
           accounts: [
