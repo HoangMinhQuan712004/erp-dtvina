@@ -1475,6 +1475,14 @@ export function InvoiceForm({
         ? kit.headSwitch('updateOutstandingForSelf')
         : null}
       {purchase ? kit.headSwitch('isImport') : null}
+      {/* ERPNext's "Hold Invoice" section (purchase only): the switch, and its date and comment once it is on (`depends_on`). */}
+      {purchase ? kit.headSwitch('onHold') : null}
+      {purchase && values.onHold === 'true' ? (
+        <>
+          {kit.head('releaseDate')}
+          <div className={stacked}>{kit.head('holdComment')}</div>
+        </>
+      ) : null}
       <MoreReads kit={kit} refs={refs} shown={otherShown} />
       <div className={stacked}>{kit.head('remarks')}</div>
     </PropertyGroup>

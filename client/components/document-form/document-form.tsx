@@ -412,7 +412,7 @@ export function DocSwitchField({
     >
       <label
         htmlFor={id}
-        className='flex h-8 min-w-0 cursor-pointer items-center gap-2 text-sm pointer-coarse:h-11'
+        className='col-span-2 flex min-h-8 min-w-0 cursor-pointer items-center gap-2 py-0.5 text-sm pointer-coarse:min-h-11'
       >
         <Switch
           id={id}

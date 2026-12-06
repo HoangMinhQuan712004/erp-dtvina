@@ -96,12 +96,14 @@ export function RecordFacts({
         <div
           key={item.key}
           data-slot='record-fact'
-          className='flex min-w-0 max-w-full flex-wrap items-baseline gap-x-1.5'
+          className='flex min-w-0 max-w-full flex-wrap items-start gap-x-1.5'
         >
-          <dt className='text-[14px] text-muted-foreground'>{item.label}</dt>
+          <dt className='text-[14px] leading-[22px] text-muted-foreground'>
+            {item.label}
+          </dt>
           <dd
             className={cn(
-              'min-w-0 font-medium [overflow-wrap:anywhere]',
+              'min-w-0 text-[15px] leading-[22px] font-medium [overflow-wrap:anywhere]',
               item.strong && 'font-semibold',
               item.tone === 'danger' && 'text-destructive',
             )}
@@ -109,7 +111,7 @@ export function RecordFacts({
             {item.value}
           </dd>
           {item.sub ? (
-            <dd className='text-[12.5px] text-muted-foreground [overflow-wrap:anywhere]'>
+            <dd className='text-[12px] leading-[22px] text-muted-foreground [overflow-wrap:anywhere]'>
               {item.sub}
             </dd>
           ) : null}
