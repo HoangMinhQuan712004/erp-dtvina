@@ -69,6 +69,13 @@ const FLAGS = new Set([
   'updateOutstandingForSelf',
 ]);
 
+const ZERO_NOT_SHOWN: ReadonlySet<string> = new Set([
+  'writeOffAmount',
+  'paidAmount',
+  'basePaidAmount',
+  'baseWriteOffAmount',
+]);
+
 export function InvoiceView({
   kind,
   description,
@@ -176,6 +183,12 @@ export function InvoiceView({
       if (surface === 's' || skip.has(name) || FLAGS.has(name)) return [];
       const found = field(name);
       if (!found) return [];
+      // A zero that only restates "nothing" is not drawn (rule 18): ERPNext shows the write-off and the paid amount only when set.
+      if (
+        ZERO_NOT_SHOWN.has(name) &&
+        !Number(String(values[name] ?? '').replace(/[^\d.-]/gu, ''))
+      )
+        return [];
       const value =
         found.type === 'boolean'
           ? values[name] === 'true'

@@ -1,3 +1,4 @@
+import { attachmentsScope } from '#components/record-attachments-scope';
 import { useListData } from '#hooks/use-list-data';
 
 /** The endpoint of a record's files (`GET` the list, `POST` an upload). */
@@ -15,7 +16,12 @@ export function useAttachmentCount(
 ): number | undefined {
   const list = useListData<{ data: { items: readonly unknown[] } }>(
     pathOf(type, recordId),
-    { keepPreviousData: true, active },
+    {
+      keepPreviousData: true,
+      active,
+      // Another block on the page (the files tab) announces an upload or a removal on this scope: the tab's number follows.
+      scopes: [attachmentsScope(type, recordId)],
+    },
   );
   return list.data?.data.items.length;
 }
