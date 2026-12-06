@@ -846,16 +846,16 @@ export function InvoiceForm({
                 <span
                   className={cn(
                     'min-w-0',
-                    layoutFor(740) === 'table' ? 'w-14 shrink-0' : 'flex-1',
+                    layoutFor(740) === 'table' ? 'w-12 shrink-0' : 'flex-1',
                   )}
                 >
                   {kit.cell('items', row, 'qty', index)}
                 </span>
-                {/* The unit box is 7rem wide (up to 8.5rem), a fixed size because a line-clamped box measures narrower than it draws in the column's max-content pass (the unit wrapped at 1780, spilled 20px at 1440); it shrinks, never spills, when the pane is tight. */}
+                {/* The unit box is 8rem wide (up to 8.5rem), a fixed size because a line-clamped box measures narrower than it draws in the column's max-content pass (the unit wrapped at 1780, spilled 20px at 1440); it shrinks, never spills, when the pane is tight. */}
                 <span
                   className={
                     layoutFor(740) === 'table'
-                      ? 'w-28 max-w-[8.5rem] min-w-0 shrink'
+                      ? 'w-32 max-w-[8.5rem] min-w-0 shrink'
                       : 'min-w-0 flex-1'
                   }
                 >
