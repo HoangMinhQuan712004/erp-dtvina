@@ -136,10 +136,29 @@ export function inputHeights(h: H, _ctx: CheckContext): Finding[] {
   return h.collapse(out);
 }
 
-/** Rule 22: a table row is 32px (44px by touch) when its cells stay on one line; the head row is 30px. */
+/**
+ * Rule 22 (as set down 2026-12-06): the head row is 30px for a one-line heading, and a heading may take two lines (46px),
+ * never three. A body row is 32px (44px by touch); it is taller only when its own text wraps (a name, a description),
+ * and a short value (under 24 characters) that wraps is a column squeezed, which is a defect: the table scrolls sideways
+ * rather than squeeze a column.
+ */
 export function rowSizes(h: H, ctx: CheckContext): Finding[] {
   const out: Finding[] = [];
   const want = ctx.touch ? 44 : 32;
+  // How many lines a text takes in its box: the distinct tops of the client rects of its text nodes (inside the function:
+  // a check is sent to the page on its own).
+  const linesOf = (el: HTMLElement): number => {
+    const tops = new Set<number>();
+    const walker = document.createTreeWalker(el, 4);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!(node.textContent ?? '').trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      for (const rect of Array.from(range.getClientRects()))
+        if (rect.width > 0) tops.add(Math.round(rect.top / 4));
+    }
+    return tops.size;
+  };
   for (const table of h.all2(
     '[data-slot=data-table] table, [data-slot=table-container] table',
   )) {
@@ -148,26 +167,62 @@ export function rowSizes(h: H, ctx: CheckContext): Finding[] {
       table.querySelectorAll<HTMLElement>('tbody > tr'),
     ).filter(h.visible);
     if (rows.length === 0) continue;
-    const min = Math.min(...rows.map((r) => r.getBoundingClientRect().height));
+    const lowest = rows.reduce((a, b) =>
+      b.getBoundingClientRect().height < a.getBoundingClientRect().height
+        ? b
+        : a,
+    );
+    const min = lowest.getBoundingClientRect().height;
     if (Math.abs(min - want) > 1.5) {
-      out.push(
-        h.make(
-          '22',
-          'rowSize',
-          `Hàng thấp nhất của bảng cao ${min.toFixed(0)}px, luật ${want}px`,
-          rows[0],
-        ),
-      );
-    }
-    const head = table.querySelector<HTMLElement>('thead > tr');
-    if (head && h.visible(head) && !ctx.touch) {
-      const hh = head.getBoundingClientRect().height;
-      if (Math.abs(hh - 30) > 1.5)
+      let wrapped = false;
+      let squeezed = false;
+      for (const cell of Array.from(
+        lowest.querySelectorAll<HTMLElement>('td'),
+      )) {
+        const text = (cell.textContent ?? '').trim();
+        if (text === '' || linesOf(cell) < 2) continue;
+        wrapped = true;
+        if (text.length < 24) squeezed = true;
+      }
+      if (min > want + 1.5 && wrapped && !squeezed) {
+        // Real wrapped text: the row is as tall as its text needs.
+      } else {
         out.push(
           h.make(
             '22',
             'rowSize',
-            `Hàng tiêu đề cao ${hh.toFixed(0)}px, luật 30px`,
+            min <= want + 1.5
+              ? `Hàng thấp nhất của bảng cao ${min.toFixed(0)}px, luật ${want}px`
+              : squeezed
+                ? `Hàng thấp nhất cao ${min.toFixed(0)}px vì một ô ngắn bị ép xuống dòng (luật ${want}px; bảng cuộn ngang, không ép cột)`
+                : `Hàng thấp nhất của bảng cao ${min.toFixed(0)}px mà không có chữ xuống dòng, luật ${want}px`,
+            lowest,
+          ),
+        );
+      }
+    }
+    const head = table.querySelector<HTMLElement>('thead > tr');
+    if (head && h.visible(head) && !ctx.touch) {
+      const hh = head.getBoundingClientRect().height;
+      let lines = 1;
+      for (const cell of Array.from(head.querySelectorAll<HTMLElement>('th')))
+        lines = Math.max(lines, linesOf(cell));
+      const expected = 14 + 16 * Math.min(lines, 2);
+      if (lines > 2)
+        out.push(
+          h.make(
+            '22',
+            'rowSize',
+            `Tiêu đề cột xuống ${lines} dòng (luật: tối đa 2 dòng, không cắt)`,
+            head,
+          ),
+        );
+      else if (Math.abs(hh - expected) > 1.5)
+        out.push(
+          h.make(
+            '22',
+            'rowSize',
+            `Hàng tiêu đề cao ${hh.toFixed(0)}px, luật ${expected}px cho ${lines} dòng (30px cho một dòng)`,
             head,
           ),
         );

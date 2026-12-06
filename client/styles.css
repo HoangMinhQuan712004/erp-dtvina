@@ -1139,6 +1139,12 @@ label[data-focus-visible],
 [data-slot='table-head'] button {
   font-weight: inherit;
 }
+/* The sort button and the plain heading sit on the head's top line, not on its text baseline: a baseline-aligned inline box
+   (a truncated label, an icon) made the line box taller than the heading, and the head 33px or 42px instead of 30px. */
+[data-slot='table-head'] [data-slot='data-table-sort'],
+[data-slot='table-head'] [data-slot='data-table-heading'] {
+  vertical-align: top;
+}
 [data-slot='table-head'] [data-slot='data-table-sort']:hover {
   color: var(--foreground);
 }

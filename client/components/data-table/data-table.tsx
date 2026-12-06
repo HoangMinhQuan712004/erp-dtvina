@@ -497,6 +497,34 @@ declare module '@tanstack/react-table' {
 const END_FILLER = '#end';
 const NAME_MAX_WIDTH = 480;
 const TEXT_MAX_WIDTH = 320;
+/**
+ * The width a heading needs to read on two lines and no more: its text breaks at the best space (the longest of the two
+ * lines as short as it can be, measured in the heading's own font), plus its sort mark and the cell's padding. Half the
+ * one-line width is not enough: words do not split in the middle, and a three-line heading is a defect (rule 22).
+ */
+function twoLineHeadingWidth(sort: HTMLElement): number {
+  const label = sort.querySelector<HTMLElement>('span') ?? sort;
+  const text = (label.textContent ?? '').trim();
+  const mark = Math.max(0, sort.offsetWidth - label.offsetWidth);
+  const context = document.createElement('canvas').getContext('2d');
+  const words = text.split(/\s+/u);
+  if (!context || words.length < 2)
+    return sort.offsetWidth + HEADING_PADDING + 2;
+  const style = getComputedStyle(label);
+  context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  const width = (value: string): number => context.measureText(value).width;
+  let best = Infinity;
+  for (let at = 1; at < words.length; at += 1)
+    best = Math.min(
+      best,
+      Math.max(
+        width(words.slice(0, at).join(' ')),
+        width(words.slice(at).join(' ')),
+      ),
+    );
+  return Math.ceil(best) + mark + HEADING_PADDING + 2;
+}
+
 /** The cell padding (`px-2` on both sides) and the room of the resize handle, added to a heading's own width. */
 const HEADING_PADDING = 20;
 const HEADING_SLOT = '#heading';
@@ -1364,6 +1392,8 @@ export function DataTable<TData, TValue = unknown>({
     natural: Record<string, number>;
     heading: Record<string, number>;
     /** Columns with nothing in any drawn row: they are as wide as their heading (two lines at most). */
+    /** The least a heading needs to read on two lines (its longest line at the best split, with its sort mark and padding). */
+    headingTwo: Record<string, number>;
     empty: string[];
   } | null>(null);
   useLayoutEffect(() => {
@@ -1410,6 +1440,7 @@ export function DataTable<TData, TValue = unknown>({
     const natural: Record<string, number> = {};
     const heading: Record<string, number> = {};
     let empty = new Set<string>();
+    const headingTwo: Record<string, number> = {};
     let place = cache?.place ?? 0;
     if (needsAuto) {
       for (const cell of cells) next[cell.dataset.column!] = cell.offsetWidth;
@@ -1429,6 +1460,7 @@ export function DataTable<TData, TValue = unknown>({
       Object.assign(natural, cache.natural);
       Object.assign(heading, cache.heading);
       empty = new Set(cache.empty);
+      Object.assign(headingTwo, cache.headingTwo);
     } else {
       // What each column needs is its width when the table is as wide as its content (`max-content`): in the table's
       // own automatic layout a column is stretched to fill the place, or squeezed to its longest word.
@@ -1445,7 +1477,10 @@ export function DataTable<TData, TValue = unknown>({
           const sort = cell.querySelector<HTMLElement>(
             '[data-slot="data-table-sort"], [data-slot="data-table-heading"]',
           );
-          if (sort) heading[id] = sort.offsetWidth + HEADING_PADDING;
+          if (sort) {
+            heading[id] = sort.offsetWidth + HEADING_PADDING;
+            headingTwo[id] = twoLineHeadingWidth(sort);
+          }
         }
         tableElement.style.width = before;
         // A column with nothing in any drawn row (and not the first one, which carries the record's name) asks for no more
@@ -1478,6 +1513,7 @@ export function DataTable<TData, TValue = unknown>({
         natural: { ...natural },
         heading: { ...heading },
         empty: [...empty],
+        headingTwo: { ...headingTwo },
       };
     }
     setNaturals((old) => {
@@ -1511,10 +1547,7 @@ export function DataTable<TData, TValue = unknown>({
       if (!declared.includes(id) && natural[id] > 0)
         // The tick column is 40px (44px under a finger) whatever the cell measured: the box stands in the middle with 12px
         // each side, so the column line never touches it (owner 2026-12-06; styles.css, "Selection column").
-        next[id] =
-          id === selectionColumnId
-            ? selectColumnWidth()
-            : natural[id];
+        next[id] = id === selectionColumnId ? selectColumnWidth() : natural[id];
     const floors: Record<string, number> = {};
     for (const id of flexible) {
       const info = fitInfo.get(id);
@@ -1526,7 +1559,10 @@ export function DataTable<TData, TValue = unknown>({
       if (empty.has(id) && heading[id] > 0) {
         const own = Math.max(
           72,
-          Math.ceil((heading[id] - HEADING_PADDING) / 2) + HEADING_PADDING + 8,
+          headingTwo[id] ??
+            Math.ceil((heading[id] - HEADING_PADDING) / 2) +
+              HEADING_PADDING +
+              8,
         );
         next[id] = own;
         floors[id] = own;
