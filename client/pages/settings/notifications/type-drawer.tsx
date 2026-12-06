@@ -60,9 +60,17 @@ export default function NotificationTypeDrawer(): ReactElement {
   return (
     <RouteDrawer
       title={
-        scenario
-          ? textOf(t, scenario.name)
-          : t('notificationSettings.drawer.title')
+        scenario ? (
+          <>
+            {/* The record's kind above its name (record-layout.md rule 1). */}
+            <span className='block text-12 font-medium text-muted-foreground'>
+              {t('notificationSettings.drawer.title')}
+            </span>
+            {textOf(t, scenario.name)}
+          </>
+        ) : (
+          t('notificationSettings.drawer.title')
+        )
       }
       description={
         scenario ? (

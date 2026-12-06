@@ -78,7 +78,11 @@ export default function PrintTemplatesPage(): ReactElement {
           minWidth: 150,
           fitWidth: 200,
         },
-        cell: ({ row }) => titleOf(row.original),
+        cell: ({ row }) => (
+          <span className='block whitespace-normal wrap-anywhere'>
+            {titleOf(row.original)}
+          </span>
+        ),
       },
       {
         id: 'format',
