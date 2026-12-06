@@ -147,8 +147,8 @@ export function DatePicker({
               }
               // A field, not a pill: the shape and padding of an input, so it sits in a row of filters.
               className={cn(
-                'h-8 w-full justify-start gap-2 rounded-lg border-input bg-transparent px-2.5 font-normal pointer-coarse:h-11',
-                selected && !disabled && clearable && 'pr-8',
+                'h-8 w-full justify-start gap-1.5 rounded-lg border-input bg-transparent px-2.5 font-normal pointer-coarse:h-11',
+                selected && !disabled && clearable && 'pr-7',
                 lockable && 'pr-9',
               )}
             />
