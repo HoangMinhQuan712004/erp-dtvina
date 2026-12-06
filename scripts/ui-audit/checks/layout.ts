@@ -147,18 +147,28 @@ export function rowSizes(h: H, ctx: CheckContext): Finding[] {
   const want = ctx.touch ? 44 : 32;
   // How many lines a text takes in its box: the distinct tops of the client rects of its text nodes (inside the function:
   // a check is sent to the page on its own).
-  const linesOf = (el: HTMLElement): number => {
-    const tops = new Set<number>();
+  // The most lines one piece of text takes (the distinct tops of its client rects); a cell that stacks a title over a
+  // subtitle has two pieces of one line each, which is not a wrap. `short` is the length of the shortest piece that wraps.
+  const wrapOf = (el: HTMLElement): { lines: number; short: number } => {
+    let lines = 1;
+    let short = Infinity;
     const walker = document.createTreeWalker(el, 4);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      if (!(node.textContent ?? '').trim()) continue;
+      const text = (node.textContent ?? '').trim();
+      if (!text) continue;
       const range = document.createRange();
       range.selectNodeContents(node);
+      const tops = new Set<number>();
       for (const rect of Array.from(range.getClientRects()))
         if (rect.width > 0) tops.add(Math.round(rect.top / 4));
+      if (tops.size > 1) {
+        lines = Math.max(lines, tops.size);
+        short = Math.min(short, text.length);
+      }
     }
-    return tops.size;
+    return { lines, short };
   };
+  const linesOf = (el: HTMLElement): number => wrapOf(el).lines;
   for (const table of h.all2(
     '[data-slot=data-table] table, [data-slot=table-container] table',
   )) {
@@ -180,9 +190,11 @@ export function rowSizes(h: H, ctx: CheckContext): Finding[] {
         lowest.querySelectorAll<HTMLElement>('td'),
       )) {
         const text = (cell.textContent ?? '').trim();
-        if (text === '' || linesOf(cell) < 2) continue;
+        if (text === '') continue;
+        const wrap = wrapOf(cell);
+        if (wrap.lines < 2) continue;
         wrapped = true;
-        if (text.length < 24) squeezed = true;
+        if (wrap.short < 24) squeezed = true;
       }
       if (min > want + 1.5 && wrapped && !squeezed) {
         // Real wrapped text: the row is as tall as its text needs.

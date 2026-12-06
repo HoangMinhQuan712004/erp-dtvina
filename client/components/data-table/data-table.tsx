@@ -527,6 +527,8 @@ function twoLineHeadingWidth(sort: HTMLElement): number {
 
 /** The cell padding (`px-2` on both sides) and the room of the resize handle, added to a heading's own width. */
 const HEADING_PADDING = 20;
+/** What the head cell with the column gear holds beyond the usual padding: 36px at its end instead of 10px. */
+const GEAR_HEAD_EXTRA = 26;
 const HEADING_SLOT = '#heading';
 /** Above this many rows, a new set draws STAGED_ROWS of them first (perf-client5). */
 const STAGE_AFTER_ROWS = 40;
@@ -1391,10 +1393,10 @@ export function DataTable<TData, TValue = unknown>({
     last: string | undefined;
     natural: Record<string, number>;
     heading: Record<string, number>;
-    /** Columns with nothing in any drawn row: they are as wide as their heading (two lines at most). */
     /** The least a heading needs to read on two lines (its longest line at the best split, with its sort mark and padding). */
     headingTwo: Record<string, number>;
     empty: string[];
+    /** Columns with nothing in any drawn row: they are as wide as their heading (two lines at most). */
   } | null>(null);
   useLayoutEffect(() => {
     const head = headerRef.current;
@@ -1439,9 +1441,9 @@ export function DataTable<TData, TValue = unknown>({
     const next: Record<string, number> = {};
     const natural: Record<string, number> = {};
     const heading: Record<string, number> = {};
-    let empty = new Set<string>();
     const headingTwo: Record<string, number> = {};
     let place = cache?.place ?? 0;
+    let empty = new Set<string>();
     if (needsAuto) {
       for (const cell of cells) next[cell.dataset.column!] = cell.offsetWidth;
       // A table not laid out yet (hidden, or a test document) measures zero; it keeps the automatic layout.
@@ -1459,9 +1461,9 @@ export function DataTable<TData, TValue = unknown>({
     if (reuse) {
       Object.assign(natural, cache.natural);
       Object.assign(heading, cache.heading);
-      empty = new Set(cache.empty);
       Object.assign(headingTwo, cache.headingTwo);
     } else {
+      empty = new Set(cache.empty);
       // What each column needs is its width when the table is as wide as its content (`max-content`): in the table's
       // own automatic layout a column is stretched to fill the place, or squeezed to its longest word.
       const tableElement = head.closest('table');
@@ -1478,8 +1480,11 @@ export function DataTable<TData, TValue = unknown>({
             '[data-slot="data-table-sort"], [data-slot="data-table-heading"]',
           );
           if (sort) {
-            heading[id] = sort.offsetWidth + HEADING_PADDING;
-            headingTwo[id] = twoLineHeadingWidth(sort);
+            // The head cell that carries the column gear has 26px more padding at its end (`data-gear`): the last column's
+            // heading needs that much more than the others.
+            const gear = id === lastVisibleId ? GEAR_HEAD_EXTRA : 0;
+            heading[id] = sort.offsetWidth + HEADING_PADDING + gear;
+            headingTwo[id] = twoLineHeadingWidth(sort) + gear;
           }
         }
         tableElement.style.width = before;
@@ -1512,9 +1517,9 @@ export function DataTable<TData, TValue = unknown>({
         last: lastVisibleId,
         natural: { ...natural },
         heading: { ...heading },
-        empty: [...empty],
         headingTwo: { ...headingTwo },
       };
+        empty: [...empty],
     }
     setNaturals((old) => {
       let changed = false;
@@ -3247,7 +3252,8 @@ function HeaderCell<TData>({
           <SortIndicator direction={sorted} />
         </button>
       ) : settings ? (
-        <span className='flex items-center justify-end'>
+        // 16px high: the 28px button stands in the head's padding, so a head with the column settings is 30px like the others.
+        <span className='flex h-4 items-center justify-end'>
           <span className='sr-only'>{content}</span>
           {settings}
         </span>

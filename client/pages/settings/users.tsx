@@ -716,11 +716,12 @@ export default function UsersPage(): ReactElement {
             title={t('userAdmin.columns.person')}
           />
         ),
-        // The person cell is at least 13rem wide (avatar and name): the column is never squeezed under it.
+        // The person cell holds the avatar, the name and the email on ONE line (row 32px, rule 22: a table that has no room
+        // scrolls sideways, it does not squeeze or cut the name): 26rem is the longest email seen (35 characters) and a name.
         meta: {
           label: t('userAdmin.columns.person'),
-          minWidth: 240,
-          fitWidth: 260,
+          minWidth: 420,
+          fitWidth: 440,
         },
         enableHiding: false,
         cell: ({ row }) => (
