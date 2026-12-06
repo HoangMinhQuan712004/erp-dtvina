@@ -114,7 +114,9 @@ test('a receipt at a higher rate books the gain to the gain account; cancelling 
   // The remark of the payment names the dollars and the invoice by its number, never by its id.
   const invoiceNumber = String((await rowOf(app, 'salesInvoices', inv)).number);
   expect(String(head.remarks)).toContain('Thu USD 100 từ');
-  expect(String(head.remarks)).toContain(`vào hoá đơn bán ${invoiceNumber}`);
+  expect(String(head.remarks)).toContain(`vào hoá đơn bán hàng ${invoiceNumber}`);
+  // The remark names the kind of document in words, never the key of its type.
+  expect(String(head.remarks)).not.toContain('salesInvoice');
   expect(String(head.remarks)).not.toContain(inv);
   const refs = await connectionOf(app)
     .query.selectFrom('paymentEntryReferences')

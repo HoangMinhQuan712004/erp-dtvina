@@ -216,6 +216,18 @@ test('draft: tab "Phân bổ N", the groups, no fold', async ({ page }) => {
   await expect(
     page.locator('[data-slot=doc-section] h3', { hasText: 'Khấu trừ' }),
   ).toBeVisible();
+  // Rule 22: the allocation table (first) and the deductions table (last) fit the body: no sideways scroll, so the "Phân bổ"
+  // box is never cut at the frame's edge ("800.(") and the bin never lies over it.
+  const overflow = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('[data-slot=doc-lines]')].map(
+      (table) => table.scrollWidth - table.clientWidth,
+    ),
+  );
+  console.log(
+    `STEP sideways overflow of the line tables: ${overflow.join(', ')}`,
+  );
+  expect(overflow[0]).toBeLessThanOrEqual(1);
+  expect(overflow[overflow.length - 1]).toBeLessThanOrEqual(1);
   console.log(
     'STEP no fold in the body; the sections "Thuế và phí" and "Khấu trừ" stand open under the allocation table',
   );

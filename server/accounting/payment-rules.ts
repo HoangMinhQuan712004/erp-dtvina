@@ -1130,8 +1130,8 @@ export async function checkPayment(
 /** `set_remarks` (payment_entry.py:1445): what the payment says about itself, unless the person wrote it. */
 /** What a payment's remark calls the document it settles (the remark is stored text a person reads, so never the type's key). */
 const REFERENCE_NAMES: Readonly<Record<string, string>> = {
-  salesInvoice: 'hoá đơn bán',
-  purchaseInvoice: 'hoá đơn mua',
+  salesInvoice: 'hoá đơn bán hàng',
+  purchaseInvoice: 'hoá đơn mua hàng',
   journalEntry: 'phiếu kế toán',
   salesOrder: 'đơn bán hàng',
   purchaseOrder: 'đơn mua hàng',

@@ -86,7 +86,9 @@ export function ReferencesTable({
       {
         key: 'dueDate',
         header: t('accountingPayment.columns.due'),
-        role: 'text',
+        // A date is 6.75rem wide; the `text` role would raise it to 11rem (`trackOf`) and push the allocation box under the
+        // table's right edge at 1440 ("800.(" cut, the bin over it: rule 22). It reads right-aligned beside the figures.
+        role: 'amount',
         width: '6.75rem',
         cardHidden: true,
       },

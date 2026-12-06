@@ -63,7 +63,7 @@ describe('the allocation table', () => {
     expect(number?.className).toContain('whitespace-nowrap');
     // No column of its own for the kind: it is the small line under the number.
     expect(screen.queryByRole('columnheader', { name: 'Kind' })).toBeNull();
-    const header = screen.getByRole('columnheader', { name: 'Owed then' });
+    const header = screen.getByRole('columnheader', { name: /Owed then/u });
     expect(header).toHaveAttribute('title', 'Owed when the entry was made');
   });
 });
