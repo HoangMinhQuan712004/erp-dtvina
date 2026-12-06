@@ -1,6 +1,5 @@
-/* global window */
 #!/usr/bin/env node
-/* global document, requestAnimationFrame */
+/* global document, requestAnimationFrame, window */
 // The rule-checking audit (docs/design/record-layout.md section 10c). Opens every screen of the list in `screens.ts` on staging,
 // measures the rules inside the page and writes `storage/ui-workflow/ui-audit/<date>/report.{json,md}` and annotated images.
 //
