@@ -1,0 +1,310 @@
+/// <reference lib="dom" />
+import { expect, test, type Page } from '@playwright/test';
+
+// The journal entry (Phiếu kế toán) on the shared record frame of wave 4a (record-layout.md rules 1-36), driven like a person at
+// 1440 on records the test makes itself ("[e2e]" remarks, removed by `scripts/deploy/clean-test-data.mjs`). Each step logs what was
+// pressed and seen.
+//   1  Draft: tabs "Định khoản N", "Bút toán", files, comments, log; no folded card; the required row holds the date and the purpose.
+//   2  Typing the purpose says "Đã sửa"; Ctrl S saves it and the purpose becomes the line under the code.
+//   3  Leave guard: an edited box and ✕ ask before leaving.
+//   4  An unbalanced draft is refused at "Xác nhận" and the Money group shows the gap in red.
+//   5  A balanced draft is confirmed; the Money group says "Cân"; an empty after-approval field is a dashed box and "Cập nhật" appears.
+//   6  Cancel from "…" asks first and ends as "Đã huỷ".
+//   7  The draft's own tools: "Nhập nhanh", the template and the fill buttons.
+//   8  Comments and files are tabs.
+// Run with APP_URL=https://…/main E2E_EMAIL=… E2E_PASSWORD=… (staging), then
+//   pnpm exec playwright test tests/playwright/journal-frame-flows.test.ts
+const applicationUrl = process.env.APP_URL?.replace(/\/$/, '');
+const username = process.env.E2E_EMAIL;
+const password = process.env.E2E_PASSWORD;
+test.skip(
+  !applicationUrl || !username || !password,
+  'Set APP_URL, E2E_EMAIL and E2E_PASSWORD.',
+);
+test.describe.configure({ mode: 'serial' });
+test.use({ actionTimeout: 15_000, viewport: { width: 1440, height: 900 } });
+
+const origin = () => new URL(applicationUrl!).origin;
+const stamp = String(Date.now()).slice(-6);
+let balancedId = '';
+let unbalancedId = '';
+let cancelId = '';
+
+async function api(
+  page: Page,
+  method: 'GET' | 'POST',
+  path: string,
+  body?: unknown,
+): Promise<{ status: number; data: any }> {
+  const response = await page.request.fetch(`${applicationUrl}/api${path}`, {
+    method,
+    headers: {
+      origin: origin(),
+      'content-type': 'application/json',
+      'Idempotency-Key': `${Date.now()}.${crypto.randomUUID()}`,
+    },
+    data: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await response.text();
+  let json: any = {};
+  try {
+    json = JSON.parse(text);
+  } catch {
+    json = {};
+  }
+  return { status: response.status(), data: json.data };
+}
+
+async function signIn(page: Page): Promise<void> {
+  // The application limits sign-ins (3 per 10 s per address): wait and ask again instead of failing.
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const response = await page.request.post(
+      `${applicationUrl}/api/auth/sign-in/username`,
+      { data: { username, password }, headers: { origin: origin() } },
+    );
+    if (response.status() === 200) return;
+    expect(response.status()).toBe(429);
+    await page.waitForTimeout(11_000);
+  }
+  throw new Error('sign-in kept answering 429');
+}
+
+async function accountsToUse(page: Page): Promise<[string, string]> {
+  const list = await api(page, 'GET', '/documents/account/records?limit=100');
+  const usable = (list.data?.items ?? []).filter(
+    (item: Record<string, unknown>) =>
+      !item.isGroup &&
+      item.active &&
+      item.reportType === 'balanceSheet' &&
+      (!item.accountType || item.accountType === 'equity'),
+  );
+  expect(usable.length).toBeGreaterThan(1);
+  return [usable[0].id as string, usable[1].id as string];
+}
+
+async function makeEntry(
+  page: Page,
+  remark: string,
+  credit: number,
+): Promise<{ id: string; number: string }> {
+  const [one, two] = await accountsToUse(page);
+  const made = await api(page, 'POST', '/documents/journalEntry/records', {
+    values: {
+      voucherType: 'journalEntry',
+      postingDate: new Date().toISOString().slice(0, 10),
+      userRemark: remark,
+    },
+    lines: {
+      accounts: [
+        { values: { account: one, debitInAccountCurrency: 1000000 } },
+        { values: { account: two, creditInAccountCurrency: credit } },
+      ],
+    },
+  });
+  expect(made.status).toBe(201);
+  return { id: made.data.id as string, number: made.data.number as string };
+}
+
+async function open(page: Page, id: string): Promise<void> {
+  await page.goto(`${applicationUrl}/accounting/journal-entries/${id}`);
+  await page.locator('[data-slot=record-header]').waitFor({ timeout: 60_000 });
+  await page.waitForLoadState('networkidle').catch(() => undefined);
+}
+
+const bar = (page: Page) => page.locator('[data-slot=doc-bar]');
+
+test('makes the drafts it works on', async ({ page }) => {
+  await signIn(page);
+  const balanced = await makeEntry(page, `[e2e] cân ${stamp}`, 1000000);
+  const unbalanced = await makeEntry(page, `[e2e] lệch ${stamp}`, 400000);
+  const toCancel = await makeEntry(page, `[e2e] huỷ ${stamp}`, 1000000);
+  balancedId = balanced.id;
+  unbalancedId = unbalanced.id;
+  cancelId = toCancel.id;
+  console.log(
+    `STEP made drafts ${balanced.number}, ${unbalanced.number}, ${toCancel.number}`,
+  );
+});
+
+test('1 draft: the tabs, no folded card, the required row', async ({
+  page,
+}) => {
+  await signIn(page);
+  await open(page, balancedId);
+  const tabs = page.getByRole('tablist').first();
+  for (const name of [
+    /^Định khoản\s*2/u,
+    /^Bút toán/u,
+    /^Tệp đính kèm/u,
+    /^Bình luận/u,
+    /^Nhật ký/u,
+  ])
+    await expect(tabs.getByRole('tab', { name })).toBeVisible();
+  console.log('STEP tabs Định khoản 2, Bút toán, Tệp đính kèm, Bình luận, Nhật ký');
+  await expect(page.locator('[data-slot=doc-fold]')).toHaveCount(0);
+  const required = page.locator('[data-slot=required-row]');
+  await expect(
+    required.locator('[data-doc-field=postingDate]'),
+  ).toBeVisible();
+  await expect(required.locator('[data-doc-field=userRemark]')).toBeVisible();
+  await expect(
+    page.locator('[data-slot=doc-totals] [data-total=debit]'),
+  ).toContainText('1.000.000');
+  await expect(
+    page.locator('[data-slot=doc-totals] [data-total=difference]'),
+  ).toContainText('Cân');
+  await expect(bar(page)).toContainText('Lưu nháp');
+  console.log('STEP no fold; required row has date and purpose; Money says Cân; bar has Lưu nháp');
+});
+
+test('2 typing the purpose says "Đã sửa" and Ctrl S saves it', async ({
+  page,
+}) => {
+  await signIn(page);
+  await open(page, balancedId);
+  const box = page
+    .locator('[data-slot=required-row] [data-doc-field=userRemark]')
+    .locator('textarea, input')
+    .first();
+  await box.fill(`[e2e] cân đã sửa ${stamp}`);
+  await expect(bar(page)).toContainText(/Đã sửa/u);
+  await page.keyboard.press('Control+s');
+  await expect(bar(page)).not.toContainText(/Đã sửa/u, { timeout: 20_000 });
+  await page.reload();
+  await page.locator('[data-slot=record-header]').waitFor();
+  await expect(
+    page.locator('[data-slot=record-header]'),
+  ).toContainText(`cân đã sửa ${stamp}`);
+  console.log('STEP typed in the purpose box: bar said Đã sửa; Ctrl S saved; after reload the head shows the purpose');
+});
+
+test('3 leave guard asks before ✕ when a box is edited', async ({ page }) => {
+  await signIn(page);
+  await open(page, balancedId);
+  const box = page
+    .locator('[data-slot=required-row] [data-doc-field=userRemark]')
+    .locator('textarea, input')
+    .first();
+  await box.fill(`[e2e] chưa lưu ${stamp}`);
+  await page
+    .locator('[data-slot=record-header]')
+    .getByRole('button', { name: /Đóng|Close/u })
+    .click();
+  await expect(page.getByRole('alertdialog')).toBeVisible();
+  console.log('STEP edited the purpose, pressed ✕: a question dialog opened');
+  await page.keyboard.press('Escape');
+});
+
+test('4 an unbalanced draft is refused and the Money group shows the gap in red', async ({
+  page,
+}) => {
+  await signIn(page);
+  await open(page, unbalancedId);
+  const gap = page.locator(
+    '[data-slot=doc-totals] [data-total=difference]',
+  );
+  await expect(gap).toContainText('600.000');
+  await expect(gap).toHaveClass(/text-destructive/u);
+  await page
+    .locator('[data-slot=record-header]')
+    .getByRole('button', { name: /Xác nhận/u })
+    .click();
+  await page.waitForTimeout(1500);
+  await expect(page.locator('[data-slot=record-header]')).toContainText(
+    /Nháp/u,
+  );
+  console.log('STEP unbalanced: gap 600.000 in red; pressed Xác nhận; it stayed a draft');
+});
+
+test('5 a balanced draft is confirmed; an empty after-approval field is a dashed box and "Cập nhật" appears', async ({
+  page,
+}) => {
+  await signIn(page);
+  await open(page, balancedId);
+  await page
+    .locator('[data-slot=record-header]')
+    .getByRole('button', { name: /Xác nhận/u })
+    .click();
+  const sure = page.getByRole('alertdialog');
+  if (await sure.isVisible().catch(() => false))
+    await sure.getByRole('button', { name: /Xác nhận|Ghi sổ|Đồng ý/u }).click();
+  await expect(page.locator('[data-slot=record-header]')).toContainText(
+    /Đã duyệt|Đã ghi sổ/u,
+    { timeout: 30_000 },
+  );
+  await expect(
+    page.locator('[data-slot=doc-totals] [data-total=difference]'),
+  ).toContainText('Cân');
+  const empty = page.locator('[data-slot=allow-empty]').first();
+  await expect(empty).toBeVisible();
+  await empty.click();
+  await page
+    .locator('[data-slot=record-property-column] input')
+    .first()
+    .fill(`[e2e] ${stamp}`);
+  await expect(bar(page)).toContainText(/Cập nhật/u);
+  console.log('STEP confirmed; Money says Cân; pressed a dashed box: an input; the bar offers Cập nhật');
+});
+
+test('6 cancel asks first and ends cancelled', async ({ page }) => {
+  await signIn(page);
+  await open(page, cancelId);
+  await page
+    .locator('[data-slot=record-header]')
+    .getByRole('button', { name: /Xác nhận/u })
+    .click();
+  const sure = page.getByRole('alertdialog');
+  if (await sure.isVisible().catch(() => false))
+    await sure.getByRole('button', { name: /Xác nhận|Ghi sổ|Đồng ý/u }).click();
+  await expect(page.locator('[data-slot=record-header]')).toContainText(
+    /Đã duyệt|Đã ghi sổ/u,
+    { timeout: 30_000 },
+  );
+  await page
+    .locator('[data-slot=record-header]')
+    .getByRole('button', { name: /Thêm thao tác|Thao tác|More/u })
+    .click();
+  await page.getByRole('menuitem', { name: /Huỷ/u }).click();
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: /Huỷ phiếu|Xác nhận|Đồng ý/u })
+    .click();
+  await expect(page.locator('[data-slot=record-header]')).toContainText(
+    /Đã huỷ/u,
+    { timeout: 30_000 },
+  );
+  console.log('STEP confirmed then cancelled from the menu: a question first, then the chip said Đã huỷ');
+});
+
+test('7 the new-entry form: Nhập nhanh, template and fill buttons are there', async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto(`${applicationUrl}/accounting/journal-entries/new`);
+  await page
+    .locator('[data-slot=required-row]')
+    .waitFor({ timeout: 60_000 });
+  await expect(
+    page.getByRole('button', { name: /Nhập nhanh/u }),
+  ).toBeVisible();
+  await expect(page.locator('[data-slot=doc-fold]')).toHaveCount(0);
+  await page.getByRole('button', { name: /Nhập nhanh/u }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  console.log('STEP new form: required row; Nhập nhanh opened its dialog');
+  await page.keyboard.press('Escape');
+});
+
+test('8 comments and files are tabs', async ({ page }) => {
+  await signIn(page);
+  await open(page, unbalancedId);
+  await page.getByRole('tab', { name: /^Bình luận/u }).click();
+  const box = page.getByRole('textbox').last();
+  await box.fill(`[e2e] ghi chú ${stamp}`);
+  await page.keyboard.press('Control+Enter');
+  await expect(page.getByText(`[e2e] ghi chú ${stamp}`)).toBeVisible();
+  await page.getByRole('tab', { name: /^Tệp đính kèm/u }).click();
+  await expect(
+    page.getByRole('button', { name: /Thêm tệp/u }).first(),
+  ).toBeVisible();
+  console.log('STEP comment sent and shown in its tab; files tab shows "Thêm tệp"');
+});

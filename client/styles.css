@@ -1126,6 +1126,27 @@ label[data-focus-visible],
   height: 30px;
   background: var(--muted);
 }
+/* The gear's own cell (record-layout audit 2026-12-06: the gear, kept at the table's right edge by a transform, covered the last
+   heading, "Còn nợ", while the columns scrolled sideways). The filler cell that ends every row of a table with no actions column is
+   sticky at the right edge and, once the table scrolls, 40px wide (`col[data-filler]`), so columns pass under an opaque cell that holds
+   only the gear. */
+[data-slot='data-table'] [data-slot='data-table-filler'] {
+  position: sticky;
+  right: 0;
+}
+[data-slot='data-table'] [data-slot='table-container'][data-scroll-x] col[data-filler] {
+  width: 2.5rem;
+}
+[data-slot='data-table'] [data-slot='table-body'] [data-slot='data-table-filler'] {
+  z-index: 1;
+  background: var(--table-surface);
+}
+[data-slot='data-table'] [data-slot='table-row']:hover > [data-slot='data-table-filler'] {
+  background: var(--hover);
+}
+[data-slot='data-table'] [data-slot='table-row'][data-state='selected'] > [data-slot='data-table-filler'] {
+  background: var(--row-surface);
+}
 /* The head cell that carries the column gear keeps room for it; a utility class cannot, the unlayered padding above wins. */
 [data-slot='table-head'][data-gear] {
   padding-inline-end: calc(var(--spacing) * 9);

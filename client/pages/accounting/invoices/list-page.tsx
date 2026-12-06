@@ -1,3 +1,4 @@
+import { CutText } from '#components/cut-text';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Plus } from 'lucide-react';
@@ -167,8 +168,9 @@ export function InvoiceListPage({
           kind.party,
           t(`${kind.copy}.partyColumn`),
           ({ row }) => (
-            <span className='line-clamp-2 max-w-72 break-words whitespace-normal'>
-              {partyName(row.original)}
+            // Two lines, then "…" with the whole name in a tooltip (rule 22: a cut without its tooltip is a defect).
+            <span className='block max-w-72 min-w-0'>
+              <CutText text={partyName(row.original)} lines={2} />
             </span>
           ),
           { fitWidth: 220, minWidth: 160, wrap: true },

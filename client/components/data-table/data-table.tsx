@@ -1850,10 +1850,14 @@ export function DataTable<TData, TValue = unknown>({
   const colgroup = fixedLayout ? (
     <colgroup>
       {visibleIds.flatMap((id) => [
-        ...(id === fillerBefore ? [<col key='data-table-filler' />] : []),
+        ...(id === fillerBefore
+          ? [<col key='data-table-filler' data-filler='' />]
+          : []),
         <col key={id} style={{ width: widthOf(id) }} />,
       ])}
-      {fillerBefore === END_FILLER ? <col key='data-table-filler' /> : null}
+      {fillerBefore === END_FILLER ? (
+        <col key='data-table-filler' data-filler='' />
+      ) : null}
     </colgroup>
   ) : null;
 
@@ -2421,7 +2425,9 @@ export function DataTable<TData, TValue = unknown>({
                                     data-slot='data-table-settings-overlay'
                                     className='absolute top-1/2 right-0.5 z-20 -translate-y-1/2'
                                   >
-                                    {settingsButton}
+                                    {/* The filler is sticky at the right edge (styles.css, "The gear's own cell"), so the gear
+                                        stays in it without being moved by `--gear-shift`. */}
+                                    {actionsGearButton}
                                   </span>
                                 </TableHead>
                               )
