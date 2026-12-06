@@ -69,6 +69,12 @@ export function fontSizes(h: H, _ctx: CheckContext): Finding[] {
     if (el.closest('input, textarea, [data-slot=chart], .react-flow')) continue;
     const size = parseFloat(h.style(el).fontSize);
     if (scale.has(Math.round(size * 10) / 10)) continue;
+    // Rule 20 exception: the unread count on the bell is 10px inside its 16px bubble (coordinator 2026-12-06); 10px anywhere else is still reported.
+    if (
+      Math.round(size * 10) / 10 === 10 &&
+      el.matches('button[data-slot=popover-trigger] > span.absolute')
+    )
+      continue;
     // The kind of element: the nearest component (its data-slot) and the tag, so "24px, record-header/h1" and "24px, doc-totals-head/span" differ.
     const slot = el.closest('[data-slot]')?.getAttribute('data-slot') ?? 'none';
     const group = `${size}px | ${slot}/${el.tagName.toLowerCase()}`;
