@@ -169,6 +169,19 @@ export function rowSizes(h: H, ctx: CheckContext): Finding[] {
     return { lines, short };
   };
   const linesOf = (el: HTMLElement): number => wrapOf(el).lines;
+  // The distinct tops of all the text in a cell: two or more are a stack or a wrap.
+  const stackedLines = (el: HTMLElement): number => {
+    const tops = new Set<number>();
+    const walker = document.createTreeWalker(el, 4);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!(node.textContent ?? '').trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      for (const rect of Array.from(range.getClientRects()))
+        if (rect.width > 0) tops.add(Math.round(rect.top / 4));
+    }
+    return tops.size;
+  };
   for (const table of h.all2(
     '[data-slot=data-table] table, [data-slot=table-container] table',
   )) {
@@ -192,7 +205,11 @@ export function rowSizes(h: H, ctx: CheckContext): Finding[] {
         const text = (cell.textContent ?? '').trim();
         if (text === '') continue;
         const wrap = wrapOf(cell);
-        if (wrap.lines < 2) continue;
+        // Pieces stacked on purpose (a title over a subtitle) make the row two lines tall, and that is its content.
+        if (wrap.lines < 2) {
+          if (stackedLines(cell) >= 2) wrapped = true;
+          continue;
+        }
         wrapped = true;
         if (wrap.short < 24) squeezed = true;
       }

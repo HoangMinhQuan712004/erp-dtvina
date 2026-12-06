@@ -759,7 +759,9 @@ export function DocumentListPage({
         }
         default:
           return (
-            <span className='block max-w-72 min-w-0 line-clamp-3 wrap-anywhere whitespace-normal'>{asText(value)}</span>
+            <span className='block max-w-72 min-w-0 line-clamp-3 wrap-anywhere whitespace-normal'>
+              {asText(value)}
+            </span>
           );
       }
     };
@@ -775,11 +777,14 @@ export function DocumentListPage({
             ? { fitWidth: 140, minWidth: 124 }
             : field.type === 'date'
               ? { fitWidth: 120, minWidth: 108 }
-              : // Text columns (the type, a name, a description) take the spare width first and may wrap; a code or a
-                // figure is only as wide as its longest value (owner 2026-12-06, "chia bề rộng cột").
-                field.type === 'choice'
-                ? { fitWidth: 170, minWidth: 130, wrap: true }
-                : { fitWidth: 150, minWidth: 110, wrap: true };
+              : // A date and time ("06/12/2026 14:30") is 112px of text at 12px, with the cell's padding 134px.
+                field.type === 'datetime'
+                ? { fitWidth: 140, minWidth: 134 }
+                : // Text columns (the type, a name, a description) take the spare width first and may wrap; a code or a
+                  // figure is only as wide as its longest value (owner 2026-12-06, "chia bề rộng cột").
+                  field.type === 'choice'
+                  ? { fitWidth: 170, minWidth: 130, wrap: true }
+                  : { fitWidth: 150, minWidth: 110, wrap: true };
     return shown.map((field, index) => ({
       id: field.name,
       accessorFn: (record) => record[field.name],
@@ -818,7 +823,17 @@ export function DocumentListPage({
           show(field, row.original)
         ),
     }));
-  }, [shown, t, recordHref, userLabel, unitLabel, refs, formats, listSearch, cellOf]);
+  }, [
+    shown,
+    t,
+    recordHref,
+    userLabel,
+    unitLabel,
+    refs,
+    formats,
+    listSearch,
+    cellOf,
+  ]);
   const viewColumns = view?.columns;
   const ownColumns = useMemo(
     () => (viewColumns && context ? viewColumns(context) : undefined),
@@ -1263,7 +1278,10 @@ export function DocumentListPage({
                                   fileName: type,
                                 },
                                 picked.length === 1
-                                  ? documentNumber(picked[0].original.number, type)
+                                  ? documentNumber(
+                                      picked[0].original.number,
+                                      type,
+                                    )
                                   : t('print.dialog.records', {
                                       count: Math.min(picked.length, 100),
                                     }),

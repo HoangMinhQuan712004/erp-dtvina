@@ -717,11 +717,11 @@ export default function UsersPage(): ReactElement {
           />
         ),
         // The person cell holds the avatar, the name and the email on ONE line (row 32px, rule 22: a table that has no room
-        // scrolls sideways, it does not squeeze or cut the name): 26rem is the longest email seen (35 characters) and a name.
+        // scrolls sideways, it does not squeeze or cut the name): 30rem holds the longest email seen (35 characters), a name and the avatar.
         meta: {
           label: t('userAdmin.columns.person'),
-          minWidth: 420,
-          fitWidth: 440,
+          minWidth: 480,
+          fitWidth: 500,
         },
         enableHiding: false,
         cell: ({ row }) => (
