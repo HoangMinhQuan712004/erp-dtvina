@@ -113,6 +113,7 @@ export const messages = {
   paidTitle: '已付款',
   allowPickHint: '选择{{name}}',
   allowTypeHint: '填写{{name}}',
+  allowSwitchHint: '开启{{name}}',
   lockedApproved: '已审核',
   overdueDays: '逾期 {{count}} 天',
   scheduleTitle: '付款计划',

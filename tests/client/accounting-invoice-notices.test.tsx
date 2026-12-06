@@ -77,7 +77,7 @@ describe('the payment status of an invoice', () => {
     expect(await screen.findByText(label)).toBeVisible();
   });
 
-  it('an overdue invoice keeps what was paid and adds a red "Overdue"', async () => {
+  it('an overdue invoice has exactly one payment chip, the red "Overdue" (record-layout rule 1)', async () => {
     await show(
       <InvoiceStatusBadge
         record={{
@@ -87,8 +87,15 @@ describe('the payment status of an invoice', () => {
         }}
       />,
     );
-    expect(await screen.findByText('Partly paid')).toBeVisible();
-    expect(screen.getByText('Overdue')).toBeVisible();
+    expect(await screen.findByText('Overdue')).toBeVisible();
+    expect(screen.queryByText('Partly paid')).toBeNull();
+    expect(screen.queryByText('Unpaid')).toBeNull();
+    expect(
+      document.querySelectorAll('[data-status="payment"]'),
+    ).toHaveLength(1);
+    expect(
+      document.querySelector('[data-payment="overdue"]'),
+    ).not.toBeNull();
   });
 
   it('a draft shows the document status, not a payment one', async () => {

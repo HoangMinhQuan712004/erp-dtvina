@@ -125,6 +125,7 @@ export const messages = {
   paidTitle: 'Payments recorded',
   allowPickHint: 'Choose {{name}}',
   allowTypeHint: 'Type {{name}}',
+  allowSwitchHint: 'Turn on {{name}}',
   lockedApproved: 'approved',
   overdueDays: '{{count}} days overdue',
   scheduleTitle: 'Payment schedule',

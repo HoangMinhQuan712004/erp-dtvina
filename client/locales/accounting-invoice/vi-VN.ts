@@ -125,6 +125,7 @@ export const messages = {
   paidTitle: 'Đã thanh toán',
   allowPickHint: 'Chọn {{name}}',
   allowTypeHint: 'Gõ {{name}}',
+  allowSwitchHint: 'Bật {{name}}',
   lockedApproved: 'đã duyệt',
   overdueDays: 'quá {{count}} ngày',
   scheduleTitle: 'Lịch thanh toán',

@@ -945,7 +945,7 @@ export function InvoiceForm({
         {inWords ? (
           <p
             data-slot='doc-totals-words'
-            className='col-span-2 text-[12px] leading-5 text-muted-foreground'
+            className='text-[12px] leading-5 text-muted-foreground'
           >
             {t('doc.totals.words', { words: inWords })}
           </p>

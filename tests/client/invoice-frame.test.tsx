@@ -121,3 +121,17 @@ describe('the rows of a group', () => {
     );
   });
 });
+
+describe('the group body is one column', () => {
+  it('declares its single column, so a wide child (the amount in words) never creates a second one', () => {
+    render(
+      <PropertyGroup title='Tiền'>
+        <p>Bằng chữ</p>
+      </PropertyGroup>,
+    );
+    const body = document.querySelector('[data-slot=property-group-body]')!;
+    expect(body.className).toContain('grid-cols-[minmax(0,1fr)]');
+    // Nothing in a group asks for two columns of its own.
+    expect(body.querySelector('.col-span-2')).toBeNull();
+  });
+});

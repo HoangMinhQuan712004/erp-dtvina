@@ -61,9 +61,21 @@ export function RecordTabStrip({
     return () => observer.disconnect();
   }, [measure]);
   useEffect(() => {
-    const active =
-      scrollerRef.current?.querySelector<HTMLElement>('[data-active]');
-    active?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    // The selected tab ends up wholly inside the strip and clear of the 48px fades (rule 35). `scrollIntoView` with `nearest`
+    // stopped at the edge itself, under the fade, and could nudge the page as well, so the strip's own scroll is set here.
+    const scroller = scrollerRef.current;
+    const active = scroller?.querySelector<HTMLElement>('[data-active]');
+    if (!scroller || !active) return;
+    const FADE = 48;
+    const box = scroller.getBoundingClientRect();
+    const tab = active.getBoundingClientRect();
+    const start = tab.left - box.left + scroller.scrollLeft;
+    const end = start + tab.width;
+    if (start <= FADE) scroller.scrollLeft = 0;
+    else if (start - scroller.scrollLeft < FADE)
+      scroller.scrollLeft = start - FADE;
+    else if (end - scroller.scrollLeft > box.width - FADE)
+      scroller.scrollLeft = end - box.width + FADE;
   }, [value]);
   // The fade is a mask on the scroller itself, so it follows the background whatever it is (no painted gradient).
   const mask = `linear-gradient(to right, ${

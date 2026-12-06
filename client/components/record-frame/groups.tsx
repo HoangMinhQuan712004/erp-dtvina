@@ -46,7 +46,7 @@ export function PropertyGroup({
       data-slot='property-group-body'
       data-stacked={stacked || undefined}
       className={cn(
-        'grid gap-1.5',
+        'grid grid-cols-[minmax(0,1fr)] gap-1.5',
         !stacked &&
           // Label left, control right; a hint, a sub line or an error takes the row under both (rule 11).
           '[&_[data-slot=doc-field]]:grid [&_[data-slot=doc-field]]:grid-cols-[minmax(5.5rem,9rem)_minmax(0,1fr)] [&_[data-slot=doc-field]]:items-center [&_[data-slot=doc-field]]:gap-x-3 [&_[data-slot=doc-field]]:gap-y-1 [&_[data-slot=doc-field]>*:nth-child(n+3)]:col-span-2 [&_[data-slot=doc-field]>div:first-child_label]:font-normal [&_[data-slot=doc-field]>div:first-child]:font-normal [&_[data-slot=doc-field]>div:first-child]:text-muted-foreground',

@@ -15,7 +15,17 @@ const style = (tone: PaymentTone): CSSProperties =>
     '--badge-status-foreground': `var(--status-pay-${tone}-foreground)`,
   }) as CSSProperties;
 
-/** The status of an invoice, and "Quá hạn" beside it while it is overdue. */
+/** Overdue is the same red as a cancelled document's chip (the owner's "Quá hạn" red). */
+const overdueStyle = {
+  '--badge-status': 'var(--status-cancelled)',
+  '--badge-status-foreground': 'var(--status-cancelled-foreground)',
+} as CSSProperties;
+
+/**
+ * The status of an invoice: one chip per dimension (owner 2026-12-06, record-layout rule 1). While the invoice is overdue
+ * the payment chip itself is "Quá hạn" in red, never a second chip beside "Chưa trả" or "Trả một phần"; how many days
+ * late is a row of the property column.
+ */
 export function InvoiceStatusBadge({
   record,
   size,
@@ -33,7 +43,18 @@ export function InvoiceStatusBadge({
       data-slot='invoice-status'
       className={cn('inline-flex flex-wrap items-center gap-1.5', className)}
     >
-      {view.payment ? (
+      {view.payment && view.overdue ? (
+        <Badge
+          variant='outline'
+          data-size={size}
+          data-status='payment'
+          data-dot=''
+          data-payment='overdue'
+          style={overdueStyle}
+        >
+          {t('accountingInvoice.overdue')}
+        </Badge>
+      ) : view.payment ? (
         <Badge
           variant='outline'
           data-size={size}
@@ -48,14 +69,6 @@ export function InvoiceStatusBadge({
         <StatusBadge status={view.document} size={size}>
           {t(`docs.statuses.${view.document}`)}
         </StatusBadge>
-      ) : null}
-      {view.overdue ? (
-        <span
-          data-slot='overdue-mark'
-          className='text-xs font-semibold whitespace-nowrap text-destructive'
-        >
-          {t('accountingInvoice.overdue')}
-        </span>
       ) : null}
     </span>
   );

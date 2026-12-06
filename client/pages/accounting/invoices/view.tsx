@@ -1031,7 +1031,8 @@ function AllowRow({
   if (!allow || !found) return null;
   const label = allow.label(name);
   const value = allow.head(found);
-  const empty = found.kind !== 'switch' && !value;
+  // A switch that is off is empty too: it is not drawn as a switch while reading (rule 18), the dashed box opens it (rule 15).
+  const empty = !value;
   if (!allow.canUpdate) {
     const shown = read();
     return shown ? (
@@ -1052,9 +1053,11 @@ function AllowRow({
             onClick={() => setOpen(true)}
           >
             {t(
-              found.kind === 'text' || found.kind === 'date'
-                ? 'accountingInvoice.allowTypeHint'
-                : 'accountingInvoice.allowPickHint',
+              found.kind === 'switch'
+                ? 'accountingInvoice.allowSwitchHint'
+                : found.kind === 'text' || found.kind === 'date'
+                  ? 'accountingInvoice.allowTypeHint'
+                  : 'accountingInvoice.allowPickHint',
               { name: label.toLocaleLowerCase(i18n.language) },
             )}
           </button>
