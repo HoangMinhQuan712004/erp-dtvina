@@ -236,3 +236,25 @@ Built in `client/components/record-frame/` and `record-page/`. A screen that mov
 
 State stays in the tab's component; the slots are portals, so a field edited in the column and one in the body are one form.
 Slot boxes are `@container/doc`, so the document components keep their width rules.
+
+### What wave 2c fixed on the invoices (2026-12-06, browser pass)
+
+- **A group body is one column** (`PropertyGroup`: `grid-cols-[minmax(0,1fr)]`). A `col-span-2` child used to force a second
+  column and squeeze every control; none may span. A `doc-field` inside is label left (`minmax(4.5rem,5.5rem)`, `gap-x-2`) and
+  control right; a switch label grows to two lines instead of overlapping (`min-h-8`, `pointer-coarse:min-h-11`).
+- **Payment dimension is one chip** (`AccountingDocumentBadges`): "Quá hạn" red when overdue, else Chưa trả / Trả một phần /
+  Đã trả. No second red mark beside it. The list shares the component.
+- **Allow-on-submit** (`AllowRow` in `invoices/view.tsx`): an empty field or a switch that is off is a dashed box with a hint
+  (`accountingInvoice.allowSwitchHint` for a switch). `writeOffAmount`, `paidAmount` and their base twins are not drawn at 0
+  (`ZERO_NOT_SHOWN`, rule 18).
+- **Purchase "Khác" group** draws `onHold`, and `releaseDate` + `holdComment` while it is on. A guard test
+  (`tests/client/invoice-places-shown.test.tsx`) fails when a typed head field of `places.ts` is not a `data-doc-field` of the
+  form; a field that shows only under a condition goes in its `CONDITIONAL` set with the reason.
+- **Tab strip** scrolls explicitly so the selected tab sits clear of the 48px fade (no `scrollIntoView`).
+- **Tab counts follow the blocks.** `useAttachmentCount` listens to `attachmentsScope(type, id)` (upload and removal announce
+  it); `RecordComments` reports its total through `onTotal`, which `RecordPage` uses for the tab. Both were stale (0) before.
+- **Type scale** in the frame: record code 20 bold, bar total 16 bold, facts term 14 / value 15 / sub 12 (own line boxes, so
+  a pair never wraps mid-pair). Attachment rows are 44px by touch.
+- **Comments have no reply.** The block lists, sends (Ctrl+Enter), mentions (`@`) and deletes; a "trả lời" control never
+  existed in this code (no history of it).
+- Manual flows are kept as `tests/playwright/invoice-frame-flows.test.ts` (self-made `[e2e]` records; `APP_URL` is staging).
