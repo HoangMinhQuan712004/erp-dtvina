@@ -333,7 +333,7 @@ export function DocField({
       data-doc-field={name}
       data-invalid={error ? true : undefined}
       className={cn(
-        'grid min-w-0 content-start gap-1.5',
+        'grid grid-cols-[minmax(0,1fr)] min-w-0 content-start gap-1.5',
         SPAN[span],
         className,
       )}
