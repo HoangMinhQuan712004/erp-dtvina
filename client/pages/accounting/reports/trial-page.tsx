@@ -197,7 +197,7 @@ function AccountName({
               : 'accountingReports.group.expand',
             { name: label },
           )}
-          className='-my-1 inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:size-11'
+          className='-my-1 inline-flex align-top pointer-coarse:-my-2.5 size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:size-11'
           onClick={onToggle}
         >
           <Icon className='size-4' aria-hidden />

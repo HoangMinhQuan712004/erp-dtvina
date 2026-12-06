@@ -109,7 +109,7 @@ export function TreeCell({
             { name },
           )}
           // No `aria-expanded` here: the row carries it, and the table's row style tints a row that holds one.
-          className='-ml-1 grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground pointer-coarse:size-11'
+          className='-my-0.5 -ml-1 grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground pointer-coarse:-my-2.5 pointer-coarse:size-11'
           onClick={(event) => {
             event.stopPropagation();
             onToggle();

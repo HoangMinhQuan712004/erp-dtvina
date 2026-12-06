@@ -7,6 +7,8 @@ export function clip(h: H, _ctx: CheckContext): Finding[] {
   for (const el of h.all2('*')) {
     if (!h.inPage(el) || el instanceof SVGElement) continue;
     if (!h.text(el)) continue;
+    // `CutText` is the sanctioned cut: the whole text is in its tooltip (hover, or a half-second press under a finger).
+    if (el.matches('[data-slot=cut-text]')) continue;
     const s = h.style(el);
     const ellipsis = s.textOverflow === 'ellipsis';
     const clampValue = s.getPropertyValue('-webkit-line-clamp');
