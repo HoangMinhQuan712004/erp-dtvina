@@ -241,9 +241,11 @@ function FactsRow({
       className='flex flex-wrap items-center gap-x-6 gap-y-2 text-sm'
     >
       {items.map((item) => (
-        <div key={item.key} className='flex min-w-0 items-center gap-2'>
+        <div key={item.key} className='flex min-w-0 items-baseline gap-2'>
           {item.label ? (
-            <dt className='text-muted-foreground'>{item.label}</dt>
+            <dt className='shrink-0 whitespace-nowrap text-muted-foreground'>
+              {item.label}
+            </dt>
           ) : (
             <dt className='sr-only'>{t('backgroundJobs.facts.label')}</dt>
           )}

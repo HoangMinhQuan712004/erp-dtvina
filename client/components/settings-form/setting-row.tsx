@@ -107,10 +107,7 @@ export function SettingRow({
           ) : null}
         </div>
         {hint ? (
-          <p
-            id={hintId}
-            className='text-12 leading-snug text-muted-foreground'
-          >
+          <p id={hintId} className='text-12 leading-snug text-muted-foreground'>
             {hint}
           </p>
         ) : null}
@@ -229,7 +226,7 @@ export function SwitchSettingRow({
             onCheckedChange={onChange}
             className='justify-end @[640px]/settings:justify-end'
             label={
-              <span className='min-w-11 text-sm text-muted-foreground'>
+              <span className='min-w-11 text-left text-sm text-muted-foreground'>
                 {checked ? t('settingsForm.yes') : t('settingsForm.no')}
               </span>
             }
