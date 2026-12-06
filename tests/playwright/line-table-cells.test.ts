@@ -38,11 +38,13 @@ async function open(page: Page): Promise<void> {
   // The draft is found by the API, never named in the test: the newest draft sales invoice, a test one (`[smoke]`/`[e2e]`) first.
   // E2E_DOC still pins one. The audit machine (scripts/ui-audit) makes an `[e2e] audit` draft when staging has none.
   let number = process.env.E2E_DOC;
+  let id: string | undefined;
   if (!number) {
     const reply = await page.request.get(
       `${applicationUrl}/api/documents/salesInvoice/records?limit=60&offset=0`,
     );
     const items = ((await reply.json()).data?.items ?? []) as {
+      id?: string;
       status?: string;
       number?: string;
       values?: { number?: string };
@@ -58,13 +60,18 @@ async function open(page: Page): Promise<void> {
         String(b.updatedAt).localeCompare(String(a.updatedAt)),
     );
     number = drafts[0]?.number ?? drafts[0]?.values?.number;
+    id = drafts[0]?.id;
   }
   expect(
     number,
     'No draft sales invoice on this environment: run scripts/ui-audit once, it makes an "[e2e] audit" draft',
   ).toBeTruthy();
-  await page.goto(`${applicationUrl}/sales/sales-invoices`);
-  await page.getByText(number!).first().click();
+  // The record's own address, not a click on the list: the newest draft may not be on the list's first page.
+  if (id) await page.goto(`${applicationUrl}/sales/sales-invoices/${id}`);
+  else {
+    await page.goto(`${applicationUrl}/sales/sales-invoices`);
+    await page.getByText(number!).first().click();
+  }
   await page.waitForSelector('[data-slot=doc-lines]', { timeout: 30_000 });
 }
 
@@ -105,8 +112,10 @@ test('the arrow to a line is in the name cell and the last column holds the bin 
 }) => {
   await open(page);
   test.skip(
-    (await page.locator('[data-slot=doc-lines][data-layout=table]').count()) ===
-      0,
+    (await page
+      .locator('[data-slot=doc-lines]')
+      .first()
+      .getAttribute('data-layout')) !== 'table',
     'A card has the arrow beside its number.',
   );
   const first = page.locator('[data-slot=doc-lines] [data-doc-row]').first();
@@ -127,8 +136,10 @@ test('a dragged column edge is kept, and "reset" puts the default back', async (
 }) => {
   await open(page);
   test.skip(
-    (await page.locator('[data-slot=doc-lines][data-layout=table]').count()) ===
-      0,
+    (await page
+      .locator('[data-slot=doc-lines]')
+      .first()
+      .getAttribute('data-layout')) !== 'table',
     'No column dragging in cards.',
   );
   const header = page.locator('[data-doc-col=rate]').first();
@@ -171,8 +182,10 @@ test("a usual unit stays on one line, and the column-settings button is at the h
 }) => {
   await open(page);
   test.skip(
-    (await page.locator('[data-slot=doc-lines][data-layout=table]').count()) ===
-      0,
+    (await page
+      .locator('[data-slot=doc-lines]')
+      .first()
+      .getAttribute('data-layout')) !== 'table',
     'A card has no head.',
   );
   const probe = await page.evaluate(() => {
@@ -212,8 +225,10 @@ test('the column settings of a line table have the "Dính" box, and its button s
 }) => {
   await open(page);
   test.skip(
-    (await page.locator('[data-slot=doc-lines][data-layout=table]').count()) ===
-      0,
+    (await page
+      .locator('[data-slot=doc-lines]')
+      .first()
+      .getAttribute('data-layout')) !== 'table',
     'A card has no head.',
   );
   // The item lines are the first line table of the page (the tax lines come after them).
@@ -257,8 +272,10 @@ test('in a card the unit stays on one line (cut with a tooltip when it is long)'
 }) => {
   await open(page);
   test.skip(
-    (await page.locator('[data-slot=doc-lines][data-layout=table]').count()) >
-      0,
+    (await page
+      .locator('[data-slot=doc-lines]')
+      .first()
+      .getAttribute('data-layout')) === 'table',
     'A table is measured above.',
   );
   const unit = page.locator('[aria-label^="Đơn vị tính"]').first();

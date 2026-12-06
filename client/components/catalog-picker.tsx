@@ -431,6 +431,10 @@ export function CatalogPicker({
         '[&>svg]:absolute [&>svg]:top-2 [&>svg]:right-2.5 pointer-coarse:[&>svg]:top-3.5 relative h-auto min-h-8 w-full min-w-0 flex-1 justify-between py-1 pr-9 font-normal whitespace-normal pointer-coarse:min-h-11 pointer-coarse:py-2.5',
         hasClear && 'pr-[3.75rem] pointer-coarse:pr-[4.5rem]',
         clamp === 1 && 'whitespace-nowrap',
+        // A chosen value of a bare cell reads as text, so it keeps only 24px at its right edge: the arrow and the × show on hover
+        // or focus and lie over the end of the text then. Reserving 60px for icons nobody sees wrapped "[smoke] Mặt hàng" in a
+        // 13rem column (owner 2026-12-06, the line panel open).
+        bare && current && !hasClear && 'pr-6 pointer-coarse:pr-6',
         // A chosen value of a bare cell reads as text: its arrow shows only on hover or focus (always faint under a finger).
         bare &&
           current &&
