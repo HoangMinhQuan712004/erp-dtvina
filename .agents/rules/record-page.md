@@ -258,3 +258,23 @@ Slot boxes are `@container/doc`, so the document components keep their width rul
 - **Comments have no reply.** The block lists, sends (Ctrl+Enter), mentions (`@`) and deletes; a "trả lời" control never
   existed in this code (no history of it).
 - Manual flows are kept as `tests/playwright/invoice-frame-flows.test.ts` (self-made `[e2e]` records; `APP_URL` is staging).
+
+### Wave 2c, second pass (2026-12-06)
+
+- **The line-detail panel stands in the property column** whenever its slot is inside `[data-slot=record-property-column]`
+  (`doc-line-details.tsx`: `side = slot !== null && (wide || slot is in the column)`), at any frame width. There is no "Xong"
+  bar on desktop; the phone's side sheet keeps "Xong" and is full height. The panel title is one line (`CutText`, tooltip).
+- **"Người" in the inline frame** (a document with `frame='document'` and no `propertyColumn`): `RecordPage` hands the people
+  block through `RecordPeopleContext` / `useRecordPeople()` and `InlineDocumentFrame` draws it at the foot of the right column
+  (`document-totals-slot`). It is drawn once, never also outside the frame.
+- **Ledger tab count.** A type passes `ledgerType` (and `draftHasPreview={false}` when a draft has no preview) to `RecordPage`;
+  the "Bút toán" tab reads `useLedgerCount` (draft: preview lines, else the posted entries) and refreshes on status change.
+- **The bottom bar stands at the pane foot on every screen.** Property-column frame: the tabs are at least as tall as the
+  scrolling pane (`--record-viewport-height`) and the bar is `mt-auto`. Inline frame: the frame is `min-h` that room (do not
+  use `@max-[..]/doc:` on the element that is itself `@container/doc`: a container query never tests its own container).
+  A catalog drawer draws its own `DocBar`/"Sửa" bar inside the tab content and still floats under a short record (open item,
+  `pages/catalogs/record-drawer.tsx`, outside wave 2c).
+- **Property column is 20rem, 22rem from 80rem of the record**; labels are one line (`minmax(0,8rem)`, truncated with a
+  title), a long read value is stacked under its label (`ReadRow`).
+- **Required row of an invoice**: customer/supplier cell keeps at least 16rem and shrinks first; the other three cells keep
+  fixed widths and labels do not wrap, so at 1440 all four stand on one row.
