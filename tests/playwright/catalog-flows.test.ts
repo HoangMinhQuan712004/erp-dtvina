@@ -314,25 +314,37 @@ test('a price list: a column dragged wider keeps its width after the page is rel
   };
   try {
     await open();
-    const before = Number(await handle().getAttribute('aria-valuenow'));
+    // The handle belongs to the column's header cell: its width is the column's width.
+    const width = () =>
+      handle().evaluate(
+        (el) => el.parentElement!.getBoundingClientRect().width,
+      );
+    const before = await width();
     expect(before).toBeGreaterThan(0);
-    // Drag the right edge of the "Giá" column 70px to the left (the column sits at the right end of the table: widening
-    // it moves its handle's left side), then read the width the handle reports.
+    // Drag the right edge of the "Giá" column 60px to the right, then read the width again.
     const box = (await handle().boundingBox())!;
     const x = box.x + box.width / 2;
     const y = box.y + box.height / 2;
     await page.mouse.move(x, y);
     await page.mouse.down();
-    await page.mouse.move(x - 70, y, { steps: 8 });
+    await page.mouse.move(x + 60, y, { steps: 8 });
     await page.mouse.up();
-    const dragged = Number(await handle().getAttribute('aria-valuenow'));
-    expect(dragged).not.toBe(before);
+    await expect.poll(width).toBeGreaterThan(before + 20);
+    const dragged = await width();
+    // The widths are saved to the person's settings a moment after the drag.
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(1500);
     // Leave the form without saving and reload: the width is the person's, not the record's.
     await page.keyboard.press('Escape');
     const discard = page.getByRole('button', { name: /Bỏ thay đổi/u }).last();
     if (await discard.isVisible().catch(() => false)) await discard.click();
     await open();
-    expect(Number(await handle().getAttribute('aria-valuenow'))).toBe(dragged);
+    // The saved widths arrive after the form opens: poll for them.
+    await expect
+      .poll(async () => Math.abs((await width()) - dragged), {
+        timeout: 15_000,
+      })
+      .toBeLessThan(2);
   } finally {
     await remove(page, 'priceList', id);
     await context.close();

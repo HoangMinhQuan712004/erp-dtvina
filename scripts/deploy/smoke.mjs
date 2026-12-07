@@ -303,10 +303,11 @@ await step('Excel: export the customer list, download it, add a customer in the 
   const uploaded = await http('/excel/types/customer/imports', { method: 'POST', headers: { 'Idempotency-Key': key() }, body: form });
   const importTask = (await uploaded.json()).data;
   expect(uploaded.status < 300 && importTask?.id, `import upload ${uploaded.status}`);
-  await wait(importTask.id, ['previewed']);
-  const preview = must(await json(`/excel/imports/${importTask.id}/preview`), 200, 'preview');
-  const created = preview.items.filter((item) => item.outcome === 'created').length;
-  expect(created === 1, `expected 1 created row, got ${created} (${preview.items.map((item) => item.outcome).join(',')})`);
+  const previewed = await wait(importTask.id, ['previewed']);
+  // The task's counts cover every row; the preview lists only its first page (50 rows), and the smoke customer's row
+  // moves past it as the customer list grows.
+  const created = Number(previewed.counts?.created);
+  expect(created === 1, `expected 1 created row, got ${previewed.counts?.created} (counts ${JSON.stringify(previewed.counts)})`);
   must(await json(`/excel/imports/${importTask.id}/confirm`, { method: 'POST', body: {} }), [200, 202], 'confirm');
   const finished = await wait(importTask.id, ['completed']);
   const list = must(await json(`/documents/customer/records?limit=50&q=${encodeURIComponent(target.value)}`), 200, 'customers');
