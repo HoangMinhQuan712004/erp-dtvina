@@ -1739,7 +1739,10 @@ export function DataTable<TData, TValue = unknown>({
     tree === undefined &&
     !groups &&
     rows.length > STAGE_AFTER_ROWS &&
-    grown !== rows;
+    // The same rows in another order (a sort) were drawn in full before: they are drawn in full again, not a third first
+    // (the second pass of a reorder was the cost, perf-client8).
+    grown !== rows &&
+    !sameRowSet(grown as typeof rows | undefined, rows);
   useEffect(() => {
     if (!staged) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -1757,6 +1760,7 @@ export function DataTable<TData, TValue = unknown>({
   const rowsCutWidthsRef = useRef<string | null>(null);
   const rowsCleanRef = useRef<{
     scanned: string;
+    full: boolean;
     rows: readonly { readonly original: unknown }[];
   } | null>(null);
   useLayoutEffect(() => {
@@ -1780,11 +1784,16 @@ export function DataTable<TData, TValue = unknown>({
       declared,
       measured?.widths ?? null,
       naturals,
-      staged,
       declared.map((id) => (fitInfo.get(id)?.wrap ? 1 : 0)),
     ]);
     const clean = rowsCleanRef.current;
-    if (clean && clean.scanned === scanned && sameRowSet(clean.rows, rows))
+    // A pass over every row also covers the first rows a staged draw shows (`staged`), not the other way round.
+    if (
+      clean &&
+      clean.scanned === scanned &&
+      (clean.full || staged) &&
+      sameRowSet(clean.rows, rows)
+    )
       return;
     rowsCleanRef.current = null;
     const cut = [...body.querySelectorAll<HTMLElement>('td[data-column]')].some(
@@ -1804,7 +1813,7 @@ export function DataTable<TData, TValue = unknown>({
     );
     // The outcome of a scan is the same for the same inputs, a cut cell found included (the ledger keeps one that has no room
     // to widen): remembering only the clean scans left that table scanning again on every sort.
-    rowsCleanRef.current = { scanned, rows };
+    rowsCleanRef.current = { scanned, rows, full: !staged };
     if (cut) {
       // perf-client4b: a measure that ends in the same widths as the one that found the cut (a column with no room to
       // widen: Nhật ký, the ledger) gives the same widths again, so it is not repeated; each repeat was a full layout of
