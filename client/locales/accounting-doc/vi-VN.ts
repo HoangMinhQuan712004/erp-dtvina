@@ -82,7 +82,7 @@ export const messages: DocMessages = {
   },
   frame: {
     emptyLines: 'Chưa có dòng nào để hiện.',
-    emptyBody: 'Phiếu này chưa có thêm nội dung nào.',
+    emptyBody: 'Không có dòng chi tiết nào ở tab này.',
     people: 'Người',
     createdBy: 'Người tạo',
     updatedBy: 'Người sửa cuối',

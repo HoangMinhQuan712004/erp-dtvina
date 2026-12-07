@@ -51,23 +51,34 @@ export function chipInBody(h: H, ctx: CheckContext): Finding[] {
   if (ctx.kind !== 'record') return [];
   const main = h.scope.querySelector<HTMLElement>('[data-slot=record-main]');
   if (!main) return [];
-  return h
-    .all2('[data-slot=badge][data-dot]', main)
-    .filter(
-      (b) =>
-        h.visible(b) &&
-        !b.closest(
-          '[data-slot=record-header], table, [role=table], [role=grid], [data-slot=data-table], [data-slot=doc-lines], [data-slot=record-tab-strip], [data-slot=record-comments], [data-slot=record-log]',
+  const head = h.scope.querySelector<HTMLElement>('[data-slot=record-header]');
+  const said = (text: string): boolean =>
+    Boolean(head) &&
+    h
+      .all2('[data-slot=badge][data-dot]', head as HTMLElement)
+      .some((c) => (c.textContent ?? '').trim() === text);
+  return (
+    h
+      .all2('[data-slot=badge][data-dot]', main)
+      .filter(
+        (b) =>
+          h.visible(b) &&
+          !b.closest(
+            '[data-slot=record-header], table, [role=table], [role=grid], [data-slot=data-table], [data-slot=doc-lines], [data-slot=record-tab-strip], [data-slot=record-comments], [data-slot=record-log]',
+          ),
+      )
+      // A chip that is the value of a labelled row ("Trạng thái: Đang chạy") is a fact, not a floating second status; it is wrong
+      // only when the header already says the same word (rule 17).
+      .filter((b) => !b.closest('dd') || said((b.textContent ?? '').trim()))
+      .map((b) =>
+        h.make(
+          '17',
+          'chipInBody',
+          `Chip trạng thái "${(b.textContent ?? '').trim()}" nằm trong thân, phải ở đầu trang cạnh tên (luật 1, 17)`,
+          b,
         ),
-    )
-    .map((b) =>
-      h.make(
-        '17',
-        'chipInBody',
-        `Chip trạng thái "${(b.textContent ?? '').trim()}" nằm trong thân, phải ở đầu trang cạnh tên (luật 1, 17)`,
-        b,
-      ),
-    );
+      )
+  );
 }
 
 /** The band, the facts line, the tabs and the body share one left margin (2px of play). */

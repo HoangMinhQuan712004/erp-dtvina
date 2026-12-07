@@ -82,7 +82,7 @@ export const messages: DocMessages = {
   },
   frame: {
     emptyLines: '暂无可显示的行。',
-    emptyBody: '此记录暂无更多内容。',
+    emptyBody: '此标签页没有明细行。',
     people: '人员',
     createdBy: '创建人',
     updatedBy: '最后修改人',

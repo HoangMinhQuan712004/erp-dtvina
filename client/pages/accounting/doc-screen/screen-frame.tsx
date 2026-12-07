@@ -240,16 +240,15 @@ export function ScreenFrame({
       totals={summary.some(Boolean) ? <>{summary}</> : undefined}
       after={rest.some(Boolean) ? <>{rest}</> : undefined}
       lines={
-        lines ??
-        // A read record whose body would be blank says so (UI review 2026-12-07, point 4) instead of leaving an empty tab.
-        (!editing && !summary.some(Boolean) && !rest.some(Boolean) ? (
+        lines ?? (
+          // A body with nothing in it says so (UI review 2026-12-07, point 4) instead of leaving an empty tab.
           <p
             data-slot='doc-empty-body'
             className='rounded-lg border border-dashed px-3 py-4 text-sm text-muted-foreground'
           >
             {t('doc.frame.emptyBody')}
           </p>
-        ) : undefined)
+        )
       }
       bar={
         bar ? (

@@ -81,7 +81,7 @@ export const messages = {
   },
   frame: {
     emptyLines: 'No lines to show yet.',
-    emptyBody: 'This record has nothing more to show.',
+    emptyBody: 'This tab has no detail lines.',
     people: 'People',
     createdBy: 'Created by',
     updatedBy: 'Last edited by',

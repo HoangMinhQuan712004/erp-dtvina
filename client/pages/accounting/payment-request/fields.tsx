@@ -383,7 +383,7 @@ export function PaymentRequestFields(props: ScreenFieldsProps): ReactElement {
               </section>
             ) : null}
           </div>
-        ) : editing ? undefined : (
+        ) : (
           <p
             data-slot='request-no-rows'
             className='rounded-lg border border-dashed px-3 py-4 text-sm text-muted-foreground'

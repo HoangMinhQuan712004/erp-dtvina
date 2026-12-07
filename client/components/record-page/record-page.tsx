@@ -1592,7 +1592,9 @@ function LoadedRecordPage({
       tab.label
     );
   const strip = (
-    <div className='px-2 @xl/record:px-4'>
+    // A slotted page's tabs start where its slots start (px-4, px-6 from 36rem): the band, the facts line, the tabs and the body share one
+    // left margin (UI review 2026-12-07, point 1). The other record pages keep their narrower strip.
+    <div className={slotted ? 'px-4 @xl/record:px-6' : 'px-2 @xl/record:px-4'}>
       <RecordTabStrip
         label={t('recordPage.tabs')}
         value={activeTab}
