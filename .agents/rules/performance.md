@@ -128,7 +128,13 @@ on hot paths", [perf-client.md](../../docs/design/perf-client.md) sections 9 to 
     scroll lock, no `inert` on the record), head and foot in the click's frame and the fields in the next one. Measured the same way:
     CPU x1 open 70-95 ms, move 26-37, close 48-67; CPU x4 open 270-350 (was 390), move 120-145, close 200-245. Not yet under the right column's
     200-232 at x4: a trace of the open shows one `UpdateLayoutTree` of 202 ms for 1068 elements (the fields of the panel and the rows that
-    change class), the JavaScript is under 30 ms. A way left: draw the fields in groups over several frames.
+    change class), the JavaScript is under 30 ms. What the trace and a mutation log of the open found (2026-12-07): no page-wide invalidation, the
+    record behind gets no `aria-hidden`, `inert`, `pointer-events` or `data-*` on an ancestor (only 26 input `name`s, 10 backdrop styles, the
+    class and style of the 5 cells of the selected row). The 202-350 ms `UpdateLayoutTree` is the one flush Base UI forces with
+    `getAnimations({ subtree: true })` when the popup mounts, and it styles 1068 of 2475 elements (the 20-row table), 90 of them the popup;
+    the popup's own subtree is cheap. Unexplained and open: why the 5 selected cells restyle 1068 elements (a container-query or a sibling
+    rule of the table). The popup does not lock the scroll (the backdrop and the head swallow the wheel; the body is `overscroll-contain`).
+    A way left: draw the fields in groups over several frames.
 
 ## Checklist for a new module
 

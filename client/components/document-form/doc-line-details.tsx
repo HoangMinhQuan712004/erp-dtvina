@@ -207,6 +207,32 @@ export function DocSubline({
   );
 }
 
+/**
+ * No scroll lock (it changes the body's style and the record is styled again): the backdrop and the popup's own head and foot
+ * swallow the wheel and the touch drag instead, so the record behind does not move. The popup's body keeps its own scroll
+ * (`overscroll-contain`). Native listeners, because React's are passive and cannot `preventDefault`; module-level functions, so
+ * the ref is the same on every render.
+ */
+const swallowScroll =
+  (inPopup: boolean) =>
+  (node: HTMLElement | null): (() => void) | void => {
+    if (!node) return;
+    const stop = (event: Event): void => {
+      const target = event.target as HTMLElement | null;
+      if (inPopup && target?.closest('[data-slot=doc-line-details-body]'))
+        return;
+      if (event.cancelable) event.preventDefault();
+    };
+    node.addEventListener('wheel', stop, { passive: false });
+    node.addEventListener('touchmove', stop, { passive: false });
+    return () => {
+      node.removeEventListener('wheel', stop);
+      node.removeEventListener('touchmove', stop);
+    };
+  };
+const stopBackdropScroll = swallowScroll(false);
+const stopPopupScroll = swallowScroll(true);
+
 /** Whether the screen (not the pane) is `px` wide or more, kept up to date. */
 function useScreenMin(px: number): boolean {
   return useSyncExternalStore(
@@ -353,10 +379,12 @@ export function DocDetailsHost(
             backdrop is still rendered, so the layer below takes no taps while it is open. */}
         <DialogPortal>
           <DialogOverlay
+            ref={stopBackdropScroll}
             forceRender
             className='duration-0 data-open:animate-none data-closed:animate-none supports-backdrop-filter:backdrop-blur-none'
           />
           <DialogPrimitive.Popup
+            ref={stopPopupScroll}
             data-slot='dialog-content'
             initialFocus={false}
             data-doc-detail-popup=''

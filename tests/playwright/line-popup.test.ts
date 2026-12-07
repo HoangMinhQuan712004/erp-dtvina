@@ -42,7 +42,7 @@ async function find(page: Page, type: string, field: string, value: string) {
   const body = (await response.json()) as { data: { items: Json[] } };
   return body.data.items;
 }
-async function makeDraft(page: Page): Promise<string> {
+async function makeDraft(page: Page, pairs = 1): Promise<string> {
   const accounts = await Promise.all(
     ['111', '511'].map(async (number) => {
       const items = await find(page, 'account', 'accountNumber', number);
@@ -59,7 +59,7 @@ async function makeDraft(page: Page): Promise<string> {
           userRemark: '[e2e] line-popup',
         },
         lines: {
-          accounts: [
+          accounts: Array.from({ length: pairs }, () => [
             {
               values: {
                 account: accounts[0],
@@ -74,7 +74,7 @@ async function makeDraft(page: Page): Promise<string> {
                 creditInAccountCurrency: 1000,
               },
             },
-          ],
+          ]).flat(),
         },
       },
     },
@@ -109,7 +109,9 @@ for (const profile of [
       await page.goto(`${applicationUrl}/accounting/journal-entries/${id}`);
       await page.locator('[data-doc-row]').first().waitFor({ timeout: 60_000 });
       const opener = page
-        .locator('[data-doc-row] [data-doc-expander], [data-doc-row] button[aria-expanded]')
+        .locator(
+          '[data-doc-row] [data-doc-expander], [data-doc-row] button[aria-expanded]',
+        )
         .first();
       await opener.click();
       const popup = page.locator('[data-doc-detail-popup]');
@@ -148,24 +150,73 @@ for (const profile of [
       await expect(next).toBeVisible();
       await expect(next).toContainText('Dòng 2 của 2');
       await next.getByRole('button', { name: /Xong/u }).click();
-      await expect(page.getByRole('region', { name: /^Chi tiết dòng/u })).toHaveCount(0);
+      await expect(
+        page.getByRole('region', { name: /^Chi tiết dòng/u }),
+      ).toHaveCount(0);
       // The focus is back on the line that was open.
       await expect
         .poll(() =>
           page.evaluate(
-            () =>
-              document.activeElement?.closest('[data-doc-row]') !== null,
+            () => document.activeElement?.closest('[data-doc-row]') !== null,
           ),
         )
         .toBe(true);
     });
 
-    test('moving to the next line is under 100 ms of a frame', async ({ page }) => {
+    test('the wheel and the touch drag over the backdrop do not move the record behind', async ({
+      page,
+    }) => {
+      test.skip(profile.touch, 'wheel with the mouse at 1440');
+      // A long record: the scroll positions of the page and of every box in it are summed before and after.
+      await page.request.delete(
+        `${applicationUrl}/api/documents/journalEntry/records/${id}`,
+        { headers: headers() },
+      );
+      id = await makeDraft(page, 15);
+      await page.goto(`${applicationUrl}/accounting/journal-entries/${id}`);
+      await page.locator('[data-doc-row]').first().waitFor({ timeout: 60_000 });
+      await page
+        .locator(
+          '[data-doc-row] [data-doc-expander], [data-doc-row] button[aria-expanded]',
+        )
+        .first()
+        .click();
+      await expect(page.locator('[data-doc-detail-popup]')).toBeVisible();
+      const scrolled = () =>
+        page.evaluate(() => {
+          let sum = window.scrollY;
+          let room = 0;
+          for (const el of document.querySelectorAll('*')) {
+            sum += el.scrollTop;
+            if (el.scrollHeight - el.clientHeight > 50) room += 1;
+          }
+          return { sum, room };
+        });
+      const before = await scrolled();
+      // The record behind has something to scroll, so a leaking wheel would show.
+      expect(before.room).toBeGreaterThan(0);
+      await page.mouse.move(40, 450);
+      await page.mouse.wheel(0, 600);
+      // The popup's own head, which has no scroll of its own.
+      const head = (await page
+        .locator('[data-doc-details-head]')
+        .boundingBox())!;
+      await page.mouse.move(head.x + 20, head.y + 10);
+      await page.mouse.wheel(0, 600);
+      await page.waitForTimeout(400);
+      expect((await scrolled()).sum).toBe(before.sum);
+    });
+
+    test('moving to the next line is under 100 ms of a frame', async ({
+      page,
+    }) => {
       test.skip(profile.touch, 'timed with the mouse at 1440');
       await page.goto(`${applicationUrl}/accounting/journal-entries/${id}`);
       await page.locator('[data-doc-row]').first().waitFor({ timeout: 60_000 });
       await page
-        .locator('[data-doc-row] [data-doc-expander], [data-doc-row] button[aria-expanded]')
+        .locator(
+          '[data-doc-row] [data-doc-expander], [data-doc-row] button[aria-expanded]',
+        )
         .first()
         .click();
       await expect(
@@ -179,8 +230,8 @@ for (const profile of [
           );
         for (let n = 0; n < 6; n += 1) {
           const label = n % 2 === 0 ? /^Dòng sau/u : /^Dòng trước/u;
-          const button = [...document.querySelectorAll('button')].find(
-            (item) => label.test(item.getAttribute('aria-label') ?? ''),
+          const button = [...document.querySelectorAll('button')].find((item) =>
+            label.test(item.getAttribute('aria-label') ?? ''),
           );
           if (!button) break;
           const start = performance.now();
