@@ -238,9 +238,10 @@ export function Tt99Table({
         id: `c:${column.key}`,
         accessorFn: (row) => row.values[column.key] ?? null,
         header: () => (
-          <span className='flex flex-col items-end leading-tight'>
-            <span>{heading?.title}</span>
-            <span className='text-xs font-normal whitespace-nowrap text-muted-foreground'>
+          // One line (rule 22: the head row is 30px): the title, then its period in muted 12px beside it.
+          <span className='whitespace-nowrap'>
+            {heading?.title}{' '}
+            <span className='text-12 font-normal text-muted-foreground'>
               {heading?.sub}
             </span>
           </span>
@@ -249,8 +250,8 @@ export function Tt99Table({
         meta: {
           label: `${heading?.title ?? ''} ${heading?.sub ?? ''}`.trim(),
           align: 'end',
-          fitWidth: kind === 'b01' ? 150 : 190,
-          minWidth: 130,
+          fitWidth: kind === 'b01' ? 200 : 210,
+          minWidth: 170,
         },
         cell: ({ row }) => {
           const item = row.original;
@@ -291,7 +292,7 @@ export function Tt99Table({
           data-slot='tt99-row'
           data-code={item.referenceCode}
           className={cn(
-            'rounded-lg border bg-card p-3',
+            'rounded-lg border bg-card p-3 text-14',
             item.bold && 'bg-muted/60',
           )}
           style={{ marginInlineStart: `${item.indent * 10}px` }}

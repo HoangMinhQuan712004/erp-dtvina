@@ -157,7 +157,7 @@ function Figure({
       to={href}
       data-slot='vat-drill'
       aria-label={t('vatReturn.drill.open', { code: indicator.code })}
-      className='inline-flex pointer-coarse:min-h-11 items-center underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+      className='inline-flex pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-end items-center underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
     >
       {body}
     </Link>
@@ -189,27 +189,30 @@ export function FormTable(props: FormTableProps): ReactElement {
   return (
     <div data-slot='vat-form' className='flex min-w-0 flex-col gap-4'>
       <div className='hidden overflow-x-auto rounded-lg border md:block'>
-        <table className='w-full border-collapse text-sm'>
+        <table className='w-full border-collapse text-13'>
           <thead>
-            <tr className='border-b bg-muted/40 text-xs text-muted-foreground'>
-              <th scope='col' className='px-3 py-2 text-start font-medium'>
+            <tr className='border-b bg-muted/40 text-12 text-muted-foreground'>
+              <th
+                scope='col'
+                className='h-[30px] px-2.5 py-0 text-start font-medium'
+              >
                 {t('vatReturn.col.indicator')}
               </th>
               <th
                 scope='col'
-                className='border-s px-3 py-2 text-end font-medium'
+                className='h-[30px] border-s px-2.5 py-0 text-end font-medium'
               >
                 {t('vatReturn.col.value')}
               </th>
               <th
                 scope='col'
-                className='border-s px-3 py-2 text-end font-medium'
+                className='h-[30px] border-s px-2.5 py-0 text-end font-medium'
               >
                 {t('vatReturn.col.tax')}
               </th>
               <th
                 scope='col'
-                className='border-s px-3 py-2 text-start font-medium'
+                className='h-[30px] border-s px-2.5 py-0 text-start font-medium'
               >
                 {t('vatReturn.col.source')}
               </th>
@@ -225,7 +228,7 @@ export function FormTable(props: FormTableProps): ReactElement {
                     <th
                       scope='colgroup'
                       colSpan={4}
-                      className='px-3 py-2 text-start text-xs font-semibold'
+                      className='px-2.5 py-2 text-start text-12 font-semibold'
                     >
                       {t(`vatReturn.section.${section}`)}
                     </th>
@@ -242,10 +245,10 @@ export function FormTable(props: FormTableProps): ReactElement {
                           row.total && 'bg-muted/40 font-semibold',
                         )}
                       >
-                        <td className='px-3 py-2'>
+                        <td className='px-2.5 py-1.5'>
                           <RowLabel row={row} byKey={props.byKey} />
                         </td>
-                        <td className='border-s px-3 py-2 text-end'>
+                        <td className='border-s px-2.5 py-1.5 text-end'>
                           <Figure
                             indicator={c.value}
                             props={props}
@@ -253,7 +256,7 @@ export function FormTable(props: FormTableProps): ReactElement {
                             fieldId={`${id}-${row.value}`}
                           />
                         </td>
-                        <td className='border-s px-3 py-2 text-end'>
+                        <td className='border-s px-2.5 py-1.5 text-end'>
                           <Figure
                             indicator={c.tax}
                             props={props}
@@ -261,7 +264,7 @@ export function FormTable(props: FormTableProps): ReactElement {
                             fieldId={`${id}-${row.tax}`}
                           />
                         </td>
-                        <td className='border-s px-3 py-2'>
+                        <td className='border-s px-2.5 py-1.5'>
                           <SourceChip indicator={c.head} />
                         </td>
                       </tr>
@@ -320,7 +323,7 @@ export function FormTable(props: FormTableProps): ReactElement {
                     data-slot='vat-row'
                     data-code={`${row.value ?? ''}${row.tax ?? ''}`}
                     className={cn(
-                      'flex flex-col gap-2 rounded-lg border bg-card p-3',
+                      'flex flex-col gap-2 rounded-lg border bg-card p-3 text-14',
                       row.total && 'bg-muted/50',
                     )}
                   >

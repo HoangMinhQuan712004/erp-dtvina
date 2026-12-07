@@ -37,6 +37,11 @@ export interface ReportColumn<Item> {
   readonly min?: number;
 }
 
+/** The room a heading asks for on one line: about 7px a letter plus the cell's padding and the sort mark, at most 260px. */
+function headWidth(header: string): number {
+  return Math.min(260, header.length * 7 + 44);
+}
+
 export function ReportTable<Item>({
   tableId,
   columns,
@@ -89,15 +94,17 @@ export function ReportTable<Item>({
             ...(column.align === 'end' ? { align: 'end' as const } : { wrap: true }),
             plain: true,
             ...(column.hideRank !== undefined ? { autoHide: column.hideRank } : {}),
-            fitWidth: column.fit ?? (column.align === 'end' ? 140 : 220),
-            minWidth: column.min ?? (column.align === 'end' ? 110 : 140),
+            // A heading is as wide as its words on one line (12px, medium: about 7px a letter, 24px of padding and the sort mark),
+            // never wider than 260px, then it wraps to its second line (rule 22: a head never overflows its cell).
+            fitWidth: column.fit ?? Math.max(column.align === 'end' ? 140 : 220, headWidth(column.header)),
+            minWidth: column.min ?? Math.max(column.align === 'end' ? 110 : 140, Math.min(headWidth(column.header), 180)),
           },
           cell: ({ row }) => {
             const content = column.cell(row.original, row.index);
             return column.align === 'end' ? (
               <span className='whitespace-nowrap tabular-nums'>{content}</span>
             ) : (
-              <span className='line-clamp-3 min-w-0 break-words whitespace-normal'>{content}</span>
+              <span className='min-w-0 break-words whitespace-normal'>{content}</span>
             );
           },
         };

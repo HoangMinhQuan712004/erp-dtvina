@@ -322,7 +322,7 @@ export function StatementTable({
           data-account={item.number ?? ''}
           data-total={isTotalRow(item) || undefined}
           className={cn(
-            'rounded-lg border bg-card p-3',
+            'rounded-lg border bg-card p-3 text-14',
             isTotalRow(item) && 'bg-muted/60',
           )}
           style={{
@@ -353,7 +353,7 @@ export function StatementTable({
             <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
               <span
                 className={cn(
-                  'min-w-0 break-words',
+                  'min-w-0 text-14 break-words',
                   strong ? 'font-semibold' : 'font-medium',
                 )}
               >

@@ -214,7 +214,7 @@ function AccountName({
             to={href}
             data-slot='account-link'
             className={cn(
-              'underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+              'pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
               row.isGroup ? 'font-semibold' : 'font-medium',
             )}
           >
@@ -244,7 +244,7 @@ function AccountLink({
       // The row's own click goes to the same ledger; the link must not go there twice.
       onClick={(event) => event.stopPropagation()}
       className={cn(
-        'min-w-0 break-words whitespace-normal underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+        'pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center min-w-0 break-words whitespace-normal underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
         row.isGroup ? 'font-semibold' : 'font-medium',
       )}
     >
@@ -410,7 +410,7 @@ function TrialTable({
         <div
           data-slot='trial-row'
           data-account={row.number ?? ''}
-          className='rounded-lg border bg-card p-3'
+          className='rounded-lg border bg-card p-3 text-14'
           style={{ marginInlineStart: `${row.indent * 12}px` }}
         >
           <AccountName

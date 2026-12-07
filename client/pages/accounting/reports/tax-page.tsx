@@ -348,7 +348,7 @@ function InvoiceCell({
         // The row's own click opens the same drawer; the link must not open it twice.
         onClick={(event) => event.stopPropagation()}
         className={cn(
-          'font-medium whitespace-nowrap underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+          'pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center font-medium whitespace-nowrap underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
           stretch,
         )}
       >

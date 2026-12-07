@@ -18,7 +18,6 @@ import {
   type ReportFormat,
 } from '#components/accounting-report/format';
 import { useElementWidth } from '#components/accounting-report/report-hooks';
-import { CutText } from '#components/cut-text';
 import { DataTable, type DataTableLine } from '#components/data-table';
 
 import {
@@ -120,7 +119,7 @@ function VoucherNumber({
         to={href}
         data-slot='voucher-link'
         className={cn(
-          'font-medium underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+          'pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center font-medium underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
           stretch,
         )}
       >
@@ -146,7 +145,27 @@ function VoucherNumber({
   return <span className='font-medium'>{label}</span>;
 }
 
-/** The diễn giải of a line, on one line cut with `…` and whole in `title` (the drawer of the voucher holds it all). */
+/**
+ * A name, an account and a note of a ledger are read in full (components.md "A report reads a party's name, an account's name and
+ * a note in full"; record-layout rule 22): the text wraps and the row grows, it is never cut with "…" as `CutText` does for a picker.
+ */
+function FullText({
+  text,
+  children,
+  className,
+}: {
+  readonly text: string;
+  readonly children?: ReactNode;
+  readonly className?: string;
+}): ReactElement {
+  return (
+    <span className={cn('min-w-0 break-words whitespace-normal', className)}>
+      {children ?? text}
+    </span>
+  );
+}
+
+/** The diễn giải of a line, wrapped in full (the row grows). */
 function RowText({ row }: { readonly row: LedgerRow }): ReactElement | null {
   const { t } = useTranslation();
   if (!row.remarks && !row.billNo && !row.isCancelled) return null;
@@ -160,7 +179,7 @@ function RowText({ row }: { readonly row: LedgerRow }): ReactElement | null {
     .filter(Boolean)
     .join(' ');
   return (
-    <CutText text={note}>
+    <FullText text={note}>
       {row.remarks}
       {row.billNo ? (
         <span className='ml-2 text-xs text-muted-foreground'>
@@ -172,23 +191,23 @@ function RowText({ row }: { readonly row: LedgerRow }): ReactElement | null {
           {t('accountingReports.columns.cancelled')}
         </span>
       ) : null}
-    </CutText>
+    </FullText>
   );
 }
 
-/** The account: its number in bold, then its name; one line, cut with `…`, whole in `title`. */
+/** The account: its number in bold, then its name, wrapped in full. */
 function AccountText({ row }: { readonly row: LedgerRow }): ReactElement {
   return (
     <span className='flex min-w-0 gap-2'>
       <span className='shrink-0 font-medium tabular-nums'>
         {row.accountNumber}
       </span>
-      <CutText
+      <FullText
         className='text-muted-foreground'
         text={[row.accountNumber, row.accountName].filter(Boolean).join(' ')}
       >
         {row.accountName}
-      </CutText>
+      </FullText>
     </span>
   );
 }
@@ -401,7 +420,7 @@ export function LedgerResult(props: LedgerViewProps): ReactElement {
             {layout !== 'wide' &&
             row.original.partyName &&
             view.groupBy !== 'party' ? (
-              <CutText
+              <FullText
                 className='text-xs text-muted-foreground'
                 text={row.original.partyName}
               />
@@ -424,7 +443,7 @@ export function LedgerResult(props: LedgerViewProps): ReactElement {
         },
         cell: ({ row }) =>
           row.original.partyName ? (
-            <CutText text={row.original.partyName} />
+            <FullText text={row.original.partyName} />
           ) : null,
       });
     if (kind === 'generalLedger' && layout === 'wide')
@@ -441,7 +460,7 @@ export function LedgerResult(props: LedgerViewProps): ReactElement {
           plain: true,
         },
         cell: ({ row }) => (
-          <CutText
+          <FullText
             className='tabular-nums'
             text={againstOf(row.original.against)}
           />
@@ -730,7 +749,7 @@ export function LedgerResult(props: LedgerViewProps): ReactElement {
             </span>
           ) : null}
           {view.groupBy !== 'party' && row.partyName ? (
-            <CutText
+            <FullText
               className='text-xs text-muted-foreground'
               text={row.partyName}
             />

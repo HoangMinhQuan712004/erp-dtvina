@@ -172,7 +172,7 @@ export function CustomReportsMenu({
             data-slot='custom-reports'
             aria-label={t('accountingReports.custom.title')}
             title={t('accountingReports.custom.title')}
-            className='pointer-coarse:min-h-11 max-lg:px-2'
+            className='pointer-coarse:min-h-11 pointer-coarse:min-w-11 max-lg:px-2'
           >
             <BookmarkIcon aria-hidden />
             <span className='max-lg:sr-only'>

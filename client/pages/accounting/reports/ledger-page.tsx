@@ -78,8 +78,8 @@ function Summary({
     >
       {figures.map((figure) => (
         <div key={figure.key} data-figure={figure.key} className='flex min-w-0 flex-col'>
-          <dt className='truncate text-xs text-muted-foreground'>{figure.label}</dt>
-          <dd className='truncate text-sm font-semibold tabular-nums sm:text-base' title={figure.text}>
+          <dt className='text-12 break-words text-muted-foreground'>{figure.label}</dt>
+          <dd className='text-14 font-semibold whitespace-nowrap tabular-nums sm:text-16'>
             {figure.text}
           </dd>
         </div>
