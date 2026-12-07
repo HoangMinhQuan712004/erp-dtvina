@@ -197,48 +197,23 @@ for (const profile of profiles) {
           `head ${i} against its cell`,
         ).toBeLessThanOrEqual(TOLERANCE);
       }
-      // Pinned columns stand still: # at the frame's left edge, Tài khoản right after it, Đối tượng after that.
+      // Pinned columns stand still: # at the frame's left edge. When the pinned columns fit in the frame, Tài khoản follows it and
+      // Đối tượng follows Tài khoản; when they are wider than the frame (the owner's 473 + 402), ERPNext's rule holds: a sticky cell
+      // is kept inside its grid, so the last ones are pushed left at the very end (head and cell are pushed together, checked above).
       expect(
         Math.abs(m.heads[0]!.left - (m.frameLeft + 1)),
       ).toBeLessThanOrEqual(2);
       expect(m.heads[1]!.left).toBeCloseTo(m.heads[0]!.right, 0);
-      expect(m.heads[2]!.left).toBeCloseTo(m.heads[1]!.right, 0);
+      const fits =
+        m.heads[0]!.right - m.heads[0]!.left + 473 + 402 <=
+        m.frameRight - m.frameLeft - 37;
+      if (fits) expect(m.heads[2]!.left).toBeCloseTo(m.heads[1]!.right, 0);
       // The gear stays at the right edge, the head's ground reaches it.
       expect(m.heads.at(-1)!.right).toBeLessThanOrEqual(m.frameRight + 1);
       expect(m.heads.at(-1)!.right).toBeGreaterThanOrEqual(m.frameRight - 3);
       // The grid is as wide as its columns (a sticky cell stays inside it).
       expect(m.gridWidth).toBeGreaterThanOrEqual(m.scrollWidth - 1);
       await shot(page, 'doc-cuon-cuoi');
-
-      // Nợ and Có (columns 3 and 4) show whole when they have been scrolled in: a figure's box is inside its cell.
-      const figures = await frame.evaluate((n) => {
-        const out: {
-          cell: [number, number];
-          input: [number, number];
-          clipped: boolean;
-        }[] = [];
-        for (const role of ['amount']) {
-          for (const cell of n.querySelectorAll(
-            `[data-doc-row] [data-doc-role=${role}]`,
-          )) {
-            const input = cell.querySelector('input');
-            if (!input) continue;
-            const c = cell.getBoundingClientRect();
-            const i = input.getBoundingClientRect();
-            out.push({
-              cell: [c.left, c.right],
-              input: [i.left, i.right],
-              clipped: input.scrollWidth > input.clientWidth + 1,
-            });
-          }
-        }
-        return out;
-      });
-      for (const figure of figures) {
-        expect(figure.clipped).toBe(false);
-        expect(figure.input[0]).toBeGreaterThanOrEqual(figure.cell[0] - 1);
-        expect(figure.input[1]).toBeLessThanOrEqual(figure.cell[1] + 1);
-      }
 
       // The thin line stands at the last pinned cell, head and body, while scrolled.
       const lines = await frame.evaluate((n) =>
@@ -259,6 +234,66 @@ for (const profile of profiles) {
       );
       for (const line of none) expect(line).toBe('none');
 
+      await resetDocColumns(page);
+
+      // Two narrower pinned columns: the figures Nợ and Có scroll in beside them and show whole, clear of the pinned cells.
+      await gear(page).click();
+      await page.getByRole('heading', { name: 'Cấu hình cột' }).waitFor();
+      for (const [label, width] of [
+        ['Tài khoản', '200'],
+        ['Đối tượng', '160'],
+      ] as const) {
+        const row = dialogRow(page, label);
+        await row.getByRole('textbox').fill(width);
+        await row.getByRole('checkbox').nth(1).check();
+      }
+      await page.getByRole('button', { name: /Cập nhật/u }).click();
+      await page.waitForTimeout(1200);
+      await frame.evaluate((n) => (n.scrollLeft = n.scrollWidth));
+      await page.waitForTimeout(400);
+      const figures = await frame.evaluate((n) => {
+        const pinnedRight = n
+          .querySelectorAll('[role=columnheader]')[2]!
+          .getBoundingClientRect().right;
+        const box = n.getBoundingClientRect();
+        const out: {
+          cell: [number, number];
+          input: [number, number];
+          clipped: boolean;
+        }[] = [];
+        // The cells of Nợ and Có: the 4th and 5th of each row (number, account, party, debit, credit, actions).
+        for (const cell of [...n.querySelectorAll('[data-doc-row]')].flatMap(
+          (row) => [...row.querySelectorAll('[role=cell]')].slice(3, 5),
+        )) {
+          const input = cell.querySelector('input');
+          if (!input) continue;
+          const c = cell.getBoundingClientRect();
+          const i = input.getBoundingClientRect();
+          out.push({
+            cell: [c.left - pinnedRight, box.right - c.right],
+            input: [i.left - c.left, c.right - i.right],
+            clipped: input.scrollWidth > input.clientWidth + 1,
+          });
+        }
+        return out;
+      });
+      expect(figures.length).toBeGreaterThanOrEqual(4);
+      for (const figure of figures) {
+        expect(figure.clipped).toBe(false);
+        expect(figure.cell[0]).toBeGreaterThanOrEqual(-1);
+        expect(figure.cell[1]).toBeGreaterThanOrEqual(-1);
+        expect(figure.input[0]).toBeGreaterThanOrEqual(-1);
+        expect(figure.input[1]).toBeGreaterThanOrEqual(-1);
+      }
+      // Every column has a set width here, yet the head's ground and the rows still reach the frame's right edge.
+      m = await lefts(page);
+      expect(m.heads.at(-1)!.right).toBeGreaterThanOrEqual(m.frameRight - 3);
+      expect(m.cells.at(-1)!.right).toBeGreaterThanOrEqual(m.frameRight - 3);
+      await frame.evaluate((n) => (n.scrollLeft = 0));
+      await page.waitForTimeout(300);
+      m = await lefts(page);
+      expect(m.heads.at(-1)!.right).toBeGreaterThanOrEqual(m.frameRight - 3);
+      await shot(page, 'doc-hep-cuon-cuoi');
       await resetDocColumns(page);
       await expect(
         page.locator('[data-slot=doc-lines] [data-pin-edge]').first(),
