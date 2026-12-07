@@ -17,6 +17,7 @@ import {
   requiredInFold,
 } from './structure.ts';
 import { bandHeight } from './band.ts';
+import { blankTabBody, chipInBody, isoDateTime, leftMargin } from './review.ts';
 import { narrowHead, tabStrip } from './strip.ts';
 import {
   emptyColumn,
@@ -74,4 +75,8 @@ export const CHECKS: Check[] = [
   { id: 'narrowHead', rules: ['36'], run: narrowHead },
   { id: 'names', rules: ['33'], run: names },
   { id: 'bandHeight', rules: ['37'], run: bandHeight },
+  { id: 'isoDateTime', rules: ['33'], run: isoDateTime },
+  { id: 'blankTabBody', rules: ['31'], run: blankTabBody },
+  { id: 'chipInBody', rules: ['1', '17'], run: chipInBody },
+  { id: 'leftMargin', rules: ['16'], run: leftMargin },
 ];

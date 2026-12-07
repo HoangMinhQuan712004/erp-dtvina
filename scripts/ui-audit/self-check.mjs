@@ -87,6 +87,14 @@ const EXPECT = [
   ['rowSizes', 'Hàng', 'hàng bảng không đúng cỡ'],
   ['bandHeight', 'tối đa hai hàng', 'dải trên tab có ba hàng ô'],
   ['bandHeight', 'phải một dòng 32px', 'ô chữ tự do cao khi trống'],
+  ['isoDateTime', 'Ngày giờ in nguyên dạng lưu', 'ngày giờ ISO hiện trên màn'],
+  [
+    'blankTabBody',
+    'Tab đang chọn trống',
+    'tab đang chọn không có gì và không có câu trống',
+  ],
+  ['chipInBody', 'nằm trong thân', 'chip trạng thái trong vùng thân'],
+  ['leftMargin', 'cùng một lề trái', 'dòng dữ kiện lệch lề dải tab'],
 ];
 let failed = 0;
 const fail = (message) => {

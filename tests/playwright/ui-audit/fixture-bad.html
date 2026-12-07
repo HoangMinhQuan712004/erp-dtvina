@@ -145,15 +145,26 @@
             </button>
           </div>
         </div>
-        <div data-slot="tabs-list" role="tablist">
-          <button role="tab" aria-selected="true" id="t1" style="height: 32px">
-            Chi tiết
-          </button>
-          <button role="tab" id="t2" style="height: 32px">Bút toán</button>
-          <button role="tab" id="t3" style="height: 32px">Nhật ký</button>
+        <div data-slot="doc-facts" style="margin-left: 40px">Số tiền 10</div>
+        <div data-slot="record-tab-strip">
+          <div data-slot="tabs-list" role="tablist">
+            <button
+              role="tab"
+              aria-selected="true"
+              id="t1"
+              style="height: 32px"
+            >
+              Chi tiết
+            </button>
+            <button role="tab" id="t2" style="height: 32px">Bút toán</button>
+            <button role="tab" id="t3" style="height: 32px">Nhật ký</button>
+          </div>
         </div>
         <div data-slot="record-body">
           <div data-slot="record-main">
+            <div style="padding: 4px">Ngày chuyển: 2026-12-07T07:00:00.000</div>
+            <span data-slot="badge" data-dot="">Đang hỏng</span>
+            <div role="tabpanel" data-state="active" style="height: 4px"></div>
             <div
               id="cut"
               style="
