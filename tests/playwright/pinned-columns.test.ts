@@ -63,7 +63,12 @@ async function lefts(page: Page) {
     .first()
     .evaluate((frame) => {
       const grid = frame.querySelector('[data-slot=doc-lines-grid]')!;
-      const heads = [...grid.querySelectorAll('[role=columnheader]')];
+      // Rule 38: the head row is its own sticky box beside the body frame (it stays under the tab strip while the page scrolls).
+      const heads = [
+        ...frame.parentElement!.querySelectorAll(
+          '[data-slot=doc-lines-head] [role=columnheader]',
+        ),
+      ];
       const row = grid.querySelector('[data-doc-row]')!;
       const cells = [...row.querySelectorAll('[role=cell]')];
       const box = frame.getBoundingClientRect();
@@ -253,7 +258,9 @@ for (const profile of profiles) {
       await page.waitForTimeout(400);
       const figures = await frame.evaluate((n) => {
         const pinnedRight = n
-          .querySelectorAll('[role=columnheader]')[2]!
+          .parentElement!.querySelectorAll(
+            '[data-slot=doc-lines-head] [role=columnheader]',
+          )[2]!
           .getBoundingClientRect().right;
         const box = n.getBoundingClientRect();
         const out: {
