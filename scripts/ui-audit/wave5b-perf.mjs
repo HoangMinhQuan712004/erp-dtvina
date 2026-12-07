@@ -21,10 +21,19 @@ async function press(locator, { serverPart } = {}) {
   const data = [];
   for (let i = 0; i < 7; i += 1) {
     const reply = serverPart ? page.waitForResponse((r) => r.url().includes(serverPart), { timeout: 20000 }).catch(() => null) : null;
-    const start = await page.evaluate(() => performance.now());
-    await locator.click();
-    const done = await frames();
-    ui.push(Math.round(done - start));
+    // The press is made inside the page (`element.click()`), so the time is the application's, not Playwright's actionability waits.
+    const element = await locator.elementHandle();
+    await element.scrollIntoViewIfNeeded();
+    const took = await element.evaluate(
+      (node) =>
+        new Promise((resolve) => {
+          const start = performance.now();
+          node.click();
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve(performance.now() - start)));
+        }),
+    );
+    const start = (await page.evaluate(() => performance.now())) - took;
+    ui.push(Math.round(took));
     if (reply) {
       await reply;
       await frames();
@@ -38,7 +47,7 @@ async function press(locator, { serverPart } = {}) {
 const out = {};
 await page.goto(`${base}trial-balance`, { waitUntil: 'networkidle' });
 await page.waitForTimeout(2500);
-const toggle = page.locator('[data-slot=data-table-tree-cell] button[aria-expanded]').first();
+const toggle = page.locator('[data-slot=data-table-tree-cell] [data-slot=data-table-tree-toggle]').first();
 out.trialTreeToggle = await press(toggle);
 out.trialSortNo = await press(page.locator('th[data-column=openingDebit] [data-slot=data-table-sort], th [data-slot=data-table-sort]').first());
 
@@ -51,7 +60,7 @@ out.ledgerToggleCancelled = await press(page.locator('[data-slot=toggle-chip]').
 
 await page.goto(`${base}balance-sheet`, { waitUntil: 'networkidle' });
 await page.waitForTimeout(2500);
-out.balanceTreeToggle = await press(page.locator('[data-slot=data-table-tree-cell] button[aria-expanded]').first());
+out.balanceTreeToggle = await press(page.locator('[data-slot=data-table-tree-cell] [data-slot=data-table-tree-toggle]').first());
 await browser.close();
 console.log(JSON.stringify(out, null, 1));
 writeFileSync(process.argv[2], JSON.stringify(out, null, 1));

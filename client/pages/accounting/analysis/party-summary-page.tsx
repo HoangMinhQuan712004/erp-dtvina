@@ -97,7 +97,7 @@ export function PartySummaryPage(): ReactElement {
         <Link
           to={`${ledger}?${new URLSearchParams({ from, to, partyType, parties: row.party })}`}
           data-slot='party-link'
-          className='inline-flex pointer-coarse:min-h-11 items-center underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-ring'
+          className='inline-flex pointer-coarse:min-h-11 items-start pointer-coarse:py-2.5 in-data-[slot=table-cell]:pointer-coarse:-my-2.5 underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-ring'
         >
           {row.name ?? row.party}
         </Link>

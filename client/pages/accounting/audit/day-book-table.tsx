@@ -80,7 +80,7 @@ export function DayBookTable({
     <Link
       to={`${ledger}?${ledgerQuery({ accounts: [row.account], from: filters.from, to: filters.to })}`}
       onClick={(event) => event.stopPropagation()}
-      className='inline-flex pointer-coarse:min-h-11 min-w-0 items-center break-words whitespace-normal underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-ring'
+      className='inline-flex pointer-coarse:min-h-11 min-w-0 items-start pointer-coarse:py-2.5 in-data-[slot=table-cell]:pointer-coarse:-my-2.5 break-words whitespace-normal underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-ring'
     >
       {accountText(row)}
     </Link>
@@ -182,7 +182,7 @@ export function DayBookTable({
                 to={href}
                 data-slot='voucher-link'
                 onClick={(event) => event.stopPropagation()}
-                className='inline-flex pointer-coarse:min-h-11 items-center font-semibold underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-ring'
+                className='inline-flex pointer-coarse:min-h-11 items-start pointer-coarse:py-2.5 in-data-[slot=table-cell]:pointer-coarse:-my-2.5 font-semibold underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-ring'
               >
                 {title}
               </Link>

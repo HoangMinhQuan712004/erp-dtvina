@@ -348,7 +348,7 @@ function InvoiceCell({
         // The row's own click opens the same drawer; the link must not open it twice.
         onClick={(event) => event.stopPropagation()}
         className={cn(
-          'pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center in-data-[slot=table-cell]:pointer-coarse:-my-2.5 font-medium whitespace-nowrap underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+          'pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-start pointer-coarse:py-2.5 in-data-[slot=table-cell]:pointer-coarse:-my-2.5 font-medium whitespace-nowrap underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
           stretch,
         )}
       >
@@ -669,7 +669,7 @@ function Summary({
     >
       {figures.map((figure) => (
         <div key={figure.key} data-figure={figure.key} className='flex min-w-0 flex-col'>
-          <dt className='truncate text-xs text-muted-foreground'>{figure.label}</dt>
+          <dt className='text-12 break-words text-muted-foreground'>{figure.label}</dt>
           <dd className='truncate text-sm font-semibold tabular-nums sm:text-16' title={figure.text}>
             {figure.text}
           </dd>

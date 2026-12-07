@@ -192,7 +192,7 @@ export function StatementTable({
               data-slot='account-link'
               onClick={(event) => event.stopPropagation()}
               className={cn(
-                'pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center in-data-[slot=table-cell]:pointer-coarse:-my-2.5 pointer-coarse:min-w-11 min-w-0 break-words whitespace-normal underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                'pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-start pointer-coarse:py-2.5 in-data-[slot=table-cell]:pointer-coarse:-my-2.5 pointer-coarse:min-w-11 min-w-0 break-words whitespace-normal underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                 strong ? 'font-semibold' : 'font-medium',
               )}
             >
@@ -213,7 +213,7 @@ export function StatementTable({
               <Link
                 to={href}
                 onClick={(event) => event.stopPropagation()}
-                className='pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:items-center in-data-[slot=table-cell]:pointer-coarse:-my-2.5 underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+                className='pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:items-start pointer-coarse:py-2.5 in-data-[slot=table-cell]:pointer-coarse:-my-2.5 underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
               >
                 {text}
               </Link>
@@ -252,7 +252,7 @@ export function StatementTable({
             to={href}
             data-slot='figure-link'
             onClick={(event) => event.stopPropagation()}
-            className='pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center in-data-[slot=table-cell]:pointer-coarse:-my-2.5 underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+            className='pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-start pointer-coarse:py-2.5 in-data-[slot=table-cell]:pointer-coarse:-my-2.5 underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
           >
             {figure}
           </Link>

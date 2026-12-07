@@ -11,7 +11,7 @@ import type { VoucherOpener } from '../reports/voucher.js';
  */
 
 const LINK =
-  'inline-flex pointer-coarse:min-h-11 items-center font-medium underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-ring';
+  'inline-flex pointer-coarse:min-h-11 items-start pointer-coarse:py-2.5 in-data-[slot=table-cell]:pointer-coarse:-my-2.5 font-medium underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-ring';
 
 /** The number of a card, which opens the card. */
 export function AssetNumber({
