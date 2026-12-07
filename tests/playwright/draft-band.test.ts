@@ -26,6 +26,19 @@ const DRAFTS = [
     most: 160,
     rows: 2,
   },
+  // The invoices (sales: 102px before, purchase: 124px): the kind is a select of the row, five fields in one row at 1440.
+  {
+    name: 'sales invoice',
+    path: '/sales/sales-invoices/77eb3392-5e7e-436f-8a1e-bacf9d32f528',
+    most: 70,
+    rows: 1,
+  },
+  {
+    name: 'purchase invoice',
+    path: '/purchasing/purchase-invoices/2f046039-5f04-4117-b75d-c9a2e247cf0b',
+    most: 70,
+    rows: 1,
+  },
 ];
 
 for (const draft of DRAFTS) {
@@ -46,7 +59,7 @@ for (const draft of DRAFTS) {
       const head = document.querySelector('[data-slot=record-header]')!;
       const tabs = [...document.querySelectorAll('[role=tablist]')].find(
         (list) =>
-          /Phân bổ|Định khoản/u.test(list.textContent ?? '') &&
+          /Phân bổ|Định khoản|Dòng hàng/u.test(list.textContent ?? '') &&
           list.getBoundingClientRect().height > 0,
       )!;
       return {
@@ -75,6 +88,15 @@ for (const draft of DRAFTS) {
     if (draft.name === 'journal entry') expect(band.purposeLines).toBe(0);
     // A payment keeps the "KH / NCC" party toggle (a small control of the party label), the journal has no strip at all.
     expect(band.radios).toBe(draft.name === 'payment entry' ? 1 : 0);
+    if (draft.name.endsWith('invoice'))
+      expect(
+        await page
+          .locator(
+            '[data-slot=required-row] #' +
+              'kind, [data-slot=required-row] [id$=-kind]',
+          )
+          .count(),
+      ).toBe(1);
     if (band.purposeBox !== null)
       expect(band.purposeBox).toBeLessThanOrEqual(34);
   });

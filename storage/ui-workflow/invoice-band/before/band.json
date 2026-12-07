@@ -1,0 +1,66 @@
+{
+ "sales": {
+  "390": {
+   "headBottom": 117,
+   "tabsTop": 1012,
+   "band": 895,
+   "rowWidth": 356
+  },
+  "768": {
+   "headBottom": 105,
+   "tabsTop": 794,
+   "band": 689,
+   "rowWidth": 494
+  },
+  "1024": {
+   "headBottom": 65,
+   "tabsTop": 684,
+   "band": 619,
+   "rowWidth": 718
+  },
+  "1440": {
+   "headBottom": 65,
+   "tabsTop": 167,
+   "band": 102,
+   "rowWidth": 1102
+  },
+  "1868": {
+   "headBottom": 65,
+   "tabsTop": 167,
+   "band": 102,
+   "rowWidth": 1102
+  }
+ },
+ "purchase": {
+  "390": {
+   "headBottom": 117,
+   "tabsTop": 1034,
+   "band": 917,
+   "rowWidth": 356
+  },
+  "768": {
+   "headBottom": 65,
+   "tabsTop": 724,
+   "band": 659,
+   "rowWidth": 661
+  },
+  "1024": {
+   "headBottom": 65,
+   "tabsTop": 654,
+   "band": 589,
+   "rowWidth": 917
+  },
+  "1440": {
+   "headBottom": 65,
+   "tabsTop": 189,
+   "band": 124,
+   "rowWidth": 1108
+  },
+  "1868": {
+   "headBottom": 65,
+   "tabsTop": 189,
+   "band": 124,
+   "rowWidth": 1536
+  }
+ }
+}

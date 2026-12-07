@@ -1,7 +1,7 @@
 import { useApiClient } from '@nocobase/app-client';
 import { moneyInWords } from '@erp2/accounting-calc';
 import { useTranslation } from '@nocobase/i18n/client';
-import { Info } from 'lucide-react';
+import { Info, Lock } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import {
   useEffect,
@@ -24,7 +24,6 @@ import {
   DocBar,
   DocErrorStrip,
   DocField,
-  DocKindPicker,
   DocLines,
   DocSection,
   DocShortcuts,
@@ -49,6 +48,7 @@ import {
   ReadRow,
 } from '#components/record-frame/groups';
 import { useCatalogLinks } from '../../catalogs/links.js';
+import { ChoiceField } from '../../catalogs/inputs.js';
 import { amountOf, plain } from './calc.js';
 import { readText, useFieldKit, type FieldKit } from './doc-fields.js';
 import { DocCurrencyProvider } from '#hooks/doc-currency';
@@ -698,48 +698,82 @@ export function InvoiceForm({
     kit.field('postingDate')?.title ?? 'accountingInvoice.columns.postingDate',
   );
   const headTop = (
-    <div ref={attachColumn} className='grid gap-3' data-slot='required-row'>
-      <DocKindPicker
-        label={t('accountingInvoice.doc.kinds.label')}
-        value={form}
-        onChange={pickKind}
-        disabled={Boolean(against)}
-        options={kinds}
-      />
-      <div className='flex flex-wrap items-start gap-x-4 gap-y-3 [&>*]:min-w-0 [&_label]:whitespace-nowrap'>
-        <div className='w-full @min-[40rem]/doc:max-w-[34rem] @min-[40rem]/doc:min-w-[16rem] @min-[40rem]/doc:flex-1 @min-[40rem]/doc:basis-[16rem]'>
-          {kit.head(kind.party, { sub: partyHint })}
-        </div>
-        <div className='w-full @min-[30rem]/doc:w-44'>
-          <DocField
-            name='postingDate'
-            label={postingLabel}
-            required
-            htmlFor={`${idPrefix}-postingDate`}
-            error={problems.postingDate}
-            hint={posting}
-          >
-            <LockedDate
-              id={`${idPrefix}-postingDate`}
-              label={postingLabel}
-              value={values.postingDate ?? ''}
-              onChange={(next) => kit.set('postingDate', next)}
-              unlocked={unlocked}
-              onUnlockedChange={(next) =>
-                kit.set('setPostingTime', next ? 'true' : 'false')
+    // ONE row from 64rem of pane (rule 37): the kind, the party, the posting date and the party's own paper; narrower, two
+    // to a line from 30rem and one field to a line under it (rule 34). The kind is a select of the row, as ERPNext's
+    // `is_return` / `is_debit_note`, never a strip of its own.
+    <div
+      ref={attachColumn}
+      data-slot='required-row'
+      className='grid min-w-0 grid-cols-1 gap-x-4 gap-y-3 @min-[30rem]/record:grid-cols-2 @min-[64rem]/record:grid-cols-[11rem_minmax(16rem,1fr)_11rem_12rem_13rem] [&>*]:min-w-0 [&_label]:whitespace-nowrap'
+    >
+      <div className='@min-[64rem]/record:order-1'>
+        <DocField
+          name='isReturn'
+          label={t('accountingInvoice.doc.kinds.label')}
+          htmlFor={`${idPrefix}-kind`}
+        >
+          {against ? (
+            <div
+              data-slot='kind-locked'
+              id={`${idPrefix}-kind`}
+              className='flex h-8 items-center justify-between gap-2 rounded-lg border border-input bg-muted px-2.5 text-sm text-foreground pointer-coarse:min-h-11'
+            >
+              <span className='min-w-0 truncate'>
+                {kinds.find((option) => option.value === form)?.label}
+              </span>
+              <Lock
+                aria-hidden
+                className='size-3.5 shrink-0 text-muted-foreground'
+              />
+            </div>
+          ) : (
+            <ChoiceField
+              id={`${idPrefix}-kind`}
+              label={t('accountingInvoice.doc.kinds.label')}
+              value={form}
+              options={kinds}
+              onChange={(next) =>
+                pickKind(next as 'regular' | 'return' | 'debitNote')
               }
-              time={values.postingTime}
-              onTimeChange={(next) => kit.set('postingTime', next)}
-              invalid={Boolean(problems.postingDate)}
+              clearable={false}
+              compact
+              className='w-full min-w-0'
             />
-          </DocField>
-        </div>
-        <div className='w-full @min-[30rem]/doc:w-48'>
-          {kit.head(purchase ? 'billNo' : 'poNo')}
-        </div>
-        <div className='w-full @min-[30rem]/doc:w-52'>
-          {kit.head(purchase ? 'billDate' : 'poDate')}
-        </div>
+          )}
+        </DocField>
+      </div>
+      <div className='@min-[30rem]/record:col-span-2 @min-[64rem]/record:order-2 @min-[64rem]/record:col-span-1'>
+        {kit.head(kind.party, { sub: partyHint })}
+      </div>
+      <div className='@min-[64rem]/record:order-3'>
+        <DocField
+          name='postingDate'
+          label={postingLabel}
+          required
+          htmlFor={`${idPrefix}-postingDate`}
+          error={problems.postingDate}
+          hint={posting}
+        >
+          <LockedDate
+            id={`${idPrefix}-postingDate`}
+            label={postingLabel}
+            value={values.postingDate ?? ''}
+            onChange={(next) => kit.set('postingDate', next)}
+            unlocked={unlocked}
+            onUnlockedChange={(next) =>
+              kit.set('setPostingTime', next ? 'true' : 'false')
+            }
+            time={values.postingTime}
+            onTimeChange={(next) => kit.set('postingTime', next)}
+            invalid={Boolean(problems.postingDate)}
+          />
+        </DocField>
+      </div>
+      <div className='@min-[64rem]/record:order-4'>
+        {kit.head(purchase ? 'billNo' : 'poNo')}
+      </div>
+      <div className='@min-[64rem]/record:order-5'>
+        {kit.head(purchase ? 'billDate' : 'poDate')}
       </div>
     </div>
   );
