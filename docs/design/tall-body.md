@@ -1,8 +1,8 @@
-# Phần thân của màn bản ghi phải cao nhất (thiết kế, chờ duyệt)
+# Phần thân của màn bản ghi phải cao nhất (chủ dự án duyệt 2026-12-08, luật 38)
 
 Chủ dự án, 2026-12-07, trên chứng từ thanh toán nháp PT-2026-00415: "phần thông tin ở đây diện tích phải dài nhất ấy chứ không phải nó ngắn ngủn như này", rồi "mọi module đều phải như thế". Phần thân ở đây là khung dưới dải tab, gồm bảng dòng bên trái và cột thuộc tính bên phải.
 
-Tài liệu này mới là thiết kế. Chưa sửa mã cho tới khi chủ dự án nói "làm đi".
+Chủ dự án duyệt 2026-12-08 ("tôi đã feedback như thế rồi"); luật 38 trong `.agents/rules/record-layout.md`.
 
 ## 1. Hiện trạng (đo trên ảnh của chủ dự án, cửa sổ 1166 × 762)
 
