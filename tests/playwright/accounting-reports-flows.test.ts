@@ -97,7 +97,9 @@ for (const profile of profiles) {
     // Every change in the panel applies at once and the panel has no "Xong": Esc closes it.
     const closeFilter = async (page: Page) => {
       await page.keyboard.press('Escape');
-      await expect(page.locator('[data-slot=report-filter-panel]')).toHaveCount(0);
+      await expect(page.locator('[data-slot=report-filter-panel]')).toHaveCount(
+        0,
+      );
     };
     /** A yes or no: a chip on the row when there is room, a switch in the panel when the row is a phone's. */
     async function flip(page: Page, name: RegExp) {
@@ -148,7 +150,9 @@ for (const profile of profiles) {
       await page.getByPlaceholder('Gõ mã hoặc tên').last().fill('131');
       await press(page.getByRole('option', { name: /131/u }).first());
       await closeFilter(page);
-      await expect(page.locator('[data-slot=report-chip]:visible').first()).toContainText('131');
+      await expect(
+        page.locator('[data-slot=report-chip]:visible').first(),
+      ).toContainText('131');
       await expect(page).toHaveURL(/accounts=/u);
 
       // The opening line, the running balance, the totals.
@@ -193,7 +197,9 @@ for (const profile of profiles) {
       await expect(drawer).toBeHidden();
       await expect(page).toHaveURL(/general-ledger\?/u);
       expect(new URL(page.url()).search).toBe(before);
-      await expect(page.locator('[data-slot=report-chip]:visible').first()).toContainText('131');
+      await expect(
+        page.locator('[data-slot=report-chip]:visible').first(),
+      ).toContainText('131');
       expect((await rangeText(page)).replace(/\s+/gu, ' ')).toBe(days);
     });
 
@@ -233,13 +239,19 @@ for (const profile of profiles) {
       await shot(page, 'flow2-trial');
 
       // 511 opens the ledger of 511 for the same days.
-      await press(page.locator('a:visible').filter({ hasText: /^511 / }).first());
+      await press(
+        page.locator('a:visible').filter({ hasText: /^511 / }).first(),
+      );
       await expect(page).toHaveURL(/general-ledger\?/u);
-      await expect(page.locator('[data-slot=report-chip]:visible').first()).toContainText('511');
+      await expect(
+        page.locator('[data-slot=report-chip]:visible').first(),
+      ).toContainText('511');
       expect((await rangeText(page)).replace(/\s+/gu, ' ')).toBe(days);
       await expect(
         page
-          .locator('[data-slot=ledger-row], tbody tr:has([data-slot=voucher-link])')
+          .locator(
+            '[data-slot=ledger-row], tbody tr:has([data-slot=voucher-link])',
+          )
           .first(),
       ).toBeVisible();
       await shot(page, 'flow2-ledger-511');
@@ -258,11 +270,15 @@ for (const profile of profiles) {
       await expect(page.locator('[data-slot=report-skeleton]')).toHaveCount(0);
       // The party is a condition: it is chosen in the "Lọc" panel and shows as a chip.
       await openFilter(page);
-      await press(page.getByRole('combobox', { name: 'Đối tượng đã chọn' }).first());
+      await press(
+        page.getByRole('combobox', { name: 'Đối tượng đã chọn' }).first(),
+      );
       await page.getByPlaceholder('Gõ mã hoặc tên').last().fill('Minh Phát');
       await press(page.getByRole('option', { name: /Minh Phát/u }).first());
       await closeFilter(page);
-      await expect(page.locator('[data-slot=report-chip]:visible').first()).toContainText('Minh Phát');
+      await expect(
+        page.locator('[data-slot=report-chip]:visible').first(),
+      ).toContainText('Minh Phát');
       await expect(page.locator('[data-line=group]').first()).toContainText(
         'Minh Phát',
       );
@@ -293,7 +309,8 @@ for (const profile of profiles) {
             const read = await page.request.get(
               `${applicationUrl}/api/excel/tasks/${task.id}`,
             );
-            return ((await read.json()) as { data: { status: string } }).data.status;
+            return ((await read.json()) as { data: { status: string } }).data
+              .status;
           },
           { timeout: 60_000 },
         )
@@ -321,7 +338,9 @@ for (const profile of profiles) {
       await expect(page.locator('[data-slot=age-tabs]')).toBeVisible();
 
       // An age range that holds something: the first of the ranges (not "Chưa đến hạn") whose amount is not 0.
-      const legend = page.locator('[data-slot=age-tabs] [role=tab][data-slice]');
+      const legend = page.locator(
+        '[data-slot=age-tabs] [role=tab][data-slice]',
+      );
       const count = await legend.count();
       let chosen = -1;
       for (let at = 0; at < count; at += 1) {
@@ -339,8 +358,12 @@ for (const profile of profiles) {
       const key = (await range.getAttribute('data-slice'))!;
       await press(range);
       await expect(page).toHaveURL(new RegExp(`slice=${key}(&|$)`, 'u'));
-      await expect(page.locator(`[data-slot=age-tabs] [data-slice="${key}"]`)).toHaveAttribute('aria-selected', 'true');
-      await expect(page.locator('[data-slot=aging-party]:visible').first()).toBeVisible();
+      await expect(
+        page.locator(`[data-slot=age-tabs] [data-slice="${key}"]`),
+      ).toHaveAttribute('aria-selected', 'true');
+      await expect(
+        page.locator('[data-slot=aging-party]:visible').first(),
+      ).toBeVisible();
       await shot(page, 'flow4-slice');
 
       // A party opens its invoices in Detail; the way back is offered and the report date stays on the URL.
@@ -349,8 +372,12 @@ for (const profile of profiles) {
       await expect(page).toHaveURL(/parties=/u);
       await expect(page).not.toHaveURL(/mode=summary/u);
       await expect(page.locator('[data-slot=aging-back]')).toBeVisible();
-      expect(new URL(page.url()).searchParams.get('reportDate')).toBe(reportDate);
-      await expect(page.locator('[data-slot=voucher-link]').first()).toBeVisible();
+      expect(new URL(page.url()).searchParams.get('reportDate')).toBe(
+        reportDate,
+      );
+      await expect(
+        page.locator('[data-slot=voucher-link]').first(),
+      ).toBeVisible();
       await shot(page, 'flow4-detail');
 
       // An invoice opens its drawer; closing it leaves the range cut as it was.
@@ -358,7 +385,10 @@ for (const profile of profiles) {
       const number = (await link.innerText()).trim();
       const before = new URL(page.url()).search;
       await press(link);
-      const drawer = page.locator('[role=dialog]').filter({ hasText: number }).first();
+      const drawer = page
+        .locator('[role=dialog]')
+        .filter({ hasText: number })
+        .first();
       await expect(drawer).toBeVisible();
       await shot(page, 'flow4-drawer');
       await page.keyboard.press('Escape');
@@ -393,11 +423,19 @@ for (const profile of profiles) {
       );
       const grand = await numbers(page.locator('[data-line=total]'));
       expect(grand).toHaveLength(2);
-      expect(subs.reduce((sum, line) => sum + (line.at(-2) ?? 0), 0)).toBe(grand[0]);
-      expect(subs.reduce((sum, line) => sum + (line.at(-1) ?? 0), 0)).toBe(grand[1]);
+      expect(subs.reduce((sum, line) => sum + (line.at(-2) ?? 0), 0)).toBe(
+        grand[0],
+      );
+      expect(subs.reduce((sum, line) => sum + (line.at(-1) ?? 0), 0)).toBe(
+        grand[1],
+      );
       // The strip has four figures (invoices, taxable, tax, total value): the taxable and the tax are the grand total's two.
-      const taxable = await numbers(page.locator('[data-slot=tax-summary] [data-figure=taxable]'));
-      const taxed = await numbers(page.locator('[data-slot=tax-summary] [data-figure=tax]'));
+      const taxable = await numbers(
+        page.locator('[data-slot=tax-summary] [data-figure=taxable]'),
+      );
+      const taxed = await numbers(
+        page.locator('[data-slot=tax-summary] [data-figure=tax]'),
+      );
       expect(taxable.at(-1)).toBe(grand[0]);
       expect(taxed.at(-1)).toBe(grand[1]);
       await shot(page, 'flow5-sales');
@@ -406,7 +444,9 @@ for (const profile of profiles) {
       await expect(page).toHaveURL(/kind=purchase/u);
       await expect(page.locator('[data-slot=report-skeleton]')).toHaveCount(0);
       await expect(
-        page.locator('[data-slot=tax-result], [data-slot=report-empty]').first(),
+        page
+          .locator('[data-slot=tax-result], [data-slot=report-empty]')
+          .first(),
       ).toBeVisible();
       await shot(page, 'flow5-purchase');
     });
@@ -428,7 +468,9 @@ for (const profile of profiles) {
         // A table row has its closing cells by column; at 390 the row is a card whose figures are the numbers of its grid.
         const all =
           (await row.locator('td').count()) > 0
-            ? row.locator('td[data-column=closingDebit], td[data-column=closingCredit]')
+            ? row.locator(
+                'td[data-column=closingDebit], td[data-column=closingCredit]',
+              )
             : row.locator('span.tabular-nums');
         const count = await all.count();
         const filled = async (at: number) =>
@@ -461,7 +503,10 @@ for (const profile of profiles) {
       page,
     }) => {
       // A phone draws cards, which have neither heads nor a gear: the flow is the table's.
-      test.skip(profile.touch, 'The column heads and the gear are the table at tablet widths and up.');
+      test.skip(
+        profile.touch,
+        'The column heads and the gear are the table at tablet widths and up.',
+      );
       // Start from the default view: what an earlier run (or a person) saved for this table is let go of first.
       await page.request.delete(
         `${applicationUrl}/api/me/tableSettings/accounting.reports.generalLedger`,
@@ -477,7 +522,8 @@ for (const profile of profiles) {
         page.getByRole('heading', { name: 'Sổ cái chi tiết' }),
       ).toBeVisible();
       await pickThisMonth(page);
-      const head = (column: string) => page.locator(`th[data-column=${column}]`);
+      const head = (column: string) =>
+        page.locator(`th[data-column=${column}]`);
       await expect(head('debit')).toBeVisible();
       await expect(head('balance')).toBeVisible();
 
@@ -491,7 +537,9 @@ for (const profile of profiles) {
       await sorted;
       await expect(page).toHaveURL(/sortBy=debit&sortDir=asc/u);
       await expect(head('balance')).toHaveCount(0);
-      await expect(page.locator('[data-slot=ledger-balance-note]')).toBeVisible();
+      await expect(
+        page.locator('[data-slot=ledger-balance-note]'),
+      ).toBeVisible();
       await shot(page, 'flow7-sorted');
       await page.getByRole('button', { name: 'Về thứ tự theo ngày' }).click();
       await expect(page).not.toHaveURL(/sortBy=/u);
@@ -500,7 +548,9 @@ for (const profile of profiles) {
       // Widen the column that carries Diễn giải by dragging the handle at its right edge: its own column when the table has
       // room for eight (1200px and more), the Chứng từ column (the description is its second line) in the two-line layout
       // a 1440 window with the side bar open gets.
-      const remarks = (await head('remarks').count()) ? head('remarks') : head('voucher');
+      const remarks = (await head('remarks').count())
+        ? head('remarks')
+        : head('voucher');
       const widthBefore = (await remarks.boundingBox())!.width;
       const handle = remarks.locator('[data-slot=data-table-resize]');
       const box = (await handle.boundingBox())!;
@@ -518,7 +568,14 @@ for (const profile of profiles) {
       // The gear: hide Số dư and press Cập nhật.
       await expect(head('balance')).toBeVisible();
       await page.locator('[data-slot=data-table-settings]').click();
-      const dialog = page.getByRole('dialog').filter({ hasText: 'Cấu hình cột' });
+      const dialog = page
+        .getByRole('dialog')
+        .filter({ hasText: 'Cấu hình cột' });
+      const pin = (row: string) =>
+        dialog
+          .getByText(row, { exact: true })
+          .locator('xpath=..')
+          .getByRole('checkbox', { name: 'Dính' });
       await expect(dialog).toBeVisible();
       await dialog
         .getByText('Số dư', { exact: true })
@@ -545,11 +602,29 @@ for (const profile of profiles) {
       ).toBeLessThan(24);
       await shot(page, 'flow7-reloaded');
 
-      // Back to the default: the column returns.
+      // Pin one column ("Dính"): it stays where it is while the table scrolls sideways; the choice is kept with the rest.
       await page.locator('[data-slot=data-table-settings]').click();
       await expect(dialog).toBeVisible();
+      await pin('Ngày').click();
+      const pinned = page.waitForResponse(
+        (response) =>
+          response.url().includes('/me/tableSettings/') &&
+          response.request().method() === 'PUT',
+      );
+      await dialog.getByRole('button', { name: 'Cập nhật' }).click();
+      expect((await pinned).status()).toBe(204);
+      await page.reload();
+      await expect(head('debit')).toBeVisible();
+      await expect(head('balance')).toHaveCount(0);
+      await page.locator('[data-slot=data-table-settings]').click();
+      await expect(dialog).toBeVisible();
+      await expect(pin('Ngày')).toBeChecked();
       await dialog.getByRole('button', { name: 'Về mặc định' }).click();
       await expect(head('balance')).toBeVisible();
+      // The reset let go of the pin as well.
+      await page.locator('[data-slot=data-table-settings]').click();
+      await expect(dialog).toBeVisible();
+      await expect(pin('Ngày')).not.toBeChecked();
     });
   });
 }

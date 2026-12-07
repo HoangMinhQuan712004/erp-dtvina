@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext } from '@playwright/test';
 
 /**
  * Four accounting reports (general ledger, trial balance, balance sheet, receivable ageing) at 1440 and 390 against the stored
@@ -18,8 +18,12 @@ const SCREENS: Record<string, string> = {
   aging: '/accounting/reports/aging-receivable',
 };
 
-async function signIn(page: Page): Promise<void> {
-  const reply = await page.request.post(
+// One sign-in for the whole file (a sign-in for each test ran into the server's 429 limit); the contexts share its cookies.
+let state: Awaited<ReturnType<BrowserContext['storageState']>>;
+
+test.beforeAll(async ({ browser }) => {
+  const context = await browser.newContext();
+  const reply = await context.request.post(
     `${applicationUrl}/api/auth/sign-in/username`,
     {
       data: {
@@ -30,7 +34,9 @@ async function signIn(page: Page): Promise<void> {
     },
   );
   expect(reply.ok()).toBe(true);
-}
+  state = await context.storageState();
+  await context.close();
+});
 
 for (const [width, tag] of [
   [1440, '1440'],
@@ -39,13 +45,13 @@ for (const [width, tag] of [
   for (const [name, path] of Object.entries(SCREENS)) {
     test(`${name} at ${tag} matches the baseline`, async ({ browser }) => {
       const context = await browser.newContext({
+        storageState: state,
         viewport: { width, height: 900 },
         isMobile: width <= 390,
         hasTouch: width <= 390,
       });
       await context.clock.setFixedTime(new Date('2026-12-07T03:00:00Z'));
       const page = await context.newPage();
-      await signIn(page);
       await page.goto(`${applicationUrl}${path}`);
       await page
         .locator('[data-slot=data-table], [data-slot=data-table-card]')

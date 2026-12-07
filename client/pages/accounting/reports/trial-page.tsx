@@ -334,7 +334,7 @@ function TrialTable({
         id: 'account',
         accessorFn: (row) => row.number ?? row.name,
         header: t('accountingReports.trial.account'),
-        meta: { label: t('accountingReports.trial.account'), wrap: true, fitWidth: 260, minWidth: 220 },
+        meta: { label: t('accountingReports.trial.account'), wrap: true, fitWidth: 340, minWidth: 300 },
         cell: ({ row }) => <AccountLink row={row.original} href={hrefOf(row.original)} />,
       },
       ...TRIAL_GROUPS.map(
