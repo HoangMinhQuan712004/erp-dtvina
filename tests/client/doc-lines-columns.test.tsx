@@ -149,7 +149,7 @@ describe('a line table with arrangeable columns', () => {
     fireEvent.keyDown(edge, { key: 'ArrowRight' });
     // jsdom has no layout: the header measures 0, so the width clamps to the minimum and is stored as a px track.
     const table = document.querySelector<HTMLElement>(
-      '[data-slot="doc-lines"]',
+      '[data-slot="doc-lines-grid"]',
     );
     expect(table?.style.gridTemplateColumns).toContain(
       `${MIN_LINE_COLUMN_PX}px`,

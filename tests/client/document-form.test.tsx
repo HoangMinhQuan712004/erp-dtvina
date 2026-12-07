@@ -160,13 +160,18 @@ describe('DocLines', () => {
     expect(cell.className).toContain('whitespace-nowrap');
     expect(cell.className).toContain('tabular-nums');
     // One grid for every row, the amount track as wide as its widest figure.
-    const table = screen.getByRole('table');
+    const table = screen
+      .getByRole('table')
+      .querySelector<HTMLElement>('[data-slot="doc-lines-grid"]')!;
     expect(table.style.gridTemplateColumns).toContain('max-content');
   });
 
   it('gives the text column room before the figures: it starts wide and takes what is left, so a chosen item wraps instead of being cut', async () => {
     await render(<Lines initial={ROWS} />);
-    const template = screen.getByRole('table').style.gridTemplateColumns;
+    const template = screen
+      .getByRole('table')
+      .querySelector<HTMLElement>('[data-slot="doc-lines-grid"]')!.style
+      .gridTemplateColumns;
     // The name track is the one `1fr` and starts at 13rem or more, not the 9rem a narrow pane used to leave it.
     const name = /minmax\((\d+(?:\.\d+)?)rem,1fr\)/u.exec(template);
     expect(name).not.toBeNull();

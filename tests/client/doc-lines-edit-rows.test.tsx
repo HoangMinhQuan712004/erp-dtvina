@@ -144,7 +144,7 @@ describe('the actions column is as wide as its buttons', () => {
       />,
     );
     const table = document.querySelector<HTMLElement>(
-      '[data-slot="doc-lines"]',
+      '[data-slot="doc-lines-grid"]',
     );
     expect(table?.style.gridTemplateColumns).toContain(actionsTrack(1));
     // The arrow is in the name cell, before the name, never in the last column.

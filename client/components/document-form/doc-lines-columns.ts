@@ -17,7 +17,7 @@ import type { DocLineColumn } from './doc-lines.js';
 /** The narrowest a figure or text column is dragged; the item's name keeps room to read. */
 export const MIN_LINE_COLUMN_PX = 64;
 export const MIN_NAME_COLUMN_PX = 160;
-export const MAX_LINE_COLUMN_PX = 640;
+export const MAX_LINE_COLUMN_PX = 600;
 /** What an arrow key (and Shift arrow) moves a column's edge by. */
 export const RESIZE_STEP_PX = 8;
 export const RESIZE_BIG_STEP_PX = 32;

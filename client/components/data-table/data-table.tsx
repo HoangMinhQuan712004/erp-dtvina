@@ -1380,15 +1380,17 @@ export function DataTable<TData, TValue = unknown>({
     `${emptyBlock}-${cards ? 'cards' : 'rows'}-${hasToolbar}`,
   );
   const pinnedStyle = (id: string): CSSProperties | undefined =>
-    pinnedIds.length && (pinnedIds.includes(id) || id === selectionColumnId)
+    pinnedIds.includes(id) || (selectable && id === selectionColumnId)
       ? { left: pinnedLeft[id] ?? 0 }
       : undefined;
-  // The last column pinned to the left draws the thin line where the scrolling columns pass under it.
-  const pinnedEdge = pinnedIds.at(-1);
+  // The last column pinned to the left draws the thin line where the scrolling columns pass under it. The tick box column
+  // always sticks, pinned columns or none (ERPNext's grid: its checkbox and index columns always do, owner 2026-12-07).
+  const pinnedEdge =
+    pinnedIds.at(-1) ?? (selectable ? selectionColumnId : undefined);
   const pinnedOf = (id: string): Pinned | undefined =>
     id === pinnedEdge
       ? 'start-edge'
-      : pinnedIds.includes(id) || (id === selectionColumnId && pinnedIds.length)
+      : pinnedIds.includes(id) || (selectable && id === selectionColumnId)
         ? 'start'
         : id === actionsColumnId
           ? 'end'

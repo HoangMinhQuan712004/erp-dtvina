@@ -1365,6 +1365,11 @@ label[data-focus-visible],
   [data-pinned='end'] {
   box-shadow: inset 1px 0 0 var(--border);
 }
+/* A line table (`DocLines`) draws the same thin line at its last left pinned cell, head and body alike, only while its
+   frame is scrolled sideways (`data-scroll-back`, flipped by the scroll event, never measured per scroll). */
+[data-slot='doc-lines'][data-scroll-back] [data-pin-edge] {
+  box-shadow: inset -1px 0 0 var(--border);
+}
 /* A long list keeps its toolbar and its column heads in view while the page scrolls (docs/design/table.md, "Thanh công
    cụ và hàng tiêu đề dính"). The container was `overflow-x: auto`, which also makes it a vertical scroll box, so a
    sticky head bound to it and never moved. While the table fits it is `overflow-x: clip` (no scroll box), and the heads

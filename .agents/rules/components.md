@@ -196,6 +196,8 @@ Owner's changes of 2026-11-21 (docs/design/table.md items 1, 2 and 4):
 3. **A table that draws its own grid** (the permission matrix `grid.tsx`, "Theo module") keeps its group separators and does not opt in.
 4. **Pinned cells keep their own scroll-edge shadow** (`data-pinned`); the line is the cell's own `::after`, so it sits on the pinned ground and does not double with that shadow. The positioning rule is wrapped in `:where()` and skips `.sticky`, `.absolute`, `.fixed` and `[data-pinned]` so it never overrides a cell's own position.
 5. Test: `tests/client/data-table.test.tsx` (slots and the rule) and `tests/playwright/table-sticky-head.test.ts` (head and body lines level, none at the last column).
+6. **A pinned column's head sticks the way its cells do** (owner 2026-12-07, "làm giống bảng ERPNext"): head and body share one `left`, so they stay level while the frame scrolls sideways; the tick box or row number column and the settings button always stick, a column chosen "Dính" sticks after them, and a line table's grid is `w-max min-w-full` inside its scroll frame (a sticky cell is held inside its grid, which was only as wide as the frame). Column widths are 64 to 600px.
+7. **There is no cap on the pinned columns' total width** (ERPNext has none, owner 2026-12-07): the person who pins two wide columns sees the rest scroll under them. Tests: `tests/playwright/pinned-columns.test.ts`, `tests/client/pinned-columns-settings.test.ts`.
 
 ### A long list keeps its toolbar and column heads in view (owner's review 2026-11-28, `docs/design/table.md` "Thanh công cụ và hàng tiêu đề dính")
 

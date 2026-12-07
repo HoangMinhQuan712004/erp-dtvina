@@ -18,7 +18,7 @@ export interface TableSettings {
 
 /** The narrowest a column can be dragged or typed. */
 export const MIN_COLUMN_WIDTH = 64;
-export const MAX_COLUMN_WIDTH = 2000;
+export const MAX_COLUMN_WIDTH = 600;
 
 export interface ResolvedColumns {
   /** Every configurable column, in display order. */
@@ -236,10 +236,15 @@ export function growColumns(
       if (width !== undefined) current.set(id, width);
     }
     const caps = new Map(
-      [...current].map(([id, width]) => [id, Math.max(width, group.cap(id, width))]),
+      [...current].map(([id, width]) => [
+        id,
+        Math.max(width, group.cap(id, width)),
+      ]),
     );
     for (;;) {
-      const free = [...current].filter(([id, width]) => width < (caps.get(id) ?? 0));
+      const free = [...current].filter(
+        ([id, width]) => width < (caps.get(id) ?? 0),
+      );
       if (free.length === 0 || room < 1) break;
       const share = Math.max(1, Math.floor(room / free.length));
       for (const [id, width] of free) {
