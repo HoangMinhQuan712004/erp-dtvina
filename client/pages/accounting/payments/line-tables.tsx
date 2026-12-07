@@ -333,19 +333,21 @@ export function TaxesTable(props: TableProps): ReactElement {
         key: 'rate',
         header: t('accountingPayment.columns.rate'),
         role: 'rate',
-        width: editing ? '6.5rem' : '5rem',
+        width: editing ? '5.5rem' : '5rem',
       },
       {
         key: 'taxAmount',
         header: t('accountingPayment.columns.taxAmount'),
         role: 'rate',
-        width: editing ? '9rem' : 'minmax(7rem,max-content)',
+        width: editing ? '7rem' : 'minmax(7rem,max-content)',
       },
       {
         key: 'addDeductTax',
         header: t('accountingPayment.columns.addDeduct'),
-        role: 'text',
-        width: '8rem',
+        // `amount`, not `text`: a text column is raised to 11rem, and the five columns came to 881px in a 780px body ("Cộng hay trừ"
+        // cut, a sideways bar, owner 2026-12-08). Now 13 + 11 + 5.5 + 7 + 7rem, the index and the actions are 696px + 73px.
+        role: 'amount',
+        width: '7rem',
       },
     ],
     [t, editing],
