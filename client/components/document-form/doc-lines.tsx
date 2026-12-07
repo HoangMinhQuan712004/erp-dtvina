@@ -50,7 +50,6 @@ import {
   DocDetailsHost,
   DocSubline,
   planDetails,
-  useDocDetailSlot,
   type DocDetail,
   type DocDetailsPlan,
 } from './doc-line-details.js';
@@ -85,8 +84,6 @@ export interface DocLineRow {
 /** The edit table turns into cards below 48rem of its own width, the read table below 40rem. */
 export const EDIT_CARD_BELOW_PX = 768;
 export const VIEW_CARD_BELOW_PX = 640;
-/** The detail panel stands in the frame's right column from 64rem of pane, else it is a sheet. */
-export const PANEL_SIDE_FROM_PX = 1024;
 
 /**
  * The cells of a card's figure rows (flex, wrapping). A money cell asks for 11.5rem (room for 15 digits and their dots)
@@ -166,8 +163,6 @@ export interface DocLinesProps<Row extends DocLineRow> {
    * Without it the id is made from the column keys, so tables of one kind share an arrangement.
    */
   readonly tableId?: string;
-  /** Fixes where the panel stands (tests): `side` (the frame's right column) or `sheet`; otherwise the pane's width decides. */
-  readonly panelPlacement?: 'side' | 'sheet';
   /** Drops what was typed in the row's after-approval cells; offered when a panel closes with one changed. */
   readonly onDiscardRow?: (row: Row, index: number) => void;
   /** An approved document whose line fields this person may not change: the panel says so in one line. */
@@ -259,7 +254,6 @@ export function DocLines<Row extends DocLineRow>({
   renderCell,
   renderDetails: ownDetails,
   tableId,
-  panelPlacement,
   onDiscardRow,
   detailsLocked,
   addLabel,
@@ -297,7 +291,6 @@ export function DocLines<Row extends DocLineRow>({
       openControl,
     };
   });
-  const slot = useDocDetailSlot();
   const editing = mode === 'edit';
   const wide = useWideEnough(
     rootRef,
@@ -392,11 +385,6 @@ export function DocLines<Row extends DocLineRow>({
           ),
         ]
       : undefined;
-  const paneWide = useWideEnough(
-    rootRef,
-    PANEL_SIDE_FROM_PX,
-    panelPlacement === undefined ? undefined : panelPlacement === 'side',
-  );
   const [focusFirst, setFocusFirst] = useState(false);
   const [ownOpen, setOwnOpen] = useState<string | null>(null);
   const heard = useSyncExternalStore(
@@ -842,8 +830,6 @@ export function DocLines<Row extends DocLineRow>({
             ? () => latestRef.current.onDuplicate?.(openRow, openIndex)
             : undefined
         }
-        slot={slot}
-        wide={paneWide}
         locked={detailsLocked}
         error={rowErrors?.[openRow.id]}
         focusFirst={focusFirst}

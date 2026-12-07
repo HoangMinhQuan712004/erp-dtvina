@@ -37,7 +37,6 @@ import {
   useOpenRowControl,
   EDIT_CARD_BELOW_PX,
   numberInputProps,
-  DocDetailSlotContext,
   type DocDetail,
   type DocLineColumn,
 } from '#components/document-form';
@@ -173,7 +172,6 @@ export function OpeningInvoicesPage(): ReactElement {
   const [asking, setAsking] = useState<InvoiceType>();
   // Set by the first press of "Tạo" with a row that lacks something; from then on the red bar and the red cells follow the rows.
   const [attempted, setAttempted] = useState(false);
-  const [detailSlot, setDetailSlot] = useState<HTMLElement | null>(null);
   // Held outside the page: choosing a line or moving the panel does not draw the page (doc-lines.tsx, `OpenRowControl`).
   const openRow = useOpenRowControl();
   const [column, setColumn] = useState<HTMLDivElement | null>(null);
@@ -1224,60 +1222,51 @@ export function OpeningInvoicesPage(): ReactElement {
       ) : null}
       <div data-slot='opening-tool' className='min-w-0'>
         {/* The frame's own body reserves a 20rem column for totals from 64rem; this screen has none, so it keeps the frame's
-            container (`@container/doc`, which `DocLines`, `DocBar` and the head answer to) and lays its blocks out in one column. */}
-        <DocDetailSlotContext.Provider value={detailSlot}>
-          <div
-            data-slot='document-frame'
-            className='@container/doc flex min-h-0 flex-col'
-          >
-            {/* From 64rem the lines' detail panel stands in a right column (the frame's own slot, `doc-line-details.tsx`);
-              narrower it is a sheet. */}
-            <div className='grid min-w-0 gap-x-8 pb-4 @min-[64rem]/doc:has-[[data-slot=doc-detail-slot]:not(:empty)]:grid-cols-[minmax(0,1fr)_20rem]'>
-              <div className='grid min-w-0 content-start gap-y-[22px]'>
-                {top}
-                {dimensions.length ? (
-                  <DimensionsFold
-                    dimensions={dimensions}
-                    hasProject
-                    values={head.extra ?? {}}
-                    failed={() => false}
-                    cell={(name, extra) => (
-                      <DocField
-                        key={name}
+            container (`@container/doc`, which `DocLines`, `DocBar` and the head answer to) and lays its blocks out in one column.
+            A line's details are a popup (`DocDetailsHost`), so there is no column for them either. */}
+        <div
+          data-slot='document-frame'
+          className='@container/doc flex min-h-0 flex-col'
+        >
+          <div className='grid min-w-0 gap-x-8 pb-4'>
+            <div className='grid min-w-0 content-start gap-y-[22px]'>
+              {top}
+              {dimensions.length ? (
+                <DimensionsFold
+                  dimensions={dimensions}
+                  hasProject
+                  values={head.extra ?? {}}
+                  failed={() => false}
+                  cell={(name, extra) => (
+                    <DocField
+                      key={name}
+                      label={
+                        extra.label ?? t('accounting.dimension.fields.project')
+                      }
+                      htmlFor={`opening-${name}`}
+                    >
+                      <ExtraCell
+                        id={`opening-${name}`}
+                        name={name}
                         label={
                           extra.label ??
                           t('accounting.dimension.fields.project')
                         }
-                        htmlFor={`opening-${name}`}
-                      >
-                        <ExtraCell
-                          id={`opening-${name}`}
-                          name={name}
-                          label={
-                            extra.label ??
-                            t('accounting.dimension.fields.project')
-                          }
-                          voucherType={kindKey}
-                          value={head.extra?.[name] ?? ''}
-                          onChange={(next) => setExtra(name, next)}
-                          disabled={locked}
-                        />
-                      </DocField>
-                    )}
-                  />
-                ) : null}
-                {lines}
-                {after}
-              </div>
-              <div
-                ref={setDetailSlot}
-                data-slot='doc-detail-slot'
-                className='hidden self-start empty:hidden @min-[64rem]/doc:sticky @min-[64rem]/doc:top-4 @min-[64rem]/doc:block'
-              />
+                        voucherType={kindKey}
+                        value={head.extra?.[name] ?? ''}
+                        onChange={(next) => setExtra(name, next)}
+                        disabled={locked}
+                      />
+                    </DocField>
+                  )}
+                />
+              ) : null}
+              {lines}
+              {after}
             </div>
-            {bar}
           </div>
-        </DocDetailSlotContext.Provider>
+          {bar}
+        </div>
         <Outlet />
       </div>
 

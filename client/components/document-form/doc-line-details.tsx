@@ -19,7 +19,6 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { createPortal } from 'react-dom';
 import { cn } from 'cn';
 
 import {
@@ -32,8 +31,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '#components/ui/alert-dialog';
-import { CutText } from '#components/cut-text';
 import { Button } from '#components/ui/button';
+import { Dialog, DialogContent, DialogTitle } from '#components/ui/dialog';
+import { Kbd } from '#components/ui/kbd';
 import { Sheet, SheetContent, SheetTitle } from '#components/ui/sheet';
 
 /* eslint-disable react-refresh/only-export-components -- the slot context, its plan and its parts are one unit */
@@ -161,12 +161,20 @@ export function planDetails(
   };
 }
 
-/** The element of the frame's right column the panel is drawn into; `null` when the table is not in a frame. */
-export const DocDetailSlotContext = createContext<HTMLElement | null>(null);
-
-export function useDocDetailSlot(): HTMLElement | null {
-  return useContext(DocDetailSlotContext);
+/**
+ * What the popup's foot offers on an approved document (owner 2026-12-07: "Cập nhật" shows in the popup's foot as well as in the bar
+ * when a field there changed). `AllowOnSubmitProvider` fills it; it is the bar's own save, never a second flow. `null` on a draft.
+ */
+export interface DocDetailUpdate {
+  readonly label: string;
+  readonly dirty: boolean;
+  readonly saving: boolean;
+  readonly problem: string;
+  readonly onUpdate: () => void;
 }
+export const DocDetailUpdateContext = createContext<DocDetailUpdate | null>(
+  null,
+);
 
 /** The small muted line under a line's name: "Đối ứng: 33882 Tài khoản tạm đầu kỳ". */
 export function DocSubline({
@@ -226,10 +234,6 @@ export interface DocDetailsHostProps {
   readonly onDiscard?: () => void;
   /** Copy the line (a draft's table). */
   readonly onDuplicate?: () => void;
-  /** Where the panel stands: the frame's right column, or a sheet. */
-  readonly slot: HTMLElement | null;
-  /** The pane is 64rem wide or more. */
-  readonly wide: boolean;
   /** An approved document whose line fields this person may not change. */
   readonly locked?: boolean;
   /** The server's sentence for this line, as a box at the top of the panel. */
@@ -242,22 +246,18 @@ export interface DocDetailsHostProps {
 }
 
 /**
- * The detail panel of the one selected line, drawn once: in the frame's right column from 64rem of pane, else a sheet
- * (bottom under 640px of screen, right 24rem from there). Switching line changes its data only.
+ * The detail panel of the one selected line, drawn once, as a popup over the record (owner 2026-12-07, line-details.md): a centred
+ * `Dialog` 40rem wide from 640px of screen, a bottom `Sheet` under it. It is a portal, so it does not depend on where the frame
+ * scrolls. Switching line changes its data only.
  */
 export function DocDetailsHost(
   props: DocDetailsHostProps,
 ): ReactElement | null {
   const { t } = useTranslation();
-  const { plan, slot, wide, onClose, onDiscard, returnTo } = props;
+  const { plan, onClose, onDiscard, returnTo } = props;
   const [asking, setAsking] = useState(false);
   const bottom = !useScreenMin(640);
-  // (wave 2c, owner) A frame whose page drew the property column has a place for the panel, and it stands there whatever the width of
-  // the frame itself, which excludes that column: at 1210px of drawer the frame is ~890px and the panel used to become a sheet laid
-  // over the column ("Xong" in the middle of the screen). `wide` still decides for a frame with no column (`slot` is null then).
-  const side =
-    slot !== null &&
-    (wide || slot.closest('[data-slot=record-property-column]') !== null);
+  const update = useContext(DocDetailUpdateContext);
 
   const requestClose = (): void => {
     if (plan.changed && onDiscard) setAsking(true);
@@ -297,47 +297,58 @@ export function DocDetailsHost(
     </AlertDialog>
   );
 
-  if (side)
+  const body = (
+    <PanelBody
+      {...props}
+      sheet={bottom}
+      grab={bottom}
+      update={update}
+      onRequestClose={requestClose}
+      onDone={finish}
+    />
+  );
+  if (bottom)
     return (
       <>
-        {createPortal(
-          <PanelBody {...props} sheet={false} onRequestClose={requestClose} />,
-          slot,
-        )}
+        <Sheet
+          open
+          onOpenChange={(next) => {
+            if (!next) requestClose();
+          }}
+        >
+          <SheetContent
+            side='bottom'
+            showCloseButton={false}
+            initialFocus={false}
+            // The phone picker opened from a cell of this sheet hides it while it is open (styles.css), never a sheet on a sheet.
+            data-doc-detail-sheet=''
+            className='max-h-[85dvh] gap-0 rounded-t-2xl p-0'
+          >
+            <SheetTitle className='sr-only'>{props.title}</SheetTitle>
+            {body}
+          </SheetContent>
+        </Sheet>
         {ask}
       </>
     );
   return (
     <>
-      <Sheet
+      <Dialog
         open
         onOpenChange={(next) => {
           if (!next) requestClose();
         }}
       >
-        <SheetContent
-          side={bottom ? 'bottom' : 'right'}
+        <DialogContent
           showCloseButton={false}
           initialFocus={false}
-          // The phone picker opened from a cell of this sheet hides it while it is open (styles.css), never a sheet on a sheet.
-          data-doc-detail-sheet=''
-          className={cn(
-            'gap-0 p-0',
-            bottom
-              ? 'max-h-[85dvh] rounded-t-2xl'
-              : 'w-[24rem] max-w-[24rem] sm:max-w-[24rem]',
-          )}
+          data-doc-detail-popup=''
+          className='flex max-h-[85dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-[40rem]'
         >
-          <SheetTitle className='sr-only'>{props.title}</SheetTitle>
-          <PanelBody
-            {...props}
-            sheet
-            grab={bottom}
-            onRequestClose={requestClose}
-            onDone={finish}
-          />
-        </SheetContent>
-      </Sheet>
+          <DialogTitle className='sr-only'>{props.title}</DialogTitle>
+          {body}
+        </DialogContent>
+      </Dialog>
       {ask}
     </>
   );
@@ -360,9 +371,11 @@ function PanelBody({
   grab,
   onRequestClose,
   onDone,
+  update,
 }: DocDetailsHostProps & {
   readonly sheet: boolean;
   readonly grab?: boolean;
+  readonly update: DocDetailUpdate | null;
   readonly onRequestClose: () => void;
   readonly onDone?: () => void;
 }): ReactElement {
@@ -370,7 +383,18 @@ function PanelBody({
   const regionRef = useRef<HTMLElement | null>(null);
   const bodyRef = useRef<HTMLDivElement | null>(null);
 
-  // Enter on the line: the cursor goes to the first input once the panel is drawn.
+  // A popup takes the cursor into its first input when it opens, and when a line is chosen with Enter; a phone's sheet only on Enter
+  // (no keyboard popping up on open).
+  const popup = !sheet;
+  useEffect(() => {
+    if (!popup) return;
+    // Only when it opens: moving to another line leaves the cursor where the person put it (the line's number, the arrows).
+    bodyRef.current
+      ?.querySelector<HTMLElement>(
+        'input:not([disabled]),select,textarea,[role="combobox"],button',
+      )
+      ?.focus({ preventScroll: true });
+  }, [popup]);
   useEffect(() => {
     if (!focusFirst) return;
     const input = bodyRef.current?.querySelector<HTMLElement>(
@@ -435,13 +459,9 @@ function PanelBody({
       tabIndex={-1}
       onKeyDown={onKeyDown}
       className={cn(
-        'flex min-h-0 flex-col bg-card text-sm outline-none',
-        sheet
-          ? // A bottom sheet is at most 85dvh; a side sheet is the whole height, so "Xong" sits at its foot with no blank under it.
-            grab
-            ? 'h-full max-h-[85dvh]'
-            : 'h-full'
-          : 'mt-4 rounded-xl border',
+        // `@container/popup`: two columns of fields from 36rem of the popup's own width, one below.
+        '@container/popup flex min-h-0 flex-1 flex-col bg-popover text-sm outline-none',
+        sheet && 'h-full max-h-[85dvh]',
       )}
     >
       {grab ? (
@@ -456,17 +476,14 @@ function PanelBody({
       ) : null}
       <header
         data-doc-details-head
-        className='flex shrink-0 items-start gap-2 border-b px-3 py-2.5'
+        className='flex shrink-0 items-start gap-2 border-b px-4 py-3'
       >
         <div className='min-w-0 flex-1'>
           <p className='text-xs text-muted-foreground'>{position}</p>
-          {typeof title === 'string' ? (
-            <CutText as='p' text={title} lines={1} className='font-semibold'>
-              {title}
-            </CutText>
-          ) : (
-            <p className='font-semibold break-words'>{title}</p>
-          )}
+          {/* The line's name whole: it wraps, never "…" (record-layout rule 22). */}
+          <p className='font-semibold break-words [overflow-wrap:anywhere]'>
+            {title}
+          </p>
         </div>
         {onDuplicate ? (
           <Button
@@ -516,12 +533,8 @@ function PanelBody({
       <div
         ref={bodyRef}
         data-slot='doc-line-details-body'
-        // In the frame's right column (not a sheet) the panel flows and that column scrolls: a scroll area of its own here, with
-        // `overscroll-contain`, trapped the wheel over the panel (owner, 2026-12-06). Only the bottom sheet scrolls its body.
-        className={cn(
-          'grid min-h-0 flex-1 content-start gap-4 p-3',
-          sheet && 'overflow-y-auto overscroll-contain',
-        )}
+        // Head and foot are fixed; the body scrolls (a popup and a bottom sheet are both their own scroll area).
+        className='grid min-h-0 flex-1 content-start gap-4 overflow-y-auto overscroll-contain p-4'
       >
         {error ? (
           <p
@@ -530,6 +543,15 @@ function PanelBody({
             className='rounded-lg border border-destructive/60 bg-destructive/5 px-3 py-2 text-sm break-words text-destructive'
           >
             {error}
+          </p>
+        ) : null}
+        {update?.problem ? (
+          <p
+            role='alert'
+            data-slot='doc-line-details-error'
+            className='rounded-lg border border-destructive/60 bg-destructive/5 px-3 py-2 text-sm break-words text-destructive'
+          >
+            {update.problem}
           </p>
         ) : null}
         {plan.errors.length ? (
@@ -547,7 +569,7 @@ function PanelBody({
                 data-slot='doc-detail-failure'
                 className={cn(
                   'overflow-x-auto rounded-lg border border-destructive/60 bg-destructive/5 p-3 text-xs break-words whitespace-pre-wrap text-destructive',
-                  sheet && 'max-h-[50dvh] overflow-y-auto',
+                  'max-h-[50dvh] overflow-y-auto',
                 )}
               >
                 {item.value}
@@ -570,7 +592,7 @@ function PanelBody({
                     : 'doc.details.editable',
                 )}
             </legend>
-            <div className='grid grid-cols-1 gap-x-3 gap-y-3.5'>
+            <div className='grid grid-cols-1 gap-x-4 gap-y-3.5 @min-[36rem]/popup:grid-cols-2'>
               {group.items.map((item) => (
                 <div key={item.key} className='min-w-0'>
                   {item.node}
@@ -588,7 +610,7 @@ function PanelBody({
             <legend className='mb-2 p-0 text-xs font-medium text-muted-foreground'>
               {t('doc.details.info')}
             </legend>
-            <dl className='grid gap-3'>
+            <dl className='grid gap-3 @min-[36rem]/popup:grid-cols-2 @min-[36rem]/popup:gap-x-4'>
               {plan.info.map((item) => (
                 <div key={item.key} className='min-w-0'>
                   <dt className='text-xs text-muted-foreground'>
@@ -614,17 +636,30 @@ function PanelBody({
           </p>
         ) : null}
       </div>
-      {sheet ? (
-        <footer className='flex shrink-0 justify-end border-t p-3'>
+      <footer
+        data-slot='doc-line-details-foot'
+        className='flex shrink-0 items-center justify-end gap-2 border-t px-4 py-3'
+      >
+        {update?.dirty ? (
           <Button
             type='button'
+            disabled={update.saving}
             className='pointer-coarse:h-11'
-            onClick={onDone}
+            onClick={update.onUpdate}
           >
-            {t('doc.details.done')}
+            {update.label}
           </Button>
-        </footer>
-      ) : null}
+        ) : null}
+        <Button
+          type='button'
+          variant={update?.dirty ? 'outline' : 'default'}
+          className='pointer-coarse:h-11'
+          onClick={onDone}
+        >
+          {t('doc.details.done')}
+          <Kbd className='pointer-coarse:hidden'>Esc</Kbd>
+        </Button>
+      </footer>
     </section>
   );
 }

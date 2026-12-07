@@ -1,12 +1,13 @@
 // How a table line shows what its columns do not (client/components/document-form/doc-line-details.tsx,
-// .agents/rules/line-details.md): a sub-line, the detail panel in the frame's right column, a sheet; never a strip.
+// .agents/rules/line-details.md): a sub-line, the detail panel as a popup over the record (a bottom sheet under 640px); never a strip.
 import { renderWithApp } from '@nocobase/app-testing/client';
 import '@testing-library/jest-dom/vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { useState, type ReactElement } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  DocDetailUpdateContext,
   DocField,
   DocLines,
   DocumentFrame,
@@ -22,6 +23,21 @@ const namespaces = {
 };
 const render = (ui: ReactElement) =>
   renderWithApp(ui, { namespace, namespaces });
+
+/** The screen's width, for the popup (from 640px) or the bottom sheet (under it): `useScreenMin` reads `matchMedia`. */
+function screenWidth(px: number): void {
+  vi.stubGlobal('matchMedia', (query: string) => {
+    const min = Number(/min-width:\s*(\d+)px/.exec(query)?.[1] ?? 0);
+    return {
+      matches: px >= min,
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    };
+  });
+}
+beforeEach(() => screenWidth(1440));
+afterEach(() => vi.unstubAllGlobals());
 
 const info = (key: string, value: string): DocDetail => ({
   key,
@@ -120,7 +136,6 @@ const ROWS: readonly Row[] = [
 
 function Table({
   detailsOf,
-  placement = 'side',
   controlled,
   errors,
   onDiscard,
@@ -128,7 +143,6 @@ function Table({
   counter,
 }: {
   readonly detailsOf: (row: Row) => readonly DocDetail[] | null;
-  readonly placement?: 'side' | 'sheet';
   readonly controlled?: string | null;
   readonly errors?: Record<string, string>;
   readonly onDiscard?: (row: Row) => void;
@@ -142,7 +156,6 @@ function Table({
         <DocLines<Row>
           mode='view'
           layout='table'
-          panelPlacement={placement}
           rows={ROWS}
           columns={COLUMNS}
           rowLabel={(row) => row.name}
@@ -190,13 +203,18 @@ describe('DocLines details', () => {
     expect(screen.queryByRole('region')).toBeNull();
   });
 
-  it('opens the panel in the right column on a click, and moves it to another line without drawing the others again', async () => {
+  it('opens the popup on a click, with the cursor in the first input, and moves it to another line without drawing the others again', async () => {
     const drawn = vi.fn();
     await render(<Table detailsOf={draftDetails} counter={drawn} />);
     fireEvent.click(screen.getByText('Bank'));
     const region = await screen.findByRole('region', { name: 'Row details 1' });
     expect(region).toHaveTextContent('Row 1 of 3');
-    expect(region.closest('[data-slot="doc-detail-slot"]')).not.toBeNull();
+    // A popup over the record: a dialog in a portal, never a slot of the frame's right column.
+    expect(region.closest('[data-slot="dialog-content"]')).not.toBeNull();
+    expect(document.querySelector('[data-slot="doc-detail-slot"]')).toBeNull();
+    await waitFor(() =>
+      expect(within(region).getByLabelText('cost-a')).toHaveFocus(),
+    );
     expect(within(region).getByLabelText('cost-a')).toBeInTheDocument();
     expect(document.querySelector('[data-doc-row="a"]')).toHaveAttribute(
       'aria-selected',
@@ -322,13 +340,86 @@ describe('DocLines details', () => {
     expect(region).toHaveTextContent('Traceback second line');
   });
 
-  it('draws the panel as a sheet when the table has no frame slot to put it in', async () => {
-    await render(<Table detailsOf={draftDetails} placement='sheet' />);
+  it('draws the panel as a bottom sheet under 640px of screen', async () => {
+    screenWidth(390);
+    await render(<Table detailsOf={draftDetails} />);
     fireEvent.click(screen.getByText('Bank'));
     const region = await screen.findByRole('region', { name: 'Row details 1' });
     expect(region.closest('[data-slot="sheet-content"]')).not.toBeNull();
     expect(
-      within(region).getByRole('button', { name: 'Done' }),
+      within(region).getByRole('button', { name: /Done/ }),
     ).toBeInTheDocument();
+  });
+
+  it('names the popup by the line, wraps a long name whole and closes with "Done", the focus back on the line', async () => {
+    const long = 'Cổ phiếu phổ thông có quyền biểu quyết '.repeat(3).trim();
+    await render(<Table detailsOf={draftDetails} controlled='a' />);
+    const region = await screen.findByRole('region', { name: 'Row details 1' });
+    // The name is the head's text (the table's `rowName`), not cut with "…".
+    expect(
+      region.querySelector('[data-doc-details-head] p.break-words'),
+    ).not.toBeNull();
+    expect(long.length).toBeGreaterThan(40);
+    fireEvent.click(within(region).getByRole('button', { name: /Done/ }));
+    await waitFor(() => expect(screen.queryByRole('region')).toBeNull());
+    expect(
+      document.querySelector('[data-doc-row="a"] [data-doc-select]'),
+    ).toHaveFocus();
+  });
+
+  it('puts the cursor in the field the server refused, not in the first one', async () => {
+    await render(
+      <Table
+        detailsOf={(row) =>
+          row.id === 'a'
+            ? [
+                edit('first'),
+                {
+                  ...edit('second'),
+                  node: (
+                    <div data-invalid='true'>
+                      <input aria-label='second' />
+                    </div>
+                  ),
+                },
+              ]
+            : null
+        }
+        errors={{ a: 'Second is wrong' }}
+      />,
+    );
+    const region = await screen.findByRole('region', { name: 'Row details 1' });
+    await waitFor(() =>
+      expect(within(region).getByLabelText('second')).toHaveFocus(),
+    );
+  });
+
+  it("offers the bar's own update in the popup foot only while an after-approval field is changed", async () => {
+    const onUpdate = vi.fn();
+    const Wrapped = ({ dirty }: { readonly dirty: boolean }) => (
+      <DocDetailUpdateContext.Provider
+        value={{
+          label: 'Update now',
+          dirty,
+          saving: false,
+          problem: '',
+          onUpdate,
+        }}
+      >
+        <Table
+          detailsOf={(row) =>
+            row.id === 'a' ? [{ ...edit('cc'), kind: 'afterSubmit' }] : null
+          }
+          controlled='a'
+        />
+      </DocDetailUpdateContext.Provider>
+    );
+    const view = await render(<Wrapped dirty={false} />);
+    await screen.findByRole('region', { name: 'Row details 1' });
+    expect(screen.queryByRole('button', { name: 'Update now' })).toBeNull();
+    view.unmount();
+    await render(<Wrapped dirty />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Update now' }));
+    expect(onUpdate).toHaveBeenCalledTimes(1);
   });
 });

@@ -2,8 +2,10 @@ import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Landmark } from 'lucide-react';
 import {
+  useEffect,
   useId,
   useMemo,
+  useRef,
   useState,
   type ReactElement,
   type ReactNode,
@@ -12,7 +14,11 @@ import {
 import { PickField, SwitchFilter } from '#components/accounting-report/filters';
 import { DatePicker } from '#components/date-picker';
 import { DocBar } from '#components/document-form/doc-bar';
-import type { DocDetail } from '#components/document-form/doc-line-details';
+import {
+  DocDetailUpdateContext,
+  type DocDetail,
+  type DocDetailUpdate,
+} from '#components/document-form/doc-line-details';
 import { recordPath } from '#components/record-page/model';
 import { Textarea } from '#components/ui/textarea';
 import { announceDataChange } from '#hooks/use-data-changes';
@@ -83,12 +89,10 @@ export function AllowOnSubmitProvider({
           ? [
               field,
               ...(extrasOn
-                ? active.map(
-                    (item): AllowOnSubmitField => ({
-                      key: item.fieldname,
-                      kind: 'extra',
-                    }),
-                  )
+                ? active.map((item): AllowOnSubmitField => ({
+                    key: item.fieldname,
+                    kind: 'extra',
+                  }))
                 : []),
             ]
           : [field],
@@ -116,7 +120,9 @@ export function AllowOnSubmitProvider({
     setCells({});
   }
   const stored = (field: AllowOnSubmitField): string | boolean =>
-    field.kind === 'switch' ? Boolean(record[field.key]) : text(record[field.key]);
+    field.kind === 'switch'
+      ? Boolean(record[field.key])
+      : text(record[field.key]);
   const head = (field: AllowOnSubmitField): string | boolean =>
     field.key in typed ? typed[field.key] : stored(field);
   const cellKey = (table: string, rowId: string, column: string): string =>
@@ -136,7 +142,10 @@ export function AllowOnSubmitProvider({
               (column) =>
                 cell(table, row, column.key) !== (row.values[column.key] ?? ''),
             )
-            .map((column) => [column.key, cell(table, row, column.key) || null]),
+            .map((column) => [
+              column.key,
+              cell(table, row, column.key) || null,
+            ]),
         );
         return Object.keys(set).length
           ? [{ table, row: { values: { id: row.id, ...set } } }]
@@ -144,7 +153,11 @@ export function AllowOnSubmitProvider({
       }),
   );
   const dirty =
-    changedHead.length + movedRows.reduce((sum, item) => sum + Object.keys(item.row.values).length - 1, 0);
+    changedHead.length +
+    movedRows.reduce(
+      (sum, item) => sum + Object.keys(item.row.values).length - 1,
+      0,
+    );
 
   const save = async (): Promise<void> => {
     if (!dirty || saving || !spec) return;
@@ -242,9 +255,38 @@ export function AllowOnSubmitProvider({
           },
         }
       : null;
-  return <AllowOnSubmitContext.Provider value={value}>
-      {children}
-    </AllowOnSubmitContext.Provider>;
+  // The line popup's foot offers the bar's own "Cập nhật" while a field there is changed (owner 2026-12-07).
+  const updateLabel = t('accountingPayment.allowOnSubmit.update');
+  // `save` closes over what is typed, so the popup calls the newest one through a ref, not the one of the render that built it.
+  const saveRef = useRef<() => Promise<void>>(save);
+  useEffect(() => {
+    saveRef.current = save;
+  });
+  const live = value !== null;
+  const popupDirty = value ? value.dirty > 0 : false;
+  const popupSaving = value?.saving ?? false;
+  const popupProblem = value?.problem ?? '';
+  // The value is rebuilt every render; what the popup reads is these four, so its context changes only with them.
+  const popupUpdate = useMemo<DocDetailUpdate | null>(
+    () =>
+      live
+        ? {
+            label: updateLabel,
+            dirty: popupDirty,
+            saving: popupSaving,
+            problem: popupProblem,
+            onUpdate: () => void saveRef.current(),
+          }
+        : null,
+    [live, updateLabel, popupDirty, popupSaving, popupProblem],
+  );
+  return (
+    <AllowOnSubmitContext.Provider value={value}>
+      <DocDetailUpdateContext.Provider value={popupUpdate}>
+        {children}
+      </DocDetailUpdateContext.Provider>
+    </AllowOnSubmitContext.Provider>
+  );
 }
 
 const SOURCE = {

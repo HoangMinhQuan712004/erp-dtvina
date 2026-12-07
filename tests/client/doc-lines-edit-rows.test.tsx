@@ -72,7 +72,6 @@ describe('a table being edited has no sub-line', () => {
       <DocLines<Row>
         mode='edit'
         layout='table'
-        panelPlacement='sheet'
         rows={[{ id: 'a' }]}
         columns={COLUMNS}
         renderCell={(_row, column) =>
@@ -137,7 +136,6 @@ describe('the actions column is as wide as its buttons', () => {
       <DocLines<Row>
         mode='edit'
         layout='table'
-        panelPlacement='sheet'
         rows={[{ id: 'a' }]}
         columns={COLUMNS}
         renderCell={() => 'x'}

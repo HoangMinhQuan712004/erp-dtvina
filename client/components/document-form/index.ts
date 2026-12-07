@@ -5,13 +5,12 @@ export { DocErrorStrip, type DocError } from './doc-errors.js';
 export { focusDocField } from './focus-field.js';
 export { DOC_INVALID_CLASS, numberInputProps } from './field-props.js';
 export {
-  DocDetailSlotContext,
+  DocDetailUpdateContext,
   DocDetailsHost,
   DocSubline,
   SUBLINE_MAX,
   looksRaw,
   planDetails,
-  useDocDetailSlot,
   type DocDetail,
   type DocDetailKind,
   type DocDetailsPlan,
@@ -34,7 +33,6 @@ export {
   DocShortcuts,
   EDIT_CARD_BELOW_PX,
   ColumnResizer,
-  PANEL_SIDE_FROM_PX,
   VIEW_CARD_BELOW_PX,
   type DocLineColumn,
   type DocLineRole,

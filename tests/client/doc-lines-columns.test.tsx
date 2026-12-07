@@ -113,7 +113,6 @@ describe('a line table with arrangeable columns', () => {
       <DocLines<{ readonly id: string }>
         mode='edit'
         layout='table'
-        panelPlacement='sheet'
         tableId='test.columns'
         rows={[{ id: 'a' }]}
         columns={COLUMNS}

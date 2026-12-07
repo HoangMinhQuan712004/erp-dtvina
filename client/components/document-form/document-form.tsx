@@ -2,12 +2,9 @@ import { CutText } from '#components/cut-text';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Info } from 'lucide-react';
 import {
-  useEffect,
   useId,
   useLayoutEffect,
-  useMemo,
   useRef,
-  useState,
   type ReactElement,
   type ReactNode,
 } from 'react';
@@ -28,7 +25,6 @@ import {
   useRecordPeople,
   useRecordSlots,
 } from '#components/record-frame/slots-context';
-import { DocDetailSlotContext } from './doc-line-details.js';
 import { DOC_INVALID_CLASS } from './field-props.js';
 
 /**
@@ -41,9 +37,8 @@ import { DOC_INVALID_CLASS } from './field-props.js';
  * under both); narrower they sit under the lines,
  * right-aligned and at most 24rem wide. The totals are drawn once, in one place or the other, never twice.
  * `bar` is the sticky bottom bar and `strip` the error strip above everything.
- *
- * The right column also holds, under the totals, the slot the lines' detail panel is drawn into (`DocDetailSlotContext`,
- * `doc-line-details.tsx`): one panel for the one framed line, from 64rem of pane. Under 64rem it is a sheet instead.
+
+ * The lines' detail panel is not drawn in the frame: it is a popup over the record (`DocDetailsHost`, `doc-line-details.tsx`).
  */
 export function DocumentFrame(props: DocumentFrameProps): ReactElement {
   const slots = useRecordSlots();
@@ -67,7 +62,7 @@ export interface DocumentFrameProps {
   /**
    * `inline` (default): the frame draws its own two columns, as every document has until it moves to the shared frame.
    * `page`: inside a `RecordPage` with `propertyColumn`, `top` goes above the tabs, `totals` into the summary groups, `after`
-   * into the rest of the property column, the line panel into the column's detail slot and `bar` under both columns; the
+   * into the rest of the property column and `bar` under both columns; the
    * frame itself draws only `strip` and `lines`. Outside such a page (a create page) it falls back to `inline`.
    */
   readonly placement?: 'inline' | 'page';
@@ -83,30 +78,21 @@ function PageDocumentFrame({
   bar,
   className,
 }: DocumentFrameProps): ReactElement {
-  const slots = useRecordSlots();
-  const detail = slots?.detail ?? null;
-  const scroller = useMemo(
-    () => ({ current: detail?.parentElement ?? null }),
-    [detail],
-  );
-  useRevealDetail(detail, scroller);
   return (
-    <DocDetailSlotContext.Provider value={detail}>
-      <div
-        data-slot='document-frame'
-        data-placement='page'
-        className={cn('@container/doc flex min-w-0 flex-col', className)}
-      >
-        <RecordSlot name='above'>{top}</RecordSlot>
-        <div className='grid min-w-0 gap-4 px-3 py-3 @min-[40rem]/doc:px-6 @min-[40rem]/doc:py-5'>
-          {strip}
-          {lines}
-        </div>
-        <RecordSlot name='summary'>{totals}</RecordSlot>
-        <RecordSlot name='properties'>{after}</RecordSlot>
-        <RecordSlot name='bar'>{bar}</RecordSlot>
+    <div
+      data-slot='document-frame'
+      data-placement='page'
+      className={cn('@container/doc flex min-w-0 flex-col', className)}
+    >
+      <RecordSlot name='above'>{top}</RecordSlot>
+      <div className='grid min-w-0 gap-4 px-3 py-3 @min-[40rem]/doc:px-6 @min-[40rem]/doc:py-5'>
+        {strip}
+        {lines}
       </div>
-    </DocDetailSlotContext.Provider>
+      <RecordSlot name='summary'>{totals}</RecordSlot>
+      <RecordSlot name='properties'>{after}</RecordSlot>
+      <RecordSlot name='bar'>{bar}</RecordSlot>
+    </div>
   );
 }
 
@@ -122,9 +108,6 @@ function InlineDocumentFrame({
 }: DocumentFrameProps): ReactElement {
   const { t } = useTranslation();
   const people = useRecordPeople();
-  const [detailSlot, setDetailSlot] = useState<HTMLElement | null>(null);
-  const sideRef = useRef<HTMLDivElement | null>(null);
-  useRevealDetail(detailSlot, sideRef);
   const frameRef = useRef<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
     // The boxes between the tab and the frame take the tab's height (styles.css, `data-doc-chain`); a screen wraps the frame in
@@ -141,115 +124,65 @@ function InlineDocumentFrame({
     };
   }, []);
   return (
-    <DocDetailSlotContext.Provider value={detailSlot}>
-      <div
-        ref={frameRef}
-        data-slot='document-frame'
-        className={cn(
-          '@container/doc flex h-full min-h-full flex-1 flex-col',
-          // Narrow, the whole page scrolls: a short document would leave its bar in the middle of the screen. The frame is at least
-          // the room under the head and tabs (a container query cannot test the container itself, so no `@max` here; wide, the frame is that tall anyway), so the bar (sticky, last) stands at the foot of the pane (wave 2c, DGL at 390).
-          'min-h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-0.5rem)]',
-          className,
-        )}
-      >
-        {/* From 64rem the frame is as tall as the room the page leaves (its tab content is a flex item of the page's body,
+    <div
+      ref={frameRef}
+      data-slot='document-frame'
+      className={cn(
+        '@container/doc flex h-full min-h-full flex-1 flex-col',
+        // Narrow, the whole page scrolls: a short document would leave its bar in the middle of the screen. The frame is at least
+        // the room under the head and tabs (a container query cannot test the container itself, so no `@max` here; wide, the frame is that tall anyway), so the bar (sticky, last) stands at the foot of the pane (wave 2c, DGL at 390).
+        'min-h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-0.5rem)]',
+        className,
+      )}
+    >
+      {/* From 64rem the frame is as tall as the room the page leaves (its tab content is a flex item of the page's body,
             record-page.tsx), the two columns each scroll on their own and the bar stays under both. Narrower nothing here
             is bounded: the whole page scrolls as one, and the bar sticks to the scroller's foot. */}
-        <div className='flex min-h-0 flex-1 flex-col px-3 py-3 @min-[40rem]/doc:px-6 @min-[40rem]/doc:py-5 @min-[64rem]/doc:pb-0'>
-          {strip}
-          <div
-            data-slot='document-body'
-            className={cn(
-              'grid gap-x-8 gap-y-[22px]',
-              // The right column exists only from 64rem of pane.
-              '@min-[64rem]/doc:min-h-0 @min-[64rem]/doc:flex-1 @min-[64rem]/doc:grid-cols-[minmax(0,1fr)_20rem] @min-[64rem]/doc:grid-rows-[minmax(0,1fr)]',
-            )}
-          >
-            {/* Narrow, this box is not drawn (`contents`): its blocks are the grid's own, and `order` puts the totals
+      <div className='flex min-h-0 flex-1 flex-col px-3 py-3 @min-[40rem]/doc:px-6 @min-[40rem]/doc:py-5 @min-[64rem]/doc:pb-0'>
+        {strip}
+        <div
+          data-slot='document-body'
+          className={cn(
+            'grid gap-x-8 gap-y-[22px]',
+            // The right column exists only from 64rem of pane.
+            '@min-[64rem]/doc:min-h-0 @min-[64rem]/doc:flex-1 @min-[64rem]/doc:grid-cols-[minmax(0,1fr)_20rem] @min-[64rem]/doc:grid-rows-[minmax(0,1fr)]',
+          )}
+        >
+          {/* Narrow, this box is not drawn (`contents`): its blocks are the grid's own, and `order` puts the totals
                 between the lines and the folds. Wide it is the left scroll area. The DOM keeps the left column whole
                 before the right one, so Tab goes through the fields, then the totals and the panel. */}
-            <div
-              data-slot='document-main'
-              role='group'
-              aria-label={t('doc.scrollMain')}
-              className='contents @min-[64rem]/doc:-mx-2 @min-[64rem]/doc:-mt-2 @min-[64rem]/doc:flex @min-[64rem]/doc:min-h-0 @min-[64rem]/doc:min-w-0 @min-[64rem]/doc:flex-col @min-[64rem]/doc:gap-y-[22px] @min-[64rem]/doc:overflow-y-auto @min-[64rem]/doc:overscroll-contain @min-[64rem]/doc:px-2 @min-[64rem]/doc:pt-2 @min-[64rem]/doc:pb-5'
-            >
-              {top ? <div className='min-w-0'>{top}</div> : null}
-              {lines ? <div className='min-w-0'>{lines}</div> : null}
-              {after ? (
-                <div className='order-2 grid min-w-0 content-start gap-3 @min-[64rem]/doc:order-none'>
-                  {after}
-                </div>
-              ) : null}
-            </div>
-            <div
-              ref={sideRef}
-              data-slot='document-totals-slot'
-              role='group'
-              aria-label={t('doc.scrollSide')}
-              className={cn(
-                'order-1 min-w-0 w-full justify-self-end @min-[64rem]/doc:order-none @min-[64rem]/doc:-mx-2 @min-[64rem]/doc:-mt-2 @min-[64rem]/doc:min-h-0 @min-[64rem]/doc:max-w-none @min-[64rem]/doc:overflow-y-auto @min-[64rem]/doc:overscroll-contain @min-[64rem]/doc:px-2 @min-[64rem]/doc:pt-2 @min-[64rem]/doc:pb-5',
-                !totalsWide && 'max-w-[24rem]',
-                !totals && !people && 'hidden @min-[64rem]/doc:block',
-              )}
-            >
-              {totals}
-              <div
-                ref={setDetailSlot}
-                data-slot='doc-detail-slot'
-                className='empty:hidden'
-              />
-              {people}
-            </div>
+          <div
+            data-slot='document-main'
+            role='group'
+            aria-label={t('doc.scrollMain')}
+            className='contents @min-[64rem]/doc:-mx-2 @min-[64rem]/doc:-mt-2 @min-[64rem]/doc:flex @min-[64rem]/doc:min-h-0 @min-[64rem]/doc:min-w-0 @min-[64rem]/doc:flex-col @min-[64rem]/doc:gap-y-[22px] @min-[64rem]/doc:overflow-y-auto @min-[64rem]/doc:overscroll-contain @min-[64rem]/doc:px-2 @min-[64rem]/doc:pt-2 @min-[64rem]/doc:pb-5'
+          >
+            {top ? <div className='min-w-0'>{top}</div> : null}
+            {lines ? <div className='min-w-0'>{lines}</div> : null}
+            {after ? (
+              <div className='order-2 grid min-w-0 content-start gap-3 @min-[64rem]/doc:order-none'>
+                {after}
+              </div>
+            ) : null}
+          </div>
+          <div
+            data-slot='document-totals-slot'
+            role='group'
+            aria-label={t('doc.scrollSide')}
+            className={cn(
+              'order-1 min-w-0 w-full justify-self-end @min-[64rem]/doc:order-none @min-[64rem]/doc:-mx-2 @min-[64rem]/doc:-mt-2 @min-[64rem]/doc:min-h-0 @min-[64rem]/doc:max-w-none @min-[64rem]/doc:overflow-y-auto @min-[64rem]/doc:overscroll-contain @min-[64rem]/doc:px-2 @min-[64rem]/doc:pt-2 @min-[64rem]/doc:pb-5',
+              !totalsWide && 'max-w-[24rem]',
+              !totals && !people && 'hidden @min-[64rem]/doc:block',
+            )}
+          >
+            {totals}
+            {people}
           </div>
         </div>
-        {bar}
       </div>
-    </DocDetailSlotContext.Provider>
+      {bar}
+    </div>
   );
-}
-
-/**
- * When the lines' detail panel is drawn into the right column (a line was chosen) and its head is out of that column's
- * view, the column scrolls so the head shows. Only on the panel's arrival: moving to another line keeps the scroll
- * where it is. Read once per arrival, never on a scroll.
- */
-function useRevealDetail(
-  slot: HTMLElement | null,
-  side: { readonly current: HTMLElement | null },
-): void {
-  useEffect(() => {
-    if (!slot || typeof MutationObserver === 'undefined') return;
-    let frame = 0;
-    const reveal = (): void => {
-      const column = side.current;
-      const panel = slot.firstElementChild;
-      if (!column || !panel) return;
-      const top = panel.getBoundingClientRect().top;
-      const area = column.getBoundingClientRect();
-      // Out of view, or its head under the foot of the column: bring the head near the top. No box, no scroll.
-      if (area.height === 0 || (top >= area.top && top < area.bottom - 48))
-        return;
-      const reduce =
-        typeof matchMedia === 'function' &&
-        matchMedia('(prefers-reduced-motion: reduce)').matches;
-      column.scrollTo?.({
-        top: column.scrollTop + (top - area.top) - 12,
-        behavior: reduce ? 'auto' : 'smooth',
-      });
-    };
-    const observer = new MutationObserver((records) => {
-      if (!records.some((record) => record.addedNodes.length > 0)) return;
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(reveal);
-    });
-    observer.observe(slot, { childList: true });
-    return () => {
-      observer.disconnect();
-      cancelAnimationFrame(frame);
-    };
-  }, [slot, side]);
 }
 
 /**

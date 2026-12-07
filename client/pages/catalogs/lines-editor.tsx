@@ -49,7 +49,6 @@ import {
   lineSettingsOf,
   lineTableId,
   planDetails,
-  useDocDetailSlot,
   type DocDetail,
   type DocLineColumn,
 } from '#components/document-form';
@@ -475,10 +474,6 @@ export function LinesEditor({
     setFocusFirst(byKeyboard);
     setPanelKey(key);
   };
-  const detailSlot = useDocDetailSlot();
-  // The panel stands in the right column only where the table sits in a document frame that is wide enough; a catalog's
-  // record drawer has no such column, so its details are the sheet.
-  const [paneWide, setPaneWide] = useState(false);
   const [taken, setTaken] = useState<Readonly<Record<string, Label>>>({});
   const focusRef = useRef<{ key?: string; part: string }>(undefined);
   // The newest lines, for an answer that comes after the person has gone on typing.
@@ -486,16 +481,6 @@ export function LinesEditor({
   useEffect(() => {
     rowsRef.current = rows;
   }, [rows]);
-  useLayoutEffect(() => {
-    const frame = box?.closest<HTMLElement>('[data-slot="document-frame"]');
-    if (!frame) return undefined;
-    const measure = () => setPaneWide(frame.clientWidth >= 1024);
-    measure();
-    if (typeof ResizeObserver === 'undefined') return undefined;
-    const observer = new ResizeObserver(measure);
-    observer.observe(frame);
-    return () => observer.disconnect();
-  }, [box]);
 
   const fields = new Map(line.fields.map((field) => [field.name, field]));
   const problemAt = (index: number, field: string) =>
@@ -2283,8 +2268,6 @@ export function LinesEditor({
         onDuplicate={
           editable && !spec.noAdd ? () => duplicate(panelIndex) : undefined
         }
-        slot={detailSlot}
-        wide={paneWide}
         error={panelError}
         focusFirst={focusFirst}
         onFocused={() => setFocusFirst(false)}

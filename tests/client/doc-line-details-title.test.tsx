@@ -47,7 +47,6 @@ const Table = ({ layout }: { readonly layout: 'card' | 'table' }) => (
       <DocLines<Row>
         mode='view'
         layout={layout}
-        panelPlacement='side'
         rows={ROWS}
         columns={NO_AMOUNT}
         rowLabel={(_row, index) => `Line ${index + 1}`}
@@ -103,7 +102,6 @@ describe('a refused save whose error is on a field only the panel holds', () => 
         <DocLines<Row>
           mode='edit'
           layout='table'
-          panelPlacement='side'
           rows={ROWS}
           columns={NO_AMOUNT}
           rowErrors={{ a: 'Cost centre: choose one.' }}

@@ -666,7 +666,6 @@ function LoadedRecordPage({
   // The places the tab's component draws its parts into (`propertyColumn`, `#components/record-frame/slots`).
   const [aboveNode, setAboveNode] = useState<HTMLElement | null>(null);
   const [summaryNode, setSummaryNode] = useState<HTMLElement | null>(null);
-  const [detailNode, setDetailNode] = useState<HTMLElement | null>(null);
   const [propertiesNode, setPropertiesNode] = useState<HTMLElement | null>(
     null,
   );
@@ -675,11 +674,10 @@ function LoadedRecordPage({
     () => ({
       above: aboveNode,
       summary: summaryNode,
-      detail: detailNode,
       properties: propertiesNode,
       bar: barNode,
     }),
-    [aboveNode, summaryNode, detailNode, propertiesNode, barNode],
+    [aboveNode, summaryNode, propertiesNode, barNode],
   );
   // A document frame keeps its totals in the tab's own frame, so the page has no side column to stand beside it.
   const documentFrame = frame === 'document';
@@ -1682,7 +1680,7 @@ function LoadedRecordPage({
                     !slotted &&
                     '@min-[64rem]/record:grid-rows-[minmax(0,1fr)] @min-[64rem]/record:h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-0.5rem)] [@media(max-height:35rem)]:@min-[64rem]/record:h-auto',
                   slotted &&
-                    '@min-[64rem]/record:[&:not(:has([data-slot=record-summary]:not(:empty),[data-slot=doc-detail-slot]:not(:empty),[data-slot=record-properties]:not(:empty)))]:grid-cols-[minmax(0,1fr)] @min-[64rem]/record:grid-cols-[minmax(0,1fr)_20rem] @min-[80rem]/record:grid-cols-[minmax(0,1fr)_22rem] @min-[64rem]/record:grid-rows-[minmax(0,1fr)] @min-[64rem]/record:h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-var(--record-bar-height,0px)-0.5rem)] [@media(max-height:35rem)]:@min-[64rem]/record:h-auto',
+                    '@min-[64rem]/record:[&:not(:has([data-slot=record-summary]:not(:empty),[data-slot=record-properties]:not(:empty)))]:grid-cols-[minmax(0,1fr)] @min-[64rem]/record:grid-cols-[minmax(0,1fr)_20rem] @min-[80rem]/record:grid-cols-[minmax(0,1fr)_22rem] @min-[64rem]/record:grid-rows-[minmax(0,1fr)] @min-[64rem]/record:h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-var(--record-bar-height,0px)-0.5rem)] [@media(max-height:35rem)]:@min-[64rem]/record:h-auto',
                 )}
               >
                 <div
@@ -1819,14 +1817,9 @@ function LoadedRecordPage({
                   <aside
                     data-slot='record-property-column'
                     aria-label={t('doc.scrollSide')}
-                    className='@container/doc h-full min-h-0 overflow-y-auto overscroll-contain border-l px-4 py-2 [@media(max-height:35rem)]:h-auto [&:not(:has([data-slot=record-summary]:not(:empty),[data-slot=doc-detail-slot]:not(:empty),[data-slot=record-properties]:not(:empty)))]:hidden'
+                    className='@container/doc h-full min-h-0 overflow-y-auto overscroll-contain border-l px-4 py-2 [@media(max-height:35rem)]:h-auto [&:not(:has([data-slot=record-summary]:not(:empty),[data-slot=record-properties]:not(:empty)))]:hidden'
                   >
                     <div ref={setSummaryNode} data-slot='record-summary' />
-                    <div
-                      ref={setDetailNode}
-                      data-slot='doc-detail-slot'
-                      className='empty:hidden'
-                    />
                     <div
                       ref={setPropertiesNode}
                       data-slot='record-properties'

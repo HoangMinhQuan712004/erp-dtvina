@@ -2,7 +2,7 @@ import { createContext, useContext, type ReactNode } from 'react';
 
 /**
  * The places a record screen offers to what its tab draws (record-layout.md rules 1-3, 10, 27, 34). `RecordPage` with
- * `propertyColumn` owns the head, the required-fields row above the tabs, the property column, the panel of a line's details
+ * `propertyColumn` owns the head, the required-fields row above the tabs, the property column
  * and the bar under both columns; the type's tab draws ONE component that holds the form state and sends each part to its
  * place with `RecordSlot`. That keeps the state in one component while the parts stand where the layout needs them, and
  * lets the page move a part when the pane's width changes (under 64rem the summary groups stand above the tabs and the rest
@@ -13,8 +13,6 @@ export interface RecordSlotNodes {
   readonly above: HTMLElement | null;
   /** The summary groups of the property column ("Tiền", "Thanh toán"). */
   readonly summary: HTMLElement | null;
-  /** The panel of one line's details, from 64rem (narrower it is a sheet). */
-  readonly detail: HTMLElement | null;
   /** The other groups of the property column. */
   readonly properties: HTMLElement | null;
   /** The bar under both columns ("Đã sửa N ô", "Lưu nháp"). */

@@ -1,10 +1,10 @@
 // "Hai cột cuộn riêng" (owner, 2026-12-05): with two columns side by side, the left area and the right column each
 // scroll on their own, the head, the tabs and the bar stay; with one column the page scrolls as one. jsdom has no layout,
-// so what is held here is the structure (two named scroll areas, the left before the right, the narrow order) and
-// the one behaviour made of script: the right column scrolls to the line panel's head when the panel arrives.
+// so what is held here is the structure (two named scroll areas, the left before the right, the narrow order). The line
+// panel is a popup (2026-12-07), so the right column holds no slot for it and has nothing to scroll to.
 import { renderWithApp } from '@nocobase/app-testing/client';
 import '@testing-library/jest-dom/vitest';
-import { act, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -72,41 +72,14 @@ describe('the document frame has two scroll areas from 64rem', () => {
   });
 });
 
-describe('the right column shows the line panel when it arrives', () => {
-  it('scrolls the column to the panel head when the head is out of view, and not when it is in view', async () => {
-    const scrollTo = vi.fn();
-    vi.stubGlobal('requestAnimationFrame', (cb: () => void) => {
-      cb();
-      return 1;
-    });
-    render(<DocumentFrame totals='t' />);
-    const side = await screen.findByRole('group', {
-      name: 'Totals and line details',
-    });
-    side.scrollTo = scrollTo as unknown as typeof side.scrollTo;
-    const slot = side.querySelector<HTMLElement>(
-      '[data-slot=doc-detail-slot]',
-    )!;
-    side.getBoundingClientRect = () =>
-      ({ top: 100, bottom: 600, height: 500 }) as DOMRect;
-    const arrive = async (top: number) => {
-      const panel = document.createElement('div');
-      panel.getBoundingClientRect = () => ({ top }) as DOMRect;
-      await act(async () => {
-        slot.append(panel);
-        await Promise.resolve();
-      });
-      slot.replaceChildren();
-      await act(async () => {
-        await Promise.resolve();
-      });
-    };
-    await arrive(300); // in view
-    expect(scrollTo).not.toHaveBeenCalled();
-    await arrive(900); // under the column's foot
-    expect(scrollTo).toHaveBeenCalledTimes(1);
-    expect(scrollTo.mock.calls[0]![0].top).toBe(900 - 100 - 12);
-    vi.unstubAllGlobals();
+describe('the line panel is a popup, not a part of the right column', () => {
+  it('has no detail slot in the frame, the record page or the opening screen', () => {
+    for (const file of [
+      'client/components/document-form/document-form.tsx',
+      'client/components/record-page/record-page.tsx',
+      'client/pages/accounting/opening/page.tsx',
+    ])
+      expect(source(file)).not.toContain('doc-detail-slot');
   });
 });
 
@@ -127,13 +100,12 @@ describe('the record page bounds its body only with two columns', () => {
 });
 
 describe('a record page that owns the property column gives the frame places to draw into', () => {
-  it('the page offers slots; the frame sends the summary, the properties, the line panel and the bar there', () => {
+  it('the page offers slots; the frame sends the summary, the properties and the bar there', () => {
     const page = source('client/components/record-page/record-page.tsx');
     for (const name of [
       'record-above',
       'record-summary',
       'record-properties',
-      'doc-detail-slot',
       'record-bar',
       'record-property-column',
     ])
@@ -166,11 +138,11 @@ describe('nothing inside a column traps the wheel', () => {
   const details = source(
     'client/components/document-form/doc-line-details.tsx',
   );
-  it('the panel in the right column flows; only the bottom sheet scrolls its own body', () => {
-    // No nested scroll area (and so no `overscroll-contain`) on the panel or its body outside the sheet.
-    expect(details).toContain("sheet && 'overflow-y-auto overscroll-contain'");
+  it('the line panel is a popup or a sheet: its body is its own scroll area and nothing of it is in a column', () => {
+    // A popup is a portal over the record; its body scrolls on its own, between a fixed head and foot.
+    expect(details).toContain('overflow-y-auto overscroll-contain p-4');
     expect(details).not.toMatch(/'mt-4 max-h-/);
-    expect(details).toContain("sheet && 'max-h-[50dvh] overflow-y-auto'");
+    expect(details).toContain('max-h-[50dvh] overflow-y-auto');
   });
   it('the frame itself has no scroll area except its two columns', () => {
     const frame = source('client/components/document-form/document-form.tsx');
