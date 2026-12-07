@@ -31,7 +31,6 @@ import { PARTY_SOURCE, type PartyType } from '../reports/model.js';
 import {
   AUTO_KEY,
   AUTO_ROOT,
-  AUTO_TONES,
   canPause,
   canStart,
   isLive,
@@ -225,14 +224,6 @@ export function AutoReconcileFields(props: ScreenFieldsProps): ReactElement {
         className='grid min-w-0 gap-3'
       >
         <div className='flex flex-wrap items-center gap-2'>
-          <StatusBadge tone={AUTO_TONES[shown] ?? 'neutral'}>
-            {t(
-              `accounting.processPaymentReconciliation.options.reconciliationStatus.${shown}`,
-              {
-                defaultValue: shown,
-              },
-            )}
-          </StatusBadge>
           <span className='flex-1' />
           {canStart(documentStatus, shown) && canUpdate ? (
             <Button
@@ -376,7 +367,7 @@ export function AutoReconcileFields(props: ScreenFieldsProps): ReactElement {
           emptyText={t(`accountingReconciliation.chooseParty.${partyType}`)}
         />
       ) : (
-        <p className='min-h-8 text-sm leading-8 break-words'>
+        <p className='flex min-h-8 items-center text-sm leading-5 break-words'>
           {refs?.[partyType]?.[values.party ?? '']?.name ??
             partyRead.data?.data.name ??
             ''}
@@ -486,11 +477,7 @@ export function AutoReconcileFields(props: ScreenFieldsProps): ReactElement {
       errors={errors}
       saveLabel={t('accounting.autoReconcileScreen.save')}
       bar={bar}
-      head={
-        jobCard ? (
-          <div className='px-4 @min-[40rem]/doc:px-6'>{jobCard}</div>
-        ) : undefined
-      }
+      head={jobCard ? <div>{jobCard}</div> : undefined}
       // Rule 37: the kind choice (customer or supplier), the party and its account are the required three, in one row.
       band={[
         { name: 'partyType', node: partyTypeCell, text: partyTypeText },

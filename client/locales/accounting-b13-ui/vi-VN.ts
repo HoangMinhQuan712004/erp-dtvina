@@ -8,7 +8,7 @@ export const dunningScreen = {
   createFailed: 'Chưa lập được phiếu nhắc nợ.',
   infoTab: 'Khoản quá hạn',
   save: 'Lưu nháp',
-  letter: 'Nội dung thư',
+  letter: 'Thư nhắc nợ',
   letterFilled: 'Đã có nội dung',
   fetch: 'Lấy khoản quá hạn',
   noRows: 'Chưa có khoản quá hạn nào.',

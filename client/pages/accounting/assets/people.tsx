@@ -57,7 +57,10 @@ export function PersonCell({
   }, [api, name, source, value]);
   if (!onChange)
     return value && name ? (
-      <p id={id} className='min-h-8 text-sm leading-8 break-words'>
+      <p
+        id={id}
+        className='flex min-h-8 items-center text-sm leading-5 break-words'
+      >
         {name}
       </p>
     ) : null;
@@ -104,7 +107,10 @@ export function UnitCell({
   const name = value ? (picked[value] ?? names?.[value] ?? '') : '';
   if (!onChange)
     return value && name ? (
-      <p id={id} className='min-h-8 text-sm leading-8 break-words'>
+      <p
+        id={id}
+        className='flex min-h-8 items-center text-sm leading-5 break-words'
+      >
         {name}
       </p>
     ) : null;

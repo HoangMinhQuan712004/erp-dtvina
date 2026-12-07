@@ -1,10 +1,13 @@
 import { changesOf, createBody } from '../../catalogs/form-model.js';
+import { ownStateBadge } from '../doc-screen/state-badge.js';
 import type { ScreenConfig } from '../doc-screen/types.js';
 import { AUTO_STATIC } from './config.js';
 import { AutoReconcileFields } from './fields.js';
-import { AUTO_WRITTEN } from './model.js';
+import { AUTO_TONES, AUTO_WRITTEN } from './model.js';
 
-const pick = (values: Record<string, unknown> | undefined): Record<string, unknown> =>
+const pick = (
+  values: Record<string, unknown> | undefined,
+): Record<string, unknown> =>
   Object.fromEntries(
     Object.entries(values ?? {}).filter(([name]) =>
       (AUTO_WRITTEN as readonly string[]).includes(name),
@@ -16,6 +19,11 @@ const pick = (values: Record<string, unknown> | undefined): Record<string, unkno
  * and the error log belong to the job, so the body is cut to the written cells.
  */
 export const AUTO_SCREEN: ScreenConfig = {
+  stateBadge: ownStateBadge(
+    'reconciliationStatus',
+    'accounting.processPaymentReconciliation.options.reconciliationStatus',
+    AUTO_TONES,
+  ),
   ...AUTO_STATIC,
   approvable: true,
   Fields: AutoReconcileFields,

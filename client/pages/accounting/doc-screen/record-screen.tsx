@@ -64,9 +64,7 @@ function InfoTab({
   const record0 = page.bundle.record;
   const rows =
     description && config.mainCount
-      ? config.mainCount(
-          edits?.draft ?? draftOfRecord(description, record0),
-        )
+      ? config.mainCount(edits?.draft ?? draftOfRecord(description, record0))
       : undefined;
   useEffect(() => onRows(rows), [onRows, rows]);
   if (!description) return <Skeleton className='h-40 w-full' />;
@@ -237,6 +235,9 @@ function ScreenRecord({
         return title && title !== textOf(record.number) ? title : '';
       }}
       icon={config.icon}
+      {...(config.stateBadge
+        ? { badges: (current) => config.stateBadge?.(current.record) }
+        : {})}
       list={{ label: t(config.titleKey), to: listTo }}
       recordHref={(other) =>
         `${listPath}/${encodeURIComponent(other)}${search}`
@@ -247,7 +248,14 @@ function ScreenRecord({
         textOf(record.name) ||
         t(config.titleKey)
       }
-      blocks={['quickActions', 'approval', 'assignments', 'related', 'owner', 'attachments']}
+      blocks={[
+        'quickActions',
+        'approval',
+        'assignments',
+        'related',
+        'owner',
+        'attachments',
+      ]}
       comments
       fieldLabel={(name) => {
         const field = description

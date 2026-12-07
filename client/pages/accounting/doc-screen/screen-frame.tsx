@@ -1,5 +1,6 @@
 import { Fragment, type ReactElement, type ReactNode } from 'react';
-import { cn } from 'cn';
+import { useTranslation } from '@nocobase/i18n/client';
+import { dayTimeText } from '#lib/day-text';
 
 import {
   DocBar,
@@ -63,6 +64,11 @@ function hasValue(
   return keepEmpty || value !== '';
 }
 
+/** A stored day or day and time is written as the app writes every day, never as `2026-12-07T07:00:00.000` (rule 33). */
+function shownText(text: ReactNode): ReactNode {
+  return typeof text === 'string' ? dayTimeText(text) : text;
+}
+
 /**
  * The facts line of a record that is read (rules 3 and 28): the band's fields and any more, as muted label and value on one
  * wrapping line, whole pairs never split. A field with nothing is not drawn (rule 18).
@@ -79,7 +85,7 @@ function Facts({
   return (
     <dl
       data-slot='doc-facts'
-      className='flex flex-wrap items-baseline gap-x-6 gap-y-1 px-4 pt-1 pb-2 @min-[40rem]/doc:px-6'
+      className='flex flex-wrap items-baseline gap-x-6 gap-y-1 pt-1 pb-2'
     >
       {shown.map((field) => {
         const name = nameOf(field);
@@ -97,7 +103,7 @@ function Facts({
             </dt>
             <dd className='min-w-0 text-[15px] font-medium break-words [&_p]:inline [&_p]:min-h-0 [&_p]:text-[15px] [&_p]:leading-6'>
               {own
-                ? (field as { text?: ReactNode }).text
+                ? shownText((field as { text?: ReactNode }).text)
                 : cells.control(name, {
                     ...optionsOf(field),
                     keepEmpty: true,
@@ -167,6 +173,7 @@ export function ScreenFrame({
   bar,
   errors,
 }: ScreenFrameProps): ReactElement {
+  const { t } = useTranslation();
   const list: readonly DocError[] =
     errors ??
     Object.entries(problems).map(([path, message]) => ({
@@ -188,7 +195,9 @@ export function ScreenFrame({
       <PropertyGroup
         key={group.key}
         title={group.title}
-        stacked={group.stacked}
+        // While it is written every row of a group has its label above (a mix of label-left and label-above rows in one group read as a
+        // defect, UI review 2026-12-07); read, the rows are label left, value right.
+        stacked={group.stacked ?? editing}
         empty={!filled}
       >
         {group.node ??
@@ -213,7 +222,7 @@ export function ScreenFrame({
       top={
         <div className='grid min-w-0 gap-2'>
           {editing ? (
-            <div className={cn('px-4 pt-2.5 pb-0.5 @min-[40rem]/doc:px-6')}>
+            <div className='pt-2.5 pb-0.5'>
               <DocGrid>
                 {band.map((field) => (
                   <Fragment key={nameOf(field)}>
@@ -230,7 +239,18 @@ export function ScreenFrame({
       }
       totals={summary.some(Boolean) ? <>{summary}</> : undefined}
       after={rest.some(Boolean) ? <>{rest}</> : undefined}
-      lines={lines}
+      lines={
+        lines ??
+        // A read record whose body would be blank says so (UI review 2026-12-07, point 4) instead of leaving an empty tab.
+        (!editing && !summary.some(Boolean) && !rest.some(Boolean) ? (
+          <p
+            data-slot='doc-empty-body'
+            className='rounded-lg border border-dashed px-3 py-4 text-sm text-muted-foreground'
+          >
+            {t('doc.frame.emptyBody')}
+          </p>
+        ) : undefined)
+      }
       bar={
         bar ? (
           <DocBar

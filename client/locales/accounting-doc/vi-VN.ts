@@ -81,6 +81,8 @@ export const messages: DocMessages = {
     words: 'Bằng chữ: {{words}}',
   },
   frame: {
+    emptyLines: 'Chưa có dòng nào để hiện.',
+    emptyBody: 'Phiếu này chưa có thêm nội dung nào.',
     people: 'Người',
     createdBy: 'Người tạo',
     updatedBy: 'Người sửa cuối',

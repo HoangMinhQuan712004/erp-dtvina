@@ -1,10 +1,11 @@
 import { createBody, changesOf } from '../../catalogs/form-model.js';
 import { today } from '../invoices/draft.js';
+import { ownStateBadge } from '../doc-screen/state-badge.js';
 import type { ScreenConfig } from '../doc-screen/types.js';
 import { DUNNING_STATIC } from './config.js';
 import { completeRows, worked } from './rows.js';
 import { DunningFields } from './fields.js';
-import { DUNNING_LINES, DUNNING_WRITTEN } from './model.js';
+import { DUNNING_LINES, DUNNING_TONES, DUNNING_WRITTEN } from './model.js';
 
 const pick = <T extends Record<string, unknown>>(
   values: T | undefined,
@@ -22,6 +23,11 @@ const pick = <T extends Record<string, unknown>>(
 export const DUNNING_SCREEN: ScreenConfig = {
   ...DUNNING_STATIC,
   approvable: true,
+  stateBadge: ownStateBadge(
+    'dunningStatus',
+    'accounting.dunning.options.dunningStatus',
+    DUNNING_TONES,
+  ),
   mainCount: (draft) => (draft.lines[DUNNING_LINES] ?? []).length,
   Fields: DunningFields,
   initial: () => ({ postingDate: today() }),
@@ -41,7 +47,10 @@ export const DUNNING_SCREEN: ScreenConfig = {
       const invoice = await api.request<{ data: Record<string, unknown> }>({
         path: `documents/salesInvoice/records/${encodeURIComponent(id)}`,
       });
-      const completed = await completeRows(api, data.lines[DUNNING_LINES] ?? []);
+      const completed = await completeRows(
+        api,
+        data.lines[DUNNING_LINES] ?? [],
+      );
       const made = worked(
         {
           customer: invoice.data.customer,

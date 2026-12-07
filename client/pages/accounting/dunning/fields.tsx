@@ -11,7 +11,6 @@ import {
   type DocLineColumn,
 } from '#components/document-form';
 import { FigureRow } from '#components/record-frame/groups';
-import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import { Spinner } from '#components/ui/spinner';
 import { COMPANY_CURRENCY } from '#hooks/use-currencies';
@@ -30,7 +29,6 @@ import { LetterDialog } from '../letters/send-dialog.js';
 import {
   DUNNING_KEY,
   DUNNING_LINES,
-  DUNNING_TONES,
   letterTextOf,
   recalculateDunning,
 } from './model.js';
@@ -89,16 +87,19 @@ export function DunningFields(props: ScreenFieldsProps): ReactElement {
         path: `documents/dunningType/records/${encodeURIComponent(typeId)}`,
       });
       const lines = (
-        (data.lines as Record<string, readonly Record<string, unknown>[]> | undefined)
-          ?.dunningLetterText ?? []
-      ).map(
-        (row, index): LineDraft => ({
-          key: `type-${index}`,
-          values: Object.fromEntries(
-            Object.entries(row).map(([name, value]) => [name, textOf(value, value === true ? 'true' : '')]),
-          ),
-        }),
-      );
+        (
+          data.lines as
+            Record<string, readonly Record<string, unknown>[]> | undefined
+        )?.dunningLetterText ?? []
+      ).map((row, index): LineDraft => ({
+        key: `type-${index}`,
+        values: Object.fromEntries(
+          Object.entries(row).map(([name, value]) => [
+            name,
+            textOf(value, value === true ? 'true' : ''),
+          ]),
+        ),
+      }));
       const letter = letterTextOf(lines, language);
       const patch: Record<string, string> = {
         dunningFee: textOf(data.dunningFee),
@@ -150,14 +151,16 @@ export function DunningFields(props: ScreenFieldsProps): ReactElement {
   const approved = documentStatus === 'approved';
   const saved = Boolean(recordId);
 
-  const errors: DocError[] = Object.entries(problems).map(([path, message]) => ({
-    field: path,
-    label: `${
-      cells.field(path)
-        ? cells.label(path)
-        : t('accounting.dunningScreen.lines.overduePayments')
-    }: ${message}`,
-  }));
+  const errors: DocError[] = Object.entries(problems).map(
+    ([path, message]) => ({
+      field: path,
+      label: `${
+        cells.field(path)
+          ? cells.label(path)
+          : t('accounting.dunningScreen.lines.overduePayments')
+      }: ${message}`,
+    }),
+  );
 
   // ---- The table.
   const taken = new Set(rows.map((row) => row.values.salesInvoice ?? ''));
@@ -165,7 +168,9 @@ export function DunningFields(props: ScreenFieldsProps): ReactElement {
   const [fetching, setFetching] = useState(false);
   const [mailing, setMailing] = useState(false);
 
-  async function takeInvoices(invoices: readonly OverdueInvoice[]): Promise<void> {
+  async function takeInvoices(
+    invoices: readonly OverdueInvoice[],
+  ): Promise<void> {
     if (!change) return;
     const added: LineDraft[] = [];
     let typeValues: Record<string, string> | undefined;
@@ -181,7 +186,10 @@ export function DunningFields(props: ScreenFieldsProps): ReactElement {
         }>({
           path: `accounting/dunnings/fromInvoice?salesInvoice=${encodeURIComponent(invoice.id)}`,
         });
-        const completed = await completeRows(api, made.data.lines[DUNNING_LINES] ?? []);
+        const completed = await completeRows(
+          api,
+          made.data.lines[DUNNING_LINES] ?? [],
+        );
         if (!first && completed.length) first = invoice;
         added.push(
           ...completed.map((row, index) => ({
@@ -228,7 +236,9 @@ export function DunningFields(props: ScreenFieldsProps): ReactElement {
           ...(base.lines[DUNNING_LINES] ?? []),
           ...added.filter(
             (row) =>
-              !present.has(`${row.values.salesInvoice}|${row.values.paymentSchedule}`),
+              !present.has(
+                `${row.values.salesInvoice}|${row.values.paymentSchedule}`,
+              ),
           ),
         ],
       },
@@ -318,12 +328,20 @@ export function DunningFields(props: ScreenFieldsProps): ReactElement {
             );
           }
           case 'dueDate':
-            return <span className='tabular-nums'>{dayText(value.dueDate ?? '')}</span>;
+            return (
+              <span className='tabular-nums'>
+                {dayText(value.dueDate ?? '')}
+              </span>
+            );
           case 'overdueDays':
           case 'dunningLevel':
-            return <span className='tabular-nums'>{value[column.key] ?? ''}</span>;
+            return (
+              <span className='tabular-nums'>{value[column.key] ?? ''}</span>
+            );
           default:
-            return <span className='tabular-nums'>{money(value[column.key])}</span>;
+            return (
+              <span className='tabular-nums'>{money(value[column.key])}</span>
+            );
         }
       }}
     />
@@ -345,11 +363,6 @@ export function DunningFields(props: ScreenFieldsProps): ReactElement {
         data-status={status}
         className='flex flex-wrap items-center gap-2'
       >
-        <StatusBadge tone={DUNNING_TONES[status] ?? 'neutral'}>
-          {t(`accounting.dunning.options.dunningStatus.${status}`, {
-            defaultValue: status,
-          })}
-        </StatusBadge>
         {superseded ? (
           <span className='text-sm text-muted-foreground'>
             {t('accounting.dunningScreen.supersededBy')}
@@ -500,7 +513,8 @@ export function DunningFields(props: ScreenFieldsProps): ReactElement {
               {cells.head('currency', {
                 unit: 'currency',
                 readOnly: saved,
-                after: (value) => void fillRate(value, values.postingDate ?? ''),
+                after: (value) =>
+                  void fillRate(value, values.postingDate ?? ''),
               })}
               {foreign
                 ? cells.head('conversionRate', {

@@ -19,7 +19,6 @@ import { CapitalizeNotice } from './capitalize-notice.js';
 import { ASSET_BOOKS, ASSET_KEY } from './model.js';
 import { PersonCell, UnitCell } from './people.js';
 import { RecordPicker } from './record-picker.js';
-import { AssetStatusBadge } from './status.js';
 
 /** What `GET /api/accounting/assetDefaults` answers (the rows are the category's, as a new card takes them). */
 interface Defaults {
@@ -227,12 +226,7 @@ export function AssetFields(props: ScreenFieldsProps): ReactElement {
         data-asset-status={assetStatus}
         className='grid gap-3'
       >
-        {/* The header already shows draft, approved and cancelled; the card's own state is shown only when it says more. */}
-        {['draft', 'submitted', 'cancelled'].includes(assetStatus) ? null : (
-          <div className='flex flex-wrap items-center gap-2'>
-            <AssetStatusBadge status={assetStatus} />
-          </div>
-        )}
+        {/* The card's own state is a chip of the header (ASSET_SCREEN.stateBadge), never in the body. */}
         <CapitalizeNotice
           id={recordId ?? ''}
           draft={documentStatus === 'draft'}

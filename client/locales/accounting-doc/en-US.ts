@@ -80,6 +80,8 @@ export const messages = {
     words: 'In words: {{words}}',
   },
   frame: {
+    emptyLines: 'No lines to show yet.',
+    emptyBody: 'This record has nothing more to show.',
     people: 'People',
     createdBy: 'Created by',
     updatedBy: 'Last edited by',

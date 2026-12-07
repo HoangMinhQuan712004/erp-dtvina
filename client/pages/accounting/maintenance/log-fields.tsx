@@ -214,7 +214,7 @@ export function LogFields(props: ScreenFieldsProps): ReactElement {
                   onChange={(next) => cells.set('task', next)}
                 />
               ) : (
-                <p className='min-h-8 text-sm leading-8 break-words'>
+                <p className='flex min-h-8 items-center text-sm leading-5 break-words'>
                   {values.taskName}
                 </p>
               )}

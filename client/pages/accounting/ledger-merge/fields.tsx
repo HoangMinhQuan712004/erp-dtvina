@@ -283,7 +283,7 @@ export function LedgerMergeFields(props: ScreenFieldsProps): ReactElement {
           }}
         />
       ) : (
-        <p className='min-h-8 text-sm leading-8 break-words'>
+        <p className='flex min-h-8 items-center text-sm leading-5 break-words'>
           {values.accountName || '—'}
         </p>
       )}
@@ -459,11 +459,7 @@ export function LedgerMergeFields(props: ScreenFieldsProps): ReactElement {
       errors={errors}
       saveLabel={t('accounting.ledgerMergeScreen.save')}
       bar={bar}
-      head={
-        progress ? (
-          <div className='px-4 @min-[40rem]/doc:px-6'>{progress}</div>
-        ) : undefined
-      }
+      head={progress ? <div>{progress}</div> : undefined}
       band={[
         {
           name: 'rootType',

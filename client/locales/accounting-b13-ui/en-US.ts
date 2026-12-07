@@ -8,7 +8,7 @@ export const dunningScreen = {
   createFailed: 'The dunning could not be created.',
   infoTab: 'Overdue invoices',
   save: 'Save draft',
-  letter: 'Letter text',
+  letter: 'Dunning letter',
   letterFilled: 'Has text',
   fetch: 'Get overdue payments',
   noRows: 'No overdue payments yet.',

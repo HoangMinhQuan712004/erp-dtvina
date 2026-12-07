@@ -81,6 +81,8 @@ export const messages: DocMessages = {
     words: '大写：{{words}}',
   },
   frame: {
+    emptyLines: '暂无可显示的行。',
+    emptyBody: '此记录暂无更多内容。',
     people: '人员',
     createdBy: '创建人',
     updatedBy: '最后修改人',

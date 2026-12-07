@@ -498,11 +498,7 @@ export function RepostFields({
       errors={errors}
       saveLabel={t('accounting.repostScreen.save')}
       bar={bar}
-      head={
-        progress ? (
-          <div className='px-4 @min-[40rem]/doc:px-6'>{progress}</div>
-        ) : undefined
-      }
+      head={progress ? <div>{progress}</div> : undefined}
       band={band}
       lines={<div data-slot='repost-lines'>{lines}</div>}
     />

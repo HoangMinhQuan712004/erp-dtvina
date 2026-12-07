@@ -11,7 +11,6 @@ import {
 } from '#components/document-form';
 import { FigureRow, ReadRow } from '#components/record-frame/groups';
 import { RecordRefLink } from '#components/record-ref-link';
-import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import { dayText } from '#lib/day-text';
 
@@ -29,7 +28,6 @@ import {
   REQUEST_KEY,
   REQUEST_LINES,
   REQUEST_PLAN_LINES,
-  REQUEST_TONES,
 } from './model.js';
 
 /**
@@ -136,17 +134,6 @@ export function PaymentRequestFields(props: ScreenFieldsProps): ReactElement {
         data-status={requestStatus}
         className='flex flex-wrap items-center gap-2'
       >
-        {/* The header already says draft: the request's own state shows only when it says more (rule 17). */}
-        {requestStatus === 'draft' ? null : (
-          <StatusBadge tone={REQUEST_TONES[requestStatus] ?? 'neutral'}>
-            {t(
-              `accounting.paymentRequest.options.paymentRequestStatus.${requestStatus}`,
-              {
-                defaultValue: requestStatus,
-              },
-            )}
-          </StatusBadge>
-        )}
         <span className='flex-1' />
         {canMakePayment(documentStatus, type, requestStatus) && canPay ? (
           <Button
@@ -396,7 +383,14 @@ export function PaymentRequestFields(props: ScreenFieldsProps): ReactElement {
               </section>
             ) : null}
           </div>
-        ) : undefined
+        ) : editing ? undefined : (
+          <p
+            data-slot='request-no-rows'
+            className='rounded-lg border border-dashed px-3 py-4 text-sm text-muted-foreground'
+          >
+            {t('doc.frame.emptyLines')}
+          </p>
+        )
       }
     />
   );

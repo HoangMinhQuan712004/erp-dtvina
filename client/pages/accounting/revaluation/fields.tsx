@@ -50,8 +50,18 @@ function codeOf(error: unknown): string | undefined {
 export function RevaluationFields(props: ScreenFieldsProps): ReactElement {
   const { t, i18n } = useTranslation();
   const api = useApiClient();
-  const { description, draft, onChange, problems, idPrefix, bar, record, recordId, refs, onReload } =
-    props;
+  const {
+    description,
+    draft,
+    onChange,
+    problems,
+    idPrefix,
+    bar,
+    record,
+    recordId,
+    refs,
+    onReload,
+  } = props;
   const editing = Boolean(onChange);
   const canUpdate = useDocumentCan(REVALUATION_KEY, 'update').can;
   const canJournal = useDocumentCan('journalEntry', 'create').can;
@@ -151,20 +161,20 @@ export function RevaluationFields(props: ScreenFieldsProps): ReactElement {
 
   const money = (value: string | undefined): string =>
     formatAmount(value || '0', i18n.language);
-  const errors: DocError[] = Object.entries(problems).map(([path, message]) => ({
-    field: path,
-    label: `${
-      cells.field(path)
-        ? cells.label(path)
-        : t('accounting.exchangeRateRevaluation.lines.accounts')
-    }: ${message}`,
-  }));
+  const errors: DocError[] = Object.entries(problems).map(
+    ([path, message]) => ({
+      field: path,
+      label: `${
+        cells.field(path)
+          ? cells.label(path)
+          : t('accounting.exchangeRateRevaluation.lines.accounts')
+      }: ${message}`,
+    }),
+  );
 
   const accountName = (id: string): string => {
     const known = refs?.account?.[id];
-    return known
-      ? [known.number, known.name].filter(Boolean).join(' ')
-      : '';
+    return known ? [known.number, known.name].filter(Boolean).join(' ') : '';
   };
   const partyName = (row: LineDraft): string =>
     row.values.party
@@ -231,7 +241,9 @@ export function RevaluationFields(props: ScreenFieldsProps): ReactElement {
                 ...draft,
                 lines: {
                   ...draft.lines,
-                  [REVALUATION_LINES]: rows.filter((item) => item.key !== row.key),
+                  [REVALUATION_LINES]: rows.filter(
+                    (item) => item.key !== row.key,
+                  ),
                 },
               })
           : undefined
@@ -245,7 +257,8 @@ export function RevaluationFields(props: ScreenFieldsProps): ReactElement {
             return (
               <span className='grid min-w-0 gap-0.5'>
                 <span className='font-semibold break-words'>
-                  {accountName(v.account ?? '') || t('accounting.exchangeRateRevaluation.fields.account')}
+                  {accountName(v.account ?? '') ||
+                    t('accounting.exchangeRateRevaluation.fields.account')}
                 </span>
                 {partyName(row) ? (
                   <span className='text-[13px] break-words text-muted-foreground'>
@@ -261,7 +274,11 @@ export function RevaluationFields(props: ScreenFieldsProps): ReactElement {
               </span>
             );
           case 'currentExchangeRate':
-            return <span className='tabular-nums'>{money(v.currentExchangeRate)}</span>;
+            return (
+              <span className='tabular-nums'>
+                {money(v.currentExchangeRate)}
+              </span>
+            );
           case 'newExchangeRate':
             return editing ? (
               <NumberCell
@@ -269,7 +286,11 @@ export function RevaluationFields(props: ScreenFieldsProps): ReactElement {
                 onChange={(next) => setRow(row.key, { newExchangeRate: next })}
                 unit='number'
                 label={`${t('accounting.revaluation.col.newRate')} ${accountName(v.account ?? '')}`}
-                invalid={Boolean(problems[`lines.${REVALUATION_LINES}.${rows.indexOf(row)}.newExchangeRate`])}
+                invalid={Boolean(
+                  problems[
+                    `lines.${REVALUATION_LINES}.${rows.indexOf(row)}.newExchangeRate`
+                  ],
+                )}
                 className='pointer-coarse:h-11'
               />
             ) : (
@@ -305,7 +326,10 @@ export function RevaluationFields(props: ScreenFieldsProps): ReactElement {
   const strip = (
     <div className='grid min-w-0 gap-3'>
       {approved && canUpdate && canJournal ? (
-        <div className='flex flex-wrap items-center gap-2' data-slot='revaluation-actions'>
+        <div
+          className='flex flex-wrap items-center gap-2'
+          data-slot='revaluation-actions'
+        >
           <Button
             size='sm'
             className='pointer-coarse:min-h-11'
@@ -372,7 +396,7 @@ export function RevaluationFields(props: ScreenFieldsProps): ReactElement {
       ]}
       head={
         editing && !saved ? (
-          <div className='px-4 @min-[40rem]/doc:px-6'>
+          <div>
             <Button
               type='button'
               variant='outline'

@@ -98,7 +98,9 @@ export interface ScreenConfig {
       params: URLSearchParams,
     ) => Promise<{
       readonly values: Readonly<Record<string, unknown>>;
-      readonly lines: Readonly<Record<string, readonly Record<string, unknown>[]>>;
+      readonly lines: Readonly<
+        Record<string, readonly Record<string, unknown>[]>
+      >;
     }>;
   };
   /**
@@ -106,6 +108,10 @@ export interface ScreenConfig {
    * "Bút toán N" tab. A type that only makes another document (a revaluation's journal entries) lists that one under "Liên quan".
    */
   readonly ledger?: boolean;
+  /** The type's own state as a second chip in the header beside the document's (rule 1); null when it adds nothing. */
+  readonly stateBadge?: (
+    record: Readonly<Record<string, unknown>>,
+  ) => ReactNode;
   /** The number of the first tab ("Khoản quá hạn 3"): how many rows the type's main table holds; left out, no number. */
   readonly mainCount?: (draft: CatalogDraft) => number;
   /** Whether the saved record may still be edited by the person (a draft document; a merge that did not succeed). */

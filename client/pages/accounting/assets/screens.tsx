@@ -4,6 +4,7 @@ import type { ScreenConfig } from '../doc-screen/types.js';
 import { ASSET_COLUMNS_FOR_LIST } from './list-cells.js';
 import { AssetActions } from './asset-actions.js';
 import { ASSET_STATIC, MOVEMENT_STATIC, SHIFT_STATIC } from './config.js';
+import { AssetStatusBadge } from './status.js';
 import { AssetFields } from './fields.js';
 import { MovementFields, companyNow } from './movement-fields.js';
 import { ShiftFields } from './shift-fields.js';
@@ -83,6 +84,14 @@ export const ASSET_SCREEN: ScreenConfig = {
   ...ASSET_STATIC,
   approvable: true,
   ledger: true,
+  // The card's own state (sold, scrapped, being built, broken) is a second chip of the header beside the document's.
+  stateBadge: (record) => {
+    const status =
+      typeof record.assetStatus === 'string' ? record.assetStatus : '';
+    return status && !['draft', 'submitted', 'cancelled'].includes(status) ? (
+      <AssetStatusBadge status={status} size='sm' />
+    ) : null;
+  },
   Fields: AssetFields,
   initial: () => ({ assetQuantity: '1' }),
   listCells: ASSET_COLUMNS_FOR_LIST,

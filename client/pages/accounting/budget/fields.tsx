@@ -126,7 +126,7 @@ export function BudgetFields(props: ScreenFieldsProps): ReactElement {
             clamp={1}
           />
         ) : (
-          <p className='min-h-8 text-sm leading-8 break-words'>
+          <p className='flex min-h-8 items-center text-sm leading-5 break-words'>
             <DimensionValueName
               fieldname={name}
               voucherType={BUDGET_KEY}
@@ -180,10 +180,7 @@ export function BudgetFields(props: ScreenFieldsProps): ReactElement {
       bar={bar}
       head={
         revisionOf || revision ? (
-          <div
-            className='grid gap-1 px-4 text-sm @min-[40rem]/doc:px-6'
-            data-slot='budget-revision'
-          >
+          <div className='grid gap-1 text-sm' data-slot='budget-revision'>
             {revisionOf ? (
               <p className='flex flex-wrap items-center gap-x-2'>
                 <span className='text-muted-foreground'>

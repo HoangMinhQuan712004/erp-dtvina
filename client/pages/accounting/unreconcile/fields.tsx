@@ -103,7 +103,11 @@ export function UnreconcileFields(props: ScreenFieldsProps): ReactElement {
     },
   ];
   const facts: readonly (readonly [string, string, string])[] = [
-    ['voucherType', label('voucherType'), typeTitle('voucherType', voucherType)],
+    [
+      'voucherType',
+      label('voucherType'),
+      typeTitle('voucherType', voucherType),
+    ],
     [
       'voucherNo',
       label('voucherNo'),
@@ -121,7 +125,7 @@ export function UnreconcileFields(props: ScreenFieldsProps): ReactElement {
       head={
         <dl
           data-slot='doc-facts'
-          className='flex flex-wrap items-baseline gap-x-6 gap-y-1 px-4 pt-1 pb-2 @min-[40rem]/doc:px-6'
+          className='flex flex-wrap items-baseline gap-x-6 gap-y-1 pt-1 pb-2'
         >
           {facts
             .filter(([, , text]) => text)

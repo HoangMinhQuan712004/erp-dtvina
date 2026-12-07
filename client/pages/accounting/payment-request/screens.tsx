@@ -1,10 +1,13 @@
 import { changesOf, createBody } from '../../catalogs/form-model.js';
+import { ownStateBadge } from '../doc-screen/state-badge.js';
 import type { ScreenConfig } from '../doc-screen/types.js';
 import { REQUEST_STATIC } from './config.js';
 import { PaymentRequestFields } from './fields.js';
-import { REQUEST_LINES, REQUEST_WRITTEN } from './model.js';
+import { REQUEST_LINES, REQUEST_TONES, REQUEST_WRITTEN } from './model.js';
 
-const pick = (values: Record<string, unknown> | undefined): Record<string, unknown> =>
+const pick = (
+  values: Record<string, unknown> | undefined,
+): Record<string, unknown> =>
   Object.fromEntries(
     Object.entries(values ?? {}).filter(([name]) =>
       (REQUEST_WRITTEN as readonly string[]).includes(name),
@@ -14,7 +17,9 @@ const pick = (values: Record<string, unknown> | undefined): Record<string, unkno
 /** `salesInvoice:<id>` as the add link carries the invoice, or nothing. */
 export function parseInvoice(
   value: string,
-): { readonly type: 'salesInvoice' | 'purchaseInvoice'; readonly id: string } | undefined {
+):
+  | { readonly type: 'salesInvoice' | 'purchaseInvoice'; readonly id: string }
+  | undefined {
   const [type, id] = value.split(':');
   return (type === 'salesInvoice' || type === 'purchaseInvoice') && id
     ? { type, id }
@@ -26,6 +31,11 @@ export function parseInvoice(
  * read only in ERPNext), so the list has no "Thêm" button and a blank add form says where to start.
  */
 export const REQUEST_SCREEN: ScreenConfig = {
+  stateBadge: ownStateBadge(
+    'paymentRequestStatus',
+    'accounting.paymentRequest.options.paymentRequestStatus',
+    REQUEST_TONES,
+  ),
   ...REQUEST_STATIC,
   approvable: true,
   noCreateButton: true,

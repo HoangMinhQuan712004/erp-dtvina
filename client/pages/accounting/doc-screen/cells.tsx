@@ -15,7 +15,7 @@ import {
   DOC_INVALID_CLASS,
 } from '#components/document-form';
 import { Input } from '#components/ui/input';
-import { dayText } from '#lib/day-text';
+import { dayText, dayTimeText } from '#lib/day-text';
 import { Textarea } from '#components/ui/textarea';
 
 import {
@@ -135,7 +135,10 @@ export function useScreenCells({
     const dimension = isDimension(name);
     if (dimension && !onChange)
       return (
-        <p id={id} className='min-h-8 text-sm leading-8 break-words'>
+        <p
+          id={id}
+          className='flex min-h-8 items-center text-sm leading-5 break-words'
+        >
           <DimensionValueName
             fieldname={name}
             voucherType={typeKey}
@@ -182,18 +185,21 @@ export function useScreenCells({
                 );
                 return option ? t(option.title) : value;
               })()
-            : found.type === 'date' && value
-              ? dayText(value)
-              : options.unit === 'money' && value
-                ? formatAmount(value, i18n.language)
-                : options.unit === 'percent' && value
-                  ? `${formatAmount(value, i18n.language)}%`
-                  : value;
+            : found.type === 'datetime' && value
+              ? dayTimeText(value)
+              : found.type === 'date' && value
+                ? dayText(value)
+                : options.unit === 'money' && value
+                  ? formatAmount(value, i18n.language)
+                  : options.unit === 'percent' && value
+                    ? `${formatAmount(value, i18n.language)}%`
+                    : value;
       return (
         <p
           id={id}
           className={cn(
-            'min-h-8 text-sm leading-8 break-words',
+            // A value that wraps keeps the normal line height (20px); a single line is centred in the 32px row (UI review 2026-12-07).
+            'flex min-h-8 items-center text-sm leading-5 break-words',
             found.type === 'text' && 'leading-6 whitespace-pre-wrap',
           )}
         >

@@ -8,7 +8,7 @@ export const dunningScreen = {
   createFailed: '无法创建催款单。',
   infoTab: '逾期发票',
   save: '保存草稿',
-  letter: '信函内容',
+  letter: '催款函',
   letterFilled: '已填写',
   fetch: '获取逾期款项',
   noRows: '还没有逾期款项。',
