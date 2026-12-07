@@ -563,7 +563,7 @@ export function UnitMembers({
         id: 'name',
         accessorFn: (row) => row.name,
         header: t('org.membersTab.person'),
-        meta: { label: t('org.membersTab.person') },
+        meta: { label: t('org.membersTab.person'), wrap: true, minWidth: 180 },
         enableHiding: false,
         enableSorting: false,
         cell: ({ row }) => nameCell(row.original),
@@ -603,7 +603,9 @@ export function UnitMembers({
         meta: { label: t('org.members.jobTitle'), wrap: true },
         enableSorting: false,
         cell: ({ row }) => (
-          <span className='wrap-anywhere'>{row.original.title ?? ''}</span>
+          <span className='whitespace-normal wrap-anywhere'>
+            {row.original.title ?? ''}
+          </span>
         ),
       },
       ...(subtree

@@ -283,7 +283,9 @@ function Line({
           {main}
         </span>
         {sub ? (
-          <span className='truncate text-xs text-muted-foreground'>{sub}</span>
+          <span className='text-xs wrap-anywhere text-muted-foreground'>
+            {sub}
+          </span>
         ) : null}
       </span>
       {value}
