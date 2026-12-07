@@ -304,7 +304,17 @@ test('draft: confirm, then the approved screen reads once', async ({
     .waitForLoadState('networkidle', { timeout: 4000 })
     .catch(() => undefined);
   // The list behind the drawer shows the same day on its own rows: count inside the record only.
-  const body = await page.getByRole('dialog').last().innerText();
+  // The allocation table's own due-date cell may show the same day (the invoice is dated today): leave the tables out.
+  const body = await page
+    .getByRole('dialog')
+    .last()
+    .evaluate((root) => {
+      const copy = root.cloneNode(true) as HTMLElement;
+      copy
+        .querySelectorAll('[data-slot=doc-lines], table')
+        .forEach((node) => node.remove());
+      return copy.innerText || copy.textContent || '';
+    });
   const today = new Date();
   const dmy = `${String(today.getDate()).padStart(2, '0')}/${String(today.getMonth() + 1).padStart(2, '0')}/${today.getFullYear()}`;
   const count = body.split(dmy).length - 1;
