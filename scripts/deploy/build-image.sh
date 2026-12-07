@@ -19,6 +19,17 @@ fi
 cd "$build_dir"
 pnpm install --frozen-lockfile
 pnpm build --target linux-x64 --node-version 24
+# The server reads the client's locale files for the words of notices (server/shared/client-words.ts); those files import
+# through the `#components/...` and `#extensions/...` specifiers, which Node resolves from the `imports` of the package.json
+# next to them. The build leaves `imports` out of dist/package.json, so every such load failed in the image and a notice
+# named a catalog by its key ("Lần nhập #66 đã xong: customer"). Copy the field over.
+node -e "
+const fs = require('fs');
+const source = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+const dist = JSON.parse(fs.readFileSync('dist/package.json', 'utf8'));
+dist.imports = source.imports;
+fs.writeFileSync('dist/package.json', JSON.stringify(dist, null, 2) + '\n');
+"
 docker build --platform linux/amd64 --build-arg DIST=prebuilt -t "superbai/erp:${sha}" .
 docker image ls "superbai/erp:${sha}" --format 'built {{.Repository}}:{{.Tag}} {{.Size}}'
 
