@@ -1165,13 +1165,14 @@ export function InvoiceForm({
                   key: 'itemRow',
                   header: t('accountingInvoice.doc.columns.itemRow'),
                   role: 'amount',
-                  width: '4.5rem',
+                  // The table's first column is held to 13rem (the audit's name column), and a header needs 6rem to read whole.
+                  width: '13rem',
                 },
                 {
                   key: 'taxRow',
                   header: t('accountingInvoice.doc.columns.taxRow'),
                   role: 'amount',
-                  width: '4.5rem',
+                  width: '6rem',
                 },
                 {
                   key: 'rate',
@@ -1179,7 +1180,7 @@ export function InvoiceForm({
                   // `amount` role: a read-only percent cell of the `percent` role stood a few pixels above the figures of its row
                   // (rule 30); the amount role starts on the same text line as them.
                   role: 'amount',
-                  width: '4.5rem',
+                  width: '6rem',
                 },
                 {
                   key: 'taxableAmount',
