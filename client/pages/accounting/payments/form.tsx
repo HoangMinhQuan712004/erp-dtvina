@@ -578,6 +578,14 @@ export function PaymentFields({
         title={t('accountingPayment.taxesTitle')}
         count={taxes.length}
       >
+        {/* ERPNext puts the template right above the taxes table (payment_entry.json, "taxes_section"): it is how the rows are
+            filled, so it stands with them, not in the money group. */}
+        {editing && values.partyType ? (
+          <div className='mb-3 grid max-w-md gap-3'>
+            {cell('salesTaxesAndChargesTemplate')}
+            {cell('purchaseTaxesAndChargesTemplate')}
+          </div>
+        ) : null}
         <TaxesTable
           rows={taxes}
           onChange={
@@ -697,8 +705,9 @@ export function PaymentFields({
       <GainLossBlock
         number={saved.number}
         pending={
-          references.filter((row) => amountOf(row.values.exchangeGainLoss) !== 0)
-            .length
+          references.filter(
+            (row) => amountOf(row.values.exchangeGainLoss) !== 0,
+          ).length
         }
       />
     ) : null;
@@ -725,18 +734,11 @@ export function PaymentFields({
       ? (['receivedAmountAfterTax', values.receivedAmountAfterTax] as const)
       : null,
   ].filter((item) => item !== null);
-  const templates = editing && values.partyType;
   const moneyGroup = (
     <PropertyGroup
       title={t('accountingPayment.groupMoney')}
       empty={!editing && paid === 0 && taxes.length === 0}
     >
-      {templates ? (
-        <>
-          {cell('salesTaxesAndChargesTemplate')}
-          {cell('purchaseTaxesAndChargesTemplate')}
-        </>
-      ) : null}
       {!editing ? (
         <FigureRow
           big
@@ -761,10 +763,12 @@ export function PaymentFields({
         />
       ) : null}
       {!editing
-        ? ([
-            ['sourceExchangeRate', values.paidFromAccountCurrency],
-            ['targetExchangeRate', values.paidToAccountCurrency],
-          ] as const)
+        ? (
+            [
+              ['sourceExchangeRate', values.paidFromAccountCurrency],
+              ['targetExchangeRate', values.paidToAccountCurrency],
+            ] as const
+          )
             .filter(
               ([name, code]) =>
                 Boolean(code) &&
@@ -818,7 +822,9 @@ export function PaymentFields({
     <PropertyGroup
       title={t('accountingPayment.groupAllocation')}
       empty={
-        transfer || (!editing && !references.length && difference === 0) || paid === 0
+        transfer ||
+        (!editing && !references.length && difference === 0) ||
+        paid === 0
       }
     >
       {references.length > 0 ? (
@@ -835,7 +841,9 @@ export function PaymentFields({
               'h-full rounded-full',
               fullyAllocated ? 'bg-bar-ok' : 'bg-bar-partial',
             )}
-            style={{ width: `${Math.min(1, Math.max(0, allocated / paid)) * 100}%` }}
+            style={{
+              width: `${Math.min(1, Math.max(0, allocated / paid)) * 100}%`,
+            }}
           />
         </div>
       ) : null}
@@ -907,7 +915,8 @@ export function PaymentFields({
     : '';
   const readRows = (names: readonly string[]): ReactNode =>
     names.map((name) => {
-      const shownText = text(name) || (values[name] ? String(values[name]) : '');
+      const shownText =
+        text(name) || (values[name] ? String(values[name]) : '');
       return shownText ? (
         <ReadRow key={name} name={name} label={label(name)}>
           {shownText}
@@ -938,7 +947,12 @@ export function PaymentFields({
   ) : (
     <PropertyGroup key='accounts' title={t('accountingPayment.groupAccounts')}>
       {transfer
-        ? readRows(['paidFrom', 'paidTo', 'paidFromBankAccount', 'paidToBankAccount'])
+        ? readRows([
+            'paidFrom',
+            'paidTo',
+            'paidFromBankAccount',
+            'paidToBankAccount',
+          ])
         : readRows(
             [partySide, moneySide, 'bankAccount', 'partyBankAccount'].filter(
               (name): name is string => Boolean(name),
@@ -951,7 +965,10 @@ export function PaymentFields({
         readRows(['costCenter'])
       )}
       {chequeText ? (
-        <ReadRow name='chequeNo' label={t('accountingPayment.columns.chequeNo')}>
+        <ReadRow
+          name='chequeNo'
+          label={t('accountingPayment.columns.chequeNo')}
+        >
           {chequeText}
         </ReadRow>
       ) : null}
@@ -960,7 +977,8 @@ export function PaymentFields({
   );
 
   // "Kế toán": the switches that change the booking, the dimensions and the project, each by its own name.
-  const showProject = Boolean(byName.get('project')) && (dimensionsOn || Boolean(values.project));
+  const showProject =
+    Boolean(byName.get('project')) && (dimensionsOn || Boolean(values.project));
   const dimensionNames = [
     ...dimensions.map((item) => item.fieldname),
     ...(showProject ? ['project'] : []),
@@ -984,10 +1002,7 @@ export function PaymentFields({
     <PropertyGroup
       key='accounting'
       title={t('accountingPayment.accountingTitle')}
-      empty={
-        !switchesOn.length &&
-        !dimensionNames.some((name) => values[name])
-      }
+      empty={!switchesOn.length && !dimensionNames.some((name) => values[name])}
     >
       <DimensionsRead
         values={values}

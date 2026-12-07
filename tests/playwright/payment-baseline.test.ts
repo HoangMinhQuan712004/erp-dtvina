@@ -4,15 +4,15 @@ import { expect, test, type Page } from '@playwright/test';
  * The payment entry screens (draft, approved) at 1440 and 390 against the stored baseline in
  * `tests/playwright/payment-baseline.test.ts-snapshots/`. The list is not here: its rows change with every payment a flow test makes, the audit covers it. Same recipe as `invoice-baseline.test.ts`: run on staging
  * (`APP_URL`, with the `E2E_EMAIL` / `E2E_PASSWORD` account); to take new baselines after a change the owner approved, run with
- * `--update-snapshots` and open the images before committing them. The records are the ones the wave 4b pass left (a draft and
+ * `--update-snapshots` and open the images before committing them. The records are the ones `payment-baseline-seed.test.ts` made (a draft and
  * an approved entry); a missing one skips its screen.
  */
 const applicationUrl = process.env.APP_URL ?? 'https://erpc.superbai.io/main';
 const origin = new URL(applicationUrl).origin;
 
 const SCREENS: Record<string, string> = {
-  draft: '/accounting/payment-entries/aaf188c9-9153-45ba-b0b6-0f1d009a4ad2',
-  approved: '/accounting/payment-entries/4901c39b-fd1a-41ea-8bfa-f261b1bd30be',
+  draft: '/accounting/payment-entries/5b415d60-1f80-4164-8c12-374b1844892b',
+  approved: '/accounting/payment-entries/a86117da-11f3-4fbe-8d74-842b736cb4b6',
 };
 
 async function signIn(page: Page): Promise<void> {

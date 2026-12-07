@@ -63,11 +63,11 @@ const base = root.href.replace(/\/$/u, '');
 const origin = root.origin;
 
 /** The prefix the wave 4b tests write: only what carries it goes, no other test data and no `[e2e] audit` record. */
-const TEST_PREFIX = /^\s*\[e2e\] wave4b/iu;
+const TEST_PREFIX = /^\s*\[e2e\] wave4b(?! baseline)/iu;
 /** The two records the payment baseline images are taken from stay (`tests/playwright/payment-baseline.test.ts`). */
 const KEEP_IDS = new Set([
-  'aaf188c9-9153-45ba-b0b6-0f1d009a4ad2',
-  '4901c39b-fd1a-41ea-8bfa-f261b1bd30be',
+  '5b415d60-1f80-4164-8c12-374b1844892b',
+  'a86117da-11f3-4fbe-8d74-842b736cb4b6',
 ]);
 const isTestText = (value) =>
   typeof value === 'string' && TEST_PREFIX.test(value);

@@ -52,6 +52,24 @@ describe('the property column', () => {
     expect([...at].sort((a, b) => a - b)).toEqual(at);
   });
 
+  it('has the tax template above the taxes table, not in the money group', () => {
+    const money = form.slice(
+      form.indexOf('const moneyGroup'),
+      form.indexOf('const allocationGroup'),
+    );
+    expect(money).not.toMatch(/TaxesAndChargesTemplate/u);
+    const taxes = form.slice(
+      form.indexOf('const taxesSection'),
+      form.indexOf('const deductionsSection'),
+    );
+    expect(
+      taxes.indexOf("cell('salesTaxesAndChargesTemplate')"),
+    ).toBeGreaterThan(-1);
+    expect(taxes.indexOf("cell('salesTaxesAndChargesTemplate')")).toBeLessThan(
+      taxes.indexOf('<TaxesTable'),
+    );
+  });
+
   it('has the difference as a row of the allocation group, not of the money group', () => {
     const allocation = form.slice(form.indexOf('const allocationGroup'));
     const money = form.slice(

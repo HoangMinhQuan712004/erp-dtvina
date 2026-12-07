@@ -228,6 +228,21 @@ test('draft: tab "Phân bổ N", the groups, no fold', async ({ page }) => {
   );
   expect(overflow[0]).toBeLessThanOrEqual(1);
   expect(overflow[overflow.length - 1]).toBeLessThanOrEqual(1);
+  // ERPNext: the tax template stands right above the taxes table. It sits inside the "Thuế và phí" section, never in the
+  // property column's "Tiền" group.
+  const template = page.getByText('Mẫu thuế bán hàng', { exact: true }).first();
+  await expect(template).toBeVisible();
+  const inSection = await template.evaluate(
+    (node) => node.closest('[data-slot=doc-section]') !== null,
+  );
+  const inColumn = await template.evaluate(
+    (node) => node.closest('[data-slot=property-group]') !== null,
+  );
+  console.log(
+    `STEP "Mẫu thuế bán hàng": inside "Thuế và phí" ${inSection}, inside the property column ${inColumn}`,
+  );
+  expect(inSection).toBe(true);
+  expect(inColumn).toBe(false);
   console.log(
     'STEP no fold in the body; the sections "Thuế và phí" and "Khấu trừ" stand open under the allocation table',
   );
