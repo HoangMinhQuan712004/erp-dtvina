@@ -650,6 +650,7 @@ function LoadedRecordPage({
   const closeOnly = !drawerStart && Boolean(drawerHead?.end);
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
+  const openedFrom: unknown = location.state;
   const origin = useReturnOrigin();
   const goOrigin = useGoOrigin();
   const linkTo = useLinkTo();
@@ -734,9 +735,8 @@ function LoadedRecordPage({
   // The comments block's own count (it moves when a comment is sent or deleted); until it reports, the bundle's.
   const [commentTotal, setCommentTotal] = useState<number | undefined>();
   const logCount = activity.data?.data.items.length;
-  const statusText = String(
-    (data.record as Record<string, unknown>).status ?? '',
-  );
+  const rawStatus = (data.record as Record<string, unknown>).status;
+  const statusText = typeof rawStatus === 'string' ? rawStatus : '';
   const ledgerCount = useLedgerCount(
     ledgerType ?? '',
     recordId,
@@ -817,10 +817,10 @@ function LoadedRecordPage({
           return next;
         },
         // The history state carries where the record was opened from (`#lib/return-origin`); a tab is not a new place.
-        { replace: true, state: location.state },
+        { replace: true, state: openedFrom },
       );
     },
-    [leave, location.state, setSearchParams, tabs],
+    [leave, openedFrom, setSearchParams, tabs],
   );
 
   const save = useCallback(async () => {

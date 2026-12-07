@@ -285,3 +285,56 @@ test('an item: its picture shows after upload and an inherited default reads (14
     await context.close();
   }
 });
+
+test('a price list: a column dragged wider keeps its width after the page is reloaded (1440 mouse)', async ({
+  browser,
+}) => {
+  test.setTimeout(240_000);
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+  });
+  const page = await context.newPage();
+  await signIn(page);
+  const items = await listOf(page, 'documents/item/records?limit=2');
+  const id = await make(page, 'priceList', {
+    values: { name: `[e2e] wave6a width ${Date.now()}` },
+    lines: {
+      items: [{ values: { item: items[0]!.id, price: '1000' } }],
+    },
+  });
+  const handle = () =>
+    page.getByRole('separator', { name: /độ rộng cột Giá/u }).first();
+  const open = async () => {
+    await page.goto(`${applicationUrl}/sales/price-lists/${id}`);
+    await page
+      .locator('[data-slot=record-header]')
+      .waitFor({ timeout: 60_000 });
+    await page.locator('[data-slot=catalog-edit]').click();
+    await handle().waitFor();
+  };
+  try {
+    await open();
+    const before = Number(await handle().getAttribute('aria-valuenow'));
+    expect(before).toBeGreaterThan(0);
+    // Drag the right edge of the "Giá" column 70px to the left (the column sits at the right end of the table: widening
+    // it moves its handle's left side), then read the width the handle reports.
+    const box = (await handle().boundingBox())!;
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - 70, y, { steps: 8 });
+    await page.mouse.up();
+    const dragged = Number(await handle().getAttribute('aria-valuenow'));
+    expect(dragged).not.toBe(before);
+    // Leave the form without saving and reload: the width is the person's, not the record's.
+    await page.keyboard.press('Escape');
+    const discard = page.getByRole('button', { name: /Bỏ thay đổi/u }).last();
+    if (await discard.isVisible().catch(() => false)) await discard.click();
+    await open();
+    expect(Number(await handle().getAttribute('aria-valuenow'))).toBe(dragged);
+  } finally {
+    await remove(page, 'priceList', id);
+    await context.close();
+  }
+});

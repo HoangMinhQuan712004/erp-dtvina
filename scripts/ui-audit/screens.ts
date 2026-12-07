@@ -345,6 +345,8 @@ export async function buildScreens(
       }
     }
     const score = (r: Json) =>
+      // A stopped record offers "Dùng lại" and no "Sửa": its edit screen could not be measured.
+      (r.active === false ? -2000 : 0) +
       (/\[(e2e|smoke)\]/i.test(JSON.stringify(r).slice(0, 4000)) ? 1000 : 0) +
       Math.max(
         0,

@@ -360,6 +360,9 @@ export function CatalogFields({
       // Reading shows only what the record has: no "Chưa đặt", and a switch that is off says nothing (docs/design/
       // accounting-ui.md, "Làm lại 4", luật "ô trống không hiện ở chế độ xem").
       if (!viewValue(field, value)) return null;
+      // The head already reads the name as the title: reading it again in the body prints one thing twice (rule 17). Editing
+      // keeps the box. A type with its own title sentence (`recordTitle`) has no name to repeat.
+      if (name === 'name' && !config.recordTitle) return null;
       // A fact is a muted label and a dark value on one wrapping line (rules 3 and 28); a long text goes under its label, on
       // its own row (rule 16).
       return (

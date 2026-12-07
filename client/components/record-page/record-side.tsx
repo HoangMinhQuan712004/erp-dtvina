@@ -578,11 +578,13 @@ export function RecordSummaryFold({
   return (
     <div
       data-slot='record-summary-block'
-      className={cn('border-b pb-2', className)}
+      // The body that holds this block already pads it: the sections' own `px-4` would indent it twice (33px against the
+      // body's 17px at 390), so they stand flush with the body's edge.
+      className={cn('border-b pb-2 [&_section]:px-0', className)}
     >
       <PropertiesSection />
       <OtherBlocks />
-      {footer ? <div className='border-t px-4'>{footer}</div> : null}
+      {footer ? <div className='border-t'>{footer}</div> : null}
     </div>
   );
 }

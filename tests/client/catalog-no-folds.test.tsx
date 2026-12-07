@@ -97,6 +97,8 @@ describe('a catalog form has no folded card', () => {
     await draw({ name: 'An Phát', phone: '0901 234 567' }, false);
     expect(foldedCards()).toHaveLength(0);
     expect(screen.getByText('0901 234 567')).toBeVisible();
+    // The head reads the name as the title: the body does not print it again (rule 17).
+    expect(screen.queryByText('An Phát')).toBeNull();
     // The "hold" group holds no value: not drawn at all.
     expect(
       screen.queryByRole('heading', { name: /on hold|hold/iu }),

@@ -103,6 +103,7 @@ function InfoTab({
   edits,
   onEdit,
   editing,
+  sideHolds,
   onStartEdit,
   onLeaveEdit,
 }: {
@@ -114,6 +115,8 @@ function InfoTab({
   readonly onEdit: (edits: Edits) => void;
   /** The tab shows the form (true) or the record read (false, how a drawer opens). */
   readonly editing: boolean;
+  /** The side column is drawn and holds numbers: "Người" stands in it from 48rem. */
+  readonly sideHolds: boolean;
   readonly onStartEdit: () => void;
   /** Back to reading; `discard` drops what was typed. */
   readonly onLeaveEdit: (discard: boolean) => void;
@@ -233,10 +236,7 @@ function InfoTab({
       {/* With a side column, "Người" stands in it from 48rem and closes the body under that. */}
       <div
         data-slot='catalog-people'
-        className={cn(
-          'border-t',
-          CATALOG_PARTS[config.key]?.useSummary && '@min-[48rem]/record:hidden',
-        )}
+        className={cn('border-t', sideHolds && '@min-[48rem]/record:hidden')}
       >
         <RecordPeopleGroup assignments={config.drawer !== 'simple'} />
       </div>
@@ -502,7 +502,7 @@ function CatalogRecord({
         ]}
         comments
         // Only a catalog with numbers of its own has a side column; otherwise one column and "Người" closes the body.
-        sideColumn={Boolean(CATALOG_PARTS[type]?.useSummary)}
+        sideColumn={summary.length > 0}
         summary={() => summary}
         // Editing, the boxes are what the summary would say; it is not read twice on a phone (R4-4).
         summaryFold={!editing}
@@ -543,6 +543,7 @@ function CatalogRecord({
                 edits={edits}
                 onEdit={setEdits}
                 editing={editing}
+                sideHolds={summary.length > 0}
                 onStartEdit={() => setEditing(true)}
                 onLeaveEdit={(discard) => {
                   if (discard) setEdits(undefined);

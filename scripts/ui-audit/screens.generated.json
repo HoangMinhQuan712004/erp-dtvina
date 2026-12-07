@@ -806,7 +806,7 @@
       "fields": 15
     },
     "country": {
-      "path": "/accounting/countries/country-zw",
+      "path": "/accounting/countries",
       "records": 250,
       "kind": "catalog",
       "fields": 12
