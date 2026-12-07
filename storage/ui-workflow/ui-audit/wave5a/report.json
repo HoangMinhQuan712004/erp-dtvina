@@ -3,7 +3,7 @@
  "base": "https://erpc.superbai.io/main",
  "screens": 45,
  "combos": 371,
- "seconds": 786.437,
+ "seconds": 772.184,
  "units": [
   {
    "screen": "rec:accountingDimensionFilter:edit",
@@ -17,14 +17,14 @@
     "Nhật ký1"
    ],
    "measured": 4,
-   "ms": 12137,
+   "ms": 11700,
    "scroll": {
     "probes": 0,
     "screens": 0
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 3
+    "dialogs": 2
    }
   },
   {
@@ -39,14 +39,14 @@
     "Nhật ký1"
    ],
    "measured": 4,
-   "ms": 13175,
+   "ms": 11554,
    "scroll": {
     "probes": 0,
     "screens": 0
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 2
+    "dialogs": 1
    }
   },
   {
@@ -64,14 +64,14 @@
     "Nhật ký2"
    ],
    "measured": 9,
-   "ms": 16153,
+   "ms": 15979,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 29
+    "dialogs": 28
    }
   },
   {
@@ -89,14 +89,14 @@
     "Nhật ký1"
    ],
    "measured": 9,
-   "ms": 17392,
+   "ms": 16406,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 30
+    "dialogs": 29
    }
   },
   {
@@ -106,7 +106,7 @@
    "ok": false,
    "tabs": [],
    "measured": 0,
-   "ms": 2953,
+   "ms": 2911,
    "note": "bản ghi mở thẳng ở chế độ soạn",
    "scroll": {
     "probes": 1,
@@ -114,7 +114,7 @@
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 30
+    "dialogs": 29
    }
   },
   {
@@ -130,14 +130,14 @@
     "Nhật ký1"
    ],
    "measured": 7,
-   "ms": 14665,
+   "ms": 14469,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 31
+    "dialogs": 30
    }
   },
   {
@@ -152,14 +152,14 @@
     "Nhật ký2"
    ],
    "measured": 4,
-   "ms": 11643,
+   "ms": 11716,
    "scroll": {
     "probes": 0,
     "screens": 0
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 5
+    "dialogs": 4
    }
   },
   {
@@ -174,14 +174,14 @@
     "Nhật ký2"
    ],
    "measured": 4,
-   "ms": 11237,
+   "ms": 11150,
    "scroll": {
     "probes": 0,
     "screens": 0
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 4
+    "dialogs": 3
    }
   },
   {
@@ -191,7 +191,7 @@
    "ok": false,
    "tabs": [],
    "measured": 0,
-   "ms": 2747,
+   "ms": 2695,
    "note": "bản ghi mở thẳng ở chế độ soạn",
    "scroll": {
     "probes": 1,
@@ -199,7 +199,7 @@
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 26
+    "dialogs": 25
    }
   },
   {
@@ -211,17 +211,17 @@
     "Thông tin",
     "Tệp đính kèm0",
     "Bình luận0",
-    "Nhật ký1"
+    "Nhật ký2"
    ],
    "measured": 6,
-   "ms": 13348,
+   "ms": 13002,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 27
+    "dialogs": 26
    }
   },
   {
@@ -236,14 +236,14 @@
     "Nhật ký2"
    ],
    "measured": 6,
-   "ms": 13091,
+   "ms": 13141,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 28
+    "dialogs": 27
    }
   },
   {
@@ -253,7 +253,7 @@
    "ok": false,
    "tabs": [],
    "measured": 0,
-   "ms": 3114,
+   "ms": 2767,
    "note": "bản ghi mở thẳng ở chế độ soạn",
    "scroll": {
     "probes": 1,
@@ -261,7 +261,7 @@
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 31
+    "dialogs": 30
    }
   },
   {
@@ -277,14 +277,14 @@
     "Nhật ký1"
    ],
    "measured": 7,
-   "ms": 14307,
+   "ms": 14127,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 32
+    "dialogs": 31
    }
   },
   {
@@ -294,7 +294,7 @@
    "ok": false,
    "tabs": [],
    "measured": 0,
-   "ms": 2644,
+   "ms": 2809,
    "note": "bản ghi mở thẳng ở chế độ soạn",
    "scroll": {
     "probes": 1,
@@ -302,7 +302,7 @@
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 32
+    "dialogs": 31
    }
   },
   {
@@ -317,14 +317,14 @@
     "Nhật ký1"
    ],
    "measured": 6,
-   "ms": 13166,
+   "ms": 13197,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 33
+    "dialogs": 32
    }
   },
   {
@@ -341,14 +341,14 @@
     "Nhật ký2"
    ],
    "measured": 8,
-   "ms": 15761,
+   "ms": 15428,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 18
+    "dialogs": 17
    }
   },
   {
@@ -365,14 +365,14 @@
     "Nhật ký2"
    ],
    "measured": 8,
-   "ms": 15001,
+   "ms": 14781,
    "scroll": {
     "probes": 1,
     "screens": 3
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 17
+    "dialogs": 16
    }
   },
   {
@@ -382,7 +382,7 @@
    "ok": false,
    "tabs": [],
    "measured": 0,
-   "ms": 2945,
+   "ms": 2706,
    "note": "bản ghi mở thẳng ở chế độ soạn",
    "scroll": {
     "probes": 1,
@@ -390,7 +390,7 @@
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 22
+    "dialogs": 21
    }
   },
   {
@@ -405,14 +405,14 @@
     "Nhật ký1"
    ],
    "measured": 6,
-   "ms": 13889,
+   "ms": 13252,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 23
+    "dialogs": 22
    }
   },
   {
@@ -427,14 +427,14 @@
     "Nhật ký1"
    ],
    "measured": 4,
-   "ms": 11865,
+   "ms": 11737,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -449,14 +449,14 @@
     "Nhật ký1"
    ],
    "measured": 4,
-   "ms": 11222,
+   "ms": 10970,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 34
+    "dialogs": 33
    }
   },
   {
@@ -466,7 +466,7 @@
    "ok": false,
    "tabs": [],
    "measured": 0,
-   "ms": 2830,
+   "ms": 2671,
    "note": "bản ghi mở thẳng ở chế độ soạn",
    "scroll": {
     "probes": 1,
@@ -474,7 +474,7 @@
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 23
+    "dialogs": 22
    }
   },
   {
@@ -490,14 +490,14 @@
     "Nhật ký1"
    ],
    "measured": 7,
-   "ms": 14682,
+   "ms": 14618,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 24
+    "dialogs": 23
    }
   },
   {
@@ -512,14 +512,14 @@
     "Nhật ký1"
    ],
    "measured": 6,
-   "ms": 13873,
+   "ms": 13908,
    "scroll": {
     "probes": 1,
     "screens": 2
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 15
+    "dialogs": 14
    }
   },
   {
@@ -529,7 +529,7 @@
    "ok": false,
    "tabs": [],
    "measured": 0,
-   "ms": 2700,
+   "ms": 2477,
    "note": "bản ghi mở thẳng ở chế độ soạn",
    "scroll": {
     "probes": 1,
@@ -537,7 +537,7 @@
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 21
+    "dialogs": 20
    }
   },
   {
@@ -552,14 +552,14 @@
     "Nhật ký1"
    ],
    "measured": 6,
-   "ms": 12898,
+   "ms": 12600,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 22
+    "dialogs": 21
    }
   },
   {
@@ -569,7 +569,7 @@
    "ok": false,
    "tabs": [],
    "measured": 0,
-   "ms": 2664,
+   "ms": 2726,
    "note": "không mở được chế độ soạn (không phải nháp và không có nút Sửa)",
    "scroll": {
     "probes": 0,
@@ -577,7 +577,7 @@
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 8
+    "dialogs": 7
    }
   },
   {
@@ -592,14 +592,14 @@
     "Nhật ký2"
    ],
    "measured": 4,
-   "ms": 11125,
+   "ms": 11113,
    "scroll": {
     "probes": 0,
     "screens": 0
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 8
+    "dialogs": 7
    }
   },
   {
@@ -614,14 +614,14 @@
     "Nhật ký1"
    ],
    "measured": 6,
-   "ms": 13370,
+   "ms": 13563,
    "scroll": {
     "probes": 1,
     "screens": 2
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 16
+    "dialogs": 15
    }
   },
   {
@@ -636,14 +636,14 @@
     "Nhật ký2"
    ],
    "measured": 6,
-   "ms": 13553,
+   "ms": 13225,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 25
+    "dialogs": 24
    }
   },
   {
@@ -658,14 +658,14 @@
     "Nhật ký1"
    ],
    "measured": 6,
-   "ms": 13560,
+   "ms": 13460,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 26
+    "dialogs": 25
    }
   },
   {
@@ -680,14 +680,14 @@
     "Nhật ký2"
    ],
    "measured": 6,
-   "ms": 14105,
+   "ms": 12963,
    "scroll": {
     "probes": 1,
     "screens": 2
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 13
+    "dialogs": 12
    }
   },
   {
@@ -702,14 +702,14 @@
     "Nhật ký1"
    ],
    "measured": 6,
-   "ms": 13736,
+   "ms": 12842,
    "scroll": {
     "probes": 1,
     "screens": 2
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 14
+    "dialogs": 13
    }
   },
   {
@@ -719,7 +719,7 @@
    "ok": false,
    "tabs": [],
    "measured": 0,
-   "ms": 2513,
+   "ms": 2604,
    "note": "bản ghi mở thẳng ở chế độ soạn",
    "scroll": {
     "probes": 1,
@@ -727,7 +727,7 @@
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 18
+    "dialogs": 17
    }
   },
   {
@@ -742,14 +742,14 @@
     "Nhật ký1"
    ],
    "measured": 6,
-   "ms": 12837,
+   "ms": 13238,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 19
+    "dialogs": 18
    }
   },
   {
@@ -759,7 +759,7 @@
    "ok": false,
    "tabs": [],
    "measured": 0,
-   "ms": 2570,
+   "ms": 2767,
    "note": "bản ghi mở thẳng ở chế độ soạn",
    "scroll": {
     "probes": 1,
@@ -767,7 +767,7 @@
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 19
+    "dialogs": 18
    }
   },
   {
@@ -782,14 +782,14 @@
     "Nhật ký1"
    ],
    "measured": 6,
-   "ms": 12978,
+   "ms": 12852,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 20
+    "dialogs": 19
    }
   },
   {
@@ -805,14 +805,14 @@
     "Nhật ký1"
    ],
    "measured": 7,
-   "ms": 15785,
+   "ms": 15512,
    "scroll": {
     "probes": 1,
     "screens": 2
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 12
+    "dialogs": 11
    }
   },
   {
@@ -828,14 +828,14 @@
     "Nhật ký1"
    ],
    "measured": 7,
-   "ms": 14884,
+   "ms": 14443,
    "scroll": {
     "probes": 0,
     "screens": 1
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 11
+    "dialogs": 10
    }
   },
   {
@@ -850,14 +850,14 @@
     "Nhật ký1"
    ],
    "measured": 4,
-   "ms": 12156,
+   "ms": 11682,
    "scroll": {
     "probes": 0,
     "screens": 0
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 10
+    "dialogs": 9
    }
   },
   {
@@ -872,14 +872,14 @@
     "Nhật ký1"
    ],
    "measured": 4,
-   "ms": 11027,
+   "ms": 10910,
    "scroll": {
     "probes": 0,
     "screens": 0
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 9
+    "dialogs": 8
    }
   },
   {
@@ -894,14 +894,14 @@
     "Nhật ký1"
    ],
    "measured": 4,
-   "ms": 12016,
+   "ms": 11633,
    "scroll": {
     "probes": 0,
     "screens": 0
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 7
+    "dialogs": 6
    }
   },
   {
@@ -916,14 +916,14 @@
     "Nhật ký1"
    ],
    "measured": 4,
-   "ms": 11208,
+   "ms": 10970,
    "scroll": {
     "probes": 0,
     "screens": 0
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 6
+    "dialogs": 5
    }
   },
   {
@@ -938,14 +938,14 @@
     "Nhật ký3"
    ],
    "measured": 6,
-   "ms": 13179,
+   "ms": 12515,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 21
+    "dialogs": 20
    }
   },
   {
@@ -955,7 +955,7 @@
    "ok": false,
    "tabs": [],
    "measured": 0,
-   "ms": 2686,
+   "ms": 4007,
    "note": "không mở được chế độ soạn (không phải nháp và không có nút Sửa)",
    "scroll": {
     "probes": 1,
@@ -963,7 +963,7 @@
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 21
+    "dialogs": 20
    }
   },
   {
@@ -978,14 +978,14 @@
     "Nhật ký1"
    ],
    "measured": 4,
-   "ms": 7415,
+   "ms": 7196,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1000,14 +1000,14 @@
     "Nhật ký1"
    ],
    "measured": 4,
-   "ms": 6711,
+   "ms": 6532,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1025,14 +1025,14 @@
     "Nhật ký2"
    ],
    "measured": 8,
-   "ms": 10141,
+   "ms": 9921,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1050,14 +1050,14 @@
     "Nhật ký1"
    ],
    "measured": 8,
-   "ms": 10732,
+   "ms": 10383,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1067,7 +1067,7 @@
    "ok": false,
    "tabs": [],
    "measured": 0,
-   "ms": 2881,
+   "ms": 2628,
    "note": "bản ghi mở thẳng ở chế độ soạn",
    "scroll": {
     "probes": 1,
@@ -1075,7 +1075,7 @@
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1091,14 +1091,14 @@
     "Nhật ký1"
    ],
    "measured": 6,
-   "ms": 8723,
+   "ms": 8481,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1113,14 +1113,14 @@
     "Nhật ký2"
    ],
    "measured": 4,
-   "ms": 7168,
+   "ms": 7122,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1135,14 +1135,14 @@
     "Nhật ký2"
    ],
    "measured": 4,
-   "ms": 6472,
+   "ms": 6732,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1152,7 +1152,7 @@
    "ok": false,
    "tabs": [],
    "measured": 0,
-   "ms": 2534,
+   "ms": 2753,
    "note": "bản ghi mở thẳng ở chế độ soạn",
    "scroll": {
     "probes": 1,
@@ -1160,7 +1160,7 @@
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1172,17 +1172,17 @@
     "Thông tin",
     "Tệp đính kèm0",
     "Bình luận0",
-    "Nhật ký1"
+    "Nhật ký2"
    ],
    "measured": 5,
-   "ms": 7667,
+   "ms": 7319,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1197,14 +1197,14 @@
     "Nhật ký2"
    ],
    "measured": 5,
-   "ms": 7463,
+   "ms": 7194,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1214,7 +1214,7 @@
    "ok": false,
    "tabs": [],
    "measured": 0,
-   "ms": 2618,
+   "ms": 2583,
    "note": "bản ghi mở thẳng ở chế độ soạn",
    "scroll": {
     "probes": 1,
@@ -1222,7 +1222,7 @@
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1238,14 +1238,14 @@
     "Nhật ký1"
    ],
    "measured": 6,
-   "ms": 8365,
+   "ms": 8290,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1255,7 +1255,7 @@
    "ok": false,
    "tabs": [],
    "measured": 0,
-   "ms": 2681,
+   "ms": 2649,
    "note": "bản ghi mở thẳng ở chế độ soạn",
    "scroll": {
     "probes": 1,
@@ -1263,7 +1263,7 @@
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1278,14 +1278,14 @@
     "Nhật ký1"
    ],
    "measured": 5,
-   "ms": 7711,
+   "ms": 7602,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1302,14 +1302,14 @@
     "Nhật ký2"
    ],
    "measured": 7,
-   "ms": 9835,
+   "ms": 9903,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1326,14 +1326,14 @@
     "Nhật ký2"
    ],
    "measured": 7,
-   "ms": 9238,
+   "ms": 9301,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1343,7 +1343,7 @@
    "ok": false,
    "tabs": [],
    "measured": 0,
-   "ms": 2639,
+   "ms": 2470,
    "note": "bản ghi mở thẳng ở chế độ soạn",
    "scroll": {
     "probes": 1,
@@ -1351,7 +1351,7 @@
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1366,14 +1366,14 @@
     "Nhật ký1"
    ],
    "measured": 5,
-   "ms": 7526,
+   "ms": 7577,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1388,14 +1388,14 @@
     "Nhật ký1"
    ],
    "measured": 4,
-   "ms": 7521,
+   "ms": 7347,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1410,14 +1410,14 @@
     "Nhật ký1"
    ],
    "measured": 4,
-   "ms": 6756,
+   "ms": 6929,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1427,7 +1427,7 @@
    "ok": false,
    "tabs": [],
    "measured": 0,
-   "ms": 2940,
+   "ms": 2630,
    "note": "bản ghi mở thẳng ở chế độ soạn",
    "scroll": {
     "probes": 1,
@@ -1435,7 +1435,7 @@
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1451,14 +1451,14 @@
     "Nhật ký1"
    ],
    "measured": 6,
-   "ms": 8987,
+   "ms": 8758,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1473,14 +1473,14 @@
     "Nhật ký1"
    ],
    "measured": 5,
-   "ms": 7653,
+   "ms": 7461,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1490,7 +1490,7 @@
    "ok": false,
    "tabs": [],
    "measured": 0,
-   "ms": 2549,
+   "ms": 2880,
    "note": "bản ghi mở thẳng ở chế độ soạn",
    "scroll": {
     "probes": 1,
@@ -1498,7 +1498,7 @@
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1513,14 +1513,14 @@
     "Nhật ký1"
    ],
    "measured": 5,
-   "ms": 7689,
+   "ms": 7403,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1530,7 +1530,7 @@
    "ok": false,
    "tabs": [],
    "measured": 0,
-   "ms": 2414,
+   "ms": 2363,
    "note": "không mở được chế độ soạn (không phải nháp và không có nút Sửa)",
    "scroll": {
     "probes": 1,
@@ -1538,7 +1538,7 @@
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1553,14 +1553,14 @@
     "Nhật ký2"
    ],
    "measured": 4,
-   "ms": 6446,
+   "ms": 6808,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1575,14 +1575,14 @@
     "Nhật ký1"
    ],
    "measured": 5,
-   "ms": 7740,
+   "ms": 7360,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1597,14 +1597,14 @@
     "Nhật ký2"
    ],
    "measured": 5,
-   "ms": 7646,
+   "ms": 7245,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1619,14 +1619,14 @@
     "Nhật ký1"
    ],
    "measured": 5,
-   "ms": 7585,
+   "ms": 7523,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1641,14 +1641,14 @@
     "Nhật ký2"
    ],
    "measured": 5,
-   "ms": 7490,
+   "ms": 7488,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1663,14 +1663,14 @@
     "Nhật ký1"
    ],
    "measured": 5,
-   "ms": 7581,
+   "ms": 7231,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1680,7 +1680,7 @@
    "ok": false,
    "tabs": [],
    "measured": 0,
-   "ms": 2535,
+   "ms": 2404,
    "note": "bản ghi mở thẳng ở chế độ soạn",
    "scroll": {
     "probes": 1,
@@ -1688,7 +1688,7 @@
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1703,14 +1703,14 @@
     "Nhật ký1"
    ],
    "measured": 5,
-   "ms": 7423,
+   "ms": 7322,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1720,7 +1720,7 @@
    "ok": false,
    "tabs": [],
    "measured": 0,
-   "ms": 2716,
+   "ms": 2523,
    "note": "bản ghi mở thẳng ở chế độ soạn",
    "scroll": {
     "probes": 1,
@@ -1728,7 +1728,7 @@
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1743,14 +1743,14 @@
     "Nhật ký1"
    ],
    "measured": 5,
-   "ms": 7447,
+   "ms": 7322,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1766,14 +1766,14 @@
     "Nhật ký1"
    ],
    "measured": 6,
-   "ms": 9687,
+   "ms": 9494,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1789,14 +1789,14 @@
     "Nhật ký1"
    ],
    "measured": 6,
-   "ms": 9215,
+   "ms": 8480,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1811,14 +1811,14 @@
     "Nhật ký1"
    ],
    "measured": 4,
-   "ms": 7074,
+   "ms": 6914,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1833,14 +1833,14 @@
     "Nhật ký1"
    ],
    "measured": 4,
-   "ms": 6313,
+   "ms": 6346,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1855,14 +1855,14 @@
     "Nhật ký1"
    ],
    "measured": 4,
-   "ms": 7114,
+   "ms": 7996,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1877,14 +1877,14 @@
     "Nhật ký1"
    ],
    "measured": 4,
-   "ms": 6476,
+   "ms": 6201,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1899,14 +1899,14 @@
     "Nhật ký3"
    ],
    "measured": 5,
-   "ms": 7528,
+   "ms": 7372,
    "scroll": {
     "probes": 1,
     "screens": 4
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   },
   {
@@ -1916,7 +1916,7 @@
    "ok": false,
    "tabs": [],
    "measured": 0,
-   "ms": 2642,
+   "ms": 2592,
    "note": "không mở được chế độ soạn (không phải nháp và không có nút Sửa)",
    "scroll": {
     "probes": 1,
@@ -1924,7 +1924,7 @@
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 35
+    "dialogs": 34
    }
   }
  ],
@@ -2116,7 +2116,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 645,
+    "x": 653,
     "y": 129,
     "w": 63,
     "h": 40
@@ -2156,7 +2156,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 129,
     "w": 63,
     "h": 40
@@ -2196,7 +2196,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 273,
+    "x": 281,
     "y": 359,
     "w": 63,
     "h": 40
@@ -2236,7 +2236,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 129,
     "w": 63,
     "h": 40
@@ -2276,7 +2276,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 129,
     "w": 63,
     "h": 40
@@ -2316,7 +2316,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 129,
     "w": 63,
     "h": 40
@@ -2356,7 +2356,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 129,
     "w": 63,
     "h": 40
@@ -2396,7 +2396,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 129,
     "w": 63,
     "h": 40
@@ -2436,7 +2436,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 129,
     "w": 63,
     "h": 40
@@ -2476,7 +2476,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 645,
+    "x": 653,
     "y": 207,
     "w": 63,
     "h": 40
@@ -2536,7 +2536,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 207,
     "w": 63,
     "h": 40
@@ -2596,8 +2596,8 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 273,
-    "y": 223,
+    "x": 281,
+    "y": 249,
     "w": 63,
     "h": 40
    },
@@ -2656,7 +2656,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 207,
     "w": 63,
     "h": 40
@@ -2716,7 +2716,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 207,
     "w": 63,
     "h": 40
@@ -2776,7 +2776,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 207,
     "w": 63,
     "h": 40
@@ -2836,7 +2836,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 207,
     "w": 63,
     "h": 40
@@ -2896,7 +2896,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 207,
     "w": 63,
     "h": 40
@@ -2956,7 +2956,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 207,
     "w": 63,
     "h": 40
@@ -3016,7 +3016,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 645,
+    "x": 653,
     "y": 165,
     "w": 147,
     "h": 40
@@ -3076,7 +3076,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 165,
     "w": 147,
     "h": 40
@@ -3136,7 +3136,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 273,
+    "x": 281,
     "y": 310,
     "w": 147,
     "h": 40
@@ -3196,7 +3196,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 165,
     "w": 147,
     "h": 40
@@ -3256,7 +3256,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 165,
     "w": 147,
     "h": 40
@@ -3316,7 +3316,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 165,
     "w": 147,
     "h": 40
@@ -3376,7 +3376,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 165,
     "w": 147,
     "h": 40
@@ -3616,7 +3616,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 645,
+    "x": 653,
     "y": 135,
     "w": 63,
     "h": 40
@@ -3676,7 +3676,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 135,
     "w": 63,
     "h": 40
@@ -3736,7 +3736,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 273,
+    "x": 281,
     "y": 151,
     "w": 63,
     "h": 40
@@ -3796,7 +3796,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 135,
     "w": 63,
     "h": 40
@@ -3856,7 +3856,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 135,
     "w": 63,
     "h": 40
@@ -3916,7 +3916,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 135,
     "w": 63,
     "h": 40
@@ -3924,7 +3924,7 @@
    "group": "tab đầu",
    "sample": "Thông tin",
    "screen": "rec:assetMaintenanceLog:draft",
-   "tab": "Nhật ký1",
+   "tab": "Nhật ký2",
    "width": 1440,
    "theme": "light",
    "mode": "edit"
@@ -3944,7 +3944,7 @@
    "group": "nút lưu",
    "sample": "LưuCtrl S",
    "screen": "rec:assetMaintenanceLog:draft",
-   "tab": "Nhật ký1",
+   "tab": "Nhật ký2",
    "width": 1440,
    "theme": "light",
    "mode": "edit"
@@ -3964,7 +3964,7 @@
    "group": "nút xác nhận",
    "sample": "Xác nhận",
    "screen": "rec:assetMaintenanceLog:draft",
-   "tab": "Nhật ký1",
+   "tab": "Nhật ký2",
    "width": 1440,
    "theme": "light",
    "mode": "edit"
@@ -3976,7 +3976,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 645,
+    "x": 653,
     "y": 101,
     "w": 126,
     "h": 40
@@ -4016,7 +4016,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 101,
     "w": 126,
     "h": 40
@@ -4056,7 +4056,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 273,
+    "x": 281,
     "y": 117,
     "w": 126,
     "h": 40
@@ -4096,7 +4096,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 101,
     "w": 126,
     "h": 40
@@ -4136,7 +4136,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 101,
     "w": 126,
     "h": 40
@@ -4176,7 +4176,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 101,
     "w": 126,
     "h": 40
@@ -4216,7 +4216,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 645,
+    "x": 653,
     "y": 135,
     "w": 147,
     "h": 40
@@ -4276,7 +4276,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 135,
     "w": 147,
     "h": 40
@@ -4336,7 +4336,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 273,
+    "x": 281,
     "y": 256,
     "w": 147,
     "h": 40
@@ -4396,7 +4396,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 135,
     "w": 147,
     "h": 40
@@ -4456,7 +4456,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 135,
     "w": 147,
     "h": 40
@@ -4516,7 +4516,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 135,
     "w": 147,
     "h": 40
@@ -4576,7 +4576,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 135,
     "w": 147,
     "h": 40
@@ -4636,7 +4636,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 645,
+    "x": 653,
     "y": 135,
     "w": 63,
     "h": 40
@@ -4696,7 +4696,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 135,
     "w": 63,
     "h": 40
@@ -4756,8 +4756,8 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 273,
-    "y": 299,
+    "x": 281,
+    "y": 351,
     "w": 63,
     "h": 40
    },
@@ -4816,7 +4816,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 135,
     "w": 63,
     "h": 40
@@ -4876,7 +4876,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 135,
     "w": 63,
     "h": 40
@@ -4936,7 +4936,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 135,
     "w": 63,
     "h": 40
@@ -5376,7 +5376,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 645,
+    "x": 653,
     "y": 135,
     "w": 63,
     "h": 40
@@ -5436,7 +5436,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 135,
     "w": 63,
     "h": 40
@@ -5496,8 +5496,8 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 273,
-    "y": 299,
+    "x": 281,
+    "y": 351,
     "w": 63,
     "h": 40
    },
@@ -5556,7 +5556,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 135,
     "w": 63,
     "h": 40
@@ -5616,7 +5616,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 135,
     "w": 63,
     "h": 40
@@ -5676,7 +5676,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 135,
     "w": 63,
     "h": 40
@@ -5916,7 +5916,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 645,
+    "x": 653,
     "y": 207,
     "w": 63,
     "h": 40
@@ -5976,7 +5976,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 207,
     "w": 63,
     "h": 40
@@ -6036,7 +6036,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 273,
+    "x": 281,
     "y": 223,
     "w": 63,
     "h": 40
@@ -6096,7 +6096,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 207,
     "w": 63,
     "h": 40
@@ -6156,7 +6156,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 207,
     "w": 63,
     "h": 40
@@ -6216,7 +6216,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 207,
     "w": 63,
     "h": 40
@@ -6276,7 +6276,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 207,
     "w": 63,
     "h": 40
@@ -6336,7 +6336,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 645,
+    "x": 653,
     "y": 135,
     "w": 125,
     "h": 40
@@ -6396,7 +6396,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 135,
     "w": 125,
     "h": 40
@@ -6456,8 +6456,8 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 273,
-    "y": 385,
+    "x": 281,
+    "y": 415,
     "w": 125,
     "h": 40
    },
@@ -6516,7 +6516,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 135,
     "w": 125,
     "h": 40
@@ -6576,7 +6576,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 135,
     "w": 125,
     "h": 40
@@ -6636,7 +6636,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 135,
     "w": 125,
     "h": 40
@@ -6696,7 +6696,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 645,
+    "x": 653,
     "y": 135,
     "w": 123,
     "h": 40
@@ -6756,7 +6756,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 135,
     "w": 123,
     "h": 40
@@ -6816,7 +6816,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 273,
+    "x": 281,
     "y": 151,
     "w": 123,
     "h": 40
@@ -6876,7 +6876,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 135,
     "w": 123,
     "h": 40
@@ -6936,7 +6936,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 135,
     "w": 123,
     "h": 40
@@ -6996,7 +6996,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 135,
     "w": 123,
     "h": 40
@@ -7056,7 +7056,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 124,
     "w": 148,
     "h": 40
@@ -7076,7 +7076,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 124,
     "w": 148,
     "h": 40
@@ -7096,7 +7096,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 124,
     "w": 148,
     "h": 40
@@ -7116,7 +7116,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 124,
     "w": 148,
     "h": 40
@@ -7136,7 +7136,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 645,
+    "x": 653,
     "y": 135,
     "w": 128,
     "h": 40
@@ -7196,7 +7196,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 135,
     "w": 128,
     "h": 40
@@ -7256,7 +7256,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 273,
+    "x": 281,
     "y": 151,
     "w": 128,
     "h": 40
@@ -7316,7 +7316,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 135,
     "w": 128,
     "h": 40
@@ -7376,7 +7376,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 135,
     "w": 128,
     "h": 40
@@ -7436,7 +7436,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 135,
     "w": 128,
     "h": 40
@@ -7496,7 +7496,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 645,
+    "x": 653,
     "y": 101,
     "w": 63,
     "h": 40
@@ -7536,7 +7536,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 101,
     "w": 63,
     "h": 40
@@ -7576,7 +7576,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 273,
+    "x": 281,
     "y": 145,
     "w": 63,
     "h": 40
@@ -7616,7 +7616,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 101,
     "w": 63,
     "h": 40
@@ -7656,7 +7656,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 101,
     "w": 63,
     "h": 40
@@ -7696,7 +7696,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 101,
     "w": 63,
     "h": 40
@@ -7736,7 +7736,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 645,
+    "x": 653,
     "y": 135,
     "w": 63,
     "h": 40
@@ -7796,7 +7796,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 135,
     "w": 63,
     "h": 40
@@ -7856,7 +7856,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 273,
+    "x": 281,
     "y": 151,
     "w": 63,
     "h": 40
@@ -7916,7 +7916,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 135,
     "w": 63,
     "h": 40
@@ -7976,7 +7976,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 135,
     "w": 63,
     "h": 40
@@ -8036,7 +8036,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 135,
     "w": 63,
     "h": 40
@@ -8096,7 +8096,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 645,
+    "x": 653,
     "y": 101,
     "w": 63,
     "h": 40
@@ -8136,7 +8136,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 101,
     "w": 63,
     "h": 40
@@ -8176,7 +8176,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 273,
+    "x": 281,
     "y": 117,
     "w": 63,
     "h": 40
@@ -8216,7 +8216,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 101,
     "w": 63,
     "h": 40
@@ -8256,7 +8256,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 101,
     "w": 63,
     "h": 40
@@ -8296,7 +8296,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 101,
     "w": 63,
     "h": 40
@@ -8336,7 +8336,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 645,
+    "x": 653,
     "y": 135,
     "w": 63,
     "h": 40
@@ -8396,7 +8396,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 135,
     "w": 63,
     "h": 40
@@ -8456,7 +8456,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 273,
+    "x": 281,
     "y": 151,
     "w": 63,
     "h": 40
@@ -8516,7 +8516,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 135,
     "w": 63,
     "h": 40
@@ -8576,7 +8576,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 135,
     "w": 63,
     "h": 40
@@ -8636,7 +8636,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 135,
     "w": 63,
     "h": 40
@@ -8696,7 +8696,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 645,
+    "x": 653,
     "y": 109,
     "w": 88,
     "h": 40
@@ -8756,7 +8756,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 109,
     "w": 88,
     "h": 40
@@ -8816,7 +8816,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 273,
+    "x": 281,
     "y": 125,
     "w": 88,
     "h": 40
@@ -8876,7 +8876,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 109,
     "w": 88,
     "h": 40
@@ -8936,7 +8936,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 109,
     "w": 88,
     "h": 40
@@ -8996,7 +8996,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 109,
     "w": 88,
     "h": 40
@@ -9056,7 +9056,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 645,
+    "x": 653,
     "y": 135,
     "w": 96,
     "h": 40
@@ -9116,7 +9116,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 135,
     "w": 96,
     "h": 40
@@ -9176,7 +9176,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 273,
+    "x": 281,
     "y": 151,
     "w": 96,
     "h": 40
@@ -9236,7 +9236,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 135,
     "w": 96,
     "h": 40
@@ -9296,7 +9296,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 135,
     "w": 96,
     "h": 40
@@ -9356,7 +9356,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 135,
     "w": 96,
     "h": 40
@@ -10265,7 +10265,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 645,
+    "x": 653,
     "y": 98,
     "w": 175,
     "h": 40
@@ -10305,7 +10305,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 98,
     "w": 175,
     "h": 40
@@ -10345,7 +10345,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 273,
+    "x": 281,
     "y": 114,
     "w": 175,
     "h": 40
@@ -10385,7 +10385,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 98,
     "w": 175,
     "h": 40
@@ -10425,7 +10425,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 98,
     "w": 175,
     "h": 40
@@ -10465,7 +10465,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 305,
+    "x": 313,
     "y": 98,
     "w": 175,
     "h": 40
@@ -10685,7 +10685,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 249,
+    "x": 257,
     "y": 439,
     "w": 63,
     "h": 44
@@ -10725,8 +10725,8 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
-    "y": 543,
+    "x": 17,
+    "y": 493,
     "w": 63,
     "h": 44
    },
@@ -10765,8 +10765,8 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
-    "y": 543,
+    "x": 17,
+    "y": 493,
     "w": 63,
     "h": 44
    },
@@ -10805,8 +10805,8 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
-    "y": 543,
+    "x": 17,
+    "y": 493,
     "w": 63,
     "h": 44
    },
@@ -10845,8 +10845,8 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": -51,
-    "y": 543,
+    "x": -59,
+    "y": 493,
     "w": 63,
     "h": 44
    },
@@ -10885,8 +10885,8 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": -182,
-    "y": 543,
+    "x": -190,
+    "y": 493,
     "w": 63,
     "h": 44
    },
@@ -10925,8 +10925,8 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": -289,
-    "y": 543,
+    "x": -297,
+    "y": 493,
     "w": 63,
     "h": 44
    },
@@ -10965,8 +10965,8 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": -345,
-    "y": 543,
+    "x": -347,
+    "y": 493,
     "w": 63,
     "h": 44
    },
@@ -11005,7 +11005,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 249,
+    "x": 257,
     "y": 467,
     "w": 63,
     "h": 44
@@ -11065,8 +11065,8 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
-    "y": 467,
+    "x": 17,
+    "y": 493,
     "w": 63,
     "h": 44
    },
@@ -11106,7 +11106,7 @@
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(3) > div:nth-child(3) > button:nth-child(1)",
    "rect": {
     "x": 262,
-    "y": 65,
+    "y": 91,
     "w": 105,
     "h": 44
    },
@@ -11125,8 +11125,8 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
-    "y": 467,
+    "x": 17,
+    "y": 493,
     "w": 63,
     "h": 44
    },
@@ -11166,7 +11166,7 @@
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(3) > div:nth-child(3) > button:nth-child(1)",
    "rect": {
     "x": 262,
-    "y": 65,
+    "y": 91,
     "w": 105,
     "h": 44
    },
@@ -11185,8 +11185,8 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
-    "y": 467,
+    "x": 17,
+    "y": 493,
     "w": 63,
     "h": 44
    },
@@ -11226,7 +11226,7 @@
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(3) > div:nth-child(3) > button:nth-child(1)",
    "rect": {
     "x": 262,
-    "y": 65,
+    "y": 91,
     "w": 105,
     "h": 44
    },
@@ -11245,8 +11245,8 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": -51,
-    "y": 467,
+    "x": -59,
+    "y": 493,
     "w": 63,
     "h": 44
    },
@@ -11286,7 +11286,7 @@
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(3) > div:nth-child(3) > button:nth-child(1)",
    "rect": {
     "x": 262,
-    "y": 65,
+    "y": 91,
     "w": 105,
     "h": 44
    },
@@ -11305,8 +11305,8 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": -182,
-    "y": 467,
+    "x": -190,
+    "y": 493,
     "w": 63,
     "h": 44
    },
@@ -11346,7 +11346,7 @@
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(3) > div:nth-child(3) > button:nth-child(1)",
    "rect": {
     "x": 268,
-    "y": 65,
+    "y": 91,
     "w": 105,
     "h": 44
    },
@@ -11365,8 +11365,8 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": -295,
-    "y": 467,
+    "x": -303,
+    "y": 493,
     "w": 63,
     "h": 44
    },
@@ -11406,7 +11406,7 @@
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(3) > div:nth-child(3) > button:nth-child(1)",
    "rect": {
     "x": 268,
-    "y": 65,
+    "y": 91,
     "w": 105,
     "h": 44
    },
@@ -11425,8 +11425,8 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": -339,
-    "y": 467,
+    "x": -347,
+    "y": 493,
     "w": 63,
     "h": 44
    },
@@ -11466,7 +11466,7 @@
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(3) > div:nth-child(3) > button:nth-child(1)",
    "rect": {
     "x": 268,
-    "y": 65,
+    "y": 91,
     "w": 105,
     "h": 44
    },
@@ -11485,7 +11485,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 249,
+    "x": 257,
     "y": 434,
     "w": 147,
     "h": 44
@@ -11545,7 +11545,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
+    "x": 17,
     "y": 434,
     "w": 147,
     "h": 44
@@ -11605,7 +11605,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
+    "x": 17,
     "y": 434,
     "w": 147,
     "h": 44
@@ -11665,7 +11665,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": -58,
+    "x": -66,
     "y": 434,
     "w": 147,
     "h": 44
@@ -11725,7 +11725,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": -159,
+    "x": -167,
     "y": 434,
     "w": 147,
     "h": 44
@@ -11785,7 +11785,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": -209,
+    "x": -217,
     "y": 434,
     "w": 147,
     "h": 44
@@ -12025,7 +12025,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 249,
+    "x": 257,
     "y": 299,
     "w": 63,
     "h": 44
@@ -12085,7 +12085,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
+    "x": 17,
     "y": 299,
     "w": 63,
     "h": 44
@@ -12145,7 +12145,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
+    "x": 17,
     "y": 299,
     "w": 63,
     "h": 44
@@ -12205,7 +12205,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
+    "x": 17,
     "y": 299,
     "w": 63,
     "h": 44
@@ -12265,7 +12265,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": -24,
+    "x": -32,
     "y": 299,
     "w": 63,
     "h": 44
@@ -12273,7 +12273,7 @@
    "group": "tab đầu",
    "sample": "Thông tin",
    "screen": "rec:assetMaintenanceLog:draft",
-   "tab": "Nhật ký1",
+   "tab": "Nhật ký2",
    "width": 390,
    "theme": "light",
    "mode": "edit"
@@ -12293,7 +12293,7 @@
    "group": "nút lưu",
    "sample": "LưuCtrl S",
    "screen": "rec:assetMaintenanceLog:draft",
-   "tab": "Nhật ký1",
+   "tab": "Nhật ký2",
    "width": 390,
    "theme": "light",
    "mode": "edit"
@@ -12313,7 +12313,7 @@
    "group": "nút xác nhận",
    "sample": "Xác nhận",
    "screen": "rec:assetMaintenanceLog:draft",
-   "tab": "Nhật ký1",
+   "tab": "Nhật ký2",
    "width": 390,
    "theme": "light",
    "mode": "edit"
@@ -12325,8 +12325,8 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 249,
-    "y": 194,
+    "x": 257,
+    "y": 169,
     "w": 126,
     "h": 44
    },
@@ -12365,8 +12365,8 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
-    "y": 216,
+    "x": 17,
+    "y": 194,
     "w": 126,
     "h": 44
    },
@@ -12405,8 +12405,8 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
-    "y": 216,
+    "x": 17,
+    "y": 194,
     "w": 126,
     "h": 44
    },
@@ -12445,8 +12445,8 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": -37,
-    "y": 216,
+    "x": -45,
+    "y": 194,
     "w": 126,
     "h": 44
    },
@@ -12485,8 +12485,8 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": -87,
-    "y": 216,
+    "x": -95,
+    "y": 194,
     "w": 126,
     "h": 44
    },
@@ -12525,7 +12525,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 249,
+    "x": 257,
     "y": 404,
     "w": 147,
     "h": 44
@@ -12585,7 +12585,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
+    "x": 17,
     "y": 404,
     "w": 147,
     "h": 44
@@ -12645,7 +12645,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
+    "x": 17,
     "y": 404,
     "w": 147,
     "h": 44
@@ -12705,7 +12705,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": -52,
+    "x": -60,
     "y": 404,
     "w": 147,
     "h": 44
@@ -12765,7 +12765,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": -159,
+    "x": -167,
     "y": 404,
     "w": 147,
     "h": 44
@@ -12825,7 +12825,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": -209,
+    "x": -217,
     "y": 404,
     "w": 147,
     "h": 44
@@ -12885,8 +12885,8 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 249,
-    "y": 471,
+    "x": 257,
+    "y": 523,
     "w": 63,
     "h": 44
    },
@@ -12945,8 +12945,8 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
-    "y": 471,
+    "x": 17,
+    "y": 523,
     "w": 63,
     "h": 44
    },
@@ -13005,8 +13005,8 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
-    "y": 471,
+    "x": 17,
+    "y": 523,
     "w": 63,
     "h": 44
    },
@@ -13065,8 +13065,8 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
-    "y": 471,
+    "x": 12,
+    "y": 523,
     "w": 63,
     "h": 44
    },
@@ -13125,8 +13125,8 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": -24,
-    "y": 471,
+    "x": -32,
+    "y": 523,
     "w": 63,
     "h": 44
    },
@@ -13535,8 +13535,8 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 249,
-    "y": 471,
+    "x": 257,
+    "y": 523,
     "w": 63,
     "h": 44
    },
@@ -13595,8 +13595,8 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
-    "y": 471,
+    "x": 17,
+    "y": 523,
     "w": 63,
     "h": 44
    },
@@ -13655,8 +13655,8 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
-    "y": 471,
+    "x": 17,
+    "y": 523,
     "w": 63,
     "h": 44
    },
@@ -13715,8 +13715,8 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
-    "y": 471,
+    "x": 12,
+    "y": 523,
     "w": 63,
     "h": 44
    },
@@ -13775,8 +13775,8 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": -24,
-    "y": 471,
+    "x": -32,
+    "y": 523,
     "w": 63,
     "h": 44
    },
@@ -14015,7 +14015,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 249,
+    "x": 257,
     "y": 467,
     "w": 63,
     "h": 44
@@ -14075,7 +14075,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
+    "x": 17,
     "y": 467,
     "w": 63,
     "h": 44
@@ -14135,7 +14135,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
+    "x": 17,
     "y": 467,
     "w": 63,
     "h": 44
@@ -14195,7 +14195,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
+    "x": 17,
     "y": 467,
     "w": 63,
     "h": 44
@@ -14255,7 +14255,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": -76,
+    "x": -84,
     "y": 467,
     "w": 63,
     "h": 44
@@ -14315,7 +14315,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": -120,
+    "x": -128,
     "y": 467,
     "w": 63,
     "h": 44
@@ -14375,8 +14375,8 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 249,
-    "y": 569,
+    "x": 257,
+    "y": 599,
     "w": 125,
     "h": 44
    },
@@ -14435,8 +14435,8 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
-    "y": 569,
+    "x": 17,
+    "y": 599,
     "w": 125,
     "h": 44
    },
@@ -14495,8 +14495,8 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
-    "y": 569,
+    "x": 17,
+    "y": 599,
     "w": 125,
     "h": 44
    },
@@ -14555,8 +14555,8 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": -42,
-    "y": 569,
+    "x": -50,
+    "y": 599,
     "w": 125,
     "h": 44
    },
@@ -14575,7 +14575,7 @@
    "selector": "button[data-slot=doc-bar-primary]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(6) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
    "rect": {
-    "x": 293,
+    "x": 287,
     "y": 790,
     "w": 84,
     "h": 44
@@ -14595,7 +14595,7 @@
    "selector": "button[data-slot=button]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(3) > div:nth-child(3) > button:nth-child(1)",
    "rect": {
-    "x": 268,
+    "x": 262,
     "y": 65,
     "w": 105,
     "h": 44
@@ -14615,8 +14615,8 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": -92,
-    "y": 569,
+    "x": -100,
+    "y": 599,
     "w": 125,
     "h": 44
    },
@@ -14675,7 +14675,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 249,
+    "x": 257,
     "y": 215,
     "w": 123,
     "h": 44
@@ -14735,7 +14735,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
+    "x": 17,
     "y": 215,
     "w": 123,
     "h": 44
@@ -14795,7 +14795,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
+    "x": 17,
     "y": 215,
     "w": 123,
     "h": 44
@@ -14855,7 +14855,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": -34,
+    "x": -42,
     "y": 215,
     "w": 123,
     "h": 44
@@ -14915,7 +14915,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": -84,
+    "x": -92,
     "y": 215,
     "w": 123,
     "h": 44
@@ -14975,7 +14975,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
+    "x": 17,
     "y": 218,
     "w": 148,
     "h": 44
@@ -14995,7 +14995,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
+    "x": 17,
     "y": 218,
     "w": 148,
     "h": 44
@@ -15015,7 +15015,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": -59,
+    "x": -67,
     "y": 218,
     "w": 148,
     "h": 44
@@ -15035,7 +15035,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": -109,
+    "x": -117,
     "y": 218,
     "w": 148,
     "h": 44
@@ -15055,7 +15055,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 249,
+    "x": 257,
     "y": 299,
     "w": 128,
     "h": 44
@@ -15115,7 +15115,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
+    "x": 17,
     "y": 299,
     "w": 128,
     "h": 44
@@ -15175,7 +15175,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
+    "x": 17,
     "y": 299,
     "w": 128,
     "h": 44
@@ -15235,7 +15235,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": -39,
+    "x": -47,
     "y": 299,
     "w": 128,
     "h": 44
@@ -15295,7 +15295,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": -89,
+    "x": -97,
     "y": 299,
     "w": 128,
     "h": 44
@@ -15355,7 +15355,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 249,
+    "x": 257,
     "y": 197,
     "w": 63,
     "h": 44
@@ -15395,7 +15395,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
+    "x": 17,
     "y": 225,
     "w": 63,
     "h": 44
@@ -15435,7 +15435,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
+    "x": 17,
     "y": 225,
     "w": 63,
     "h": 44
@@ -15475,7 +15475,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
+    "x": 17,
     "y": 225,
     "w": 63,
     "h": 44
@@ -15515,7 +15515,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": -24,
+    "x": -32,
     "y": 225,
     "w": 63,
     "h": 44
@@ -15555,7 +15555,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 249,
+    "x": 257,
     "y": 299,
     "w": 63,
     "h": 44
@@ -15615,7 +15615,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
+    "x": 17,
     "y": 299,
     "w": 63,
     "h": 44
@@ -15635,7 +15635,7 @@
    "selector": "button[data-slot=doc-bar-primary]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(6) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
    "rect": {
-    "x": 293,
+    "x": 287,
     "y": 790,
     "w": 84,
     "h": 44
@@ -15655,7 +15655,7 @@
    "selector": "button[data-slot=button]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(3) > div:nth-child(3) > button:nth-child(1)",
    "rect": {
-    "x": 268,
+    "x": 262,
     "y": 65,
     "w": 105,
     "h": 44
@@ -15675,7 +15675,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
+    "x": 17,
     "y": 299,
     "w": 63,
     "h": 44
@@ -15735,7 +15735,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
+    "x": 17,
     "y": 299,
     "w": 63,
     "h": 44
@@ -15795,7 +15795,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": -24,
+    "x": -32,
     "y": 299,
     "w": 63,
     "h": 44
@@ -15855,7 +15855,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 249,
+    "x": 257,
     "y": 169,
     "w": 63,
     "h": 44
@@ -15895,7 +15895,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
+    "x": 17,
     "y": 169,
     "w": 63,
     "h": 44
@@ -15935,7 +15935,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
+    "x": 17,
     "y": 169,
     "w": 63,
     "h": 44
@@ -15975,7 +15975,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
+    "x": 17,
     "y": 169,
     "w": 63,
     "h": 44
@@ -16015,7 +16015,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": -24,
+    "x": -32,
     "y": 169,
     "w": 63,
     "h": 44
@@ -16055,7 +16055,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 249,
+    "x": 257,
     "y": 215,
     "w": 63,
     "h": 44
@@ -16115,7 +16115,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
+    "x": 17,
     "y": 215,
     "w": 63,
     "h": 44
@@ -16175,7 +16175,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
+    "x": 17,
     "y": 215,
     "w": 63,
     "h": 44
@@ -16235,7 +16235,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
+    "x": 17,
     "y": 215,
     "w": 63,
     "h": 44
@@ -16295,7 +16295,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": -24,
+    "x": -32,
     "y": 215,
     "w": 63,
     "h": 44
@@ -16355,7 +16355,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 249,
+    "x": 257,
     "y": 189,
     "w": 88,
     "h": 44
@@ -16415,7 +16415,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
+    "x": 17,
     "y": 189,
     "w": 88,
     "h": 44
@@ -16475,7 +16475,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
+    "x": 17,
     "y": 189,
     "w": 88,
     "h": 44
@@ -16523,306 +16523,6 @@
    "group": "nút xác nhận",
    "sample": "Xác nhận",
    "screen": "rec:repostAccountingLedger:draft",
-   "tab": "Tệp đính kèm0",
-   "width": 390,
-   "theme": "light",
-   "mode": "edit"
-  },
-  {
-   "rule": "33",
-   "check": "names",
-   "msg": "Tên tab đầu",
-   "selector": "button[data-slot=tabs-trigger]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
-   "rect": {
-    "x": 1,
-    "y": 189,
-    "w": 88,
-    "h": 44
-   },
-   "group": "tab đầu",
-   "sample": "Chứng từ",
-   "screen": "rec:repostAccountingLedger:draft",
-   "tab": "Bình luận0",
-   "width": 390,
-   "theme": "light",
-   "mode": "edit"
-  },
-  {
-   "rule": "33",
-   "check": "names",
-   "msg": "Nút lưu",
-   "selector": "button[data-slot=doc-bar-primary]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(6) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
-   "rect": {
-    "x": 330,
-    "y": 790,
-    "w": 47,
-    "h": 44
-   },
-   "group": "nút lưu",
-   "sample": "LưuCtrl S",
-   "screen": "rec:repostAccountingLedger:draft",
-   "tab": "Bình luận0",
-   "width": 390,
-   "theme": "light",
-   "mode": "edit"
-  },
-  {
-   "rule": "33",
-   "check": "names",
-   "msg": "Nút xác nhận",
-   "selector": "button[data-slot=button]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(3) > div:nth-child(3) > button:nth-child(1)",
-   "rect": {
-    "x": 268,
-    "y": 65,
-    "w": 105,
-    "h": 44
-   },
-   "group": "nút xác nhận",
-   "sample": "Xác nhận",
-   "screen": "rec:repostAccountingLedger:draft",
-   "tab": "Bình luận0",
-   "width": 390,
-   "theme": "light",
-   "mode": "edit"
-  },
-  {
-   "rule": "33",
-   "check": "names",
-   "msg": "Tên tab đầu",
-   "selector": "button[data-slot=tabs-trigger]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
-   "rect": {
-    "x": -49,
-    "y": 189,
-    "w": 88,
-    "h": 44
-   },
-   "group": "tab đầu",
-   "sample": "Chứng từ",
-   "screen": "rec:repostAccountingLedger:draft",
-   "tab": "Nhật ký1",
-   "width": 390,
-   "theme": "light",
-   "mode": "edit"
-  },
-  {
-   "rule": "33",
-   "check": "names",
-   "msg": "Nút lưu",
-   "selector": "button[data-slot=doc-bar-primary]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(6) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
-   "rect": {
-    "x": 330,
-    "y": 790,
-    "w": 47,
-    "h": 44
-   },
-   "group": "nút lưu",
-   "sample": "LưuCtrl S",
-   "screen": "rec:repostAccountingLedger:draft",
-   "tab": "Nhật ký1",
-   "width": 390,
-   "theme": "light",
-   "mode": "edit"
-  },
-  {
-   "rule": "33",
-   "check": "names",
-   "msg": "Nút xác nhận",
-   "selector": "button[data-slot=button]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(3) > div:nth-child(3) > button:nth-child(1)",
-   "rect": {
-    "x": 268,
-    "y": 65,
-    "w": 105,
-    "h": 44
-   },
-   "group": "nút xác nhận",
-   "sample": "Xác nhận",
-   "screen": "rec:repostAccountingLedger:draft",
-   "tab": "Nhật ký1",
-   "width": 390,
-   "theme": "light",
-   "mode": "edit"
-  },
-  {
-   "rule": "33",
-   "check": "names",
-   "msg": "Tên tab đầu",
-   "selector": "button[data-slot=tabs-trigger]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
-   "rect": {
-    "x": 249,
-    "y": 357,
-    "w": 96,
-    "h": 44
-   },
-   "group": "tab đầu",
-   "sample": "Chứng từ",
-   "screen": "rec:repostPaymentLedger:draft",
-   "tab": "Chứng từ16",
-   "width": 768,
-   "theme": "light",
-   "mode": "edit"
-  },
-  {
-   "rule": "33",
-   "check": "names",
-   "msg": "Nút lưu",
-   "selector": "button[data-slot=doc-bar-primary]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(6) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
-   "rect": {
-    "x": 708,
-    "y": 970,
-    "w": 47,
-    "h": 44
-   },
-   "group": "nút lưu",
-   "sample": "LưuCtrl S",
-   "screen": "rec:repostPaymentLedger:draft",
-   "tab": "Chứng từ16",
-   "width": 768,
-   "theme": "light",
-   "mode": "edit"
-  },
-  {
-   "rule": "33",
-   "check": "names",
-   "msg": "Nút xác nhận",
-   "selector": "button[data-slot=button]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(3) > button:nth-child(1)",
-   "rect": {
-    "x": 646,
-    "y": 65,
-    "w": 105,
-    "h": 44
-   },
-   "group": "nút xác nhận",
-   "sample": "Xác nhận",
-   "screen": "rec:repostPaymentLedger:draft",
-   "tab": "Chứng từ16",
-   "width": 768,
-   "theme": "light",
-   "mode": "edit"
-  },
-  {
-   "rule": "33",
-   "check": "names",
-   "msg": "Tên tab đầu",
-   "selector": "button[data-slot=tabs-trigger]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
-   "rect": {
-    "x": 9,
-    "y": 357,
-    "w": 96,
-    "h": 44
-   },
-   "group": "tab đầu",
-   "sample": "Chứng từ",
-   "screen": "rec:repostPaymentLedger:draft",
-   "tab": "Chứng từ16",
-   "width": 390,
-   "theme": "light",
-   "mode": "edit"
-  },
-  {
-   "rule": "33",
-   "check": "names",
-   "msg": "Nút lưu",
-   "selector": "button[data-slot=doc-bar-primary]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(6) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
-   "rect": {
-    "x": 330,
-    "y": 790,
-    "w": 47,
-    "h": 44
-   },
-   "group": "nút lưu",
-   "sample": "LưuCtrl S",
-   "screen": "rec:repostPaymentLedger:draft",
-   "tab": "Chứng từ16",
-   "width": 390,
-   "theme": "light",
-   "mode": "edit"
-  },
-  {
-   "rule": "33",
-   "check": "names",
-   "msg": "Nút xác nhận",
-   "selector": "button[data-slot=button]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(3) > div:nth-child(3) > button:nth-child(1)",
-   "rect": {
-    "x": 268,
-    "y": 65,
-    "w": 105,
-    "h": 44
-   },
-   "group": "nút xác nhận",
-   "sample": "Xác nhận",
-   "screen": "rec:repostPaymentLedger:draft",
-   "tab": "Chứng từ16",
-   "width": 390,
-   "theme": "light",
-   "mode": "edit"
-  },
-  {
-   "rule": "33",
-   "check": "names",
-   "msg": "Tên tab đầu",
-   "selector": "button[data-slot=tabs-trigger]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
-   "rect": {
-    "x": 9,
-    "y": 357,
-    "w": 96,
-    "h": 44
-   },
-   "group": "tab đầu",
-   "sample": "Chứng từ",
-   "screen": "rec:repostPaymentLedger:draft",
-   "tab": "Tệp đính kèm0",
-   "width": 390,
-   "theme": "light",
-   "mode": "edit"
-  },
-  {
-   "rule": "33",
-   "check": "names",
-   "msg": "Nút lưu",
-   "selector": "button[data-slot=doc-bar-primary]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(6) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
-   "rect": {
-    "x": 330,
-    "y": 790,
-    "w": 47,
-    "h": 44
-   },
-   "group": "nút lưu",
-   "sample": "LưuCtrl S",
-   "screen": "rec:repostPaymentLedger:draft",
-   "tab": "Tệp đính kèm0",
-   "width": 390,
-   "theme": "light",
-   "mode": "edit"
-  },
-  {
-   "rule": "33",
-   "check": "names",
-   "msg": "Nút xác nhận",
-   "selector": "button[data-slot=button]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(3) > div:nth-child(3) > button:nth-child(1)",
-   "rect": {
-    "x": 268,
-    "y": 65,
-    "w": 105,
-    "h": 44
-   },
-   "group": "nút xác nhận",
-   "sample": "Xác nhận",
-   "screen": "rec:repostPaymentLedger:draft",
    "tab": "Tệp đính kèm0",
    "width": 390,
    "theme": "light",
@@ -16836,6 +16536,306 @@
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
     "x": -7,
+    "y": 189,
+    "w": 88,
+    "h": 44
+   },
+   "group": "tab đầu",
+   "sample": "Chứng từ",
+   "screen": "rec:repostAccountingLedger:draft",
+   "tab": "Bình luận0",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút lưu",
+   "selector": "button[data-slot=doc-bar-primary]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(6) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
+   "rect": {
+    "x": 330,
+    "y": 790,
+    "w": 47,
+    "h": 44
+   },
+   "group": "nút lưu",
+   "sample": "LưuCtrl S",
+   "screen": "rec:repostAccountingLedger:draft",
+   "tab": "Bình luận0",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút xác nhận",
+   "selector": "button[data-slot=button]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(3) > div:nth-child(3) > button:nth-child(1)",
+   "rect": {
+    "x": 268,
+    "y": 65,
+    "w": 105,
+    "h": 44
+   },
+   "group": "nút xác nhận",
+   "sample": "Xác nhận",
+   "screen": "rec:repostAccountingLedger:draft",
+   "tab": "Bình luận0",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": -57,
+    "y": 189,
+    "w": 88,
+    "h": 44
+   },
+   "group": "tab đầu",
+   "sample": "Chứng từ",
+   "screen": "rec:repostAccountingLedger:draft",
+   "tab": "Nhật ký1",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút lưu",
+   "selector": "button[data-slot=doc-bar-primary]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(6) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
+   "rect": {
+    "x": 330,
+    "y": 790,
+    "w": 47,
+    "h": 44
+   },
+   "group": "nút lưu",
+   "sample": "LưuCtrl S",
+   "screen": "rec:repostAccountingLedger:draft",
+   "tab": "Nhật ký1",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút xác nhận",
+   "selector": "button[data-slot=button]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(3) > div:nth-child(3) > button:nth-child(1)",
+   "rect": {
+    "x": 268,
+    "y": 65,
+    "w": 105,
+    "h": 44
+   },
+   "group": "nút xác nhận",
+   "sample": "Xác nhận",
+   "screen": "rec:repostAccountingLedger:draft",
+   "tab": "Nhật ký1",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 257,
+    "y": 357,
+    "w": 96,
+    "h": 44
+   },
+   "group": "tab đầu",
+   "sample": "Chứng từ",
+   "screen": "rec:repostPaymentLedger:draft",
+   "tab": "Chứng từ16",
+   "width": 768,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút lưu",
+   "selector": "button[data-slot=doc-bar-primary]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(6) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
+   "rect": {
+    "x": 708,
+    "y": 970,
+    "w": 47,
+    "h": 44
+   },
+   "group": "nút lưu",
+   "sample": "LưuCtrl S",
+   "screen": "rec:repostPaymentLedger:draft",
+   "tab": "Chứng từ16",
+   "width": 768,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút xác nhận",
+   "selector": "button[data-slot=button]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(3) > button:nth-child(1)",
+   "rect": {
+    "x": 646,
+    "y": 65,
+    "w": 105,
+    "h": 44
+   },
+   "group": "nút xác nhận",
+   "sample": "Xác nhận",
+   "screen": "rec:repostPaymentLedger:draft",
+   "tab": "Chứng từ16",
+   "width": 768,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 17,
+    "y": 357,
+    "w": 96,
+    "h": 44
+   },
+   "group": "tab đầu",
+   "sample": "Chứng từ",
+   "screen": "rec:repostPaymentLedger:draft",
+   "tab": "Chứng từ16",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút lưu",
+   "selector": "button[data-slot=doc-bar-primary]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(6) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
+   "rect": {
+    "x": 330,
+    "y": 790,
+    "w": 47,
+    "h": 44
+   },
+   "group": "nút lưu",
+   "sample": "LưuCtrl S",
+   "screen": "rec:repostPaymentLedger:draft",
+   "tab": "Chứng từ16",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút xác nhận",
+   "selector": "button[data-slot=button]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(3) > div:nth-child(3) > button:nth-child(1)",
+   "rect": {
+    "x": 268,
+    "y": 65,
+    "w": 105,
+    "h": 44
+   },
+   "group": "nút xác nhận",
+   "sample": "Xác nhận",
+   "screen": "rec:repostPaymentLedger:draft",
+   "tab": "Chứng từ16",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 17,
+    "y": 357,
+    "w": 96,
+    "h": 44
+   },
+   "group": "tab đầu",
+   "sample": "Chứng từ",
+   "screen": "rec:repostPaymentLedger:draft",
+   "tab": "Tệp đính kèm0",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút lưu",
+   "selector": "button[data-slot=doc-bar-primary]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(6) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
+   "rect": {
+    "x": 330,
+    "y": 790,
+    "w": 47,
+    "h": 44
+   },
+   "group": "nút lưu",
+   "sample": "LưuCtrl S",
+   "screen": "rec:repostPaymentLedger:draft",
+   "tab": "Tệp đính kèm0",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút xác nhận",
+   "selector": "button[data-slot=button]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(3) > div:nth-child(3) > button:nth-child(1)",
+   "rect": {
+    "x": 268,
+    "y": 65,
+    "w": 105,
+    "h": 44
+   },
+   "group": "nút xác nhận",
+   "sample": "Xác nhận",
+   "screen": "rec:repostPaymentLedger:draft",
+   "tab": "Tệp đính kèm0",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": -15,
     "y": 357,
     "w": 96,
     "h": 44
@@ -16895,7 +16895,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": -57,
+    "x": -65,
     "y": 357,
     "w": 96,
     "h": 44
@@ -17654,7 +17654,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 249,
+    "x": 257,
     "y": 166,
     "w": 175,
     "h": 44
@@ -17694,7 +17694,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
+    "x": 17,
     "y": 192,
     "w": 175,
     "h": 44
@@ -17734,7 +17734,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
+    "x": 13,
     "y": 192,
     "w": 175,
     "h": 44
@@ -17774,7 +17774,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": -86,
+    "x": -94,
     "y": 192,
     "w": 175,
     "h": 44
@@ -17814,7 +17814,7 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": -136,
+    "x": -144,
     "y": 192,
     "w": 175,
     "h": 44

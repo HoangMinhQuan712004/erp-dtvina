@@ -1,0 +1,8 @@
+{
+ "17px | deferred-run-bookings/h3": {
+  "image": "shots/_font/17px-deferred-run-bookings-h3.png",
+  "screen": "rec:processDeferredAccounting:approved",
+  "tab": "Thông tin",
+  "width": 1780
+ }
+}
