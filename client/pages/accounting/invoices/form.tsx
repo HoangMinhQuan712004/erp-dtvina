@@ -47,6 +47,7 @@ import {
   PropertyGroup,
   ReadRow,
 } from '#components/record-frame/groups';
+import { CutText } from '#components/cut-text';
 import { useCatalogLinks } from '../../catalogs/links.js';
 import { ChoiceField } from '../../catalogs/inputs.js';
 import { amountOf, plain } from './calc.js';
@@ -704,9 +705,9 @@ export function InvoiceForm({
     <div
       ref={attachColumn}
       data-slot='required-row'
-      className='grid min-w-0 grid-cols-1 gap-x-4 gap-y-3 @min-[30rem]/record:grid-cols-2 @min-[64rem]/record:grid-cols-[11rem_minmax(16rem,1fr)_11rem_12rem_13rem] [&>*]:min-w-0 [&_label]:whitespace-nowrap'
+      className='grid min-w-0 grid-cols-1 gap-x-4 gap-y-3 @min-[30rem]/record:grid-cols-2 @min-[64rem]/record:grid-cols-[10rem_minmax(16rem,1fr)_10.5rem_11rem_12rem] [&>*]:min-w-0 [&_label]:whitespace-nowrap'
     >
-      <div className='@min-[64rem]/record:order-1'>
+      <div className='order-1'>
         <DocField
           name='isReturn'
           label={t('accountingInvoice.doc.kinds.label')}
@@ -742,10 +743,14 @@ export function InvoiceForm({
           )}
         </DocField>
       </div>
-      <div className='@min-[30rem]/record:col-span-2 @min-[64rem]/record:order-2 @min-[64rem]/record:col-span-1'>
-        {kit.head(kind.party, { sub: partyHint })}
+      {/* From 64rem the party's tax id and address stand on the label's line (right-aligned, one line, cut with a tooltip) so a
+          party that has them does not make the row taller than the others (rule 37). */}
+      <div className='order-3 @min-[30rem]/record:col-span-2 @min-[64rem]/record:relative @min-[64rem]/record:order-2 @min-[64rem]/record:col-span-1 @min-[64rem]/record:[&_[data-slot=doc-field-sub]]:absolute @min-[64rem]/record:[&_[data-slot=doc-field-sub]]:top-0 @min-[64rem]/record:[&_[data-slot=doc-field-sub]]:right-0 @min-[64rem]/record:[&_[data-slot=doc-field-sub]]:max-w-[62%] @min-[64rem]/record:[&_[data-slot=doc-field-sub]]:leading-5'>
+        {kit.head(kind.party, {
+          sub: partyHint ? <CutText text={partyHint} lines={1} /> : undefined,
+        })}
       </div>
-      <div className='@min-[64rem]/record:order-3'>
+      <div className='order-2 @min-[64rem]/record:order-3'>
         <DocField
           name='postingDate'
           label={postingLabel}
@@ -769,10 +774,8 @@ export function InvoiceForm({
           />
         </DocField>
       </div>
-      <div className='@min-[64rem]/record:order-4'>
-        {kit.head(purchase ? 'billNo' : 'poNo')}
-      </div>
-      <div className='@min-[64rem]/record:order-5'>
+      <div className='order-4'>{kit.head(purchase ? 'billNo' : 'poNo')}</div>
+      <div className='order-5'>
         {kit.head(purchase ? 'billDate' : 'poDate')}
       </div>
     </div>
