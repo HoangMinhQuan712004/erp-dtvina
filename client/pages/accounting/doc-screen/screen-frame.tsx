@@ -213,7 +213,7 @@ export function ScreenFrame({
       top={
         <div className='grid min-w-0 gap-2'>
           {editing ? (
-            <div className={cn('px-4 pt-3 pb-1 @min-[40rem]/doc:px-6')}>
+            <div className={cn('px-4 pt-2.5 pb-0.5 @min-[40rem]/doc:px-6')}>
               <DocGrid>
                 {band.map((field) => (
                   <Fragment key={nameOf(field)}>

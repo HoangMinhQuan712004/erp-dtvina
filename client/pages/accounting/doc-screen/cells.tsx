@@ -160,6 +160,7 @@ export function useScreenCells({
           invalid={invalid}
           clearable={options.clearable ?? true}
           describedBy={describedBy}
+          {...(options.clamp ? { clamp: options.clamp } : {})}
         />
       );
     if (!onChange) {

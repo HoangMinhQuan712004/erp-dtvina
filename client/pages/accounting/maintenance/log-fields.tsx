@@ -188,7 +188,7 @@ export function LogFields(props: ScreenFieldsProps): ReactElement {
       bar={bar}
       // Rule 37: the maintenance, its task and the state (a select) are the required three, in one row.
       band={[
-        { name: 'assetMaintenance', options: { readOnly: saved } },
+        { name: 'assetMaintenance', options: { readOnly: saved, span: 2 } },
         {
           name: 'task',
           label: cells.label('task'),

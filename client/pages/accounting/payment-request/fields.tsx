@@ -128,7 +128,9 @@ export function PaymentRequestFields(props: ScreenFieldsProps): ReactElement {
   );
 
   const strip =
-    saved && record && (requestStatus !== 'draft' || documentStatus !== 'draft') ? (
+    saved &&
+    record &&
+    (requestStatus !== 'draft' || documentStatus !== 'draft') ? (
       <div
         data-slot='request-state'
         data-status={requestStatus}
@@ -146,8 +148,7 @@ export function PaymentRequestFields(props: ScreenFieldsProps): ReactElement {
           </StatusBadge>
         )}
         <span className='flex-1' />
-        {canMakePayment(documentStatus, type, requestStatus) &&
-        canPay ? (
+        {canMakePayment(documentStatus, type, requestStatus) && canPay ? (
           <Button
             size='sm'
             className='pointer-coarse:min-h-11'
@@ -343,7 +344,7 @@ export function PaymentRequestFields(props: ScreenFieldsProps): ReactElement {
                   '—'}
               </ReadRow>
               {values.referenceName ? (
-                <ReadRow name='reference' label={referenceLabel}>
+                <ReadRow name='reference' label={referenceLabel} long>
                   <RecordRefLink
                     to={invoicePath}
                     number={invoiceNumber}

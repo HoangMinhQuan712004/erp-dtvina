@@ -1,10 +1,7 @@
 import { Layers } from 'lucide-react';
 import type { ReactElement } from 'react';
 
-import {
-  CatalogPicker,
-  type CatalogOption,
-} from '#components/catalog-picker';
+import { CatalogPicker, type CatalogOption } from '#components/catalog-picker';
 
 /**
  * The cell of an accounting dimension: a picker of the records of the catalog the dimension names. The list comes from
@@ -26,6 +23,7 @@ export function DimensionPicker({
   describedBy,
   bare,
   emptyText,
+  clamp,
 }: {
   /** The dimension's `fieldname`: the cell of the voucher. */
   readonly fieldname: string;
@@ -46,6 +44,8 @@ export function DimensionPicker({
   readonly bare?: boolean;
   /** What an empty cell says ("Theo đầu chứng từ: Phòng kinh doanh"). */
   readonly emptyText?: string;
+  /** The chosen name on this many lines at most (a band cell keeps one). */
+  readonly clamp?: 1 | 2;
 }): ReactElement {
   return (
     <CatalogPicker
@@ -65,6 +65,7 @@ export function DimensionPicker({
       describedBy={describedBy}
       bare={bare}
       emptyText={emptyText}
+      {...(clamp ? { clamp } : {})}
     />
   );
 }
