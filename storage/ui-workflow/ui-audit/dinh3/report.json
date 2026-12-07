@@ -1,0 +1,1141 @@
+{
+ "date": "dinh3",
+ "base": "https://erpc.superbai.io/main",
+ "screens": 2,
+ "combos": 13,
+ "seconds": 34.182,
+ "units": [
+  {
+   "screen": "rec:journalEntry:draft",
+   "pass": "light-desktop",
+   "mode": "edit",
+   "ok": true,
+   "tabs": [
+    "Định khoản2",
+    "Bút toán",
+    "Tệp đính kèm0",
+    "Bình luận1",
+    "Nhật ký2"
+   ],
+   "measured": 6,
+   "ms": 16111,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 1
+   }
+  },
+  {
+   "screen": "rec:salesInvoice:draft",
+   "pass": "light-desktop",
+   "mode": "edit",
+   "ok": true,
+   "tabs": [
+    "Dòng hàng1",
+    "Thanh toán0",
+    "Bút toán3",
+    "Tệp đính kèm0",
+    "Bình luận0",
+    "Nhật ký1"
+   ],
+   "measured": 7,
+   "ms": 18071,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 2
+   }
+  }
+ ],
+ "rows": [
+  {
+   "rule": "5",
+   "check": "tabs",
+   "msg": "Tab \"Bút toán\" không nói số đếm",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(2)",
+   "rect": {
+    "x": 427,
+    "y": 123,
+    "w": 55,
+    "h": 40
+   },
+   "suspect": true,
+   "image": "shots/rec-journalentry-draft/edit-nh-kho-n2-1440-light-tabs.png",
+   "screen": "rec:journalEntry:draft",
+   "tab": "Định khoản2",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 307,
+    "y": 123,
+    "w": 100,
+    "h": 40
+   },
+   "group": "tab đầu",
+   "sample": "Định khoản",
+   "screen": "rec:journalEntry:draft",
+   "tab": "Định khoản2",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút lưu",
+   "selector": "button[data-slot=doc-bar-primary]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
+   "rect": {
+    "x": 1279,
+    "y": 852,
+    "w": 130,
+    "h": 32
+   },
+   "group": "nút lưu",
+   "sample": "Lưu nhápCtrl S",
+   "screen": "rec:journalEntry:draft",
+   "tab": "Định khoản2",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút xác nhận",
+   "selector": "button[data-slot=button]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(4) > button:nth-child(1)",
+   "rect": {
+    "x": 1264,
+    "y": 13,
+    "w": 105,
+    "h": 32
+   },
+   "group": "nút xác nhận",
+   "sample": "Xác nhận",
+   "screen": "rec:journalEntry:draft",
+   "tab": "Định khoản2",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "5",
+   "check": "tabs",
+   "msg": "Tab \"Bút toán\" không nói số đếm",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(2)",
+   "rect": {
+    "x": 202,
+    "y": 374,
+    "w": 55,
+    "h": 40
+   },
+   "suspect": true,
+   "screen": "rec:journalEntry:draft",
+   "tab": "Định khoản2",
+   "width": 1024,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 82,
+    "y": 374,
+    "w": 100,
+    "h": 40
+   },
+   "group": "tab đầu",
+   "sample": "Định khoản",
+   "screen": "rec:journalEntry:draft",
+   "tab": "Định khoản2",
+   "width": 1024,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút lưu",
+   "selector": "button[data-slot=doc-bar-primary]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(6) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
+   "rect": {
+    "x": 863,
+    "y": 752,
+    "w": 130,
+    "h": 32
+   },
+   "group": "nút lưu",
+   "sample": "Lưu nhápCtrl S",
+   "screen": "rec:journalEntry:draft",
+   "tab": "Định khoản2",
+   "width": 1024,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút xác nhận",
+   "selector": "button[data-slot=button]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(4) > button:nth-child(1)",
+   "rect": {
+    "x": 848,
+    "y": 13,
+    "w": 105,
+    "h": 32
+   },
+   "group": "nút xác nhận",
+   "sample": "Xác nhận",
+   "screen": "rec:journalEntry:draft",
+   "tab": "Định khoản2",
+   "width": 1024,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "5",
+   "check": "tabs",
+   "msg": "Tab \"Bút toán\" không nói số đếm",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(2)",
+   "rect": {
+    "x": 427,
+    "y": 123,
+    "w": 55,
+    "h": 40
+   },
+   "suspect": true,
+   "screen": "rec:journalEntry:draft",
+   "tab": "Bút toán",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 307,
+    "y": 123,
+    "w": 100,
+    "h": 40
+   },
+   "group": "tab đầu",
+   "sample": "Định khoản",
+   "screen": "rec:journalEntry:draft",
+   "tab": "Bút toán",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút lưu",
+   "selector": "button[data-slot=doc-bar-primary]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
+   "rect": {
+    "x": 1279,
+    "y": 852,
+    "w": 130,
+    "h": 32
+   },
+   "group": "nút lưu",
+   "sample": "Lưu nhápCtrl S",
+   "screen": "rec:journalEntry:draft",
+   "tab": "Bút toán",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút xác nhận",
+   "selector": "button[data-slot=button]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(4) > button:nth-child(1)",
+   "rect": {
+    "x": 1264,
+    "y": 13,
+    "w": 105,
+    "h": 32
+   },
+   "group": "nút xác nhận",
+   "sample": "Xác nhận",
+   "screen": "rec:journalEntry:draft",
+   "tab": "Bút toán",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "5",
+   "check": "tabs",
+   "msg": "Tab \"Bút toán\" không nói số đếm",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(2)",
+   "rect": {
+    "x": 427,
+    "y": 123,
+    "w": 55,
+    "h": 40
+   },
+   "suspect": true,
+   "screen": "rec:journalEntry:draft",
+   "tab": "Tệp đính kèm0",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 307,
+    "y": 123,
+    "w": 100,
+    "h": 40
+   },
+   "group": "tab đầu",
+   "sample": "Định khoản",
+   "screen": "rec:journalEntry:draft",
+   "tab": "Tệp đính kèm0",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút lưu",
+   "selector": "button[data-slot=doc-bar-primary]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
+   "rect": {
+    "x": 1279,
+    "y": 852,
+    "w": 130,
+    "h": 32
+   },
+   "group": "nút lưu",
+   "sample": "Lưu nhápCtrl S",
+   "screen": "rec:journalEntry:draft",
+   "tab": "Tệp đính kèm0",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút xác nhận",
+   "selector": "button[data-slot=button]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(4) > button:nth-child(1)",
+   "rect": {
+    "x": 1264,
+    "y": 13,
+    "w": 105,
+    "h": 32
+   },
+   "group": "nút xác nhận",
+   "sample": "Xác nhận",
+   "screen": "rec:journalEntry:draft",
+   "tab": "Tệp đính kèm0",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "5",
+   "check": "tabs",
+   "msg": "Tab \"Bút toán\" không nói số đếm",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(2)",
+   "rect": {
+    "x": 427,
+    "y": 123,
+    "w": 55,
+    "h": 40
+   },
+   "suspect": true,
+   "screen": "rec:journalEntry:draft",
+   "tab": "Bình luận1",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 307,
+    "y": 123,
+    "w": 100,
+    "h": 40
+   },
+   "group": "tab đầu",
+   "sample": "Định khoản",
+   "screen": "rec:journalEntry:draft",
+   "tab": "Bình luận1",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút lưu",
+   "selector": "button[data-slot=doc-bar-primary]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
+   "rect": {
+    "x": 1279,
+    "y": 852,
+    "w": 130,
+    "h": 32
+   },
+   "group": "nút lưu",
+   "sample": "Lưu nhápCtrl S",
+   "screen": "rec:journalEntry:draft",
+   "tab": "Bình luận1",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút xác nhận",
+   "selector": "button[data-slot=button]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(4) > button:nth-child(1)",
+   "rect": {
+    "x": 1264,
+    "y": 13,
+    "w": 105,
+    "h": 32
+   },
+   "group": "nút xác nhận",
+   "sample": "Xác nhận",
+   "screen": "rec:journalEntry:draft",
+   "tab": "Bình luận1",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "5",
+   "check": "tabs",
+   "msg": "Tab \"Bút toán\" không nói số đếm",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(2)",
+   "rect": {
+    "x": 427,
+    "y": 123,
+    "w": 55,
+    "h": 40
+   },
+   "suspect": true,
+   "screen": "rec:journalEntry:draft",
+   "tab": "Nhật ký2",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 307,
+    "y": 123,
+    "w": 100,
+    "h": 40
+   },
+   "group": "tab đầu",
+   "sample": "Định khoản",
+   "screen": "rec:journalEntry:draft",
+   "tab": "Nhật ký2",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút lưu",
+   "selector": "button[data-slot=doc-bar-primary]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
+   "rect": {
+    "x": 1279,
+    "y": 852,
+    "w": 130,
+    "h": 32
+   },
+   "group": "nút lưu",
+   "sample": "Lưu nhápCtrl S",
+   "screen": "rec:journalEntry:draft",
+   "tab": "Nhật ký2",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút xác nhận",
+   "selector": "button[data-slot=button]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(4) > button:nth-child(1)",
+   "rect": {
+    "x": 1264,
+    "y": 13,
+    "w": 105,
+    "h": 32
+   },
+   "group": "nút xác nhận",
+   "sample": "Xác nhận",
+   "screen": "rec:journalEntry:draft",
+   "tab": "Nhật ký2",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "page",
+   "check": "console",
+   "msg": "Lỗi console: Failed to load resource: the server responded with a status of 400 ()",
+   "selector": "-",
+   "path": "-",
+   "rect": {
+    "x": 0,
+    "y": 0,
+    "w": 0,
+    "h": 0
+   },
+   "screen": "rec:journalEntry:draft",
+   "tab": "Định khoản2",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "Cắt có CutText nhưng không ở chỗ được phép (ô chọn, tab, nhãn nhóm thuộc tính, thẻ) (rộng 363px trong ô 208px): \"MST 0852085155. Số 1 Đại lộ Bình Dương, \"",
+   "selector": "span[data-slot=cut-text]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > p:nth-child(3) > span:nth-child(1)",
+   "rect": {
+    "x": 617,
+    "y": 65,
+    "w": 208,
+    "h": 20
+   },
+   "suspect": true,
+   "count": 1,
+   "image": "shots/rec-salesinvoice-draft/edit-d-ng-h-ng1-1440-light-clip.png",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Dòng hàng1",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "23",
+   "check": "inputHeights",
+   "msg": "Ô nhập trong một hàng lệch nhau: cao 32 đến 50px, tâm lệch 9px",
+   "selector": "button[data-slot=catalog-picker]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > div:nth-child(2) > div:nth-child(3) > span:nth-child(1) > span:nth-child(2) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 738,
+    "y": 289,
+    "w": 153,
+    "h": 50
+   },
+   "count": 1,
+   "image": "shots/rec-salesinvoice-draft/edit-d-ng-h-ng1-1440-light-inputheights.png",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Dòng hàng1",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 313,
+    "y": 141,
+    "w": 98,
+    "h": 40
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Dòng hàng1",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút lưu",
+   "selector": "button[data-slot=doc-bar-primary]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
+   "rect": {
+    "x": 1279,
+    "y": 852,
+    "w": 130,
+    "h": 32
+   },
+   "group": "nút lưu",
+   "sample": "Lưu nhápCtrl S",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Dòng hàng1",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút xác nhận",
+   "selector": "button[data-slot=button]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(3) > button:nth-child(1)",
+   "rect": {
+    "x": 1264,
+    "y": 13,
+    "w": 105,
+    "h": 32
+   },
+   "group": "nút xác nhận",
+   "sample": "Xác nhận",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Dòng hàng1",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "23",
+   "check": "inputHeights",
+   "msg": "Ô nhập trong một hàng lệch nhau: cao 32 đến 50px, tâm lệch 9px",
+   "selector": "div[data-slot=doc-lines] > div.rounded-xl",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(5) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1)",
+   "rect": {
+    "x": 281,
+    "y": 817,
+    "w": 712,
+    "h": 181
+   },
+   "count": 1,
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Dòng hàng1",
+   "width": 1024,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 281,
+    "y": 711,
+    "w": 98,
+    "h": 40
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Dòng hàng1",
+   "width": 1024,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút lưu",
+   "selector": "button[data-slot=doc-bar-primary]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(6) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
+   "rect": {
+    "x": 863,
+    "y": 752,
+    "w": 130,
+    "h": 32
+   },
+   "group": "nút lưu",
+   "sample": "Lưu nhápCtrl S",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Dòng hàng1",
+   "width": 1024,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút xác nhận",
+   "selector": "button[data-slot=button]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(3) > button:nth-child(1)",
+   "rect": {
+    "x": 848,
+    "y": 13,
+    "w": 105,
+    "h": 32
+   },
+   "group": "nút xác nhận",
+   "sample": "Xác nhận",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Dòng hàng1",
+   "width": 1024,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "Cắt có CutText nhưng không ở chỗ được phép (ô chọn, tab, nhãn nhóm thuộc tính, thẻ) (rộng 363px trong ô 208px): \"MST 0852085155. Số 1 Đại lộ Bình Dương, \"",
+   "selector": "span[data-slot=cut-text]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > p:nth-child(3) > span:nth-child(1)",
+   "rect": {
+    "x": 617,
+    "y": 65,
+    "w": 208,
+    "h": 20
+   },
+   "suspect": true,
+   "count": 1,
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Thanh toán0",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 313,
+    "y": 141,
+    "w": 98,
+    "h": 40
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Thanh toán0",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút lưu",
+   "selector": "button[data-slot=doc-bar-primary]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
+   "rect": {
+    "x": 1279,
+    "y": 852,
+    "w": 130,
+    "h": 32
+   },
+   "group": "nút lưu",
+   "sample": "Lưu nhápCtrl S",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Thanh toán0",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút xác nhận",
+   "selector": "button[data-slot=button]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(3) > button:nth-child(1)",
+   "rect": {
+    "x": 1264,
+    "y": 13,
+    "w": 105,
+    "h": 32
+   },
+   "group": "nút xác nhận",
+   "sample": "Xác nhận",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Thanh toán0",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "Cắt có CutText nhưng không ở chỗ được phép (ô chọn, tab, nhãn nhóm thuộc tính, thẻ) (rộng 363px trong ô 208px): \"MST 0852085155. Số 1 Đại lộ Bình Dương, \"",
+   "selector": "span[data-slot=cut-text]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > p:nth-child(3) > span:nth-child(1)",
+   "rect": {
+    "x": 617,
+    "y": 65,
+    "w": 208,
+    "h": 20
+   },
+   "suspect": true,
+   "count": 1,
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Bút toán3",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 313,
+    "y": 141,
+    "w": 98,
+    "h": 40
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Bút toán3",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút lưu",
+   "selector": "button[data-slot=doc-bar-primary]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
+   "rect": {
+    "x": 1279,
+    "y": 852,
+    "w": 130,
+    "h": 32
+   },
+   "group": "nút lưu",
+   "sample": "Lưu nhápCtrl S",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Bút toán3",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút xác nhận",
+   "selector": "button[data-slot=button]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(3) > button:nth-child(1)",
+   "rect": {
+    "x": 1264,
+    "y": 13,
+    "w": 105,
+    "h": 32
+   },
+   "group": "nút xác nhận",
+   "sample": "Xác nhận",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Bút toán3",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "Cắt có CutText nhưng không ở chỗ được phép (ô chọn, tab, nhãn nhóm thuộc tính, thẻ) (rộng 363px trong ô 208px): \"MST 0852085155. Số 1 Đại lộ Bình Dương, \"",
+   "selector": "span[data-slot=cut-text]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > p:nth-child(3) > span:nth-child(1)",
+   "rect": {
+    "x": 617,
+    "y": 65,
+    "w": 208,
+    "h": 20
+   },
+   "suspect": true,
+   "count": 1,
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Tệp đính kèm0",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 313,
+    "y": 141,
+    "w": 98,
+    "h": 40
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Tệp đính kèm0",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút lưu",
+   "selector": "button[data-slot=doc-bar-primary]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
+   "rect": {
+    "x": 1279,
+    "y": 852,
+    "w": 130,
+    "h": 32
+   },
+   "group": "nút lưu",
+   "sample": "Lưu nhápCtrl S",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Tệp đính kèm0",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút xác nhận",
+   "selector": "button[data-slot=button]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(3) > button:nth-child(1)",
+   "rect": {
+    "x": 1264,
+    "y": 13,
+    "w": 105,
+    "h": 32
+   },
+   "group": "nút xác nhận",
+   "sample": "Xác nhận",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Tệp đính kèm0",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "Cắt có CutText nhưng không ở chỗ được phép (ô chọn, tab, nhãn nhóm thuộc tính, thẻ) (rộng 363px trong ô 208px): \"MST 0852085155. Số 1 Đại lộ Bình Dương, \"",
+   "selector": "span[data-slot=cut-text]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > p:nth-child(3) > span:nth-child(1)",
+   "rect": {
+    "x": 617,
+    "y": 65,
+    "w": 208,
+    "h": 20
+   },
+   "suspect": true,
+   "count": 1,
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Bình luận0",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 313,
+    "y": 141,
+    "w": 98,
+    "h": 40
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Bình luận0",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút lưu",
+   "selector": "button[data-slot=doc-bar-primary]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
+   "rect": {
+    "x": 1279,
+    "y": 852,
+    "w": 130,
+    "h": 32
+   },
+   "group": "nút lưu",
+   "sample": "Lưu nhápCtrl S",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Bình luận0",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút xác nhận",
+   "selector": "button[data-slot=button]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(3) > button:nth-child(1)",
+   "rect": {
+    "x": 1264,
+    "y": 13,
+    "w": 105,
+    "h": 32
+   },
+   "group": "nút xác nhận",
+   "sample": "Xác nhận",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Bình luận0",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "Cắt có CutText nhưng không ở chỗ được phép (ô chọn, tab, nhãn nhóm thuộc tính, thẻ) (rộng 363px trong ô 208px): \"MST 0852085155. Số 1 Đại lộ Bình Dương, \"",
+   "selector": "span[data-slot=cut-text]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > p:nth-child(3) > span:nth-child(1)",
+   "rect": {
+    "x": 617,
+    "y": 65,
+    "w": 208,
+    "h": 20
+   },
+   "suspect": true,
+   "count": 1,
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Nhật ký1",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 313,
+    "y": 141,
+    "w": 98,
+    "h": 40
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Nhật ký1",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút lưu",
+   "selector": "button[data-slot=doc-bar-primary]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
+   "rect": {
+    "x": 1279,
+    "y": 852,
+    "w": 130,
+    "h": 32
+   },
+   "group": "nút lưu",
+   "sample": "Lưu nhápCtrl S",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Nhật ký1",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút xác nhận",
+   "selector": "button[data-slot=button]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(3) > button:nth-child(1)",
+   "rect": {
+    "x": 1264,
+    "y": 13,
+    "w": 105,
+    "h": 32
+   },
+   "group": "nút xác nhận",
+   "sample": "Xác nhận",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Nhật ký1",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  }
+ ],
+ "created": [],
+ "notMeasured": [
+  "Luật 2–3 (một dòng mục đích, một dòng dữ kiện): đo được có hay không từng khối, không đo được nội dung có đúng ý nghĩa.",
+  "Luật 4 (nút việc tiếp theo ở đầu trang): chỉ xem ảnh, tên nút phụ thuộc trạng thái nghiệp vụ.",
+  "Luật 7 (ô dẫn xuất nói nghĩa, không nói số 0), 8 (chip lọc trạng thái khi từ 6 dòng), 9 (nhóm rỗng không vẽ), 11–15, 19: cần hiểu nội dung, chỉ người xem ảnh mới chấm; máy chỉ bắt được dạng \"công tắc tắt ở màn xem\" (luật 18) và \"số in hai lần\" (luật 17).",
+  "Luật 12–13 (thanh tiến độ, hạn đỏ có số ngày) và luật 14–15 (ổ khoá, ô trống nét đứt): không có dấu hiệu DOM ổn định để đo.",
+  "Khoảng trắng chết, khối thừa, thứ bậc chữ, \"soạn có giống xem không\": chỉ so ảnh với mẫu của chủ dự án (trang so sánh của từng đợt).",
+  "Chữ bị che bởi tooltip hoặc popover (ảnh owner-scroll-trap: tiêu đề \"Thành tiền\" bị tooltip nút xoá đè): không đo được vì tooltip chỉ hiện khi rê chuột.",
+  "Số in hai lần ở ngoài cột trái/phải của màn bản ghi, và số trong câu văn (luật 17): chỉ đo được chuỗi ≥ 4 chữ số hoặc ngày, báo dạng \"nghi\"."
+ ]
+}
