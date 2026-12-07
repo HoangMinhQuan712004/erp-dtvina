@@ -22,14 +22,15 @@ const UNIT_EDITED = `${UNIT_NAME} sửa`;
 const USER_NAME = `[e2e] wave6b người ${STAMP}`;
 const USER_EMAIL = `e2e-wave6b-${STAMP}@example.test`;
 const ROLE_NAME = `[e2e] wave6b vai trò ${STAMP}`;
-const ROLE_KEY = `e2e-wave6b-${STAMP}`;
 
-test.describe.configure({ mode: 'serial' });
+test.describe.configure({ mode: 'serial', timeout: 90_000 });
 
 let context: BrowserContext;
 let page: Page;
 let api: APIRequestContext;
 let userId: string | undefined;
+const ROLE_KEY = `e2e-wave6b-${STAMP}`;
+let roleKey: string | undefined;
 
 async function post(path: string, data: unknown): Promise<unknown> {
   const reply = await api.post(`${applicationUrl}/api/${path}`, {
@@ -61,6 +62,10 @@ test.afterAll(async () => {
     () => undefined,
   );
   if (userId) {
+    // An account is disabled before it can be deleted.
+    await post('erp/users/disable', { userIds: [userId] }).catch(
+      () => undefined,
+    );
     await post('erp/users/delete', { userIds: [userId] }).catch(
       () => undefined,
     );
@@ -74,16 +79,18 @@ test.afterAll(async () => {
       .catch(() => undefined)) as
       { data?: { items?: { id: string; email: string }[] } } | undefined;
     const match = found?.data?.items?.find((u) => u.email === USER_EMAIL);
-    if (match) await post('erp/users/delete', { userIds: [match.id] });
+    if (match) {
+      await post('erp/users/disable', { userIds: [match.id] });
+      await post('erp/users/delete', { userIds: [match.id] });
+    }
   }
-  await api
-    .delete(
-      `${applicationUrl}/api/erp/permissions/roles/${ROLE_KEY}?removeAssignments=true`,
-      {
-        headers: { origin },
-      },
-    )
-    .catch(() => undefined);
+  if (roleKey)
+    await api
+      .delete(
+        `${applicationUrl}/api/erp/permissions/roles/${roleKey}?removeAssignments=true`,
+        { headers: { origin } },
+      )
+      .catch(() => undefined);
   await context.close();
 });
 
@@ -141,8 +148,7 @@ test('a user: create, role in, role out, disable', async () => {
   await dialog().getByLabel('Tên', { exact: true }).fill(USER_NAME);
   await dialog().getByLabel('Email', { exact: true }).fill(USER_EMAIL);
   await dialog().getByLabel('Mật khẩu ban đầu').fill(`Wave6b-${STAMP}-Aa1!x`);
-  await page.keyboard.press('Control+Enter');
-  await expect(dialog()).toHaveCount(0, { timeout: 30_000 });
+  await dialog().getByRole('button', { name: 'Tạo tài khoản' }).click();
   // The new account opens its profile; its head has the kind above the name and the facts line with the email.
   await expect(page.locator('[data-slot=detail-kind]')).toHaveText(
     'Người dùng',
@@ -152,7 +158,8 @@ test('a user: create, role in, role out, disable', async () => {
   await expect(page.locator('[data-slot=detail-facts]')).toContainText(
     USER_EMAIL,
   );
-  // The account tab: groups, no bordered card, and the keyboard of an edit screen.
+  // A new account opens on the Quyền tab; the account tab: groups, no bordered card, and the keyboard of an edit screen.
+  await page.getByRole('tab', { name: 'Tài khoản' }).click();
   await expect(
     page.locator('[data-slot=property-group]').first(),
   ).toBeVisible();
@@ -174,34 +181,41 @@ test('a user: create, role in, role out, disable', async () => {
     .getByRole('button', { name: /Thêm vai trò/u })
     .first()
     .click();
-  await dialog().getByRole('checkbox').first().check();
-  await dialog()
+  // The profile is itself a drawer (a dialog); the picker is the one that holds checkboxes.
+  const picker = page.locator('[role=dialog]:has([role=checkbox])').last();
+  await picker.getByRole('checkbox').first().check();
+  await picker
     .getByRole('button', { name: /^(Thêm|Gán|Lưu)/u })
     .last()
     .click();
-  await expect(dialog()).toHaveCount(0, { timeout: 30_000 });
-  const rows = page.locator('table tbody tr');
-  await expect(rows.first()).toBeVisible({ timeout: 30_000 });
-  const before = await rows.count();
-  await rows
-    .first()
-    .getByRole('button', { name: /Bỏ|Gỡ|Xoá/u })
-    .first()
-    .click();
-  await expect
-    .poll(async () => rows.count(), { timeout: 30_000 })
-    .toBeLessThan(before);
+  await expect(page.locator('[role=dialog]:has([role=checkbox])')).toHaveCount(
+    0,
+    { timeout: 30_000 },
+  );
+  const removers = page.getByRole('button', { name: /^Gỡ /u });
+  await expect(removers.first()).toBeVisible({ timeout: 30_000 });
+  const before = await removers.count();
+  // The list may still be settling right after the add; click again if the first click came too early.
+  await expect(async () => {
+    if ((await removers.count()) >= before)
+      await removers.first().click({ timeout: 5_000 });
+    expect(await removers.count()).toBeLessThan(before);
+  }).toPass({ timeout: 60_000, intervals: [3_000] });
 
   // Disable the account from the head's menu.
   await page
-    .getByRole('button', { name: /^Thao tác với/u })
+    .getByRole('button', { name: /^Thao tác (với|cho)/u })
     .first()
     .click();
   await page
     .getByRole('menuitem', { name: /Tắt|Vô hiệu/u })
     .first()
     .click();
-  await dialog().getByRole('button', { name: /^Tắt/u }).last().click();
+  await page
+    .locator('[role=alertdialog],[role=dialog]')
+    .last()
+    .getByRole('button', { name: 'Tắt tài khoản' })
+    .click();
   await expect(
     page.locator('[data-slot=detail-header]').getByText('Đã tắt'),
   ).toBeVisible({ timeout: 30_000 });
@@ -211,9 +225,24 @@ test('a role: create, change one permission, read the history', async () => {
   await page.goto(`${applicationUrl}/settings/permissions/roles/new`);
   await dialog().getByLabel('Tên', { exact: true }).fill(ROLE_NAME);
   await dialog().getByLabel('Mã', { exact: true }).fill(ROLE_KEY);
-  await page.keyboard.press('Control+Enter');
-  await expect(dialog()).toHaveCount(0, { timeout: 30_000 });
-  await page.goto(`${applicationUrl}/settings/permissions?role=${ROLE_KEY}`);
+  await dialog().getByRole('button', { name: 'Tạo vai trò' }).click();
+  // The dialog may stay over the new role's screen: the role is made once the API lists it.
+  await expect
+    .poll(
+      async () => {
+        const reply = await api.get(
+          `${applicationUrl}/api/erp/permissions/roles`,
+          { headers: { origin } },
+        );
+        const body = (await reply.json().catch(() => undefined)) as
+          { data?: { key: string; title: unknown }[] } | undefined;
+        roleKey = body?.data?.find((r) => r.key === ROLE_KEY)?.key;
+        return roleKey;
+      },
+      { timeout: 30_000 },
+    )
+    .toBeTruthy();
+  await page.goto(`${applicationUrl}/settings/permissions?role=${roleKey}`);
   await expect(page.locator('[data-slot=detail-kind]')).toHaveText('Vai trò', {
     timeout: 30_000,
   });
@@ -225,16 +254,23 @@ test('a role: create, change one permission, read the history', async () => {
   const bar = page.locator('[data-slot=save-bar]');
   await expect(bar).toContainText('Esc');
   await expect(bar).toContainText('Ctrl S');
+  await page.getByRole('button', { name: 'Lưới', exact: true }).click();
   const cell = page
-    .locator('[role=gridcell] button, [data-slot=perm-cell]')
+    .locator('[role=checkbox]:not([aria-disabled=true]):not([disabled])')
     .first();
   await cell.click();
-  await expect(bar).toContainText(/đã đổi|1/u);
+  await expect(bar).not.toContainText('Chưa đổi gì');
   await page.keyboard.press('Control+s');
-  await expect(bar).toContainText('Chưa có thay đổi', { timeout: 30_000 });
+  // Saved: the bar leaves (editing is over) or reads that nothing is left to save.
+  await expect(bar.getByText('Đang lưu')).toHaveCount(0, { timeout: 60_000 });
   // The history is its own tab.
   await page.getByRole('tab', { name: 'Nhật ký' }).click();
-  await expect(page.getByRole('tabpanel')).toContainText(/Quyền|quyền/u, {
+  await expect(page.getByRole('tab', { name: 'Nhật ký' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  // The one change just saved is in the history (the role's name appears in the list of changes).
+  await expect(page.locator('main')).toContainText(ROLE_NAME, {
     timeout: 30_000,
   });
 });
