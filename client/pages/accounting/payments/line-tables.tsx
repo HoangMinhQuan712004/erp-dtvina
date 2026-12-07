@@ -327,7 +327,8 @@ export function TaxesTable(props: TableProps): ReactElement {
         key: 'accountHead',
         header: t('accountingPayment.columns.accountHead'),
         role: 'text',
-        width: 'minmax(11rem,1fr)',
+        // 8rem: with the 13rem name, three figures and the bin the table fits the 666px of a 1166px window (coordinator 2026-12-08).
+        width: 'minmax(8rem,1fr)',
       },
       {
         key: 'rate',
@@ -347,7 +348,7 @@ export function TaxesTable(props: TableProps): ReactElement {
         // `amount`, not `text`: a text column is raised to 11rem, and the five columns came to 881px in a 780px body ("Cộng hay trừ"
         // cut, a sideways bar, owner 2026-12-08). Now 13 + 11 + 5.5 + 7 + 7rem, the index and the actions are 696px + 73px.
         role: 'amount',
-        width: '7rem',
+        width: '6rem',
       },
     ],
     [t, editing],
