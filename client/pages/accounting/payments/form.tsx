@@ -1295,11 +1295,8 @@ export function PaymentFields({
       ? `${known.number ? `${known.number} ` : ''}${known.name}`
       : '';
   };
-  const typeOption = byName
-    .get('paymentType')
-    ?.options?.find((item) => item.value === values.paymentType);
+  // The type is not in it: the head already says it next to the status chip (rule 17).
   const summary = [
-    typeOption ? t(typeOption.title) : '',
     transfer ? '' : partyText,
     dateText(values.postingDate),
     ...(transfer
