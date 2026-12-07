@@ -59,15 +59,29 @@ describe('pinned columns: what is saved and read back', () => {
 });
 
 describe('sorting a list does not measure it again', () => {
-  const a = { original: { id: 'a' } };
-  const b = { original: { id: 'b' } };
-  const c = { original: { id: 'c' } };
+  const a = { id: 'a', original: { id: 'a', total: 1 } };
+  const b = { id: 'b', original: { id: 'b', total: 2 } };
+  const c = { id: 'c', original: { id: 'c', total: 3 } };
   it('the same rows in another order are the same rows', () => {
     expect(sameRowSet([a, b, c], [c, a, b])).toBe(true);
   });
-  it('a list fetched again (new objects) or with other rows is measured again', () => {
-    expect(sameRowSet([a, b], [{ original: { id: 'a' } }, b])).toBe(false);
+  it('rows built again with the same values are the same rows', () => {
+    expect(
+      sameRowSet([a, b], [{ id: 'a', original: { id: 'a', total: 1 } }, b]),
+    ).toBe(true);
+  });
+  it('other values, other rows or no earlier list are measured again', () => {
+    expect(
+      sameRowSet([a, b], [{ id: 'a', original: { id: 'a', total: 9 } }, b]),
+    ).toBe(false);
     expect(sameRowSet([a, b], [a, b, c])).toBe(false);
+    expect(sameRowSet([a, b], [a, c])).toBe(false);
     expect(sameRowSet(null, [a])).toBe(false);
+    expect(
+      sameRowSet(
+        [{ id: 'a', original: { cell: { text: 'x' } } }],
+        [{ id: 'a', original: { cell: { text: 'x' } } }],
+      ),
+    ).toBe(false);
   });
 });

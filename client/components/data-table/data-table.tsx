@@ -93,6 +93,7 @@ import {
   resolveColumns,
   sameRowSet,
   selectionRange,
+  type RowLike,
   toSettings,
   type TableSettings,
   type ResolvedColumns,
@@ -1426,7 +1427,7 @@ export function DataTable<TData, TValue = unknown>({
   const fixedLayout = measured?.key === measureKey;
   // The numbers the last measure read from the DOM, and what they were read on (see the measure below).
   const measureCacheRef = useRef<{
-    rows: readonly { readonly original: unknown }[];
+    rows: readonly RowLike[];
     defs: unknown;
     font: number;
     stale: number;
@@ -1761,7 +1762,7 @@ export function DataTable<TData, TValue = unknown>({
   const rowsCleanRef = useRef<{
     scanned: string;
     full: boolean;
-    rows: readonly { readonly original: unknown }[];
+    rows: readonly RowLike[];
   } | null>(null);
   useLayoutEffect(() => {
     const body = bodyRef.current;
