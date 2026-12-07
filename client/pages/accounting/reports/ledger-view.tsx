@@ -411,7 +411,7 @@ export function LedgerResult(props: LedgerViewProps): ReactElement {
           label: head('account'),
           wrap: true,
           fitWidth: layout === 'wide' ? 240 : 230,
-          minWidth: 170,
+          minWidth: 220,
           plain: true,
         },
         cell: ({ row }) => (
