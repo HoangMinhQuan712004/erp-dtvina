@@ -116,6 +116,37 @@ function Facts({
   );
 }
 
+/**
+ * The band's main values as short text for the head's summary line (rule 38): the fields whose stored value reads as itself (a
+ * date, a number, a word); a link to a catalog (a stored id) and a choice (a stored key) are left out, since this frame does not
+ * hold their display text. At most four.
+ */
+function bandSummary(
+  cells: ScreenCells,
+  fields: readonly FrameField[],
+): readonly string[] {
+  const out: string[] = [];
+  for (const field of fields) {
+    if (out.length >= 4) break;
+    const name = nameOf(field);
+    if (typeof field !== 'string' && field.node !== undefined) {
+      if (typeof field.text === 'string' && field.text.trim() !== '')
+        out.push(dayTimeText(field.text));
+      continue;
+    }
+    const described = cells.field(name);
+    const value = (cells.values[name] ?? '').trim();
+    if (!described || value === '') continue;
+    if (
+      ['string', 'integer', 'decimal', 'date', 'datetime'].includes(
+        described.type,
+      )
+    )
+      out.push(dayTimeText(value));
+  }
+  return out;
+}
+
 function cellOf(
   cells: ScreenCells,
   field: FrameField,
@@ -213,6 +244,7 @@ export function ScreenFrame({
   return (
     <DocumentFrame
       placement='page'
+      summary={bandSummary(cells, [...band, ...facts])}
       strip={
         <>
           {editing ? <DocErrorStrip errors={list} /> : null}

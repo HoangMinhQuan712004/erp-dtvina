@@ -1,4 +1,9 @@
-import { createContext, useContext, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  type ReactNode,
+} from 'react';
 
 /**
  * The places a record screen offers to what its tab draws (record-layout.md rules 1-3, 10, 27, 34). `RecordPage` with
@@ -37,4 +42,23 @@ export const RecordPeopleContext = createContext<ReactNode>(null);
 
 export function useRecordPeople(): ReactNode {
   return useContext(RecordPeopleContext);
+}
+
+/**
+ * The band's main values for the head's one-line summary (record-layout.md rule 38): a record page offers the setter, a frame
+ * calls `useBandSummary` with the strings to show (a payment's "Thu tiền", the party, the amount, the date). The page draws them
+ * in the head only while the band is scrolled out of view. Strings only, so the effect has a stable key.
+ */
+export const RecordSummaryContext = createContext<
+  ((items: readonly string[] | null) => void) | null
+>(null);
+
+export function useBandSummary(items: readonly string[] | undefined): void {
+  const set = useContext(RecordSummaryContext);
+  const key = items?.join('\u0000') ?? '';
+  useLayoutEffect(() => {
+    if (!set) return;
+    set(key ? key.split('\u0000') : null);
+    return () => set(null);
+  }, [set, key]);
 }

@@ -334,21 +334,36 @@ export function DocLines<Row extends DocLineRow>({
   // Whether the frame is scrolled sideways (the line shows only then). Changed on the scroll event only when it flips, so
   // scrolling re-renders nothing and measures nothing.
   const [scrolled, setScrolled] = useState(false);
+  // The head is its own box above the body (tall-body.md, item 6: a box with `overflow-x: auto` cannot hold a head that sticks to
+  // the page, so the head sticks as a whole and follows the body sideways). Its `scrollLeft` is copied from the body's in one
+  // animation frame, and back when a finger or Shift + wheel moves the head; each copy is skipped when the two already agree.
+  const headRef = useRef<HTMLDivElement | null>(null);
+  const gridRef = useRef<HTMLDivElement | null>(null);
+  const headGridRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const root = rootRef.current;
+    const head = headRef.current;
     if (!root || cards) return;
     let frame = 0;
     const read = () => {
       frame = 0;
+      if (head && head.scrollLeft !== root.scrollLeft)
+        head.scrollLeft = root.scrollLeft;
       setScrolled(root.scrollLeft > 0);
     };
     const onScroll = () => {
       if (!frame) frame = requestAnimationFrame(read);
     };
+    const onHeadScroll = () => {
+      if (head && root.scrollLeft !== head.scrollLeft)
+        root.scrollLeft = head.scrollLeft;
+    };
     read();
     root.addEventListener('scroll', onScroll, { passive: true });
+    head?.addEventListener('scroll', onHeadScroll, { passive: true });
     return () => {
       root.removeEventListener('scroll', onScroll);
+      head?.removeEventListener('scroll', onHeadScroll);
       if (frame) cancelAnimationFrame(frame);
     };
   }, [cards]);
@@ -360,7 +375,7 @@ export function DocLines<Row extends DocLineRow>({
       return;
     }
     const measure = () => {
-      const heads = root.querySelectorAll<HTMLElement>('[role=columnheader]');
+      const heads = root.querySelectorAll<HTMLElement>('[data-doc-sizer]');
       const pinned = new Set(pinnedKey.split('\u0000'));
       let at = heads[0]?.offsetWidth ?? 0;
       const next: Record<string, number> = {};
@@ -517,6 +532,29 @@ export function DocLines<Row extends DocLineRow>({
     ...dataTracks,
     actionsTrack(Math.max(actionButtons, 1)),
   ].join(' ');
+
+  // The head grid copies the body grid's resolved column widths (px). Read when the sizer cells or the grid change size, in the
+  // observer's callback (after layout, before paint), never per scroll or per render.
+  useLayoutEffect(() => {
+    const grid = gridRef.current;
+    const headGrid = headGridRef.current;
+    if (!grid || !headGrid || cards || typeof ResizeObserver === 'undefined')
+      return;
+    const copy = () => {
+      const tracks = getComputedStyle(grid).gridTemplateColumns;
+      if (!tracks || tracks === 'none') return;
+      if (headGrid.style.gridTemplateColumns !== tracks)
+        headGrid.style.gridTemplateColumns = tracks;
+      const width = `${grid.getBoundingClientRect().width}px`;
+      if (headGrid.style.width !== width) headGrid.style.width = width;
+    };
+    copy();
+    const watcher = new ResizeObserver(copy);
+    watcher.observe(grid);
+    for (const cell of grid.querySelectorAll('[data-doc-sizer]'))
+      watcher.observe(cell);
+    return () => watcher.disconnect();
+  }, [cards, template, columns.length]);
 
   /** How one row's details show. */
   const planOf = (row: Row, index: number): DocDetailsPlan =>
@@ -1044,177 +1082,233 @@ export function DocLines<Row extends DocLineRow>({
     );
   }
 
-  return (
-    <div
-      ref={rootRef}
-      data-slot='doc-lines'
-      data-layout='table'
-      data-mode={mode}
-      role='table'
-      onKeyDown={onKeyDown}
-      data-scroll-back={scrolled || undefined}
-      className={cn(
-        '[container-type:inline-size] overflow-x-auto rounded-xl border bg-card text-sm [--doc-action:1.75rem] pointer-coarse:[--doc-action:2.75rem] pointer-coarse:[--doc-index:3rem]',
-        className,
-      )}
-    >
-      {/* The grid is as wide as the frame, and no narrower than its columns' minimum (`w-full min-w-min`): the columns share the
-          frame while they fit and scroll sideways only when they do not. (`w-max` made every flexible track as wide as its content,
-          so a table that fitted before overflowed: owner 2026-12-07, Thành tiền cut to "Thà".) Like ERPNext's `.grid-row`
-          otherwise. A sticky cell is held inside its containing block, which for a grid item is the grid: as wide as
-          the frame only, the pinned cells and the head's ground stopped at the frame's edge once the columns overflowed it
-          (owner 2026-12-07, PKT-2026-00725). The frame stays the scroll box. */}
-      <div
-        data-slot='doc-lines-grid'
-        className='grid w-full min-w-min'
-        style={{ gridTemplateColumns: template }}
-      >
-        <div role='row' className='contents'>
-          <HeaderCell pin={cards ? undefined : 0} edge={edgeId === ''}>
-            {t('doc.lines.index')}
-          </HeaderCell>
-          {columns.map((column) => (
-            <HeaderCell
-              key={column.key}
-              colKey={column.key}
-              className={ALIGN[column.role]}
-              title={column.hint}
-              column
-              pin={pinLeft[column.key]}
-              edge={edgeId === column.key}
-            >
-              {column.header}
-              <ColumnResizer
-                label={`${t('doc.lines.columns.resize')} ${column.header}`}
-                measure={(node) => node.offsetWidth}
-                clamp={(px) => clampLineWidth(column, px)}
-                onLive={(px) =>
-                  setDragWidths((held) => ({ ...held, [column.key]: px }))
-                }
-                onEnd={(px) => {
-                  setDragWidths({});
-                  if (px === undefined) return;
-                  saveColumns(
-                    lineSettingsOf(allColumns, {
-                      ...arranged.resolved,
-                      widths: { ...arranged.widths, [column.key]: px },
-                    }),
-                  );
-                }}
-              />
-            </HeaderCell>
-          ))}
-          <HeaderCell column className='justify-center px-0' pin='right'>
-            {columnsButton}
-          </HeaderCell>
-        </div>
-        {rows.map((row, index) => (
-          <RowSlot
-            key={row.id}
-            sig={signature(row, index)}
-            render={() => {
-              const plan = planOf(row, index);
-              const selected = open === row.id && plan.panel;
-              const edge = (at: number): CellEdge | undefined =>
-                selected
-                  ? at === 0
-                    ? 'first'
-                    : at === columns.length + trailing
-                      ? 'last'
-                      : 'mid'
-                  : undefined;
-              return (
-                <Fragment>
-                  <div
-                    role='row'
-                    data-doc-row={row.id}
-                    data-invalid={rowErrors?.[row.id] ? true : undefined}
-                    aria-selected={plan.panel ? selected : undefined}
-                    onClick={(event) => onRowClick(event, row, plan)}
-                    className='group/row contents'
-                  >
-                    <Cell
-                      className='justify-center leading-8 text-muted-foreground tabular-nums'
-                      error={!!rowErrors?.[row.id]}
-                      edge={edge(0)}
-                      pin={0}
-                      pinEdge={edgeId === ''}
-                    >
-                      {plan.panel ? (
-                        <button
-                          type='button'
-                          data-doc-select
-                          aria-label={`${t('doc.details.region')} ${index + 1}`}
-                          className='-mx-2 flex h-8 w-[calc(100%+1rem)] items-center justify-center rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:h-11'
-                          onClick={() =>
-                            setOpen(open === row.id ? null : row.id)
-                          }
-                        >
-                          {index + 1}
-                        </button>
-                      ) : (
-                        index + 1
-                      )}
-                    </Cell>
-                    {columns.map((column, at) => (
-                      <Cell
-                        key={column.key}
-                        data-doc-cell
-                        data-doc-role={column.role}
-                        data-doc-first={
-                          column.role === 'name' ? true : undefined
-                        }
-                        className={cn(
-                          ALIGN[column.role],
-                          column.role === 'amount' &&
-                            'justify-end leading-8 font-semibold whitespace-nowrap tabular-nums',
-                          // A control in the name cell (the item picker) takes the whole cell, not the width of what it shows.
-                          column.role === 'name' && '[&>*]:w-full',
-                          column.role !== 'name' &&
-                            column.role !== 'amount' &&
-                            'tabular-nums',
-                        )}
-                        error={!!rowErrors?.[row.id]}
-                        edge={edge(at + 1)}
-                        pin={pinLeft[column.key]}
-                        pinEdge={edgeId === column.key}
-                        column
-                      >
-                        {column.role === 'name' ? (
-                          <div className='flex min-w-0 items-start gap-0.5'>
-                            <span className='flex h-8 w-6 shrink-0 items-center justify-center pointer-coarse:h-11 pointer-coarse:w-11'>
-                              {expander(row, index, plan)}
-                            </span>
-                            <div className='flex min-w-0 flex-1 flex-col'>
-                              {renderCell(row, column, index, 'table')}
-                              {nameExtras(row, plan)}
-                            </div>
-                          </div>
-                        ) : (
-                          renderCell(row, column, index, 'table')
-                        )}
-                      </Cell>
-                    ))}
-                    <Cell
-                      className='justify-end gap-0.5 px-1'
-                      error={!!rowErrors?.[row.id]}
-                      edge={edge(columns.length + 1)}
-                      pin='right'
-                      column
-                    >
-                      {actionsColumn ? remover(row, index) : null}
-                    </Cell>
-                  </div>
-                  {errorLine(row)}
-                </Fragment>
+  const headerCells = (
+    <>
+      <HeaderCell pin={0} edge={edgeId === ''}>
+        {t('doc.lines.index')}
+      </HeaderCell>
+      {columns.map((column) => (
+        <HeaderCell
+          key={column.key}
+          colKey={column.key}
+          className={ALIGN[column.role]}
+          title={column.hint}
+          column
+          pin={pinLeft[column.key]}
+          edge={edgeId === column.key}
+        >
+          {column.header}
+          <ColumnResizer
+            label={`${t('doc.lines.columns.resize')} ${column.header}`}
+            measure={(node) => node.offsetWidth}
+            clamp={(px) => clampLineWidth(column, px)}
+            onLive={(px) =>
+              setDragWidths((held) => ({ ...held, [column.key]: px }))
+            }
+            onEnd={(px) => {
+              setDragWidths({});
+              if (px === undefined) return;
+              saveColumns(
+                lineSettingsOf(allColumns, {
+                  ...arranged.resolved,
+                  widths: { ...arranged.widths, [column.key]: px },
+                }),
               );
             }}
           />
-        ))}
-        {addRow}
-        {hostNode}
-        {columnsDialog}
+        </HeaderCell>
+      ))}
+      <HeaderCell column className='justify-center px-0' pin='right'>
+        {columnsButton}
+      </HeaderCell>
+    </>
+  );
+
+  return (
+    <div
+      data-slot='doc-lines-shell'
+      role='table'
+      data-scroll-back={scrolled || undefined}
+      className={cn(
+        'rounded-xl border bg-card text-sm [--doc-action:1.75rem] pointer-coarse:[--doc-action:2.75rem] pointer-coarse:[--doc-index:3rem]',
+        className,
+      )}
+    >
+      {/* The head row: its own box, sticky under the record's head and tab strip (`--record-sticky-height`), scrolled sideways
+          with the body (see `headRef`). Its grid takes the body's resolved column widths, because some tracks size by their
+          content and a grid of the head alone would not match. */}
+      <div
+        ref={headRef}
+        data-slot='doc-lines-head'
+        role='rowgroup'
+        className='sticky top-[var(--record-sticky-height,0px)] z-[8] overflow-x-auto overflow-y-clip rounded-t-xl bg-muted [container-type:inline-size] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
+      >
+        <div
+          ref={headGridRef}
+          data-slot='doc-lines-head-grid'
+          role='row'
+          className='grid w-full min-w-min'
+          style={{ gridTemplateColumns: template }}
+        >
+          {headerCells}
+        </div>
       </div>
+      <div
+        ref={rootRef}
+        data-slot='doc-lines'
+        data-layout='table'
+        data-mode={mode}
+        role='rowgroup'
+        onKeyDown={onKeyDown}
+        data-scroll-back={scrolled || undefined}
+        className='[container-type:inline-size] overflow-x-auto rounded-b-xl'
+      >
+        <div
+          ref={gridRef}
+          data-slot='doc-lines-grid'
+          className='grid w-full min-w-min'
+          style={{ gridTemplateColumns: template }}
+        >
+          {/* Sizer row: the head's text, zero tall and hidden, so the content-sized columns are as wide as with the head in this
+              grid. The real head is the box above. */}
+          <div role='presentation' aria-hidden className='contents'>
+            <SizerCell />
+            {columns.map((column) => (
+              <SizerCell key={column.key} column>
+                {column.header}
+              </SizerCell>
+            ))}
+            <SizerCell column />
+          </div>
+          {rows.map((row, index) => (
+            <RowSlot
+              key={row.id}
+              sig={signature(row, index)}
+              render={() => {
+                const plan = planOf(row, index);
+                const selected = open === row.id && plan.panel;
+                const edge = (at: number): CellEdge | undefined =>
+                  selected
+                    ? at === 0
+                      ? 'first'
+                      : at === columns.length + trailing
+                        ? 'last'
+                        : 'mid'
+                    : undefined;
+                return (
+                  <Fragment>
+                    <div
+                      role='row'
+                      data-doc-row={row.id}
+                      data-invalid={rowErrors?.[row.id] ? true : undefined}
+                      aria-selected={plan.panel ? selected : undefined}
+                      onClick={(event) => onRowClick(event, row, plan)}
+                      className='group/row contents'
+                    >
+                      <Cell
+                        className='justify-center leading-8 text-muted-foreground tabular-nums'
+                        error={!!rowErrors?.[row.id]}
+                        edge={edge(0)}
+                        pin={0}
+                        pinEdge={edgeId === ''}
+                      >
+                        {plan.panel ? (
+                          <button
+                            type='button'
+                            data-doc-select
+                            aria-label={`${t('doc.details.region')} ${index + 1}`}
+                            className='-mx-2 flex h-8 w-[calc(100%+1rem)] items-center justify-center rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:h-11'
+                            onClick={() =>
+                              setOpen(open === row.id ? null : row.id)
+                            }
+                          >
+                            {index + 1}
+                          </button>
+                        ) : (
+                          index + 1
+                        )}
+                      </Cell>
+                      {columns.map((column, at) => (
+                        <Cell
+                          key={column.key}
+                          data-doc-cell
+                          data-doc-role={column.role}
+                          data-doc-first={
+                            column.role === 'name' ? true : undefined
+                          }
+                          className={cn(
+                            ALIGN[column.role],
+                            column.role === 'amount' &&
+                              'justify-end leading-8 font-semibold whitespace-nowrap tabular-nums',
+                            // A control in the name cell (the item picker) takes the whole cell, not the width of what it shows.
+                            column.role === 'name' && '[&>*]:w-full',
+                            column.role !== 'name' &&
+                              column.role !== 'amount' &&
+                              'tabular-nums',
+                          )}
+                          error={!!rowErrors?.[row.id]}
+                          edge={edge(at + 1)}
+                          pin={pinLeft[column.key]}
+                          pinEdge={edgeId === column.key}
+                          column
+                        >
+                          {column.role === 'name' ? (
+                            <div className='flex min-w-0 items-start gap-0.5'>
+                              <span className='flex h-8 w-6 shrink-0 items-center justify-center pointer-coarse:h-11 pointer-coarse:w-11'>
+                                {expander(row, index, plan)}
+                              </span>
+                              <div className='flex min-w-0 flex-1 flex-col'>
+                                {renderCell(row, column, index, 'table')}
+                                {nameExtras(row, plan)}
+                              </div>
+                            </div>
+                          ) : (
+                            renderCell(row, column, index, 'table')
+                          )}
+                        </Cell>
+                      ))}
+                      <Cell
+                        className='justify-end gap-0.5 px-1'
+                        error={!!rowErrors?.[row.id]}
+                        edge={edge(columns.length + 1)}
+                        pin='right'
+                        column
+                      >
+                        {actionsColumn ? remover(row, index) : null}
+                      </Cell>
+                    </div>
+                    {errorLine(row)}
+                  </Fragment>
+                );
+              }}
+            />
+          ))}
+          {addRow}
+          {hostNode}
+          {columnsDialog}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** A head cell's width and nothing else: no height, invisible, not read (the real head is `doc-lines-head`). */
+function SizerCell({
+  children,
+  column,
+}: {
+  readonly children?: ReactNode;
+  readonly column?: boolean;
+}): ReactElement {
+  return (
+    <div
+      data-doc-sizer
+      className={cn(
+        'pointer-events-none invisible h-0 min-w-0 overflow-hidden px-3 py-0 text-xs leading-tight font-medium whitespace-nowrap',
+        column && 'border-l border-transparent',
+      )}
+    >
+      {children}
     </div>
   );
 }

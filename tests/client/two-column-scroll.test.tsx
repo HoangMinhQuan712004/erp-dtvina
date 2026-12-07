@@ -1,5 +1,5 @@
-// "Hai cột cuộn riêng" (owner, 2026-12-05): with two columns side by side, the left area and the right column each
-// scroll on their own, the head, the tabs and the bar stay; with one column the page scrolls as one. jsdom has no layout,
+// "Hai cột cuộn riêng" (owner, 2026-12-05) as changed by rule 38 (owner, 2026-12-08, tall-body.md): the whole record scrolls as one
+// page; only the head row, the tab strip and the bar stay, and the right column is a sticky scroller of its own beside the body. jsdom has no layout,
 // so what is held here is the structure (two named scroll areas, the left before the right, the narrow order). The line
 // panel is a popup (2026-12-07), so the right column holds no slot for it and has nothing to scroll to.
 import { renderWithApp } from '@nocobase/app-testing/client';
@@ -46,17 +46,18 @@ describe('the document frame has two scroll areas from 64rem', () => {
     ).toBeTruthy();
     expect(main).toContainElement(screen.getByLabelText('fold'));
     expect(side).toContainElement(screen.getByLabelText('total'));
-    // Both scroll on their own from 64rem of pane and keep their wheel to themselves.
-    for (const area of [main, side]) {
-      expect(area.className).toContain('@min-[64rem]/doc:overflow-y-auto');
-      expect(area.className).toContain('@min-[64rem]/doc:overscroll-contain');
-    }
+    // The left area no longer scrolls (the page does); the right column sticks under the tab strip and scrolls on its own, and
+    // hands the wheel to the page when it is at its end (no `overscroll-contain`).
+    expect(main.className).not.toContain('overflow-y-auto');
+    expect(side.className).toContain('@min-[64rem]/doc:sticky');
+    expect(side.className).toContain('@min-[64rem]/doc:overflow-y-auto');
+    expect(side.className).not.toContain('overscroll-contain');
     // Under 64rem the left box is not drawn, so the page is one scroll: no overflow outside the 64rem rule.
     expect(main.className).toMatch(/(^| )contents /);
     expect(side.className).not.toMatch(/(^| )overflow-y-auto/);
   });
 
-  it('puts the totals between the lines and the folds when narrow, and sticks nothing', async () => {
+  it('puts the totals between the lines and the folds when narrow, and sticks nothing narrow', async () => {
     render(<DocumentFrame lines='l' after='a' totals='t' />);
     const side = await screen.findByRole('group', {
       name: 'Totals and properties',
@@ -66,9 +67,7 @@ describe('the document frame has two scroll areas from 64rem', () => {
       document.querySelector('.order-2')?.textContent,
       'the folds come last when narrow',
     ).toBe('a');
-    expect(
-      source('client/components/document-form/document-form.tsx'),
-    ).not.toMatch(/@min-\[64rem\]\/doc:sticky/);
+    expect(side.className).not.toMatch(/(^| )sticky/);
   });
 });
 
@@ -83,19 +82,21 @@ describe('the line panel is a popup, not a part of the right column', () => {
   });
 });
 
-describe('the record page bounds its body only with two columns', () => {
+describe('the record page scrolls as one page (rule 38)', () => {
   const page = source('client/components/record-page/record-page.tsx');
-  it('gives the side column page and the 64rem document frame a body as tall as the room', () => {
+  it('keeps only the head row and the tab strip sticky, and gives the body no fixed height', () => {
     expect(page).toContain("data-slot='record-body'");
-    expect(page).toContain(
-      '@min-[64rem]/record:h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-0.5rem)]',
+    expect(page).toContain("data-slot='record-strip'");
+    expect(page).toContain('sticky top-(--record-head-height,0px)');
+    // The body has a minimum, never a height, and no column scrolls inside it except the sticky property column.
+    expect(page).not.toMatch(
+      /'h-full min-h-0 overflow-y-auto overscroll-contain/,
     );
-    expect(page).toMatch(
-      /wide &&\s+'h-full min-h-0 overflow-y-auto overscroll-contain/,
-    );
+    expect(page).not.toMatch(/@min-\[64rem\]\/record:h-\[calc/);
   });
-  it('leaves a short landscape screen as one scroll', () => {
-    expect(page).toContain('[@media(max-height:35rem)]:h-auto');
+  it('sticks the property column under the stack and lets a landscape phone scroll as one', () => {
+    expect(page).toContain('sticky top-(--record-sticky-height,0px)');
+    expect(page).toContain('[@media(max-height:35rem)]:static');
   });
 });
 
@@ -144,9 +145,9 @@ describe('nothing inside a column traps the wheel', () => {
     expect(details).not.toMatch(/'mt-4 max-h-/);
     expect(details).toContain('max-h-[50dvh] overflow-y-auto');
   });
-  it('the frame itself has no scroll area except its two columns', () => {
+  it('the frame itself has one scroll area: the sticky right column', () => {
     const frame = source('client/components/document-form/document-form.tsx');
     const areas = frame.match(/overflow-y-auto/g) ?? [];
-    expect(areas).toHaveLength(2);
+    expect(areas).toHaveLength(1);
   });
 });

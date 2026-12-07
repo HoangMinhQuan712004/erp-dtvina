@@ -22,6 +22,7 @@ import {
 
 import { RecordSlot } from '#components/record-frame/slots';
 import {
+  useBandSummary,
   useRecordPeople,
   useRecordSlots,
 } from '#components/record-frame/slots-context';
@@ -66,6 +67,11 @@ export interface DocumentFrameProps {
    * frame itself draws only `strip` and `lines`. Outside such a page (a create page) it falls back to `inline`.
    */
   readonly placement?: 'inline' | 'page';
+  /**
+   * The band's main values as short strings for the head's one-line summary (rule 38). The record page shows them next to the
+   * code only while the band is scrolled out of view; clicking them scrolls to the top. Only a `page` frame offers it.
+   */
+  readonly summary?: readonly string[];
 }
 
 /** The frame inside a record page that owns the property column: only the strip and the lines stay in the body. */
@@ -77,7 +83,9 @@ function PageDocumentFrame({
   after,
   bar,
   className,
+  summary,
 }: DocumentFrameProps): ReactElement {
+  useBandSummary(summary);
   return (
     <div
       data-slot='document-frame'
@@ -155,7 +163,7 @@ function InlineDocumentFrame({
             data-slot='document-main'
             role='group'
             aria-label={t('doc.scrollMain')}
-            className='contents @min-[64rem]/doc:-mx-2 @min-[64rem]/doc:-mt-2 @min-[64rem]/doc:flex @min-[64rem]/doc:min-h-0 @min-[64rem]/doc:min-w-0 @min-[64rem]/doc:flex-col @min-[64rem]/doc:gap-y-[22px] @min-[64rem]/doc:overflow-y-auto @min-[64rem]/doc:overscroll-contain @min-[64rem]/doc:px-2 @min-[64rem]/doc:pt-2 @min-[64rem]/doc:pb-5'
+            className='contents @min-[64rem]/doc:-mx-2 @min-[64rem]/doc:-mt-2 @min-[64rem]/doc:flex @min-[64rem]/doc:min-w-0 @min-[64rem]/doc:flex-col @min-[64rem]/doc:gap-y-[22px] @min-[64rem]/doc:px-2 @min-[64rem]/doc:pt-2 @min-[64rem]/doc:pb-5'
           >
             {top ? <div className='min-w-0'>{top}</div> : null}
             {lines ? <div className='min-w-0'>{lines}</div> : null}
@@ -170,7 +178,7 @@ function InlineDocumentFrame({
             role='group'
             aria-label={t('doc.scrollSide')}
             className={cn(
-              'order-1 min-w-0 w-full justify-self-end @min-[64rem]/doc:order-none @min-[64rem]/doc:-mx-2 @min-[64rem]/doc:-mt-2 @min-[64rem]/doc:min-h-0 @min-[64rem]/doc:max-w-none @min-[64rem]/doc:overflow-y-auto @min-[64rem]/doc:overscroll-contain @min-[64rem]/doc:px-2 @min-[64rem]/doc:pt-2 @min-[64rem]/doc:pb-5',
+              'order-1 min-w-0 w-full justify-self-end @min-[64rem]/doc:order-none @min-[64rem]/doc:-mx-2 @min-[64rem]/doc:-mt-2 @min-[64rem]/doc:sticky @min-[64rem]/doc:top-(--record-sticky-height,0px) @min-[64rem]/doc:max-h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-0.5rem)] @min-[64rem]/doc:self-start @min-[64rem]/doc:max-w-none @min-[64rem]/doc:overflow-y-auto @min-[64rem]/doc:px-2 @min-[64rem]/doc:pt-2 @min-[64rem]/doc:pb-5',
               !totalsWide && 'max-w-[24rem]',
               !totals && !people && 'hidden @min-[64rem]/doc:block',
             )}

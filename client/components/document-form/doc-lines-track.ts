@@ -77,7 +77,11 @@ export function trackOf(column: DocLineColumn, first = false): string {
   // width is the least, so a long amount ("11.750.000") is never cut in its box (rule 22).
   if (column.role === 'rate') {
     const fixedRate = /^([\d.]+)rem$/.exec(width);
-    if (fixedRate) return `minmax(${fixedRate[1]}rem,max-content)`;
+    // The floor is the default 7.5rem even where a table asks for more (a journal's 9rem): the box grows with its figure (15 digits
+    // and their dots), so the room a short figure does not use goes to the name column, which wraps (rule 22; coordinator 2026-12-08,
+    // an account name on five lines beside two money columns of 9rem).
+    if (fixedRate)
+      return `minmax(${Math.min(Number(fixedRate[1]), 7.5)}rem,max-content)`;
   }
   // A quantity may carry its unit ("3 [smoke] Cái"): the fixed width is the least, the figure and its unit stay on one
   // line and the column grows to them rather than breaking the line (rule 23).

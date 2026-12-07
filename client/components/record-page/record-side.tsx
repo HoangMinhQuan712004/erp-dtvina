@@ -538,7 +538,7 @@ export function RecordSideColumn({
       data-slot='record-side'
       aria-label={t('recordPage.side')}
       className={cn(
-        'sticky top-(--record-sticky-height,0px) flex flex-col self-start overscroll-contain border-l',
+        'sticky top-(--record-sticky-height,0px) flex flex-col self-start border-l',
         children
           ? 'h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-0.5rem)] [@media(max-height:35rem)]:overflow-y-auto'
           : 'max-h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-0.5rem)] overflow-y-auto',

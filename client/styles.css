@@ -1257,7 +1257,10 @@ label[data-focus-visible],
 [data-slot='data-table'] *::after,
 [data-slot='doc-lines'] *,
 [data-slot='doc-lines'] *::before,
-[data-slot='doc-lines'] *::after {
+[data-slot='doc-lines'] *::after,
+[data-slot='doc-lines-head'] *,
+[data-slot='doc-lines-head'] *::before,
+[data-slot='doc-lines-head'] *::after {
   transition: none;
 }
 [data-slot='table-body']
@@ -1367,7 +1370,7 @@ label[data-focus-visible],
 }
 /* A line table (`DocLines`) draws the same thin line at its last left pinned cell, head and body alike, only while its
    frame is scrolled sideways (`data-scroll-back`, flipped by the scroll event, never measured per scroll). */
-[data-slot='doc-lines'][data-scroll-back] [data-pin-edge] {
+[data-slot='doc-lines-shell'][data-scroll-back] [data-pin-edge] {
   box-shadow: inset -1px 0 0 var(--border);
 }
 /* A long list keeps its toolbar and its column heads in view while the page scrolls (docs/design/table.md, "Thanh công
@@ -1749,6 +1752,20 @@ tr[data-selected='true'] > td:only-child {
    open and comes back, with what was typed, when it closes. Never a sheet on a sheet. */
 html[data-phone-picker] [data-doc-detail-sheet] {
   visibility: hidden;
+}
+
+/* Tall body (record-layout.md rule 38): the head row and the tab strip are sticky over the page. A field that takes the focus
+   (Tab, Shift Tab, a refused save) is scrolled into view by the browser, so it must not be left under them: the band's fields
+   keep the head row's height above them, and the body's fields that and the line table's head (30px), and the bar's height
+   below. `--record-*` are set on the page's root by `usePageFrame`. */
+[data-slot='record-above']
+  :is(input, select, textarea, button, a[href], [tabindex], [role='combobox']) {
+  scroll-margin-top: calc(var(--record-head-height, 0px) + 0.5rem);
+}
+[data-slot='record-main']
+  :is(input, select, textarea, button, a[href], [tabindex], [role='combobox']) {
+  scroll-margin-top: calc(var(--record-sticky-height, 0px) + 2.5rem);
+  scroll-margin-bottom: calc(var(--record-bar-height, 0px) + 0.5rem);
 }
 
 /* Two scroll columns (components.md, "The accounting document frame"): from 64rem of record page, the document frame is as tall as
