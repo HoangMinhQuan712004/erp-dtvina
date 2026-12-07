@@ -49,7 +49,7 @@ import {
 } from '#components/record-frame/groups';
 import { CutText } from '#components/cut-text';
 import { useCatalogLinks } from '../../catalogs/links.js';
-import { BAND_FRAME, BAND_ROW } from '../band-grid.js';
+import { BAND_FRAME, BAND_ROW, BAND_WIDE_CELL } from '../band-grid.js';
 import { ChoiceField } from '../../catalogs/inputs.js';
 import { amountOf, plain } from './calc.js';
 import { readText, useFieldKit, type FieldKit } from './doc-fields.js';
@@ -743,7 +743,13 @@ export function InvoiceForm({
         </div>
         {/* The party's tax id and address stand on the label's line (right-aligned, one line, cut with a tooltip) so a party that
           has them does not make the row taller than the others (rule 37). */}
-        <div className='@min-[30rem]/band:relative @min-[30rem]/band:min-w-64 @min-[30rem]/band:basis-64 @min-[30rem]/band:[&_[data-slot=doc-field-sub]]:absolute @min-[30rem]/band:[&_[data-slot=doc-field-sub]]:top-0 @min-[30rem]/band:[&_[data-slot=doc-field-sub]]:right-0 @min-[30rem]/band:[&_[data-slot=doc-field-sub]]:max-w-[62%] @min-[30rem]/band:[&_[data-slot=doc-field-sub]]:leading-5'>
+        <div
+          className={cn(
+            '@min-[30rem]/band:relative',
+            BAND_WIDE_CELL,
+            '@min-[30rem]/band:[&_[data-slot=doc-field-sub]]:absolute @min-[30rem]/band:[&_[data-slot=doc-field-sub]]:top-0 @min-[30rem]/band:[&_[data-slot=doc-field-sub]]:right-0 @min-[30rem]/band:[&_[data-slot=doc-field-sub]]:max-w-[62%] @min-[30rem]/band:[&_[data-slot=doc-field-sub]]:leading-5',
+          )}
+        >
           {kit.head(kind.party, {
             sub: partyHint ? <CutText text={partyHint} lines={1} /> : undefined,
           })}
