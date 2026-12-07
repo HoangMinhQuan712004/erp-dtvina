@@ -34,6 +34,22 @@ test.beforeAll(async ({ browser }) => {
     },
   );
   expect(reply.ok()).toBe(true);
+  // A flow that fails half-way leaves the account's saved column choices (a hidden Số dư, a widened column) and they would be
+  // photographed into the baseline: put the four reports back to the default first.
+  for (const id of [
+    'generalLedger',
+    'trialBalance',
+    'balanceSheet',
+    'agingReceivableDetail',
+    'agingReceivableSummary',
+  ]) {
+    await context.request.delete(
+      `${applicationUrl}/api/me/tableSettings/accounting.reports.${id}`,
+      {
+        headers: { origin, 'Idempotency-Key': crypto.randomUUID() },
+      },
+    );
+  }
   state = await context.storageState();
   await context.close();
 });
