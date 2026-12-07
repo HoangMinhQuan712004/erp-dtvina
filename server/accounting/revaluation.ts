@@ -554,7 +554,7 @@ export class RevaluationService {
         postingDate: dateText(doc.head.postingDate),
         multiCurrency: true,
         customRemark: true,
-        remark: `Exchange rate revaluation ${typeof doc.head.number === 'string' ? doc.head.number : id}`,
+        remark: `Đánh giá lại tỷ giá ${typeof doc.head.number === 'string' ? doc.head.number : id}`,
       },
       lines: { accounts: lines.map((values) => ({ values })) },
     });
