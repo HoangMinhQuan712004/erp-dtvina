@@ -495,12 +495,16 @@ export function DocLines<Row extends DocLineRow>({
   // Every column at a width the person set leaves nothing to stretch, so the head's ground and the rows would stop short of the
   // frame's right edge (owner 2026-12-07: the head bar shorter than the body). The last column then takes what is left.
   const baseTracks = dataColumns.map(trackWithWidth);
+  const stretch = (track: string): string => {
+    // `minmax(7.5rem,max-content)` (a figure column) stretches once its maximum is `auto`; a plain width gets `1fr` as its maximum.
+    const figure = /^minmax\((.+),max-content\)$/u.exec(track);
+    if (figure) return `minmax(${figure[1]},auto)`;
+    return /^[\d.]+(px|rem)$/u.test(track) ? `minmax(${track},1fr)` : track;
+  };
   const dataTracks = baseTracks.some((track) => track.includes('fr'))
     ? baseTracks
     : baseTracks.map((track, at) =>
-        at === baseTracks.length - 1 && /^\d+(\.\d+)?px$/u.test(track)
-          ? `minmax(${track},1fr)`
-          : track,
+        at === baseTracks.length - 1 ? stretch(track) : track,
       );
   // The last column holds the bin only; the way into a line's panel is the small arrow BEFORE the name (owner 2026-12-05).
   const actionButtons = editing && onRemove ? 1 : 0;
