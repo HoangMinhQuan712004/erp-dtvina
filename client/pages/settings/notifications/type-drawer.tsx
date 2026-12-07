@@ -126,8 +126,10 @@ function ScenarioDetail({
 }): ReactElement {
   const { t } = useTranslation();
   const can = useNotificationCan();
+  // A kind whose words belong to its plugin has none to read: the route answers 400 CONTENT_NOT_EDITABLE, so it is not asked.
   const request = useListData<{ data: ScenarioContent }>(
     paths.content(scenario.id),
+    { active: scenario.content.editable },
   );
   const [content, updateContent] = useLocalCopy(request.data?.data);
   const setContent = (saved: ScenarioContent) => updateContent(() => saved);
@@ -191,7 +193,11 @@ function ScenarioDetail({
           >
             {t('notificationSettings.content.title')}
           </h3>
-          {request.error && !content ? (
+          {!scenario.content.editable ? (
+            <p className='text-xs text-muted-foreground'>
+              {t('notificationSettings.content.notEditable')}
+            </p>
+          ) : request.error && !content ? (
             <SettingsError error={request.error} retry={request.reload} />
           ) : !content ? (
             <div className='grid gap-2'>

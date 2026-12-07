@@ -450,19 +450,19 @@ export function TrailList({
             return (
               <Fragment key={item.kind === 'row' ? row.id : item.id}>
                 <TableRow {...lineProps(item)}>
-                  <TableCell className='whitespace-nowrap text-muted-foreground tabular-nums'>
+                  <TableCell className='align-top whitespace-nowrap text-muted-foreground tabular-nums'>
                     {format.format(new Date(row.occurredAt))}
                   </TableCell>
                   {showRole ? (
-                    <TableCell className='whitespace-normal'>
+                    <TableCell className='align-top whitespace-normal'>
                       {roleOf(row)}
                     </TableCell>
                   ) : null}
-                  <TableCell>{actorOf(row)}</TableCell>
-                  <TableCell className='whitespace-nowrap'>
+                  <TableCell className='align-top'>{actorOf(row)}</TableCell>
+                  <TableCell className='align-top whitespace-nowrap'>
                     {kindChip(row.action)}
                   </TableCell>
-                  <TableCell className='whitespace-normal'>
+                  <TableCell className='align-top whitespace-normal'>
                     {item.kind === 'row' ? changeOf(row) : groupButton(item)}
                   </TableCell>
                 </TableRow>

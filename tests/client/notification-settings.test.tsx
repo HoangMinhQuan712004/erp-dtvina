@@ -584,6 +584,17 @@ describe('System settings › Notifications › Notice types', () => {
     );
   });
 
+  it('does not ask for the words of a kind that belongs to its plugin, and says so', async () => {
+    const { calls } = await render(
+      '/settings/notifications/types/' + INVITATION,
+      baseAnswers(),
+      ['read', 'update'],
+    );
+    const drawer = await screen.findByRole('dialog', {}, LOAD);
+    await within(drawer).findByText(copy.content.notEditable, {}, LOAD);
+    expect(calls.some((call) => call.path.endsWith('/content'))).toBe(false);
+  });
+
   it('shows On and Off instead of switches without the update grant, and no test button', async () => {
     await render('/settings/notifications/types/' + ASSIGNED, baseAnswers(), [
       'read',
@@ -745,7 +756,9 @@ describe('System settings › Notifications › a notice type', () => {
     );
     expect(body).toHaveValue('Sent by {{submitter}}');
     await user.click(
-      within(drawer).getByRole('button', { name: copy.content.save }),
+      within(drawer).getByRole('button', {
+        name: new RegExp(`^${copy.content.save}`, 'u'),
+      }),
     );
     await waitFor(() => expect(writes(calls, 'PUT')).toHaveLength(1));
     const put = writes(calls, 'PUT')[0]!;
@@ -796,7 +809,9 @@ describe('System settings › Notifications › a notice type', () => {
     await user.click(body);
     await user.paste(' ok');
     await user.click(
-      within(drawer).getByRole('button', { name: copy.content.save }),
+      within(drawer).getByRole('button', {
+        name: new RegExp(`^${copy.content.save}`, 'u'),
+      }),
     );
     expect(
       await within(drawer).findByText(copy.content.issue.link),
@@ -840,7 +855,9 @@ describe('System settings › Notifications › a notice type', () => {
     await user.click(within(drawer).getByLabelText(copy.content.bodyField));
     await user.paste(' ok');
     await user.click(
-      within(drawer).getByRole('button', { name: copy.content.save }),
+      within(drawer).getByRole('button', {
+        name: new RegExp(`^${copy.content.save}`, 'u'),
+      }),
     );
     expect(
       await within(drawer).findByText(

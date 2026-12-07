@@ -388,7 +388,7 @@ export default function NotificationTypesPage(): ReactElement {
                     <TableRow className='hover:bg-transparent'>
                       <TableCell
                         colSpan={4}
-                        className='pt-4 pointer-coarse:h-11'
+                        className='py-1 pointer-coarse:h-11'
                       >
                         <GroupHeading
                           group={entry.key}
