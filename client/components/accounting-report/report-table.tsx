@@ -87,7 +87,8 @@ export function ReportTable<Item>({
         return {
           id: column.key,
           accessorFn: (row) => column.sort?.(row) ?? null,
-          header: column.header,
+          // A heading wraps to its second line, never runs out of its cell (rule 22; an empty column is as wide as its heading on two lines).
+          header: () => <span className='block whitespace-normal'>{column.header}</span>,
           enableSorting: sortable,
           meta: {
             label: column.header,

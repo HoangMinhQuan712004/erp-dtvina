@@ -119,7 +119,7 @@ function VoucherNumber({
         to={href}
         data-slot='voucher-link'
         className={cn(
-          'pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center font-medium underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+          'pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center in-data-[slot=table-cell]:pointer-coarse:-my-2.5 font-medium underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
           stretch,
         )}
       >

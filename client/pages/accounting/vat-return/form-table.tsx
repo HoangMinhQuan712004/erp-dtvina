@@ -54,9 +54,11 @@ function SourceChip({
   const { t } = useTranslation();
   if (!indicator) return null;
   return (
-    <ToneChip tone={SOURCE_TONE[indicator.source]} bordered>
-      {t(`vatReturn.source.${indicator.source}`)}
-    </ToneChip>
+    <span className='inline-flex min-h-8 items-center'>
+      <ToneChip tone={SOURCE_TONE[indicator.source]} bordered>
+        {t(`vatReturn.source.${indicator.source}`)}
+      </ToneChip>
+    </span>
   );
 }
 
@@ -86,7 +88,7 @@ function RowLabel({
   if (!first) return <span />;
   return (
     <span className={cn('flex min-w-0 flex-col gap-0.5', row.nested && 'ps-4')}>
-      <span className='break-words'>
+      <span className='flex min-h-8 items-center break-words'>
         {t(`vatReturn.label.${(row.value ?? row.tax)!}`)}
       </span>
       <span className='flex flex-wrap items-center gap-x-2'>
@@ -116,7 +118,7 @@ function Figure({
   if (!indicator) return null;
   if (indicator.key === '21')
     return (
-      <span className='font-medium'>
+      <span className='inline-flex min-h-8 items-center font-medium'>
         {indicator.value
           ? t('vatReturn.noActivity.yes')
           : t('vatReturn.noActivity.no')}
@@ -151,7 +153,11 @@ function Figure({
     );
   }
   const text = format.money(indicator.value);
-  const body = <span className='tabular-nums whitespace-nowrap'>{text}</span>;
+  const body = (
+    <span className='inline-flex min-h-8 items-center tabular-nums whitespace-nowrap'>
+      {text}
+    </span>
+  );
   return href ? (
     <Link
       to={href}
