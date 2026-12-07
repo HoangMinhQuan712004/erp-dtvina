@@ -1,0 +1,26 @@
+{
+ "24px | sidebar-wrapper/h1": {
+  "image": "shots/_font/24px-sidebar-wrapper-h1.png",
+  "screen": "list:settings-capabilities",
+  "tab": "chính",
+  "width": 1780
+ },
+ "11.2px | sidebar-wrapper/span": {
+  "image": "shots/_font/11-2px-sidebar-wrapper-span.png",
+  "screen": "list:settings-capabilities",
+  "tab": "chính",
+  "width": 1780
+ },
+ "17px | sidebar-wrapper/p": {
+  "image": "shots/_font/17px-sidebar-wrapper-p.png",
+  "screen": "list:settings-capabilities",
+  "tab": "chính",
+  "width": 1780
+ },
+ "17px | sidebar-wrapper/h3": {
+  "image": "shots/_font/17px-sidebar-wrapper-h3.png",
+  "screen": "list:settings-capabilities",
+  "tab": "chính",
+  "width": 1780
+ }
+}

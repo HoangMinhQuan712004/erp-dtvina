@@ -1,0 +1,50 @@
+{
+ "17px | ledger-summary/dd": {
+  "image": "shots/_font/17px-ledger-summary-dd.png",
+  "screen": "list:accounting-reports-general-ledger",
+  "tab": "chính",
+  "width": 1780
+ },
+ "17px | statement-row/a": {
+  "image": "shots/_font/17px-statement-row-a.png",
+  "screen": "list:accounting-reports-balance-sheet",
+  "tab": "chính",
+  "width": 390
+ },
+ "17px | statement-row/span": {
+  "image": "shots/_font/17px-statement-row-span.png",
+  "screen": "list:accounting-reports-balance-sheet",
+  "tab": "chính",
+  "width": 390
+ },
+ "17px | trial-row/span": {
+  "image": "shots/_font/17px-trial-row-span.png",
+  "screen": "list:accounting-reports-trial-balance",
+  "tab": "chính",
+  "width": 390
+ },
+ "17px | account-link/span": {
+  "image": "shots/_font/17px-account-link-span.png",
+  "screen": "list:accounting-reports-trial-balance",
+  "tab": "chính",
+  "width": 390
+ },
+ "17px | tt99-row/span": {
+  "image": "shots/_font/17px-tt99-row-span.png",
+  "screen": "list:accounting-reports-tt99-b01",
+  "tab": "chính",
+  "width": 390
+ },
+ "17px | vat-row/span": {
+  "image": "shots/_font/17px-vat-row-span.png",
+  "screen": "list:accounting-reports-vat-return",
+  "tab": "chính",
+  "width": 390
+ },
+ "17px | vat-drill/span": {
+  "image": "shots/_font/17px-vat-drill-span.png",
+  "screen": "list:accounting-reports-vat-return",
+  "tab": "chính",
+  "width": 390
+ }
+}

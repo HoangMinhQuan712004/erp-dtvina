@@ -1,0 +1,8 @@
+shots/_font/11-2px-sidebar-wrapper-span.png
+shots/_font/17px-sidebar-wrapper-h3.png
+shots/_font/17px-sidebar-wrapper-p.png
+shots/_font/24px-sidebar-wrapper-h1.png
+shots/list-accounting-reports-dimension-balance/view-ch-nh-390-dark-align.png
+shots/list-accounting-reports-dimension-balance/view-ch-nh-390-light-align.png
+shots/list-accounting-reports-party-ledger/view-ch-nh-768-light-rowalign.png
+shots/list-accounting-reports-vat-return/view-ch-nh-768-light-rowalign.png

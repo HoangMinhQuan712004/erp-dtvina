@@ -1,0 +1,2155 @@
+{
+ "date": "wave5b-final",
+ "base": "https://erpc.superbai.io/main",
+ "screens": 28,
+ "combos": 189,
+ "seconds": 1384.761,
+ "units": [
+  {
+   "screen": "list:accounting-reports-aging-payable",
+   "pass": "dark-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 5161,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 23
+   }
+  },
+  {
+   "screen": "list:accounting-reports-aging-receivable",
+   "pass": "dark-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 6360,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 24
+   }
+  },
+  {
+   "screen": "list:accounting-reports-asset-balances",
+   "pass": "dark-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 5115,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 25
+   }
+  },
+  {
+   "screen": "list:accounting-reports-asset-depreciation-ledger",
+   "pass": "dark-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3457,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 25
+   }
+  },
+  {
+   "screen": "list:accounting-reports-asset-register",
+   "pass": "dark-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 5019,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 26
+   }
+  },
+  {
+   "screen": "list:accounting-reports-audit-books",
+   "pass": "dark-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3389,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 26
+   }
+  },
+  {
+   "screen": "list:accounting-reports-balance-sheet",
+   "pass": "dark-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 4907,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 27
+   }
+  },
+  {
+   "screen": "list:accounting-reports-bank-reconciliation",
+   "pass": "dark-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3553,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 27
+   }
+  },
+  {
+   "screen": "list:accounting-reports-budget-variance",
+   "pass": "dark-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3730,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 27
+   }
+  },
+  {
+   "screen": "list:accounting-reports-cash-flow",
+   "pass": "dark-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 4895,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 28
+   }
+  },
+  {
+   "screen": "list:accounting-reports-day-book",
+   "pass": "dark-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 5639,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 29
+   }
+  },
+  {
+   "screen": "list:accounting-reports-dimension-balance",
+   "pass": "dark-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 5058,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 30
+   }
+  },
+  {
+   "screen": "list:accounting-reports-general-ledger",
+   "pass": "dark-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 6212,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 31
+   }
+  },
+  {
+   "screen": "list:accounting-reports-gross-net",
+   "pass": "dark-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 4593,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 32
+   }
+  },
+  {
+   "screen": "list:accounting-reports-party-ledger",
+   "pass": "dark-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 5205,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 33
+   }
+  },
+  {
+   "screen": "list:accounting-reports-party-summary",
+   "pass": "dark-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 4705,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 34
+   }
+  },
+  {
+   "screen": "list:accounting-reports-profit-and-loss",
+   "pass": "dark-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 4524,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 35
+   }
+  },
+  {
+   "screen": "list:accounting-reports-profitability",
+   "pass": "dark-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 4562,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 36
+   }
+  },
+  {
+   "screen": "list:accounting-reports-ratios",
+   "pass": "dark-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 4522,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 37
+   }
+  },
+  {
+   "screen": "list:accounting-reports-report-runs",
+   "pass": "dark-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3284,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 37
+   }
+  },
+  {
+   "screen": "list:accounting-reports-tax-statement",
+   "pass": "dark-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 5437,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 38
+   }
+  },
+  {
+   "screen": "list:accounting-reports-trial-balance",
+   "pass": "dark-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 4916,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 39
+   }
+  },
+  {
+   "screen": "list:accounting-reports-tt99-b01",
+   "pass": "dark-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 4729,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 40
+   }
+  },
+  {
+   "screen": "list:accounting-reports-tt99-b02",
+   "pass": "dark-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 4397,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 41
+   }
+  },
+  {
+   "screen": "list:accounting-reports-tt99-b03",
+   "pass": "dark-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 4421,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 42
+   }
+  },
+  {
+   "screen": "list:accounting-reports-vat-return",
+   "pass": "dark-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3531,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 42
+   }
+  },
+  {
+   "screen": "list:accounting-reports-aging-payable",
+   "pass": "dark-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3357,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 42
+   }
+  },
+  {
+   "screen": "list:accounting-reports-aging-receivable",
+   "pass": "dark-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3912,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 42
+   }
+  },
+  {
+   "screen": "list:accounting-reports-asset-balances",
+   "pass": "dark-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3252,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 42
+   }
+  },
+  {
+   "screen": "list:accounting-reports-asset-depreciation-ledger",
+   "pass": "dark-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3191,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 42
+   }
+  },
+  {
+   "screen": "list:accounting-reports-asset-register",
+   "pass": "dark-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3185,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 42
+   }
+  },
+  {
+   "screen": "list:accounting-reports-audit-books",
+   "pass": "dark-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3251,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 42
+   }
+  },
+  {
+   "screen": "list:accounting-reports-balance-sheet",
+   "pass": "dark-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3294,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 42
+   }
+  },
+  {
+   "screen": "list:accounting-reports-bank-reconciliation",
+   "pass": "dark-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3123,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 42
+   }
+  },
+  {
+   "screen": "list:accounting-reports-budget-variance",
+   "pass": "dark-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3290,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 42
+   }
+  },
+  {
+   "screen": "list:accounting-reports-cash-flow",
+   "pass": "dark-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3292,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 42
+   }
+  },
+  {
+   "screen": "list:accounting-reports-day-book",
+   "pass": "dark-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3854,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 42
+   }
+  },
+  {
+   "screen": "list:accounting-reports-dimension-balance",
+   "pass": "dark-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3644,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 42
+   }
+  },
+  {
+   "screen": "list:accounting-reports-general-ledger",
+   "pass": "dark-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3814,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 42
+   }
+  },
+  {
+   "screen": "list:accounting-reports-gross-net",
+   "pass": "dark-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3289,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 42
+   }
+  },
+  {
+   "screen": "list:accounting-reports-party-ledger",
+   "pass": "dark-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3686,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 42
+   }
+  },
+  {
+   "screen": "list:accounting-reports-party-summary",
+   "pass": "dark-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3336,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 42
+   }
+  },
+  {
+   "screen": "list:accounting-reports-profit-and-loss",
+   "pass": "dark-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3541,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 42
+   }
+  },
+  {
+   "screen": "list:accounting-reports-profitability",
+   "pass": "dark-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3335,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 42
+   }
+  },
+  {
+   "screen": "list:accounting-reports-ratios",
+   "pass": "dark-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3262,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 42
+   }
+  },
+  {
+   "screen": "list:accounting-reports-report-runs",
+   "pass": "dark-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3094,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 42
+   }
+  },
+  {
+   "screen": "list:accounting-reports-tax-statement",
+   "pass": "dark-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3528,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 42
+   }
+  },
+  {
+   "screen": "list:accounting-reports-trial-balance",
+   "pass": "dark-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3302,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 42
+   }
+  },
+  {
+   "screen": "list:accounting-reports-tt99-b01",
+   "pass": "dark-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3290,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 42
+   }
+  },
+  {
+   "screen": "list:accounting-reports-tt99-b02",
+   "pass": "dark-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3260,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 42
+   }
+  },
+  {
+   "screen": "list:accounting-reports-tt99-b03",
+   "pass": "dark-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3276,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 42
+   }
+  },
+  {
+   "screen": "list:accounting-reports-vat-return",
+   "pass": "dark-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3388,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 2,
+    "dialogs": 42
+   }
+  },
+  {
+   "screen": "list:accounting-financial-report-templates",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 5236,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 1
+   }
+  },
+  {
+   "screen": "list:accounting-reports-aging-payable",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 6613,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 2
+   }
+  },
+  {
+   "screen": "list:accounting-reports-aging-receivable",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 11916,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 3
+   }
+  },
+  {
+   "screen": "list:accounting-reports-asset-balances",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 6087,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 4
+   }
+  },
+  {
+   "screen": "list:accounting-reports-asset-depreciation-ledger",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 4456,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 4
+   }
+  },
+  {
+   "screen": "list:accounting-reports-asset-register",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 6021,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 5
+   }
+  },
+  {
+   "screen": "list:accounting-reports-audit-books",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 4504,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 5
+   }
+  },
+  {
+   "screen": "list:accounting-reports-balance-sheet",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 6403,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 6
+   }
+  },
+  {
+   "screen": "list:accounting-reports-bank-reconciliation",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 4543,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 6
+   }
+  },
+  {
+   "screen": "list:accounting-reports-budget-variance",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 4884,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 6
+   }
+  },
+  {
+   "screen": "list:accounting-reports-cash-flow",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 6238,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 7
+   }
+  },
+  {
+   "screen": "list:accounting-reports-day-book",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 9671,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 8
+   }
+  },
+  {
+   "screen": "list:accounting-reports-dimension-balance",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 6591,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 9
+   }
+  },
+  {
+   "screen": "list:accounting-reports-general-ledger",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 10480,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 10
+   }
+  },
+  {
+   "screen": "list:accounting-reports-gross-net",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 6054,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 11
+   }
+  },
+  {
+   "screen": "list:accounting-reports-party-ledger",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 9412,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 12
+   }
+  },
+  {
+   "screen": "list:accounting-reports-party-summary",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 6126,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 13
+   }
+  },
+  {
+   "screen": "list:accounting-reports-profit-and-loss",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 6074,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 14
+   }
+  },
+  {
+   "screen": "list:accounting-reports-profitability",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 5963,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 15
+   }
+  },
+  {
+   "screen": "list:accounting-reports-ratios",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 6148,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 16
+   }
+  },
+  {
+   "screen": "list:accounting-reports-report-runs",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 4481,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 16
+   }
+  },
+  {
+   "screen": "list:accounting-reports-tax-statement",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 10253,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 17
+   }
+  },
+  {
+   "screen": "list:accounting-reports-trial-balance",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 6828,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 18
+   }
+  },
+  {
+   "screen": "list:accounting-reports-tt99-b01",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 6092,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 19
+   }
+  },
+  {
+   "screen": "list:accounting-reports-tt99-b02",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 6282,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 20
+   }
+  },
+  {
+   "screen": "list:accounting-reports-tt99-b03",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 6376,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 21
+   }
+  },
+  {
+   "screen": "list:accounting-reports-vat-return",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 5403,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 21
+   }
+  },
+  {
+   "screen": "list:settings-audit-events",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 11148,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 22
+   }
+  },
+  {
+   "screen": "list:accounting-financial-report-templates",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 4842,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 22
+   }
+  },
+  {
+   "screen": "list:accounting-reports-aging-payable",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 4292,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 22
+   }
+  },
+  {
+   "screen": "list:accounting-reports-aging-receivable",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 5887,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 22
+   }
+  },
+  {
+   "screen": "list:accounting-reports-asset-balances",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 4138,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 22
+   }
+  },
+  {
+   "screen": "list:accounting-reports-asset-depreciation-ledger",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 3636,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 22
+   }
+  },
+  {
+   "screen": "list:accounting-reports-asset-register",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 4047,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 22
+   }
+  },
+  {
+   "screen": "list:accounting-reports-audit-books",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 3768,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 22
+   }
+  },
+  {
+   "screen": "list:accounting-reports-balance-sheet",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 4385,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 22
+   }
+  },
+  {
+   "screen": "list:accounting-reports-bank-reconciliation",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 3767,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 22
+   }
+  },
+  {
+   "screen": "list:accounting-reports-budget-variance",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 3744,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 22
+   }
+  },
+  {
+   "screen": "list:accounting-reports-cash-flow",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 4268,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 22
+   }
+  },
+  {
+   "screen": "list:accounting-reports-day-book",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 5368,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 22
+   }
+  },
+  {
+   "screen": "list:accounting-reports-dimension-balance",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 4350,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 22
+   }
+  },
+  {
+   "screen": "list:accounting-reports-general-ledger",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 5268,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 22
+   }
+  },
+  {
+   "screen": "list:accounting-reports-gross-net",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 3906,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 22
+   }
+  },
+  {
+   "screen": "list:accounting-reports-party-ledger",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 5494,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 22
+   }
+  },
+  {
+   "screen": "list:accounting-reports-party-summary",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 3980,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 22
+   }
+  },
+  {
+   "screen": "list:accounting-reports-profit-and-loss",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 4077,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 22
+   }
+  },
+  {
+   "screen": "list:accounting-reports-profitability",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 3992,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 22
+   }
+  },
+  {
+   "screen": "list:accounting-reports-ratios",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 4032,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 22
+   }
+  },
+  {
+   "screen": "list:accounting-reports-report-runs",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 3589,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 22
+   }
+  },
+  {
+   "screen": "list:accounting-reports-tax-statement",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 4989,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 22
+   }
+  },
+  {
+   "screen": "list:accounting-reports-trial-balance",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 4344,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 22
+   }
+  },
+  {
+   "screen": "list:accounting-reports-tt99-b01",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 4589,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 22
+   }
+  },
+  {
+   "screen": "list:accounting-reports-tt99-b02",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 4254,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 22
+   }
+  },
+  {
+   "screen": "list:accounting-reports-tt99-b03",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 4208,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 22
+   }
+  },
+  {
+   "screen": "list:accounting-reports-vat-return",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 4373,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 22
+   }
+  },
+  {
+   "screen": "list:settings-audit-events",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 4266,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 22
+   }
+  }
+ ],
+ "rows": [
+  {
+   "rule": "16",
+   "check": "align",
+   "msg": "Đoạn chữ nhiều dòng căn phải (luật: căn trái dưới nhãn)",
+   "selector": "div[data-slot=report-card] > div.flex > span.min-w-0 > a.inline-flex",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(2) > ul:nth-child(1) > li:nth-child(2) > div:nth-child(1) > div:nth-child(2) > span:nth-child(2) > a:nth-child(1)",
+   "rect": {
+    "x": 275,
+    "y": 449,
+    "w": 80,
+    "h": 44
+   },
+   "suspect": true,
+   "count": 11,
+   "image": "shots/list-accounting-reports-dimension-balance/view-ch-nh-390-dark-align.png",
+   "screen": "list:accounting-reports-dimension-balance",
+   "tab": "chính",
+   "width": 390,
+   "theme": "dark",
+   "mode": "view"
+  },
+  {
+   "rule": "16",
+   "check": "align",
+   "msg": "Đoạn chữ nhiều dòng căn phải (luật: căn trái dưới nhãn)",
+   "selector": "div[data-slot=report-card] > div.flex > span.min-w-0 > a.inline-flex",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(2) > ul:nth-child(1) > li:nth-child(2) > div:nth-child(1) > div:nth-child(2) > span:nth-child(2) > a:nth-child(1)",
+   "rect": {
+    "x": 275,
+    "y": 449,
+    "w": 80,
+    "h": 44
+   },
+   "suspect": true,
+   "count": 11,
+   "image": "shots/list-accounting-reports-dimension-balance/view-ch-nh-390-light-align.png",
+   "screen": "list:accounting-reports-dimension-balance",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "30",
+   "check": "rowAlign",
+   "msg": "Ô cùng hàng bắt đầu dòng chữ lệch nhau 6px (luật 30: cùng một dòng đầu)",
+   "selector": "td[data-slot=table-cell]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > table:nth-child(1) > tbody:nth-child(3) > tr:nth-child(1) > td:nth-child(1)",
+   "rect": {
+    "x": 90,
+    "y": 382,
+    "w": 331,
+    "h": 56
+   },
+   "count": 3,
+   "image": "shots/list-accounting-reports-party-ledger/view-ch-nh-768-light-rowalign.png",
+   "screen": "list:accounting-reports-party-ledger",
+   "tab": "chính",
+   "width": 768,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "30",
+   "check": "rowAlign",
+   "msg": "Ô cùng hàng bắt đầu dòng chữ lệch nhau 5px (luật 30: cùng một dòng đầu)",
+   "selector": "tr[data-slot=vat-row] > td.border-s",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > table:nth-child(1) > tbody:nth-child(2) > tr:nth-child(4) > td:nth-child(2)",
+   "rect": {
+    "x": 168,
+    "y": 708,
+    "w": 197,
+    "h": 197
+   },
+   "count": 15,
+   "image": "shots/list-accounting-reports-vat-return/view-ch-nh-768-light-rowalign.png",
+   "screen": "list:accounting-reports-vat-return",
+   "tab": "chính",
+   "width": 768,
+   "theme": "light",
+   "mode": "view"
+  }
+ ],
+ "created": [],
+ "notMeasured": [
+  "Luật 2–3 (một dòng mục đích, một dòng dữ kiện): đo được có hay không từng khối, không đo được nội dung có đúng ý nghĩa.",
+  "Luật 4 (nút việc tiếp theo ở đầu trang): chỉ xem ảnh, tên nút phụ thuộc trạng thái nghiệp vụ.",
+  "Luật 7 (ô dẫn xuất nói nghĩa, không nói số 0), 8 (chip lọc trạng thái khi từ 6 dòng), 9 (nhóm rỗng không vẽ), 11–15, 19: cần hiểu nội dung, chỉ người xem ảnh mới chấm; máy chỉ bắt được dạng \"công tắc tắt ở màn xem\" (luật 18) và \"số in hai lần\" (luật 17).",
+  "Luật 12–13 (thanh tiến độ, hạn đỏ có số ngày) và luật 14–15 (ổ khoá, ô trống nét đứt): không có dấu hiệu DOM ổn định để đo.",
+  "Khoảng trắng chết, khối thừa, thứ bậc chữ, \"soạn có giống xem không\": chỉ so ảnh với mẫu của chủ dự án (trang so sánh của từng đợt).",
+  "Chữ bị che bởi tooltip hoặc popover (ảnh owner-scroll-trap: tiêu đề \"Thành tiền\" bị tooltip nút xoá đè): không đo được vì tooltip chỉ hiện khi rê chuột.",
+  "Số in hai lần ở ngoài cột trái/phải của màn bản ghi, và số trong câu văn (luật 17): chỉ đo được chuỗi ≥ 4 chữ số hoặc ngày, báo dạng \"nghi\"."
+ ]
+}
