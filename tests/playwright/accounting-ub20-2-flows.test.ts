@@ -490,17 +490,6 @@ for (const phone of [false, true]) {
         phone,
       );
       await page.waitForTimeout(1500);
-      const open = row.getByRole('button', { name: /Mở chi tiết dòng/u });
-      if (await open.count()) await open.click();
-      await page.waitForTimeout(600);
-      // The row of a fixed-asset item asks for the place and shows its category; a row of any other item would not.
-      await expect(
-        dlg.getByText('Nhóm tài sản', { exact: true }).first(),
-      ).toBeVisible();
-      await expect(
-        dlg.getByText('Vị trí tài sản', { exact: true }).first(),
-      ).toBeVisible();
-      await shot(page, `ub20-2-purchase-row-${tag}`);
       const qty = row.getByLabel(/^Số lượng/u).first();
       await qty.fill('2');
       await qty.blur();
@@ -509,9 +498,25 @@ for (const phone of [false, true]) {
       await price.blur();
       // Two units of 10.000.000 make 20.000.000, and nothing else may have taken the number.
       await expect(qty).toHaveValue('2');
+      // The line's details are a popup over the record (owner 2026-12-07): its own dialog, the record behind it is inert, so
+      // the figures are typed first and the popup is read and closed ("Xong") before the invoice is saved.
+      const open = row.getByRole('button', { name: /Mở chi tiết dòng/u });
+      if (await open.count()) await open.click();
+      // The popup is the dialog named by the line's item; the record's own dialog stays in the page behind it.
+      const popup = page.getByRole('dialog', {
+        name: escaped(`${MARK} máy tiện`),
+      });
+      // The row of a fixed-asset item asks for the place and shows its category; a row of any other item would not.
+      await expect(
+        popup.getByText('Nhóm tài sản', { exact: true }).first(),
+      ).toBeVisible();
+      await expect(
+        popup.getByText('Vị trí tài sản', { exact: true }).first(),
+      ).toBeVisible();
+      await shot(page, `ub20-2-purchase-row-${tag}`);
       await pickFrom(
         page,
-        dlg
+        popup
           .locator('[data-doc-field$="assetLocation"]')
           .getByRole('combobox')
           .first(),
@@ -519,6 +524,8 @@ for (const phone of [false, true]) {
         /\[e2e\]/u,
         phone,
       );
+      await press(popup.getByRole('button', { name: /^Xong/u }), phone);
+      await expect(popup).toBeHidden();
       const created = page.waitForResponse(
         (response) =>
           response.request().method() === 'POST' &&
@@ -619,36 +626,37 @@ for (const phone of [false, true]) {
       await page.waitForTimeout(1500);
       // The card is in the first row, with the item and what it is worth; the price is the person's.
       const saleRow = dlg.locator('[data-doc-row]').first();
+      const rate = saleRow.getByLabel(/^Đơn giá/u).first();
+      await rate.fill('9000000');
+      await rate.blur();
+      // The line's details are a popup over the record (owner 2026-12-07): read and filled there, closed with "Xong".
       const saleOpen = saleRow.getByRole('button', {
         name: /Mở chi tiết dòng/u,
       });
       if (await saleOpen.count()) await saleOpen.click();
-      await page.waitForTimeout(800);
+      const salePopup = page
+        .getByRole('dialog', { name: /Chi tiết dòng|^\[e2e\]/u })
+        .last();
       await expect(
-        dlg.getByText('Thẻ tài sản', { exact: true }).first(),
+        salePopup.getByText('Thẻ tài sản', { exact: true }).first(),
       ).toBeVisible({ timeout: 30_000 });
       await shot(page, `ub20-2-sales-row-${tag}`);
-      const rate = dlg
-        .locator('[data-doc-row]')
-        .first()
-        .getByLabel(/^Đơn giá/u)
-        .first();
-      await rate.fill('9000000');
-      await rate.blur();
       await pickFrom(
         page,
-        dlg.getByText('Chọn tài khoản kế toán').first(),
+        salePopup.getByText('Chọn tài khoản kế toán').first(),
         'Doanh thu bán hàng',
         /Doanh thu bán hàng/u,
         phone,
       );
       await pickFrom(
         page,
-        dlg.getByText(/^Chọn trung tâm/u).first(),
+        salePopup.getByText(/^Chọn trung tâm/u).first(),
         'Phòng Kế toán',
         /Phòng Kế toán/u,
         phone,
       );
+      await press(salePopup.getByRole('button', { name: /^Xong/u }), phone);
+      await expect(salePopup).toBeHidden();
       const sold = page.waitForResponse(
         (response) =>
           response.request().method() === 'POST' &&
